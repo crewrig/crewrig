@@ -1,8 +1,8 @@
 # [Organization name] CrewRig configuration
 
-> **Organization author, edit this once after `node crewrig init`:** replace
-> `[Organization name]` in the title and `<repository URL>` below with your own values,
-> then delete this note. Nothing else in this file refers to your organization.
+> **Organization author, edit this once after `node crewrig init`:** replace every
+> `[Organization name]` and `<repository URL>` in this file with your own values, then
+> delete this note.
 
 This repository holds the AI assistant configuration of [Organization name]: its
 skills, its agents and the files that describe the organization. It is run through the
@@ -14,7 +14,7 @@ everybody in the organization uses the same version. Its address is
 
 ### Prerequisites
 
-- Node.js 24 or later. On any other major version the launcher prints one sentence,
+- Node.js 24 or later. On an older major version the launcher prints one sentence,
   exits with code 10 and downloads nothing.
 - git.
 - One supported AI CLI: `claude`, `gemini`, `copilot` or `antigravity`.
@@ -52,8 +52,9 @@ stay on your machine.
 
 Gemini CLI offers them as slash commands only, so start them from the shell:
 `gemini "/init-soul"`. For the other CLIs: `copilot -i "/init-soul"`,
-`agy -i "/init-soul"` (Antigravity) and `/init-soul` inside Claude Code. The same forms
-work for `/init-personal-profile`.
+`agy -i "/init-soul" --new-project` (Antigravity; the flag ties the session to the
+current directory) and `/init-soul` inside Claude Code. The same forms work for
+`/init-personal-profile`.
 
 If a command says the pinned version is not cached, run `node crewrig setup --cli <name>`
 first.
@@ -113,7 +114,7 @@ else uses it.
    `node crewrig init --feedback-repo <url>`, for example
    `https://github.com/acme/crewrig-config`. The value must be a repository URL
    `https://<host>/<owner>/<repo>`.
-2. Replace the placeholders in the first lines of this file and delete the note.
+2. Replace the placeholders in this file and delete the note at its top.
 3. Edit `config/ORGANIZATION.md`, `config/TOOLS.md` and the files under `config/teams/`.
    They describe the organization and are installed on every colleague's machine by
    `setup`; `setup` stops when `config/ORGANIZATION.md` or `config/TOOLS.md` is missing.
@@ -179,7 +180,7 @@ directory with your arguments unchanged and returns its exit code. The commands 
 | `update` | the same as `setup` |
 
 `--org-dir` names the organization repository when you run the command from another
-directory. `build`, `setup` and `update` exit with 0 (success), 1 (failure) or 2 (usage
+directory. Once started, `build`, `setup` and `update` exit with 0 (success), 1 (failure) or 2 (usage
 error: unknown option, missing or unknown `--cli`).
 
 ### The pin
@@ -221,5 +222,7 @@ the same way for every base URL.
 | 13 | The digest of the download differs from `sha256`. |
 | 14 | The extraction, the version descriptor or the cache failed. |
 
-`node crewrig update` never returns these codes itself. When the launcher fails during
-the update, it reports the launcher's code and exits with 1.
+The launcher can end any command with these codes before the command starts, for
+example when the pinned version cannot be downloaded. Once `update` is running, it exits
+only with 0 or 1: when the launcher fails during the `setup` step that `update` starts,
+`update` reports the launcher's code and exits with 1.
