@@ -1,10 +1,10 @@
-# <Organization name> CrewRig configuration
+# [Organization name] CrewRig configuration
 
 > **Organization author, edit this once after `node crewrig init`:** replace
-> `<Organization name>` in the title and `<repository URL>` below with your own values,
+> `[Organization name]` in the title and `<repository URL>` below with your own values,
 > then delete this note. Nothing else in this file refers to your organization.
 
-This repository holds the AI assistant configuration of <Organization name>: its
+This repository holds the AI assistant configuration of [Organization name]: its
 skills, its agents and the files that describe the organization. It is run through the
 launcher `crewrig`, which fetches the CrewRig version named by `crewrig.pin.json`, so
 everybody in the organization uses the same version. Its address is
