@@ -1,7 +1,7 @@
 ---
 id: "0004"
 slug: plan-format-and-review
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2169

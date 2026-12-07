@@ -77,7 +77,7 @@
   },
   {
     "name": "check-plan-review",
-    "desc": "Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec> [<plan>|-] [--prior-review] (plan on stdin when absent)"
+    "desc": "Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec>|--issue <N> [<plan>|-] [--prior-review] (plan on stdin when absent)"
   },
   {
     "name": "check-seat-brief",

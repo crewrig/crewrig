@@ -212,6 +212,96 @@ describe("check-plan-review: exit 2 on unusable input", () => {
   });
 });
 
+// Spec 0277 R1, R2, R8, R10, R18, R24: the issue body is the contract; the reader is injected (no network).
+const SHARED_ISSUE = fx("shared-issue.txt");
+const PLAN = fx("standard-skip-plan.md");
+const issueGate = (argv: string[], body: string | Error, io: { sharedManifest?: string } = {}) =>
+  runPlanReview(argv, {
+    componentsManifest: COMPONENTS,
+    sharedManifest: SHARED,
+    readIssue: () => {
+      if (body instanceof Error) throw body;
+      return body;
+    },
+    ...io,
+  });
+
+describe("check-plan-review: --issue contract source", () => {
+  it("skips a standard issue and names the contract first", () => {
+    const r = issueGate(["--issue", "900", PLAN], "complexity: standard\n\nBody.\n");
+    assertDecision(r, "skipped");
+    assert.equal(r.stdout.split("\n")[1], "reason: contract=issue #900", r.stdout);
+    assert.ok(r.stdout.includes("reason: tier=standard"), r.stdout);
+  });
+  it("requires a large issue", () => {
+    const r = issueGate(["--issue", "900", PLAN], "complexity: large\n");
+    assertDecision(r, "required");
+    assert.equal(r.stdout.split("\n")[1], "reason: contract=issue #900", r.stdout);
+  });
+  it("answers not-applicable for a small issue", () => {
+    const r = issueGate(["--issue", "900", PLAN], "complexity: small\n");
+    assertDecision(r, "not-applicable");
+    assert.equal(r.stdout.split("\n")[1], "reason: contract=issue #900", r.stdout);
+  });
+  it("requires on an issue with no complexity line", () => {
+    assertFailClosed(issueGate(["--issue", "900", PLAN], "No tier here.\n"), "unknown-tier");
+  });
+  it("requires on an unknown tier in the issue", () => {
+    assertFailClosed(issueGate(["--issue", "900", PLAN], "complexity: huge\n"), "unknown-tier");
+  });
+  // v1-F1: the tier word must sit on the same line as the key.
+  it("does not read the tier from the line after a bare complexity key", () => {
+    assertFailClosed(issueGate(["--issue", "900", PLAN], "complexity:\nsmall\n"), "unknown-tier");
+  });
+  it("reads the tier from a CRLF issue body", () => {
+    const r = issueGate(["--issue", "900", PLAN], "Intro\r\ncomplexity: large\r\n\r\nBody\r\n");
+    assertDecision(r, "required");
+    assert.ok(r.stdout.includes("reason: tier=large"), r.stdout);
+  });
+  it("exits 2 on two positionals with --issue", () => {
+    const r = issueGate(["--issue", "900", PLAN, PLAN], "complexity: standard\n");
+    assert.equal(r.code, 2);
+  });
+  for (const bad of [[], ["0"], ["-3"], ["abc"], ["--prior-review"]]) {
+    it(`exits 2 on --issue with value ${JSON.stringify(bad)}`, () => {
+      const r = issueGate(["--issue", ...bad, PLAN], "complexity: standard\n");
+      assert.equal(r.code, 2, r.stdout);
+    });
+  }
+  it("exits 2 with unreadable issue when the reader throws", () => {
+    const r = issueGate(["--issue", "900", PLAN], new Error("gh failed"));
+    assert.equal(r.code, 2);
+    assert.equal(r.stderr, "unreadable issue: #900");
+  });
+  it("requires when the issue body cites a shared-contract path", () => {
+    const r = issueGate(
+      ["--issue", "900", PLAN],
+      "complexity: standard\n\nChange `docs/plan-format.md`.\n",
+      { sharedManifest: SHARED_ISSUE },
+    );
+    assertDecision(r, "required");
+    assert.ok(r.stdout.includes("reason: shared-contract=docs/plan-format.md"), r.stdout);
+  });
+  it("keeps the contract line first with --prior-review", () => {
+    const r = issueGate(["--issue", "900", PLAN, "--prior-review"], "complexity: standard\n");
+    assertDecision(r, "required");
+    assert.equal(r.stdout.split("\n")[1], "reason: contract=issue #900", r.stdout);
+  });
+  // Deferred ledger case: a spec passed as the plan has no Blast radius. Only reachable at
+  // standard, since small answers not-applicable before the plan checks run.
+  it("requires with missing-components-line when a spec file is the plan", () => {
+    const r = issueGate(["--issue", "900", fx("standard-spec.md")], "complexity: standard\n");
+    assertFailClosed(r, "missing-components-line");
+  });
+  it("leaves the spec-path output without a contract line", () => {
+    const r = gate("standard-spec.md", "standard-skip-plan.md");
+    assert.ok(!r.stdout.includes("reason: contract="), r.stdout);
+  });
+  it("exits 2 through the CLI on --issue abc before any fetch", () => {
+    assert.equal(cli(["--issue", "abc", PLAN]).status, 2);
+  });
+});
+
 describe("check-plan-review: live manifests smoke", () => {
   it("skips and requires through the CLI on the committed manifests", () => {
     const skip = cli([fx("standard-spec.md"), fx("standard-skip-plan.md")]);
