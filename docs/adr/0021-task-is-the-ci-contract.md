@@ -338,13 +338,17 @@ requires one. Rulesets are unchanged (R5).
 ### Decided deviations (owner decisions on #1933)
 
 - **D1, counts of R2 and R3.** The delta text (109 ids; governance 28,
-  integration 8) copied delta-01 and was already stale: `R3_COUNTS` in
-  `scripts/tests/ci-parity-ci-job.test.ts` pins governance 30 and integration 10,
-  set by #1872, #2033 and #2034 without a delta. The pinned counts after adding
-  `pr-scope` are 113 ids (110 callee keys plus 3 top-level keys): gate 20 (17 in
-  `_ci-gate.yml`, 3 in `build.yml`), modules 15, governance 30, extensions 14,
-  integration 10, windows 24. The pull request body states the recount at its
-  head.
+  integration 8) copied delta-01 and was already stale: the counts pinned in
+  `scripts/tests/ci-parity-ci-job.test.ts` (`R3_COUNTS`) were higher, set by
+  #1872, #2033 and #2034 without a delta. The owner decision is to stop quoting
+  the counts in the delta and to treat the committed files as the only source:
+  the membership of each group is the `group` field of the capabilities in
+  `ci/capabilities/`, the per-group counts are pinned by `R3_COUNTS` in
+  `scripts/tests/ci-parity-ci-job.test.ts`, and `task ci:check-ci-parity`
+  reports any drift between the reference and the workflows. The pull request
+  body states the recount at its head. This ADR records the decision, not a
+  live inventory, so it carries no per-group figures; any figure it quotes
+  elsewhere is dated to the change it describes.
 - **D2, the list of own-command capabilities (R22, spec 0283 R2).**
   `docs/ci-reference-format.md` gains the section *Capabilities that keep their
   own command (spec 0283 R2)*, listing only `claude`, `copilot`, `pages-deploy`
