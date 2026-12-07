@@ -2,10 +2,10 @@
 
 Before writing `## Requirements` for a spec that qualifies a **verification,
 audit or sanity-check tool** whose acceptance is file-level, check the drafted
-requirements against the codebase. A requirement qualified in isolation drifts:
-one spec once mandated a `type` field that no built artifact ever carried, and
-the mismatch surfaced only at implementation time. The check is cheap and
-catches that drift while it is still a one-line edit.
+requirements against the codebase. One spec once mandated a `type` field that no
+built artifact carried, and the mismatch surfaced only at implementation time.
+The last section, *Volatile figures and carried-over content*, applies to every
+spec and delta-spec, whatever its subject.
 
 It runs in all four modes. In AUTO nobody can challenge the requirements before
 the spec-PR opens, so grounding is the only catcher; an anomaly there is
