@@ -4,6 +4,8 @@ The verdict opens with the seat line `seat: <surface>/<ticket>[#<generation>]`; 
 
 From the seat's second pass onward, the first section is a prior-finding audit: for each finding identifier in the seat's dossier, whether this pass accepts the recorded disposition. A prior finding judged unaddressed prevents an approving verdict. A mismatch between the seat ledger and the seat's own verdicts, or an `examined:` revision later than the latest verdict's, is recorded here with its cause. When the seat is vacant, this section records the vacancy and its cause instead.
 
+The audit sits under a heading that contains "Prior-finding audit" (`## Prior-finding audit`, or `### Prior-finding audit` under the verdict heading). Each prior identifier is written bare (`s1-F1`), in backticks (`` `s1-F1` ``) or in bold (`**s1-F1**`, or `**Finding 1 (s1-F1)**`), followed by its disposition, one entry per line. An audit entry is a reference, never a finding header, and carries no `class:` line. `lint-verdict.ts` reads an audit line as a reference when it sits in the audit section and its ordinal is below `--ordinal` (or `--ordinal` is absent), or, anywhere in the verdict, when its identifier without a sub-finding suffix is in `--prior-ids` (a prior id never opens a new finding). New findings follow the audit and carry the current ordinal (`i<N>-F<M>`, `s<N>-F<M>` or `v<N>-F<M>` with N the current pass) with their `class:` line; a finding of the current ordinal filed inside the audit is still linted as a header.
+
 Then five sections, in this order:
 
 - **CI status**: pass, fail or pending for each required check, from step 1. When a check fails or is pending, this section drives the verdict; do not bury it.

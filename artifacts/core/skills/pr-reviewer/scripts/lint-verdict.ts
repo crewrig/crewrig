@@ -18,7 +18,11 @@
 // Text inside code fences is ignored. A body with no finding passes.
 //
 // A finding header is a line that carries an identifier in bold (`**i1-F2**`) or in
-// parentheses after the word Finding (`**Finding 2 (i1-F2)**`, `### Finding 2 (v1-F2)`).
+// parentheses after the word Finding (`**Finding 2 (i1-F2)**`, `### Finding 2 (v1-F2)`). Such a
+// line is a reference, not a header, when it sits in the prior-finding audit section with an
+// ordinal below --ordinal (any ordinal without --ordinal), or when its identifier, without a
+// lowercase sub-finding suffix, is in --prior-ids. The audit section runs from a heading containing
+// "Prior-finding audit" to the next heading of the same or a shallower depth, or to the end.
 //
 // Exit: 0 ok, 1 at least one finding, 2 usage error, 3 the input is unreadable. With --json it
 // prints one {ok, data, findings} object on stdout and the human text on stderr.
@@ -135,6 +139,25 @@ void (() => {
   );
   const CLASS_LINE = /^\s*(?:[-*]\s+)?class:\s*(\S*)/i;
   const SEAT_LINE = /^seat:\s*(\S+)\s*$/;
+  const HEADING = /^\s{0,3}(#{1,6})\s/;
+  const AUDIT_HEADING = /^\s{0,3}#{1,6}\s+(?:[0-9]+[.)]\s*)?prior[- ]finding audit\b/i;
+
+  /** For each line, whether it sits in a prior-finding audit section (see the header comment). */
+  function auditLines(lines: string[]): boolean[] {
+    let depth = 0; // the heading depth of the open audit section, 0 outside one
+    return lines.map((l) => {
+      const level = (HEADING.exec(l)?.[1] ?? "").length;
+      if (level > 0 && depth > 0 && level <= depth) depth = 0;
+      if (depth === 0 && level > 0 && AUDIT_HEADING.test(l)) depth = level;
+      return depth > 0;
+    });
+  }
+
+  function isReference(id: string, inAudit: boolean, o: Options): boolean {
+    if (o.priorIds.includes(id.replace(/[a-z]+$/, ""))) return true;
+    if (!inAudit) return false;
+    return o.ordinal === undefined || Number(/^[isv]([0-9]+)/.exec(id)?.[1]) < o.ordinal;
+  }
 
   function lint(text: string, o: Options): Finding[] {
     const out: Finding[] = [];
@@ -179,11 +202,13 @@ void (() => {
       }
     }
 
-    // findings: header lines and their blocks
+    // findings: header lines and their blocks; a reference to a prior finding is not a header
+    const audit = auditLines(lines);
     const headers: { id: string; at: number }[] = [];
     lines.forEach((l, i) => {
       const m = HEADER_BOLD.exec(l) ?? HEADER_FINDING.exec(l);
-      if (m !== null) headers.push({ id: m[1] as string, at: i });
+      if (m !== null && !isReference(m[1] as string, audit[i] as boolean, o))
+        headers.push({ id: m[1] as string, at: i });
     });
     const seen = new Set<string>();
     headers.forEach((h, n) => {
