@@ -75,6 +75,31 @@ describe("new-adr: numbering and content", () => {
   });
 });
 
+describe("new-adr: slug cut at a word boundary", () => {
+  const slugOf = (title: string): string => {
+    const env = parseEnvelope(run("new-adr", ["--title", title, "--json"], { cwd: work() }));
+    assert.equal(env.ok, true, env.findings[0]?.message);
+    return env.data?.slug as string;
+  };
+  test("a word crossing the 50th character is dropped whole", () => {
+    // The fifth 10-letter word spans characters 45 to 54 of the slug, so it crosses character 50.
+    assert.equal(
+      slugOf("aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeeeeeee ffffffffff"),
+      "aaaaaaaaaa-bbbbbbbbbb-cccccccccc-dddddddddd",
+    );
+  });
+  test("a word ending exactly at character 50 is kept", () => {
+    // The 6-letter word ends at character 50 and is followed by a hyphen.
+    assert.equal(
+      slugOf("aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd eeeeee ffffffffff"),
+      "aaaaaaaaaa-bbbbbbbbbb-cccccccccc-dddddddddd-eeeeee",
+    );
+  });
+  test("a single word longer than 50 characters is hard-cut to 50", () => {
+    assert.equal(slugOf("a".repeat(60)), "a".repeat(50));
+  });
+});
+
 describe("new-adr: refusals (exit 1, nothing written)", () => {
   const refused = (args: string[], rule: string, d = work(["0001-a.md"])): void => {
     const r = run("new-adr", [...args, "--json"], { cwd: d });
@@ -90,6 +115,66 @@ describe("new-adr: refusals (exit 1, nothing written)", () => {
     assert.equal(run("new-adr", ["--title", "x"], { cwd: d }).status, 0);
     assert.equal(run("new-adr", ["--title", "x"], { cwd: d }).status, 0);
     assert.deepEqual(list(d), ["0001-x.md", "0002-x.md"]);
+  });
+});
+
+describe("new-adr: sibling metadata comment", () => {
+  const META = '<!-- meta: order=1 title="A" -->';
+  const NOTE = (file: string, target: string, comment: string): string =>
+    `note: ${file} carries this comment under its heading: ${comment}. Copy it into ${target}, adapt its number, title and ordering fields, then rerun the generator that indexes these pages.`;
+  const sibling = (d: string, name: string, text: string): void => {
+    fs.writeFileSync(path.join(d, "docs/adr", name), text);
+  };
+  test("a comment under the sibling heading gives a summary note and data.sibling_comment", () => {
+    const d = work(["0001-a.md"]);
+    sibling(d, "0001-a.md", `# ADR-0001: A\n\n${META}\n\n## Status\n\nAccepted\n`);
+    const r = run("new-adr", ["--title", "Second"], { cwd: d });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(
+      r.stdout.includes(NOTE("docs/adr/0001-a.md", "docs/adr/0002-second.md", META)),
+      r.stdout,
+    );
+    const j = parseEnvelope(
+      run("new-adr", ["--title", "Second", "--dry-run", "--json"], { cwd: work(["0001-a.md"]) }),
+    );
+    assert.equal(j.data?.sibling_comment, null);
+  });
+  test("a banner comment above the heading does not hide the comment under it", () => {
+    const d = work(["0001-a.md"]);
+    sibling(d, "0001-a.md", `<!-- banner -->\n# ADR-0001: A\n\n${META}\n`);
+    const j = parseEnvelope(
+      run("new-adr", ["--title", "Second", "--dry-run", "--json"], { cwd: d }),
+    );
+    assert.equal(j.data?.sibling_comment, META);
+    const r = run("new-adr", ["--title", "Second", "--dry-run"], { cwd: d });
+    assert.ok(
+      r.stdout.includes(NOTE("docs/adr/0001-a.md", "docs/adr/0002-second.md", META)),
+      r.stdout,
+    );
+  });
+  test("no comment under the highest sibling's heading gives null and no note", () => {
+    const d = work(["0001-a.md", "0002-b.md"]);
+    sibling(d, "0001-a.md", `# ADR-0001: A\n\n${META}\n`);
+    sibling(d, "0002-b.md", "# ADR-0002: B\n\nA paragraph, not a comment.\n");
+    const env = parseEnvelope(
+      run("new-adr", ["--title", "Third", "--dry-run", "--json"], { cwd: d }),
+    );
+    assert.equal(env.data?.sibling_comment, null);
+    const r = run("new-adr", ["--title", "Third", "--dry-run"], { cwd: d });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!r.stdout.includes("note:"), r.stdout);
+    const none = parseEnvelope(
+      run("new-adr", ["--title", "Third", "--dry-run", "--json"], { cwd: work() }),
+    );
+    assert.equal(none.data?.sibling_comment, null);
+  });
+  test("an unreadable sibling gives null and does not fail the run", () => {
+    const d = work();
+    fs.mkdirSync(path.join(d, "docs/adr/0001-a.md"));
+    const env = parseEnvelope(run("new-adr", ["--title", "Second", "--json"], { cwd: d }));
+    assert.equal(env.ok, true);
+    assert.equal(env.data?.number, "0002");
+    assert.equal(env.data?.sibling_comment, null);
   });
 });
 

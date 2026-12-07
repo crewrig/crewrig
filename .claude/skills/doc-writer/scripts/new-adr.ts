@@ -31,7 +31,10 @@ Options:
 The number comes from the local directory only: it cannot see a number reserved on another branch
 or in an open pull request. Check open pull requests for the same number before keeping it.
 
-data: {path, number, slug, status, dry_run, written}
+data: {path, number, slug, status, dry_run, written, sibling_comment}
+  sibling_comment: the one-line HTML comment under the "# " heading of the highest-numbered
+  sibling ADR (a *.md file of <dir>), or null when there is none, when it cannot be read, or
+  when no such comment follows the heading. A string also adds a note to the summary.
 
 Exit codes: 0 done, 1 finding, 2 usage error, 3 precondition failed.
 `;
@@ -89,15 +92,25 @@ Exit codes: 0 done, 1 finding, 2 usage error, 3 precondition failed.
       "status",
       `status "${status}" is not Proposed, Accepted, Deprecated or "Superseded by ADR-NNNN"`,
     );
+  // A slug over 50 characters is cut at the last "-" at or before character 50, so a word is
+  // never left as a fragment. A first word over 50 characters has no such "-": it is cut in place.
+  const cutAtWordBoundary = (s: string): string => {
+    if (s.length <= 50) return s;
+    for (let k = 50; k > 0; k--) {
+      if (s[k] === "-") return s.slice(0, k);
+    }
+    return s.slice(0, 50);
+  };
+
   // Accents are removed, not dropped: "Décision" becomes "decision".
-  const slug = title
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 50)
-    .replace(/-+$/g, "");
+  const slug = cutAtWordBoundary(
+    title
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, ""),
+  );
   if (slug === "")
     return refuse("slug", `the title "${title}" leaves no ASCII letter or digit for a file name`);
 
@@ -109,12 +122,39 @@ Exit codes: 0 done, 1 finding, 2 usage error, 3 precondition failed.
       return precondition(`cannot read ${dir}: ${(e as Error).message}`);
     }
   }
+  // The highest-numbered Markdown ADR of the directory and the one-line HTML comment under its
+  // "# " heading, or null when there is none, when it cannot be read, or when no such comment
+  // follows the heading. The hint is optional, so a null never fails the run.
+  const siblingComment = (
+    sub: string,
+    files: string[],
+  ): { file: string; comment: string } | null => {
+    const last = files
+      .filter((f) => /^[0-9]{4}-.*\.md$/.test(f))
+      .sort()
+      .pop();
+    if (last === undefined) return null;
+    const file = path.join(sub, last);
+    let text: string;
+    try {
+      text = fs.readFileSync(file, "utf8") as string;
+    } catch {
+      return null;
+    }
+    const lines = text.split("\n").map((l) => l.trim());
+    const heading = lines.findIndex((l) => l.startsWith("# "));
+    const first = lines.slice(heading + 1).find((l) => l !== "");
+    if (heading === -1 || first === undefined) return null;
+    const isComment = first.length >= 7 && first.startsWith("<!--") && first.endsWith("-->");
+    return isComment ? { file: file.split(path.sep).join("/"), comment: first } : null;
+  };
   const highest = names.reduce((n, f) => {
     const m = /^([0-9]{4})-/.exec(f);
     return m === null ? n : Math.max(n, Number(m[1]));
   }, 0);
   if (highest >= 9999) return refuse("number", "no four-digit ADR number is left");
   const number = String(highest + 1).padStart(4, "0");
+  const sibling = siblingComment(dir, names);
 
   let templateFile = opts["--template"];
   if (templateFile === undefined) {
@@ -139,7 +179,19 @@ Exit codes: 0 done, 1 finding, 2 usage error, 3 precondition failed.
 
   const target = path.join(dir, `${number}-${slug}.md`);
   const rel = target.split(path.sep).join("/");
-  const base = { path: rel, number, slug, status, dry_run: dryRun, written: false };
+  const base = {
+    path: rel,
+    number,
+    slug,
+    status,
+    dry_run: dryRun,
+    written: false,
+    sibling_comment: sibling?.comment ?? null,
+  };
+  const note =
+    sibling === null
+      ? ""
+      : `\nnote: ${sibling.file} carries this comment under its heading: ${sibling.comment}. Copy it into ${rel}, adapt its number, title and ordering fields, then rerun the generator that indexes these pages.`;
   if (fs.existsSync(target))
     return emit(
       1,
@@ -152,7 +204,7 @@ Exit codes: 0 done, 1 finding, 2 usage error, 3 precondition failed.
       0,
       base,
       [],
-      `${NAME}: dry run, nothing written. Target: ${rel}\n--- content ---\n${content}`,
+      `${NAME}: dry run, nothing written. Target: ${rel}${note}\n--- content ---\n${content}`,
     );
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -160,5 +212,5 @@ Exit codes: 0 done, 1 finding, 2 usage error, 3 precondition failed.
   } catch (e) {
     return precondition(`cannot write ${rel}: ${(e as Error).message}`);
   }
-  emit(0, { ...base, written: true }, [], `${NAME}: wrote ${rel}`);
+  emit(0, { ...base, written: true }, [], `${NAME}: wrote ${rel}${note}`);
 })();
