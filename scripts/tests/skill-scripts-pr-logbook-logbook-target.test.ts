@@ -77,9 +77,85 @@ describe("resolve-logbook-target: feature-issue mode", () => {
   });
 });
 
+describe("resolve-logbook-target: non-closing anchor references", () => {
+  test("scenario: `Refs #1868` as the only reference is feature-issue 1868, exit 0", () => {
+    const r = run("resolve-logbook-target", ["--body-file", "-", "--json"], {
+      input: "Intro.\n\nRefs #1868\n",
+    });
+    assert.equal(r.status, 0);
+    assert.deepEqual(JSON.parse(r.stdout), {
+      ok: true,
+      data: { mode: "feature-issue", issue: 1868, issues: [1868], label_required: false },
+      findings: [],
+    });
+  });
+
+  test("scenario: `Related: #7` names feature issue 7", () => {
+    const { data, status } = resolve("Related: #7\n");
+    assert.equal(status, 0);
+    assert.deepEqual(data, { mode: "feature-issue", issue: 7, issues: [7], label_required: false });
+  });
+
+  test("scenario: `Part of #3`, `tracking #8`, `Relates to #3` give issue 3 and issues [3, 8]", () => {
+    const { data } = resolve("Part of #3\n\ntracking #8\n\nRelates to #3\n");
+    assert.equal(data.mode, "feature-issue");
+    assert.equal(data.issue, 3);
+    assert.deepEqual(data.issues, [3, 8]);
+  });
+
+  test("scenario: a closing reference keeps precedence over anchor references", () => {
+    const { data } = resolve("Closes #12\n\nRefs #5\n");
+    assert.deepEqual(data, {
+      mode: "feature-issue",
+      issue: 12,
+      issues: [12],
+      label_required: false,
+    });
+  });
+
+  test("scenario: `see #9` and a bare `#9` never count: standalone, exit 0", () => {
+    const { data, status, env } = resolve("see #9\n\n#9\n");
+    assert.equal(status, 0);
+    assert.equal(env.ok, true);
+    assert.deepEqual(data, { mode: "standalone", issue: null, issues: [], label_required: true });
+  });
+
+  test("scenario: an anchor reference in an inline code span does not count", () => {
+    const { data, status } = resolve("Write `Refs #3` in the body.\n");
+    assert.equal(status, 0);
+    assert.equal(data.mode, "standalone");
+  });
+
+  test("scenario: an anchor reference inside a fenced code block does not count", () => {
+    const { data, status } = resolve("```\nRefs #3\n```\n");
+    assert.equal(status, 0);
+    assert.equal(data.mode, "standalone");
+  });
+
+  test("scenario: `Refs owner/repo#4` does not count", () => {
+    const { data, status } = resolve("Refs owner/repo#4\n");
+    assert.equal(status, 0);
+    assert.equal(data.mode, "standalone");
+  });
+
+  test("mixed case: keywords match in any case, `related to` matches across a tab, numbers dedupe", () => {
+    const { data } = resolve("REFERENCES #4\n\nlogbook: #5\n\nRelated\tTO #6\n\nRef #4\n");
+    assert.deepEqual(data, {
+      mode: "feature-issue",
+      issue: 4,
+      issues: [4, 5, 6],
+      label_required: false,
+    });
+  });
+
+  test("a keyword embedded in a longer word does not count as an anchor", () => {
+    assert.equal(resolve("prefs #3, relatedness #4, unlogbook #5\n").data.mode, "standalone");
+  });
+});
+
 describe("resolve-logbook-target: standalone mode", () => {
-  test("no closing reference: standalone, issue null, issues empty, label required, exit 0", () => {
-    const { data, status, env } = resolve("Refs #9 only.\n");
+  test("no reference at all: standalone, issue null, issues empty, label required, exit 0", () => {
+    const { data, status, env } = resolve("Adds a helper.\n\nNo reference in this body.\n");
     assert.equal(status, 0);
     assert.equal(env.ok, true);
     assert.deepEqual(data, { mode: "standalone", issue: null, issues: [], label_required: true });
