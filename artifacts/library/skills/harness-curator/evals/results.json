@@ -1,11 +1,11 @@
 {
   "skill_name": "harness-curator",
-  "content_hash": "sha256:08cfc8767e57959a454ee78984819bb5afbb0c20d778976826e61ab154a54183",
+  "content_hash": "sha256:c1e6a38ea1c9f2a60c53a2dfc4de4222ddd3896ebec98f15b4399d196af073d0",
   "runner_version": "3.0.0",
   "executor_model": "claude-sonnet-5-5",
   "judge_model": "claude-sonnet-5-5",
   "effort": "medium",
-  "date": "2026-11-22T18:20:59.745Z",
+  "date": "2026-12-07T13:29:28.496Z",
   "status": "pass",
   "eval_pass_rate": 1,
   "probe_pass_rate": 1,
@@ -18,7 +18,7 @@
   "probes_total": 8,
   "executor_runs": 13,
   "judge_calls": 5,
-  "cost_usd": 0.471222,
+  "cost_usd": 0.48513,
   "skill_loaded": 5,
   "unloaded_evals": []
 }
