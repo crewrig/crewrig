@@ -13,6 +13,8 @@ Parallel agent teams operating on the same git working directory collide on bran
 git worktree add -b <branch-name> .worktrees/<ticket-id> crewrig/main
 ```
 
+**Bootstrap the new worktree first.** A worktree starts without `node_modules`, so any node script that imports a dependency fails until it is installed; the `--deps` mode of `scripts/lib/node-floor-guard.js` and the pre-push guard name the same fix. The orchestrator **MUST** run `task lint-bootstrap` inside `.worktrees/<ticket-id>/` right after the `git worktree add`, before any node script, build or push.
+
 **Ticket pickup check first.** Before that `git worktree add` — and before any branch or spec-id reservation for the ticket — the orchestrator runs the cross-contributor ownership check from the shared checkout, `task -x ticket-pickup -- --issue <N>`, and stops on any non-zero exit ([`docs/ticket-ownership.md`](../ticket-ownership.md), spec 0244 R2/R11). The check coordinates different contributors; the worktree claim below still coordinates the sessions of one contributor (spec 0244 R17).
 
 All file edits performed by the team — by every specialist, without exception — **MUST** happen inside `.worktrees/<ticket-id>/`. The main working directory is off-limits for the duration of the ticket; treat it as read-only.
