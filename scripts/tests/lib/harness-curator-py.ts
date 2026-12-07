@@ -187,3 +187,118 @@ export function assertNoRealState(env: NodeJS.ProcessEnv, calls = "", before?: R
       if (!(p in before)) throw new Error(`assertNoRealState: real state appeared: ${p}`);
   }
 }
+
+/** What `runApplyMain` is told to simulate (spec 0105 delta-03, issue #2174). */
+export interface MainCfg {
+  /** The forge list call: JSON items, a raised CalledProcessError, or non-JSON text. */
+  readonly list:
+    | { kind: "json"; items: unknown[] }
+    | { kind: "raise" }
+    | { kind: "text"; text: string };
+  /** URL printed by every `issue create` stub call. */
+  readonly createUrl?: string;
+  /** Every `issue create` raises CalledProcessError when true. */
+  readonly createFail?: boolean;
+  /** Drawer ids whose `tool_update_drawer` returns `{"success": false}`. */
+  readonly failStamp?: readonly string[];
+}
+
+export interface MainRun {
+  readonly status: number;
+  /** The run summary, read from the duped fd 1 (apply.py writes it through `os.dup(1)`). */
+  readonly stdout: string;
+  readonly stderr: string;
+  /** Every `issue create` argv. */
+  readonly creates: string[][];
+  /** Number of forge list calls. */
+  readonly lists: number;
+  /** Every `tool_update_drawer` attempt, failed ones included: `[drawer, opened_as url, ok]`. */
+  readonly updates: [string, string, boolean][];
+}
+
+/**
+ * Run `apply.py --dedup` (real apply path) in a child python3 -I with a fake `mempalace` and
+ * `mempalace.mcp_server` injected in `sys.modules`, `subprocess.run` patched (list returns the
+ * configured answer, create returns a URL or raises), `sys.argv` and `sys.stdin` set. No forge and
+ * no MemPalace is reached.
+ */
+export function runApplyMain(cfg: MainCfg, payload: string): MainRun {
+  const py = python3();
+  if (py === undefined) throw new Error("harness-curator: python3 not found");
+  const code = [
+    "import importlib.util, io, json, os, subprocess, sys, types",
+    "cfg = json.loads(os.environ['HC_CFG'])",
+    `spec = importlib.util.spec_from_file_location('hc_mod', ${JSON.stringify(path.join(SCRIPTS_DIR, "apply.py"))})`,
+    "m = importlib.util.module_from_spec(spec)",
+    "sys.modules['hc_mod'] = m",
+    "spec.loader.exec_module(m)",
+    "store, updates, creates, lists = {}, [], [], [0]",
+    "def _get(drawer_id): return {'content': store.setdefault(drawer_id, 'friction ' + drawer_id)}",
+    "def _upd(drawer_id, content):",
+    "    url = content.rsplit('opened_as: ', 1)[1].strip()",
+    "    ok = drawer_id not in cfg.get('failStamp', [])",
+    "    updates.append([drawer_id, url, ok])",
+    "    if not ok: return {'success': False}",
+    "    store[drawer_id] = content",
+    "    return {'success': True}",
+    "mp = types.ModuleType('mempalace'); mcp = types.ModuleType('mempalace.mcp_server')",
+    "mcp.tool_get_drawer = _get; mcp.tool_update_drawer = _upd; mp.mcp_server = mcp",
+    "sys.modules['mempalace'] = mp; sys.modules['mempalace.mcp_server'] = mcp",
+    "def _run(cmd, **kw):",
+    "    if cmd[2] == 'list':",
+    "        lists[0] += 1",
+    "        l = cfg['list']",
+    "        if l['kind'] == 'raise': raise subprocess.CalledProcessError(1, cmd, stderr='boom')",
+    "        out = json.dumps(l['items']) if l['kind'] == 'json' else l['text']",
+    "        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr='')",
+    "    creates.append(list(cmd))",
+    "    if cfg.get('createFail'): raise subprocess.CalledProcessError(1, cmd, stderr='create boom')",
+    "    return subprocess.CompletedProcess(cmd, 0, stdout=cfg.get('createUrl', 'https://x/new/1') + '\\n', stderr='')",
+    "m.subprocess.run = _run",
+    "sys.argv = ['apply.py', '--dedup']",
+    "sys.stdin = io.StringIO(os.environ['HC_PAYLOAD'])",
+    "rc = m.main()",
+    "sys.stdout.flush()",
+    "print('HC_RESULT ' + json.dumps({'rc': rc, 'creates': creates, 'lists': lists[0], 'updates': updates}))",
+  ].join("\n");
+  const env: NodeJS.ProcessEnv = {
+    LC_ALL: "C",
+    PATH: "",
+    HC_CFG: JSON.stringify(cfg),
+    HC_PAYLOAD: payload,
+  };
+  const res = spawnSync(py, ["-I", "-c", code], { env, encoding: "utf8", timeout: 60_000 });
+  const marker = res.stdout.lastIndexOf("HC_RESULT ");
+  if (marker === -1) throw new Error(`runApplyMain: no result (${res.status}): ${res.stderr}`);
+  const r = JSON.parse(res.stdout.slice(marker + "HC_RESULT ".length)) as {
+    rc: number;
+    creates: string[][];
+    lists: number;
+    updates: [string, string, boolean][];
+  };
+  return {
+    status: r.rc,
+    stdout: res.stdout.slice(0, marker),
+    stderr: res.stderr,
+    creates: r.creates,
+    lists: r.lists,
+    updates: r.updates,
+  };
+}
+
+/**
+ * Replace the scratch `gh` by one that answers `issue list` with the fixed JSON `listJson` and
+ * still refuses `issue create` (exit 1); every call is logged. `auth status` exits 0.
+ */
+export function stubGhList(s: Scratch, listJson: string): void {
+  // The scratch PATH holds only the stub directory, so no external `cat`: the answer is printed by
+  // the `printf` builtin, the JSON single-quoted for the shell.
+  const quoted = `'${listJson.replaceAll("'", "'\\''")}'`;
+  writeStub(
+    s,
+    stub(
+      "gh",
+      `case "$1 $2" in\n  "issue list") printf '%s\\n' ${quoted}\n    exit 0 ;;\n  "issue create") echo "stub gh: issue create refused" >&2; exit 1 ;;\nesac\nexit 0\n`,
+    ),
+  );
+}

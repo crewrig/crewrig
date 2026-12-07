@@ -2,7 +2,7 @@
 // half of G10 (spec 0265 row J2): `python3 apply.py --dry-run-apply` fed by the curate.ts output
 // on the sample fixture and by one-cluster payload builders. Runs under a scratch HOME and a stub
 // `gh` (logs every call, fails `issue create`): --dry-run-apply must never reach a forge binary.
-// POSIX only. The unit half of G10 (dedup, _match_existing, fail-open) lives in apply-units.
+// POSIX only. The unit half of G10 (dedup, _matching_issues, fail-open) lives in apply-units.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -19,6 +19,7 @@ import {
   SKIP_WIN32,
   snapshotRealState,
   stubGh,
+  stubGhList,
   utf8,
 } from "./lib/harness-curator-py.ts";
 import type { Scratch } from "./lib/harness-curator-py.ts";
@@ -216,3 +217,84 @@ describe("G10 forge-agnostic argv (spec 0105)", { skip }, () => {
     assert.equal(after1(a, "--repo"), "o/r");
   });
 });
+
+describe(
+  "G15 --dedup dry run reports would-be repairs (spec 0105 delta-03 R16, issue #2174)",
+  { skip },
+  () => {
+    const ISSUE = "https://github.com/crewrig/crewrig/issues/891";
+    const LABELS = '["harness-feedback","room:tool","severity:high"]';
+    const TARGET = "https://github.com/crewrig/crewrig";
+    const listJson = (body: string): string =>
+      JSON.stringify([
+        {
+          title: "Friction cluster: probe (1 report)",
+          url: ISSUE,
+          number: 891,
+          state: "CLOSED",
+          body,
+        },
+      ]);
+    const TRAILER = "<!-- curator-drawers: drw-1 -->";
+    const withBody = (body: string): string =>
+      payload(TARGET, LABELS).replace('"body":"body"', `"body":${JSON.stringify(body)}`);
+
+    before(() => {
+      stubGhList(sc, listJson(`body\n\n${TRAILER}\n`));
+    });
+    after(() => {
+      stubGh(sc);
+    });
+
+    test("G15-R1 closed issue citing D: argv unchanged, D leaves would_update, dedup_match, would_repair", () => {
+      const a = apply(payload(TARGET, LABELS), {}, ["--dedup"]);
+      assert.equal(a.status, 0, a.stderr);
+      assert.equal(a.lines.length, 4, a.stdout);
+      assert.deepEqual((a.lines[0] as string[]).slice(0, 3), ["gh", "issue", "create"]);
+      assert.deepEqual(a.lines[1], { would_update_drawers: [], cluster_key: "probe" });
+      assert.deepEqual(a.lines[2], { dedup_match: ISSUE, cluster_key: "probe" });
+      assert.deepEqual(a.lines[3], {
+        would_repair_drawers: [{ drawer: "drw-1", url: ISSUE }],
+        cluster_key: "probe",
+      });
+    });
+
+    test("G15-R2 without --dedup: exactly the three existing lines per cluster, dedup_match null", () => {
+      const a = apply(payload(TARGET, LABELS));
+      assert.equal(a.lines.length, 3, a.stdout);
+      assert.deepEqual(a.lines[1], { would_update_drawers: ["drw-1"], cluster_key: "probe" });
+      assert.deepEqual(a.lines[2], { dedup_match: null, cluster_key: "probe" });
+    });
+
+    test("G15-R3 a body carrying a trailer reaches argv only as the --body value", () => {
+      const plain = argvs(apply(withBody("B")))[0] as string[];
+      const trailed = argvs(apply(withBody(`B\n\n${TRAILER}\n`)))[0] as string[];
+      const bodyAt = plain.indexOf("--body") + 1;
+      assert.equal(trailed[trailed.indexOf("--body") + 1], `B\n\n${TRAILER}\n`);
+      assert.deepEqual(
+        trailed.map((x, i) => (i === bodyAt ? "" : x)),
+        plain.map((x, i) => (i === bodyAt ? "" : x)),
+      );
+    });
+
+    test("G15-R4 the lookup is one all-states query: --state all and the five-field --json list", () => {
+      apply(payload(TARGET, LABELS), {}, ["--dedup"]);
+      const line = sc.calls.split("\n").find((l) => l.startsWith("gh <issue> <list>")) ?? "";
+      assert.match(line, /<--state> <all>/);
+      assert.match(line, /<--json> <title,url,body,state,number>/);
+      assert.doesNotMatch(line, /<open>/);
+    });
+
+    test("G15-R5 --dedup help no longer says only open: it mentions closed issues", () => {
+      const res = spawnSync(
+        python3() as string,
+        ["-I", path.join(SCRIPTS_DIR, "apply.py"), "--help"],
+        {
+          encoding: "utf8",
+          timeout: 60_000,
+        },
+      );
+      assert.match(res.stdout, /closed/i);
+    });
+  },
+);

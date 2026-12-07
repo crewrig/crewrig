@@ -34,9 +34,11 @@
 #                    size (desc), then by cluster_key (asc, for stability).
 #                    Auto mode uses `--max-issues 5` to bound a sweep.
 #   --dedup          Skip clusters whose `cluster_key` already has an open
-#                    `harness-feedback` issue on the target repo (matched on
-#                    the canonical "Friction cluster: <key> (" title prefix).
-#                    Auto mode pairs this with --apply so re-runs are safe.
+#                    `harness-feedback` issue on the target repo, or a closed
+#                    one citing every drawer (matched on the canonical
+#                    "Friction cluster: <key> (" title prefix). Stamps `opened_as`
+#                    on the drawers a matching issue cites. Auto mode pairs this
+#                    with --apply so re-runs are safe.
 #   --deep           Deep sweep mode: scan wing=transcripts with heuristic
 #                    pre-filtering and emit a Markdown review document
 #                    instead of clusters/issues. Incompatible with --apply.

@@ -1,7 +1,7 @@
 ---
 id: "0105"
 slug: forge-agnostic-curator-apply
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2174
