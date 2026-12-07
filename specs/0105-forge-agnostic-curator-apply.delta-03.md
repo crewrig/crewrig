@@ -19,8 +19,8 @@ Two mechanisms meet, and Requirement 5 is one of them.
 
 1. `curate.py` skips a friction drawer that carries `opened_as: <url>`, but a
    missing stamp (the write-back failed before the verified write-back of
-   issue #1272, or the issue was opened outside `apply.py`) is never
-   repaired.
+   [spec 0229](0229-curator-writeback-failure-detection.md), or the issue was
+   opened outside `apply.py`) is never repaired.
 2. R5 (as replaced by [delta-02](0105-forge-agnostic-curator-apply.delta-02.md))
    queries *open* issues only, so once the first issue is closed an unstamped
    drawer re-files the cluster.
@@ -48,10 +48,18 @@ Chosen: **both, with a strict precedence.** New issues carry a trailer
 issue body has one, and the friction-title match is a fallback used ONLY for
 trailer-less (legacy) issues. (A) alone is the smaller change and would
 satisfy the ticket's literal wording, but it leaves the regression-swallowing
-ambiguity permanent and keeps coupling to a format that will keep evolving.
-(B) alone fails the primary fix. The hybrid's cost is bounded: the fallback
-is frozen to the historical body format (Requirement 12), which can no
-longer change, and it applies to a closed, finite set of legacy issues.
+ambiguity permanent for every future issue and keeps coupling to a format
+that will keep evolving. (B) alone fails the primary fix. The hybrid removes
+that ambiguity for every issue filed from this delta on (they carry a
+trailer); it does not remove it for the legacy ones.
+
+**Accepted residual risk.** For a trailer-less (legacy) issue, a new drawer
+that repeats the closed issue's exact friction title is treated as cited by
+it and is not re-filed (a stamp is written, the cluster skipped). This is
+accepted: it is bounded to the closed, finite set of trailer-less issues,
+the title rule is frozen to the historical body format (Requirement 12), and
+narrowing it would need an issue-creation timestamp that the lookup does not
+request. Trailer-bearing issues are never subject to it.
 
 **D2 — Which issue wins.** When several matching issues cite the same
 drawer, the oldest (lowest issue number) wins, so the stamp points at the
@@ -87,7 +95,8 @@ Requirements continue the parent's numbering (R1–R8, R9 per
 [delta-01](0105-forge-agnostic-curator-apply.delta-01.md)).
 
 - **R10. Trailer.** `compose_body()` SHALL end every issue body it composes with
-    one machine-readable trailer line that lists the `_drawer_id` of every
+    one machine-readable trailer line, as the last non-empty line of the body,
+    that lists the `_drawer_id` of every
     friction of the cluster that carries one, as an HTML comment
     (`<!-- curator-drawers: <id> <id> … -->`, ids whitespace-separated) so it
     is invisible when the body is rendered on GitHub, GitLab or Gitea. A
@@ -95,12 +104,17 @@ Requirements continue the parent's numbering (R1–R8, R9 per
     empty list, so that "trailer present" never means "ids present". A
     drawer id that contains whitespace or the sequence `--` SHALL be left out
     of the trailer and is then treated as having no `_drawer_id` for citation
-    purposes. This changes only the composed body text, not clustering,
+    purposes. A reader SHALL recognise the trailer only as the last non-empty
+    line of the issue body (surrounding whitespace ignored) and only in
+    exactly that format; the same text anywhere else in the body (for
+    example inside reporter-supplied titles, evidence or suggestions) is
+    not a trailer and SHALL be ignored. This changes only the composed body text, not clustering,
     routing or target-repository selection.
 - **R11. Citation.** For each issue returned by the lookup whose title matches
     under R5 (open or closed), a cluster drawer is *cited* by that issue when:
-    (a) the issue body contains a trailer (R10) and the drawer's id is listed
-    in it; or (b) ONLY when the body contains no trailer, the legacy rule of
+    (a) the issue body has a trailer (R10, recognised only as its last
+    non-empty line) and the drawer's id is listed
+    in it; or (b) ONLY when the body has no trailer, the legacy rule of
     R12 matches the drawer's friction title. A body that contains a trailer
     SHALL NOT be searched by rule (b), even when the trailer omits the drawer.
 - **R12. Legacy rule, frozen.** Rule (b) of R11 matches when the issue body has a
@@ -111,15 +125,23 @@ Requirements continue the parent's numbering (R1–R8, R9 per
     `compose_body()` MUST NOT require changing it.
 - **R13. Repair.** After the lookup, for each cluster drawer that has a
     `_drawer_id` and is cited by at least one matching issue, the apply step
-    SHALL stamp `opened_as: <url>` on it through the same verified write-back
-    as the post-create stamp (R8), where `<url>` is the URL of the oldest
-    citing issue, "oldest" meaning the lowest issue number the forge reports
-    (`number`, `iid` or `index`; the earliest creation timestamp if no number
-    is readable). A drawer that already carries `opened_as` SHALL be left
-    unchanged. A repair that fails verification counts as a write-back failure
-    exactly like a failed post-create stamp: it is counted in the same
-    aggregate, reported by the same stderr line, and leads to the same exit
-    code (5, unless a create failure makes it 4). Repair runs whenever
+    SHALL stamp `opened_as: <url>` on it through the verified write-back of
+    [spec 0229](0229-curator-writeback-failure-detection.md) (R2, R3, R5,
+    R6; the parent's R8 only preserves the #69 write-back), where `<url>` is
+    the URL of the oldest citing issue, "oldest" meaning the lowest `number`
+    (the `iid` or `index` on GitLab and Gitea) that R5 requests; an issue
+    whose number is not readable sorts after every numbered one, and equal
+    keys are ordered by URL, so the choice is deterministic. The apply step
+    SHALL NOT re-read a drawer to learn whether it is already stamped:
+    `curate.py` drops every drawer carrying `opened_as` before clustering
+    (`curate.py:242`), so a cluster never contains one. A repair that fails
+    verification counts as a write-back failure exactly like a failed
+    post-create stamp: it is counted in the same aggregate, reported by the
+    same stderr line, and leads to the same exit status as a failed
+    post-create stamp (and a create failure still takes precedence, as in
+    spec 0229). Such a drawer has had its repair *attempted* and SHALL NOT
+    be stamped again in the same run (R15): it stays unstamped, cited by an
+    older issue, and the next run retries the repair. Repair runs whenever
     `--dedup` is on and the lookup succeeded, including when the cluster is
     then skipped, so a plain `--dedup` run performs the stamp backfill for
     existing drawers. Closing duplicate issues stays a manual operation and is
@@ -146,16 +168,21 @@ Requirements continue the parent's numbering (R1–R8, R9 per
     the cluster exactly as composed by `curate.py` (title, body and labels,
     including the cited frictions and the trailer of R10), and the cluster
     threshold SHALL NOT be re-evaluated on the uncited drawers. The
-    post-create write-back SHALL stamp only the drawers that did not receive
-    an R13 repair in the same run, so no drawer is stamped twice.
+    post-create write-back SHALL stamp only the drawers for which no R13
+    repair was attempted in the same run, whether that repair succeeded or
+    failed, so no drawer is stamped, logged or counted twice (spec 0229 R3,
+    "exactly once per drawer") and a drawer whose repair failed is never
+    stamped with the URL of the newly created issue.
 - **R16. Dry run.** With `--dedup` on, `--dry-run-apply` SHALL perform the same
     read-only lookup, SHALL NOT write any drawer, and SHALL emit, for each
     cluster, after the existing three outputs, one JSON object line
     `{"would_repair_drawers": [{"drawer": <id>, "url": <url>}, …],
     "cluster_key": <key>}` (empty list when nothing would be repaired). The
-    `dedup_match` value SHALL be the URL of the open matching issue when R14
-    row 1 applies, the URL of the oldest citing issue when row 2 applies, and
-    null otherwise. `would_update_drawers` SHALL list the drawers the create
+    `dedup_match` value SHALL be the URL of the lowest-numbered open matching
+    issue (ordered as in R13) when R14 row 1 applies; when row 2 applies, the
+    URL of the lowest-numbered issue among the issues that cite at least one
+    cluster drawer (drawers with different oldest citing issues are each
+    reported per drawer in `would_repair_drawers`); and null otherwise. `would_update_drawers` SHALL list the drawers the create
     path would stamp, so it excludes drawers that would be repaired; for a
     cluster in which no drawer is cited it is identical to today's output.
 - **R17. Closed-issue state.** An issue counts as open only when its reported
@@ -246,7 +273,51 @@ Given a closed issue citing drawer D and a write-back for D that fails its
       verified re-read
 When  the apply step runs
 Then  the failure is counted in the write-back-failure aggregate, the
-      stderr line is printed, and the exit code is 5 (4 if a create failed)
+      stderr line is printed, and the exit status is the one of a failed
+      post-create stamp (a create failure still takes precedence)
+```
+
+**Scenario:** Failed repair in a filed cluster — no second stamp
+
+```text
+Given closed issue #891 citing drawer D1, a cluster of D1 and a new uncited
+      drawer D2 with no open matching issue, and a repair write-back for D1
+      that fails its verified re-read
+When  the apply step runs
+Then  the cluster is filed, the post-create write-back stamps only D2 (with
+      the new issue's URL), D1 is never stamped with the new issue's URL,
+      D1 is logged and counted as a write-back failure exactly once, and the
+      next run retries D1's repair
+```
+
+**Scenario:** Trailer-like text inside the body is not a citation
+
+```text
+Given a closed matching issue whose body has, in the middle (for example in
+      a friction's evidence), the line "<!-- curator-drawers: D -->" and
+      whose last non-empty line is a different trailer or none, and a
+      cluster drawer D
+When  the apply step evaluates citation
+Then  the mid-body line is ignored: D is cited only through the real
+      last-line trailer or, if the body has no trailer, the legacy rule
+```
+
+**Scenario:** Several open issues and differing oldest citers — deterministic output
+
+```text
+Given --dry-run-apply, open matching issues #932 and #891, and no cluster
+      drawers cited
+When  the apply step runs
+Then  dedup_match is the URL of #891
+```
+
+**Scenario:** GitHub state-all query shape
+
+```text
+Given dedup is enabled on a GitHub-hosted target
+When  the lookup argv is built
+Then  the gh invocation carries --state all, --label harness-feedback and
+      --json title,url,body,state,number; it does not carry --state open
 ```
 
 **Scenario:** Dry run reports would-be repairs without writing
@@ -375,6 +446,11 @@ Then  the issue is treated as not open, so it does not skip the cluster
      > existing `--label harness-feedback` and result-limit arguments are
      > unchanged.
 
+   The existing unit test `scripts/tests/harness-curator-apply-units.test.ts`
+   (case G10, which asserts the gh lookup as exactly `--json title,url`, and
+   the parity table of spec 0265 that pins it) asserts the old shape; the
+   implementation plan SHALL update it to the new shape.
+
 2. **Requirement 7 gains a clarification** (its text otherwise unchanged) so
    the trailer of R10 does not contradict it.
 
@@ -392,9 +468,9 @@ Then  the issue is treated as not open, so it does not skip the cluster
      > cluster so the selected tool and its arguments are inspectable
      > without contacting any forge, and the emitted argv for a
      > GitHub-hosted canonical MUST remain byte-for-byte unchanged from the
-     > current output (no regression to existing behavior or tests): for a
-     > given input cluster (its `title`, `body` and `labels` fields), the
-     > apply step's argv is a pure function of those fields, so the trailer
+     > current output (no regression to existing behavior or tests): the apply
+     > step's argv is built from the cluster's `target_repo`, `title`, `body`
+     > and `labels` fields only, so the trailer
      > of R10, which `curate.py` places inside the cluster's `body` before
      > the apply step runs, appears in the argv only as part of that `body`
      > value and does not alter the argv's structure, flag order or any other
