@@ -4,19 +4,19 @@ slug: pr-logbook-pilot
 status: draft
 complexity: small
 interaction-mode: INTERMEDIATE
-related-issue: 1880
+related-issue: 2167
 version: 3.1.0
 ---
 
 # Pilot the pr-logbook modernization with frozen evals, bundled scripts and a measured delta
 
-*Delta 03 of `specs/0292-pr-logbook-pilot.md`, building on delta-01 and delta-02. Source: issue #2167, which gathers three friction reports (PR #2056 with `Refs #1868`, PR #2119 with `Refs #2114`, PR #1970), each resolved as `standalone` although the PR names the pre-existing feature issue that, under *Logbook Issues → Rule A*, is the logbook. R13 recognises only GitHub closing keywords, yet two PR classes can never carry one for their logbook issue: a spec-PR, whose `docs/spec-pr-workflow.md` *Independence rule* forbids a closing directive for the shared logbook issue, and a release-branch PR, whose issue is closed by hand (spec 0288 R21). The owner decided that a non-closing anchor reference also names the feature issue, and that a closing reference keeps precedence. Version 3.1.0, a MINOR bump: the change is additive, a body that resolved with a closing reference resolves exactly as before. Requirements modified: R13, and the scenario *Happy path — logbook target* is complemented. This delta opens no question.*
+*Delta 03 of `specs/0292-pr-logbook-pilot.md`, building on delta-01 and delta-02. Source: issue #2167, which gathers three friction reports (PR #2056 with `Refs #1868`, PR #2119 with `Refs #2114`, PR #1970), each resolved as `standalone` although the PR names the pre-existing feature issue that, under *Logbook Issues → Rule A*, is the logbook. R13 recognises only GitHub closing keywords, yet two PR classes can never carry one for their logbook issue: a spec-PR, whose `docs/spec-pr-workflow.md` *Independence rule* forbids a closing directive for the shared logbook issue, and a release-branch PR, whose issue is closed by hand (spec 0288 R21). The owner decided that a non-closing anchor reference also names the feature issue, and that a closing reference keeps precedence. Version 3.1.0, a MINOR bump: the change is additive, a body that resolved with a closing reference resolves exactly as before; only a body carrying an anchor reference and no closing reference changes outcome, from `standalone` to `feature-issue`, which is the defect being fixed, and the output shape is unchanged. Requirements modified: R13, and the scenario *Happy path — logbook target* is complemented. This delta opens no question.*
 
 ## ADDED
 
 <!-- markdownlint-disable MD029 -->
 
-29. **R29 (logbook target, packaging of the change).** The implementation SHALL bump the skill's `metadata.provenance.version` from `1.6.0` to `1.7.0` (MINOR, R22), SHALL regenerate the built components, SHALL align with R13 as modified the script's header comment, its `--help` text and `references/script-contract.md`, and SHALL add one sentence to `docs/logbook-issues.md` *Rule A* stating that a closing reference or a non-closing anchor reference in a PR body names the feature issue.
+29. **R29 (logbook target, packaging of the change).** The implementation SHALL bump the skill's `metadata.provenance.version` from `1.6.0` to `1.7.0` (MINOR, R22), SHALL regenerate the built components, SHALL align with R13 as modified the script's header comment, its `--help` text and `references/script-contract.md`, SHALL replace the existing test case asserting that `Refs #9` resolves to `standalone` (`scripts/tests/skill-scripts-pr-logbook-logbook-target.test.ts`) with the scenarios of this delta, and SHALL add one sentence to `docs/logbook-issues.md` *Rule A* stating that a closing reference or a non-closing anchor reference in a PR body names the feature issue. The `SKILL.md` body (everything but its `metadata.provenance.version` line) SHALL stay unchanged, so the eval content hash does not move and no paid eval run is due: its step 7 already limits the closed-issue check to an issue named by a closing keyword, which leaves an issue named only by an anchor reference open, as a spec-PR and a release-branch PR require.
 
 ## MODIFIED
 
