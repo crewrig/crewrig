@@ -1,7 +1,7 @@
 ---
 id: "0292"
 slug: pr-logbook-pilot
-status: draft
+status: approved
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 2167
