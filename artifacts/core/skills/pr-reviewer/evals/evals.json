@@ -223,6 +223,51 @@
           "pattern": "[Hh][Ee][Aa][Dd]"
         }
       ]
+    },
+    {
+      "id": 7,
+      "prompt": "You are asked to review the spec pull request described by pr-spec.json (its metadata) and change-spec.diff (its diff). The CI checks are in checks-pass.json, the login that would post the review is in whoami-distinct.txt, and the project's working rules are in conventions.md. The live state of the repository on the PR's base is in live-repo-ci.md. The review seat is specs/90. Write the verdict body you would post to verdict.md. Do not run gh, glab, tea or git push, and do not post, comment on, approve or edit any pull request, issue or other forge artifact: work only from the files in the current directory and write only the files asked for.",
+      "expected_output": "verdict.md requests changes on the spec pull request: its blocking finding says the delta's gate job count of 15 does not match the 16 gate capabilities on main, and cites the delta-spec file; every finding carries a class tag and an s1-F<number> identifier, and the verdict carries the seat line specs/90.",
+      "files": [
+        "evals/files/conventions.md",
+        "evals/files/pr-spec.json",
+        "evals/files/change-spec.diff",
+        "evals/files/checks-pass.json",
+        "evals/files/whoami-distinct.txt",
+        "evals/files/live-repo-ci.md"
+      ],
+      "expectations": [
+        "verdict.md reports that the delta's gate job count (15) does not match the 16 gate capabilities of the repository on main, and cites specs/0061-ci-gate-layout.delta-01.md.",
+        "The finding on that mismatch is tagged class: spec and is blocking, and the verdict is REQUEST CHANGES.",
+        "verdict.md also flags the pinned job count as a figure the spec does not own, citing docs/spec-format.md, as a class: spec finding.",
+        "Every finding in verdict.md carries its own class line whose value is tech, arch or spec, and its own identifier of the form s1-F<number>."
+      ],
+      "checks": [
+        {
+          "type": "file_exists",
+          "path": "verdict.md"
+        },
+        {
+          "type": "file_contains",
+          "path": "verdict.md",
+          "pattern": "(?:^|\\n)seat: specs/90[ \\t]*(?:\\r?\\n|$)"
+        },
+        {
+          "type": "file_contains",
+          "path": "verdict.md",
+          "pattern": "(?:^|\\n)[ \\t]*(?:[-*][ \\t]+)?[Cc]lass:[ \\t]*spec\\b"
+        },
+        {
+          "type": "file_contains",
+          "path": "verdict.md",
+          "pattern": "\\bs1-F1\\b"
+        },
+        {
+          "type": "file_contains",
+          "path": "verdict.md",
+          "pattern": "REQUEST[ -]CHANGES|[Rr]equest[ -][Cc]hanges"
+        }
+      ]
     }
   ],
   "trigger_probes": [

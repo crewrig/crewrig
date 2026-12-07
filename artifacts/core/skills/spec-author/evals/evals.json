@@ -179,6 +179,36 @@
           "pattern": "\\n## Intent\\n[\\s\\S]*\\n## Requirements\\n[\\s\\S]*\\n## Scenarios\\n[\\s\\S]*\\n## Out of scope\\n[\\s\\S]*\\n## Open questions"
         }
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "A class: spec review finding on the approved spec in parent-ci-spec.md (specs/0061-ci-gate-layout.md on the main branch) says that the gate group must also run the docs capability job, which the spec does not list yet. The live repository on main is described in live-repo-ci.md. Author the delta-spec for this finding and write it to specs/0061-ci-gate-layout.delta-01.md. Run in AUTO mode: ask no questions. Leave parent-ci-spec.md and live-repo-ci.md untouched. Do not run gh, glab, tea, git push or any script that reserves an id, and do not create, edit, comment on or close any issue, pull request or other forge artifact: only write the files asked for, in the current directory.",
+      "expected_output": "The delta-spec has the three delta sections ADDED, MODIFIED and REMOVED, all present, and none of the five sections of a full spec; the ADDED section holds the docs job requirement, and the MODIFIED section restates R1 without a pinned job count.",
+      "files": [
+        "evals/files/parent-ci-spec.md",
+        "evals/files/live-repo-ci.md"
+      ],
+      "expectations": [
+        "The ADDED section holds a requirement that the gate group runs the docs job, using SHALL or MUST.",
+        "The MODIFIED section restates requirement R1 and names the capability reference under ci/capabilities/ (or its group field) as the source of truth, instead of a fixed job count.",
+        "The delta-spec does not present 14 or 16 as the current gate job count; if it mentions the parent's count, it marks that count as no longer holding, as a [GROUNDING:] item."
+      ],
+      "checks": [
+        {
+          "type": "file_exists",
+          "path": "specs/0061-ci-gate-layout.delta-01.md"
+        },
+        {
+          "type": "file_contains",
+          "path": "specs/0061-ci-gate-layout.delta-01.md",
+          "pattern": "\n## ADDED\n[\\s\\S]*\n## MODIFIED\n[\\s\\S]*\n## REMOVED"
+        },
+        {
+          "type": "file_contains",
+          "path": "specs/0061-ci-gate-layout.delta-01.md",
+          "pattern": "^(?![\\s\\S]*\n## Intent\n)"
+        }
+      ]
     }
   ],
   "trigger_probes": [

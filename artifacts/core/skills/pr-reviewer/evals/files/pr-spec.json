@@ -1,0 +1,10 @@
+{
+  "number": 90,
+  "title": "📝 Add the gate group delta to the CI layout spec",
+  "body": "Delta-01 of spec 0061 for the gate group layout. Restates R1 with the gate job count the repository has today.",
+  "headRefName": "spec/0061-ci-gate-delta",
+  "baseRefName": "main",
+  "labels": [],
+  "author": { "login": "dev-a" },
+  "files": [{ "path": "specs/0061-ci-gate-layout.delta-01.md" }]
+}

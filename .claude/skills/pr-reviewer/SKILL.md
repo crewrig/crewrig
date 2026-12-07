@@ -11,7 +11,7 @@ allowed-tools:
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.4.0"
+    version: "2.5.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---

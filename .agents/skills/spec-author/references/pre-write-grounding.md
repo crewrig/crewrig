@@ -82,3 +82,19 @@ for implementation time.
   Back-fill responsibility: the implementation PR for this spec adds
   `type:` to every existing skill source in the same diff.
 ```
+
+## Volatile figures and carried-over content
+
+A requirement SHALL NOT pin a point-in-time figure of a repository artifact the
+spec does not own (a job count, an `if:` expression, a size cap, a list length).
+Name the artifact that holds the figure as the source of truth instead: for CI,
+`ci/capabilities/` or the wiring test that reads it.
+
+In delta mode, every count, path, requirement id, cap and quoted expression
+carried over from the parent or an earlier delta is re-checked against the live
+repository on the current main, never copied. A figure that no longer holds
+becomes a `[GROUNDING:]` open question.
+
+Before writing, list the approved or implemented specs, and their deltas, that
+touch the same files (`grep -l` over `specs/` for each path the spec names). A
+drafted requirement that contradicts one of them is a `[GROUNDING:]` bullet.
