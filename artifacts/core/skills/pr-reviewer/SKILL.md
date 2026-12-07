@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.4.0"
+    version: "2.5.0"
 claude:
   allowed-tools:
     - Read

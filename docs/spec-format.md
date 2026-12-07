@@ -79,6 +79,15 @@ Each requirement SHOULD be independently testable. A requirement that
 cannot be reduced to a scenario in `## Scenarios` is a smell — either
 split it, or move the untestable part to `## Out of scope`.
 
+A requirement SHALL NOT pin a point-in-time figure of a repository artifact the
+spec does not own: a job count, the exact text of an `if:` condition, a size cap
+or the length of a list. Such a figure goes stale as soon as the artifact
+changes, and a delta-spec that copies it from its parent carries the drift
+forward. The requirement names the artifact that holds the figure as the source
+of truth instead. For CI, that is the capability reference under
+`ci/capabilities/` (see `docs/ci-reference-format.md`) or the wiring test that
+derives its counts from that reference, `scripts/tests/ci-parity-ci-job.test.ts`.
+
 ### 3. `## Scenarios`
 
 Each scenario uses the Given / When / Then form:
