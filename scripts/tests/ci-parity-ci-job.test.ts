@@ -275,15 +275,6 @@ test("R18: a windows-latest job without a limit, or under the floor, is named", 
 // ---- Spec 0287 R9: the staged layout of Build & Validate, asserted on the committed files ----
 
 const GROUP_NAMES = ["gate", "modules", "governance", "extensions", "integration", "windows"];
-// The R3 counts; the membership lives in `ci/capabilities/` (`group`), compared below.
-const R3_COUNTS: Record<string, number> = {
-  gate: 20,
-  modules: 15,
-  governance: 29,
-  extensions: 15,
-  integration: 10,
-  windows: 24,
-};
 const LINUX_MIDDLE = ["modules", "governance", "extensions"];
 // Delta-02 R22 adds `pr-scope`, a third top-level job of build.yml; only the two REQUIRED contexts
 // gate the Linux groups.
@@ -309,6 +300,10 @@ function assertStagedLayout(root: string): void {
     const cap = asMap(c);
     if (typeof cap["group"] === "string") groupOf.set(String(cap["id"]), cap["group"]);
   }
+  // Spec 0287 R9: the group table lives in the reference; the counts in R3's text are point-in-time,
+  // so the expected R3 counts are derived from each capability's `group`.
+  const expected: Record<string, number> = {};
+  for (const g of groupOf.values()) expected[g] = (expected[g] ?? 0) + 1;
 
   // R1: build.yml plus exactly six `_ci-<group>.yml`.
   const callees = fs
@@ -325,7 +320,11 @@ function assertStagedLayout(root: string): void {
     [...GROUP_NAMES, ...TOP_LEVEL].sort(),
     "caller jobs",
   );
-  assert.equal(Object.keys(callerJobs).length, 9, "build.yml has 9 jobs");
+  assert.equal(
+    Object.keys(callerJobs).length,
+    GROUP_NAMES.length + TOP_LEVEL.length,
+    "build.yml has one job per group plus the top-level jobs",
+  );
   assert.deepEqual(
     Object.entries(callerJobs)
       .filter(([, v]) => "if" in asMap(v))
@@ -381,7 +380,7 @@ function assertStagedLayout(root: string): void {
     const g = groupOf.get(k) ?? "";
     counts[g] = (counts[g] ?? 0) + 1;
   }
-  assert.deepEqual(counts, R3_COUNTS, "R3 counts");
+  assert.deepEqual(counts, expected, "R3 counts");
   assert.deepEqual(
     [...seen.keys()].sort(),
     [...groupOf.keys()].sort(),
@@ -389,7 +388,11 @@ function assertStagedLayout(root: string): void {
   );
 
   const gateJobs = Object.keys(asMap(loadYaml(path.join(dir, "_ci-gate.yml"))["jobs"]));
-  assert.equal(gateJobs.length, 17, "_ci-gate.yml holds the other 17 gate jobs");
+  assert.equal(
+    gateJobs.length,
+    (expected["gate"] ?? 0) - TOP_LEVEL.length,
+    "_ci-gate.yml holds the reference gate jobs other than the top-level ones",
+  );
   for (const k of TOP_LEVEL) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
 }
 
