@@ -14,7 +14,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.2.0"
+    version: "1.2.1"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
