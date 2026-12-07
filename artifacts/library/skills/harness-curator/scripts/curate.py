@@ -612,6 +612,15 @@ def compose_body(
         "auto-fix mode tracked in #42) will close it with the actual diff."
     )
     lines.append("")
+    # Drawer trailer (spec 0105 delta-03 R10): the last non-empty line of the body, read by
+    # apply.py to tell which drawers an issue cites. An id with whitespace or `--` cannot be
+    # cited, so it is left out. The blank line above it is the one already appended.
+    ids = [
+        d for d in (f.get("_drawer_id") for f in cluster)
+        if isinstance(d, str) and re.fullmatch(r"\S+", d) and "--" not in d
+    ]
+    lines.append(" ".join(["<!-- curator-drawers:", *ids, "-->"]))
+    lines.append("")
     return title, "\n".join(lines)
 
 

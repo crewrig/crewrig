@@ -191,7 +191,10 @@ export function assertNoRealState(env: NodeJS.ProcessEnv, calls = "", before?: R
 /** What `runApplyMain` is told to simulate (spec 0105 delta-03, issue #2174). */
 export interface MainCfg {
   /** The forge list call: JSON items, a raised CalledProcessError, or non-JSON text. */
-  readonly list: { kind: "json"; items: unknown[] } | { kind: "raise" } | { kind: "text"; text: string };
+  readonly list:
+    | { kind: "json"; items: unknown[] }
+    | { kind: "raise" }
+    | { kind: "text"; text: string };
   /** URL printed by every `issue create` stub call. */
   readonly createUrl?: string;
   /** Every `issue create` raises CalledProcessError when true. */
@@ -288,11 +291,14 @@ export function runApplyMain(cfg: MainCfg, payload: string): MainRun {
  * still refuses `issue create` (exit 1); every call is logged. `auth status` exits 0.
  */
 export function stubGhList(s: Scratch, listJson: string): void {
+  // The scratch PATH holds only the stub directory, so no external `cat`: the answer is printed by
+  // the `printf` builtin, the JSON single-quoted for the shell.
+  const quoted = `'${listJson.replaceAll("'", "'\\''")}'`;
   writeStub(
     s,
     stub(
       "gh",
-      `case "$1 $2" in\n  "issue list") cat <<'HC_LIST'\n${listJson}\nHC_LIST\n    exit 0 ;;\n  "issue create") echo "stub gh: issue create refused" >&2; exit 1 ;;\nesac\nexit 0\n`,
+      `case "$1 $2" in\n  "issue list") printf '%s\\n' ${quoted}\n    exit 0 ;;\n  "issue create") echo "stub gh: issue create refused" >&2; exit 1 ;;\nesac\nexit 0\n`,
     ),
   );
 }

@@ -114,34 +114,41 @@ describe("spec 0316 R16 routing and version triage", { skip }, () => {
   });
 });
 
-describe("G15-B1 spec 0105 delta-03 R10 drawer trailer in compose_body (issue #2174)", { skip }, () => {
-  const TRAILER = /<!-- curator-drawers: ([^>]*?) -->/;
-  const tail = (cluster: string): string[] =>
-    body(cluster).split("\n").filter((l) => l.trim() !== "").slice(-1);
-  const cl = (...ids: string[]): string =>
-    `[${ids.map((i) => `{"_room": "tool", "_drawer_id": ${JSON.stringify(i)}}`).join(", ")}]`;
+describe(
+  "G15-B1 spec 0105 delta-03 R10 drawer trailer in compose_body (issue #2174)",
+  { skip },
+  () => {
+    const TRAILER = /<!-- curator-drawers: ([^>]*?) -->/;
+    const tail = (cluster: string): string[] =>
+      body(cluster)
+        .split("\n")
+        .filter((l) => l.trim() !== "")
+        .slice(-1);
+    const cl = (...ids: string[]): string =>
+      `[${ids.map((i) => `{"_room": "tool", "_drawer_id": ${JSON.stringify(i)}}`).join(", ")}]`;
 
-  test("G15-B1 the trailer lists every drawer id and is the last non-empty line", () => {
-    assert.deepEqual(tail(cl("a", "b")), ["<!-- curator-drawers: a b -->"]);
-  });
+    test("G15-B1 the trailer lists every drawer id and is the last non-empty line", () => {
+      assert.deepEqual(tail(cl("a", "b")), ["<!-- curator-drawers: a b -->"]);
+    });
 
-  test("G15-B1 exactly one blank line separates the trailer from the Out of scope paragraph", () => {
-    const b = body(cl("a", "b"));
-    assert.match(b, /diff\.\n\n<!-- curator-drawers: a b -->\n?$/);
-    assert.doesNotMatch(b, /\n\n\n/);
-  });
+    test("G15-B1 exactly one blank line separates the trailer from the Out of scope paragraph", () => {
+      const b = body(cl("a", "b"));
+      assert.match(b, /diff\.\n\n<!-- curator-drawers: a b -->\n?$/);
+      assert.doesNotMatch(b, /\n\n\n/);
+    });
 
-  test("G15-B1 no drawer id: an empty trailer is still emitted", () => {
-    assert.deepEqual(tail('[{"_room": "tool"}]'), ["<!-- curator-drawers: -->"]);
-  });
+    test("G15-B1 no drawer id: an empty trailer is still emitted", () => {
+      assert.deepEqual(tail('[{"_room": "tool"}]'), ["<!-- curator-drawers: -->"]);
+    });
 
-  test("G15-B1 ids with whitespace or -- are left out", () => {
-    const b = body(cl("a b", "c--d", "ok"));
-    assert.deepEqual(tail(cl("a b", "c--d", "ok")), ["<!-- curator-drawers: ok -->"]);
-    assert.equal(TRAILER.exec(b)?.[1], "ok");
-  });
+    test("G15-B1 ids with whitespace or -- are left out", () => {
+      const b = body(cl("a b", "c--d", "ok"));
+      assert.deepEqual(tail(cl("a b", "c--d", "ok")), ["<!-- curator-drawers: ok -->"]);
+      assert.equal(TRAILER.exec(b)?.[1], "ok");
+    });
 
-  test("G15-B1 the title is unchanged by the trailer", () => {
-    assert.equal(title(cl("a", "b")), "\u{1F41B} Friction cluster: k (2 reports)");
-  });
-});
+    test("G15-B1 the title is unchanged by the trailer", () => {
+      assert.equal(title(cl("a", "b")), "\u{1F41B} Friction cluster: k (2 reports)");
+    });
+  },
+);

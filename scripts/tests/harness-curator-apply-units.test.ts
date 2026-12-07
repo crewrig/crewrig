@@ -122,7 +122,9 @@ describe("G10 _matching_issues", { skip }, () => {
 
   test("G10 match delta-02 R5: keeps the title verbatim", () => {
     assert.equal(
-      apply(`OUT = m._matching_issues([${T("Friction cluster: yq (3 reports)")}], "yq")[0]["title"]`),
+      apply(
+        `OUT = m._matching_issues([${T("Friction cluster: yq (3 reports)")}], "yq")[0]["title"]`,
+      ),
       "Friction cluster: yq (3 reports)",
     );
   });
@@ -263,7 +265,9 @@ describe("G15-T trailer parsing (R10)", { skip }, () => {
 
   test("G15-T2 a mid-body line does not hide a real last-line trailer", () => {
     assert.equal(
-      py('sorted(m._parse_trailer("<!-- curator-drawers: x -->\\nmid\\n<!-- curator-drawers: y -->"))'),
+      py(
+        'sorted(m._parse_trailer("<!-- curator-drawers: x -->\\nmid\\n<!-- curator-drawers: y -->"))',
+      ),
       "['y']",
     );
   });
@@ -276,7 +280,10 @@ describe("G15-T trailer parsing (R10)", { skip }, () => {
 
 describe("G15-C citation (R11, R12)", { skip }, () => {
   test("G15-C1 legacy rule: `1. **T**` matches, `1. **T** x` does not", () => {
-    assert.equal(py('sorted(m._legacy_titles("1. **T**\\n   - Room: `x`\\n2. **U** x\\n10. **V**"))'), "['T', 'V']");
+    assert.equal(
+      py('sorted(m._legacy_titles("1. **T**\\n   - Room: `x`\\n2. **U** x\\n10. **V**"))'),
+      "['T', 'V']",
+    );
   });
 
   test("G15-C1 a trailer-bearing body is never searched by the legacy rule", () => {
@@ -326,7 +333,10 @@ describe("G15-S state and oldest-issue ordering (R13, R17)", { skip }, () => {
   });
 
   test("G15-O1 #932 and #891 in either order: #891 wins", () => {
-    for (const order of ["[I(932, False, tr('D')), I(891, False, tr('D'))]", "[I(891, False, tr('D')), I(932, False, tr('D'))]"]) {
+    for (const order of [
+      "[I(932, False, tr('D')), I(891, False, tr('D'))]",
+      "[I(891, False, tr('D')), I(932, False, tr('D'))]",
+    ]) {
       const [, rep, match] = decide(`C(("D", "T")), ${order}`);
       assert.deepEqual(rep, { D: U(891) });
       assert.equal(match, U(891));
@@ -335,7 +345,9 @@ describe("G15-S state and oldest-issue ordering (R13, R17)", { skip }, () => {
 
   test("G15-O1 an unnumbered issue sorts after every numbered one; equal keys order by URL", () => {
     assert.equal(
-      py('[i["url"] for i in sorted([I(None, False, "", "https://x/z"), I(7, False, "", "https://x/b"), I(7, False, "", "https://x/a")], key=m._issue_sort_key)]'),
+      py(
+        '[i["url"] for i in sorted([I(None, False, "", "https://x/z"), I(7, False, "", "https://x/b"), I(7, False, "", "https://x/a")], key=m._issue_sort_key)]',
+      ),
       "['https://x/a', 'https://x/b', 'https://x/z']",
     );
   });
@@ -350,7 +362,10 @@ describe("G15-S state and oldest-issue ordering (R13, R17)", { skip }, () => {
     const [row, rep, match] = decide(
       `C(("D", "T")), m._matching_issues([${items.join(",")}], "k")`,
     );
-    assert.deepEqual([row, rep, match], [2, { D: "https://g/o/r/issues/891" }, "https://g/o/r/issues/891"]);
+    assert.deepEqual(
+      [row, rep, match],
+      [2, { D: "https://g/o/r/issues/891" }, "https://g/o/r/issues/891"],
+    );
     assert.equal(
       py(`[i["number"] for i in m._matching_issues([${items.join(",")}], "k")]`),
       "[1000, 932, 891]",
@@ -367,7 +382,9 @@ describe("G15-D decision table (R14, R16)", { skip }, () => {
   });
 
   test("G15-D2 row 2: every drawer cited by one closed issue", () => {
-    const [row, rep, match] = decide('C(("D1", "T1"), ("D2", "T2")), [I(5, False, tr("D1", "D2"))]');
+    const [row, rep, match] = decide(
+      'C(("D1", "T1"), ("D2", "T2")), [I(5, False, tr("D1", "D2"))]',
+    );
     assert.deepEqual([row, rep, match], [2, { D1: U(5), D2: U(5) }, U(5)]);
   });
 
@@ -391,7 +408,9 @@ describe("G15-D decision table (R14, R16)", { skip }, () => {
   });
 
   test("G15-D5 an empty cluster is decided by row 3", () => {
-    const [row, rep, match] = decide('{"cluster_key": "k", "frictions": []}, [I(5, False, tr("D1"))]');
+    const [row, rep, match] = decide(
+      '{"cluster_key": "k", "frictions": []}, [I(5, False, tr("D1"))]',
+    );
     assert.deepEqual([row, rep, match], [3, {}, null]);
   });
 
@@ -412,121 +431,146 @@ describe("G15-D decision table (R14, R16)", { skip }, () => {
   });
 });
 
-describe("G15-A main() with --dedup: repair before skip, no double stamp (R13-R15)", { skip }, () => {
-  const KEY_TITLE = "Friction cluster: k (2 reports)";
-  const fr = (id: string): string => `{"_drawer_id":"${id}","title":"Fr ${id}"}`;
-  const cluster = (key: string, ids: string[]): string =>
-    `{"cluster_key":"${key}","cluster_size":${ids.length},"target_repo":"https://github.com/o/r","title":"T ${key}","body":"BODY ${key}","labels":["harness-feedback"],"frictions":[${ids.map(fr).join(",")}]}`;
-  const stats =
-    '"stats":{"total_drawers":1,"valid_frictions":1,"skipped_malformed":0,"skipped_resolved":0,"clusters_formed":1,"clusters_above_threshold":1,"clusters_parked":0,"routing_failures":0}';
-  const payload = (...clusters: string[]): string =>
-    `{${stats},"clusters":[${clusters.join(",")}],"skipped":[],"routing_failures":[]}`;
-  const gh = (n: number, state: string, body: string): Record<string, unknown> => ({
-    title: KEY_TITLE,
-    url: `https://github.com/o/r/issues/${n}`,
-    number: n,
-    state,
-    body,
-  });
-  const trailer = (...ids: string[]): string => `body\n\n<!-- curator-drawers: ${ids.join(" ")} -->\n`;
-  const run = (items: unknown[], pl: string, extra: Partial<Parameters<typeof runApplyMain>[0]> = {}): MainRun =>
-    runApplyMain({ list: { kind: "json", items }, createUrl: "https://github.com/o/r/issues/9000", ...extra }, pl);
-  const url = (n: number): string => `https://github.com/o/r/issues/${n}`;
+describe(
+  "G15-A main() with --dedup: repair before skip, no double stamp (R13-R15)",
+  { skip },
+  () => {
+    const KEY_TITLE = "Friction cluster: k (2 reports)";
+    const fr = (id: string): string => `{"_drawer_id":"${id}","title":"Fr ${id}"}`;
+    const cluster = (key: string, ids: string[]): string =>
+      `{"cluster_key":"${key}","cluster_size":${ids.length},"target_repo":"https://github.com/o/r","title":"T ${key}","body":"BODY ${key}","labels":["harness-feedback"],"frictions":[${ids.map(fr).join(",")}]}`;
+    const stats =
+      '"stats":{"total_drawers":1,"valid_frictions":1,"skipped_malformed":0,"skipped_resolved":0,"clusters_formed":1,"clusters_above_threshold":1,"clusters_parked":0,"routing_failures":0}';
+    const payload = (...clusters: string[]): string =>
+      `{${stats},"clusters":[${clusters.join(",")}],"skipped":[],"routing_failures":[]}`;
+    const gh = (n: number, state: string, body: string): Record<string, unknown> => ({
+      title: KEY_TITLE,
+      url: `https://github.com/o/r/issues/${n}`,
+      number: n,
+      state,
+      body,
+    });
+    const trailer = (...ids: string[]): string =>
+      `body\n\n<!-- curator-drawers: ${ids.join(" ")} -->\n`;
+    const run = (
+      items: unknown[],
+      pl: string,
+      extra: Partial<Parameters<typeof runApplyMain>[0]> = {},
+    ): MainRun =>
+      runApplyMain(
+        {
+          list: { kind: "json", items },
+          createUrl: "https://github.com/o/r/issues/9000",
+          ...extra,
+        },
+        pl,
+      );
+    const url = (n: number): string => `https://github.com/o/r/issues/${n}`;
 
-  test("G15-A1 legacy closed #1673: stamp D with its URL, no create, closed wording in the skip log", () => {
-    const r = run([gh(1673, "CLOSED", "1. **Fr D**\n   - Reported by: `a`\n")], payload(`{"cluster_key":"k","cluster_size":1,"target_repo":"https://github.com/o/r","title":"T k","body":"B","labels":["harness-feedback"],"frictions":[{"_drawer_id":"D","title":"Fr D"}]}`));
-    assert.deepEqual(r.updates, [["D", url(1673), true]]);
-    assert.equal(r.creates.length, 0);
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stderr, /Skipping duplicate cluster 'k'/);
-    assert.match(r.stderr, /closed/i);
-    assert.doesNotMatch(r.stderr, /already open/);
-    assert.match(r.stdout, /Skipped \(dedup\): 1/);
-  });
+    test("G15-A1 legacy closed #1673: stamp D with its URL, no create, closed wording in the skip log", () => {
+      const r = run(
+        [gh(1673, "CLOSED", "1. **Fr D**\n   - Reported by: `a`\n")],
+        payload(
+          `{"cluster_key":"k","cluster_size":1,"target_repo":"https://github.com/o/r","title":"T k","body":"B","labels":["harness-feedback"],"frictions":[{"_drawer_id":"D","title":"Fr D"}]}`,
+        ),
+      );
+      assert.deepEqual(r.updates, [["D", url(1673), true]]);
+      assert.equal(r.creates.length, 0);
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stderr, /Skipping duplicate cluster 'k'/);
+      assert.match(r.stderr, /closed/i);
+      assert.doesNotMatch(r.stderr, /already open/);
+      assert.match(r.stdout, /Skipped \(dedup\): 1/);
+    });
 
-  test("G15-A2 trailer closed: stamp and skip", () => {
-    const r = run([gh(77, "CLOSED", trailer("D1"))], payload(cluster("k", ["D1"])));
-    assert.deepEqual(r.updates, [["D1", url(77), true]]);
-    assert.equal(r.creates.length, 0);
-    assert.equal(r.status, 0, r.stderr);
-  });
+    test("G15-A2 trailer closed: stamp and skip", () => {
+      const r = run([gh(77, "CLOSED", trailer("D1"))], payload(cluster("k", ["D1"])));
+      assert.deepEqual(r.updates, [["D1", url(77), true]]);
+      assert.equal(r.creates.length, 0);
+      assert.equal(r.status, 0, r.stderr);
+    });
 
-  test("G15-A3 closed cites D1, D2 is new: D1 repaired, one create verbatim, D2 stamped with the new URL, D1 once", () => {
-    const r = run([gh(5, "CLOSED", trailer("D1"))], payload(cluster("k", ["D1", "D2"])));
-    assert.equal(r.creates.length, 1);
-    const argv = r.creates[0] as string[];
-    assert.equal(argv[argv.indexOf("--body") + 1], "BODY k");
-    assert.equal(argv[argv.indexOf("--title") + 1], "T k");
-    assert.deepEqual(r.updates, [
-      ["D1", url(5), true],
-      ["D2", url(9000), true],
-    ]);
-    assert.equal(r.status, 0, r.stderr);
-  });
+    test("G15-A3 closed cites D1, D2 is new: D1 repaired, one create verbatim, D2 stamped with the new URL, D1 once", () => {
+      const r = run([gh(5, "CLOSED", trailer("D1"))], payload(cluster("k", ["D1", "D2"])));
+      assert.equal(r.creates.length, 1);
+      const argv = r.creates[0] as string[];
+      assert.equal(argv[argv.indexOf("--body") + 1], "BODY k");
+      assert.equal(argv[argv.indexOf("--title") + 1], "T k");
+      assert.deepEqual(r.updates, [
+        ["D1", url(5), true],
+        ["D2", url(9000), true],
+      ]);
+      assert.equal(r.status, 0, r.stderr);
+    });
 
-  test("G15-A4 a failed repair is a write-back failure: aggregate line, exit 5", () => {
-    const r = run([gh(5, "CLOSED", trailer("D1"))], payload(cluster("k", ["D1"])), { failStamp: ["D1"] });
-    assert.equal(r.status, 5);
-    assert.match(r.stderr, /Write-back failures: 1 drawer\(s\) not stamped/);
-    assert.equal(r.creates.length, 0);
-  });
+    test("G15-A4 a failed repair is a write-back failure: aggregate line, exit 5", () => {
+      const r = run([gh(5, "CLOSED", trailer("D1"))], payload(cluster("k", ["D1"])), {
+        failStamp: ["D1"],
+      });
+      assert.equal(r.status, 5);
+      assert.match(r.stderr, /Write-back failures: 1 drawer\(s\) not stamped/);
+      assert.equal(r.creates.length, 0);
+    });
 
-  test("G15-A4 a create failure as well: exit 4 takes precedence", () => {
-    const r = run(
-      [gh(5, "CLOSED", trailer("D1"))],
-      payload(cluster("k", ["D1"]), cluster("k2", ["D3"])),
-      { failStamp: ["D1"], createFail: true },
-    );
-    assert.equal(r.status, 4);
-    assert.match(r.stderr, /Write-back failures: 1/);
-    assert.match(r.stderr, /Failures: 1/);
-  });
+    test("G15-A4 a create failure as well: exit 4 takes precedence", () => {
+      const r = run(
+        [gh(5, "CLOSED", trailer("D1"))],
+        payload(cluster("k", ["D1"]), cluster("k2", ["D3"])),
+        { failStamp: ["D1"], createFail: true },
+      );
+      assert.equal(r.status, 4);
+      assert.match(r.stderr, /Write-back failures: 1/);
+      assert.match(r.stderr, /Failures: 1/);
+    });
 
-  test("G15-A5 failed D1 repair in a filed cluster: D2 only gets the new URL, failure counted once", () => {
-    const r = run([gh(5, "CLOSED", trailer("D1"))], payload(cluster("k", ["D1", "D2"])), { failStamp: ["D1"] });
-    assert.equal(r.creates.length, 1);
-    assert.deepEqual(r.updates, [
-      ["D1", url(5), false],
-      ["D2", url(9000), true],
-    ]);
-    assert.equal(r.stderr.split("failed to stamp opened_as on drawer D1").length - 1, 1);
-    assert.match(r.stderr, /Write-back failures: 1 drawer\(s\)/);
-    assert.equal(r.status, 5);
-  });
+    test("G15-A5 failed D1 repair in a filed cluster: D2 only gets the new URL, failure counted once", () => {
+      const r = run([gh(5, "CLOSED", trailer("D1"))], payload(cluster("k", ["D1", "D2"])), {
+        failStamp: ["D1"],
+      });
+      assert.equal(r.creates.length, 1);
+      assert.deepEqual(r.updates, [
+        ["D1", url(5), false],
+        ["D2", url(9000), true],
+      ]);
+      assert.equal(r.stderr.split("failed to stamp opened_as on drawer D1").length - 1, 1);
+      assert.match(r.stderr, /Write-back failures: 1 drawer\(s\)/);
+      assert.equal(r.status, 5);
+    });
 
-  test("G15-A6 lookup raises: no repair, create, stamp every drawer", () => {
-    const r = runApplyMain(
-      { list: { kind: "raise" }, createUrl: url(9000) },
-      payload(cluster("k", ["D1", "D2"])),
-    );
-    assert.equal(r.creates.length, 1);
-    assert.deepEqual(r.updates, [
-      ["D1", url(9000), true],
-      ["D2", url(9000), true],
-    ]);
-    assert.equal(r.status, 0, r.stderr);
-  });
+    test("G15-A6 lookup raises: no repair, create, stamp every drawer", () => {
+      const r = runApplyMain(
+        { list: { kind: "raise" }, createUrl: url(9000) },
+        payload(cluster("k", ["D1", "D2"])),
+      );
+      assert.equal(r.creates.length, 1);
+      assert.deepEqual(r.updates, [
+        ["D1", url(9000), true],
+        ["D2", url(9000), true],
+      ]);
+      assert.equal(r.status, 0, r.stderr);
+    });
 
-  test("G15-A6 lookup prints non-JSON: no repair, create, stamp every drawer", () => {
-    const r = runApplyMain(
-      { list: { kind: "text", text: "not json" }, createUrl: url(9000) },
-      payload(cluster("k", ["D1"])),
-    );
-    assert.equal(r.creates.length, 1);
-    assert.deepEqual(r.updates, [["D1", url(9000), true]]);
-  });
+    test("G15-A6 lookup prints non-JSON: no repair, create, stamp every drawer", () => {
+      const r = runApplyMain(
+        { list: { kind: "text", text: "not json" }, createUrl: url(9000) },
+        payload(cluster("k", ["D1"])),
+      );
+      assert.equal(r.creates.length, 1);
+      assert.deepEqual(r.updates, [["D1", url(9000), true]]);
+    });
 
-  test("G15-A7 open issue: skip with the already-open wording, the cited drawer stamped", () => {
-    const r = run([gh(7, "OPEN", trailer("D1"))], payload(cluster("k", ["D1", "D2"])));
-    assert.equal(r.creates.length, 0);
-    assert.deepEqual(r.updates, [["D1", url(7), true]]);
-    assert.match(r.stderr, /already open/);
-    assert.equal(r.status, 0, r.stderr);
-  });
+    test("G15-A7 open issue: skip with the already-open wording, the cited drawer stamped", () => {
+      const r = run([gh(7, "OPEN", trailer("D1"))], payload(cluster("k", ["D1", "D2"])));
+      assert.equal(r.creates.length, 0);
+      assert.deepEqual(r.updates, [["D1", url(7), true]]);
+      assert.match(r.stderr, /already open/);
+      assert.equal(r.status, 0, r.stderr);
+    });
 
-  test("G15-A8 a closed match alone never skips: an uncited-only closed issue files the cluster", () => {
-    const r = run([gh(5, "CLOSED", trailer("OTHER"))], payload(cluster("k", ["D1"])));
-    assert.equal(r.creates.length, 1);
-    assert.deepEqual(r.updates, [["D1", url(9000), true]]);
-  });
-});
+    test("G15-A8 a closed match alone never skips: an uncited-only closed issue files the cluster", () => {
+      const r = run([gh(5, "CLOSED", trailer("OTHER"))], payload(cluster("k", ["D1"])));
+      assert.equal(r.creates.length, 1);
+      assert.deepEqual(r.updates, [["D1", url(9000), true]]);
+    });
+  },
+);

@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.2.0"
+    version: "2.3.0"
 claude:
   allowed-tools:
     - Read
@@ -81,8 +81,13 @@ independent triage.
 - Labels are `harness-feedback`, `room:<dominant room>` and `severity:<worst>`. The title carries a Gitmoji
   per dominant room (`tool` 🐛, `process` 📝, `behavior` 🚸, `format` 🎨, `prompt` 💬, other 🔧).
 - A cluster with no resolvable `feedback` or `canonical` is a routing failure: it is reported with the legacy reason key `missing_canonical` (kept for compatibility, it covers both fields) and never opened blind.
-- `--max-issues N` keeps the N highest-ranked clusters (severity, then size, then key) and `--dedup` skips a
-  cluster whose key already has an open `harness-feedback` issue.
+- `--max-issues N` keeps the N highest-ranked clusters (severity, then size, then key) and `--dedup` decides each
+  cluster against the `harness-feedback` issues of its key, open and closed. A cluster is skipped when a matching
+  issue is open, or when a closed one cites every drawer of the cluster; a closed match alone never skips it. Each
+  issue body ends with a `<!-- curator-drawers: <ids> -->` trailer listing the drawer ids it cites; an issue without the
+  trailer is matched on its friction titles instead. With `--dedup`, the apply step also stamps `opened_as: <url>` on
+  each cited drawer that lacks it, using the oldest citing issue, so a plain `--apply --dedup` run backfills existing
+  drawers. Closing duplicate issues stays a manual step.
 
 ### Labels must exist first
 
