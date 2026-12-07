@@ -1,9 +1,11 @@
 // resolve-logbook-target.ts — decide where a pull request's logbook entry goes.
 // Usage: node resolve-logbook-target.ts --body-file <file|-> [--json]
 // A closing reference (`Fixes #12`, `closes: #40`) outside code makes the first referenced issue
-// the logbook (mode feature-issue); with none, the entry needs a standalone logbook issue.
-// Exit codes: 0 resolved (either mode), 2 usage error, 3 unreadable body. Never exits 1, never
-// touches the network. Contract: references/script-contract.md.
+// the logbook (mode feature-issue). With none, a non-closing anchor reference (`Refs #12`,
+// `Related: #7`, `Part of #3`) makes the first one the logbook the same way; with neither, the
+// entry needs a standalone logbook issue.
+// Exit codes: 0 resolved (feature-issue or standalone), 2 usage error, 3 unreadable body.
+// Never exits 1, never touches the network. Contract: references/script-contract.md.
 // Self-contained on purpose: no import, built-ins through process.getBuiltinModule.
 
 process.removeAllListeners("warning");
@@ -22,11 +24,15 @@ Options:
   --help                print this text
 
 data: {mode, issue, issues, label_required}
-  mode "feature-issue": the body closes at least one issue; issue is the first one,
-                        issues lists every one in order of first appearance, label_required false.
-  mode "standalone":    no closing reference; issue null, issues [], label_required true.
+  mode "feature-issue": the body names at least one issue; issue is the first one,
+                        issues lists them in order of first appearance, label_required false.
+                        Closing references decide when there are any, else anchor references.
+  mode "standalone":    no closing or anchor reference; issue null, issues [], label_required true.
 A closing reference is a GitHub closing keyword (close, fix, resolve and their s/d forms,
-any case) then "#N" or ": #N", outside inline code and fenced code. "owner/repo#N" does not count.
+any case) then "#N" or ": #N", outside inline code and fenced code.
+An anchor reference is one of ref, refs, references, related, related to, relates to, part of,
+tracking, logbook (any case) then "#N" or ": #N", with the same scope.
+A bare "#N" or a word such as "see #N" does not count, nor does "owner/repo#N", as either kind.
 
 Exit codes: 0 resolved, 2 usage error, 3 precondition failed.
 `;
@@ -136,13 +142,30 @@ Exit codes: 0 resolved, 2 usage error, 3 precondition failed.
     return out;
   };
 
-  const re =
-    /\b(?:closes|closed|close|fixes|fixed|fix|resolves|resolved|resolve)\b:?[ \t]+#(\d+)\b/gi;
-  const issues: number[] = [];
-  for (const m of withoutCode(body).matchAll(re)) {
-    const n = Number.parseInt(m[1] as string, 10);
-    if (!issues.includes(n)) issues.push(n);
-  }
+  /** The numbers a pattern captures from a text: each once, in order of first appearance. */
+  const numbersOf = (text: string, pattern: RegExp): number[] => {
+    const found: number[] = [];
+    for (const m of text.matchAll(pattern)) {
+      const n = Number.parseInt(m[1] as string, 10);
+      if (!found.includes(n)) found.push(n);
+    }
+    return found;
+  };
+  // Closing references first; anchor references only when there is none. The multi-word
+  // keywords come before their first word so "related to" is never cut short to "related".
+  // Each keyword needs ":?[ \t]+#N" after it, so "owner/repo#N" and a bare "#N" never match.
+  const prose = withoutCode(body);
+  const closing = numbersOf(
+    prose,
+    /\b(?:closes|closed|close|fixes|fixed|fix|resolves|resolved|resolve)\b:?[ \t]+#(\d+)\b/gi,
+  );
+  const issues =
+    closing.length > 0
+      ? closing
+      : numbersOf(
+          prose,
+          /\b(?:related[ \t]to|relates[ \t]to|part[ \t]of|references|related|refs|ref|tracking|logbook)\b:?[ \t]+#(\d+)\b/gi,
+        );
   const feature = issues.length > 0;
   const data = {
     mode: feature ? "feature-issue" : "standalone",
@@ -150,12 +173,13 @@ Exit codes: 0 resolved, 2 usage error, 3 precondition failed.
     issues,
     label_required: !feature,
   };
+  const verb = closing.length > 0 ? "closes" : "references";
   emit(
     0,
     data,
     [],
     feature
-      ? `${NAME}: feature-issue, append the entry to #${data.issue} (closes ${issues.map((n) => `#${n}`).join(", ")})`
+      ? `${NAME}: feature-issue, append the entry to #${data.issue} (${verb} ${issues.map((n) => `#${n}`).join(", ")})`
       : `${NAME}: standalone, open a logbook issue carrying the logbook label`,
   );
 })();

@@ -8,7 +8,7 @@ Four rules govern how logbooks are kept:
 
 ## Rule A — A feature issue IS its own logbook
 
-When a feature issue (or any pre-existing tracked issue) already exists for the work, **that issue IS the logbook**. Post all logbook content — obstacles, decisions, breakthroughs — as **incremental comments directly on that issue**. Never open a separate logbook issue in this case; duplicating the journal across two issues fragments the trail.
+When a feature issue (or any pre-existing tracked issue) already exists for the work, **that issue IS the logbook**. Post all logbook content — obstacles, decisions, breakthroughs — as **incremental comments directly on that issue**. Never open a separate logbook issue in this case; duplicating the journal across two issues fragments the trail. A closing reference or a non-closing anchor reference (`Refs #N`, `Related: #N`, `Part of #N`…) in the PR body names the feature issue, which is how `resolve-logbook-target.ts` finds it.
 
 Only create a dedicated logbook issue when there is **no pre-existing issue** to anchor the work to (e.g., spontaneous refactor, exploratory fix). A dedicated logbook issue uses the `logbook` label.
 
