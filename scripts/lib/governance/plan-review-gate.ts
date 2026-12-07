@@ -1,13 +1,15 @@
-// plan-review-gate.ts — conditional cold plan review decision (spec 0277 R1-R11).
+// plan-review-gate.ts — conditional cold plan review decision (spec 0277 R1-R11, R24).
 //
 // Usage: runPlanReview(argv, io?) -> { code, stdout, stderr }. resolveComponent(path, manifestText)
 //   maps a repo path to a component; extractPathTokens(text) lists the backticked repo paths.
+// Contract source: a spec path, or `--issue <N>` whose body is read through io.readIssue.
 // Decision order, fail closed: usage/unreadable (exit 2) -> tier -> large -> small/trivial
 // not-applicable -> --prior-review -> manifests -> plan structure -> threshold and shared hit.
 // `skipped` only when every check passed; any ambiguity yields `required` with a named cause.
 // Exit codes: 0 for every decision, 2 unreadable input or usage error.
 // Author-side tool: CI proves it against committed fixtures only (spec 0277 R20).
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -19,11 +21,20 @@ export interface PlanReviewOutcome {
   stderr: string;
 }
 
-/** Manifest FILE PATHS and stdin reader; defaults are the live `.crewrig/` files and fd 0. */
+/** Manifest FILE PATHS, stdin reader and issue reader; defaults are the live `.crewrig/` files, fd 0 and `gh`. */
 export interface PlanReviewIo {
   stdin?: () => string;
   componentsManifest?: string;
   sharedManifest?: string;
+  /** Body of issue N for `--issue`; throws on any failure (spec 0277 R1, R24). */
+  readIssue?: (n: number) => string;
+}
+
+/** The normalised contract (spec 0277 R2, R8, R10): tier, Q text for R6 tokens, leading reasons. */
+interface Contract {
+  tier: string | undefined;
+  qText: string;
+  lead: string[];
 }
 
 /** A standard plan skips the review only with at most this many components (spec 0277 R4). */
@@ -140,42 +151,100 @@ function section(text: string, heading: RegExp, level: "## " | "### "): string |
   return body.join("\n");
 }
 
-function tierOf(spec: string): string | undefined {
-  const m = /^---\n([\s\S]*?)\n---/.exec(spec.replace(/^﻿/, "").replace(/\r\n?/g, "\n"));
-  if (m === null) return undefined;
-  const line = /^complexity:\s*["']?([^"'\s#]+)["']?\s*(#.*)?$/m.exec(m[1] as string);
-  return line?.[1];
+/** The `---` frontmatter block of a spec, LF-normalised, or undefined when there is none. */
+function frontmatterOf(spec: string): string | undefined {
+  return /^---\n([\s\S]*?)\n---/.exec(spec.replace(/^﻿/, "").replace(/\r\n?/g, "\n"))?.[1];
+}
+
+/** Tier on the first `complexity: <tier>` line; the value must sit on the key's own line (R2). */
+function complexityLine(text: string): string | undefined {
+  return /^complexity:[ \t]*["']?([^"'\s#]+)["']?\s*(#.*)?$/m.exec(text)?.[1];
+}
+
+/** A positive integer as written, exact as a JS number (spec 0277 R1). */
+const isIssueNumber = (v: string): boolean =>
+  /^[1-9][0-9]*$/.test(v) && Number.isSafeInteger(Number(v));
+
+/** Default issue reader: `gh issue view <N> --json body`, no shell; throws on any failure. */
+function readIssueBody(n: number): string {
+  const out = execFileSync("gh", ["issue", "view", String(n), "--json", "body"], {
+    encoding: "utf8",
+    stdio: "pipe",
+  });
+  const body: unknown = (JSON.parse(out) as { body?: unknown }).body;
+  if (typeof body !== "string") throw new Error("issue body is not a string");
+  return body;
 }
 
 const liveManifest = (name: string): string =>
   fileURLToPath(new URL(`../../../.crewrig/${name}`, import.meta.url));
 
-function answer(decision: Decision, reasons: string[]): PlanReviewOutcome {
-  const lines = [`plan-review: ${decision}`, ...reasons.map((r) => `reason: ${r}`)];
+/** A decision; the contract-source reason in `lead`, if any, is the first reason line. */
+function answer(lead: readonly string[], decision: Decision, reasons: string[]): PlanReviewOutcome {
+  const lines = [`plan-review: ${decision}`, ...[...lead, ...reasons].map((r) => `reason: ${r}`)];
   return { code: 0, stdout: `${lines.join("\n")}\n`, stderr: "" };
 }
 
-const failClosed = (cause: string): PlanReviewOutcome =>
-  answer("required", [`fail-closed: ${cause}`]);
+const failClosed = (lead: readonly string[], cause: string): PlanReviewOutcome =>
+  answer(lead, "required", [`fail-closed: ${cause}`]);
 const usage = (msg: string): PlanReviewOutcome => ({ code: 2, stdout: "", stderr: msg });
+const USAGE =
+  "usage: check-plan-review.ts (<spec-path> | --issue <N>) [<plan-path>|-] [--prior-review]";
 
 export function runPlanReview(argv: readonly string[], io: PlanReviewIo = {}): PlanReviewOutcome {
-  const flags = argv.filter((a) => a.startsWith("--"));
-  const pos = argv.filter((a) => !a.startsWith("--") || a === "-");
-  const bad = flags.find((f) => f !== "--prior-review");
-  if (bad !== undefined) return usage(`unknown option: ${bad}`);
-  if (pos.length < 1 || pos.length > 2) {
-    return usage("usage: check-plan-review.ts <spec-path> [<plan-path>|-] [--prior-review]");
+  let issue: string | undefined;
+  let prior = false;
+  const pos: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i] as string;
+    if (a === "--issue") {
+      // The next token is the value whatever it is, so `--issue --prior-review` is a bad value.
+      const value = argv[i + 1];
+      if (issue !== undefined || value === undefined || !isIssueNumber(value)) {
+        return usage(USAGE);
+      }
+      issue = value;
+      i += 1;
+    } else if (a === "--prior-review") {
+      prior = true;
+    } else if (a.startsWith("--")) {
+      return usage(`unknown option: ${a}`);
+    } else {
+      pos.push(a);
+    }
   }
-  const specPath = pos[0] as string;
-  const planPath = pos[1];
-  let spec: string;
+  if (pos.length > (issue === undefined ? 2 : 1) || (issue === undefined && pos.length < 1)) {
+    return usage(USAGE);
+  }
+
+  let contract: Contract;
+  if (issue === undefined) {
+    const specPath = pos[0] as string;
+    let spec: string;
+    try {
+      spec = readFileSync(specPath, "utf8");
+    } catch {
+      return usage(`unreadable spec: ${specPath}`);
+    }
+    const frontmatter = frontmatterOf(spec);
+    contract = {
+      tier: frontmatter === undefined ? undefined : complexityLine(frontmatter),
+      qText: section(spec, /^##\s+Requirements\s*$/i, "## ") ?? "",
+      lead: [],
+    };
+  } else {
+    let body: string;
+    try {
+      body = (io.readIssue ?? readIssueBody)(Number(issue));
+    } catch {
+      return usage(`unreadable issue: #${issue}`);
+    }
+    const text = body.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    contract = { tier: complexityLine(text), qText: text, lead: [`contract=issue #${issue}`] };
+  }
+
+  const planPath = issue === undefined ? pos[1] : pos[0];
   let plan: string;
-  try {
-    spec = readFileSync(specPath, "utf8");
-  } catch {
-    return usage(`unreadable spec: ${specPath}`);
-  }
   try {
     plan =
       planPath === undefined || planPath === "-"
@@ -185,15 +254,15 @@ export function runPlanReview(argv: readonly string[], io: PlanReviewIo = {}): P
     return usage(`unreadable plan: ${planPath ?? "-"}`);
   }
 
-  const tier = tierOf(spec);
+  const { tier, qText, lead } = contract;
   if (tier === undefined || !["trivial", "small", "standard", "large"].includes(tier)) {
-    return failClosed("unknown-tier");
+    return failClosed(lead, "unknown-tier");
   }
-  if (tier === "large") return answer("required", ["tier=large (always reviewed)"]);
-  if (tier !== "standard") return answer("not-applicable", [`tier=${tier} (not applicable)`]);
-  if (flags.includes("--prior-review")) {
-    return answer("required", ["prior-review (review stays mandatory)"]);
+  if (tier === "large") return answer(lead, "required", ["tier=large (always reviewed)"]);
+  if (tier !== "standard") {
+    return answer(lead, "not-applicable", [`tier=${tier} (not applicable)`]);
   }
+  if (prior) return answer(lead, "required", ["prior-review (review stays mandatory)"]);
 
   let compText: string;
   let sharedText: string;
@@ -204,32 +273,31 @@ export function runPlanReview(argv: readonly string[], io: PlanReviewIo = {}): P
       "utf8",
     );
   } catch {
-    return failClosed("manifest-missing");
+    return failClosed(lead, "manifest-missing");
   }
   if (manifestLines(compText).length === 0 || manifestLines(sharedText).length === 0) {
-    return failClosed("manifest-empty");
+    return failClosed(lead, "manifest-empty");
   }
-  if (!Array.isArray(parseComponents(compText))) return failClosed("manifest-malformed");
+  if (!Array.isArray(parseComponents(compText))) return failClosed(lead, "manifest-malformed");
 
   const blast = section(plan, /^###\s+Blast radius\s*$/i, "### ");
   const compLine = blast === undefined ? null : /^\s*[-*]\s+Components:[ \t]*(.*)$/m.exec(blast);
-  if (compLine === null) return failClosed("missing-components-line");
+  if (compLine === null) return failClosed(lead, "missing-components-line");
   const declared = new Set(
     (compLine[1] as string)
       .split(",")
       .map((c) => c.trim())
       .filter((c) => c !== ""),
   );
-  if (declared.size === 0) return failClosed("empty-components-list");
+  if (declared.size === 0) return failClosed(lead, "empty-components-list");
   const steps = section(plan, /^###\s+Steps\s*$/i, "### ");
-  if (steps === undefined) return failClosed("missing-steps");
+  if (steps === undefined) return failClosed(lead, "missing-steps");
   const stepPaths = extractPathTokens(steps);
-  if (stepPaths.length === 0) return failClosed("no-paths-in-steps");
+  if (stepPaths.length === 0) return failClosed(lead, "no-paths-in-steps");
 
   const derived = new Set(stepPaths.map((p) => resolveComponent(p, compText)));
   const union = new Set([...declared, ...derived]);
-  const reqText = section(spec, /^##\s+Requirements\s*$/i, "## ") ?? "";
-  const all = [...new Set([...stepPaths, ...extractPathTokens(reqText)])];
+  const all = [...new Set([...stepPaths, ...extractPathTokens(qText)])];
   const hits = sharedHits(all, manifestLines(sharedText));
 
   const reasons = [
@@ -238,5 +306,5 @@ export function runPlanReview(argv: readonly string[], io: PlanReviewIo = {}): P
     `shared-contract=${hits.length === 0 ? "none" : hits.join(",")}`,
   ];
   const skip = union.size <= COMPONENT_THRESHOLD && hits.length === 0;
-  return answer(skip ? "skipped" : "required", reasons);
+  return answer(lead, skip ? "skipped" : "required", reasons);
 }
