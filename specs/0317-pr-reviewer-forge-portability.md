@@ -1,7 +1,7 @@
 ---
 id: "0317"
 slug: pr-reviewer-forge-portability
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2137
