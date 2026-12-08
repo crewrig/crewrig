@@ -83,7 +83,7 @@ export const EXCLUDED: readonly { readonly id: string; readonly reason: string }
   {
     id: "packaging-release",
     reason:
-      "the stored goldens predate the provenance stamp (#2133): on main the regeneration on Linux rewrites 39 files (crewrig-provenance.json is now emitted, sha256 values changed); needs a regeneration PR with a reviewed diff",
+      "the stored goldens predate the provenance stamp (#2133): on main the regeneration on Linux rewrites 39 files (crewrig-provenance.json is now emitted, sha256 values changed); needs a regeneration PR with a reviewed diff (issue #2202)",
   },
 ];
 

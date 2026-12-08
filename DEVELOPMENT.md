@@ -451,10 +451,10 @@ writes a file (`would change`). The restore and refusal behaviour is proved by e
 | install | `node scripts/tests/lib/install-golden-regen.ts` | Linux (CI-checked) | nothing: a stored file that changes is a behaviour change to review | `scripts/tests/install-golden.test.ts` |
 | extension | `node scripts/tests/lib/extension-golden-regen.ts` | Linux or macOS (exit 1 on Windows) | Windows | `scripts/tests/extension-golden.test.ts` |
 | harness-curator | `HC_GOLDEN_REGEN=1 node scripts/tests/lib/harness-curator-golden-regen.ts [case]` | Linux container (exit 1 elsewhere) | a run without `HC_GOLDEN_REGEN=1`, or off Linux | `scripts/tests/harness-curator-differential.test.ts` |
-| skill-scripts (overlays) | `SKILL_GOLDEN_OVERLAYS=1 node scripts/tests/lib/skill-scripts-golden-regen.ts [script-id]` | Linux container with GNU tools and mikefarah yq | a deviation with no tag (listed as UNTAGGED, exit 1), a file the shell writes and the entry does not. Base mode (`SKILL_GOLDEN_REGEN=1`) needs the retired shell scripts and is not enrolled | `scripts/tests/skill-scripts-differential.test.ts` |
+| skill-scripts (overlays) | `SKILL_GOLDEN_OVERLAYS=1 node scripts/tests/lib/skill-scripts-golden-regen.ts [script-id]` | Linux container with GNU tools and mikefarah yq | a deviation with no tag (listed as UNTAGGED, exit 1), a file the shell writes and the entry does not. Base mode (`SKILL_GOLDEN_REGEN=1`) needs the retired shell scripts and is not enrolled (#2203) | `scripts/tests/skill-scripts-differential.test.ts` |
 
 `packaging-release` is not enrolled. Its stored goldens predate the provenance stamp (#2133), so a
-regeneration on Linux rewrites 39 files on `main`; it needs a regeneration pull request of its own.
+regeneration on Linux rewrites 39 files on `main`; it needs a regeneration pull request of its own (#2202).
 
 The check itself: `node scripts/tests/lib/golden-regen-selftest.ts [family ...]` (Linux; elsewhere it
 exits 0 after printing that nothing was run). Off Linux the `ci:` golden tasks print a `NOTICE:` block
