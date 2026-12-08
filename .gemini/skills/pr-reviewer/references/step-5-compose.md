@@ -1,6 +1,6 @@
 # Step 5: compose the verdict
 
-The verdict opens with the seat line `seat: <surface>/<ticket>[#<generation>]`; its placement depends on the transport step 6 selects (the rule per transport is in the seat obligations that SKILL.md points to), and `lint-verdict.ts --transport` checks it.
+The verdict opens with the seat line `seat: <surface>/<ticket>[#<generation>]`. Its placement depends on the transport step 6 selects, so decide the transport before composing: a formal review (GitHub or Gitea, distinct identities) puts the seat line on the first line; a plain comment (GitHub or Gitea, same identity) or a GitLab note puts it on the line right after `## Verdict: …`. Then lint with `lint-verdict.ts --transport review` or `--transport comment`, which checks the placement.
 
 From the seat's second pass onward, the first section is a prior-finding audit: for each finding identifier in the seat's dossier, whether this pass accepts the recorded disposition. A prior finding judged unaddressed prevents an approving verdict. A mismatch between the seat ledger and the seat's own verdicts, or an `examined:` revision later than the latest verdict's, is recorded here with its cause. When the seat is vacant, this section records the vacancy and its cause instead.
 

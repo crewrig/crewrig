@@ -33,6 +33,11 @@ export type Rule =
   | "vocabulary";
 
 const LOCATION = /^(https:\/\/\S+|issue #\d+|PR #\d+|issuecomment-\d+)$/;
+/**
+ * A repository path, `owner/repo` or `group/subgroup/project`, with no `.` or `..` segment (spec 0317
+ * R18). The pr-reviewer scripts carry this literal in their forge-resolution block; a test compares them.
+ */
+export const REPO_PATTERN = /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[\w.-]+(?:\/[\w.-]+)+$/;
 const PATTERNS: Record<string, RegExp> = {
   seat: /^(specs|plan|review)\/\d+(#\d+)?$/,
   artifact: /^(PR #\d+|issue #\d+|https:\/\/\S+|(?!\/)(?!https?:)[\w.@/-]+)$/,
@@ -44,6 +49,9 @@ const PATTERNS: Record<string, RegExp> = {
   home: /^\/\S*$/,
   "diary-agent-name": /^[A-Za-z][\w.-]*$/,
   "pass-scope": /^full \(owner request\)$/,
+  // Optional references (spec 0317 R18): the forge that hosts the artifact, and its repository.
+  forge: /^(github|gitlab|gitea)$/,
+  repo: REPO_PATTERN,
 };
 const REQUIRED = ["seat", "artifact", "examined", "prior-verdicts", "disposition"] as const;
 const PLAN_TRACEABILITY = "plan finding traceability table";

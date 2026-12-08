@@ -10,6 +10,25 @@ gh pr view <number> --json title,body,files,headRefName,baseRefName,labels
 Identify linked issues by parsing the body (`Fixes #N`, `Closes #N`,
 `Refs #N`) and fetch each: `gh issue view <N>`.
 
+On GitLab and Gitea, the same reads, bound to the host of the checkout
+(`glab api --hostname <host>`, `tea api --remote <name>` or `--login <name>`,
+as the scripts bind them). `<encoded>` is the project path percent-encoded as
+one segment (`group%2Fsubgroup%2Fproject`); `<iid>` is the merge request number:
+
+```bash
+glab mr diff <iid>
+glab api "projects/<encoded>/merge_requests/<iid>"   # title, description, source_branch, labels
+glab api "projects/<encoded>/merge_requests/<iid>/changes"
+glab api "projects/<encoded>/issues/<N>"
+tea api "repos/<path>/pulls/<number>.diff"
+tea api "repos/<path>/pulls/<number>"                # title, body, head.ref, labels
+tea api "repos/<path>/pulls/<number>/files"
+tea api "repos/<path>/issues/<N>"
+```
+
+On GitLab and Gitea, the changed paths of an increment come from the `changes`
+or `files` endpoint above, in place of `gh pr diff --name-only`.
+
 **From the seat's second pass onward, the mandatory reading is bounded**
 (`docs/reviewer-seat.md` → *Bounded scope from the second pass*) to:
 

@@ -5,7 +5,7 @@ tools: [read_file, edit_file, write_file, run_command, manage_task, send_message
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.2.1"
+    version: "2.3.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -24,7 +24,7 @@ The brief is references only:
 - `examined`: the revision the seat last examined, if any;
 - `prior-verdicts`, `ledger` (optional) and `disposition`: where the seat's earlier verdicts, ledger comment and finding dispositions live.
 
-A summary, a diff, an assessment or the author's reasoning in the brief would end the independence the review exists for, so the agent retrieves every artifact itself through the forge CLI and discards a pass whose brief carries authoring-session content (`references/seat-obligations.md` in the skill says how). The orchestrator may add the optional keys `time-budget`, `home`, `diary-agent-name` and `pass-scope`, one reference per value, no prose.
+A summary, a diff, an assessment or the author's reasoning in the brief would end the independence the review exists for, so the agent retrieves every artifact itself through the forge CLI and discards a pass whose brief carries authoring-session content (`references/seat-obligations.md` in the skill says how). The orchestrator may add the optional keys `time-budget`, `home`, `diary-agent-name`, `pass-scope`, `forge` (`github|gitlab|gitea`) and `repo` (a repository path), one reference per value, no prose.
 
 The step below applies to the CrewRig repository only; in any other repository, check the brief by hand against the list above (references only, no summary, diff or assessment):
 

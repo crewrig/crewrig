@@ -3,12 +3,12 @@ name: pr-reviewer
 description: "Audits a pull request cold, without authoring context, for correctness, convention compliance, test coverage and linter findings, then posts a structured verdict (Approve, Request Changes or Comment) with the CI status, a seat line and class-tagged findings. Use when asked to review, audit or approve a pull request or a spec pull request, to give a second opinion on a change, to run a REVIEW pass or to post a verdict. Trigger terms: review PR, code review, audit pull request, verdict, request changes, approve, seat, cold review. Not for writing a pull-request body or logbook entry (pr-logbook), reviewing uncommitted local changes, composing a local commit message or writing a spec (spec-author)."
 type: skill
 license: Apache-2.0
-compatibility: "Requires Node >= 24 (the scripts are TypeScript files run with node), git and the gh CLI (diff fetch, check status, verdict post). Optional: markdownlint (lint-markdown.ts), ruff or flake8 (lint-python.ts), oxlint and oxfmt (lint-typescript.ts). A missing optional tool degrades to a note, never aborts the review."
+compatibility: "Requires Node >= 24 (the scripts are TypeScript files run with node), git and the gh CLI (GitHub diff fetch, check status, verdict post). Optional: glab (GitLab) and tea (Gitea), each needed only on its own forge; markdownlint (lint-markdown.ts), ruff or flake8 (lint-python.ts), oxlint and oxfmt (lint-typescript.ts). A missing optional tool degrades to a note, never aborts the review."
 metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.5.1"
+    version: "2.6.0"
 claude:
   allowed-tools:
     - Read
@@ -33,17 +33,17 @@ Six steps, in order. Skipping ahead is how a review ends up approving a change w
 
 ### 1. Preflight: CI status and iteration label
 
-Run `node scripts/ci-preflight.ts <pr> --json` (add `--required` when the repository distinguishes required checks).
+Run `node scripts/ci-preflight.ts <pr> --json --seat-ticket <N>` (add `--required` when the repository distinguishes required checks), where `<N>` is the ticket of the brief's `seat` key; a spec pull request passes when its title or body names that ticket. Give every script of the review the same `--forge` and `--repo`, or the URL as `<pr>`: the brief's `forge` and `repo` keys, else the `artifact` URL, else the checkout's remote, which names the forge.
 
 - Exit `0`: every check passes; continue.
 - Exit `1`: read `data.verdict_ceiling`. A failing check caps the verdict at `REQUEST_CHANGES` (or `COMMENT` when the failure is clearly an infrastructure flake, said explicitly with the job name). A pending check caps it at `COMMENT` with the verdict stated as deferred until CI resolves.
-- Exit `3`: gh is unusable; say so in the verdict instead of guessing a status.
+- Exit `3`: the forge CLI is unusable; say so in the verdict instead of guessing a status. On rule `seat-mismatch`, stop, post nothing and return the mismatch to the orchestrator.
 
-To wait for CI, make ONE call: `gh pr checks <pr> --watch` in the foreground, with the longest timeout the tool allows (a background task does not wake every session). Never wait with a `sleep`, an `until` loop, a monitor or repeated queries, since each re-reads a large context. Never end your turn to wait; nothing wakes a session that did. If CI is still pending at the timeout, post the verdict capped at `COMMENT` with the CI status; do not wait again.
+To wait for CI, make ONE call: `gh pr checks <pr> --watch` (other forges: `references/forge-commands.md`) in the foreground, with the longest timeout the tool allows (a background task does not wake every session). Never wait with a `sleep`, an `until` loop, a monitor or repeated queries, since each re-reads a large context. Never end your turn to wait; nothing wakes a session that did. If CI is still pending at the timeout, post the verdict capped at `COMMENT` with the CI status; do not wait again.
 
 When that command exits, make one direct `ci-preflight.ts` query before composing the verdict, since the watch only observes the checks from outside.
 
-A `cancelled` check with no newer push is a failure until proven otherwise: `cancel-on-failure` cancels the run when any job fails. Read the `failure` annotations (`gh api repos/<o>/<r>/check-runs/<id>/annotations`) or the run summary, and name the failing job in the verdict (`docs/runbooks/ci-cancelled-run-diagnosis.md`).
+A `cancelled` check with no newer push fails until proven otherwise: name the failing job in the verdict (`references/forge-commands.md`, `docs/runbooks/ci-cancelled-run-diagnosis.md`).
 
 Ghost check: a check still pending although its workflow run is `completed/success` counts as resolved when the merge state is `CLEAN`. `ci-preflight.ts` reports it apart, as bucket `ghost` and in `data.ghosts`, and does not count it as pending. Name it in the verdict's CI section; do not defer the verdict because of it.
 
@@ -57,7 +57,7 @@ Read `references/step-2-conventions.md`.
 
 ### 3. Fetch the diff and the metadata
 
-Read `references/step-3-fetch.md`. A seated pass is bounded from its second pass onward; `references/seat-obligations.md` holds the seat line, the dossier and the vacancy rules.
+Read `references/step-3-fetch.md` (the commands of each forge). A seated pass is bounded from its second pass onward; `references/seat-obligations.md` holds the seat line, the dossier and the vacancy rules.
 
 ### 4. Run the linters
 
@@ -69,7 +69,7 @@ Read `references/step-5-compose.md` (the seat line's placement per transport is 
 
 ### 6. Post the review
 
-Run `node scripts/post-verdict.ts <pr> --event <approve|request-changes|comment> --body-file <file> --dry-run` first, then without `--dry-run`. The script chooses the transport from the posting identity: a formal review when the authenticated login differs from the author, a plain `## Verdict: …` comment when they are the same (GitHub refuses a self-approval), and it refuses a body over 12 KB. Exit `3` with `data.rung` `denied` means the forge refused the post: return the full verdict to the orchestrator and stop. Asking another agent to post it would launder a permission this session was denied.
+Run `node scripts/post-verdict.ts <pr> --event <approve|request-changes|comment> --body-file <file> --dry-run` first, then without `--dry-run`. The script chooses the transport from the posting identity: a formal review when the authenticated login differs from the author, a plain `## Verdict: …` comment when they are the same (GitHub refuses a self-approval), and it refuses a body over 12 KB. On GitLab the verdict is always a merge-request note (rung `comment`): GitLab has no request-changes event, and the script never approves. Gitea uses a review or a comment as GitHub does (`references/forge-commands.md`). Exit `3` with `data.rung` `denied` means the forge refused the post: return the full verdict to the orchestrator and stop. Asking another agent to post it would launder a permission this session was denied.
 
 Before posting, read `references/assert-fresh-observation.md`: observe the artifact you quote immediately before the post.
 
@@ -85,10 +85,6 @@ Each finding also carries an identifier naming the pass that raised it, stable f
 
 A finding on a surface the change did not touch is allowed, but it must say which condition of the step-3 bound returned that surface to scope. Without that statement it is non-blocking and goes to the deferred-findings ledger instead of routing the iteration.
 
-## Linters
-
-`scripts/lint-markdown.ts` (markdownlint), `scripts/lint-skill.ts` (SKILL.md frontmatter keys, version bump against `BASE_REF`, script citations; an extension skill needs `name` and `description` only; parsed with `js-yaml` when resolvable, a line scan otherwise), `scripts/lint-python.ts` (ruff or flake8, bare `print(`), `scripts/lint-json.ts` (`JSON.parse` and a trailing-comma heuristic) and `scripts/lint-typescript.ts` (Oxlint type-aware, Oxfmt). Run them as `node scripts/lint-markdown.ts <file>...` on the matching changed files. A missing optional tool prints a note and exits `0`; `--require-tools` turns that into exit `3`. An unreadable input exits `3` before anything is linted.
-
 ## Folded-bugs check
 
 On a bug-type issue (`docs/logbook-issues.md`, Rule D), check that a `tech` finding describing a foldable bug cross-references its folded item and the reverse; that the PR body carries a `Folded bugs` entry; that each resolved item has a regression test or a written justification; and that the item-count and added-line caps and the fold tests are respected. A bug folded despite failing a fold test is a `class: tech` finding.
@@ -99,13 +95,7 @@ When reviewing a spec pull request, read `references/spec-review-obligation.md`.
 
 ## Grounding
 
-Read `references/shared-grounding-discipline.md`. One rule is specific to review: verify cross-references, line numbers and any claim about the surroundings of a modified file against the file at the PR's head ref, not the local working tree, which may be behind the base and anchor a confidently wrong blocking finding:
-
-```bash
-gh api "repos/<owner>/<repo>/contents/<path>?ref=<headRef>" --header "Accept: application/vnd.github.raw"
-```
-
-`gh pr diff` alone is insufficient: it shows added lines, not the rule numbering they point to.
+Read `references/shared-grounding-discipline.md`. Verify cross-references, line numbers and claims about a modified file's surroundings at the PR's head ref, never the working tree; the per-forge read is in `references/forge-commands.md`.
 
 ## Output hygiene
 
