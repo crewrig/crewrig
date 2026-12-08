@@ -57,6 +57,22 @@ describe("render-gate-html", () => {
       assert.match(bodyPart, /<body style=|<main class="card" style=/);
     }
   });
+  test("layout: viewport meta, sans-serif body, 72ch main and responsive rules, colours still inline", () => {
+    for (const theme of ["auto", "system", "dark", "light"]) {
+      const { out } = render(theme);
+      const html = fs.readFileSync(out, "utf8");
+      const head = html.slice(html.indexOf("<head>"), html.indexOf("</head>"));
+      assert.match(head, /<meta name="viewport" content="width=device-width, initial-scale=1">/);
+      assert.ok(!head.includes("<style"));
+      const bodyPart = html.slice(html.indexOf("<body"));
+      assert.match(bodyPart, /<body style="[^"]*font-family:[^";]*sans-serif/);
+      assert.match(bodyPart, /<body style="[^"]*background:[^";]*; color:/);
+      assert.match(bodyPart, /<main [^>]*style="[^"]*max-width:72ch; margin:0 auto;/);
+      assert.match(bodyPart, /svg, img \{ max-width: 100%; height: auto; \}/);
+      assert.match(bodyPart, /pre \{ overflow-x: auto; max-width: 100%; \}/);
+      assert.match(bodyPart, /table \{ display: block; overflow-x: auto; \}/);
+    }
+  });
   test("the title is escaped", () => {
     const { out } = render("dark");
     assert.ok(
