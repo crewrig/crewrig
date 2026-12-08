@@ -311,6 +311,53 @@ describe("post-verdict", () => {
     assert.equal(envelope(r).findings[0]?.rule, "verdict-header");
     assert.deepEqual(calls(), []);
   });
+  test("one draft works for both transports: the seat line is placed for the rung", () => {
+    const seatFirst = "seat: review/7\n\n## Verdict: APPROVE\n\nBody.\n";
+    const headerFirst = "## Verdict: APPROVE\nseat: review/7\n\nBody.\n";
+    const posted = (): string => fs.readFileSync(path.join(gh.state, "body.last"), "utf8");
+    // same identity (comment): a seat-first draft is reordered instead of refused
+    const c = run(
+      skill,
+      "post-verdict",
+      args(file("n1.md", seatFirst), ["--event", "approve", "--login", "a", "--author", "a"]),
+      withGh,
+    );
+    assert.equal(c.status, 0, c.stderr);
+    assert.ok(calls().some((l) => l.startsWith("pr comment 12")));
+    assert.equal(posted(), headerFirst.replace("\n\nBody", "\n\nBody"));
+    // distinct identities (formal review): a header-first draft gets the seat line first
+    fs.rmSync(path.join(gh.state, "calls.log"), { force: true });
+    const r = run(
+      skill,
+      "post-verdict",
+      args(file("n2.md", headerFirst), ["--event", "approve", "--login", "a", "--author", "b"]),
+      withGh,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(calls().some((l) => l.startsWith("pr review 12")));
+    assert.equal(posted(), "seat: review/7\n\n## Verdict: APPROVE\n\nBody.\n");
+  });
+  test("a seat line buried deep in the body is never moved", () => {
+    const r = run(
+      skill,
+      "post-verdict",
+      args(file("n3.md", "## Verdict: APPROVE\n\nText.\nMore.\nseat: review/7\n"), [
+        "--event",
+        "approve",
+        "--login",
+        "a",
+        "--author",
+        "a",
+        "--json",
+      ]),
+      withGh,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(
+      fs.readFileSync(path.join(gh.state, "body.last"), "utf8"),
+      "## Verdict: APPROVE\n\nText.\nMore.\nseat: review/7\n",
+    );
+  });
   test("the header must match the event", () => {
     const r = run(
       skill,
