@@ -532,6 +532,10 @@
     "desc": ""
   },
   {
+    "name": "doctor-shell",
+    "desc": "Report the cp, mv and rm aliases of this shell that add an interactive flag (-i, -I, --interactive): an agent's tool shell inherits them, and the prompt can stop the agent. Exits 0; --strict exits 1 on a warning (issue #2138). Pass the arguments after --."
+  },
+  {
     "name": "e2e:auth:claude",
     "desc": "Interactive Claude Code login → ~/.crewrig-e2e/claude/ (RW one-shot, RO at scenario time)."
   },
@@ -854,6 +858,10 @@
   {
     "name": "test-derive-spec-status",
     "desc": "Run the merged-spec status derivation suite, as CI does (spec 0109 delta-04)"
+  },
+  {
+    "name": "test-doctor-shell",
+    "desc": "Run the shell alias check's suite (parser, probe, report, entry point), as CI does (issue #2138)"
   },
   {
     "name": "test-fixed-context-probe",

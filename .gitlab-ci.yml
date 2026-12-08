@@ -2734,6 +2734,18 @@ playwright-mcp:
         - "scripts/tests/hook-config.test.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
+doctor-shell:
+  image: node:24
+  script:
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/doctor-shell.test.ts"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/doctor-shell.ts"
+        - "scripts/lib/doctor-shell.ts"
+        - "scripts/tests/doctor-shell.test.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 mempalace-session-check:
   image: node:24
   before_script:

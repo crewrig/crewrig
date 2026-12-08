@@ -25,6 +25,7 @@ task: Available tasks for this project:
 * check-taskfile-commands:                   Check Taskfile.yml names no POSIX-only command, modulo the owned exemption list (local mirror of the CI guard, spec 0266 R13)
 * create-extension:                          Scaffold a new extension from skeleton (task create-extension NAME=my-ext)
 * default:                                   
+* doctor-shell:                              Report the cp, mv and rm aliases of this shell that add an interactive flag (-i, -I, --interactive): an agent's tool shell inherits them, and the prompt can stop the agent. Exits 0; --strict exits 1 on a warning (issue #2138). Pass the arguments after --.
 * erasable-ts:                               Reject TypeScript syntax Node type stripping cannot erase (spec 0238 R5)
 * fix-markdown:                              Auto-fix Markdown formatting issues
 * fixed-context-probe:                       PAID: measure first-call input tokens of a worker and a developer subagent against the ADR-0025 threshold (never in CI)
@@ -77,6 +78,7 @@ task: Available tasks for this project:
 * skill-evals:                               Run the evals of one skill, or of every changed skill (--changed), locally (spec 0290); pass the arguments after --
 * test-components:                           Test the build-components canonical_repo validator
 * test-derive-spec-status:                   Run the merged-spec status derivation suite, as CI does (spec 0109 delta-04)
+* test-doctor-shell:                         Run the shell alias check's suite (parser, probe, report, entry point), as CI does (issue #2138)
 * test-fixed-context-probe:                  Run the fixed-context probe's unit suite on fixture transcripts (no model call)
 * test-harness-curate:                       Smoke-test the Harness Curator against the bundled fixture
 * test-playwright-mcp:                       Run the Playwright MCP registration suites (model, JSONC scanner, config reader), as CI does (spec 0245)
