@@ -136,6 +136,7 @@ task: Available tasks for this project:
 * ci:figure-labels:                          Check figure labels with OCR (needs tesseract-ocr on PATH)
 * ci:frontmatter:                            Run the frontmatter, skill-version, routing, install-scope and tier-resolution suites (pre-push mirror of the CI job)
 * ci:gitlab-ci-check:                        Check .gitlab-ci.yml is fresh against the CI reference (pre-push mirror of the CI job)
+* ci:golden-regen:                           Check that every enrolled golden regeneration exits 0 and writes nothing (Linux; prints the NOTICE elsewhere)
 * ci:governance-checks-ts:                   Run the governance-checks-ts CI capability (pre-push mirror of the CI job)
 * ci:hooks-install:                          Enable the native pre-push hook for this clone by setting core.hooksPath to .githooks (spec 0279 R15)
 * ci:hooks-status:                           Report whether the native pre-push hook is enabled for this clone (spec 0279 R15)

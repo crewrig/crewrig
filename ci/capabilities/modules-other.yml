@@ -57,6 +57,7 @@ capabilities:
       - "scripts/tests/lib/mapping-fixtures.ts"
       - "scripts/tests/lib/build-fixture-tree.ts"
       - "scripts/tests/lib/windows-build-proof.ts"
+      - "scripts/tests/lib/linux-only-notice.ts"
       - "scripts/tests/lib/shim-env.ts"
       - "scripts/tests/fixtures/build-components/**"
       - "artifacts/**"

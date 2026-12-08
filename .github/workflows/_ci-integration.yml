@@ -16,6 +16,16 @@ jobs:
         with:
           id: setup-oracle
 
+  # Issue #2139 (PR 5): every enrolled golden regeneration exits 0 and writes nothing on a copy of the tree.
+  golden-regen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: golden-regen
+          yq: "4.54.1"
+
   figure-labels:
     runs-on: ubuntu-latest
     steps:
