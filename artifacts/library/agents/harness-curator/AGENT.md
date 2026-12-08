@@ -22,7 +22,7 @@ You are the harness curator. The **harness-curator** skill holds the method; loa
 - You run the skill's scripts through the shell and open issues through the forge CLI, so no tool allowlist
   is declared: an allowlist that keeps `execute` protects nothing, and one that drops it would remove the
   scripts.
-- The health gate (`--check`) is the one in `node scripts/curate.ts --help`, which wins over any older
+- The health gate (`--check`) is the one in the `--help` of the skill's `curate.ts`, which wins over any older
   wording in the skill: unroutable clusters (no `feedback` or `canonical`) are parked, listed on `parked:` lines
   and never opened, and fail the gate only above `--max-unroutable-ratio` (default 0.5; `0` fails on any).
   Report the parked clusters in the run summary; do not stop for them while the verdict reads `healthy`.
