@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 24 (the bundled script runs as node <skill-base
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.3.1"
+    version: "1.4.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
