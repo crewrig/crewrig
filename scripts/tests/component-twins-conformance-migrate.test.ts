@@ -52,7 +52,6 @@ const layout: Layout = {
 /** Compare the shell call `migrate ... <kind> <names>` with the twin on `lay`. */
 function check(lay: Layout, kind: string, names: string[] = []): void {
   const body = `migrate_antigravity_superseded_components "$SB/sup" "$SB/art" ${kind} ${names.join(" ")}`;
-  const shell = runShell(lay, `${body}\nexit $?`);
   const twin = runTwin(lay, (s) => {
     const r = migrateAntigravitySupersededComponents(`${s.sb}/sup`, `${s.sb}/art`, kind, names, {
       out: (l) => s.out(`${l}\n`),
@@ -60,7 +59,7 @@ function check(lay: Layout, kind: string, names: string[] = []): void {
     });
     return r.status;
   });
-  same(shell, twin);
+  same(runShell(lay, `${body}\nexit $?`, {}, twin), twin);
 }
 
 describe("migrate_antigravity_superseded_components", { skip: SKIP }, () => {

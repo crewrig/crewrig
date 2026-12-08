@@ -17,11 +17,13 @@ import { after, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { createRenderCommand } from "../lib/render-command.ts";
+import { reconciling } from "./lib/golden-reconcile.ts";
 import { BUILDERS, casesOf, ORG_EDGES } from "./lib/mapping-fixtures.ts";
+import { reconcileGroup } from "./lib/model-resolve-golden.ts";
+import { RESOLVE_DOCUMENTED } from "./lib/resolve-documented.ts";
 import {
   checkCase,
   limited,
-  replayGate,
   realTwin,
   REPO,
   runShellResolve,
@@ -69,7 +71,6 @@ const MUTATIONS: Mutation[] = TABLE.split("\n")
     return { area, id, file, from, to };
   });
 
-const skip = replayGate();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conformance-mutation-"));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -127,22 +128,23 @@ function snapshot(dir: string): string {
   return JSON.stringify([read(`${dir}/.merges`), digests, docs]);
 }
 
-if (skip === undefined) {
-  await limited(
-    builders.map((b) => async () => {
-      const ms = fs.mkdtempSync(path.join(tmp, "shell-"));
-      const cases = casesOf(b, tmp, b.build(tmp), { mergeDir: ms });
-      reference.set(b.name, {
-        cases,
-        shell: await runShellResolve(cases, `mutation/${b.name}`),
-        ms,
-      });
-    }),
-  );
-}
+await limited(
+  builders.map((b) => async () => {
+    const ms = fs.mkdtempSync(path.join(tmp, "shell-"));
+    const cases = casesOf(b, tmp, b.build(tmp), { mergeDir: ms });
+    reference.set(b.name, {
+      cases,
+      shell: await runShellResolve(cases, `mutation/${b.name}`),
+      ms,
+    });
+  }),
+);
 
-/** Every difference the corpus sees between the shell and a twin: pair labels with their output. */
-function detected(twin: Twin): string[] {
+/**
+ * Every difference the corpus sees between the shell and a twin: pair labels with their output.
+ * `table` is the documented differences, read for the control and for every mutant alike.
+ */
+function detected(twin: Twin, table: typeof RESOLVE_DOCUMENTED = RESOLVE_DOCUMENTED): string[] {
   const out: string[] = [];
   for (const [name, ref] of reference) {
     const mt = fs.mkdtempSync(path.join(tmp, "twin-"));
@@ -151,8 +153,7 @@ function detected(twin: Twin): string[] {
       twin,
     );
     ref.cases.forEach((c, i) => {
-      if (name === "x_context" && c.label.includes("#2")) return; // documented: bash's own `[` diagnostic
-      out.push(...checkCase(c, ref.shell[i] as Outcome, mine[i] as Outcome, []));
+      out.push(...checkCase(c, ref.shell[i] as Outcome, mine[i] as Outcome, table));
     });
     if (name !== "x_context" && snapshot(mt) !== snapshot(ref.ms))
       out.push(`${name}: the merge directory differs: ${snapshot(mt)} vs ${snapshot(ref.ms)}`);
@@ -160,75 +161,86 @@ function detected(twin: Twin): string[] {
   return out;
 }
 
-describe(
-  "the conformance can fail: a mutated copy of the twin is caught",
-  skip === undefined ? {} : { skip },
-  () => {
-    test("the control: the unmutated twin has no difference over the same corpus", () => {
-      assert.equal(reference.size, names.length, `builders found: ${[...reference.keys()]}`);
-      assert.deepEqual(detected(realTwin), []);
-    });
+/** Reconcile every reference group against the real twin, into fresh merge directories. */
+function reconcileReference(): string[] {
+  return [...reference].flatMap(([name, ref]) => {
+    const mt = fs.mkdtempSync(path.join(tmp, "twin-"));
+    const cases = ref.cases.map((c) => ({ ...c, mergeDir: mt }));
+    const twin = runTwinResolve(cases, realTwin);
+    return reconcileGroup(cases, `mutation/${name}`, twin, RESOLVE_DOCUMENTED);
+  });
+}
 
-    for (const m of MUTATIONS.filter((x) => x.area === "resolve")) {
-      test(m.id, async () => {
-        const found = detected(await mutant<Twin>(m, `${L}model-resolve.ts`));
-        assert.ok(found.length > 0, `no case detected: ${m.id}`);
-        assert.match(
-          found[0] ?? "",
-          /^[\w()/# .'-]+(\n|: )/,
-          "the report starts with the pair or the builder it names",
-        );
-      });
-    }
+describe("the conformance can fail: a mutated copy of the twin is caught", () => {
+  test("the control: the unmutated twin has no difference over the same corpus", () => {
+    assert.equal(reference.size, names.length, `builders found: ${[...reference.keys()]}`);
+    const refusals = reconciling() ? reconcileReference() : [];
+    assert.deepEqual(refusals, []);
+    assert.deepEqual(detected(realTwin), []);
+    // the empty table reports exactly the documented case of this corpus: bash's own `[` diagnostic
+    const bare = detected(realTwin, []).map((line) => line.split("\n")[0]);
+    const documented = [...reference.values()]
+      .flatMap((ref) => ref.cases.map((c) => c.label))
+      .filter((label) => label.includes("x_context") && label.includes("#2"));
+    assert.deepEqual(bare.sort(), documented.sort());
+  });
 
-    test("renderer line: the provenance keyword", async () => {
-      const m = MUTATIONS.find((x) => x.area === "render") as Mutation;
-      const mod = await mutant<typeof import("../lib/render-command.ts")>(
-        m,
-        `${L}render-command.ts`,
+  for (const m of MUTATIONS.filter((x) => x.area === "resolve")) {
+    test(m.id, async () => {
+      const found = detected(await mutant<Twin>(m, `${L}model-resolve.ts`));
+      assert.ok(found.length > 0, `no case detected: ${m.id}`);
+      assert.match(
+        found[0] ?? "",
+        /^[\w()/# .'-]+(\n|: )/,
+        "the report starts with the pair or the builder it names",
       );
-      const [bad, control] = [mod.createRenderCommand(yamlText), createRenderCommand(yamlText)];
-      const source = path.join(REPO, "artifacts/core/commands/init-soul.md");
-      assert.notEqual(bad.renderCommandGemini(source), control.renderCommandGemini(source));
-      assert.ok(control.renderCommandGemini(source).startsWith("# crewrig-provenance: version="));
     });
+  }
 
-    for (const m of MUTATIONS.filter((x) => x.area === "collision")) {
-      test(m.id, async () => {
-        const mod = await mutant<typeof import("../lib/component-resolve.ts")>(
-          m,
-          `${L}component-resolve.ts`,
+  test("renderer line: the provenance keyword", async () => {
+    const m = MUTATIONS.find((x) => x.area === "render") as Mutation;
+    const mod = await mutant<typeof import("../lib/render-command.ts")>(m, `${L}render-command.ts`);
+    const [bad, control] = [mod.createRenderCommand(yamlText), createRenderCommand(yamlText)];
+    const source = path.join(REPO, "artifacts/core/commands/init-soul.md");
+    assert.notEqual(bad.renderCommandGemini(source), control.renderCommandGemini(source));
+    assert.ok(control.renderCommandGemini(source).startsWith("# crewrig-provenance: version="));
+  });
+
+  for (const m of MUTATIONS.filter((x) => x.area === "collision")) {
+    test(m.id, async () => {
+      const mod = await mutant<typeof import("../lib/component-resolve.ts")>(
+        m,
+        `${L}component-resolve.ts`,
+      );
+      const real = await import("../lib/component-resolve.ts");
+      const dir = path.join(tmp, "collide", "artifacts");
+      const files = [
+        "library/skills/a/SKILL.md",
+        "org/skills/b/SKILL.md",
+        "library/policies/pol.md",
+        "org/policies/pol.md",
+        "library/themes/t.json",
+        "org/themes/t.json",
+      ];
+      for (const rel of files) {
+        fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+        fs.writeFileSync(
+          path.join(dir, rel),
+          rel.endsWith("SKILL.md") ? "---\nname: dup\n---\n" : "x",
         );
-        const real = await import("../lib/component-resolve.ts");
-        const dir = path.join(tmp, "collide", "artifacts");
-        const files = [
-          "library/skills/a/SKILL.md",
-          "org/skills/b/SKILL.md",
-          "library/policies/pol.md",
-          "org/policies/pol.md",
-          "library/themes/t.json",
-          "org/themes/t.json",
-        ];
-        for (const rel of files) {
-          fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-          fs.writeFileSync(
-            path.join(dir, rel),
-            rel.endsWith("SKILL.md") ? "---\nname: dup\n---\n" : "x",
-          );
-        }
-        const report = (api: typeof real): string => {
-          let text = "";
-          api.reportInstalledNameCollisions(dir, (t) => void (text += t));
-          return text;
-        };
-        assert.ok(report(real).includes("Refusing"), "the control tree collides");
-        assert.notEqual(report(mod), report(real), m.id);
-      });
-    }
-
-    test("every mutation id is distinct and the list is not vacuous", () => {
-      assert.equal(new Set(MUTATIONS.map((m) => m.id)).size, MUTATIONS.length);
-      assert.ok(MUTATIONS.length >= 10, `${MUTATIONS.length} mutations`);
+      }
+      const report = (api: typeof real): string => {
+        let text = "";
+        api.reportInstalledNameCollisions(dir, (t) => void (text += t));
+        return text;
+      };
+      assert.ok(report(real).includes("Refusing"), "the control tree collides");
+      assert.notEqual(report(mod), report(real), m.id);
     });
-  },
-);
+  }
+
+  test("every mutation id is distinct and the list is not vacuous", () => {
+    assert.equal(new Set(MUTATIONS.map((m) => m.id)).size, MUTATIONS.length);
+    assert.ok(MUTATIONS.length >= 10, `${MUTATIONS.length} mutations`);
+  });
+});
