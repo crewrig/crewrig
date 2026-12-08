@@ -10,7 +10,6 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after } from "node:test";
 
 export const REPO = path.resolve(import.meta.dirname, "..", "..", "..");
 
@@ -35,7 +34,9 @@ export function selectionOf(mask: number): string {
 }
 
 const live = new Set<string>();
-after(() => {
+// Removed at process exit: node:test's `after()` would make a plain script (the golden regen) print
+// the test summary on stdout.
+process.once("exit", () => {
   for (const dir of live) fs.rmSync(dir, { recursive: true, force: true });
   live.clear();
 });
