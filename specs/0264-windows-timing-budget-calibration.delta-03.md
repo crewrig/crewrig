@@ -1,7 +1,7 @@
 ---
 id: "0264"
 slug: windows-timing-budget-calibration
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2140
@@ -48,8 +48,8 @@ version is MAJOR because the contract of the verdict breaks: a caller that passe
     usage error with exit code 2 and a usage line, like any unknown option. A caller that
     wants a strict step passes nothing: with the median verdict, a step with every run over
     the budget, or most of them, fails.
-25. **Median failure line.** When the step fails on the median, the harness SHALL print one
-    more line,
+25. **Median failure line.** When N is 5 or more and the step fails on the median, the
+    harness SHALL print one more line,
     `timing-budget: <script>[ [case <label>]] median <m> ms over <N> runs exceeds the <M> ms budget`,
     after the per-run lines of requirement 4 (as modified below).
 
@@ -158,8 +158,9 @@ Replacement:
 4. **Visibility of runs over the budget.** Every run over the budget SHALL be printed as
    `timing-budget: <script>[ [case <label>]] exceeded <M> ms: measured <t> ms (run <i>/<N>)`.
    When the step passes, each such line SHALL carry the trailing label `tolerated`. When the
-   step fails on the median, those lines SHALL carry no label and the harness SHALL print the
-   median line of requirement 25. When the step fails only on an exit status (condition
+   step fails on condition (a) of requirement 22, those lines SHALL carry no label; when N
+   is 5 or more, the harness SHALL also print the median line of requirement 25 (below 5
+   runs, condition (a) is "any run over the budget" and no median line is printed). When the step fails only on an exit status (condition
    (c)), the over-budget lines carry no label either. The success line SHALL keep its min,
    median, max and second-worst run, so a slow runner and an intermittent slowdown stay
    visible without failing the job.
@@ -184,7 +185,9 @@ Replacement:
    550 ms) passes; (2) two spikes (4669.6 ms and 2008.0 ms among eight runs near 180 ms)
    pass; (3) a distribution in which every run is 1.5 times the budget fails; (4) a
    partial regression in which 6 of 10 runs exceed the budget fails; (5) a wrong exit
-   status on any single run fails whatever the timings; (6) a killed (hung) run fails.
+   status on any single run fails whatever the timings; (6) a killed (hung) run fails;
+   (7) a 4-run step with one run over the budget fails; (8) a 5-run step with one run over
+   the budget passes.
    A test SHALL also prove that `--tolerate` is a usage error with exit code 2.
 
 ### Requirement 8 (amendment by reference)
@@ -279,9 +282,9 @@ Rejected alternatives.
   regression signal.
 - **(E) Retry the whole step.** Already rejected by the parent (*Rejected alternatives*).
 
-Accepted trade-off. An intermittent regression that slows fewer than half the runs no longer
-fails the step. The success line's max and second-worst, and the `tolerated` lines, keep it
-visible in the log.
+Accepted trade-off. For 5 runs or more, an intermittent regression that slows fewer than
+half the runs no longer fails the step. The success line's max and second-worst, and the
+`tolerated` lines, keep it visible in the log.
 
 <!-- markdownlint-enable MD029 -->
 
