@@ -33,6 +33,13 @@ tasks:
     desc: "Run the Playwright MCP registration suites (model, JSONC scanner, config reader), as CI does (spec 0245)"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/playwright-mcp.test.ts scripts/tests/jsonc.test.ts scripts/tests/hook-config.test.ts
 
+  # Issue #2138: read-only report of the cp, mv and rm aliases that prompt, which agent tool shells inherit.
+  doctor-shell:
+    desc: "Report the cp, mv and rm aliases of this shell that add an interactive flag (-i, -I, --interactive): an agent's tool shell inherits them, and the prompt can stop the agent. Exits 0; --strict exits 1 on a warning (issue #2138). Pass the arguments after --."
+    cmds:
+      - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
+      - node {{.REPO_DIR}}/scripts/doctor-shell.ts {{.CLI_ARGS}}
+
   install-deps:
     desc: Install npm dependencies for all extensions
     cmd: npm install

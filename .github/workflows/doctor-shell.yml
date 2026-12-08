@@ -1,0 +1,37 @@
+name: Shell Alias Check
+
+# Issue #2138: mirrors the `doctor-shell` capability of
+# ci/capabilities/.
+on:
+  pull_request:
+    branches: [main, "release/**"]
+    paths:
+      - "scripts/doctor-shell.ts"
+      - "scripts/lib/doctor-shell.ts"
+      - "scripts/tests/doctor-shell.test.ts"
+  push:
+    branches: [main, "release/**"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  doctor-shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Test the shell alias check
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/doctor-shell.test.ts
+      - name: Cancel workflow on job failure
+        if: failure()
+        uses: ./.github/actions/cancel-on-failure

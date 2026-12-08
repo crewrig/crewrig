@@ -19,6 +19,11 @@ tasks:
     desc: "Run the ticket-pickup check's suites (model, fake-forge end to end, interleavings), as CI does (spec 0244)"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/ticket-ownership.test.ts scripts/tests/ticket-pickup.test.ts
 
+  # Issue #2138: the exact CI command of the `doctor-shell` capability.
+  test-doctor-shell:
+    desc: "Run the shell alias check's suite (parser, probe, report, entry point), as CI does (issue #2138)"
+    cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/doctor-shell.test.ts
+
   timing-budget:
     desc: "Time a Node.js script against a budget (spec 0240 R13); pass the harness arguments after --"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts {{.CLI_ARGS}}
