@@ -844,6 +844,10 @@
     "desc": "Print a spec and its deltas as one read-only Markdown document (spec 0273)"
   },
   {
+    "name": "taskfile-tree:regen",
+    "desc": "Regenerate the taskfile-tree baseline fixtures from task --list-all (issue #2139); pass an output directory after --"
+  },
+  {
     "name": "test-components",
     "desc": "Test the build-components canonical_repo validator"
   },
