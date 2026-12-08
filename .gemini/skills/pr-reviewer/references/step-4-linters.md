@@ -10,7 +10,9 @@ node scripts/lint-json.ts <changed *.json files>
 node scripts/lint-typescript.ts <changed *.ts files>
 ```
 
-`lint-skill.ts` requires only `name` and `description` of an extension skill (a path under `extensions/{core,library,org}/<name>/`), which has no per-component version; every other skill needs all five keys.
+`lint-markdown.ts` runs markdownlint. `lint-skill.ts` checks the SKILL.md frontmatter keys, the version bump against `BASE_REF` and the script citations; it requires only `name` and `description` of an extension skill (a path under `extensions/{core,library,org}/<name>/`), which has no per-component version, and every other skill needs all five keys. `lint-python.ts` runs ruff or flake8 and flags a bare `print(`. `lint-json.ts` runs `JSON.parse` and a trailing-comma heuristic. `lint-typescript.ts` runs Oxlint (type-aware) and Oxfmt.
+
+A missing optional tool prints a note and exits `0`; `--require-tools` turns that into exit `3`. An unreadable input exits `3` before anything is linted.
 
 Exit `0` means no finding, `1` means findings, `2` means a usage mistake of yours, `3` means an input was unreadable or, with `--require-tools`, a tool is missing. Quote the stdout of any script that exited `1` verbatim in the verdict; do not paraphrase it.
 
