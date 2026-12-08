@@ -473,6 +473,7 @@ void (() => {
     let resolved: Target | undefined;
     const target = (): Target => (resolved ??= resolve({ forge, repo, remote, pr }));
 
+    let tmpDir: string | undefined;
     const act = (): number => {
       let body: Buffer;
       try {
@@ -498,6 +499,7 @@ void (() => {
         if (placed === text) return;
         text = placed;
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "post-verdict-"));
+        tmpDir = dir;
         file = path.join(dir, "body.md");
         fs.writeFileSync(file, text);
       };
@@ -564,7 +566,7 @@ void (() => {
           args = same
             ? ["pr", "comment", t.number, ...repoArgs, "--body-file", file]
             : ["pr", "review", t.number, ...repoArgs, ev.flag, "--body-file", file];
-          shown = args;
+          shown = args.map((a) => (a === file ? original : a));
         } else if (same) {
           const endpoint = `repos/${t.path}/issues/${t.number}/comments`;
           args = ["-X", "POST", endpoint, "-d", JSON.stringify({ body: text })];
@@ -602,7 +604,6 @@ void (() => {
         return done(0, { rung, command, posted: false, dry_run: true }, []);
       }
       const res = forgeRun(t, args);
-      if (file !== original) fs.rmSync(path.dirname(file), { recursive: true, force: true });
       if (res.status !== 0) {
         const message = `the forge refused the post (${res.stderr.trim()}); return the verdict to the orchestrator, do not ask another agent to post it`;
         human(`post-verdict: ${message}`);
@@ -620,6 +621,8 @@ void (() => {
       if (!(err instanceof Refusal)) throw err;
       human(`post-verdict: ${err.message}`);
       return done(err.code, null, [{ rule: err.rule, message: err.message }]);
+    } finally {
+      if (tmpDir !== undefined) fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   }
 

@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 
@@ -324,7 +325,7 @@ describe("post-verdict", () => {
     );
     assert.equal(c.status, 0, c.stderr);
     assert.ok(calls().some((l) => l.startsWith("pr comment 12")));
-    assert.equal(posted(), headerFirst.replace("\n\nBody", "\n\nBody"));
+    assert.equal(posted(), headerFirst);
     // distinct identities (formal review): a header-first draft gets the seat line first
     fs.rmSync(path.join(gh.state, "calls.log"), { force: true });
     const r = run(
@@ -336,6 +337,20 @@ describe("post-verdict", () => {
     assert.equal(r.status, 0, r.stderr);
     assert.ok(calls().some((l) => l.startsWith("pr review 12")));
     assert.equal(posted(), "seat: review/7\n\n## Verdict: APPROVE\n\nBody.\n");
+  });
+  test("a normalised dry run leaves no temp file and shows the original body path", () => {
+    const before = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("post-verdict-")).length;
+    const body = file("n4.md", "seat: review/7\n\n## Verdict: APPROVE\n");
+    const r = run(
+      skill,
+      "post-verdict",
+      args(body, ["--event", "approve", "--login", "a", "--author", "a", "--dry-run", "--json"]),
+      withGh,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(String(envelope(r).data?.["command"]).includes(body));
+    const after = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("post-verdict-")).length;
+    assert.equal(after, before);
   });
   test("a seat line buried deep in the body is never moved", () => {
     const r = run(
