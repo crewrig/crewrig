@@ -6,11 +6,11 @@ metadata:
   model:
     intelligence: medium
     reasoning: high
-  tools: [read, search, edit, execute, skill]
+  tools: [read, search, edit, execute, skill, message]
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "1.5.0"
+    version: "1.6.0"
 ---
 
 # PR & Logbook Agent

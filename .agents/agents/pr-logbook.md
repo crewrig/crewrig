@@ -1,11 +1,11 @@
 ---
 name: pr-logbook
 description: "Delegate to compose or update a PR title and body, a logbook entry, a squash-merge message, or to mark a spec implemented. Use when opening or editing a PR, logging a stage transition, or marking a spec implemented. Not for local commit messages. Run this agent on the gemini-3.5-flash-lite-high model."
-tools: [read_file, edit_file, write_file, run_command, manage_task]
+tools: [read_file, edit_file, write_file, run_command, manage_task, send_message]
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.5.0"
+    version: "1.6.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---

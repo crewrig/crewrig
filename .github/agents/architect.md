@@ -5,7 +5,7 @@ tools: [read, search, edit, execute]
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.2.0"
+    version: "2.3.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
