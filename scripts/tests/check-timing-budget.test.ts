@@ -16,6 +16,7 @@ import {
   main,
   measure,
   parseArgs,
+  UsageError,
   type Clock,
   type RunExtras,
   type Runner,
@@ -281,104 +282,153 @@ describe("evaluate", () => {
   });
 });
 
-describe("tolerance (spec 0264 R1-R5)", () => {
+describe("median verdict (spec 0264 delta-03 R22-R25)", () => {
   const TEN = ["--runs", "10", "--budget-ms", "550", "--", "s.js"];
-  const near = (...over: number[]): number[] => [
-    ...Array<number>(10 - over.length).fill(150),
-    ...over,
-  ];
+  /** One run per entry of `pairs`, in order: `[ms, count]` runs of `ms` each. */
+  const spread = (...pairs: [number, number][]): number[] =>
+    pairs.flatMap(([ms, count]) => Array<number>(count).fill(ms));
   const verdictOf = (args: string[], durations: number[], status = 0) => {
     const opts = parseArgs(args);
     return evaluate(opts, measure(opts, exitWith(status), fakeClock(durations)));
   };
 
-  test("one slow run among ten passes, is labelled tolerated and the second-worst is shown", () => {
-    const v = verdictOf(TEN, near(681));
+  test("R5 (1): one spike among ten passes, labelled tolerated", () => {
+    const v = verdictOf(TEN, spread([200, 9], [4669.6, 1]));
     assert.equal(v.ok, true);
-    assert.deepEqual(v.lines.slice(0, 1), [
-      "timing-budget: s.js exceeded 550 ms: measured 681.0 ms (run 10/10) tolerated",
+    assert.deepEqual(v.lines, [
+      "timing-budget: s.js exceeded 550 ms: measured 4669.6 ms (run 10/10) tolerated",
+      "timing-budget: s.js within 550 ms over 10 runs: min 200.0 ms, median 200.0 ms, max 4669.6 ms, second-worst 200.0 ms",
     ]);
-    assert.match(v.lines.at(-1) ?? "", /max 681\.0 ms, second-worst 150\.0 ms$/);
   });
 
-  test("two runs over budget fail and both are printed as before", () => {
-    const v = verdictOf(TEN, near(600, 700));
+  test("R5 (2): two spikes among ten pass, both labelled tolerated, with no re-measure", () => {
+    let calls = 0;
+    const run: Runner = () => (calls++, 0);
+    const opts = parseArgs(TEN);
+    const v = evaluate(
+      opts,
+      measure(opts, run, fakeClock(spread([180, 8], [4669.6, 1], [2008, 1]))),
+    );
+    assert.equal(v.ok, true);
+    assert.equal(calls, 10, "each run is spawned once");
+    assert.deepEqual(v.lines, [
+      "timing-budget: s.js exceeded 550 ms: measured 4669.6 ms (run 9/10) tolerated",
+      "timing-budget: s.js exceeded 550 ms: measured 2008.0 ms (run 10/10) tolerated",
+      "timing-budget: s.js within 550 ms over 10 runs: min 180.0 ms, median 180.0 ms, max 4669.6 ms, second-worst 2008.0 ms",
+    ]);
+  });
+
+  test("R5 (3): every run at 1.5 times the budget fails, unlabelled, with the median line", () => {
+    const v = verdictOf(TEN, spread([825, 10]));
+    assert.equal(v.ok, false);
+    assert.equal(v.lines.length, 11);
+    for (const line of v.lines.slice(0, 10))
+      assert.match(line, / exceeded 550 ms: measured 825\.0 ms \(run \d+\/10\)$/);
+    assert.equal(
+      v.lines[10],
+      "timing-budget: s.js median 825.0 ms over 10 runs exceeds the 550 ms budget",
+    );
+  });
+
+  test("R5 (4): six of ten runs over the budget fail on a median of 700 ms", () => {
+    const v = verdictOf(TEN, spread([700, 6], [200, 4]));
     assert.equal(v.ok, false);
     assert.deepEqual(v.lines, [
-      "timing-budget: s.js exceeded 550 ms: measured 600.0 ms (run 9/10)",
-      "timing-budget: s.js exceeded 550 ms: measured 700.0 ms (run 10/10)",
+      ...[1, 2, 3, 4, 5, 6].map(
+        (i) => `timing-budget: s.js exceeded 550 ms: measured 700.0 ms (run ${i}/10)`,
+      ),
+      "timing-budget: s.js median 700.0 ms over 10 runs exceeds the 550 ms budget",
     ]);
   });
 
-  test("the case label reaches every failing line", () => {
-    const v = verdictOf(["--case", "c", ...TEN], near(600, 700));
-    assert.equal(v.lines.length, 2);
-    for (const line of v.lines)
-      assert.match(line, /^timing-budget: s\.js \[case c\] exceeded 550 ms/);
+  test("R5 (4) boundary: five runs at 700 ms and five at 200 ms pass on a median of 450 ms", () => {
+    const v = verdictOf(TEN, spread([700, 5], [200, 5]));
+    assert.equal(v.ok, true);
+    assert.equal(v.lines.filter((l) => /tolerated$/.test(l)).length, 5);
+    assert.match(v.lines.at(-1) ?? "", /median 450\.0 ms, max 700\.0 ms, second-worst 700\.0 ms$/);
   });
 
-  test("a run over three times the budget fails, whatever the tolerance", () => {
-    const v = verdictOf(TEN, [...near(1700), 1700]);
-    assert.equal(v.ok, false);
-    assert.deepEqual(v.lines, [
-      "timing-budget: s.js ceiling run re-measured: 1700.0 ms then 1700.0 ms (run 10/10)",
-      "timing-budget: s.js exceeded 550 ms: measured 1700.0 ms (run 10/10)",
-    ]);
-    assert.equal(verdictOf(["--tolerate", "5", ...TEN], [...near(1700), 1700]).ok, false);
-  });
-
-  test("a wrong exit status in one run fails and names the run", () => {
+  test("R5 (5): a wrong exit status in one run fails and names the run", () => {
     const opts = parseArgs(["--expect-exit", "1", ...TEN]);
     const statuses = [1, 1, 1, 0, 1, 1, 1, 1, 1, 1];
     let i = 0;
     const v = evaluate(
       opts,
-      measure(opts, () => statuses[i++] ?? 1, fakeClock(near())),
+      measure(opts, () => statuses[i++] ?? 1, fakeClock(spread([150, 10]))),
     );
     assert.equal(v.ok, false);
     assert.deepEqual(v.lines, ["timing-budget: s.js exited 0, expected 1 (run 4/10)"]);
   });
 
-  test("--tolerate 0 is strict", () => {
-    assert.equal(verdictOf(["--tolerate", "0", ...TEN], near(681)).ok, false);
-  });
-
-  test("fewer than five runs are strict by default", () => {
+  test("R5 (7): a 4-run step with one run over the budget fails, unlabelled, with no median line", () => {
     const four = ["--runs", "4", "--budget-ms", "550", "--", "s.js"];
-    assert.equal(verdictOf(four, [150, 150, 150, 681]).ok, false);
-    assert.equal(verdictOf(["--tolerate", "1", ...four], [150, 150, 150, 681]).ok, true);
-  });
-
-  test("every run at 1.5 times the budget fails", () => {
-    const v = verdictOf(TEN, Array<number>(10).fill(825));
+    const v = verdictOf(four, [200, 200, 200, 600]);
     assert.equal(v.ok, false);
-    assert.equal(v.lines.length, 10);
+    assert.deepEqual(v.lines, ["timing-budget: s.js exceeded 550 ms: measured 600.0 ms (run 4/4)"]);
   });
 
-  test("a malformed --tolerate is a usage error with exit 2", () => {
-    assert.throws(
-      () => parseArgs(["--tolerate", "abc", ...TEN]),
-      /--tolerate needs a non-negative integer/,
-    );
-    assert.throws(() => parseArgs(["--tolerate", "-1", ...TEN]), /--tolerate/);
-    assert.equal(main(["--tolerate", "abc", ...TEN]), 2);
-  });
-
-  test("a tolerance at or above the run count prints one notice and exits 0", () => {
-    const five = ["--runs", "5", "--tolerate", "5", "--budget-ms", "550", "--", "s.js"];
-    const v = verdictOf(five, [150, 600, 700, 800, 900]);
+  test("R5 (8): a 5-run step with one run over the budget passes, labelled tolerated", () => {
+    const five = ["--runs", "5", "--budget-ms", "550", "--", "s.js"];
+    const v = verdictOf(five, [150, 150, 150, 150, 681]);
     assert.equal(v.ok, true);
-    assert.equal(v.lines.filter((l) => /ceiling/.test(l)).length, 1);
-    assert.match(
-      v.lines[0] ?? "",
-      /only the 1650 ms ceiling and the exit status can fail the step/,
+    assert.equal(
+      v.lines[0],
+      "timing-budget: s.js exceeded 550 ms: measured 681.0 ms (run 5/5) tolerated",
     );
-    assert.equal(main(five, exitWith(0), fakeClock([1, 1, 1, 1, 1])), 0);
+    assert.match(v.lines.at(-1) ?? "", /median 150\.0 ms/);
+  });
+
+  test("R24: --tolerate is an unknown option, a usage error with exit 2, and nothing runs", () => {
+    assert.throws(
+      () => parseArgs(["--tolerate", "1", ...TEN]),
+      (error: unknown) =>
+        error instanceof UsageError && /unknown option '--tolerate'/.test(error.message),
+    );
+    let spawned = 0;
+    assert.equal(
+      main(["--tolerate", "1", ...TEN], () => (spawned++, 0)),
+      2,
+    );
+    assert.equal(spawned, 0);
+  });
+
+  test("the case label reaches every failing line", () => {
+    const v = verdictOf(["--case", "c", ...TEN], spread([700, 6], [200, 4]));
+    assert.equal(v.lines.length, 7);
+    for (const line of v.lines)
+      assert.match(line, /^timing-budget: s\.js \[case c\] (exceeded 550 ms|median 700\.0 ms)/);
   });
 
   test("the success line carries the second-worst run", () => {
     const v = verdictOf(BASE, [40, 90, 60]);
     assert.match(v.lines[0] ?? "", /max 90\.0 ms, second-worst 60\.0 ms/);
+  });
+});
+
+describe("hung runs and the wall-clock bound (spec 0264 delta-03 R23)", () => {
+  const TEN = ["--runs", "10", "--budget-ms", "550", "--", "s.js"];
+
+  test("R5 (6): a run killed at the bound (status null) fails and names script, case, budget and run", () => {
+    let call = 0;
+    const run: Runner = () => (++call === 10 ? null : 0);
+    const opts = parseArgs(["--case", "c", ...TEN]);
+    const durations = [...Array<number>(9).fill(150), 10000];
+    const v = evaluate(opts, measure(opts, run, fakeClock(durations)));
+    assert.equal(v.ok, false);
+    assert.deepEqual(v.lines, [
+      "timing-budget: s.js [case c] exited null, expected 0 (run 10/10)",
+      "timing-budget: s.js [case c] exceeded 550 ms: measured 10000.0 ms (run 10/10)",
+    ]);
+  });
+
+  test("the default runner receives the wall-clock bound max(10 s, 5 x budget)", () => {
+    const seen: (number | undefined)[] = [];
+    const run: Runner = (_argv, extras) => (seen.push(extras?.timeoutMs), 0);
+    measure(parseArgs(TEN), run, fakeClock([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]));
+    assert.deepEqual(new Set(seen), new Set([10_000]));
+    seen.length = 0;
+    measure(parseArgs(["--runs", "1", "--budget-ms", "3000", "--", "s.js"]), run, fakeClock([1]));
+    assert.deepEqual(seen, [15_000]);
   });
 });
 
@@ -545,84 +595,5 @@ describe("bestOf: a best-of-N upper wall-clock bound (spec 0264 R10)", () => {
       /under the lower bound/,
     );
     assert.equal(runs, 1);
-  });
-});
-
-describe("confirmed ceiling runs (spec 0264 delta-01 R3)", () => {
-  const TEN = ["--runs", "10", "--budget-ms", "550", "--", "s.js"];
-  const near = (...over: number[]): number[] => [
-    ...Array<number>(10 - over.length).fill(150),
-    ...over,
-  ];
-  /** Run durations in call order; the confirmation of a ceiling run is the entry after it. */
-  const verdictOf = (args: string[], durations: number[], run: Runner = exitWith(0)) => {
-    const opts = parseArgs(args);
-    return evaluate(opts, measure(opts, run, fakeClock(durations)));
-  };
-  const REMEASURED =
-    "timing-budget: s.js ceiling run re-measured: 2954.9 ms then 240.0 ms (run 10/10)";
-
-  test("a stall of 2954.9 ms confirmed at 240.0 ms passes with the re-measure line", () => {
-    const v = verdictOf(TEN, [...near(2954.9), 240]);
-    assert.equal(v.ok, true);
-    assert.deepEqual(v.lines.slice(0, 2), [
-      REMEASURED,
-      "timing-budget: s.js exceeded 550 ms: measured 2954.9 ms (run 10/10) tolerated",
-    ]);
-  });
-
-  test("a confirmation at 2900 ms fails and the line shows both numbers", () => {
-    const v = verdictOf(TEN, [...near(2954.9), 2900]);
-    assert.equal(v.ok, false);
-    assert.deepEqual(v.lines, [
-      "timing-budget: s.js ceiling run re-measured: 2954.9 ms then 2900.0 ms (run 10/10)",
-      "timing-budget: s.js exceeded 550 ms: measured 2954.9 ms (run 10/10)",
-    ]);
-  });
-
-  test("a confirmation with the wrong exit status fails", () => {
-    let call = 0;
-    const run: Runner = () => (++call === 11 ? 3 : 0);
-    const v = verdictOf(TEN, [...near(2954.9), 240], run);
-    assert.equal(v.ok, false);
-    assert.ok(v.lines.includes("timing-budget: s.js exited 3, expected 0 (run 10/10)"));
-  });
-
-  test("a hanging confirmation killed at the bound fails and names script, case, budget and run", () => {
-    let call = 0;
-    const run: Runner = () => (++call === 11 ? null : 0);
-    const v = verdictOf(["--case", "c", ...TEN], [...near(2954.9), 2750], run);
-    assert.equal(v.ok, false);
-    const text = v.lines.join("\n");
-    assert.match(text, /s\.js \[case c\] exited null, expected 0 \(run 10\/10\)/);
-    assert.match(text, /s\.js \[case c\] exceeded 550 ms: measured 2954\.9 ms \(run 10\/10\)/);
-  });
-
-  test("a confirmed outlier plus one run 40 ms over budget fails on K with both printed", () => {
-    const v = verdictOf(TEN, [150, 150, 150, 150, 150, 150, 150, 150, 590, 2954.9, 240]);
-    assert.equal(v.ok, false);
-    assert.ok(v.lines.includes(REMEASURED.replace("10/10", "10/10")));
-    assert.ok(
-      v.lines.includes("timing-budget: s.js exceeded 550 ms: measured 590.0 ms (run 9/10)"),
-    );
-    assert.ok(
-      v.lines.includes("timing-budget: s.js exceeded 550 ms: measured 2954.9 ms (run 10/10)"),
-    );
-  });
-
-  test("every run at 1.5 x the budget still fails", () => {
-    const v = verdictOf(TEN, Array<number>(10).fill(825));
-    assert.equal(v.ok, false);
-    assert.equal(v.lines.filter((l) => /exceeded/.test(l)).length, 10);
-  });
-
-  test("the default runner receives the wall-clock bound max(10 s, 5 x budget)", () => {
-    const seen: (number | undefined)[] = [];
-    const run: Runner = (_argv, extras) => (seen.push(extras?.timeoutMs), 0);
-    measure(parseArgs(TEN), run, fakeClock([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]));
-    assert.deepEqual(new Set(seen), new Set([10_000]));
-    seen.length = 0;
-    measure(parseArgs(["--runs", "1", "--budget-ms", "3000", "--", "s.js"]), run, fakeClock([1]));
-    assert.deepEqual(seen, [15_000]);
   });
 });

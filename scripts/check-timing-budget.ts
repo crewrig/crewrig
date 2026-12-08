@@ -1,30 +1,29 @@
-// check-timing-budget.ts — reusable timing-assertion harness (spec 0240 R13-R14).
+// check-timing-budget.ts — reusable timing-assertion harness (spec 0240 R13-R14,
+// spec 0264 delta-03 R22-R25).
 //
 // Usage:
 //   node scripts/check-timing-budget.ts --runs <N> --budget-ms <M> [--expect-exit <code>]
-//        [--tolerate <K>] [--stdin-file <path>] [--cwd <path>] [--env-tmpdir <NAME>]
-//        [--case <label>] -- <node argv…>
+//        [--stdin-file <path>] [--cwd <path>] [--env-tmpdir <NAME>] [--case <label>]
+//        -- <node argv…>
 //
 // Runs `node <node argv…>` N times with the current Node.js binary, timing each
 // run from spawn to exit with `performance.now()`, so Node.js start-up is
-// included. Every run slower than the budget is printed:
+// included. Each run is measured once. The step fails (exit 1) when the median
+// of the N run times is over the budget or, below 5 runs, when any run is over
+// it. The median is the middle run for an odd N and the mean of the two middle
+// runs for an even N: a few runner spikes in a step of 5 runs or more do not fail
+// it, a slowdown that shifts most runs does, and a short step stays strict. The
+// step also fails when any run's exit code differs from --expect-exit (default
+// 0), whatever the timings. Every run over the budget is printed
 //   timing-budget: <script> exceeded <M> ms: measured <t> ms (run <i>/<N>)
-// The check fails (exit 1) when more than K runs exceed the budget, when any run
-// exceeds 3 x the budget (the ceiling, whatever K is), or when any run's exit
-// code differs from --expect-exit (default 0). A run over the budget that the
-// verdict tolerates carries the trailing label `tolerated` (spec 0264 R1-R4).
-// A run over the ceiling is re-run exactly once (same argv, stdin and cwd, a
-// fresh --env-tmpdir directory, set-up outside the timed span) and printed as
-//   timing-budget: <script> ceiling run re-measured: <t1> ms then <t2> ms (run <i>/<N>)
-// It fails only when the re-run is itself over the budget or exits with the wrong
-// status; a confirmed outlier still counts as one over-budget run toward K
-// (spec 0264 delta-01 R3). Every spawn is killed after max(10 s, 5 x the budget):
-// a killed run has no exit status and fails like any wrong exit status.
-// --tolerate <K> (non-negative integer) sets K; default 1 when N >= 5, else 0, so
-// one slow spawn among many does not fail a job while a real slowdown, which
-// shifts every run, still does. `--tolerate 0` is the strict verdict. A K at or
-// above N prints a one-line notice: only the ceiling and the exit code can fail.
-// On success it prints min / median / max / second-worst.
+// with the trailing label `tolerated` when the step passes. When N >= 5 and the
+// step fails on the median, one more line follows:
+//   timing-budget: <script> median <m> ms over <N> runs exceeds the <M> ms budget
+// Every spawn is killed after max(10 s, 5 x the budget): a killed run has no exit
+// status and fails like any wrong exit status. On success it prints min / median /
+// max / second-worst. Budgets change only by recalibration (spec 0264 R6): from at
+// least 5 green `windows-latest` runs as max(3 x S, 300 ms), rounded up to the next
+// 50 ms, S being the largest second-worst run.
 //
 // --stdin-file <path> feeds that file's bytes to every run's standard input
 // (default: no stdin), read once before the first run so file I/O is never timed.
@@ -43,7 +42,7 @@
 // The budget lives in each CI job's own command line, not in a manifest, so a
 // later sub-spec copies the job and states its own budget next to its script.
 // Standard library only (spec 0240 R16). Exit codes: 0 pass, 1 budget or exit
-// code violated, 2 usage error.
+// code violated, 2 usage error (`--tolerate` is one, spec 0264 delta-03 R24).
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -56,8 +55,6 @@ export interface Options {
   runs: number;
   budgetMs: number;
   expectExit: number;
-  /** Runs allowed over the budget; resolved from the run count when absent. */
-  tolerate?: number;
   argv: string[];
   stdinFile?: string;
   cwd?: string;
@@ -77,8 +74,6 @@ export interface RunExtras {
 export interface RunResult {
   ms: number;
   status: number | null;
-  /** The single re-run of a run over the ceiling. */
-  confirm?: RunResult;
 }
 
 /** Wall-clock bound of one spawn: max(10 s, 5 x the budget). */
@@ -90,9 +85,6 @@ export function spawnTimeoutMs(budgetMs: number): number {
 export type Runner = (argv: readonly string[], extras?: RunExtras) => number | null;
 /** Returns a monotonic timestamp in milliseconds; injectable for tests. */
 export type Clock = () => number;
-
-/** A run longer than this many budgets is a hang or a regression, never a slow start. */
-export const CEILING_FACTOR = 3;
 
 export class UsageError extends Error {}
 
@@ -119,7 +111,6 @@ export function parseArgs(args: readonly string[]): Options {
   let runs: number | undefined;
   let budgetMs: number | undefined;
   let expectExit = 0;
-  let tolerate: number | undefined;
   let stdinFile: string | undefined;
   let cwd: string | undefined;
   let envTmpdir: string | undefined;
@@ -130,7 +121,6 @@ export function parseArgs(args: readonly string[]): Options {
     if (flag === "--runs") runs = positiveInt(flag, value);
     else if (flag === "--budget-ms") budgetMs = positiveInt(flag, value);
     else if (flag === "--expect-exit") expectExit = positiveInt(flag, value);
-    else if (flag === "--tolerate") tolerate = positiveInt(flag, value);
     else if (flag === "--stdin-file") stdinFile = nonEmpty(flag, value);
     else if (flag === "--cwd") cwd = nonEmpty(flag, value);
     else if (flag === "--case") caseLabel = nonEmpty(flag, value);
@@ -147,7 +137,6 @@ export function parseArgs(args: readonly string[]): Options {
     runs,
     budgetMs,
     expectExit,
-    ...(tolerate === undefined ? {} : { tolerate }),
     argv: args.slice(sep + 1),
     ...(stdinFile === undefined ? {} : { stdinFile }),
     ...(cwd === undefined ? {} : { cwd }),
@@ -197,10 +186,7 @@ export function measure(
       if (dir !== undefined) fs.rmSync(dir, { recursive: true, force: true });
     }
   };
-  for (let i = 0; i < opts.runs; i++) {
-    const first = once();
-    results.push(first.ms > opts.budgetMs * CEILING_FACTOR ? { ...first, confirm: once() } : first);
-  }
+  for (let i = 0; i < opts.runs; i++) results.push(once());
   return results;
 }
 
@@ -211,7 +197,7 @@ function median(sorted: readonly number[]): number {
     : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 }
 
-/** Turn measured runs into report lines and a verdict. */
+/** Turn measured runs into report lines and a verdict (spec 0264 delta-03 R22-R25). */
 export function evaluate(
   opts: Options,
   results: readonly RunResult[],
@@ -220,51 +206,36 @@ export function evaluate(
   const script = opts.caseLabel === undefined ? name : `${name} [case ${opts.caseLabel}]`;
   const lines: string[] = [];
   const total = results.length;
-  const tolerate = opts.tolerate ?? (total >= 5 ? 1 : 0);
-  const ceiling = opts.budgetMs * CEILING_FACTOR;
-  const over = results.filter((r) => r.ms > opts.budgetMs).length;
-  const tooMany = over > tolerate;
-  let failed = false;
-  if (opts.tolerate !== undefined && tolerate >= total) {
-    lines.push(
-      `timing-budget: ${script} --tolerate ${tolerate} covers all ${total} runs: only the ${ceiling} ms ceiling and the exit status can fail the step`,
-    );
-  }
+  const sorted = results.map((r) => r.ms).sort((a, b) => a - b);
+  const medianMs = median(sorted);
+  const slow = total >= 5 ? medianMs > opts.budgetMs : results.some((r) => r.ms > opts.budgetMs);
+  const failed = slow || results.some((r) => r.status !== opts.expectExit);
+  const tag = failed ? "" : " tolerated";
   results.forEach((r, i) => {
-    const tag = `(run ${i + 1}/${total})`;
+    const run = `(run ${i + 1}/${total})`;
     if (r.status !== opts.expectExit) {
-      failed = true;
       lines.push(
-        `timing-budget: ${script} exited ${String(r.status)}, expected ${opts.expectExit} ${tag}`,
+        `timing-budget: ${script} exited ${String(r.status)}, expected ${opts.expectExit} ${run}`,
       );
-    }
-    if (r.confirm !== undefined) {
-      lines.push(
-        `timing-budget: ${script} ceiling run re-measured: ${r.ms.toFixed(1)} ms then ${r.confirm.ms.toFixed(1)} ms ${tag}`,
-      );
-      if (r.confirm.status !== opts.expectExit) {
-        failed = true;
-        lines.push(
-          `timing-budget: ${script} exited ${String(r.confirm.status)}, expected ${opts.expectExit} ${tag}`,
-        );
-      }
     }
     if (r.ms > opts.budgetMs) {
-      const line = `timing-budget: ${script} exceeded ${opts.budgetMs} ms: measured ${r.ms.toFixed(1)} ms ${tag}`;
-      const confirmedCeiling =
-        r.ms > ceiling && r.confirm !== undefined && r.confirm.ms <= opts.budgetMs;
-      if (tooMany || (r.ms > ceiling && !confirmedCeiling)) {
-        failed = true;
-        lines.push(line);
-      } else lines.push(`${line} tolerated`);
+      lines.push(
+        `timing-budget: ${script} exceeded ${opts.budgetMs} ms: measured ${r.ms.toFixed(1)} ms ${run}${tag}`,
+      );
     }
   });
-  if (failed) return { ok: false, lines };
-  const sorted = results.map((r) => r.ms).sort((a, b) => a - b);
+  if (failed) {
+    if (slow && total >= 5) {
+      lines.push(
+        `timing-budget: ${script} median ${medianMs.toFixed(1)} ms over ${total} runs exceeds the ${opts.budgetMs} ms budget`,
+      );
+    }
+    return { ok: false, lines };
+  }
   const fmt = (n: number): string => n.toFixed(1);
   lines.push(
     `timing-budget: ${script} within ${opts.budgetMs} ms over ${total} runs: ` +
-      `min ${fmt(sorted[0] ?? 0)} ms, median ${fmt(median(sorted))} ms, max ${fmt(sorted.at(-1) ?? 0)} ms, ` +
+      `min ${fmt(sorted[0] ?? 0)} ms, median ${fmt(medianMs)} ms, max ${fmt(sorted.at(-1) ?? 0)} ms, ` +
       `second-worst ${fmt(sorted.at(-2) ?? sorted[0] ?? 0)} ms`,
   );
   return { ok: true, lines };
@@ -278,7 +249,7 @@ export function main(args: readonly string[], run?: Runner, clock?: Clock): numb
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     process.stderr.write(
-      `timing-budget: ${error.message}\nusage: check-timing-budget.ts --runs <N> --budget-ms <M> [--expect-exit <code>] [--tolerate <K>] [--stdin-file <path>] [--cwd <path>] [--env-tmpdir <NAME>] -- <node argv…>\n`,
+      `timing-budget: ${error.message}\nusage: check-timing-budget.ts --runs <N> --budget-ms <M> [--expect-exit <code>] [--stdin-file <path>] [--cwd <path>] [--env-tmpdir <NAME>] [--case <label>] -- <node argv…>\n`,
     );
     return 2;
   }
