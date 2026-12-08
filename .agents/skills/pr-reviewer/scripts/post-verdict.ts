@@ -403,8 +403,7 @@ void (() => {
       if (rung === "comment") {
         lines.splice(verdictAt, 0, seat);
         while (lines[0]?.trim() === "") lines.shift();
-      }
-      else {
+      } else {
         lines.unshift(seat, "");
       }
     }
