@@ -6,7 +6,6 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
-import { after } from "node:test";
 
 import {
   SHELL_RETIRED,
@@ -45,7 +44,7 @@ export function createCases(): Cases {
   const baseline = snapshot(template);
   const stubParent = fs.mkdtempSync(path.join(os.tmpdir(), "create-extension-stub-"));
   const stubDir = fzfStubDir(stubParent);
-  after(() => fs.rmSync(stubParent, { recursive: true, force: true }));
+  process.once("exit", () => fs.rmSync(stubParent, { recursive: true, force: true }));
   return {
     template,
     baseline,
