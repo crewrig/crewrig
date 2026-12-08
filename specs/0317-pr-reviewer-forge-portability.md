@@ -91,7 +91,7 @@ Then it exits 3 with the rule `seat-mismatch`, naming the pull request, its head
 
 Given a GitLab merge request authored by another user and a verdict of Approve
 When `post-verdict` runs
-Then a merge request note with the `## Verdict: Approve` header is posted at rung `comment` and no approval call is made.
+Then a merge request note with the `## Verdict: APPROVE` header is posted at rung `comment` and no approval call is made.
 
 **Scenario:** Unknown URL shape
 
