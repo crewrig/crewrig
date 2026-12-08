@@ -58,3 +58,10 @@ tasks:
   test-fixed-context-probe:
     desc: "Run the fixed-context probe's unit suite on fixture transcripts (no model call)"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/fixed-context-probe.test.ts
+
+  # Issue #2139 (PR 1): regenerate the taskfile-tree baseline fixtures from `task --list-all`; pass an
+  # output directory after --, e.g.
+  #   task taskfile-tree:regen -- /tmp/taskfile-tree-fixtures
+  taskfile-tree:regen:
+    desc: "Regenerate the taskfile-tree baseline fixtures from task --list-all (issue #2139); pass an output directory after --"
+    cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/regen-taskfile-tree.ts {{.CLI_ARGS}}

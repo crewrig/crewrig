@@ -1,130 +1,74 @@
-// Spec 0278 R23, R28 (d): every `ci:*` task is defined in the file the R23 table names, each file
-// of the `ci` sub-tree stays within 200 lines, and `task --list-all` on the split tree is
-// byte-identical to the baseline captured on the pre-split tree.
+// Spec 0278 R23, R28 (d): every `ci:<id>` task named by the mapping fixture is defined in the group file
+// its capability names (the `group` field of ci/capabilities/, spec 0287 R11), each file of the `ci`
+// sub-tree stays within 200 lines, and `task --list-all` on the split tree is byte-identical to the
+// baseline captured on the pre-split tree.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { loadTaskfileTree } from "../lib/taskfile-tree.ts";
+import { loadTaskfileTree, plainTaskEnv } from "../lib/taskfile-tree.ts";
 import { REPO } from "./lib/governance-sandbox.ts";
+import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 
 const FIXTURES = path.join(REPO, "scripts", "tests", "fixtures", "taskfile-tree");
 const CONTROL = ["pre-push", "hooks-install", "hooks-uninstall", "hooks-status"];
-const GROUP_FILES: Record<string, readonly string[]> = {
-  "taskfiles/ci/gate.yml": [
-    "check-taskfile-tree",
-    "check-taskfile-tree-selftest",
-    "check-task-provisioning",
-    "check-task-provisioning-selftest",
-    "check-taskfile-commands",
-    "check-taskfile-commands-selftest",
-    "lint-specs",
-    "lint-specs-selftest",
-    "lint-markdown",
-    "markdown-links",
-    "repository-scan",
-    "lint-typescript",
-    "lint-typescript-selftest",
-    "ratchet",
-    "ratchet-selftest",
-    "check-agents-size",
-    "check-rules-size",
-    "check-comment-size",
-    "frontmatter",
-  ],
-  "taskfiles/ci/modules.yml": [
-    "install-ts",
-    "setup-modules-ts",
-    "release-driver-modules-ts",
-    "packaging-modules-ts",
-    "governance-checks-ts",
-    "build-components-ts",
-    "extension-builders-ts",
-    "skill-scripts-ts",
-    "model-ci-tooling-ts",
-  ],
-  "taskfiles/ci/governance.yml": [
-    "host-safety",
-    "host-safety-selftest",
-    "path-ownership",
-    "path-ownership-selftest",
-    "check-skill-versions",
-    "check-description-length",
-    "test-wiring",
-    "test-wiring-selftest",
-    "check-seat-brief",
-    "check-plan-review",
-    "check-model-mappings",
-    "check-agent-profiles",
-    "agent-profile-migration",
-    "check-metadata-keys",
-    "check-claude-agent-layout",
-    "check-ci-parity",
-    "ci-file-limit",
-    "ci-push-unfiltered",
-    "ci-parity",
-    "gitlab-ci-check",
-    "alert-scheduled-failure",
-    "alert-scheduled-failure-selftest",
-    "alert-scheduled-failure-check",
-    "ci-pre-push-replay",
-    "misc",
-  ],
-  "taskfiles/ci/extensions.yml": [
-    "component-drift",
-    "component-drift-selftest",
-    "docs-index",
-    "docs-index-selftest",
-    "org-workspaces",
-    "org-workspaces-selftest",
-    "cli-matrix-fresh",
-    "cli-matrix-fresh-selftest",
-    "extension-manifest",
-    "extension-render",
-    "extension-install",
-    "setup",
-    "setup-differential",
-    "core-paths",
-  ],
-  "taskfiles/ci/integration.yml": [
-    "setup-oracle",
-    "figure-labels",
-    "mempalace",
-    "chroma-mcp",
-    "e2e",
-    "worktree-guard",
-    "mempalace-transcript",
-    "skill-evals-attestation",
-    "skill-evals-tests",
-  ],
-};
+// The one capability without a `group` that holds a ci:* task (standalone-other.yml, spec 0284).
+const UNGROUPED = new Map([["alert-scheduled-failure", "taskfiles/ci/governance.yml"]]);
 
-/** The R23 defining file of `ci:<id>`; the 24 `windows-*` tasks span windows.yml and windows-b.yml. */
-function expectedFiles(id: string): string[] {
+/** The `group` of every capability of ci/capabilities/; undefined when a capability has none. */
+function capabilityGroups(): Map<string, string | undefined> {
+  const dir = path.join(REPO, "ci", "capabilities");
+  const groups = new Map<string, string | undefined>();
+  for (const f of fs.readdirSync(dir).sort()) {
+    if (!f.endsWith(".yml")) continue;
+    const doc = yaml.load(fs.readFileSync(path.join(dir, f), "utf8")) as {
+      capabilities: { id: string; group?: string }[];
+    };
+    for (const c of doc.capabilities) groups.set(c.id, c.group);
+  }
+  return groups;
+}
+
+/** The file of a group, taskfiles/ci/<group>.yml; the `windows` group spans windows.yml and windows-b.yml. */
+function groupFiles(group: string): string[] {
+  return group === "windows"
+    ? ["taskfiles/ci/windows.yml", "taskfiles/ci/windows-b.yml"]
+    : [`taskfiles/ci/${group}.yml`];
+}
+
+/** The defining file(s) of `ci:<id>`: taskfiles/ci.yml for the control tasks, else its capability's group. */
+function expectedFiles(id: string, groups: Map<string, string | undefined>): string[] {
   if (CONTROL.includes(id)) return ["taskfiles/ci.yml"];
-  if (id.startsWith("windows-")) return ["taskfiles/ci/windows.yml", "taskfiles/ci/windows-b.yml"];
-  const hit = Object.entries(GROUP_FILES).find(([, ids]) => ids.includes(id));
-  return hit ? [hit[0]] : [];
+  const exception = UNGROUPED.get(id);
+  if (exception !== undefined) return [exception];
+  const group = groups.get(id);
+  return group === undefined ? [] : groupFiles(group);
 }
 
 describe("taskfiles/ci split (spec 0278 R23)", () => {
   const tree = loadTaskfileTree(REPO);
   const ciTasks = tree.tasks.filter((t) => t.name.startsWith("ci:"));
+  const mapping = JSON.parse(
+    fs.readFileSync(path.join(FIXTURES, "mapping.json"), "utf8"),
+  ) as Record<string, string>;
+  const ciNames = Object.keys(mapping).filter((n) => n.startsWith("ci:"));
+  const groups = capabilityGroups();
 
-  it("defines each of the 104 ci:* names in exactly the file of the R23 table", () => {
-    assert.equal(ciTasks.length, 104);
+  it("defines each ci:* name of the mapping fixture in the file of its capability group", () => {
+    assert.ok(ciNames.length > 0, "the mapping fixture lists no ci:* task");
+    assert.equal(ciTasks.length, ciNames.length);
     for (const t of ciTasks) {
-      const id = t.name.slice("ci:".length);
-      assert.ok(expectedFiles(id).includes(t.file), `${t.name} is in ${t.file}`);
+      const expected = expectedFiles(t.name.slice("ci:".length), groups);
+      assert.ok(
+        expected.includes(t.file),
+        `${t.name} is in ${t.file}, expected ${JSON.stringify(expected)}`,
+      );
     }
   });
 
   it("matches the committed mapping fixture", () => {
-    const mapping = JSON.parse(
-      fs.readFileSync(path.join(FIXTURES, "mapping.json"), "utf8"),
-    ) as Record<string, string>;
     for (const t of ciTasks) assert.equal(mapping[t.name], t.file, t.name);
   });
 
@@ -139,12 +83,6 @@ describe("taskfiles/ci split (spec 0278 R23)", () => {
     }
   });
 
-  // Deterministic output: CI exports colour-forcing variables the real binary honours.
-  const plainTaskEnv = (cwd: string): NodeJS.ProcessEnv => {
-    const env: NodeJS.ProcessEnv = { ...process.env, PWD: cwd, NO_COLOR: "1" };
-    for (const k of ["FORCE_COLOR", "CLICOLOR_FORCE", "TASK_COLOR"]) delete env[k];
-    return env;
-  };
   const hasTask = spawnSync("task", ["--version"], { encoding: "utf8" }).status === 0;
   if (!hasTask)
     process.stderr.write("ci-taskfile-split: NOTICE `task` absent, list-all case skipped\n");

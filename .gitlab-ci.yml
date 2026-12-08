@@ -834,6 +834,8 @@ check-taskfile-tree-selftest:
         - "ci/pre-push-tier.json"
         - ".githooks/**"
         - "scripts/check-taskfile-tree.ts"
+        - "scripts/regen-taskfile-tree.ts"
+        - "scripts/tests/regen-taskfile-tree.test.ts"
         - "scripts/check-ci-pre-push-parity.ts"
         - "scripts/ci-pre-push.ts"
         - "scripts/ci-cache-guard.ts"
