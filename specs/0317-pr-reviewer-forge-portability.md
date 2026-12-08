@@ -30,14 +30,15 @@ A reviewer seat can review a pull request or merge request on GitHub, GitLab or 
 12. **R12 (verdict post, Gitea).** On Gitea, `post-verdict` SHALL compare the authenticated login with the pull request author login. When they differ it SHALL submit a formal review whose event is `APPROVED`, `REQUEST_CHANGES` or `COMMENT` according to the verdict; when they are the same it SHALL post an issue comment, with the `## Verdict: ...` header rule applied.
 13. **R13 (verdict post, GitLab).** On GitLab, `post-verdict` SHALL always post a merge request note whose rung is `comment`, with the `## Verdict: ...` header rule applied whatever the identities are, because the GitLab review interface has no request-changes event. It SHALL NOT approve the merge request: approval stays an act of a human or of the merge rule.
 14. **R14 (verdict post, invariants).** On every forge, `post-verdict` SHALL keep the existing size budget, the `--dry-run` behaviour (no write, the body printed) and the `denied` rung when the forge refuses the write, unchanged from the GitHub path.
-15. **R15 (resolution block kept identical).** The forge resolution of R1 to R4 SHALL be carried by the three scripts as one block, delimited by two marker comments and written identically in each, since a skill script cannot import a helper file (spec 0258, Decision D1). A test SHALL assert that the three blocks are byte-identical and SHALL fail with the name of the diverging script.
-16. **R16 (seat ticket check).** `ci-preflight` SHALL accept `--seat-ticket <N>`. It SHALL read the pull request head branch, title and body from the resolved forge and SHALL pass when at least one of these holds: the head branch contains `N` as a whole decimal token, leading zeros tolerated; the title or the body contains `#N` not followed by a digit; the title or the body contains an issue URL ending in `/issues/N`. Otherwise it SHALL exit 3 with the rule `seat-mismatch`, and its `data` SHALL name the pull request, its head branch and the seat ticket. Without `--seat-ticket` the check SHALL NOT run and the behaviour SHALL be unchanged.
-17. **R17 (seat mismatch protocol).** Step 1 of `artifacts/core/skills/pr-reviewer/SKILL.md` SHALL tell the reviewer to pass `--seat-ticket` and, on a `seat-mismatch` finding, to stop, post nothing and return the mismatch to the orchestrator. A spec pull request, whose head branch carries the spec id and not the ticket number, SHALL pass when its body references the ticket (`docs/logbook-issues.md`, Rule A).
-18. **R18 (brief keys).** In addition to the keys of spec 0276 R4, `scripts/lib/governance/seat-brief.ts` SHALL accept two optional keys: `forge`, whose value is one of `github`, `gitlab` and `gitea`, and `repo`, whose value is a repository path of the form `owner/repo` or `group/subgroup/project`. Both keys are references: a value that matches its pattern SHALL NOT be searched for the vocabulary of spec 0276 R6, and a value that does not match SHALL be a pattern-mismatch breach under spec 0276 R5. A brief that carries neither key SHALL keep passing, and the `--template` output SHALL be unchanged.
+15. **R15 (resolution block kept identical).** The forge resolution of R1 to R4 and the host binding of R23 SHALL be carried by the three scripts as one block, delimited by two marker comments and written identically in each, since a skill script cannot import a helper file (spec 0258, Decision D1). A test SHALL assert that the three blocks are byte-identical and SHALL fail with the name of the diverging script.
+16. **R16 (seat ticket check).** `ci-preflight` SHALL accept `--seat-ticket <N>`. It SHALL read the pull request head branch, title and body from the resolved forge and SHALL pass when at least one of these holds: the head branch contains `N` as a whole decimal token, leading zeros tolerated, unless the head branch is under `spec/`, where the token is the spec id and SHALL NOT count (only the title or body references count); the title or the body contains `#N` not followed by a digit; the title or the body contains an issue URL ending in `/issues/N`. Otherwise it SHALL exit 3 with the rule `seat-mismatch`, and its `data` SHALL name the pull request, its head branch and the seat ticket. Without `--seat-ticket` the check SHALL NOT run and the behaviour SHALL be unchanged.
+17. **R17 (seat mismatch protocol).** Step 1 of `artifacts/core/skills/pr-reviewer/SKILL.md` SHALL tell the reviewer to pass `--seat-ticket` and, on a `seat-mismatch` finding, to stop, post nothing and return the mismatch to the orchestrator. A spec pull request, whose head branch carries the spec id and not the ticket number, SHALL pass when its title or body references the ticket (`docs/logbook-issues.md`, Rule A).
+18. **R18 (brief keys).** In addition to the keys of spec 0276 R4, which stays as written on `main` and which this spec takes precedence over where the two diverge, `scripts/lib/governance/seat-brief.ts` SHALL accept two optional keys: `forge`, whose value is one of `github`, `gitlab` and `gitea`, and `repo`, whose value is a repository path of the form `owner/repo` or `group/subgroup/project`. Both keys are references: a value that matches its pattern SHALL NOT be searched for the vocabulary of spec 0276 R6, and a value that does not match SHALL be a pattern-mismatch breach under spec 0276 R5. A brief that carries neither key SHALL keep passing, and the `--template` output SHALL be unchanged.
 19. **R19 (reviewer use of the brief).** The `pr-reviewer` skill SHALL take the forge from the brief `forge` and `repo` keys or from the `artifact` forge URL, and SHALL pass them to the scripts as `--forge`, `--repo` or the URL. A forge URL as `artifact` SHALL remain valid and SHALL be the documented form when the repository lives on a host that the default remote does not name. A brief with neither falls to R1(c).
-20. **R20 (skill and doc wiring).** Steps 1, 3 and 6 of `SKILL.md` and `references/step-3-fetch.md` SHALL give, for each forge, the read command equivalents for `gh`, `glab` and `tea`. `docs/reviewer-seat.md` SHALL list the two optional keys in its linter paragraph and note the `glab` and `tea` equivalents of its dossier queries, with the rule text of *Instantiating a seated pass* unchanged (spec 0276 R7). The optional-key sentence of `artifacts/core/agents/pr-reviewer/AGENT.md` SHALL list `forge` and `repo`.
+20. **R20 (skill and doc wiring).** Steps 1, 3 and 6 of `SKILL.md` and `references/step-3-fetch.md` SHALL give, for each forge, the read command equivalents for `gh`, `glab` and `tea`. Step 5 and `references/seat-obligations.md` SHALL state the seat-line placement for each transport (GitLab: a note only; Gitea: a review or a comment; GitHub: unchanged), so the body is composed for the right transport before it is linted. The Grounding head-ref file read and the cancelled-check annotation query of step 1 SHALL each have a `glab` and a `tea` equivalent, or, where none exists, an instruction to read the job log (for example `glab ci trace` or the Gitea Actions log). The `compatibility` field of the skill SHALL keep naming Node.js 24, `git` and `gh` (spec 0296 R19) and SHALL add `glab` and `tea` as optional, each needed only on its own forge. `docs/reviewer-seat.md` SHALL list the two optional keys in its linter paragraph and note the `glab` and `tea` equivalents of its dossier queries, with the rule text of *Instantiating a seated pass* unchanged (spec 0276 R7). The optional-key sentence of `artifacts/core/agents/pr-reviewer/AGENT.md` SHALL list `forge` and `repo`.
 21. **R21 (versions and build).** The change SHALL bump `metadata.provenance.version` of the `pr-reviewer` skill and of its agent as `AGENTS.md` requires and SHALL rebuild the compiled outputs in the same commit.
-22. **R22 (tests without network).** Tests SHALL run with fake `glab` and `tea` executables next to the existing fake `gh`, SHALL cover per script the unchanged GitHub path, a GitLab path and a Gitea path, the URL parsing of R2, the remote detection of R1(c) including the scenario of R5, the byte identity of R15, the mapping parity of R3, the pass and refusal cases of R16 (including a spec branch with a body referencing the ticket) and seat-brief fixtures carrying `forge` and `repo`. No test SHALL need network access or a real forge CLI.
+22. **R22 (tests without network).** Tests SHALL run with fake `glab` and `tea` executables next to the existing fake `gh`, SHALL cover per script the unchanged GitHub path, a GitLab path and a Gitea path, the URL parsing of R2, the remote detection of R1(c) including the scenario of R5, the byte identity of R15, the argv assertions of R23 (host binding per forge and CLI, including the no-login exit), the mapping parity of R3, the pass and refusal cases of R16 (including a spec branch with a body referencing the ticket) and seat-brief fixtures carrying `forge` and `repo`. No test SHALL need network access or a real forge CLI.
+23. **R23 (host binding).** The resolved forge SHALL carry a host: the URL host, else the host of the resolving remote. A non-GitHub forge with no host SHALL exit with the usage-error code, as in R4. The CLI SHALL be bound to that host so that a default login or default host of the machine is never used by fallback: `glab` SHALL always receive `--hostname <host>`; `tea` SHALL receive `--remote <name>` when a remote of the checkout has that host (the resolving remote first), otherwise `--login <name>` of the tea login whose URL host matches, read from `tea login list --output json`, and when no login matches the script SHALL exit 3 with a precondition finding naming the host; `gh` SHALL receive no change on `github.com` from a remote (R4), and from a URL SHALL receive `--repo <host>/<owner>/<repo>` and, on `gh api` calls, `--hostname <host>`.
 
 ## Scenarios
 
@@ -47,13 +48,13 @@ A reviewer seat can review a pull request or merge request on GitHub, GitLab or 
 
 Given a checkout whose `origin` remote is a Gitea host, whose `upstream` remote is `github.com/crewrig/crewrig`, and fake `tea` and `gh` executables where `gh` records every call
 When `ci-preflight`, `iter-label` and `post-verdict` run for pull request 130 with no `--forge` flag
-Then each script calls `tea` against the `origin` repository, `gh` is never called, the CI state is read from the commit statuses, the label `iter:1` is added and the verdict is posted.
+Then each script calls `tea` with `--remote origin` against the `origin` repository, `gh` is never called, the CI state is read from the commit statuses, the label `iter:1` is added and the verdict is posted.
 
 **Scenario:** Forge URL as positional
 
 Given the positional `https://gitlab.com/group/sub/project/-/merge_requests/7` and a fake `glab`
 When `ci-preflight` runs
-Then it reads merge request 7 of `group/sub/project` on `gitlab.com` through `glab`, whatever the remotes of the checkout are.
+Then it reads merge request 7 of `group/sub/project` through `glab` with `--hostname gitlab.com`, whatever the remotes of the checkout are.
 
 **Scenario:** Gitea label missing
 
@@ -80,6 +81,18 @@ When `check-seat-brief` runs on it
 Then it exits 0.
 
 ### Failure path
+
+**Scenario:** Spec branch without ticket reference
+
+Given a pull request whose head branch is `spec/0317-pr-reviewer-forge-portability` and whose title and body contain no `#317`
+When `ci-preflight --seat-ticket 317` runs
+Then it exits 3 with the rule `seat-mismatch`, the branch token not counting under `spec/`.
+
+**Scenario:** No tea login for the host
+
+Given the positional `https://git.example.org/owner/repo/pulls/5`, no remote of the checkout on `git.example.org` and a `tea login list --output json` with no login on that host
+When a script runs
+Then it exits 3 with a precondition finding naming `git.example.org` and makes no `tea api` call.
 
 **Scenario:** Wrong artifact for the seat
 
@@ -126,6 +139,7 @@ Then it exits 1 with a pattern-mismatch breach naming the `forge` line.
 - Forge-portability of other skills or scripts (ticket pickup adapters already apply the same host rule).
 - Changing the references-only rule text of `docs/reviewer-seat.md` or the vocabulary rules of spec 0276 R6.
 - Ghost-check resolution and `--required` on GitLab and Gitea.
+- Spec 0276 stays as written on `main`: this spec amends its R4 key set prospectively and takes precedence where the two diverge, as spec 0033 does for its parent.
 
 ## Open questions
 
