@@ -1,6 +1,7 @@
 {
   "stats": {
     "total_drawers": 16,
+    "skipped_out_of_window": 0,
     "valid_frictions": 11,
     "skipped_malformed": 2,
     "skipped_resolved": 3,
