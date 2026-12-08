@@ -28,7 +28,7 @@
 //
 // Aborting cancels (deviation tags (c), (e), (g)) and the original shell's own guards have no
 // TypeScript form: their cells (and fixtures) were removed when the shell became a shim.
-// API: TS_DEVIATIONS, comparable(name, text, optIn), questionTexts(cli, shellFzf, tsStdout).
+// API: TS_DEVIATIONS, comparable(name, text, optIn), ignoredBySTag(row), questionTexts(cli, shellFzf, tsStdout).
 
 import { askedByShell, askedByTs, ECHO } from "./setup-golden-questions.ts";
 import type { AskedRecord } from "./setup-golden-questions.ts";
@@ -57,7 +57,7 @@ const TAG_S_PATHS: readonly RegExp[] = [
 ];
 
 /** Does the tree row `item` (an object with a `path`) fall under an ignored path of tag (s)? */
-function ignoredBySTag(item: unknown): boolean {
+export function ignoredBySTag(item: unknown): boolean {
   const at: unknown = typeof item === "object" && item !== null ? Reflect.get(item, "path") : null;
   return typeof at === "string" && TAG_S_PATHS.some((re) => re.test(at));
 }

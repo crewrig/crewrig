@@ -129,13 +129,16 @@ test("writeGolden stores four `.golden` files; readGolden returns them; an unkno
   assert.throws(() => readGolden("claude", "nope", base), /golden file missing: .*status\.golden/);
 });
 
-test("regen mode writes to SETUP_GOLDEN_OUT and never to the fixtures directory", () => {
+test("regen mode writes the drifted file to SETUP_GOLDEN_OUT and never to the store", () => {
+  const base = tmp();
   const out = tmp();
+  const result = runCase(fakeCase, "shell");
+  writeGolden("claude", "fake-run", result, base);
   const saved = { regen: process.env["SETUP_GOLDEN_REGEN"], out: process.env["SETUP_GOLDEN_OUT"] };
   process.env["SETUP_GOLDEN_REGEN"] = "1";
   process.env["SETUP_GOLDEN_OUT"] = out;
   try {
-    checkGolden(fakeCase, runCase(fakeCase, "shell"), "shell");
+    checkGolden(fakeCase, { ...result, stdout: "changed line\n" }, "shell", base);
   } finally {
     for (const [key, value] of [
       ["SETUP_GOLDEN_REGEN", saved.regen],
@@ -145,7 +148,12 @@ test("regen mode writes to SETUP_GOLDEN_OUT and never to the fixtures directory"
       else process.env[key] = value;
     }
   }
-  assert.ok(fs.existsSync(path.join(out, "claude/fake-run/stdout.golden")));
+  assert.deepEqual(fs.readdirSync(goldenDir("claude", "fake-run", out)), ["stdout.golden"]);
+  assert.equal(
+    fs.readFileSync(path.join(goldenDir("claude", "fake-run", out), "stdout.golden"), "utf8"),
+    "changed line\n",
+  );
+  assert.deepEqual(readGolden("claude", "fake-run", base), serialize(result));
   assert.equal(fs.existsSync(goldenDir("claude", "fake-run", FIXTURES_DIR)), false);
 });
 
