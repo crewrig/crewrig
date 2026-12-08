@@ -66,6 +66,7 @@
   "ci:figure-labels": "taskfiles/ci/integration.yml",
   "ci:frontmatter": "taskfiles/ci/gate.yml",
   "ci:gitlab-ci-check": "taskfiles/ci/governance.yml",
+  "ci:golden-regen": "taskfiles/ci/integration.yml",
   "ci:governance-checks-ts": "taskfiles/ci/modules.yml",
   "ci:hooks-install": "taskfiles/ci.yml",
   "ci:hooks-status": "taskfiles/ci.yml",

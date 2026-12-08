@@ -111,7 +111,11 @@ function main(argv: readonly string[]): number {
   }
 
   const text = runTask(["--list-all"]);
-  if (text.error !== undefined || text.status !== 0) {
+  if (text.error !== undefined) {
+    complain(`cannot run task: ${text.error.message}`);
+    return 1;
+  }
+  if (text.status !== 0) {
     complain(`task --list-all exited ${String(text.status)}: ${text.stderr.trim()}`);
     return 1;
   }
