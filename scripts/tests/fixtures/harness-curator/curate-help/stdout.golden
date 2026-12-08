@@ -16,8 +16,10 @@
 #                          [--threshold <n>]
 #                          [--max-issues <n>]
 #                          [--dedup]
+#                          [--since <YYYY-MM-DD>] [--until <YYYY-MM-DD>]
 #                          [--deep] [--deep-window <n>]
-#                          [--check] [--summary] [--max-malformed-ratio <r>] [--json]
+#                          [--check] [--summary] [--max-malformed-ratio <r>]
+#                          [--max-unroutable-ratio <r>] [--json]
 #
 # Options:
 #   --dry-run        Output JSON of clusters that would become issues (default).
@@ -39,6 +41,11 @@
 #                    "Friction cluster: <key> (" title prefix). Stamps `opened_as`
 #                    on the drawers a matching issue cites. Auto mode pairs this
 #                    with --apply so re-runs are safe.
+#   --since          Keep only drawers filed on or after this day (YYYY-MM-DD, inclusive),
+#                    matched on the start of filed_at. With a bound set, a drawer with no
+#                    usable filed_at is left out. Incompatible with --deep.
+#   --until          Keep only drawers filed on or before this day (YYYY-MM-DD, inclusive).
+#                    Incompatible with --deep. --since must not come after --until.
 #   --deep           Deep sweep mode: scan wing=transcripts with heuristic
 #                    pre-filtering and emit a Markdown review document
 #                    instead of clusters/issues. Incompatible with --apply.
@@ -46,12 +53,18 @@
 #                    mode (default: 500).
 #   --check          Health gate over a dry run: exit 0 when the wing is healthy,
 #                    exit 1 when skipped_malformed exceeds --max-malformed-ratio of
-#                    total_drawers or routing_failures is above zero. Prints the
-#                    verdict; run it before --apply. Incompatible with --apply/--deep.
+#                    total_drawers or the unroutable share of the qualifying clusters
+#                    exceeds --max-unroutable-ratio. Unroutable clusters within that
+#                    limit are parked: listed, not failed. Prints the verdict; run it
+#                    before --apply. Incompatible with --apply/--deep.
 #   --summary        Print the run summary (frictions read and skipped, clusters
-#                    formed, proposed and parked, routing failures) of a dry run.
+#                    formed, proposed and parked, routing failures, and the parked
+#                    clusters with no canonical) of a dry run.
 #   --max-malformed-ratio
 #                    Malformed share of drawers above which --check fails (default:
 #                    0.25, the share that makes the report warn on stderr).
+#   --max-unroutable-ratio
+#                    Unroutable share of the qualifying clusters (routed or not) above
+#                    which --check fails (default: 0.5). 0 fails on any unroutable cluster.
 #   --json           With --check or --summary: print one {ok, data, findings}
 #                    object on stdout instead of text. Usage errors keep exit 1.
