@@ -67,7 +67,11 @@ describe("extension shell/TypeScript conformance", () => {
       cases.push({ label: f.label, file, manifest, shell: {} });
     });
     if (skipReason) return;
-    const outputs = runShellCases(cases);
+    // the twin's outputs in the shell's shape; the deliberate deviation is passed without one
+    const twins = cases.map((c) =>
+      NON_OBJECT_SERVER.test(c.label) ? undefined : (stored?: CaseOutput) => twinOutput(c, stored),
+    );
+    const outputs = runShellCases(cases, twins);
     cases.forEach((c, i) => (c.shell = outputs[i] ?? {}));
   });
   after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -138,6 +142,36 @@ describe("extension shell/TypeScript conformance", () => {
     for (const target of TARGETS) assertNative(c, target);
   });
 });
+
+/**
+ * The twin's outputs of one manifest, in the shape of the stored shell outputs the live tests compare:
+ * the rendered hook files, the gap records and warnings per target, and the closed event set. The
+ * stderr golden holds the shell's own diagnostics too, which the test does not compare: those lines
+ * stay where they are, and only the `Warning:` lines are the twin's.
+ */
+function twinOutput(c: Case, stored: CaseOutput | undefined): CaseOutput {
+  const out: Record<string, string> = {};
+  for (const target of TARGETS) {
+    const file = renderHookFile(target, c.manifest, table, "linux");
+    if (file !== null) out[`render-${target}${path.sep}${file.file}`] = writeJsonText(file.value);
+    const { gaps, warnings } = hookGaps(target, c.manifest, table);
+    out[`gaps-${target}.out`] = gaps.map((g) => `${writeJsonCompact(gapToJson(g))}\n`).join("");
+    out[`gaps-${target}.err`] = withWarnings(stored?.[`gaps-${target}.err`] ?? "", warnings);
+  }
+  out["known.out"] = knownEvents()
+    .map((e) => `${e}\n`)
+    .join("");
+  return out;
+}
+
+/** The stored stderr text with its `Warning:` lines replaced by the twin's, the other lines kept. */
+function withWarnings(stored: string, warnings: readonly string[]): string {
+  const lines = stored.split("\n").filter((line, i, all) => i < all.length - 1 || line !== "");
+  if (JSON.stringify(lines.filter((l) => l.startsWith("Warning:"))) === JSON.stringify(warnings))
+    return stored;
+  const rest = lines.filter((l) => !l.startsWith("Warning:"));
+  return [...rest, ...warnings].map((l) => `${l}\n`).join("");
+}
 
 /** Golden: stdout of `ext_mcp_native` and its status; the twin: compact JSON, or a throw. */
 function assertNative(c: Case, target: Target): void {

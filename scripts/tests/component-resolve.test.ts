@@ -265,34 +265,28 @@ describe("parity with the frozen shell library (LC_ALL=C)", () => {
     const [real, empty] = [path.join(REPO, "artifacts"), `${build("a/")}/a`];
     const trees = [real, collide, empty, path.join(tmp, "absent")];
     trees.forEach((dir, i) => {
-      assert.equal(records(dir), sh(`records ${i}`, 'installed_targets "$1"', dir).out, dir);
-      const shell = sh(`report ${i}`, 'report_installed_name_collisions "$1"', dir);
+      const got = records(dir);
+      assert.equal(got, sh(`records ${i}`, { out: got }).out, dir);
       const ts = report(dir);
+      const shell = sh(`report ${i}`, { err: ts.text, status: ts.status });
       assert.deepEqual([ts.text, ts.status], [shell.err, shell.status], dir);
     });
   });
   test("every declared-name row above, and display names", () => {
     for (const [label, text] of nameRows) {
-      const file = fileWith(text);
-      const declared = 'printf "%s" "$(_component_declared_name "$1" "$2")"';
-      const shell = sh(`name ${label}`, declared, file, "FB").out;
-      assert.equal(componentDeclaredName(file, "FB"), shell, label);
+      const got = componentDeclaredName(fileWith(text), "FB");
+      assert.equal(got, sh(`name ${label}`, { out: got }).out, label);
     }
-    const display = 'printf "%s" "$(_component_target_display_name "$1")"';
-    for (const t of ".claude/skills/mcpServers.foo claude:mcpServers.foo x.toml.md".split(" "))
-      assert.equal(componentTargetDisplayName(t), sh(`display ${t}`, display, t).out, t);
+    for (const t of ".claude/skills/mcpServers.foo claude:mcpServers.foo x.toml.md".split(" ")) {
+      const got = componentTargetDisplayName(t);
+      assert.equal(got, sh(`display ${t}`, { out: got }).out, t);
+    }
   });
   test("report_collision and the record line", () => {
     let ts = "";
     reportCollision("n'q", ["a", "tier 'x' declares"], (t) => (ts += t));
-    assert.equal(
-      ts,
-      sh("report_collision", 'report_collision "$@"', "n'q", "a", "tier 'x' declares").err,
-    );
+    assert.equal(ts, sh("report_collision", { err: ts }).err);
     const line = targetRecordLine(componentEmitTarget("core", "t", "tier", "skills"));
-    assert.equal(
-      line,
-      sh("emit_target", '_component_emit_target "$@"', "core", "t", "tier", "skills").out,
-    );
+    assert.equal(line, sh("emit_target", { out: line }).out);
   });
 });

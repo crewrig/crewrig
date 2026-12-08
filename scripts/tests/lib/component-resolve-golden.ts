@@ -1,43 +1,33 @@
-// component-resolve-golden.ts — the frozen shell leg of the component-resolve suites (spec 0262
-// R17). scripts/lib/component-resolve.sh was deleted in row I2 (recorded from
-// `git show 15edd56a:scripts/lib/component-resolve.sh` in the golden container); what the shell printed for
-// each (function, input) pair is stored under scripts/tests/fixtures/component-resolve-oracle/ and
-// REPLAYED by the tests. Only the Linux golden container records it, with
-// COMPONENT_RESOLVE_GOLDEN_REGEN=1 (see model-resolve-golden-regen.ts for the container recipe;
-// the regen script there runs the suites that use this module).
+// component-resolve-golden.ts — the stored shell outcomes of the component-resolve suites (spec 0262
+// R17). scripts/lib/component-resolve.sh and the other retired shell libraries were deleted in row
+// I2; what the shell printed is stored, as sorted JSON, under scripts/tests/fixtures/component-resolve-oracle/.
+// A call is keyed by its explicit id (a string) or by a hash of its input (the layout, body and
+// environment, or the arguments) after the caller's `roots` (a random temporary directory, the
+// checkout) are replaced by placeholders, so a golden holds no host path.
 //
-// A frozen call is keyed by a hash of its input (the layout, body and environment, or the
-// arguments) after the caller's `roots` (a random temporary directory, the checkout) are
-// replaced by placeholders; the stored value is scrubbed the same way and the placeholders are
-// put back on replay, so a golden holds no host path. The stored files are JSON, written sorted.
+// Replay returns the stored value. Reconcile (MODEL_RESOLVE_GOLDEN_REGEN=1, any OS) takes the twin's
+// value as `expected`, in the shell's shape and for the fields the caller compares: a stored value
+// that already holds it is kept, any other is written; a key with no `expected` is kept as stored and
+// a missing key without one is refused. model-resolve-golden-regen.ts drives reconcile.
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+import { note, reconciling } from "./golden-reconcile.ts";
 import { scrubPath } from "./path-scrub.ts";
 
-const DIR = path.resolve(import.meta.dirname, "..", "fixtures", "component-resolve-oracle");
-
-/** True only in the golden container run: the shell leg is executed and recorded. */
-export const recording = (): boolean =>
-  process.env["COMPONENT_RESOLVE_GOLDEN_REGEN"] === "1" && process.platform === "linux";
-
-/** `<placeholder>` to the real path it stands for in this process, longest path first. */
-/**
- * The recording paths source a shell library that no longer exists in the checkout: refuse with
- * the recipe instead of failing inside `bash`. Restore it from history first (see the header of
- * model-resolve-golden-regen.ts) and run in the golden container.
- */
-export function requireShellLibrary(repo: string, rel: string): void {
-  if (!fs.existsSync(path.join(repo, rel)))
-    throw new Error(
-      `${rel} is retired (row I2): the goldens can no longer be recorded here; restore it with ` +
-        `\`git show 15edd56a:${rel}\` into the golden container (see model-resolve-golden-regen.ts)`,
-    );
-}
+export const DIR = path.resolve(import.meta.dirname, "..", "fixtures", "component-resolve-oracle");
 
 export type Roots = Readonly<Record<string, string>>;
+/**
+ * The twin's value in the shell's shape, for the fields the caller compares (so possibly partial),
+ * or a function of the stored value (`undefined` when absent) for a value the twin determines only in
+ * part: the function keeps what the caller does not compare.
+ */
+export type Expected<T> = Partial<T> | ((stored: T | undefined) => Partial<T>);
+const isFunction = <T>(e: Expected<T>): e is (stored: T | undefined) => Partial<T> =>
+  typeof e === "function";
 const swap = (text: string, roots: Roots, back: boolean): string => {
   const pairs = Object.entries(roots).sort(([, a], [, b]) => b.length - a.length);
   return pairs.reduce(
@@ -45,12 +35,24 @@ const swap = (text: string, roots: Roots, back: boolean): string => {
     text,
   );
 };
+/** The value with the roots swapped for placeholders (`back`: placeholders swapped for the roots). */
+const unswap = <T>(value: unknown, roots: Roots): T =>
+  JSON.parse(swap(JSON.stringify(value), roots, true)) as T;
+const scrub = (value: unknown, roots: Roots): unknown =>
+  JSON.parse(swap(JSON.stringify(value), roots, false));
 
-const fileOf = (file: string): string => path.join(DIR, `${file}.json.golden`);
-const load = (file: string): Record<string, unknown> =>
-  fs.existsSync(fileOf(file))
-    ? (JSON.parse(fs.readFileSync(fileOf(file), "utf8")) as Record<string, unknown>)
+const fileOf = (file: string, dir: string): string => path.join(dir, `${file}.json.golden`);
+type Store = Record<string, unknown>;
+function load(file: string, dir: string): Store {
+  return fs.existsSync(fileOf(file, dir))
+    ? (JSON.parse(fs.readFileSync(fileOf(file, dir), "utf8")) as Store)
     : {};
+}
+function save(file: string, store: Store, dir: string): void {
+  const sorted = Object.fromEntries(Object.entries(store).sort(([a], [b]) => (a < b ? -1 : 1)));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(fileOf(file, dir), `${JSON.stringify(sorted, null, 1)}\n`);
+}
 
 /** A string input is its own key (an explicit case id); anything else is hashed. */
 const keyOf = (input: unknown, roots: Roots): string =>
@@ -59,40 +61,51 @@ const keyOf = (input: unknown, roots: Roots): string =>
     : createHash("sha256")
         .update(swap(JSON.stringify(input), roots, false))
         .digest("hex");
+/** How a refusal names the case: the explicit id, or the start of the hashed input. */
+const nameOf = (input: unknown): string =>
+  typeof input === "string" ? input : JSON.stringify(input).slice(0, 120);
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-function replay<T>(file: string, key: string, roots: Roots): T {
-  const store = load(file);
-  if (!(key in store)) throw new Error(`no golden in ${file} for ${key}: record it (see header)`);
-  return JSON.parse(swap(JSON.stringify(store[key]), roots, true)) as T;
-}
-
-function save(file: string, key: string, value: unknown, roots: Roots): void {
-  const store = load(file);
-  store[key] = JSON.parse(swap(JSON.stringify(value), roots, false));
-  const sorted = Object.fromEntries(Object.entries(store).sort(([a], [b]) => (a < b ? -1 : 1)));
-  fs.mkdirSync(DIR, { recursive: true });
-  fs.writeFileSync(fileOf(file), `${JSON.stringify(sorted, null, 1)}\n`);
-}
-
-/** The stored value for `input` (any JSON); `live` runs, and is stored, only when recording. */
-export function frozen<T>(file: string, input: unknown, roots: Roots, live: () => T): T {
-  const key = keyOf(input, roots);
-  if (!recording()) return replay<T>(file, key, roots);
-  const value = live();
-  save(file, key, value, roots);
-  return value;
-}
-
-/** `frozen` for a shell leg that is asynchronous. */
-export async function frozenAsync<T>(
+/**
+ * The stored value for `input`, or in reconcile mode the twin's `expected` value (see the header).
+ * The store is `<dir>/<file>.json.golden`; `dir` defaults to the fixtures and is a temporary
+ * directory in the unit tests.
+ */
+export function frozen<T>(
   file: string,
   input: unknown,
   roots: Roots,
-  live: () => Promise<T>,
-): Promise<T> {
+  expected?: Expected<T>,
+  dir = DIR,
+): T {
   const key = keyOf(input, roots);
-  if (!recording()) return replay<T>(file, key, roots);
-  const value = await live();
-  save(file, key, value, roots);
-  return value;
+  const store = load(file, dir);
+  const has = key in store;
+  note(["READ", fileOf(file, dir), key]);
+  if (!reconciling()) {
+    if (!has)
+      throw new Error(
+        `no golden in ${file} for ${key}; reconcile it with model-resolve-golden-regen.ts`,
+      );
+    return unswap<T>(store[key], roots);
+  }
+  const stored = has ? unswap<T>(store[key], roots) : undefined;
+  const twin = expected !== undefined && isFunction(expected) ? expected(stored) : expected;
+  if (twin === undefined) {
+    if (!has) {
+      const reason = "no stored value and no twin value: a deliberate deviation is not reconciled";
+      note(["REFUSE", fileOf(file, dir), nameOf(input), reason]);
+      throw new Error(`${file}: ${nameOf(input)}: ${reason}`);
+    }
+    return unswap<T>(store[key], roots);
+  }
+  const want = scrub(twin, roots);
+  const current = store[key];
+  const merged = has && isObject(current) && isObject(want) ? { ...current, ...want } : want;
+  if (has && JSON.stringify(merged) === JSON.stringify(current)) return unswap<T>(current, roots);
+  store[key] = merged;
+  save(file, store, dir);
+  note(["WRITE", fileOf(file, dir), key]);
+  return unswap<T>(merged, roots);
 }

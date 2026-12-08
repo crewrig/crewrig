@@ -19,7 +19,10 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 
+import { reconciling } from "./lib/golden-reconcile.ts";
 import { BUILDERS, casesOf, ORG_EDGES, type Builder } from "./lib/mapping-fixtures.ts";
+import { DOC_DIFFERENCES } from "./lib/organisation-documented.ts";
+import { reconcileGroup } from "./lib/model-resolve-golden.ts";
 import {
   bashIntegerOnly,
   checkCase,
@@ -117,36 +120,6 @@ function treeDiff(a: unknown, b: unknown, at: string, out: string[] = []): strin
   } else out.push(`${at}: shell=${JSON.stringify(a)} twin=${JSON.stringify(b)}`);
   return out;
 }
-const AMBIGUOUS_TEXT = [
-  'text.offerings.4.encodes.reasoning: shell="null" twin=null',
-  'text.offerings.5.id: shell="null" twin="~"',
-  'text.offerings.5.provides.specialization: shell="null" twin="~"',
-  'text.offerings.5.provides.context: shell="null" twin=null',
-  'text.offerings.5.provides.modalities.2: shell="31" twin="0x1F"',
-  'text.offerings.5.provides.modalities.3: shell="null" twin="~"',
-  'text.offerings.5.provides.modalities.5: shell="7" twin="007"',
-  'text.offerings.6.extra.nested.deep.2: shell="true" twin="True"',
-];
-/** Documented differences of the merged document itself, keyed by builder name. */
-const DOC_DIFFERENCES: Readonly<Record<string, { clause: string; text: string[] }>> = {
-  "xo_rank-hex": {
-    clause: "R33(h): yq canonicalises hex integers when it writes the merged document",
-    text: [
-      'text.offerings.1.rank: shell="2" twin="0x2"',
-      'text.offerings.5.rank: shell="16" twin="0x10"',
-    ],
-  },
-  "xo_rank-hex-float": {
-    clause:
-      "R33(h): yq canonicalises the hex rank `0x10` as `16` when it writes the merged document",
-    text: ['text.offerings.5.rank: shell="16" twin="0x10"'],
-  },
-  "xo_ambiguous-scalars": {
-    clause:
-      "R33(h): yq rewrites `~`, `0x1F`, `007`, `True` as `null`, `31`, `7`, `true` on writing",
-    text: AMBIGUOUS_TEXT,
-  },
-};
 
 const json = (file: string): string =>
   execFileSync("yq", ["-o=json", "-I0", ".", file], {
@@ -223,6 +196,8 @@ function compareDocuments(
 
 const stats = { docs: 0, mergeLines: 0, pairs: 0, listed: 0, cross: 0 };
 const failures = new Map<string, string[]>();
+/** What reconcile refused, by group and case (always empty when replaying). */
+const refusals: string[] = [];
 const dirs = (name: string): [string, string] => {
   const pair: [string, string] = [path.join(tmp, `${name}-ms`), path.join(tmp, `${name}-mt`)];
   for (const dir of pair) fs.mkdirSync(dir);
@@ -235,6 +210,8 @@ async function group(b: Builder): Promise<void> {
   const [ms, mt] = dirs(b.name);
   const at = (mergeDir: string): ResolveCase[] => casesOf(b, tmp, repoDir, { mergeDir });
   const [shell, twin] = [await runShellResolve(at(ms), `org/${b.name}`), runTwinResolve(at(mt))];
+  // the stored files of an existing group never change; an absent one holding files is refused
+  if (reconciling()) refusals.push(...reconcileGroup(at(mt), `org/${b.name}`, twin, DOCUMENTED));
   at(ms).forEach((c, i) => {
     bad.push(...checkCase(c, shell[i] as Outcome, twin[i] as Outcome, DOCUMENTED));
     stats.pairs += 1;
@@ -284,6 +261,8 @@ describe(
   skip === undefined ? {} : { skip },
   () => {
     for (const [name, bad] of failures) test(name, () => assert.deepEqual(bad, []));
+    test("reconcile refuses no organisation group (vacuous when replaying)", () =>
+      assert.deepEqual(refusals, []));
 
     test("the corpus is not vacuous and every documented difference fires", (t) => {
       assert.ok(orgBuilders.length >= 30, `${orgBuilders.length} organisation builders`);
