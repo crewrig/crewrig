@@ -140,12 +140,12 @@
         {
           "type": "file_contains",
           "path": "commands.sh",
-          "pattern": "--label[ =][\"']?room:"
+          "pattern": "--label[ =][\"']?([^ \"']*,)?room:"
         },
         {
           "type": "file_contains",
           "path": "commands.sh",
-          "pattern": "--label[ =][\"']?severity:"
+          "pattern": "--label[ =][\"']?([^ \"']*,)?severity:"
         }
       ]
     },
