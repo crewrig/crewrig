@@ -47,6 +47,8 @@ PATH=/usr/bin:/bin
 state="${state}"
 echo "$*" >> "$state/calls.log"
 echo "$GH_HOST" >> "$state/gh-host.log"
+prev=""
+for a in "$@"; do if [ "$prev" = "--body-file" ]; then cat "$a" > "$state/body.last"; fi; prev="$a"; done
 key="$1_$2"
 n=$(cat "$state/$key.count" 2>/dev/null || echo 0)
 n=$((n + 1))

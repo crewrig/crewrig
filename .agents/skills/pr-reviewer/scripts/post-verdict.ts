@@ -18,6 +18,9 @@
 // (`-d` JSON, `-f body=`), so `data.command` shows the body as a byte count, never as text.
 // The body must open with `## Verdict: APPROVE`, `## Verdict: REQUEST CHANGES` or `## Verdict: COMMENT`
 // matching --event whenever the rung is `comment`, because that header is the verdict.
+// The seat line is placed for the rung before posting, so one draft works for both: on a formal
+// review it is the first line, on a comment it is the line right after the `## Verdict: …` header.
+// A `seat:` line within the first three non-empty lines is moved there; nothing else changes.
 // A body over 12288 bytes is refused whatever the transport: move bulk to a linked artifact.
 // When the forge refuses the post, the script exits 3 with `data.rung` "denied": return the
 // verdict to the orchestrator, never ask another agent to post it, since that would launder a
@@ -39,6 +42,8 @@
 void (() => {
   const fs = process.getBuiltinModule("node:fs");
   const cp = process.getBuiltinModule("node:child_process");
+  const os = process.getBuiltinModule("node:os");
+  const path = process.getBuiltinModule("node:path");
 
   // BEGIN forge-resolution block (spec 0317 R15): keep byte-identical in ci-preflight.ts, iter-label.ts and post-verdict.ts.
   type Forge = "github" | "gitlab" | "gitea";
@@ -380,6 +385,31 @@ void (() => {
     comment: { flag: "--comment", header: "## Verdict: COMMENT", review: "COMMENT" },
   };
 
+  const SEAT = /^seat:\s*\S+\s*$/;
+  const VERDICT = /^#{2,3}\s*Verdict:/i;
+
+  /** Moves a `seat:` line among the first three non-empty lines to where the rung wants it. */
+  function placeSeat(text: string, rung: "review" | "comment"): string {
+    const lines = text.split("\n");
+    const head: number[] = [];
+    for (let i = 0; i < lines.length && head.length < 3; i++)
+      if ((lines[i] as string).trim() !== "") head.push(i);
+    const seatAt = head.find((i) => SEAT.test((lines[i] as string).replace(/\r$/, "")));
+    const verdictAt = head.find((i) => VERDICT.test(lines[i] as string));
+    if (seatAt === undefined || verdictAt === undefined) return text;
+    if (rung === "comment" ? seatAt < verdictAt : seatAt > verdictAt) {
+      const seat = lines[seatAt] as string;
+      lines.splice(seatAt, 1);
+      if (rung === "comment") {
+        lines.splice(verdictAt, 0, seat);
+        while (lines[0]?.trim() === "") lines.shift();
+      } else {
+        lines.unshift(seat, "");
+      }
+    }
+    return lines.join("\n");
+  }
+
   function main(argv: string[]): number {
     let json = false;
     let help = false;
@@ -440,19 +470,19 @@ void (() => {
     }
     const pr = positional[0] as string;
     const ev = EVENTS[event as string] as { flag: string; header: string; review: string };
-    const file = bodyFile as string;
     let resolved: Target | undefined;
     const target = (): Target => (resolved ??= resolve({ forge, repo, remote, pr }));
 
+    let tmpDir: string | undefined;
     const act = (): number => {
       let body: Buffer;
       try {
-        body = fs.readFileSync(file);
+        body = fs.readFileSync(bodyFile as string);
       } catch (err) {
         throw new Refusal(
           3,
           "precondition",
-          `${file}: ${(err as NodeJS.ErrnoException).code ?? "unreadable"}`,
+          `${bodyFile}: ${(err as NodeJS.ErrnoException).code ?? "unreadable"}`,
         );
       }
       if (body.length > BUDGET) {
@@ -461,8 +491,19 @@ void (() => {
         return done(1, null, [{ rule: "body-size", message }]);
       }
       const t = target();
-      const text = body.toString("utf8");
-      const shownBody = `<${body.length} bytes from ${file}>`;
+      let text = body.toString("utf8");
+      let file = bodyFile as string;
+      const original = file;
+      const place = (r: "review" | "comment"): void => {
+        const placed = placeSeat(text, r);
+        if (placed === text) return;
+        text = placed;
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "post-verdict-"));
+        tmpDir = dir;
+        file = path.join(dir, "body.md");
+        fs.writeFileSync(file, text);
+      };
+      const shownBody = `<${body.length} bytes from ${original}>`;
       const repoArgs = t.ghRepo === undefined ? [] : ["--repo", t.ghRepo];
       let same = false;
       let rung: "review" | "comment";
@@ -471,6 +512,7 @@ void (() => {
       if (t.forge === "gitlab") {
         // GitLab has no request-changes event and no self-approval rule: always a note (R13).
         rung = "comment";
+        place(rung);
         const endpoint = `${gitlabProject(t)}/merge_requests/${t.number}/notes`;
         args = ["-X", "POST", endpoint, "-f", `body=${text}`];
         shown = ["-X", "POST", endpoint, "-f", `body=${shownBody}`];
@@ -519,11 +561,12 @@ void (() => {
         }
         same = who === by;
         rung = same ? "comment" : "review";
+        place(rung);
         if (t.forge === "github") {
           args = same
             ? ["pr", "comment", t.number, ...repoArgs, "--body-file", file]
             : ["pr", "review", t.number, ...repoArgs, ev.flag, "--body-file", file];
-          shown = args;
+          shown = args.map((a) => (a === file ? original : a));
         } else if (same) {
           const endpoint = `repos/${t.path}/issues/${t.number}/comments`;
           args = ["-X", "POST", endpoint, "-d", JSON.stringify({ body: text })];
@@ -578,6 +621,8 @@ void (() => {
       if (!(err instanceof Refusal)) throw err;
       human(`post-verdict: ${err.message}`);
       return done(err.code, null, [{ rule: err.rule, message: err.message }]);
+    } finally {
+      if (tmpDir !== undefined) fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   }
 
