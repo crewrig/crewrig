@@ -285,6 +285,56 @@ describe("pre-handoff: executable bit and --base", () => {
     assert.deepEqual(rules(r), ["non-ascii-lost"]);
     assert.equal(envelope(r).data?.base, "main");
   });
+
+  test("--since checks only the work after the given commit on a branch that already has commits", () => {
+    const dir = repo();
+    git(dir, "checkout", "-q", "-b", "work");
+    put(dir, "src/earlier.md", "earlier work\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "earlier work");
+    const before = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, env: ENV, encoding: "utf8" })
+      .stdout.trim();
+    put(dir, "src/doc.md", "key → value (fixed)\n");
+    git(dir, "commit", "-q", "-am", "review fix");
+    const scope = ["--scope", "src/doc.md"];
+    const wide = run(dir, ["--base", "main", ...scope, "--json"]);
+    assert.deepEqual(rules(wide), ["scope"], "against the branch base an earlier file is out of scope");
+    const r = run(dir, ["--since", before, ...scope, "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(envelope(r).data?.base, before);
+    assert.deepEqual(envelope(r).data?.changed.map((c) => c.path), ["src/doc.md"]);
+    assert.equal(run(dir, ["--since=" + before, ...scope]).status, 0);
+  });
+
+  test("--since still reports a lost character in the fix commit", () => {
+    const dir = repo();
+    git(dir, "checkout", "-q", "-b", "work");
+    put(dir, "src/doc.md", "key -> value\n");
+    git(dir, "commit", "-q", "-am", "replace the arrow");
+    const r = run(dir, ["--since", "main", "--json"]);
+    assert.equal(r.status, 1);
+    assert.deepEqual(rules(r), ["non-ascii-lost"]);
+  });
+
+  test("--since with --base, or twice, is a usage error; an unknown ref exits 3", () => {
+    const dir = repo();
+    for (const args of [
+      ["--since", "main", "--base", "main"],
+      ["--base", "main", "--since", "main"],
+      ["--since", "main", "--since", "main"],
+      ["--since"],
+    ]) {
+      const r = run(dir, args);
+      assert.equal(r.status, 2, args.join(" "));
+      assert.match(r.stderr, /pre-handoff\.ts:/);
+    }
+    assert.match(run(dir, ["--since", "main", "--base", "main"]).stderr, /mutually exclusive/);
+    assert.equal(run(dir, ["--since", "no-such-ref"]).status, 3);
+  });
+
+  test("--help documents --since", () => {
+    assert.match(run(repo(), ["--help"]).stdout, /--since <ref>/);
+  });
 });
 
 describe("pre-handoff: usage and precondition errors", () => {
