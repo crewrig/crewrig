@@ -27,7 +27,8 @@
 // runs no check query.
 // --required applies to GitHub only; elsewhere it is ignored and a warning finding says so.
 //
-// Ghost check (GitHub only): a check still `pending` although its workflow run is `completed/success`
+// Ghost check (GitHub only for a live query; a --checks-file run decides from its file alone, on any
+// remote, with no call): a check still `pending` although its workflow run is `completed/success`
 // is a `ghost` (bucket `ghost`) and counts as resolved when the merge state of the pull request is
 // `CLEAN`. It is reported on its own in `data.ghosts` (present only when there is one), never
 // lumped with the pending checks. The run is read from the check's `run` field ("completed/success")
@@ -640,12 +641,23 @@ void (() => {
         }
       }
       const notes: Finding[] = [];
-      if (required && target().forge !== "github")
-        notes.push({
-          rule: "required-ignored",
-          severity: "warning",
-          message: `--required applies to GitHub only; it is ignored on ${target().forge}`,
-        });
+      // The forge of the warning below. A --checks-file run names no pull request, so only --forge and
+      // the remote decide it (spec 0317 R1); the run makes no forge call either way (spec 0317 R8).
+      const knownForge = (): Forge => {
+        if (checksFile === undefined) return target().forge;
+        if (forge === "github" || forge === "gitlab" || forge === "gitea") return forge;
+        const found = remotes().get(remote ?? "origin");
+        return found === undefined ? "github" : forgeOfHost(found.host);
+      };
+      if (required) {
+        const at = knownForge();
+        if (at !== "github")
+          notes.push({
+            rule: "required-ignored",
+            severity: "warning",
+            message: `--required applies to GitHub only; it is ignored on ${at}`,
+          });
+      }
 
       let checks: Check[] | string = query();
       for (
@@ -660,17 +672,22 @@ void (() => {
         human(`ci-preflight: ${checks}`);
         return done(3, null, [{ rule: "precondition", message: checks }]);
       }
-      // Ghost resolution (GitHub only): only when a check is pending, and only if the merge state is CLEAN.
-      if (checks.some((c) => c.bucket === "pending") && target().forge === "github") {
-        const t = target();
-        const repoArgs = t.ghRepo === undefined ? [] : ["--repo", t.ghRepo];
+      // Ghost resolution: only when a check is pending, and only if the merge state is CLEAN. A live
+      // query asks gh, so it is GitHub only (spec 0317 R8). A --checks-file run decides from the file
+      // alone (its run field and --merge-state), with no call, so it resolves no forge on any remote.
+      if (
+        checks.some((c) => c.bucket === "pending") &&
+        (checksFile !== undefined || target().forge === "github")
+      ) {
         const ghcall = (args: string[]): string | undefined => {
+          const t = target();
+          const repoArgs = t.ghRepo === undefined ? [] : ["--repo", t.ghRepo];
           const res = forgeRun(t, [...args, ...repoArgs]);
           return res.status !== 0 ? undefined : res.stdout;
         };
         let state = mergeState;
         if (state === undefined && checksFile === undefined) {
-          const out = ghcall(["pr", "view", t.number, "--json", "mergeStateStatus"]);
+          const out = ghcall(["pr", "view", target().number, "--json", "mergeStateStatus"]);
           try {
             state = String(
               (JSON.parse(out ?? "") as Record<string, unknown>)["mergeStateStatus"] ?? "",

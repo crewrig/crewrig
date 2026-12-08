@@ -919,6 +919,20 @@ describe("R8 --required off GitHub", () => {
     assert.equal(dataOf(r)["overall"], "pending");
     assert.deepEqual(ghCalls(), []);
   });
+  test("a --checks-file ghost on a Gitea origin with no <pr>: resolved from the file, exit 0, no forge CLI", () => {
+    const pending = file(
+      "ghost.json",
+      JSON.stringify([{ name: "ci", bucket: "pending", run: "completed/success" }]),
+    );
+    const r = go(
+      "ci-preflight",
+      ["--json", "--checks-file", pending, "--merge-state", "CLEAN"],
+      checkout({ origin: GITEA }),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(bucketsOf(r)["ci"], "ghost");
+    noForgeCli();
+  });
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -10,7 +10,7 @@ node scripts/lint-json.ts <changed *.json files>
 node scripts/lint-typescript.ts <changed *.ts files>
 ```
 
-`lint-markdown.ts` runs markdownlint. `lint-skill.ts` checks the SKILL.md frontmatter keys, the version bump against `BASE_REF` and the script citations; it requires only `name` and `description` of an extension skill (a path under `extensions/{core,library,org}/<name>/`), which has no per-component version, and every other skill needs all five keys. `lint-python.ts` runs ruff or flake8 and flags a bare `print(`. `lint-json.ts` runs `JSON.parse` and a trailing-comma heuristic. `lint-typescript.ts` runs Oxlint (type-aware) and Oxfmt.
+`lint-markdown.ts` runs markdownlint. `lint-skill.ts` checks the SKILL.md frontmatter keys, the version bump against `BASE_REF` and the script citations; it requires only `name` and `description` of an extension skill (a path under `extensions/{core,library,org}/<name>/`), which has no per-component version, and every other skill needs all five keys; it parses the frontmatter with `js-yaml` when resolvable and with a line scan otherwise. `lint-python.ts` runs ruff or flake8 and flags a bare `print(`. `lint-json.ts` runs `JSON.parse` and a trailing-comma heuristic. `lint-typescript.ts` runs Oxlint (type-aware) and Oxfmt.
 
 A missing optional tool prints a note and exits `0`; `--require-tools` turns that into exit `3`. An unreadable input exits `3` before anything is linted.
 
