@@ -10,11 +10,7 @@ import os from "node:os";
 import path from "node:path";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..", "..");
-// PR_REVIEWER_SKILL_SOURCE points the runner at another copy of the skill: it is how a test is run
-// red-before against the scripts of an earlier commit (the tester's red-before step), never in CI.
-export const SKILL_SOURCE =
-  process.env["PR_REVIEWER_SKILL_SOURCE"] ??
-  path.join(REPO, "artifacts", "core", "skills", "pr-reviewer");
+export const SKILL_SOURCE = path.join(REPO, "artifacts", "core", "skills", "pr-reviewer");
 
 export interface Run {
   status: number | null;
