@@ -25,7 +25,19 @@ Exit `3` means plannotator is not installed or does not start. Do not fail the g
 When `raw_passthrough_allowed` is true, hand the artifact file to the viewer as it is: its own renderer
 shows the whole artifact, so no presentation is needed and none should add inline styling. Otherwise
 (any of translation, a pedagogy other than `simple`, illustration or a non-default theme is active)
-build a presentation document and hand that file over.
+build a presentation and hand that file over.
+
+A presentation is written as Markdown by default. Pass the `.md` file to `plannotator-gate.ts run`:
+plannotator renders Markdown, tables and `mermaid` code blocks in its own theme. Never improvise a
+Markdown-to-HTML conversion; a hand-written converter corrupts entities such as `&#x27;`.
+
+Use the bundled HTML renderer only when Markdown cannot carry the content: a forced `theme` (dark or
+light), or inline SVG or raster images. Plannotator 0.27 and later show an `.html` file raw, with no
+plannotator styling, which is why the renderer sets a sans-serif font, a 72ch column and a viewport
+meta itself.
+
+Write that HTML body by hand as plain tags and escape each text value exactly once. Do not run a
+regex pass over already escaped text: it is what turned `&#x27;` into a visible `#x27;`.
 
 ## Running the review
 
@@ -60,7 +72,8 @@ way, use `node scripts/plannotator-gate.ts map --exit-code <n> --stdout-file <fi
 
 ## Building a presentation
 
-Wrap the body in a page with the bundled renderer:
+The default presentation is the Markdown file itself, with no wrapper. For an HTML body (the cases
+above), wrap it in a page with the bundled renderer:
 
 ```sh
 node scripts/render-gate-html.ts --title "<the ask>" --body-file body.html --theme <theme> --out gate.html
@@ -69,9 +82,10 @@ node scripts/render-gate-html.ts --title "<the ask>" --body-file body.html --the
 It writes the page with the theme-safe skeleton: `auto` (also `system`) adapts to the OS theme with
 body-scoped variables and a dark-mode media query, `dark` and `light` force the scheme. The viewer
 ignores colours declared only in `<head>`, which shows up as black text on a black background, so the
-renderer keeps every colour inline or inside the body.
+renderer keeps every colour inline or inside the body. It also sets a sans-serif font, the 72ch
+column, a viewport meta and responsive rules for `svg`, `img`, `pre` and `table`.
 
-You write the body fragment, and it carries the judgement:
+The body carries the judgement, in either format:
 
 - **Embed the real substance.** A presentation that only describes the change (a title, a one-line
   summary, the previous reviewer's verdict) leaves the user unable to judge it. Put the changed prose
@@ -79,7 +93,14 @@ You write the body fragment, and it carries the judgement:
   decision over a change set, show enough of it for the user to judge independently of any earlier
   review verdict.
 - **Translate the embedded substance** when `translate=on`; the repository file stays English.
-- **Inline images as `data:` URIs.** Browsers block `file://` images in pages the viewer opens.
+- **Inline images as `data:` URIs** in an HTML body. Browsers block `file://` images in pages the
+  viewer opens.
+
+### Narrow viewports
+
+A caller-built HTML or SVG body is also read on a phone. Keep an SVG `viewBox` at most 340 wide, one
+short label per line, boxes stacked vertically, and never a fixed pixel width. Test the layout
+mentally at 360 to 411 px.
 
 ## Illustration
 
