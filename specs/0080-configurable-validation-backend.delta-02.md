@@ -1,7 +1,7 @@
 ---
 id: "0080"
 slug: configurable-validation-backend
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2152
