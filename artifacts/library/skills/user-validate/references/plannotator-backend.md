@@ -36,6 +36,9 @@ light), or inline SVG or raster images. Plannotator 0.27 and later show an `.htm
 plannotator styling, which is why the renderer sets a sans-serif font, a 72ch column and a viewport
 meta itself.
 
+Write that HTML body by hand as plain tags and escape each text value exactly once. Do not run a
+regex pass over already escaped text: it is what turned `&#x27;` into a visible `#x27;`.
+
 ## Running the review
 
 ```sh
