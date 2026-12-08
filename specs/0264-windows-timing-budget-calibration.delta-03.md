@@ -30,15 +30,20 @@ version is MAJOR because the contract of the verdict breaks: a caller that passe
     `scripts/check-timing-budget.ts` SHALL fail the step when (a) the median of the N run
     times is greater than the budget, or (c) any run's exit status differs from
     `--expect-exit`, and SHALL pass it otherwise. The median is the middle value for an odd
-    N and the mean of the two middle values for an even N. For N = 1 the median is that run,
-    so a single-run step stays strict. Condition (c) is unchanged: the exit status stays
-    strict on every run, whatever the timings. A single run, or a minority of runs, over the
-    budget SHALL NOT by itself fail the step.
+    N and the mean of the two middle values for an even N. When N is below 5, condition (a)
+    SHALL instead be "any run is greater than the budget", so a short step stays strict as
+    under the parent's default (K = 0 below 5 runs): a median over two to four runs would
+    hide a slow start in one of them. Condition (c) is unchanged: the exit status stays
+    strict on every run, whatever the timings. When N is 5 or more, a single run, or a
+    minority of runs, over the budget SHALL NOT by itself fail the step.
 23. **Hang bound kept.** Every spawn SHALL keep the wall-clock kill limit
     `max(10 s, 5 x the budget)`. A run killed by that limit has no exit status, so it fails
-    condition (c) of requirement 22 and prints the failure line of requirement 25 naming the
-    script, the case when there is one, the budget and the run index. A hang therefore still
-    fails the step, and costs one bounded run.
+    condition (c) of requirement 22 and prints the exit-status line
+    `timing-budget: <script>[ [case <label>]] exited null, expected <code> (run <i>/<N>)`;
+    since the limit is above the budget, it also prints the unlabelled per-run line of
+    requirement 4 (as modified below), so together they name the script, the case when there
+    is one, the budget and the run index. A hang therefore still fails the step, and costs
+    one bounded run.
 24. **Option removed.** The harness SHALL NOT accept `--tolerate`. Passing it SHALL be a
     usage error with exit code 2 and a usage line, like any unknown option. A caller that
     wants a strict step passes nothing: with the median verdict, a step with every run over
@@ -89,8 +94,8 @@ Then the step exits 1 and names the run.
 
 Given a hook that never exits on one run
 When that run reaches the wall-clock limit of `max(10 s, 5 x budget)`
-Then the run is killed, the step exits 1, and the failure line names the script, the case,
-the budget and the run index.
+Then the run is killed, the step exits 1, and the exit-status line and the unlabelled
+per-run line of requirement 4 name the script, the case, the budget and the run index.
 
 **Scenario:** `--tolerate` is a usage error
 
@@ -98,11 +103,11 @@ Given the option `--tolerate 1` on the command line, with otherwise valid option
 When the harness starts
 Then it exits 2 with a usage line and runs nothing.
 
-**Scenario:** A single-run step is strict
+**Scenario:** A short step is strict
 
-Given a step with `--runs 1` and a 550 ms budget
-When the one run takes 600 ms
-Then the median is 600 ms and the step exits 1.
+Given a step with `--runs 4` and a 550 ms budget
+When three runs take 200 ms and one run takes 600 ms
+Then the step exits 1 and the 600 ms run is printed without a label.
 
 ## MODIFIED
 
@@ -203,12 +208,14 @@ Original:
 Replacement:
 
 9. **Documentation.** The header comment and the usage line of
-   `scripts/check-timing-budget.ts`, and any document or spec carrier that states the
-   verdict rule (the implementation SHALL search `docs/` and the carrier specs for
-   "tolerate", "ceiling", "second-worst" and "re-measured"), SHALL describe the verdict of
+   `scripts/check-timing-budget.ts`, and any document under `docs/` that states the
+   verdict rule (the implementation SHALL search `docs/` for "tolerate", "ceiling",
+   "second-worst" and "re-measured"), SHALL describe the verdict of
    requirements 22 to 25 and 4 as modified here and the recalibration of requirement 6; the
    usage line SHALL no longer list `--tolerate`. No hook budget value changes, so the
    expected diff to `docs/cli-matrix.md` is empty and the implementation PR SHALL say so.
+   The carrier specs stay as merged: requirement 8, read as modified here, is the
+   amendment, and no carrier spec file is edited.
 
 ### Requirement 17 (Windows proof), reading only
 
@@ -242,10 +249,22 @@ ceiling, one re-measure and a K-count verdict sample per run, so k independent s
 fail it, on a shared hosted runner where spikes are independent of the hook.
 
 Choice. A median verdict is robust to up to 4 spikes at N = 10 (the median is the mean of
-ranks 5 and 6) and moves as soon as a regression touches half the runs. The budget already
+ranks 5 and 6) and fails as soon as a regression pushes more than half the runs over the
+budget. At exactly 5 of 10 runs slowed, the outcome depends on the magnitude: the median is
+the mean of one slow and one fast run, so 5 runs at 700 ms and 5 at 200 ms (median 450 ms)
+pass a 550 ms budget. The budget already
 carries 3x headroom over the green second-worst run (requirement 6), so a median over the
 budget is a real shift. Calibration (requirement 6) and every budget value are unchanged;
 Issue 1509 calibrated them and this delta changes the verdict only.
+
+Reversal of a parent decision. The parent rejected a *Median-only verdict* because "it
+ignores a regression that touches only the tail of a hook that runs on every tool call, and
+hides a slow start in one run of three". This delta reverses that decision for N of 5 or
+more, on the evidence of #1776 and #2140: on shared hosted runners the tail is dominated by
+runner spikes independent of the hook, and the per-run mechanisms layered on top (K, the
+ceiling, the re-measure) failed twice on spikes and never on a regression. The second
+objection still holds and is kept: below 5 runs the verdict stays strict (requirement 22).
+The first objection is the accepted trade-off below.
 
 Rejected alternatives.
 
