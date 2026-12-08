@@ -292,17 +292,27 @@ describe("pre-handoff: executable bit and --base", () => {
     put(dir, "src/earlier.md", "earlier work\n");
     git(dir, "add", "-A");
     git(dir, "commit", "-q", "-m", "earlier work");
-    const before = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, env: ENV, encoding: "utf8" })
-      .stdout.trim();
+    const before = spawnSync("git", ["rev-parse", "HEAD"], {
+      cwd: dir,
+      env: ENV,
+      encoding: "utf8",
+    }).stdout.trim();
     put(dir, "src/doc.md", "key → value (fixed)\n");
     git(dir, "commit", "-q", "-am", "review fix");
     const scope = ["--scope", "src/doc.md"];
     const wide = run(dir, ["--base", "main", ...scope, "--json"]);
-    assert.deepEqual(rules(wide), ["scope"], "against the branch base an earlier file is out of scope");
+    assert.deepEqual(
+      rules(wide),
+      ["scope"],
+      "against the branch base an earlier file is out of scope",
+    );
     const r = run(dir, ["--since", before, ...scope, "--json"]);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(envelope(r).data?.base, before);
-    assert.deepEqual(envelope(r).data?.changed.map((c) => c.path), ["src/doc.md"]);
+    assert.deepEqual(
+      envelope(r).data?.changed.map((c) => c.path),
+      ["src/doc.md"],
+    );
     assert.equal(run(dir, ["--since=" + before, ...scope]).status, 0);
   });
 
