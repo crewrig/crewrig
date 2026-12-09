@@ -1,12 +1,12 @@
 {
   "skill_name": "developer",
-  "content_hash": "sha256:83ca3a79b4574dc916531e16387f4d12f2e6083b4f92d158805cd9b3e8abfbdb",
+  "content_hash": "sha256:2725a1a3503391e64ba7c3fe21b1e77293d7a4428b3de41676930debc0b57d0e",
   "runner_version": "3.0.0",
   "executor_model": "claude-sonnet-5-5",
   "judge_model": "claude-sonnet-5-5",
   "effort": "medium",
-  "date": "2026-12-08T19:46:31.506Z",
-  "status": "fail",
+  "date": "2026-12-09T08:10:03.215Z",
+  "status": "pass",
   "eval_pass_rate": 0.75,
   "probe_pass_rate": 1,
   "base_eval_pass_rate": 0.75,
@@ -19,11 +19,6 @@
   "executor_runs": 9,
   "judge_calls": 4,
   "cost_usd": null,
-  "skill_loaded": 0,
-  "unloaded_evals": [
-    4,
-    1,
-    2,
-    3
-  ]
+  "skill_loaded": 4,
+  "unloaded_evals": []
 }
