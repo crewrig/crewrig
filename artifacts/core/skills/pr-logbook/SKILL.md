@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "1.7.0"
+    version: "1.8.0"
 claude:
   allowed-tools:
     - Read
@@ -33,11 +33,31 @@ result and exits `0` (ok), `1` (finding), `2` (usage error) or `3`
 | When | Command | Exit `1` means |
 |---|---|---|
 | After drafting a title and body, before opening or editing the PR | `node scripts/lint-pr-body.ts --title-file <file> --body-file <file>` (add `--title-style gitmoji` when the project uses Gitmoji; `--template <file>` when it has its own body template) | A rule is broken: title over 70 characters or ending in a period, a missing, duplicated or misordered section, an empty preamble, or a CI skip directive. Fix the draft and rerun until clean. |
+| After drafting a PR body or a logbook entry, before posting it | `node scripts/check-references.ts --body-file <file> --base <remote>/<default branch>`, run from the repository with the change's branch checked out (use the local default branch when there is no remote) | A code reference names nothing the repository holds at the head or the base: a path, an identifier, or a task, make or npm run target. Replace each by the real name, found with a command, or remove it with the claim it supports, then rerun until clean. |
 | Before writing the logbook entry | `node scripts/resolve-logbook-target.ts --body-file <file>` | Never used. Read `data.mode`: `feature-issue` means comment on `data.issue`; `standalone` means create a logbook issue with the `logbook` label. |
 | When the PR implements a spec, before it merges | `node scripts/flip-spec-status.ts <spec-file>` (use `--dry-run` to preview) | The spec has a status other than `approved` or `implemented`. Stop and tell the orchestrator; do not edit the status by hand. |
 
 Exit `2` or `3` means the call or the environment is wrong, not the draft.
 Fix the invocation; do not work around it by skipping the script.
+
+`--allow <text>` accepts one span or line unchecked. Use it only for a
+reference that a command run in this session verified outside the
+repository, such as a forge label or an external command, because an
+accepted span is never checked again. A path or identifier that the branch
+added and then removed resolves with `--base`, so it stays in code. A task,
+make or npm run target that the branch added and then removed still fails,
+because a declared target resolves only where its tool declares it. Write
+such a name in plain prose, without backticks, since the check reads code
+only.
+
+Write references the way the check and the reviewer read them. Give a path
+from the repository root, not relative to a skill or a fixture directory,
+because a reviewer opens it from the root and the check resolves it there.
+A commit hash, an issue or pull request number, a review seat or a forge
+label is evidence, not code: write it as plain text or a link, since the
+check searches file contents, where such names do not appear. Put command
+output in a `text` fence, because every line of a shell fence is read as a
+command.
 
 ## Workflow
 
@@ -60,13 +80,23 @@ the project defines its own body template, pass it to the linter.
   agents that states what was added, changed and removed, and why.
 - On a bug-type issue that folds related bugs, give the folded-bugs entry
   each item with its status; otherwise write "not applicable".
-- Write both to files and run `lint-pr-body.ts`. Open or edit the PR only
-  once it exits `0`.
+- Write both to files, then run `lint-pr-body.ts` and `check-references.ts`
+  on the body. Open or edit the PR only once both exit `0`. The reference
+  check reads each code span and shell line, because a path, a task or a
+  function name that the repository lacks sends the reviewer to nothing.
+  Pass `--base <remote>/<default branch>` (such as `origin/main`, or the
+  local default branch when there is no remote), because the change is
+  reviewed against the branch it will merge into, and a name the branch
+  itself removed must still resolve.
 
 ### 3. Logbook entry
 
-Run `resolve-logbook-target.ts` on the final body. A feature issue is its
-own logbook, so comment on it through the forge CLI
+Run `resolve-logbook-target.ts` on the final body. Before posting the entry,
+run `check-references.ts` on it with the same `--base` as the body, because
+an entry names files and tasks as much as a body does. With `--base`, a file
+or name that the branch added and later reverted, which the entry records as
+a wrong turn, still resolves. A feature issue is its own logbook, so comment
+on it through the forge CLI
 (`gh issue comment <issue> --body ...`). Do not add the `logbook` label to a pre-existing feature issue.
 Only a PR with no feature issue gets a standalone logbook issue, created
 with `gh issue create ... --label logbook`. Forge access is CLI-only.

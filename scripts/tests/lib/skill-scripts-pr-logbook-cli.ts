@@ -24,7 +24,11 @@ export const FIXTURES = path.resolve(
   "pr-logbook",
 );
 
-export type ScriptName = "lint-pr-body" | "resolve-logbook-target" | "flip-spec-status";
+export type ScriptName =
+  | "lint-pr-body"
+  | "resolve-logbook-target"
+  | "flip-spec-status"
+  | "check-references";
 
 export interface Run {
   status: number | null;
@@ -42,12 +46,23 @@ export interface Envelope {
 export function run(
   script: ScriptName,
   args: readonly string[],
-  opts: { input?: string; cwd?: string; skillDir?: string } = {},
+  opts: {
+    input?: string;
+    cwd?: string;
+    skillDir?: string;
+    /** Merged over the scrubbed default environment (whose PATH holds only the node directory). */
+    env?: Record<string, string>;
+  } = {},
 ): Run {
   const entry = path.join(opts.skillDir ?? SKILL_DIR, "scripts", `${script}.ts`);
   const res = spawnSync(process.execPath, [entry, ...args], {
     cwd: opts.cwd ?? os.tmpdir(),
-    env: { HOME: os.tmpdir(), PATH: path.dirname(process.execPath), LC_ALL: "C" },
+    env: {
+      HOME: os.tmpdir(),
+      PATH: path.dirname(process.execPath),
+      LC_ALL: "C",
+      ...(opts.env ?? {}),
+    },
     encoding: "utf8",
     timeout: 30_000,
     ...(opts.input === undefined ? {} : { input: opts.input }),
