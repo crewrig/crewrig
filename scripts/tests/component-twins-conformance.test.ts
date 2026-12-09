@@ -35,7 +35,10 @@ const check = (
   body: string,
   fn: (s: Streams) => number,
   env: Record<string, string> = {},
-): void => same(runShell(layout, body, env), runTwin(layout, fn, env));
+): void => {
+  const twin = runTwin(layout, fn, env);
+  same(runShell(layout, body, env, twin), twin);
+};
 
 const STAGE = `component_set_staging_roots ${STAGING}\n`;
 const stage = (s: Streams): string[] => roots.setStagingRoots(s.sb, STAGING);

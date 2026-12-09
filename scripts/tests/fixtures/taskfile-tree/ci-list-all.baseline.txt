@@ -17,7 +17,7 @@ task: Available tasks for this project:
 * check-feedback-routing:                    Enforce upstream-tier feedback routing to canonical (local mirror of the CI guard, spec 0030)
 * check-metadata-keys:                       Check the metadata: closed key set on artifacts/core/** and artifacts/library/** (local mirror of the CI guard, spec 0200)
 * check-model-mappings:                      Check model-mapping conformance against docs/model-mapping-format.md (local mirror of the CI guard, spec 0197)
-* check-plan-review:                         Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec> [<plan>|-] [--prior-review] (plan on stdin when absent)
+* check-plan-review:                         Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec>|--issue <N> [<plan>|-] [--prior-review] (plan on stdin when absent)
 * check-seat-brief:                          Fail when a seated-pass brief breaches the references-only form (spec 0276). Orchestrator-side, before the spawn: task check-seat-brief -- <file> (or pipe the brief on stdin; --template <specs|plan|review> prints a skeleton)
 * check-skill-quality:                       Lint skill sources against the authoring standard; a skill that ships evals is protected (spec 0293). Author-side: task check-skill-quality -- <skill> [--strict] [--json]
 * check-skill-versions:                      Enforce provenance.version bump on changed skill/agent sources (local mirror of the CI guard)
@@ -25,6 +25,7 @@ task: Available tasks for this project:
 * check-taskfile-commands:                   Check Taskfile.yml names no POSIX-only command, modulo the owned exemption list (local mirror of the CI guard, spec 0266 R13)
 * create-extension:                          Scaffold a new extension from skeleton (task create-extension NAME=my-ext)
 * default:                                   
+* doctor-shell:                              Report the cp, mv and rm aliases of this shell that add an interactive flag (-i, -I, --interactive): an agent's tool shell inherits them, and the prompt can stop the agent. Exits 0; --strict exits 1 on a warning (issue #2138). Pass the arguments after --.
 * erasable-ts:                               Reject TypeScript syntax Node type stripping cannot erase (spec 0238 R5)
 * fix-markdown:                              Auto-fix Markdown formatting issues
 * fixed-context-probe:                       PAID: measure first-call input tokens of a worker and a developer subagent against the ADR-0025 threshold (never in CI)
@@ -77,6 +78,7 @@ task: Available tasks for this project:
 * skill-evals:                               Run the evals of one skill, or of every changed skill (--changed), locally (spec 0290); pass the arguments after --
 * test-components:                           Test the build-components canonical_repo validator
 * test-derive-spec-status:                   Run the merged-spec status derivation suite, as CI does (spec 0109 delta-04)
+* test-doctor-shell:                         Run the shell alias check's suite (parser, probe, report, entry point), as CI does (issue #2138)
 * test-fixed-context-probe:                  Run the fixed-context probe's unit suite on fixture transcripts (no model call)
 * test-harness-curate:                       Smoke-test the Harness Curator against the bundled fixture
 * test-playwright-mcp:                       Run the Playwright MCP registration suites (model, JSONC scanner, config reader), as CI does (spec 0245)
@@ -136,6 +138,7 @@ task: Available tasks for this project:
 * ci:figure-labels:                          Check figure labels with OCR (needs tesseract-ocr on PATH)
 * ci:frontmatter:                            Run the frontmatter, skill-version, routing, install-scope and tier-resolution suites (pre-push mirror of the CI job)
 * ci:gitlab-ci-check:                        Check .gitlab-ci.yml is fresh against the CI reference (pre-push mirror of the CI job)
+* ci:golden-regen:                           Check that every enrolled golden regeneration exits 0 and writes nothing (Linux; prints the NOTICE elsewhere)
 * ci:governance-checks-ts:                   Run the governance-checks-ts CI capability (pre-push mirror of the CI job)
 * ci:hooks-install:                          Enable the native pre-push hook for this clone by setting core.hooksPath to .githooks (spec 0279 R15)
 * ci:hooks-status:                           Report whether the native pre-push hook is enabled for this clone (spec 0279 R15)
@@ -230,6 +233,7 @@ task: Available tasks for this project:
 * spec:derive-status:                        Derive merged spec and delta-spec statuses from evidence (spec 0109 delta-04 R23)
 * spec:lint:                                 Lint spec files for format compliance (markdown + custom semantic rules)
 * spec:view:                                 Print a spec and its deltas as one read-only Markdown document (spec 0273)
+* taskfile-tree:regen:                       Regenerate the taskfile-tree baseline fixtures from task --list-all (issue #2139); pass an output directory after --
 * usage:attribute:                           Append to, list, or inspect the append-only attribution ledger (spec 0208). Usage: task usage:attribute -- add (--session <id> | --agent <id> --parent <id> | --period <YYYY-MM>) (--task-key <key> | --asset <kind>:<ref>) --reason <text> | list | explain --record <id> --cli <cli> --period <YYYY-MM>
 * usage:backfill:                            Replay usage-record capture for Claude Code, Gemini CLI and Copilot CLI against history already on this machine (idempotent; pass --reset-cursors to re-derive from scratch, spec 0206)
 * usage:dashboard:                           Generate the usage dashboard as one self-contained, offline HTML file (spec 0210 form A) at <root>/dashboard/usage-dashboard.html. Reference figures, never an invoice. Usage: task usage:dashboard -- [--session <id> | --agent <id> --parent <id> | --task-key <key> | --asset <kind>:<ref> | --cli <cli>] [--from <YYYY-MM-DD>] [--to <YYYY-MM-DD>] [--period <YYYY-MM>] [--model <id>] [--bucket day|week|month] [--currency <ISO4217>] [--as-of-today] [--out <path>]

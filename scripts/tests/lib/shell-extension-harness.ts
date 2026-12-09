@@ -1,12 +1,12 @@
 // shell-extension-harness.ts — the recorded outputs of the retired extension hooks shell library, for
 // the conformance suite of its TypeScript twin (spec 0254 R22; the shell is gone, spec 0266). The manifest
-// library (extension-manifest.sh) is retired too: its legs are frozen goldens (see manifestGolden below).
+// library (extension-manifest.sh) is retired too: its legs are frozen goldens (see manifestGoldens below).
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { frozen } from "./component-resolve-golden.ts";
+import { type Expected, frozen } from "./component-resolve-golden.ts";
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const LIB_DIR = path.join(REPO, "scripts", "lib");
@@ -24,21 +24,20 @@ export type CaseOutput = Readonly<Record<string, string>>;
 /**
  * The outputs of the retired hooks library for one manifest, REPLAYED from
  * fixtures/component-resolve-oracle/extension-hooks.json.golden by the fixture label (the manifest's
- * directory reads `<DIR>`); only the Linux golden container (COMPONENT_RESOLVE_GOLDEN_REGEN=1) ran the shell.
+ * directory reads `<DIR>`). `expected[i]` is the twin's output for `cases[i]`, or a function of the
+ * stored output for the parts the twin determines (see Expected); undefined marks a deliberate deviation,
+ * which reconcile never rewrites.
  */
 export function runShellCases(
   cases: readonly { readonly label: string; readonly file: string }[],
+  expected: readonly (Expected<CaseOutput> | undefined)[],
 ): CaseOutput[] {
-  return cases.map((c) =>
+  return cases.map((c, i) =>
     frozen<CaseOutput>(
       "extension-hooks",
       c.label,
       { "<DIR>": path.dirname(c.file), "<REPO>": REPO },
-      () => {
-        throw new Error(
-          "the shell libraries are removed (spec 0266): the goldens can no longer be recorded here",
-        );
-      },
+      expected[i],
     ),
   );
 }

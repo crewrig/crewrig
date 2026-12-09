@@ -40,8 +40,10 @@ void (async () => {
     "#                          [--threshold <n>]",
     "#                          [--max-issues <n>]",
     "#                          [--dedup]",
+    "#                          [--since <YYYY-MM-DD>] [--until <YYYY-MM-DD>]",
     "#                          [--deep] [--deep-window <n>]",
-    "#                          [--check] [--summary] [--max-malformed-ratio <r>] [--json]",
+    "#                          [--check] [--summary] [--max-malformed-ratio <r>]",
+    "#                          [--max-unroutable-ratio <r>] [--json]",
     "#",
     "# Options:",
     "#   --dry-run        Output JSON of clusters that would become issues (default).",
@@ -58,9 +60,16 @@ void (async () => {
     "#                    size (desc), then by cluster_key (asc, for stability).",
     "#                    Auto mode uses `--max-issues 5` to bound a sweep.",
     "#   --dedup          Skip clusters whose `cluster_key` already has an open",
-    "#                    `harness-feedback` issue on the target repo (matched on",
-    '#                    the canonical "Friction cluster: <key> (" title prefix).',
-    "#                    Auto mode pairs this with --apply so re-runs are safe.",
+    "#                    `harness-feedback` issue on the target repo, or a closed",
+    "#                    one citing every drawer (matched on the canonical",
+    '#                    "Friction cluster: <key> (" title prefix). Stamps `opened_as`',
+    "#                    on the drawers a matching issue cites. Auto mode pairs this",
+    "#                    with --apply so re-runs are safe.",
+    "#   --since          Keep only drawers filed on or after this day (YYYY-MM-DD, inclusive),",
+    "#                    matched on the start of filed_at. With a bound set, a drawer with no",
+    "#                    usable filed_at is left out. Incompatible with --deep.",
+    "#   --until          Keep only drawers filed on or before this day (YYYY-MM-DD, inclusive).",
+    "#                    Incompatible with --deep. --since must not come after --until.",
     "#   --deep           Deep sweep mode: scan wing=transcripts with heuristic",
     "#                    pre-filtering and emit a Markdown review document",
     "#                    instead of clusters/issues. Incompatible with --apply.",
@@ -68,13 +77,19 @@ void (async () => {
     "#                    mode (default: 500).",
     "#   --check          Health gate over a dry run: exit 0 when the wing is healthy,",
     "#                    exit 1 when skipped_malformed exceeds --max-malformed-ratio of",
-    "#                    total_drawers or routing_failures is above zero. Prints the",
-    "#                    verdict; run it before --apply. Incompatible with --apply/--deep.",
+    "#                    total_drawers or the unroutable share of the qualifying clusters",
+    "#                    exceeds --max-unroutable-ratio. Unroutable clusters within that",
+    "#                    limit are parked: listed, not failed. Prints the verdict; run it",
+    "#                    before --apply. Incompatible with --apply/--deep.",
     "#   --summary        Print the run summary (frictions read and skipped, clusters",
-    "#                    formed, proposed and parked, routing failures) of a dry run.",
+    "#                    formed, proposed and parked, routing failures, and the parked",
+    "#                    clusters with no canonical) of a dry run.",
     "#   --max-malformed-ratio",
     "#                    Malformed share of drawers above which --check fails (default:",
     "#                    0.25, the share that makes the report warn on stderr).",
+    "#   --max-unroutable-ratio",
+    "#                    Unroutable share of the qualifying clusters (routed or not) above",
+    "#                    which --check fails (default: 0.5). 0 fails on any unroutable cluster.",
     "#   --json           With --check or --summary: print one {ok, data, findings}",
     "#                    object on stdout instead of text. Usage errors keep exit 1.",
   ];
@@ -103,6 +118,16 @@ void (async () => {
       }
     }
     return undefined;
+  };
+
+  /** A real calendar date written YYYY-MM-DD (leap years and month lengths checked). */
+  const isCalendarDay = (s: string): boolean => {
+    const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(s);
+    if (m === null) return false;
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const t = new Date(0);
+    t.setUTCFullYear(y, mo - 1, d);
+    return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
   };
 
   /** Argument-array launch; a Windows .cmd/.bat goes through cmd.exe only after refusing its metacharacters. */
@@ -179,12 +204,18 @@ void (async () => {
     let summary = false;
     let asJson = false;
     let maxMalformed = "0.25";
+    let maxUnroutable = "0.5";
+    let since: string | undefined;
+    let until: string | undefined;
     const valued: Record<string, (v: string) => void> = {
       "--target-repo": (v) => (target = v),
       "--threshold": (v) => (threshold = v),
       "--max-issues": (v) => (maxIssues = v),
       "--deep-window": (v) => (deepWindow = v),
       "--max-malformed-ratio": (v) => (maxMalformed = v),
+      "--max-unroutable-ratio": (v) => (maxUnroutable = v),
+      "--since": (v) => (since = v),
+      "--until": (v) => (until = v),
     };
     for (let i = 0; i < argv.length; i++) {
       const a = argv[i] ?? "";
@@ -223,6 +254,20 @@ void (async () => {
     const ratio = Number(maxMalformed);
     if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1)
       return fail(1, "Error: --max-malformed-ratio must be a number between 0 and 1");
+    const unroutableRatio = Number(maxUnroutable);
+    if (!Number.isFinite(unroutableRatio) || unroutableRatio < 0 || unroutableRatio > 1)
+      return fail(1, "Error: --max-unroutable-ratio must be a number between 0 and 1");
+    if (since !== undefined && !isCalendarDay(since))
+      return fail(1, "Error: --since must be a real calendar date (YYYY-MM-DD)");
+    if (until !== undefined && !isCalendarDay(until))
+      return fail(1, "Error: --until must be a real calendar date (YYYY-MM-DD)");
+    if (since !== undefined && until !== undefined && since > until)
+      return fail(1, "Error: --since must not be after --until");
+    if (deep && (since !== undefined || until !== undefined))
+      return fail(
+        1,
+        "Error: --since and --until are incompatible with --deep (the review document is not windowed).",
+      );
     if ((check || summary) && (!dryRun || deep))
       return fail(
         1,
@@ -293,13 +338,19 @@ void (async () => {
       FROM_STDIN_FILE: tmp,
       DEEP_MODE: String(deep),
       DEEP_WINDOW: deepWindow,
+      SINCE: since ?? "",
+      UNTIL: until ?? "",
       ...(isWin ? { PYTHONUTF8: "1" } : {}),
     };
     const r = await run(py.file, [...py.pre, path.join(dir, "curate.py")], "capture", env);
     if (r.status !== 0) return void (process.exitCode = r.status);
     const out = r.out.replace(/\n+$/, "");
     if (check || summary) {
-      let rep: { stats: Record<string, number>; clusters: Record<string, unknown>[] };
+      let rep: {
+        stats: Record<string, number>;
+        clusters: Record<string, unknown>[];
+        routing_failures: { cluster_key: string; frictions: unknown[] }[];
+      };
       try {
         rep = JSON.parse(out) as typeof rep;
       } catch {
@@ -317,23 +368,34 @@ void (async () => {
           rule: "skipped-malformed",
           message: `${bad} of ${total} drawers are malformed (above ${ratio}); read skipped[] and fix the filing source before opening issues.`,
         });
-      if ((st.routing_failures ?? 0) > 0)
+      // Unroutable clusters are parked (healthy) unless their share of the qualifying
+      // clusters, routed or not, is strictly above --max-unroutable-ratio.
+      const unrouted = st.routing_failures ?? 0;
+      const qualifying = (st.clusters_above_threshold ?? 0) + unrouted;
+      const share = qualifying > 0 ? unrouted / qualifying : 0;
+      if (share > unroutableRatio)
         findings.push({
           rule: "routing-failures",
-          message: `${st.routing_failures} cluster(s) have no canonical repository to route to; add canonical: to the frictions or pass --target-repo.`,
+          message: `${unrouted} of ${qualifying} qualifying clusters have no canonical repository to route to: their share (${share.toFixed(2)}) exceeds --max-unroutable-ratio ${unroutableRatio}. Add canonical: to the frictions, pass --target-repo, or raise --max-unroutable-ratio.`,
         });
+      const parked = rep.routing_failures.map((r) => ({
+        key: r.cluster_key,
+        size: r.frictions.length,
+      }));
       const healthy = findings.length === 0;
       const lines: string[] = [];
       if (check)
         lines.push(
           healthy ? "healthy" : "unhealthy",
           ...findings.map((f) => `${f.rule}: ${f.message}`),
+          ...parked.map((p) => `parked: ${p.key} (${p.size})`),
         );
       if (summary)
         lines.push(
           `- Frictions read: ${total} (valid ${st.valid_frictions ?? 0}, skipped as malformed ${bad}, already resolved ${st.skipped_resolved ?? 0})`,
           `- Clusters: formed ${st.clusters_formed ?? 0}, above threshold ${st.clusters_above_threshold ?? 0}, parked ${st.clusters_parked ?? 0}, truncated ${st.clusters_truncated ?? 0}`,
           `- Routing failures: ${st.routing_failures ?? 0}`,
+          ...parked.map((p) => `- Parked (no canonical): ${p.key} (${p.size})`),
           ...rep.clusters.map(
             (c) =>
               `- Proposed: ${String(c.cluster_key)} (${String(c.cluster_size)}) -> ${String(c.target_repo)}`,
@@ -342,7 +404,7 @@ void (async () => {
       const failed = check && !healthy;
       if (asJson) {
         process.stdout.write(
-          `${JSON.stringify({ ok: !failed, data: { healthy, stats: st, proposed: rep.clusters.map((c) => c.cluster_key) }, findings })}\n`,
+          `${JSON.stringify({ ok: !failed, data: { healthy, stats: st, proposed: rep.clusters.map((c) => c.cluster_key), unroutable: parked.map((p) => p.key) }, findings })}\n`,
         );
         process.stderr.write(`${lines.join("\n")}\n`);
       } else process.stdout.write(`${lines.join("\n")}\n`);

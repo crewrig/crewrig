@@ -7,6 +7,11 @@ import type { StubOptions } from "./setup-stubs.ts";
 export type Cli = "claude" | "gemini" | "copilot" | "antigravity";
 export const CLIS: readonly Cli[] = ["claude", "gemini", "copilot", "antigravity"];
 
+/** The four stored files of a case, by their name without the `.golden` suffix. */
+export const GOLDEN_FILES = ["status", "stdout", "stderr", "tree.json"] as const;
+export type GoldenName = (typeof GOLDEN_FILES)[number];
+export type GoldenText = Readonly<Record<GoldenName, string>>;
+
 export interface GoldenCase {
   /** Kebab-case, unique per cli; the golden fixtures live in fixtures/setup-golden/<cli>/<id>/. */
   readonly id: string;

@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 24 (scripts run as node scripts/<name>.ts)."
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.2.0"
+    version: "1.2.1"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---

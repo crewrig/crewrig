@@ -10,6 +10,11 @@
 // goldens, `<name>.overlay.golden` beside `<name>.golden`, recording the entry's own output
 // where the shell golden no longer applies (skill-scripts-golden-regen.ts generates them); the
 // entry leg is compared with the overlay when present, the shell leg never is (see `expectedFor`).
+//
+// `SKILL_GOLDEN_OUT=<dir>` moves the whole golden root (every read and write of this module) to
+// `<dir>`, resolved against the working directory, and keeps the `<skill>/<script>/<case>` layout
+// under it. The regeneration unit test sets it to a temporary copy, so no test writes the committed
+// fixtures. Unset or empty, the root is `scripts/tests/fixtures/skill-scripts`.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -17,7 +22,11 @@ import path from "node:path";
 
 import type { Observed, ResolvedLeg, SkillCase } from "./skill-scripts-observe.ts";
 
-export const GOLDEN_ROOT = path.resolve(import.meta.dirname, "..", "fixtures", "skill-scripts");
+const OUT = process.env["SKILL_GOLDEN_OUT"];
+export const GOLDEN_ROOT =
+  OUT !== undefined && OUT !== ""
+    ? path.resolve(OUT)
+    : path.resolve(import.meta.dirname, "..", "fixtures", "skill-scripts");
 
 const OVERLAY = ".overlay.golden";
 

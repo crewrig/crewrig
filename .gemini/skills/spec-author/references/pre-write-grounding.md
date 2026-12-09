@@ -2,10 +2,10 @@
 
 Before writing `## Requirements` for a spec that qualifies a **verification,
 audit or sanity-check tool** whose acceptance is file-level, check the drafted
-requirements against the codebase. A requirement qualified in isolation drifts:
-one spec once mandated a `type` field that no built artifact ever carried, and
-the mismatch surfaced only at implementation time. The check is cheap and
-catches that drift while it is still a one-line edit.
+requirements against the codebase. One spec once mandated a `type` field that no
+built artifact carried, and the mismatch surfaced only at implementation time.
+The last section, *Volatile figures and carried-over content*, applies to every
+spec and delta-spec, whatever its subject.
 
 It runs in all four modes. In AUTO nobody can challenge the requirements before
 the spec-PR opens, so grounding is the only catcher; an anomaly there is
@@ -82,3 +82,19 @@ for implementation time.
   Back-fill responsibility: the implementation PR for this spec adds
   `type:` to every existing skill source in the same diff.
 ```
+
+## Volatile figures and carried-over content
+
+A requirement SHALL NOT pin a point-in-time figure of a repository artifact the
+spec does not own (a job count, an `if:` expression, a size cap, a list length);
+name the artifact holding it as the source of truth.
+
+Before writing, list the approved or implemented specs and their deltas that
+touch the same files (`grep -l` over `specs/`). A requirement that contradicts
+one is a `[GROUNDING:]` bullet in a full spec; a delta settles it as below.
+
+In delta mode, every count, path, id, cap and quoted expression carried over
+from the parent or earlier deltas is re-checked against the live repository on
+main, never copied. A figure that no longer holds, or a conflict, is settled
+before writing: re-point the requirement at its source-of-truth artifact in
+`## MODIFIED`, or raise it to the user (AUTO: `[AUTO-PARKED]` in the PR body).

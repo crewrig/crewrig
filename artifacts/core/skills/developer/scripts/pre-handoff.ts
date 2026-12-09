@@ -1,5 +1,5 @@
 // pre-handoff.ts — review the working-tree diff before a change is reported done.
-// Usage: node pre-handoff.ts [--base <ref>] [--scope <path-or-glob>]... [--json]
+// Usage: node pre-handoff.ts [--base <ref> | --since <ref>] [--scope <path-or-glob>]... [--json]
 // Reads the diff of the working tree (staged, unstaged and untracked files) against a base ref and
 // reports files outside the declared scope, non-ASCII characters lost or added, and executable
 // bits lost. Exit codes: 0 no error finding, 1 at least one error finding, 2 usage error,
@@ -15,13 +15,17 @@ void (() => {
   const path = process.getBuiltinModule("node:path");
 
   const NAME = "pre-handoff.ts";
-  const USAGE = `Usage: node ${NAME} [--base <ref>] [--scope <path-or-glob>]... [--json]
+  const USAGE = `Usage: node ${NAME} [--base <ref> | --since <ref>] [--scope <path-or-glob>]... [--json]
 
 Reviews the diff of the working tree against a base ref before the change is reported done.
 
 Options:
   --base <ref>            the ref to compare with (default HEAD: staged, unstaged and untracked
                           changes; use origin/main to include commits of the current branch)
+  --since <ref>           the commit before your own work, for an incremental fix on a branch that
+                          already carries commits (a review-fix pass): the file list is the diff
+                          from <ref> to the working tree, so earlier commits are not scope errors.
+                          Same comparison as --base; give one of the two, not both.
   --scope <path-or-glob>  a path, a directory or a glob the task covers; repeatable. A changed file
                           that matches none is a finding. Without --scope the scope check is skipped.
   --json                  print one JSON object {ok, data, findings} on stdout
@@ -69,20 +73,28 @@ Exit codes: 0 no error finding, 1 at least one error finding, 2 usage error, 3 p
     emit(3, null, [{ rule: "precondition", message }], [`${NAME}: ${message}`]);
 
   let base = "HEAD";
+  let baseKey: string | undefined;
   const scope: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i] as string;
     if (raw === "--json") continue;
     const eq = raw.startsWith("--") ? raw.indexOf("=") : -1;
     const key = eq === -1 ? raw : raw.slice(0, eq);
-    if (key !== "--base" && key !== "--scope")
+    if (key !== "--base" && key !== "--since" && key !== "--scope")
       return usageError(
         raw.startsWith("-") && raw !== "-" ? `unknown option ${raw}` : `unexpected argument ${raw}`,
       );
     const value = eq !== -1 ? raw.slice(eq + 1) : argv[++i];
     if (value === undefined || value === "") return usageError(`${key} needs a value`);
-    if (key === "--base") base = value;
-    else scope.push(value);
+    if (key === "--scope") scope.push(value);
+    else {
+      if (baseKey !== undefined)
+        return usageError(
+          baseKey === key ? `${key} given twice` : "--base and --since are mutually exclusive",
+        );
+      baseKey = key;
+      base = value;
+    }
   }
 
   const git = (...args: string[]): { status: number | null; out: string; err: string } => {

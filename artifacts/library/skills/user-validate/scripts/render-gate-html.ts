@@ -2,7 +2,9 @@
 // Usage: node render-gate-html.ts --title <text> --body-file <path|-> [--theme auto|system|dark|light]
 //                                 [--out <file>] [--dry-run] [--json]
 // The review viewer ignores colour rules declared only in <head>, so every colour sits inline on
-// <body> and <main>, or in a <style> block inside <body>. Exit codes: 0 page written (or planned
+// <body> and <main>, or in a <style> block inside <body>. plannotator 0.27+ shows an .html file raw,
+// with no styling of its own, so the page also sets a viewport meta, a sans-serif font, a 72ch cap
+// on <main> and responsive rules for svg, img, pre and table. Exit codes: 0 page written (or planned
 // under --dry-run), 2 usage error, 3 unreadable body or unwritable output. Writes only the --out
 // file (default: a new file in the temporary directory), makes no network call. Self-contained on
 // purpose: no import, built-ins through process.getBuiltinModule.
@@ -18,7 +20,8 @@ void (() => {
   const NAME = "render-gate-html.ts";
   const USAGE = `Usage: node ${NAME} --title <text> --body-file <path|-> [--theme auto|system|dark|light] [--out <file>] [--dry-run] [--json]
 
-Wraps a presentation body in an HTML page whose colours survive the review viewer.
+Wraps a presentation body in an HTML page whose colours survive the review viewer. The page is a
+sans-serif column capped at 72ch, with a viewport meta and responsive svg, img, pre and table.
 
 Options:
   --title <text>      page heading, escaped
@@ -106,16 +109,20 @@ Exit codes: 0 page written (or planned), 2 usage error, 3 body unreadable or out
 
   const LIGHT = { bg: "#ffffff", card: "#f6f8fa", text: "#111111", border: "#d0d7de" };
   const DARK = { bg: "#0d1117", card: "#161b22", text: "#e6edf3", border: "#30363d" };
+  const RESPONSIVE = `svg, img { max-width: 100%; height: auto; }
+      pre { overflow-x: auto; max-width: 100%; }
+      table { display: block; overflow-x: auto; }`;
   let page: string;
   if (theme === "auto") {
     page = `<!doctype html>
 <html>
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>${h1}</title>
   </head>
-  <body style="margin:0; padding:1.5rem; background:${LIGHT.bg}; color:${LIGHT.text};">
+  <body style="margin:0; padding:1.5rem; background:${LIGHT.bg}; color:${LIGHT.text}; font-family:system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height:1.5;">
     <style>
       :root {
         --bg: ${LIGHT.bg};
@@ -133,8 +140,9 @@ Exit codes: 0 page written (or planned), 2 usage error, 3 body unreadable or out
       }
       body { background: var(--bg) !important; color: var(--text) !important; }
       .card { background: var(--card-bg); color: var(--text); border: 1px solid var(--border); }
+      ${RESPONSIVE}
     </style>
-    <main class="card" style="padding:1.5rem; border-radius:8px;">
+    <main class="card" style="padding:1.5rem; border-radius:8px; max-width:72ch; margin:0 auto;">
       <h1>${h1}</h1>
 ${body}
     </main>
@@ -147,11 +155,15 @@ ${body}
 <html>
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="${theme} only">
     <title>${h1}</title>
   </head>
-  <body style="margin:0; padding:1.5rem; background:${c.bg}; color:${c.text};">
-    <main style="background:${c.card}; color:${c.text}; border:1px solid ${c.border}; border-radius:8px; padding:1.5rem;">
+  <body style="margin:0; padding:1.5rem; background:${c.bg}; color:${c.text}; font-family:system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height:1.5;">
+    <style>
+      ${RESPONSIVE}
+    </style>
+    <main style="background:${c.card}; color:${c.text}; border:1px solid ${c.border}; border-radius:8px; padding:1.5rem; max-width:72ch; margin:0 auto;">
       <h1 style="color:${c.text};">${h1}</h1>
 ${body}
     </main>

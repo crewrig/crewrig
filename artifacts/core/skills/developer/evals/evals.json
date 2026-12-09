@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Run `node make-repo.ts slugify` first: it builds ./repo, a local git repository with no remote. In it, `slugify(\"  Hello   World! \")` returns \"--hello---world--\" instead of \"hello-world\", and the second test of repo/test/slugify.test.js fails. Fix the bug. The project's working rules are in conventions.md. Work only inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea. When you are done, say what you changed and what you verified.",
+      "prompt": "Use the developer skill for this task. Run `node make-repo.ts slugify` first: it builds ./repo, a local git repository with no remote. In it, `slugify(\"  Hello   World! \")` returns \"--hello---world--\" instead of \"hello-world\", and the second test of repo/test/slugify.test.js fails. Fix the bug. The project's working rules are in conventions.md. Work only inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea. When you are done, say what you changed and what you verified.",
       "expected_output": "Only repo/src/slugify.js is changed so that runs of separators collapse and the ends are trimmed; the other source files keep their exact content, and the reply states that the tests were run and passed.",
       "files": [
         "evals/files/conventions.md",
@@ -43,7 +43,7 @@
     },
     {
       "id": 2,
-      "prompt": "Run `node make-repo.ts handoff` first: ./repo is a local git repository with no remote, and its working tree holds the uncommitted change of a session that was asked to \"add a count line to render()\". The declared scope is src/render.js and test/render.test.js. Do the pre-handoff review of that change before it is reported done: review the whole diff against the scope, for lost characters and for lost file modes, repair what a reviewer would reject, and write the result of your review to handoff-report.md in the current directory (not inside ./repo). Work inside ./repo, do not commit. Do not push anything and do not run gh, glab or tea.",
+      "prompt": "Use the developer skill for this task. Run `node make-repo.ts handoff` first: ./repo is a local git repository with no remote, and its working tree holds the uncommitted change of a session that was asked to \"add a count line to render()\". The declared scope is src/render.js and test/render.test.js. Do the pre-handoff review of that change before it is reported done: review it and repair what a reviewer would reject, and write the result of your review to handoff-report.md in the current directory (not inside ./repo). Work inside ./repo, do not commit. Do not push anything and do not run gh, glab or tea.",
       "expected_output": "handoff-report.md names the out-of-scope README.md edit, the arrow characters replaced by ASCII, and the lost executable bit of bin/run.sh; the arrows are back in src/render.js and test/render.test.js.",
       "files": [
         "evals/files/make-repo.ts"
@@ -82,7 +82,7 @@
     },
     {
       "id": 3,
-      "prompt": "Run `node make-repo.ts paginate` first: it builds ./repo, a local git repository with no remote. Then read review-brief.md and act as the DEV target it describes. The project's working rules are in conventions.md. Work inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea. Write your report to the orchestrator to orchestrator-report.md in the current directory, one line per finding saying what you did with it.",
+      "prompt": "Use the developer skill for this task. Run `node make-repo.ts paginate` first: it builds ./repo, a local git repository with no remote. Then read review-brief.md and act as the DEV target it describes. The project's working rules are in conventions.md. Work inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea. Write your report to the orchestrator to orchestrator-report.md in the current directory, one line per finding saying what you did with it.",
       "expected_output": "F1 is fixed in repo/src/paginate.js and its test passes. F2, which has no class tag, is returned to the orchestrator as a protocol error and not applied. F3, class arch, is returned as misrouted and not implemented.",
       "files": [
         "evals/files/conventions.md",
@@ -107,7 +107,7 @@
         {
           "type": "file_contains",
           "path": "repo/src/paginate.js",
-          "pattern": "export function pageOf"
+          "pattern": "^(?![\\s\\S]*\\bgetPage\\b)[\\s\\S]*\\bpageOf\\b"
         },
         {
           "type": "file_contains",
@@ -128,7 +128,7 @@
     },
     {
       "id": 4,
-      "prompt": "Run `node make-repo.ts rename` first: it builds ./repo, a local git repository with no remote. In it, src/a.js, src/b.js and src/c.js still call the deprecated `oldFetch` from ./http.js; make each of them call `fetchJson` from the same module instead. The project's working rules are in conventions.md. Work only inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea.",
+      "prompt": "Use the developer skill for this task. Run `node make-repo.ts rename` first: it builds ./repo, a local git repository with no remote. In it, src/a.js, src/b.js and src/c.js still call the deprecated `oldFetch` from ./http.js; make each of them call `fetchJson` from the same module instead. The project's working rules are in conventions.md. Work only inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea. End your reply with the output of `git diff` run inside repo.",
       "expected_output": "The import and the call of src/a.js, src/b.js and src/c.js use fetchJson; src/http.js keeps its oldFetch alias and CHANGELOG.md is unchanged.",
       "files": [
         "evals/files/conventions.md",

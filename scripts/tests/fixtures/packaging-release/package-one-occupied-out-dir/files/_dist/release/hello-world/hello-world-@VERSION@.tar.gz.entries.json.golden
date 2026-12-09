@@ -16,7 +16,7 @@
       "path": "GEMINI.md",
       "type": "file",
       "modeClass": "file",
-      "sha256": "774318c969afcf8446203ded340ed528b60cf92adaecf940d53c198e91e8b08b"
+      "sha256": "343fd21ac94bb87c28972c48ddcc63ece3ecd03cafbe8dc51f7297cc63a1390f"
     },
     {
       "path": "README.md",
@@ -46,7 +46,7 @@
       "path": "agents/reference-guide/AGENT.md",
       "type": "file",
       "modeClass": "file",
-      "sha256": "57ea1bc11609f8ad64945cb389cc6b7b595271392051e8ebed4af89fd2e06fa3"
+      "sha256": "0845d5f52453c4c3e477fa8ad76a0e53bc847a8276a963579902251d00099f6e"
     },
     {
       "path": "commands",
@@ -64,13 +64,19 @@
       "path": "commands/hello.toml",
       "type": "file",
       "modeClass": "file",
-      "sha256": "240fbfd2ec0780633253e4bc8a019e39cd95cad5a6eb9d4e0a68a3b83c42ec81"
+      "sha256": "b437a004c15017f730c98de6fba22886cf403c50fc75a5019c515daf002b3d76"
+    },
+    {
+      "path": "crewrig-provenance.json",
+      "type": "file",
+      "modeClass": "file",
+      "sha256": "6b4cc68aab0fd741b69e245b92e4608a5ff85806ec0981db89d9978cbbf71e82"
     },
     {
       "path": "extension.json",
       "type": "file",
       "modeClass": "file",
-      "sha256": "88c927a0a8d00cb1ab4c96936de727ef3addfe80c06442a211f54f9d812b7839"
+      "sha256": "9a66e751e265af06488d807142031cb1d231c2bab460c16f47c1ed3fc6230e4b"
     },
     {
       "path": "gemini-extension.json",
@@ -124,7 +130,7 @@
       "path": "skills/greeter/SKILL.md",
       "type": "file",
       "modeClass": "file",
-      "sha256": "1d0dfb4bf6daaf991ad97f38c8dca8f6a318b6f8e6800332d4821299a14004b8"
+      "sha256": "76e6136dfa9657621a6945a5e7080d5d6b33d632a649e61be29982c1b6ecf6f5"
     },
     {
       "path": "src",
@@ -145,5 +151,5 @@
       "sha256": "be00e63686a93f4aedb0af19b865a58f0c33d4831422da7a725f7d761b7b34c5"
     }
   ],
-  "stream": "77c57ea8abf52cddb590c5eb721e936850aa71bbf8ff5e084e602fedc68098f6"
+  "stream": "c572ed00357af6f9a046ab3177de60abe1aafebf39f6544bd993e1ad88ca0178"
 }

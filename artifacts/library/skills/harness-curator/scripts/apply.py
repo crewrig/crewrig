@@ -139,26 +139,29 @@ def _build_cmd(cluster: dict) -> list[str]:
 
 
 def _dedup_list_cmd(forge: str, repo_ref: str, cluster_key: str) -> list[str]:
-    """Build the per-forge list/search argv for the dedup lookup (spec R5).
+    """Build the per-forge list/search argv for the dedup lookup (spec R5, as
+    replaced by spec 0105 delta-03).
 
-    Each forge lists open `harness-feedback` issues matching the cluster-key
-    phrase; the skip decision itself is title-only and made by
-    `_match_existing`, so the forge-specific search need only narrow the set.
+    Each forge lists `harness-feedback` issues in every state (open and
+    closed) matching the cluster-key phrase, reading the title, URL, body,
+    state and number that `_decide` needs. The title match is made by
+    `_matching_issues`, so the forge-specific search need only narrow the set.
 
-    - github: unchanged — `gh issue list … --search "… in:title" --json
-      title,url` (byte-identical to the original single-forge query);
-    - gitlab: `glab issue list … --search "…" --output json` (lists open by
-      default);
-    - gitea: `tea issues list … --keyword "…" --output json --fields
-      index,title,state,url`. The `--fields …,url` is REQUIRED — `tea
-      issues list --output json` uses tea's DEFAULT field set, which omits
-      `url`, so a URL-keyed skip would never fire on Gitea.
+    - github: `gh issue list … --search "… in:title" --state all --json
+      title,url,body,state,number` — every state; the search only narrows;
+    - gitlab: `glab issue list … --search "…" --all --output json` (`--all`
+      adds the closed issues; glab lists open ones by default);
+    - gitea: `tea issues list … --keyword "…" --state all --output json
+      --fields index,title,state,url,body`. The `--fields` list is REQUIRED
+      to carry `url` and `body` — `tea issues list --output json` uses tea's
+      DEFAULT field set, which omits both.
     """
     if forge == "gitlab":
         return [
             "glab", "issue", "list",
             "--repo", repo_ref,
             "--label", "harness-feedback",
+            "--all",
             "--search", f"Friction cluster: {cluster_key}",
             "--output", "json",
             "--per-page", "50",
@@ -168,20 +171,20 @@ def _dedup_list_cmd(forge: str, repo_ref: str, cluster_key: str) -> list[str]:
             "tea", "issues", "list",
             "--repo", repo_ref,
             "--labels", "harness-feedback",
-            "--state", "open",
+            "--state", "all",
             "--keyword", f"Friction cluster: {cluster_key}",
-            "--fields", "index,title,state,url",
+            "--fields", "index,title,state,url,body",
             "--output", "json",
             "--limit", "50",
         ]
-    # github (default): unchanged query.
+    # github (default): every state, with the fields R5 names.
     return [
         "gh", "issue", "list",
         "--repo", repo_ref,
         "--label", "harness-feedback",
-        "--state", "open",
+        "--state", "all",
         "--search", f"Friction cluster: {cluster_key} in:title",
-        "--json", "title,url",
+        "--json", "title,url,body,state,number",
         "--limit", "50",
     ]
 
@@ -192,62 +195,199 @@ def _dedup_list_cmd(forge: str, repo_ref: str, cluster_key: str) -> list[str]:
 _LEADING_TOKEN_RE = re.compile(r"^[^\w\s]+\s+")
 
 
-def _match_existing(items: list, cluster_key: str) -> Optional[str]:
-    """Pure title-prefix matcher (no I/O) for the dedup skip decision
-    (spec 0105 R5, as replaced by delta-02).
+def _title_matches(title: str, cluster_key: str) -> bool:
+    """Pure title-prefix test (no I/O) for the dedup lookup (spec 0105 R5, as
+    replaced by delta-02 and delta-03).
 
-    Returns a truthy value for the first item whose title matches the
-    canonical prefix `Friction cluster: <key> (` at either of two
-    positions: (a) at the very start of the title — the original,
-    unconditionally-preserved behavior, tried first — or, only when (a)
-    does not match, (b) immediately after stripping one leading run of
-    non-word, non-whitespace characters followed by whitespace (an
-    optional single-token Gitmoji prefix, e.g. `🐛 `). The matched item's
-    URL is returned if any of `url` / `web_url` / `html_url` is present
-    (read defensively across the forges' differing JSON shapes, for the
-    caller's log line only), else the matched **title** as a non-None
-    placeholder so the caller's `if existing:` still skips. Returns `None`
-    only when no title matches at either position.
+    True when the title matches the canonical prefix `Friction cluster: <key> (`
+    at either of two positions: (a) at the very start of the title — the
+    original, unconditionally-preserved behavior, tried first — or, only when
+    (a) does not match, (b) immediately after stripping one leading run of
+    non-word, non-whitespace characters followed by whitespace (an optional
+    single-token Gitmoji prefix, e.g. `🐛 `).
 
     The trailing ` (` anchor is load-bearing at whichever position makes
     the match — it prevents substring collisions between sibling cluster
     keys (e.g. `yq` vs `yq-merge`).
     """
     prefix = f"Friction cluster: {cluster_key} ("
-    for item in items:
-        title = item.get("title", "")
-        matched = title.startswith(prefix)
-        if not matched:
-            stripped = _LEADING_TOKEN_RE.sub("", title, count=1)
-            matched = stripped.startswith(prefix)
-        if matched:
-            return (
-                item.get("url")
-                or item.get("web_url")
-                or item.get("html_url")
-                or title
-            )
+    if title.startswith(prefix):
+        return True
+    return _LEADING_TOKEN_RE.sub("", title, count=1).startswith(prefix)
+
+
+def _as_number(value) -> Optional[int]:
+    """An issue number as an int: a JSON integer, or a string of decimal digits
+    (tea reports `index` as text). Booleans and anything else are not numbers."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and re.fullmatch(r"[0-9]+", value):
+        return int(value)
     return None
 
 
-def _existing_issue_url(forge: str, repo_ref: str, cluster_key: str) -> Optional[str]:
-    """Look up an open `harness-feedback` issue on the selected forge whose
-    title matches the cluster's canonical prefix `Friction cluster: <key> (`.
-    Returns a truthy value on match (see `_match_existing`), None otherwise.
+def _normalize_issue(item: dict) -> dict:
+    """Read one lookup item in any forge's JSON shape (spec 0105 R5, R13, R17).
+
+    The URL is `url`, `web_url` or `html_url`; the number is `number` (GitHub),
+    `iid` (GitLab) or `index` (Gitea), as an int or as digits; the body is
+    `body` or `description`, kept only when it is a string. The issue is open
+    only when its state, case-insensitively, begins with `open`: any other
+    value, or a missing state, is not open (R17).
+    """
+    title = item.get("title")
+    url = next(
+        (v for v in (item.get(k) for k in ("url", "web_url", "html_url"))
+         if isinstance(v, str) and v),
+        None,
+    )
+    number = next(
+        (n for n in (_as_number(item.get(k)) for k in ("number", "iid", "index"))
+         if n is not None),
+        None,
+    )
+    state = item.get("state")
+    body = next(
+        (v for v in (item.get("body"), item.get("description")) if isinstance(v, str)),
+        None,
+    )
+    return {
+        "title": title if isinstance(title, str) else "",
+        "url": url,
+        "number": number,
+        "open": isinstance(state, str) and state.lower().startswith("open"),
+        "body": body,
+    }
+
+
+def _matching_issues(items: list, cluster_key: str) -> list[dict]:
+    """The normalised issues whose title matches the cluster's prefix (R5)."""
+    issues = [_normalize_issue(item) for item in items]
+    return [i for i in issues if _title_matches(i["title"], cluster_key)]
+
+
+_TRAILER_RE = re.compile(r"<!-- curator-drawers:((?: \S+)*) -->")
+_LEGACY_TITLE_RE = re.compile(r"[0-9]+\. \*\*(.*)\*\*")
+
+
+def _parse_trailer(body: Optional[str]) -> Optional[set]:
+    """The drawer ids listed by the trailer of spec 0105 delta-03 R10, or None
+    when the body has none.
+
+    The trailer is recognised only as the last non-empty line (surrounding
+    whitespace ignored) and only in the exact `<!-- curator-drawers: <id> … -->`
+    form. The same text anywhere else in the body is not a trailer.
+    """
+    if not isinstance(body, str):
+        return None
+    lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+    if not lines:
+        return None
+    found = _TRAILER_RE.fullmatch(lines[-1])
+    if found is None:
+        return None
+    return set(found.group(1).split())
+
+
+def _legacy_titles(body: Optional[str]) -> set:
+    """Friction titles of the legacy `<n>. **<title>**` lines (R12). Frozen: the
+    historical body format, never extended to other shapes."""
+    if not isinstance(body, str):
+        return set()
+    titles = set()
+    for line in body.splitlines():
+        found = _LEGACY_TITLE_RE.fullmatch(line.rstrip())
+        if found is not None:
+            titles.add(found.group(1))
+    return titles
+
+
+def _valid_drawer_id(did) -> bool:
+    """A drawer id the trailer can list and a citation can name (R10): a
+    non-empty string with no whitespace and no `--`."""
+    return isinstance(did, str) and re.fullmatch(r"\S+", did) is not None and "--" not in did
+
+
+def _issue_sort_key(issue: dict) -> tuple:
+    """Oldest first (R13): the lowest number; an unnumbered issue sorts after
+    every numbered one; equal keys are ordered by URL."""
+    url = issue.get("url") or ""
+    number = issue.get("number")
+    if number is None:
+        return (1, 0, url)
+    return (0, number, url)
+
+
+def _decide(cluster: dict, issues: list) -> tuple[int, dict, Optional[str]]:
+    """Decide one cluster from its matching issues (spec 0105 delta-03 R11-R14,
+    R16). Pure: no I/O, so every row is testable without a forge.
+
+    Returns (row, repairs, dedup_match). `repairs` maps each citable drawer
+    id to the URL of its oldest citing issue (R13) on every row. Row 1: an
+    open match, skip. Row 2: every friction has a valid id and a closed match
+    cites it, skip. Row 3: file the cluster. `dedup_match` is the URL the skip
+    log and the dry run report on rows 1 and 2, and None on row 3.
+    """
+    frictions = cluster.get("frictions", [])
+    cited_by: dict[str, list[dict]] = {}
+    for issue in issues:
+        if issue["url"] is None:
+            continue  # no readable URL: cannot be a stamp target, cites nothing (R17)
+        trailer = _parse_trailer(issue["body"])
+        legacy = set() if trailer is not None else _legacy_titles(issue["body"])
+        for f in frictions:
+            did = f.get("_drawer_id")
+            if not _valid_drawer_id(did):
+                continue
+            if trailer is not None:
+                cited = did in trailer
+            else:
+                cited = f.get("title") in legacy
+            if cited:
+                cited_by.setdefault(did, []).append(issue)
+
+    repairs: dict[str, str] = {}
+    for f in frictions:
+        did = f.get("_drawer_id")
+        if _valid_drawer_id(did) and did in cited_by:
+            repairs[did] = min(cited_by[did], key=_issue_sort_key)["url"]
+
+    open_matches = [i for i in issues if i["open"]]
+    if open_matches:
+        first = min(open_matches, key=_issue_sort_key)
+        return 1, repairs, first["url"] or first["title"]
+
+    all_citers = [i for citers in cited_by.values() for i in citers]
+    every_cited = bool(frictions) and all(
+        _valid_drawer_id(f.get("_drawer_id")) and f.get("_drawer_id") in cited_by
+        for f in frictions
+    )
+    if every_cited:
+        return 2, repairs, min(all_citers, key=_issue_sort_key)["url"]
+    return 3, repairs, None
+
+
+def _lookup_issues(forge: str, repo_ref: str, cluster_key: str) -> Optional[list[dict]]:
+    """Look up every `harness-feedback` issue on the selected forge, in every
+    state, whose title matches the cluster's canonical prefix (spec 0105 R5,
+    R6). Returns the normalised matching issues, or None when the lookup fails.
 
     Race condition: two concurrent curator runs could both miss the duplicate
     and both open an issue. V1 ignores this — the scheduler runs serially on
     one machine and the reactive trigger is rare.
 
     Fails open on ANY error — a tool error, a missing forge CLI binary, or
-    unparseable output all resolve to no-match so the cluster's issue is still
-    opened (spec R6): a duplicate is recoverable, a missed friction is not.
+    unparseable output all resolve to None, which the caller treats as no
+    match, so the cluster's issue is still opened (spec R6): a duplicate is
+    recoverable, a missed friction is not.
     """
     cmd = _dedup_list_cmd(forge, repo_ref, cluster_key)
     try:
         result = subprocess.run(cmd, check=True, capture_output=True, text=True)
         items = json.loads(result.stdout or "[]")
-        return _match_existing(items, cluster_key)
+        return _matching_issues(items, cluster_key)
     except Exception as e:  # noqa: BLE001 — spec R6 fail-open: any error → no-match
         # Fail open: log and let the cluster open. Duplicates are
         # recoverable; a missed friction is not.
@@ -359,9 +499,11 @@ def main() -> int:
         "--dedup",
         action="store_true",
         help=(
-            "Skip clusters with an existing open harness-feedback issue on "
-            "the target repo (matched on the canonical title prefix). "
-            "Combine with --dry-run-apply to inspect what would be skipped."
+            "Skip clusters that an existing harness-feedback issue on the "
+            "target repo already covers: an open one, or a closed one citing "
+            "every drawer of the cluster. Matched on the canonical title "
+            "prefix. Stamps opened_as on the drawers a matching issue cites. "
+            "Combine with --dry-run-apply to inspect what would change."
         ),
     )
     args = parser.parse_args()
@@ -379,12 +521,15 @@ def main() -> int:
             # When --dedup is off, the dedup_match line carries null so
             # the wire shape stays uniform across modes.
             dedup_match: Optional[str] = None
+            repairs: dict[str, str] = {}
             if args.dedup:
                 target = c["target_repo"]
                 forge = _detect_forge(target)
-                dedup_match = _existing_issue_url(
+                issues = _lookup_issues(
                     forge, _repo_ref(forge, _clean_target(target)), c["cluster_key"]
                 )
+                if issues is not None:
+                    _, repairs, dedup_match = _decide(c, issues)
             print(json.dumps(_build_cmd(c)))
             # Issue #69: surface the drawers that would receive the
             # `opened_as` correlation stamp. Object shape (not array) so
@@ -397,13 +542,20 @@ def main() -> int:
                     file=sys.stderr,
                 )
             print(json.dumps({
-                "would_update_drawers": drawer_ids,
+                "would_update_drawers": [d for d in drawer_ids if d not in repairs],
                 "cluster_key": c["cluster_key"],
             }))
             print(json.dumps({
                 "dedup_match": dedup_match,
                 "cluster_key": c["cluster_key"],
             }))
+            if args.dedup:
+                print(json.dumps({
+                    "would_repair_drawers": [
+                        {"drawer": d, "url": u} for d, u in repairs.items()
+                    ],
+                    "cluster_key": c["cluster_key"],
+                }))
         return 0
 
     # Real --apply path. Capture a duped fd 1 BEFORE importing
@@ -423,22 +575,40 @@ def main() -> int:
     for c in clusters:
         target = c["target_repo"]
         title = c["title"]
+        # Drawers whose repair (spec 0105 R13) was attempted in this run,
+        # successfully or not: the post-create write-back must not touch them (R15).
+        attempted: set[str] = set()
         if args.dedup:
             forge = _detect_forge(target)
-            existing = _existing_issue_url(
+            issues = _lookup_issues(
                 forge, _repo_ref(forge, _clean_target(target)), c["cluster_key"]
             )
-            if existing:
-                print(
-                    f"--- Skipping duplicate cluster '{c['cluster_key']}' "
-                    f"(already open: {existing})",
-                    file=sys.stderr,
-                )
-                skipped_duplicates.append({
-                    "cluster": c["cluster_key"],
-                    "url": existing,
-                })
-                continue
+            if issues is not None:
+                row, repairs, existing = _decide(c, issues)
+                # Repair runs before the skip, so a skipped cluster still backfills.
+                for did, repair_url in repairs.items():
+                    attempted.add(did)
+                    print(
+                        f"--- Repairing opened_as on drawer {did}: {repair_url}",
+                        file=sys.stderr,
+                    )
+                    if not _stamp_drawer(did, repair_url):
+                        writeback_failures += 1
+                if row in (1, 2):
+                    why = (
+                        f"already open: {existing}"
+                        if row == 1
+                        else f"all drawers cited by closed: {existing}"
+                    )
+                    print(
+                        f"--- Skipping duplicate cluster '{c['cluster_key']}' ({why})",
+                        file=sys.stderr,
+                    )
+                    skipped_duplicates.append({
+                        "cluster": c["cluster_key"],
+                        "url": existing,
+                    })
+                    continue
         print(f"--- Opening issue on {target}: {title}", file=sys.stderr)
         cmd = _build_cmd(c)
         try:
@@ -461,6 +631,8 @@ def main() -> int:
                     file=sys.stderr,
                 )
             for did in drawer_ids:
+                if did in attempted:
+                    continue  # repaired (or repair failed) above: exactly once (R15)
                 if not _stamp_drawer(did, url):
                     writeback_failures += 1
         except subprocess.CalledProcessError as e:

@@ -1,32 +1,36 @@
 // setup-golden-regen.ts — storage and comparison of the setup golden fixtures (spec 0256
 // requirement 7, plan v2 step A5). One directory per case, `fixtures/setup-golden/<cli>/<id>/`,
 // holding `status.golden`, `stdout.golden`, `stderr.golden` and `tree.json.golden`; EVERY stored
-// file ends in `.golden` (the ratchet counts tracked scripts). With `SETUP_GOLDEN_REGEN=1` the
-// files are WRITTEN (to `SETUP_GOLDEN_OUT` when set, else the fixtures directory) instead of
-// compared. Re-exports the capture API so a consumer needs one import.
-// API: goldenDir, serialize, writeGolden, readGolden, checkGolden, unifiedDiff, isRegen.
+// file ends in `.golden` (the ratchet counts tracked scripts). Compare mode (the default) fails a
+// case whose run differs from the stored files after the tagged deviations, or whose question
+// sequence differs. The regen (`SETUP_GOLDEN_REGEN=1`) RECONCILES instead of re-recording: it runs
+// the same comparison, writes nothing for a passing case and rewrites only the failing files, in
+// the stored format, under `SETUP_GOLDEN_OUT` when set, else the fixtures directory. It refuses a
+// case whose stored fzf records would have to change (setup-golden-reconcile.ts has the rules).
+// Re-exports the capture API so a consumer needs one import.
+// API: goldenDir, serialize, writeGolden, readGolden, checkGolden, compareGolden, reconcileGolden,
+// unifiedDiff, isRegen.
 
 import fs from "node:fs";
 import path from "node:path";
 
 import { REPO } from "./build-fixture-tree.ts";
-import { comparable, questionTexts } from "./setup-golden-deviations.ts";
-import { fzfOfTree, QUESTIONS_FILE } from "./setup-golden-questions.ts";
+import { failuresOf, reconcileFiles, renderTree } from "./setup-golden-reconcile.ts";
+import { comparable } from "./setup-golden-deviations.ts";
+import { QUESTIONS_FILE } from "./setup-golden-questions.ts";
 import type { CaseResult } from "./setup-golden-run.ts";
-import type { Cli, GoldenCase } from "./setup-golden-types.ts";
+import { GOLDEN_FILES } from "./setup-golden-types.ts";
+import type { Cli, GoldenCase, GoldenName, GoldenText } from "./setup-golden-types.ts";
 
 export { runCase } from "./setup-golden-run.ts";
 export type { CaseResult } from "./setup-golden-run.ts";
 export { normalize, treeOf } from "./setup-golden-tree.ts";
+export { GOLDEN_FILES } from "./setup-golden-types.ts";
+export type { GoldenName, GoldenText } from "./setup-golden-types.ts";
 
 /** Where compare mode reads the fixtures: `SETUP_GOLDEN_DIR` when set, else the committed directory. */
 export const FIXTURES_DIR =
   process.env["SETUP_GOLDEN_DIR"] ?? path.join(REPO, "scripts/tests/fixtures/setup-golden");
-
-/** The four stored files of a case, by their name without the `.golden` suffix. */
-export const GOLDEN_FILES = ["status", "stdout", "stderr", "tree.json"] as const;
-export type GoldenName = (typeof GOLDEN_FILES)[number];
-export type GoldenText = Readonly<Record<GoldenName, string>>;
 
 export const isRegen = (): boolean => process.env["SETUP_GOLDEN_REGEN"] === "1";
 
@@ -36,24 +40,16 @@ export const goldenDir = (cli: Cli, id: string, base: string = FIXTURES_DIR): st
 
 /** The text of the four stored files; the tree is one entry per line so a diff reads line by line. */
 export function serialize(result: CaseResult): GoldenText {
-  const rows = (items: readonly unknown[]): string =>
-    items.length === 0
-      ? "[]"
-      : `[\n${items.map((i) => `    ${JSON.stringify(i)}`).join(",\n")}\n  ]`;
-  const tree = [
-    "{",
-    `  "tree": ${rows(result.tree)},`,
-    `  "bakCount": ${JSON.stringify(result.bakCount)},`,
-    `  "fzf": ${rows(result.fzfRecords)},`,
-    `  "curl": ${rows(result.curlRecords)}`,
-    "}",
-    "",
-  ].join("\n");
   return {
     status: `${result.status === null ? "null" : result.status}\n`,
     stdout: result.stdout,
     stderr: result.stderr,
-    "tree.json": tree,
+    "tree.json": renderTree({
+      tree: result.tree,
+      bakCount: result.bakCount,
+      fzf: result.fzfRecords,
+      curl: result.curlRecords,
+    }),
   };
 }
 
@@ -134,33 +130,18 @@ export function unifiedDiff(expected: string, actual: string, max = 60): string 
     : out.join("\n");
 }
 
-/**
- * Regen mode: write the case's files (under `base`, default as `writeGolden`) and return. Compare mode: throw an Error naming the case,
- * the leg and a readable diff per differing file.
- */
-export function checkGolden(c: GoldenCase, result: CaseResult, leg: string, base?: string): void {
-  if (isRegen()) {
-    writeGolden(c.cli, c.id, result, base);
-    return;
-  }
+/** Compare mode: throw an Error naming the case, the leg and a readable diff per failing file or question list. */
+export function compareGolden(c: GoldenCase, result: CaseResult, leg: string, base?: string): void {
   const expected = readGolden(c.cli, c.id, base);
   const actual = serialize(result);
-  // The tagged deviations are removed from both sides (setup-golden-deviations.ts).
-  const sides = (name: GoldenName): readonly [string, string] => [
-    comparable(name, expected[name], c.deviations),
-    comparable(name, actual[name], c.deviations),
-  ];
-  const failures = GOLDEN_FILES.filter((name) => {
-    const [e, a] = sides(name);
-    return e !== a;
-  }).map((name) => {
-    const [e, a] = sides(name);
+  const { files, questions } = failuresOf(c, expected, actual);
+  const failures = files.map((name) => {
+    const e = comparable(name, expected[name], c.deviations);
+    const a = comparable(name, actual[name], c.deviations);
     return `--- ${c.cli}/${c.id}/${name}.golden (expected)\n+++ ${leg} leg (actual)\n${unifiedDiff(e, a)}`;
   });
-  // The questions the run asked: the stored fzf records against the echo lines (the two the
-  // tagged deviations drop), so that dropping them hides no question (setup-golden-questions.ts).
-  const [eq, aq] = questionTexts(c.cli, fzfOfTree(expected["tree.json"]), actual.stdout);
-  if (eq !== aq) {
+  if (questions !== undefined) {
+    const [eq, aq] = questions;
     failures.push(
       `--- ${c.cli}/${c.id} ${QUESTIONS_FILE} (the fzf records of tree.json.golden, expected)\n+++ ${leg} leg ([answer] echo lines, actual)\n${unifiedDiff(eq, aq)}`,
     );
@@ -170,4 +151,65 @@ export function checkGolden(c: GoldenCase, result: CaseResult, leg: string, base
       `golden mismatch for ${c.cli}/${c.id} [${leg}]: ${c.note}\n${failures.join("\n")}`,
     );
   }
+}
+
+/** The stored files of a case that exist under `base`; an absent file is left out (reconcile rewrites it). */
+function readStored(cli: Cli, id: string, base: string): Partial<GoldenText> {
+  const stored: Partial<Record<GoldenName, string>> = {};
+  for (const name of GOLDEN_FILES) {
+    const file = path.join(goldenDir(cli, id, base), `${name}.golden`);
+    if (fs.existsSync(file)) stored[name] = fs.readFileSync(file, "utf8");
+  }
+  return stored;
+}
+
+/**
+ * Regen mode for one case: reads the stored files under `base` and writes the failing ones under
+ * `out` (default `base`), in the stored format. Returns the written paths; a passing case writes
+ * nothing and returns []. Throws, naming the case, when the case is refused (setup-golden-reconcile.ts).
+ */
+export function reconcileGolden(
+  c: GoldenCase,
+  result: CaseResult,
+  leg: string,
+  base: string = FIXTURES_DIR,
+  out: string = base,
+): string[] {
+  const rewritten = reconcileFiles(
+    c,
+    leg,
+    result,
+    serialize(result),
+    readStored(c.cli, c.id, base),
+  );
+  const pending = GOLDEN_FILES.flatMap((name) => {
+    const text = rewritten[name];
+    return text === undefined ? [] : [{ name, text }];
+  });
+  if (pending.length === 0) return [];
+  const dir = goldenDir(c.cli, c.id, out);
+  fs.mkdirSync(dir, { recursive: true });
+  return pending.map(({ name, text }) => {
+    const file = path.join(dir, `${name}.golden`);
+    fs.writeFileSync(file, text);
+    return file;
+  });
+}
+
+/**
+ * The golden check of one case on one leg: compare mode by default; with `SETUP_GOLDEN_REGEN=1`
+ * the case is reconciled (reconcileGolden), reading `base` and writing `SETUP_GOLDEN_OUT` when set.
+ */
+export function checkGolden(c: GoldenCase, result: CaseResult, leg: string, base?: string): void {
+  if (isRegen()) {
+    reconcileGolden(
+      c,
+      result,
+      leg,
+      base ?? FIXTURES_DIR,
+      process.env["SETUP_GOLDEN_OUT"] ?? base ?? FIXTURES_DIR,
+    );
+    return;
+  }
+  compareGolden(c, result, leg, base);
 }

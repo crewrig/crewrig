@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.2.0"
+    version: "2.4.0"
 claude:
   allowed-tools:
     - Read
@@ -50,10 +50,14 @@ node scripts/curate.ts --check
 ```
 
 It runs a dry run and prints `healthy` or `unhealthy`: exit `0` healthy, exit `1` when `skipped_malformed`
-exceeds 25 percent of the drawers (`--max-malformed-ratio` moves the limit) or `routing_failures` is above
-zero. An unhealthy wing means the filing source is rotten (payloads missing `writer_agent` or evidence) or a
-friction names no canonical repository; fix that before opening issues, so that the issues are not opened
-blind or partial. Without `--check`, `node scripts/curate.ts --dry-run` (the default) prints the full JSON report: `stats`,
+exceeds 25 percent of the drawers (`--max-malformed-ratio` moves the limit) or the unroutable clusters exceed
+half of the qualifying ones (`--max-unroutable-ratio` moves the limit; `0` fails on any). A cluster that names
+no canonical repository is parked: listed on a `parked:` line, never opened, and not a failure while the share
+stays within the limit. An unhealthy wing means the filing source is rotten (payloads missing `writer_agent`
+or evidence) or most clusters are unroutable; fix that before opening issues, so that the issues are not
+opened blind or partial. To scope a run to dates, add `--since <YYYY-MM-DD>` and `--until <YYYY-MM-DD>`
+(inclusive, on the drawers' `filed_at`, not with `--deep`) to `--check`, `--summary` and `--apply`; the gate and
+the clusters then see only that window. Without `--check`, `node scripts/curate.ts --dry-run` (the default) prints the full JSON report: `stats`,
 `clusters` (each with `cluster_key`, `target_repo`, `title`, `body`, `labels`, `frictions`), `skipped` and
 `routing_failures`. Spot-check at least one `body` to see that it reads sensibly.
 
@@ -80,9 +84,14 @@ independent triage.
   cluster; a missing or non-SemVer version is never flagged.
 - Labels are `harness-feedback`, `room:<dominant room>` and `severity:<worst>`. The title carries a Gitmoji
   per dominant room (`tool` 🐛, `process` 📝, `behavior` 🚸, `format` 🎨, `prompt` 💬, other 🔧).
-- A cluster with no resolvable `feedback` or `canonical` is a routing failure: it is reported with the legacy reason key `missing_canonical` (kept for compatibility, it covers both fields) and never opened blind.
-- `--max-issues N` keeps the N highest-ranked clusters (severity, then size, then key) and `--dedup` skips a
-  cluster whose key already has an open `harness-feedback` issue.
+- A cluster with no resolvable `feedback` or `canonical` is a routing failure: it is reported with the legacy reason key `missing_canonical` (kept for compatibility, it covers both fields), parked and never opened blind.
+- `--max-issues N` keeps the N highest-ranked clusters (severity, then size, then key) and `--dedup` decides each
+  cluster against the `harness-feedback` issues of its key, open and closed. A cluster is skipped when a matching
+  issue is open, or when a closed one cites every drawer of the cluster; a closed match alone never skips it. Each
+  issue body ends with a `<!-- curator-drawers: <ids> -->` trailer listing the drawer ids it cites; an issue without the
+  trailer is matched on its friction titles instead. With `--dedup`, the apply step also stamps `opened_as: <url>` on
+  each cited drawer that lacks it, using the oldest citing issue, so a plain `--apply --dedup` run backfills existing
+  drawers. Closing duplicate issues stays a manual step.
 
 ### Labels must exist first
 

@@ -1,0 +1,3 @@
+# shared-contract fixture for the --issue scenarios
+docs/plan-format.md
+docs/spec-format.md

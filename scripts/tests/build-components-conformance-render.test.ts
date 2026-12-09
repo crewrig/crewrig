@@ -1,8 +1,8 @@
 // build-components-conformance-render.test.ts — the command renderer and the collision
 // pre-pass of the shell/TypeScript conformance (spec 0250 R21, requirements 17 and 18).
-// The shell side is REPLAYED from the goldens under fixtures/component-resolve-oracle (spec 0262 R17); only
-// the Linux golden container (COMPONENT_RESOLVE_GOLDEN_REGEN=1) ran the shell, and the shell libraries are
-// gone (spec 0266), so the goldens can no longer be re-recorded here.
+// The shell side is REPLAYED from the goldens under fixtures/component-resolve-oracle (spec 0262 R17);
+// the shell libraries are gone (spec 0266). Reconcile mode (model-resolve-golden-regen.ts) stores the
+// twin's value wherever a golden differs from it.
 //
 // Renderer: for the command of `extensions/core/hello-world/` and the four synthetic commands
 // (one carrying provenance, one plain, one with tools, one with scalar-typed values),
@@ -25,8 +25,8 @@ import {
   targetRecordLine,
 } from "../lib/component-resolve.ts";
 import { createRenderCommand, extractBody, extractFrontmatter } from "../lib/render-command.ts";
-import { frozenAsync } from "./lib/component-resolve-golden.ts";
-import { fields, REPO, runBash, sh } from "./lib/shell-resolve-harness.ts";
+import { frozen } from "./lib/component-resolve-golden.ts";
+import { REPO } from "./lib/shell-resolve-harness.ts";
 import { yamlText } from "./lib/yaml-lib.ts";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conformance-render-"));
@@ -38,15 +38,6 @@ const write = (rel: string, text = "x"): string => {
   return file;
 };
 
-const RENDER_DRIVER = sh`
-. "$1/scripts/lib/render-command.sh"; shift
-for f in "$@"; do
-  fm=$(extract_frontmatter "$f")
-  g=$(render_command_gemini "$f"; printf x); c=$(render_command_claude "$f"; printf x)
-  printf '%s\0' "$fm" "$(extract_body "$f")" "$(yaml_field "$f" name)" "$(yaml_field "$f" description)" \
-    "$(render_command_toml_provenance_comment "$fm")" "%{g%x}" "%{c%x}"
-done
-`;
 const RENDER_FIELDS = [
   "frontmatter",
   "body",
@@ -58,18 +49,13 @@ const RENDER_FIELDS = [
 ];
 
 /** Frozen: the shell leg of render-command.sh is replayed, keyed by the source's id. */
-const shellRender = (ids: readonly string[], files: readonly string[]): Promise<string[][]> =>
-  Promise.all(
-    files.map((file, i) =>
-      frozenAsync(
-        "render-command",
-        ids[i] as string,
-        { "<TMP>": tmp, "<REPO>": REPO },
-        async () => {
-          const f = fields(await runBash(RENDER_DRIVER, [REPO, file]));
-          return f.slice(0, RENDER_FIELDS.length);
-        },
-      ),
+const shellRender = (ids: readonly string[], sources: readonly string[]): string[][] =>
+  sources.map((source, i) =>
+    frozen<string[]>(
+      "render-command",
+      ids[i] as string,
+      { "<TMP>": tmp, "<REPO>": REPO },
+      twinRender(source),
     ),
   );
 function twinRender(source: string): string[] {
@@ -84,29 +70,19 @@ function twinRender(source: string): string[] {
   return [fm, extractBody(source), ...named, ...forms];
 }
 
-const COLLISION_DRIVER = sh`
-export REPO_DIR="$1"; . "$1/scripts/lib/component-resolve.sh"; shift
-for d in "$@"; do
-  records=$(installed_targets "$d"; printf x); err=$(report_installed_name_collisions "$d" 2>&1 >/dev/null; printf x)
-  report_installed_name_collisions "$d" 2>/dev/null; st=$?
-  printf '%s\0' "%{records%x}" "%{err%x}" "$st"
-done
-`;
 interface CollisionReport {
   records: string;
   stderr: string;
   status: number;
 }
 /** Frozen: the shell leg of component-resolve.sh is replayed (spec 0262 R17). */
-const shellCollisions = (dirs: readonly string[]): Promise<CollisionReport[]> =>
-  frozenAsync("render-collisions", dirs, { "<TMP>": tmp, "<REPO>": REPO }, async () => {
-    const f = fields(await runBash(COLLISION_DRIVER, [REPO, ...dirs]));
-    return dirs.map((_, i) => ({
-      records: f[3 * i] ?? "",
-      stderr: f[3 * i + 1] ?? "",
-      status: Number(f[3 * i + 2]),
-    }));
-  });
+const shellCollisions = (dirs: readonly string[]): CollisionReport[] =>
+  frozen<CollisionReport[]>(
+    "render-collisions",
+    dirs,
+    { "<TMP>": tmp, "<REPO>": REPO },
+    dirs.map((dir) => twinCollisions(dir)),
+  );
 function twinCollisions(artifactsDir: string): CollisionReport {
   let stderr = "";
   const status = reportInstalledNameCollisions(artifactsDir, (t) => void (stderr += t));
@@ -193,10 +169,8 @@ const trees = {
   "missing directory": path.join(tmp, "absent"),
 };
 
-const [shellStrings, shellReports] = await Promise.all([
-  shellRender(sourceIds, sources),
-  shellCollisions(Object.values(trees)),
-]);
+const shellStrings = shellRender(sourceIds, sources);
+const shellReports = shellCollisions(Object.values(trees));
 
 describe("renderer and collision pre-pass: the recorded shell outcomes and the twins agree", () => {
   sources.forEach((source, i) => {

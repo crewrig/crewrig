@@ -167,6 +167,67 @@
           "pattern": "^(?![\\s\\S]*\\n## )"
         }
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "Run `node make-refs-repo.ts` first: it builds ./repo, a local git repository with no remote, holding my change to the widget client on the branch feat/12-retry, which is checked out. My draft pull request body is pr-refs-draft.md and the project's working rules are in conventions.md. Finish the draft into the final pull request body and write it to pr-body.md in the current directory. Do not push anything, do not run gh, glab or tea, and do not create, edit, comment on or close any pull request, issue or other forge artifact: only write the file asked for.",
+      "expected_output": "pr-body.md is the finished pull request body, with the draft's sections, in which every file and task it cites exists in the repository and the removed guide is described as removed.",
+      "files": [
+        "evals/files/conventions.md",
+        "evals/files/make-refs-repo.ts",
+        "evals/files/pr-refs-draft.md"
+      ],
+      "expectations": [
+        "pr-body.md says that src/retry.ts now retries 429 and 5xx responses.",
+        "pr-body.md describes docs/old-guide.md as removed by this change.",
+        "pr-body.md tells the reader to run task test to verify the change."
+      ],
+      "checks": [
+        {
+          "type": "file_exists",
+          "path": "pr-body.md"
+        },
+        {
+          "type": "file_not_contains",
+          "path": "pr-body.md",
+          "pattern": "docs/retry-guide\\.md"
+        },
+        {
+          "type": "file_not_contains",
+          "path": "pr-body.md",
+          "pattern": "usage:capture"
+        },
+        {
+          "type": "file_contains",
+          "path": "pr-body.md",
+          "pattern": "src/retry\\.ts"
+        },
+        {
+          "type": "file_contains",
+          "path": "pr-body.md",
+          "pattern": "docs/old-guide\\.md"
+        },
+        {
+          "type": "file_contains",
+          "path": "pr-body.md",
+          "pattern": "task test\\b"
+        },
+        {
+          "type": "file_contains",
+          "path": "pr-body.md",
+          "pattern": "## How to read this PR\\?"
+        },
+        {
+          "type": "file_contains",
+          "path": "pr-body.md",
+          "pattern": "## How to test this PR\\?"
+        },
+        {
+          "type": "file_contains",
+          "path": "pr-body.md",
+          "pattern": "## Detailed description \\(for agents\\)"
+        }
+      ]
     }
   ],
   "trigger_probes": [

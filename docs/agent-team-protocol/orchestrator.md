@@ -121,7 +121,8 @@ failure mode this rule exists to prevent.
 At the `standard` tier the cold plan review is a conditional template step.
 Before spawning the second `architect`, run
 `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-plan-review.ts <spec-path> <plan-path>`
-(or `task check-plan-review -- <args>`), post its output verbatim in the
+(or `task check-plan-review -- <args>`); for a ticket with no spec, run it as
+`scripts/check-plan-review.ts --issue <N> <plan-path>` instead. Post its output verbatim in the
 PLAN logbook comment, and pass `--prior-review` once any comment carrying a
 `seat: plan/<ticket>` line exists on the logbook issue. `required` means the
 review runs; `skipped` means it does not, though you MAY run it anyway.

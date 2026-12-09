@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 
@@ -311,6 +312,67 @@ describe("post-verdict", () => {
     assert.equal(envelope(r).findings[0]?.rule, "verdict-header");
     assert.deepEqual(calls(), []);
   });
+  test("one draft works for both transports: the seat line is placed for the rung", () => {
+    const seatFirst = "seat: review/7\n\n## Verdict: APPROVE\n\nBody.\n";
+    const headerFirst = "## Verdict: APPROVE\nseat: review/7\n\nBody.\n";
+    const posted = (): string => fs.readFileSync(path.join(gh.state, "body.last"), "utf8");
+    // same identity (comment): a seat-first draft is reordered instead of refused
+    const c = run(
+      skill,
+      "post-verdict",
+      args(file("n1.md", seatFirst), ["--event", "approve", "--login", "a", "--author", "a"]),
+      withGh,
+    );
+    assert.equal(c.status, 0, c.stderr);
+    assert.ok(calls().some((l) => l.startsWith("pr comment 12")));
+    assert.equal(posted(), headerFirst);
+    // distinct identities (formal review): a header-first draft gets the seat line first
+    fs.rmSync(path.join(gh.state, "calls.log"), { force: true });
+    const r = run(
+      skill,
+      "post-verdict",
+      args(file("n2.md", headerFirst), ["--event", "approve", "--login", "a", "--author", "b"]),
+      withGh,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(calls().some((l) => l.startsWith("pr review 12")));
+    assert.equal(posted(), "seat: review/7\n\n## Verdict: APPROVE\n\nBody.\n");
+  });
+  test("a normalised dry run leaves no temp file and shows the original body path", () => {
+    const before = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("post-verdict-")).length;
+    const body = file("n4.md", "seat: review/7\n\n## Verdict: APPROVE\n");
+    const r = run(
+      skill,
+      "post-verdict",
+      args(body, ["--event", "approve", "--login", "a", "--author", "a", "--dry-run", "--json"]),
+      withGh,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(String(envelope(r).data?.["command"]).includes(body));
+    const after = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("post-verdict-")).length;
+    assert.equal(after, before);
+  });
+  test("a seat line buried deep in the body is never moved", () => {
+    const r = run(
+      skill,
+      "post-verdict",
+      args(file("n3.md", "## Verdict: APPROVE\n\nText.\nMore.\nseat: review/7\n"), [
+        "--event",
+        "approve",
+        "--login",
+        "a",
+        "--author",
+        "a",
+        "--json",
+      ]),
+      withGh,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(
+      fs.readFileSync(path.join(gh.state, "body.last"), "utf8"),
+      "## Verdict: APPROVE\n\nText.\nMore.\nseat: review/7\n",
+    );
+  });
   test("the header must match the event", () => {
     const r = run(
       skill,
@@ -512,6 +574,104 @@ describe("lint-verdict", () => {
         (f) => f.rule === "prior-audit" && f.message.includes("i1-F3"),
       ),
     );
+  });
+  test("a prior-finding reference in the audit section is not a finding header (specs, ordinal 2)", () => {
+    const body = verdict([
+      "## Verdict: REQUEST CHANGES",
+      "seat: specs/1892",
+      "",
+      "### Prior-finding audit",
+      "",
+      "- **s1-F1** (class spec): accepted as fixed",
+      "- **Finding 1 (s1-F2)**: accepted as fixed",
+      "",
+      "## Findings",
+      "",
+      "**s2-F1**",
+      "",
+      "class: tech",
+      "text",
+    ]);
+    const r = lint(body, ["--surface", "specs", "--ordinal", "2", "--prior-ids", "s1-F1"]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(envelope(r).findings, []);
+  });
+  test("without --prior-ids, a lower-ordinal id in the audit section is still a reference", () => {
+    const body = verdict([
+      "## Verdict: REQUEST CHANGES",
+      "seat: specs/1892",
+      "",
+      "### Prior-finding audit",
+      "",
+      "- **s1-F1** (class spec): accepted as fixed",
+      "- **Finding 1 (s1-F2)**: accepted as fixed",
+      "",
+      "## Findings",
+      "",
+      "**s2-F1**",
+      "",
+      "class: tech",
+      "text",
+    ]);
+    assert.equal(lint(body, ["--surface", "specs", "--ordinal", "2"]).status, 0);
+  });
+  test("a finding with the wrong ordinal outside the audit is still reported as id-ordinal", () => {
+    const body = verdict([
+      "## Verdict: REQUEST CHANGES",
+      "seat: specs/1892",
+      "",
+      "### Prior-finding audit",
+      "",
+      "- **s1-F1** (class spec): accepted as fixed",
+      "",
+      "## Findings",
+      "",
+      "**s3-F1**",
+      "",
+      "class: tech",
+      "text",
+    ]);
+    const r = lint(body, ["--surface", "specs", "--ordinal", "2", "--prior-ids", "s1-F1"]);
+    assert.equal(r.status, 1);
+    const findings = envelope(r).findings;
+    assert.ok(findings.some((f) => f.rule === "id-ordinal" && f.message.includes("s3-F1")));
+    assert.ok(!findings.some((f) => f.message.includes("s1-F1")));
+  });
+  test("an identifier of the current ordinal filed in the audit section is still a finding header", () => {
+    const body = verdict([
+      "## Verdict: REQUEST CHANGES",
+      "seat: specs/1892",
+      "",
+      "### Prior-finding audit",
+      "",
+      "- **s1-F1** (class spec): accepted as fixed",
+      "- **s2-F9**: filed in the audit without a class line",
+    ]);
+    const r = lint(body, ["--surface", "specs", "--ordinal", "2", "--prior-ids", "s1-F1"]);
+    assert.equal(r.status, 1);
+    const findings = envelope(r).findings;
+    assert.ok(findings.some((f) => f.rule === "class-missing" && f.message.includes("s2-F9")));
+    assert.ok(!findings.some((f) => f.message.includes("s1-F1")));
+  });
+  test("a prior identifier with a sub-finding suffix is a reference anywhere in --prior-ids", () => {
+    const body = verdict([
+      "## Verdict: REQUEST CHANGES",
+      "seat: specs/1892",
+      "",
+      "### Prior-finding audit",
+      "",
+      "- **s1-F1** (class spec): accepted as fixed",
+      "",
+      "## Findings",
+      "",
+      "**s1-F1a**",
+      "",
+      "class: spec",
+      "text",
+    ]);
+    const r = lint(body, ["--surface", "specs", "--ordinal", "2", "--prior-ids", "s1-F1"]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(envelope(r).findings, []);
   });
   test("--transport checks where the seat line sits", () => {
     const review = verdict(["seat: review/1", "", "body"]);

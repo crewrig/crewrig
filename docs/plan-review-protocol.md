@@ -34,15 +34,20 @@ by the plan author's judgement (spec 0277, option b of
 - **Command.** The orchestrator runs
   `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-plan-review.ts <spec-path> [<plan-path>|-] [--prior-review]`
   (or `task check-plan-review -- <args>`), with the plan comment body from a
-  file or stdin. Line 1 of stdout is exactly one of `plan-review: required`,
-  `plan-review: skipped` or `plan-review: not-applicable`, followed by
-  `reason:` lines. The script exits 0 for all three decisions and 2 on a
-  usage error or an unreadable input. It is a plain `node` script with no
-  CLI-specific path and runs identically on all four CLIs.
+  file or stdin. A ticket with no spec (ADR-0024) runs the `--issue` form
+  instead: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-plan-review.ts --issue <N> [<plan-path>|-] [--prior-review]`,
+  which reads the issue body with `gh issue view <N> --json body`. Line 1 of
+  stdout is exactly one of `plan-review: required`, `plan-review: skipped` or
+  `plan-review: not-applicable`, followed by `reason:` lines. The script exits
+  0 for all three decisions and 2 on a usage error or an unreadable input
+  (`unreadable issue: #<N>` when the fetch fails). It is a plain `node` script
+  with no CLI-specific path and runs identically on all four CLIs.
 - **Tier gate.** `skipped` is reachable only at `standard`. `large` always
   yields `required`. `trivial` and `small` yield `not-applicable` and keep
   the protocol unchanged. An absent, unparsable or unknown tier yields
-  `required`.
+  `required`. With `--issue`, the tier is the first `complexity: <tier>` line
+  of the issue body (spec 0277 R2; whoever sizes the ticket writes the line,
+  spec 0004 delta-01 R13).
 - **Skip condition.** At `standard`, `skipped` requires a component count N
   of at most 3 (the threshold is one named constant in
   `scripts/lib/governance/plan-review-gate.ts`) AND no shared-contract hit.
@@ -53,18 +58,20 @@ by the plan author's judgement (spec 0277, option b of
   names as they appear in `.crewrig/plan-components.txt`; a declared name
   absent from the manifest counts as its own component. Under-declaring
   therefore never lowers N. A shared-contract hit is any repo path named in
-  the plan's `### Steps` or the spec's `## Requirements` that matches an
-  entry of `.crewrig/shared-contract-paths.txt`, whatever the verb that
+  the plan's `### Steps` or the spec's `## Requirements` (with `--issue`, the
+  whole issue body) that matches an entry of
+  `.crewrig/shared-contract-paths.txt`, whatever the verb that
   introduces it; a path cited read-only still counts, since over-triggering
   only pushes toward `required`.
 - **Fail closed.** Any ambiguity yields `required` with the ambiguity named
   in a `reason:` line: a missing or empty `Components:` line, an absent tier,
   a missing, unreadable, empty or malformed manifest, a plan with no
   `### Steps` section, or a `standard` plan whose Steps name no repo path. An
-  unreadable spec or plan is a usage error (exit 2), not a decision.
+  unreadable spec, issue or plan is a usage error (exit 2), not a decision.
 - **Reasons.** The `reason:` lines state the tier, the declared count, the
   derived count, N against the threshold, and the matched shared-contract
-  paths (or `none`), in stable text that can be diffed.
+  paths (or `none`), in stable text that can be diffed. With `--issue`, the
+  first `reason:` line is `reason: contract=issue #<N>` on every decision.
 - **Sticky once reviewed.** The decision is recomputed for every plan
   version, but once any plan review verdict exists on the ticket (a comment
   carrying a `seat: plan/<ticket>` line), the review stays mandatory for
@@ -79,8 +86,13 @@ by the plan author's judgement (spec 0277, option b of
   logbook comment. A skip with no recorded script output is a process
   violation, and a REVIEW pass that finds it SHALL emit a `class: tech`
   finding. The REVIEW pass SHALL also re-run the script on the posted plan
-  comment and the spec, and a mismatch with the recorded output is a
-  `class: tech` finding.
+  comment and on the contract source the recorded output names: the spec, or
+  `--issue <N>` when the first `reason:` line is `contract=issue #<N>`. The
+  re-run output depends only on the tier line and the backticked path tokens
+  of the body, so ticking checklist boxes in an ADR-0024 contract produces no
+  mismatch. An issue edited after PLAN can produce one; the finding then routes
+  the plan back to PLAN to re-run the script on the edited contract. A mismatch
+  with the recorded output is a `class: tech` finding.
 - **Unchanged controls.** The user plan-validation gate (below), the
   PLAN-revision cap semantics (a skipped review consumes zero revisions) and
   the cold `pr-reviewer` on every PR are unchanged.

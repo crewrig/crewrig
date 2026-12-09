@@ -14,6 +14,7 @@ Output JSON schema (stable, depended on by ``scripts/curate.ts``):
     {
       "stats": {
         "total_drawers": int,
+        "skipped_out_of_window": int,
         "valid_frictions": int,
         "skipped_malformed": int,
         "skipped_resolved": int,
@@ -58,8 +59,15 @@ Environment variables (set by the bash wrapper):
 * ``TARGET_REPO_OVERRIDE`` — force a single issue target (test mode).
 * ``FROM_STDIN_FILE`` — path to a JSON file with a list of fake drawers,
   used for ``--from-stdin``. Empty when reading from MemPalace.
+* ``SINCE`` / ``UNTIL``: inclusive ``YYYY-MM-DD`` bounds, matched on the first
+  ten characters of each drawer's ``filed_at``. Empty means no bound. A drawer
+  outside the window, or with no usable ``filed_at`` while a bound is set, is
+  dropped before parsing and counted in ``stats.skipped_out_of_window``;
+  ``stats.total_drawers`` then counts the drawers in the window only (without a
+  bound, ``skipped_out_of_window`` is 0).
 """
 
+import datetime
 import json
 import os
 import re
@@ -85,6 +93,8 @@ TARGET_OVERRIDE = os.environ.get("TARGET_REPO_OVERRIDE", "").strip()
 STDIN_FILE = os.environ.get("FROM_STDIN_FILE", "").strip()
 DEEP_MODE = os.environ.get("DEEP_MODE", "false").lower() == "true"
 DEEP_WINDOW = int(os.environ.get("DEEP_WINDOW", "500"))
+SINCE = os.environ.get("SINCE", "").strip()
+UNTIL = os.environ.get("UNTIL", "").strip()
 # Fraction of malformed drawers above which a stderr warning fires (spec 0060 R3/R4).
 # Clamped to [0.0, 1.0]; values outside that range are silently corrected.
 WARN_SKIPPED_RATIO = max(0.0, min(1.0, float(os.environ.get("WARN_SKIPPED_RATIO", "0.25"))))
@@ -612,6 +622,15 @@ def compose_body(
         "auto-fix mode tracked in #42) will close it with the actual diff."
     )
     lines.append("")
+    # Drawer trailer (spec 0105 delta-03 R10): the last non-empty line of the body, read by
+    # apply.py to tell which drawers an issue cites. An id with whitespace or `--` cannot be
+    # cited, so it is left out. The blank line above it is the one already appended.
+    ids = [
+        d for d in (f.get("_drawer_id") for f in cluster)
+        if isinstance(d, str) and re.fullmatch(r"\S+", d) and "--" not in d
+    ]
+    lines.append(" ".join(["<!-- curator-drawers:", *ids, "-->"]))
+    lines.append("")
     return title, "\n".join(lines)
 
 
@@ -758,6 +777,23 @@ def _emit_malformed_warning(stats: Dict[str, int], threshold: float) -> None:
         )
 
 
+def in_window(filed_at: Any) -> bool:
+    """True when the date at the head of ``filed_at`` lies in [SINCE, UNTIL], both ends inclusive.
+
+    Without a bound every drawer is in. With a bound, a ``filed_at`` that does not start
+    with a real ``YYYY-MM-DD`` date places the drawer nowhere, so it is out."""
+    if not SINCE and not UNTIL:
+        return True
+    day = filed_at[:10] if isinstance(filed_at, str) else ""
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+        return False
+    try:
+        datetime.date.fromisoformat(day)
+    except ValueError:
+        return False
+    return (not SINCE or day >= SINCE) and (not UNTIL or day <= UNTIL)
+
+
 # --- Main -----------------------------------------------------------------
 
 
@@ -796,8 +832,15 @@ def main() -> int:
     else:
         drawers = read_from_mempalace()
 
+    # The window narrows the drawers before anything reads them, so clustering,
+    # the malformed ratio and the routing gate all see the window only.
+    in_scope = [d for d in drawers if in_window(d.get("filed_at", ""))]
+    skipped_out_of_window = len(drawers) - len(in_scope)
+    drawers = in_scope
+
     stats = {
         "total_drawers": len(drawers),
+        "skipped_out_of_window": skipped_out_of_window,
         "valid_frictions": 0,
         "skipped_malformed": 0,
         "skipped_resolved": 0,
@@ -918,7 +961,7 @@ if __name__ == "__main__":
             "Backend of curate.ts: reads the friction wing and prints the cluster report as JSON.\n"
             "Run it through `node scripts/curate.ts`; it takes its settings from the environment\n"
             "(FRICTION_WING, THRESHOLD, MAX_ISSUES, TARGET_REPO_OVERRIDE, FROM_STDIN_FILE,\n"
-            "DEEP_MODE, DEEP_WINDOW)."
+            "DEEP_MODE, DEEP_WINDOW, SINCE, UNTIL)."
         )
         sys.exit(0)
     sys.exit(main())

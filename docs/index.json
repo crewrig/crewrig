@@ -36,6 +36,11 @@
           "title": "Layer taxonomy and boundary contract",
           "path": "docs/layers.md",
           "nav_order": 20
+        },
+        {
+          "title": "Agent shell environment",
+          "path": "docs/agent-shell-environment.md",
+          "nav_order": 30
         }
       ]
     },

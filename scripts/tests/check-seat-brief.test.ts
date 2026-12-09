@@ -109,6 +109,43 @@ describe("check-seat-brief: input encoding robustness", () => {
   });
 });
 
+describe("check-seat-brief: forge and repo keys (spec 0317 R18)", () => {
+  it("accepts a brief with forge and repo, including a subgroup path", () => {
+    for (const f of ["conforming-forge-repo.txt", "conforming-forge-repo-subgroup.txt"]) {
+      const r = run([fx(f)]);
+      assert.equal(r.status, 0, `${f}: ${r.stderr}`);
+      assert.equal(r.stdout, "OK: seat review/1754\n");
+    }
+  });
+  it("never searches a pattern-valid repo value for vocabulary (owner/background)", () => {
+    assert.equal(run([fx("legal-repo-vocabulary.txt")]).status, 0);
+  });
+  it("rejects forge: bitbucket with a value-pattern breach naming the forge line", () => {
+    const r = run([fx("breach-forge-value.txt")]);
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, /^BREACH value-pattern: line 6: forge: bitbucket$/m);
+  });
+  it("rejects a repo with a .. segment with a value-pattern breach naming the repo line", () => {
+    const r = run([fx("breach-repo-dotdot.txt")]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^BREACH value-pattern: line 7: repo: owner\/\.\.\/project$/m);
+  });
+  it("rejects malformed repo values: one segment, a leading slash, a space", () => {
+    const base = readFileSync(fx("conforming-review.txt"), "utf8");
+    for (const bad of ["owner", "/owner/repo", "owner/re po", "owner/repo/..", "./owner/repo"])
+      assert.equal(run([], `${base}repo: ${bad}\n`).status, 1, bad);
+  });
+  it("rejects a duplicated forge key", () => {
+    const base = readFileSync(fx("conforming-forge-repo.txt"), "utf8");
+    assert.match(run([], `${base}forge: github\n`).stderr, /BREACH duplicate-key/);
+  });
+  it("leaves the --template output without forge or repo keys", () => {
+    for (const s of ["specs", "plan", "review"])
+      assert.doesNotMatch(run(["--template", s]).stdout, /^(forge|repo):/m);
+  });
+});
+
 describe("check-seat-brief: breaches", () => {
   const cases: [string, string][] = [
     ["breach-unknown-key.txt", "unknown-key"],

@@ -387,11 +387,11 @@ and `require-dependency.ts`.
 
 **Checks.** `task test-runtime-foundations` runs the CI suites.
 `task timing-budget -- --runs <N> --budget-ms <M> -- <script>` times a
-script the way the `windows-node-floor-guard` job does. The step fails when
-more than `--tolerate <K>` runs exceed the budget (default 1 from 5 runs up, 0
-below; `--tolerate 0` is strict), when any run exceeds 3 x the budget, or when an
-exit status differs from `--expect-exit`; tolerated runs print with the label
-`tolerated`. Recalibrate a budget from at least 5 green `windows-latest` runs as
+script the way the `windows-node-floor-guard` job does. From 5 runs up, the
+step fails when the median run exceeds the budget; below 5 runs, when any run
+does. It also fails when an exit status differs from `--expect-exit`. Runs over
+the budget print with the label `tolerated` when the step passes (spec 0264
+delta-03). Recalibrate a budget from at least 5 green `windows-latest` runs as
 `max(3 x S, 300 ms)` rounded up to the next 50 ms, where S is the largest
 second-worst run, never above the carrier spec's cap (spec 0264).
 
@@ -433,6 +433,50 @@ machines set up before that change or where one CLI's setup failed. See
 command, daily operations, and the token-replacement procedure, and
 [ADR 0016](docs/adr/0016-shared-mempalace-mcp-http-server.md) for the
 decision record.
+
+## Golden fixtures
+
+A golden fixture is a committed file that a test suite compares with what the code produces. Each
+family has a regeneration command that reconciles its goldens with the TypeScript entries, and on
+`main` the command must write nothing (an empty `git status`). The CI job `ci:golden-regen` runs every
+enrolled regeneration once on a copy of the tree and fails a family that exits non-zero (`dead`) or
+writes a file (`would change`). The restore and refusal behaviour is proved by each family's unit test.
+
+| Family | Regeneration command | OS | Refuses | Unit test |
+|---|---|---|---|---|
+| taskfile-tree | `task taskfile-tree:regen` | any, with `task` on `PATH` (exit 2 without it) | nothing: writes only the files that changed | `scripts/tests/regen-taskfile-tree.test.ts` |
+| create-extension | `node scripts/tests/lib/create-extension-golden-regen.ts [mask ...]` | any, Node.js 24 | exit 1 at a mask whose entry run fails, without writing it | `scripts/tests/create-extension-golden-regen.test.ts` |
+| setup-golden | `SETUP_GOLDEN_REGEN=1 node --test scripts/tests/setup-golden-{claude,gemini,copilot,antigravity}.test.ts` | Linux (the suites skip elsewhere) | a changed question sequence, and a stored `fzf` record the shell would have to supply | `scripts/tests/setup-golden-reconcile.test.ts` |
+| resolve | `MODEL_RESOLVE_GOLDEN_REGEN=1 node scripts/tests/lib/model-resolve-golden-regen.ts scripts/tests/fixtures/model-resolve-oracle` | Linux with mikefarah yq on `PATH` (exit 2 elsewhere) | a case a documented difference covers (storing the twin value would make the difference vanish), an absent group whose twin writes merge documents, a `frozen` key without `expected` | `scripts/tests/resolve-golden-reconcile.test.ts` |
+| install | `node scripts/tests/lib/install-golden-regen.ts` | Linux (CI-checked) | nothing: a stored file that changes is a behaviour change to review | `scripts/tests/install-golden.test.ts` |
+| extension | `node scripts/tests/lib/extension-golden-regen.ts` | Linux or macOS (exit 1 on Windows) | Windows | `scripts/tests/extension-golden.test.ts` |
+| harness-curator | `HC_GOLDEN_REGEN=1 node scripts/tests/lib/harness-curator-golden-regen.ts [case]` | Linux container (exit 1 elsewhere) | a run without `HC_GOLDEN_REGEN=1`, or off Linux | `scripts/tests/harness-curator-differential.test.ts` |
+| skill-scripts (overlays) | `SKILL_GOLDEN_OVERLAYS=1 node scripts/tests/lib/skill-scripts-golden-regen.ts [script-id]` | Linux container with GNU tools and mikefarah yq | a deviation with no tag (listed as UNTAGGED, exit 1), a file the shell writes and the entry does not | `scripts/tests/skill-scripts-differential.test.ts` |
+| skill-scripts (base) | `SKILL_GOLDEN_REGEN=1 node scripts/tests/lib/skill-scripts-golden-regen.ts [script-id]` | POSIX (macOS, Linux), Node.js 24 | a case with a deviation tag that drifts (its base goldens are the retired shell's output; use the overlay mode or a hand edit) | `scripts/tests/skill-scripts-golden-reconcile.test.ts` |
+
+`packaging-release` is not enrolled. Its stored goldens predate the provenance stamp (#2133), so a
+regeneration on Linux rewrites 39 files on `main`; it needs a regeneration pull request of its own (#2202).
+
+The check itself: `node scripts/tests/lib/golden-regen-selftest.ts [family ...]` (Linux; elsewhere it
+exits 0 after printing that nothing was run). Off Linux the `ci:` golden tasks print a `NOTICE:` block
+instead of a silent pass.
+
+To regenerate one family on a Linux container, mount the tree read-only and copy it inside, so the
+regeneration writes to a copy and the host tree stays untouched. The worktree's `.git` is a pointer to
+a host path, so the copy re-initialises git and commits a baseline. The commit needs an identity, which
+the container does not have:
+
+```sh
+docker run --rm -v "$PWD":/src:ro <golden-image> bash -c 'cp -a /src /w && cd /w && rm -f .git && git init -q && git add -A && git -c user.name=baseline -c user.email=baseline@localhost commit -qm baseline && <regen> && git status --porcelain'
+```
+
+`<regen>` is the family's command from the table. An empty output means the family is alive on `main`.
+The taskfile-tree family also needs the Linux build of the pinned Task (`ci/task-pin.json`) mounted with
+`-v "<linux-task-binary>":/usr/local/bin/task:ro`. `<golden-image>` is an Ubuntu 24.04 image with
+Node.js 24, jq, git and mikefarah yq.
+
+To run every enrolled family at once, use `<regen>` = `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tests/lib/golden-regen-selftest.ts`
+and drop `&& git status --porcelain`: the selftest makes its own copy and reports `ok`, `dead` or `would change` per family.
 
 ## Repository Structure
 

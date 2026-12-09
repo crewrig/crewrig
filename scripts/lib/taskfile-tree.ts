@@ -190,3 +190,16 @@ export function taskCmds(tree: TaskfileTree, name: string): string[] {
     return text === undefined ? [] : [text];
   });
 }
+
+/**
+ * The environment of a `task` run whose output is compared byte for byte: colour is off and the
+ * variables that force colour are removed (CI exports them and the real binary honours them). PWD is
+ * `cwd`, so task reads the Taskfile of that directory.
+ */
+export function plainTaskEnv(cwd: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, PWD: cwd, NO_COLOR: "1" };
+  for (const k of ["FORCE_COLOR", "CLICOLOR_FORCE", "TASK_COLOR"]) {
+    delete env[k];
+  }
+  return env;
+}
