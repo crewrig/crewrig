@@ -81,6 +81,7 @@ dist/vendor
 scripts/tls-exec.ts
 scripts/mempalace-session-check.ts
 scripts/session-check-hooks.ts
+scripts/start-chroma-server.ts
 scripts/lib/node-floor-guard.js
 scripts/lib/mempalace-http-wrapper.py
 scripts/lib/service
