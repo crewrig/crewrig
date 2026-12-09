@@ -1628,9 +1628,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Source of truth:** `artifacts/library/skills/user-validate/SKILL.md` (`internal` backend),
   `specs/0134-plannotator-detached-invocation-verified.delta-01.md` (R1, R2)
 - **Claude Code:** ✅ `AskUserQuestion` (confirmed, used across the repo)
-- **Gemini CLI:** ✅ `ask_user` (`type: choice`, 2-4 `options`). Evidence: v0.27.0-preview.0 release notes
-  (google-gemini/gemini-cli#16988, #17411) and installed 0.28.2 source (`config/config.js:1483`); not probed live
-  (0.28.2 no longer authenticates)
+- **Gemini CLI:** ✅ `ask_user` (`type: choice`, 2-4 `options`). Evidence: v0.27.0-preview.0 release notes (upstream
+  PRs google-gemini/gemini-cli#16988 and google-gemini/gemini-cli#17411) and installed 0.28.2 source
+  (`config/config.js:1483`); not probed live (0.28.2 no longer authenticates)
 - **Copilot CLI:** ✅ `ask_user` (`requestedSchema` question form). Evidence: `copilot --help` 1.0.123 and real sessions
   on 1.0.88-1.0.97. `--no-ask-user` removes the tool; the gate must then not fall back to a prose question
 - **Antigravity CLI:** ✅ `ask_question` (multiple-choice, `options` minItems 2). Evidence: vendor changelog, 16 owner
