@@ -2,6 +2,9 @@
 
 Read this only when `gate-config.ts` reported `backend=plannotator`.
 
+On Gemini CLI, do not use this backend: no detach-and-wait primitive is verified there, so run the gate
+on `internal` from the start and tell the user why (see *Running the review*).
+
 ## Contents
 
 - Presence check

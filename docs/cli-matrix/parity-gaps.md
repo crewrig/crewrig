@@ -343,8 +343,9 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   reads a background command's output or waits on its exit; `config/config.js:410-411` sets a 300 s
   `shellToolInactivityTimeout` that aborts a silent foreground run (`shell.js:105-147`), and a waiting plannotator prints
   nothing. The headless probe failed at authentication (`IneligibleTierError`). 0.73.0 adds `read_background_output`
-  (poll by PID) in `tools/shellBackgroundTools.js` but still no exit notification, and is untested live. Upstream:
-  google-gemini/gemini-cli#14845. Lifted by a Gemini CLI release whose background-output and exit-wake primitive is
+  (poll by PID) in `tools/shellBackgroundTools.js` but still no exit notification, and is untested live. Upstream
+  google-gemini/gemini-cli#14845 (closed as completed on 2026-04-02) is where that polling tool shipped; it adds no exit
+  notification, so it does not lift this gap by itself. Lifted by a Gemini CLI release whose background-output and exit-wake primitive is
   verified live by a probe on a named ticket (spec 0134 delta-02 R3).
 
 <!-- Solo-merge classifier gap (spec 0102) -->
