@@ -48,6 +48,7 @@ where its usage says so. Options accept both `--name value` and `--name=value`.
 | Script | Purpose | Exit `1` means |
 |---|---|---|
 | `lint-pr-body.ts` | Checks a title and body against a body template. | A rule is broken. |
+| `check-references.ts` | Checks that the code references of a body or logbook entry (paths, identifiers, task, make and npm run targets) resolve in the repository at the head revision, and at the base with `--base`. It is the one script that needs a git repository: exit `3` outside one. | A code reference resolves to nothing the repository holds. |
 | `resolve-logbook-target.ts` | Says whether the logbook entry goes to a feature issue (named by a closing reference, else by a non-closing anchor reference such as `Refs #N`) or to a standalone logbook issue. | Never used: every outcome exits `0`. |
 | `flip-spec-status.ts` | Changes a spec's `status` from `approved` to `implemented` in place. | The spec has a status other than `approved` or `implemented`. |
 
