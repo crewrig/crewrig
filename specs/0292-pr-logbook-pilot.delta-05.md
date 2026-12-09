@@ -1,7 +1,7 @@
 ---
 id: "0292"
 slug: pr-logbook-pilot
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2153
