@@ -31,6 +31,9 @@ const GIT_ENV = (home: string) => ({
   GIT_AUTHOR_EMAIL: "t@example.invalid",
   GIT_COMMITTER_NAME: "t",
   GIT_COMMITTER_EMAIL: "t@example.invalid",
+  // Pinned dates keep every commit hash stable from one run to the next.
+  GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z",
+  GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z",
 });
 
 export function git(cwd: string, ...args: string[]): string {
@@ -60,8 +63,11 @@ function commit(repo: string, msg: string): void {
  * taskfiles/e2e.yml (key `build:claude`), taskfiles/ci.yml (`pre-push`), taskfiles/é.yml
  * (`accent-task`, non-ASCII path), build.mk (`deploy-prod`), web/package.json (script `lint:ci`),
  * src/retry.ts, docs/old-guide.md, docs/é-guide.md, docs/notes.md (mentions usage:capture),
- * a workflow job id `unit-tests`. origin/main = main tip; origin/feature-x exists.
- * feat/work: adds then removes docs/scratch-notes.md, docs/ü-scratch.md, the identifier
+ * a workflow job id `unit-tests`, a deep artifacts/core/skills/x-skill/evals/results.json and
+ * x-skill/references/guide.md (suffix and directory-suffix cases), scripts/check.ts (the only
+ * `check.ts`), dist/library/.claude/skills/x/SKILL.md (no .gemini sibling), a Makefile declaring
+ * `build`. Dates are pinned so hashes are stable. origin/main = main tip; origin/feature-x exists.
+ * feat/work: adds then removes docs/scratch-notes.md, docs/ü-scratch.md, docs/deep/scratch-deep.md, the identifier
  * `scratchMarkerQ` and the task `scratch-task`; deletes docs/old-guide.md; edits src/retry.ts.
  */
 export function makeFixtureRepo(root: string): string {
@@ -99,6 +105,11 @@ export function makeFixtureRepo(root: string): string {
   put(repo, "docs/old-guide.md", "oldGuideMarker\n");
   put(repo, "docs/é-guide.md", "accent guide\n");
   put(repo, "docs/notes.md", "metadata.provenance.version and usage:capture are only mentioned.\n");
+  put(repo, "artifacts/core/skills/x-skill/evals/results.json", "{}\n");
+  put(repo, "artifacts/core/skills/x-skill/references/guide.md", "reference guide\n");
+  put(repo, "scripts/check.ts", "export const checkMarkerZ = 1;\n");
+  put(repo, "dist/library/.claude/skills/x/SKILL.md", "skill x\n");
+  put(repo, "Makefile", "build:\n\techo build\n");
   put(repo, ".github/workflows/ci.yml", "jobs:\n  unit-tests:\n    runs-on: x\n");
   commit(repo, "main");
   const tip = git(repo, "rev-parse", "HEAD").trim();
@@ -107,11 +118,13 @@ export function makeFixtureRepo(root: string): string {
   git(repo, "checkout", "-q", "-b", "feat/work");
   put(repo, "docs/scratch-notes.md", "scratchMarkerQ\n");
   put(repo, "docs/ü-scratch.md", "x\n");
+  put(repo, "docs/deep/scratch-deep.md", "y\n");
   const taskfile = fs.readFileSync(path.join(repo, "Taskfile.yml"), "utf8");
   put(repo, "Taskfile.yml", `${taskfile}  scratch-task:\n    cmds: [echo scratch]\n`);
   commit(repo, "add scratch");
   fs.rmSync(path.join(repo, "docs/scratch-notes.md"));
   fs.rmSync(path.join(repo, "docs/ü-scratch.md"));
+  fs.rmSync(path.join(repo, "docs/deep/scratch-deep.md"));
   put(repo, "Taskfile.yml", taskfile);
   fs.rmSync(path.join(repo, "docs/old-guide.md"));
   put(repo, "src/retry.ts", "export function retryWithBackoff(n: number) {}\n");

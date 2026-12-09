@@ -98,9 +98,38 @@ describe("tasks", () => {
     one(fence("sh", "task test; task fabricated-three"));
   });
 
-  test("a target added then removed on the branch stays unresolved even with --base", () => {
-    const { rule } = one(fence("sh", "task scratch-task"), ["--base", "origin/main"]);
+  test("a target declared by one commit then removed by a later one resolves with --base, not without", () => {
+    clean(fence("sh", "task scratch-task"), ["--base", "origin/main"]);
+    const { u, rule } = one(fence("sh", "task scratch-task"));
     assert.equal(rule, "unresolved-target");
+    assert.match(u.text, /scratch-task/);
+  });
+
+  test("a target named nowhere in the range stays unresolved-target with --base", () => {
+    const { u, rule } = one(fence("sh", "task usage:capture"), ["--base", "origin/main"]);
+    assert.equal(rule, "unresolved-target");
+    assert.match(u.text, /usage:capture/);
+  });
+
+  test("a fabricated task target stays unresolved-target with --base", () => {
+    const { rule } = one(fence("sh", "task fabricated-task"), ["--base", "origin/main"]);
+    assert.equal(rule, "unresolved-target");
+  });
+
+  test("a fabricated task in an unclosed sh fence at the end of the body is still reported", () => {
+    const { u, rule } = one("Intro\n\n```sh\ntask fabricated-task\n");
+    assert.equal(rule, "unresolved-target");
+    assert.match(u.text, /fabricated-task/);
+    assert.equal(u.line, 4);
+  });
+
+  test("task --list-all checks no target (the word after it is not a target)", () => {
+    clean(fence("sh", "task --list-all"));
+    clean("`task --list-all exited null`\n");
+  });
+
+  test("a task option that takes a value skips its value (task -d docs test)", () => {
+    clean(fence("sh", "task -d docs test"));
   });
 });
 
@@ -117,6 +146,14 @@ describe("make, npm and yarn targets", () => {
     const { rule } = one(fence("sh", "npm run nope-script"));
     assert.equal(rule, "unresolved-target");
     one(fence("sh", "yarn run nope-script"));
+  });
+
+  test("make -C docs build checks build, not docs", () => {
+    clean(fence("sh", "make -C docs build"));
+    const { u, rule } = one(fence("sh", "make -C docs nope-build"));
+    assert.equal(rule, "unresolved-target");
+    assert.match(u.text, /nope-build/);
+    assert.doesNotMatch(u.text, /docs/);
   });
 
   test("a bare yarn built-in (yarn install) is not checked", () => {
@@ -205,6 +242,133 @@ describe("paths and identifiers", () => {
   test("it works from a subdirectory of the repository", () => {
     const { r } = check("`docs/notes.md`\n", [], path.join(repo, "src"));
     assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
+});
+
+describe("suffix paths (R30 b)", () => {
+  test("a path that a deeper tracked file ends in resolves by suffix", () => {
+    clean("`evals/results.json`\n");
+    clean("`skills/x-skill/evals/results.json`\n");
+  });
+
+  test("a suffix of a directory resolves, including a single component ending in /", () => {
+    clean("`references/` `x-skill/references/` `x-skill/references`\n");
+  });
+
+  test("a fabricated path that no tracked path ends in is unresolved-path with its line", () => {
+    const { u, rule } = one("Line one.\n\n`evals/results-missing.json`\n");
+    assert.equal(rule, "unresolved-path");
+    assert.match(u.text, /results-missing/);
+    assert.equal(u.line, 3);
+  });
+
+  test("suffix matching is on whole components: ts/check.ts does not match scripts/check.ts", () => {
+    clean("`scripts/check.ts` `check.ts`\n");
+    const { rule } = one("`ts/check.ts`\n");
+    assert.equal(rule, "unresolved-path");
+  });
+
+  test("a token ending in / names a directory only: check.ts/ does not resolve against a file", () => {
+    const { u, rule } = one("`check.ts/`\n");
+    assert.equal(rule, "unresolved-path");
+    assert.match(u.text, /check\.ts/);
+  });
+
+  test("the suffix rule also applies to a path only in the --base history", () => {
+    clean("`deep/scratch-deep.md` `docs/deep/scratch-deep.md`\n", ["--base", "origin/main"]);
+    const { rule } = one("`deep/scratch-deep.md`\n");
+    assert.equal(rule, "unresolved-path");
+    one("`ts/check.ts`\n", ["--base", "origin/main"]);
+  });
+});
+
+describe("commit hashes (R30 c)", () => {
+  const commits = ["HEAD", "HEAD~1", "origin/main"];
+  const short = (rev: string) => git(repo, "rev-parse", "--short=8", rev).trim();
+
+  test("the abbreviated hash of an existing commit resolves, even when it starts with a digit", () => {
+    for (const rev of commits) {
+      const h = short(rev);
+      assert.match(h, /^[0-9a-f]{8}$/);
+      assert.match(h, /[a-f]/, `fixture hash ${h} for ${rev} holds no letter a-f`);
+      clean(`\`${h}\`\n`);
+    }
+  });
+
+  test("a full 40-character hash of an existing commit resolves", () => {
+    clean(`\`${git(repo, "rev-parse", "HEAD").trim()}\`\n`);
+  });
+
+  test("a fabricated hexadecimal token fails, digit-leading or not", () => {
+    for (const h of ["0badf00d", "9d8c7b6a5", "deadbeef"]) {
+      const { u, rule } = one(`\`${h}\`\n`);
+      assert.equal(rule, "unresolved-identifier", h);
+      assert.match(u.text, new RegExp(h));
+    }
+  });
+});
+
+describe("bare extension (R30 a)", () => {
+  test("a bare .sh is skipped and counted, with no finding", () => {
+    const d = clean("The `.sh` extension.\n");
+    assert.equal(d.skipped, 1);
+    assert.equal(d.checked, 0);
+  });
+
+  test("an untracked dot-name of five characters after the dot (.abcde) is still checked and reported", () => {
+    const { u, rule } = one("`.abcde`\n");
+    assert.match(rule, /^unresolved-(path|identifier)$/);
+    assert.match(u.text, /\.abcde/);
+  });
+});
+
+describe("brace groups (R30 b)", () => {
+  test("a brace group whose expansions all resolve resolves", () => {
+    clean("`docs/{notes,é-guide}.md`\n");
+    clean("`src/{retry,retry}.ts`\n");
+  });
+
+  test("a brace group with one missing expansion is one unresolved-path finding", () => {
+    const { u, rule } = one("`dist/library/.{claude,gemini}/skills/x/SKILL.md`\n");
+    assert.equal(rule, "unresolved-path");
+    assert.match(u.text, /gemini|\{/);
+  });
+
+  test("a fabricated path inside a brace group is reported", () => {
+    const { rule } = one("`docs/{notes,fabricated}.md`\n");
+    assert.equal(rule, "unresolved-path");
+  });
+
+  test("the bare-extension skip applies before expansion: .{sh,md} is expanded, not skipped", () => {
+    const { r, data } = check("`.{sh,md}`\n");
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.equal(data?.unresolved.length, 1);
+  });
+});
+
+describe("console fences and indented fences (R30 extraction)", () => {
+  test("only the prompted lines of a console fence are read", () => {
+    clean(fence("console", "$ task ci:pre-push", "task lint-specs finished"));
+    const { u } = one(fence("console", "$ task fabricated-task", "task lint-specs finished"));
+    assert.match(u.text, /fabricated-task/);
+  });
+
+  test("a console fence with no prompted line is read line by line", () => {
+    const { u, rule } = one(fence("console", "task fabricated-task"));
+    assert.equal(rule, "unresolved-target");
+    assert.match(u.text, /fabricated-task/);
+  });
+
+  test("the fences without a console info string keep reading every line", () => {
+    one(fence("sh", "$ task test", "task lint-specs finished"));
+  });
+
+  test("a fence indented four spaces inside a list item is read", () => {
+    const { u, rule } = one("- item\n\n    ```sh\n    task usage:capture\n    ```\n");
+    assert.equal(rule, "unresolved-target");
+    assert.match(u.text, /usage:capture/);
+    assert.equal(u.line, 4);
+    clean("- item\n\n    ```sh\n    task test\n    ```\n");
   });
 });
 
