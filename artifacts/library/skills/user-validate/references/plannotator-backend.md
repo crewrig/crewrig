@@ -2,6 +2,9 @@
 
 Read this only when `gate-config.ts` reported `backend=plannotator`.
 
+On Gemini CLI, do not use this backend: no detach-and-wait primitive is verified there, so run the gate
+on `internal` from the start and tell the user why (see *Running the review*).
+
 ## Contents
 
 - Presence check
@@ -51,17 +54,23 @@ tool call, so start it detached.
 - **Claude Code:** launch it with the Bash tool and `run_in_background: true`, and act on the
   re-invocation the harness delivers when it exits. A foreground `sleep` is blocked; to wait on a
   condition use the `Monitor` tool with an until-loop.
-- **Gemini CLI, Copilot CLI, Antigravity CLI:** a detach-and-poll primitive is not verified. Confirm one
-  exists at gate time; if none does, fall back to `internal` and tell the user. That fallback applies
-  only at launch, before a process exists: a turn end or a harness message is never a reason to kill a
-  running review.
+- **Copilot CLI:** launch it with the `bash` tool and `mode: "async"`, end the turn reporting the gate as
+  pending, act on the `shell_completed` notification, then read stdout with `read_bash`.
+- **Antigravity CLI:** launch it with `run_command` and a small `WaitMsBeforeAsync` so it becomes a
+  background task, end the turn reporting the gate as pending, act on the completion notification, then
+  read the output with `manage_task` (`Action: "status"`). Never kill the task.
+- **Gemini CLI:** no detach-and-wait primitive is verified. Do not launch plannotator; use the `internal`
+  backend from the start and tell the user why.
+
+A turn end or a harness message is never a reason to kill a running review. The `internal` fallback
+applies only at launch, before a process exists.
 
 While the gate is pending, do not kill or stop the review process, even when the turn is interrupted or
 a harness message arrives. The reviewer decides when they finish, and only the process exit carries that
 decision. Tell the user the gate is still pending and keep waiting: on Claude Code, for the
-`run_in_background` re-invocation; on the other CLIs, keep polling until the process exits. Only an
-explicit user request to cancel stops the process, and the killed-process row below then gives
-`rejected`.
+`run_in_background` re-invocation; on Copilot CLI, for the `shell_completed` notification; on Antigravity
+CLI, for the completion notification. Only an explicit user request to cancel stops the process, and the
+killed-process row below then gives `rejected`.
 
 ## Decision mapping
 
