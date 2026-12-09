@@ -148,6 +148,7 @@ capabilities:
       - "scripts/tests/setup-backup-failure.test.ts"
       - "scripts/tests/setup-catalogue.test.ts"
       - "scripts/tests/setup-chroma-install.test.ts"
+      - "scripts/tests/setup-chroma-install-fallback.test.ts"
       - "scripts/tests/setup-chroma-install-win.test.ts"
       - "scripts/tests/setup-chroma-unit.test.ts"
       - "scripts/tests/setup-cli-claude-gemini.test.ts"
