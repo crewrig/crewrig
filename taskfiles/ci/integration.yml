@@ -43,7 +43,7 @@ tasks:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/linux-only-notice.test.ts
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/golden-regen-selftest.ts
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/linux-only-notice.ts golden-regen taskfile-tree create-extension setup-golden resolve install extension harness-curator skill-scripts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/linux-only-notice.ts golden-regen taskfile-tree create-extension setup-golden resolve install extension harness-curator skill-scripts packaging-release
   figure-labels:
     desc: Check figure labels with OCR (needs tesseract-ocr on PATH)
     preconditions: *needs-js-yaml
