@@ -12,11 +12,11 @@ A pass receives references only: the seat key, the artifact (the pull-request nu
 
 Every verdict carries `seat: <surface>/<ticket>[#<generation>]` on a line of its own. Where it goes depends on the transport:
 
-- a formal review (`gh pr review`): the first line of the body;
-- a plain comment, or a verdict recorded on the logbook issue: the line right after the `## Verdict: …` line;
+- a formal review (`gh pr review` on GitHub, a review on Gitea): the first line of the body;
+- a plain comment (GitHub or Gitea, same identity), a GitLab merge request note (GitLab takes a note only), or a verdict recorded on the logbook issue: the line right after the `## Verdict: …` line;
 - the `plan` surface: right after the `### Verdict: …` line.
 
-The seat key names the artifact reviewed, never the place the verdict landed. `lint-verdict.ts --transport` checks the placement.
+The seat key names the artifact reviewed, never the place the verdict landed. `lint-verdict.ts --transport` checks the placement of a draft, and `post-verdict.ts` normalises it for the rung it selects, so a draft with the line in the other place still posts.
 
 ## The dossier
 

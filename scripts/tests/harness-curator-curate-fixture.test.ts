@@ -14,6 +14,7 @@ const skip = SKIP_WIN32 ?? (python3() === undefined ? "python3 not found" : unde
 
 interface Friction {
   _room?: string;
+  _filed_at?: string;
   title: string;
   evidence: string[];
   suggestion: string;
@@ -77,6 +78,12 @@ const bad = (id: string): object => ({ drawer_id: id, room: "tool", content: "No
 const cluster = (o: Out, key: string): Cluster =>
   o.json.clusters.find((c) => c.cluster_key === key) as Cluster;
 const keys = (o: Out): string[] => o.json.clusters.map((c) => c.cluster_key);
+const dated = (id: string, sub: string, filed?: string, routed = true): object => ({
+  drawer_id: id,
+  room: "prompt",
+  filed_at: filed,
+  content: `FRICTION: ${id}\n\nwriter_agent: t\nsubcategory: ${sub}\n${routed ? `canonical: ${url}\n` : ""}severity: med\nevidence:\n  - x.md:1\n`,
+});
 
 describe("G1-G3 curate.ts --from-stdin --dry-run on the fixture", { skip }, () => {
   let out: Out;
@@ -94,6 +101,7 @@ describe("G1-G3 curate.ts --from-stdin --dry-run on the fixture", { skip }, () =
   test("G1 stats", () => {
     assert.deepEqual(out.json.stats, {
       total_drawers: 16,
+      skipped_out_of_window: 0,
       valid_frictions: 11,
       skipped_malformed: 2,
       skipped_resolved: 3,
@@ -267,6 +275,80 @@ describe("G14 spec 0060 malformed-rate warning (W1-W3)", { skip }, () => {
     assert.doesNotMatch(o.stderr, /Warning:/);
     assert.equal(o.json.stats.total_drawers, 0);
     assert.equal(o.json.stats.skipped_malformed, 0);
+  });
+});
+
+describe("--since / --until window on inline fixtures", { skip }, () => {
+  // Cluster "win": one drawer the day before the window, three inside it (both ends included), one after.
+  const win = JSON.stringify([
+    dated("w-0430", "win", "2026-04-30T09:00:00"),
+    dated("w-0501", "win", "2026-05-01T09:00:00"),
+    dated("w-0515", "win", "2026-05-15T09:00:00"),
+    dated("w-0531", "win", "2026-05-31T23:59:59"),
+    dated("w-0601", "win", "2026-06-01T00:00:00"),
+  ]);
+  const filedAt = (o: Out): (string | undefined)[] =>
+    cluster(o, "win").frictions.map((f) => f._filed_at);
+
+  test("both bounds are inclusive: the first and the last day are in", () => {
+    const o = run(win, ["--since", "2026-05-01", "--until", "2026-05-31"]);
+    assert.equal(o.status, "0", o.stderr);
+    assert.deepEqual(filedAt(o), [
+      "2026-05-01T09:00:00",
+      "2026-05-15T09:00:00",
+      "2026-05-31T23:59:59",
+    ]);
+    assert.equal(o.json.stats.total_drawers, 3);
+    assert.equal(o.json.stats.skipped_out_of_window, 2);
+  });
+
+  test("--since alone and --until alone each keep one side open", () => {
+    const since = run(win, ["--since", "2026-05-01"]);
+    assert.equal(since.json.stats.total_drawers, 4);
+    assert.equal(since.json.stats.skipped_out_of_window, 1);
+    assert.equal(filedAt(since)[0], "2026-05-01T09:00:00");
+    const until = run(win, ["--until", "2026-05-31"]);
+    assert.equal(until.json.stats.total_drawers, 4);
+    assert.equal(until.json.stats.skipped_out_of_window, 1);
+    assert.equal(filedAt(until).at(-1), "2026-05-31T23:59:59");
+  });
+
+  test("a drawer with no usable filed_at is out once a bound is set, in when unbounded", () => {
+    const input = JSON.stringify([
+      dated("u-1", "dates", "2026-05-10T09:00:00"),
+      dated("u-2", "dates", "2026-05-11T09:00:00"),
+      dated("u-3", "dates"),
+      dated("u-4", "dates", "10/05/2026"),
+      dated("u-5", "dates", "2026-02-30T09:00:00"),
+    ]);
+    const unbounded = run(input);
+    assert.equal(unbounded.status, "0", unbounded.stderr);
+    assert.equal(cluster(unbounded, "dates").cluster_size, 5);
+    assert.equal(unbounded.json.stats.skipped_out_of_window, 0);
+    const bounded = run(input, ["--since", "2026-05-01"]);
+    assert.equal(bounded.status, "0", bounded.stderr);
+    assert.equal(cluster(bounded, "dates").cluster_size, 2);
+    assert.equal(bounded.json.stats.total_drawers, 2);
+    assert.equal(bounded.json.stats.skipped_out_of_window, 3);
+  });
+
+  test("usage errors keep exit 1 with an Error: line on stderr", () => {
+    const cases: [string[], RegExp][] = [
+      [["--since", "2026-02-30"], /--since must be a real calendar date/],
+      [["--since", "2026-6-1"], /--since must be a real calendar date/],
+      [["--since", "2026/06/01"], /--since must be a real calendar date/],
+      [["--until", "yesterday"], /--until must be a real calendar date/],
+      [["--since", "2026-06-05", "--until", "2026-06-01"], /--since must not be after --until/],
+      [["--since", "2026-06-01", "--deep"], /incompatible with --deep/],
+      [["--until", "2026-06-01", "--deep"], /incompatible with --deep/],
+      [["--since"], /--since requires a value/],
+    ];
+    for (const [args, message] of cases) {
+      const o = run(win, args);
+      assert.equal(o.status, "1", args.join(" "));
+      assert.match(o.stderr, /^Error: /m, args.join(" "));
+      assert.match(o.stderr, message, args.join(" "));
+    }
   });
 });
 

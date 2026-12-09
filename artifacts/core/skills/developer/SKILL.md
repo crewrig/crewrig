@@ -3,12 +3,12 @@ name: developer
 description: "Implements a code change with the smallest correct diff: fixes a bug, refactors a bounded piece of code or makes a small change in one or a few files, then reviews its own diff before reporting done. Use when asked to implement, fix, modify, refactor, rename or change code that stays inside existing contracts, or when re-spawned to fix the findings of a review pass (review brief, tech-class findings). Not for designing a new abstraction or changing a shared contract (architect), writing tests or test plans (tester), reviewing a pull request (pr-reviewer) or writing documentation (doc-writer)."
 type: skill
 license: Apache-2.0
-compatibility: "Requires Node.js 24 (the script runs as node scripts/pre-handoff.ts) and git."
+compatibility: "Requires Node.js 24 (the bundled script runs as node <skill-base-dir>/scripts/pre-handoff.ts) and git."
 metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "1.3.0"
+    version: "1.4.0"
 claude:
   allowed-tools:
     - Read
@@ -84,22 +84,31 @@ Before reporting a task as done:
   follow the build and generated-file rules of its working-rules file:
   a generated file that disagrees with its source fails the project's
   pipeline.
-- Run `scripts/pre-handoff.ts` on the diff (below).
+- Run the skill's bundled `pre-handoff.ts` on the diff (below).
 
 If the project has no test or type-check infrastructure, say so in the
 report. A verification you did not do must not be claimed.
 
 #### `scripts/pre-handoff.ts`
 
-Run it last, from the repository, before the report:
+The script is bundled in the `scripts/` directory of this skill, next to this
+`SKILL.md`: `<skill-base-dir>` below is that directory (the one the harness
+gives as the skill's base directory). It is not at the repository root, so a
+bare `scripts/pre-handoff.ts` fails with `MODULE_NOT_FOUND`. Run it last, from
+the repository, before the report, with the full path:
 
 ```sh
-node scripts/pre-handoff.ts --scope <path-or-glob> [--scope ...] [--base origin/main] [--json]
+node <skill-base-dir>/scripts/pre-handoff.ts --scope <path-or-glob> [--scope ...] [--base <ref> | --since <ref>] [--json]
 ```
 
 `--scope` lists the paths the task covers. `--base` defaults to `HEAD`,
 which reviews the staged, unstaged and untracked changes; pass the
-branch's base ref to include commits already made on the branch.
+branch's base ref (`origin/main`) to include commits already made on the
+branch. For an incremental fix on a branch that already carries commits (a
+review-fix pass), pass `--since <sha>` with the commit your work starts from
+(the branch head before the fix): earlier commits are then not reported as
+scope errors, while the fix, committed or not, is checked. `--base` and
+`--since` are mutually exclusive.
 
 | Exit | Meaning | What to do |
 |---|---|---|

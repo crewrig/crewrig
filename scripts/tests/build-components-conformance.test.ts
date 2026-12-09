@@ -1,18 +1,18 @@
 // build-components-conformance.test.ts — the shell/TypeScript conformance of model
-// resolution (spec 0250 R21, requirement 19; scenario 16). Linux only, spawning `bash` and
-// `yq` on purpose: the shell library is the oracle until row I2 retires it, and with it
-// this suite.
+// resolution (spec 0250 R21, requirement 19; scenario 16). The shell side is REPLAYED from
+// fixtures/model-resolve-oracle (spec 0262 R17): the shell library is retired (row I2), so
+// model-resolve-golden-regen.ts reconciles the goldens against the twin, and this suite
+// compares them with it.
 //
 // Per (agent, target) pair the offering id, native value, directed frontmatter lines, prose,
-// diagnostics, `mapping_in_force` handle and standard error are compared between
-// `resolve_agent` (sourced with `render-command.sh`, one `bash` per case group) and
-// `resolveAgent`. The corpus is the 11 core agents on the four targets, every fixture of
-// scripts/tests/fixtures/agent-profiles/, and every builder of lib/mapping-fixtures.ts (the
-// inline cases of test-model-resolution.sh plus an axis matrix); organisation-channel cases are
+// diagnostics, `mapping_in_force` handle and standard error are compared between the stored
+// `resolve_agent` outcome and `resolveAgent`. The corpus is the 11 core agents on the four targets,
+// every fixture of scripts/tests/fixtures/agent-profiles/, and every builder of lib/mapping-fixtures.ts
+// (the inline cases of test-model-resolution.sh plus an axis matrix); organisation-channel cases are
 // the sibling suite's. A guard fails when a fixture-defining section of the Bash suite has no
 // builder, so the two cannot drift. Where the twin differs on purpose, the case is listed in
-// DOCUMENTED with its clause: an unlisted difference fails, and so does a listed one that
-// vanishes.
+// RESOLVE_DOCUMENTED with its clause: an unlisted difference fails, and so does a listed one that
+// vanishes. In reconcile mode each group is reconciled against the twin first (reconcileGroup).
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -21,64 +21,23 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 
+import { reconcileGroup } from "./lib/model-resolve-golden.ts";
+import { reconciling } from "./lib/golden-reconcile.ts";
+import { RESOLVE_DOCUMENTED } from "./lib/resolve-documented.ts";
 import {
-  bashIntegerOnly,
   checkCase,
   diffOutcomes,
   limited,
-  oneCarrierBoth,
-  oneCarrierOnly,
-  replayGate,
   REPO,
   runShellResolve,
   runTwinResolve,
-  type Documented,
   type Outcome,
   type ResolveCase,
 } from "./lib/shell-resolve-harness.ts";
-import {
-  BUILDERS,
-  casesOf,
-  EXEMPT_LABELS,
-  oracleRoot,
-  type Builder,
-} from "./lib/mapping-fixtures.ts";
+import { BUILDERS, casesOf, oracleRoot, type Builder } from "./lib/mapping-fixtures.ts";
 
-const skip = replayGate();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conformance-"));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-
-/** Documented differences of the resolution (the organisation ones are in the sibling suite). */
-const DOCUMENTED: readonly Documented[] = [
-  {
-    id: "bash-integer-diagnostic",
-    clause:
-      "PLAN S3 (spec 0250 R33 'no other byte differs' read as not covering bash's own " +
-      "diagnostics): a non-numeric `rank` or an overflowing `context` makes `[ -lt ]`/`[ -ge ]` " +
-      "print `integer expected`; the twin selects the same offering and prints nothing",
-    keys: ["x_rank_nonnumeric#0", "x_context#2"],
-    verify: bashIntegerOnly,
-  },
-  {
-    id: "r2-one-carrier",
-    clause:
-      "spec 0291 R2 (supersedes the word 'additionally' of spec 0197 R31): under a directed " +
-      "guard the twin carries the model on the frontmatter alone, the frozen shell also writes " +
-      "'Run this agent on the <model> model.' into the guidance prose",
-    keys: ["M3_mut#0"],
-    verify: oneCarrierOnly,
-  },
-  {
-    id: "r2-reasoning-one-carrier",
-    clause:
-      "spec 0291 delta-02 R34, reasoning item (supersedes the word 'additionally' of spec 0197 " +
-      "R31 for reasoning): under a directed guard the twin carries the reasoning on the " +
-      "frontmatter `effort:` alone, the frozen shell also writes 'Give its work <rung> " +
-      "reasoning effort.' into the guidance prose",
-    keys: ["M7_directed#0"],
-    verify: oneCarrierBoth,
-  },
-];
 
 interface Result {
   readonly c: ResolveCase;
@@ -88,15 +47,20 @@ interface Result {
 const results = new Map<string, Result[]>();
 /** Merge directories that a case group left non-empty: nothing here may merge (core tree, no org file). */
 const leaks: string[] = [];
+/** What reconcile refused, by group and case (always empty when replaying). */
+const refusals: string[] = [];
 
-/** One `bash` per case group (the shell runs concurrently, the twin in-process), each in its own merge directories. */
+/** One stored group per case group (the twin runs in-process), each in its own merge directories. */
 async function compare(group: string, cases: ResolveCase[]): Promise<void> {
   const [ms, mt] = ["shell", "twin"].map((side) => fs.mkdtempSync(path.join(tmp, `${side}-`)));
   const shell = await runShellResolve(
     cases.map((c) => ({ ...c, mergeDir: ms })),
     `conformance/${group}`,
   );
-  const twin = runTwinResolve(cases.map((c) => ({ ...c, mergeDir: mt })));
+  const twinCases = cases.map((c) => ({ ...c, mergeDir: mt }));
+  const twin = runTwinResolve(twinCases);
+  if (reconciling())
+    refusals.push(...reconcileGroup(twinCases, `conformance/${group}`, twin, RESOLVE_DOCUMENTED));
   results.set(
     group,
     cases.map((c, i) => ({ c, shell: shell[i] as Outcome, twin: twin[i] as Outcome })),
@@ -127,40 +91,39 @@ const profileDir = path.join(REPO, "scripts", "tests", "fixtures", "agent-profil
 const fixtures = fs.existsSync(profileDir) ? fs.readdirSync(profileDir).sort() : [];
 const plain = BUILDERS.filter((b) => b.org !== true);
 
-if (skip === undefined) {
-  const agentCase = (a: string, target: string): ResolveCase => ({
-    label: `core agent ${a}/${target}`,
-    repoDir: oracleRoot(tmp),
-    agent: a,
-    source: path.join(agentDirOf(a), a, "AGENT.md"),
-    target,
-  });
-  const fixtureCases = fixtures.flatMap((f) =>
-    TARGETS.map((target) => ({
-      ...agentCase("probe", target),
-      label: `fixture ${f}/${target}`,
-      source: path.join(profileDir, f),
-    })),
-  );
-  await limited([
-    ...TARGETS.map(
-      (t) => () =>
-        compare(
-          `core agents on ${t}`,
-          agents.map((a) => agentCase(a, t)),
-        ),
-    ),
-    () => compare("agent-profiles fixtures", fixtureCases),
-    ...plain.map(groupOf),
-  ]);
-}
+const agentCase = (a: string, target: string): ResolveCase => ({
+  label: `core agent ${a}/${target}`,
+  repoDir: oracleRoot(tmp),
+  agent: a,
+  source: path.join(agentDirOf(a), a, "AGENT.md"),
+  target,
+});
+const fixtureCases = fixtures.flatMap((f) =>
+  TARGETS.map((target) => ({
+    ...agentCase("probe", target),
+    label: `fixture ${f}/${target}`,
+    source: path.join(profileDir, f),
+  })),
+);
+await limited([
+  ...TARGETS.map(
+    (t) => () =>
+      compare(
+        `core agents on ${t}`,
+        agents.map((a) => agentCase(a, t)),
+      ),
+  ),
+  () => compare("agent-profiles fixtures", fixtureCases),
+  ...plain.map(groupOf),
+]);
 
-const describeSkip = skip === undefined ? {} : { skip };
 const problems = (rs: readonly Result[]): string[] =>
-  rs.flatMap((r) => checkCase(r.c, r.shell, r.twin, DOCUMENTED));
+  rs.flatMap((r) => checkCase(r.c, r.shell, r.twin, RESOLVE_DOCUMENTED));
 
-describe("resolution: the shell library and its twin agree", describeSkip, () => {
+describe("resolution: the shell library and its twin agree", () => {
   for (const [group, rs] of results) test(group, () => assert.deepEqual(problems(rs), []));
+  test("reconcile refuses no case group (vacuous when replaying)", () =>
+    assert.deepEqual(refusals, []));
   test("no case group merged anything", () => assert.deepEqual(leaks, []));
 
   test("the corpus is the whole surface and is not vacuous", (t) => {
@@ -193,7 +156,7 @@ describe("resolution: the shell library and its twin agree", describeSkip, () =>
       `${all.length} pairs (${real.length} real), ${results.size} groups, ${listed.length} listed differences`,
     );
     t.diagnostic(
-      `${execFileSync("yq", ["--version"], { encoding: "utf8" }).trim()}; documented: ${DOCUMENTED.map((d) => d.id)}`,
+      `${execFileSync("yq", ["--version"], { encoding: "utf8" }).trim()}; documented: ${RESOLVE_DOCUMENTED.map((d) => d.id)}`,
     );
   });
 

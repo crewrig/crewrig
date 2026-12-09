@@ -61,7 +61,8 @@ export const CALLERS: readonly Caller[] = [
     required: ["scripts/check-secrets-exposure.ts"],
   },
   {
-    file: `${SKILLS}/pr-reviewer/SKILL.md`,
+    // spec 0317: the linter descriptions moved from SKILL.md to the step-4 reference
+    file: `${SKILLS}/pr-reviewer/references/step-4-linters.md`,
     required: [
       "lint-markdown.ts",
       "lint-skill.ts",

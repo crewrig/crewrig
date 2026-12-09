@@ -5,7 +5,7 @@ tools: [read, search, edit, execute]
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.6.0"
+    version: "1.7.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -31,6 +31,20 @@ method; load it at the start of a session.
 When something in the workflow misleads or blocks you, tag it with the
 `harness-report` skill.
 This agent's tool allowlist withholds the MCP tools, so it reports any friction (offender, signal, evidence) in its final reply for the delegating session to tag.
+
+## Shell hygiene
+
+- Your tool shell may be zsh with interactive `cp`, `mv` and `rm`
+  aliases: use `command cp -f`, `command mv -f` and `command rm -f`.
+- zsh does not word-split unquoted variables: quote them, use arrays or
+  `while read`, and never write `set -- $pair`.
+- Push with an explicit refspec, `git push -u <remote> <branch>`, never a
+  bare `git push -u <remote>`. If `gh pr create` fails, stop and report
+  it; do not push another ref instead.
+- Compare against the fetched remote ref (`git fetch <remote>`, then
+  `<remote>/main`), never against the local `main`.
+- No heredocs: write multi-line text to a file and pass it with
+  `--body-file <file>` or `-F <file>`.
 
 ## Conventions for CrewRig subagents
 

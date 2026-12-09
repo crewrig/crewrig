@@ -6,11 +6,11 @@ metadata:
   model:
     intelligence: xhigh
     reasoning: medium
-  tools: [read, search, edit, execute, skill]
+  tools: [read, search, edit, execute, skill, message]
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.2.0"
+    version: "2.3.0"
 ---
 
 # Architect Agent

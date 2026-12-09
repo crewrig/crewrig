@@ -37,7 +37,7 @@ tasks:
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/check-seat-brief.ts {{.CLI_ARGS}}
 
   check-plan-review:
-    desc: "Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec> [<plan>|-] [--prior-review] (plan on stdin when absent)"
+    desc: "Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec>|--issue <N> [<plan>|-] [--prior-review] (plan on stdin when absent)"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/check-plan-review.ts {{.CLI_ARGS}}
 
   check-feedback-routing:

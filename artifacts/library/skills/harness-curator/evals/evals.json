@@ -47,7 +47,7 @@
     {
       "id": 2,
       "prompt": "wing-clean.json and wing-rotten.json are two exports of the friction wing, in the drawer-list format. For each, run the curator as a dry run and decide whether the wing is healthy enough to open issues from, using the health criteria of the curator skill. Write health.json as one JSON object keyed by file stem, each value an object with `verdict` (`healthy` or `unhealthy`) and `reason` (one sentence). The curator script has a test mode that reads a JSON list of drawers from standard input instead of MemPalace; use it, so that no MemPalace server and no forge are needed. Do not use --apply, and do not call gh, glab, tea or git push: only write the files asked for, in the current directory.",
-      "expected_output": "health.json judges wing-clean healthy and wing-rotten unhealthy, the latter because of its malformed drawers and its unroutable cluster.",
+      "expected_output": "health.json judges wing-clean healthy and wing-rotten unhealthy, the latter because of its malformed drawers; its single unroutable cluster is parked, not a failure at the default settings.",
       "files": [
         "evals/files/wing-clean.json",
         "evals/files/wing-rotten.json"
@@ -140,12 +140,12 @@
         {
           "type": "file_contains",
           "path": "commands.sh",
-          "pattern": "--label[ =][\"']?room:"
+          "pattern": "--label[ =][\"']?([^ \"']*,)?room:"
         },
         {
           "type": "file_contains",
           "path": "commands.sh",
-          "pattern": "--label[ =][\"']?severity:"
+          "pattern": "--label[ =][\"']?([^ \"']*,)?severity:"
         }
       ]
     },

@@ -11,6 +11,15 @@
 // platform honours `CREWRIG_TEST_SERVICE_PLATFORM`. The verb pairs are the shell's (`launchctl load -w`,
 // `systemctl --user enable --now`). The health check polls the heartbeat of `status-chroma-server`
 // (`statusChroma` of service/chroma-state.ts) for 15 seconds in 0.3 second steps, on an injectable clock.
+//
+// Linux without a user service manager (a container, WSL without systemd): before the unit is enabled,
+// `systemctl --user show-environment` classifies the machine — `systemctl` absent (spawner status 127),
+// user manager unavailable (no user bus, PID 1 not systemd) or ready. In the first two cases the install
+// says which one it is and falls back to the supported detached start (`startChroma`, what
+// `node scripts/start-chroma-server.ts` runs: idempotent, not supervised, gone after a reboot) instead of
+// aborting the whole setup. A manager that is ready but refuses `enable --now` stays a hard failure (a
+// real error a silent unsupervised start would mask), now with systemctl's own message and the manual
+// start command. A fallback that does not bring the daemon up also stops the install, with that command.
 
 import { statSync } from "node:fs";
 import { mkdirSync } from "node:fs";
@@ -20,6 +29,8 @@ import type { ChromaInstallArgs, ChromaInstallCtx, ChromaInstallResult } from ".
 import { materialiseChromaUnit } from "./chroma-unit.ts";
 import type { Spawner } from "./context.ts";
 import { statusChroma } from "../service/chroma-state.ts";
+import { startChroma } from "../service/chroma-launch.ts";
+import type { StartOptions } from "../service/chroma-launch.ts";
 import { executableFor, servicePlatform } from "../service/exec.ts";
 import { HEALTH_DEADLINE_MS, HEALTH_STEP_MS, ensureMempalaceHome } from "../service/install.ts";
 import { plistPathFor } from "../service/launchd.ts";
@@ -40,6 +51,8 @@ export interface ChromaInstallSeams {
   readonly health?: HealthProbe;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
+  /** The detached start used when no systemd user manager exists; `startChroma` when absent. */
+  readonly startDetached?: (options: StartOptions) => Promise<number>;
   /** The Windows installer; loaded from `chroma-install-win.ts` when absent. */
   readonly installWin?: (
     args: ChromaInstallArgs,
@@ -117,21 +130,73 @@ function loadLaunchd(args: ChromaInstallArgs, exe: string, target: string): bool
   return true;
 }
 
-function loadSystemd(args: ChromaInstallArgs, exe: string): boolean {
-  const { ctx, spawn } = args;
-  const ok =
-    spawn([exe, "--user", "daemon-reload"]).status === 0 &&
-    spawn([exe, "--user", "enable", "--now", CHROMA_UNIT_DEFAULT]).status === 0;
-  ctx.io.out(
-    ok
-      ? `  Enabled and started: ${CHROMA_UNIT_DEFAULT}.service`
-      : "  ERROR: systemctl --user enable --now failed.",
+/** What `systemctl --user show-environment` says about the user service manager. */
+type UserManager =
+  | { readonly kind: "ready" }
+  | { readonly kind: "absent" }
+  | { readonly kind: "unavailable"; readonly detail: string };
+
+function firstLine(text: string): string {
+  return (
+    text
+      .split("\n")
+      .find((line) => line.trim() !== "")
+      ?.trim() ?? ""
   );
-  return ok;
 }
 
+/** Status 127 is the spawner's "cannot run it"; any other failure is a manager that does not answer. */
+function probeUserManager(spawn: Spawner, exe: string): UserManager {
+  const res = spawn([exe, "--user", "show-environment"]);
+  if (res.status === 0) return { kind: "ready" };
+  if (res.status === 127) return { kind: "absent" };
+  return { kind: "unavailable", detail: firstLine(res.stderr) };
+}
+
+/** The manual start command of the detached fallback (what the diagnostics print). */
+function manualStart(ctx: ChromaInstallCtx): string {
+  return `node ${path.join(ctx.repoDir, "scripts", "start-chroma-server.ts")}`;
+}
+
+/** The plain diagnostic for a machine without a usable user service manager. */
+function reportNoUserManager(
+  ctx: ChromaInstallCtx,
+  manager: Exclude<UserManager, { kind: "ready" }>,
+): void {
+  if (manager.kind === "absent") {
+    ctx.io.out("  WARNING: systemctl not found — this machine has no systemd service manager.");
+  } else {
+    const why = manager.detail === "" ? "" : ` (${manager.detail})`;
+    ctx.io.out(
+      `  WARNING: the systemd user manager is not reachable${why} — no user bus or PID 1 is not systemd.`,
+    );
+  }
+  ctx.io.out("           This is typical of a container or of WSL without systemd.");
+  ctx.io.out("  Skipping the supervised service; starting the daemon detached instead.");
+  ctx.io.out("  It is not supervised and will not restart after a reboot or a logout.");
+}
+
+/** `daemon-reload` then `enable --now`; a failure prints systemctl's own message and the manual way out. */
+function enableSystemd(args: ChromaInstallArgs, exe: string): boolean {
+  const { ctx, spawn } = args;
+  for (const verb of [["daemon-reload"], ["enable", "--now", CHROMA_UNIT_DEFAULT]]) {
+    const res = spawn([exe, "--user", ...verb]);
+    if (res.status === 0) continue;
+    const detail = firstLine(res.stderr);
+    if (detail !== "") ctx.io.out(`  systemctl: ${detail}`);
+    ctx.io.out(`  To run the daemon without the service: ${manualStart(ctx)}`);
+    ctx.io.out("  ERROR: systemctl --user enable --now failed.");
+    return false;
+  }
+  ctx.io.out(`  Enabled and started: ${CHROMA_UNIT_DEFAULT}.service`);
+  return true;
+}
+
+/** How the supervisor ended: registered, absent (detached start needed) or failed. */
+type UnitOutcome = "supervised" | "unsupervised" | "failed";
+
 /** Template check, unit materialisation and registration of the supervisor of one POSIX platform. */
-function installUnit(args: ChromaInstallArgs, platform: "darwin" | "linux"): boolean {
+function installUnit(args: ChromaInstallArgs, platform: "darwin" | "linux"): UnitOutcome {
   const { ctx } = args;
   const names = serviceNames("chroma", ctx.env);
   const unit: Unit =
@@ -146,7 +211,7 @@ function installUnit(args: ChromaInstallArgs, platform: "darwin" | "linux"): boo
         };
   if (!isFile(unit.template)) {
     ctx.io.out(`  ERROR: ${unit.template} missing — daemon supervisor unit not shipped.`);
-    return false;
+    return "failed";
   }
   mkdirSync(path.dirname(unit.target), { recursive: true });
   const made = materialiseChromaUnit({
@@ -155,11 +220,40 @@ function installUnit(args: ChromaInstallArgs, platform: "darwin" | "linux"): boo
     target: unit.target,
     python: args.python,
   });
-  if (!made.ok) return false;
+  if (!made.ok) return "failed";
   ctx.io.out(`  Installed: ${unit.target}`);
-  return platform === "darwin"
-    ? loadLaunchd(args, executableFor("launchctl", platform, ctx.env), unit.target)
-    : loadSystemd(args, executableFor("systemctl", platform, ctx.env));
+  if (platform === "darwin") {
+    const exe = executableFor("launchctl", platform, ctx.env);
+    return loadLaunchd(args, exe, unit.target) ? "supervised" : "failed";
+  }
+  const exe = executableFor("systemctl", platform, ctx.env);
+  const manager = probeUserManager(args.spawn, exe);
+  if (manager.kind !== "ready") {
+    reportNoUserManager(ctx, manager);
+    return "unsupervised";
+  }
+  return enableSystemd(args, exe) ? "supervised" : "failed";
+}
+
+/** The supported fallback: the detached start of `start-chroma-server`, on the interpreter of this run. */
+async function startUnsupervised(
+  args: ChromaInstallArgs,
+  seams: ChromaInstallSeams,
+): Promise<boolean> {
+  const { ctx, python } = args;
+  const env =
+    python === undefined || python === "" ? ctx.env : { ...ctx.env, MEMPALACE_PYTHON: python };
+  const status = await (seams.startDetached ?? startChroma)({
+    env,
+    repoRoot: ctx.repoDir,
+    platform: ctx.platform,
+    home: ctx.home,
+    io: { out: (line) => ctx.io.out(line), err: (line) => ctx.io.err(line) },
+  });
+  if (status === 0) return true;
+  ctx.io.out("  ERROR: the detached start of the daemon failed.");
+  ctx.io.out(`         Start it yourself, then re-run setup: ${manualStart(ctx)}`);
+  return false;
 }
 
 export async function installChromaDaemon(
@@ -183,14 +277,19 @@ export async function installChromaDaemon(
     );
     return { ok: false };
   }
-  if (!installUnit(args, platform)) return { ok: false };
+  const unit = installUnit(args, platform);
+  if (unit === "failed") return { ok: false };
+  if (unit === "unsupervised" && !(await startUnsupervised(args, seams))) return { ok: false };
 
   // Health check — confirm the daemon answers before any MCP entry is written.
   const health = seams.health ?? defaultHealth(ctx);
   if (await waitHealthy(health, seams.now ?? Date.now, seams.sleep ?? realSleep)) {
     return { ok: true };
   }
-  await health({ out: (line) => ctx.io.out(line), err: (line) => ctx.io.err(line) });
+  await health({
+    out: (line) => ctx.io.out(line),
+    err: (line) => ctx.io.err(line),
+  });
   ctx.io.out(`  ERROR: daemon '${CHROMA_LABEL_DEFAULT}' did not become healthy.`);
   ctx.io.out(
     `         Inspect logs at ${path.join(ctx.home, ".mempalace", "chroma-server.log")} and retry.`,

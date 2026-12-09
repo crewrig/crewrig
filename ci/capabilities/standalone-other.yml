@@ -91,6 +91,25 @@ capabilities:
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/playwright-mcp.test.ts scripts/tests/jsonc.test.ts scripts/tests/hook-config.test.ts
 
+  # Issue #2138: the shell alias check of `task doctor-shell` (cp, mv and rm aliases that prompt, read from the
+  # user's shell). Hermetic tests: a stub `$SHELL` in a scratch directory; the probe runs only `-ic alias`.
+  - id: doctor-shell
+    name: "Shell alias check for agent tool shells (issue #2138)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/doctor-shell.ts"
+      - "scripts/lib/doctor-shell.ts"
+      - "scripts/tests/doctor-shell.test.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+    command:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/doctor-shell.test.ts
+
   # Spec 0246 (issue #1410): the MemPalace session-start check, its hook writer, and the status side's wrong-endpoint
   # line. Hermetic tests: scratch HOME and CLAUDE_CONFIG_DIR, stub assistant CLIs, a fake endpoint on 127.0.0.1:0. jq is
   # the shell reader's own parser.

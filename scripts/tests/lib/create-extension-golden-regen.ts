@@ -1,50 +1,53 @@
-// create-extension-golden-regen.ts — regenerate scripts/tests/fixtures/create-extension/ (spec 0258
-// R29): one `mask-NN.manifest.json.golden` per component mask (0-63), recorded from the SHELL
-// scaffolder under the `fzf` stub. One command, Linux only:
+// create-extension-golden-regen.ts — regenerates the per-mask manifests of the scaffolder in
+// scripts/tests/fixtures/create-extension/ (spec 0258 R29) from the TypeScript entry,
+// scripts/create-extension.ts, run plain (no `fzf`) under each component mask.
 //
-//   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tests/lib/create-extension-golden-regen.ts
+//   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tests/lib/create-extension-golden-regen.ts [mask ...]
 //
-// Container procedure (never the maintainer's host: BSD and GNU userlands differ in what the shell
-// writes):
-//  1. Image `crewrig-f1-linux` (Ubuntu 24.04, Bash 5.2, jq 1.7, Node.js 24, GNU tar and gzip). Mount
-//     the worktree read-only, `cp -a` it into the container, `rm -f .git`, then `git init` and
-//     `git add -A` in the copy (the sandbox copies what `git ls-files` lists), run the command.
-//  2. Image `crewrig-f1-linux-alt` (Node.js under /opt/hostedtoolcache/node/<version>/x64/bin): the
-//     same steps into another directory. `diff -r` of the two fixture directories must be empty.
-// Then run `scripts/tests/create-extension-differential.test.ts` in both images: the shell leg
-// is compared with the entry live and the entry with these files. The command prints the files
-// it changed.
-
-import fs from "node:fs";
+// Arguments: the masks (integers 0-63) to regenerate; none means all 64. Environment:
+// CREATE_EXTENSION_GOLDEN_OUT=<dir> writes the manifests into <dir> instead of the fixtures
+// directory, for a check that must not touch the committed files.
+//
+// OS: any OS with Node.js 24. No bash, jq, fzf or container is needed: the differential suite
+// (create-extension-differential.test.ts) asserts the entry against these manifests on every OS,
+// so a clean checkout regenerates with no change on any of them.
+//
+// It writes only the manifests whose text changes, prints their paths, and prints "golden unchanged"
+// when none changed. It exits 1 at the first mask whose entry run exits non-zero, without writing
+// that mask.
 
 import { createCases, maskSpec } from "./create-extension-cases.ts";
-import { SHELL_LAST_COMMIT, shellIsShim } from "./create-extension-observe.ts";
-import { MASKS, goldenFile, manifestOf, writeGolden } from "./create-extension-golden.ts";
+import {
+  GOLDEN_DIR,
+  MASKS,
+  goldenFile,
+  manifestOf,
+  writeGolden,
+} from "./create-extension-golden.ts";
 
-function main(): number {
-  if (process.platform !== "linux") {
-    process.stderr.write(
-      "Error: the manifests are generated from the shell in a Linux container.\n",
-    );
-    return 1;
+function main(args: readonly string[]): number {
+  const bad = args.find((arg) => !/^\d+$/.test(arg) || Number(arg) > 63);
+  if (bad !== undefined) {
+    process.stderr.write(`Error: a mask is an integer from 0 to 63, got '${bad}'\n`);
+    return 2;
   }
-  if (shellIsShim()) {
-    process.stderr.write(
-      "Error: scripts/create-extension.sh is a forwarding shim, so the shell can no longer " +
-        "regenerate the base manifests; check out the last commit that held the shell " +
-        `(${SHELL_LAST_COMMIT}) to regenerate them. The stored manifests are never edited by hand.\n`,
-    );
-    return 1;
-  }
+  const masks = args.length === 0 ? MASKS : args.map(Number);
+  const base = process.env["CREATE_EXTENSION_GOLDEN_OUT"] ?? GOLDEN_DIR;
   const cases = createCases();
   const changed: string[] = [];
-  for (const mask of MASKS) {
-    const before = fs.existsSync(goldenFile(mask)) ? fs.readFileSync(goldenFile(mask), "utf8") : "";
-    writeGolden(mask, manifestOf(cases.observe("shell", maskSpec(mask))));
-    if (fs.readFileSync(goldenFile(mask), "utf8") !== before) changed.push(goldenFile(mask));
+  for (const mask of masks) {
+    const observed = cases.observe("entry", maskSpec(mask));
+    if (observed.status !== 0) {
+      process.stderr.write(
+        `Error: the entry exits ${observed.status} for mask ${mask}; its manifest is not written.\n` +
+          observed.stderr,
+      );
+      return 1;
+    }
+    if (writeGolden(mask, manifestOf(observed), base)) changed.push(goldenFile(mask, base));
   }
   process.stdout.write(changed.length === 0 ? "golden unchanged\n" : `${changed.join("\n")}\n`);
   return 0;
 }
 
-process.exitCode = main();
+process.exitCode = main(process.argv.slice(2));

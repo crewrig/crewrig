@@ -148,6 +148,7 @@ capabilities:
       - "scripts/tests/setup-backup-failure.test.ts"
       - "scripts/tests/setup-catalogue.test.ts"
       - "scripts/tests/setup-chroma-install.test.ts"
+      - "scripts/tests/setup-chroma-install-fallback.test.ts"
       - "scripts/tests/setup-chroma-install-win.test.ts"
       - "scripts/tests/setup-chroma-unit.test.ts"
       - "scripts/tests/setup-cli-claude-gemini.test.ts"
@@ -340,7 +341,7 @@ capabilities:
 
   # Spec 0257 (ticket #1336), PRs 2 and 3: the deterministic tar.gz archive writer, documentation index, release packager,
   # manifest synchronisation and packaging modules. The archive suite cross-checks with `tar` and `gzip`, the release
-  # differential suite spawns `bash`, `jq` and `tar`. They build in a sandbox copy of `scripts/`, hence the broad builder
+  # differential suite runs the TypeScript entries against the stored goldens. They build in a sandbox copy of `scripts/`, hence the broad builder
   # paths. `install: ci` (devDependencies present): release-sync-manifests-commit.test.ts loads the real @semantic-release/git.
   - id: packaging-modules-ts
     group: modules
@@ -392,6 +393,7 @@ capabilities:
       - "scripts/release-package-extension.ts"
       - "scripts/release-sync-manifests.ts"
       - "scripts/tests/packaging-release-golden-portable.test.ts"
+      - "scripts/tests/packaging-release-differential.test.ts"
       - "scripts/tests/fixtures/packaging-release/**"
       - "scripts/tests/lib/packaging-release-*.ts"
       - "scripts/tests/lib/golden-normalize.ts"

@@ -56,10 +56,6 @@
     "desc": "Fail when a skill or agent description exceeds 1024 characters (spec 0293)"
   },
   {
-    "name": "check-skill-quality",
-    "desc": "Lint skill sources against the authoring standard; a skill that ships evals is protected (spec 0293). Author-side: task check-skill-quality -- <skill> [--strict] [--json]"
-  },
-  {
     "name": "check-extension-manifest-version",
     "desc": "Enforce a single authoritative version across an extension's manifests (local mirror of the CI guard, spec 0044)"
   },
@@ -77,23 +73,31 @@
   },
   {
     "name": "check-plan-review",
-    "desc": "Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec> [<plan>|-] [--prior-review] (plan on stdin when absent)"
+    "desc": "Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec>|--issue <N> [<plan>|-] [--prior-review] (plan on stdin when absent)"
   },
   {
     "name": "check-seat-brief",
     "desc": "Fail when a seated-pass brief breaches the references-only form (spec 0276). Orchestrator-side, before the spawn: task check-seat-brief -- <file> (or pipe the brief on stdin; --template <specs|plan|review> prints a skeleton)"
   },
   {
-    "name": "check-subagent-conventions",
-    "desc": "Check every compiled agent ends with the subagent conventions block and the Claude Code key (local mirror of the CI guard, spec 0306)"
+    "name": "check-skill-quality",
+    "desc": "Lint skill sources against the authoring standard; a skill that ships evals is protected (spec 0293). Author-side: task check-skill-quality -- <skill> [--strict] [--json]"
   },
   {
     "name": "check-skill-versions",
     "desc": "Enforce provenance.version bump on changed skill/agent sources (local mirror of the CI guard)"
   },
   {
+    "name": "check-subagent-conventions",
+    "desc": "Check every compiled agent ends with the subagent conventions block and the Claude Code key (local mirror of the CI guard, spec 0306)"
+  },
+  {
     "name": "check-taskfile-commands",
     "desc": "Check Taskfile.yml names no POSIX-only command, modulo the owned exemption list (local mirror of the CI guard, spec 0266 R13)"
+  },
+  {
+    "name": "ci:agent-profile-migration",
+    "desc": "Run the agent-profile migration regression suite (cached by the ci-cache-guard capability key)"
   },
   {
     "name": "ci:alert-scheduled-failure",
@@ -112,12 +116,20 @@
     "desc": "Run the build-components-ts CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:check-agent-profiles",
+    "desc": "Run the check-agent-profiles CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:check-agents-size",
     "desc": "Fail when the AGENTS.md size budget is exceeded (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:check-ci-parity",
     "desc": "Check the CI reference, workflow and GitLab outputs agree (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:check-claude-agent-layout",
+    "desc": "Run the check-claude-agent-layout CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:check-comment-size",
@@ -128,8 +140,24 @@
     "desc": "Fail when a skill or agent description exceeds the length cap (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:check-metadata-keys",
+    "desc": "Run the check-metadata-keys CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:check-model-mappings",
+    "desc": "Run the check-model-mappings CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:check-plan-review",
+    "desc": "Check the plan review gate against its fixtures (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:check-rules-size",
     "desc": "Fail when the rules size budget is exceeded (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:check-seat-brief",
+    "desc": "Run the check-seat-brief CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:check-skill-versions",
@@ -160,6 +188,26 @@
     "desc": "Run the Taskfile tree self-tests (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:chroma-mcp",
+    "desc": "Run the chroma-mcp CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:ci-file-limit",
+    "desc": "Check the per-file limit of the CI files and the reference split proof (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:ci-parity",
+    "desc": "Test the CI generator and parity harness (cached by the ci-cache-guard capability key)"
+  },
+  {
+    "name": "ci:ci-pre-push-replay",
+    "desc": "Run the ci-pre-push-replay CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:ci-push-unfiltered",
+    "desc": "Check that every verifying capability runs unfiltered on a push to main (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:cli-matrix-fresh",
     "desc": "Check docs/cli-matrix.md is fresh (pre-push mirror of the CI job)"
   },
@@ -176,6 +224,18 @@
     "desc": "Run the assembly and canonical-repo build tests (cached by the ci-cache-guard capability key)"
   },
   {
+    "name": "ci:core-paths",
+    "desc": "Run the core-paths CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:crewrig-launcher-floor",
+    "desc": "Run the crewrig-launcher-floor CI capability on Node.js 22 (pre-push mirror; needs a Node.js 22 runtime)"
+  },
+  {
+    "name": "ci:crewrig-launcher-ts",
+    "desc": "Run the crewrig-launcher-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:docs-index",
     "desc": "Check docs/index.json is fresh (cached by the ci-cache-guard capability key)"
   },
@@ -184,8 +244,28 @@
     "desc": "Run the docs index entry test (cached by the ci-cache-guard capability key)"
   },
   {
+    "name": "ci:e2e",
+    "desc": "Run the e2e CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:extension-builders-ts",
     "desc": "Run the extension-builders-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:extension-install",
+    "desc": "Run the extension-install CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:extension-manifest",
+    "desc": "Run the extension-manifest CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:extension-render",
+    "desc": "Run the extension-render CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:figure-labels",
+    "desc": "Check figure labels with OCR (needs tesseract-ocr on PATH)"
   },
   {
     "name": "ci:frontmatter",
@@ -194,6 +274,10 @@
   {
     "name": "ci:gitlab-ci-check",
     "desc": "Check .gitlab-ci.yml is fresh against the CI reference (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:golden-regen",
+    "desc": "Check that every enrolled golden regeneration exits 0 and writes nothing (Linux; prints the NOTICE elsewhere)"
   },
   {
     "name": "ci:governance-checks-ts",
@@ -248,8 +332,28 @@
     "desc": "Run the Markdown link suite tests (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:mempalace",
+    "desc": "Run the mempalace CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:mempalace-transcript",
+    "desc": "Run the mempalace-transcript CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:misc",
+    "desc": "Run the misc CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:model-ci-tooling-ts",
     "desc": "Run the model-ci-tooling-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:org-workspaces",
+    "desc": "Run the org-workspaces CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:org-workspaces-selftest",
+    "desc": "Run the org-workspaces-selftest CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:packaging-modules-ts",
@@ -288,8 +392,20 @@
     "desc": "Scan the repository for machine paths, broken Markdown links and core-path drift (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:setup",
+    "desc": "Run the setup CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:setup-differential",
+    "desc": "Run the setup-differential CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:setup-modules-ts",
     "desc": "Run the setup-modules-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:setup-oracle",
+    "desc": "Run the setup entry-point oracle (sandbox, stubs, golden, prompt-inventory and mutation suites)"
   },
   {
     "name": "ci:skill-evals-attestation",
@@ -312,6 +428,110 @@
     "desc": "Run the test-wiring and test-strays guard self-tests (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:windows-build-components",
+    "desc": "Windows proof of build components (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-chroma-trio",
+    "desc": "Windows proof of chroma trio (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-create-extension",
+    "desc": "Windows proof of create extension (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-crewrig-launcher",
+    "desc": "Windows proof of the organization launcher (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-doctor-repair",
+    "desc": "Windows proof of doctor repair (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-e2e-harness",
+    "desc": "Windows proof of e2e harness (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-extension-builders",
+    "desc": "Windows proof of extension builders (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-extension-hooks",
+    "desc": "Windows proof of extension hooks (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-governance-checks",
+    "desc": "Windows proof of governance checks (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-harness-curator",
+    "desc": "Windows proof of harness curator (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-history-import",
+    "desc": "Windows proof of history import (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-install-entries",
+    "desc": "Windows proof of install entries (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-mcp-daemon",
+    "desc": "Windows proof of mcp daemon (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-mempalace-transcript",
+    "desc": "Windows proof of mempalace transcript (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-model-ci-tooling",
+    "desc": "Windows proof of model ci tooling (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-node-floor-guard",
+    "desc": "Windows proof of node floor guard (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-packaging-entries",
+    "desc": "Windows proof of packaging entries (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-service-task",
+    "desc": "Windows proof of service task (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-setup-entries",
+    "desc": "Windows proof of setup entries (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-setup-units",
+    "desc": "Windows proof of setup units (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-skill-scripts",
+    "desc": "Windows proof of skill scripts (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-sync-from-upstream",
+    "desc": "Windows proof of sync from upstream (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-usage-capture",
+    "desc": "Windows proof of usage capture (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-usage-wrappers",
+    "desc": "Windows proof of usage wrappers (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-worktree-git-guard",
+    "desc": "Windows proof of worktree git guard (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:worktree-guard",
+    "desc": "Run the worktree-guard CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "cli-matrix:build",
     "desc": "Regenerate docs/cli-matrix.md from docs/cli-matrix/ (spec 0272)"
   },
@@ -330,6 +550,10 @@
   {
     "name": "default",
     "desc": ""
+  },
+  {
+    "name": "doctor-shell",
+    "desc": "Report the cp, mv and rm aliases of this shell that add an interactive flag (-i, -I, --interactive): an agent's tool shell inherits them, and the prompt can stop the agent. Exits 0; --strict exits 1 on a warning (issue #2138). Pass the arguments after --."
   },
   {
     "name": "e2e:auth:claude",
@@ -580,6 +804,10 @@
     "desc": "Convert an extension source tree from the retired declaration shape to the current one (task migrate-extension EXT=my-ext, spec 0183)"
   },
   {
+    "name": "org-extensions",
+    "desc": "Install, build or test org-tier extensions outside the root workspace set, through extensions/org/package.json when present, else per extension; all when no name is given, no-op when empty (task org-extensions -- install|build|test [name...], spec 0311)"
+  },
+  {
     "name": "oxlint-ts",
     "desc": "Run Oxlint type-aware strict typing and the max-lines warning (spec 0238 R6-R7)"
   },
@@ -640,12 +868,20 @@
     "desc": "Print a spec and its deltas as one read-only Markdown document (spec 0273)"
   },
   {
+    "name": "taskfile-tree:regen",
+    "desc": "Regenerate the taskfile-tree baseline fixtures from task --list-all (issue #2139); pass an output directory after --"
+  },
+  {
     "name": "test-components",
     "desc": "Test the build-components canonical_repo validator"
   },
   {
     "name": "test-derive-spec-status",
     "desc": "Run the merged-spec status derivation suite, as CI does (spec 0109 delta-04)"
+  },
+  {
+    "name": "test-doctor-shell",
+    "desc": "Run the shell alias check's suite (parser, probe, report, entry point), as CI does (issue #2138)"
   },
   {
     "name": "test-fixed-context-probe",
@@ -750,225 +986,5 @@
   {
     "name": "usage:task",
     "desc": "Write, read, or clear the current session's usage-attribution declaration record (spec 0208). Usage: task usage:task -- set --channel explicit|protocol [--task-key <key>] [--asset <kind>:<ref>] | show | clear"
-  },
-  {
-    "name": "ci:extension-manifest",
-    "desc": "Run the extension-manifest CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:setup-differential",
-    "desc": "Run the setup-differential CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:check-metadata-keys",
-    "desc": "Run the check-metadata-keys CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:check-claude-agent-layout",
-    "desc": "Run the check-claude-agent-layout CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:ci-pre-push-replay",
-    "desc": "Run the ci-pre-push-replay CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:misc",
-    "desc": "Run the misc CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:worktree-guard",
-    "desc": "Run the worktree-guard CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:mempalace-transcript",
-    "desc": "Run the mempalace-transcript CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:check-seat-brief",
-    "desc": "Run the check-seat-brief CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:extension-render",
-    "desc": "Run the extension-render CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:extension-install",
-    "desc": "Run the extension-install CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:core-paths",
-    "desc": "Run the core-paths CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:setup",
-    "desc": "Run the setup CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:check-model-mappings",
-    "desc": "Run the check-model-mappings CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:check-agent-profiles",
-    "desc": "Run the check-agent-profiles CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:agent-profile-migration",
-    "desc": "Run the agent-profile migration regression suite (cached by the ci-cache-guard capability key)"
-  },
-  {
-    "name": "ci:ci-file-limit",
-    "desc": "Check the per-file limit of the CI files and the reference split proof (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:ci-push-unfiltered",
-    "desc": "Check that every verifying capability runs unfiltered on a push to main (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:ci-parity",
-    "desc": "Test the CI generator and parity harness (cached by the ci-cache-guard capability key)"
-  },
-  {
-    "name": "ci:check-plan-review",
-    "desc": "Check the plan review gate against its fixtures (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:setup-oracle",
-    "desc": "Run the setup entry-point oracle (sandbox, stubs, golden, prompt-inventory and mutation suites)"
-  },
-  {
-    "name": "ci:figure-labels",
-    "desc": "Check figure labels with OCR (needs tesseract-ocr on PATH)"
-  },
-  {
-    "name": "ci:mempalace",
-    "desc": "Run the mempalace CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:chroma-mcp",
-    "desc": "Run the chroma-mcp CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:crewrig-launcher-floor",
-    "desc": "Run the crewrig-launcher-floor CI capability on Node.js 22 (pre-push mirror; needs a Node.js 22 runtime)"
-  },
-  {
-    "name": "ci:crewrig-launcher-ts",
-    "desc": "Run the crewrig-launcher-ts CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:e2e",
-    "desc": "Run the e2e CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:windows-node-floor-guard",
-    "desc": "Windows proof of node floor guard (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-service-task",
-    "desc": "Windows proof of service task (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-chroma-trio",
-    "desc": "Windows proof of chroma trio (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-mcp-daemon",
-    "desc": "Windows proof of mcp daemon (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-doctor-repair",
-    "desc": "Windows proof of doctor repair (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-usage-capture",
-    "desc": "Windows proof of usage capture (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-usage-wrappers",
-    "desc": "Windows proof of usage wrappers (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-worktree-git-guard",
-    "desc": "Windows proof of worktree git guard (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-mempalace-transcript",
-    "desc": "Windows proof of mempalace transcript (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-sync-from-upstream",
-    "desc": "Windows proof of sync from upstream (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-history-import",
-    "desc": "Windows proof of history import (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-build-components",
-    "desc": "Windows proof of build components (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-extension-builders",
-    "desc": "Windows proof of extension builders (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-install-entries",
-    "desc": "Windows proof of install entries (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-packaging-entries",
-    "desc": "Windows proof of packaging entries (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-extension-hooks",
-    "desc": "Windows proof of extension hooks (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-harness-curator",
-    "desc": "Windows proof of harness curator (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-create-extension",
-    "desc": "Windows proof of create extension (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-skill-scripts",
-    "desc": "Windows proof of skill scripts (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-e2e-harness",
-    "desc": "Windows proof of e2e harness (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-governance-checks",
-    "desc": "Windows proof of governance checks (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-model-ci-tooling",
-    "desc": "Windows proof of model ci tooling (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-setup-units",
-    "desc": "Windows proof of setup units (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "ci:windows-setup-entries",
-    "desc": "Windows proof of setup entries (CI mirror of the windows-latest job)"
-  },
-  {
-    "name": "org-extensions",
-    "desc": "Install, build or test org-tier extensions outside the root workspace set, through extensions/org/package.json when present, else per extension; all when no name is given, no-op when empty (task org-extensions -- install|build|test [name...], spec 0311)"
-  },
-  {
-    "name": "ci:org-workspaces",
-    "desc": "Run the org-workspaces CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:org-workspaces-selftest",
-    "desc": "Run the org-workspaces-selftest CI capability (pre-push mirror of the CI job)"
-  },
-  {
-    "name": "ci:windows-crewrig-launcher",
-    "desc": "Windows proof of the organization launcher (CI mirror of the windows-latest job)"
   }
 ]

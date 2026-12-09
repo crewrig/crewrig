@@ -15,6 +15,7 @@ import {
   SKILL_DIR,
   tempDir,
 } from "./lib/skill-scripts-pr-logbook-cli.ts";
+import { makeFixtureRepo, withGit } from "./lib/skill-scripts-pr-logbook-git-fixture.ts";
 import { type Layout, LAYOUT_PACKAGE } from "./lib/skill-scripts-observe.ts";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..");
@@ -23,6 +24,7 @@ const root = tempDir("pr-logbook-copied-");
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 assert.ok(!root.startsWith(REPO), "the copies must live outside the repository");
+const gitRepo = makeFixtureRepo(path.join(root, "git-fixture"));
 
 const WARNING = /\bWarning\b|MODULE_TYPELESS_PACKAGE_JSON|ExperimentalWarning|DeprecationWarning/;
 
@@ -83,8 +85,36 @@ describe("pr-logbook scripts from a copy of the whole skill directory", () => {
         assert.equal(fs.readFileSync(specFile, "utf8"), "---\nstatus: implemented\n---\n\nbody\n");
       });
 
+      test("check-references runs from the copy in a git fixture, exit 0, no warning", () => {
+        const r = run("check-references", ["--body-file", "-", "--json"], {
+          input: "`src/retry.ts` and `task test`\n",
+          cwd: gitRepo,
+          skillDir: dir,
+          env: withGit(),
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.doesNotMatch(r.stderr, WARNING);
+        assert.equal(parseEnvelope(r).ok, true);
+      });
+
+      test("check-references reports a finding from the copy, exit 1, no warning", () => {
+        const r = run("check-references", ["--body-file", "-"], {
+          input: "`docs/fabricated.md`\n",
+          cwd: gitRepo,
+          skillDir: dir,
+          env: withGit(),
+        });
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.doesNotMatch(r.stderr, WARNING);
+      });
+
       test("--help of each script is clean from the copy", () => {
-        for (const s of ["lint-pr-body", "resolve-logbook-target", "flip-spec-status"] as const) {
+        for (const s of [
+          "lint-pr-body",
+          "resolve-logbook-target",
+          "flip-spec-status",
+          "check-references",
+        ] as const) {
           const r = run(s, ["--help"], { cwd: work, skillDir: dir });
           assert.equal(r.status, 0, s);
           assert.equal(r.stderr, "", s);

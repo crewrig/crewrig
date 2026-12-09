@@ -326,16 +326,23 @@ candidate follow-up issue. **Do not fix them in this ticket.**
 
 <!-- Validation backend gaps (spec 0080) -->
 
-- [GAP-confirmation] Internal-backend structured interactive prompt on Gemini / Copilot / Antigravity CLI (row 27b) —
-  `AskUserQuestion` is confirmed on Claude Code; a structured interactive-prompt equivalent that avoids a bare prose
-  question is unverified on the other three CLIs. Evidence to be gathered at DEV; downgrade to a hard [GAP] if none
-  exists. The gate SHALL NOT silently degrade to a prose question (spec 0037).
 - [GAP] Illustration image display for the `plannotator` backend (row 27) — the illustration option (spec 0080 R14)
   renders only when a browser image surface is available. Unlike the per-CLI gaps above, this is **not** a cross-CLI
   asymmetry: Plannotator renders the artifact as HTML in a browser it launches itself, so image display is a function of
   browser availability, uniform across all four CLIs (spec 0080 OQ4). On the `internal` backend there is no image
   surface on any CLI, and illustration is silently ignored (R14). Recorded as a documented uniform limitation — like
   row 7g (MemPalace wake-up) — so it is not mistaken for a per-CLI parity gap.
+- [GAP] Gemini CLI detached plannotator gate (row 27) — the detached `plannotator annotate <file> --gate --json` gate is
+  not verified on Gemini CLI, so `user-validate` uses the `internal` backend from the start (spec 0134 delta-02 R5,
+  spec 0080 R4). Evidence on `@google/gemini-cli-core` 0.28.2: `dist/src/tools/shell.js:257-258` answers a background
+  command with `Output hidden. Press Ctrl+B to view.` (Ctrl+B is a user key, not a tool); no tool in `dist/src/tools/`
+  reads a background command's output or waits on its exit; `config/config.js:410-411` sets a 300 s
+  `shellToolInactivityTimeout` that aborts a silent foreground run (`shell.js:105-147`), and a waiting plannotator prints
+  nothing. The headless probe failed at authentication (`IneligibleTierError`). 0.73.0 adds `read_background_output`
+  (poll by PID) in `tools/shellBackgroundTools.js` but still no exit notification, and is untested live. Upstream
+  google-gemini/gemini-cli#14845 (closed as completed on 2026-04-02) is where that polling tool shipped; it adds no exit
+  notification, so it does not lift this gap by itself. Lifted by a Gemini CLI release whose background-output and exit-wake primitive is
+  verified live by a probe on a named ticket (spec 0134 delta-02 R3).
 
 <!-- Solo-merge classifier gap (spec 0102) -->
 

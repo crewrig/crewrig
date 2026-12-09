@@ -155,6 +155,12 @@ gh api repos/<owner>/<repo>/pulls/<pr>/reviews \
   --jq "[.[] | select(.body | test(\"${SEAT:-(?m)^seat: (specs|plan|review)/[0-9]+(#[0-9]+)?[ \\t]*\\r?$}\"))]"
 ```
 
+The queries above use `gh`. On GitLab or Gitea, read the same three
+locations through `glab api` or `tea api` (merge-request notes and issue
+notes on GitLab; issue comments and pull-request reviews on Gitea) and apply
+the same `SEAT` filter to each body. The per-forge commands are in
+[`artifacts/core/skills/pr-reviewer/references/forge-commands.md`](../artifacts/core/skills/pr-reviewer/references/forge-commands.md).
+
 **The filter belongs on every query, not just the first.** It is what makes
 the void annotation below drop a verdict out of the dossier without anyone
 having to remember a rule — so a query that omits it returns voided
@@ -338,6 +344,11 @@ block yields one `diff-content` report, not one per line. It cannot prove a
 brief is semantically clean, so a conforming result is necessary, not
 sufficient, and the orchestrator remains responsible for intent. Voiding a
 discarded pass per *What counts as a dossier entry* is unchanged.
+
+The brief may also carry the optional keys `forge` (`github|gitlab|gitea`)
+and `repo` (a repository path); each is one reference like the others. They
+carry no host: the host comes from the checkout's remote, and a repository on
+a host no remote names takes the forge URL as `artifact`.
 
 The discarded verdict is normally already posted by the time the brief is
 judged, so the orchestrator voids it on the forge per *What counts as a

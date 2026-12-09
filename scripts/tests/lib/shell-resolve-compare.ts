@@ -69,6 +69,13 @@ export function oneCarrierBoth(shell: Outcome, twin: Outcome): string | null {
   return twin.prose === "" ? null : `twin prose is "${twin.prose}", not ""`;
 }
 
+/** The first row of `table` that lists the case with this label, if any. */
+export function documentedRow(label: string, table: readonly Documented[]): Documented | undefined {
+  return table.find((r) =>
+    r.keys.some((k) => `${label}/`.includes(k.includes("#") ? `/${k}/` : `/${k}#`)),
+  );
+}
+
 /** One case's problems against a table of documented differences; an unlisted difference is one. */
 export function checkCase(
   c: ResolveCase,
@@ -76,9 +83,7 @@ export function checkCase(
   twin: Outcome,
   table: readonly Documented[],
 ): string[] {
-  const row = table.find((r) =>
-    r.keys.some((k) => `${c.label}/`.includes(k.includes("#") ? `/${k}/` : `/${k}#`)),
-  );
+  const row = documentedRow(c.label, table);
   if (row === undefined) {
     const lines = diffOutcomes(shell, twin);
     return lines.length === 0 ? [] : [`${c.label}\n    ${lines.join("\n    ")}`];

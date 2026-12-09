@@ -1,8 +1,8 @@
 // create-extension-golden.ts — the stored per-mask manifests of the scaffolder (spec 0258 R29): for
 // each of the 64 component masks, the exit status, the SHA-256 of the normalised stdout and stderr,
 // and every file written (sorted path -> fingerprint of `create-extension-observe.ts`). They are
-// generated from the SHELL in the Linux container (see create-extension-golden-regen.ts) and the
-// entry is compared with them everywhere.
+// regenerated from the TypeScript entry by create-extension-golden-regen.ts, and the entry is
+// compared with them on every OS.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -23,8 +23,8 @@ export interface Manifest {
 
 export const nameOf = (mask: number): string => `combo${mask}`;
 
-export const goldenFile = (mask: number): string =>
-  path.join(GOLDEN_DIR, `mask-${String(mask).padStart(2, "0")}.manifest.json.golden`);
+export const goldenFile = (mask: number, base: string = GOLDEN_DIR): string =>
+  path.join(base, `mask-${String(mask).padStart(2, "0")}.manifest.json.golden`);
 
 export function manifestOf(observed: Observed): Manifest {
   return {
@@ -39,9 +39,14 @@ export function readGolden(mask: number): Manifest {
   return JSON.parse(fs.readFileSync(goldenFile(mask), "utf8")) as Manifest;
 }
 
-export function writeGolden(mask: number, manifest: Manifest): void {
-  fs.mkdirSync(GOLDEN_DIR, { recursive: true });
-  fs.writeFileSync(goldenFile(mask), `${JSON.stringify(manifest, null, 2)}\n`);
+/** Store a manifest under `base`, unless the file there already holds the same text; true when it wrote. */
+export function writeGolden(mask: number, manifest: Manifest, base: string = GOLDEN_DIR): boolean {
+  const text = `${JSON.stringify(manifest, null, 2)}\n`;
+  const file = goldenFile(mask, base);
+  if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === text) return false;
+  fs.mkdirSync(base, { recursive: true });
+  fs.writeFileSync(file, text);
+  return true;
 }
 
 /** The differences between two manifests, one line each; empty when they are the same. */

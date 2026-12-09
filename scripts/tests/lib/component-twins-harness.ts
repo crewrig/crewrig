@@ -69,15 +69,16 @@ const scrub = (text: string, sb: string): string => text.replaceAll(sb, "<SB>");
 
 /**
  * The shell side, REPLAYED from the goldens (spec 0262 R17): keyed by the layout, body and env.
- * The shell is no longer runnable.
+ * `twin` is the twin's side of the same case; reconcile mode stores it where the golden differs.
  */
-export function runShell(layout: Layout, body: string, env: Record<string, string> = {}): Side {
+export function runShell(
+  layout: Layout,
+  body: string,
+  env: Record<string, string> = {},
+  twin?: Side,
+): Side {
   const input = [Object.entries(layout).sort(), body, Object.entries(env).sort()];
-  return frozen("component-twins", input, { "<REPO>": REPO }, () => {
-    throw new Error(
-      "the shell libraries are removed (spec 0266): the goldens can no longer be recorded here",
-    );
-  });
+  return frozen<Side>("component-twins", input, { "<REPO>": REPO }, twin);
 }
 
 /** What a twin callback writes to: both streams are collected whole. */
