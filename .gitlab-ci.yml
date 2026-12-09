@@ -2700,6 +2700,7 @@ packaging-modules-ts:
         - "scripts/release-package-extension.ts"
         - "scripts/release-sync-manifests.ts"
         - "scripts/tests/packaging-release-golden-portable.test.ts"
+        - "scripts/tests/packaging-release-differential.test.ts"
         - "scripts/tests/fixtures/packaging-release/**"
         - "scripts/tests/lib/packaging-release-*.ts"
         - "scripts/tests/lib/golden-normalize.ts"

@@ -76,16 +76,15 @@ export const FAMILIES: readonly Family[] = [
     env: { SKILL_GOLDEN_OVERLAYS: "1" },
     args: [...NODE, "scripts/tests/lib/skill-scripts-golden-regen.ts"],
   },
+  {
+    id: "packaging-release",
+    env: { PACKAGING_GOLDEN_REGEN: "1" },
+    args: [...NODE, "scripts/tests/lib/packaging-release-golden-regen.ts"],
+  },
 ];
 
 /** Live TypeScript-recorded regenerations that are not enrolled, with the reason. */
-export const EXCLUDED: readonly { readonly id: string; readonly reason: string }[] = [
-  {
-    id: "packaging-release",
-    reason:
-      "the stored goldens predate the provenance stamp (#2133): on main the regeneration on Linux rewrites 39 files (crewrig-provenance.json is now emitted, sha256 values changed); needs a regeneration PR with a reviewed diff (issue #2202)",
-  },
-];
+export const EXCLUDED: readonly { readonly id: string; readonly reason: string }[] = [];
 
 function say(message: string): void {
   process.stdout.write(`golden-regen-selftest: ${message}\n`);
