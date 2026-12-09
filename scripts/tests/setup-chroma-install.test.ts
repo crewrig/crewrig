@@ -1,99 +1,29 @@
 // Tests of scripts/lib/setup/chroma-install.ts (spec 0256 requirement 25, delta-01 deviation (n)):
 // the launchd and systemd branches through the service seams, the health poll on a fake clock, the
-// pre-flight failures, the Windows dispatch. No service manager is ever run: a recording Spawner stands in.
+// pre-flight failures, the Windows dispatch. The Linux machines without a systemd user manager are in
+// setup-chroma-install-fallback.test.ts. No service manager is ever run: a recording Spawner stands in.
 
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import os from "node:os";
 import path from "node:path";
-import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { test } from "node:test";
 
 import { installChromaDaemon } from "../lib/setup/chroma-install.ts";
-import type { ChromaInstallSeams } from "../lib/setup/chroma-install.ts";
 import type { ChromaInstallArgs } from "../lib/setup/chroma-types.ts";
-import type { SpawnResult, Spawner } from "../lib/setup/context.ts";
+import {
+  HEADER,
+  LABEL,
+  UNIT,
+  clock,
+  detached,
+  posixTest,
+  sandbox,
+  setup,
+  useSandbox,
+} from "./lib/chroma-install-harness.ts";
 
-const realRepo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const posix = process.platform !== "win32";
-const LABEL = "com.mempalace.chroma-server";
-const UNIT = "mempalace-chroma-server";
-let root: string;
-let repoDir: string;
-
-before(() => {
-  root = mkdtempSync(path.join(os.tmpdir(), "chroma-install-"));
-  repoDir = path.join(root, "repo");
-  for (const rel of [`config/systemd/${UNIT}.service`, `config/launchd/${LABEL}.plist`]) {
-    mkdirSync(path.dirname(path.join(repoDir, rel)), { recursive: true });
-    writeFileSync(path.join(repoDir, rel), readFileSync(path.join(realRepo, rel)));
-  }
-  mkdirSync(path.join(repoDir, "scripts", "lib"), { recursive: true });
-  writeFileSync(path.join(repoDir, "scripts", "tls-exec.ts"), "\n");
-});
-after(() => rmSync(root, { recursive: true, force: true }));
-
-interface Run {
-  readonly args: ChromaInstallArgs;
-  readonly out: string[];
-  readonly err: string[];
-  readonly calls: string[][];
-  readonly home: string;
-}
-
-/** A sandbox home, a venv, a recording spawner and the platform seam. `listing` is `launchctl list`. */
-function setup(
-  opts: { platform?: string; chroma?: boolean; listing?: string; fail?: string } = {},
-): Run {
-  const home = mkdtempSync(path.join(root, "home-"));
-  const venv = path.join(root, `venv-${path.basename(home)}`, "bin");
-  mkdirSync(venv, { recursive: true });
-  const python = path.join(venv, "python");
-  if (opts.chroma !== false) {
-    writeFileSync(path.join(venv, "chroma"), "#!/bin/sh\n");
-    chmodSync(path.join(venv, "chroma"), 0o755);
-  }
-  const out: string[] = [];
-  const err: string[] = [];
-  const calls: string[][] = [];
-  const spawn: Spawner = (argv): SpawnResult => {
-    calls.push([...argv]);
-    const failing = opts.fail !== undefined && argv.includes(opts.fail);
-    const stdout = argv[1] === "list" ? (opts.listing ?? "") : "";
-    return { status: failing ? 1 : 0, stdout, stderr: "" };
-  };
-  const env: Record<string, string> = {};
-  if (opts.platform !== undefined) env["CREWRIG_TEST_SERVICE_PLATFORM"] = opts.platform;
-  const io = {
-    out: (l: string) => void out.push(l),
-    err: (l: string) => void err.push(l),
-    errRaw: () => {},
-  };
-  const ctx = { io, env, platform: process.platform, home, repoDir };
-  return { args: { ctx, spawn, python }, out, err, calls, home };
-}
-
-/** A fake clock: every sleep advances it; `probes` counts the health calls. */
-function clock(healthyAfter: number) {
-  let t = 0;
-  let probes = 0;
-  const seams: ChromaInstallSeams = {
-    now: () => t,
-    sleep: async (ms) => void (t += ms),
-    health: async (sink) => {
-      probes += 1;
-      const ok = probes > healthyAfter;
-      sink.out(ok ? "chroma server: HEALTHY" : "chroma server: NOT RUNNING (no PID file)");
-      return ok;
-    },
-  };
-  return { seams, probes: () => probes };
-}
-
-const HEADER = ["", "Installing shared ChromaDB HTTP daemon supervisor (issue #98)..."];
-const posixTest = (name: string, fn: () => Promise<void>) => test(name, { skip: !posix }, fn);
+useSandbox();
 
 posixTest("linux: systemd unit installed, reloaded, enabled, health checked", async () => {
   const r = setup({ platform: "linux" });
@@ -109,6 +39,7 @@ posixTest("linux: systemd unit installed, reloaded, enabled, health checked", as
   assert.deepEqual(
     r.calls.map((a) => a.slice(1)),
     [
+      ["--user", "show-environment"],
       ["--user", "daemon-reload"],
       ["--user", "enable", "--now", UNIT],
     ],
@@ -133,7 +64,7 @@ posixTest("darwin: LaunchAgent installed and loaded with `launchctl load -w`", a
 
 posixTest("the CREWRIG_TEST_SERVICE_BIN_DIR stub is the executable that is named", async () => {
   const r = setup({ platform: "linux" });
-  const bin = path.join(root, "stubs");
+  const bin = path.join(sandbox.root, "stubs");
   mkdirSync(bin, { recursive: true });
   writeFileSync(path.join(bin, "systemctl"), "#!/bin/sh\n");
   const args = {
@@ -143,7 +74,7 @@ posixTest("the CREWRIG_TEST_SERVICE_BIN_DIR stub is the executable that is named
   assert.equal((await installChromaDaemon(args, clock(0).seams)).ok, true);
   assert.deepEqual(
     r.calls.map((a) => a[0]),
-    [path.join(bin, "systemctl"), path.join(bin, "systemctl")],
+    Array(3).fill(path.join(bin, "systemctl")),
   );
 });
 
@@ -185,9 +116,13 @@ posixTest(
 posixTest("linux: a failed `systemctl enable --now` ends with the ERROR line", async () => {
   const r = setup({ platform: "linux", fail: "enable" });
   const c = clock(0);
-  assert.deepEqual(await installChromaDaemon(r.args, c.seams), { ok: false });
+  const d = detached();
+  assert.deepEqual(await installChromaDaemon(r.args, { ...c.seams, startDetached: d.start }), {
+    ok: false,
+  });
   assert.equal(r.out.at(-1), "  ERROR: systemctl --user enable --now failed.");
   assert.equal(c.probes(), 0);
+  assert.equal(d.seen.length, 0); // a manager that answers is not a reason to start unsupervised
 });
 
 posixTest(
@@ -233,11 +168,14 @@ posixTest("no interpreter: the shell's message, not ok", async () => {
 
 posixTest("a template that is not shipped stops before any directory or spawn", async () => {
   const r = setup({ platform: "linux" });
-  const args = { ...r.args, ctx: { ...r.args.ctx, repoDir: path.join(root, "empty-repo") } };
+  const args = {
+    ...r.args,
+    ctx: { ...r.args.ctx, repoDir: path.join(sandbox.root, "empty-repo") },
+  };
   assert.equal((await installChromaDaemon(args, clock(0).seams)).ok, false);
   assert.equal(
     r.out.at(-1),
-    `  ERROR: ${path.join(root, "empty-repo", "config", "systemd", `${UNIT}.service`)} missing — daemon supervisor unit not shipped.`,
+    `  ERROR: ${path.join(sandbox.root, "empty-repo", "config", "systemd", `${UNIT}.service`)} missing — daemon supervisor unit not shipped.`,
   );
   assert.deepEqual(r.calls, []);
   assert.equal(existsSync(path.join(r.home, ".config")), false);
