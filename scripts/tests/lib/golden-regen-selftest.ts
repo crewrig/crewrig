@@ -77,6 +77,11 @@ export const FAMILIES: readonly Family[] = [
     args: [...NODE, "scripts/tests/lib/skill-scripts-golden-regen.ts"],
   },
   {
+    id: "skill-scripts-base",
+    env: { SKILL_GOLDEN_REGEN: "1" },
+    args: [...NODE, "scripts/tests/lib/skill-scripts-golden-regen.ts"],
+  },
+  {
     id: "packaging-release",
     env: { PACKAGING_GOLDEN_REGEN: "1" },
     args: [...NODE, "scripts/tests/lib/packaging-release-golden-regen.ts"],
