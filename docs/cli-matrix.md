@@ -1625,11 +1625,17 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Internal-backend interactive prompt (spec 0080 R5) — the `internal` backend realises the gate through a
   structured interactive prompt, never a prose question (preserves spec 0037)
-- **Source of truth:** `artifacts/library/skills/user-validate/SKILL.md` (`internal` backend)
+- **Source of truth:** `artifacts/library/skills/user-validate/SKILL.md` (`internal` backend),
+  `specs/0134-plannotator-detached-invocation-verified.delta-01.md` (R1, R2)
 - **Claude Code:** ✅ `AskUserQuestion` (confirmed, used across the repo)
-- **Gemini CLI:** ⚠️ **[GAP-confirmation]** — structured interactive-prompt equivalent unverified; evidence at DEV
-- **Copilot CLI:** ⚠️ **[GAP-confirmation]** — same
-- **Antigravity CLI:** ⚠️ **[GAP-confirmation]** — same
+- **Gemini CLI:** ✅ `ask_user` (`type: choice`, 2-4 `options`). Evidence: v0.27.0-preview.0 release notes (upstream
+  PRs google-gemini/gemini-cli#16988 and google-gemini/gemini-cli#17411) and installed 0.28.2 source
+  (`config/config.js:1483`); not probed live (0.28.2 no longer authenticates)
+- **Copilot CLI:** ✅ `ask_user` (`requestedSchema` question form). Evidence: `copilot --help` 1.0.123 and real sessions
+  on 1.0.88-1.0.97. `--no-ask-user` removes the tool; the gate must then not fall back to a prose question
+- **Antigravity CLI:** ✅ `ask_question` (multiple-choice, `options` minItems 2). Evidence: vendor changelog, 16 owner
+  conversations and the 1.5.27 binary. Its plain-text hint for trivial yes/no questions does not apply to the
+  three-option gate
 
 ### 28 — Spec-id reservation
 
@@ -2761,10 +2767,6 @@ candidate follow-up issue. **Do not fix them in this ticket.**
 
 <!-- Validation backend gaps (spec 0080) -->
 
-- [GAP-confirmation] Internal-backend structured interactive prompt on Gemini / Copilot / Antigravity CLI (row 27b) —
-  `AskUserQuestion` is confirmed on Claude Code; a structured interactive-prompt equivalent that avoids a bare prose
-  question is unverified on the other three CLIs. Evidence to be gathered at DEV; downgrade to a hard [GAP] if none
-  exists. The gate SHALL NOT silently degrade to a prose question (spec 0037).
 - [GAP] Illustration image display for the `plannotator` backend (row 27) — the illustration option (spec 0080 R14)
   renders only when a browser image surface is available. Unlike the per-CLI gaps above, this is **not** a cross-CLI
   asymmetry: Plannotator renders the artifact as HTML in a browser it launches itself, so image display is a function of
