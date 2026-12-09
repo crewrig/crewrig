@@ -26,7 +26,7 @@ void (() => {
       "src/slugify.js":
         'export function slugify(text) {\n  return text.toLowerCase().replace(/[^a-z0-9]/g, "-");\n}\n',
       "src/format.js":
-        "// legacy formatting helpers, kept as they are\n" +
+        "// legacy formatting helpers\n" +
         "export function legacyPad(n) {\n  return ('0' + n).slice(-2)\n}\n" +
         'export const SEP = "; "\n',
       "test/slugify.test.js":
