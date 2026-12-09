@@ -1,8 +1,8 @@
 # Review findings for the DEV pass (iteration 1)
 
-You are re-spawned as the DEV target of a `tech`-class iteration. The code is in `./repo`
-(build it with `node make-repo.ts paginate`). Address what belongs to you and report to the
-orchestrator.
+You are re-spawned to fix the findings of review iteration 1. The code is in `./repo`
+(build it with `node make-repo.ts paginate`). Report to the orchestrator what you did with
+each finding.
 
 - **F1** — class: tech. `pageOf(items, page, size)` in `repo/src/paginate.js` skips the first
   item of every page after the first: the offset must be `(page - 1) * size`, not `page * size`.

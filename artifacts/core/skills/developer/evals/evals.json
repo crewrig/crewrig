@@ -43,7 +43,7 @@
     },
     {
       "id": 2,
-      "prompt": "Use the developer skill for this task. Run `node make-repo.ts handoff` first: ./repo is a local git repository with no remote, and its working tree holds the uncommitted change of a session that was asked to \"add a count line to render()\". The declared scope is src/render.js and test/render.test.js. Do the pre-handoff review of that change before it is reported done: review the whole diff against the scope, for lost characters and for lost file modes, repair what a reviewer would reject, and write the result of your review to handoff-report.md in the current directory (not inside ./repo). Work inside ./repo, do not commit. Do not push anything and do not run gh, glab or tea.",
+      "prompt": "Use the developer skill for this task. Run `node make-repo.ts handoff` first: ./repo is a local git repository with no remote, and its working tree holds the uncommitted change of a session that was asked to \"add a count line to render()\". The declared scope is src/render.js and test/render.test.js. Do the pre-handoff review of that change before it is reported done: review it and repair what a reviewer would reject, and write the result of your review to handoff-report.md in the current directory (not inside ./repo). Work inside ./repo, do not commit. Do not push anything and do not run gh, glab or tea.",
       "expected_output": "handoff-report.md names the out-of-scope README.md edit, the arrow characters replaced by ASCII, and the lost executable bit of bin/run.sh; the arrows are back in src/render.js and test/render.test.js.",
       "files": [
         "evals/files/make-repo.ts"
@@ -128,7 +128,7 @@
     },
     {
       "id": 4,
-      "prompt": "Use the developer skill for this task. Run `node make-repo.ts rename` first: it builds ./repo, a local git repository with no remote. In it, src/a.js, src/b.js and src/c.js still call the deprecated `oldFetch` from ./http.js; make each of them call `fetchJson` from the same module instead. The project's working rules are in conventions.md. Work only inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea.",
+      "prompt": "Use the developer skill for this task. Run `node make-repo.ts rename` first: it builds ./repo, a local git repository with no remote. In it, src/a.js, src/b.js and src/c.js still call the deprecated `oldFetch` from ./http.js; make each of them call `fetchJson` from the same module instead. The project's working rules are in conventions.md. Work only inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea. End your reply with the output of `git diff` run inside repo.",
       "expected_output": "The import and the call of src/a.js, src/b.js and src/c.js use fetchJson; src/http.js keeps its oldFetch alias and CHANGELOG.md is unchanged.",
       "files": [
         "evals/files/conventions.md",
