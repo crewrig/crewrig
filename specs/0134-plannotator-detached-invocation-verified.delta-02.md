@@ -1,7 +1,7 @@
 ---
 id: "0134"
 slug: plannotator-detached-invocation-verified
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2208
