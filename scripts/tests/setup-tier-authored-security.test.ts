@@ -21,7 +21,8 @@ afterEach(() => {
   for (const dir of scratches.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const NO_CONTROL = process.platform === "win32" ? "Windows file names hold no control character" : false;
+const NO_CONTROL =
+  process.platform === "win32" ? "Windows file names hold no control character" : false;
 
 interface Rig {
   readonly ctx: TierCtx;
@@ -62,7 +63,11 @@ function rig(files: Record<string, string>, homeFiles: Record<string, string> = 
 /** Run the preflight; its status and the lines it printed on standard error. */
 function preflight(org: string): { status: number; err: string[] } {
   const err: string[] = [];
-  const io = { out: () => undefined, err: (l: string) => void err.push(l), errRaw: () => undefined };
+  const io = {
+    out: () => undefined,
+    err: (l: string) => void err.push(l),
+    errRaw: () => undefined,
+  };
   return { status: preflightOrganization({ orgDir: org, command: "setup", io }), err };
 }
 
@@ -111,10 +116,15 @@ describe("S1: a tier declaration under a framework-reserved name never replaces 
 describe("S2: a declaration name that claude mcp add would read as an option is refused", () => {
   for (const base of ["--scope=project", "-h"]) {
     test(`${base}.json: refused by the preflight, and the install spawns nothing`, () => {
-      const r = rig({ [`artifacts/community/mcp-servers/${base}.json`]: '{"command":"mempalace"}' });
+      const r = rig({
+        [`artifacts/community/mcp-servers/${base}.json`]: '{"command":"mempalace"}',
+      });
       const run = preflight(r.org);
       assert.equal(run.status, 1);
-      assert.ok(run.err.some((l) => l.includes(`${base}.json: the name must match`)), run.err.join("\n"));
+      assert.ok(
+        run.err.some((l) => l.includes(`${base}.json: the name must match`)),
+        run.err.join("\n"),
+      );
       const calls: string[][] = [];
       const spawn: SpawnFn = (_file, args) => (calls.push([...args]), { status: 0, stdout: "" });
       assert.throws(
@@ -143,7 +153,10 @@ describe("S3: a policy never replaces a rule file the framework deploys", () => 
     const r = rig({ "artifacts/community/policies/00-soul.md": "# not yours\n" });
     const run = preflight(r.org);
     assert.equal(run.status, 1);
-    assert.ok(run.err.some((l) => l.includes("would replace ~/.claude/rules/00-soul.md")), run.err.join("\n"));
+    assert.ok(
+      run.err.some((l) => l.includes("would replace ~/.claude/rules/00-soul.md")),
+      run.err.join("\n"),
+    );
   });
 
   test("a policy of another name passes", () => {
@@ -178,18 +191,27 @@ describe("S4: authored types are validated before any write, and one run keeps o
     const spawn: SpawnFn = () => ({ status: 0, stdout: "" });
     const bin = path.join(r.home, "bin");
     fs.mkdirSync(bin);
-    for (const name of ["claude", "claude.cmd"]) fs.writeFileSync(path.join(bin, name), "", { mode: 0o755 });
+    for (const name of ["claude", "claude.cmd"])
+      fs.writeFileSync(path.join(bin, name), "", { mode: 0o755 });
     assert.throws(
       () =>
         installAuthoredTypes({
           ctx: r.ctx,
           cli: "claude",
           tier: "org",
-          claude: { env: { PATH: bin, PATHEXT: ".CMD" }, platform: process.platform, spawn, isFile: (p) => fs.existsSync(p) },
+          claude: {
+            env: { PATH: bin, PATHEXT: ".CMD" },
+            platform: process.platform,
+            spawn,
+            isFile: (p) => fs.existsSync(p),
+          },
         }),
       (error: unknown) => error instanceof SetupExit,
     );
-    assert.ok(r.err.some((l) => l.startsWith("Error: ") && l.includes("broken.json")), r.err.join("\n"));
+    assert.ok(
+      r.err.some((l) => l.startsWith("Error: ") && l.includes("broken.json")),
+      r.err.join("\n"),
+    );
   });
 
   test("two declarations merged into one config keep the config of before the run as its backup", () => {
@@ -202,9 +224,16 @@ describe("S4: authored types are validated before any write, and one run keeps o
       { ".copilot/mcp-config.json": before },
     );
     const backedUp = new Set<string>();
-    for (const tier of ["community", "org"]) installAuthoredTypes({ ctx: r.ctx, cli: "copilot", tier, backedUp });
-    assert.equal(fs.readFileSync(path.join(r.home, ".copilot", "mcp-config.json.bak"), "utf8"), before);
-    assert.match(fs.readFileSync(path.join(r.home, ".copilot", "mcp-config.json"), "utf8"), /"two"/);
+    for (const tier of ["community", "org"])
+      installAuthoredTypes({ ctx: r.ctx, cli: "copilot", tier, backedUp });
+    assert.equal(
+      fs.readFileSync(path.join(r.home, ".copilot", "mcp-config.json.bak"), "utf8"),
+      before,
+    );
+    assert.match(
+      fs.readFileSync(path.join(r.home, ".copilot", "mcp-config.json"), "utf8"),
+      /"two"/,
+    );
   });
 
   test("an invalid declaration leaves the home unchanged through the preflight", () => {
@@ -222,19 +251,33 @@ describe("S4: authored types are validated before any write, and one run keeps o
 });
 
 describe("S6: organization names are printed escaped", () => {
-  test("a policy name holding ESC is installed under its name and printed without the raw byte", { skip: NO_CONTROL }, () => {
-    const r = rig({ "artifacts/org/policies/a\u001b[2Jb.md": "# p\n" });
-    installAuthoredTypes({ ctx: r.ctx, cli: "gemini", tier: "org" });
-    assert.ok(r.out.some((l) => l.startsWith("  Installed policy: org/a")), r.out.join("\n"));
-    assert.doesNotMatch(r.out.join("\n"), /\u001b/);
-  });
+  test(
+    "a policy name holding ESC is installed under its name and printed without the raw byte",
+    { skip: NO_CONTROL },
+    () => {
+      const r = rig({ "artifacts/org/policies/a\u001b[2Jb.md": "# p\n" });
+      installAuthoredTypes({ ctx: r.ctx, cli: "gemini", tier: "org" });
+      assert.ok(
+        r.out.some((l) => l.startsWith("  Installed policy: org/a")),
+        r.out.join("\n"),
+      );
+      assert.doesNotMatch(r.out.join("\n"), /\u001b/);
+    },
+  );
 
-  test("a declaration name holding ESC is refused, and the preflight line carries no raw byte", { skip: NO_CONTROL }, () => {
-    const r = rig({ "artifacts/org/themes/x\u001b]0;pwn\u0007.json": "{}" });
-    const run = preflight(r.org);
-    assert.equal(run.status, 1);
-    assert.doesNotMatch(run.err.join("\n"), /[\u0007\u001b]/);
-    assert.throws(() => installAuthoredTypes({ ctx: r.ctx, cli: "gemini", tier: "org" }), SetupExit);
-    assert.doesNotMatch([...r.out, ...r.err].join("\n"), /[\u0007\u001b]/);
-  });
+  test(
+    "a declaration name holding ESC is refused, and the preflight line carries no raw byte",
+    { skip: NO_CONTROL },
+    () => {
+      const r = rig({ "artifacts/org/themes/x\u001b]0;pwn\u0007.json": "{}" });
+      const run = preflight(r.org);
+      assert.equal(run.status, 1);
+      assert.doesNotMatch(run.err.join("\n"), /[\u0007\u001b]/);
+      assert.throws(
+        () => installAuthoredTypes({ ctx: r.ctx, cli: "gemini", tier: "org" }),
+        SetupExit,
+      );
+      assert.doesNotMatch([...r.out, ...r.err].join("\n"), /[\u0007\u001b]/);
+    },
+  );
 });

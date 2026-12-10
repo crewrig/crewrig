@@ -161,6 +161,30 @@ describe("R18, R19, R26: each CLI installs the community tier and the authored t
   }
 });
 
+describe("R17, R19: a malformed authored type stops setup before any write (security pass S4)", () => {
+  test("an invalid MCP declaration next to a valid policy: exit 1, the file named, the home unchanged", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({
+      files: {
+        "artifacts/org/policies/acme-policy.md": "# Acme\n",
+        "artifacts/org/mcp-servers/broken.json": "{nope",
+      },
+      gitignore: IGNORE_TEXT,
+    });
+    const home = (): string[] =>
+      snapshot(world.rig.home).filter(
+        (line) => line !== ".crewrig/" && !line.startsWith(".crewrig/versions/"),
+      );
+    const before = home();
+
+    const run = await world.run(dir, "setup", ["--cli", "gemini", ...BOTH_TIERS]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /artifacts\/org\/mcp-servers\/broken\.json: not valid JSON/);
+    assert.deepEqual(home(), before, "nothing of the home outside the version cache changed");
+  });
+});
+
 describe("R18: the community tier is the organization's own", () => {
   test("build compiles dist/community, the archive holds no tier of the organization, no R34 name is installed", async () => {
     const world = await newWorld(rigs, servers);

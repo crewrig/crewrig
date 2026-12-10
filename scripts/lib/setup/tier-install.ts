@@ -200,6 +200,8 @@ export async function runOverlayTiers(options: OverlayOptions): Promise<void> {
       if (cli === "antigravity") throw new Error("runOverlayTiers: Antigravity needs an installer");
       installTierToHome({ ctx, cli, tier });
     });
+  // One backup of each JSON config for the whole run, whichever tier merges into it first.
+  const backedUp = new Set<string>();
   for (const tier of overlayTiersOf(ctx, OVERLAY_TIERS)) {
     if (!offersTier(ctx, cli, tier)) continue;
     const answer = await session.choose({
@@ -210,7 +212,7 @@ export async function runOverlayTiers(options: OverlayOptions): Promise<void> {
     });
     if (answer === "yes") {
       install(tier);
-      installAuthoredTypes({ ctx, cli, tier });
+      installAuthoredTypes({ ctx, cli, tier, backedUp });
     } else ctx.io.out(overlaySkipped(cli, tier));
     ctx.io.out("");
   }

@@ -221,6 +221,7 @@ capabilities:
       - "scripts/tests/setup-tier-build.test.ts"
       - "scripts/tests/setup-tier-install.test.ts"
       - "scripts/tests/setup-tier-authored.test.ts"
+      - "scripts/tests/setup-tier-authored-security.test.ts"
       - "scripts/tests/setup-tls-detect.test.ts"
       - "scripts/tests/setup-tls-offer.test.ts"
       - "scripts/tests/setup-trust-wrapper.test.ts"

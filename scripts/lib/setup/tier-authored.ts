@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { escapeControl } from "../escape-control.ts";
 import { ExtError } from "../extension/types.ts";
 import { placeCopy } from "../link-or-copy.ts";
 import type { LinkOrCopyOptions } from "../link-or-copy.ts";
@@ -19,8 +20,10 @@ import { MANAGE_DESCRIPTORS } from "../manage/descriptors.ts";
 import { mergeJsonEntry } from "../manage/mcp-json.ts";
 import { defaultSpawn, registerClaudeMcp } from "../manage/mcp-claude.ts";
 import type { ClaudeMcpCtx } from "../manage/mcp-claude.ts";
+import { MCP_RESERVED_NAMES, MCP_SERVER_NAME, isMcpServerName } from "../org-mcp.ts";
 import type { Cli } from "./context.ts";
 import { SetupExit } from "./exit.ts";
+import { reservedOrgWarning } from "./org-mcp-fold.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
 import { stagingRoot } from "./tier-build.ts";
 import type { TierCtx } from "./tier-install.ts";
@@ -153,6 +156,72 @@ export interface AuthoredOptions {
   readonly tier: string;
   /** Claude Code only: the `claude mcp` lookup and spawn; defaults to the run's environment and a real spawn. */
   readonly claude?: ClaudeMcpCtx;
+  /** The JSON configs already backed up in this run, shared by the tiers of one run (one `.bak` per config). */
+  readonly backedUp?: Set<string>;
+}
+
+/**
+ * Register or merge one entry of `mcp-servers/` or `themes/`; returns 1 when it failed. The preflight has already
+ * refused a non-JSON entry, an unsafe or reserved name and a non-object declaration (tier-preflight.ts); the same
+ * checks run again here before anything is spawned or written, so this path never depends on its caller. Every
+ * organization-supplied name or path is printed escaped (security pass of PR #2261, S1, S2, S4, S6).
+ */
+function installDeclaration(
+  options: AuthoredOptions,
+  type: string,
+  route: Extract<AuthoredRoute, { kind: "merge" | "register" }>,
+  sourceDir: string,
+  name: string,
+): number {
+  const { ctx, cli } = options;
+  const file = path.join(sourceDir, name);
+  const server = name.slice(0, -".json".length);
+  if (!name.endsWith(".json")) {
+    // Fork mode's refusal, word for word: only a `*.json` declaration is registered.
+    ctx.io.err(
+      `Error: '${escapeControl(file)}' is not a JSON ${cli === "gemini" ? type : "MCP"} declaration.`,
+    );
+    return 1;
+  }
+  if (!isMcpServerName(server)) {
+    ctx.io.err(
+      `Error: '${escapeControl(file)}': the name must match ${MCP_SERVER_NAME.source}; nothing was installed for it.`,
+    );
+    return 1;
+  }
+  if (type === "mcp-servers" && MCP_RESERVED_NAMES.includes(server)) {
+    ctx.io.out(reservedOrgWarning(server));
+    return 0;
+  }
+  try {
+    if (route.kind === "register") {
+      const claude = options.claude ?? {
+        env: ctx.env,
+        platform: ctx.platform,
+        spawn: defaultSpawn,
+      };
+      return registerClaudeMcp(file, claude, ctx.io).status === 0 ? 0 : 1;
+    }
+    const configFile = path.join(ctx.home, route.file);
+    // One backup per run: the first merge into a config keeps what was there before the run.
+    const backedUp = options.backedUp ?? new Set<string>();
+    mergeJsonEntry(
+      {
+        declFile: file,
+        configFile,
+        key: route.key,
+        initial: route.initial,
+        backup: !backedUp.has(configFile),
+      },
+      ctx.io,
+    );
+    backedUp.add(configFile);
+    return 0;
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    ctx.io.err(`Error: ${escapeControl(error.message)}`);
+    return 1;
+  }
 }
 
 /** Install one type of the tier by its route; returns the number of entries that failed. */
@@ -186,48 +255,17 @@ function installType(options: AuthoredOptions, type: string, route: AuthoredRout
         // The copy runs first: an optional call would skip it, argument included, when the run collects no outcome.
         const outcome = placeCopy(path.join(sourceDir, name), path.join(dest, name), options);
         ctx.outcomes?.push(outcome);
+        const shown = escapeControl(name);
         ctx.io.out(
-          `  Installed ${singular}: ${tier}/${name} -> ${tilde(path.join(route.dest, name))}`,
+          `  Installed ${singular}: ${tier}/${shown} -> ${tilde(path.join(route.dest, shown))}`,
         );
       }
       return 0;
     }
     case "merge":
     case "register":
-      for (const name of entries) {
-        const file = path.join(sourceDir, name);
-        if (!name.endsWith(".json")) {
-          // Fork mode's refusal, word for word: only a `*.json` declaration is registered.
-          ctx.io.err(
-            `Error: '${file}' is not a JSON ${cli === "gemini" ? type : "MCP"} declaration.`,
-          );
-          failed += 1;
-        } else if (route.kind === "register") {
-          const claude = options.claude ?? {
-            env: ctx.env,
-            platform: ctx.platform,
-            spawn: defaultSpawn,
-          };
-          if (registerClaudeMcp(file, claude, ctx.io).status !== 0) failed += 1;
-        } else {
-          try {
-            const configFile = path.join(ctx.home, route.file);
-            mergeJsonEntry(
-              {
-                declFile: file,
-                configFile,
-                key: route.key,
-                initial: route.initial,
-              },
-              ctx.io,
-            );
-          } catch (error) {
-            if (!(error instanceof ExtError)) throw error;
-            ctx.io.err(`Error: ${error.message}`);
-            failed += 1;
-          }
-        }
-      }
+      for (const name of entries)
+        failed += installDeclaration(options, type, route, sourceDir, name);
       return failed;
   }
 }
