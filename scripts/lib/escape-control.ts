@@ -28,7 +28,8 @@ export function escapeControl(text: string): string {
   let out = "";
   for (const char of text) {
     const code = char.codePointAt(0) ?? 0;
-    out += isControlCode(code) || isC1Code(code) ? `\\x${code.toString(16).padStart(2, "0")}` : char;
+    out +=
+      isControlCode(code) || isC1Code(code) ? `\\x${code.toString(16).padStart(2, "0")}` : char;
   }
   return out;
 }
@@ -42,7 +43,10 @@ export function escapeControlKeepTab(text: string): string {
   let out = "";
   for (const char of text) {
     const code = char.codePointAt(0) ?? 0;
-    out += (isControlCode(code) && code !== 0x09) || isC1Code(code) ? `\\x${code.toString(16).padStart(2, "0")}` : char;
+    out +=
+      (isControlCode(code) && code !== 0x09) || isC1Code(code)
+        ? `\\x${code.toString(16).padStart(2, "0")}`
+        : char;
   }
   return out;
 }
