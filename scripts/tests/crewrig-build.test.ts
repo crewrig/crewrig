@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { homeOutsideVersions, snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
@@ -313,5 +314,25 @@ describe("R4: the organization directory is checked first", () => {
       assert.equal(run.code, 2, `${args.join(" ")}: ${run.out}`);
     }
     assert.deepEqual(snapshot(dir), before);
+  });
+});
+
+describe("R7: a .gitignore that is a link leaving the organization directory", () => {
+  test("is refused with code 1 and the file it points to is never written", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg();
+    const outside = path.join(
+      fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-gitignore-target-")),
+      "bashrc",
+    );
+    fs.writeFileSync(outside, "export A=1\n");
+    fs.symlinkSync(outside, path.join(dir, ".gitignore"));
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.ok(run.out.includes(".gitignore"), run.out);
+    assert.match(run.out, /resolves outside the organization directory/);
+    assert.equal(fs.readFileSync(outside, "utf8"), "export A=1\n", "the target is untouched");
   });
 });

@@ -5,6 +5,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { refuseEscapingLink } from "../setup/org-roots.ts";
 
 export const GITIGNORE = ".gitignore";
 
@@ -36,9 +37,11 @@ export function withIgnoreLines(text: string, lines: readonly string[]): string 
 
 /**
  * Ensure the `.gitignore` of `dir` holds IGNORE_LINES (`build`). Writes only when a line is missing, so a
- * complete file keeps its mtime. Returns the lines added (empty when none).
+ * complete file keeps its mtime. Returns the lines added (empty when none). A `.gitignore` that is a link
+ * resolving outside `dir` is refused (OverlayLinkError, spec 0315 R16) before it is read or written.
  */
 export function ensureIgnoreLines(dir: string): string[] {
+  refuseEscapingLink(dir, GITIGNORE);
   const file = path.join(dir, GITIGNORE);
   const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const added = missingLines(existing, IGNORE_LINES);
