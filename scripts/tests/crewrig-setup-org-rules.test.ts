@@ -54,6 +54,9 @@ describe("R17, R26: an organization without AGENTS.org.md gets no rules file, an
 
     assert.equal(run.code, 0, run.out);
     assert.equal(fs.existsSync(path.join(world.rig.home, DESTINATIONS.claude)), false);
-    assert.match(run.out, /absent organization overlays, nothing is deployed for them: [^\n]*AGENTS\.org\.md/);
+    assert.match(
+      run.out,
+      /absent organization overlays, nothing is deployed for them: [^\n]*AGENTS\.org\.md/,
+    );
   });
 });

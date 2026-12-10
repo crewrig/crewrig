@@ -39,7 +39,11 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const io = { out: (l: string) => void out.push(l), err: (l: string) => void err.push(l) };
 /** A two-root run: the version root holds the framework, the organization directory the overlays. */
-const twoRoot = () => ({ io, repoDir: repo, org: { dir: org, staging: path.join(root, "staging") } });
+const twoRoot = () => ({
+  io,
+  repoDir: repo,
+  org: { dir: org, staging: path.join(root, "staging") },
+});
 const checkout = () => ({ io, repoDir: repo });
 const write = (dir: string, text: string): void =>
   fs.writeFileSync(path.join(dir, "mcp-servers.org.json"), text);
@@ -103,7 +107,10 @@ describe("a manifest the run cannot use ends a two-root run with code 1 (spec 03
       write(org, text);
       write(repo, text);
 
-      assert.equal(exitOf(() => readOrgMcpManifest(twoRoot())), 1);
+      assert.equal(
+        exitOf(() => readOrgMcpManifest(twoRoot())),
+        1,
+      );
       assert.match(err.join("\n"), /^Error: mcp-servers\.org\.json: /);
       assert.match(err.join("\n"), reason);
       err.length = 0;
@@ -119,7 +126,10 @@ describe("a manifest the run cannot use ends a two-root run with code 1 (spec 03
     fs.writeFileSync(outside, '{"mcpServers":{"x":{"command":"x"}}}');
     fs.symlinkSync(outside, path.join(org, "mcp-servers.org.json"));
 
-    assert.equal(exitOf(() => hasOrgMcpManifest(twoRoot())), 1);
+    assert.equal(
+      exitOf(() => hasOrgMcpManifest(twoRoot())),
+      1,
+    );
     assert.match(err.join("\n"), /mcp-servers\.org\.json is a link that resolves outside/);
   });
 
@@ -131,14 +141,20 @@ describe("a manifest the run cannot use ends a two-root run with code 1 (spec 03
       "  WARNING: the org MCP manifest is ignored: mcpServers.a is not an object",
     ]);
     err.length = 0;
-    assert.equal(exitOf(() => refusedOrgMcpManifest(twoRoot(), refusal)), 1);
+    assert.equal(
+      exitOf(() => refusedOrgMcpManifest(twoRoot(), refusal)),
+      1,
+    );
     assert.deepEqual(err, ["Error: mcp-servers.org.json: mcpServers.a is not an object"]);
   });
 
   it("the fold of a two-root run does not degrade a refused manifest to an empty fold", () => {
     const manifest = parseJson('{"a":"not an object"}', "t") as Map<string, JsonValue>;
 
-    assert.equal(exitOf(() => foldOrgMcpNative(twoRoot(), "gemini", manifest, new Map())), 1);
+    assert.equal(
+      exitOf(() => foldOrgMcpNative(twoRoot(), "gemini", manifest, new Map())),
+      1,
+    );
     assert.equal(foldOrgMcpNative({ io }, "gemini", manifest, new Map()).size, 0);
   });
 });

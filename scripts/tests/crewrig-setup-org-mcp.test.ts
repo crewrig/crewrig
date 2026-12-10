@@ -44,13 +44,18 @@ function seedOperatorEntry(world: World, cli: CliName): void {
   }
   const file = path.join(world.rig.home, CONFIGS[cli]);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ mcpServers: { "acme-docs": { command: "operator-docs" } } }));
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ mcpServers: { "acme-docs": { command: "operator-docs" } } }),
+  );
 }
 
 /** The command the CLI's configuration holds for `acme-docs` after the run. */
 function registeredCommand(world: World, cli: CliName): string | undefined {
   if (cli === "claude") {
-    const adds = world.tools.calls("claude").filter((argv) => argv[0] === "mcp" && argv[1] === "add");
+    const adds = world.tools
+      .calls("claude")
+      .filter((argv) => argv[0] === "mcp" && argv[1] === "add");
     const add = adds.find((argv) => argv.includes("acme-docs"));
     return add === undefined ? undefined : add[add.indexOf("--") + 1];
   }
@@ -64,15 +69,28 @@ describe("R21: the organization's server is folded into each CLI's MCP configura
   for (const cli of CLI_NAMES) {
     test(`${cli}: the server is registered, the reserved name refused, the operator entry replaced with a warning`, async () => {
       const world = await newWorld(rigs, servers);
-      const dir = world.makeOrg({ files: { "mcp-servers.org.json": MANIFEST }, gitignore: IGNORE_TEXT });
+      const dir = world.makeOrg({
+        files: { "mcp-servers.org.json": MANIFEST },
+        gitignore: IGNORE_TEXT,
+      });
       seedOperatorEntry(world, cli);
 
       const run = await world.setup(dir, cli);
 
       assert.equal(run.code, 0, run.out);
-      assert.equal(registeredCommand(world, cli), "acme-docs-mcp", `${cli} folds the organization's server`);
-      assert.match(run.out, /'mempalace' is a framework-managed MCP server — the org declaration for 'mempalace' was NOT applied/);
-      assert.match(run.out, /org-declared MCP server 'acme-docs' overrides your pre-existing 'acme-docs' entry/);
+      assert.equal(
+        registeredCommand(world, cli),
+        "acme-docs-mcp",
+        `${cli} folds the organization's server`,
+      );
+      assert.match(
+        run.out,
+        /'mempalace' is a framework-managed MCP server — the org declaration for 'mempalace' was NOT applied/,
+      );
+      assert.match(
+        run.out,
+        /org-declared MCP server 'acme-docs' overrides your pre-existing 'acme-docs' entry/,
+      );
       assert.doesNotMatch(run.stderr, /the org MCP manifest is ignored/);
     });
   }
@@ -93,18 +111,27 @@ describe("R17, R21: a malformed manifest stops a two-root run before any write",
     assert.equal(run.code, 1, run.out);
     assert.match(run.stderr, /mcp-servers\.org\.json: not valid JSON/);
     assert.deepEqual(snapshot(world.rig.home), home, "nothing is written in the home");
-    assert.deepEqual(world.tools.calls("claude").filter((argv) => argv[1] === "add"), []);
+    assert.deepEqual(
+      world.tools.calls("claude").filter((argv) => argv[1] === "add"),
+      [],
+    );
   });
 
   test("a server that the Claude Code registration refuses is malformed for every CLI (R17: one preflight)", async () => {
     const world = await newWorld(rigs, servers);
     const manifest = JSON.stringify({ mcpServers: { bad: { command: "x", env: { PORT: 8080 } } } });
-    const dir = world.makeOrg({ files: { "mcp-servers.org.json": manifest }, gitignore: IGNORE_TEXT });
+    const dir = world.makeOrg({
+      files: { "mcp-servers.org.json": manifest },
+      gitignore: IGNORE_TEXT,
+    });
 
     const run = await world.setup(dir, "gemini");
 
     assert.equal(run.code, 1, run.out);
-    assert.match(run.stderr, /mcp-servers\.org\.json: server bad: mcpServers\.bad\.env\.PORT is not a string/);
+    assert.match(
+      run.stderr,
+      /mcp-servers\.org\.json: server bad: mcpServers\.bad\.env\.PORT is not a string/,
+    );
     assert.equal(fs.existsSync(path.join(world.rig.home, CONFIGS.gemini)), false);
   });
 });
