@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -229,5 +230,59 @@ describe("R16: a link that leads out of the organization directory is refused", 
     fs.mkdirSync(path.join(orgDir, "config"), { recursive: true });
     fs.symlinkSync(outside, path.join(orgDir, "config", "teams"));
     assert.equal(overlayPath(twoRoot(), "config/teams"), path.join(orgDir, "config", "teams"));
+  });
+});
+
+describe("R23: the price store takes the resolved path of model-prices.org.json; the checkout default is unchanged", () => {
+  type PriceTable = { entries: Record<string, unknown>; copilot: Record<string, unknown> };
+  const store = createRequire(import.meta.url)(
+    path.join(REPO, "scripts", "lib", "usage-price", "store.js"),
+  ) as {
+    orgTablePath(resolved?: string): string;
+    loadOrgTable(resolved?: string): PriceTable;
+  };
+
+  test("orgTablePath returns the path it is given, and the repository's file when given none", () => {
+    assert.equal(
+      store.orgTablePath("/somewhere/model-prices.org.json"),
+      "/somewhere/model-prices.org.json",
+    );
+    assert.equal(store.orgTablePath(), path.join(REPO, "model-prices.org.json"));
+  });
+
+  test("loadOrgTable reads the resolved file and nothing else", () => {
+    fresh();
+    const file = path.join(orgDir, "model-prices.org.json");
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        entries: { "acme-model": { input_cost_per_token: 1 } },
+        copilot: { plan: "current-billing" },
+      }),
+    );
+    const table = store.loadOrgTable(file);
+    assert.deepEqual(Object.keys(table.entries), ["acme-model"]);
+    assert.deepEqual(table.copilot, { plan: "current-billing" });
+  });
+
+  test("an absent or malformed resolved file gives the inert table, as before", () => {
+    fresh();
+    assert.deepEqual(store.loadOrgTable(path.join(orgDir, "absent.json")), {
+      entries: {},
+      copilot: {},
+    });
+    const broken = path.join(orgDir, "broken.json");
+    fs.writeFileSync(broken, "{");
+    assert.deepEqual(store.loadOrgTable(broken), { entries: {}, copilot: {} });
+  });
+
+  test("the checkout default reads the repository's model-prices.org.json", () => {
+    const committed = JSON.parse(
+      fs.readFileSync(path.join(REPO, "model-prices.org.json"), "utf8"),
+    ) as PriceTable;
+    assert.deepEqual(store.loadOrgTable(), {
+      entries: committed.entries,
+      copilot: committed.copilot,
+    });
   });
 });
