@@ -193,6 +193,7 @@ capabilities:
       - "scripts/tests/setup-mempalace-stdio.test.ts"
       - "scripts/tests/setup-mempalace-version.test.ts"
       - "scripts/tests/setup-misc-paths.test.ts"
+      - "scripts/tests/setup-mcp-env-argv.test.ts"
       - "scripts/tests/setup-no-posix-tool.test.ts"
       - "scripts/tests/setup-org-mcp-claude-argv.test.ts"
       - "scripts/tests/setup-org-mcp-fold.test.ts"
