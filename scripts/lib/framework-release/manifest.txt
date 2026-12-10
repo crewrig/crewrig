@@ -21,6 +21,11 @@ artifacts/core/claude-profiles
 # Compiled skills and agents of the `library` tier, built for the four CLIs.
 dist/library
 
+# The sources of the `library` tier (spec 0315 delta-04 R22, R27): a two-root `setup` recompiles the tier from them
+# with the organization mapping when that mapping declares something. They hold none of the role and lifecycle skills
+# and agents that spec 0288 delta-04 R34 excludes.
+artifacts/library
+
 # Hook scripts and the hook wiring templates, run as `node <script>.ts` from the extracted version.
 hooks
 

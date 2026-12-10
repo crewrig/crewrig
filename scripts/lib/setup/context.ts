@@ -38,6 +38,11 @@ export type Spawner = (argv: readonly string[], options?: SpawnOptions) => Spawn
 export interface OrgRoots {
   readonly dir: string;
   readonly staging: string;
+  /**
+   * Set when the run recompiled the `library` tier into `staging` with the organization mapping (spec 0315 R22):
+   * that compile is installed instead of the version root's precompiled `dist/library`.
+   */
+  readonly library?: boolean;
 }
 
 /** What one setup run knows: the install context plus the CLI being set up and the link mode. */

@@ -195,7 +195,7 @@ export async function runAntigravityTiers(options: AntigravityTierOptions): Prom
   await ensureTierBuilt(
     ctx,
     "antigravity",
-    stagingGate(ctx.repoDir, "antigravity", "library"),
+    stagingGate(tierRoot(ctx, "library"), "antigravity", "library"),
     options.deps,
   );
   installOrExit(ctx, "library");

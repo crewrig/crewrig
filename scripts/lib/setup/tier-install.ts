@@ -241,7 +241,8 @@ export async function runTierInstall(options: RunTierInstallOptions): Promise<vo
     const skills = path.join(ctx.home, cli === "claude" ? ".claude" : ".gemini", "skills");
     ctx.io.out(`Installing library components to ${skills} (automatic)...`);
   }
-  await ensureTierBuilt(ctx, cli, stagingGate(ctx.repoDir, cli, "library"), options.deps);
+  const library = stagingGate(tierRoot(ctx, "library"), cli, "library");
+  await ensureTierBuilt(ctx, cli, library, options.deps);
   installTierToHome({ ctx, cli, tier: "library" });
   ctx.io.out("");
   await runOverlayTiers({ ctx, session, cli });

@@ -262,10 +262,13 @@ export const ORGANIZATION_TIERS: readonly string[] = OVERLAY_CLASSES.flatMap((cl
 
 /**
  * The root whose `dist/<tier>/<cli>` holds a built tier: the organization's compile for an organization tier in a
- * two-root run, the pinned version for every framework tier. The version root's own `dist/community` is never read.
+ * two-root run, and for `library` when the run recompiled it with the organization mapping (spec 0315 R22); the
+ * pinned version for every other framework tier. The version root's own `dist/community` is never read.
  */
 export function tierRoot(ctx: Pick<SetupCtx, "repoDir" | "org">, tier: string): string {
-  if (ctx.org !== undefined && ORGANIZATION_TIERS.includes(tier)) return ctx.org.staging;
+  if (ctx.org === undefined) return ctx.repoDir;
+  if (ORGANIZATION_TIERS.includes(tier)) return ctx.org.staging;
+  if (tier === "library" && ctx.org.library === true) return ctx.org.staging;
   return ctx.repoDir;
 }
 

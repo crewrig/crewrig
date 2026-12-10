@@ -149,6 +149,7 @@ export async function main(input: MainInput): Promise<number> {
   };
   const model = createResolveContext({
     repoDir: frameworkDir,
+    ...(roots?.overlay === undefined ? {} : { overlayFile: roots.overlay }),
     yaml: fm.yaml,
     extractFrontmatter,
     env,
@@ -160,7 +161,7 @@ export async function main(input: MainInput): Promise<number> {
   try {
     if (opts.resolve !== null) return runResolveArm(base, model);
 
-    const config = loadConfig(sourceDir, platform, io);
+    const config = input.config ?? loadConfig(sourceDir, platform, io);
     validateCanonicalRepo(config);
     // The marker's `package` is the framework's root package name (0316 R2; spec 0315 delta-03 R6): the
     // version root in a two-root run, never the temporary out root.

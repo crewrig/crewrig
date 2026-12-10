@@ -382,6 +382,8 @@ capabilities:
       - "hooks/**"
       - "config/**"
       - "artifacts/core/**"
+      - "artifacts/library/**"
+      - "model-mappings/**"
       - ".claude/skills/init-*/**"
       - ".gemini/skills/init-*/**"
       - ".gemini/commands/init-*"
