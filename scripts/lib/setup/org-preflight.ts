@@ -137,14 +137,14 @@ function mappingProblems(overlay: Overlay, target: string): string[] {
   return problems;
 }
 
-/** Each `model-mappings` entry that names an overlay (`.org.`) and is not one of the four targets (spec 0315 R22). */
+/** Each `model-mappings/<name>.org.yml` whose name is none of the four targets (spec 0315 R22); other entries are not mapping overlays. */
 function unknownMappingNames(orgDir: string): Result[] {
   const dir = path.join(orgDir, "model-mappings");
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [];
   const known = new Set(MAPPING_TARGETS.map((target) => `${target}.org.yml`));
   return fs
     .readdirSync(dir)
-    .filter((name) => name.includes(".org.") && !known.has(name))
+    .filter((name) => name.endsWith(".org.yml") && !known.has(name))
     .map((name) => {
       const rel = `model-mappings/${name}`;
       const problem = `${rel}: names no mapping target; the file is model-mappings/<target>.org.yml with <target> one of ${MAPPING_TARGETS.join(", ")}`;

@@ -113,6 +113,17 @@ describe("R17: the absent case prints one line and changes nothing", () => {
     assert.equal(run.code, 0, run.err.join("\n"));
     assert.ok(run.out[0]?.includes("AGENTS.org.md") && run.out[0].includes("mcp-servers.org.json"));
   });
+  test("an entry of model-mappings that is not <name>.org.yml is no mapping overlay and stops nothing (R22)", () => {
+    const dir = orgWith({
+      "model-mappings/notes.org.md": "free text\n",
+      "model-mappings/claude.org.yaml": "target: bogus\n",
+    });
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 0, run.err.join("\n"));
+    assert.deepEqual(run.err, []);
+  });
 });
 
 describe("R17, R20 to R23: one malformed file of each kind stops the run with the file named", () => {
