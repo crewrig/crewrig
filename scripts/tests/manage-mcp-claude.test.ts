@@ -205,4 +205,40 @@ describe("registerClaudeMcp", () => {
     };
     assert.deepEqual(registerClaudeMcp(s.decl, ctx, s.io), { status: 1, abort: true });
   });
+
+  test("the env of a declaration reaches claude mcp add as -e K=V after the name (-e is variadic)", () => {
+    const s = setup('{"command":"npx","args":["a"],"env":{"A":"1","B":"x=y"}}', "");
+    assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 0, abort: false });
+    assert.deepEqual(s.out, ["  playwright: registered (scope=user)"]);
+    assert.deepEqual(s.calls[1]?.args, [
+      "mcp",
+      "add",
+      "--scope",
+      "user",
+      "playwright",
+      "-e",
+      "A=1",
+      "-e",
+      "B=x=y",
+      "--",
+      "npx",
+      "a",
+    ]);
+  });
+
+  test("a failing registration with an env prints no value", () => {
+    const s = setup('{"command":"npx","env":{"TOKEN":"secret"}}', "", 1);
+    assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 1, abort: false });
+    assert.equal(s.out.length, 1);
+    assert.ok(!s.out.join("\n").includes("secret"));
+    assert.match(s.out[0] ?? "", /FAILED/);
+  });
+
+  test("a non-string env value is skipped with status 1, value unprinted and nothing added", () => {
+    const s = setup('{"command":"npx","env":{"TOKEN":{"k":"secret"}}}', "");
+    assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 1, abort: false });
+    assert.equal(s.calls.length, 1);
+    assert.ok(!s.out.join("\n").includes("secret"));
+    assert.match(s.out[0] ?? "", /playwright: .*skipping/);
+  });
 });

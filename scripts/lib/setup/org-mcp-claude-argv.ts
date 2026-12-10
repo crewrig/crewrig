@@ -32,8 +32,15 @@ function token(value: JsonValue | undefined): string {
   return value === undefined ? "null" : writeJsonCompact(value);
 }
 
+/** An environment variable name: no empty key, no '=' and no leading '-' that `claude mcp add -e` could misread. */
+const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
 /** The text of `.key + "=" + .value`: null adds nothing, another non-string is a `jq` error. */
 function joined(name: string, key: string, value: JsonValue, what: string): string {
+  if (what === "env" && !ENV_KEY.test(key))
+    throw new ExtError(
+      `mcpServers.${name}.env key '${escapeControl(key)}' must match ${ENV_KEY.source}`,
+    );
   if (value === null) return key;
   if (typeof value !== "string")
     throw new ExtError(`mcpServers.${name}.${what}.${key} is not a string`);
@@ -94,7 +101,9 @@ export function maskedClaudeArgv(argv: readonly string[]): string {
 /**
  * `org_mcp_to_claude_argv`: the tokens that follow `claude mcp add` for the neutral `entry` of
  * server `name` (a null entry reads as an empty stdio server).
- *   stdio    --scope user [-e K=V]... <name> -- <command> <args...>
+ *   stdio    --scope user <name> [-e K=V]... -- <command> <args...>
+ * `-e` and `--header` are variadic in `claude mcp add` (Claude Code 2.1.341): after `-e A=1` the next bare token is
+ * read as one more env entry, so the name stays before every `-e`, and the url before every `--header`.
  *   http/sse --scope user --transport <t> <name> <url> [--header "K: V"]...
  */
 export function orgMcpClaudeArgv(name: string, entry: JsonValue): string[] {
@@ -106,10 +115,10 @@ export function orgMcpClaudeArgv(name: string, entry: JsonValue): string[] {
   const transport =
     declared === undefined || declared === null || declared === false ? "stdio" : declared;
   if (transport === "stdio") {
-    const argv = ["--scope", "user"];
+    const argv = ["--scope", "user", name];
     for (const [key, value] of objectMember(name, server, "env"))
       argv.push("-e", joined(name, key, value, "env"));
-    argv.push(name, "--", token(server.get("command")));
+    argv.push("--", token(server.get("command")));
     const args = server.get("args");
     if (args !== undefined && args !== null && args !== false) {
       if (!Array.isArray(args)) throw new ExtError(`mcpServers.${name}.args is not an array`);

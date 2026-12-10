@@ -61,7 +61,10 @@ export function fakeSpawner(
         return result(0, [...servers.keys()].map((n) => `${n}: x - Connected`).join("\n"));
       if (argv[2] === "remove") return result(servers.delete(argv[5] ?? "") ? 0 : 1);
       const dash = argv.indexOf("--");
-      const name = argv[dash === -1 ? argv.length - 1 : dash - 1] ?? "";
+      // The name is the first token that is no option pair after `add` (`-e` is variadic, so it follows the name).
+      let at = 3;
+      while ((argv[at] ?? "").startsWith("-") && argv[at] !== "--") at += 2;
+      const name = argv[at] ?? "";
       if (addFails.includes(name)) return result(1);
       servers.set(name, argv.slice(dash + 1).join(" "));
       return result(0);
