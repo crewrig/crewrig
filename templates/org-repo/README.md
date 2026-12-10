@@ -85,7 +85,18 @@ type: skill
 ---
 ```
 
-Use `type: agent` in an `AGENT.md`. Follow the steps below.
+Use `type: agent` in an `AGENT.md`.
+
+The full format, the one `build` checks, is described in the CrewRig component format
+reference for your pinned version:
+`https://github.com/crewrig/crewrig/blob/crewrig-v<version>/artifacts/FORMAT.md`, where
+`<version>` is the `version` member of `crewrig.pin.json` (for example `1.0.0-next.4`,
+which gives the tag `crewrig-v1.0.0-next.4`). Read its sections "Source File Format", "Field Reference" and
+"Build Outputs", and replace `artifacts/core/` or `artifacts/community/` with
+`artifacts/org/` wherever it names a source path. Its section "Provenance & Forks" does
+not apply to this repository.
+
+Follow the steps below.
 
 1. Create a branch.
 2. Add the component under `artifacts/org/skills/<name>/` or
