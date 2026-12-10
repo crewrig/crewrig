@@ -53,7 +53,11 @@ function linkDir(target: string, at: string): boolean {
   }
 }
 
-const pathPlacement = (home: string, rel: string, source = "artifacts/org/skills/x"): Placement => {
+const pathPlacement = (
+  home: string,
+  rel: string,
+  source = "artifacts/org/skills/x",
+): Placement & { kind: "path" } => {
   const digest = pathDigest(path.join(home, ...rel.split("/")));
   assert.ok(digest !== undefined && digest.type !== "entry", rel);
   return { kind: "path", path: rel, source, ...digest };
