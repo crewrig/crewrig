@@ -15,7 +15,7 @@ import path from "node:path";
 import { escapeControl } from "../escape-control.ts";
 import type { StepFn, StepRegistry } from "./descriptor.ts";
 import { isAbsentOverlayFile } from "./org-roots.ts";
-import { placementKey, readRecord, writeRecord } from "./install-record.ts";
+import { foldKey, placementKey, readRecord, writeRecord } from "./install-record.ts";
 import type { Noted, Placement } from "./install-record.ts";
 import { currentDigest, removePlacement } from "./install-record-remove.ts";
 import type { Removal } from "./install-record-remove.ts";
@@ -57,30 +57,54 @@ export function shownPlacement(p: Noted): string {
 
 const LINES: Readonly<Record<Removal, string>> = {
   removed: "Removed: {p} (its source {s} is no longer in the organization directory)",
-  changed:
-    "Left in place: {p} — changed since setup placed it; remove it by hand if it is yours to remove",
+  changed: "Left in place: {p} — it changed since setup wrote it, so setup does not remove it",
   gone: "Already gone: {p} — dropped from the install record",
-  unsafe: "Left in place: {p} — its path passes through a link, so setup does not remove it",
+  unsafe: "Left in place: {p} — a link on its path or a framework entry, which setup never removes",
   failed: "Left in place: {p} — it could not be removed",
 };
 
 /** Whether a removal outcome keeps the placement in the record. */
 const KEPT: ReadonlySet<Removal> = new Set(["changed", "unsafe", "failed"]);
 
+/** The device and inode of what stands at `rel` under HOME, never following a link there; `undefined` when nothing does. */
+function identity(home: string, rel: string): string | undefined {
+  try {
+    const stat = fs.lstatSync(path.join(home, ...rel.split("/")), { bigint: true });
+    return `${stat.dev}:${stat.ino}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether `rel` is a path the `library` tier or an `init-*` skill placed in this run (security pass S1): the same
+ * spelling once case and Unicode normalization are folded (APFS, NTFS), or the same entry on disk (device and inode).
+ */
+export function protection(
+  home: string,
+  protectedPaths: ReadonlySet<string>,
+): (rel: string) => boolean {
+  const keys = new Set([...protectedPaths].map(foldKey));
+  const ids = new Set([...protectedPaths].map((rel) => identity(home, rel)));
+  ids.delete(undefined);
+  return (rel) => keys.has(foldKey(rel)) || ids.has(identity(home, rel) ?? "");
+}
+
 const installRecord: StepFn = async ({ ctx, spawn }) => {
   const log = ctx.placements;
   if (ctx.org === undefined || log === undefined) return;
   const previous = readRecord(ctx.home, ctx.cli, ctx.io);
+  const isProtected = protection(ctx.home, log.protectedPaths);
   const next = new Map<string, Placement>();
   for (const [key, noted] of log.noted) {
-    if (noted.kind === "path" && log.protectedPaths.has(noted.path)) continue;
+    if (noted.kind === "path" && isProtected(noted.path)) continue;
     const digest = currentDigest(ctx.home, noted);
     if (digest !== undefined) next.set(key, { ...noted, ...digest });
   }
   for (const old of previous) {
     const key = placementKey(old);
     if (next.has(key)) continue;
-    if (old.kind === "path" && log.protectedPaths.has(old.path)) continue;
+    if (old.kind === "path" && isProtected(old.path)) continue;
     if (sourceHeld(ctx.org.dir, old)) {
       next.set(key, old);
       continue;

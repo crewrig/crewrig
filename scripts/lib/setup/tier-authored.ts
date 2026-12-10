@@ -23,7 +23,7 @@ import type { ClaudeMcpCtx } from "../manage/mcp-claude.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import type { Cli } from "./context.ts";
 import { SetupExit } from "./exit.ts";
-import { authoredSource, noteClaudeServer, noteEntry, notePath } from "./install-record.ts";
+import { authoredSource, noteAuthoredPath, noteClaudeServer, noteEntry } from "./install-record.ts";
 import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
 import { reservedOrgWarning } from "./org-mcp-fold.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
@@ -265,7 +265,7 @@ function installType(options: AuthoredOptions, type: string, route: AuthoredRout
         // The copy runs first: an optional call would skip it, argument included, when the run collects no outcome.
         const outcome = placeCopy(path.join(sourceDir, name), path.join(dest, name), options);
         ctx.outcomes?.push(outcome);
-        notePath(ctx, path.join(dest, name), authoredSource(tier, type, name, route.staged));
+        noteAuthoredPath(ctx, tier, type, dest, name, route.staged);
         const shown = escapeControl(name);
         ctx.io.out(
           `  Installed ${singular}: ${tier}/${shown} -> ${tilde(path.join(route.dest, shown))}`,

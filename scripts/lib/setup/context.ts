@@ -44,6 +44,11 @@ export interface OrgRoots {
    * that compile is installed instead of the version root's precompiled `dist/library`.
    */
   readonly library?: boolean;
+  /**
+   * Each compiled organization component's source in `dir`, keyed by `sourceKey` (install-record.ts): the install
+   * record names it as the placement's source (spec 0315 R25).
+   */
+  readonly sources?: ReadonlyMap<string, string>;
 }
 
 /** What one setup run knows: the install context plus the CLI being set up and the link mode. */

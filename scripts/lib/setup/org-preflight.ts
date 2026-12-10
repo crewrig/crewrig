@@ -25,6 +25,7 @@ import {
   overlayPath,
   refuseEscapingLink,
 } from "./org-roots.ts";
+import { frameworkNameProblems } from "./tier-components.ts";
 import { tierAuthoredProblems } from "./tier-preflight.ts";
 
 /** The four targets of a mapping overlay (spec 0315 delta-04 R22). */
@@ -236,7 +237,8 @@ function inspectAll(request: PreflightRequest): { results: Result[]; links: stri
       ),
     ),
   ];
-  return { results, links: [...tierProblems(orgDir), ...tierAuthoredProblems(orgDir)] };
+  const names = frameworkNameProblems(orgDir, request.versionRoot, request.yaml);
+  return { results, links: [...tierProblems(orgDir), ...tierAuthoredProblems(orgDir), ...names] };
 }
 
 /**

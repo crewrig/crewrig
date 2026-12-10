@@ -250,11 +250,56 @@ describe("R25: a first run, a damaged record, a placement the operator changed",
       .split("\n")
       .filter((line) => line.includes("~/.claude/skills/acme-gone"));
     assert.equal(lines.length, 1, second.out);
-    assert.match(lines[0] ?? "", /Left in place: .* changed since setup placed it/);
+    assert.match(
+      lines[0] ?? "",
+      /Left in place: .* it changed since setup wrote it, so setup does not remove it$/,
+    );
     only(
       record(world, "claude"),
       (p) => p.path === ".claude/skills/acme-gone",
       "the changed skill",
     );
+  });
+});
+
+describe("R25, R17: the source a placement came from, and a name that folds onto a framework one", () => {
+  test("a skill whose name differs from its folder stays installed while a declined tier still holds it (S3)", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({
+      files: { "artifacts/community/skills/acme-dir/SKILL.md": SKILL_MD("acme-named") },
+      gitignore: IGNORE_TEXT,
+    });
+    const first = await world.run(dir, "setup", ["--cli", "claude", ...BOTH_TIERS]);
+    assert.equal(first.code, 0, first.out);
+    only(
+      record(world, "claude"),
+      (p) => p.source === "artifacts/community/skills/acme-dir",
+      "acme-dir",
+    );
+
+    const declined = answerArgs({ "overlay.community": "no", "overlay.org": "yes" });
+    const second = await world.run(dir, "setup", ["--cli", "claude", ...declined]);
+
+    assert.equal(second.code, 0, second.out);
+    assert.doesNotMatch(second.out, /Removed: /);
+    assert.ok(fs.existsSync(at(world, ".claude/skills/acme-named/SKILL.md")), "still installed");
+    only(record(world, "claude"), (p) => p.path === ".claude/skills/acme-named", "acme-named");
+  });
+
+  test("a component named Init-team is refused before any write (S1)", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({
+      files: { "artifacts/org/skills/team/SKILL.md": SKILL_MD("Init-team") },
+      gitignore: IGNORE_TEXT,
+    });
+
+    const run = await world.run(dir, "setup", ["--cli", "gemini", ...BOTH_TIERS]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(
+      run.out,
+      /artifacts\/org\/skills\/team: the skill name 'Init-team' is the framework's 'init-team'/,
+    );
+    assert.equal(fs.existsSync(at(world, ".gemini")), false, "nothing is installed");
   });
 });

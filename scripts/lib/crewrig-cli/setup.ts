@@ -10,6 +10,7 @@ import path from "node:path";
 import type { Io } from "../build-components/types.ts";
 import type { SetupDescriptor, StdinLike } from "../setup/descriptor.ts";
 import { preflightOrganization } from "../setup/org-preflight.ts";
+import { tierSources } from "../setup/tier-components.ts";
 import { homeOf } from "../manage/entry.ts";
 import {
   compileOrganization,
@@ -101,7 +102,12 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
       platform: request.platform,
       home: homeOf(request.env, request.platform),
       repoDir: request.versionRoot,
-      org: { dir: orgDir, staging, library: library === "recompiled" },
+      org: {
+        dir: orgDir,
+        staging,
+        library: library === "recompiled",
+        sources: tierSources(orgDir, yaml),
+      },
     });
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });

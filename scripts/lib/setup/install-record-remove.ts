@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { writeJsonCompact } from "../extension/json-write.ts";
+import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import { parseJson } from "../extension/json-ordered.ts";
 import { ExtError } from "../extension/types.ts";
 import type { JsonValue } from "../extension/types.ts";
@@ -145,6 +146,9 @@ function removeEntryPlacement(
   spawn: Spawner,
   p: Placement & { kind: "entry" },
 ): Removal {
+  // Checked again here, whatever the reader accepted: never a framework server, never another key of ~/.claude.json.
+  if (p.key === "mcpServers" && MCP_RESERVED_NAMES.includes(p.name)) return "unsafe";
+  if (p.file === CLAUDE_JSON && p.key !== "mcpServers") return "unsafe";
   const abs = guardedPath(ctx.home, p.file);
   if (abs === undefined) return "unsafe";
   try {

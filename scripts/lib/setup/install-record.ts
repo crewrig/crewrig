@@ -17,6 +17,7 @@ import path from "node:path";
 
 import { escapeControl } from "../escape-control.ts";
 import type { Cli, Io } from "./context.ts";
+import { isWrittenEntry, isWrittenPath } from "./install-record-shapes.ts";
 
 /** A placement as the run notes it, before its digest is taken. */
 export type Noted =
@@ -49,7 +50,8 @@ export function newPlacementLog(): PlacementLog {
 /** What noting a placement reads of the run; `placements` is set in a two-root run only. */
 export interface NoteCtx {
   readonly home: string;
-  readonly org?: { readonly dir: string };
+  /** `sources`: each compiled organization component's source, keyed by `sourceKey` (tier-components.ts). */
+  readonly org?: { readonly dir: string; readonly sources?: ReadonlyMap<string, string> };
   readonly placements?: PlacementLog;
 }
 
@@ -102,21 +104,16 @@ export function noteEntry(
 }
 
 /**
- * The organization source of a skill or agent a tier compiled: a skill is `artifacts/<tier>/skills/<name>`, or a
- * command compiled as a skill (`commands/<name>.md`); an agent is `artifacts/<tier>/agents/<name>`.
+ * A path key that two spellings of one directory entry share on a case-insensitive, normalization-insensitive volume
+ * (APFS, NTFS): `Init-team` and `init-team`, or a precomposed and a decomposed accent, fold to one key.
  */
-export function tierSource(
-  orgDir: string,
-  tier: string,
-  kind: "skill" | "agent",
-  name: string,
-): string {
-  if (kind === "agent") return `artifacts/${tier}/agents/${name}`;
-  const skill = `artifacts/${tier}/skills/${name}`;
-  const command = `artifacts/${tier}/commands/${name}.md`;
-  return !fs.existsSync(path.join(orgDir, skill)) && fs.existsSync(path.join(orgDir, command))
-    ? command
-    : skill;
+export function foldKey(rel: string): string {
+  return rel.normalize("NFC").toLowerCase().normalize("NFC");
+}
+
+/** The key of a compiled component in `NoteCtx.org.sources` (filled by `tierSources` of tier-components.ts). */
+export function sourceKey(tier: string, kind: "skill" | "agent", name: string): string {
+  return `${tier}\0${kind}\0${name}`;
 }
 
 /** Note a skill or agent of `tier` placed at `abs`; the `library` tier's placements are protected instead. */
@@ -128,17 +125,34 @@ export function noteTierPlacement(
   abs: string,
 ): void {
   if (ctx.org === undefined) return;
-  if (tier === "library") protectPath(ctx, abs);
-  else notePath(ctx, abs, tierSource(ctx.org.dir, tier, kind, name));
+  if (tier === "library") return protectPath(ctx, abs);
+  // The source the compile read, never one rebuilt from the installed name (security pass S3): a component whose
+  // source is unknown is not recorded, so it is never removed.
+  const source = ctx.org.sources?.get(sourceKey(tier, kind, name));
+  if (source !== undefined) notePath(ctx, abs, source);
+}
+
+/** The organization source of the authored entry `name` of `type` (spec 0315 R19). */
+export function authoredSource(tier: string, type: string, name: string): string {
+  return `artifacts/${tier}/${type}/${name}`;
 }
 
 /**
- * The organization source of the authored entry `name` of `type` (spec 0315 R19). A Gemini command is placed from
- * its compiled `<name>.toml` (`staged` set): its source is `commands/<name>.md`.
+ * Note an authored entry placed at `<dest>/<name>`. A Gemini command (`staged` set) is placed from its compiled
+ * `<name>.toml`, whose source is the command the compile read under that name.
  */
-export function authoredSource(tier: string, type: string, name: string, staged?: string): string {
-  const entry = staged === undefined ? name : `${name.replace(/\.toml$/, "")}.md`;
-  return `artifacts/${tier}/${type}/${entry}`;
+export function noteAuthoredPath(
+  ctx: NoteCtx,
+  tier: string,
+  type: string,
+  dest: string,
+  name: string,
+  staged?: string,
+): void {
+  if (staged === undefined)
+    return notePath(ctx, path.join(dest, name), authoredSource(tier, type, name));
+  const source = ctx.org?.sources?.get(sourceKey(tier, "skill", name.replace(/\.toml$/, "")));
+  if (source !== undefined) notePath(ctx, path.join(dest, name), source);
 }
 
 /** Note a Claude Code user-scope server the run registered with `claude mcp add` (read back from `~/.claude.json`). */
@@ -180,7 +194,7 @@ export function isPlainRelative(rel: unknown): rel is string {
 }
 
 /** Whether `rel` lies at least `depth` segments deep under the CLI's own home directory. */
-function underCliRoot(cli: Cli, rel: unknown, depth: number): boolean {
+function underCliRoot(cli: Cli, rel: unknown, depth: number): rel is string {
   if (!isPlainRelative(rel)) return false;
   const segments = rel.split("/");
   return segments[0] === CLI_ROOTS[cli] && segments.length >= depth;
@@ -207,13 +221,21 @@ function isPlacement(cli: Cli, value: unknown): value is Placement {
   const p = value as Record<string, unknown>;
   if (typeof p["sha256"] !== "string" || !SHA256.test(p["sha256"]) || !isSource(p["source"]))
     return false;
+  // Beyond the syntax, only the shapes the run writes (install-record-shapes.ts, security pass S2).
   if (p["kind"] === "path")
-    return (p["type"] === "file" || p["type"] === "dir") && underCliRoot(cli, p["path"], 2);
+    return (
+      (p["type"] === "file" || p["type"] === "dir") &&
+      underCliRoot(cli, p["path"], 2) &&
+      isWrittenPath(cli, p["path"])
+    );
   if (p["kind"] !== "entry" || p["type"] !== "entry") return false;
-  if (!isText(p["key"]) || !isText(p["name"])) return false;
+  const { file, key, name } = p;
+  if (!isText(key) || !isText(name) || typeof file !== "string") return false;
   if (p["sourceEntry"] !== undefined && !isText(p["sourceEntry"])) return false;
-  if (cli === "claude" && p["file"] === CLAUDE_JSON) return SERVER_NAME.test(p["name"]);
-  return underCliRoot(cli, p["file"], 2) && String(p["file"]).endsWith(".json");
+  if (!isWrittenEntry(cli, file, key, name)) return false;
+  if (cli === "claude" && file === CLAUDE_JSON)
+    return key === "mcpServers" && SERVER_NAME.test(name);
+  return underCliRoot(cli, file, 2) && file.endsWith(".json");
 }
 
 /**
