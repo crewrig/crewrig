@@ -10,7 +10,9 @@
 //
 // Listed deviations: an entry name is matched literally against the `list` output (the
 // shell used it as an extended regular expression); a declaration that is not JSON throws
-// an `ExtError` where `jq` printed its own error.
+// an `ExtError` where `jq` printed its own error; a name that is not `MCP_SERVER_NAME` is
+// skipped with status 1 before any spawn, every name is printed escaped, and the FAILED line
+// names the declaration file instead of echoing its command and arguments (PR #2261, S2, S6, S7).
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -19,7 +21,9 @@ import path from "node:path";
 import { parseJson } from "../extension/json-ordered.ts";
 import { jqText } from "../extension/json-write.ts";
 import type { Env, Io, JsonValue } from "../extension/types.ts";
+import { escapeControl } from "../escape-control.ts";
 import { findOnPath } from "../mempalace-python.ts";
+import { MCP_SERVER_NAME, isMcpServerName } from "../org-mcp.ts";
 import {
   defaultIsFile,
   planWindowsLaunch,
@@ -103,11 +107,19 @@ export function registerClaudeMcp(jsonFile: string, ctx: ClaudeMcpCtx, io: Io): 
     return { status: 1, abort: true };
   }
   const name = path.basename(jsonFile, ".json");
+  // The name and the file are the organization's: printed escaped (spec 0250 R35).
+  const shown = escapeControl(name);
+  // A name that is not a server name would reach `claude mcp add` as an option (`--scope=project`): refused before
+  // any spawn (spec 0315 R19, security pass S2 of PR #2261).
+  if (!isMcpServerName(name)) {
+    io.out(`  ${shown}: not a server name (it must match ${MCP_SERVER_NAME.source}), skipping`);
+    return { status: 1, abort: false };
+  }
   const listed = runClaude(ctx, located, ["mcp", "list"]).stdout.split("\n");
   if (
     listed.some((line) => line.startsWith(`${name}:`) && /^\s/.test(line.slice(name.length + 1)))
   ) {
-    io.out(`  ${name}: already registered, skipping`);
+    io.out(`  ${shown}: already registered, skipping`);
     return { status: 0, abort: false };
   }
 
@@ -118,7 +130,7 @@ export function registerClaudeMcp(jsonFile: string, ctx: ClaudeMcpCtx, io: Io): 
   const command =
     declared === undefined || declared === null || declared === false ? "" : jqText(declared);
   if (command === "") {
-    io.out(`  ${name}: missing 'command' field, skipping`);
+    io.out(`  ${shown}: missing 'command' field, skipping`);
     return { status: 1, abort: false };
   }
 
@@ -134,11 +146,12 @@ export function registerClaudeMcp(jsonFile: string, ctx: ClaudeMcpCtx, io: Io): 
     ...args,
   ]);
   if (added.status === 0) {
-    io.out(`  ${name}: registered (scope=user)`);
+    io.out(`  ${shown}: registered (scope=user)`);
     return { status: 0, abort: false };
   }
+  // The command and its arguments may carry a secret: the line names the server and its declaration file only.
   io.out(
-    `  ${name}: FAILED — re-run manually: claude mcp add --scope user ${name} -- ${command} ${args.join(" ")}`,
+    `  ${shown}: FAILED — claude mcp add did not register the declaration ${escapeControl(jsonFile)}`,
   );
   return { status: 1, abort: false };
 }

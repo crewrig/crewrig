@@ -1,0 +1,125 @@
+// tier-preflight.ts — the preflight of the authored types of the organization tiers (spec 0315 delta-04 R17, R19;
+// security pass of PR #2261, findings S1 to S4). `preflightOrganization` adds these problems to its own, so a bad
+// entry ends `build` and `setup` with code 1 before any write. The rules are fork mode's, made explicit:
+//   - `mcp-servers/` holds `<name>.json` declarations only: a JSON object, a name `claude mcp add` can only read as a
+//     server name (MCP_SERVER_NAME, the rule of `mcp-servers.org.json`), never a framework-reserved name (spec 0091 R10);
+//   - `themes/` holds `<name>.json` JSON objects under the same name rule;
+//   - a policy never lands on a rule file the framework deploys for a CLI (`00-soul.md`, `30-profile.md` ...).
+// Each problem names the file relative to the organization directory; the caller escapes the line.
+
+import fs from "node:fs";
+import path from "node:path";
+
+import { parseJson } from "../extension/json-ordered.ts";
+import { MCP_RESERVED_NAMES, MCP_SERVER_NAME, isMcpServerName } from "../org-mcp.ts";
+import { antigravityDescriptor } from "./cli-antigravity.ts";
+import { claudeDescriptor } from "./cli-claude.ts";
+import { copilotDescriptor } from "./cli-copilot.ts";
+import { geminiDescriptor } from "./cli-gemini.ts";
+import { CLIS } from "./context.ts";
+import type { RuleFile, SetupDescriptor } from "./descriptor.ts";
+import { ORGANIZATION_TIERS } from "./org-roots.ts";
+import { CLI_LABELS, authoredRoute } from "./tier-authored.ts";
+
+const SETUP_DESCRIPTORS: readonly SetupDescriptor[] = [
+  claudeDescriptor,
+  geminiDescriptor,
+  copilotDescriptor,
+  antigravityDescriptor,
+];
+
+/** Every rule file a setup descriptor deploys, as `<home-relative path>` with forward slashes. */
+export function frameworkRuleFiles(): ReadonlySet<string> {
+  const files = new Set<string>();
+  for (const descriptor of SETUP_DESCRIPTORS) {
+    const { rules, homes } = descriptor;
+    const placed: RuleFile[] = [
+      ...rules.shared,
+      ...Object.values(rules.selections),
+      rules.profile.file,
+    ];
+    for (const file of placed) files.add(path.posix.join(homes.rulesDir, file.dest));
+  }
+  return files;
+}
+
+/** The entries of `dir` a shell `*` glob matches (no hidden names), in code-unit order. */
+function entriesOf(dir: string): string[] {
+  try {
+    return fs
+      .readdirSync(dir)
+      .filter((name) => !name.startsWith("."))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+function isRegularFile(file: string): boolean {
+  try {
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** The problems of one `<name>.json` entry of `mcp-servers/` or `themes/`. */
+function declarationProblems(orgDir: string, rel: string, type: string): string[] {
+  const kind = type === "mcp-servers" ? "MCP declaration" : "theme";
+  const file = path.join(orgDir, rel);
+  const base = path.posix.basename(rel);
+  if (!base.endsWith(".json") || !isRegularFile(file))
+    return [`${rel}: not a JSON ${kind}; the directory holds <name>.json files only`];
+  const name = base.slice(0, -".json".length);
+  const problems: string[] = [];
+  if (!isMcpServerName(name))
+    problems.push(`${rel}: the name must match ${MCP_SERVER_NAME.source}`);
+  if (type === "mcp-servers" && MCP_RESERVED_NAMES.includes(name))
+    problems.push(
+      `${rel}: '${name}' is a framework-managed MCP server; an organization declaration cannot replace it`,
+    );
+  try {
+    if (!(parseJson(fs.readFileSync(file, "utf8"), rel) instanceof Map))
+      problems.push(`${rel}: the ${kind} is not a JSON object`);
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
+    problems.push(`${rel}: not valid JSON: ${reason}`);
+  }
+  return problems;
+}
+
+/** The problems of one policy: a name that lands on a framework rule file of a CLI. */
+function policyProblems(rel: string, rules: ReadonlySet<string>): string[] {
+  const name = path.posix.basename(rel);
+  const problems: string[] = [];
+  for (const cli of CLIS) {
+    const route = authoredRoute(cli, "policies");
+    if (route.kind !== "place") continue;
+    const dest = path.posix.join(route.dest, name);
+    if (rules.has(dest))
+      problems.push(
+        `${rel}: would replace ~/${dest}, a rule file the framework deploys for ${CLI_LABELS[cli]}; rename the policy`,
+      );
+  }
+  return problems;
+}
+
+/** Every problem of the authored types of the organization tiers; an empty list when they are all valid. */
+export function tierAuthoredProblems(orgDir: string): string[] {
+  const rules = frameworkRuleFiles();
+  const problems: string[] = [];
+  for (const tier of ORGANIZATION_TIERS) {
+    for (const type of ["mcp-servers", "themes", "policies"]) {
+      const dir = `artifacts/${tier}/${type}`;
+      for (const name of entriesOf(path.join(orgDir, dir))) {
+        const rel = `${dir}/${name}`;
+        problems.push(
+          ...(type === "policies"
+            ? policyProblems(rel, rules)
+            : declarationProblems(orgDir, rel, type)),
+        );
+      }
+    }
+  }
+  return problems;
+}

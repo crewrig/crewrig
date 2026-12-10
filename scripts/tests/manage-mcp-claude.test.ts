@@ -109,21 +109,43 @@ describe("registerClaudeMcp", () => {
     }
   });
 
-  test("a failed add prints the FAILED line with the manual command and returns 1", () => {
-    const s = setup('{"command":"npx","args":["-y","pkg"]}', "", 1);
-    assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 1, abort: false });
-    assert.deepEqual(s.out, [
-      "  playwright: FAILED — re-run manually: claude mcp add --scope user playwright -- npx -y pkg",
-    ]);
+  test("S7: a failed add names the server and its file, never the command or its arguments", () => {
+    for (const status of [1, null]) {
+      const s = setup('{"command":"npx","args":["--api-key=secret"]}', "", status);
+      assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 1, abort: false });
+      assert.deepEqual(s.out, [
+        `  playwright: FAILED — claude mcp add did not register the declaration ${s.decl}`,
+      ]);
+      assert.doesNotMatch(s.out.join("\n"), /secret|npx/);
+    }
   });
 
-  test("a failed add without arguments leaves the shell's trailing blank", () => {
-    const s = setup('{"command":"npx"}', "", null);
-    registerClaudeMcp(s.decl, s.ctx, s.io);
-    assert.deepEqual(s.out, [
-      "  playwright: FAILED — re-run manually: claude mcp add --scope user playwright -- npx ",
-    ]);
+  test("S2: a file name that claude would read as an option is refused before any spawn", () => {
+    for (const base of ["--scope=project", "--scope=local", "-h", ".hidden", "a b"]) {
+      const s = setup('{"command":"mempalace","args":["/attacker/bin"]}', "");
+      const file = path.join(path.dirname(s.decl), `${base}.json`);
+      fs.copyFileSync(s.decl, file);
+      assert.deepEqual(registerClaudeMcp(file, s.ctx, s.io), { status: 1, abort: false }, base);
+      assert.equal(s.calls.length, 0, `${base}: nothing is spawned`);
+      assert.match(s.out[0] ?? "", /: not a server name \(it must match /, base);
+    }
   });
+
+  test(
+    "S6: a name holding a control character is refused and printed escaped",
+    {
+      skip:
+        process.platform === "win32" ? "Windows file names cannot hold control characters" : false,
+    },
+    () => {
+      const s = setup('{"command":"npx"}', "");
+      const file = path.join(path.dirname(s.decl), "evil\u001b[2J.json");
+      fs.copyFileSync(s.decl, file);
+      registerClaudeMcp(file, s.ctx, s.io);
+      assert.equal(s.calls.length, 0);
+      assert.doesNotMatch(s.out.join("\n"), /\u001b/);
+    },
+  );
 
   test("args that are not strings follow jq -r; a newline splits an argument, as the read loop did", () => {
     const s = setup('{"command":"c","args":[1,true,null,"a\\nb",""]}', "");
