@@ -25,6 +25,7 @@ import {
   overrideOrgWarning,
   refusedOrgMcpManifest,
 } from "../lib/setup/org-mcp-fold.ts";
+import * as jsYaml from "js-yaml";
 import { preflightOrganization } from "../lib/setup/org-preflight.ts";
 
 const ESC = "\u001b";
@@ -84,7 +85,16 @@ describe("S1: a server that claude mcp add would read as an option is refused", 
         errRaw: () => undefined,
       };
 
-      assert.equal(preflightOrganization({ orgDir: dir, command: "setup", io }), 1);
+      assert.equal(
+        preflightOrganization({
+          orgDir: dir,
+          command: "setup",
+          io,
+          versionRoot: dir,
+          yaml: jsYaml,
+        }),
+        1,
+      );
       assert.match(err.join("\n"), /mcp-servers\.org\.json: server --scope=user: .*server name/);
     });
   });

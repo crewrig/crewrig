@@ -12,8 +12,9 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
 import type { Io } from "../lib/build-components/types.ts";
+import * as jsYaml from "js-yaml";
 import { preflightOrganization } from "../lib/setup/org-preflight.ts";
-import { snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { REPO, snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { IGNORE_TEXT, newWorld, SKILL_MD, treeDigest, type World } from "./lib/org-rig.ts";
 
 const ABSENT_NAMES = [
@@ -68,7 +69,13 @@ function preflight(dir: string): { code: number; out: string[]; err: string[] } 
     err: (line) => void err.push(line),
     errRaw: (text) => void err.push(text),
   };
-  const code = preflightOrganization({ orgDir: dir, command: "build", io });
+  const code = preflightOrganization({
+    orgDir: dir,
+    command: "build",
+    io,
+    versionRoot: REPO,
+    yaml: jsYaml,
+  });
   return { code, out, err };
 }
 

@@ -40,7 +40,7 @@ import { outputDirLines } from "./output-dirs.ts";
 import { runResolveArm } from "./resolve-arm.ts";
 import { createStagingRoot, installCleanup } from "./staging.ts";
 import { discoverTiers, outputRootForTier } from "./tiers.ts";
-import { escapeControl } from "./diagnostics.ts";
+import { escapeControl, escapeControlKeepTab } from "./diagnostics.ts";
 import { BuildFailure } from "./types.ts";
 import type { BaseCtx, Ctx, MainInput } from "./types.ts";
 import { readUmask } from "./resources.ts";
@@ -154,7 +154,9 @@ export async function main(input: MainInput): Promise<number> {
     extractFrontmatter,
     env,
     platform,
-    stderr: (line) => io.err(line),
+    // A `mapping-merge` line carries an address of the organization mapping: printed with its controls escaped
+    // and its tabs kept as the field separators (spec 0250 R35).
+    stderr: (line) => io.err(escapeControlKeepTab(line)),
   });
 
   const cleanup = installCleanup(base.state, model);

@@ -14,6 +14,7 @@ import { homeOf } from "../manage/entry.ts";
 import {
   compileOrganization,
   hooksNotice,
+  loadVendoredYaml,
   recompileLibrary,
   temporaryDirectory,
 } from "./compile.ts";
@@ -68,7 +69,9 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
       io.err(`crewrig setup: ${rel} is missing in ${orgDir}; nothing was installed.`);
     return 1;
   }
-  if (preflightOrganization({ orgDir, command: "setup", io }) !== 0) return 1;
+  const yaml = await loadVendoredYaml(request.versionRoot);
+  const versionRoot = request.versionRoot;
+  if (preflightOrganization({ orgDir, command: "setup", io, versionRoot, yaml }) !== 0) return 1;
   const notice = hooksNotice(orgDir);
   if (notice !== undefined) io.out(notice);
   warnIgnoreLines(request);

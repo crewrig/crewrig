@@ -1924,7 +1924,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   shipped `artifacts/library/` sources with that mapping, its provenance values recovered from the shipped
   `dist/library` (`scripts/lib/setup/library-provenance.ts`, fail closed before any install), and installs that compile
   instead of the precompiled tier; otherwise the precompiled `dist/library` is installed as it ships. The preflight
-  validates the file first (spec 0315 delta-05 R30). Same effect on all four CLIs, no gap (R26); evidence
+  validates the file first (spec 0315 delta-05 R30), and also refuses what the build could not use safely
+  (`scripts/lib/setup/org-mapping-safety.ts`): a duplicate key, a frontmatter item whose key differs from the
+  framework mapping's, and a key or value the build would write that is not one plain YAML scalar on one line. Same effect on all four CLIs, no gap (R26); evidence
   `scripts/tests/crewrig-setup-org-mappings.test.ts`, run on Linux and `windows-latest`.
 - **Source of truth:** `scripts/lib/model-resolve/merge-mapping.ts` (`mappingInForce`),
   `scripts/check-model-mappings.ts` (pass 3), `scripts/sync-from-upstream.ts` (entry; `scripts/sync-from-upstream.ts`,

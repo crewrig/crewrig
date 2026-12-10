@@ -11,6 +11,7 @@ import { afterEach, describe, test } from "node:test";
 import type { SpawnFn } from "../lib/manage/mcp-claude.ts";
 import type { Cli } from "../lib/setup/context.ts";
 import { SetupExit } from "../lib/setup/exit.ts";
+import * as jsYaml from "js-yaml";
 import { preflightOrganization } from "../lib/setup/org-preflight.ts";
 import { installAuthoredTypes } from "../lib/setup/tier-authored.ts";
 import { frameworkRuleFiles, tierAuthoredProblems } from "../lib/setup/tier-preflight.ts";
@@ -68,7 +69,16 @@ function preflight(org: string): { status: number; err: string[] } {
     err: (l: string) => void err.push(l),
     errRaw: () => undefined,
   };
-  return { status: preflightOrganization({ orgDir: org, command: "setup", io }), err };
+  return {
+    status: preflightOrganization({
+      orgDir: org,
+      command: "setup",
+      io,
+      versionRoot: org,
+      yaml: jsYaml,
+    }),
+    err,
+  };
 }
 
 /** Every file under `dir` with its bytes, to prove that nothing was written. */

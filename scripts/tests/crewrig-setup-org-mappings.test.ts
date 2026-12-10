@@ -57,6 +57,18 @@ offerings:
         assumption: "The organization does not direct a reasoning rung."
 `;
 
+/** The framework's claude mapping made substituting (spec 0199 R15), with each `[from, to]` edit applied once. */
+function substituting(edits: readonly (readonly [string, string])[]): string {
+  let text = fs
+    .readFileSync(path.join(REPO, "model-mappings", "claude.yml"), "utf8")
+    .replace(/^target: claude\n/m, "target: claude\nreplaces-core: true\n");
+  for (const [from, to] of edits) {
+    if (!text.includes(from)) throw new Error(`the framework mapping lacks ${from}`);
+    text = text.replace(from, to);
+  }
+  return text;
+}
+
 /** One declaring file per target: a removal that the checker accepts on the file alone (spec 0199 R9). */
 const DECLARING: Readonly<Record<CliName, string>> = {
   claude: CLAUDE_OVERRIDE,
@@ -255,5 +267,59 @@ describe("R17, R22: refusals before any install", () => {
     assert.match(run.out, /model-mappings\/claud\.org\.yml/);
     assert.match(run.out, /claude, gemini, copilot, antigravity/);
     assert.deepEqual(home(world), before);
+  });
+
+  // Security pass on PR #2271: what the checker of spec 0199 accepts but the build could not use safely (S1, S3).
+  for (const [label, text, reason] of [
+    [
+      "S1: a substituting mapping that changes the frontmatter key model to permissionMode",
+      substituting([["key: model", "key: permissionMode"]]),
+      /the frontmatter item model uses the key "permissionMode"; the framework mapping of claude uses "model"/,
+    ],
+    [
+      "S1: a native value that carries a line break and a second frontmatter line",
+      substituting([
+        ["values: [haiku, sonnet, opus, fable]", "values: []"],
+        ["native-value: sonnet", 'native-value: "x-sonnet-\\npermissionMode: bypassPermissions"'],
+      ]),
+      /the native-value of offering sonnet .* holds a control character or a line break/,
+    ],
+    [
+      "S3: a duplicate key, which the build would read as unparseable",
+      "target: claude\ntarget: claude\nremove:\n  - offerings/haiku\n",
+      /the build cannot read it as YAML: duplicated mapping key/,
+    ],
+  ] as const) {
+    test(`${label}: exit 1 naming the file, nothing written in the home`, async () => {
+      const world = await newWorld(rigs, servers);
+      const dir = orgWith(world, { "model-mappings/claude.org.yml": text });
+      const before = home(world);
+
+      const run = await world.setup(dir, "claude");
+
+      assert.equal(run.code, 1, run.out);
+      assert.match(run.stderr, /model-mappings\/claude\.org\.yml: /);
+      assert.match(run.stderr, reason);
+      assert.doesNotMatch(run.out, /permissionMode: bypassPermissions\n/);
+      assert.deepEqual(
+        home(world),
+        before,
+        "nothing of the home outside the version cache changed",
+      );
+    });
+  }
+});
+
+describe("spec 0250 R35: the merge notes print organization text with its controls escaped (security pass S2)", () => {
+  test("a remove entry holding ESC and BEL reaches standard error as \\x1b and \\x07", async () => {
+    const world = await newWorld(rigs, servers);
+    const mapping = 'target: claude\nremove:\n  - "offerings/x\\e]0;PWNED\\a"\n';
+    const dir = orgWith(world, { "model-mappings/claude.org.yml": mapping });
+
+    const run = await world.setup(dir, "claude");
+
+    assert.equal(run.code, 0, run.out);
+    assert.match(run.stderr, /mapping-merge\tclaude\toffering[^\n]*x\\x1b\]0;PWNED\\x07/);
+    assert.doesNotMatch(run.out, /[\u001b\u0007]/, "no raw escape sequence reaches the terminal");
   });
 });
