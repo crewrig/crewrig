@@ -60,6 +60,27 @@ model-mappings
 # The YAML library that build and setup load from the version root (framework-release vendor step).
 dist/vendor
 
+# The checker of spec 0199 that the preflight of `build` and `setup` runs on each organization mapping file (spec
+# 0315 delta-05 R29): the closure of `checkFile`, file by file. Its js-yaml is the vendored build above
+# (scripts/lib/yq-accessors/load.ts). The other files of these two directories are not loaded and are not shipped.
+scripts/lib/model-mappings/check-file.ts
+scripts/lib/model-mappings/nodes.ts
+scripts/lib/model-mappings/pass-grounds.ts
+scripts/lib/model-mappings/pass-guard.ts
+scripts/lib/model-mappings/pass-offerings.ts
+scripts/lib/model-mappings/pass-org.ts
+scripts/lib/model-mappings/pass-projection.ts
+scripts/lib/model-mappings/pass-shape.ts
+scripts/lib/model-mappings/pass-surfaces.ts
+scripts/lib/model-mappings/pass-totality.ts
+scripts/lib/model-mappings/select.ts
+scripts/lib/model-mappings/surface-find.ts
+scripts/lib/model-mappings/types.ts
+scripts/lib/model-mappings/vocab.ts
+scripts/lib/yq-accessors/index.ts
+scripts/lib/yq-accessors/load.ts
+scripts/lib/yq-accessors/render.ts
+
 # The distribution-only skills that setup installs for each CLI with the commands of R8 (init-team, init-soul,
 # init-personal-profile), as compiled for the four CLIs.
 .claude/skills/init-team

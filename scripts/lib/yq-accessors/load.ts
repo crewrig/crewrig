@@ -30,8 +30,13 @@
 //
 // Multi-document input is rejected deliberately (req 24 d); duplicate keys and tags
 // js-yaml does not know surface as typed errors.
+//
+// Where js-yaml comes from (spec 0315 delta-05 R29). A release archive has no node_modules: it loads the vendored
+// build of its version root, the one `build` and `setup` load too. A checkout keeps the installed package, as before.
 
-import jsYaml from "js-yaml";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // js-yaml ships no types here; this is the structural slice the reader uses.
 interface JsYaml {
@@ -46,7 +51,14 @@ interface JsYaml {
     },
   ): unknown;
 }
-const yaml = jsYaml as unknown as JsYaml;
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const VENDORED_YAML = path.join(ROOT, "dist", "vendor", "js-yaml", "js-yaml.mjs");
+const useVendored = !fs.existsSync(path.join(ROOT, "node_modules")) && fs.existsSync(VENDORED_YAML);
+const jsYamlModule = (await import(
+  useVendored ? pathToFileURL(VENDORED_YAML).href : "js-yaml"
+)) as { default?: unknown };
+const yaml = (jsYamlModule.default ?? jsYamlModule) as JsYaml;
 
 export class PlainScalar extends String {}
 
