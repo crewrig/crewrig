@@ -22,6 +22,7 @@ import {
   overlayPath,
   refuseEscapingLink,
 } from "./org-roots.ts";
+import { tierAuthoredProblems } from "./tier-preflight.ts";
 
 /** The four targets of a mapping overlay (spec 0315 delta-04 R22). */
 export const MAPPING_TARGETS: readonly string[] = ["claude", "gemini", "copilot", "antigravity"];
@@ -207,7 +208,7 @@ function tierProblems(orgDir: string): string[] {
   return problems;
 }
 
-/** Every overlay of the organization directory, each with its result, and the links found in the tier directories. */
+/** Every overlay with its result, and the problems of the tier directories: their links and authored types (R19). */
 function inspectAll(orgDir: string): { results: Result[]; links: string[] } {
   const results: Result[] = [
     inspect(orgDir, "AGENTS.org.md", rulesProblems),
@@ -220,7 +221,7 @@ function inspectAll(orgDir: string): { results: Result[]; links: string[] } {
       ),
     ),
   ];
-  return { results, links: tierProblems(orgDir) };
+  return { results, links: [...tierProblems(orgDir), ...tierAuthoredProblems(orgDir)] };
 }
 
 /**

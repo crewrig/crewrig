@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { escapeControl } from "../escape-control.ts";
 import { parseJson } from "../extension/json-ordered.ts";
 import { writeJsonText } from "../extension/json-write.ts";
 import { ExtError } from "../extension/types.ts";
@@ -35,6 +36,11 @@ export interface MergeRequest {
   readonly key: string;
   /** The content of a config that does not exist: `INITIAL_MCP_CONFIG` or `INITIAL_SETTINGS`. */
   readonly initial: string;
+  /**
+   * Whether to copy the config to `<config>.bak` first; default true (fork mode, one merge per run). A caller that
+   * merges several entries into one config in a run backs it up once, so the copy keeps what was there before the run.
+   */
+  readonly backup?: boolean;
 }
 
 /** jq's `x // {}`: null, false and absent read as the empty object. */
@@ -76,10 +82,10 @@ export function mergeJsonEntry(req: MergeRequest, io: Io): void {
   }
   fs.mkdirSync(path.dirname(req.configFile), { recursive: true });
   if (!fs.existsSync(req.configFile)) fs.writeFileSync(req.configFile, req.initial);
-  fs.copyFileSync(req.configFile, `${req.configFile}.bak`);
+  if (req.backup !== false) fs.copyFileSync(req.configFile, `${req.configFile}.bak`);
 
   const declaration = parseJson(fs.readFileSync(req.declFile, "utf8"), req.declFile);
-  const parsed = parseJson(fs.readFileSync(`${req.configFile}.bak`, "utf8"), req.configFile);
+  const parsed = parseJson(fs.readFileSync(req.configFile, "utf8"), req.configFile);
   // A `null` root reads as the empty object, as `null | .k = v` does in jq.
   const root = parsed === null ? new Map<string, JsonValue>() : parsed;
   if (!(root instanceof Map)) throw new ExtError(`${req.configFile} is not a JSON object`);
@@ -89,5 +95,5 @@ export function mergeJsonEntry(req: MergeRequest, io: Io): void {
 
   // The shell's `> "$config_file"` wrote through a link (dotfile manager); a rename would replace it.
   writeJsonKeepingMode(fs.realpathSync(req.configFile), writeJsonText(root));
-  io.out(`  Merged: ${name} into ${req.key}`);
+  io.out(`  Merged: ${escapeControl(name)} into ${req.key}`);
 }

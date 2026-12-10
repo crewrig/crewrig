@@ -1,4 +1,5 @@
-// compile.ts — the compile of the organization components that `build` and `setup` share (spec 0315 R5, R6).
+// compile.ts — the compile of the organization components that `build` and `setup` share (spec 0315 R5, R6, R18):
+// the tiers `community` and `org` of the organization directory, in one build.
 // Framework data comes from the version root, the organization's configuration and components from the
 // organization directory, and the output goes to a temporary directory the caller owns. The YAML library is the
 // one staged in the version root (framework-release vendor step), imported here and handed to the build.
@@ -10,30 +11,15 @@ import { pathToFileURL } from "node:url";
 
 import { main as buildComponents } from "../build-components/main.ts";
 import type { Io } from "../build-components/types.ts";
-
-/** The compiled tier of the organization sits at `<out>/dist/org`. */
-export const ORG_TIER = "org";
+import { ORGANIZATION_TIERS } from "../setup/org-roots.ts";
+import { holdsNothingButKeep, tierDefinesComponent } from "../setup/tier-authored.ts";
 
 /** Where the vendored js-yaml ESM build lives, relative to the version root. */
 const YAML_FILE = path.join("dist", "vendor", "js-yaml", "js-yaml.mjs");
 
-/** The organization's own components, the two directories `build` compiles (spec 0315 R5). */
-const COMPONENT_DIRS = ["skills", "agents"] as const;
-
-/** A directory of the organization that holds no component: at most a `.gitkeep`. */
-function holdsNothingButKeep(dir: string): boolean {
-  try {
-    return fs.readdirSync(dir).every((name) => name === ".gitkeep");
-  } catch {
-    return true;
-  }
-}
-
-/** Whether the organization defines at least one component (a skill or an agent). */
+/** Whether the organization defines at least one component, in either tier (spec 0315 R18). */
 export function definesComponent(orgDir: string): boolean {
-  return COMPONENT_DIRS.some(
-    (kind) => !holdsNothingButKeep(path.join(orgDir, "artifacts", ORG_TIER, kind)),
-  );
+  return ORGANIZATION_TIERS.some((tier) => tierDefinesComponent(orgDir, tier));
 }
 
 /** The notice of spec 0315 R5/R6 when `artifacts/community/hooks` holds anything but `.gitkeep`. */
@@ -56,23 +42,27 @@ export async function loadVendoredYaml(versionRoot: string): Promise<unknown> {
 export interface CompileInput {
   readonly versionRoot: string;
   readonly orgDir: string;
-  /** The output root: the tier lands at `<outDir>/dist/org`. */
+  /** The output root: each tier lands at `<outDir>/dist/<tier>`. */
   readonly outDir: string;
   readonly io: Io;
   readonly env: NodeJS.ProcessEnv;
   readonly platform: NodeJS.Platform;
 }
 
-/** Compile the organization tier into `outDir`; returns the build status (0 on success). */
+/** Compile the organization tiers into `outDir`; returns the build status (0 on success). */
 export async function compileOrganization(input: CompileInput): Promise<number> {
   const yaml = await loadVendoredYaml(input.versionRoot);
   return buildComponents({
-    argv: ["--tier", ORG_TIER],
+    argv: ["--tier", ORGANIZATION_TIERS.join(" ")],
     env: input.env,
     platform: input.platform,
     entryFile: path.join(input.versionRoot, "scripts", "build-components.ts"),
     io: input.io,
-    roots: { framework: input.versionRoot, source: input.orgDir, out: input.outDir },
+    roots: {
+      framework: input.versionRoot,
+      source: input.orgDir,
+      out: input.outDir,
+    },
     yaml,
   });
 }

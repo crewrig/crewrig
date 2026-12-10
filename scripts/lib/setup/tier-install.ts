@@ -6,7 +6,8 @@
 // flat `agents/<file>.md`; Copilot installs the whole skill directory (its agents are skipped on purpose,
 // `~/.copilot/agents` naming being unverified). The `library` tier installs automatically, the
 // `community` and `org` tiers behind `overlay.community` / `overlay.org` and only when their built
-// tier directory exists. Antigravity reuses `runOverlayTiers` with its own installer.
+// tier directory exists. Antigravity reuses `runOverlayTiers` with its own installer. In a two-root run the
+// tiers are those of the organization directory and each also installs its authored types (tier-authored.ts).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -16,6 +17,7 @@ import { overlayTiersOf, tierRoot } from "./org-roots.ts";
 import { installDir } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
 import type { PromptSession } from "./prompt.ts";
+import { installAuthoredTypes, tierDefinesComponent } from "./tier-authored.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { BuildCtx, TierBuildDeps } from "./tier-build.ts";
 
@@ -60,14 +62,28 @@ const TILDE_HOME: Readonly<Record<"claude" | "gemini", string>> = {
   gemini: "~/.gemini",
 };
 
+/**
+ * The line of a tier whose compiled tree is absent. A checkout names the build to run; a two-root run names no path
+ * of the framework repository, since its compile already ran and a tier may hold authored types alone (spec 0315 R19).
+ */
+export function notBuiltLine(
+  ctx: Pick<TierCtx, "org">,
+  tier: string,
+  staging: string,
+  target: "" | "copilot",
+): string {
+  if (ctx.org !== undefined) return `  Tier '${tier}' compiled no skill or agent for this CLI.`;
+  if (target === "copilot")
+    return `  Tier '${tier}' has no built skills (no ${staging}) — run 'node scripts/build-components.ts --target copilot' first.`;
+  return `  Tier '${tier}' not built (no ${staging}) — run 'node scripts/build-components.ts' first.`;
+}
+
 function installSkillsAndAgents(ctx: TierCtx, cli: "claude" | "gemini", tier: string): void {
   const staging = stagingRoot(tierRoot(ctx, tier), cli, tier);
   const homeDir = path.join(ctx.home, cli === "claude" ? ".claude" : ".gemini");
   const tilde = TILDE_HOME[cli];
   if (!isDirectory(staging)) {
-    ctx.io.out(
-      `  Tier '${tier}' not built (no ${staging}) — run 'node scripts/build-components.ts' first.`,
-    );
+    ctx.io.out(notBuiltLine(ctx, tier, staging, ""));
     return;
   }
   const skillsStaging = path.join(staging, "skills");
@@ -88,7 +104,10 @@ function installSkillsAndAgents(ctx: TierCtx, cli: "claude" | "gemini", tier: st
       if (!file.endsWith(".md") || !isFile(path.join(agentsStaging, file))) continue;
       const dest = path.join(agentsHome, file);
       if (cli === "claude" && isDirectory(path.join(agentsHome, file.slice(0, -3)))) {
-        fs.rmSync(path.join(agentsHome, file.slice(0, -3)), { recursive: true, force: true });
+        fs.rmSync(path.join(agentsHome, file.slice(0, -3)), {
+          recursive: true,
+          force: true,
+        });
       }
       fs.copyFileSync(path.join(agentsStaging, file), dest);
       const shown = cli === "claude" ? file.slice(0, -3) : file;
@@ -100,9 +119,7 @@ function installSkillsAndAgents(ctx: TierCtx, cli: "claude" | "gemini", tier: st
 function installCopilotSkills(ctx: TierCtx, tier: string): void {
   const staging = stagingGate(tierRoot(ctx, tier), "copilot", tier);
   if (!isDirectory(staging) || fs.readdirSync(staging).length === 0) {
-    ctx.io.out(
-      `  Tier '${tier}' has no built skills (no ${staging}) — run 'node scripts/build-components.ts --target copilot' first.`,
-    );
+    ctx.io.out(notBuiltLine(ctx, tier, staging, "copilot"));
     return;
   }
   const skillsHome = path.join(ctx.home, ".copilot", "skills");
@@ -162,9 +179,18 @@ export interface OverlayOptions {
 }
 
 /**
- * The overlay loop: for `community` then `org`, only when the built tier directory exists, ask
- * `overlay.<tier>` (`no`, `yes`; a cancel aborts) and install on `yes`, else print the skip line;
- * a blank line follows each asked tier.
+ * Whether the overlay loop offers `tier`: its built tier directory exists, or, in a two-root run, the organization
+ * tier defines a component of any type (spec 0315 R18, R19), so a tier of authored types alone is offered too.
+ */
+export function offersTier(ctx: TierCtx, cli: Cli, tier: string): boolean {
+  if (isDirectory(stagingGate(tierRoot(ctx, tier), cli, tier))) return true;
+  return ctx.org !== undefined && tierDefinesComponent(ctx.org.dir, tier);
+}
+
+/**
+ * The overlay loop: for `community` then `org`, only when `offersTier` holds, ask `overlay.<tier>`
+ * (`no`, `yes`; a cancel aborts) and install on `yes`, else print the skip line; a blank line follows
+ * each asked tier. In a two-root run the install of a tier also places its authored types (R19).
  */
 export async function runOverlayTiers(options: OverlayOptions): Promise<void> {
   const { ctx, session, cli } = options;
@@ -174,16 +200,20 @@ export async function runOverlayTiers(options: OverlayOptions): Promise<void> {
       if (cli === "antigravity") throw new Error("runOverlayTiers: Antigravity needs an installer");
       installTierToHome({ ctx, cli, tier });
     });
+  // One backup of each JSON config for the whole run, whichever tier merges into it first.
+  const backedUp = new Set<string>();
   for (const tier of overlayTiersOf(ctx, OVERLAY_TIERS)) {
-    if (!isDirectory(stagingGate(tierRoot(ctx, tier), cli, tier))) continue;
+    if (!offersTier(ctx, cli, tier)) continue;
     const answer = await session.choose({
       id: `overlay.${tier}`,
       header: overlayHeader(ctx, cli, tier),
       options: ["no", "yes"],
       cancel: "abort",
     });
-    if (answer === "yes") install(tier);
-    else ctx.io.out(overlaySkipped(cli, tier));
+    if (answer === "yes") {
+      install(tier);
+      installAuthoredTypes({ ctx, cli, tier, backedUp });
+    } else ctx.io.out(overlaySkipped(cli, tier));
     ctx.io.out("");
   }
 }
