@@ -573,11 +573,21 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 ### 7e — Org-rules extension delivery
 
-- **Feature:** Org-rules extension delivery (`AGENTS.org.md`) (spec 0020)
+- **Feature:** Org-rules extension delivery (`AGENTS.org.md`) (spec 0020). In a two-root run from an organization
+  config repository (`node crewrig setup --cli <name>`, spec 0315 delta-04 R20 and R26), every CLI receives the file
+  from the organization directory, read through the overlay table of `scripts/lib/setup/org-roots.ts`
+  (`overlayPath`), never the version root's placeholder; the descriptors mark it an `overlay` rule instead of an
+  `optional` one. An absent file (missing, or only whitespace) deploys nothing and is named by the line of the preflight
+  (R17); a file that is not a regular file, or a link out of the organization directory, ends the run with code 1. No
+  CLI has a gap. Evidence: `scripts/tests/crewrig-setup-org-rules.test.ts` (the four CLIs, Linux and `windows-latest`)
+  and `scripts/tests/setup-steps-rules-org.test.ts`
 - **Source of truth:** `AGENTS.org.md`, `AGENTS.md` (`@` import),
-  `scripts/setup-{gemini,copilot,antigravity}-interactive.ts`
+  `scripts/setup-{gemini,copilot,antigravity}-interactive.ts`, `scripts/lib/setup/cli-*.ts` (the `overlay` rule of
+  each descriptor), `scripts/lib/setup/steps-rules.ts`, `scripts/lib/setup/org-roots.ts`
 - **Claude Code:** ✅ Native recursive `@AGENTS.org.md` import (`CLAUDE.md` → `@AGENTS.md` → `@AGENTS.org.md`); no
-  setup deployment needed
+  setup deployment needed in a checkout. A two-root run deploys it as `~/.claude/rules/66-org-rules.md` (priority 66,
+  after the 65 org-tools; spec 0315 R20), because that import exists only for a user working inside the organization
+  directory; the copy is taken at setup time and refreshed by `update`
 - **Gemini CLI:** ✅ Fallback: `setup-gemini-interactive.ts` deploys `AGENTS.org.md` → `~/.gemini/66_ORG_RULES.md`
   (priority 66, after 65 org-tools). Gemini resolves `@file` imports only in `GEMINI.md` (absent at repo root), so the
   directive does not resolve — setup copy is the equivalent, enrolled in `context.fileName` alongside the other
@@ -688,7 +698,17 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   shape, NOT a silent parity gap** (mirrors how spec 0089 made Claude its R5 reference rather than an end-to-end test;
   the imperative `claude mcp add` path is undrivable hermetically without the `claude` binary + a live
   `~/.claude.json`).
+  **Two-root run (spec 0315 delta-04 R21, R17):** from an organization config repository (`node crewrig setup --cli
+  <name>`) the manifest is read in the organization directory through `overlayPath` (`scripts/lib/setup/org-roots.ts`),
+  never the version root's placeholder, and folded into all four CLIs with the same precedence and the R10 and R11
+  warnings. The degrade to a warning and an empty fold does not apply there: a manifest that is not valid JSON, whose
+  root or `mcpServers` is not an object, or one of whose servers the translator or the Claude Code `claude mcp add` argv
+  refuses, is refused by the shared preflight of `build` and `setup` (code 1 before any write); an absent or
+  whitespace-only manifest folds nothing and is named by the preflight's line. No CLI has a gap. Evidence:
+  `scripts/tests/crewrig-setup-org-mcp.test.ts` (the four CLIs, Linux and `windows-latest`) and
+  `scripts/tests/setup-org-mcp-two-root.test.ts`
 - **Source of truth:** `mcp-servers.org.json`, `scripts/lib/org-mcp.ts`, `scripts/lib/setup/org-mcp-fold.ts`,
+  `scripts/lib/setup/org-preflight.ts`,
   `scripts/lib/setup/mcp-claude-step.ts` (twins of the `common.sh` functions `read_org_mcp_manifest`,
   `org_mcp_to_native`, `apply_org_mcp_servers`, `register_org_mcp_claude`, retired in #1344),
   `scripts/setup-*-interactive.ts`, `docs/org-mcp-declaration.md`

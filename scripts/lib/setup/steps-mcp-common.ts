@@ -4,8 +4,6 @@
 // Nothing here prints a CLI-specific line: the one text that differs per CLI (the `Detected ...`
 // line) is passed in.
 
-import fs from "node:fs";
-
 import type { JsonValue } from "../extension/types.ts";
 import { ExtError } from "../extension/types.ts";
 import { readMempalacePin } from "../mempalace-pin.ts";
@@ -23,7 +21,7 @@ import type { EnsureHttpDeps } from "./ensure-http.ts";
 import { ensureMempalaceHttp } from "./ensure-http.ts";
 import type { StepEnv } from "./descriptor.ts";
 import { SetupExit } from "./exit.ts";
-import { orgMcpManifestPath, readOrgMcpManifest } from "./org-mcp-fold.ts";
+import { hasOrgMcpManifest, readOrgMcpManifest, refusedOrgMcpManifest } from "./org-mcp-fold.ts";
 import { ensureTrustWrapperInstalled } from "./trust-wrapper-install.ts";
 
 /** The per-module test overrides the MCP steps read from `FlowDeps.seams` (all optional). */
@@ -146,27 +144,23 @@ export function prepareTrustWrapper(env: StepEnv): void {
   ensureTrustWrapperInstalled(env.ctx);
 }
 
-/** `[ -f mcp-servers.org.json ]`. */
+/** Whether the run has an organization MCP manifest to fold (`hasOrgMcpManifest`, spec 0315 R21). */
 export function hasOrgManifest(env: StepEnv): boolean {
-  try {
-    return fs.statSync(orgMcpManifestPath(env.ctx.repoDir)).isFile();
-  } catch {
-    return false;
-  }
+  return hasOrgMcpManifest(env.ctx);
 }
 
 /**
  * Gemini's `org_mcp_to_native gemini "$(read_org_mcp_manifest ...)"`, guarded on the manifest file;
- * `undefined` when there is none. A manifest the translator refuses folds nothing, with one warning
- * on stderr (the same policy as `foldOrgMcpNative`).
+ * `undefined` when there is none. A manifest the translator refuses is `refusedOrgMcpManifest`: one
+ * warning and nothing folded in a checkout run, the code 1 in a two-root run (the policy of `foldOrgMcpNative`).
  */
 export function orgNativeFor(env: StepEnv): ReadonlyMap<string, JsonValue> | undefined {
   if (!hasOrgManifest(env)) return undefined;
   try {
-    return orgMcpToNative(env.descriptor.cli, readOrgMcpManifest(env.ctx.repoDir));
+    return orgMcpToNative(env.descriptor.cli, readOrgMcpManifest(env.ctx));
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
-    env.ctx.io.err(`  WARNING: the org MCP manifest is ignored: ${error.message}`);
+    refusedOrgMcpManifest(env.ctx, error);
     return new Map();
   }
 }

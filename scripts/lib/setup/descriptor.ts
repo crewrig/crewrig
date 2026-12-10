@@ -48,8 +48,15 @@ export interface RuleFile {
   readonly src: string;
   readonly dest: string;
   readonly label: string;
-  /** Placed only when `src` exists (the `66` org rules of Gemini, Copilot and Antigravity). */
+  /** Placed only when `src` exists (the Claude profiles home directory). */
   readonly optional?: boolean;
+  /**
+   * An organization overlay (spec 0315 R16, R20: the `66` org rules), read through the overlay table. A checkout
+   * run places it when `src` exists; a two-root run places it unless it is absent under R17, whose preflight has
+   * already named it. `two-root`: placed in a two-root run only (Claude Code, which imports it natively in a
+   * checkout).
+   */
+  readonly overlay?: "every-run" | "two-root";
 }
 
 /** The closing report of the run (shell lines 552-571 for Claude, 507-528 Gemini, ...). */

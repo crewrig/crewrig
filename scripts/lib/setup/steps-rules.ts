@@ -10,9 +10,9 @@
 //   whose `dest` is relative to `ctx.home` (`.crewrig/system-context`).
 // - `rules.shared` lists EVERY shared entry in the shell's order, the store (an entry whose `src`
 //   equals `rules.store.src`, placed with `installDir`) and, for Copilot (`profile.mode ===
-//   'direct'`), the profile at its own position included. An entry with `optional` is skipped when
-//   its `src` is missing (the `66` org rules). A store absent from `shared` is placed after the
-//   last entry. The validation backend and its blank line always follow the list.
+//   'direct'`), the profile at its own position included. An entry with `overlay` (the `66` org
+//   rules) is read through the overlay table and skipped when absent (`overlaySkipped`). A store
+//   absent from `shared` is placed after the last entry. The validation backend and its blank line always follow the list.
 // - `rules.sharedHeader` is the line printed first; the token `{dir}` stands for the absolute
 //   rules directory (Copilot: `Installing shared layered context to {dir} ...`).
 // - `rules.selections[kind]`: `src` is the catalogue DIRECTORY (`config/teams`), `dest` the file in
@@ -28,7 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { installDir, installFile, installStampedDir, installStampedFile } from "./files.ts";
-import { isPersonalFile, overlayPath, sourceRoot } from "./org-roots.ts";
+import { isAbsentOverlayFile, isPersonalFile, overlayPath, sourceRoot } from "./org-roots.ts";
 import { markdownIn, preflight, stampBase, stampText } from "./rule-stamp.ts";
 import type { StampBase, StampSource } from "./rule-stamp.ts";
 import type { RuleFile, StepEnv, StepFn, StepRegistry } from "./descriptor.ts";
@@ -176,6 +176,19 @@ function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: Stam
   installFile(filesCtx(env), src, dest, rule.label);
 }
 
+/**
+ * Whether an overlay rule is left out of this run (spec 0315 R17, R20). A checkout skips it when its source does not
+ * exist, and a `two-root` rule always. A two-root run skips it when it is absent under R17 (the preflight has named
+ * it); its path comes from the overlay table, which refuses a link out of the organization directory.
+ */
+function overlaySkipped(env: StepEnv, rule: RuleFile): boolean {
+  const { ctx } = env;
+  if (rule.overlay === undefined) return false;
+  if (ctx.org === undefined)
+    return rule.overlay === "two-root" || !fs.existsSync(overlayPath(ctx, rule.src));
+  return isAbsentOverlayFile(overlayPath(ctx, rule.src));
+}
+
 const rulesShared: StepFn = async (env) => {
   const { ctx, descriptor, session, state } = env;
   if (state.skipRules) return;
@@ -195,6 +208,7 @@ const rulesShared: StepFn = async (env) => {
   });
   let storePlaced = false;
   for (const rule of rules.shared) {
+    if (overlaySkipped(env, rule)) continue;
     // A two-root run may lack the personal files: their absence is skipped, not a failure (spec 0315 R6).
     const absentOk = rule.optional === true || (ctx.org !== undefined && isPersonalFile(rule.src));
     if (absentOk && !fs.existsSync(overlayPath(ctx, rule.src))) continue;

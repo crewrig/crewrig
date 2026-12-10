@@ -90,7 +90,7 @@ export const copilotDescriptor: SetupDescriptor = {
       store,
       {
         ...file("AGENTS.org.md", "AGENTS.org.md", "66-org-rules.instructions.md"),
-        optional: true,
+        overlay: "every-run",
       },
     ],
     store,

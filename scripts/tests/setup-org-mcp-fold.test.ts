@@ -32,6 +32,8 @@ const ctx = (platform: NodeJS.Platform = process.platform) => ({
   io: { out: (l: string) => out.push(l), err: (l: string) => err.push(l) },
   platform,
 });
+/** A checkout run rooted at the scratch directory (no organization: the degrade of spec 0091 applies). */
+const checkout = () => ({ ...ctx(), repoDir: dir });
 const map = (text: string): Map<string, JsonValue> =>
   parseJson(text, "t") as Map<string, JsonValue>;
 const manifestFile = (text: string): void =>
@@ -40,13 +42,14 @@ const json = (v: JsonValue | undefined): string =>
   JSON.stringify(v instanceof Map ? Object.fromEntries(v) : v);
 
 describe("readOrgMcpManifest", () => {
-  it("is empty when the file is absent", () => assert.equal(readOrgMcpManifest(dir).size, 0));
+  it("is empty when the file is absent", () =>
+    assert.equal(readOrgMcpManifest(checkout()).size, 0));
 
   it("reads .mcpServers in file order and ignores sibling keys", () => {
     manifestFile(
       '{"_note":"x","mcpServers":{"b":{"command":"c"},"a":{"url":"u","transport":"http"}}}',
     );
-    assert.deepEqual([...readOrgMcpManifest(dir).keys()], ["b", "a"]);
+    assert.deepEqual([...readOrgMcpManifest(checkout()).keys()], ["b", "a"]);
   });
 
   it("degrades to empty on empty, malformed, non-object and missing .mcpServers", () => {
@@ -61,7 +64,7 @@ describe("readOrgMcpManifest", () => {
       '{"mcpServers":"x"}',
     ]) {
       manifestFile(text);
-      assert.equal(readOrgMcpManifest(dir).size, 0, text);
+      assert.equal(readOrgMcpManifest(checkout()).size, 0, text);
     }
     assert.deepEqual([out, err], [[], []]);
   });

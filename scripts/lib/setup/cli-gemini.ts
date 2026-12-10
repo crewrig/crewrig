@@ -83,7 +83,7 @@ export const geminiDescriptor: SetupDescriptor = {
         src: "AGENTS.org.md",
         dest: "66_ORG_RULES.md",
         label: "AGENTS.org.md -> 66_ORG_RULES.md",
-        optional: true,
+        overlay: "every-run",
       },
       {
         src: "config/SOUL.md",
