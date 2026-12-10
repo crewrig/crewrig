@@ -2592,6 +2592,7 @@ setup-modules-ts:
         - "scripts/tests/claude-profiles.test.ts"
         - "scripts/tests/setup-cli-copilot-antigravity.test.ts"
         - "scripts/tests/setup-declarations.test.ts"
+        - "scripts/tests/setup-copy-mode-mask.test.ts"
         - "scripts/tests/setup-deps.test.ts"
         - "scripts/tests/setup-ensure-http.test.ts"
         - "scripts/tests/setup-ensure-http-probes.test.ts"
