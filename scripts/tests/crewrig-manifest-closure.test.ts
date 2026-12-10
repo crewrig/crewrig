@@ -41,9 +41,10 @@ before(() => {
   archive = manifestArchive();
 });
 
-/** Extract the archive into a fresh directory; returns the root and the archive's paths. */
-function extract(rig: Rig): { root: string; paths: string[] } {
-  const root = rig.newDir("version");
+/** Extract the archive into a fresh directory (or `into`); returns the root and the archive's paths. */
+function extract(rig: Rig, into?: string): { root: string; paths: string[] } {
+  const root = into ?? rig.newDir("version");
+  if (into !== undefined) fs.mkdirSync(root, { recursive: true });
   const paths: string[] = [];
   for (const record of readTarGz(archive.file)) {
     paths.push(record.path);
@@ -378,6 +379,161 @@ describe("delta-01 R12: the environment names of the closure are all covered by 
         "export function f(env: NodeJS.ProcessEnv = process.env) {\n  return process.env.X ?? env.Y;\n}\n",
       ),
       [],
+    );
+  });
+});
+
+// ------------------------------------------------------------------------------------ the checker of spec 0199
+
+/** The closure of `checkFile` that the manifest lists, file by file (spec 0315 delta-05 R29). */
+const CHECKER_FILES: readonly string[] = [
+  ...[
+    "check-file",
+    "nodes",
+    "pass-grounds",
+    "pass-guard",
+    "pass-offerings",
+    "pass-org",
+    "pass-projection",
+    "pass-shape",
+    "pass-surfaces",
+    "pass-totality",
+    "select",
+    "surface-find",
+    "types",
+    "vocab",
+  ].map((name) => `scripts/lib/model-mappings/${name}.ts`),
+  ...["index", "load", "render"].map((name) => `scripts/lib/yq-accessors/${name}.ts`),
+];
+
+/** The files of those directories that `checkFile` does not load: the manifest must not list them. */
+const NOT_CHECKER_FILES: readonly string[] = [
+  "scripts/lib/model-mappings/entry.ts",
+  "scripts/lib/model-mappings/pass-selection.ts",
+  "scripts/lib/model-mappings/targets.ts",
+  "scripts/lib/yq-accessors/comments.ts",
+];
+
+/** Calls `checkFile` from the directory of the archive, as a separate process with no `node_modules` above it. */
+const CHECK_DRIVER = `import path from "node:path";
+import { pathToFileURL } from "node:url";
+const [root, file, target] = process.argv.slice(2);
+const { checkFile } = await import(pathToFileURL(path.join(root, "scripts", "lib", "model-mappings", "check-file.ts")).href);
+const failures = [];
+try {
+  checkFile(file, target, true, (id, message) => failures.push(id + " " + message));
+  process.stdout.write(JSON.stringify({ failures }));
+} catch (error) {
+  process.stdout.write(JSON.stringify({ thrown: String(error.message) }));
+}
+`;
+
+describe("delta-05 R29: the checker of spec 0199 is shipped and runs from the archive alone", () => {
+  test("the manifest lists the closure of checkFile file by file, and no other file of its two directories", () => {
+    const entries = parseManifest(fs.readFileSync(MANIFEST_FILE, "utf8"));
+
+    for (const file of CHECKER_FILES)
+      assert.ok(entries.includes(file), `manifest.txt lists ${file}`);
+    for (const file of NOT_CHECKER_FILES) {
+      const covering = entries.filter((entry) => file === entry || file.startsWith(`${entry}/`));
+      assert.deepEqual(covering, [], `no entry ships ${file}`);
+    }
+  });
+
+  test("every shipped file of the closure resolves its relative imports inside the archive, and only load.ts names js-yaml", () => {
+    const files = archiveFiles();
+    const named: string[] = [];
+    for (const file of CHECKER_FILES) {
+      const text = (files.get(file) as Buffer).toString("utf8");
+      if (text.includes("js-yaml")) named.push(file);
+      for (const match of text.matchAll(
+        /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.{1,2}\/[^"']+)["']/g,
+      )) {
+        const target = path.posix.normalize(
+          path.posix.join(path.posix.dirname(file), match[1] ?? ""),
+        );
+        assert.ok(
+          files.has(target),
+          `${file} imports ${match[1]}, which the archive lacks (${target})`,
+        );
+      }
+    }
+    assert.deepEqual(
+      named,
+      ["scripts/lib/yq-accessors/load.ts"],
+      "js-yaml is named by the reader alone",
+    );
+  });
+
+  test("checkFile runs from an archive built from the manifest alone, under an ancestor with no node_modules", () => {
+    const rig = rigs.make();
+    const ancestor = rig.newDir("ancestor");
+    fs.writeFileSync(
+      path.join(ancestor, "package.json"),
+      `${JSON.stringify({ type: "commonjs" })}\n`,
+    );
+    const root = path.join(ancestor, "version");
+    extract(rig, root);
+    assert.ok(!fs.existsSync(path.join(ancestor, "node_modules")));
+    assert.ok(!fs.existsSync(path.join(root, "node_modules")));
+    const driverDir = rig.newDir("driver");
+    const driver = path.join(driverDir, "check.mjs");
+    fs.writeFileSync(driver, CHECK_DRIVER);
+    const run = (file: string): { failures?: string[]; thrown?: string; stderr: string } => {
+      const child = spawnSync(process.execPath, [driver, root, file, "claude"], {
+        cwd: driverDir,
+        env: rig.env(),
+        encoding: "utf8",
+      });
+      assert.equal(child.status, 0, child.stderr);
+      const parsed = JSON.parse(child.stdout) as { failures?: string[]; thrown?: string };
+      return { ...parsed, stderr: child.stderr };
+    };
+    const orgDir = rig.newDir("org");
+    const valid = path.join(orgDir, "valid", "claude.org.yml");
+    const refused = path.join(orgDir, "refused", "claude.org.yml");
+    const thrown = path.join(orgDir, "thrown", "claude.org.yml");
+    for (const file of [valid, refused, thrown])
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(valid, "target: claude\n");
+    fs.writeFileSync(refused, "target: bogus\n");
+    fs.writeFileSync(thrown, "target: claude\n---\ntarget: claude\n");
+
+    assert.deepEqual(run(valid).failures, [], "a valid file has no failure");
+    assert.ok(
+      (run(refused).failures ?? []).some((line) => line.startsWith("A1 ")),
+      "the refused file gets the original failure A1",
+    );
+    assert.match(
+      run(thrown).thrown ?? "",
+      /single document/,
+      "a document the reader refuses is thrown, named",
+    );
+  });
+
+  test("an archive without its vendored js-yaml refuses with its own message, and no bare js-yaml import is tried", () => {
+    const rig = rigs.make();
+    const root = path.join(rig.newDir("ancestor"), "version");
+    extract(rig, root);
+    fs.rmSync(path.join(root, "dist", "vendor", "js-yaml", "js-yaml.mjs"));
+    const driverDir = rig.newDir("driver");
+    const driver = path.join(driverDir, "check.mjs");
+    fs.writeFileSync(driver, CHECK_DRIVER);
+    const orgDir = rig.newDir("org");
+    const file = path.join(orgDir, "claude.org.yml");
+    fs.writeFileSync(file, "target: claude\n");
+
+    const child = spawnSync(process.execPath, [driver, root, file, "claude"], {
+      cwd: driverDir,
+      env: rig.env(),
+      encoding: "utf8",
+    });
+
+    assert.notEqual(child.status, 0, child.stdout);
+    assert.match(child.stderr, /crewrig: js-yaml is not available/);
+    assert.doesNotMatch(
+      child.stderr,
+      /Cannot find (package|module) 'js-yaml'|ERR_MODULE_NOT_FOUND/,
     );
   });
 });

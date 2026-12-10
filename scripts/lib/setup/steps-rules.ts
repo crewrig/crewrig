@@ -28,7 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { installDir, installFile, installStampedDir, installStampedFile } from "./files.ts";
-import { isPersonalFile, sourceRoot } from "./org-roots.ts";
+import { isPersonalFile, overlayPath, sourceRoot } from "./org-roots.ts";
 import { markdownIn, preflight, stampBase, stampText } from "./rule-stamp.ts";
 import type { StampBase, StampSource } from "./rule-stamp.ts";
 import type { RuleFile, StepEnv, StepFn, StepRegistry } from "./descriptor.ts";
@@ -148,7 +148,8 @@ function stampSources(env: StepEnv, entries: readonly RuleFile[]): StampSource[]
 
 function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: StampBase): void {
   const { ctx, descriptor } = env;
-  const src = path.join(sourceRoot(ctx, rule.src), rule.src);
+  // The overlay path is read at placement time, so an overlay link is judged again here (spec 0315 R16).
+  const src = overlayPath(ctx, rule.src);
   if (isStamped(env, rule)) {
     if (base === undefined) throw new Error(`${rule.src}: a stamped source needs the stamp base`);
     if (rule.src === descriptor.rules.store.src) {
@@ -196,7 +197,7 @@ const rulesShared: StepFn = async (env) => {
   for (const rule of rules.shared) {
     // A two-root run may lack the personal files: their absence is skipped, not a failure (spec 0315 R6).
     const absentOk = rule.optional === true || (ctx.org !== undefined && isPersonalFile(rule.src));
-    if (absentOk && !fs.existsSync(path.join(sourceRoot(ctx, rule.src), rule.src))) continue;
+    if (absentOk && !fs.existsSync(overlayPath(ctx, rule.src))) continue;
     const isStore = rule.src === rules.store.src;
     placeShared(env, rule, isStore, base);
     storePlaced = storePlaced || isStore;

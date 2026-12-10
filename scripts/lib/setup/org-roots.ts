@@ -1,29 +1,173 @@
-// org-roots.ts — where a two-root setup reads each file (spec 0315 R6, R12). A setup run started from an
+// org-roots.ts — where a two-root setup reads each file (spec 0315 R6, R12, R16). A setup run started from an
 // organization directory reads the framework (rules, catalogs of the CLI, templates, hook scripts) from the
-// pinned version root, `ctx.repoDir`, and the organization's own files from `ctx.org.dir`. The organization
-// components are the overlay tier `org`, compiled into `ctx.org.staging` before the run. Without `org` every
-// path resolves under `ctx.repoDir`, as in a checkout.
+// pinned version root, `ctx.repoDir`, and every organization overlay from `ctx.org.dir`. The overlays are the
+// rows of OVERLAY_CLASSES, the one table that `sourceRoot`, `overlayPath` and `overlayTiersOf` derive from. The
+// organization components are the overlay tier `org`, compiled into `ctx.org.staging` before the run. Without
+// `org` every path resolves under `ctx.repoDir`, as in a checkout.
 
 import fs from "node:fs";
 import path from "node:path";
 
+import { escapeControl } from "../escape-control.ts";
 import type { SetupCtx } from "./context.ts";
 
-/** The `config/` entries that belong to the organization: its identity, its tools and its choice catalogs. */
-const ORGANIZATION_OWNED = [
-  "config/ORGANIZATION.md",
-  "config/TOOLS.md",
-  "config/SOUL.md",
-  "config/PROFILE.md",
-  "config/teams",
-  "config/expertise",
-  "config/level",
-] as const;
+/**
+ * One class of organization overlay (spec 0315 R16). A relative path belongs to the class when it is one of
+ * `entries` or lies beneath one, or when `pattern` matches it. `refuseEscapingLinks` says whether a path of the
+ * class is refused when it passes through a link that resolves outside the organization directory.
+ */
+export interface OverlayClass {
+  readonly name: string;
+  readonly entries?: readonly string[];
+  readonly pattern?: RegExp;
+  readonly refuseEscapingLinks: boolean;
+}
 
-/** Whether a source path, relative to a root, names an organization-owned entry. */
-export function isOrganizationOwned(rel: string): boolean {
+/**
+ * The overlay classes of spec 0315 R16, tested in order. A test adds a row to model a new overlay, and no other
+ * code changes: every reader takes its root from this table.
+ */
+export const OVERLAY_CLASSES: OverlayClass[] = [
+  {
+    // The `config/` entries that belong to the organization: its identity, its tools and its choice catalogs.
+    name: "organization-owned",
+    entries: [
+      "config/ORGANIZATION.md",
+      "config/TOOLS.md",
+      "config/SOUL.md",
+      "config/PROFILE.md",
+      "config/teams",
+      "config/expertise",
+      "config/level",
+    ],
+    refuseEscapingLinks: false,
+  },
+  {
+    // `<name>.org.<extension>` at the root or in model-mappings/: AGENTS.org.md, mcp-servers.org.json,
+    // model-prices.org.json and model-mappings/<target>.org.yml.
+    name: "overlay file",
+    pattern: /^(?:model-mappings\/)?[^/]+\.org\.[^/]+$/,
+    refuseEscapingLinks: true,
+  },
+  {
+    name: "tier directory",
+    entries: ["artifacts/community", "artifacts/org"],
+    refuseEscapingLinks: true,
+  },
+  { name: "organization extensions", entries: ["extensions/org"], refuseEscapingLinks: true },
+];
+
+/** The overlay class of a source path, relative to a root; undefined when the path is no overlay. */
+export function overlayClassOf(rel: string): OverlayClass | undefined {
   const posix = rel.replaceAll("\\", "/");
-  return ORGANIZATION_OWNED.some((owned) => posix === owned || posix.startsWith(`${owned}/`));
+  return OVERLAY_CLASSES.find(
+    (cls) =>
+      (cls.entries ?? []).some((entry) => posix === entry || posix.startsWith(`${entry}/`)) ||
+      (cls.pattern?.test(posix) ?? false),
+  );
+}
+
+/**
+ * A path of the organization directory that passes through a link resolving outside it, or a link that loops (spec
+ * 0315 R16). The path is organization-supplied, so the message carries it with control characters escaped.
+ */
+export class OverlayLinkError extends Error {
+  readonly file: string;
+
+  constructor(file: string) {
+    super(
+      `${escapeControl(file)} is a link that resolves outside the organization directory; nothing is read through it.`,
+    );
+    this.name = "OverlayLinkError";
+    this.file = file;
+  }
+}
+
+/** The most links one resolution follows before the path is taken for a loop, which is refused. */
+const MAX_LINK_HOPS = 40;
+
+/** Raised when a resolution follows more than MAX_LINK_HOPS links. */
+class LinkLoopError extends Error {}
+
+function lstatOrUndefined(p: string): fs.Stats | undefined {
+  try {
+    return fs.lstatSync(p);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The place `raw` names when it is read from the physical directory `base`. Each link on the way is followed by hand,
+ * a link whose target does not exist yet included. A segment that does not exist is appended as it is: nothing can
+ * exist below it, so its place is known. An absolute `raw` starts at its root and ignores `base`.
+ */
+function locate(base: string, raw: string, hops: { left: number }): string {
+  const root = path.parse(raw).root;
+  let out = root === "" ? base : root;
+  for (const segment of raw.slice(root.length).split(/[\\/]+/)) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      out = path.dirname(out);
+      continue;
+    }
+    const next = path.join(out, segment);
+    if (lstatOrUndefined(next)?.isSymbolicLink() !== true) {
+      out = next;
+      continue;
+    }
+    hops.left -= 1;
+    if (hops.left < 0) throw new LinkLoopError(next);
+    out = locate(out, fs.readlinkSync(next), hops);
+  }
+  return out;
+}
+
+/**
+ * The physical place the absolute path `link` names: its realpath when the whole chain resolves, else the place that
+ * `locate` finds, which follows a dangling link through its existing directories. Throws LinkLoopError on a loop.
+ */
+function linkTarget(link: string): string {
+  try {
+    return fs.realpathSync.native(link);
+  } catch {
+    return locate("", path.resolve(link), { left: MAX_LINK_HOPS });
+  }
+}
+
+/**
+ * Refuse `rel` (a path of the organization directory `orgDir`) when it is, or passes through, a symbolic link or a
+ * Windows junction that resolves outside `orgDir`, or a link that loops (spec 0315 R16). Every segment is `lstat`ed,
+ * so a link in the middle counts as much as the last segment; each link is judged by the physical place it names,
+ * dangling or not, and on win32 without case. A path that does not exist is not refused: it is the absent case of R17.
+ */
+export function refuseEscapingLink(
+  orgDir: string,
+  rel: string,
+  caseInsensitive: boolean = process.platform === "win32",
+): void {
+  const fold = (p: string): string => (caseInsensitive ? p.toLowerCase() : p);
+  const org = path.resolve(orgDir);
+  const root = fold(fs.existsSync(org) ? fs.realpathSync.native(org) : org);
+  let current = org;
+  for (const segment of rel.replaceAll("\\", "/").split("/")) {
+    if (segment === "" || segment === ".") continue;
+    current = path.join(current, segment);
+    const stat = lstatOrUndefined(current);
+    if (stat === undefined) return;
+    if (!stat.isSymbolicLink()) continue;
+    let target: string;
+    try {
+      target = linkTarget(current);
+    } catch (error) {
+      if (error instanceof LinkLoopError) throw new OverlayLinkError(rel);
+      throw error;
+    }
+    const relative = path.relative(root, fold(target));
+    const inside =
+      relative === "" || (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative));
+    if (!inside) throw new OverlayLinkError(rel);
+  }
 }
 
 /** The personal identity and profile files, which a two-root run may find absent (spec 0315 R6). */
@@ -69,10 +213,25 @@ export function isOtherCachedVersionPath(
   return inside(lib.join(home, ".crewrig", "versions")) && !inside(repoDir);
 }
 
-/** The root that a source path of a setup step is read from. */
+/** The root that a source path of a setup step is read from: the organization directory for an overlay class. */
 export function sourceRoot(ctx: Pick<SetupCtx, "repoDir" | "org">, rel: string): string {
-  if (ctx.org !== undefined && isOrganizationOwned(rel)) return ctx.org.dir;
+  if (ctx.org !== undefined && overlayClassOf(rel) !== undefined) return ctx.org.dir;
   return ctx.repoDir;
+}
+
+/**
+ * The path of a source file of a run. An overlay of a refusing class (spec 0315 R16) is checked for an escaping link
+ * first, and the check throws `OverlayLinkError` naming the file.
+ */
+export function overlayPath(ctx: Pick<SetupCtx, "repoDir" | "org">, rel: string): string {
+  const root = sourceRoot(ctx, rel);
+  if (
+    ctx.org !== undefined &&
+    root === ctx.org.dir &&
+    overlayClassOf(rel)?.refuseEscapingLinks === true
+  )
+    refuseEscapingLink(root, rel);
+  return path.join(root, rel);
 }
 
 /**

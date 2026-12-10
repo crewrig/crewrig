@@ -1,11 +1,13 @@
-// build.ts — `node crewrig build` (spec 0315 R5, R7). The `.gitignore` lines are ensured before the compile, so a
-// failed compile still leaves them in place. The compile goes to a temporary directory, and only a successful one
-// replaces `dist/` of the organization directory, so a failure leaves the previous `dist/` unchanged.
+// build.ts — `node crewrig build` (spec 0315 R5, R7, R17). The preflight of the organization overlays runs first, so a
+// malformed overlay writes nothing, the `.gitignore` included. The `.gitignore` lines are ensured before the compile,
+// so a failed compile still leaves them in place. The compile goes to a temporary directory, and only a successful
+// one replaces `dist/` of the organization directory, so a failure leaves the previous `dist/` unchanged.
 
 import fs from "node:fs";
 import path from "node:path";
 
 import type { Io } from "../build-components/types.ts";
+import { preflightOrganization } from "../setup/org-preflight.ts";
 import {
   compileOrganization,
   definesComponent,
@@ -33,6 +35,7 @@ function publish(from: string, to: string): void {
 
 export async function runBuild(request: BuildRequest): Promise<number> {
   const { io, orgDir } = request;
+  if (preflightOrganization({ orgDir, command: "build", io }) !== 0) return 1;
   try {
     const added = ensureIgnoreLines(orgDir);
     if (added.length > 0)

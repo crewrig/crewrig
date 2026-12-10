@@ -67,7 +67,7 @@ organization (R34 item 8), so the matrix does not ask for them.
 | mcp-org | mcp-servers.org.json | setup fold | none | open | open — owner WP12 (#2234); silently ignored |
 | playwright-mcp | Playwright MCP setup | task setup:playwright-mcp | none | open | open — owner WP14 (#2236) |
 | model-mappings-org | model-mappings/*.org.yml overrides | build merge (spec 0199) | none | open | open — owner WP12 (#2234); no effect today |
-| model-prices-org | model-prices.org.json | task usage:price | none | open | open — owner WP12 (#2234) / WP15 (#2237); file read by P-overlays, pricing command by P-authoring |
+| model-prices-org | model-prices.org.json | task usage:price | none | open | open — owner WP12 (#2234) / WP15 (#2237); the file is validated and its path named by the preflight (spec 0315 delta-04 R23, check `scripts/tests/crewrig-org-preflight.test.ts`); the price command is WP15's and flips this row |
 | core-hooks | Core hooks (session recording, worktree guard, usage capture, session check) | setup wiring | none | open | open — owner WP13 (#2235) per R36 (a); only the usage-capture wiring has a test (row usage-capture); session recording, worktree guard and session check have none for mode B |
 | mempalace-install | MemPalace install | task install-mempalace + setup offer | none | open | open — owner WP13 (#2235) per R36 (a); no test of the setup MemPalace offer for an organization directory found |
 | mempalace-operations | MemPalace operations (doctor, switch-http, rotate-token, status, repair, stop, uninstall-daemon) | taskfiles/mempalace.yml | none | open | open — owner WP14 (#2236) |
