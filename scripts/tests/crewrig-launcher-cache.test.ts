@@ -68,6 +68,29 @@ function forgeOldEntry(rig: Rig, digest = ZEROS): string {
   return entry;
 }
 
+/**
+ * What a race of two first runs may leave in versions/ (spec 0314 R7). Whether the second run meets the
+ * entry before or after the first renames it into place depends on timing. In the second case it sets the
+ * correct entry aside and, as R7 requires, keeps it because it records the pin. Both outcomes are valid:
+ * the entry is complete, and anything else is an aside of this version recording the pinned digest.
+ */
+function assertRaceOutcome(rig: Rig, digest: string): void {
+  const entries = versionEntries(rig);
+  assert.ok(entries.includes(VERSION), "the entry is present");
+  assert.equal(recordedDigest(path.join(rig.versions, VERSION)), digest);
+  for (const name of entries.filter((entry) => entry !== VERSION)) {
+    assert.ok(
+      name.startsWith(`.old-${VERSION}-`),
+      `no staging directory or foreign entry is left: ${name}`,
+    );
+    assert.equal(
+      recordedDigest(path.join(rig.versions, name)),
+      digest,
+      "an aside kept by R7 records the pin",
+    );
+  }
+}
+
 function recordedDigest(entry: string): string {
   return fs.readFileSync(path.join(entry, DIGEST_MARKER), "utf8").trim();
 }
@@ -237,9 +260,22 @@ describe("two first runs that race (R9; scenario: two first runs race)", () => {
       assert.equal(run.code, 0, run.out);
       assert.equal(parseEntryReport(run.stdout).entry, "tiny");
     }
-    assert.deepEqual(versionEntries(rig), [VERSION], "one entry, no staging or aside directory");
-    assert.equal(recordedDigest(path.join(rig.versions, VERSION)), archive.sha256);
+    assertRaceOutcome(rig, archive.sha256);
     assert.deepEqual(homeOutsideVersions(rig), outside);
+  });
+
+  test("a kept aside that records the pin is a valid outcome, a staging directory is not", () => {
+    const rig = rigs.make();
+    cloneCache(primed, rig);
+    assertRaceOutcome(rig, archive.sha256);
+    fs.cpSync(path.join(rig.versions, VERSION), path.join(rig.versions, `.old-${VERSION}-x`), {
+      recursive: true,
+    });
+    assertRaceOutcome(rig, archive.sha256);
+    fs.cpSync(path.join(rig.versions, VERSION), path.join(rig.versions, `.staging-${VERSION}-x`), {
+      recursive: true,
+    });
+    assert.throws(() => assertRaceOutcome(rig, archive.sha256));
   });
 
   test("the slower run finds the entry present, discards its staging directory and runs the existing entry", async () => {
