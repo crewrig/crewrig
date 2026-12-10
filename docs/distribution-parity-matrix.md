@@ -7,9 +7,10 @@ lists every capability an organization gets in fork mode and says whether the
 distribution model (mode B: the launcher, the pinned framework archive and an
 organization repository) offers it. The maintainer and the reviewers read it to
 check the final-merge condition of spec 0288 R29: no row is `open`. The
-contract is spec 0288 R33, R34 and R36 as amended by delta-04
-([specs/0288-distribution-model.delta-04.md](../specs/0288-distribution-model.delta-04.md),
-over [delta-03](../specs/0288-distribution-model.delta-03.md));
+contract is spec 0288 R33, R34, R36 and R38 as amended by delta-05
+([specs/0288-distribution-model.delta-05.md](../specs/0288-distribution-model.delta-05.md),
+over [delta-04](../specs/0288-distribution-model.delta-04.md) and
+[delta-03](../specs/0288-distribution-model.delta-03.md));
 it carries no SemVer promise and is not one of the public surfaces of R12.
 
 Rules (R33):
@@ -82,6 +83,8 @@ organization (R34 item 8), so the matrix does not ask for them.
 | feedback-gitlab | GitLab feedback_repo / scp-style origins | fork origin | none | open | open — owner WP9 (#2155); refused by init (0314 R14) |
 | component-build | Component build | node scripts/build-components.ts | `node crewrig build` | covered | specs/0315-org-build-setup-update-commands.md R5 (`status: implemented`); PR #2119; `node --test scripts/tests/crewrig-build.test.ts` |
 | authoring-checks | Authoring checks (quality lint, description length, versions, metadata, model-mappings check, skill evals) | taskfiles/governance.yml, tests.yml | none | open | open — owner WP15 (#2237); build validates format only |
+| authoring-format-reference | Organization-author format reference, shipped in the archive and versioned with the pin | `artifacts/FORMAT.md` in the fork | none (interim: README link, #2244) | open | open — owner WP15 (#2237); delta-05 R38 |
+| authoring-skill | One authoring skill, installed by setup at user scope | none shipped in the fork (the fork has no authoring skill; only `artifacts/FORMAT.md`) | none | open | open — owner WP15 (#2237); delta-05 R38 |
 | community-promotion | Community-to-organization promotion flow | fork tiers | none | open | open — owner WP15 (#2237) |
 | doctor-shell | doctor-shell | task doctor-shell | none | open | open — owner WP14 (#2236) |
 | update-flow | Update flow | sync-from-upstream + rerun setup | `node crewrig update` | covered | specs/0315-org-build-setup-update-commands.md R9 (`status: implemented`); PR #2119; `node --test scripts/tests/crewrig-update.test.ts` |
