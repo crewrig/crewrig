@@ -155,6 +155,25 @@ component fails validation, `build` exits with code 1, names the source file and
 the previous `dist/` as it was. When the organization has no component yet, it exits with
 code 0 and says so.
 
+### Optional overlays
+
+Beside `artifacts/org/`, the repository may hold these paths. Each one is optional:
+a missing one is simply not applied, and `build` and `setup` name the missing ones in one
+line. A present one that is not valid stops the command with exit code 1 and names it.
+
+| Path | What it does |
+| --- | --- |
+| `AGENTS.org.md` | The organization's rules, installed as rule file `66` of each AI CLI. |
+| `mcp-servers.org.json` | MCP servers, under `mcpServers`, added to the MCP configuration of each AI CLI. |
+| `model-prices.org.json` | The organization's model prices; `build` and `setup` check it. |
+| `model-mappings/<cli>.org.yml` | The models of one AI CLI (`claude`, `gemini`, `copilot` or `antigravity`), merged over CrewRig's. |
+| `artifacts/org/`, `artifacts/community/` | The two tiers of components: `skills/`, `agents/`, `commands/`, `policies/`, `mcp-servers/` and `themes/`. `setup` asks once per tier. |
+| `extensions/org/` | Reserved for organization extensions; this version reads nothing in it. |
+
+When a component or a server leaves the repository, the next `setup` removes the copy it
+had installed and prints one line for it. It removes only what it installed itself, as
+listed in a record it keeps under `~/.crewrig/`, and leaves a copy you changed in place.
+
 ### Move to a new CrewRig version
 
 Changing the pin is a reviewed edit of `crewrig.pin.json`, made in a pull request.

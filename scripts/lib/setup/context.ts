@@ -5,6 +5,7 @@
 
 import type { Env, Io } from "../extension/types.ts";
 import type { InstallCtx } from "../install/ctx.ts";
+import type { PlacementLog } from "./install-record.ts";
 
 export type { Env, Io, InstallCtx };
 
@@ -52,6 +53,8 @@ export interface SetupCtx extends InstallCtx {
   readonly link: boolean;
   /** Set for a run from an organization directory; the framework stays under `repoDir` (spec 0315 R6). */
   readonly org?: OrgRoots;
+  /** Set with `org`: the organization placements of the run, which the install record lists (spec 0315 R25). */
+  readonly placements?: PlacementLog;
 }
 
 /** Lines a module prints, in the order the shell printed them (`ctx.io.out` appends the line feed). */

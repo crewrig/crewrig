@@ -12,7 +12,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { Cli } from "./context.ts";
+import type { Cli, SetupCtx } from "./context.ts";
+import { noteTierPlacement } from "./install-record.ts";
 import { overlayTiersOf, tierRoot } from "./org-roots.ts";
 import { installDir } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
@@ -21,8 +22,10 @@ import { installAuthoredTypes, tierDefinesComponent } from "./tier-authored.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { BuildCtx, TierBuildDeps } from "./tier-build.ts";
 
-/** What the tier install reads from the run. */
-export type TierCtx = FilesCtx & BuildCtx & { readonly home: string };
+/** What the tier install reads from the run; `placements` collects the organization placements (spec 0315 R25). */
+export type TierCtx = FilesCtx &
+  BuildCtx &
+  Pick<SetupCtx, "placements"> & { readonly home: string };
 
 /** The Claude, Gemini and Copilot installers; Antigravity has its own (antigravity-tier.ts). */
 export type TierCli = Exclude<Cli, "antigravity">;
@@ -93,6 +96,7 @@ function installSkillsAndAgents(ctx: TierCtx, cli: "claude" | "gemini", tier: st
     for (const name of globNames(skillsStaging)) {
       if (!isDirectory(path.join(skillsStaging, name))) continue;
       replaceDirectory(path.join(skillsStaging, name), path.join(skillsHome, name));
+      noteTierPlacement(ctx, tier, "skill", name, path.join(skillsHome, name));
       ctx.io.out(`  Installed skill: ${tier}/${name} -> ${tilde}/skills/${name}`);
     }
   }
@@ -110,6 +114,7 @@ function installSkillsAndAgents(ctx: TierCtx, cli: "claude" | "gemini", tier: st
         });
       }
       fs.copyFileSync(path.join(agentsStaging, file), dest);
+      noteTierPlacement(ctx, tier, "agent", file.slice(0, -3), dest);
       const shown = cli === "claude" ? file.slice(0, -3) : file;
       ctx.io.out(`  Installed agent: ${tier}/${shown} -> ${tilde}/agents/${file}`);
     }
@@ -135,6 +140,7 @@ function installCopilotSkills(ctx: TierCtx, tier: string): void {
       path.join(skillsHome, name),
       `${tier}/${name} -> ~/.copilot/skills/${name}`,
     );
+    noteTierPlacement(ctx, tier, "skill", name, path.join(skillsHome, name));
   }
 }
 

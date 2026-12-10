@@ -14,6 +14,7 @@ import type { JsonValue } from "../extension/types.ts";
 import { escapeControl } from "../escape-control.ts";
 import { ExtError } from "../extension/types.ts";
 import type { StepEnv } from "./descriptor.ts";
+import { noteClaudeServer } from "./install-record.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import {
   backupClaudeJson,
@@ -28,6 +29,7 @@ import { upgradeLegacyClaudeEntries } from "./mcp-claude-upgrade.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
 import { mempalaceStdioCommand, sequentialThinkingCommand } from "./mempalace-stdio.ts";
 import {
+  ORG_MCP_MANIFEST,
   maskedClaudeArgv,
   orgMcpClaudeArgvs,
   overrideOrgWarning,
@@ -97,9 +99,13 @@ export function registerOrgMcpClaude(env: StepEnv): void {
     // The name is organization-supplied: printed escaped, and the hint masks the env and header values (spec 0250 R35).
     const shown = escapeControl(name);
     const add = (): boolean => spawn(["claude", "mcp", "add", ...argv]).status === 0;
+    // A registered server is the organization's placement, read back from `~/.claude.json` (spec 0315 R25).
+    const note = (): void => noteClaudeServer(ctx, name, ORG_MCP_MANIFEST, name);
     if (!isRegistered(spawn, name)) {
+      const added = add();
+      if (added) note();
       io.out(
-        add()
+        added
           ? `  ${shown}: org declaration registered`
           : `  ${shown}: FAILED to register org declaration — re-run manually: claude mcp add ${maskedClaudeArgv(argv)}`,
       );
@@ -109,6 +115,7 @@ export function registerOrgMcpClaude(env: StepEnv): void {
     const saved = savedEntry(config, name);
     removeUser(spawn, name);
     if (add()) {
+      note();
       io.out(`  ${shown}: org declaration registered (replaced prior entry)`);
       continue;
     }

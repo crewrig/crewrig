@@ -18,6 +18,8 @@ import { ExtError } from "../extension/types.ts";
 import type { Io, JsonValue } from "../extension/types.ts";
 import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
 import type { OrgRoots } from "./context.ts";
+import { noteEntry } from "./install-record.ts";
+import type { NoteCtx } from "./install-record.ts";
 import { SetupExit } from "./exit.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import type { JsonSecureCtx } from "./json-secure.ts";
@@ -175,12 +177,26 @@ export function foldOrgMcpNative(
 }
 
 /**
+ * Note each organization server folded into the `mcpServers` of `file` for the install record (spec 0315 R25): its
+ * source is the manifest's entry of the same name. A framework-reserved name is never the organization's.
+ */
+export function noteOrgMcpServers(
+  ctx: NoteCtx,
+  native: ReadonlyMap<string, JsonValue>,
+  file: string,
+): void {
+  for (const name of native.keys())
+    if (!MCP_RESERVED_NAMES.includes(name))
+      noteEntry(ctx, file, "mcpServers", name, ORG_MCP_MANIFEST, name);
+}
+
+/**
  * `apply_org_mcp_servers` on a file: folds the org servers over `file`'s `.mcpServers` (created when
  * absent) through `writeJsonConfigSecure`, without a backup of its own (the caller made it: pass its
  * path as `backupRef`). Nothing declared means no write at all. Returns whether the file was rewritten.
  */
 export function applyOrgMcpServers(
-  ctx: JsonSecureCtx,
+  ctx: JsonSecureCtx & Partial<Pick<NoteCtx, "home" | "placements">>,
   cli: string,
   manifest: Servers,
   file: string,
@@ -205,5 +221,6 @@ export function applyOrgMcpServers(
       return next;
     },
   });
+  if (ctx.home !== undefined) noteOrgMcpServers({ ...ctx, home: ctx.home }, native, file);
   return true;
 }

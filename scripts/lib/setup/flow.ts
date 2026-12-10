@@ -23,7 +23,9 @@ import { createSpawner } from "./spawner.ts";
 import { agySteps } from "./steps-agy.ts";
 import { copilotSteps } from "./steps-copilot.ts";
 import { distributionSteps } from "./steps-distribution.ts";
+import { newPlacementLog } from "./install-record.ts";
 import { hooksSteps } from "./steps-hooks.ts";
+import { installRecordSteps } from "./steps-install-record.ts";
 import { mcpSteps } from "./steps-mcp.ts";
 import { rulesSteps } from "./steps-rules.ts";
 import { tierSteps } from "./steps-tiers.ts";
@@ -63,13 +65,16 @@ function initialState(env: FlowDeps["env"]): FlowState {
 const ORG_SKIPPED_STEPS: ReadonlySet<string> = new Set(["deps-install", "copilot-workspace-files"]);
 
 /**
- * The step list of a two-root run: the checkout's steps without the skipped ones, and the distribution skills
- * (spec 0315 R8) right after the tier installs, or before the summary when a descriptor has no tier step.
+ * The step list of a two-root run: the checkout's steps without the skipped ones, the distribution skills
+ * (spec 0315 R8) right after the tier installs, or before the summary when a descriptor has no tier step, and the
+ * install record (R25) right before the summary, once every install of the run has happened.
  */
-function orgSteps(steps: readonly StepId[]): StepId[] {
+export function orgSteps(steps: readonly StepId[]): StepId[] {
   const kept = steps.filter((id) => !ORG_SKIPPED_STEPS.has(id));
   const tiers = kept.indexOf("tiers");
   kept.splice(tiers < 0 ? Math.max(kept.length - 1, 0) : tiers + 1, 0, "distribution-skills");
+  const summary = kept.indexOf("summary");
+  kept.splice(summary < 0 ? kept.length : summary, 0, "install-record");
   return kept;
 }
 
@@ -96,7 +101,7 @@ export async function runSetup(descriptor: SetupDescriptor, deps: FlowDeps): Pro
       repoDir: deps.repoDir,
       cli: descriptor.cli,
       link: deps.org === undefined && parsed.link,
-      ...(deps.org === undefined ? {} : { org: deps.org }),
+      ...(deps.org === undefined ? {} : { org: deps.org, placements: newPlacementLog() }),
     };
     ctx = run;
     const spawn = deps.spawn ?? createSpawner(run);
@@ -110,6 +115,7 @@ export async function runSetup(descriptor: SetupDescriptor, deps: FlowDeps): Pro
       ...usageSteps,
       ...tierSteps,
       ...distributionSteps,
+      ...installRecordSteps,
       ...summarySteps,
       ...deps.steps,
     };

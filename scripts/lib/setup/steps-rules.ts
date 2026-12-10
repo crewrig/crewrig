@@ -28,6 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { installDir, installFile, installStampedDir, installStampedFile } from "./files.ts";
+import { notePath } from "./install-record.ts";
 import { isAbsentOverlayFile, isPersonalFile, overlayPath, sourceRoot } from "./org-roots.ts";
 import { markdownIn, preflight, stampBase, stampText } from "./rule-stamp.ts";
 import type { StampBase, StampSource } from "./rule-stamp.ts";
@@ -214,6 +215,8 @@ const rulesShared: StepFn = async (env) => {
     if (absentOk && !fs.existsSync(overlayPath(ctx, rule.src))) continue;
     const isStore = rule.src === rules.store.src;
     placeShared(env, rule, isStore, base);
+    // The organization-rules file of R20 is the organization's placement (spec 0315 R25).
+    if (rule.overlay !== undefined) notePath(ctx, path.join(dir, rule.dest), rule.src);
     storePlaced = storePlaced || isStore;
   }
   if (!storePlaced) placeShared(env, rules.store, true, base);
