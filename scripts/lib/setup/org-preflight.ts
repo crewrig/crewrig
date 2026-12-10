@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { Io } from "../build-components/types.ts";
+import { escapeControl } from "../escape-control.ts";
 import { parseJson } from "../extension/json-ordered.ts";
 import type { JsonValue } from "../extension/types.ts";
 import { checkFile } from "../model-mappings/check-file.ts";
@@ -152,22 +153,30 @@ function unknownMappingNames(orgDir: string): Result[] {
     });
 }
 
-/** Walk a tier directory and refuse every entry that is a link out of the organization directory (spec 0315 R16). */
-function walkTier(orgDir: string, dir: string, problems: string[]): void {
+/**
+ * Walk a tier directory and refuse every link that leads out of the organization directory (spec 0315 R16). A link
+ * that resolves inside is followed to the directory it names, so a file reached through two links is checked as well:
+ * the compile reads through them. `visited` holds the physical form of each directory walked, so a link that loops back
+ * ends the walk there.
+ */
+function walkTier(orgDir: string, dir: string, problems: string[], visited: Set<string>): void {
+  const physical = fs.realpathSync.native(dir);
+  if (visited.has(physical)) return;
+  visited.add(physical);
   for (const name of fs.readdirSync(dir)) {
     const entry = path.join(dir, name);
     const rel = path.relative(orgDir, entry).split(path.sep).join("/");
-    const stat = fs.lstatSync(entry);
-    if (stat.isSymbolicLink()) {
+    if (fs.lstatSync(entry).isSymbolicLink()) {
       try {
         refuseEscapingLink(orgDir, rel);
       } catch (error) {
         if (!(error instanceof OverlayLinkError)) throw error;
         problems.push(error.message);
+        continue;
       }
-    } else if (stat.isDirectory()) {
-      walkTier(orgDir, entry, problems);
     }
+    if (fs.statSync(entry, { throwIfNoEntry: false })?.isDirectory() === true)
+      walkTier(orgDir, entry, problems, visited);
   }
 }
 
@@ -182,7 +191,8 @@ function tierProblems(orgDir: string): string[] {
       problems.push(error.message);
       continue;
     }
-    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) walkTier(orgDir, dir, problems);
+    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory())
+      walkTier(orgDir, dir, problems, new Set());
   }
   return problems;
 }
@@ -214,16 +224,23 @@ export function preflightOrganization(request: PreflightRequest): number {
   try {
     inspected = inspectAll(orgDir);
   } catch (error) {
-    io.err(`crewrig ${command}: cannot read the organization overlays: ${reasonOf(error)}`);
+    io.err(
+      escapeControl(
+        `crewrig ${command}: cannot read the organization overlays: ${reasonOf(error)}`,
+      ),
+    );
     return 1;
   }
   const absent = inspected.results.filter((result) => result.absent).map((result) => result.rel);
   if (absent.length > 0)
     io.out(
-      `crewrig ${command}: absent organization overlays, nothing is deployed for them: ${absent.join(", ")}.`,
+      escapeControl(
+        `crewrig ${command}: absent organization overlays, nothing is deployed for them: ${absent.join(", ")}.`,
+      ),
     );
   const problems = [...inspected.links, ...inspected.results.flatMap((result) => result.problems)];
-  for (const problem of problems) io.err(`crewrig ${command}: ${problem}`);
+  // Every line carries organization-supplied text (a key, a file name, a checker message), so each is escaped (spec 0250 R35).
+  for (const problem of problems) io.err(escapeControl(`crewrig ${command}: ${problem}`));
   if (problems.length > 0) {
     io.err(`crewrig ${command}: the organization overlays are malformed; nothing was written.`);
     return 1;

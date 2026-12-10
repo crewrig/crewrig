@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { escapeControl } from "../escape-control.ts";
 import type { SetupCtx } from "./context.ts";
 
 /**
@@ -66,33 +67,79 @@ export function overlayClassOf(rel: string): OverlayClass | undefined {
   );
 }
 
-/** A path of the organization directory that passes through a link resolving outside it (spec 0315 R16). */
+/**
+ * A path of the organization directory that passes through a link resolving outside it, or a link that loops (spec
+ * 0315 R16). The path is organization-supplied, so the message carries it with control characters escaped.
+ */
 export class OverlayLinkError extends Error {
   readonly file: string;
 
   constructor(file: string) {
     super(
-      `${file} is a link that resolves outside the organization directory; nothing is read through it.`,
+      `${escapeControl(file)} is a link that resolves outside the organization directory; nothing is read through it.`,
     );
     this.name = "OverlayLinkError";
     this.file = file;
   }
 }
 
-/** The file a link names, its physical form when it resolves, else its lexical target (a dangling link). */
+/** The most links one resolution follows before the path is taken for a loop, which is refused. */
+const MAX_LINK_HOPS = 40;
+
+/** Raised when a resolution follows more than MAX_LINK_HOPS links. */
+class LinkLoopError extends Error {}
+
+function lstatOrUndefined(p: string): fs.Stats | undefined {
+  try {
+    return fs.lstatSync(p);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The place `raw` names when it is read from the physical directory `base`. Each link on the way is followed by hand,
+ * a link whose target does not exist yet included. A segment that does not exist is appended as it is: nothing can
+ * exist below it, so its place is known. An absolute `raw` starts at its root and ignores `base`.
+ */
+function locate(base: string, raw: string, hops: { left: number }): string {
+  const root = path.parse(raw).root;
+  let out = root === "" ? base : root;
+  for (const segment of raw.slice(root.length).split(/[\\/]+/)) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      out = path.dirname(out);
+      continue;
+    }
+    const next = path.join(out, segment);
+    if (lstatOrUndefined(next)?.isSymbolicLink() !== true) {
+      out = next;
+      continue;
+    }
+    hops.left -= 1;
+    if (hops.left < 0) throw new LinkLoopError(next);
+    out = locate(out, fs.readlinkSync(next), hops);
+  }
+  return out;
+}
+
+/**
+ * The physical place the absolute path `link` names: its realpath when the whole chain resolves, else the place that
+ * `locate` finds, which follows a dangling link through its existing directories. Throws LinkLoopError on a loop.
+ */
 function linkTarget(link: string): string {
   try {
     return fs.realpathSync.native(link);
   } catch {
-    return path.resolve(path.dirname(link), fs.readlinkSync(link));
+    return locate("", path.resolve(link), { left: MAX_LINK_HOPS });
   }
 }
 
 /**
  * Refuse `rel` (a path of the organization directory `orgDir`) when it is, or passes through, a symbolic link or a
- * Windows junction that resolves outside `orgDir` (spec 0315 R16). Every segment is `lstat`ed, so a link in the
- * middle counts as much as the last segment; the targets are compared physically, and on win32 without case. A
- * path that does not exist is not refused: it is the absent case of R17.
+ * Windows junction that resolves outside `orgDir`, or a link that loops (spec 0315 R16). Every segment is `lstat`ed,
+ * so a link in the middle counts as much as the last segment; each link is judged by the physical place it names,
+ * dangling or not, and on win32 without case. A path that does not exist is not refused: it is the absent case of R17.
  */
 export function refuseEscapingLink(
   orgDir: string,
@@ -100,19 +147,23 @@ export function refuseEscapingLink(
   caseInsensitive: boolean = process.platform === "win32",
 ): void {
   const fold = (p: string): string => (caseInsensitive ? p.toLowerCase() : p);
-  const root = fold(fs.existsSync(orgDir) ? fs.realpathSync.native(orgDir) : orgDir);
-  let current = orgDir;
+  const org = path.resolve(orgDir);
+  const root = fold(fs.existsSync(org) ? fs.realpathSync.native(org) : org);
+  let current = org;
   for (const segment of rel.replaceAll("\\", "/").split("/")) {
     if (segment === "" || segment === ".") continue;
     current = path.join(current, segment);
-    let stat: fs.Stats;
-    try {
-      stat = fs.lstatSync(current);
-    } catch {
-      return;
-    }
+    const stat = lstatOrUndefined(current);
+    if (stat === undefined) return;
     if (!stat.isSymbolicLink()) continue;
-    const relative = path.relative(root, fold(linkTarget(current)));
+    let target: string;
+    try {
+      target = linkTarget(current);
+    } catch (error) {
+      if (error instanceof LinkLoopError) throw new OverlayLinkError(rel);
+      throw error;
+    }
+    const relative = path.relative(root, fold(target));
     const inside =
       relative === "" || (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative));
     if (!inside) throw new OverlayLinkError(rel);

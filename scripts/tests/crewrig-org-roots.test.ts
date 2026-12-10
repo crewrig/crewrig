@@ -286,3 +286,38 @@ describe("R23: the price store takes the resolved path of model-prices.org.json;
     });
   });
 });
+
+describe("R16: a dangling link is judged by the place its target names, at every read", () => {
+  test("overlayPath refuses a dangling overlay whose parent leads out, before and after the target appears", () => {
+    fresh();
+    const outside = path.join(scratch, `read-time-${counter}`);
+    fs.symlinkSync(outside, path.join(orgDir, "sub"), "dir");
+    fs.symlinkSync("sub/f", path.join(orgDir, "AGENTS.org.md"));
+    assert.throws(() => overlayPath(twoRoot(), "AGENTS.org.md"), OverlayLinkError);
+    fs.mkdirSync(outside, { recursive: true });
+    fs.writeFileSync(path.join(outside, "f"), "# late\n");
+    assert.throws(() => overlayPath(twoRoot(), "AGENTS.org.md"), OverlayLinkError);
+  });
+
+  test("overlayPath returns the path of a dangling overlay whose target stays inside", () => {
+    fresh();
+    fs.symlinkSync("missing.md", path.join(orgDir, "mcp-servers.org.json"));
+    assert.equal(
+      overlayPath(twoRoot(), "mcp-servers.org.json"),
+      path.join(orgDir, "mcp-servers.org.json"),
+    );
+  });
+
+  test("a loop of links is refused, not followed forever", () => {
+    fresh();
+    fs.symlinkSync("loop-b", path.join(orgDir, "AGENTS.org.md"));
+    fs.symlinkSync("AGENTS.org.md", path.join(orgDir, "loop-b"));
+    assert.throws(() => overlayPath(twoRoot(), "AGENTS.org.md"), OverlayLinkError);
+  });
+
+  test("the message of OverlayLinkError carries an organization-supplied name with its control characters escaped", () => {
+    const error = new OverlayLinkError("artifacts/community/skills/x\u001b[2K");
+    assert.ok(error.message.includes("x\\x1b[2K"), error.message);
+    assert.ok(!error.message.includes("\u001b"));
+  });
+});

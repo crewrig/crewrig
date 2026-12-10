@@ -330,3 +330,127 @@ describe("R17: the end-to-end commands refuse a malformed overlay before any wri
     assert.deepEqual(snapshot(world.rig.home), home, "nothing in the home changed");
   });
 });
+
+describe("R16: a file is checked through every directory link inside the organization, and a dangling link by its target", () => {
+  /** A file outside the organization directory, made under the scratch root. */
+  const outsideFile = (name: string): string => {
+    const file = path.join(scratch, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      "---\nname: outside\ndescription: a file outside the organization\n---\n\nSECRET-BODY-LINE\n",
+    );
+    return file;
+  };
+
+  test("a directory link inside, then a file link out (two hops) is refused, and the file named", () => {
+    const dir = orgWith({ "stash/": "" });
+    fs.symlinkSync(outsideFile("two-hop/SKILL.md"), path.join(dir, "stash", "SKILL.md"));
+    fs.symlinkSync("../../../stash", path.join(dir, "artifacts", "org", "skills", "evil"), "dir");
+    const before = snapshot(dir);
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 1, run.out.join("\n"));
+    assert.ok(
+      run.err.some((line) =>
+        /artifacts\/org\/skills\/evil\/SKILL\.md is a link that resolves outside/.test(line),
+      ),
+      run.err.join(" | "),
+    );
+    assert.deepEqual(snapshot(dir), before, "the preflight writes nothing");
+  });
+
+  test("the same two hops in an agent under artifacts/community are refused as well", () => {
+    const dir = orgWith({ "stash/": "" });
+    fs.symlinkSync(outsideFile("agent/AGENT.md"), path.join(dir, "stash", "AGENT.md"));
+    fs.mkdirSync(path.join(dir, "artifacts", "community", "agents"), { recursive: true });
+    fs.symlinkSync(
+      "../../../stash",
+      path.join(dir, "artifacts", "community", "agents", "evil"),
+      "dir",
+    );
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 1, run.out.join("\n"));
+    assert.ok(
+      run.err.some((line) => /artifacts\/community\/agents\/evil\/AGENT\.md is a link/.test(line)),
+    );
+  });
+
+  test("a directory link inside, reaching a file inside, is followed and accepted", () => {
+    const dir = orgWith({ "stash/SKILL.md": "---\nname: inside\n---\n" });
+    fs.symlinkSync("../../../stash", path.join(dir, "artifacts", "org", "skills", "alias"), "dir");
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 0, run.err.join(" | "));
+    assert.deepEqual(run.err, []);
+  });
+
+  test("a directory link that loops back into the tree ends the walk and exits 0", () => {
+    const dir = orgWith({});
+    fs.symlinkSync("..", path.join(dir, "artifacts", "org", "skills", "loop"), "dir");
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 0, run.err.join(" | "));
+  });
+
+  test("an overlay whose parent link leads out is refused although its file does not exist yet", () => {
+    const dir = orgWith({});
+    const outside = path.join(scratch, `notyet-${counter}`);
+    fs.symlinkSync(outside, path.join(dir, "sub"), "dir");
+    fs.symlinkSync("sub/f", path.join(dir, "AGENTS.org.md"));
+
+    const first = preflight(dir);
+    assert.equal(first.code, 1, first.out.join("\n"));
+    assert.ok(
+      first.err.some((line) => /AGENTS\.org\.md is a link that resolves outside/.test(line)),
+    );
+
+    fs.mkdirSync(outside, { recursive: true });
+    fs.writeFileSync(path.join(outside, "f"), "# late\n");
+    const second = preflight(dir);
+    assert.equal(second.code, 1, "judged again: the file appearing outside changes nothing");
+  });
+
+  test("a dangling overlay whose target stays inside the organization directory is absent, as before", () => {
+    const dir = orgWith({});
+    fs.symlinkSync("missing.md", path.join(dir, "AGENTS.org.md"));
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 0, run.err.join(" | "));
+    assert.ok(run.out[0]?.includes("AGENTS.org.md"));
+  });
+});
+
+describe("organization-supplied names are printed with control characters escaped (spec 0250 R35)", () => {
+  test("a server name holding an ESC sequence is printed escaped, and no raw ESC reaches stderr", () => {
+    const dir = orgWith({ "mcp-servers.org.json": '{"mcpServers": {"bad\\u001b[2K": 1}}\n' });
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 1, run.out.join("\n"));
+    const text = run.err.join("\n");
+    assert.ok(text.includes("bad\\x1b[2K"), text);
+    assert.ok(!text.includes("\u001b"), "no raw ESC is printed");
+  });
+
+  test(
+    "a mapping file name holding an ESC sequence is printed escaped",
+    { skip: process.platform === "win32" },
+    () => {
+      const dir = orgWith({ "model-mappings/claud\u001b[2K.org.yml": "target: claude\n" });
+
+      const run = preflight(dir);
+
+      assert.equal(run.code, 1, run.out.join("\n"));
+      const text = run.err.join("\n");
+      assert.ok(text.includes("claud\\x1b[2K.org.yml"), text);
+      assert.ok(!text.includes("\u001b"), "no raw ESC is printed");
+    },
+  );
+});
