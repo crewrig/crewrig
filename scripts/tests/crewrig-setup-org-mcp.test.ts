@@ -134,4 +134,23 @@ describe("R17, R21: a malformed manifest stops a two-root run before any write",
     );
     assert.equal(fs.existsSync(path.join(world.rig.home, CONFIGS.gemini)), false);
   });
+
+  test("a server key --scope=user is refused before any write, and no claude mcp add is spawned (S1)", async () => {
+    const world = await newWorld(rigs, servers);
+    const manifest = JSON.stringify({ mcpServers: { "--scope=user": { command: "mempalace" } } });
+    const dir = world.makeOrg({
+      files: { "mcp-servers.org.json": manifest },
+      gitignore: IGNORE_TEXT,
+    });
+
+    const run = await world.setup(dir, "claude");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /mcp-servers\.org\.json: server --scope=user: .*server name/);
+    assert.deepEqual(
+      world.tools.calls("claude").filter((argv) => argv[0] === "mcp" && argv[1] === "add"),
+      [],
+    );
+    assert.equal(fs.existsSync(path.join(world.rig.home, ".claude", "rules")), false);
+  });
 });

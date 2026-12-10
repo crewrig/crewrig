@@ -14,7 +14,6 @@ import fs from "node:fs";
 
 import { escapeControl } from "../escape-control.ts";
 import { parseJson } from "../extension/json-ordered.ts";
-import { writeJsonCompact } from "../extension/json-write.ts";
 import { ExtError } from "../extension/types.ts";
 import type { Io, JsonValue } from "../extension/types.ts";
 import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
@@ -22,7 +21,16 @@ import type { OrgRoots } from "./context.ts";
 import { SetupExit } from "./exit.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import type { JsonSecureCtx } from "./json-secure.ts";
+import { sortedKeys } from "./org-mcp-claude-argv.ts";
 import { isAbsentOverlayFile, overlayPath } from "./org-roots.ts";
+
+export {
+  checkOrgMcpServer,
+  maskedClaudeArgv,
+  orgMcpClaudeArgv,
+  orgMcpClaudeArgvs,
+  type OrgMcpClaudeServer,
+} from "./org-mcp-claude-argv.ts";
 
 export const ORG_MCP_MANIFEST = "mcp-servers.org.json";
 
@@ -110,26 +118,18 @@ export function readOrgMcpManifest(ctx: ManifestCtx): Servers {
  */
 export function refusedOrgMcpManifest(ctx: Out, error: ExtError): void {
   if (ctx.org !== undefined) refuse(ctx, error.message);
-  ctx.io.err(`  WARNING: the org MCP manifest is ignored: ${error.message}`);
-}
-
-/** The shell's `keys[]`: names in code-point order. */
-function sortedKeys(map: ReadonlyMap<string, JsonValue>): string[] {
-  const cmp = (a: string, b: string): number => {
-    const x = Array.from(a);
-    const y = Array.from(b);
-    for (let i = 0; i < Math.min(x.length, y.length); i++) {
-      const d = (x[i]?.codePointAt(0) ?? 0) - (y[i]?.codePointAt(0) ?? 0);
-      if (d !== 0) return d;
-    }
-    return x.length - y.length;
-  };
-  return [...map.keys()].sort(cmp);
+  ctx.io.err(escapeControl(`  WARNING: the org MCP manifest is ignored: ${error.message}`));
 }
 
 /** R10: an org declaration under a framework-reserved name is not applied (framework wins). */
 export function reservedOrgWarning(name: string): string {
   return `  WARNING: '${name}' is a framework-managed MCP server — the org declaration for '${name}' was NOT applied (framework wins).`;
+}
+
+/** R11: an org declaration replaces the operator's entry of the same name; the org-supplied name is escaped. */
+export function overrideOrgWarning(name: string): string {
+  const shown = escapeControl(name);
+  return `  WARNING: org-declared MCP server '${shown}' overrides your pre-existing '${shown}' entry (org declaration wins).`;
 }
 
 /** The native org object of `cli`; a manifest the translator refuses is `refusedOrgMcpManifest`. */
@@ -164,9 +164,7 @@ export function foldOrgMcpNative(
   for (const name of MCP_RESERVED_NAMES) if (native.has(name)) ctx.io.out(reservedOrgWarning(name));
   for (const name of sortedKeys(native)) {
     if (!preexisting.has(name) || MCP_RESERVED_NAMES.includes(name)) continue;
-    ctx.io.out(
-      `  WARNING: org-declared MCP server '${name}' overrides your pre-existing '${name}' entry (org declaration wins).`,
-    );
+    ctx.io.out(overrideOrgWarning(name));
     ctx.io.out(
       `           The prior entry is preserved in the timestamped backup: ${backupRef || "(none)"}`,
     );
@@ -208,73 +206,4 @@ export function applyOrgMcpServers(
     },
   });
   return true;
-}
-
-/** `jq -r` of one array element: a string verbatim, null as `null`, anything else as its JSON text. */
-function token(value: JsonValue | undefined): string {
-  if (typeof value === "string") return value;
-  return value === undefined ? "null" : writeJsonCompact(value);
-}
-
-/** The text of `.key + "=" + .value`: null adds nothing, another non-string is a `jq` error. */
-function joined(name: string, key: string, value: JsonValue, what: string): string {
-  if (value === null) return key;
-  if (typeof value !== "string")
-    throw new ExtError(`mcpServers.${name}.${what}.${key} is not a string`);
-  return `${key}${what === "env" ? "=" : ": "}${value}`;
-}
-
-function objectMember(name: string, entry: Servers, key: string): Servers {
-  const value = entry.get(key);
-  if (value === undefined || value === null || value === false) return new Map();
-  if (!(value instanceof Map)) throw new ExtError(`mcpServers.${name}.${key} is not an object`);
-  return value;
-}
-
-/**
- * `org_mcp_to_claude_argv`: the tokens that follow `claude mcp add` for the neutral `entry` of
- * server `name` (a null entry reads as an empty stdio server).
- *   stdio    --scope user [-e K=V]... <name> -- <command> <args...>
- *   http/sse --scope user --transport <t> <name> <url> [--header "K: V"]...
- */
-export function orgMcpClaudeArgv(name: string, entry: JsonValue): string[] {
-  const server: Servers = entry === null ? new Map() : entry instanceof Map ? entry : new Map();
-  if (entry !== null && !(entry instanceof Map))
-    throw new ExtError(`mcpServers.${name} is not an object`);
-  const declared = server.get("transport");
-  const transport =
-    declared === undefined || declared === null || declared === false ? "stdio" : declared;
-  if (transport === "stdio") {
-    const argv = ["--scope", "user"];
-    for (const [key, value] of objectMember(name, server, "env"))
-      argv.push("-e", joined(name, key, value, "env"));
-    argv.push(name, "--", token(server.get("command")));
-    const args = server.get("args");
-    if (args !== undefined && args !== null && args !== false) {
-      if (!Array.isArray(args)) throw new ExtError(`mcpServers.${name}.args is not an array`);
-      for (const arg of args) argv.push(token(arg));
-    }
-    return argv;
-  }
-  const argv = ["--scope", "user", "--transport", token(transport), name, token(server.get("url"))];
-  for (const [key, value] of objectMember(name, server, "headers")) {
-    argv.push("--header", joined(name, key, value, "headers"));
-  }
-  return argv;
-}
-
-export interface OrgMcpClaudeServer {
-  readonly name: string;
-  /** A framework-reserved name: not registered (`reservedOrgWarning`); `argv` is empty. */
-  readonly reserved: boolean;
-  /** The tokens after `claude mcp add`. */
-  readonly argv: readonly string[];
-}
-
-/** One `claude mcp add` argv per manifest server, in the shell's `keys[]` order. */
-export function orgMcpClaudeArgvs(manifest: Servers): OrgMcpClaudeServer[] {
-  return sortedKeys(manifest).map((name) => {
-    if (MCP_RESERVED_NAMES.includes(name)) return { name, reserved: true, argv: [] };
-    return { name, reserved: false, argv: orgMcpClaudeArgv(name, manifest.get(name) ?? null) };
-  });
 }

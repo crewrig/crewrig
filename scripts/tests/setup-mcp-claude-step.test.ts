@@ -203,6 +203,22 @@ describe("Claude mcp step", () => {
     });
   });
 
+  it("a failed org registration prints a re-run hint with the env values masked", async () => {
+    const t = start({ addFails: ["acme-x"] });
+    fs.writeFileSync(
+      path.join(t.repo, "mcp-servers.org.json"),
+      JSON.stringify({ mcpServers: { "acme-x": { command: "c", env: { TOKEN: "s3cret" } } } }),
+    );
+    await run(t.env);
+    assert.ok(
+      t.out.includes(
+        "  acme-x: FAILED to register org declaration — re-run manually: claude mcp add --scope user -e TOKEN=**** acme-x -- c",
+      ),
+      t.out.join("\n"),
+    );
+    assert.ok(!t.out.join("\n").includes("s3cret"));
+  });
+
   it("the legacy mcp.json question and an existing settings.json follow the shell", async () => {
     const t = start({ answers: { "legacy-mcp-removal": "yes" } });
     fs.writeFileSync(path.join(t.home, ".claude", "mcp.json"), "{}");

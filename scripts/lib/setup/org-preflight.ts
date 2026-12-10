@@ -15,7 +15,7 @@ import type { JsonValue } from "../extension/types.ts";
 import { checkFile } from "../model-mappings/check-file.ts";
 import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
 import type { SetupCtx } from "./context.ts";
-import { orgMcpClaudeArgv } from "./org-mcp-fold.ts";
+import { checkOrgMcpServer, orgMcpClaudeArgv } from "./org-mcp-fold.ts";
 import {
   isAbsentOverlayFile,
   OverlayLinkError,
@@ -100,6 +100,7 @@ function mcpProblems(overlay: Overlay): string[] {
     // translator does (a non-string env value, `args` that is not an array): checking it here keeps what `build`
     // calls valid equal to what `setup` installs on every CLI (R17), so no fold stops a run after its first write.
     try {
+      checkOrgMcpServer(name, entry);
       orgMcpToNative("claude", new Map([[name, entry]]));
       if (!MCP_RESERVED_NAMES.includes(name)) orgMcpClaudeArgv(name, entry);
     } catch (error) {
