@@ -54,10 +54,16 @@ interface JsYaml {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const VENDORED_YAML = path.join(ROOT, "dist", "vendor", "js-yaml", "js-yaml.mjs");
-const useVendored = !fs.existsSync(path.join(ROOT, "node_modules")) && fs.existsSync(VENDORED_YAML);
-const jsYamlModule = (await import(
-  useVendored ? pathToFileURL(VENDORED_YAML).href : "js-yaml"
-)) as { default?: unknown };
+// A checkout keeps its node_modules and loads the installed js-yaml, as before. A release archive has none: it loads
+// its vendored build and nothing else, so no ancestor directory can supply another copy (spec 0315 delta-05 R29).
+const inArchive = !fs.existsSync(path.join(ROOT, "node_modules"));
+if (inArchive && !fs.existsSync(VENDORED_YAML))
+  throw new Error(
+    `crewrig: js-yaml is not available: there is no node_modules beside ${ROOT} and no vendored build at ${VENDORED_YAML}.`,
+  );
+const jsYamlModule = (await import(inArchive ? pathToFileURL(VENDORED_YAML).href : "js-yaml")) as {
+  default?: unknown;
+};
 const yaml = (jsYamlModule.default ?? jsYamlModule) as JsYaml;
 
 export class PlainScalar extends String {}

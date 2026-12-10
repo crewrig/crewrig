@@ -510,4 +510,30 @@ describe("delta-05 R29: the checker of spec 0199 is shipped and runs from the ar
       "a document the reader refuses is thrown, named",
     );
   });
+
+  test("an archive without its vendored js-yaml refuses with its own message, and no bare js-yaml import is tried", () => {
+    const rig = rigs.make();
+    const root = path.join(rig.newDir("ancestor"), "version");
+    extract(rig, root);
+    fs.rmSync(path.join(root, "dist", "vendor", "js-yaml", "js-yaml.mjs"));
+    const driverDir = rig.newDir("driver");
+    const driver = path.join(driverDir, "check.mjs");
+    fs.writeFileSync(driver, CHECK_DRIVER);
+    const orgDir = rig.newDir("org");
+    const file = path.join(orgDir, "claude.org.yml");
+    fs.writeFileSync(file, "target: claude\n");
+
+    const child = spawnSync(process.execPath, [driver, root, file, "claude"], {
+      cwd: driverDir,
+      env: rig.env(),
+      encoding: "utf8",
+    });
+
+    assert.notEqual(child.status, 0, child.stdout);
+    assert.match(child.stderr, /crewrig: js-yaml is not available/);
+    assert.doesNotMatch(
+      child.stderr,
+      /Cannot find (package|module) 'js-yaml'|ERR_MODULE_NOT_FOUND/,
+    );
+  });
 });
