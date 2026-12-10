@@ -67,6 +67,7 @@ The single enumeration that R13 requires is the *Public surfaces* section of thi
 | 1. Pin file | Member `base_url`, the per-organization base URL value (spec 0314 R2, R8) | WP3 spec |
 | 3. `crewrig.config.toml` | Keys `canonical_repo` (`https://github.com/crewrig/crewrig`) and `feedback_repo` (a repository URL `https://<host>/<owner>/<repo>`), both strings, with their meaning; every line ends with a line feed (spec 0314 R16 and delta-01) | WP3 spec |
 | 4. Organization directories | The paths of spec 0314 R15: `config/ORGANIZATION.md`, `config/TOOLS.md`, `config/expertise/`, `config/teams/`, `config/level/`, `artifacts/org/skills/`, `artifacts/org/agents/`, `artifacts/community/hooks/`; `config/SOUL.md` and `config/PROFILE.md` (personal, git-ignored, written by the user's commands), `config/SOUL.md.template` and `config/PROFILE.md.template` (optional, organization-owned, read first), the `.gitignore` lines `config/SOUL.md`, `config/PROFILE.md` and `dist/` that `build` ensures, and `dist/` as the ignored output of `build`; `artifacts/community/hooks/` is reserved and not read in this version (spec 0315 R5 to R8) | WP3 spec; spec 0315 R5 to R8 |
+| 4. Organization directories (overlays) | The overlay paths of spec 0315 delta-04 R16, each optional: `AGENTS.org.md`, `mcp-servers.org.json`, `model-prices.org.json` and `model-mappings/<target>.org.yml` for the four targets `claude`, `gemini`, `copilot` and `antigravity`; `artifacts/community/` and `artifacts/org/`, the tiers of the organization; `extensions/org/`, which `build` and `setup` resolve and do not read (read by WP10, R24). A two-root run reads them from the organization directory through one path-class table, refuses a link that leads out of that directory, and validates each present overlay before any write: one stdout line names the absent overlays, and a malformed file ends the command with code 1 naming it | spec 0315 delta-04 R13, R16 to R17, R24, R27; delta-05 R30 |
 
 - **Rule (R13).** A surface absent from this table is internal, even when an organization depends on it. Adding or removing a surface is a change to this table recorded by an ADR or a spec.
 - **Internal surfaces (R12).** `scripts/`, the `Taskfile.yml` targets, the archive's internal layout, the cache layout under `~/.crewrig/versions/`, specs, ADRs and the lifecycle carry no SemVer promise.
@@ -77,6 +78,7 @@ Change log:
 - 2026-11-10 — Table created with every item unnamed (issue #1839).
 - 2026-11-22 — WP3 items named (issue #2101, spec 0314); the WP4 parts of the shared rows stay pending.
 - 2026-11-22 — WP4 items named (issue #2114, spec 0315 and its delta-01): the commands, their exit codes, the environment and the organization paths.
+- 2026-12-10 — Organization overlay paths named (issue #2234, spec 0315 delta-04 R16 to R17, R24, R27 and delta-05 R30): the path-class table, the link refusal and the preflight of `build` and `setup`; the first of the five pull requests of WP12.
 
 ## Rejected alternatives
 
