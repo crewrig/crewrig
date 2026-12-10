@@ -14,6 +14,7 @@ import { parseJson } from "../lib/extension/json-ordered.ts";
 import { ExtError } from "../lib/extension/types.ts";
 import type { JsonValue } from "../lib/extension/types.ts";
 import { orgMcpClaudeArgv } from "../lib/setup/org-mcp-claude-argv.ts";
+import * as jsYaml from "js-yaml";
 import { preflightOrganization } from "../lib/setup/org-preflight.ts";
 import { tierAuthoredProblems } from "../lib/setup/tier-preflight.ts";
 
@@ -101,7 +102,16 @@ describe("the two-root preflight reads the env of a declaration", () => {
         errRaw: () => undefined,
       };
       const before = fs.readdirSync(org, { recursive: true }).length;
-      assert.equal(preflightOrganization({ orgDir: org, command: "setup", io }), 1);
+      assert.equal(
+        preflightOrganization({
+          orgDir: org,
+          command: "setup",
+          io,
+          versionRoot: org,
+          yaml: jsYaml,
+        }),
+        1,
+      );
       assert.equal(fs.readdirSync(org, { recursive: true }).length, before);
       assert.ok(err.some((l) => l.includes("srv.json")));
     });
