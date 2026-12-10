@@ -10,7 +10,7 @@
 //
 // Listed deviations: an entry name is matched literally against the `list` output (the
 // shell used it as an extended regular expression); a declaration that is not JSON throws
-// an `ExtError` where `jq` printed its own error; a name that is not `MCP_SERVER_NAME` is
+// an `ExtError` where `jq` printed its own error; a name that `checkOrgMcpServer` refuses is
 // skipped with status 1 before any spawn, every name is printed escaped, and the FAILED line
 // names the declaration file instead of echoing its command and arguments (PR #2261, S2, S6, S7).
 
@@ -20,10 +20,11 @@ import path from "node:path";
 
 import { parseJson } from "../extension/json-ordered.ts";
 import { jqText } from "../extension/json-write.ts";
+import { ExtError } from "../extension/types.ts";
 import type { Env, Io, JsonValue } from "../extension/types.ts";
 import { escapeControl } from "../escape-control.ts";
 import { findOnPath } from "../mempalace-python.ts";
-import { MCP_SERVER_NAME, isMcpServerName } from "../org-mcp.ts";
+import { checkOrgMcpServer } from "../setup/org-mcp-claude-argv.ts";
 import {
   defaultIsFile,
   planWindowsLaunch,
@@ -111,8 +112,11 @@ export function registerClaudeMcp(jsonFile: string, ctx: ClaudeMcpCtx, io: Io): 
   const shown = escapeControl(name);
   // A name that is not a server name would reach `claude mcp add` as an option (`--scope=project`): refused before
   // any spawn (spec 0315 R19, security pass S2 of PR #2261).
-  if (!isMcpServerName(name)) {
-    io.out(`  ${shown}: not a server name (it must match ${MCP_SERVER_NAME.source}), skipping`);
+  try {
+    checkOrgMcpServer(name, null);
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    io.out(`  ${shown}: not a server name, skipping (${error.message})`);
     return { status: 1, abort: false };
   }
   const listed = runClaude(ctx, located, ["mcp", "list"]).stdout.split("\n");

@@ -122,7 +122,10 @@ describe("S2: a declaration name that claude mcp add would read as an option is 
       const run = preflight(r.org);
       assert.equal(run.status, 1);
       assert.ok(
-        run.err.some((l) => l.includes(`${base}.json: the name must match`)),
+        run.err.some(
+          (l) =>
+            l.includes(`${base}.json: mcpServers.`) && l.includes("the server name must match"),
+        ),
         run.err.join("\n"),
       );
       const calls: string[][] = [];
@@ -269,7 +272,7 @@ describe("S6: organization names are printed escaped", () => {
     "a declaration name holding ESC is refused, and the preflight line carries no raw byte",
     { skip: NO_CONTROL },
     () => {
-      const r = rig({ "artifacts/org/themes/x\u001b]0;pwn\u0007.json": "{}" });
+      const r = rig({ "artifacts/org/mcp-servers/x\u001b]0;pwn\u0007.json": '{"command":"x"}' });
       const run = preflight(r.org);
       assert.equal(run.status, 1);
       assert.doesNotMatch(run.err.join("\n"), /[\u0007\u001b]/);

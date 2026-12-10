@@ -20,9 +20,10 @@ import { MANAGE_DESCRIPTORS } from "../manage/descriptors.ts";
 import { mergeJsonEntry } from "../manage/mcp-json.ts";
 import { defaultSpawn, registerClaudeMcp } from "../manage/mcp-claude.ts";
 import type { ClaudeMcpCtx } from "../manage/mcp-claude.ts";
-import { MCP_RESERVED_NAMES, MCP_SERVER_NAME, isMcpServerName } from "../org-mcp.ts";
+import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import type { Cli } from "./context.ts";
 import { SetupExit } from "./exit.ts";
+import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
 import { reservedOrgWarning } from "./org-mcp-fold.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
 import { stagingRoot } from "./tier-build.ts";
@@ -183,11 +184,16 @@ function installDeclaration(
     );
     return 1;
   }
-  if (!isMcpServerName(server)) {
-    ctx.io.err(
-      `Error: '${escapeControl(file)}': the name must match ${MCP_SERVER_NAME.source}; nothing was installed for it.`,
-    );
-    return 1;
+  if (type === "mcp-servers") {
+    try {
+      checkOrgMcpServer(server, null);
+    } catch (error) {
+      if (!(error instanceof ExtError)) throw error;
+      ctx.io.err(
+        `Error: '${escapeControl(file)}': ${error.message}; nothing was installed for it.`,
+      );
+      return 1;
+    }
   }
   if (type === "mcp-servers" && MCP_RESERVED_NAMES.includes(server)) {
     ctx.io.out(reservedOrgWarning(server));

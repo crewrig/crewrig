@@ -18,18 +18,6 @@ import type { JsonValue } from "./extension/types.ts";
 /** Server names the framework owns; an extension may not deliver a server under one. */
 export const MCP_RESERVED_NAMES: readonly string[] = ["mempalace", "sequentialthinking"];
 
-/**
- * A server name that `claude mcp add` can only read as a name: never an option (`--scope=project`, `-h`), a path or a
- * control character. The same rule guards the keys of `mcp-servers.org.json` (spec 0091 R10, spec 0315 R21) and the
- * file names of a tier's `mcp-servers/` (spec 0315 R19), so both paths agree.
- */
-export const MCP_SERVER_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
-
-/** Whether `name` is a server name of `MCP_SERVER_NAME`. */
-export function isMcpServerName(name: string): boolean {
-  return MCP_SERVER_NAME.test(name);
-}
-
 function truthy(value: JsonValue | undefined): value is JsonValue {
   return value !== undefined && value !== null && value !== false;
 }

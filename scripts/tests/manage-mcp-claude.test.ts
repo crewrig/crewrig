@@ -127,7 +127,11 @@ describe("registerClaudeMcp", () => {
       fs.copyFileSync(s.decl, file);
       assert.deepEqual(registerClaudeMcp(file, s.ctx, s.io), { status: 1, abort: false }, base);
       assert.equal(s.calls.length, 0, `${base}: nothing is spawned`);
-      assert.match(s.out[0] ?? "", /: not a server name \(it must match /, base);
+      assert.match(
+        s.out[0] ?? "",
+        /: not a server name, skipping \(mcpServers\..*: the server name must match /,
+        base,
+      );
     }
   });
 

@@ -1,9 +1,10 @@
 // tier-preflight.ts — the preflight of the authored types of the organization tiers (spec 0315 delta-04 R17, R19;
 // security pass of PR #2261, findings S1 to S4). `preflightOrganization` adds these problems to its own, so a bad
 // entry ends `build` and `setup` with code 1 before any write. The rules are fork mode's, made explicit:
-//   - `mcp-servers/` holds `<name>.json` declarations only: a JSON object, a name `claude mcp add` can only read as a
-//     server name (MCP_SERVER_NAME, the rule of `mcp-servers.org.json`), never a framework-reserved name (spec 0091 R10);
-//   - `themes/` holds `<name>.json` JSON objects under the same name rule;
+//   - `mcp-servers/` holds `<name>.json` declarations only: a JSON object whose name and members pass
+//     `checkOrgMcpServer`, the check of `mcp-servers.org.json` (a name `claude mcp add` can only read as a server name),
+//     never a framework-reserved name (spec 0091 R10);
+//   - `themes/` holds `<name>.json` JSON objects;
 //   - a policy never lands on a rule file the framework deploys for a CLI (`00-soul.md`, `30-profile.md` ...).
 // Each problem names the file relative to the organization directory; the caller escapes the line.
 
@@ -11,13 +12,15 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { parseJson } from "../extension/json-ordered.ts";
-import { MCP_RESERVED_NAMES, MCP_SERVER_NAME, isMcpServerName } from "../org-mcp.ts";
+import { ExtError } from "../extension/types.ts";
+import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import { antigravityDescriptor } from "./cli-antigravity.ts";
 import { claudeDescriptor } from "./cli-claude.ts";
 import { copilotDescriptor } from "./cli-copilot.ts";
 import { geminiDescriptor } from "./cli-gemini.ts";
 import { CLIS } from "./context.ts";
 import type { RuleFile, SetupDescriptor } from "./descriptor.ts";
+import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
 import { ORGANIZATION_TIERS } from "./org-roots.ts";
 import { CLI_LABELS, authoredRoute } from "./tier-authored.ts";
 
@@ -71,20 +74,26 @@ function declarationProblems(orgDir: string, rel: string, type: string): string[
   if (!base.endsWith(".json") || !isRegularFile(file))
     return [`${rel}: not a JSON ${kind}; the directory holds <name>.json files only`];
   const name = base.slice(0, -".json".length);
+  let doc: unknown;
+  try {
+    doc = parseJson(fs.readFileSync(file, "utf8"), rel);
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
+    return [`${rel}: not valid JSON: ${reason}`];
+  }
+  if (!(doc instanceof Map)) return [`${rel}: the ${kind} is not a JSON object`];
+  if (type !== "mcp-servers") return [];
   const problems: string[] = [];
-  if (!isMcpServerName(name))
-    problems.push(`${rel}: the name must match ${MCP_SERVER_NAME.source}`);
-  if (type === "mcp-servers" && MCP_RESERVED_NAMES.includes(name))
+  try {
+    checkOrgMcpServer(name, doc);
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    problems.push(`${rel}: ${error.message}`);
+  }
+  if (MCP_RESERVED_NAMES.includes(name))
     problems.push(
       `${rel}: '${name}' is a framework-managed MCP server; an organization declaration cannot replace it`,
     );
-  try {
-    if (!(parseJson(fs.readFileSync(file, "utf8"), rel) instanceof Map))
-      problems.push(`${rel}: the ${kind} is not a JSON object`);
-  } catch (error) {
-    const reason = (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
-    problems.push(`${rel}: not valid JSON: ${reason}`);
-  }
   return problems;
 }
 
