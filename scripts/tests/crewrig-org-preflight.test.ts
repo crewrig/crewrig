@@ -1,0 +1,321 @@
+// crewrig-org-preflight.test.ts — the preflight of `build` and `setup` over the organization overlays (spec 0315 R17,
+// R20 to R23; spec 0315 delta-05 R29 and R30). The unit cases call the preflight on scratch organization directories
+// and show each kind of result: an absent overlay (one line), a valid one (nothing printed), and a malformed one of each
+// kind (code 1, the file and the reason named, nothing written). The end-to-end cases run `build` and `setup` through the
+// launcher, from an archive built from the manifest alone with no node_modules above it: the checker of spec 0199 has to
+// load from there, and a malformed overlay leaves the `.gitignore`, the previous `dist/` and the home unchanged.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, test } from "node:test";
+
+import type { Io } from "../lib/build-components/types.ts";
+import { preflightOrganization } from "../lib/setup/org-preflight.ts";
+import { snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { IGNORE_TEXT, newWorld, SKILL_MD, treeDigest, type World } from "./lib/org-rig.ts";
+
+const ABSENT_NAMES = [
+  "AGENTS.org.md",
+  "mcp-servers.org.json",
+  "model-prices.org.json",
+  "model-mappings/claude.org.yml",
+  "model-mappings/gemini.org.yml",
+  "model-mappings/copilot.org.yml",
+  "model-mappings/antigravity.org.yml",
+];
+
+const rigs = trackRigs();
+const servers = trackServers();
+
+let scratch: string;
+let counter = 0;
+
+before(() => {
+  scratch = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-org-preflight-")),
+  );
+});
+
+after(() => {
+  fs.rmSync(scratch, { recursive: true, force: true });
+});
+
+/** An organization directory with the given files (a key ending in `/` is a directory). */
+function orgWith(files: Record<string, string>): string {
+  counter += 1;
+  const dir = path.join(scratch, `org-${counter}`);
+  fs.mkdirSync(path.join(dir, "artifacts", "org", "skills"), { recursive: true });
+  for (const [rel, content] of Object.entries(files)) {
+    const target = path.join(dir, rel);
+    if (rel.endsWith("/")) {
+      fs.mkdirSync(target, { recursive: true });
+      continue;
+    }
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content);
+  }
+  return dir;
+}
+
+/** Run the preflight of `build` on `dir`, capturing both streams. */
+function preflight(dir: string): { code: number; out: string[]; err: string[] } {
+  const out: string[] = [];
+  const err: string[] = [];
+  const io: Io = {
+    out: (line) => void out.push(line),
+    err: (line) => void err.push(line),
+    errRaw: (text) => void err.push(text),
+  };
+  const code = preflightOrganization({ orgDir: dir, command: "build", io });
+  return { code, out, err };
+}
+
+describe("R17: the absent case prints one line and changes nothing", () => {
+  test("an organization with no overlay exits 0 and names every absent overlay in one stdout line", () => {
+    const dir = orgWith({});
+    const before = snapshot(dir);
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 0);
+    assert.equal(run.out.length, 1, run.out.join("\n"));
+    for (const name of ABSENT_NAMES) assert.ok(run.out[0]?.includes(name), `${name} is named`);
+    assert.match(run.out[0] ?? "", /nothing is deployed/);
+    assert.deepEqual(run.err, []);
+    assert.deepEqual(snapshot(dir), before, "the preflight writes nothing");
+  });
+
+  test("a valid overlay of each kind is used silently: the line names only the overlays that are absent", () => {
+    const dir = orgWith({
+      "AGENTS.org.md": "# Rules\n",
+      "mcp-servers.org.json": '{"mcpServers": {"tool": {"command": "tool-bin"}}}\n',
+      "model-prices.org.json": '{"entries": {}, "copilot": {}}\n',
+      "model-mappings/claude.org.yml": "target: claude\n",
+      "model-mappings/gemini.org.yml": "target: gemini\n",
+      "model-mappings/copilot.org.yml": "target: copilot\n",
+      "model-mappings/antigravity.org.yml": "target: antigravity\n",
+    });
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 0, run.err.join("\n"));
+    assert.deepEqual(run.out, [], "every overlay is present: no absent line");
+    assert.deepEqual(run.err, []);
+  });
+
+  test("an overlay holding only whitespace is absent, not malformed", () => {
+    const dir = orgWith({ "AGENTS.org.md": "  \n\n", "mcp-servers.org.json": "\n" });
+
+    const run = preflight(dir);
+
+    assert.equal(run.code, 0, run.err.join("\n"));
+    assert.ok(run.out[0]?.includes("AGENTS.org.md") && run.out[0].includes("mcp-servers.org.json"));
+  });
+});
+
+describe("R17, R20 to R23: one malformed file of each kind stops the run with the file named", () => {
+  /** A link from the organization directory to a file or a directory outside it, made under the scratch root. */
+  const linkOut = (name: string, kind: "file" | "dir") => (dir: string) => {
+    const target = path.join(scratch, `outside-${name}`);
+    if (kind === "file") fs.writeFileSync(target, "# Outside\n");
+    else fs.mkdirSync(target, { recursive: true });
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.symlinkSync(target, path.join(dir, name), kind);
+  };
+  const cases: readonly {
+    label: string;
+    files: Record<string, string>;
+    prepare?: (dir: string) => void;
+    expect: RegExp;
+  }[] = [
+    {
+      label: "AGENTS.org.md is a directory, not a regular file (R20)",
+      files: { "AGENTS.org.md/": "" },
+      expect: /AGENTS\.org\.md: is not a regular file/,
+    },
+    {
+      label: "mcp-servers.org.json is not valid JSON (R21)",
+      files: { "mcp-servers.org.json": '{"mcpServers": ' },
+      expect: /mcp-servers\.org\.json: not valid JSON/,
+    },
+    {
+      label: "mcp-servers.org.json has an array for its root (R21)",
+      files: { "mcp-servers.org.json": "[]\n" },
+      expect: /mcp-servers\.org\.json: the root is not an object/,
+    },
+    {
+      label: "mcpServers is a string (R21)",
+      files: { "mcp-servers.org.json": '{"mcpServers": "tool"}\n' },
+      expect: /mcp-servers\.org\.json: mcpServers is not an object/,
+    },
+    {
+      label: "one server is not an object, and the server is named (R21)",
+      files: { "mcp-servers.org.json": '{"mcpServers": {"bad": 1}}\n' },
+      expect: /mcp-servers\.org\.json: server bad: mcpServers\.bad is not an object/,
+    },
+    {
+      label: "model-prices.org.json has entries as a list (R23)",
+      files: { "model-prices.org.json": '{"entries": []}\n' },
+      expect: /model-prices\.org\.json: entries is not an object/,
+    },
+    {
+      label: "model-prices.org.json has copilot as a string (R23)",
+      files: { "model-prices.org.json": '{"copilot": "plan"}\n' },
+      expect: /model-prices\.org\.json: copilot is not an object/,
+    },
+    {
+      label: "model-prices.org.json is not valid JSON (R23)",
+      files: { "model-prices.org.json": "{" },
+      expect: /model-prices\.org\.json: not valid JSON/,
+    },
+    {
+      label:
+        "a mapping the checker refuses on its own, reported as the checker reports it (R22, R30)",
+      files: { "model-mappings/claude.org.yml": "target: bogus\n" },
+      expect: /model-mappings\/claude\.org\.yml: A1 /,
+    },
+    {
+      label: "a mapping that makes the checker throw, named and without a stack trace (R30)",
+      files: { "model-mappings/gemini.org.yml": "target: gemini\n---\ntarget: gemini\n" },
+      expect: /model-mappings\/gemini\.org\.yml: .*single document/,
+    },
+    {
+      label: "a mapping named claud.org.yml, a typo of the target (R22)",
+      files: { "model-mappings/claud.org.yml": "target: claude\n" },
+      expect:
+        /model-mappings\/claud\.org\.yml: names no mapping target.*claude, gemini, copilot, antigravity/,
+    },
+    {
+      label: "AGENTS.org.md is a link that resolves outside the organization directory (R16)",
+      files: {},
+      prepare: linkOut("AGENTS.org.md", "file"),
+      expect: /AGENTS\.org\.md is a link that resolves outside/,
+    },
+    {
+      label: "a nested link under artifacts/community resolves outside (R16)",
+      files: {},
+      prepare: linkOut("artifacts/community/skills/escape", "dir"),
+      expect: /artifacts\/community\/skills\/escape is a link that resolves outside/,
+    },
+  ];
+
+  for (const { label, files, prepare, expect } of cases) {
+    test(label, () => {
+      const dir = orgWith(files);
+      prepare?.(dir);
+      const before = snapshot(dir);
+
+      const run = preflight(dir);
+
+      assert.equal(run.code, 1, run.out.join("\n"));
+      assert.ok(
+        run.err.some((line) => expect.test(line)),
+        `expected ${expect} in: ${run.err.join(" | ")}`,
+      );
+      assert.ok(
+        run.err.every((line) => !/\n\s+at /.test(line) && !/\.ts:\d+:\d+/.test(line)),
+        "no stack trace is printed",
+      );
+      assert.deepEqual(snapshot(dir), before, "the preflight writes nothing");
+    });
+  }
+});
+
+describe("R17: the end-to-end commands refuse a malformed overlay before any write", () => {
+  let world: World;
+
+  before(async () => {
+    world = await newWorld(rigs, servers);
+  });
+
+  test("build exits 1, the .gitignore and the previous dist/ are unchanged, and the malformed file is named", async () => {
+    const dir = world.makeOrg({
+      gitignore: "# the author's own lines\n",
+      files: { "artifacts/org/skills/acme-skill/SKILL.md": SKILL_MD("acme-skill") },
+    });
+    const first = await world.run(dir, "build");
+    assert.equal(first.code, 0, first.out);
+    const gitignore = fs.readFileSync(path.join(dir, ".gitignore"), "utf8");
+    assert.equal(gitignore, `# the author's own lines\n${IGNORE_TEXT}`);
+    const dist = treeDigest(path.join(dir, "dist"));
+
+    fs.writeFileSync(path.join(dir, ".gitignore"), "# the author's own lines\n");
+    fs.writeFileSync(path.join(dir, "mcp-servers.org.json"), '{"mcpServers": {"bad": 1}}\n');
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /crewrig build: mcp-servers\.org\.json: server bad/);
+    assert.equal(
+      fs.readFileSync(path.join(dir, ".gitignore"), "utf8"),
+      "# the author's own lines\n",
+    );
+    assert.equal(treeDigest(path.join(dir, "dist")), dist, "the previous dist/ is unchanged");
+  });
+
+  test("build with no .gitignore and a malformed price list writes neither a .gitignore nor a dist/", async () => {
+    const dir = world.makeOrg();
+    fs.writeFileSync(path.join(dir, "model-prices.org.json"), '{"entries": []}\n');
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /model-prices\.org\.json: entries is not an object/);
+    assert.equal(fs.existsSync(path.join(dir, ".gitignore")), false);
+    assert.equal(fs.existsSync(path.join(dir, "dist")), false);
+  });
+
+  test("build runs the checker of spec 0199 from the archive: a refused mapping file exits 1 without a module error", async () => {
+    const dir = world.makeOrg();
+    fs.mkdirSync(path.join(dir, "model-mappings"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "model-mappings", "claude.org.yml"), "target: bogus\n");
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /model-mappings\/claude\.org\.yml: A1 /);
+    assert.doesNotMatch(run.out, /Cannot find (module|package)|MODULE_NOT_FOUND|js-yaml/);
+  });
+
+  test("build of a mapping that makes the checker throw exits 1 with no stack trace", async () => {
+    const dir = world.makeOrg();
+    fs.mkdirSync(path.join(dir, "model-mappings"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "model-mappings", "gemini.org.yml"),
+      "target: gemini\n---\ntarget: gemini\n",
+    );
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /model-mappings\/gemini\.org\.yml: .*single document/);
+    assert.doesNotMatch(run.out, /\n\s+at /);
+  });
+
+  test("build of an empty organization says which overlays are absent and exits 0", async () => {
+    const dir = world.makeOrg();
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 0, run.out);
+    assert.match(
+      run.out,
+      /absent organization overlays, nothing is deployed for them: .*AGENTS\.org\.md/,
+    );
+  });
+
+  test("setup refuses a malformed price list before any install, and the home is unchanged", async () => {
+    const dir = world.makeOrg();
+    const primed = await world.run(dir, "build");
+    assert.equal(primed.code, 0, primed.out);
+    fs.writeFileSync(path.join(dir, "model-prices.org.json"), '{"entries": []}\n');
+    const home = snapshot(world.rig.home);
+
+    const run = await world.setup(dir, "claude");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /crewrig setup: model-prices\.org\.json: entries is not an object/);
+    assert.deepEqual(snapshot(world.rig.home), home, "nothing in the home changed");
+  });
+});
