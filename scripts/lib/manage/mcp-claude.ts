@@ -24,7 +24,7 @@ import { ExtError } from "../extension/types.ts";
 import type { Env, Io, JsonValue } from "../extension/types.ts";
 import { escapeControl } from "../escape-control.ts";
 import { findOnPath } from "../mempalace-python.ts";
-import { checkOrgMcpServer } from "../setup/org-mcp-claude-argv.ts";
+import { checkOrgMcpServer, orgMcpClaudeArgv } from "../setup/org-mcp-claude-argv.ts";
 import {
   defaultIsFile,
   planWindowsLaunch,
@@ -138,17 +138,25 @@ export function registerClaudeMcp(jsonFile: string, ctx: ClaudeMcpCtx, io: Io): 
     return { status: 1, abort: false };
   }
 
-  const args = argLines(field("args"));
-  const added = runClaude(ctx, located, [
-    "mcp",
-    "add",
-    "--scope",
-    "user",
-    name,
-    "--",
-    command,
-    ...args,
-  ]);
+  // One argv builder for fork mode and a two-root setup: the declaration is read as the neutral stdio entry, so its
+  // `env` reaches `claude mcp add` as `-e K=V` before the name (spec 0315 R19). A value that is not a string is
+  // refused before any spawn; its text is never printed (spec 0250 R35).
+  let argv: string[];
+  try {
+    argv = orgMcpClaudeArgv(
+      name,
+      new Map<string, JsonValue>([
+        ["command", command],
+        ["args", argLines(field("args"))],
+        ["env", field("env") ?? null],
+      ]),
+    );
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    io.out(`  ${shown}: invalid declaration, skipping (${escapeControl(error.message)})`);
+    return { status: 1, abort: false };
+  }
+  const added = runClaude(ctx, located, ["mcp", "add", ...argv]);
   if (added.status === 0) {
     io.out(`  ${shown}: registered (scope=user)`);
     return { status: 0, abort: false };
