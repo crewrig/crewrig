@@ -186,7 +186,7 @@ function copyDereferenced(
   }
   if (kind.isFile()) {
     fs.copyFileSync(src, dst);
-    fs.chmodSync(dst, kind.mode & 0o777);
+    fs.chmodSync(dst, kind.mode & 0o755);
     return;
   }
   if (!kind.isDirectory()) {
@@ -207,11 +207,12 @@ function copyDereferenced(
   fs.mkdirSync(dst, { recursive: true });
   for (const name of fs.readdirSync(src))
     copyDereferenced(`${src}/${name}`, `${dst}/${name}`, [...trail, here], roots, notices);
-  fs.chmodSync(dst, kind.mode & 0o777);
+  fs.chmodSync(dst, kind.mode & 0o755);
 }
 
 /**
- * Copy `src` (a file or a directory) to the not-yet-existing `dst`: byte for byte, mode bits kept,
+ * Copy `src` (a file or a directory) to the not-yet-existing `dst`: byte for byte, mode bits kept
+ * under the mask 0o755 (no group or other write bit; spec 0255 delta-04),
  * mtimes not preserved, every link inside the source dereferenced. A dangling link, a link cycle,
  * a link to an ancestor of the source or the destination, or a special file is skipped and reported in the returned notices.
  */
