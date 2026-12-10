@@ -62,14 +62,7 @@ export async function run(env: StepEnv): Promise<void> {
 
   // `apply_org_mcp_servers` after the operator fold: framework-reserved > org > operator.
   const preexisting = captured.servers instanceof Map ? captured.servers : new Map();
-  applyOrgMcpServers(
-    ctx,
-    "copilot",
-    readOrgMcpManifest(ctx.repoDir),
-    target,
-    preexisting,
-    captured.backup,
-  );
+  applyOrgMcpServers(ctx, "copilot", readOrgMcpManifest(ctx), target, preexisting, captured.backup);
 
   // The stdio entry is already written: the return codes 1 and 2 only print their warnings.
   const result = await runMempalaceStep({

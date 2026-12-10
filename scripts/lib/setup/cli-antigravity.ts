@@ -83,7 +83,7 @@ export const antigravityDescriptor: SetupDescriptor = {
       ),
       file("config/TOOLS.md", "TOOLS.md", "65_TOOLS.md"),
       store,
-      { ...file("AGENTS.org.md", "AGENTS.org.md", "66_ORG_RULES.md"), optional: true },
+      { ...file("AGENTS.org.md", "AGENTS.org.md", "66_ORG_RULES.md"), overlay: "every-run" },
       file("config/SOUL.md", "SOUL.md", "00_SOUL.md"),
     ],
     store,

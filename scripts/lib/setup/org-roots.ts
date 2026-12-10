@@ -235,6 +235,17 @@ export function overlayPath(ctx: Pick<SetupCtx, "repoDir" | "org">, rel: string)
 }
 
 /**
+ * Whether an overlay file is absent under spec 0315 R17: it does not exist, or it is a regular file that holds
+ * nothing but whitespace. A path that exists and is not a regular file is not absent: the preflight calls it
+ * malformed.
+ */
+export function isAbsentOverlayFile(file: string): boolean {
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  if (stat === undefined) return true;
+  return stat.isFile() && fs.readFileSync(file, "utf8").trim() === "";
+}
+
+/**
  * The root whose `dist/<tier>/<cli>` holds a built tier: the organization's compile for `org` in a
  * two-root run, the pinned version for every framework tier.
  */

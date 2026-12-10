@@ -90,7 +90,7 @@ export async function run(env: StepEnv): Promise<void> {
   applyOrgMcpServers(
     ctx,
     "antigravity",
-    readOrgMcpManifest(ctx.repoDir),
+    readOrgMcpManifest(ctx),
     target,
     preexisting,
     captured.backup,

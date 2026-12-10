@@ -13,9 +13,15 @@ import { escapeControl } from "../escape-control.ts";
 import { parseJson } from "../extension/json-ordered.ts";
 import type { JsonValue } from "../extension/types.ts";
 import { checkFile } from "../model-mappings/check-file.ts";
-import { orgMcpToNative } from "../org-mcp.ts";
+import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
 import type { SetupCtx } from "./context.ts";
-import { OverlayLinkError, overlayPath, refuseEscapingLink } from "./org-roots.ts";
+import { orgMcpClaudeArgv } from "./org-mcp-fold.ts";
+import {
+  isAbsentOverlayFile,
+  OverlayLinkError,
+  overlayPath,
+  refuseEscapingLink,
+} from "./org-roots.ts";
 
 /** The four targets of a mapping overlay (spec 0315 delta-04 R22). */
 export const MAPPING_TARGETS: readonly string[] = ["claude", "gemini", "copilot", "antigravity"];
@@ -66,11 +72,10 @@ function inspect(orgDir: string, rel: string, validate: (overlay: Overlay) => st
     if (error instanceof OverlayLinkError) return { rel, absent: false, problems: [error.message] };
     throw error;
   }
-  if (!fs.existsSync(file)) return { rel, absent: true, problems: [] };
+  if (isAbsentOverlayFile(file)) return { rel, absent: true, problems: [] };
   if (!fs.statSync(file).isFile())
     return { rel, absent: false, problems: [`${rel}: is not a regular file`] };
   const text = fs.readFileSync(file, "utf8");
-  if (text.trim() === "") return { rel, absent: true, problems: [] };
   return { rel, absent: false, problems: validate({ rel, file, text }) };
 }
 
@@ -91,8 +96,12 @@ function mcpProblems(overlay: Overlay): string[] {
   if (!(servers instanceof Map)) return [`${overlay.rel}: mcpServers is not an object`];
   const problems: string[] = [];
   for (const [name, entry] of servers) {
+    // The setup of Claude Code also turns each server into a `claude mcp add` argv, which refuses more than the
+    // translator does (a non-string env value, `args` that is not an array): checking it here keeps what `build`
+    // calls valid equal to what `setup` installs on every CLI (R17), so no fold stops a run after its first write.
     try {
       orgMcpToNative("claude", new Map([[name, entry]]));
+      if (!MCP_RESERVED_NAMES.includes(name)) orgMcpClaudeArgv(name, entry);
     } catch (error) {
       problems.push(`${overlay.rel}: server ${name}: ${reasonOf(error)}`);
     }

@@ -4,43 +4,113 @@
 // scripts/lib/org-mcp.ts; this module reads the manifest, folds the translation over a CLI's
 // `mcpServers` with the precedence framework-reserved > org > operator pre-existing, and names the
 // `claude mcp add` argv of each server. Messages are the shell's, on standard output.
+//
+// The manifest is an organization overlay (spec 0315 R16, R21): its path comes from the overlay table, so a
+// two-root run reads it in the organization directory and never the version root's placeholder. A checkout run
+// degrades a manifest it cannot use to a warning and an empty fold (spec 0091); a two-root run does not (spec
+// 0315 R17): a manifest it cannot read, parse or translate ends the run with code 1, naming the file.
 
 import fs from "node:fs";
-import path from "node:path";
 
+import { escapeControl } from "../escape-control.ts";
 import { parseJson } from "../extension/json-ordered.ts";
 import { writeJsonCompact } from "../extension/json-write.ts";
 import { ExtError } from "../extension/types.ts";
 import type { Io, JsonValue } from "../extension/types.ts";
 import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
+import type { OrgRoots } from "./context.ts";
+import { SetupExit } from "./exit.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import type { JsonSecureCtx } from "./json-secure.ts";
+import { isAbsentOverlayFile, overlayPath } from "./org-roots.ts";
 
 export const ORG_MCP_MANIFEST = "mcp-servers.org.json";
 
 type Servers = Map<string, JsonValue>;
-type Out = { readonly io: Pick<Io, "out" | "err"> };
+/** What the fold prints through, and whether the run is a two-root run (`org` set), which decides the degrade. */
+type Out = { readonly io: Pick<Io, "out" | "err">; readonly org?: OrgRoots };
 
-/** The manifest's path in the repository. */
-export function orgMcpManifestPath(repoDir: string): string {
-  return path.join(repoDir, ORG_MCP_MANIFEST);
+/** What reading the manifest needs: its root, through the overlay table (spec 0315 R16), and the output. */
+export interface ManifestCtx extends Out {
+  readonly repoDir: string;
+}
+
+/** End a two-root run on a manifest it cannot use (spec 0315 R17, R21): the file and the reason, code 1. */
+function refuse(ctx: Out, reason: string): never {
+  ctx.io.err(escapeControl(`Error: ${ORG_MCP_MANIFEST}: ${reason}`));
+  throw new SetupExit(1);
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /**
- * The manifest's `.mcpServers` object, or an empty one when the file is absent, empty, unparseable, or
- * `.mcpServers` is missing or not an object (degrade, never abort). Prints nothing; a sibling
- * `_example` or `_note` key is inert.
+ * The manifest's path for a run: the organization directory in a two-root run, the repository otherwise
+ * (spec 0315 R16). A two-root path that passes through a link out of the organization directory ends the run.
  */
-export function readOrgMcpManifest(repoDir: string): Servers {
-  let text: string;
+export function orgMcpManifestPath(ctx: ManifestCtx): string {
   try {
-    text = fs.readFileSync(orgMcpManifestPath(repoDir), "utf8");
-    const doc = parseJson(text, ORG_MCP_MANIFEST);
-    const servers = doc instanceof Map ? doc.get("mcpServers") : undefined;
-    return servers instanceof Map ? servers : new Map();
-  } catch {
-    return new Map();
+    return overlayPath(ctx, ORG_MCP_MANIFEST);
+  } catch (error) {
+    if (ctx.org === undefined) throw error;
+    return refuse(ctx, reasonOf(error));
   }
+}
+
+/**
+ * Whether the run has a manifest to fold: `[ -f mcp-servers.org.json ]` in a checkout; in a two-root run, a file
+ * that is not absent under spec 0315 R17 (an empty or whitespace-only file is absent there).
+ */
+export function hasOrgMcpManifest(ctx: ManifestCtx): boolean {
+  const file = orgMcpManifestPath(ctx);
+  if (ctx.org !== undefined) return !isAbsentOverlayFile(file);
+  try {
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The manifest's `.mcpServers` object. A checkout run reads an empty one when the file is absent, empty,
+ * unparseable, or `.mcpServers` is missing or not an object (degrade, never abort), and prints nothing. A two-root
+ * run reads an empty one only when the file is absent under spec 0315 R17 or declares no `mcpServers`; any other
+ * failure ends the run with code 1 (spec 0315 R17, R21). A sibling `_example` or `_note` key is inert.
+ */
+export function readOrgMcpManifest(ctx: ManifestCtx): Servers {
+  if (ctx.org === undefined) {
+    try {
+      const text = fs.readFileSync(orgMcpManifestPath(ctx), "utf8");
+      const doc = parseJson(text, ORG_MCP_MANIFEST);
+      const servers = doc instanceof Map ? doc.get("mcpServers") : undefined;
+      return servers instanceof Map ? servers : new Map();
+    } catch {
+      return new Map();
+    }
+  }
+  const file = orgMcpManifestPath(ctx);
+  let doc: JsonValue;
+  try {
+    if (isAbsentOverlayFile(file)) return new Map();
+    doc = parseJson(fs.readFileSync(file, "utf8"), ORG_MCP_MANIFEST);
+  } catch (error) {
+    return refuse(ctx, reasonOf(error));
+  }
+  if (!(doc instanceof Map)) return refuse(ctx, "the root is not an object");
+  if (!doc.has("mcpServers")) return new Map();
+  const servers = doc.get("mcpServers");
+  if (!(servers instanceof Map)) return refuse(ctx, "mcpServers is not an object");
+  return servers;
+}
+
+/**
+ * A manifest the translator refuses: in a checkout run it folds nothing, with one warning on stderr (spec 0091);
+ * in a two-root run it is malformed and ends the run with code 1 (spec 0315 R17, R21).
+ */
+export function refusedOrgMcpManifest(ctx: Out, error: ExtError): void {
+  if (ctx.org !== undefined) refuse(ctx, error.message);
+  ctx.io.err(`  WARNING: the org MCP manifest is ignored: ${error.message}`);
 }
 
 /** The shell's `keys[]`: names in code-point order. */
@@ -62,13 +132,13 @@ export function reservedOrgWarning(name: string): string {
   return `  WARNING: '${name}' is a framework-managed MCP server — the org declaration for '${name}' was NOT applied (framework wins).`;
 }
 
-/** The native org object of `cli`; a manifest the translator refuses folds nothing, with a warning. */
+/** The native org object of `cli`; a manifest the translator refuses is `refusedOrgMcpManifest`. */
 function nativeOf(ctx: Out, cli: string, manifest: Servers): Servers {
   try {
     return orgMcpToNative(cli, manifest);
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
-    ctx.io.err(`  WARNING: the org MCP manifest is ignored: ${error.message}`);
+    refusedOrgMcpManifest(ctx, error);
     return new Map();
   }
 }

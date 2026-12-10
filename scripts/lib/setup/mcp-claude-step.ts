@@ -26,7 +26,12 @@ import {
 import { upgradeLegacyClaudeEntries } from "./mcp-claude-upgrade.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
 import { mempalaceStdioCommand, sequentialThinkingCommand } from "./mempalace-stdio.ts";
-import { orgMcpClaudeArgvs, readOrgMcpManifest, reservedOrgWarning } from "./org-mcp-fold.ts";
+import {
+  orgMcpClaudeArgvs,
+  readOrgMcpManifest,
+  refusedOrgMcpManifest,
+  reservedOrgWarning,
+} from "./org-mcp-fold.ts";
 import {
   chromaStep,
   detectMempalace,
@@ -75,10 +80,10 @@ export function registerOrgMcpClaude(env: StepEnv): void {
   const config = path.join(ctx.home, ".claude.json");
   let servers: ReturnType<typeof orgMcpClaudeArgvs>;
   try {
-    servers = orgMcpClaudeArgvs(readOrgMcpManifest(ctx.repoDir));
+    servers = orgMcpClaudeArgvs(readOrgMcpManifest(ctx));
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
-    io.err(`  WARNING: the org MCP manifest is ignored: ${error.message}`);
+    refusedOrgMcpManifest(ctx, error);
     return;
   }
   for (const { name, reserved, argv } of servers) {
