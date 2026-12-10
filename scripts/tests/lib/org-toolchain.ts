@@ -29,7 +29,21 @@ if (args[0] === "--version") {
 } else if (args[0] === "mcp" && args[1] === "add") {
   const rest = args.slice(2).filter((a, i, all) => a !== "--scope" && all[i - 1] !== "--scope");
   fs.appendFileSync(db, rest[0] + "\\t" + rest.slice(1).join(" ") + "\\n");
+  claudeJson((servers) => { servers[rest[0]] = { argv: rest.slice(1) }; });
   console.log("Added " + rest[0]);
+} else if (args[0] === "mcp" && args[1] === "remove" && fs.existsSync(path.join(state, "claude-json"))) {
+  const rest = args.slice(2).filter((a, i, all) => a !== "--scope" && all[i - 1] !== "--scope");
+  fs.writeFileSync(db, rows.filter((row) => row.split("\\t")[0] !== rest[0]).map((row) => row + "\\n").join(""));
+  claudeJson((servers) => { delete servers[rest[0]]; });
+}
+// With the flag file stub-state/claude-json, the user-scope servers are also kept in ~/.claude.json, as Claude Code does.
+function claudeJson(change) {
+  if (!fs.existsSync(path.join(state, "claude-json"))) return;
+  const file = path.join(process.env.HOME || process.env.USERPROFILE, ".claude.json");
+  const doc = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  doc.mcpServers = doc.mcpServers || {};
+  change(doc.mcpServers);
+  fs.writeFileSync(file, JSON.stringify(doc, null, 2) + "\\n");
 }
 `;
 

@@ -10,10 +10,11 @@ import type { StepFn, StepRegistry } from "./descriptor.ts";
 import { installDir, installFile } from "./files.ts";
 import { SetupExit } from "./exit.ts";
 import { antigravityHomes } from "./antigravity-tier.ts";
+import { protectPath } from "./install-record.ts";
 import { filesCtx } from "./steps-rules-pick.ts";
 
 /** The skills of the distribution, and the commands that Gemini CLI receives as TOML files instead. */
-const SKILLS = ["init-team", "init-soul", "init-personal-profile"] as const;
+export const DISTRIBUTION_SKILLS = ["init-team", "init-soul", "init-personal-profile"] as const;
 const GEMINI_COMMANDS = ["init-soul", "init-personal-profile"] as const;
 
 export interface DistributionTarget {
@@ -36,9 +37,10 @@ export function distributionTargets(cli: Cli, repoDir: string, home: string): Di
       });
     }
   };
-  if (cli === "claude") skill(".claude", path.join(home, ".claude", "skills"), SKILLS);
-  if (cli === "copilot") skill(".github", path.join(home, ".copilot", "skills"), SKILLS);
-  if (cli === "antigravity") skill(".agents", antigravityHomes(home).skills, SKILLS);
+  if (cli === "claude") skill(".claude", path.join(home, ".claude", "skills"), DISTRIBUTION_SKILLS);
+  if (cli === "copilot")
+    skill(".github", path.join(home, ".copilot", "skills"), DISTRIBUTION_SKILLS);
+  if (cli === "antigravity") skill(".agents", antigravityHomes(home).skills, DISTRIBUTION_SKILLS);
   if (cli === "gemini") {
     skill(".gemini", path.join(home, ".gemini", "skills"), ["init-team"]);
     for (const name of GEMINI_COMMANDS) {
@@ -66,6 +68,8 @@ const distributionSkills: StepFn = async (env) => {
     }
     if (target.kind === "dir") installDir(filesCtx(env), target.src, target.dest, target.label);
     else installFile(filesCtx(env), target.src, target.dest, target.label);
+    // Never recorded, never removed by the install record (spec 0315 R25).
+    protectPath(ctx, target.dest);
   }
   ctx.io.out("");
 };

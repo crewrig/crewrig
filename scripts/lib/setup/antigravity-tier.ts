@@ -17,6 +17,7 @@ import { SetupExit } from "./exit.ts";
 import type { PromptSession } from "./prompt.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { TierBuildDeps } from "./tier-build.ts";
+import { noteTierPlacement } from "./install-record.ts";
 import { tierRoot } from "./org-roots.ts";
 import { globNames, notBuiltLine, runOverlayTiers } from "./tier-install.ts";
 import type { TierCtx } from "./tier-install.ts";
@@ -55,6 +56,7 @@ function placeSkills(
     }
     if (fs.existsSync(path.join(dest, "SKILL.md"))) {
       tally.placed += 1;
+      noteTierPlacement(ctx, tier, "skill", item, dest);
       ctx.io.out(`  Installed skill: ${tier}/${item} -> ${dest}`);
     } else {
       missing.push(`skill ${tier}/${item}`);
@@ -119,6 +121,7 @@ function placeAgents(
     }
     if (isRegularFile(dest)) {
       tally.placed += 1;
+      noteTierPlacement(ctx, tier, "agent", name, dest);
       ctx.io.out(`  Installed agent: ${tier}/${name} -> ${dest}`);
       migrateRetiredAgentDir(ctx, destHome, name);
     } else {

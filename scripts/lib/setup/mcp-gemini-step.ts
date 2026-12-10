@@ -8,6 +8,7 @@ import path from "node:path";
 
 import type { StepEnv } from "./descriptor.ts";
 import { explainGeminiRc, geminiSettingsWrite } from "./gemini-settings.ts";
+import { noteOrgMcpServers } from "./org-mcp-fold.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
 import {
   chromaStep,
@@ -31,17 +32,19 @@ export async function run(env: StepEnv): Promise<void> {
   if (python !== undefined) await chromaStep(env);
 
   const now = mcpSeams(env).now;
+  const orgNative = orgNativeFor(env);
   explainGeminiRc(
     geminiSettingsWrite({
       ctx,
       settingsTarget: target,
       settingsSrc: path.join(ctx.repoDir, "config", "gemini", "settings.json"),
       python: python ?? "",
-      orgNative: orgNativeFor(env),
+      orgNative,
       ...(now === undefined ? {} : { env: { now } }),
     }),
     io,
   );
+  if (orgNative !== undefined) noteOrgMcpServers(ctx, orgNative, target);
   io.out(
     state.mempalaceInstalled
       ? "  Merged: settings.json (existing content kept; mempalace registered with the detected Python + wrapper path)"

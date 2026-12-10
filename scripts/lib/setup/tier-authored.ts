@@ -23,6 +23,7 @@ import type { ClaudeMcpCtx } from "../manage/mcp-claude.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import type { Cli } from "./context.ts";
 import { SetupExit } from "./exit.ts";
+import { authoredSource, noteAuthoredPath, noteClaudeServer, noteEntry } from "./install-record.ts";
 import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
 import { reservedOrgWarning } from "./org-mcp-fold.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
@@ -206,7 +207,9 @@ function installDeclaration(
         platform: ctx.platform,
         spawn: defaultSpawn,
       };
-      return registerClaudeMcp(file, claude, ctx.io).status === 0 ? 0 : 1;
+      if (registerClaudeMcp(file, claude, ctx.io).status !== 0) return 1;
+      noteClaudeServer(ctx, server, authoredSource(options.tier, type, name));
+      return 0;
     }
     const configFile = path.join(ctx.home, route.file);
     // One backup per run: the first merge into a config keeps what was there before the run.
@@ -222,6 +225,7 @@ function installDeclaration(
       ctx.io,
     );
     backedUp.add(configFile);
+    noteEntry(ctx, configFile, route.key, server, authoredSource(options.tier, type, name));
     return 0;
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
@@ -261,6 +265,7 @@ function installType(options: AuthoredOptions, type: string, route: AuthoredRout
         // The copy runs first: an optional call would skip it, argument included, when the run collects no outcome.
         const outcome = placeCopy(path.join(sourceDir, name), path.join(dest, name), options);
         ctx.outcomes?.push(outcome);
+        noteAuthoredPath(ctx, tier, type, dest, name, route.staged);
         const shown = escapeControl(name);
         ctx.io.out(
           `  Installed ${singular}: ${tier}/${shown} -> ${tilde(path.join(route.dest, shown))}`,
