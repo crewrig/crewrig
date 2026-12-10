@@ -20,7 +20,7 @@ import { copilotDescriptor } from "./cli-copilot.ts";
 import { geminiDescriptor } from "./cli-gemini.ts";
 import { CLIS } from "./context.ts";
 import type { RuleFile, SetupDescriptor } from "./descriptor.ts";
-import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
+import { orgMcpClaudeArgv } from "./org-mcp-claude-argv.ts";
 import { ORGANIZATION_TIERS } from "./org-roots.ts";
 import { CLI_LABELS, authoredRoute } from "./tier-authored.ts";
 
@@ -85,7 +85,8 @@ function declarationProblems(orgDir: string, rel: string, type: string): string[
   if (type !== "mcp-servers") return [];
   const problems: string[] = [];
   try {
-    checkOrgMcpServer(name, doc);
+    // The same argv the install builds, so a malformed `env` or `args` is refused before any write (spec 0315 R17).
+    orgMcpClaudeArgv(name, doc);
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
     problems.push(`${rel}: ${error.message}`);

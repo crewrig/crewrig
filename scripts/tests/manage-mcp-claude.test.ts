@@ -206,7 +206,7 @@ describe("registerClaudeMcp", () => {
     assert.deepEqual(registerClaudeMcp(s.decl, ctx, s.io), { status: 1, abort: true });
   });
 
-  test("the env of a declaration reaches claude mcp add as -e K=V before the name", () => {
+  test("the env of a declaration reaches claude mcp add as -e K=V after the name (-e is variadic)", () => {
     const s = setup('{"command":"npx","args":["a"],"env":{"A":"1","B":"x=y"}}', "");
     assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 0, abort: false });
     assert.deepEqual(s.out, ["  playwright: registered (scope=user)"]);
@@ -215,11 +215,11 @@ describe("registerClaudeMcp", () => {
       "add",
       "--scope",
       "user",
+      "playwright",
       "-e",
       "A=1",
       "-e",
       "B=x=y",
-      "playwright",
       "--",
       "npx",
       "a",

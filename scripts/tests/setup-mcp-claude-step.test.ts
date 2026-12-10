@@ -212,7 +212,7 @@ describe("Claude mcp step", () => {
     await run(t.env);
     assert.ok(
       t.out.includes(
-        "  acme-x: FAILED to register org declaration — re-run manually: claude mcp add --scope user -e TOKEN=**** acme-x -- c",
+        "  acme-x: FAILED to register org declaration — re-run manually: claude mcp add --scope user acme-x -e TOKEN=**** -- c",
       ),
       t.out.join("\n"),
     );
