@@ -1083,6 +1083,12 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `ANTIGRAVITY_SESSION_CHECK.registered` is false (R8 fallback). A registration that cannot run (no `node`, or one below
   the floor) prints `Session check registration FAILED — setup continues.` and does not stop setup. There is no
   setup-level opt-out; manual removal is in the runbook, and the next run restores the entry.
+- **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19):** the overlay tiers a run offers are
+  the organization's `community` and `org`, compiled from its directory (the version root's `dist/community` is never
+  read). Each is asked through `overlay.<tier>` when it holds a compiled component or an authored one, so a tier of
+  policies alone is offered too. A tier that compiled no skill or agent for the CLI prints
+  `Tier '<tier>' compiled no skill or agent for this CLI.`, naming no build command, and the authored types of an
+  accepted tier go to the destinations of row 12, with the gap lines listed there, on all four CLIs.
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts` (offers MemPalace auto-install via pipx; MemPalace itself
   now defaults to the shared HTTP daemon — see the delta-02 clause; installs built artifacts from `dist/<tier>/` to
   `~/.claude/skills`+`agents` — `library` automatically, `community`/`org` per opt-in prompt — ADR-0011, spec 0019;
@@ -1208,6 +1214,20 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   parity (`windows-install-entries` CI job): in link mode, a Windows account without the symlink privilege gets a copy
   through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs.
 - **Source of truth:** `scripts/`
+- **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19, R26):** `node crewrig setup --cli
+  <name>` compiles the tiers `community` and `org` of the organization directory (never the version root's
+  `artifacts/community/`, which the archive does not ship) and, for each tier the user opts into, installs its skills
+  and agents as row 10 says and its authored types `commands`, `policies`, `mcp-servers` and `themes` from
+  `artifacts/<tier>/<type>/` of the organization directory to the destinations of this row, read from the same
+  descriptors (`scripts/lib/setup/tier-authored.ts` reads `scripts/lib/manage/descriptors.ts`). A command compiles as a
+  skill for Claude Code, Copilot CLI and Antigravity CLI and lands with the skills; Gemini CLI receives the compiled
+  `dist/<tier>/.gemini/commands/<name>.toml` in `~/.gemini/commands`, where fork mode places the authored `.md`. Every
+  placement is a copy, since the compile of the run is a temporary directory. A pair with no destination prints one
+  line, `Not installed for <CLI>: <tier>/<type> (<count>) — <reason>.`, and the exit code is unaffected: **[GAP]**
+  Claude Code `themes`; **[GAP]** Copilot CLI `agents` (the refusal below, not widened), `policies` and `themes`;
+  **[GAP]** Antigravity CLI `themes`. Gemini CLI has a destination for every type. A checkout run is unchanged. Covered
+  by `scripts/tests/crewrig-setup-community.test.ts` (four CLIs, Linux and `windows-latest`) and
+  `scripts/tests/setup-tier-authored.test.ts` (the routes pinned against the descriptors).
 - **Claude Code:** ✅ `scripts/manage-claude-component.ts` — `claude-skills` → `~/.claude/skills`, basis
   `dist/{library,community,org}/.claude/skills`; `policies` → `~/.claude/rules`, basis
   `artifacts/{library,community,org}/policies`; `mcp-servers` → `~/.claude.json` via `claude mcp add`, basis
