@@ -537,3 +537,71 @@ describe("delta-05 R29: the checker of spec 0199 is shipped and runs from the ar
     );
   });
 });
+
+// ------------------------------------------------------------------------------------ the sources of the library tier
+
+/** The role and lifecycle skills and agents that spec 0288 delta-04 R34 keeps out of every tier an archive serves. */
+const R34_EXCLUDED: readonly string[] = [
+  "architect",
+  "ci-configurator",
+  "ci-debugger",
+  "ci-parity",
+  "developer",
+  "doc-writer",
+  "github-actions",
+  "gitlab-ci",
+  "idea",
+  "pr-logbook",
+  "pr-reviewer",
+  "security",
+  "spec-author",
+  "tester",
+];
+
+/** The git-tracked sources of the `library` tier that `files` lacks. */
+function missingLibrarySources(files: ReadonlyMap<string, Buffer>): string[] {
+  const listed = spawnSync("git", ["ls-files", "-z", "--", "artifacts/library"], {
+    cwd: REPO,
+    encoding: "utf8",
+  });
+  return listed.stdout
+    .split("\0")
+    .filter((rel) => rel !== "" && !files.has(rel))
+    .sort();
+}
+
+describe("delta-04 R22, R27, R10: the archive ships the sources of the library tier, and no organization tier", () => {
+  test("the manifest lists artifacts/library, and every tracked source of the tier is in the archive", () => {
+    const files = archiveFiles();
+
+    assert.ok(
+      testManifestEntries().includes("artifacts/library"),
+      "manifest.txt lists artifacts/library",
+    );
+    assert.ok(files.has("artifacts/library/agents/harness-curator/AGENT.md"));
+    assert.deepEqual(missingLibrarySources(files), []);
+  });
+
+  test("a source of the tier removed from the archive is reported, naming it", () => {
+    const files = archiveFiles();
+    files.delete("artifacts/library/skills/harness-curator/scripts/curate.ts");
+
+    assert.deepEqual(missingLibrarySources(files), [
+      "artifacts/library/skills/harness-curator/scripts/curate.ts",
+    ]);
+  });
+
+  test("the archive holds nothing under artifacts/community/ or artifacts/org/, and no R34 name among the library sources", () => {
+    const paths = [...archiveFiles().keys()];
+
+    assert.deepEqual(
+      paths.filter((p) => p.startsWith("artifacts/community/") || p.startsWith("artifacts/org/")),
+      [],
+    );
+    const names = new Set(
+      paths.filter((p) => p.startsWith("artifacts/library/")).map((p) => p.split("/")[3] ?? ""),
+    );
+    assert.ok(names.has("harness-curator"), "the check reads the component names");
+    for (const name of R34_EXCLUDED) assert.ok(!names.has(name), `${name} is not shipped`);
+  });
+});

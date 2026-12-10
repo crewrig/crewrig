@@ -12,6 +12,7 @@ import {
   compileOrganization,
   definesComponent,
   hooksNotice,
+  loadVendoredYaml,
   temporaryDirectory,
 } from "./compile.ts";
 import { ensureIgnoreLines } from "./gitignore.ts";
@@ -35,7 +36,9 @@ function publish(from: string, to: string): void {
 
 export async function runBuild(request: BuildRequest): Promise<number> {
   const { io, orgDir } = request;
-  if (preflightOrganization({ orgDir, command: "build", io }) !== 0) return 1;
+  const yaml = await loadVendoredYaml(request.versionRoot);
+  const versionRoot = request.versionRoot;
+  if (preflightOrganization({ orgDir, command: "build", io, versionRoot, yaml }) !== 0) return 1;
   try {
     const added = ensureIgnoreLines(orgDir);
     if (added.length > 0)

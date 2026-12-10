@@ -3,7 +3,9 @@
 // valid (used by the commands that follow), absent (one line on standard output names it and says nothing was deployed
 // for it), or malformed (each reason goes to standard error and the preflight returns 1, so the command ends with code 1
 // and writes nothing). A mapping file is malformed when the checker of spec 0199 refuses it on its own, as
-// `checkFile(file, target, true, fail)` runs it; a link out of the organization directory is malformed too (R16).
+// `checkFile(file, target, true, fail)` runs it, or when the build could not use it safely (org-mapping-safety.ts: a
+// duplicate key, a frontmatter key the framework's mapping does not use, a value that is no one-line YAML scalar); a
+// link out of the organization directory is malformed too (R16).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -15,6 +17,7 @@ import type { JsonValue } from "../extension/types.ts";
 import { checkFile } from "../model-mappings/check-file.ts";
 import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
 import type { SetupCtx } from "./context.ts";
+import { mappingSafetyProblems } from "./org-mapping-safety.ts";
 import { checkOrgMcpServer, orgMcpClaudeArgv } from "./org-mcp-fold.ts";
 import {
   isAbsentOverlayFile,
@@ -48,6 +51,10 @@ export interface PreflightRequest {
   readonly orgDir: string;
   readonly command: "build" | "setup";
   readonly io: Io;
+  /** The version root: its `model-mappings/<target>.yml` is the framework mapping an organization mapping is held to. */
+  readonly versionRoot: string;
+  /** The js-yaml namespace the command loaded, read by the mapping checks of org-mapping-safety.ts. */
+  readonly yaml: unknown;
 }
 
 function reasonOf(error: unknown): string {
@@ -131,7 +138,7 @@ function pricesProblems(overlay: Overlay): string[] {
  * is printed in the form the checker prints it; an exception it throws is printed as its first line, the file named
  * and the stack trace left out.
  */
-function mappingProblems(overlay: Overlay, target: string): string[] {
+function mappingProblems(overlay: Overlay, target: string, request: PreflightRequest): string[] {
   const problems: string[] = [];
   const fail = (id: string, message: string): void => {
     problems.push(`${overlay.rel}: ${id} ${message}`);
@@ -146,7 +153,14 @@ function mappingProblems(overlay: Overlay, target: string): string[] {
         .split("\n")[0] ?? "";
     problems.push(message.startsWith(overlay.rel) ? message : `${overlay.rel}: ${message}`);
   }
-  return problems;
+  if (problems.length > 0) return problems;
+  return mappingSafetyProblems({
+    yaml: request.yaml,
+    file: overlay.file,
+    rel: overlay.rel,
+    target,
+    versionRoot: request.versionRoot,
+  });
 }
 
 /** Each `model-mappings/<name>.org.yml` whose name is none of the four targets (spec 0315 R22); other entries are not mapping overlays. */
@@ -209,7 +223,8 @@ function tierProblems(orgDir: string): string[] {
 }
 
 /** Every overlay with its result, and the problems of the tier directories: their links and authored types (R19). */
-function inspectAll(orgDir: string): { results: Result[]; links: string[] } {
+function inspectAll(request: PreflightRequest): { results: Result[]; links: string[] } {
+  const { orgDir } = request;
   const results: Result[] = [
     inspect(orgDir, "AGENTS.org.md", rulesProblems),
     inspect(orgDir, "mcp-servers.org.json", mcpProblems),
@@ -217,7 +232,7 @@ function inspectAll(orgDir: string): { results: Result[]; links: string[] } {
     ...unknownMappingNames(orgDir),
     ...MAPPING_TARGETS.map((target) =>
       inspect(orgDir, `model-mappings/${target}.org.yml`, (overlay) =>
-        mappingProblems(overlay, target),
+        mappingProblems(overlay, target, request),
       ),
     ),
   ];
@@ -233,7 +248,7 @@ export function preflightOrganization(request: PreflightRequest): number {
   const { orgDir, command, io } = request;
   let inspected: { results: Result[]; links: string[] };
   try {
-    inspected = inspectAll(orgDir);
+    inspected = inspectAll(request);
   } catch (error) {
     io.err(
       escapeControl(

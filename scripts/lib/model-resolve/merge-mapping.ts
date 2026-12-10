@@ -39,7 +39,7 @@
 import fs from "node:fs";
 
 import { writeFileAtomic } from "../tmp-file.ts";
-import type { YamlDoc } from "../yaml-text.ts";
+import type { YamlDoc, YamlText } from "../yaml-text.ts";
 import { countAt, elementAt, loadMapping } from "./yaml-nodes.ts";
 import {
   applyRemoves,
@@ -76,15 +76,25 @@ const TOP_LEVEL = [
 ];
 
 /** `_org_channel_declares_nothing`: no offering, surface, guard, remove entry or substituting replaces-core (R8). */
-function orgDeclaresNothing(ctx: ResolveContext, org: string): boolean {
-  const doc = loadMapping(ctx.yaml, org);
+export function orgDeclaresNothing(yaml: YamlText, org: string): boolean {
+  const doc = loadMapping(yaml, org);
   return (
     countAt(doc, ["surfaces"]) === 0 &&
     countAt(doc, ["offerings"]) === 0 &&
-    !ctx.yaml.has(doc, "guard") &&
+    !yaml.has(doc, "guard") &&
     countAt(doc, ["remove"]) === 0 &&
-    ctx.yaml.alt(doc, "replaces-core") !== "true"
+    yaml.alt(doc, "replaces-core") !== "true"
   );
+}
+
+/**
+ * The organization channel file of `target`: through the injected overlay path in a two-root build (spec 0315 R16,
+ * R22), so the organization directory's file is read and the version root's placeholder never is; under `repoDir`
+ * otherwise.
+ */
+export function orgMappingFile(ctx: ResolveContext, target: string): string {
+  if (ctx.overlayFile !== undefined) return ctx.overlayFile(`model-mappings/${target}.org.yml`);
+  return pathJoin(ctx.platform, ctx.repoDir, "model-mappings", `${target}.org.yml`);
 }
 
 /**
@@ -95,8 +105,8 @@ function orgDeclaresNothing(ctx: ResolveContext, org: string): boolean {
 export function mappingInForce(ctx: ResolveContext, target: string): string {
   const dir = pathJoin(ctx.platform, ctx.repoDir, "model-mappings");
   const core = pathJoin(ctx.platform, dir, `${target}.yml`);
-  const org = pathJoin(ctx.platform, dir, `${target}.org.yml`);
-  if (!isFile(org) || orgDeclaresNothing(ctx, org)) return isFile(core) ? core : "";
+  const org = orgMappingFile(ctx, target);
+  if (!isFile(org) || orgDeclaresNothing(ctx.yaml, org)) return isFile(core) ? core : "";
   return mergeMapping(ctx, core, org, target);
 }
 

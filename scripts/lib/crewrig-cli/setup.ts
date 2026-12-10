@@ -11,7 +11,13 @@ import type { Io } from "../build-components/types.ts";
 import type { SetupDescriptor, StdinLike } from "../setup/descriptor.ts";
 import { preflightOrganization } from "../setup/org-preflight.ts";
 import { homeOf } from "../manage/entry.ts";
-import { compileOrganization, hooksNotice, temporaryDirectory } from "./compile.ts";
+import {
+  compileOrganization,
+  hooksNotice,
+  loadVendoredYaml,
+  recompileLibrary,
+  temporaryDirectory,
+} from "./compile.ts";
 import { personalLinesMissing } from "./gitignore.ts";
 import type { CliName } from "./command-args.ts";
 
@@ -63,22 +69,27 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
       io.err(`crewrig setup: ${rel} is missing in ${orgDir}; nothing was installed.`);
     return 1;
   }
-  if (preflightOrganization({ orgDir, command: "setup", io }) !== 0) return 1;
+  const yaml = await loadVendoredYaml(request.versionRoot);
+  const versionRoot = request.versionRoot;
+  if (preflightOrganization({ orgDir, command: "setup", io, versionRoot, yaml }) !== 0) return 1;
   const notice = hooksNotice(orgDir);
   if (notice !== undefined) io.out(notice);
   warnIgnoreLines(request);
 
   const staging = temporaryDirectory();
   try {
-    const status = await compileOrganization({
+    const compile = {
       versionRoot: request.versionRoot,
       orgDir,
       outDir: staging,
       io,
       env: request.env,
       platform: request.platform,
-    });
-    if (status !== 0) return 1;
+    };
+    if ((await compileOrganization(compile)) !== 0) return 1;
+    // R22: the library tier is recompiled with the organization mapping only when that mapping declares something.
+    const library = await recompileLibrary({ ...compile, cli: request.cli });
+    if (library === "failed") return 1;
     const { runSetup } = await import("../setup/flow.ts");
     const descriptor = await descriptorOf(request.cli);
     return await runSetup(descriptor, {
@@ -90,7 +101,7 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
       platform: request.platform,
       home: homeOf(request.env, request.platform),
       repoDir: request.versionRoot,
-      org: { dir: orgDir, staging },
+      org: { dir: orgDir, staging, library: library === "recompiled" },
     });
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });

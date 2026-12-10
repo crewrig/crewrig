@@ -48,6 +48,11 @@ export interface BuildRoots {
   readonly framework: string;
   readonly source: string;
   readonly out: string;
+  /**
+   * The path of an organization overlay file from its root-relative path (spec 0315 R16, R22): the model
+   * resolution reads `model-mappings/<target>.org.yml` through it. Absent, the overlay is read under `framework`.
+   */
+  readonly overlay?: (rel: string) => string;
 }
 
 /** What the entry hands `main` (the contract of `main.ts`, written by the second developer). */
@@ -66,6 +71,11 @@ export interface MainInput {
   readonly roots?: BuildRoots;
   /** The injected YAML namespace (js-yaml); absent, the library is loaded from the dependency step. */
   readonly yaml?: unknown;
+  /**
+   * The injected configuration (spec 0315 R22): when set, it replaces the read of `crewrig.config.toml`, so a
+   * recompile of a shipped tier keeps the placeholder values that tier was built with.
+   */
+  readonly config?: Config;
 }
 
 /** The parsed command line. Every field twins one shell global of `:30-45`. */

@@ -40,7 +40,7 @@ import { outputDirLines } from "./output-dirs.ts";
 import { runResolveArm } from "./resolve-arm.ts";
 import { createStagingRoot, installCleanup } from "./staging.ts";
 import { discoverTiers, outputRootForTier } from "./tiers.ts";
-import { escapeControl } from "./diagnostics.ts";
+import { escapeControl, escapeControlKeepTab } from "./diagnostics.ts";
 import { BuildFailure } from "./types.ts";
 import type { BaseCtx, Ctx, MainInput } from "./types.ts";
 import { readUmask } from "./resources.ts";
@@ -149,18 +149,21 @@ export async function main(input: MainInput): Promise<number> {
   };
   const model = createResolveContext({
     repoDir: frameworkDir,
+    ...(roots?.overlay === undefined ? {} : { overlayFile: roots.overlay }),
     yaml: fm.yaml,
     extractFrontmatter,
     env,
     platform,
-    stderr: (line) => io.err(line),
+    // A `mapping-merge` line carries an address of the organization mapping: printed with its controls escaped
+    // and its tabs kept as the field separators (spec 0250 R35).
+    stderr: (line) => io.err(escapeControlKeepTab(line)),
   });
 
   const cleanup = installCleanup(base.state, model);
   try {
     if (opts.resolve !== null) return runResolveArm(base, model);
 
-    const config = loadConfig(sourceDir, platform, io);
+    const config = input.config ?? loadConfig(sourceDir, platform, io);
     validateCanonicalRepo(config);
     // The marker's `package` is the framework's root package name (0316 R2; spec 0315 delta-03 R6): the
     // version root in a two-root run, never the temporary out root.
