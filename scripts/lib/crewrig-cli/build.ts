@@ -64,7 +64,7 @@ export async function runBuild(request: BuildRequest): Promise<number> {
     if (fs.existsSync(built)) publish(built, dist);
     if (!definesComponent(orgDir)) {
       io.out(
-        "crewrig build: the organization defines no component (artifacts/org/skills and artifacts/org/agents hold nothing but .gitkeep).",
+        "crewrig build: the organization defines no component (artifacts/org and artifacts/community hold nothing but .gitkeep).",
       );
     } else {
       io.out(`crewrig build: compiled the organization components into ${dist}.`);

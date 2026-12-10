@@ -48,7 +48,9 @@ function fresh(): void {
   fs.mkdirSync(path.join(orgDir, "artifacts", "org", "skills", "x", "scripts"), {
     recursive: true,
   });
-  fs.mkdirSync(path.join(orgDir, "artifacts", "community", "skills"), { recursive: true });
+  fs.mkdirSync(path.join(orgDir, "artifacts", "community", "skills"), {
+    recursive: true,
+  });
   fs.mkdirSync(outside, { recursive: true });
   fs.writeFileSync(path.join(outside, "rules.md"), "outside\n");
 }
@@ -154,9 +156,14 @@ describe("R16: one table of path classes decides the root of every overlay", () 
       assert.equal(sourceRoot(twoRoot(), rel), REPO, rel);
   });
 
-  test("overlayTiersOf still offers only the tier org in a two-root run (community comes with PR3)", () => {
-    assert.deepEqual(overlayTiersOf(twoRoot(), ["community", "org"]), ["org"]);
+  test("R18: overlayTiersOf offers community and org, both rooted in the organization's compile", () => {
+    assert.deepEqual(overlayTiersOf(twoRoot(), ["library", "community", "org"]), [
+      "community",
+      "org",
+    ]);
     assert.deepEqual(overlayTiersOf(checkout(), ["community", "org"]), ["community", "org"]);
+    for (const tier of ["community", "org"])
+      assert.equal(tierRoot(twoRoot(), tier), twoRoot().org?.staging, tier);
     assert.equal(
       tierRoot(twoRoot(), "library"),
       REPO,
@@ -234,7 +241,10 @@ describe("R16: a link that leads out of the organization directory is refused", 
 });
 
 describe("R23: the price store takes the resolved path of model-prices.org.json; the checkout default is unchanged", () => {
-  type PriceTable = { entries: Record<string, unknown>; copilot: Record<string, unknown> };
+  type PriceTable = {
+    entries: Record<string, unknown>;
+    copilot: Record<string, unknown>;
+  };
   const store = createRequire(import.meta.url)(
     path.join(REPO, "scripts", "lib", "usage-price", "store.js"),
   ) as {

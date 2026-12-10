@@ -2,7 +2,8 @@
 // organization directory reads the framework (rules, catalogs of the CLI, templates, hook scripts) from the
 // pinned version root, `ctx.repoDir`, and every organization overlay from `ctx.org.dir`. The overlays are the
 // rows of OVERLAY_CLASSES, the one table that `sourceRoot`, `overlayPath` and `overlayTiersOf` derive from. The
-// organization components are the overlay tier `org`, compiled into `ctx.org.staging` before the run. Without
+// organization components are the overlay tiers `community` and `org`, compiled into `ctx.org.staging` before the
+// run (R18). Without
 // `org` every path resolves under `ctx.repoDir`, as in a checkout.
 
 import fs from "node:fs";
@@ -54,7 +55,11 @@ export const OVERLAY_CLASSES: OverlayClass[] = [
     entries: ["artifacts/community", "artifacts/org"],
     refuseEscapingLinks: true,
   },
-  { name: "organization extensions", entries: ["extensions/org"], refuseEscapingLinks: true },
+  {
+    name: "organization extensions",
+    entries: ["extensions/org"],
+    refuseEscapingLinks: true,
+  },
 ];
 
 /** The overlay class of a source path, relative to a root; undefined when the path is no overlay. */
@@ -246,18 +251,28 @@ export function isAbsentOverlayFile(file: string): boolean {
 }
 
 /**
- * The root whose `dist/<tier>/<cli>` holds a built tier: the organization's compile for `org` in a
- * two-root run, the pinned version for every framework tier.
+ * The tiers of the organization directory (spec 0315 R18): each is a row of OVERLAY_CLASSES (`artifacts/<tier>`), and
+ * a two-root run compiles, offers and installs each one from the organization directory alone.
+ */
+export const ORGANIZATION_TIERS: readonly string[] = OVERLAY_CLASSES.flatMap((cls) =>
+  (cls.entries ?? [])
+    .filter((entry) => entry.startsWith("artifacts/"))
+    .map((entry) => entry.slice("artifacts/".length)),
+);
+
+/**
+ * The root whose `dist/<tier>/<cli>` holds a built tier: the organization's compile for an organization tier in a
+ * two-root run, the pinned version for every framework tier. The version root's own `dist/community` is never read.
  */
 export function tierRoot(ctx: Pick<SetupCtx, "repoDir" | "org">, tier: string): string {
-  if (ctx.org !== undefined && tier === "org") return ctx.org.staging;
+  if (ctx.org !== undefined && ORGANIZATION_TIERS.includes(tier)) return ctx.org.staging;
   return ctx.repoDir;
 }
 
-/** The overlay tiers a run offers: `community` and `org` in a checkout; `org` alone in a two-root run. */
+/** The overlay tiers a run offers: every one in a checkout; the organization tiers (R18) in a two-root run. */
 export function overlayTiersOf(
   ctx: Pick<SetupCtx, "org">,
   all: readonly string[],
 ): readonly string[] {
-  return ctx.org === undefined ? all : all.filter((tier) => tier === "org");
+  return ctx.org === undefined ? all : all.filter((tier) => ORGANIZATION_TIERS.includes(tier));
 }
