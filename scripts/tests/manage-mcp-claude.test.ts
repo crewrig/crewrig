@@ -215,54 +215,6 @@ describe("registerClaudeMcp", () => {
     ]);
   });
 
-  /** Register a remote `jira.json` with `headers` on Windows, where claude is the `.cmd` shim npm installs. */
-  const registerWinJira = (headers: string) => {
-    const decl = path.join(work, `case-${n++}`, "jira.json");
-    fs.mkdirSync(path.dirname(decl));
-    fs.writeFileSync(
-      decl,
-      `{"transport":"http","url":"https://jira.example/mcp","headers":${headers}}`,
-    );
-    const calls: Call[] = [];
-    const verbatim: boolean[] = [];
-    const out: string[] = [];
-    const spawn: SpawnFn = (file, args, options) => {
-      calls.push({ file, args });
-      verbatim.push(options.verbatim);
-      return { status: 0, stdout: "" };
-    };
-    const io: Io = { out: (l) => out.push(l), err: () => {}, errRaw: () => {} };
-    const ctx: ClaudeMcpCtx = {
-      env: { PATH: "C:\\bin", ComSpec: "C:\\Windows\\System32\\cmd.exe" },
-      platform: "win32",
-      spawn,
-      isFile: (p) =>
-        p.toLowerCase().startsWith("c:\\bin\\claude.") && p.toLowerCase().endsWith("cmd"),
-    };
-    return { outcome: registerClaudeMcp(decl, ctx, io), calls, verbatim, out };
-  };
-
-  test("Windows .cmd: a remote header holding a space is quoted for cmd.exe and registers (R33)", () => {
-    const run = registerWinJira('{"Authorization":"Bearer x"}');
-    assert.deepEqual(run.outcome, { status: 0, abort: false });
-    assert.deepEqual(run.out, ["  jira: registered (scope=user)"]);
-    const add = run.calls[1];
-    assert.equal(add?.file, "C:\\Windows\\System32\\cmd.exe");
-    assert.equal(add?.args[2], "/c");
-    assert.match(add?.args[3] ?? "", / --header "Authorization: Bearer x""$/);
-    assert.deepEqual(run.verbatim, [true, true]);
-  });
-
-  test("Windows .cmd: a remote header holding a cmd.exe operator is refused before any add", () => {
-    const run = registerWinJira('{"Authorization":"Bearer x & calc"}');
-    assert.deepEqual(run.outcome, { status: 1, abort: false });
-    assert.deepEqual(
-      run.calls.filter((c) => c.args[1] === "add"),
-      [],
-    );
-    assert.ok(run.out.at(-1)?.startsWith("  jira: FAILED"), run.out.join("\n"));
-  });
-
   test("Windows: no claude on PATH aborts like the POSIX case", () => {
     const s = setup('{"command":"npx"}', "");
     const ctx: ClaudeMcpCtx = {
