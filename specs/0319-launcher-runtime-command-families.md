@@ -1,7 +1,7 @@
 ---
 id: "0319"
 slug: launcher-runtime-command-families
-status: draft
+status: approved
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2236
@@ -211,8 +211,8 @@ Then  the first message names `node crewrig mempalace repair` and the second nam
 
 ## Open questions
 
-- [AUTO-PARKED] 1. `usage price` and the dashboard read a pinned price list only; `model-prices.org.json` has no effect (row `model-prices-org`, WP15). Proposal: this spec flips `usage-reporting` with a requirement that covers the price computation against the pinned list, and WP15 amends R2 and R13 by delta to give the organization file its effect; the two rows stay independent, as the matrix already states.
-- [AUTO-PARKED] 2. Behind a corporate authority the launcher fails at its own download, before this spec's commands exist, and `CREWRIG_TLS_CA` is not read there; the user must set `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` for that one step. Proposal: leave the launcher unchanged in this spec (a change of the launcher is a public-surface change under 0314 and needs its own delta, owned by WP2 or WP3); R10 covers `setup` and `update`, as in the checkout, and the runbook line of delta-12 says so. If the owner wants the launcher covered, this is a delta of 0314.
-- [AUTO-PARKED] 3. Family names. Proposal: keep `mempalace`, `history`, `usage` and `machine`. The alternative, `doctor shell` and `mcp playwright` as two more families, trades a vaguer `machine` for five families, against the "few" of R35 b. Only `machine` is a name this spec invents.
-- [AUTO-PARKED] 4. `CREWRIG_USAGE_ROOT` is honoured by `usage` and by the capture hooks but stripped by `setup`, whose Antigravity status-line marker then sits under the default root (0315 delta-01, accepted limit). Proposal: keep the accepted limit and state it in the usage runbook; a later delta may let `setup` read the variable under the same criterion as R6.
-- [AUTO-PARKED] 5. Latency: the Session Start declaration (`usage task set`) runs on every session through the launcher. Proposal: no change; the launcher makes no network call when the version is cached (0314 R9), and the plan measures a cached run and records the figure in the PR.
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] 1. `usage price` and the dashboard read a pinned price list only; `model-prices.org.json` has no effect (row `model-prices-org`, WP15). Proposal: this spec flips `usage-reporting` with a requirement that covers the price computation against the pinned list, and WP15 amends R2 and R13 by delta to give the organization file its effect; the two rows stay independent, as the matrix already states.
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] 2. Behind a corporate authority the launcher fails at its own download, before this spec's commands exist, and `CREWRIG_TLS_CA` is not read there; the user must set `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` for that one step. Proposal: leave the launcher unchanged in this spec (a change of the launcher is a public-surface change under 0314 and needs its own delta, owned by WP2 or WP3); R10 covers `setup` and `update`, as in the checkout, and the runbook line of delta-12 says so. If the owner wants the launcher covered, this is a delta of 0314.
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] 3. Family names. Proposal: keep `mempalace`, `history`, `usage` and `machine`. The alternative, `doctor shell` and `mcp playwright` as two more families, trades a vaguer `machine` for five families, against the "few" of R35 b. Only `machine` is a name this spec invents.
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] 4. `CREWRIG_USAGE_ROOT` is honoured by `usage` and by the capture hooks but stripped by `setup`, whose Antigravity status-line marker then sits under the default root (0315 delta-01, accepted limit). Proposal: keep the accepted limit and state it in the usage runbook; a later delta may let `setup` read the variable under the same criterion as R6.
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] 5. Latency: the Session Start declaration (`usage task set`) runs on every session through the launcher. Proposal: no change; the launcher makes no network call when the version is cached (0314 R9), and the plan measures a cached run and records the figure in the PR.
