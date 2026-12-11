@@ -16,7 +16,7 @@ import { escapeControl } from "../escape-control.ts";
 import { parseJson } from "../extension/json-ordered.ts";
 import { ExtError } from "../extension/types.ts";
 import type { Io, JsonValue } from "../extension/types.ts";
-import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
+import { MCP_RESERVED_NAMES, orgMcpToNative, reservedOrgWarning } from "../org-mcp.ts";
 import type { OrgRoots } from "./context.ts";
 import { noteEntry } from "./install-record.ts";
 import type { NoteCtx } from "./install-record.ts";
@@ -33,6 +33,8 @@ export {
   orgMcpClaudeArgvs,
   type OrgMcpClaudeServer,
 } from "./org-mcp-claude-argv.ts";
+
+export { reservedOrgWarning } from "../org-mcp.ts";
 
 export const ORG_MCP_MANIFEST = "mcp-servers.org.json";
 
@@ -121,11 +123,6 @@ export function readOrgMcpManifest(ctx: ManifestCtx): Servers {
 export function refusedOrgMcpManifest(ctx: Out, error: ExtError): void {
   if (ctx.org !== undefined) refuse(ctx, error.message);
   ctx.io.err(escapeControl(`  WARNING: the org MCP manifest is ignored: ${error.message}`));
-}
-
-/** R10: an org declaration under a framework-reserved name is not applied (framework wins). */
-export function reservedOrgWarning(name: string): string {
-  return `  WARNING: '${name}' is a framework-managed MCP server — the org declaration for '${name}' was NOT applied (framework wins).`;
 }
 
 /** R11: an org declaration replaces the operator's entry of the same name; the org-supplied name is escaped. */

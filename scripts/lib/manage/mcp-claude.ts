@@ -12,7 +12,9 @@
 // shell used it as an extended regular expression); a declaration that is not JSON throws
 // an `ExtError` where `jq` printed its own error; a name that `checkOrgMcpServer` refuses is
 // skipped with status 1 before any spawn, every name is printed escaped, and the FAILED line
-// names the declaration file instead of echoing its command and arguments (PR #2261, S2, S6, S7).
+// names the declaration file instead of echoing its command and arguments (PR #2261, S2, S6, S7); a
+// framework-reserved name (`MCP_RESERVED_NAMES`) is skipped with `reservedOrgWarning` and status 1
+// before any spawn (#2270).
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -24,6 +26,7 @@ import { ExtError } from "../extension/types.ts";
 import type { Env, Io, JsonValue } from "../extension/types.ts";
 import { escapeControl } from "../escape-control.ts";
 import { findOnPath } from "../mempalace-python.ts";
+import { MCP_RESERVED_NAMES, reservedOrgWarning } from "../org-mcp.ts";
 import { checkOrgMcpServer, orgMcpClaudeArgv } from "../setup/org-mcp-claude-argv.ts";
 import {
   defaultIsFile,
@@ -117,6 +120,11 @@ export function registerClaudeMcp(jsonFile: string, ctx: ClaudeMcpCtx, io: Io): 
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
     io.out(`  ${shown}: not a server name, skipping (${error.message})`);
+    return { status: 1, abort: false };
+  }
+  // A reserved name is a literal, so printing it unescaped is the same as `shown`.
+  if (MCP_RESERVED_NAMES.includes(name)) {
+    io.out(reservedOrgWarning(name));
     return { status: 1, abort: false };
   }
   const listed = runClaude(ctx, located, ["mcp", "list"]).stdout.split("\n");

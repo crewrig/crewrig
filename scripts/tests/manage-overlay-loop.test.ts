@@ -11,6 +11,7 @@ import type { Io } from "../lib/extension/types.ts";
 import { ANTIGRAVITY, CLAUDE, COPILOT, GEMINI } from "../lib/manage/descriptors.ts";
 import { runOverlayLoop } from "../lib/manage/overlay-loop.ts";
 import { newPlaceCtx } from "../lib/manage/place.ts";
+import { reservedOrgWarning } from "../lib/setup/org-mcp-fold.ts";
 import { disposeBoxes, newBox, skill, write } from "./lib/overlay-loop-box.ts";
 import type { Box } from "./lib/overlay-loop-box.ts";
 import type { CliDescriptor } from "../lib/manage/types.ts";
@@ -211,6 +212,14 @@ describe("mcp types", () => {
       "-y",
       "pkg",
     ]);
+  });
+
+  test("claude: a framework-reserved declaration is refused with the warning and never spawns claude", () => {
+    const b = newBox();
+    write(path.join(b.repo, "artifacts/community/mcp-servers/mempalace.json"), '{"command":"npx"}');
+    assert.deepEqual(b.run(CLAUDE, "mcp-servers", "mempalace"), { status: 1, abort: true });
+    assert.deepEqual(b.out, [reservedOrgWarning("mempalace")]);
+    assert.deepEqual(b.claudeCalls, []);
   });
 
   test("claude: a missing 'claude' CLI is the shell's exit 1 and stops the loop", () => {
