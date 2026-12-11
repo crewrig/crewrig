@@ -4,10 +4,12 @@
 // (directories, files with their own SHA-256, links by their target text), an entry by its compact JSON. A recorded
 // placement is removed only when its current digest equals the recorded one, and only through a path that passes
 // through no link from HOME down: a path placement is first renamed to a fresh name in its own directory (one atomic
-// step that takes it out of place), digested again there, then deleted. A placement that changed meanwhile is restored
-// without replacing whatever stands at its path (`restore`); when that is refused it stays set aside, and it is named.
-// An entry of a JSON file is removed by an atomic rewrite of that file; a Claude Code server by `claude mcp remove`.
-// `sweepLeftovers` removes what an earlier removal left set aside, under the same digest rule, and names the rest.
+// step that takes it out of place), digested again there, then deleted. That name is recorded in the install record
+// before the rename (`noteAside`, security pass of PR #2280, S3), so a leftover of an interrupted removal is a recorded
+// placement. A placement that changed meanwhile is restored without replacing whatever stands at its path (`restore`);
+// when that is refused it stays set aside, and it is named. An entry of a JSON file is removed by an atomic rewrite of
+// that file; a Claude Code server by `claude mcp remove`. The leftovers of an earlier removal are handled in
+// install-record-leftovers.ts.
 
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -117,7 +119,8 @@ export function currentDigest(home: string, p: Noted): Digest | undefined {
   return value === undefined ? undefined : entryDigest(value);
 }
 
-function same(a: Digest | undefined, p: Placement): boolean {
+/** Whether `a` is the digest the placement `p` was recorded with: the same type and the same SHA-256. */
+export function same(a: Digest | undefined, p: Placement): boolean {
   return a !== undefined && a.type === p.type && a.sha256 === p.sha256;
 }
 
@@ -130,15 +133,31 @@ const inDir = (dir: string, name: string): string => (dir === "" ? name : `${dir
 
 /**
  * Put `aside` back at `abs` without replacing what stands there. A file goes back by a hard link, which fails on any
- * entry, then the aside is unlinked. A directory goes back by `renameSync` on POSIX only: rename(2) never replaces a
- * file or a non-empty directory with a directory, and the empty directory it may replace holds nothing. Windows has
- * no such rename (it replaced a file with a directory in CI), so there a directory stays aside. `false`: name the aside.
+ * entry, then the aside is unlinked. A directory goes back on POSIX only, onto a directory made just now: `mkdirSync`
+ * fails when anything stands at `abs`, and then the aside is renamed onto the empty directory made. A bare `renameSync`
+ * would replace an empty directory found there, with a new inode and mode (security pass of PR #2280, S1). What remains
+ * is the window between the two calls, where a directory made here may be swapped for another empty one: nothing is
+ * lost there. Windows has no such rename (it replaced a file with a directory in CI), so there a directory stays
+ * aside. `false`: name the aside.
  */
 function restore(aside: string, abs: string): boolean {
   try {
     const stat = fs.lstatSync(aside);
-    if (stat.isDirectory() && process.platform !== "win32") fs.renameSync(aside, abs);
-    else if (stat.isFile()) {
+    if (stat.isDirectory()) {
+      if (process.platform === "win32") return false;
+      fs.mkdirSync(abs);
+      try {
+        fs.renameSync(aside, abs);
+      } catch {
+        // The empty directory made here is undone; `rmdirSync` never removes one that holds anything.
+        try {
+          fs.rmdirSync(abs);
+        } catch {
+          // Still there when it cannot be removed: an empty directory, nothing lost.
+        }
+        return false;
+      }
+    } else if (stat.isFile()) {
       fs.linkSync(aside, abs);
       fs.unlinkSync(aside);
     } else return false;
@@ -152,12 +171,8 @@ function restore(aside: string, abs: string): boolean {
 // `fstat`-style calls take a descriptor), so each call resolves its path from the root again. A parent directory swapped
 // for a link between `guardedPath` and the rename is narrowed, not closed: every segment is lstat'ed and the placement is
 // digested again once aside. Closing it needs a native addon, out of proportion for a same-user race on identical content.
-function removePathPlacement(
-  home: string,
-  p: Placement & { kind: "path" },
-  afterAside?: (abs: string, aside: string) => void,
-): RemovalResult {
-  const abs = guardedPath(home, p.path);
+function removePathPlacement(ctx: RemoveCtx, p: Placement & { kind: "path" }): RemovalResult {
+  const abs = guardedPath(ctx.home, p.path);
   if (abs === undefined) return { outcome: "unsafe" };
   let stat: fs.Stats;
   try {
@@ -171,10 +186,12 @@ function removePathPlacement(
   const name = `.crewrig-removing-${randomBytes(6).toString("hex")}`;
   const aside = path.join(path.dirname(abs), name);
   const asideRel = inDir(parentDir(p.path), name);
+  // Recorded before the rename: a throw here renames nothing, and the removal is reported failed with no aside.
+  ctx.noteAside?.({ ...p, path: asideRel });
   fs.renameSync(abs, aside);
   let intact = false;
   try {
-    afterAside?.(abs, aside);
+    ctx.afterAside?.(abs, aside);
     intact = same(pathDigest(aside), p);
   } catch {
     // A digest that cannot be taken proves nothing: the placement goes back, or stays set aside and is named.
@@ -198,6 +215,11 @@ export interface RemoveCtx {
   readonly io: Pick<Io, "out" | "err">;
   /** A test seam: called with the absolute paths of a placement and its aside, after the rename and before the digest. */
   readonly afterAside?: (abs: string, aside: string) => void;
+  /**
+   * Called with the placement it is about to set aside (its path the aside's, HOME-relative), before the rename. The
+   * install record lists it from here on, so a leftover is a recorded placement (security pass of PR #2280, S3).
+   */
+  readonly noteAside?: (aside: Placement) => void;
 }
 
 function removeEntryPlacement(
@@ -247,52 +269,9 @@ function removeEntryPlacement(
 export function removePlacement(ctx: RemoveCtx, spawn: Spawner, p: Placement): RemovalResult {
   try {
     return p.kind === "path"
-      ? removePathPlacement(ctx.home, p, ctx.afterAside)
+      ? removePathPlacement(ctx, p)
       : { outcome: removeEntryPlacement(ctx, spawn, p) };
   } catch {
     return { outcome: "failed" };
   }
-}
-
-/** A leftover of an earlier removal, by its HOME-relative path, and whether the sweep removed it. */
-export interface Leftover {
-  readonly rel: string;
-  readonly removed: boolean;
-}
-
-/**
- * The leftovers (`.crewrig-removing-<12 hex>`) in the HOME-relative directories `dirs`, skipping a directory reached
- * through a link or a non-directory segment. One whose digest is that of a recorded path placement of the same directory
- * is what setup wrote: it goes through the same guarded removal. Any other is never followed, deleted or left unnamed.
- */
-export function sweepLeftovers(
-  home: string,
-  dirs: Iterable<string>,
-  recorded: readonly Placement[],
-): Leftover[] {
-  const out: Leftover[] = [];
-  for (const dir of new Set(dirs)) {
-    const probe = guardedPath(home, inDir(dir, "x"));
-    if (probe === undefined) continue;
-    const abs = path.dirname(probe);
-    let names: string[];
-    try {
-      names = fs.readdirSync(abs).sort();
-    } catch {
-      continue;
-    }
-    for (const name of names.filter((n) => /^\.crewrig-removing-[0-9a-f]{12}$/.test(n))) {
-      const rel = inDir(dir, name);
-      const digest = pathDigest(path.join(abs, name));
-      const owner = recorded.find(
-        (p): p is Placement & { kind: "path" } =>
-          p.kind === "path" && parentDir(p.path) === dir && same(digest, p),
-      );
-      // Named where it is left: a leftover that changed meanwhile and could not go back sits under a new aside.
-      const result =
-        owner === undefined ? undefined : removePathPlacement(home, { ...owner, path: rel });
-      out.push({ rel: result?.aside ?? rel, removed: result?.outcome === "removed" });
-    }
-  }
-  return out;
 }

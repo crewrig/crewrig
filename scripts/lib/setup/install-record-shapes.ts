@@ -3,6 +3,8 @@
 // crafted or damaged record can never name the operator's settings, a framework rule file or a framework MCP server:
 //   - a path: one entry directly under the CLI's skills or agents directory, or under the destination fork mode gives
 //     an authored type (R19), never a rule file the framework deploys; or exactly the organization-rules file (R20);
+//     or the set-aside name (`.crewrig-removing-<12 hex>`) of such a path, in the same directory: a removal records
+//     it before it renames the placement aside (security pass of PR #2280, S3), so the leftover stays a placement;
 //   - an entry: one of the `(file, key)` pairs the run merges into (`mcpServers` of the CLI's MCP configuration for
 //     R21 and the R19 MCP declarations, the key of each merged type), never a framework-reserved server name.
 // The tables come from the setup and manage descriptors the install reads, never restated here.
@@ -73,11 +75,27 @@ function shapesOf(cli: Cli): Shapes {
   return shapes;
 }
 
-/** Whether a path placement has a shape the run writes for `cli`; `rel` is already a plain relative path. */
+/** The name a removal sets a placement aside under: `.crewrig-removing-` and twelve hex digits (remove module). */
+export const ASIDE_NAME = /^\.crewrig-removing-[0-9a-f]{12}$/;
+
+/** Whether the last segment of `rel` is a set-aside name: the aside of a placement or a leftover of an earlier removal. */
+export function isAsidePath(rel: string): boolean {
+  return ASIDE_NAME.test(path.posix.basename(rel));
+}
+
+/**
+ * Whether a path placement has a shape the run writes for `cli`; `rel` is already a plain relative path. The set-aside
+ * name of such a placement lies in the same directory, so it has one too.
+ */
 export function isWrittenPath(cli: Cli, rel: string): boolean {
   const shapes = shapesOf(cli);
   if (shapes.files.has(rel)) return true;
-  return shapes.parents.has(path.posix.dirname(rel)) && !frameworkRuleFiles().has(rel);
+  const dir = path.posix.dirname(rel);
+  if (isAsidePath(rel))
+    return (
+      shapes.parents.has(dir) || [...shapes.files].some((file) => path.posix.dirname(file) === dir)
+    );
+  return shapes.parents.has(dir) && !frameworkRuleFiles().has(rel);
 }
 
 /** Whether a JSON entry is one the run writes for `cli`: a known `(file, key)`, and never a framework MCP server. */
