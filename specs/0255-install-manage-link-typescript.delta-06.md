@@ -27,8 +27,8 @@ server; `agy mcp add` writes to `mcp_config.json` and leaves `settings.json`
 byte-identical; a headless `agy -p` run spawns only the `mcp_config.json` server (its
 marker is written, the `settings.json` marker never). The `mcp-servers.org.json` channel
 (spec 0315 delta-04 R21), MemPalace and Playwright already write `mcp_config.json`
-(`scripts/lib/setup/cli-antigravity.ts:62`, `mempalace-registration.ts:87`,
-`playwright-mcp-contract.ts:69`). Spec 0123 excluded this placement for want of an
+(`scripts/lib/setup/cli-antigravity.ts:62`, `scripts/lib/mempalace-registration.ts:87`,
+`scripts/lib/playwright-mcp-contract.ts:69`). Spec 0123 excluded this placement for want of an
 observation (its out-of-scope note on the placement of Antigravity rules and MCP server
 declarations); this is that observation, for `mcp-servers` only.*
 
@@ -45,7 +45,15 @@ value `ANTIGRAVITY.mcp.file` (`scripts/lib/manage/descriptors.ts:109`).*
 verbatim; the quote there is refreshed by spec 0315 delta-10 (ticket 2284), not by this
 delta. How the install record of spec 0315 R25 treats a recorded placement whose
 destination file changed is owned by that delta-10 as well. The amendment of 0315 R19
-is also out of scope here.*
+is also out of scope here. Spec 0263 row G18
+(`specs/0263-setup-service-tests-typescript.md`, line 861) pins the old value
+`mcp-target` == `<HOME>/.gemini/antigravity-cli/settings.json` as a spec 0123 exclusion;
+this delta supersedes that one value, and the row stays as a historical mapping, noted
+here and not edited (no change to spec 0263 in this change). The tests that assert the old
+value are `scripts/tests/print-manage-declarations.test.ts` (the `mcp-target` assertion,
+lines 144-147) and the golden pin in `scripts/tests/lib/install-golden-cases.ts` (line
+109, `manage-antigravity-component`, `.gemini/antigravity-cli/settings.json`); the
+implementation PR updates both to `<HOME>/.gemini/config/mcp_config.json`.*
 
 *Deviation letter. The shell twin merged into `settings.json`, so this is a departure
 from it. Earlier deltas listed such departures as deviations of requirement 22 (spec 0315
