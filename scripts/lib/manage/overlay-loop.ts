@@ -100,7 +100,7 @@ function declarationInstaller(
     const declared = path.basename(file, ".json");
     if (type.action === "mcp" && MCP_RESERVED_NAMES.includes(declared)) {
       io.out(reservedOrgWarning(declared));
-      throw new AbortLoop(1);
+      return 1; // this declaration only: the siblings still install, as for a refused name
     }
     if (handler.kind === "spawn") {
       if (deps.claude === undefined) throw new Error("overlay-loop: claude context missing");

@@ -266,7 +266,7 @@ describe("registerClaudeMcp", () => {
   });
 
   test("S2: reservedOrgWarning escapes its argument and is unchanged for the reserved names", () => {
-    assert.doesNotMatch(reservedOrgWarning("a\u001b[2Jb"), /\u001b/);
+    assert.ok(!reservedOrgWarning("a\u001b[2Jb").includes("\u001b"));
     assert.equal(
       reservedOrgWarning("mempalace"),
       "  WARNING: 'mempalace' is a framework-managed MCP server — the org declaration for 'mempalace' was NOT applied (framework wins).",

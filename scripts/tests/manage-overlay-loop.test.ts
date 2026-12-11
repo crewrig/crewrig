@@ -214,30 +214,55 @@ describe("mcp types", () => {
     ]);
   });
 
-  test("claude: a framework-reserved declaration is refused with the warning and never spawns claude", () => {
+  const declareAll = (b: Box): void => {
+    for (const n of ["mempalace", "playwright", "sequentialthinking", "zeta"])
+      write(path.join(b.repo, `artifacts/community/mcp-servers/${n}.json`), '{"command":"npx"}');
+  };
+
+  test("claude: a reserved declaration is refused alone; its siblings still register", () => {
     const b = newBox();
-    write(path.join(b.repo, "artifacts/community/mcp-servers/mempalace.json"), '{"command":"npx"}');
-    assert.deepEqual(b.run(CLAUDE, "mcp-servers", "mempalace"), { status: 1, abort: true });
-    assert.deepEqual(b.out, [reservedOrgWarning("mempalace")]);
-    assert.deepEqual(b.claudeCalls, []);
+    declareAll(b);
+    assert.deepEqual(b.run(CLAUDE, "mcp-servers"), { status: 1, abort: true });
+    assert.deepEqual(b.out, [
+      reservedOrgWarning("mempalace"),
+      "  playwright: registered (scope=user)",
+      reservedOrgWarning("sequentialthinking"),
+      "  zeta: registered (scope=user)",
+    ]);
+    const added = b.claudeCalls.filter((c) => c[1] === "add").map((c) => c[4]);
+    assert.deepEqual(added, ["playwright", "zeta"]);
   });
 
-  test("json-merge CLIs: a reserved declaration is refused and the framework entry stays byte-identical", () => {
-    for (const [cli, config, key] of [
-      [COPILOT, ".copilot/mcp-config.json", "mcpServers"],
-      [GEMINI, ".gemini/settings.json", "mcpServers"],
+  test("json-merge CLIs: a reserved declaration is refused, the framework entry stays byte-identical, siblings merge", () => {
+    for (const [cli, config] of [
+      [COPILOT, ".copilot/mcp-config.json"],
+      [GEMINI, ".gemini/settings.json"],
     ] as const) {
-      for (const name of ["mempalace", "sequentialthinking"]) {
-        const b = newBox();
-        const file = path.join(b.home, config);
-        const before = JSON.stringify({ [key]: { [name]: { command: "framework" } } });
-        write(file, before);
-        write(path.join(b.repo, `artifacts/community/mcp-servers/${name}.json`), '{"command":"x"}');
-        assert.deepEqual(b.run(cli, "mcp-servers", name), { status: 1, abort: true }, cli.cli);
-        assert.deepEqual(b.out, [reservedOrgWarning(name)], cli.cli);
-        assert.equal(fs.readFileSync(file, "utf8"), before, `${cli.cli}/${name}`);
-        assert.ok(!fs.existsSync(`${file}.bak`));
-      }
+      const b = newBox();
+      const file = path.join(b.home, config);
+      const framework = {
+        mempalace: { command: "framework" },
+        sequentialthinking: { command: "f" },
+      };
+      write(file, JSON.stringify({ mcpServers: framework }));
+      declareAll(b);
+      assert.deepEqual(b.run(cli, "mcp-servers"), { status: 1, abort: true }, cli.cli);
+      assert.deepEqual(
+        b.out,
+        [
+          reservedOrgWarning("mempalace"),
+          "  Merged: playwright into mcpServers",
+          reservedOrgWarning("sequentialthinking"),
+          "  Merged: zeta into mcpServers",
+        ],
+        cli.cli,
+      );
+      const merged = JSON.parse(fs.readFileSync(file, "utf8")) as { mcpServers: object };
+      assert.deepEqual(merged.mcpServers, {
+        ...framework,
+        playwright: { command: "npx" },
+        zeta: { command: "npx" },
+      });
     }
   });
 
