@@ -2,12 +2,15 @@
 // `org_mcp_to_claude_argv` of retired scripts/lib/common.sh), split from org-mcp-fold.ts, which re-exports it. The
 // server name is placed where `claude mcp add` reads an option or a name, so `checkOrgMcpServer` refuses a name, a
 // transport or a url that it would read as an option (spec 0315 R21); `maskedClaudeArgv` prints a re-run hint without
-// the env and header values and with control characters escaped (spec 0250 R35).
+// the env and header values and with control characters escaped (spec 0250 R35). `checkOrgMcpEndpoint` (a server with no
+// endpoint) and `droppedOrgMcpMembers` and `droppedOrgMcpWarning` (a member outside the vocabulary) are the shape gate
+// that every channel shares (spec 0315 R34, R35).
 
 import { escapeControl } from "../escape-control.ts";
 import { writeJsonCompact } from "../extension/json-write.ts";
 import { ExtError } from "../extension/types.ts";
 import type { JsonValue } from "../extension/types.ts";
+import { REMOTE_KEYS, STDIO_KEYS } from "../extension/validate-mcp.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 
 type Servers = Map<string, JsonValue>;
@@ -34,12 +37,18 @@ function token(value: JsonValue | undefined): string {
 
 /** An environment variable name: no empty key, no '=' and no leading '-' that `claude mcp add -e` could misread. */
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** An HTTP header name, a token of RFC 7230: no colon, space or control character that `claude mcp add --header` could split. */
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /** The text of `.key + "=" + .value`: null adds nothing, another non-string is a `jq` error. */
 function joined(name: string, key: string, value: JsonValue, what: string): string {
   if (what === "env" && !ENV_KEY.test(key))
     throw new ExtError(
       `mcpServers.${name}.env key '${escapeControl(key)}' must match ${ENV_KEY.source}`,
+    );
+  if (what === "headers" && !HEADER_NAME.test(key))
+    throw new ExtError(
+      `mcpServers.${name}.headers key '${escapeControl(key)}' must match ${HEADER_NAME.source}`,
     );
   if (value === null) return key;
   if (typeof value !== "string")
@@ -84,6 +93,76 @@ export function checkOrgMcpServer(name: string, entry: JsonValue): void {
     throw new ExtError(`mcpServers.${shown}.url must not start with '-'`);
 }
 
+/** The transport as `orgMcpToNative` reads it: absent, null or false is stdio, any other value is remote. */
+function transportOf(entry: ReadonlyMap<string, JsonValue>): JsonValue {
+  const declared = entry.get("transport");
+  return declared === undefined || declared === null || declared === false ? "stdio" : declared;
+}
+
+/**
+ * The neutral replacement of a native remote shape the declaration holds (spec 0315 R33): `httpUrl` or `serverUrl`,
+ * `type` `http` or `sse`, or `url` without `transport`. Undefined for any other declaration.
+ */
+function nativeHint(entry: ReadonlyMap<string, JsonValue>): string | undefined {
+  for (const key of ["httpUrl", "serverUrl"])
+    if (entry.has(key)) return `"${key}" is a native key: use "transport": "http" and "url"`;
+  const declared = entry.get("transport");
+  if (declared !== undefined && declared !== null && declared !== false) return undefined;
+  const type = entry.get("type");
+  if (type === "http" || type === "sse")
+    return `"type": "${type}" is a native key: use "transport": "${type}" and "url"`;
+  if (entry.has("url"))
+    return `"url" without "transport": use "transport": "http" or "sse" with "url"`;
+  return undefined;
+}
+
+/**
+ * The members of a declaration that the vocabulary of its transport does not define (R21, spec 0315 R34), in
+ * code-point order. Only the names are returned, never a value; a value that is not an object has none.
+ */
+export function droppedOrgMcpMembers(entry: JsonValue): string[] {
+  if (!(entry instanceof Map)) return [];
+  const vocabulary = transportOf(entry) === "stdio" ? STDIO_KEYS : REMOTE_KEYS;
+  return sortedKeys(entry).filter((key) => !vocabulary.includes(key));
+}
+
+/**
+ * Refuse a server with no endpoint (spec 0315 R35): a stdio server needs a non-empty string `command`, and any other
+ * transport, which the translator reads as remote, a non-empty string `url`. A null entry is an empty stdio server, so
+ * it is refused. An entry that is not an object is left to the translator. The message names the neutral replacement
+ * of a native remote key the entry holds. Throws `ExtError`, with the name escaped.
+ */
+export function checkOrgMcpEndpoint(name: string, entry: JsonValue): void {
+  if (entry !== null && !(entry instanceof Map)) return;
+  const server = entry ?? new Map<string, JsonValue>();
+  const stdio = transportOf(server) === "stdio";
+  const value = server.get(stdio ? "command" : "url");
+  if (typeof value === "string" && value !== "") return;
+  const reason = stdio
+    ? 'a stdio server needs a non-empty string "command"'
+    : 'a remote server needs a non-empty string "url"';
+  const hint = nativeHint(server);
+  throw new ExtError(
+    `mcpServers.${escapeControl(name)}: ${reason}${hint === undefined ? "" : `; ${hint}`}`,
+  );
+}
+
+/**
+ * The R34 warning of a declaration that holds members outside its vocabulary: one line that starts with `WARNING:`,
+ * naming the source (the declaration's path, or `mcp-servers.org.json`), the server and the member names, never their
+ * values, with the neutral replacement of a native key the entry holds. Control characters are escaped.
+ */
+export function droppedOrgMcpWarning(
+  source: string,
+  name: string,
+  members: readonly string[],
+  entry: JsonValue,
+): string {
+  const names = members.map((member) => escapeControl(member)).join(", ");
+  const hint = entry instanceof Map ? nativeHint(entry) : undefined;
+  return `WARNING: ${escapeControl(source)}: MCP server '${escapeControl(name)}': members outside the MCP vocabulary not written: ${names}.${hint === undefined ? "" : ` ${hint}.`}`;
+}
+
 /**
  * The `claude mcp add` argv of a re-run hint, safe to print: the value of each `-e K=V` and `--header "K: V"` is
  * masked (`K=****`, `K: ****`), since it may hold a secret, and control characters are escaped.
@@ -108,6 +187,7 @@ export function maskedClaudeArgv(argv: readonly string[]): string {
  */
 export function orgMcpClaudeArgv(name: string, entry: JsonValue): string[] {
   checkOrgMcpServer(name, entry);
+  checkOrgMcpEndpoint(name, entry);
   const server: Servers = entry === null ? new Map() : entry instanceof Map ? entry : new Map();
   if (entry !== null && !(entry instanceof Map))
     throw new ExtError(`mcpServers.${name} is not an object`);

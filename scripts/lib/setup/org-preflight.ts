@@ -19,7 +19,7 @@ import { checkFile } from "../model-mappings/check-file.ts";
 import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
 import type { SetupCtx } from "./context.ts";
 import { mappingSafetyProblems } from "./org-mapping-safety.ts";
-import { checkOrgMcpServer, orgMcpClaudeArgv } from "./org-mcp-fold.ts";
+import { checkOrgMcpServer, orgMcpClaudeArgv, orgMcpManifestWarnings } from "./org-mcp-fold.ts";
 import {
   isAbsentOverlayFile,
   ORGANIZATION_OWNED_ENTRIES,
@@ -28,7 +28,7 @@ import {
   refuseEscapingLink,
 } from "./org-roots.ts";
 import { frameworkNameProblems } from "./tier-components.ts";
-import { tierAuthoredProblems } from "./tier-preflight.ts";
+import { tierAuthoredProblems, tierAuthoredWarnings } from "./tier-preflight.ts";
 
 /** The four targets of a mapping overlay (spec 0315 delta-04 R22). */
 export const MAPPING_TARGETS: readonly string[] = ["claude", "gemini", "copilot", "antigravity"];
@@ -228,12 +228,16 @@ function linkProblems(orgDir: string, entries: readonly string[]): string[] {
   return problems;
 }
 
-/** Every overlay with its result, the tier problems (R19), and for `setup` the organization-owned links (delta-06 R32). */
-function inspectAll(request: PreflightRequest): { results: Result[]; links: string[] } {
+/** Every overlay's result, the tier problems (R19), the owned links (delta-06 R32), the MCP warnings (R34). */
+function inspectAll(request: PreflightRequest) {
   const { orgDir } = request;
+  const warnings = tierAuthoredWarnings(orgDir);
   const results: Result[] = [
     inspect(orgDir, "AGENTS.org.md", rulesProblems),
-    inspect(orgDir, "mcp-servers.org.json", mcpProblems),
+    inspect(orgDir, "mcp-servers.org.json", (overlay) => {
+      warnings.push(...orgMcpManifestWarnings(overlay.text, overlay.rel));
+      return mcpProblems(overlay);
+    }),
     inspect(orgDir, "model-prices.org.json", pricesProblems),
     ...unknownMappingNames(orgDir),
     ...MAPPING_TARGETS.map((target) =>
@@ -253,6 +257,7 @@ function inspectAll(request: PreflightRequest): { results: Result[]; links: stri
       ...tierAuthoredProblems(orgDir),
       ...names,
     ],
+    warnings,
   };
 }
 
@@ -263,7 +268,7 @@ function inspectAll(request: PreflightRequest): { results: Result[]; links: stri
  */
 export function preflightOrganization(request: PreflightRequest): number {
   const { orgDir, command, io } = request;
-  let inspected: { results: Result[]; links: string[] };
+  let inspected: ReturnType<typeof inspectAll>;
   try {
     inspected = inspectAll(request);
   } catch (error) {
@@ -281,6 +286,8 @@ export function preflightOrganization(request: PreflightRequest): number {
         `crewrig ${command}: absent organization overlays, nothing is deployed for them: ${absent.join(", ")}.`,
       ),
     );
+  // Each warning is escaped where it is built (droppedOrgMcpWarning): it names a member, never its value (spec 0315 R34).
+  for (const warning of inspected.warnings) io.out(warning);
   const problems = [...inspected.links, ...inspected.results.flatMap((result) => result.problems)];
   // Every line carries organization-supplied text (a key, a file name, a checker message), so each is escaped (spec 0250 R35).
   for (const problem of problems) io.err(escapeControl(`crewrig ${command}: ${problem}`));

@@ -21,7 +21,11 @@ import type { EnsureHttpDeps } from "./ensure-http.ts";
 import { ensureMempalaceHttp } from "./ensure-http.ts";
 import type { StepEnv } from "./descriptor.ts";
 import { SetupExit } from "./exit.ts";
-import { hasOrgMcpManifest, readOrgMcpManifest, refusedOrgMcpManifest } from "./org-mcp-fold.ts";
+import {
+  hasOrgMcpManifest,
+  readScreenedOrgMcpManifest,
+  refusedOrgMcpManifest,
+} from "./org-mcp-fold.ts";
 import { ensureTrustWrapperInstalled } from "./trust-wrapper-install.ts";
 
 /** The per-module test overrides the MCP steps read from `FlowDeps.seams` (all optional). */
@@ -157,7 +161,7 @@ export function hasOrgManifest(env: StepEnv): boolean {
 export function orgNativeFor(env: StepEnv): ReadonlyMap<string, JsonValue> | undefined {
   if (!hasOrgManifest(env)) return undefined;
   try {
-    return orgMcpToNative(env.descriptor.cli, readOrgMcpManifest(env.ctx));
+    return orgMcpToNative(env.descriptor.cli, readScreenedOrgMcpManifest(env.ctx));
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
     refusedOrgMcpManifest(env.ctx, error);

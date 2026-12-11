@@ -32,7 +32,7 @@ describe("orgMcpClaudeArgv", () => {
     ]);
   });
 
-  it("stdio without env and args, and a null entry", () => {
+  it("stdio without env and args; a null entry or one without a command is refused (spec 0315 delta-07 R35)", () => {
     assert.deepEqual(orgMcpClaudeArgv("s", map('{"command":"c"}')), [
       "--scope",
       "user",
@@ -40,7 +40,8 @@ describe("orgMcpClaudeArgv", () => {
       "--",
       "c",
     ]);
-    assert.deepEqual(orgMcpClaudeArgv("s", null), ["--scope", "user", "s", "--", "null"]);
+    assert.throws(() => orgMcpClaudeArgv("s", null), ExtError);
+    assert.throws(() => orgMcpClaudeArgv("s", map('{"args":["x"]}')), ExtError);
   });
 
   it("http and sse: --transport, name, url, --header pairs", () => {

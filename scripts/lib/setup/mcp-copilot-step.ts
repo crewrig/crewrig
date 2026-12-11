@@ -17,7 +17,7 @@ import { writeJsonConfigSecure } from "./json-secure.ts";
 import { backupAndCapture, writeCopilotMcpConfig } from "./mcp-json-writers.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
 import { sequentialThinkingEntry, mempalaceStdioEntry } from "./mempalace-stdio.ts";
-import { applyOrgMcpServers, readOrgMcpManifest } from "./org-mcp-fold.ts";
+import { applyOrgMcpServers, readScreenedOrgMcpManifest } from "./org-mcp-fold.ts";
 import {
   chromaStep,
   detectMempalace,
@@ -62,7 +62,14 @@ export async function run(env: StepEnv): Promise<void> {
 
   // `apply_org_mcp_servers` after the operator fold: framework-reserved > org > operator.
   const preexisting = captured.servers instanceof Map ? captured.servers : new Map();
-  applyOrgMcpServers(ctx, "copilot", readOrgMcpManifest(ctx), target, preexisting, captured.backup);
+  applyOrgMcpServers(
+    ctx,
+    "copilot",
+    readScreenedOrgMcpManifest(ctx),
+    target,
+    preexisting,
+    captured.backup,
+  );
 
   // The stdio entry is already written: the return codes 1 and 2 only print their warnings.
   const result = await runMempalaceStep({

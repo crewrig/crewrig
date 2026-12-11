@@ -18,8 +18,8 @@ export const EXT_MCP_KNOWN_PATH_TOKENS: readonly string[] = [
   "${/}",
 ];
 
-const STDIO_KEYS = ["transport", "command", "args", "env", "cwd", "timeout"];
-const REMOTE_KEYS = ["transport", "url", "headers", "timeout"];
+export const STDIO_KEYS = ["transport", "command", "args", "env", "cwd", "timeout"];
+export const REMOTE_KEYS = ["transport", "url", "headers", "timeout"];
 
 /** `jq -e '(.f // "") | length > 0'`: a jq error (true, an object-less type) counts as false. */
 function lengthPositive(value: JsonValue | undefined): boolean {

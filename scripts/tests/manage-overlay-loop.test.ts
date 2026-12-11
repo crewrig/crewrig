@@ -140,7 +140,8 @@ describe("mcp types", () => {
     const cfg: unknown = JSON.parse(
       fs.readFileSync(path.join(b.home, ".copilot/mcp-config.json"), "utf8"),
     );
-    assert.deepEqual(cfg, { mcpServers: { pw: { command: "npx" } } });
+    // Copilot CLI gains "type": "stdio" (spec 0315 delta-07 R33): the declaration goes through the neutral translator.
+    assert.deepEqual(cfg, { mcpServers: { pw: { command: "npx", type: "stdio" } } });
     assert.ok(fs.existsSync(path.join(b.home, ".copilot/mcp-config.json.bak")));
   });
 
@@ -170,7 +171,7 @@ describe("mcp types", () => {
   test("a non-.json declaration is refused per component, the rest still install", () => {
     const b = newBox();
     write(path.join(b.repo, "artifacts/library/mcp-servers/a.txt"), "x");
-    write(path.join(b.repo, "artifacts/library/mcp-servers/b.json"), "{}");
+    write(path.join(b.repo, "artifacts/library/mcp-servers/b.json"), '{"command":"b"}');
     assert.deepEqual(b.run(COPILOT, "mcp-servers"), { status: 1, abort: true });
     assert.equal(b.err.length, 1);
     assert.match(b.err[0] ?? "", /^Error: '.*a\.txt' is not a JSON MCP declaration\.$/);

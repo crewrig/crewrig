@@ -33,7 +33,7 @@ import {
   maskedClaudeArgv,
   orgMcpClaudeArgvs,
   overrideOrgWarning,
-  readOrgMcpManifest,
+  readScreenedOrgMcpManifest,
   refusedOrgMcpManifest,
   reservedOrgWarning,
 } from "./org-mcp-fold.ts";
@@ -85,7 +85,7 @@ export function registerOrgMcpClaude(env: StepEnv): void {
   const config = path.join(ctx.home, ".claude.json");
   let servers: ReturnType<typeof orgMcpClaudeArgvs>;
   try {
-    servers = orgMcpClaudeArgvs(readOrgMcpManifest(ctx));
+    servers = orgMcpClaudeArgvs(readScreenedOrgMcpManifest(ctx));
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
     refusedOrgMcpManifest(ctx, error);
