@@ -20,7 +20,7 @@ import { writeJsonConfigSecure } from "./json-secure.ts";
 import { backupAndCapture, writeAntigravityMcpConfig } from "./mcp-json-writers.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
 import { mempalaceStdioEntry, sequentialThinkingEntry } from "./mempalace-stdio.ts";
-import { applyOrgMcpServers, readOrgMcpManifest } from "./org-mcp-fold.ts";
+import { applyOrgMcpServers, readScreenedOrgMcpManifest } from "./org-mcp-fold.ts";
 import {
   chromaStep,
   detectMempalace,
@@ -90,7 +90,7 @@ export async function run(env: StepEnv): Promise<void> {
   applyOrgMcpServers(
     ctx,
     "antigravity",
-    readOrgMcpManifest(ctx),
+    readScreenedOrgMcpManifest(ctx),
     target,
     preexisting,
     captured.backup,

@@ -46,9 +46,10 @@ function setup(declaration: string, listing: string, addStatus: number | null = 
     return { status: addStatus, stdout: "" };
   };
   const out: string[] = [];
-  const io: Io = { out: (l) => out.push(l), err: () => {}, errRaw: () => {} };
+  const err: string[] = [];
+  const io: Io = { out: (l) => out.push(l), err: (l) => err.push(l), errRaw: () => {} };
   const ctx: ClaudeMcpCtx = { env: { PATH: bin }, platform: process.platform, spawn };
-  return { decl, calls, out, io, ctx };
+  return { decl, calls, out, err, io, ctx };
 }
 
 describe("registerClaudeMcp", () => {
@@ -97,19 +98,35 @@ describe("registerClaudeMcp", () => {
     assert.deepEqual(s.out, ["  play.wright: registered (scope=user)"]);
   });
 
-  test("a declaration without a command (absent, null, false, empty) is skipped with status 1", () => {
+  test("a declaration without a command (absent, null, false, empty) is refused with one Error line, status 1 and no add (spec 0315 delta-07 R35, R37)", () => {
     for (const body of [
       '{"args":["x"]}',
       '{"command":null}',
       '{"command":false}',
       '{"command":""}',
-      "[]",
     ]) {
       const s = setup(body, "");
       assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 1, abort: false });
-      assert.deepEqual(s.out, ["  playwright: missing 'command' field, skipping"], body);
-      assert.equal(s.calls.length, 1);
+      assert.equal(s.err.length, 1, `${body}: ${s.err.join("\n")}`);
+      assert.match(s.err[0] ?? "", /^Error: /, body);
+      assert.ok((s.err[0] ?? "").includes("playwright.json"), s.err[0]);
+      assert.ok(!s.out.some((l) => l.includes("missing 'command' field")), body);
+      assert.deepEqual(
+        s.calls.filter((c) => c.args[1] === "add"),
+        [],
+        `${body}: no claude mcp add is spawned`,
+      );
     }
+  });
+
+  test("a declaration that is not an object is skipped with status 1 and no add", () => {
+    const s = setup("[]", "");
+    assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 1, abort: false });
+    assert.match(s.out[0] ?? "", /^ {2}playwright: invalid declaration, skipping/);
+    assert.deepEqual(
+      s.calls.filter((c) => c.args[1] === "add"),
+      [],
+    );
   });
 
   test("S7: a failed add names the server and its file, never the command or its arguments", () => {
@@ -154,10 +171,10 @@ describe("registerClaudeMcp", () => {
     },
   );
 
-  test("args that are not strings follow jq -r; a newline splits an argument, as the read loop did", () => {
+  test("args that are not strings follow jq -r; a newline stays inside its argument (spec 0315 delta-07 R37)", () => {
     const s = setup('{"command":"c","args":[1,true,null,"a\\nb",""]}', "");
     registerClaudeMcp(s.decl, s.ctx, s.io);
-    assert.deepEqual(s.calls[1]?.args.slice(7), ["1", "true", "null", "a", "b", ""]);
+    assert.deepEqual(s.calls[1]?.args.slice(7), ["1", "true", "null", "a\nb", ""]);
   });
 
   test("an absent claude binary prints the diagnostic on stdout, spawns nothing and aborts", () => {

@@ -102,9 +102,14 @@ function declarationInstaller(
       io.out(reservedOrgWarning(declared));
       return 1; // this declaration only: the siblings still install, as for a refused name
     }
+    // A tier `mcp-servers` declaration is one neutral server (spec 0315 R33), named by its path in the R34 warning.
+    const source =
+      type.name === "mcp-servers"
+        ? path.relative(req.repoDir, file).split(path.sep).join("/")
+        : undefined;
     if (handler.kind === "spawn") {
       if (deps.claude === undefined) throw new Error("overlay-loop: claude context missing");
-      const outcome = registerClaudeMcp(file, deps.claude, io);
+      const outcome = registerClaudeMcp(file, deps.claude, io, source);
       if (outcome.abort) throw new AbortLoop(outcome.status);
       return outcome.status;
     }
@@ -115,6 +120,7 @@ function declarationInstaller(
           configFile: path.join(req.home, handler.file),
           key: type.mcpKey ?? "mcpServers",
           initial: handler.initial,
+          neutral: source === undefined ? undefined : { cli: req.cli.cli, source },
         },
         io,
       );

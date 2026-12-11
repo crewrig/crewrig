@@ -23,7 +23,12 @@ import type { NoteCtx } from "./install-record.ts";
 import { SetupExit } from "./exit.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import type { JsonSecureCtx } from "./json-secure.ts";
-import { sortedKeys } from "./org-mcp-claude-argv.ts";
+import {
+  checkOrgMcpEndpoint,
+  droppedOrgMcpMembers,
+  droppedOrgMcpWarning,
+  sortedKeys,
+} from "./org-mcp-claude-argv.ts";
 import { isAbsentOverlayFile, overlayPath } from "./org-roots.ts";
 
 export {
@@ -113,6 +118,54 @@ export function readOrgMcpManifest(ctx: ManifestCtx): Servers {
   if (!doc.has("mcpServers")) return new Map();
   const servers = doc.get("mcpServers");
   if (!(servers instanceof Map)) return refuse(ctx, "mcpServers is not an object");
+  return servers;
+}
+
+/**
+ * The R34 warnings of a manifest's text (spec 0315 R34), as the two-root preflight prints them: one line per server, in
+ * code-point order, that holds a member outside the vocabulary of its transport. A framework-reserved name is never
+ * screened, and a text that does not parse has no warning (the preflight reports it).
+ */
+export function orgMcpManifestWarnings(text: string, rel: string): string[] {
+  let doc: JsonValue;
+  try {
+    doc = parseJson(text, rel);
+  } catch {
+    return [];
+  }
+  const servers = doc instanceof Map ? doc.get("mcpServers") : undefined;
+  if (!(servers instanceof Map)) return [];
+  return sortedKeys(servers).flatMap((name) => {
+    const entry = servers.get(name) ?? null;
+    const dropped = MCP_RESERVED_NAMES.includes(name) ? [] : droppedOrgMcpMembers(entry);
+    return dropped.length > 0 ? [droppedOrgMcpWarning(rel, name, dropped, entry)] : [];
+  });
+}
+
+/**
+ * `readOrgMcpManifest` screened as spec 0315 R34 and R35 state, every server but the framework-reserved names being
+ * screened: a server with no endpoint refuses the manifest, as a manifest the translator refuses (`refusedOrgMcpManifest`).
+ * A checkout run also names, once per server on standard output, each member outside the vocabulary; a two-root run
+ * prints those lines in its preflight (`preflightOrganization`), so the translation step prints nothing there.
+ */
+export function readScreenedOrgMcpManifest(ctx: ManifestCtx): Servers {
+  const servers = readOrgMcpManifest(ctx);
+  const names = sortedKeys(servers).filter((name) => !MCP_RESERVED_NAMES.includes(name));
+  try {
+    for (const name of names) checkOrgMcpEndpoint(name, servers.get(name) ?? null);
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    refusedOrgMcpManifest(ctx, error);
+    return new Map();
+  }
+  if (ctx.org === undefined) {
+    for (const name of names) {
+      const entry = servers.get(name) ?? null;
+      const dropped = droppedOrgMcpMembers(entry);
+      if (dropped.length > 0)
+        ctx.io.out(droppedOrgMcpWarning(ORG_MCP_MANIFEST, name, dropped, entry));
+    }
+  }
   return servers;
 }
 

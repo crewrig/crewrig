@@ -235,11 +235,9 @@ describe("a framework-reserved declaration through the overlay loop (spec 0091 R
         cli.cli,
       );
       const merged = JSON.parse(fs.readFileSync(file, "utf8")) as { mcpServers: object };
-      assert.deepEqual(merged.mcpServers, {
-        ...framework,
-        playwright: { command: "npx" },
-        zeta: { command: "npx" },
-      });
+      // Copilot CLI gains "type": "stdio" (spec 0315 delta-07 R33).
+      const entry = cli === COPILOT ? { command: "npx", type: "stdio" } : { command: "npx" };
+      assert.deepEqual(merged.mcpServers, { ...framework, playwright: entry, zeta: entry });
     }
   });
 });

@@ -212,8 +212,7 @@ function installDeclaration(
       return 0;
     }
     const configFile = path.join(ctx.home, route.file);
-    // One backup per run: the first merge into a config keeps what was there before the run.
-    const backedUp = options.backedUp ?? new Set<string>();
+    const backedUp = options.backedUp ?? new Set<string>(); // one .bak per config and run (AuthoredOptions)
     mergeJsonEntry(
       {
         declFile: file,
@@ -221,6 +220,7 @@ function installDeclaration(
         key: route.key,
         initial: route.initial,
         backup: !backedUp.has(configFile),
+        neutral: type === "mcp-servers" ? { cli } : undefined,
       },
       ctx.io,
     );

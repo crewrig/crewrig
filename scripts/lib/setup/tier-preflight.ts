@@ -13,6 +13,7 @@ import path from "node:path";
 
 import { parseJson } from "../extension/json-ordered.ts";
 import { ExtError } from "../extension/types.ts";
+import type { JsonValue } from "../extension/types.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import { antigravityDescriptor } from "./cli-antigravity.ts";
 import { claudeDescriptor } from "./cli-claude.ts";
@@ -20,7 +21,11 @@ import { copilotDescriptor } from "./cli-copilot.ts";
 import { geminiDescriptor } from "./cli-gemini.ts";
 import { CLIS } from "./context.ts";
 import type { RuleFile, SetupDescriptor } from "./descriptor.ts";
-import { orgMcpClaudeArgv } from "./org-mcp-claude-argv.ts";
+import {
+  droppedOrgMcpMembers,
+  droppedOrgMcpWarning,
+  orgMcpClaudeArgv,
+} from "./org-mcp-claude-argv.ts";
 import { ORGANIZATION_TIERS } from "./org-roots.ts";
 import { CLI_LABELS, authoredRoute } from "./tier-authored.ts";
 
@@ -85,8 +90,9 @@ function declarationProblems(orgDir: string, rel: string, type: string): string[
   if (type !== "mcp-servers") return [];
   const problems: string[] = [];
   try {
-    // The same argv the install builds, so a malformed `env` or `args` is refused before any write (spec 0315 R17).
-    orgMcpClaudeArgv(name, doc);
+    // The same argv the install builds, so a malformed `env` or `args` is refused before any write (spec 0315 R17); a
+    // framework-reserved name is never screened, its refusal below is the whole answer.
+    if (!MCP_RESERVED_NAMES.includes(name)) orgMcpClaudeArgv(name, doc);
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
     problems.push(`${rel}: ${error.message}`);
@@ -112,6 +118,34 @@ function policyProblems(rel: string, rules: ReadonlySet<string>): string[] {
       );
   }
   return problems;
+}
+
+/**
+ * The R34 warnings of the `mcp-servers/` declarations of the organization tiers: one line per `<name>.json` that holds a
+ * member outside the vocabulary of its transport, community before org, each tier in file-name order. A framework-
+ * reserved name is never screened; a file that is not a readable JSON object is `tierAuthoredProblems`' to report.
+ */
+export function tierAuthoredWarnings(orgDir: string): string[] {
+  const warnings: string[] = [];
+  for (const tier of ORGANIZATION_TIERS) {
+    const dir = `artifacts/${tier}/mcp-servers`;
+    for (const base of entriesOf(path.join(orgDir, dir))) {
+      const file = path.join(orgDir, dir, base);
+      if (!base.endsWith(".json") || !isRegularFile(file)) continue;
+      const name = base.slice(0, -".json".length);
+      if (MCP_RESERVED_NAMES.includes(name)) continue;
+      let doc: JsonValue;
+      try {
+        doc = parseJson(fs.readFileSync(file, "utf8"), `${dir}/${base}`);
+      } catch {
+        continue;
+      }
+      const dropped = droppedOrgMcpMembers(doc);
+      if (dropped.length > 0)
+        warnings.push(droppedOrgMcpWarning(`${dir}/${base}`, name, dropped, doc));
+    }
+  }
+  return warnings;
 }
 
 /** Every problem of the authored types of the organization tiers; an empty list when they are all valid. */

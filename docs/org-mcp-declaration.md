@@ -74,8 +74,53 @@ Each entry under `.mcpServers` is keyed by the server name and carries a
 | `url` | `http` / `sse` | Endpoint the CLI connects to. |
 | `headers` | `http` / `sse` | Request headers map, e.g. an `Authorization` bearer (optional). |
 
-Servers are delivered **as declared** — the framework does not validate,
-health-check, deduplicate, or normalize them (spec 0091 *Out of scope*).
+Servers are delivered **as declared** — the framework does not health-check,
+deduplicate or audit the content of `command`, `args`, `env`, `url` or
+`headers` (spec 0091 *Out of scope*). Two rules check the shape of a
+declaration (spec 0315 R34 and R35):
+
+- **Drop and warn.** A member that the table above does not define for the
+  server's transport is not written to any CLI configuration and never reaches
+  a `claude mcp add` argument list. Setup and `build` print one line on standard
+  output that starts with `WARNING:`: it names the source (`mcp-servers.org.json`,
+  or the path of the tier declaration), the server and the dropped member names,
+  never their values. The line is printed once per server and per run. Such a
+  member, for example `trust` or `includeTools` in a Gemini CLI declaration, has
+  no neutral equivalent, so it cannot be declared through this channel.
+- **No endpoint, refused.** A stdio server needs a non-empty string `command`;
+  a server with any other `transport` needs a non-empty string `url`. A server
+  without one is refused: a two-root `build` or `setup` ends with code 1 before
+  any write, naming the file and the server; fork mode prints one `Error:` line
+  for that declaration, installs its siblings and exits with status 1.
+
+## Tier declarations
+
+A declaration of the organization tiers, `artifacts/community/mcp-servers/<name>.json`
+and `artifacts/org/mcp-servers/<name>.json`, uses the **same schema** as an
+entry of `.mcpServers`: the neutral `transport`, `url` and `headers` for a
+remote server, and `command`, `args`, `env` and `cwd` for a stdio server. It is
+translated the same way (spec 0315 delta-07 R33), so one declaration gives the
+same entry on every CLI, and Claude Code registers a remote declaration with
+`claude mcp add --transport`. The type `themes` is not translated: its files
+are written as authored.
+
+### Migrating a native remote declaration
+
+Before spec 0315 delta-07, a tier declaration could carry a CLI's native remote
+shape, which then worked only for the CLI it named. Such a declaration is now
+refused with its neutral replacement named. Rewrite it in the neutral form:
+
+| Native shape (refused) | Neutral form |
+|---|---|
+| Gemini CLI `{"httpUrl": U, "headers": H}` | `{"transport": "http", "url": U, "headers": H}` |
+| Gemini CLI `{"url": U}` (Gemini reads `url` as SSE) | `{"transport": "sse", "url": U}` |
+| Copilot CLI `{"type": "http", "url": U}` | `{"transport": "http", "url": U}` |
+| Copilot CLI `{"type": "sse", "url": U}` | `{"transport": "sse", "url": U}` |
+| Antigravity `{"serverUrl": U, "headers": H}` | `{"transport": "http", "url": U, "headers": H}` |
+
+The stdio shape `{"command", "args", "env"}` is common to the four CLIs and
+needs no change. A member the neutral vocabulary does not define, such as
+`trust`, `includeTools` or `excludeTools`, is dropped with the warning above.
 
 ## Precedence and collision warnings
 

@@ -703,10 +703,22 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   never the version root's placeholder, and folded into all four CLIs with the same precedence and the R10 and R11
   warnings. The degrade to a warning and an empty fold does not apply there: a manifest that is not valid JSON, whose
   root or `mcpServers` is not an object, or one of whose servers the translator or the Claude Code `claude mcp add` argv
-  refuses, is refused by the shared preflight of `build` and `setup` (code 1 before any write); an absent or
+  refuses, or that has no endpoint (R35 of spec 0315 delta-07), is refused by the shared preflight of `build` and `setup` (code 1 before any write); an absent or
   whitespace-only manifest folds nothing and is named by the preflight's line. No CLI has a gap. Evidence:
   `scripts/tests/crewrig-setup-org-mcp.test.ts` (the four CLIs, Linux and `windows-latest`) and
-  `scripts/tests/setup-org-mcp-two-root.test.ts`
+  `scripts/tests/setup-org-mcp-two-root.test.ts`.
+  **Drop and warn, endpoint refusal, tier declarations (spec 0315 delta-07 R33 to R37):** a member outside the neutral
+  vocabulary of the transport (`transport`, `command`, `args`, `env`, `cwd`, `timeout` for stdio; `transport`, `url`,
+  `headers`, `timeout` for http and sse) is written to no CLI and is named, never valued, in one `WARNING:` line on
+  standard output, once per server and per run, in the manifest and in each tier declaration. A stdio server with no
+  non-empty `command`, or a remote server with no non-empty `url`, is refused: fork mode prints one `Error:` line and
+  exits 1 with its siblings installed; a two-root run ends with code 1 before any write. A native remote key (`httpUrl`,
+  `serverUrl`, `type` `http` or `sse`, or `url` without `transport`) is refused with its neutral replacement named. The
+  tier declarations `artifacts/<tier>/mcp-servers/<name>.json` are translated by the same functions and reach the four
+  CLIs as the manifest does; Claude Code registers a remote one with `claude mcp add --transport`. The type `themes`
+  stays verbatim. Evidence: `scripts/tests/manage-mcp-neutral.test.ts`, `scripts/tests/setup-org-mcp-shape.test.ts`,
+  `scripts/tests/setup-org-mcp-shape-steps.test.ts`, `scripts/tests/setup-org-mcp-channel-parity.test.ts` (the parity of
+  the two channels for the four CLIs, Linux and `windows-latest`) and `scripts/tests/crewrig-org-mcp-neutral.test.ts`.
 - **Source of truth:** `mcp-servers.org.json`, `scripts/lib/org-mcp.ts`, `scripts/lib/setup/org-mcp-fold.ts`,
   `scripts/lib/setup/org-preflight.ts`,
   `scripts/lib/setup/mcp-claude-step.ts` (twins of the `common.sh` functions `read_org_mcp_manifest`,
@@ -1231,8 +1243,11 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   that `claude mcp add` never reads a name as an option), a framework-reserved server name (`mempalace`,
   `sequentialthinking`), and a policy that would replace a rule file the framework deploys (`00-soul.md` ...). Since
   PR #2261, `manage-claude-component` also skips such a name before any spawn, prints every organization name escaped,
-  and its `FAILED` line names the declaration file instead of the command and its arguments. A checkout run is
-  unchanged. Covered
+  and its `FAILED` line names the declaration file instead of the command and its arguments. An `mcp-servers/<name>.json`
+  declaration is one neutral server for every CLI, Claude Code included, with the translation of the org manifest (spec
+  0315 delta-07 R33): a member outside the neutral vocabulary is dropped with one `WARNING:` line on standard output,
+  and a declaration with no endpoint is refused with code 1 before any write (R34, R35). A checkout run applies the
+  same screen to `mcp-servers.org.json` (row 7h). Covered
   by `scripts/tests/crewrig-setup-community.test.ts` (four CLIs, Linux and `windows-latest`) and
   `scripts/tests/setup-tier-authored.test.ts` (the routes pinned against the descriptors) and
   `scripts/tests/setup-tier-authored-security.test.ts` (the refusals).
