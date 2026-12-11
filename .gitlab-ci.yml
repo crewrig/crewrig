@@ -2641,6 +2641,8 @@ setup-modules-ts:
         - "scripts/tests/setup-misc-paths.test.ts"
         - "scripts/tests/setup-mcp-env-argv.test.ts"
         - "scripts/tests/setup-org-mcp-bidi.test.ts"
+        - "scripts/tests/setup-org-mcp-key-leak.test.ts"
+        - "scripts/tests/setup-org-mcp-container.test.ts"
         - "scripts/tests/setup-no-posix-tool.test.ts"
         - "scripts/tests/setup-org-mcp-claude-argv.test.ts"
         - "scripts/tests/setup-org-mcp-fold.test.ts"

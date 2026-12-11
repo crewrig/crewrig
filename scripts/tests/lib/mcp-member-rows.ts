@@ -85,11 +85,21 @@ export const TYPE_ROWS: readonly MemberRow[] = [
 
 /** R41: a header name that is not an RFC 7230 token, an env key outside `[A-Za-z_][A-Za-z0-9_]*`. */
 export const KEY_ROWS: readonly MemberRow[] = [
-  { label: "a header name with a colon", body: remote('{"K:X":"v"}'), member: "K:X" },
+  {
+    label: "a header name with a colon",
+    body: remote(`{"K:${SECRET}":"v"}`),
+    member: "K",
+    secret: SECRET,
+  },
   { label: "an empty header name", body: remote('{"":"v"}'), member: "headers" },
   { label: "a non-ASCII header name", body: remote('{"\\u00c4":"v"}'), member: "headers" },
   { label: "a header name holding NUL", body: remote('{"K\\u0000X":"v"}'), member: "headers" },
-  { label: "an env key holding =", body: '{"command":"acme","env":{"A=B":"1"}}', member: "A=B" },
+  {
+    label: "an env key holding =",
+    body: `{"command":"acme","env":{"A=${SECRET}":"1"}}`,
+    member: "A",
+    secret: SECRET,
+  },
   {
     label: "an env key with a leading digit",
     body: '{"command":"acme","env":{"1A":"1"}}',

@@ -3,7 +3,11 @@
 // check refuses a `cwd` that is not a string; an `args` that is not an array of strings; an `env` or `headers` key that
 // does not match `ENV_KEY` or `HEADER_NAME`, a value that is neither a string nor null, or a value that holds a control
 // character (U+0000 to U+001F, U+007F, U+0080 to U+009F); and a `timeout` that is not an integer of at least 0. The
-// messages name the server and the member, never a value. This module imports nothing from org-mcp-claude-argv.ts.
+// messages name the server and the member, never a value, and never the part of a refused key from its first character
+// outside the key rule: a refused key is named by its longest leading run of characters the rule allows (the RFC 7230
+// token characters of a header, the characters `ENV_KEY` allows of an env), or by its 1-based position in the map when
+// that run is empty. Names and keys are escaped by `escapeBidi` (`escapeControl`, then the R44 bidirectional controls).
+// This module imports nothing from org-mcp-claude-argv.ts.
 
 import { escapeControl, isC1Code, isControlCode } from "../escape-control.ts";
 import { ExtError } from "../extension/types.ts";
@@ -13,6 +17,10 @@ import type { JsonValue } from "../extension/types.ts";
 export const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** An HTTP header name, a token of RFC 7230: no colon, space or control character that `claude mcp add --header` could split. */
 export const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+/** The leading part of an env key of `[A-Za-z0-9_]`, the characters `ENV_KEY` allows. */
+const ENV_KEY_PREFIX = /^[A-Za-z0-9_]*/;
+/** The leading part of a header name that `HEADER_NAME` allows: its leading RFC 7230 token characters. */
+const HEADER_NAME_PREFIX = /^[!#$%&'*+.^_`|~0-9A-Za-z-]*/;
 
 /** The transport as `orgMcpToNative` reads it: absent, null or false is stdio, any other value is remote. */
 export function transportOf(entry: ReadonlyMap<string, JsonValue>): JsonValue {
@@ -29,24 +37,53 @@ function holdsControl(text: string): boolean {
 }
 
 /**
+ * `escapeControl`, and each bidirectional control (U+202A to U+202E, U+2066 to U+2069) as `\u` and four lower-case hex
+ * digits (spec 0315 R44). Written as code-point ranges, so that no bidirectional character sits in the source.
+ */
+export function escapeBidi(text: string): string {
+  let out = "";
+  for (const char of escapeControl(text)) {
+    const code = char.codePointAt(0) ?? 0;
+    const bidi = (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
+    out += bidi ? `\\u${code.toString(16)}` : char;
+  }
+  return out;
+}
+
+/**
+ * How a message names a refused key of an `env` or a `headers` map (spec 0315 delta-09 R41): the escaped longest leading
+ * part of the key that the key rule allows, in quotes, or, when that part is empty, `#` and the key's 1-based position in
+ * the map. Nothing from the first character outside the key rule on is named: a separator (':' or '=') or a secret typed
+ * into the wrong place lies there.
+ */
+function refusedKeyName(key: string, prefix: RegExp, position: number): string {
+  const part = key.match(prefix)?.[0] ?? "";
+  return part === "" ? `#${position}` : `'${escapeBidi(part)}'`;
+}
+
+/**
  * The entries of an `env` or a `headers` map (spec 0315 R39, R41): a key that `keyRule` accepts, and a value that is
- * null or a string without a control character. The messages name the member and never the value.
+ * null or a string without a control character. The messages name the member, a refused key as `refusedKeyName` names
+ * it, and never the value.
  */
 function checkPairs(
   shown: string,
   what: "env" | "headers",
   pairs: ReadonlyMap<string, JsonValue>,
   keyRule: RegExp,
+  keyPrefix: RegExp,
 ): void {
   const member = `mcpServers.${shown}.${what}`;
-  for (const [key, value] of pairs) {
+  for (const [index, [key, value]] of [...pairs].entries()) {
     if (!keyRule.test(key))
-      throw new ExtError(`${member} key '${escapeControl(key)}' must match ${keyRule.source}`);
+      throw new ExtError(
+        `${member} key ${refusedKeyName(key, keyPrefix, index + 1)} must match ${keyRule.source}`,
+      );
     if (value === null) continue;
     if (typeof value !== "string")
-      throw new ExtError(`${member}.${escapeControl(key)} is not a string or null`);
+      throw new ExtError(`${member}.${escapeBidi(key)} is not a string or null`);
     if (holdsControl(value))
-      throw new ExtError(`${member}.${escapeControl(key)} holds a control character`);
+      throw new ExtError(`${member}.${escapeBidi(key)} holds a control character`);
   }
 }
 
@@ -66,7 +103,7 @@ function declaredMember(map: ReadonlyMap<string, JsonValue>, key: string): JsonV
  */
 export function checkOrgMcpMembers(name: string, entry: JsonValue): void {
   if (!(entry instanceof Map)) return;
-  const shown = escapeControl(name);
+  const shown = escapeBidi(name);
   const at = (member: string): string => `mcpServers.${shown}.${member}`;
   if (transportOf(entry) === "stdio") {
     const cwd = declaredMember(entry, "cwd");
@@ -81,13 +118,13 @@ export function checkOrgMcpMembers(name: string, entry: JsonValue): void {
     const env = declaredMember(entry, "env");
     if (env !== undefined) {
       if (!(env instanceof Map)) throw new ExtError(`${at("env")} is not an object`);
-      checkPairs(shown, "env", env, ENV_KEY);
+      checkPairs(shown, "env", env, ENV_KEY, ENV_KEY_PREFIX);
     }
   } else {
     const headers = declaredMember(entry, "headers");
     if (headers !== undefined) {
       if (!(headers instanceof Map)) throw new ExtError(`${at("headers")} is not an object`);
-      checkPairs(shown, "headers", headers, HEADER_NAME);
+      checkPairs(shown, "headers", headers, HEADER_NAME, HEADER_NAME_PREFIX);
     }
   }
   const timeout = declaredMember(entry, "timeout");

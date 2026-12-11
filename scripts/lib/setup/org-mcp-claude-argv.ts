@@ -15,7 +15,13 @@ import { ExtError } from "../extension/types.ts";
 import type { JsonValue } from "../extension/types.ts";
 import { REMOTE_KEYS, STDIO_KEYS } from "../extension/validate-mcp.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
-import { ENV_KEY, HEADER_NAME, checkOrgMcpMembers, transportOf } from "./org-mcp-members.ts";
+import {
+  ENV_KEY,
+  HEADER_NAME,
+  checkOrgMcpMembers,
+  escapeBidi,
+  transportOf,
+} from "./org-mcp-members.ts";
 
 export { checkOrgMcpMembers } from "./org-mcp-members.ts";
 
@@ -75,7 +81,7 @@ const TRANSPORTS: readonly JsonValue[] = ["stdio", "http", "sse"];
  * url that starts with `-`. Throws `ExtError`, with the name escaped.
  */
 export function checkOrgMcpServer(name: string, entry: JsonValue): void {
-  const shown = escapeControl(name);
+  const shown = escapeBidi(name);
   if (!SERVER_NAME.test(name))
     throw new ExtError(
       `mcpServers.${shown}: the server name must match ${SERVER_NAME.source} (letters, digits, '_', '.' and '-', not first)`,
@@ -138,22 +144,8 @@ export function checkOrgMcpEndpoint(name: string, entry: JsonValue): void {
     : 'a remote server needs a non-empty string "url"';
   const hint = nativeHint(server);
   throw new ExtError(
-    `mcpServers.${escapeControl(name)}: ${reason}${hint === undefined ? "" : `; ${hint}`}`,
+    `mcpServers.${escapeBidi(name)}: ${reason}${hint === undefined ? "" : `; ${hint}`}`,
   );
-}
-
-/**
- * `escapeControl`, and each bidirectional control (U+202A to U+202E, U+2066 to U+2069) as `\u` and four lower-case hex
- * digits (spec 0315 R44). Written as code-point ranges, so that no bidirectional character sits in the source.
- */
-function escapeBidi(text: string): string {
-  let out = "";
-  for (const char of escapeControl(text)) {
-    const code = char.codePointAt(0) ?? 0;
-    const bidi = (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
-    out += bidi ? `\\u${code.toString(16)}` : char;
-  }
-  return out;
 }
 
 /**
