@@ -69,7 +69,7 @@ describe("R11: a tier MCP declaration that replaces an operator entry warns and 
       const backup = lines[warn + 1] ?? "";
       assert.ok(
         backup.startsWith("           The prior entry is preserved in the timestamped backup: ") &&
-          backup.endsWith(`${file}.bak`),
+          backup.endsWith(`${path.join(...file.split("/"))}.bak`),
         `the backup line names the .bak path: ${backup}`,
       );
       assert.deepEqual(
