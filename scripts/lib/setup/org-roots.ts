@@ -79,8 +79,9 @@ export function overlayClassOf(rel: string): OverlayClass | undefined {
 }
 
 /**
- * A path of the organization directory that passes through a link resolving outside it, or a link that loops (spec
- * 0315 R16). The path is organization-supplied, so the message carries it with control characters escaped.
+ * A path of the organization directory that passes through a link resolving outside it, or a link that loops or cannot
+ * be judged (spec 0315 R16). The path is organization-supplied, so the message carries it with control characters
+ * escaped.
  */
 export class OverlayLinkError extends Error {
   readonly file: string;
@@ -100,18 +101,32 @@ const MAX_LINK_HOPS = 40;
 /** Raised when a resolution follows more than MAX_LINK_HOPS links. */
 class LinkLoopError extends Error {}
 
+/**
+ * Raised when a link cannot be judged: an error other than not-found stops its resolution, and the path is refused
+ * (fail closed, spec 0315 R16).
+ */
+class UnjudgeableLinkError extends Error {}
+
+/**
+ * The `lstat` of `p`, or undefined when nothing is there: ENOENT, or ENOTDIR below a file. Any other error (a path too
+ * long for the platform, an unreadable directory) throws UnjudgeableLinkError, so the entry is never taken for a plain
+ * directory.
+ */
 function lstatOrUndefined(p: string): fs.Stats | undefined {
   try {
     return fs.lstatSync(p);
-  } catch {
-    return undefined;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    throw new UnjudgeableLinkError(p);
   }
 }
 
 /**
  * The place `raw` names when it is read from the physical directory `base`. Each link on the way is followed by hand,
  * a link whose target does not exist yet included. A segment that does not exist is appended as it is: nothing can
- * exist below it, so its place is known. An absolute `raw` starts at its root and ignores `base`.
+ * exist below it, so its place is known. An absolute `raw` starts at its root and ignores `base`. An error other than
+ * not-found on the way (a segment that cannot be statted, a link that cannot be read) throws UnjudgeableLinkError.
  */
 function locate(base: string, raw: string, hops: { left: number }): string {
   const root = path.parse(raw).root;
@@ -131,7 +146,13 @@ function locate(base: string, raw: string, hops: { left: number }): string {
     }
     hops.left -= 1;
     if (hops.left < 0) throw new LinkLoopError(next);
-    out = locate(out, fs.readlinkSync(next), hops);
+    let linked: string;
+    try {
+      linked = fs.readlinkSync(next);
+    } catch {
+      throw new UnjudgeableLinkError(next);
+    }
+    out = locate(out, linked, hops);
   }
   return out;
 }
@@ -139,14 +160,25 @@ function locate(base: string, raw: string, hops: { left: number }): string {
 /**
  * The physical place the absolute path `link` names: its realpath when the whole chain resolves, else the place that
  * `locate` finds from the physical directory of `link`, following a dangling link through its existing directories.
- * Throws LinkLoopError on a loop.
+ * That fallback runs only for not-found (ENOENT, ENOTDIR). Throws LinkLoopError on ELOOP and UnjudgeableLinkError on
+ * any other error. The directory is resolved strictly: through a link, a spelled directory's `..` can name another
+ * place than the kernel's, so a fallback to the spelled path could accept an escape.
  */
 function linkTarget(link: string): string {
   try {
     return fs.realpathSync.native(link);
-  } catch {
-    return locate(physicalPath(path.dirname(link)), path.basename(link), { left: MAX_LINK_HOPS });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ELOOP") throw new LinkLoopError(link);
+    if (code !== "ENOENT" && code !== "ENOTDIR") throw new UnjudgeableLinkError(link);
   }
+  let dir: string;
+  try {
+    dir = fs.realpathSync.native(path.dirname(link));
+  } catch {
+    throw new UnjudgeableLinkError(link);
+  }
+  return locate(dir, path.basename(link), { left: MAX_LINK_HOPS });
 }
 
 /**
@@ -154,6 +186,7 @@ function linkTarget(link: string): string {
  * Windows junction that resolves outside `orgDir`, or a link that loops (spec 0315 R16). Every segment is `lstat`ed,
  * so a link in the middle counts as much as the last segment; each link is judged by the physical place it names,
  * dangling or not, and on win32 without case. A path that does not exist is not refused: it is the absent case of R17.
+ * Fail closed: an error other than not-found while a segment or a link is judged refuses the path, as a loop does.
  * The segments are those of the path the reader opens (`overlayPath` joins it the same way), so a backslash is a
  * separator only where `path.sep` is one: a POSIX file name may hold one. A `rel` that leaves `orgDir` is refused.
  */
@@ -173,14 +206,15 @@ export function refuseEscapingLink(
   for (const segment of lexical.split(path.sep)) {
     if (segment === "") continue;
     current = path.join(current, segment);
-    const stat = lstatOrUndefined(current);
-    if (stat === undefined) return;
-    if (!stat.isSymbolicLink()) continue;
     let target: string;
     try {
+      const stat = lstatOrUndefined(current);
+      if (stat === undefined) return;
+      if (!stat.isSymbolicLink()) continue;
       target = linkTarget(current);
     } catch (error) {
-      if (error instanceof LinkLoopError) throw new OverlayLinkError(rel);
+      if (error instanceof LinkLoopError || error instanceof UnjudgeableLinkError)
+        throw new OverlayLinkError(rel);
       throw error;
     }
     const relative = path.relative(root, fold(target));
