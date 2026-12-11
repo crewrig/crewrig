@@ -95,7 +95,7 @@ const FRAMEWORK = '{"mcpServers":{"mempalace":{"command":"framework"}}}\n';
 const JSON_CONFIGS: Readonly<Record<string, string>> = {
   gemini: ".gemini/settings.json",
   copilot: ".copilot/mcp-config.json",
-  antigravity: ".gemini/antigravity-cli/settings.json",
+  antigravity: ".gemini/config/mcp_config.json",
 };
 
 describe("S1: a tier declaration under a framework-reserved name never replaces the framework entry", () => {

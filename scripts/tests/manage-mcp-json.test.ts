@@ -248,7 +248,7 @@ describe("a malformed neutral declaration in fork mode is refused as the two-roo
   const CONFIGS = [
     [GEMINI, ".gemini/settings.json"],
     [COPILOT, ".copilot/mcp-config.json"],
-    [ANTIGRAVITY, ".gemini/antigravity-cli/settings.json"],
+    [ANTIGRAVITY, ".gemini/config/mcp_config.json"],
   ] as const;
   const MALFORMED: readonly (readonly [string, string])[] = [
     ["a transport that is an object", '{"transport":{"x":1},"url":"https://e.x"}'],

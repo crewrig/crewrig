@@ -142,7 +142,7 @@ describe("print-manage-declarations", () => {
     );
     assert.equal(
       table.get("antigravity")?.get("mcp-target"),
-      "<HOME>/.gemini/antigravity-cli/settings.json",
+      "<HOME>/.gemini/config/mcp_config.json",
     );
     assert.equal(
       table.get("antigravity")?.get("staging.antigravity-skills"),

@@ -106,7 +106,7 @@ function marketplace(leg: Leg, out: Observed): void {
 function mcpMerge(leg: Leg, out: Observed): void {
   const clis: [string, string, string][] = [
     ["manage-copilot-component", ".copilot/mcp-config.json", "copilot"],
-    ["manage-antigravity-component", ".gemini/antigravity-cli/settings.json", "antigravity"],
+    ["manage-antigravity-component", ".gemini/config/mcp_config.json", "antigravity"],
     ["manage-workspace-component", ".gemini/settings.json", "gemini"],
   ];
   for (const [script, config, label] of clis) {

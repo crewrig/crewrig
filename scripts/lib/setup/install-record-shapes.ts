@@ -7,6 +7,9 @@
 //     it before it renames the placement aside (security pass of PR #2280, S3), so the leftover stays a placement;
 //   - an entry: one of the `(file, key)` pairs the run merges into (`mcpServers` of the CLI's MCP configuration for
 //     R21 and the R19 MCP declarations, the key of each merged type), never a framework-reserved server name.
+//     For Antigravity alone, the pair its MCP servers were merged into before spec 0255 delta-06 (`mcpServers` of
+//     `.gemini/antigravity-cli/settings.json`) is a legacy shape (spec 0315 delta-10 R47): a record written before
+//     the move is read, and its entry carried over or removed; the run never produces a new placement at that pair.
 // The tables come from the setup and manage descriptors the install reads, never restated here.
 
 import path from "node:path";
@@ -30,6 +33,14 @@ const DESCRIPTORS: Readonly<Record<Cli, SetupDescriptor>> = {
 
 /** The file Claude Code keeps its user-scope MCP servers in (`claude mcp add --scope user`). */
 const CLAUDE_JSON = ".claude.json";
+
+/**
+ * The MCP file Antigravity's servers were merged into before spec 0255 delta-06 moved them to `mcp_config.json`
+ * (spec 0315 delta-10 R47). Read and carried over for Antigravity only; no CLI writes a new placement at it.
+ */
+const LEGACY_MCP_FILE: Readonly<Partial<Record<Cli, string>>> = {
+  antigravity: ".gemini/antigravity-cli/settings.json",
+};
 
 interface Shapes {
   /** Directories whose direct entries a placement may be. */
@@ -65,6 +76,8 @@ function shapesOf(cli: Cli): Shapes {
     if (route.kind === "merge") entries.add(`${route.file}\0${route.key}`);
     if (route.kind === "register") entries.add(`${CLAUDE_JSON}\0mcpServers`);
   }
+  const legacy = LEGACY_MCP_FILE[cli];
+  if (legacy !== undefined) entries.add(`${legacy}\0mcpServers`);
   const files = new Set(
     rules.shared
       .filter((rule) => rule.overlay !== undefined)

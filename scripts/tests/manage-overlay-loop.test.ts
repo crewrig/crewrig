@@ -145,11 +145,11 @@ describe("mcp types", () => {
     assert.ok(fs.existsSync(path.join(b.home, ".copilot/mcp-config.json.bak")));
   });
 
-  test("antigravity: merges into its own settings.json", () => {
+  test("antigravity: merges into mcp_config.json under its customization root", () => {
     const b = newBox();
     write(path.join(b.repo, "artifacts/org/mcp-servers/s.json"), '{"command":"x"}');
     assert.equal(b.run(ANTIGRAVITY, "mcp-servers").status, 0);
-    assert.ok(fs.existsSync(path.join(b.home, ".gemini/antigravity-cli/settings.json")));
+    assert.ok(fs.existsSync(path.join(b.home, ".gemini/config/mcp_config.json")));
   });
 
   test("gemini: themes merge under the themes key, mcp-servers under mcpServers", () => {

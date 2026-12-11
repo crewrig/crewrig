@@ -24,7 +24,7 @@ const SOURCE = "artifacts/community/mcp-servers/acme.json";
 const JSON_CLIS: readonly [string, CliDescriptor, string][] = [
   ["gemini", GEMINI, ".gemini/settings.json"],
   ["copilot", COPILOT, ".copilot/mcp-config.json"],
-  ["antigravity", ANTIGRAVITY, ".gemini/antigravity-cli/settings.json"],
+  ["antigravity", ANTIGRAVITY, ".gemini/config/mcp_config.json"],
 ];
 
 function config(f: Fork, rel: string): Record<string, Record<string, unknown>> {

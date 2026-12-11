@@ -14,6 +14,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
+import { parseJson } from "../lib/extension/json-ordered.ts";
+import { entryDigest } from "../lib/setup/install-record-remove.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
   CLI_NAMES,
@@ -301,5 +303,187 @@ describe("R25, R17: the source a placement came from, and a name that folds onto
       /artifacts\/org\/skills\/team: the skill name 'Init-team' is the framework's 'init-team'/,
     );
     assert.equal(fs.existsSync(at(world, ".gemini")), false, "nothing is installed");
+  });
+});
+
+// Issue #2284, spec 0255 delta-06 and spec 0315 delta-10 (R47): Antigravity's MCP servers moved from
+// `.gemini/antigravity-cli/settings.json` to `.gemini/config/mcp_config.json`. A record written before the move names
+// the old pair; setup still reads it, carries it over and removes it, and never writes a new placement there.
+describe("Antigravity MCP destination: mcp_config.json, with the legacy settings.json pair read for R25 (R47)", () => {
+  const LEGACY = ".gemini/antigravity-cli/settings.json";
+  const NEW = ".gemini/config/mcp_config.json";
+  const SRC = "artifacts/org/mcp-servers/a.json";
+  const SRV = { command: "a-mcp", args: ["--stdio"] };
+  const STATUS = { statusLine: { type: "command", command: "sl" } };
+  const KEPT = "artifacts/org/skills/acme-kept";
+
+  const readJson = (world: World, rel: string): Record<string, unknown> =>
+    JSON.parse(fs.readFileSync(at(world, rel), "utf8")) as Record<string, unknown>;
+  const writeJson = (world: World, rel: string, value: unknown): void => {
+    fs.mkdirSync(path.dirname(at(world, rel)), { recursive: true });
+    fs.writeFileSync(at(world, rel), `${JSON.stringify(value, null, 2)}\n`);
+  };
+  const writeRecord = (world: World, cli: string, placements: unknown[]): void =>
+    writeJson(world, `.crewrig/install-records/${cli}.json`, {
+      version: 1,
+      cli,
+      placements,
+    });
+  /** The digest of an entry the way the module takes it: SHA-256 of its compact JSON. */
+  const digestOf = (value: unknown): string =>
+    entryDigest(parseJson(JSON.stringify(value), "entry")).sha256;
+  const entryPlacement = (file: string, value: unknown): Record<string, unknown> => ({
+    kind: "entry",
+    type: "entry",
+    file,
+    key: "mcpServers",
+    name: "a",
+    source: SRC,
+    sha256: digestOf(value),
+  });
+  const entries = (world: World, rel: string): Record<string, unknown> =>
+    (readJson(world, rel)["mcpServers"] ?? {}) as Record<string, unknown>;
+  const BOTH = answerArgs({ "overlay.community": "yes", "overlay.org": "yes" });
+  const RERUN_BOTH = answerArgs({
+    "overlay.community": "yes",
+    "overlay.org": "yes",
+    "rules-action": "keep",
+  });
+
+  /** A first run that installs only the `acme-kept` skill, so its record holds that skill's placement. */
+  async function withSkillRecord(): Promise<{
+    world: World;
+    dir: string;
+    skill: RecordedPlacement;
+  }> {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({
+      files: { [`${KEPT}/SKILL.md`]: SKILL_MD("acme-kept") },
+      gitignore: IGNORE_TEXT,
+    });
+    const first = await world.run(dir, "setup", ["--cli", "antigravity", ...BOTH]);
+    assert.equal(first.code, 0, first.out);
+    const skill = only(record(world, "antigravity"), (p) => p.source === KEPT, "acme-kept");
+    return { world, dir, skill };
+  }
+
+  test("a two-root setup merges tier and mcp-servers.org.json servers into mcp_config.json and leaves settings.json alone", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({
+      files: {
+        [SRC]: `${JSON.stringify(SRV)}\n`,
+        "mcp-servers.org.json": manifest(["b"]),
+      },
+      gitignore: IGNORE_TEXT,
+    });
+    writeJson(world, LEGACY, STATUS);
+    const settings = fs.readFileSync(at(world, LEGACY), "utf8");
+
+    const run = await world.run(dir, "setup", ["--cli", "antigravity", ...BOTH]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(Object.keys(entries(world, NEW)).sort(), ["a", "b"]);
+    assert.equal(
+      fs.readFileSync(at(world, LEGACY), "utf8"),
+      settings,
+      "settings.json is byte-identical",
+    );
+    assert.equal(entries(world, LEGACY)["a"], undefined);
+    const files = record(world, "antigravity")
+      .filter((p) => p.kind === "entry")
+      .map((p) => p.file);
+    assert.deepEqual([...new Set(files)], [NEW], "the record names only mcp_config.json");
+  });
+
+  test("R47: a record written before the move is read; its skill and legacy entry are removed, the statusline stays", async () => {
+    const { world, dir, skill } = await withSkillRecord();
+    writeJson(world, LEGACY, { ...STATUS, mcpServers: { a: SRV } });
+    writeRecord(world, "antigravity", [skill, entryPlacement(LEGACY, SRV)]);
+    fs.rmSync(path.join(dir, KEPT), { recursive: true });
+
+    const run = await world.run(dir, "setup", ["--cli", "antigravity", ...RERUN_BOTH]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.doesNotMatch(run.out, /unreadable or not of the expected shape/);
+    assert.equal(fs.existsSync(at(world, skill.path ?? "")), false, "the skill is removed");
+    const settings = readJson(world, LEGACY);
+    assert.deepEqual(settings["statusLine"], STATUS.statusLine, "the statusline is untouched");
+    assert.equal(entries(world, LEGACY)["a"], undefined, "the legacy entry is removed");
+    assert.equal(
+      run.out.split("\n").filter((l) => l.includes(`Removed: ~/${LEGACY} .mcpServers.a `)).length,
+      1,
+      run.out,
+    );
+    assert.deepEqual(record(world, "antigravity"), [], "the record lists neither placement");
+  });
+
+  test("R47: a legacy entry the operator changed is named, left in place and kept in the record", async () => {
+    const { world, dir, skill } = await withSkillRecord();
+    const changed = { command: "a-mcp", args: ["--mine"] };
+    writeJson(world, LEGACY, { ...STATUS, mcpServers: { a: changed } });
+    writeRecord(world, "antigravity", [skill, entryPlacement(LEGACY, SRV)]);
+    fs.rmSync(path.join(dir, KEPT), { recursive: true });
+
+    const run = await world.run(dir, "setup", ["--cli", "antigravity", ...RERUN_BOTH]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.doesNotMatch(run.out, /unreadable or not of the expected shape/);
+    assert.deepEqual(entries(world, LEGACY)["a"], changed, "the changed entry stays");
+    const lines = run.out.split("\n").filter((l) => l.includes(`~/${LEGACY} .mcpServers.a`));
+    assert.equal(lines.length, 1, run.out);
+    assert.match(lines[0] ?? "", /Left in place: .* changed since setup wrote it/);
+    only(record(world, "antigravity"), (p) => p.file === LEGACY, "the legacy entry");
+  });
+
+  test("R47: while the source is held the entry is written at mcp_config.json and the legacy one stays; once it is gone both are removed", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({
+      files: { [SRC]: `${JSON.stringify(SRV)}\n` },
+      gitignore: IGNORE_TEXT,
+    });
+    const first = await world.run(dir, "setup", ["--cli", "antigravity", ...BOTH]);
+    assert.equal(first.code, 0, first.out);
+    const current = only(record(world, "antigravity"), (p) => p.file === NEW, "the new entry");
+    writeJson(world, LEGACY, { ...STATUS, mcpServers: { a: SRV } });
+    writeJson(world, NEW, { mcpServers: {} });
+    writeRecord(world, "antigravity", [{ ...current, file: LEGACY }]);
+
+    const held = await world.run(dir, "setup", ["--cli", "antigravity", ...RERUN_BOTH]);
+
+    assert.equal(held.code, 0, held.out);
+    assert.doesNotMatch(held.out, /unreadable or not of the expected shape/);
+    assert.deepEqual(entries(world, NEW)["a"], SRV, "the entry is written at mcp_config.json");
+    assert.deepEqual(
+      entries(world, LEGACY)["a"],
+      SRV,
+      "the legacy entry stays while the source is held",
+    );
+    const listed = record(world, "antigravity").filter((p) => p.kind === "entry");
+    assert.deepEqual(listed.map((p) => p.file).sort(), [LEGACY, NEW].sort());
+
+    fs.rmSync(path.join(dir, SRC));
+    const gone = await world.run(dir, "setup", ["--cli", "antigravity", ...RERUN_BOTH]);
+
+    assert.equal(gone.code, 0, gone.out);
+    assert.equal(entries(world, NEW)["a"], undefined);
+    assert.equal(entries(world, LEGACY)["a"], undefined);
+    assert.deepEqual(readJson(world, LEGACY)["statusLine"], STATUS.statusLine);
+    assert.deepEqual(record(world, "antigravity"), [], "the record lists neither placement");
+  });
+
+  test("the legacy pair is accepted for Antigravity alone: a Gemini CLI record naming it is treated as unreadable", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = await freshOrg(world);
+    writeJson(world, LEGACY, { mcpServers: { a: SRV } });
+    writeRecord(world, "gemini", [entryPlacement(LEGACY, SRV)]);
+
+    const run = await world.run(dir, "setup", ["--cli", "gemini", ...BOTH]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.match(
+      run.out,
+      /install record .*gemini\.json is unreadable or not of the expected shape/,
+    );
+    assert.deepEqual(entries(world, LEGACY)["a"], SRV, "nothing is removed from the file");
   });
 });
