@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
+import { checkOrgDir } from "../lib/crewrig-cli/org-dir.ts";
 import type { SetupCtx } from "../lib/setup/context.ts";
 import {
   OVERLAY_CLASSES,
@@ -430,5 +431,127 @@ describe("R16: refuseEscapingLink judges the path the reader opens", () => {
       () => refuseEscapingLink(orgDir, `config/teams/../../../${path.basename(outside)}/rules.md`),
       OverlayLinkError,
     );
+  });
+});
+
+// Security finding S1: a link whose physical path is longer than PATH_MAX cannot be resolved by absolute path, yet the
+// kernel opens the short relative path the reader uses. The layout is built with relative operations only, so the
+// test itself never hands a long absolute path to the kernel.
+const PATH_LIMIT = process.platform === "darwin" ? 1024 : process.platform === "win32" ? 260 : 4096;
+const SENTINEL = "SENTINEL not a key\n";
+
+/** The relative chain of directory names (250 characters each) whose joined length stays just under the limit. */
+function longChain(): string[] {
+  const total = PATH_LIMIT - 10;
+  const names: string[] = [];
+  const full = Math.floor((total + 1) / 251);
+  for (let i = 0; i < full; i += 1) names.push(String.fromCharCode(97 + (i % 26)).repeat(250));
+  const rest = total - (full * 251 - 1) - 1;
+  if (rest >= 1) names.push("z".repeat(rest));
+  return names;
+}
+
+/** Remove the chain below `start` from the bottom, one relative step at a time. */
+function removeChain(start: string, names: string[]): void {
+  const previous = process.cwd();
+  try {
+    for (let depth = names.length; depth > 0; depth -= 1) {
+      process.chdir(start);
+      for (const name of names.slice(0, depth - 1)) process.chdir(name);
+      fs.rmSync(names[depth - 1] as string, { recursive: true, force: true });
+    }
+  } catch {
+    // best effort: the scratch root is removed afterwards
+  } finally {
+    process.chdir(previous);
+  }
+}
+
+/**
+ * Build in `orgDir`: `a` -> a chain of long directories, `<deepest>/b` -> an outside directory holding `evil`, and
+ * `linkName` -> `a/b/evil`. Returns the chain, or the reason the platform cannot create the layout.
+ */
+function buildLongLayout(linkName: string): { chain: string[] } | { skip: string } {
+  const chain = longChain();
+  const outsideDir = fs.mkdtempSync(path.join(scratch, "long-outside-"));
+  fs.writeFileSync(path.join(outsideDir, "evil"), SENTINEL);
+  fs.mkdirSync(orgDir, { recursive: true });
+  const previous = process.cwd();
+  try {
+    process.chdir(orgDir);
+    for (const name of chain) {
+      fs.mkdirSync(name);
+      process.chdir(name);
+    }
+    fs.symlinkSync(outsideDir, "b");
+    process.chdir(orgDir);
+    fs.symlinkSync(chain.join("/"), "a");
+    fs.symlinkSync("a/b/evil", linkName);
+    // Probe: the kernel must open the short relative path through the whole chain.
+    if (fs.readFileSync(path.join(orgDir, linkName), "utf8") !== SENTINEL) {
+      return { skip: "the platform does not open the link chain" };
+    }
+    if (path.join(orgDir, chain.join("/"), "b").length <= PATH_LIMIT) {
+      return { skip: "the physical path does not exceed the platform limit" };
+    }
+    return { chain };
+  } catch (error) {
+    removeChain(orgDir, chain);
+    return { skip: `cannot create the long-path layout: ${(error as Error).message}` };
+  } finally {
+    process.chdir(previous);
+  }
+}
+
+describe("S1: a link whose physical path exceeds PATH_MAX is judged, not taken for a plain directory", () => {
+  test("refuseEscapingLink refuses crewrig.config.toml reaching an outside file through a long physical path", (t) => {
+    fresh();
+    const built = buildLongLayout("crewrig.config.toml");
+    if ("skip" in built) return t.skip(built.skip);
+    try {
+      assert.throws(() => refuseEscapingLink(orgDir, "crewrig.config.toml"), OverlayLinkError);
+    } finally {
+      removeChain(orgDir, built.chain);
+    }
+  });
+
+  test("refuseEscapingLink and overlayPath refuse AGENTS.org.md reaching an outside file through a long physical path", (t) => {
+    fresh();
+    const built = buildLongLayout("AGENTS.org.md");
+    if ("skip" in built) return t.skip(built.skip);
+    try {
+      assert.throws(() => refuseEscapingLink(orgDir, "AGENTS.org.md"), OverlayLinkError);
+      assert.throws(() => overlayPath(twoRoot(), "AGENTS.org.md"), OverlayLinkError);
+    } finally {
+      removeChain(orgDir, built.chain);
+    }
+  });
+
+  test("checkOrgDir refuses the long-path config link with the escaping message and reads nothing", (t) => {
+    fresh();
+    const built = buildLongLayout("crewrig.config.toml");
+    if ("skip" in built) return t.skip(built.skip);
+    try {
+      const result = checkOrgDir(scratch, "build", orgDir);
+
+      assert.equal(result.ok, false);
+      const message = result.ok ? "" : result.message;
+      assert.ok(
+        message.includes("is a link that resolves outside the organization directory"),
+        message,
+      );
+      assert.ok(!message.includes("is not a string key"), message);
+      assert.ok(!message.includes("SENTINEL"), message);
+    } finally {
+      removeChain(orgDir, built.chain);
+    }
+  });
+
+  test("a loop of links at crewrig.config.toml is refused", () => {
+    fresh();
+    fs.symlinkSync("loop", path.join(orgDir, "crewrig.config.toml"));
+    fs.symlinkSync("crewrig.config.toml", path.join(orgDir, "loop"));
+
+    assert.throws(() => refuseEscapingLink(orgDir, "crewrig.config.toml"), OverlayLinkError);
   });
 });

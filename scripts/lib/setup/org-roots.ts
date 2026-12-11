@@ -11,6 +11,12 @@ import path from "node:path";
 
 import { escapeControl } from "../escape-control.ts";
 import type { SetupCtx } from "./context.ts";
+import {
+  linkTarget,
+  LinkLoopError,
+  lstatOrUndefined,
+  UnjudgeableLinkError,
+} from "./org-link-target.ts";
 
 /**
  * One class of organization overlay (spec 0315 R16). A relative path belongs to the class when it is one of
@@ -79,8 +85,9 @@ export function overlayClassOf(rel: string): OverlayClass | undefined {
 }
 
 /**
- * A path of the organization directory that passes through a link resolving outside it, or a link that loops (spec
- * 0315 R16). The path is organization-supplied, so the message carries it with control characters escaped.
+ * A path of the organization directory that passes through a link resolving outside it, or a link that loops or cannot
+ * be judged (spec 0315 R16). The path is organization-supplied, so the message carries it with control characters
+ * escaped.
  */
 export class OverlayLinkError extends Error {
   readonly file: string;
@@ -94,65 +101,12 @@ export class OverlayLinkError extends Error {
   }
 }
 
-/** The most links one resolution follows before the path is taken for a loop, which is refused. */
-const MAX_LINK_HOPS = 40;
-
-/** Raised when a resolution follows more than MAX_LINK_HOPS links. */
-class LinkLoopError extends Error {}
-
-function lstatOrUndefined(p: string): fs.Stats | undefined {
-  try {
-    return fs.lstatSync(p);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The place `raw` names when it is read from the physical directory `base`. Each link on the way is followed by hand,
- * a link whose target does not exist yet included. A segment that does not exist is appended as it is: nothing can
- * exist below it, so its place is known. An absolute `raw` starts at its root and ignores `base`.
- */
-function locate(base: string, raw: string, hops: { left: number }): string {
-  const root = path.parse(raw).root;
-  let out = root === "" ? base : root;
-  // A backslash is a file-name byte on POSIX, as the kernel reads it, and a separator only on win32.
-  const separators = path.sep === "\\" ? /[\\/]+/ : /\/+/;
-  for (const segment of raw.slice(root.length).split(separators)) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") {
-      out = path.dirname(out);
-      continue;
-    }
-    const next = path.join(out, segment);
-    if (lstatOrUndefined(next)?.isSymbolicLink() !== true) {
-      out = next;
-      continue;
-    }
-    hops.left -= 1;
-    if (hops.left < 0) throw new LinkLoopError(next);
-    out = locate(out, fs.readlinkSync(next), hops);
-  }
-  return out;
-}
-
-/**
- * The physical place the absolute path `link` names: its realpath when the whole chain resolves, else the place that
- * `locate` finds, which follows a dangling link through its existing directories. Throws LinkLoopError on a loop.
- */
-function linkTarget(link: string): string {
-  try {
-    return fs.realpathSync.native(link);
-  } catch {
-    return locate("", path.resolve(link), { left: MAX_LINK_HOPS });
-  }
-}
-
 /**
  * Refuse `rel` (a path of the organization directory `orgDir`) when it is, or passes through, a symbolic link or a
  * Windows junction that resolves outside `orgDir`, or a link that loops (spec 0315 R16). Every segment is `lstat`ed,
  * so a link in the middle counts as much as the last segment; each link is judged by the physical place it names,
  * dangling or not, and on win32 without case. A path that does not exist is not refused: it is the absent case of R17.
+ * Fail closed: an error other than not-found while a segment or a link is judged refuses the path, as a loop does.
  * The segments are those of the path the reader opens (`overlayPath` joins it the same way), so a backslash is a
  * separator only where `path.sep` is one: a POSIX file name may hold one. A `rel` that leaves `orgDir` is refused.
  */
@@ -172,14 +126,15 @@ export function refuseEscapingLink(
   for (const segment of lexical.split(path.sep)) {
     if (segment === "") continue;
     current = path.join(current, segment);
-    const stat = lstatOrUndefined(current);
-    if (stat === undefined) return;
-    if (!stat.isSymbolicLink()) continue;
     let target: string;
     try {
+      const stat = lstatOrUndefined(current);
+      if (stat === undefined) return;
+      if (!stat.isSymbolicLink()) continue;
       target = linkTarget(current);
     } catch (error) {
-      if (error instanceof LinkLoopError) throw new OverlayLinkError(rel);
+      if (error instanceof LinkLoopError || error instanceof UnjudgeableLinkError)
+        throw new OverlayLinkError(rel);
       throw error;
     }
     const relative = path.relative(root, fold(target));

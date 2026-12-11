@@ -13,6 +13,7 @@ import { describe, test } from "node:test";
 import { homeOutsideVersions, snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
   AGENT_MD,
+  CONFIG_TOML,
   IGNORE_TEXT,
   SKILL_MD,
   newWorld,
@@ -334,5 +335,82 @@ describe("R7: a .gitignore that is a link leaving the organization directory", (
     assert.ok(run.out.includes(".gitignore"), run.out);
     assert.match(run.out, /resolves outside the organization directory/);
     assert.equal(fs.readFileSync(outside, "utf8"), "export A=1\n", "the target is untouched");
+  });
+});
+
+// Delta-08 R38: crewrig.config.toml is checked under the same rule as the overlay paths. The file sits at the root of
+// the organization directory and a junction is a directory link, so no junction case applies here. Real symbolic
+// links, as in the .gitignore case above; the suite has no win32 skip for file links, so none is added.
+describe("delta-08 R38: a crewrig.config.toml that is a link", () => {
+  const ESCAPING =
+    /crewrig\.config\.toml is a link that resolves outside the organization directory/;
+
+  /** Replaces the regular crewrig.config.toml of `dir` by a link to `target`. */
+  function linkConfig(dir: string, target: string): void {
+    const file = path.join(dir, "crewrig.config.toml");
+    fs.rmSync(file);
+    fs.symlinkSync(target, file);
+  }
+
+  function outsideDir(): string {
+    return fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-config-target-"));
+  }
+
+  test("a link to a valid file outside is refused with code 1, and nothing is written", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({ files: COMPONENTS });
+    const target = path.join(outsideDir(), "crewrig.config.toml");
+    fs.writeFileSync(target, CONFIG_TOML);
+    linkConfig(dir, target);
+    const before = snapshot(dir);
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, ESCAPING);
+    assert.ok(!fs.existsSync(path.join(dir, ".gitignore")), "no .gitignore is created");
+    assert.ok(!fs.existsSync(path.join(dir, "dist")), "no dist/ is created");
+    assert.deepEqual(snapshot(dir), before);
+    assert.equal(fs.readFileSync(target, "utf8"), CONFIG_TOML, "the target is untouched");
+  });
+
+  test("a link to a regular file inside the organization directory is accepted", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({ files: COMPONENTS });
+    fs.mkdirSync(path.join(dir, "shared"));
+    fs.writeFileSync(path.join(dir, "shared", "crewrig.config.toml"), CONFIG_TOML);
+    linkConfig(dir, "shared/crewrig.config.toml");
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 0, run.out);
+    assert.doesNotMatch(run.out, /resolves outside the organization directory/);
+    assert.ok(fs.existsSync(path.join(dir, "dist", "org", ".claude", "skills", "acme-skill")));
+  });
+
+  test("a dangling link naming a place outside is refused as escaping, never as missing", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({ files: COMPONENTS });
+    linkConfig(dir, `/nonexistent-${process.pid}-${Date.now()}/crewrig.config.toml`);
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, ESCAPING);
+    assert.doesNotMatch(run.out, /is missing/);
+    assert.ok(!fs.existsSync(path.join(dir, ".gitignore")));
+    assert.ok(!fs.existsSync(path.join(dir, "dist")));
+  });
+
+  test("a dangling link whose target stays inside keeps the existing missing message", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({ files: COMPONENTS });
+    linkConfig(dir, "shared/absent.toml");
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /is missing/);
+    assert.doesNotMatch(run.out, /resolves outside the organization directory/);
   });
 });

@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import {
@@ -19,6 +20,7 @@ import {
 import {
   AGENT_MD,
   CLI_NAMES,
+  CONFIG_TOML,
   IGNORE_TEXT,
   SKILL_MD,
   answerArgs,
@@ -263,5 +265,32 @@ describe("R6: refusals write nothing", () => {
     assert.match(run.out, /crewrig\.config\.toml/);
     assert.deepEqual(homeOutsideVersions(world.rig), [".crewrig/"]);
     assert.deepEqual(fs.readdirSync(other), []);
+  });
+});
+
+// Delta-08 R38. A junction is a directory link and crewrig.config.toml is a file at the organization root, so no
+// junction case applies. A real symbolic link, as the .gitignore case of crewrig-build.test.ts.
+describe("delta-08 R38: a crewrig.config.toml that is a link leaving the organization directory", () => {
+  test("setup --cli claude is refused with code 1, the path is named, and nothing is written", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({ files: COMPONENTS, gitignore: IGNORE_TEXT });
+    const target = path.join(
+      fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-config-target-")),
+      "crewrig.config.toml",
+    );
+    fs.writeFileSync(target, CONFIG_TOML);
+    fs.rmSync(path.join(dir, "crewrig.config.toml"));
+    fs.symlinkSync(target, path.join(dir, "crewrig.config.toml"));
+    const orgBefore = snapshot(dir);
+
+    const run = await world.setup(dir, "claude");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(
+      run.out,
+      /crewrig\.config\.toml is a link that resolves outside the organization directory/,
+    );
+    assert.deepEqual(homeOutsideVersions(world.rig), [".crewrig/"], "nothing is installed");
+    assert.deepEqual(snapshot(dir), orgBefore);
   });
 });
