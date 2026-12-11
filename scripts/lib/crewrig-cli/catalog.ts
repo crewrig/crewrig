@@ -8,6 +8,15 @@
 // modified (spec 0315 delta-11 R49). Neither runs git, reads the network or an environment variable, and both refuse a
 // link that leaves the organization directory (spec 0315 delta-06 R32) before reading or writing anything. Entries are
 // compared by bytes, with each CR before an LF read as nothing.
+//
+// A new entry is published by hard-linking a sibling temporary file to its name: link(2) fails with EEXIST where a name
+// exists (a link, a dangling one included) and where the file system folds the new name onto an existing one (APFS and
+// NTFS for case), so an organization entry created after the comparison is never overwritten. Where the file system has
+// no hard links, the name is checked with lstat and renamed over instead, and that path leaves a window (see
+// `createCatalogFile`). A changed entry, named by `--overwrite`, is replaced by a rename, which replaces a link by itself
+// and never writes through it. Residual window: Node has no openat, so a swap of `config/<catalog>` for a link to the
+// outside, between the re-check and the open of the temporary file, writes outside; `refuseWrittenOutside` then removes
+// the written file if the swap is still in place, and if the swap was undone first, the file stays outside.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -56,7 +65,11 @@ class CatalogRefusal extends Error {}
 const byteOrder = (a: string, b: string): number => Buffer.compare(Buffer.from(a), Buffer.from(b));
 const keyOf = (entry: EntryBase): string => `${entry.catalog}/${entry.file}`;
 const labelOf = (entry: EntryBase): string => escapeControl(keyOf(entry));
-/** A file name as a case-folding, normalising file system compares it, on every platform (spec 0315 delta-11 R49). */
+/**
+ * A file name as a case-folding, normalising file system compares it, on every platform (spec 0315 delta-11 R49). Some file
+ * systems fold further (German sharp s against ss, the fi ligature against fi, final sigma against sigma): `status` does not
+ * report such a collision, and adopt's link() with EEXIST is the authority.
+ */
 const foldedOf = (name: string): string => name.normalize("NFC").toLowerCase();
 
 /** One catalog's organization side: its entries by file name, and the folded form of every name its directory lists. */
@@ -224,8 +237,9 @@ function printStatus(entries: readonly CatalogEntry[], io: Io): void {
  * `catalog adopt`: a new entry is copied; a changed entry is replaced only when `--overwrite` names it and the organization
  * holds a regular file there, so a link is never written through or replaced. A new entry that collides with an
  * organization entry is left, and so is any new entry where something exists. Every `--overwrite` value is checked
- * against the comparison before the first write. Each file is written whole, by a sibling temporary file renamed over
- * it; the catalog directory and the entry are judged for a link again just before each write.
+ * against the comparison before the first write. Each file is written whole, by a sibling temporary file (a new entry is
+ * hard-linked to its name, a changed one is renamed over it, see the header); the catalog directory and the entry are
+ * judged for a link again just before each write, and the directory of the written file is judged once more after it.
  */
 function adopt(request: CatalogRequest, entries: readonly CatalogEntry[]): 0 | 1 | 2 {
   const { io, orgDir } = request;
@@ -253,18 +267,21 @@ function adopt(request: CatalogRequest, entries: readonly CatalogEntry[]): 0 | 1
       continue;
     }
     try {
+      // The re-check before each write. A swap of config/<catalog> after it, and before the temporary file is opened, writes
+      // outside: a residual window, since Node has no openat (see refuseWrittenOutside).
       refuseEscapingLink(orgDir, `config/${entry.catalog}`);
       refuseEscapingLink(orgDir, `config/${entry.catalog}/${entry.file}`);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      // A new entry is written only where nothing exists: this catches a race, or a file system that folds names further
-      // than the rule above.
-      if (entry.state === "new" && lstatOrUndefined(target) !== undefined) {
+      if (entry.state === "changed") {
+        writeCatalogFile(target, entry.upstream);
+      } else if (!createCatalogFile(target, entry.upstream)) {
+        // Something exists at the name: created after the comparison, or a folded form of it (see createCatalogFile).
         io.out(`Left ${labelOf(entry)} (name collides with an organization entry)`);
         continue;
       }
-      writeCatalogFile(target, entry.upstream);
+      refuseWrittenOutside(orgDir, target, `config/${entry.catalog}/${entry.file}`);
     } catch (error) {
-      if (error instanceof OverlayLinkError) {
+      if (error instanceof OverlayLinkError || error instanceof CatalogRefusal) {
         io.err(`crewrig catalog: ${error.message}`);
         return 1;
       }
@@ -280,9 +297,10 @@ function adopt(request: CatalogRequest, entries: readonly CatalogEntry[]): 0 | 1
 }
 
 /**
- * Publish the bytes of `upstream` at `target`, whole, by a sibling temporary file renamed over it. The mode is the pinned
- * file's permission bits, as `init` copies them; a catalog file is not a secret, so it is not owner-only. It is set on the
- * descriptor before the rename, so the published file already has it and a failed chmod cannot follow a rename.
+ * Replace the regular file at `target` by the bytes of `upstream`, whole, by a sibling temporary file renamed over it: the
+ * changed entry that `--overwrite` names. A rename replaces the directory entry and never writes through a link. The mode is
+ * the pinned file's permission bits, as `init` copies them; a catalog file is not a secret, so it is not owner-only. It is
+ * set on the descriptor before the rename, so the published file already has it and a failed chmod cannot follow a rename.
  */
 function writeCatalogFile(target: string, upstream: string): void {
   const data = fs.readFileSync(upstream);
@@ -295,4 +313,80 @@ function writeCatalogFile(target: string, upstream: string): void {
     throw error;
   }
   publishTemp(tmp, data);
+}
+
+/**
+ * The codes of `link` that mean the file system has no hard links, so a new entry falls back to an lstat check and a rename
+ * (see `publishNew`): FAT and exFAT (ENOTSUP observed on a macOS FAT volume; EPERM, which Linux may report for FAT, is not
+ * checked here), network file systems that do not link (ENOTSUP or EOPNOTSUPP, not checked here) and a platform without the
+ * call (ENOSYS). EPERM also reports other refusals; the fallback then renames, under the same directory permissions. EEXIST
+ * is the collision, not a fallback, and EXDEV cannot occur, since the temporary file is a sibling of the target.
+ */
+const NO_HARD_LINK: ReadonlySet<string> = new Set(["ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EPERM"]);
+
+/**
+ * Publish the bytes of `upstream` as a NEW entry at `target`, and only where no name exists there. The whole file is written
+ * and flushed to a sibling temporary file first, so the name never shows a partial file. Returns false when the name is
+ * taken, which leaves it as it is. The temporary file is removed on every path.
+ */
+function createCatalogFile(target: string, upstream: string): boolean {
+  const data = fs.readFileSync(upstream);
+  const mode = fs.statSync(upstream).mode & 0o777;
+  const tmp = createTempNextTo(target);
+  let published: boolean;
+  try {
+    // The mode is set on the descriptor before the file gets a name, as in writeCatalogFile.
+    if (process.platform !== "win32") fs.fchmodSync(tmp.fd, mode);
+    fs.writeFileSync(tmp.fd, data);
+    fs.fsyncSync(tmp.fd);
+    fs.closeSync(tmp.fd);
+    published = publishNew(tmp.path, target);
+  } catch (error) {
+    discardTemp(tmp);
+    throw error;
+  }
+  try {
+    fs.rmSync(tmp.path, { force: true });
+  } catch {
+    // The target already holds the whole file, and a leftover temporary file is not an entry: its name starts with a dot.
+  }
+  return published;
+}
+
+/**
+ * Give `tmpPath` the name `target`, and only where no name exists. The hard link fails with EEXIST where anything exists,
+ * a link included, which gives `false`. Only the codes of NO_HARD_LINK reach the fallback: an lstat check, then a rename over
+ * the name, so a name created between the two is overwritten. That window is the one the link closes; it stays open on a
+ * file system without hard links.
+ */
+function publishNew(tmpPath: string, target: string): boolean {
+  try {
+    fs.linkSync(tmpPath, target);
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "EEXIST") return false;
+    if (code === undefined || !NO_HARD_LINK.has(code)) throw error;
+  }
+  if (lstatOrUndefined(target) !== undefined) return false;
+  fs.renameSync(tmpPath, target);
+  return true;
+}
+
+/**
+ * After a write, the directory of `target` must still lie inside the organization directory (spec 0315 delta-06 R32): it was
+ * judged before the write, and may have been swapped for a link to the outside since. If so, the file just written is removed
+ * and adopt stops with exit 1, naming the entry. This check does not close the window between the re-check before the write
+ * and the open of the temporary file: Node has no openat, so a swap inside that window writes outside. When the swap is undone
+ * before this check, the file written outside stays there, and nothing is removed.
+ */
+function refuseWrittenOutside(orgDir: string, target: string, rel: string): void {
+  const root = fs.realpathSync.native(orgDir);
+  const relative = path.relative(root, fs.realpathSync.native(path.dirname(target)));
+  if (relative === "" || (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative)))
+    return;
+  fs.rmSync(target, { force: true });
+  throw new CatalogRefusal(
+    `${escapeControl(rel)} was written through a link that leaves the organization directory; the written file was removed.`,
+  );
 }

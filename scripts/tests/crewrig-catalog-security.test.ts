@@ -208,7 +208,7 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
 
 describe("R49, delta-08, delta-09: file names are never echoed raw", () => {
   test(
-    "an organization entry named with an escape sequence is not printed raw, and is neither copied over nor deleted",
+    "an organization-only file named with a C0 escape sequence is skipped by the picker: never printed, neither copied over nor deleted (C1 names of pinned entries: crewrig-catalog-names.test.ts)",
     { skip: NO_CTRL_NAMES },
     async () => {
       const f = await fresh();
@@ -393,18 +393,13 @@ describe("R49: a new pinned entry whose name equals an organization entry up to 
       assert.equal(fs.readFileSync(path.join(notes, "atlas.md"), "utf8"), "# my own atlas\n");
     },
   );
-
-  // Not covered separately: the defence of adopt that lstats the target of a new entry just before writing. Every
-  // construction that makes the lstat find something also makes the name collide by the rule above (the entry is not
-  // new by name, or collides), so only a race between the comparison and the write could reach it; a deterministic
-  // test of that window does not exist. The code review covers it.
+  // The write-time races (a file created after the comparison, the lstat defence, the collision branch) are covered
+  // in-process by crewrig-catalog-race.test.ts.
 });
 
 describe("R49: a catalog directory link is the only thing a swap could abuse", () => {
-  // The window between the comparison and the write, in which a catalog directory or an entry is swapped for a link
-  // to the outside, cannot be raced deterministically from a test. What is deterministic is covered above: a catalog
-  // directory that is already a link leaving the organization directory is refused before any write ("a refusal in
-  // one catalog stops adopt before any other catalog is written"). The swap window is covered by the code review.
+  // The swap itself (a directory replaced by a link after the comparison) is raced in-process in
+  // crewrig-catalog-race.test.ts; this case is the state before any write.
   test(
     "the deterministic half: a catalog link to the outside stops adopt before the first write",
     {
