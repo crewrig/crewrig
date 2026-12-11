@@ -1,7 +1,7 @@
 ---
 id: "0318"
 slug: shipped-components-self-contained
-status: draft
+status: approved
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2235
@@ -103,8 +103,8 @@ Then  `<home>/.crewrig/validation.conf` holds the bytes the checkout run writes 
 
 ## Open questions
 
-- [AUTO-PARKED] `harness-curator/scripts/schedule-curator.ts` imports modules of the repository's `scripts/lib/service/` through a relative specifier that leaves the skill root, and states it "needs a CrewRig checkout". It is a finding of R3 (script import) and a mode-B gap of the row `library-skills`. Proposal: this package exempts it with one named entry in the check's exemption list, carrying the ticket #2155 (WP9, the curator in mode B) and a comment that WP9 removes the entry when it makes the script work from an installed skill; the `--help` assertion of R6 (`library-skills`) skips that single script. Alternative: move the scheduling backend into the skill's bundle in this package (larger, and a design the curator owner has not made).
-- [AUTO-PARKED] The shipped set excludes `evals/`, `tests/` and `assets/` of a component (R3). Proposal: keep that exclusion because those are data and tests, never instructions; the implementation lists any `assets/` file that is instruction text and moves it to `references/`, where it is scanned. Alternative: scan `assets/` too and rewrite `sample-frictions.json`'s quoted evidence paths (they are fixture data of the curator tests).
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] `harness-curator/scripts/schedule-curator.ts` imports modules of the repository's `scripts/lib/service/` through a relative specifier that leaves the skill root, and states it "needs a CrewRig checkout". It is a finding of R3 (script import) and a mode-B gap of the row `library-skills`. Proposal: this package exempts it with one named entry in the check's exemption list, carrying the ticket #2155 (WP9, the curator in mode B) and a comment that WP9 removes the entry when it makes the script work from an installed skill; the `--help` assertion of R6 (`library-skills`) skips that single script. Alternative: move the scheduling backend into the skill's bundle in this package (larger, and a design the curator owner has not made).
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] The shipped set excludes `evals/`, `tests/` and `assets/` of a component (R3). Proposal: keep that exclusion because those are data and tests, never instructions; the implementation lists any `assets/` file that is instruction text and moves it to `references/`, where it is scanned. Alternative: scan `assets/` too and rewrite `sample-frictions.json`'s quoted evidence paths (they are fixture data of the curator tests).
 - [RESOLVED 2026-12-11 against the open spec 0319] Boundary with WP14 (#2236) for the `task mempalace:*` and `node scripts/usage-task.ts` instructions: spec 0319 R11 (a) requires the shipped text to name the checkout form and the launcher form side by side, so R3 does not flag that pair and R4 (c) leaves it to WP14; this package removes every other path.
-- [AUTO-PARKED] Whether `catalog adopt` should also offer an interactive per-file prompt for a `changed` entry. Proposal: no (a scripted, repeatable `--overwrite` is enough for 1.0.0, and a prompt would need the answer mechanism of `setup`).
-- [AUTO-PARKED] Whether the 0310 archive digest block or release notes should list the self-contained check result. Proposal: no; the check fails the build, so a published archive has passed it by construction.
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] Whether `catalog adopt` should also offer an interactive per-file prompt for a `changed` entry. Proposal: no (a scripted, repeatable `--overwrite` is enough for 1.0.0, and a prompt would need the answer mechanism of `setup`).
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] Whether the 0310 archive digest block or release notes should list the self-contained check result. Proposal: no; the check fails the build, so a published archive has passed it by construction.
