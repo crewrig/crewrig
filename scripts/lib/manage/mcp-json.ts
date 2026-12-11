@@ -13,7 +13,7 @@
 // target cannot be created (its directory is missing) fails with one `Error:` line naming the
 // link, the target and the corrective action, where the shell printed `Merged:` and wrote nothing.
 // A tier `mcp-servers` declaration is translated as the org manifest is (spec 0315 R33 to R35): it is
-// refused before the config is created or backed up when it has no endpoint, and `Merged:` writes the
+// refused before the config is created or backed up when the two-root preflight refuses it, and `Merged:` writes the
 // neutral translation, which the `themes` type does not get.
 
 import fs from "node:fs";
@@ -27,9 +27,9 @@ import type { Io, JsonValue } from "../extension/types.ts";
 import { writeJsonKeepingMode } from "../install/write-mode.ts";
 import { orgMcpToNative } from "../org-mcp.ts";
 import {
-  checkOrgMcpEndpoint,
   droppedOrgMcpMembers,
   droppedOrgMcpWarning,
+  orgMcpClaudeArgv,
 } from "../setup/org-mcp-claude-argv.ts";
 
 /** What the shell wrote into a config that did not exist yet (`echo` adds the line feed). */
@@ -83,8 +83,9 @@ function uncreatableTarget(file: string): string | undefined {
 }
 
 /**
- * The entry a neutral declaration writes (spec 0315 R33): the endpoint check (R35), then the warning of the members
- * the vocabulary drops (R34, when `source` is set), then the translation of the fold. A refusal names the declaration.
+ * The entry a neutral declaration writes (spec 0315 R33): the shape gate of the two-root preflight, `orgMcpClaudeArgv`
+ * (R21, R35), then the warning of the members the vocabulary drops (R34, when `source` is set), then the translation
+ * of the fold. A refusal names the declaration.
  */
 function neutralEntry(
   neutral: NonNullable<MergeRequest["neutral"]>,
@@ -94,7 +95,8 @@ function neutralEntry(
   io: Io,
 ): JsonValue {
   try {
-    checkOrgMcpEndpoint(name, declaration);
+    // The gate the tier preflight and the Claude handler run, so fork mode refuses what they refuse. Its argv is not used.
+    orgMcpClaudeArgv(name, declaration);
     const dropped = droppedOrgMcpMembers(declaration);
     if (neutral.source !== undefined && dropped.length > 0)
       io.out(droppedOrgMcpWarning(neutral.source, name, dropped, declaration));

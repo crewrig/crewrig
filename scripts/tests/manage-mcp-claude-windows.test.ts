@@ -70,8 +70,9 @@ describe("registerClaudeMcp on Windows with the .cmd shim", () => {
   test("Windows .cmd: a remote header holding a cmd.exe operator is refused before any add", () => {
     const run = registerWinJira('{"Authorization":"Bearer x & calc"}');
     assert.deepEqual(run.outcome, { status: 1, abort: false });
+    // On the .cmd path a call is ["/d", "/s", "/c", line]: the add is in `line`, never in args[1].
     assert.deepEqual(
-      run.calls.filter((c) => c.args[1] === "add"),
+      run.calls.filter((c) => c.args.join(" ").includes("mcp add")),
       [],
     );
     assert.ok(run.out.at(-1)?.startsWith("  jira: FAILED"), run.out.join("\n"));

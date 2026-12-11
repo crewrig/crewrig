@@ -37,12 +37,18 @@ function token(value: JsonValue | undefined): string {
 
 /** An environment variable name: no empty key, no '=' and no leading '-' that `claude mcp add -e` could misread. */
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** An HTTP header name, a token of RFC 7230: no colon, space or control character that `claude mcp add --header` could split. */
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /** The text of `.key + "=" + .value`: null adds nothing, another non-string is a `jq` error. */
 function joined(name: string, key: string, value: JsonValue, what: string): string {
   if (what === "env" && !ENV_KEY.test(key))
     throw new ExtError(
       `mcpServers.${name}.env key '${escapeControl(key)}' must match ${ENV_KEY.source}`,
+    );
+  if (what === "headers" && !HEADER_NAME.test(key))
+    throw new ExtError(
+      `mcpServers.${name}.headers key '${escapeControl(key)}' must match ${HEADER_NAME.source}`,
     );
   if (value === null) return key;
   if (typeof value !== "string")

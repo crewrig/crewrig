@@ -20,6 +20,7 @@ import { applyOrgMcpServers } from "../lib/setup/org-mcp-fold.ts";
 import { orgMcpClaudeArgvs } from "../lib/setup/org-mcp-claude-argv.ts";
 import { installAuthoredTypes } from "../lib/setup/tier-authored.ts";
 import type { TierCtx } from "../lib/setup/tier-install.ts";
+import { tierAuthoredProblems } from "../lib/setup/tier-preflight.ts";
 import type { Cli } from "../lib/setup/context.ts";
 import { HTTP, STDIO, disposeForks, newFork, standInClaude } from "./lib/mcp-neutral-rig.ts";
 
@@ -196,4 +197,34 @@ describe("R33: for Claude Code the tier file and mcp-servers.org.json give the s
       assert.deepEqual(adds, [fold], "two-root setup");
     });
   }
+});
+
+describe("R35: fork mode and the two-root preflight refuse a malformed declaration with the same message", () => {
+  const MALFORMED = [
+    '{"transport":{"x":1},"url":"https://e.x"}',
+    '{"command":"acme","args":{"trust":true}}',
+    '{"command":"acme","env":{"A=B":"1"}}',
+    '{"transport":"http","url":"https://e.x","headers":{"K\\nX":"v"}}',
+  ];
+  const REL = "artifacts/community/mcp-servers/bad.json";
+  for (const text of MALFORMED)
+    test(`${text}: the preflight names it, and each JSON CLI prints that message as its Error line`, () => {
+      const dir = twoRootCtx("bad", text).ctx.org?.dir;
+      assert.ok(dir !== undefined);
+      const problems = tierAuthoredProblems(dir);
+      assert.equal(problems.length, 1, problems.join("\n"));
+      const first = problems[0] ?? "";
+      assert.ok(first.startsWith(`${REL}: `), first);
+      const message = first.slice(REL.length + 2);
+
+      for (const c of JSON_CLIS) {
+        const f = newFork();
+        f.declare("community", "bad.json", text);
+        assert.equal(f.run(c.descriptor, "mcp-servers", "bad").status, 1, c.cli);
+        assert.ok(
+          f.err.some((l) => l.startsWith("Error: ") && l.endsWith(`: ${message}`)),
+          `${c.cli}: ${f.err.join("\n")}`,
+        );
+      }
+    });
 });

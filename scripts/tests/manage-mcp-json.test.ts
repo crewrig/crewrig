@@ -9,8 +9,9 @@ import { after, before, describe, test } from "node:test";
 
 import { ExtError } from "../lib/extension/types.ts";
 import type { Io } from "../lib/extension/types.ts";
-import { COPILOT, CLAUDE, GEMINI } from "../lib/manage/descriptors.ts";
+import { ANTIGRAVITY, COPILOT, CLAUDE, GEMINI } from "../lib/manage/descriptors.ts";
 import { reservedOrgWarning } from "../lib/org-mcp.ts";
+import { disposeForks, newFork } from "./lib/mcp-neutral-rig.ts";
 import { disposeBoxes, newBox, write } from "./lib/overlay-loop-box.ts";
 import type { Box } from "./lib/overlay-loop-box.ts";
 import { INITIAL_MCP_CONFIG, INITIAL_SETTINGS, mergeJsonEntry } from "../lib/manage/mcp-json.ts";
@@ -24,6 +25,7 @@ before(() => {
   work = fs.mkdtempSync(path.join(os.tmpdir(), "manage-mcp-json-"));
 });
 after(disposeBoxes);
+after(disposeForks);
 after(() => {
   fs.rmSync(work, { recursive: true, force: true });
 });
@@ -240,4 +242,42 @@ describe("a framework-reserved declaration through the overlay loop (spec 0091 R
       assert.deepEqual(merged.mcpServers, { ...framework, playwright: entry, zeta: entry });
     }
   });
+});
+
+describe("a malformed neutral declaration in fork mode is refused as the two-root preflight refuses it (spec 0315 R35, S1)", () => {
+  const CONFIGS = [
+    [GEMINI, ".gemini/settings.json"],
+    [COPILOT, ".copilot/mcp-config.json"],
+    [ANTIGRAVITY, ".gemini/antigravity-cli/settings.json"],
+  ] as const;
+  const MALFORMED: readonly (readonly [string, string])[] = [
+    ["a transport that is an object", '{"transport":{"x":1},"url":"https://e.x"}'],
+    ['an upper-case transport "HTTP"', '{"transport":"HTTP","url":"https://e.x"}'],
+    ['a padded transport "http "', '{"transport":"http ","url":"https://e.x"}'],
+    ["args given as an object", '{"command":"acme","args":{"trust":true}}'],
+    ['an env key holding "="', '{"command":"acme","env":{"A=B":"1"}}'],
+    [
+      "a header name holding a newline",
+      '{"transport":"http","url":"https://e.x","headers":{"K\\nX":"v"}}',
+    ],
+  ];
+
+  for (const [label, body] of MALFORMED)
+    for (const [cli, rel] of CONFIGS)
+      test(`${cli.cli}: ${label} gets one Error line naming bad.json and bad, status 1, acme installed, bad not written`, () => {
+        const f = newFork();
+        f.declare("community", "bad.json", body);
+        const config = path.join(f.home, ...rel.split("/"));
+
+        assert.equal(f.run(cli, "mcp-servers").status, 1, f.err.join("\n"));
+        const refusals = f.err.filter((l) => l.includes("bad.json"));
+        assert.equal(refusals.length, 1, f.err.join("\n"));
+        assert.match(refusals[0] ?? "", /^Error: .*bad\.json: mcpServers\.bad\./);
+        assert.ok(!fs.existsSync(config) && !fs.existsSync(`${config}.bak`), "nothing written");
+
+        f.declare("community", "acme.json", '{"command":"acme"}');
+        assert.equal(f.run(cli, "mcp-servers").status, 1, f.err.join("\n"));
+        const servers = JSON.parse(fs.readFileSync(config, "utf8")) as { mcpServers: object };
+        assert.deepEqual(Object.keys(servers.mcpServers), ["acme"]);
+      });
 });
