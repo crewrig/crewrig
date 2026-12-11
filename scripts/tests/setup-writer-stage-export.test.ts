@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 
+import { STALE_STAGE_AGE_MS } from "../lib/link-or-copy-swap.ts";
 import { installDir, installFile, installStampedFile } from "../lib/setup/files.ts";
 import type { FilesCtx } from "../lib/setup/files.ts";
 
@@ -116,8 +117,19 @@ describe("setup writers use the private stage (spec 0255 delta-05 R35)", { skip:
     const stale = path.join(parent, `.agent.md${MARK}AbC123`);
     fs.mkdirSync(stale);
     fs.writeFileSync(path.join(stale, "agent.md"), "leftover");
+    const old = new Date(Date.now() - STALE_STAGE_AGE_MS - 60_000);
+    fs.utimesSync(stale, old, old);
     installFile(ctxOf(), srcFile(), dest, "agent");
     assert.equal(fs.existsSync(stale), false);
+    assert.equal(fs.readFileSync(dest, "utf8"), "new\n");
+  });
+
+  test("installFile leaves a fresh stage-named directory alone (S2)", () => {
+    const dest = path.join(parent, "agent.md");
+    const fresh = path.join(parent, `.agent.md${MARK}FrE5h1`);
+    fs.mkdirSync(fresh);
+    installFile(ctxOf(), srcFile(), dest, "agent");
+    assert.equal(fs.existsSync(fresh), true);
     assert.equal(fs.readFileSync(dest, "utf8"), "new\n");
   });
 

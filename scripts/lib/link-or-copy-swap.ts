@@ -32,6 +32,8 @@ export const RENAME_DELAY_MS = 50;
 /** Attempts and spacing of a Windows removal of a stage that a busy file keeps (`rmSync` retries). */
 export const REMOVE_RETRIES = 5;
 export const REMOVE_RETRY_DELAY_MS = 50;
+/** A stage modified more recently than this may be a concurrent run's live stage: kept by the sweep. */
+export const STALE_STAGE_AGE_MS = 10 * 60 * 1000;
 
 const realFs: SwapFs = {
   lstatSync: (p) => fs.lstatSync(p),
@@ -151,14 +153,29 @@ export function isRealDirectory(dest: string): boolean {
 /**
  * Gives every real directory under `p` owner rwx before a private stage is removed: a read-only
  * source directory keeps its mode inside the stage, and removing its entries needs the write bit.
- * Walks with lstat, so a link is never followed nor chmod-ed. Errors are ignored, as in `discardStage`.
+ * Each directory is opened with O_NOFOLLOW and chmod-ed through its descriptor to the fixed mode
+ * 0700, so a link or a swapped path is never chmod-ed. The listing is taken by path, so it is read
+ * only while the path still names the directory just chmod-ed. A child that is a file or a link
+ * fails its open and is skipped. A no-op where the flags or POSIX modes do not exist (win32).
+ * Errors are ignored, as in `discardStage`.
  */
 function ownerWritable(p: string): void {
+  const { O_RDONLY, O_DIRECTORY, O_NOFOLLOW } = fs.constants;
+  if (process.platform === "win32" || O_DIRECTORY === undefined || O_NOFOLLOW === undefined) return;
   try {
-    const st = fs.lstatSync(p);
-    if (!st.isDirectory()) return;
-    fs.chmodSync(p, (st.mode & 0o7777) | 0o700);
-    for (const name of fs.readdirSync(p)) ownerWritable(path.join(p, name));
+    let names: string[] = [];
+    const fd = fs.openSync(p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    try {
+      const opened = fs.fstatSync(fd);
+      if (!opened.isDirectory()) return;
+      fs.fchmodSync(fd, 0o700);
+      const named = fs.lstatSync(p);
+      if (named.dev !== opened.dev || named.ino !== opened.ino) return;
+      names = fs.readdirSync(p);
+    } finally {
+      fs.closeSync(fd);
+    }
+    for (const name of names) ownerWritable(path.join(p, name));
   } catch {
     // a cleanup path: the removal that follows reports what it cannot remove
   }
@@ -166,19 +183,30 @@ function ownerWritable(p: string): void {
 
 /**
  * Removes the stages a killed run left beside `target`: real directories named exactly
- * `.<basename>.crewrig-stage-` + the six characters `fs.mkdtempSync` appends. A link or a file of
- * that name is never touched.
+ * `.<basename>.crewrig-stage-` + the six characters `fs.mkdtempSync` appends, owned by the running
+ * user (POSIX) and last modified more than STALE_STAGE_AGE_MS ago, so a concurrent run's live stage
+ * is kept. A link or a file of that name is never touched. An unreadable parent skips the sweep.
  */
 function sweepStaleStages(target: string, opts: SwapOptions = {}): void {
   const dir = path.dirname(target);
   const prefix = `.${path.basename(target)}.crewrig-stage-`;
-  for (const name of fs.readdirSync(dir)) {
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    // a writable but unreadable parent must not fail a placement that used to succeed
+    return;
+  }
+  const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
+  for (const name of names) {
     if (!name.startsWith(prefix) || !/^[A-Za-z0-9]{6}$/.test(name.slice(prefix.length))) continue;
     const entry = path.join(dir, name);
-    if (isRealDirectory(entry)) {
-      ownerWritable(entry);
-      discardStage(entry, opts);
-    }
+    const st = fs.lstatSync(entry, { throwIfNoEntry: false });
+    if (!st?.isDirectory()) continue;
+    if (uid !== undefined && st.uid !== uid) continue;
+    if (Date.now() - st.mtimeMs < STALE_STAGE_AGE_MS) continue;
+    ownerWritable(entry);
+    discardStage(entry, opts);
   }
 }
 
@@ -193,8 +221,10 @@ export interface PlaceMaskedOptions {
  * Builds `dest` inside a private stage and swaps in only the masked result (spec 0255 delta-05 R35).
  * The stage is a directory created by fs.mkdtempSync beside dest, named
  * `.<basename(dest)>.crewrig-stage-XXXXXX` (mode 0700). Stages a killed run left behind are swept
- * first. `build(staged)` writes the entry at `staged` = path.join(stageDir, basename(dest)); then
- * maskCopiedTree(src, staged) masks it, `opts.onStaged` observes it, and swapIn(staged, dest) puts
+ * first, only those owned by the running user and last modified more than STALE_STAGE_AGE_MS ago: a
+ * fresh stage may be a concurrent run's live one and is left alone. `build(staged)` writes the entry
+ * at `staged` = path.join(stageDir, basename(dest)); then maskCopiedTree(src, staged) masks it,
+ * `opts.onStaged` observes it, and swapIn(staged, dest) puts
  * it at dest (a symbolic link at dest is replaced, never written through). The stage directory is
  * always removed; if build, the mask or the swap throws, the error propagates and nothing new
  * reaches dest.
