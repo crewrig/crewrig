@@ -1,7 +1,7 @@
 ---
 id: "0318"
 slug: shipped-components-self-contained
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2235
