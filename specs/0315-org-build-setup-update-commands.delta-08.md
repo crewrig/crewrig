@@ -18,7 +18,7 @@ Cumulative effect: R4 of the parent is extended by R38 in one respect only, the 
 
 ## ADDED
 
-**R38 (the configuration file is not exempt).** In a two-root run (`node crewrig build`, `setup` or `update`), `crewrig.config.toml` at the root of the organization directory SHALL be refused under the same rule as the overlay paths of R16 (delta-04) and R32 (delta-06): when it is, or passes through, a symbolic link (or a Windows junction) that resolves outside the organization directory. "Escaping" has the meaning of R16: the file itself or a link in its path counts, a dangling link is judged by the place it names, a link that loops is refused. The refusal SHALL happen at the organization-directory check of R4 of the parent, which every one of the three commands runs first, so before anything else is read or written: the command exits 1 with a message naming the path (control characters escaped), nothing is read through the link, and nothing is written (no `.gitignore` change in `build`, no `dist/`, nothing in the CLI homes for `setup`, no pull for `update`). A dangling escaping link SHALL be reported as the escaping-link refusal, never as "crewrig.config.toml is missing". A link that resolves inside the organization directory (for instance `crewrig.config.toml -> shared/crewrig.config.toml`) SHALL be accepted and read as a regular file; an absent file keeps its existing "is missing" message. The check SHALL use the existing `refuseEscapingLink` of `scripts/lib/setup/org-roots.ts`; no second link check SHALL be added. The single-root (checkout) run is unchanged. Regression tests SHALL cover, in the suites that already cover links and junctions (`scripts/tests/crewrig-org-roots.test.ts`, `scripts/tests/crewrig-org-preflight.test.ts`): a POSIX symbolic link outside (refused, code 1, path named, nothing written), a link inside (accepted), a dangling escaping link (refused as escaping), and, where those suites already run a junction case, a Windows junction outside (refused).
+**R38 (the configuration file is not exempt).** In a two-root run (`node crewrig build`, `setup` or `update`), `crewrig.config.toml` at the root of the organization directory SHALL be refused under the same rule as the overlay paths of R16 (delta-04) and R32 (delta-06): when it is, or passes through, a symbolic link (or a Windows junction) that resolves outside the organization directory. "Escaping" has the meaning of R16: the file itself or a link in its path counts, a dangling link is judged by the place it names, a link that loops is refused. The refusal SHALL happen at the organization-directory check of R4 of the parent, which every one of the three commands runs first, so before anything else is read or written: the command exits 1 with a message naming the path (control characters escaped), nothing is read through the link, and nothing is written (no `.gitignore` change in `build`, no `dist/`, nothing in the CLI homes for `setup`, no pull for `update`). A dangling escaping link SHALL be reported as the escaping-link refusal, never as "crewrig.config.toml is missing". A link that resolves inside the organization directory (for instance `crewrig.config.toml -> shared/crewrig.config.toml`) SHALL be accepted and read as a regular file; an absent file keeps its existing "is missing" message. A dangling link whose target stays inside the organization directory is not an escaping link: `refuseEscapingLink` accepts it, the read then fails, and the command exits 1 with the existing "is missing" message, as for an absent file. The check SHALL use the existing `refuseEscapingLink` of `scripts/lib/setup/org-roots.ts`; no second link check SHALL be added. The single-root (checkout) run is unchanged. Regression tests SHALL cover, in the suites that already cover links and junctions (`scripts/tests/crewrig-org-roots.test.ts`, `scripts/tests/crewrig-org-preflight.test.ts`): a POSIX symbolic link outside (refused, code 1, path named, nothing written), a link inside (accepted), a dangling escaping link (refused as escaping), and, where those suites already run a junction case, a Windows junction outside (refused).
 
 ### Scenario "setup refuses a configuration file linked outside"
 
@@ -52,6 +52,14 @@ When  the user runs `node crewrig setup --cli claude`
 Then  the command exits 1 naming `crewrig.config.toml` as an escaping link, prints no "is missing" line, and writes nothing.
 ```
 
+### Scenario "a dangling link inside the organization directory is reported missing"
+
+```text
+Given an organization directory whose `crewrig.config.toml` is a dangling symbolic link to `shared/absent.toml`, a path inside the same directory
+When  the user runs `node crewrig build`
+Then  the command is not refused as escaping, exits 1 with the existing "is missing" message for `crewrig.config.toml`, and writes nothing.
+```
+
 ### Scenario "an organization directory reached through a link is not refused"
 
 ```text
@@ -72,7 +80,19 @@ Then  the behavior is what it was before this delta: `loadConfig` of the reposit
 
 ### R4 of the parent, the check of the organization directory
 
-R4 is extended by R38 in one respect only: once the organization directory is known to exist, and before `crewrig.config.toml` is read or parsed, the check refuses an escaping `crewrig.config.toml` as R38 states. The other checks of R4 and their order are unchanged.
+Original sentence:
+
+```text
+Before reading anything else, each command SHALL check that the organization directory exists, that it holds `crewrig.config.toml`, and that the file is valid TOML with the two string keys of 0314 R16.
+```
+
+Replacement:
+
+```text
+Before reading anything else, each command SHALL check that the organization directory exists, that its `crewrig.config.toml` is not an escaping link under R38 (delta-08), that it holds `crewrig.config.toml`, and that the file is valid TOML with the two string keys of 0314 R16.
+```
+
+The rest of R4 is unchanged.
 
 ## REMOVED
 
