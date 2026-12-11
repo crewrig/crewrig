@@ -6,10 +6,14 @@
 // 0250 R20. R2 (spec 0250): this slice moved only because the step (b) build
 // depends on it, not as precedent for the other consumers of the library.
 //
-// The root is a pure function of the environment: `MAPPING_MERGE_DIR` with one
-// trailing slash removed, else `<TMPDIR or the platform temporary directory>/
-// crewrig-mapping-<pid>`. `mappingMergeCleanup` re-derives it rather than
-// remembering it, and removes it only when the library derived it (D11).
+// The root is `MAPPING_MERGE_DIR` with one trailing slash removed, else a directory
+// made by `mkdtemp` under `<TMPDIR or the platform temporary directory>/
+// crewrig-mapping-<pid>-`: private (0700) and unpredictable, so no other user can
+// pre-create it or plant a link in its place (issue #2273). `mappingMergeRoot` is the
+// pure derivation (the `mkdtemp` prefix, or the explicit directory); the directory
+// actually made is remembered for the process, so the merge happens once per root and
+// `mappingMergeCleanup` removes it, and only when the library derived it (D11).
+// Every existence and ownership check is an `lstat`: a link is never followed or used.
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -35,7 +39,7 @@ function withoutOneSlash(text: string): string {
   return text.endsWith("/") ? text.slice(0, -1) : text;
 }
 
-/** `_mapping_merge_root`: pure, no side effect. */
+/** `_mapping_merge_root`: pure, no side effect. For a derived root this is the `mkdtemp` prefix, without its random suffix. */
 export function mappingMergeRoot(ctx: ResolveContext): string {
   const dir = ctx.env["MAPPING_MERGE_DIR"];
   if (dir !== undefined && dir !== "") return withoutOneSlash(dir);
@@ -44,12 +48,19 @@ export function mappingMergeRoot(ctx: ResolveContext): string {
   return pathJoin(ctx.platform, base, `crewrig-mapping-${ctx.pid}`);
 }
 
+/** The directory `mkdtemp` made for each derived prefix in this process (the prefix carries the pid). */
+const madeRoots = new Map<string, string>();
+
 /** `mapping_merge_cleanup`: removes only a root the library derived (D11); never throws. */
 export function mappingMergeCleanup(ctx: ResolveContext): void {
   const dir = ctx.env["MAPPING_MERGE_DIR"];
   if (dir !== undefined && dir !== "") return;
+  const prefix = mappingMergeRoot(ctx);
+  const made = madeRoots.get(prefix);
+  madeRoots.delete(prefix);
+  if (made === undefined) return;
   try {
-    fs.rmSync(mappingMergeRoot(ctx), { recursive: true, force: true });
+    fs.rmSync(made, { recursive: true, force: true });
   } catch {
     // the shell's `rm -rf` ignored failures and returned 0
   }
@@ -79,23 +90,41 @@ export function mappingSha256(target: string, core: string, org: string): string
 
 /**
  * `-e` and `-O` of the shell, as one answer: `absent`, `owned` by the effective user
- * (`-O` tests the effective uid, so the context carries `process.geteuid()`), or `foreign`. Ownership is not modelled on win32, where an existing root is `owned`.
+ * (`-O` tests the effective uid, so the context carries `process.geteuid()`), or `foreign`.
+ * `lstat`: a link, whatever it points at, and anything but a directory is `foreign`.
+ * Ownership is not modelled on win32, where an existing root is `owned`.
  */
 export function rootState(ctx: ResolveContext, root: string): "absent" | "owned" | "foreign" {
   try {
-    const stat = fs.statSync(root);
+    const stat = fs.lstatSync(root);
+    if (!stat.isDirectory()) return "foreign";
     return ctx.uid === undefined || stat.uid === ctx.uid ? "owned" : "foreign";
   } catch {
     return "absent";
   }
 }
 
-/** `mkdir -p -m 700 root`: parents by default mode, the root owner-only; failures are silent. */
-export function ensureRoot(root: string): void {
+/**
+ * The merge root to write under, or `null` when none is usable (R22: the caller degrades).
+ * A derived root is made by `mkdtemp` once per process and reused while it is still an owned
+ * directory; an explicit `MAPPING_MERGE_DIR` is created `mkdir -p -m 700` when absent. Either
+ * way it is checked with `lstat` before use. Never throws.
+ */
+export function ensureMergeRoot(ctx: ResolveContext): string | null {
+  const explicit = ctx.env["MAPPING_MERGE_DIR"];
+  const root = mappingMergeRoot(ctx);
   try {
     fs.mkdirSync(path.dirname(root), { recursive: true });
-    fs.mkdirSync(root, { mode: 0o700 });
+    if (explicit === undefined || explicit === "") {
+      const known = madeRoots.get(root);
+      if (known !== undefined && rootState(ctx, known) === "owned") return known;
+      const made = fs.mkdtempSync(`${root}-`);
+      madeRoots.set(root, made);
+      return rootState(ctx, made) === "owned" ? made : null;
+    }
+    if (rootState(ctx, root) === "absent") fs.mkdirSync(root, { mode: 0o700 });
   } catch {
-    // an existing root, or a refusal the ownership test that follows turns into a note
+    // an existing root, or a refusal the ownership test below turns into a note
   }
+  return rootState(ctx, root) === "owned" ? root : null;
 }

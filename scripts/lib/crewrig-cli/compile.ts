@@ -120,12 +120,21 @@ export async function recompileLibrary(
     );
     return "failed";
   }
+  // Spec 0199 R22: a merge that falls back to the core mapping is recorded as a note on stderr, not an error.
+  let fellBack = false;
+  const io: Io = {
+    ...input.io,
+    err: (line) => {
+      if (/^mapping-merge-note\t[^\t]*\tmerge-unavailable\t/.test(line)) fellBack = true;
+      input.io.err(line);
+    },
+  };
   const status = await buildComponents({
     argv: ["--tier", "library", "--target", input.cli],
     env: input.env,
     platform: input.platform,
     entryFile: path.join(input.versionRoot, "scripts", "build-components.ts"),
-    io: input.io,
+    io,
     roots: {
       framework: input.versionRoot,
       source: input.versionRoot,
@@ -136,6 +145,10 @@ export async function recompileLibrary(
     config,
   });
   if (status !== 0) return "failed";
-  input.io.out(`crewrig setup: compiled the library tier for ${input.cli} with ${mapping}.`);
+  input.io.out(
+    fellBack
+      ? `crewrig setup: compiled the library tier for ${input.cli} with the core mapping; ${mapping} was not applied (the merge was unavailable, spec 0199 R22).`
+      : `crewrig setup: compiled the library tier for ${input.cli} with ${mapping}.`,
+  );
   return "recompiled";
 }
