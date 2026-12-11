@@ -14,6 +14,8 @@
 // actually made is remembered for the process, so the merge happens once per root and
 // `mappingMergeCleanup` removes it, and only when the library derived it (D11).
 // Every existence and ownership check is an `lstat`: a link is never followed or used.
+// The parent directory (TMPDIR, or the parent of MAPPING_MERGE_DIR) is trusted: a sticky or
+// user-private one is the caller's responsibility.
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -91,40 +93,65 @@ export function mappingSha256(target: string, core: string, org: string): string
 /**
  * `-e` and `-O` of the shell, as one answer: `absent`, `owned` by the effective user
  * (`-O` tests the effective uid, so the context carries `process.geteuid()`), or `foreign`.
- * `lstat`: a link, whatever it points at, and anything but a directory is `foreign`.
- * Ownership is not modelled on win32, where an existing root is `owned`.
+ * `lstat`: a link, whatever it points at, and anything but the `kind` asked for is `foreign`.
+ * Ownership is not modelled on win32, where an existing entry is `owned`.
  */
-export function rootState(ctx: ResolveContext, root: string): "absent" | "owned" | "foreign" {
+export function entryState(
+  ctx: ResolveContext,
+  p: string,
+  kind: "dir" | "file",
+): "absent" | "owned" | "foreign" {
   try {
-    const stat = fs.lstatSync(root);
-    if (!stat.isDirectory()) return "foreign";
+    const stat = fs.lstatSync(p);
+    if (kind === "dir" ? !stat.isDirectory() : !stat.isFile()) return "foreign";
     return ctx.uid === undefined || stat.uid === ctx.uid ? "owned" : "foreign";
   } catch {
     return "absent";
   }
 }
 
+/** The mode test of an explicit root: a directory the group or others can write to is refused (POSIX only). */
+function writableByOthers(ctx: ResolveContext, p: string): boolean {
+  if (ctx.platform === "win32" || ctx.uid === undefined) return false;
+  try {
+    return (fs.lstatSync(p).mode & 0o022) !== 0;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * The merge root to write under, or `null` when none is usable (R22: the caller degrades).
  * A derived root is made by `mkdtemp` once per process and reused while it is still an owned
- * directory; an explicit `MAPPING_MERGE_DIR` is created `mkdir -p -m 700` when absent. Either
- * way it is checked with `lstat` before use. Never throws.
+ * directory; a failure to make it is `null`, never a fall back to the predictable prefix. An
+ * explicit `MAPPING_MERGE_DIR` is created `mkdir -p -m 700` when absent, then refused unless it
+ * is an owned directory that neither the group nor others can write to (POSIX). Every check is
+ * an `lstat`. The parent directory (TMPDIR, or the parent of `MAPPING_MERGE_DIR`) is trusted: a
+ * sticky or user-private one is the caller's responsibility. Never throws.
  */
 export function ensureMergeRoot(ctx: ResolveContext): string | null {
   const explicit = ctx.env["MAPPING_MERGE_DIR"];
   const root = mappingMergeRoot(ctx);
+  if (explicit === undefined || explicit === "") return derivedRoot(ctx, root);
   try {
     fs.mkdirSync(path.dirname(root), { recursive: true });
-    if (explicit === undefined || explicit === "") {
-      const known = madeRoots.get(root);
-      if (known !== undefined && rootState(ctx, known) === "owned") return known;
-      const made = fs.mkdtempSync(`${root}-`);
-      madeRoots.set(root, made);
-      return rootState(ctx, made) === "owned" ? made : null;
-    }
-    if (rootState(ctx, root) === "absent") fs.mkdirSync(root, { mode: 0o700 });
+    if (entryState(ctx, root, "dir") === "absent") fs.mkdirSync(root, { mode: 0o700 });
   } catch {
     // an existing root, or a refusal the ownership test below turns into a note
   }
-  return rootState(ctx, root) === "owned" ? root : null;
+  return entryState(ctx, root, "dir") === "owned" && !writableByOthers(ctx, root) ? root : null;
+}
+
+/** The `mkdtemp` root of a derived prefix: `null` on any failure, the prefix itself is never used. */
+function derivedRoot(ctx: ResolveContext, prefix: string): string | null {
+  try {
+    fs.mkdirSync(path.dirname(prefix), { recursive: true });
+    const known = madeRoots.get(prefix);
+    if (known !== undefined && entryState(ctx, known, "dir") === "owned") return known;
+    const made = fs.mkdtempSync(`${prefix}-`);
+    madeRoots.set(prefix, made);
+    return entryState(ctx, made, "dir") === "owned" ? made : null;
+  } catch {
+    return null;
+  }
 }

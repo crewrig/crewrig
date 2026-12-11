@@ -117,3 +117,84 @@ describe(
     });
   },
 );
+
+const NOTE = /^mapping-merge-note\tclaude\tmerge-unavailable\troot=/;
+const coreOf = (root: string): string => path.join(root, "model-mappings", "claude.yml");
+const ROOT = process.getuid?.() === 0 ? "skipped: root ignores directory modes" : POSIX;
+
+describe("an unusable root degrades to the core mapping (issue #2273)", { skip: POSIX }, () => {
+  test(
+    "S1: a tmpdir that refuses mkdtemp: core mapping, one note, nothing written",
+    { skip: ROOT },
+    () => {
+      const base = mkTmp("readonly-tmp");
+      fs.mkdirSync(path.join(base, "crewrig-mapping-9201"));
+      fs.chmodSync(base, 0o555);
+      try {
+        const root = org();
+        const run = makeRun(root, {}, { pid: 9201, tmpdir: base });
+        assert.equal(mappingInForce(run.ctx, "claude"), coreOf(root));
+        assert.equal(run.err.length, 1);
+        assert.match(run.err[0] ?? "", NOTE);
+        assert.deepEqual(tree(base), ["crewrig-mapping-9201"]);
+        assert.deepEqual(tree(path.join(base, "crewrig-mapping-9201")), []);
+      } finally {
+        fs.chmodSync(base, 0o755);
+      }
+    },
+  );
+
+  test("S2a: an explicit root writable by the group and others is refused", () => {
+    const dir = mkTmp("open-root");
+    fs.chmodSync(dir, 0o777);
+    const root = org();
+    const run = makeRun(root, { MAPPING_MERGE_DIR: dir });
+    assert.equal(mappingInForce(run.ctx, "claude"), coreOf(root));
+    assert.equal(run.err.length, 1);
+    assert.match(run.err[0] ?? "", NOTE);
+    assert.deepEqual(tree(dir), []);
+  });
+
+  /** A 0700 explicit root already holding the merged document of `claude`; returns it and the document path. */
+  function seeded() {
+    const dir = mkTmp("private-root");
+    fs.chmodSync(dir, 0o700);
+    const root = org();
+    const first = makeRun(root, { MAPPING_MERGE_DIR: dir });
+    const doc = mappingInForce(first.ctx, "claude");
+    assert.equal(doc, path.join(dir, path.basename(path.dirname(doc)), "claude.yml"));
+    assert.equal(
+      first.err.some((l) => l.includes("merge-unavailable")),
+      false,
+    );
+    return { dir, root, doc };
+  }
+
+  test("S2b: a document replaced by a link is not returned and its target is untouched", () => {
+    const { dir, root, doc } = seeded();
+    const planted = path.join(mkTmp("planted"), "claude.yml");
+    fs.writeFileSync(planted, "SENTINEL\n");
+    fs.rmSync(doc);
+    fs.symlinkSync(planted, doc);
+    const run = makeRun(root, { MAPPING_MERGE_DIR: dir });
+    assert.equal(mappingInForce(run.ctx, "claude"), coreOf(root));
+    assert.equal(run.err.length, 1);
+    assert.match(run.err[0] ?? "", NOTE);
+    assert.equal(fs.readFileSync(planted, "utf8"), "SENTINEL\n");
+  });
+
+  test("S2b: a digest directory replaced by a link is not returned and its target is untouched", () => {
+    const { dir, root, doc } = seeded();
+    const digest = path.dirname(doc);
+    const target = mkTmp("planted-dir");
+    fs.writeFileSync(path.join(target, "claude.yml"), "SENTINEL\n");
+    fs.rmSync(digest, { recursive: true });
+    fs.symlinkSync(target, digest);
+    const run = makeRun(root, { MAPPING_MERGE_DIR: dir });
+    assert.equal(mappingInForce(run.ctx, "claude"), coreOf(root));
+    assert.equal(run.err.length, 1);
+    assert.match(run.err[0] ?? "", NOTE);
+    assert.deepEqual(tree(target), ["claude.yml"]);
+    assert.equal(fs.readFileSync(path.join(target, "claude.yml"), "utf8"), "SENTINEL\n");
+  });
+});

@@ -55,6 +55,7 @@ import {
 import type { Composed, MergeEnv } from "./merge-ops.ts";
 import {
   ensureMergeRoot,
+  entryState,
   isFile,
   mappingMergeRoot,
   mappingSha256,
@@ -272,8 +273,9 @@ function compose(env: MergeEnv, core: string, org: string, target: string): stri
  * `<root>/<digest>/<target>.yml`. The cache is the existence of that file: the merge
  * for one target happens at most once per root, and every later resolution reads it.
  * A derived root is a private `mkdtemp` directory (issue #2273); an explicit root that is
- * a link, or that the current user does not own, is not used; an I/O failure past that guard
- * degrades the same way (R22), so this never throws.
+ * a link, that the current user does not own, or that others can write to is not used. A
+ * digest directory or document that is a link, or not owned by the user, is neither reused nor
+ * written over. An I/O failure past that guard degrades the same way (R22), so this never throws.
  */
 function mergeMapping(ctx: ResolveContext, core: string, org: string, target: string): string {
   const root = ensureMergeRoot(ctx);
@@ -281,6 +283,9 @@ function mergeMapping(ctx: ResolveContext, core: string, org: string, target: st
 
   const docDir = pathJoin(ctx.platform, root, mappingSha256(target, core, org));
   const out = pathJoin(ctx.platform, docDir, `${target}.yml`);
+  if (entryState(ctx, docDir, "dir") === "foreign" || entryState(ctx, out, "file") === "foreign") {
+    return unavailable(ctx, core, target, root);
+  }
   if (isFile(out)) return out;
   try {
     fs.mkdirSync(docDir, { recursive: true });
