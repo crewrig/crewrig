@@ -94,11 +94,14 @@ function runClaude(ctx: ClaudeMcpCtx, located: string, args: readonly string[]):
   }
   const isFile = ctx.isFile ?? defaultIsFile;
   // "claude" holds no separator, so the toplevel that anchors a relative path is never used.
+  // A remote header or an env value holds a space (`Authorization: Bearer x`): a `.cmd` shim takes it quoted, and
+  // cmd.exe operators are still refused by the planner.
   const plan = planWindowsLaunch(["claude", ...args], {
     platform: ctx.platform,
     env: ctx.env,
     isFile,
     toplevel: "",
+    allowSpaces: true,
   });
   if (plan.kind !== "spawn") return { status: null, stdout: "" };
   return ctx.spawn(plan.file, plan.args, { env: ctx.env, verbatim: plan.verbatim });
