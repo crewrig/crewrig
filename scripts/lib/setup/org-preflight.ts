@@ -199,7 +199,9 @@ function walkTier(orgDir: string, dir: string, problems: string[], visited: Set<
         refuseEscapingLink(orgDir, rel);
       } catch (error) {
         if (!(error instanceof OverlayLinkError)) throw error;
-        problems.push(error.message);
+        // The check judges the native path; the message names it in posix form on every platform. On POSIX the
+        // split changes nothing, so a backslash in a file name stays as it is.
+        problems.push(new OverlayLinkError(rel.split(path.sep).join("/")).message);
         continue;
       }
     }
