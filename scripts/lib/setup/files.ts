@@ -85,7 +85,7 @@ export function installStampedFile(
   try {
     fs.mkdirSync(path.dirname(path.resolve(dest)), { recursive: true });
     fs.writeFileSync(stage, bytes);
-    fs.chmodSync(stage, fs.statSync(src).mode & 0o777);
+    fs.chmodSync(stage, fs.statSync(src).mode & 0o755);
     swapIn(stage, dest);
   } catch (error) {
     discardStage(stage);
@@ -114,17 +114,46 @@ export function installStampedDir(
       const to = path.join(stage, entry.name);
       if (entry.isFile() && entry.name.endsWith(".md")) {
         fs.writeFileSync(to, stamp(fs.readFileSync(from, "utf8"), entry.name));
-        fs.chmodSync(to, fs.statSync(from).mode & 0o777);
+        fs.chmodSync(to, fs.statSync(from).mode & 0o755);
       } else {
         fs.cpSync(from, to, { recursive: true, dereference: true });
       }
     }
+    maskCopiedTree(srcDir, stage);
     swapIn(stage, destDir);
   } catch (error) {
     discardStage(stage);
     throw error;
   }
   ctx.io.out(`  Copied dir: ${label}`);
+}
+
+/**
+ * The source counterpart's mode `& 0o755`. A counterpart that cannot be stat-ed (the source is
+ * absent) gives the placed entry's own mode `& 0o755`, which drops the same write bits.
+ */
+function maskedSourceMode(src: string, placed: fs.Stats): number {
+  try {
+    return fs.statSync(src).mode & 0o755;
+  } catch {
+    return placed.mode & 0o755;
+  }
+}
+
+/**
+ * Masks a tree a writer has just placed at `dest` (spec 0255 delta-05 R35): each file and
+ * directory, the root included, takes the mode of its source counterpart `& 0o755`, so no group or
+ * other write bit survives. A symbolic link is left as is and never descended into, so no `chmod`
+ * follows a link to its target. Children are masked before their directory.
+ */
+export function maskCopiedTree(src: string, dest: string): void {
+  const placed = fs.lstatSync(dest);
+  if (placed.isSymbolicLink()) return;
+  if (placed.isDirectory()) {
+    for (const name of fs.readdirSync(dest))
+      maskCopiedTree(path.join(src, name), path.join(dest, name));
+  }
+  fs.chmodSync(dest, maskedSourceMode(src, placed));
 }
 
 /** The one aggregated notice for the links that became copies, or `undefined` when none did. */

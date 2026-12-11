@@ -15,7 +15,7 @@ import path from "node:path";
 import type { Cli, SetupCtx } from "./context.ts";
 import { noteTierPlacement } from "./install-record.ts";
 import { overlayTiersOf, tierRoot } from "./org-roots.ts";
-import { installDir } from "./files.ts";
+import { installDir, maskCopiedTree } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
 import type { PromptSession } from "./prompt.ts";
 import { installAuthoredTypes, tierDefinesComponent } from "./tier-authored.ts";
@@ -53,10 +53,11 @@ function isFile(candidate: string): boolean {
   }
 }
 
-/** `rm -rf dest; cp -R src dest` for one skill directory. */
+/** `rm -rf dest; cp -R src dest` for one skill directory, the copy masked (spec 0255 delta-05 R35). */
 function replaceDirectory(src: string, dest: string): void {
   fs.rmSync(dest, { recursive: true, force: true });
   fs.cpSync(src, dest, { recursive: true, verbatimSymlinks: true });
+  maskCopiedTree(src, dest);
 }
 
 /** `~/.claude`, `~/.gemini`: the displayed (literal tilde) home of a CLI whose skills live in it. */
@@ -114,6 +115,7 @@ function installSkillsAndAgents(ctx: TierCtx, cli: "claude" | "gemini", tier: st
         });
       }
       fs.copyFileSync(path.join(agentsStaging, file), dest);
+      maskCopiedTree(path.join(agentsStaging, file), dest);
       noteTierPlacement(ctx, tier, "agent", file.slice(0, -3), dest);
       const shown = cli === "claude" ? file.slice(0, -3) : file;
       ctx.io.out(`  Installed agent: ${tier}/${shown} -> ${tilde}/agents/${file}`);
@@ -132,8 +134,9 @@ function installCopilotSkills(ctx: TierCtx, tier: string): void {
   for (const name of globNames(staging)) {
     if (!isDirectory(path.join(staging, name))) continue;
     if (!isFile(path.join(staging, name, "SKILL.md"))) continue;
-    // The whole skill directory (scripts/, references/, assets/), mode bits kept; a prior install
-    // is replaced, so a file removed from the source does not linger (issue #1850).
+    // The whole skill directory (scripts/, references/, assets/), read and execute bits kept, group
+    // and other write bits dropped; a prior install is replaced, so a file removed from the source
+    // does not linger (issue #1850).
     installDir(
       ctx,
       path.join(staging, name),

@@ -14,6 +14,7 @@ import path from "node:path";
 import { migrateAntigravitySupersededComponents } from "../antigravity-migrate.ts";
 import { isSoleProvenanceAgentDir } from "../provenance-carrying.ts";
 import { SetupExit } from "./exit.ts";
+import { maskCopiedTree } from "./files.ts";
 import type { PromptSession } from "./prompt.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { TierBuildDeps } from "./tier-build.ts";
@@ -55,6 +56,7 @@ function placeSkills(
       // the presence check below is the single source of truth for "placed"
     }
     if (fs.existsSync(path.join(dest, "SKILL.md"))) {
+      maskCopiedTree(path.join(source, item), dest);
       tally.placed += 1;
       noteTierPlacement(ctx, tier, "skill", item, dest);
       ctx.io.out(`  Installed skill: ${tier}/${item} -> ${dest}`);
@@ -120,6 +122,7 @@ function placeAgents(
       // the presence check below is the single source of truth for "placed"
     }
     if (isRegularFile(dest)) {
+      maskCopiedTree(path.join(source, item), dest);
       tally.placed += 1;
       noteTierPlacement(ctx, tier, "agent", name, dest);
       ctx.io.out(`  Installed agent: ${tier}/${name} -> ${dest}`);

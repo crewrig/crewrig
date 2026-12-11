@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { StepFn, StepRegistry } from "./descriptor.ts";
+import { maskCopiedTree } from "./files.ts";
 import { failClosed } from "./steps.ts";
 
 const workspaceFiles: StepFn = async ({ ctx }) => {
@@ -18,6 +19,7 @@ const workspaceFiles: StepFn = async ({ ctx }) => {
     failClosed(ctx.io, `cannot install ${settings}`, () => {
       fs.mkdirSync(path.dirname(settings), { recursive: true });
       fs.copyFileSync(template, settings);
+      maskCopiedTree(template, settings);
     });
     out(`  Installed: ${settings} (from template)`);
   } else {

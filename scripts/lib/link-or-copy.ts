@@ -71,8 +71,9 @@ function stageCopy(src: string, dest: string, opts: LinkOrCopyOptions): void {
 
 /**
  * Explicit copy mode (install): a byte-for-byte copy of `source` at `dest`, links inside the source
- * dereferenced, mode bits kept. An existing destination of any kind is replaced once the copy of
- * the new content succeeded. The source and the destination must not nest.
+ * dereferenced, read and execute bits kept, group and other write bits dropped. An existing
+ * destination of any kind is replaced once the copy of the new content succeeded. The source and
+ * the destination must not nest.
  */
 export function placeCopy(source: string, dest: string, opts: LinkOrCopyOptions = {}): LinkOutcome {
   const src = resolveSource(source, dest);
