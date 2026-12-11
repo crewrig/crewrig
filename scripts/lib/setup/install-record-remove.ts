@@ -129,15 +129,15 @@ export function parentDir(rel: string): string {
 const inDir = (dir: string, name: string): string => (dir === "" ? name : `${dir}/${name}`);
 
 /**
- * Put `aside` back at `abs` without replacing what stands there. A directory goes back by `renameSync`: POSIX never
- * replaces a file or a non-empty directory with a directory, Windows `MoveFileExW` refuses to replace anything with one,
- * and the empty directory POSIX may replace holds nothing. A file goes back by a hard link, which fails on any entry,
- * then the aside is unlinked. `false` on any failure (a link included): the caller names the aside.
+ * Put `aside` back at `abs` without replacing what stands there. A file goes back by a hard link, which fails on any
+ * entry, then the aside is unlinked. A directory goes back by `renameSync` on POSIX only: rename(2) never replaces a
+ * file or a non-empty directory with a directory, and the empty directory it may replace holds nothing. Windows has
+ * no such rename (it replaced a file with a directory in CI), so there a directory stays aside. `false`: name the aside.
  */
 function restore(aside: string, abs: string): boolean {
   try {
     const stat = fs.lstatSync(aside);
-    if (stat.isDirectory()) fs.renameSync(aside, abs);
+    if (stat.isDirectory() && process.platform !== "win32") fs.renameSync(aside, abs);
     else if (stat.isFile()) {
       fs.linkSync(aside, abs);
       fs.unlinkSync(aside);

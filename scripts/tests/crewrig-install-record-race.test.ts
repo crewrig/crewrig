@@ -3,7 +3,7 @@
 // S4 of the security pass of PR #2275; spec 0315 delta-04 R25). The modules run in process against a throwaway HOME:
 //   - the `afterAside` seam acts between the rename and the second digest: a placement that changed and found
 //     something else at its path is never restored over it (outcome `aside`); one that changed with nothing in its
-//     place goes back (outcome `changed`);
+//     place goes back (outcome `changed`), save a directory on Windows, which stays aside and is named;
 //   - the `install-record` step sweeps `.crewrig-removing-<12 hex>` entries: one that holds exactly what setup wrote
 //     is removed; a partial one and a planted link are named and never followed; a directory reached through a link
 //     is not swept.
@@ -187,11 +187,13 @@ describe("#2276: a changed placement with nothing in its place goes back", () =>
       fs.appendFileSync(path.join(aside, "SKILL.md"), "mine\n"),
     );
 
-    assert.equal(result.outcome, "changed");
-    assert.equal(result.aside, undefined);
-    assert.equal(text(abs(home, ".claude/skills/x/SKILL.md")), "x\nmine\n");
-    assert.equal(text(abs(home, ".claude/skills/x/sub/f.txt")), "f\n");
-    assert.deepEqual(asides(abs(home, ".claude/skills")), []);
+    // Windows has no rename that refuses to replace a file with a directory: there it stays aside, named.
+    const back = process.platform === "win32" ? result.aside : ".claude/skills/x";
+    assert.equal(result.outcome, process.platform === "win32" ? "aside" : "changed");
+    assert.ok(back !== undefined);
+    assert.equal(text(abs(home, `${back}/SKILL.md`)), "x\nmine\n");
+    assert.equal(text(abs(home, `${back}/sub/f.txt`)), "f\n");
+    assert.equal(asides(abs(home, ".claude/skills")).length, process.platform === "win32" ? 1 : 0);
   });
 });
 
