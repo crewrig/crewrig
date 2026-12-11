@@ -138,13 +138,14 @@ function locate(base: string, raw: string, hops: { left: number }): string {
 
 /**
  * The physical place the absolute path `link` names: its realpath when the whole chain resolves, else the place that
- * `locate` finds, which follows a dangling link through its existing directories. Throws LinkLoopError on a loop.
+ * `locate` finds from the physical directory of `link`, following a dangling link through its existing directories.
+ * Throws LinkLoopError on a loop.
  */
 function linkTarget(link: string): string {
   try {
     return fs.realpathSync.native(link);
   } catch {
-    return locate("", path.resolve(link), { left: MAX_LINK_HOPS });
+    return locate(physicalPath(path.dirname(link)), path.basename(link), { left: MAX_LINK_HOPS });
   }
 }
 
