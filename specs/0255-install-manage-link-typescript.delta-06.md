@@ -1,7 +1,7 @@
 ---
 id: "0255"
 slug: install-manage-link-typescript
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2284
@@ -108,11 +108,10 @@ Added to `## Out of scope`:
 
 Added to `## Open questions`:
 
-- [AUTO-PARKED] Entries that earlier installs wrote into
-  `~/.gemini/antigravity-cli/settings.json` are dead but harmless. Proposal: no sweep and
-  no migration, since removing keys from a file the user may have edited is riskier than
-  the residue, and a reinstall writes the entry to `mcp_config.json`. The owner decides at
-  the gate.
+- [RESOLVED 2026-12-11 at the owner gate] Entries that earlier installs wrote into
+  `~/.gemini/antigravity-cli/settings.json` are dead but harmless. Decision: no sweep and
+  no migration; recorded entries are removed only through the R25 path of spec 0315
+  delta-10 R47.
 
 ## MODIFIED
 
