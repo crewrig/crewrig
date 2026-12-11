@@ -49,6 +49,8 @@ interface Shapes {
   readonly files: ReadonlySet<string>;
   /** `<file>\0<key>` pairs an entry may be written under. */
   readonly entries: ReadonlySet<string>;
+  /** `<file>\0<key>` pairs an entry may be read under, from a record written before a move; never written (R47). */
+  readonly legacyEntries: ReadonlySet<string>;
 }
 
 /** The JSON file each CLI folds the organization's MCP servers into (R21). */
@@ -77,13 +79,13 @@ function shapesOf(cli: Cli): Shapes {
     if (route.kind === "register") entries.add(`${CLAUDE_JSON}\0mcpServers`);
   }
   const legacy = LEGACY_MCP_FILE[cli];
-  if (legacy !== undefined) entries.add(`${legacy}\0mcpServers`);
+  const legacyEntries = new Set(legacy === undefined ? [] : [`${legacy}\0mcpServers`]);
   const files = new Set(
     rules.shared
       .filter((rule) => rule.overlay !== undefined)
       .map((rule) => path.posix.join(homes.rulesDir, rule.dest)),
   );
-  const shapes: Shapes = { parents, files, entries };
+  const shapes: Shapes = { parents, files, entries, legacyEntries };
   cache.set(cli, shapes);
   return shapes;
 }
@@ -114,5 +116,14 @@ export function isWrittenPath(cli: Cli, rel: string): boolean {
 /** Whether a JSON entry is one the run writes for `cli`: a known `(file, key)`, and never a framework MCP server. */
 export function isWrittenEntry(cli: Cli, file: string, key: string, name: string): boolean {
   if (!shapesOf(cli).entries.has(`${file}\0${key}`)) return false;
+  return !(key === "mcpServers" && MCP_RESERVED_NAMES.includes(name));
+}
+
+/**
+ * Whether a JSON entry has the legacy shape `cli` may hold in a record written before a move (R47): read, never written.
+ * The same refusal of a framework MCP server applies.
+ */
+export function isLegacyEntry(cli: Cli, file: string, key: string, name: string): boolean {
+  if (!shapesOf(cli).legacyEntries.has(`${file}\0${key}`)) return false;
   return !(key === "mcpServers" && MCP_RESERVED_NAMES.includes(name));
 }

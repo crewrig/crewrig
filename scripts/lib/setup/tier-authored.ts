@@ -23,9 +23,15 @@ import type { ClaudeMcpCtx } from "../manage/mcp-claude.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import type { Cli } from "./context.ts";
 import { SetupExit } from "./exit.ts";
-import { authoredSource, noteAuthoredPath, noteClaudeServer, noteEntry } from "./install-record.ts";
+import {
+  authoredSource,
+  isCrewrigEntry,
+  noteAuthoredPath,
+  noteClaudeServer,
+  noteEntry,
+} from "./install-record.ts";
 import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
-import { reservedOrgWarning } from "./org-mcp-fold.ts";
+import { overrideBackupLine, overrideOrgWarning, reservedOrgWarning } from "./org-mcp-fold.ts";
 import { escapeBidi } from "./org-mcp-members.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
 import { stagingRoot } from "./tier-build.ts";
@@ -164,6 +170,23 @@ export interface AuthoredOptions {
 }
 
 /**
+ * The R11 warning of a tier MCP declaration that replaces an entry the operator added (spec 0315 R33, spec 0091 R11).
+ * An entry crewrig wrote, on this run or an earlier one, is replaced without a warning. The backup named is the `.bak`
+ * that `mergeJsonEntry` keeps beside the config: a copy of what the config held before the run.
+ */
+function warnOperatorEntry(
+  ctx: TierCtx,
+  cli: Cli,
+  configFile: string,
+  key: string,
+  name: string,
+): void {
+  if (isCrewrigEntry(ctx, cli, configFile, key, name)) return;
+  ctx.io.out(overrideOrgWarning(name));
+  ctx.io.out(overrideBackupLine(`${configFile}.bak`));
+}
+
+/**
  * Register or merge one entry of `mcp-servers/` or `themes/`; returns 1 when it failed. The preflight has already
  * refused a non-JSON entry, an unsafe or reserved name and a non-object declaration (tier-preflight.ts); the same
  * checks run again here before anything is spawned or written, so this path never depends on its caller. Every
@@ -220,6 +243,10 @@ function installDeclaration(
         initial: route.initial,
         backup: !backedUp.has(configFile),
         neutral: type === "mcp-servers" ? { cli } : undefined,
+        onReplace:
+          type === "mcp-servers"
+            ? (entry) => warnOperatorEntry(ctx, cli, configFile, route.key, entry)
+            : undefined,
       },
       ctx.io,
     );

@@ -17,7 +17,7 @@ import path from "node:path";
 
 import { escapeControl } from "../escape-control.ts";
 import type { Cli, Io } from "./context.ts";
-import { isWrittenEntry, isWrittenPath } from "./install-record-shapes.ts";
+import { isLegacyEntry, isWrittenEntry, isWrittenPath } from "./install-record-shapes.ts";
 
 /** A placement as the run notes it, before its digest is taken. */
 export type Noted =
@@ -215,8 +215,11 @@ function isSource(source: unknown): boolean {
 const isText = (value: unknown): value is string =>
   typeof value === "string" && value !== "" && !/[\u0000-\u001f]/.test(value);
 
-/** Whether one element of `placements` is a placement this module could have written for `cli`. */
-function isPlacement(cli: Cli, value: unknown): value is Placement {
+/**
+ * Whether one element of `placements` has a shape for `cli`. The reader (`read`) also takes the legacy entry shapes of
+ * spec 0315 delta-10 R47; the writer (`write`) takes only the shapes the run writes.
+ */
+function isPlacement(cli: Cli, value: unknown, mode: "read" | "write"): value is Placement {
   if (typeof value !== "object" || value === null) return false;
   const p = value as Record<string, unknown>;
   if (typeof p["sha256"] !== "string" || !SHA256.test(p["sha256"]) || !isSource(p["source"]))
@@ -232,7 +235,10 @@ function isPlacement(cli: Cli, value: unknown): value is Placement {
   const { file, key, name } = p;
   if (!isText(key) || !isText(name) || typeof file !== "string") return false;
   if (p["sourceEntry"] !== undefined && !isText(p["sourceEntry"])) return false;
-  if (!isWrittenEntry(cli, file, key, name)) return false;
+  const known =
+    isWrittenEntry(cli, file, key, name) ||
+    (mode === "read" && isLegacyEntry(cli, file, key, name));
+  if (!known) return false;
   if (cli === "claude" && file === CLAUDE_JSON)
     return key === "mcpServers" && SERVER_NAME.test(name);
   return underCliRoot(cli, file, 2) && file.endsWith(".json");
@@ -255,7 +261,7 @@ export function readRecord(home: string, cli: Cli, io: Pick<Io, "err">): Placeme
     const doc = JSON.parse(text) as Record<string, unknown>;
     const list = doc["placements"];
     if (doc["version"] === 1 && doc["cli"] === cli && Array.isArray(list))
-      if (list.every((p) => isPlacement(cli, p))) return list as Placement[];
+      if (list.every((p) => isPlacement(cli, p, "read"))) return list as Placement[];
   } catch {
     // reported below
   }
@@ -266,14 +272,46 @@ export function readRecord(home: string, cli: Cli, io: Pick<Io, "err">): Placeme
 }
 
 /**
+ * Whether the JSON entry `name` under `key` of `file` (absolute) is one crewrig wrote: a placement this run has noted, or
+ * a placement of the record an earlier run wrote. Any other entry is the operator's. A record that is not valid is read
+ * as empty here, silently: the install-record step names it once, at the end of the run.
+ */
+export function isCrewrigEntry(
+  ctx: Pick<NoteCtx, "home" | "placements">,
+  cli: Cli,
+  file: string,
+  key: string,
+  name: string,
+): boolean {
+  const rel = homeRelative(ctx.home, file);
+  if (rel === undefined) return false;
+  // The source is not part of the key, so a placeholder stands in for it.
+  const k = placementKey({ kind: "entry", file: rel, key, name, source: "" });
+  if (ctx.placements?.noted.has(k)) return true;
+  return readRecord(ctx.home, cli, { err: () => undefined }).some((p) => placementKey(p) === k);
+}
+
+/**
  * Write the record of `cli` atomically: a fresh temporary file in the same directory, renamed onto the record. A
  * placement `readRecord` would refuse is left out, so the record this run writes is always one the next run reads.
+ * A legacy entry (R47) is written only when `previous`, the placements the earlier record held, holds it under the same
+ * key: it is carried over, never created.
  */
-export function writeRecord(home: string, cli: Cli, placements: readonly Placement[]): void {
+export function writeRecord(
+  home: string,
+  cli: Cli,
+  placements: readonly Placement[],
+  previous: readonly Placement[] = [],
+): void {
   const file = recordFile(home, cli);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const carried = new Set(previous.map(placementKey));
   const sorted = placements
-    .filter((p) => isPlacement(cli, p))
+    .filter(
+      (p) =>
+        isPlacement(cli, p, "write") ||
+        (carried.has(placementKey(p)) && isPlacement(cli, p, "read")),
+    )
     .sort((a, b) => (placementKey(a) < placementKey(b) ? -1 : 1));
   const text = `${JSON.stringify({ version: 1, cli, placements: sorted }, null, 2)}\n`;
   const temp = path.join(path.dirname(file), `.${cli}.json.${randomBytes(6).toString("hex")}.tmp`);

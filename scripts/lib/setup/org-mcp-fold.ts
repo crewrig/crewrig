@@ -189,6 +189,11 @@ export function overrideOrgWarning(name: string): string {
   return `  WARNING: org-declared MCP server '${shown}' overrides your pre-existing '${shown}' entry (org declaration wins).`;
 }
 
+/** The line after `overrideOrgWarning`: where the prior entry is kept (R11). */
+export function overrideBackupLine(backupRef: string): string {
+  return `           The prior entry is preserved in the timestamped backup: ${backupRef || "(none)"}`;
+}
+
 /** The native org object of `cli`; a manifest the translator refuses is `refusedOrgMcpManifest`. */
 function nativeOf(ctx: Out, cli: string, manifest: Servers): Servers {
   try {
@@ -222,9 +227,7 @@ export function foldOrgMcpNative(
   for (const name of sortedKeys(native)) {
     if (!preexisting.has(name) || MCP_RESERVED_NAMES.includes(name)) continue;
     ctx.io.out(overrideOrgWarning(name));
-    ctx.io.out(
-      `           The prior entry is preserved in the timestamped backup: ${backupRef || "(none)"}`,
-    );
+    ctx.io.out(overrideBackupLine(backupRef));
   }
   for (const [name, entry] of native)
     if (!MCP_RESERVED_NAMES.includes(name)) result.set(name, entry);
