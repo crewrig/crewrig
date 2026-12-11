@@ -235,10 +235,8 @@ function isPlacement(cli: Cli, value: unknown, mode: "read" | "write"): value is
   const { file, key, name } = p;
   if (!isText(key) || !isText(name) || typeof file !== "string") return false;
   if (p["sourceEntry"] !== undefined && !isText(p["sourceEntry"])) return false;
-  const known =
-    isWrittenEntry(cli, file, key, name) ||
-    (mode === "read" && isLegacyEntry(cli, file, key, name));
-  if (!known) return false;
+  const legacy = mode === "read" && isLegacyEntry(cli, file, key, name);
+  if (!isWrittenEntry(cli, file, key, name) && !legacy) return false;
   if (cli === "claude" && file === CLAUDE_JSON)
     return key === "mcpServers" && SERVER_NAME.test(name);
   return underCliRoot(cli, file, 2) && file.endsWith(".json");
@@ -272,30 +270,8 @@ export function readRecord(home: string, cli: Cli, io: Pick<Io, "err">): Placeme
 }
 
 /**
- * Whether the JSON entry `name` under `key` of `file` (absolute) is one crewrig wrote: a placement this run has noted, or
- * a placement of the record an earlier run wrote. Any other entry is the operator's. A record that is not valid is read
- * as empty here, silently: the install-record step names it once, at the end of the run.
- */
-export function isCrewrigEntry(
-  ctx: Pick<NoteCtx, "home" | "placements">,
-  cli: Cli,
-  file: string,
-  key: string,
-  name: string,
-): boolean {
-  const rel = homeRelative(ctx.home, file);
-  if (rel === undefined) return false;
-  // The source is not part of the key, so a placeholder stands in for it.
-  const k = placementKey({ kind: "entry", file: rel, key, name, source: "" });
-  if (ctx.placements?.noted.has(k)) return true;
-  return readRecord(ctx.home, cli, { err: () => undefined }).some((p) => placementKey(p) === k);
-}
-
-/**
- * Write the record of `cli` atomically: a fresh temporary file in the same directory, renamed onto the record. A
- * placement `readRecord` would refuse is left out, so the record this run writes is always one the next run reads.
- * A legacy entry (R47) is written only when `previous`, the placements the earlier record held, holds it under the same
- * key: it is carried over, never created.
+ * Write the record of `cli` atomically (a temporary file beside it, renamed onto it). A placement `readRecord` would
+ * refuse is left out; a legacy entry (R47) is carried over from `previous` under the same key, never created.
  */
 export function writeRecord(
   home: string,

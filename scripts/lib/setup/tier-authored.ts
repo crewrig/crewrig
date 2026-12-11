@@ -3,39 +3,30 @@
 // Next to the skills and agents of a tier, `setup` installs the `commands`, `policies`, `mcp-servers` and `themes` that
 // the organization directory holds under `artifacts/<tier>/<type>/`, to the destination fork mode gives each pair of
 // type and CLI. The destinations are read from the manage descriptors (scripts/lib/manage/descriptors.ts), never
-// restated here, so a destination fork mode moves moves here too. A command compiles as a skill for Claude Code,
-// Copilot CLI and Antigravity, so the skill install of the tier places it; Gemini CLI reads its compiled `.toml`. A
-// pair with no destination prints one line naming the type, the CLI and the reason, and the exit code is unaffected
-// (R26): the same pairs are recorded as gaps in the CLI matrix (row 12). Two-root runs only: a checkout keeps fork
-// mode's own commands. Every placement is a copy, since the compile of the run is a temporary directory.
+// restated here. A pair with no destination prints one line naming the type, the CLI and the reason, and the exit code
+// is unaffected (R26): the same pairs are recorded as gaps in the CLI matrix (row 12). Two-root runs only: a checkout
+// keeps fork mode's own commands. Every placement is a copy, since the compile of the run is a temporary directory.
 
 import fs from "node:fs";
 import path from "node:path";
 
 import { escapeControl } from "../escape-control.ts";
 import { ExtError } from "../extension/types.ts";
-import { placeCopy } from "../link-or-copy.ts";
-import type { LinkOrCopyOptions } from "../link-or-copy.ts";
+import { placeCopy, type LinkOrCopyOptions } from "../link-or-copy.ts";
 import { MANAGE_DESCRIPTORS } from "../manage/descriptors.ts";
 import { mergeJsonEntry } from "../manage/mcp-json.ts";
-import { defaultSpawn, registerClaudeMcp } from "../manage/mcp-claude.ts";
-import type { ClaudeMcpCtx } from "../manage/mcp-claude.ts";
+import { defaultSpawn, registerClaudeMcp, type ClaudeMcpCtx } from "../manage/mcp-claude.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import type { Cli } from "./context.ts";
 import { SetupExit } from "./exit.ts";
-import {
-  authoredSource,
-  isCrewrigEntry,
-  noteAuthoredPath,
-  noteClaudeServer,
-  noteEntry,
-} from "./install-record.ts";
+import { authoredSource, noteAuthoredPath, noteClaudeServer, noteEntry } from "./install-record.ts";
 import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
-import { overrideBackupLine, overrideOrgWarning, reservedOrgWarning } from "./org-mcp-fold.ts";
+import { reservedOrgWarning } from "./org-mcp-fold.ts";
 import { escapeBidi } from "./org-mcp-members.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
 import { stagingRoot } from "./tier-build.ts";
 import type { TierCtx } from "./tier-install.ts";
+import { operatorWarning } from "./tier-operator-warning.ts";
 
 /** The component types of an organization tier (R18, R19). `hooks` is reserved and unread (R5, R6). */
 export const TIER_COMPONENT_TYPES: readonly string[] = [
@@ -170,23 +161,6 @@ export interface AuthoredOptions {
 }
 
 /**
- * The R11 warning of a tier MCP declaration that replaces an entry the operator added (spec 0315 R33, spec 0091 R11).
- * An entry crewrig wrote, on this run or an earlier one, is replaced without a warning. The backup named is the `.bak`
- * that `mergeJsonEntry` keeps beside the config: a copy of what the config held before the run.
- */
-function warnOperatorEntry(
-  ctx: TierCtx,
-  cli: Cli,
-  configFile: string,
-  key: string,
-  name: string,
-): void {
-  if (isCrewrigEntry(ctx, cli, configFile, key, name)) return;
-  ctx.io.out(overrideOrgWarning(name));
-  ctx.io.out(overrideBackupLine(`${configFile}.bak`));
-}
-
-/**
  * Register or merge one entry of `mcp-servers/` or `themes/`; returns 1 when it failed. The preflight has already
  * refused a non-JSON entry, an unsafe or reserved name and a non-object declaration (tier-preflight.ts); the same
  * checks run again here before anything is spawned or written, so this path never depends on its caller. Every
@@ -244,9 +218,7 @@ function installDeclaration(
         backup: !backedUp.has(configFile),
         neutral: type === "mcp-servers" ? { cli } : undefined,
         onReplace:
-          type === "mcp-servers"
-            ? (entry) => warnOperatorEntry(ctx, cli, configFile, route.key, entry)
-            : undefined,
+          type === "mcp-servers" ? operatorWarning(ctx, cli, configFile, route.key) : undefined,
       },
       ctx.io,
     );
