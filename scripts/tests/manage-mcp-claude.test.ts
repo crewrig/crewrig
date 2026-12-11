@@ -12,6 +12,8 @@ import type { Io } from "../lib/extension/types.ts";
 import { ExtError } from "../lib/extension/types.ts";
 import { registerClaudeMcp } from "../lib/manage/mcp-claude.ts";
 import type { ClaudeMcpCtx, SpawnFn } from "../lib/manage/mcp-claude.ts";
+import { assertAddArgv } from "./lib/claude-add-argv.ts";
+import { reservedOrgWarning } from "../lib/setup/org-mcp-fold.ts";
 
 let work: string;
 let bin: string;
@@ -40,6 +42,7 @@ function setup(declaration: string, listing: string, addStatus: number | null = 
   const spawn: SpawnFn = (file, args) => {
     calls.push({ file, args });
     if (args[1] === "list") return { status: 0, stdout: listing };
+    assertAddArgv(args);
     return { status: addStatus, stdout: "" };
   };
   const out: string[] = [];
@@ -240,5 +243,33 @@ describe("registerClaudeMcp", () => {
     assert.equal(s.calls.length, 1);
     assert.ok(!s.out.join("\n").includes("secret"));
     assert.match(s.out[0] ?? "", /playwright: .*skipping/);
+  });
+
+  test("a framework-reserved name is refused before claude mcp list, with the framework warning", () => {
+    for (const name of ["mempalace", "sequentialthinking"]) {
+      const s = setup('{"command":"npx"}', "");
+      const file = path.join(path.dirname(s.decl), `${name}.json`);
+      fs.copyFileSync(s.decl, file);
+      assert.deepEqual(registerClaudeMcp(file, s.ctx, s.io), { status: 1, abort: false }, name);
+      assert.equal(s.calls.length, 0, `${name}: nothing is spawned`);
+      assert.deepEqual(s.out, [reservedOrgWarning(name)], name);
+    }
+  });
+
+  test("a name that only contains a reserved name is not reserved and still registers", () => {
+    const s = setup('{"command":"npx"}', "");
+    const file = path.join(path.dirname(s.decl), "mempalace-extra.json");
+    fs.copyFileSync(s.decl, file);
+    assert.deepEqual(registerClaudeMcp(file, s.ctx, s.io), { status: 0, abort: false });
+    assert.deepEqual(s.out, ["  mempalace-extra: registered (scope=user)"]);
+    assert.equal(s.calls.length, 2);
+  });
+
+  test("S2: reservedOrgWarning escapes its argument and is unchanged for the reserved names", () => {
+    assert.ok(!reservedOrgWarning("a\u001b[2Jb").includes("\u001b"));
+    assert.equal(
+      reservedOrgWarning("mempalace"),
+      "  WARNING: 'mempalace' is a framework-managed MCP server — the org declaration for 'mempalace' was NOT applied (framework wins).",
+    );
   });
 });

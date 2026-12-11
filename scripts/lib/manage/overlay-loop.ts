@@ -22,6 +22,7 @@ import type { SpawnFn as RebuildFn } from "../component-overlay.ts";
 import { setArtifactRoots, setStagingRoots } from "../component-roots.ts";
 import { ExtError } from "../extension/types.ts";
 import type { Io } from "../extension/types.ts";
+import { MCP_RESERVED_NAMES, reservedOrgWarning } from "../org-mcp.ts";
 import { mergeJsonEntry } from "./mcp-json.ts";
 import { registerClaudeMcp } from "./mcp-claude.ts";
 import type { ClaudeMcpCtx } from "./mcp-claude.ts";
@@ -94,6 +95,12 @@ function declarationInstaller(
     if (!file.endsWith(".json")) {
       io.err(`Error: '${file}' is not a JSON ${kind} declaration.`);
       return 1;
+    }
+    // Every MCP handler, spawn or JSON merge, refuses a framework-reserved name (spec 0091 R10, #2270).
+    const declared = path.basename(file, ".json");
+    if (type.action === "mcp" && MCP_RESERVED_NAMES.includes(declared)) {
+      io.out(reservedOrgWarning(declared));
+      return 1; // this declaration only: the siblings still install, as for a refused name
     }
     if (handler.kind === "spawn") {
       if (deps.claude === undefined) throw new Error("overlay-loop: claude context missing");
