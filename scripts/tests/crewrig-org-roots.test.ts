@@ -232,11 +232,82 @@ describe("R16: a link that leads out of the organization directory is refused", 
     assert.throws(() => overlayPath(twoRoot(), "extensions/org/escape/rules.md"), OverlayLinkError);
   });
 
-  test("an organization-owned entry is read as before: the refusal covers classes two to four only", () => {
+  test("an organization-owned entry that is a link out is refused like every other class (R32)", () => {
     fresh();
     fs.mkdirSync(path.join(orgDir, "config"), { recursive: true });
     fs.symlinkSync(outside, path.join(orgDir, "config", "teams"));
-    assert.equal(overlayPath(twoRoot(), "config/teams"), path.join(orgDir, "config", "teams"));
+    assert.throws(() => overlayPath(twoRoot(), "config/teams"), OverlayLinkError);
+  });
+});
+
+describe("R32: no row of the table is exempt from the refusal of an escaping link", () => {
+  /** A name that the pattern of a row is meant to match: the shapes of the overlay files of R20 to R23. */
+  const PATTERN_PROBES = [
+    "AGENTS.org.md",
+    "mcp-servers.org.json",
+    "model-prices.org.json",
+    "model-mappings/claude.org.yml",
+  ];
+
+  /** The representative paths of a row: each of its entries, and the probe names its pattern matches. */
+  function pathsOf(row: OverlayClass): string[] {
+    const probes = PATTERN_PROBES.filter((name) => row.pattern?.test(name) ?? false);
+    return [...(row.entries ?? []), ...probes];
+  }
+
+  for (const row of OVERLAY_CLASSES) {
+    test(`row "${row.name}": every representative path that is a link to a file outside is refused`, () => {
+      const paths = pathsOf(row);
+      assert.notEqual(
+        paths.length,
+        0,
+        `no representative path for the row "${row.name}"; extend PATTERN_PROBES`,
+      );
+      for (const rel of paths) {
+        fresh();
+        assert.equal(overlayClassOf(rel), row, `${rel} belongs to the row "${row.name}"`);
+        const link = path.join(orgDir, rel);
+        fs.mkdirSync(path.dirname(link), { recursive: true });
+        fs.rmSync(link, { recursive: true, force: true });
+        fs.symlinkSync(path.join(outside, "rules.md"), link);
+
+        assert.throws(() => overlayPath(twoRoot(), rel), OverlayLinkError, `${rel} is refused`);
+      }
+    });
+  }
+
+  test("a path beneath a catalogue directory of class (i) is refused when it is, or passes through, an escaping link", () => {
+    fresh();
+    fs.mkdirSync(path.join(orgDir, "config", "teams"), { recursive: true });
+    fs.symlinkSync(path.join(outside, "rules.md"), path.join(orgDir, "config", "teams", "ops.md"));
+    fs.symlinkSync(outside, path.join(orgDir, "config", "level"), "dir");
+
+    assert.throws(() => overlayPath(twoRoot(), "config/teams/ops.md"), OverlayLinkError);
+    assert.throws(() => overlayPath(twoRoot(), "config/level/JUNIOR.md"), OverlayLinkError);
+  });
+
+  test("a class (i) link that stays inside the organization directory is accepted", () => {
+    fresh();
+    fs.mkdirSync(path.join(orgDir, "config"), { recursive: true });
+    fs.mkdirSync(path.join(orgDir, "shared"), { recursive: true });
+    fs.writeFileSync(path.join(orgDir, "shared", "tools.md"), "# tools\n");
+    fs.symlinkSync("../shared/tools.md", path.join(orgDir, "config", "TOOLS.md"));
+
+    assert.equal(
+      overlayPath(twoRoot(), "config/TOOLS.md"),
+      path.join(orgDir, "config", "TOOLS.md"),
+    );
+  });
+
+  test("a single-root run judges no link: a class (i) link out resolves to the repository root", () => {
+    fresh();
+    fs.mkdirSync(path.join(orgDir, "config"), { recursive: true });
+    fs.symlinkSync(path.join(outside, "rules.md"), path.join(orgDir, "config", "TOOLS.md"));
+
+    assert.equal(
+      overlayPath({ repoDir: REPO, org: undefined }, "config/TOOLS.md"),
+      path.join(REPO, "config", "TOOLS.md"),
+    );
   });
 });
 
@@ -329,5 +400,35 @@ describe("R16: a dangling link is judged by the place its target names, at every
     const error = new OverlayLinkError("artifacts/community/skills/x\u001b[2K");
     assert.ok(error.message.includes("x\\x1b[2K"), error.message);
     assert.ok(!error.message.includes("\u001b"));
+  });
+});
+
+describe("R16: refuseEscapingLink judges the path the reader opens", () => {
+  test(
+    "overlayPath of config/teams/ops\\x.md throws when that one file name is a link out (POSIX)",
+    {
+      skip:
+        process.platform === "win32" &&
+        "a backslash is a path separator on win32, not a file-name byte",
+    },
+    () => {
+      fresh();
+      fs.mkdirSync(path.join(orgDir, "config", "teams"), { recursive: true });
+      fs.symlinkSync(
+        path.join(outside, "rules.md"),
+        path.join(orgDir, "config", "teams", "ops\\x.md"),
+      );
+
+      assert.throws(() => overlayPath(twoRoot(), "config/teams/ops\\x.md"), OverlayLinkError);
+    },
+  );
+
+  test("a rel with a .. segment that leaves the organization directory is refused", () => {
+    fresh();
+
+    assert.throws(
+      () => refuseEscapingLink(orgDir, `config/teams/../../../${path.basename(outside)}/rules.md`),
+      OverlayLinkError,
+    );
   });
 });

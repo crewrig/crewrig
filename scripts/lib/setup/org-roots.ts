@@ -25,23 +25,29 @@ export interface OverlayClass {
 }
 
 /**
+ * The `config/` entries that belong to the organization: its identity, its tools and its choice catalogs. A link out
+ * of one of them is refused like the other classes' (spec 0315 delta-06 R32). The row of OVERLAY_CLASSES holds this
+ * list, and the preflight reads it from here, so no second list exists.
+ */
+export const ORGANIZATION_OWNED_ENTRIES: readonly string[] = [
+  "config/ORGANIZATION.md",
+  "config/TOOLS.md",
+  "config/SOUL.md",
+  "config/PROFILE.md",
+  "config/teams",
+  "config/expertise",
+  "config/level",
+];
+
+/**
  * The overlay classes of spec 0315 R16, tested in order. A test adds a row to model a new overlay, and no other
  * code changes: every reader takes its root from this table.
  */
 export const OVERLAY_CLASSES: OverlayClass[] = [
   {
-    // The `config/` entries that belong to the organization: its identity, its tools and its choice catalogs.
     name: "organization-owned",
-    entries: [
-      "config/ORGANIZATION.md",
-      "config/TOOLS.md",
-      "config/SOUL.md",
-      "config/PROFILE.md",
-      "config/teams",
-      "config/expertise",
-      "config/level",
-    ],
-    refuseEscapingLinks: false,
+    entries: ORGANIZATION_OWNED_ENTRIES,
+    refuseEscapingLinks: true,
   },
   {
     // `<name>.org.<extension>` at the root or in model-mappings/: AGENTS.org.md, mcp-servers.org.json,
@@ -110,7 +116,9 @@ function lstatOrUndefined(p: string): fs.Stats | undefined {
 function locate(base: string, raw: string, hops: { left: number }): string {
   const root = path.parse(raw).root;
   let out = root === "" ? base : root;
-  for (const segment of raw.slice(root.length).split(/[\\/]+/)) {
+  // A backslash is a file-name byte on POSIX, as the kernel reads it, and a separator only on win32.
+  const separators = path.sep === "\\" ? /[\\/]+/ : /\/+/;
+  for (const segment of raw.slice(root.length).split(separators)) {
     if (segment === "" || segment === ".") continue;
     if (segment === "..") {
       out = path.dirname(out);
@@ -145,6 +153,8 @@ function linkTarget(link: string): string {
  * Windows junction that resolves outside `orgDir`, or a link that loops (spec 0315 R16). Every segment is `lstat`ed,
  * so a link in the middle counts as much as the last segment; each link is judged by the physical place it names,
  * dangling or not, and on win32 without case. A path that does not exist is not refused: it is the absent case of R17.
+ * The segments are those of the path the reader opens (`overlayPath` joins it the same way), so a backslash is a
+ * separator only where `path.sep` is one: a POSIX file name may hold one. A `rel` that leaves `orgDir` is refused.
  */
 export function refuseEscapingLink(
   orgDir: string,
@@ -154,9 +164,13 @@ export function refuseEscapingLink(
   const fold = (p: string): string => (caseInsensitive ? p.toLowerCase() : p);
   const org = path.resolve(orgDir);
   const root = fold(fs.existsSync(org) ? fs.realpathSync.native(org) : org);
+  // path.join removes every `..` it can, so a leading `..` (or an absolute result) is exactly a path that leaves `org`.
+  const lexical = path.relative(org, path.join(org, rel));
+  if (path.isAbsolute(lexical) || lexical.split(path.sep)[0] === "..")
+    throw new OverlayLinkError(rel);
   let current = org;
-  for (const segment of rel.replaceAll("\\", "/").split("/")) {
-    if (segment === "" || segment === ".") continue;
+  for (const segment of lexical.split(path.sep)) {
+    if (segment === "") continue;
     current = path.join(current, segment);
     const stat = lstatOrUndefined(current);
     if (stat === undefined) return;

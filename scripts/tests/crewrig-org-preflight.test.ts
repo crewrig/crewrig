@@ -61,7 +61,10 @@ function orgWith(files: Record<string, string>): string {
 }
 
 /** Run the preflight of `build` on `dir`, capturing both streams. */
-function preflight(dir: string): { code: number; out: string[]; err: string[] } {
+function preflight(
+  dir: string,
+  command: "build" | "setup" = "build",
+): { code: number; out: string[]; err: string[] } {
   const out: string[] = [];
   const err: string[] = [];
   const io: Io = {
@@ -71,7 +74,7 @@ function preflight(dir: string): { code: number; out: string[]; err: string[] } 
   };
   const code = preflightOrganization({
     orgDir: dir,
-    command: "build",
+    command,
     io,
     versionRoot: REPO,
     yaml: jsYaml,
@@ -458,6 +461,154 @@ describe("organization-supplied names are printed with control characters escape
       const text = run.err.join("\n");
       assert.ok(text.includes("claud\\x1b[2K.org.yml"), text);
       assert.ok(!text.includes("\u001b"), "no raw ESC is printed");
+    },
+  );
+});
+
+describe("R32: class (i) of the table is refused like the others when a link leads out of the organization directory", () => {
+  /** A file outside the organization directory, standing for a credentials file. */
+  const credentials = (): string => {
+    const file = path.join(scratch, `credentials-${counter}`);
+    fs.writeFileSync(file, "aws_secret_access_key = SECRET\n");
+    return file;
+  };
+  const refused = (run: { err: string[] }, rel: string): boolean =>
+    run.err.some((line) => line.includes(`${rel} is a link that resolves outside`));
+
+  test("config/TOOLS.md linked to a file outside is refused, named, with code 1", () => {
+    const dir = orgWith({ "config/ORGANIZATION.md": "# Org\n" });
+    fs.symlinkSync(credentials(), path.join(dir, "config", "TOOLS.md"));
+
+    const run = preflight(dir, "setup");
+
+    assert.equal(run.code, 1, run.out.join("\n"));
+    assert.ok(refused(run, "config/TOOLS.md"), run.err.join("\n"));
+  });
+
+  test("a config/teams directory that is a link out is refused and named", () => {
+    const dir = orgWith({ "config/": "" });
+    const elsewhere = path.join(scratch, `elsewhere-teams-${counter}`);
+    fs.mkdirSync(elsewhere, { recursive: true });
+    fs.writeFileSync(path.join(elsewhere, "ops.md"), "# ops\n");
+    fs.symlinkSync(elsewhere, path.join(dir, "config", "teams"), "dir");
+
+    const run = preflight(dir, "setup");
+
+    assert.equal(run.code, 1, run.out.join("\n"));
+    assert.ok(refused(run, "config/teams"), run.err.join("\n"));
+  });
+
+  test("a regular config/teams holding one entry that is a link out is refused, the entry named", () => {
+    const dir = orgWith({ "config/teams/dev.md": "# dev\n" });
+    fs.symlinkSync(credentials(), path.join(dir, "config", "teams", "ops.md"));
+
+    const run = preflight(dir, "setup");
+
+    assert.equal(run.code, 1, run.out.join("\n"));
+    assert.ok(refused(run, "config/teams/ops.md"), run.err.join("\n"));
+    assert.ok(!run.err.some((line) => /config\/teams\/dev\.md/.test(line)));
+  });
+
+  test("a link that stays inside the organization directory is accepted", () => {
+    const dir = orgWith({ "shared/tools.md": "# tools\n", "config/": "" });
+    fs.symlinkSync("../shared/tools.md", path.join(dir, "config", "TOOLS.md"));
+
+    const run = preflight(dir, "setup");
+
+    assert.equal(run.code, 0, run.err.join("\n"));
+    assert.deepEqual(run.err, []);
+  });
+
+  test("absent SOUL.md, PROFILE.md and teams stay accepted and no absent line names a config/ path", () => {
+    const dir = orgWith({ "config/ORGANIZATION.md": "# Org\n", "config/TOOLS.md": "# Tools\n" });
+
+    const run = preflight(dir, "setup");
+
+    assert.equal(run.code, 0, run.err.join("\n"));
+    assert.deepEqual(run.err, []);
+    assert.doesNotMatch(run.out.join("\n"), /config[\\/]/);
+  });
+
+  test("a dangling link out at a class (i) path is refused, judged by the place it names", () => {
+    const dir = orgWith({ "config/": "" });
+    fs.symlinkSync(
+      path.join(scratch, "nonexistent-outside", "ORGANIZATION.md"),
+      path.join(dir, "config", "ORGANIZATION.md"),
+    );
+
+    const run = preflight(dir, "setup");
+
+    assert.equal(run.code, 1, run.out.join("\n"));
+    assert.ok(refused(run, "config/ORGANIZATION.md"), run.err.join("\n"));
+  });
+
+  test("a dangling link at a class (i) path whose target stays inside is not refused", () => {
+    const dir = orgWith({ "config/": "" });
+    fs.symlinkSync("../nothing.md", path.join(dir, "config", "SOUL.md"));
+
+    const run = preflight(dir, "setup");
+
+    assert.equal(run.code, 0, run.err.join("\n"));
+    assert.doesNotMatch(run.out.join("\n"), /config[\\/]/);
+  });
+
+  test("build reads no class (i) path: the same escaping link does not stop it", () => {
+    const dir = orgWith({ "config/": "" });
+    fs.symlinkSync(credentials(), path.join(dir, "config", "TOOLS.md"));
+
+    const run = preflight(dir, "build");
+
+    assert.equal(run.code, 0, run.err.join("\n"));
+  });
+});
+
+describe("R16, R32: an entry whose name holds a backslash is judged as the one file it is (POSIX)", () => {
+  const skip =
+    process.platform === "win32" &&
+    "a backslash is a path separator on win32, not a file-name byte";
+  const secret = (): string => {
+    const file = path.join(scratch, `secret-${counter}`);
+    fs.writeFileSync(file, "aws_secret_access_key = SECRET\n");
+    return file;
+  };
+
+  for (const command of ["build", "setup"] as const) {
+    test(
+      `${command}: artifacts/community/skills/a\\b.md linked out is refused, named, code 1`,
+      { skip },
+      () => {
+        const dir = orgWith({ "artifacts/community/skills/": "" });
+        fs.symlinkSync(secret(), path.join(dir, "artifacts", "community", "skills", "a\\b.md"));
+
+        const run = preflight(dir, command);
+
+        assert.equal(run.code, 1, run.out.join("\n"));
+        assert.ok(
+          run.err.some((line) =>
+            line.includes("artifacts/community/skills/a\\b.md is a link that resolves outside"),
+          ),
+          run.err.join("\n"),
+        );
+      },
+    );
+  }
+
+  test(
+    "setup: config/teams/ops\\x.md (class (i)) linked out is refused, named, code 1",
+    { skip },
+    () => {
+      const dir = orgWith({ "config/teams/dev.md": "# dev\n" });
+      fs.symlinkSync(secret(), path.join(dir, "config", "teams", "ops\\x.md"));
+
+      const run = preflight(dir, "setup");
+
+      assert.equal(run.code, 1, run.out.join("\n"));
+      assert.ok(
+        run.err.some((line) =>
+          line.includes("config/teams/ops\\x.md is a link that resolves outside"),
+        ),
+        run.err.join("\n"),
+      );
     },
   );
 });
