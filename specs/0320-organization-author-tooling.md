@@ -1,7 +1,7 @@
 ---
 id: "0320"
 slug: organization-author-tooling
-status: draft
+status: approved
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2237
@@ -187,7 +187,7 @@ Then  the first two exit 2 and write nothing, and the third exits 1 naming the p
 ## Open questions
 
 - **Resolved by the coordinator, the `usage` family.** Spec 0319 owns the family and its dispatch entry and keeps `usage price` with no claim on the organization table; this spec carries the exception of R14 and merges after it (R19). No question remains.
-- **AUTO-PARKED, the version rule for the tier `org`.** Fork mode governs `core`, `library` and `community`, not `org`, and governs every modified source. Proposal (R12 (c)): govern both tiers but only a component whose base already carries `metadata.provenance.version`, since an organization author is not required to write provenance. Alternative: the strict fork rule on both tiers, which would force a provenance block on every edited component.
-- **AUTO-PARKED, no key restriction on `metadata`.** Fork mode closes the keys of `metadata` on `core` and `library` only, and adopter tiers are not bound. Proposal (R12 (d)): keep them unbound and check only `metadata.model` and the SemVer of the provenance version. Alternative: close the keys for the tier `org` too.
-- **AUTO-PARKED, the home of the skill.** Proposal: the tier `library` (R7), which setup installs at user scope already. Alternative: a new core skill, refused because `core` skills compile into the CrewRig repository's own project tree and 0288 delta-04 R34 keeps `core` closed.
-- **AUTO-PARKED, no delta of 0310.** Proposal: none (R16), generation inside the existing compile step. If the review prefers an explicit amendment, a delta-03 of 0310 would add the generation to the ordered step list of R16 of its delta-01 and nothing else.
+- **[RESOLVED 2026-12-11 owner gate: approved as proposed] the version rule for the tier `org`.** Fork mode governs `core`, `library` and `community`, not `org`, and governs every modified source. Proposal (R12 (c)): govern both tiers but only a component whose base already carries `metadata.provenance.version`, since an organization author is not required to write provenance. Alternative: the strict fork rule on both tiers, which would force a provenance block on every edited component.
+- **[RESOLVED 2026-12-11 owner gate: approved as proposed] no key restriction on `metadata`.** Fork mode closes the keys of `metadata` on `core` and `library` only, and adopter tiers are not bound. Proposal (R12 (d)): keep them unbound and check only `metadata.model` and the SemVer of the provenance version. Alternative: close the keys for the tier `org` too.
+- **[RESOLVED 2026-12-11 owner gate: approved as proposed] the home of the skill.** Proposal: the tier `library` (R7), which setup installs at user scope already. Alternative: a new core skill, refused because `core` skills compile into the CrewRig repository's own project tree and 0288 delta-04 R34 keeps `core` closed.
+- **[RESOLVED 2026-12-11 owner gate: approved as proposed] no delta of 0310.** Proposal: none (R16), generation inside the existing compile step. If the review prefers an explicit amendment, a delta-03 of 0310 would add the generation to the ordered step list of R16 of its delta-01 and nothing else.
