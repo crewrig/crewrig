@@ -22,7 +22,7 @@ import { mappingSafetyProblems } from "./org-mapping-safety.ts";
 import { checkOrgMcpServer, orgMcpClaudeArgv } from "./org-mcp-fold.ts";
 import {
   isAbsentOverlayFile,
-  OVERLAY_CLASSES,
+  ORGANIZATION_OWNED_ENTRIES,
   OverlayLinkError,
   overlayPath,
   refuseEscapingLink,
@@ -35,11 +35,6 @@ export const MAPPING_TARGETS: readonly string[] = ["claude", "gemini", "copilot"
 
 /** The tier directories of the organization whose links the preflight walks (spec 0315 delta-04 R18). */
 const TIER_DIRS: readonly string[] = ["artifacts/community", "artifacts/org"];
-
-/** The organization-owned entries whose links `setup` refuses (delta-06 R32): the class (i) row of the table. */
-const ORGANIZATION_OWNED: readonly string[] = OVERLAY_CLASSES.filter(
-  (cls) => cls.name === "organization-owned",
-).flatMap((cls) => cls.entries ?? []);
 
 /** One overlay as the preflight read it: its relative name, its path and its text (empty text is the absent case). */
 interface Overlay {
@@ -198,7 +193,7 @@ function walkTier(orgDir: string, dir: string, problems: string[], visited: Set<
   visited.add(physical);
   for (const name of fs.readdirSync(dir)) {
     const entry = path.join(dir, name);
-    const rel = path.relative(orgDir, entry).split(path.sep).join("/");
+    const rel = path.relative(orgDir, entry);
     if (fs.lstatSync(entry).isSymbolicLink()) {
       try {
         refuseEscapingLink(orgDir, rel);
@@ -247,7 +242,7 @@ function inspectAll(request: PreflightRequest): { results: Result[]; links: stri
   ];
   const names = frameworkNameProblems(orgDir, request.versionRoot, request.yaml);
   // `build` reads no organization-owned entry, so only `setup` refuses their links (spec 0315 delta-06 R32).
-  const owned = request.command === "setup" ? linkProblems(orgDir, ORGANIZATION_OWNED) : [];
+  const owned = request.command === "setup" ? linkProblems(orgDir, ORGANIZATION_OWNED_ENTRIES) : [];
   return {
     results,
     links: [

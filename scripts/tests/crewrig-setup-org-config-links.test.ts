@@ -165,6 +165,43 @@ describe("R32: setup refuses a class (i) path that is a link out of the organiza
   }
 });
 
+describe("R32: a catalogue file whose name holds a backslash is refused like any other escaping link (POSIX)", () => {
+  // On POSIX a backslash is an ordinary byte of a file name, so a clone can hold `config/teams/ops\\x.md` as ONE
+  // link; refuseEscapingLink once read it as `config/teams/ops/x.md`, found `ops` absent and let it through.
+  test(
+    "config/teams/ops\\x.md linked to a credentials file exits 1, names it, installs nothing and leaks nothing",
+    {
+      skip:
+        process.platform === "win32" &&
+        "a backslash is a path separator on win32, not a file-name byte",
+    },
+    async () => {
+      const { world: w, dir, credentials } = await fresh();
+      const name = "ops\\x.md";
+      fs.mkdirSync(path.join(dir, "config", "teams"), { recursive: true });
+      fs.symlinkSync(credentials, path.join(dir, "config", "teams", name));
+
+      const run = await w.setup(dir, "claude");
+
+      assert.equal(run.code, 1, run.out);
+      assert.ok(run.out.includes(`config/teams/${name} is a link that resolves outside`), run.out);
+      assert.ok(!run.out.includes("DO-NOT-LEAK"), "nothing is read through the link");
+      assertNothingInstalled(w);
+      assert.equal(containsSecret(w.rig.home), false, "the secret appears nowhere under HOME");
+    },
+  );
+});
+
+/** True when a file under `root` holds the secret line. */
+function containsSecret(root: string): boolean {
+  for (const entry of fs.readdirSync(root, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    if (fs.readFileSync(file, "utf8").includes("DO-NOT-LEAK")) return true;
+  }
+  return false;
+}
+
 describe("R32: build is unchanged, it reads no class (i) path", () => {
   test("an escaping config/TOOLS.md does not stop build: exit 0 and no refusal", async () => {
     const { world: w, dir, credentials } = await fresh();

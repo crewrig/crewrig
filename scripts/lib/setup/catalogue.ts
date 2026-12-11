@@ -47,6 +47,9 @@ export interface CatalogueRequest {
 
 const PREVIEW_LINES = 20;
 const PREVIEW_ASK = /^\?\s*([0-9]+)$/;
+// Defense in depth (spec 0315 delta-06 R32): a name with a backslash or a control character is not offered, since
+// the organization supplies it and a backslash is a separator on win32.
+const UNSAFE_NAME = /[\\\u0000-\u001f\u007f]/;
 
 /** The basenames (without `.md`) of the `*.md` entries of `dir`, ordinally sorted; empty when `dir` is missing. */
 export function catalogueEntries(dir: string): string[] {
@@ -57,7 +60,10 @@ export function catalogueEntries(dir: string): string[] {
     return [];
   }
   return names
-    .filter((name) => name.endsWith(".md") && !name.startsWith(".") && name.length > 3)
+    .filter(
+      (name) =>
+        name.endsWith(".md") && !name.startsWith(".") && name.length > 3 && !UNSAFE_NAME.test(name),
+    )
     .map((name) => name.slice(0, -3))
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }

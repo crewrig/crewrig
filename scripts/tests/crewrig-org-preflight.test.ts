@@ -561,3 +561,54 @@ describe("R32: class (i) of the table is refused like the others when a link lea
     assert.equal(run.code, 0, run.err.join("\n"));
   });
 });
+
+describe("R16, R32: an entry whose name holds a backslash is judged as the one file it is (POSIX)", () => {
+  const skip =
+    process.platform === "win32" &&
+    "a backslash is a path separator on win32, not a file-name byte";
+  const secret = (): string => {
+    const file = path.join(scratch, `secret-${counter}`);
+    fs.writeFileSync(file, "aws_secret_access_key = SECRET\n");
+    return file;
+  };
+
+  for (const command of ["build", "setup"] as const) {
+    test(
+      `${command}: artifacts/community/skills/a\\b.md linked out is refused, named, code 1`,
+      { skip },
+      () => {
+        const dir = orgWith({ "artifacts/community/skills/": "" });
+        fs.symlinkSync(secret(), path.join(dir, "artifacts", "community", "skills", "a\\b.md"));
+
+        const run = preflight(dir, command);
+
+        assert.equal(run.code, 1, run.out.join("\n"));
+        assert.ok(
+          run.err.some((line) =>
+            line.includes("artifacts/community/skills/a\\b.md is a link that resolves outside"),
+          ),
+          run.err.join("\n"),
+        );
+      },
+    );
+  }
+
+  test(
+    "setup: config/teams/ops\\x.md (class (i)) linked out is refused, named, code 1",
+    { skip },
+    () => {
+      const dir = orgWith({ "config/teams/dev.md": "# dev\n" });
+      fs.symlinkSync(secret(), path.join(dir, "config", "teams", "ops\\x.md"));
+
+      const run = preflight(dir, "setup");
+
+      assert.equal(run.code, 1, run.out.join("\n"));
+      assert.ok(
+        run.err.some((line) =>
+          line.includes("config/teams/ops\\x.md is a link that resolves outside"),
+        ),
+        run.err.join("\n"),
+      );
+    },
+  );
+});

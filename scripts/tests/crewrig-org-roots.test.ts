@@ -402,3 +402,33 @@ describe("R16: a dangling link is judged by the place its target names, at every
     assert.ok(!error.message.includes("\u001b"));
   });
 });
+
+describe("R16: refuseEscapingLink judges the path the reader opens", () => {
+  test(
+    "overlayPath of config/teams/ops\\x.md throws when that one file name is a link out (POSIX)",
+    {
+      skip:
+        process.platform === "win32" &&
+        "a backslash is a path separator on win32, not a file-name byte",
+    },
+    () => {
+      fresh();
+      fs.mkdirSync(path.join(orgDir, "config", "teams"), { recursive: true });
+      fs.symlinkSync(
+        path.join(outside, "rules.md"),
+        path.join(orgDir, "config", "teams", "ops\\x.md"),
+      );
+
+      assert.throws(() => overlayPath(twoRoot(), "config/teams/ops\\x.md"), OverlayLinkError);
+    },
+  );
+
+  test("a rel with a .. segment that leaves the organization directory is refused", () => {
+    fresh();
+
+    assert.throws(
+      () => refuseEscapingLink(orgDir, `config/teams/../../../${path.basename(outside)}/rules.md`),
+      OverlayLinkError,
+    );
+  });
+});

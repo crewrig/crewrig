@@ -57,6 +57,15 @@ describe("catalogue picker", () => {
     for (const name of names) fs.writeFileSync(path.join(dir, name), `body of ${name}\n`);
   };
 
+  it(
+    "omits a name holding a backslash or a control character",
+    { skip: process.platform === "win32" && "those characters cannot be in a win32 file name" },
+    () => {
+      seed(["ok.md", "ops\\x.md", "a\u001bb.md", "tab\tname.md", "nl\nname.md"]);
+      assert.deepEqual(catalogueEntries(dir), ["ok"]);
+    },
+  );
+
   it("lists the *.md basenames sorted ordinally, not by locale", () => {
     seed(["b.md", "Bz.md", "a.md", "Zed.md", "_x.md", "notes.txt", ".hidden.md", "é.md"]);
     assert.deepEqual(catalogueEntries(dir), ["Bz", "Zed", "_x", "a", "b", "é"]);
