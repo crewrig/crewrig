@@ -1,7 +1,7 @@
 ---
 id: "0315"
 slug: org-build-setup-update-commands
-status: draft
+status: approved
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2235
@@ -109,4 +109,4 @@ Out of scope.
 
 Open questions.
 
-- [AUTO-PARKED] Whether `catalog adopt` should refuse when the organization directory has uncommitted changes under the catalogs. Proposal: no, since `adopt` never overwrites without `--overwrite` and runs no `git`; the user reviews the result with `git diff`.
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] Whether `catalog adopt` should refuse when the organization directory has uncommitted changes under the catalogs. Proposal: no, since `adopt` never overwrites without `--overwrite` and runs no `git`; the user reviews the result with `git diff`.
