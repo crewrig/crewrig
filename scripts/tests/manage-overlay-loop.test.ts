@@ -222,6 +222,25 @@ describe("mcp types", () => {
     assert.deepEqual(b.claudeCalls, []);
   });
 
+  test("json-merge CLIs: a reserved declaration is refused and the framework entry stays byte-identical", () => {
+    for (const [cli, config, key] of [
+      [COPILOT, ".copilot/mcp-config.json", "mcpServers"],
+      [GEMINI, ".gemini/settings.json", "mcpServers"],
+    ] as const) {
+      for (const name of ["mempalace", "sequentialthinking"]) {
+        const b = newBox();
+        const file = path.join(b.home, config);
+        const before = JSON.stringify({ [key]: { [name]: { command: "framework" } } });
+        write(file, before);
+        write(path.join(b.repo, `artifacts/community/mcp-servers/${name}.json`), '{"command":"x"}');
+        assert.deepEqual(b.run(cli, "mcp-servers", name), { status: 1, abort: true }, cli.cli);
+        assert.deepEqual(b.out, [reservedOrgWarning(name)], cli.cli);
+        assert.equal(fs.readFileSync(file, "utf8"), before, `${cli.cli}/${name}`);
+        assert.ok(!fs.existsSync(`${file}.bak`));
+      }
+    }
+  });
+
   test("claude: a missing 'claude' CLI is the shell's exit 1 and stops the loop", () => {
     const b = newBox();
     write(path.join(b.repo, "artifacts/library/mcp-servers/a.json"), '{"command":"x"}');

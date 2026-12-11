@@ -10,6 +10,7 @@ import { runOverlayLoop } from "../../lib/manage/overlay-loop.ts";
 import type { LoopDeps, LoopRequest, LoopResult } from "../../lib/manage/overlay-loop.ts";
 import { newPlaceCtx } from "../../lib/manage/place.ts";
 import type { CliDescriptor } from "../../lib/manage/types.ts";
+import { assertAddArgv } from "./claude-add-argv.ts";
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "manage-overlay-loop-"));
 let n = 0;
@@ -79,6 +80,7 @@ export function newBox(): Box {
         platform: process.platform,
         spawn: (_file, args) => {
           b.claudeCalls.push([...args]);
+          if (args[1] === "add") assertAddArgv(args);
           return { status: 0, stdout: "" };
         },
       },

@@ -12,6 +12,7 @@ import type { Io } from "../lib/extension/types.ts";
 import { ExtError } from "../lib/extension/types.ts";
 import { registerClaudeMcp } from "../lib/manage/mcp-claude.ts";
 import type { ClaudeMcpCtx, SpawnFn } from "../lib/manage/mcp-claude.ts";
+import { assertAddArgv } from "./lib/claude-add-argv.ts";
 import { reservedOrgWarning } from "../lib/setup/org-mcp-fold.ts";
 
 let work: string;
@@ -31,23 +32,6 @@ after(() => {
 interface Call {
   file: string;
   args: readonly string[];
-}
-
-/** `claude mcp add --scope user <name> [-e K=V]... -- <command> <args...>`: any other order fails the test. */
-function assertAddArgv(args: readonly string[]): void {
-  assert.deepEqual(args.slice(0, 4), ["mcp", "add", "--scope", "user"]);
-  const rest = args.slice(4);
-  assert.ok(
-    rest.length > 0 && !rest[0]?.startsWith("-"),
-    `the server name comes first: ${rest[0]}`,
-  );
-  let i = 1;
-  while (rest[i] === "-e") {
-    assert.match(rest[i + 1] ?? "", /^[A-Za-z_][A-Za-z0-9_]*=/, "-e takes K=V");
-    i += 2;
-  }
-  assert.equal(rest[i], "--", "-- comes after the name and the -e pairs");
-  assert.ok(rest.length > i + 1, "a command follows --");
 }
 
 function setup(declaration: string, listing: string, addStatus: number | null = 0) {
@@ -279,5 +263,13 @@ describe("registerClaudeMcp", () => {
     assert.deepEqual(registerClaudeMcp(file, s.ctx, s.io), { status: 0, abort: false });
     assert.deepEqual(s.out, ["  mempalace-extra: registered (scope=user)"]);
     assert.equal(s.calls.length, 2);
+  });
+
+  test("S2: reservedOrgWarning escapes its argument and is unchanged for the reserved names", () => {
+    assert.doesNotMatch(reservedOrgWarning("a\u001b[2Jb"), /\u001b/);
+    assert.equal(
+      reservedOrgWarning("mempalace"),
+      "  WARNING: 'mempalace' is a framework-managed MCP server — the org declaration for 'mempalace' was NOT applied (framework wins).",
+    );
   });
 });

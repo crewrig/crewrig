@@ -12,6 +12,7 @@
 // counts). The members come out in the order of the shell's `jq` program, which is part
 // of the byte contract of the files built from it.
 
+import { escapeControl } from "./escape-control.ts";
 import { ExtError } from "./extension/types.ts";
 import type { JsonValue } from "./extension/types.ts";
 
@@ -23,7 +24,8 @@ export const MCP_RESERVED_NAMES: readonly string[] = ["mempalace", "sequentialth
  * setup/org-mcp-fold.ts, so manage/mcp-claude.ts imports it without a cycle through setup/tier-authored.ts.
  */
 export function reservedOrgWarning(name: string): string {
-  return `  WARNING: '${name}' is a framework-managed MCP server — the org declaration for '${name}' was NOT applied (framework wins).`;
+  const shown = escapeControl(name);
+  return `  WARNING: '${shown}' is a framework-managed MCP server — the org declaration for '${shown}' was NOT applied (framework wins).`;
 }
 
 function truthy(value: JsonValue | undefined): value is JsonValue {
