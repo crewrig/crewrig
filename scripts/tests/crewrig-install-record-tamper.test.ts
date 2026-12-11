@@ -181,7 +181,7 @@ describe("S2: a record names only the placements setup writes", () => {
     };
     const never: Spawner = () => assert.fail("nothing is spawned");
     for (const [, placement] of cases.slice(1, 3))
-      assert.equal(removePlacement(ctx, never, placement as never), "unsafe");
+      assert.equal(removePlacement(ctx, never, placement as never).outcome, "unsafe");
   });
 });
 

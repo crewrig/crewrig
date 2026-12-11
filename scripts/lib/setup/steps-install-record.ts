@@ -1,13 +1,16 @@
 // steps-install-record.ts — the `install-record` step of a two-root run (spec 0315 delta-04 R25): the last step
-// before the summary, so every install of the run has happened. It digests what the run placed, removes each
-// placement of the previous record whose source the organization directory no longer holds (one line each), and
-// writes the record of the CLI to what it now holds. A checkout run takes no such step (flow.ts).
+// before the summary, so every install of the run has happened. It first sweeps the leftovers of an earlier removal
+// (`.crewrig-removing-<12 hex>` entries beside a recorded or noted path placement), removing those that are what
+// setup wrote and naming the rest. It digests what the run placed, removes each placement of the previous record
+// whose source the organization directory no longer holds (one line each), and writes the record of the CLI to what
+// it now holds. A checkout run takes no such step (flow.ts).
 //
 // A recorded placement the run did not make again stays in the record as long as its source is held (a tier the
 // operator declined this time, rules kept as they were). One that cannot be removed safely is named in one line and
 // left as it is: changed since it was written, or reached through a link, it stays in the record; already gone, it
-// leaves the record, since nothing is left to remove. A path the `library` tier or an `init-*` skill placed in this
-// run leaves the record untouched: it is no longer the organization's.
+// leaves the record, since nothing is left to remove. A removal that leaves something set aside names it with its
+// path, and the placement stays in the record. A path the `library` tier or an `init-*` skill placed in this run
+// leaves the record untouched: it is no longer the organization's.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -17,7 +20,12 @@ import type { StepFn, StepRegistry } from "./descriptor.ts";
 import { isAbsentOverlayFile } from "./org-roots.ts";
 import { foldKey, placementKey, readRecord, writeRecord } from "./install-record.ts";
 import type { Noted, Placement } from "./install-record.ts";
-import { currentDigest, removePlacement } from "./install-record-remove.ts";
+import {
+  currentDigest,
+  parentDir,
+  removePlacement,
+  sweepLeftovers,
+} from "./install-record-remove.ts";
 import type { Removal } from "./install-record-remove.ts";
 import { failClosed } from "./steps.ts";
 
@@ -61,10 +69,28 @@ const LINES: Readonly<Record<Removal, string>> = {
   gone: "Already gone: {p} — dropped from the install record",
   unsafe: "Left in place: {p} — a link on its path or a framework entry, which setup never removes",
   failed: "Left in place: {p} — it could not be removed",
+  aside:
+    "Left aside: {p} — it changed while it was being removed and something else now stands in its place; what setup set aside is at {a}",
 };
 
+/** The line for a removal that failed partway, with what remains of it set aside at `{a}`. */
+const PARTIAL = "Not fully removed: {p} — what remains of it is at {a}";
+
+/** The lines for a leftover of an earlier removal: removed by the sweep, or kept as not what setup wrote. */
+const SWEPT = "Removed: {p} — left over by an earlier removal that did not finish";
+const LEFTOVER_KEPT =
+  "Left in place: {p} — left over by an earlier removal; it is not what setup wrote, so setup does not remove it";
+
 /** Whether a removal outcome keeps the placement in the record. */
-const KEPT: ReadonlySet<Removal> = new Set(["changed", "unsafe", "failed"]);
+const KEPT: ReadonlySet<Removal> = new Set(["changed", "unsafe", "failed", "aside"]);
+
+/**
+ * Fills the `{p}`, `{s}` and `{a}` holes of a line in one pass, so each value is text: a path that spells a hole is
+ * not filled again, and a `$` in an organization-supplied name is not a replacement pattern.
+ */
+function fill(template: string, values: Partial<Record<"p" | "s" | "a", string>>): string {
+  return template.replace(/\{([psa])\}/g, (hole, key: "p" | "s" | "a") => values[key] ?? hole);
+}
 
 /** The device and inode of what stands at `rel` under HOME, never following a link there; `undefined` when nothing does. */
 function identity(home: string, rel: string): string | undefined {
@@ -94,6 +120,14 @@ const installRecord: StepFn = async ({ ctx, spawn }) => {
   const log = ctx.placements;
   if (ctx.org === undefined || log === undefined) return;
   const previous = readRecord(ctx.home, ctx.cli, ctx.io);
+  // A leftover can only sit in the directory of a path placement, recorded or noted.
+  const dirs = [...previous, ...log.noted.values()].flatMap((p) =>
+    p.kind === "path" ? [parentDir(p.path)] : [],
+  );
+  for (const left of sweepLeftovers(ctx.home, dirs, previous)) {
+    const template = left.removed ? SWEPT : LEFTOVER_KEPT;
+    ctx.io.out(`  ${fill(template, { p: escapeControl(`~/${left.rel}`) })}`);
+  }
   const isProtected = protection(ctx.home, log.protectedPaths);
   const next = new Map<string, Placement>();
   for (const [key, noted] of log.noted) {
@@ -109,11 +143,16 @@ const installRecord: StepFn = async ({ ctx, spawn }) => {
       next.set(key, old);
       continue;
     }
-    const outcome = removePlacement(ctx, spawn, old);
-    // Replacer functions: a `$` in an organization-supplied name is text, never a replacement pattern.
-    const line = LINES[outcome].replace("{p}", () => shownPlacement(old));
-    ctx.io.out(`  ${line.replace("{s}", () => escapeControl(old.source))}`);
-    if (KEPT.has(outcome)) next.set(key, old);
+    const result = removePlacement(ctx, spawn, old);
+    const aside = result.aside === undefined ? undefined : escapeControl(`~/${result.aside}`);
+    const failedAside = result.outcome === "failed" && aside !== undefined;
+    const line = fill(failedAside ? PARTIAL : LINES[result.outcome], {
+      p: shownPlacement(old),
+      s: escapeControl(old.source),
+      a: aside ?? "",
+    });
+    ctx.io.out(`  ${line}`);
+    if (KEPT.has(result.outcome)) next.set(key, old);
   }
   failClosed(ctx.io, "cannot write the install record", () =>
     writeRecord(ctx.home, ctx.cli, [...next.values()]),

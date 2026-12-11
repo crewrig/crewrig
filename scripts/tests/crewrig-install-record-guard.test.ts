@@ -141,14 +141,14 @@ describe("R25: a recorded placement is removed only when its digest matches, nev
     const a = pathPlacement(home, ".claude/skills/a");
     const b = pathPlacement(home, ".claude/skills/b");
     fs.appendFileSync(path.join(home, ".claude/skills/b/SKILL.md"), "mine\n");
-    assert.equal(removePlacement(ctxOf(home), neverSpawn, a), "removed");
+    assert.equal(removePlacement(ctxOf(home), neverSpawn, a).outcome, "removed");
     assert.equal(fs.existsSync(path.join(home, ".claude/skills/a")), false);
-    assert.equal(removePlacement(ctxOf(home), neverSpawn, b), "changed");
+    assert.equal(removePlacement(ctxOf(home), neverSpawn, b).outcome, "changed");
     assert.equal(
       fs.readFileSync(path.join(home, ".claude/skills/b/SKILL.md"), "utf8"),
       "b\nmine\n",
     );
-    assert.equal(removePlacement(ctxOf(home), neverSpawn, a), "gone");
+    assert.equal(removePlacement(ctxOf(home), neverSpawn, a).outcome, "gone");
     assert.deepEqual(fs.readdirSync(path.join(home, ".claude/skills")), ["b"], "no aside is left");
   });
 
@@ -161,11 +161,11 @@ describe("R25: a recorded placement is removed only when its digest matches, nev
     if (!linkDir(path.join(outside, "skills"), path.join(home, ".claude", "skills")))
       return t.skip("the platform refuses directory links");
     const viaLink: Placement = { ...victim, path: ".claude/skills/x" };
-    assert.equal(removePlacement(ctxOf(home), neverSpawn, viaLink), "unsafe");
+    assert.equal(removePlacement(ctxOf(home), neverSpawn, viaLink).outcome, "unsafe");
     fs.rmSync(path.join(home, ".claude", "skills"));
     fs.mkdirSync(path.join(home, ".claude", "skills"));
     linkDir(path.join(outside, "skills", "x"), path.join(home, ".claude", "skills", "x"));
-    assert.equal(removePlacement(ctxOf(home), neverSpawn, viaLink), "unsafe");
+    assert.equal(removePlacement(ctxOf(home), neverSpawn, viaLink).outcome, "unsafe");
     assert.equal(fs.readFileSync(path.join(outside, "skills/x/SKILL.md"), "utf8"), "x\n");
   });
 
@@ -177,7 +177,7 @@ describe("R25: a recorded placement is removed only when its digest matches, nev
     if (!linkDir(path.join(outside, "keep"), path.join(home, ".gemini/skills/s/escape")))
       return t.skip("the platform refuses directory links");
     const s = pathPlacement(home, ".gemini/skills/s");
-    assert.equal(removePlacement(ctxOf(home), neverSpawn, s), "removed");
+    assert.equal(removePlacement(ctxOf(home), neverSpawn, s).outcome, "removed");
     assert.equal(fs.readFileSync(path.join(outside, "keep/data.txt"), "utf8"), "precious\n");
   });
 });
@@ -203,8 +203,8 @@ describe("R25: an entry is removed from its file only when it is what setup wrot
       ...(currentDigest(home, entry) as { type: "entry"; sha256: string }),
     };
     const changed: Placement = { ...recorded, sha256: entryDigest("other").sha256 };
-    assert.equal(removePlacement(ctxOf(home), neverSpawn, changed), "changed");
-    assert.equal(removePlacement(ctxOf(home), neverSpawn, recorded), "removed");
+    assert.equal(removePlacement(ctxOf(home), neverSpawn, changed).outcome, "changed");
+    assert.equal(removePlacement(ctxOf(home), neverSpawn, recorded).outcome, "removed");
     assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), {
       mcpServers: { mine: { command: "m" } },
     });
@@ -226,7 +226,7 @@ describe("R25: an entry is removed from its file only when it is what setup wrot
     };
     const calls: string[][] = [];
     const spawn: Spawner = (argv) => (calls.push([...argv]), { status: 0, stdout: "", stderr: "" });
-    assert.equal(removePlacement(ctxOf(home), spawn, recorded), "removed");
+    assert.equal(removePlacement(ctxOf(home), spawn, recorded).outcome, "removed");
     assert.deepEqual(calls, [["claude", "mcp", "remove", "--scope", "user", "org"]]);
   });
 });
