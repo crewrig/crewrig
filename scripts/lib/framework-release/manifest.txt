@@ -38,6 +38,10 @@ crewrig.entry.json
 scripts/crewrig-cli.ts
 scripts/lib/crewrig-cli
 
+# The form of a command that a message names, task form or launcher form (spec 0319 R11 b; spec 0315 delta-12 R51):
+# the shared CommonJS function that the modules of the service, setup and launcher trees import.
+scripts/lib/runtime-command.cjs
+
 # The organization scaffold of `crewrig init` (spec 0314 R15, R18): the two templates it copies and the
 # catalogs it copies into the organization config repository.
 config/ORGANIZATION.md.template

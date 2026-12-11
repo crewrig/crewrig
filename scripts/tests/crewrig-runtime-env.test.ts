@@ -1,0 +1,340 @@
+// crewrig-runtime-env.test.ts — the environment policy of the `mempalace` family (spec 0319 R6; R14, environment rows).
+// Before any module loads, the entry removes every variable of the classes of 0315 delta-01 R12 (every CREWRIG_* but the
+// launcher's, every MEMPALACE_*, MCP_DAEMON_REPLACE_DEADLINE) except the six that the family passes through, so no
+// child inherits a stripped one. The proof is observed, not read: `mempalace doctor` runs the first `python3` of the
+// PATH, which is a recording stub here, with the environment of the worker; the stub's record shows exactly what a
+// child of the family held. `build`, `setup` and `update` keep their own tests (crewrig-env.test.ts,
+// crewrig-env-isolation.test.ts); this file adds the family rows and the drift check on the closed lists.
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { before, describe, test } from "node:test";
+import { isStrippedForFamily, stripForFamily } from "../lib/crewrig-cli/runtime/env-policy.ts";
+import { FAMILIES } from "../lib/crewrig-cli/runtime/families.ts";
+import {
+  ALLOWLIST,
+  LAUNCHER_VARIABLE,
+  STRIPPED_NAMES,
+  classifyEnvName,
+} from "./lib/env-classes.ts";
+import { REPO, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import {
+  isolatedEnv,
+  newRuntimeWorld,
+  requireIsolation,
+  type RuntimeWorld,
+} from "./lib/runtime-rig.ts";
+
+const rigs = trackRigs();
+const servers = trackServers();
+
+// First: no child is spawned unless its environment is isolated from the real account.
+before(() => requireIsolation(rigs));
+
+/** What spec 0319 R6 lists as stripped for every family: the test seams, the secrets and the TLS variable. */
+const SEAMS_AND_SECRETS: readonly string[] = [
+  "CREWRIG_TEST_SERVICE_PLATFORM",
+  "CREWRIG_TEST_SERVICE_BIN_DIR",
+  "CREWRIG_TEST_MOCK_DAEMON",
+  "CREWRIG_TEST_ANYTHING_ELSE",
+  "MEMPALACE_MCP_EVICT_CMD",
+  "MEMPALACE_MCP_EXPECTED_PID",
+  "MEMPALACE_MCP_LISTENER_PID",
+  "MEMPALACE_MCP_LABEL",
+  "MEMPALACE_MCP_UNIT",
+  "MEMPALACE_MCP_LAUNCHER_PATH",
+  "MEMPALACE_TLS_EXEC_PATH",
+  "MCP_DAEMON_REPLACE_DEADLINE",
+  "MEMPALACE_MCP_HTTP_TOKEN",
+  "MEMPALACE_MCP_TOKEN_FILE",
+  "CREWRIG_TLS_CA",
+];
+
+const SIX = (root: string): Record<string, string> => ({
+  MEMPALACE_MCP_HOST: "127.0.0.9",
+  MEMPALACE_MCP_PORT: "9",
+  MEMPALACE_CHROMA_HOST: "127.0.0.8",
+  MEMPALACE_CHROMA_PORT: "8",
+  MEMPALACE_PALACE_PATH: path.join(root, "palace"),
+  MEMPALACE_PYTHON: path.join(root, "python-that-does-not-exist"),
+});
+
+/** The environment that the first interpreter of the PATH received from `mempalace doctor`, or undefined. */
+async function workerEnvironment(
+  world: RuntimeWorld,
+  extra: Record<string, string | undefined>,
+): Promise<{
+  env: Record<string, string | undefined>;
+  run: Awaited<ReturnType<RuntimeWorld["run"]>>;
+}> {
+  const run = await world.run(["mempalace", "doctor"], { env: extra });
+  const probe = world.stubs.calls().find((call) => call.tool === "python3");
+  assert.ok(
+    probe !== undefined,
+    `doctor ran no interpreter; exit ${run.code}: ${run.out.slice(-600)}`,
+  );
+  return { env: probe.env, run };
+}
+
+const NO_PROBE =
+  process.platform === "win32" &&
+  "the doctor looks for `python.exe` and the `py` launcher on Windows, not for a `python3` stub";
+
+describe("R6: the six allowed variables reach the module", { skip: NO_PROBE }, () => {
+  test("each of MEMPALACE_MCP_HOST, MEMPALACE_MCP_PORT, MEMPALACE_CHROMA_HOST, MEMPALACE_CHROMA_PORT, MEMPALACE_PALACE_PATH and MEMPALACE_PYTHON is in the environment of a child, unchanged", async () => {
+    const world = await newRuntimeWorld(rigs, servers);
+    const six = SIX(world.rig.root);
+
+    const { env } = await workerEnvironment(world, six);
+
+    for (const [name, value] of Object.entries(six)) assert.equal(env[name], value, name);
+  });
+
+  test("the launcher variable, HOME, PATH and the certificate variables are not in the classes and are unaffected", async () => {
+    const world = await newRuntimeWorld(rigs, servers);
+
+    const { env } = await workerEnvironment(world, {
+      NODE_EXTRA_CA_CERTS: "/etc/ssl/corp.pem",
+      SSL_CERT_FILE: "/etc/ssl/cert.pem",
+      REPO_DIR: "/somewhere",
+      MCP_SOMETHING_ELSE: "kept",
+    });
+
+    assert.equal(env[LAUNCHER_VARIABLE], world.world.server.origin);
+    assert.equal(env["NODE_EXTRA_CA_CERTS"], "/etc/ssl/corp.pem");
+    assert.equal(env["SSL_CERT_FILE"], "/etc/ssl/cert.pem");
+    assert.equal(env["REPO_DIR"], "/somewhere");
+    assert.equal(env["MCP_SOMETHING_ELSE"], "kept");
+    assert.equal(env["HOME"], world.home);
+    assert.ok(typeof env["PATH"] === "string" && env["PATH"].startsWith(world.stubs.dir));
+  });
+
+  test("an allowed variable that is empty or unset leaves the default behaviour (the daemon port is the default one)", async () => {
+    const world = await newRuntimeWorld(rigs, servers);
+
+    const run = await world.run(["mempalace", "status"], {
+      env: { MEMPALACE_MCP_HOST: "", MEMPALACE_MCP_PORT: "" },
+    });
+
+    assert.match(run.stdout, /endpoint: http:\/\/127\.0\.0\.1:41893\/mcp/);
+  });
+});
+
+describe(
+  "R6: each stripped variable, each seam and each secret has no effect",
+  { skip: NO_PROBE },
+  () => {
+    test("none of the seams, secrets, the TLS variable or any other MEMPALACE_* and CREWRIG_* name reaches a child", async () => {
+      const world = await newRuntimeWorld(rigs, servers);
+      const values = Object.fromEntries(
+        [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES].map((name) => [
+          name,
+          path.join(world.rig.root, `value-of-${name}`),
+        ]),
+      );
+
+      const { env, run } = await workerEnvironment(world, {
+        ...values,
+        ...SIX(world.rig.root),
+        MEMPALACE_MCP_HTTP_TOKEN: "SENTINEL-ENV-TOKEN",
+        crewrig_test_lower: "1",
+      });
+
+      for (const name of Object.keys(values)) {
+        if (ALLOWLIST.includes(name)) continue;
+        assert.equal(env[name], undefined, `${name} reached a child`);
+      }
+      assert.equal(env["crewrig_test_lower"], undefined);
+      assert.doesNotMatch(run.out, /SENTINEL-ENV-TOKEN/);
+      for (const name of ALLOWLIST) assert.ok(env[name] !== undefined, `${name} was stripped`);
+    });
+
+    test("MEMPALACE_MCP_EVICT_CMD set to a command that creates a marker file: the marker never appears", async () => {
+      const world = await newRuntimeWorld(rigs, servers);
+      const marker = path.join(world.rig.root, "evict-marker");
+      const script = path.join(world.rig.root, "evict.cjs");
+      fs.writeFileSync(
+        script,
+        `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "evicted");\n`,
+      );
+      const evict = `${JSON.stringify(process.execPath)} ${JSON.stringify(script)}`;
+
+      for (const sub of ["doctor", "status", "repair"]) {
+        await world.run(["mempalace", sub], {
+          env: { MEMPALACE_MCP_EVICT_CMD: evict, MEMPALACE_MCP_PORT: "9" },
+        });
+      }
+
+      assert.equal(fs.existsSync(marker), false, "the eviction command ran");
+      for (const call of world.stubs.calls())
+        assert.equal(call.env["MEMPALACE_MCP_EVICT_CMD"], undefined, call.tool);
+    });
+
+    test("CREWRIG_TLS_CA naming a missing file produces no warning and no change of the exit code under the family", async () => {
+      const world = await newRuntimeWorld(rigs, servers);
+      const missing = path.join(world.rig.root, "no-such-bundle.pem");
+
+      const without = await world.run(["mempalace", "repair"]);
+      const withCa = await world.run(["mempalace", "repair"], { env: { CREWRIG_TLS_CA: missing } });
+
+      assert.equal(withCa.code, without.code);
+      assert.doesNotMatch(withCa.out, /CREWRIG_TLS_CA|no-such-bundle/);
+      assert.equal(withCa.stderr, without.stderr);
+    });
+  },
+);
+
+describe("R6: the entry reads the family from its first argument, before any module loads", () => {
+  /** What survives `import env.ts` in a process whose first argument is `first`, run from the cached version. */
+  async function survivors(
+    world: RuntimeWorld,
+    first: string,
+    env: Record<string, string>,
+  ): Promise<string[]> {
+    await world.cache();
+    const dump = path.join(world.rig.root, "dump-env.mjs");
+    const envModule = pathToFileURL(
+      path.join(world.versionRoot, "scripts", "lib", "crewrig-cli", "env.ts"),
+    ).href;
+    fs.writeFileSync(
+      dump,
+      `import ${JSON.stringify(envModule)};\nprocess.stdout.write(JSON.stringify(Object.keys(process.env)));\n`,
+    );
+    const run = spawnSync(
+      process.execPath,
+      ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", dump, first],
+      {
+        env: isolatedEnv(world.rig, env),
+        encoding: "utf8",
+      },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    return JSON.parse(run.stdout) as string[];
+  }
+
+  test("under `mempalace` the six survive and every other name of the classes is gone", async () => {
+    const world = await newRuntimeWorld(rigs, servers);
+    const names = [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES, ...ALLOWLIST, LAUNCHER_VARIABLE];
+
+    const kept = await survivors(
+      world,
+      "mempalace",
+      Object.fromEntries(names.map((n) => [n, "x"])),
+    );
+
+    for (const name of names) {
+      const expected = ALLOWLIST.includes(name) || name === LAUNCHER_VARIABLE;
+      assert.equal(kept.includes(name), expected, name);
+    }
+  });
+
+  test("an unknown command, no command and a differently spelt family keep stripping every class, as build, setup and update do", async () => {
+    const world = await newRuntimeWorld(rigs, servers);
+    const names = [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES];
+    const env = Object.fromEntries(names.map((n) => [n, "x"]));
+
+    for (const first of ["build", "setup", "update", "frobnicate", "Mempalace", "history"]) {
+      const kept = await survivors(world, first, env);
+
+      for (const name of names) assert.equal(kept.includes(name), false, `${first}: ${name}`);
+    }
+  });
+});
+
+describe("R6: the lists of the family are closed (drift check)", () => {
+  /** The trees whose code the served subcommands run, and the files that print or build their messages. */
+  const SOURCES = [
+    "scripts/lib/service",
+    "scripts/lib/crewrig-cli/runtime",
+    "scripts/lib/mempalace-registration.ts",
+    "scripts/lib/mempalace-python.ts",
+    "scripts/lib/setup/ensure-http.ts",
+    "scripts/lib/setup/ensure-http-probe.ts",
+    "scripts/lib/usage-store/mcp.js",
+    "scripts/lib/runtime-command.cjs",
+  ];
+  /** Names that sit beside the classes but are constants of the source, not variables a user sets. */
+  const NOT_VARIABLES = new Set([
+    "MCP_DAEMON_HOST_DEFAULT",
+    "MCP_DAEMON_PORT_DEFAULT",
+    "MCP_DAEMON_UNIT_DEFAULT",
+    "MCP_DAEMON_LABEL_DEFAULT",
+  ]);
+
+  function filesOf(rel: string): string[] {
+    const abs = path.join(REPO, rel);
+    if (!fs.statSync(abs).isDirectory()) return [abs];
+    return fs
+      .readdirSync(abs, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => path.join(e.parentPath, e.name));
+  }
+
+  test("every MEMPALACE_*, CREWRIG_* and MCP_DAEMON_* name that the served code mentions is placed: allowed, or stripped by the policy", () => {
+    const names = new Set<string>();
+    for (const rel of SOURCES) {
+      for (const file of filesOf(rel)) {
+        for (const match of fs
+          .readFileSync(file, "utf8")
+          .matchAll(/\b(?:MEMPALACE|CREWRIG|MCP_DAEMON)_[A-Z0-9_]+\b/g)) {
+          names.add(match[0]);
+        }
+      }
+    }
+
+    assert.ok(names.size > 10, "the scan found almost no name; the source list is stale");
+    for (const name of [...names].sort()) {
+      if (NOT_VARIABLES.has(name) || name.endsWith("_")) continue;
+      const cls = classifyEnvName(name);
+      assert.notEqual(
+        cls,
+        "uncovered",
+        `${name} sits beside the classes and no list places it: a delta of spec 0319 must`,
+      );
+      const stripped = isStrippedForFamily("mempalace", name);
+      assert.equal(
+        stripped,
+        cls === "stripped",
+        `${name}: the oracle says ${cls}, the policy says stripped=${stripped}`,
+      );
+    }
+  });
+
+  test("the allowed list of the family is exactly the six of delta-01 R12, and every seam, secret and the TLS variable is stripped", () => {
+    for (const name of ALLOWLIST) assert.equal(isStrippedForFamily("mempalace", name), false, name);
+    for (const name of [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES])
+      assert.equal(isStrippedForFamily("mempalace", name), true, name);
+    assert.equal(isStrippedForFamily("mempalace", LAUNCHER_VARIABLE), false);
+    assert.equal(isStrippedForFamily("mempalace", "HOME"), false);
+    assert.equal(isStrippedForFamily("mempalace", "NODE_EXTRA_CA_CERTS"), false);
+  });
+
+  test("stripForFamily removes, from a real environment object, exactly the stripped names and reports them", () => {
+    const env: NodeJS.ProcessEnv = {
+      HOME: "/h",
+      PATH: "/p",
+      MEMPALACE_MCP_PORT: "1",
+      MEMPALACE_X: "2",
+      CREWRIG_TEST_A: "3",
+      CREWRIG_RELEASE_BASE_URL: "u",
+    };
+
+    const removed = stripForFamily("mempalace", env);
+
+    assert.deepEqual(removed.sort(), ["CREWRIG_TEST_A", "MEMPALACE_X"]);
+    assert.deepEqual(Object.keys(env).sort(), [
+      "CREWRIG_RELEASE_BASE_URL",
+      "HOME",
+      "MEMPALACE_MCP_PORT",
+      "PATH",
+    ]);
+  });
+
+  test("every family of the table has a policy, so a family added without one fails here", () => {
+    for (const family of FAMILIES)
+      assert.doesNotThrow(() => isStrippedForFamily(family.name, "CREWRIG_TEST_X"), family.name);
+  });
+});

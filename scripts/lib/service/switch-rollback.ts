@@ -8,6 +8,7 @@ import { assistantArrangement, assistantConfigPath } from "./assistant-arrangeme
 import type { Cli } from "./assistant-arrangement.ts";
 import { ASSISTANTS, restoreRegistration } from "./assistant-config.ts";
 import type { Registration } from "./assistant-config.ts";
+import { commandForm } from "../runtime-command.cjs";
 
 interface Io {
   readonly out: (line: string) => void;
@@ -53,7 +54,7 @@ export function rollbackSwitch(
   say("  These assistants could not be returned to their previous arrangement:");
   for (const cli of failed) say(`    - ${cli}  (${assistantConfigPath(cli, home)})`);
   say("  Each config was backed up before the change; run");
-  say("  'task mempalace:repair -- --restore-backup' to restore the timestamped");
+  say(`  '${commandForm("task mempalace:repair -- --restore-backup")}' to restore the timestamped`);
   say("  .bak file, or re-run setup once the cause is fixed.");
   say("");
   say("  Current state of every assistant:");

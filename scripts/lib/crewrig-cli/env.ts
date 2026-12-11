@@ -10,6 +10,9 @@
 // Nothing else is removed: HOME, PATH, TMPDIR, NODE_EXTRA_CA_CERTS and SSL_CERT_FILE keep their meaning.
 // This file must keep no top-level read of `process.env`; the closure test checks it.
 
+import { stripForFamily } from "./runtime/env-policy.ts";
+import { familyNamed } from "./runtime/families.ts";
+
 /** The only MEMPALACE_* settings the commands pass through (delta-01 R12, the closed allowlist). */
 export const MEMPALACE_ALLOWLIST: ReadonlySet<string> = new Set([
   "MEMPALACE_MCP_HOST",
@@ -42,4 +45,7 @@ export function stripEnvironment(env: NodeJS.ProcessEnv = process.env): string[]
   return removed;
 }
 
-stripEnvironment();
+// A family command keeps the list of its own family (spec 0319 R6); every other command strips as before.
+const family = familyNamed(process.argv[2]);
+if (family === undefined) stripEnvironment();
+else stripForFamily(family);

@@ -9,14 +9,36 @@
 // backend, the launcher program, its record and the bundle files, and leaves
 // the bearer token in place.
 
+import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { tokenPathNoCreate } from "../usage-store/mcp.js";
 import { assistantArrangement, assistantConfigPath } from "./assistant-arrangement.ts";
 import type { Cli } from "./assistant-arrangement.ts";
 import { backendKindFor, selectBackend, UnsupportedOsError } from "./backend.ts";
+import { launcherPath } from "../mempalace-registration.ts";
 import { serviceNames, taskPathOf } from "./names.ts";
 import { installedPaths, uninstallPrograms } from "./program-install.ts";
+import { commandForm, installRoute } from "../runtime-command.cjs";
+
+/** R9: the daemon is absent when its launcher is not installed, the same test the status report makes. */
+function daemonAbsent(env: NodeJS.ProcessEnv, home: string): boolean {
+  try {
+    return !statSync(launcherPath(env, home)).isFile();
+  } catch {
+    return true;
+  }
+}
+
+/** R9: one line that names the absent daemon and the launcher-form route that installs it (an archive only). */
+function writeAbsentRoute(io: { readonly out: (line: string) => void }): void {
+  const route = installRoute();
+  if (route !== undefined) {
+    io.out(
+      `  the shared MemPalace daemon is not installed on this machine: run ${route} to install it.`,
+    );
+  }
+}
 
 export interface LifecycleOptions {
   env: NodeJS.ProcessEnv;
@@ -29,6 +51,7 @@ export interface LifecycleOptions {
 /** `stop`: restart request (macOS, Linux) or end-and-run-again (Windows). Resolves to the exit status. */
 export async function stopMcp(o: LifecycleOptions): Promise<number> {
   const names = serviceNames("mcp", o.env);
+  const absent = daemonAbsent(o.env, o.home ?? homedir());
   let backend;
   try {
     backend = await selectBackend(o.platform);
@@ -43,6 +66,7 @@ export async function stopMcp(o: LifecycleOptions): Promise<number> {
     const outcome = backend.stop(names);
     if (outcome.ok) {
       if (outcome.detail !== undefined) o.io.out(outcome.detail);
+      if (absent) writeAbsentRoute(o.io);
       return 0;
     }
     o.io.err(outcome.reason);
@@ -51,6 +75,7 @@ export async function stopMcp(o: LifecycleOptions): Promise<number> {
   const task = taskPathOf(names);
   if (!backend.status(names).registered) {
     o.io.out(`MCP daemon: no supervisor unit loaded (${task})`);
+    if (absent) writeAbsentRoute(o.io);
     return 0;
   }
   const ended = backend.stop(names);
@@ -65,7 +90,7 @@ export async function stopMcp(o: LifecycleOptions): Promise<number> {
   }
   o.io.out(`MCP daemon: restart requested (${task})`);
   o.io.out("  The task was ended and run again at once.");
-  o.io.out("  To end it: node scripts/uninstall-mcp-daemon.ts");
+  o.io.out(`  To end it: ${commandForm("node scripts/uninstall-mcp-daemon.ts")}`);
   return 0;
 }
 
@@ -89,6 +114,7 @@ export async function uninstallMcp(o: LifecycleOptions): Promise<number> {
   const { io, env } = o;
   const home = o.home ?? homedir();
   const names = serviceNames("mcp", env);
+  const absent = daemonAbsent(env, home);
   io.out("Uninstalling the shared MemPalace MCP HTTP daemon...");
   let stillInstalled: "chroma"[] = [];
   let failed = false;
@@ -110,6 +136,7 @@ export async function uninstallMcp(o: LifecycleOptions): Promise<number> {
     }
     if (backend.status(serviceNames("chroma", env)).registered) stillInstalled = ["chroma"];
   }
+  if (absent) writeAbsentRoute(io);
   const paths = installedPaths(home, env);
   for (const file of uninstallPrograms("mcp", paths, stillInstalled)) {
     if (file === paths.record) io.out(`  Removed launcher: ${file}`);
@@ -125,7 +152,9 @@ export async function uninstallMcp(o: LifecycleOptions): Promise<number> {
     io.out("  The port is now free. Any local process that binds it receives your");
     io.out("  bearer token in the first request and can answer your agents with");
     io.out("  fabricated memory. Re-point them before that matters:");
-    io.out("    re-run the setup script for each, or 'task mempalace:switch-http'");
+    io.out(
+      `    re-run the setup script for each, or '${commandForm("task mempalace:switch-http")}'`,
+    );
     io.out("    to bring the daemon back.");
     io.out("");
   }
@@ -134,8 +163,10 @@ export async function uninstallMcp(o: LifecycleOptions): Promise<number> {
   io.out("reuses it.");
   io.out("");
   io.out("To ROTATE it (do this if you have any reason to think it leaked):");
-  io.out("  task mempalace:rotate-token");
-  io.out("  # or: node scripts/switch-mempalace-http.ts --rotate");
+  const rotate = commandForm("task mempalace:rotate-token");
+  const rotateAlt = commandForm("node scripts/switch-mempalace-http.ts --rotate");
+  io.out(`  ${rotate}`);
+  if (rotateAlt !== rotate) io.out(`  # or: ${rotateAlt}`);
   io.out("");
   io.out("  This removes the old token, mints a new one, replaces the daemon process");
   io.out("  (spec 0139), purges stale .bak backups, and re-registers every assistant.");

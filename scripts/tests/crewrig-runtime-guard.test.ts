@@ -1,0 +1,280 @@
+// crewrig-runtime-guard.test.ts — the path guard of spec 0319 R5: a path that a command writes must not resolve, once the
+// symbolic links of its existing ancestors are followed, to the version cache `~/.crewrig/versions/`. The guard has no
+// command in PR A (`usage dashboard --out` is its first caller, a later PR), so it is exercised on real directories and
+// real links under a temporary HOME. A test that needs a symbolic link skips when the machine refuses to create one.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, test } from "node:test";
+import { assertIsolatedEnvironment, isolationProblems } from "./lib/real-account-guard.ts";
+import {
+  isInVersionCache,
+  realLocation,
+  versionCacheRoot,
+} from "../lib/crewrig-cli/runtime/guard.ts";
+import { trackRigs } from "./lib/launcher-rig.ts";
+
+const rigs = trackRigs();
+
+/** A home with a cached version `1.0.0` and a directory outside the cache. */
+function layout(): { home: string; cache: string; version: string; outside: string; root: string } {
+  const rig = rigs.make();
+  const cache = versionCacheRoot(rig.home);
+  const version = path.join(cache, "1.0.0");
+  fs.mkdirSync(path.join(version, "scripts"), { recursive: true });
+  fs.writeFileSync(path.join(version, "scripts", "x.ts"), "x\n");
+  const outside = path.join(rig.home, "Documents");
+  fs.mkdirSync(outside);
+  return { home: rig.home, cache, version, outside, root: rig.root };
+}
+
+/** Create a link, or skip the calling test when the machine refuses (Windows without the privilege). */
+function link(target: string, at: string, t: { skip: (reason: string) => void }): boolean {
+  try {
+    fs.symlinkSync(target, at, "dir");
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EPERM") {
+      t.skip("the machine refuses to create a symbolic link (EPERM)");
+      return false;
+    }
+    throw error;
+  }
+}
+
+describe("R5: a path beneath the version cache is refused", () => {
+  test("the cache, a version, a file in it and a path not yet created in it", () => {
+    const { home, cache, version } = layout();
+
+    assert.equal(isInVersionCache(cache, home), true);
+    assert.equal(isInVersionCache(version, home), true);
+    assert.equal(isInVersionCache(path.join(version, "scripts", "x.ts"), home), true);
+    assert.equal(isInVersionCache(path.join(version, "new", "deeper", "report.html"), home), true);
+  });
+
+  test("a path beneath a cache that does not exist yet is still refused", () => {
+    const rig = rigs.make();
+
+    assert.equal(
+      isInVersionCache(path.join(rig.home, ".crewrig", "versions", "9.9.9", "out.html"), rig.home),
+      true,
+    );
+  });
+
+  test("a `..` that climbs back into the cache is refused, a `..` that leaves it is accepted", () => {
+    const { home, version, outside } = layout();
+
+    assert.equal(
+      isInVersionCache(path.join(outside, "..", ".crewrig", "versions", "1.0.0", "o.html"), home),
+      true,
+    );
+    assert.equal(
+      isInVersionCache(path.join(version, "..", "..", "..", "Documents", "o.html"), home),
+      false,
+    );
+  });
+
+  test("a symbolic link in an existing ancestor that leads into the cache is refused", (t) => {
+    const { home, version, outside } = layout();
+    if (!link(version, path.join(outside, "shortcut"), t)) return;
+
+    assert.equal(isInVersionCache(path.join(outside, "shortcut", "report.html"), home), true);
+    assert.equal(
+      isInVersionCache(path.join(outside, "shortcut", "sub", "report.html"), home),
+      true,
+    );
+  });
+
+  test("a dangling link whose target lies beneath the cache is refused", (t) => {
+    const { home, version, outside } = layout();
+    const dangling = path.join(outside, "report.html");
+    try {
+      fs.symlinkSync(path.join(version, "not-yet", "report.html"), dangling);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EPERM")
+        return t.skip("the machine refuses to create a symbolic link (EPERM)");
+      throw error;
+    }
+
+    assert.equal(isInVersionCache(dangling, home), true);
+  });
+
+  test("a chain of links, a relative link and a cache that is itself a link all end in the same answer", (t) => {
+    const { home, cache, version, outside, root } = layout();
+    const moved = path.join(root, "moved-cache");
+    fs.renameSync(cache, moved);
+    if (!link(moved, cache, t)) return;
+    const first = path.join(outside, "first");
+    const second = path.join(outside, "second");
+    fs.symlinkSync(path.join("..", ".crewrig", "versions", "1.0.0"), first, "dir");
+    fs.symlinkSync(first, second, "dir");
+
+    assert.equal(isInVersionCache(path.join(second, "o.html"), home), true);
+    assert.equal(isInVersionCache(path.join(moved, "1.0.0", "o.html"), home), true);
+    assert.equal(fs.existsSync(version), true);
+  });
+
+  test("a cycle of links ends in an answer and is not an escape hatch for the cache", (t) => {
+    const { home, outside } = layout();
+    if (!link(path.join(outside, "b"), path.join(outside, "a"), t)) return;
+    fs.symlinkSync(path.join(outside, "a"), path.join(outside, "b"), "dir");
+
+    const answer = isInVersionCache(path.join(outside, "a", "o.html"), home);
+
+    assert.equal(answer, false);
+  });
+
+  test("a case variant of the cache is refused where the file system ignores case", (t) => {
+    const { home, version } = layout();
+    const swapped = path.join(home, ".CREWRIG", "versions", "1.0.0", "o.html");
+    if (!fs.existsSync(path.join(home, ".CREWRIG")))
+      return t.skip("the file system is case-sensitive");
+
+    assert.equal(isInVersionCache(swapped, home), true);
+    assert.equal(fs.existsSync(version), true);
+  });
+});
+
+describe("R5: a path outside the version cache is accepted", () => {
+  test("a path in the home, beside the cache and in a directory named like it", () => {
+    const { home, outside } = layout();
+    fs.mkdirSync(path.join(home, ".crewrig", "versions-other"));
+    fs.mkdirSync(path.join(home, ".crewrig", "hooks"));
+
+    assert.equal(isInVersionCache(path.join(outside, "report.html"), home), false);
+    assert.equal(isInVersionCache(path.join(home, ".crewrig", "usage", "r.html"), home), false);
+    assert.equal(
+      isInVersionCache(path.join(home, ".crewrig", "versions-other", "r.html"), home),
+      false,
+    );
+    assert.equal(isInVersionCache(path.join(home, ".crewrig", "versionsx"), home), false);
+    assert.equal(isInVersionCache(path.join(home, ".crewrig", "hooks", "r.html"), home), false);
+  });
+
+  test("a link that leads out of a directory beside the cache is accepted", (t) => {
+    const { home, outside } = layout();
+    const target = path.join(outside, "elsewhere");
+    fs.mkdirSync(target);
+    if (!link(target, path.join(home, "alias"), t)) return;
+
+    assert.equal(isInVersionCache(path.join(home, "alias", "o.html"), home), false);
+  });
+
+  test("realLocation resolves a path that does not exist through its nearest existing ancestor", () => {
+    const { outside } = layout();
+
+    assert.equal(
+      realLocation(path.join(outside, "a", "b", "c.html")),
+      path.join(fs.realpathSync.native(outside), "a", "b", "c.html"),
+    );
+  });
+
+  test("the guard reads and writes nothing: the layout is the same after the checks", () => {
+    const { home, version } = layout();
+    const before = fs.readdirSync(home, { recursive: true }).sort();
+
+    isInVersionCache(path.join(version, "x", "y.html"), home);
+
+    assert.deepEqual(fs.readdirSync(home, { recursive: true }).sort(), before);
+  });
+});
+
+describe("the guard of the real account (assertIsolatedEnvironment)", () => {
+  /** An environment that is isolated: HOME and the temporary directories under a fresh temporary directory. */
+  function isolated(): { env: NodeJS.ProcessEnv; root: string } {
+    const rig = rigs.make();
+    const bin = path.join(rig.root, "bin");
+    fs.mkdirSync(bin);
+    const tmp = path.join(rig.root, "tmp");
+    fs.mkdirSync(tmp);
+    return {
+      root: rig.root,
+      env: { HOME: rig.home, USERPROFILE: rig.home, TMPDIR: tmp, TEMP: tmp, TMP: tmp, PATH: bin },
+    };
+  }
+
+  /** An executable file named like a service manager, in a temporary directory: it is never run. */
+  function fakeManager(dir: string, name: string): void {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, name), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  }
+
+  test("passes on an environment whose home and temporary directories are under the temporary root and whose PATH holds no manager", () => {
+    const { env } = isolated();
+
+    assert.doesNotThrow(() => assertIsolatedEnvironment(env));
+    assert.deepEqual(isolationProblems(env), []);
+  });
+
+  test("throws on the real home of the account that runs the test", (t) => {
+    const { env } = isolated();
+    const real = fs.realpathSync(os.homedir());
+    if (real.startsWith(fs.realpathSync(os.tmpdir())))
+      return t.skip("the home of this account is itself under the temporary root");
+
+    assert.throws(
+      () => assertIsolatedEnvironment({ ...env, HOME: real }),
+      /HOME=.* is not under the temporary root/,
+    );
+    assert.throws(() => assertIsolatedEnvironment({ ...env, USERPROFILE: real }), /USERPROFILE=/);
+  });
+
+  test("throws on a temporary directory variable that leaves the temporary root", () => {
+    const { env } = isolated();
+
+    for (const name of ["TMPDIR", "TEMP", "TMP"]) {
+      assert.throws(
+        () => assertIsolatedEnvironment({ ...env, [name]: path.parse(process.cwd()).root }),
+        new RegExp(`${name}=`),
+      );
+    }
+  });
+
+  test("throws when HOME or USERPROFILE is missing: a child would fall back to the account's", () => {
+    const { env } = isolated();
+
+    assert.throws(() => assertIsolatedEnvironment({ ...env, HOME: undefined }), /HOME is not set/);
+    assert.throws(
+      () => assertIsolatedEnvironment({ ...env, USERPROFILE: "" }),
+      /USERPROFILE is not set/,
+    );
+  });
+
+  test("throws when a PATH entry holds an executable named launchctl, systemctl or schtasks", () => {
+    const { env, root } = isolated();
+
+    for (const name of ["launchctl", "systemctl", "schtasks", "schtasks.exe"]) {
+      const dir = path.join(root, `with-${name}`);
+      fakeManager(dir, name);
+
+      assert.throws(
+        () =>
+          assertIsolatedEnvironment({
+            ...env,
+            PATH: [path.join(root, "bin"), dir].join(path.delimiter),
+          }),
+        new RegExp(`holds ${name.replace(".", "\\.")}`),
+      );
+    }
+  });
+
+  test("throws on this process's own environment on a developer machine: it is the account's", (t) => {
+    const real = fs.realpathSync(os.homedir());
+    if (real.startsWith(fs.realpathSync(os.tmpdir())))
+      return t.skip("the home of this account is itself under the temporary root");
+
+    assert.throws(() => assertIsolatedEnvironment());
+  });
+
+  test("the rig's own environment for a child passes it, and no service manager is on its PATH", async () => {
+    const rig = rigs.make();
+    const { isolatedEnv } = await import("./lib/runtime-rig.ts");
+
+    const env = isolatedEnv(rig, { MEMPALACE_MCP_PORT: "9" });
+
+    assert.deepEqual(isolationProblems(env), []);
+    assert.equal(env["HOME"], rig.home);
+  });
+});

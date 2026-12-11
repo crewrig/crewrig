@@ -25,9 +25,10 @@ import {
   restoreBackup,
 } from "./repair-backup.ts";
 import type { RepairIo } from "./repair-backup.ts";
+import { commandForm } from "../runtime-command.cjs";
 
 export const USAGE: readonly string[] = [
-  "Usage: node scripts/repair-mempalace-http.ts [--restore-backup | --reset-none]",
+  `Usage: ${commandForm("node scripts/repair-mempalace-http.ts")} [--restore-backup | --reset-none]`,
   "",
   "Repair the residue left by an interrupted MemPalace switch (spec 0165): an",
   "assistant whose configuration does not parse as JSON, or whose mempalace",

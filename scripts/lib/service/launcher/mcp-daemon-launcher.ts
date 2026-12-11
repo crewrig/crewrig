@@ -94,7 +94,7 @@ function warnStdio(home: string): void {
     `WARNING: MemPalace MCP HTTP daemon is starting, but assistant(s) [${stdio.join(", ")}] are still configured in stdio mode.`,
   );
   err(
-    `WARNING: stdio sessions will be locked out of writing by this daemon. Run: node ${CREWRIG_REPO_DIR}/scripts/switch-mempalace-http.ts`,
+    `WARNING: stdio sessions will be locked out of writing by this daemon. Run: node ${CREWRIG_REPO_DIR}/scripts/switch-mempalace-http.ts in a checkout of the framework, or node crewrig mempalace switch-http in an organization repository`,
   );
 }
 
@@ -139,7 +139,7 @@ async function main(): Promise<void> {
   if (!wrapperOk) {
     die(`wrapper not found: ${wrapper}
        The installed MCP daemon is incomplete. Re-run the setup script or
-       \`node scripts/switch-mempalace-http.ts\` to reinstall it.`);
+       \`node scripts/switch-mempalace-http.ts\` in a checkout of the framework, or \`node crewrig mempalace switch-http\` in an organization repository, to reinstall it.`);
   }
   warnStdio(home);
   log(`starting MemPalace MCP HTTP daemon on ${MCP_HOST}:${MCP_PORT}/mcp`);

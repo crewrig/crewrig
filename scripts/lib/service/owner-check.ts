@@ -14,6 +14,7 @@ import { servicePlatform } from "./exec.ts";
 import { listenerPid, pidSeam } from "./listener-pid.ts";
 import { hasAncestor, parentTable } from "./process-tree.ts";
 import type { ParentTable } from "./process-tree.ts";
+import { commandForm } from "../runtime-command.cjs";
 
 export type OwnerKind = "VERIFIED" | "USURPED" | "UNVERIFIABLE";
 
@@ -63,6 +64,8 @@ export function ownerVerdict(i: OwnerInput): OwnerVerdict {
       exitCode: 0,
     };
   }
+  const rotate = commandForm("task mempalace:rotate-token");
+  const rotateAlt = commandForm("node scripts/switch-mempalace-http.ts --rotate");
   return {
     kind: "USURPED",
     lines: [
@@ -70,8 +73,8 @@ export function ownerVerdict(i: OwnerInput): OwnerVerdict {
       `            PID ${listener} is answering on ${i.host}:${i.port}, but the`,
       `            supervisor runs PID ${expected}. A process that claimed`,
       "            the port first may have received the bearer token.",
-      "            Rotate the token: task mempalace:rotate-token",
-      "            (or: node scripts/switch-mempalace-http.ts --rotate)",
+      `            Rotate the token: ${rotate}`,
+      ...(rotateAlt === rotate ? [] : [`            (or: ${rotateAlt})`]),
     ],
     exitCode: 1,
   };
