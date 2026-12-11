@@ -1,7 +1,7 @@
 ---
 id: "0320"
 slug: organization-author-tooling
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2237
@@ -112,5 +112,5 @@ Out of scope, for this delta: any change to what `build` accepts, refuses or wri
 
 ## Open questions
 
-- [AUTO-PARKED] 1. `author check` does not report an agent or a command with no `description`, no `type` or an empty body, and `build` accepts it. Proposal: leave it out of this delta, which changes no behaviour and states the gap in the reference (R20); a later delta of 0320 adds a sixth check of the universal fields (`name`, `description`, `type`, a non-empty body, for the three types) if the owner wants the format enforced for an author, and nothing in this delta prevents it. Alternative: add that check now as R12 (f), which widens the package by one check.
-- [AUTO-PARKED] 2. Spec 0288 delta-05 holds two scenarios ("The authored component is rejected by the build" and the agent scenario of R38 (b)) that read as if `build` refuses a missing required field. Proposal: no delta of 0288; its requirement R38 (b) says a component `build` rejects is reported, which holds, and 0320 R21 states the case of a skipped component. Its R38 (f) is settled separately, by R23, as a reading. Alternative: a delta of 0288 that restates the scenario.
+- [RESOLVED 2026-12-12 owner gate delegated to the coordinator: approved as proposed] 1. `author check` does not report an agent or a command with no `description`, no `type` or an empty body, and `build` accepts it. Proposal: leave it out of this delta, which changes no behaviour and states the gap in the reference (R20); a later delta of 0320 adds a sixth check of the universal fields (`name`, `description`, `type`, a non-empty body, for the three types) if the owner wants the format enforced for an author, and nothing in this delta prevents it. Alternative: add that check now as R12 (f), which widens the package by one check.
+- [RESOLVED 2026-12-12 owner gate delegated to the coordinator: approved as proposed] 2. Spec 0288 delta-05 holds two scenarios ("The authored component is rejected by the build" and the agent scenario of R38 (b)) that read as if `build` refuses a missing required field. Proposal: no delta of 0288; its requirement R38 (b) says a component `build` rejects is reported, which holds, and 0320 R21 states the case of a skipped component. Its R38 (f) is settled separately, by R23, as a reading. Alternative: a delta of 0288 that restates the scenario.
