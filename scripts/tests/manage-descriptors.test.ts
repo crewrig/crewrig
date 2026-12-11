@@ -155,7 +155,7 @@ describe("destinations", () => {
     );
     assert.deepEqual(ANTIGRAVITY.mcp, {
       kind: "json",
-      file: ".gemini/antigravity-cli/settings.json",
+      file: ".gemini/config/mcp_config.json",
       initial: '{"mcpServers":{}}\n',
     });
   });

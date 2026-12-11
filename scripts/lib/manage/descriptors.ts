@@ -79,7 +79,8 @@ export const COPILOT: CliDescriptor = {
 export const ANTIGRAVITY: CliDescriptor = {
   cli: "antigravity",
   script: "manage-antigravity-component.ts",
-  // ANTIGRAVITY_HOME serves policies (rules/) and the MCP settings; spec 0123 moved only skills.
+  // ANTIGRAVITY_HOME serves policies (rules/); MCP servers go to mcp_config.json under the customization root (spec
+  // 0255 delta-06); spec 0123 moved only skills.
   home: ".gemini/antigravity-cli",
   customizationRoot: ".gemini/config",
   defaultMode: "install",
@@ -106,7 +107,7 @@ export const ANTIGRAVITY: CliDescriptor = {
   ],
   linkPrompt: true,
   unknownType: { label: "type", listsTypes: true },
-  mcp: { kind: "json", file: ".gemini/antigravity-cli/settings.json", initial: INITIAL_MCP_CONFIG },
+  mcp: { kind: "json", file: ".gemini/config/mcp_config.json", initial: INITIAL_MCP_CONFIG },
 };
 
 /** The Gemini CLI command: manage-workspace-component.ts. It prints the warning and never prompts. */

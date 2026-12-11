@@ -16,7 +16,7 @@ describe("fork mode refuses a malformed member as the two-root preflight does (s
   const CONFIGS = [
     [GEMINI, ".gemini/settings.json"],
     [COPILOT, ".copilot/mcp-config.json"],
-    [ANTIGRAVITY, ".gemini/antigravity-cli/settings.json"],
+    [ANTIGRAVITY, ".gemini/config/mcp_config.json"],
   ] as const;
 
   /** One bad declaration: one Error line naming the file, the server and the member, no value, nothing written, siblings installed. */

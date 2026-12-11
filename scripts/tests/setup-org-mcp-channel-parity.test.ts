@@ -42,7 +42,7 @@ interface Case {
 const JSON_CLIS: readonly Case[] = [
   { cli: "gemini", descriptor: GEMINI, file: ".gemini/settings.json" },
   { cli: "copilot", descriptor: COPILOT, file: ".copilot/mcp-config.json" },
-  { cli: "antigravity", descriptor: ANTIGRAVITY, file: ".gemini/antigravity-cli/settings.json" },
+  { cli: "antigravity", descriptor: ANTIGRAVITY, file: ".gemini/config/mcp_config.json" },
 ];
 
 const SERVERS = [

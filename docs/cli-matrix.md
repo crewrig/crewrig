@@ -1276,8 +1276,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `dist/{library,community,org}/.agents/skills`, followed by a per-name sweep of the superseded placement. Only the
   skills `DEST` moved: `ANTIGRAVITY_HOME` also resolves `policies` and `mcp-servers` below, both excluded by spec 0123
   for want of a probe, so the obvious one-line edit to that constant would have relocated two kinds silently; `policies`
-  → `~/.gemini/antigravity-cli/rules` and `mcp-servers` → `~/.gemini/antigravity-cli/settings.json`, basis
-  `artifacts/{library,community,org}/<type>` (both were hardcoded to `community` alone before spec 0119); spec 0058
+  → `~/.gemini/antigravity-cli/rules` and `mcp-servers` → `~/.gemini/config/mcp_config.json` (spec 0255 delta-06 and
+  spec 0315 delta-10; issue #2284: on `agy` 1.5.29 only that file is listed by `agy mcp list` and spawned at start-up),
+  basis `artifacts/{library,community,org}/<type>` (both were hardcoded to `community` alone before spec 0119); spec 0058
 
 ### 13 — Plugin / extension build script
 

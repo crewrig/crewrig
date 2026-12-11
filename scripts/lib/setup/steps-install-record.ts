@@ -171,7 +171,7 @@ const installRecord: StepFn = async ({ ctx, spawn }) => {
     ...ctx,
     noteAside: (aside) => {
       asides.push(aside);
-      writeRecord(ctx.home, ctx.cli, [...previous, ...asides]);
+      writeRecord(ctx.home, ctx.cli, [...previous, ...asides], previous);
     },
   };
   for (const old of previous) {
@@ -202,7 +202,7 @@ const installRecord: StepFn = async ({ ctx, spawn }) => {
     } else if (KEPT.has(result.outcome)) next.set(key, old);
   }
   failClosed(ctx.io, "cannot write the install record", () =>
-    writeRecord(ctx.home, ctx.cli, [...next.values()]),
+    writeRecord(ctx.home, ctx.cli, [...next.values()], previous),
   );
 };
 

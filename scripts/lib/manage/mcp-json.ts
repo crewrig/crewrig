@@ -56,6 +56,11 @@ export interface MergeRequest {
    * preflight prints it instead, once per server.
    */
   readonly neutral?: { readonly cli: string; readonly source?: string };
+  /**
+   * Called with the name of an entry the config already holds under `key`, after the backup and before the entry is
+   * replaced: the caller decides what a replacement means (spec 0315 R33, spec 0091 R11). Absent, nothing is asked.
+   */
+  readonly onReplace?: (name: string) => void;
 }
 
 /** jq's `x // {}`: null, false and absent read as the empty object. */
@@ -135,6 +140,7 @@ export function mergeJsonEntry(req: MergeRequest, io: Io): void {
   const root = parsed === null ? new Map<string, JsonValue>() : parsed;
   if (!(root instanceof Map)) throw new ExtError(`${req.configFile} is not a JSON object`);
   const entries = orEmptyObject(root.get(req.key), `${req.configFile}: .${req.key}`);
+  if (entries.has(name)) req.onReplace?.(name);
   entries.set(name, written);
   root.set(req.key, entries);
 

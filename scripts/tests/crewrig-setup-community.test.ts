@@ -117,7 +117,7 @@ const EXPECTED: Readonly<
       ".gemini/antigravity-cli/rules/acme-policy.md",
       ".gemini/antigravity-cli/rules/acme-org-policy.md",
     ],
-    json: [[".gemini/antigravity-cli/settings.json", "mcpServers", "acme-mcp"]],
+    json: [[".gemini/config/mcp_config.json", "mcpServers", "acme-mcp"]],
     gaps: ["Not installed for Antigravity CLI: community/themes (1)"],
   },
 };

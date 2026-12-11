@@ -7,6 +7,9 @@
 //     it before it renames the placement aside (security pass of PR #2280, S3), so the leftover stays a placement;
 //   - an entry: one of the `(file, key)` pairs the run merges into (`mcpServers` of the CLI's MCP configuration for
 //     R21 and the R19 MCP declarations, the key of each merged type), never a framework-reserved server name.
+//     For Antigravity alone, the pair its MCP servers were merged into before spec 0255 delta-06 (`mcpServers` of
+//     `.gemini/antigravity-cli/settings.json`) is a legacy shape (spec 0315 delta-10 R47): a record written before
+//     the move is read, and its entry carried over or removed; the run never produces a new placement at that pair.
 // The tables come from the setup and manage descriptors the install reads, never restated here.
 
 import path from "node:path";
@@ -31,6 +34,14 @@ const DESCRIPTORS: Readonly<Record<Cli, SetupDescriptor>> = {
 /** The file Claude Code keeps its user-scope MCP servers in (`claude mcp add --scope user`). */
 const CLAUDE_JSON = ".claude.json";
 
+/**
+ * The MCP file Antigravity's servers were merged into before spec 0255 delta-06 moved them to `mcp_config.json`
+ * (spec 0315 delta-10 R47). Read and carried over for Antigravity only; no CLI writes a new placement at it.
+ */
+const LEGACY_MCP_FILE: Readonly<Partial<Record<Cli, string>>> = {
+  antigravity: ".gemini/antigravity-cli/settings.json",
+};
+
 interface Shapes {
   /** Directories whose direct entries a placement may be. */
   readonly parents: ReadonlySet<string>;
@@ -38,6 +49,8 @@ interface Shapes {
   readonly files: ReadonlySet<string>;
   /** `<file>\0<key>` pairs an entry may be written under. */
   readonly entries: ReadonlySet<string>;
+  /** `<file>\0<key>` pairs an entry may be read under, from a record written before a move; never written (R47). */
+  readonly legacyEntries: ReadonlySet<string>;
 }
 
 /** The JSON file each CLI folds the organization's MCP servers into (R21). */
@@ -65,12 +78,14 @@ function shapesOf(cli: Cli): Shapes {
     if (route.kind === "merge") entries.add(`${route.file}\0${route.key}`);
     if (route.kind === "register") entries.add(`${CLAUDE_JSON}\0mcpServers`);
   }
+  const legacy = LEGACY_MCP_FILE[cli];
+  const legacyEntries = new Set(legacy === undefined ? [] : [`${legacy}\0mcpServers`]);
   const files = new Set(
     rules.shared
       .filter((rule) => rule.overlay !== undefined)
       .map((rule) => path.posix.join(homes.rulesDir, rule.dest)),
   );
-  const shapes: Shapes = { parents, files, entries };
+  const shapes: Shapes = { parents, files, entries, legacyEntries };
   cache.set(cli, shapes);
   return shapes;
 }
@@ -101,5 +116,14 @@ export function isWrittenPath(cli: Cli, rel: string): boolean {
 /** Whether a JSON entry is one the run writes for `cli`: a known `(file, key)`, and never a framework MCP server. */
 export function isWrittenEntry(cli: Cli, file: string, key: string, name: string): boolean {
   if (!shapesOf(cli).entries.has(`${file}\0${key}`)) return false;
+  return !(key === "mcpServers" && MCP_RESERVED_NAMES.includes(name));
+}
+
+/**
+ * Whether a JSON entry has the legacy shape `cli` may hold in a record written before a move (R47): read, never written.
+ * The same refusal of a framework MCP server applies.
+ */
+export function isLegacyEntry(cli: Cli, file: string, key: string, name: string): boolean {
+  if (!shapesOf(cli).legacyEntries.has(`${file}\0${key}`)) return false;
   return !(key === "mcpServers" && MCP_RESERVED_NAMES.includes(name));
 }
