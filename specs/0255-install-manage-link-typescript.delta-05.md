@@ -1,7 +1,7 @@
 ---
 id: "0255"
 slug: install-manage-link-typescript
-status: approved
+status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 2272

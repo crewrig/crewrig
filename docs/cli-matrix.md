@@ -73,7 +73,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `github-actions`, `gitlab-ci` and `pr-reviewer` skills (spec 0258) are also TypeScript entries, their `.sh` retired
   outright, so the curator is not the first skill to ship entries; the built tree carries the skill `scripts/` for all four CLIs, and so does a user
   directory: when a `TIER` install copies a skill there (`scripts/lib/setup/tier-install.ts`), the Copilot CLI installs the whole
-  skill directory (`SKILL.md`, `scripts/`, `references/`, `assets/`, mode bits kept, a prior install replaced) into
+  skill directory (`SKILL.md`, `scripts/`, `references/`, `assets/`, read and execute bits kept, group and other write bits dropped, a prior install replaced) into
   `~/.copilot/skills/<name>/` through `installDir`, like the other CLI targets
   (issue #1850, spec 0258 delta 03).
   Relative Markdown link ascent depths are adjusted symmetrically across all targets (issue #872). **Build-system

@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { linkOrCopy, placeCopy, summarizeFallbacks } from "../link-or-copy.ts";
-import { discardStage, stagedName, swapIn } from "../link-or-copy-swap.ts";
+import { discardStage, swapIn } from "../link-or-copy-swap.ts";
 import type { LinkOrCopyOptions, LinkOutcome } from "../link-or-copy.ts";
 import type { SetupCtx } from "./context.ts";
 
@@ -81,16 +81,7 @@ export function installStampedFile(
   stamp: (text: string) => string,
 ): void {
   const bytes = stamp(fs.readFileSync(src, "utf8"));
-  const stage = stagedName(dest);
-  try {
-    fs.mkdirSync(path.dirname(path.resolve(dest)), { recursive: true });
-    fs.writeFileSync(stage, bytes);
-    fs.chmodSync(stage, fs.statSync(src).mode & 0o777);
-    swapIn(stage, dest);
-  } catch (error) {
-    discardStage(stage);
-    throw error;
-  }
+  placeMasked(src, dest, (staged) => fs.writeFileSync(staged, bytes));
   ctx.io.out(`  Copied: ${label}`);
 }
 
@@ -106,25 +97,80 @@ export function installStampedDir(
   label: string,
   stamp: (text: string, name: string) => string,
 ): void {
-  const stage = stagedName(destDir);
-  try {
-    fs.mkdirSync(stage, { recursive: true });
+  placeMasked(srcDir, destDir, (staged) => {
+    fs.mkdirSync(staged, { recursive: true });
     for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
       const from = path.join(srcDir, entry.name);
-      const to = path.join(stage, entry.name);
+      const to = path.join(staged, entry.name);
       if (entry.isFile() && entry.name.endsWith(".md")) {
         fs.writeFileSync(to, stamp(fs.readFileSync(from, "utf8"), entry.name));
-        fs.chmodSync(to, fs.statSync(from).mode & 0o777);
       } else {
         fs.cpSync(from, to, { recursive: true, dereference: true });
       }
     }
-    swapIn(stage, destDir);
-  } catch (error) {
-    discardStage(stage);
-    throw error;
-  }
+  });
   ctx.io.out(`  Copied dir: ${label}`);
+}
+
+/**
+ * Whether a real directory (not a link to one) sits at `dest`. A file placement swaps the entry out,
+ * which would delete that directory with its content; the copy it replaces failed on it (EISDIR).
+ */
+export function isRealDirectory(dest: string): boolean {
+  return fs.lstatSync(dest, { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
+/**
+ * Builds `dest` inside a private stage and swaps in only the masked result (spec 0255 delta-05 R35).
+ * The stage is a directory created by fs.mkdtempSync beside dest, named
+ * `.<basename(dest)>.crewrig-stage-XXXXXX` (mode 0700). `build(staged)` writes the entry at `staged`
+ * = path.join(stageDir, basename(dest)); then maskCopiedTree(src, staged) masks it, then
+ * swapIn(staged, dest) (link-or-copy-swap.ts) puts it at dest (a symbolic link at dest is replaced,
+ * never written through). The stage directory is always removed; if build, the mask or the swap
+ * throws, the error propagates and nothing new reaches dest.
+ */
+export function placeMasked(src: string, dest: string, build: (staged: string) => void): void {
+  const target = path.resolve(dest);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const stageDir = fs.mkdtempSync(
+    path.join(path.dirname(target), `.${path.basename(target)}.crewrig-stage-`),
+  );
+  try {
+    const staged = path.join(stageDir, path.basename(target));
+    build(staged);
+    maskCopiedTree(src, staged);
+    swapIn(staged, target);
+  } finally {
+    discardStage(stageDir);
+  }
+}
+
+/**
+ * The source counterpart's mode `& 0o755`. A counterpart that cannot be stat-ed (the source is
+ * absent) gives the placed entry's own mode `& 0o755`, which drops the same write bits.
+ */
+function maskedSourceMode(src: string, placed: fs.Stats): number {
+  try {
+    return fs.statSync(src).mode & 0o755;
+  } catch {
+    return placed.mode & 0o755;
+  }
+}
+
+/**
+ * Masks a tree a writer has just placed at `dest` (spec 0255 delta-05 R35): each file and
+ * directory, the root included, takes the mode of its source counterpart `& 0o755`, so no group or
+ * other write bit survives. A symbolic link is left as is and never descended into, so no `chmod`
+ * follows a link to its target. Children are masked before their directory.
+ */
+function maskCopiedTree(src: string, dest: string): void {
+  const placed = fs.lstatSync(dest);
+  if (placed.isSymbolicLink()) return;
+  if (placed.isDirectory()) {
+    for (const name of fs.readdirSync(dest))
+      maskCopiedTree(path.join(src, name), path.join(dest, name));
+  }
+  fs.chmodSync(dest, maskedSourceMode(src, placed));
 }
 
 /** The one aggregated notice for the links that became copies, or `undefined` when none did. */
