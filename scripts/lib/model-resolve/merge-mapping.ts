@@ -54,12 +54,12 @@ import {
 } from "./merge-ops.ts";
 import type { Composed, MergeEnv } from "./merge-ops.ts";
 import {
-  ensureRoot,
+  ensureMergeRoot,
+  entryState,
   isFile,
   mappingMergeRoot,
   mappingSha256,
   pathJoin,
-  rootState,
 } from "./merge-root.ts";
 import { emitDocument, fromDoc, newMap } from "./merge-tree.ts";
 import type { TNode } from "./merge-tree.ts";
@@ -272,17 +272,20 @@ function compose(env: MergeEnv, core: string, org: string, target: string): stri
  * `_merge_mapping` (R20, R26-R28): the path of the merged document at
  * `<root>/<digest>/<target>.yml`. The cache is the existence of that file: the merge
  * for one target happens at most once per root, and every later resolution reads it.
- * A root the current user does not own is not used (the predictable-name risk); an I/O
- * failure past that guard degrades the same way, so this never throws.
+ * A derived root is a private `mkdtemp` directory (issue #2273); an explicit root that is
+ * a link, that the current user does not own, or that others can write to is not used. A
+ * digest directory or document that is a link, or not owned by the user, is neither reused nor
+ * written over. An I/O failure past that guard degrades the same way (R22), so this never throws.
  */
 function mergeMapping(ctx: ResolveContext, core: string, org: string, target: string): string {
-  const root = mappingMergeRoot(ctx);
-  if (rootState(ctx, root) === "foreign") return unavailable(ctx, core, target, root);
-  ensureRoot(root);
-  if (rootState(ctx, root) !== "owned") return unavailable(ctx, core, target, root);
+  const root = ensureMergeRoot(ctx);
+  if (root === null) return unavailable(ctx, core, target, mappingMergeRoot(ctx));
 
   const docDir = pathJoin(ctx.platform, root, mappingSha256(target, core, org));
   const out = pathJoin(ctx.platform, docDir, `${target}.yml`);
+  if (entryState(ctx, docDir, "dir") === "foreign" || entryState(ctx, out, "file") === "foreign") {
+    return unavailable(ctx, core, target, root);
+  }
   if (isFile(out)) return out;
   try {
     fs.mkdirSync(docDir, { recursive: true });
