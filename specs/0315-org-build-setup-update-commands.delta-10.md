@@ -1,7 +1,7 @@
 ---
 id: "0315"
 slug: org-build-setup-update-commands
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2284
@@ -101,4 +101,4 @@ Out of scope.
 
 Open questions.
 
-- [AUTO-PARKED] Entries that earlier installs wrote into `~/.gemini/antigravity-cli/settings.json` are dead but harmless (Antigravity CLI never read them). Proposal: no proactive sweep and no migration, the same as spec 0255 delta-06. Recorded legacy entries are removed only through the R25 path (R47), when their source goes away and their digest matches; unrecorded ones are left. The owner decides at the gate whether a one-time sweep of the old entries (recorded ones only, digest-checked) is wanted.
+- [RESOLVED 2026-12-11 at the owner gate] Entries that earlier installs wrote into `~/.gemini/antigravity-cli/settings.json` are dead but harmless (Antigravity CLI never read them). Decision: no proactive sweep and no migration; recorded legacy entries are removed only through the R25 path (R47).
