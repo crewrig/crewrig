@@ -10,6 +10,7 @@ import path from "node:path";
 import type { Io } from "../build-components/types.ts";
 import type { SetupDescriptor, StdinLike } from "../setup/descriptor.ts";
 import { preflightOrganization } from "../setup/org-preflight.ts";
+import { OverlayLinkError, refuseEscapingLink } from "../setup/org-roots.ts";
 import { tierSources } from "../setup/tier-components.ts";
 import { homeOf } from "../manage/entry.ts";
 import {
@@ -48,9 +49,25 @@ async function descriptorOf(cli: CliName): Promise<SetupDescriptor> {
   }
 }
 
-/** The organization files that are absent; an empty list when every required one is present. */
+/** Whether `rel` is a link out of the organization directory, dangling or not (spec 0315 delta-06 R32). */
+function escapesOrganization(orgDir: string, rel: string): boolean {
+  try {
+    refuseEscapingLink(orgDir, rel);
+    return false;
+  } catch (error) {
+    if (error instanceof OverlayLinkError) return true;
+    throw error;
+  }
+}
+
+/**
+ * The organization files that are absent; an empty list when every required one is present. A required path that is an
+ * escaping link is not absent: the preflight refuses it with its own message (spec 0315 delta-06 R32).
+ */
 export function missingRequiredFiles(orgDir: string): string[] {
-  return REQUIRED_ORGANIZATION_FILES.filter((rel) => !fs.existsSync(path.join(orgDir, rel)));
+  return REQUIRED_ORGANIZATION_FILES.filter(
+    (rel) => !fs.existsSync(path.join(orgDir, rel)) && !escapesOrganization(orgDir, rel),
+  );
 }
 
 /** Warn, once, about the personal `.gitignore` lines the organization lacks; the warning never changes the status. */

@@ -30,7 +30,8 @@ export interface OverlayClass {
  */
 export const OVERLAY_CLASSES: OverlayClass[] = [
   {
-    // The `config/` entries that belong to the organization: its identity, its tools and its choice catalogs.
+    // The `config/` entries that belong to the organization: its identity, its tools and its choice catalogs. A link out
+    // of one of them is refused like the other classes' (spec 0315 delta-06 R32).
     name: "organization-owned",
     entries: [
       "config/ORGANIZATION.md",
@@ -41,7 +42,7 @@ export const OVERLAY_CLASSES: OverlayClass[] = [
       "config/expertise",
       "config/level",
     ],
-    refuseEscapingLinks: false,
+    refuseEscapingLinks: true,
   },
   {
     // `<name>.org.<extension>` at the root or in model-mappings/: AGENTS.org.md, mcp-servers.org.json,

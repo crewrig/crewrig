@@ -5,7 +5,8 @@
 // and writes nothing). A mapping file is malformed when the checker of spec 0199 refuses it on its own, as
 // `checkFile(file, target, true, fail)` runs it, or when the build could not use it safely (org-mapping-safety.ts: a
 // duplicate key, a frontmatter key the framework's mapping does not use, a value that is no one-line YAML scalar); a
-// link out of the organization directory is malformed too (R16).
+// link out of the organization directory is malformed too (R16), and for `setup` a link out of an organization-owned
+// entry as well (spec 0315 delta-06 R32: `build` reads none of them).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -21,6 +22,7 @@ import { mappingSafetyProblems } from "./org-mapping-safety.ts";
 import { checkOrgMcpServer, orgMcpClaudeArgv } from "./org-mcp-fold.ts";
 import {
   isAbsentOverlayFile,
+  OVERLAY_CLASSES,
   OverlayLinkError,
   overlayPath,
   refuseEscapingLink,
@@ -33,6 +35,11 @@ export const MAPPING_TARGETS: readonly string[] = ["claude", "gemini", "copilot"
 
 /** The tier directories of the organization whose links the preflight walks (spec 0315 delta-04 R18). */
 const TIER_DIRS: readonly string[] = ["artifacts/community", "artifacts/org"];
+
+/** The organization-owned entries whose links `setup` refuses (delta-06 R32): the class (i) row of the table. */
+const ORGANIZATION_OWNED: readonly string[] = OVERLAY_CLASSES.filter(
+  (cls) => cls.name === "organization-owned",
+).flatMap((cls) => cls.entries ?? []);
 
 /** One overlay as the preflight read it: its relative name, its path and its text (empty text is the absent case). */
 interface Overlay {
@@ -180,7 +187,7 @@ function unknownMappingNames(orgDir: string): Result[] {
 }
 
 /**
- * Walk a tier directory and refuse every link that leads out of the organization directory (spec 0315 R16). A link
+ * Walk a directory of the organization and refuse every link that leads out of it (spec 0315 R16). A link
  * that resolves inside is followed to the directory it names, so a file reached through two links is checked as well:
  * the compile reads through them. `visited` holds the physical form of each directory walked, so a link that loops back
  * ends the walk there.
@@ -206,12 +213,13 @@ function walkTier(orgDir: string, dir: string, problems: string[], visited: Set<
   }
 }
 
-function tierProblems(orgDir: string): string[] {
+/** The problems of `entries`: an escaping entry is refused, and a directory is walked for escaping links beneath it. */
+function linkProblems(orgDir: string, entries: readonly string[]): string[] {
   const problems: string[] = [];
-  for (const tier of TIER_DIRS) {
-    const dir = path.join(orgDir, tier);
+  for (const entry of entries) {
+    const dir = path.join(orgDir, entry);
     try {
-      refuseEscapingLink(orgDir, tier);
+      refuseEscapingLink(orgDir, entry);
     } catch (error) {
       if (!(error instanceof OverlayLinkError)) throw error;
       problems.push(error.message);
@@ -223,7 +231,7 @@ function tierProblems(orgDir: string): string[] {
   return problems;
 }
 
-/** Every overlay with its result, and the problems of the tier directories: their links and authored types (R19). */
+/** Every overlay with its result, the tier problems (R19), and for `setup` the organization-owned links (delta-06 R32). */
 function inspectAll(request: PreflightRequest): { results: Result[]; links: string[] } {
   const { orgDir } = request;
   const results: Result[] = [
@@ -238,7 +246,17 @@ function inspectAll(request: PreflightRequest): { results: Result[]; links: stri
     ),
   ];
   const names = frameworkNameProblems(orgDir, request.versionRoot, request.yaml);
-  return { results, links: [...tierProblems(orgDir), ...tierAuthoredProblems(orgDir), ...names] };
+  // `build` reads no organization-owned entry, so only `setup` refuses their links (spec 0315 delta-06 R32).
+  const owned = request.command === "setup" ? linkProblems(orgDir, ORGANIZATION_OWNED) : [];
+  return {
+    results,
+    links: [
+      ...linkProblems(orgDir, TIER_DIRS),
+      ...owned,
+      ...tierAuthoredProblems(orgDir),
+      ...names,
+    ],
+  };
 }
 
 /**
