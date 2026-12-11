@@ -171,8 +171,8 @@ describe("registerClaudeMcp", () => {
     },
   );
 
-  test("args that are not strings follow jq -r; a newline stays inside its argument (spec 0315 delta-07 R37)", () => {
-    const s = setup('{"command":"c","args":[1,true,null,"a\\nb",""]}', "");
+  test("args that are strings are passed verbatim; a newline stays inside its argument (spec 0315 delta-07 R37, delta-09 R40)", () => {
+    const s = setup('{"command":"c","args":["1","true","null","a\\nb",""]}', "");
     registerClaudeMcp(s.decl, s.ctx, s.io);
     assert.deepEqual(s.calls[1]?.args.slice(7), ["1", "true", "null", "a\nb", ""]);
   });
@@ -252,14 +252,6 @@ describe("registerClaudeMcp", () => {
     assert.equal(s.out.length, 1);
     assert.ok(!s.out.join("\n").includes("secret"));
     assert.match(s.out[0] ?? "", /FAILED/);
-  });
-
-  test("a non-string env value is skipped with status 1, value unprinted and nothing added", () => {
-    const s = setup('{"command":"npx","env":{"TOKEN":{"k":"secret"}}}', "");
-    assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 1, abort: false });
-    assert.equal(s.calls.length, 1);
-    assert.ok(!s.out.join("\n").includes("secret"));
-    assert.match(s.out[0] ?? "", /playwright: .*skipping/);
   });
 
   test("a framework-reserved name is refused before claude mcp list, with the framework warning", () => {

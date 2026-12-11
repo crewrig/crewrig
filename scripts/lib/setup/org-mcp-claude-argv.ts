@@ -4,7 +4,10 @@
 // transport or a url that it would read as an option (spec 0315 R21); `maskedClaudeArgv` prints a re-run hint without
 // the env and header values and with control characters escaped (spec 0250 R35). `checkOrgMcpEndpoint` (a server with no
 // endpoint) and `droppedOrgMcpMembers` and `droppedOrgMcpWarning` (a member outside the vocabulary) are the shape gate
-// that every channel shares (spec 0315 R34, R35).
+// that every channel shares (spec 0315 R34, R35). `checkOrgMcpMembers`, which org-mcp-members.ts holds and this file
+// re-exports, refuses a member a CLI would misread: a control character in a `headers` or `env` value, a member of the
+// wrong type, a key outside its rule (spec 0315 R39 to R41). `droppedOrgMcpWarning` also escapes the bidirectional
+// controls of its line (R44).
 
 import { escapeControl } from "../escape-control.ts";
 import { writeJsonCompact } from "../extension/json-write.ts";
@@ -12,6 +15,15 @@ import { ExtError } from "../extension/types.ts";
 import type { JsonValue } from "../extension/types.ts";
 import { REMOTE_KEYS, STDIO_KEYS } from "../extension/validate-mcp.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
+import {
+  ENV_KEY,
+  HEADER_NAME,
+  checkOrgMcpMembers,
+  escapeBidi,
+  transportOf,
+} from "./org-mcp-members.ts";
+
+export { checkOrgMcpMembers } from "./org-mcp-members.ts";
 
 type Servers = Map<string, JsonValue>;
 
@@ -34,11 +46,6 @@ function token(value: JsonValue | undefined): string {
   if (typeof value === "string") return value;
   return value === undefined ? "null" : writeJsonCompact(value);
 }
-
-/** An environment variable name: no empty key, no '=' and no leading '-' that `claude mcp add -e` could misread. */
-const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
-/** An HTTP header name, a token of RFC 7230: no colon, space or control character that `claude mcp add --header` could split. */
-const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /** The text of `.key + "=" + .value`: null adds nothing, another non-string is a `jq` error. */
 function joined(name: string, key: string, value: JsonValue, what: string): string {
@@ -74,7 +81,7 @@ const TRANSPORTS: readonly JsonValue[] = ["stdio", "http", "sse"];
  * url that starts with `-`. Throws `ExtError`, with the name escaped.
  */
 export function checkOrgMcpServer(name: string, entry: JsonValue): void {
-  const shown = escapeControl(name);
+  const shown = escapeBidi(name);
   if (!SERVER_NAME.test(name))
     throw new ExtError(
       `mcpServers.${shown}: the server name must match ${SERVER_NAME.source} (letters, digits, '_', '.' and '-', not first)`,
@@ -91,12 +98,6 @@ export function checkOrgMcpServer(name: string, entry: JsonValue): void {
   const url = entry.get("url");
   if (typeof url === "string" && url.startsWith("-"))
     throw new ExtError(`mcpServers.${shown}.url must not start with '-'`);
-}
-
-/** The transport as `orgMcpToNative` reads it: absent, null or false is stdio, any other value is remote. */
-function transportOf(entry: ReadonlyMap<string, JsonValue>): JsonValue {
-  const declared = entry.get("transport");
-  return declared === undefined || declared === null || declared === false ? "stdio" : declared;
 }
 
 /**
@@ -143,14 +144,15 @@ export function checkOrgMcpEndpoint(name: string, entry: JsonValue): void {
     : 'a remote server needs a non-empty string "url"';
   const hint = nativeHint(server);
   throw new ExtError(
-    `mcpServers.${escapeControl(name)}: ${reason}${hint === undefined ? "" : `; ${hint}`}`,
+    `mcpServers.${escapeBidi(name)}: ${reason}${hint === undefined ? "" : `; ${hint}`}`,
   );
 }
 
 /**
  * The R34 warning of a declaration that holds members outside its vocabulary: one line that starts with `WARNING:`,
  * naming the source (the declaration's path, or `mcp-servers.org.json`), the server and the member names, never their
- * values, with the neutral replacement of a native key the entry holds. Control characters are escaped.
+ * values, with the neutral replacement of a native key the entry holds. Control characters are escaped, and so are the
+ * bidirectional controls (spec 0315 R44), which would reorder the line on a terminal.
  */
 export function droppedOrgMcpWarning(
   source: string,
@@ -158,9 +160,9 @@ export function droppedOrgMcpWarning(
   members: readonly string[],
   entry: JsonValue,
 ): string {
-  const names = members.map((member) => escapeControl(member)).join(", ");
+  const names = members.map((member) => escapeBidi(member)).join(", ");
   const hint = entry instanceof Map ? nativeHint(entry) : undefined;
-  return `WARNING: ${escapeControl(source)}: MCP server '${escapeControl(name)}': members outside the MCP vocabulary not written: ${names}.${hint === undefined ? "" : ` ${hint}.`}`;
+  return `WARNING: ${escapeBidi(source)}: MCP server '${escapeBidi(name)}': members outside the MCP vocabulary not written: ${names}.${hint === undefined ? "" : ` ${hint}.`}`;
 }
 
 /**
@@ -188,6 +190,7 @@ export function maskedClaudeArgv(argv: readonly string[]): string {
 export function orgMcpClaudeArgv(name: string, entry: JsonValue): string[] {
   checkOrgMcpServer(name, entry);
   checkOrgMcpEndpoint(name, entry);
+  checkOrgMcpMembers(name, entry);
   const server: Servers = entry === null ? new Map() : entry instanceof Map ? entry : new Map();
   if (entry !== null && !(entry instanceof Map))
     throw new ExtError(`mcpServers.${name} is not an object`);

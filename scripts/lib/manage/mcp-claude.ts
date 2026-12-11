@@ -14,9 +14,9 @@
 // skipped with status 1 before any spawn, every name is printed escaped, and the FAILED line
 // names the declaration file instead of echoing its command and arguments (PR #2261, S2, S6, S7); a
 // framework-reserved name (`MCP_RESERVED_NAMES`) is skipped with `reservedOrgWarning` and status 1
-// before any spawn (#2270); a declaration with no endpoint is refused with one `Error:` line on standard error and
-// status 1 before any spawn, and the argv is the one of the fold (spec 0315 R33, R35, R37), so the args are no longer
-// split on their newlines.
+// before any spawn (#2270); a declaration with no endpoint, or a member a CLI would misread (spec 0315 R39 to R41), is
+// refused with one `Error:` line on standard error and status 1 before any spawn, and the argv is the one of the fold
+// (spec 0315 R33, R35, R37), so the args are no longer split on their newlines.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -30,11 +30,13 @@ import { findOnPath } from "../mempalace-python.ts";
 import { MCP_RESERVED_NAMES, reservedOrgWarning } from "../org-mcp.ts";
 import {
   checkOrgMcpEndpoint,
+  checkOrgMcpMembers,
   checkOrgMcpServer,
   droppedOrgMcpMembers,
   droppedOrgMcpWarning,
   orgMcpClaudeArgv,
 } from "../setup/org-mcp-claude-argv.ts";
+import { escapeBidi } from "../setup/org-mcp-members.ts";
 import {
   defaultIsFile,
   planWindowsLaunch,
@@ -124,7 +126,7 @@ export function registerClaudeMcp(
   }
   const name = path.basename(jsonFile, ".json");
   // The name and the file are the organization's: printed escaped (spec 0250 R35).
-  const shown = escapeControl(name);
+  const shown = escapeBidi(name);
   // A name that is not a server name would reach `claude mcp add` as an option (`--scope=project`): refused before
   // any spawn (spec 0315 R19, security pass S2 of PR #2261).
   try {
@@ -142,9 +144,10 @@ export function registerClaudeMcp(
   const declaration = parseJson(fs.readFileSync(jsonFile, "utf8"), jsonFile);
   try {
     checkOrgMcpEndpoint(name, declaration);
+    checkOrgMcpMembers(name, declaration);
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
-    io.err(escapeControl(`Error: ${jsonFile}: ${error.message}`));
+    io.err(escapeBidi(`Error: ${jsonFile}: ${error.message}`));
     return { status: 1, abort: false };
   }
   if (source !== undefined) {

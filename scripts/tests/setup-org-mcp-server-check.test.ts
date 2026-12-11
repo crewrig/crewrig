@@ -27,6 +27,7 @@ import {
 } from "../lib/setup/org-mcp-fold.ts";
 import * as jsYaml from "js-yaml";
 import { preflightOrganization } from "../lib/setup/org-preflight.ts";
+import { KEY_ROWS, TYPE_ROWS, VALUE_ROWS } from "./lib/mcp-member-rows.ts";
 
 const ESC = "\u001b";
 const entry = (json: string): JsonValue => parseJson(json, "t");
@@ -97,6 +98,38 @@ describe("S1: a server that claude mcp add would read as an option is refused", 
       );
       assert.match(err.join("\n"), /mcp-servers\.org\.json: server --scope=user: .*server name/);
     });
+
+    // Spec 0315 delta-09 R39 to R41 on mcp-servers.org.json of a two-root run: code 1 before any write, the file and
+    // the server named, the member named, no value. The key rows pass today (characterization); the others are new.
+    for (const row of [...VALUE_ROWS, ...TYPE_ROWS, ...KEY_ROWS])
+      it(`${row.label} ends build and setup with code 1 naming the file, the server and ${row.member}, no value`, () => {
+        fs.writeFileSync(
+          path.join(dir, "mcp-servers.org.json"),
+          `{"mcpServers":{"good":{"command":"g"},"bad":${row.body}}}`,
+        );
+        const err: string[] = [];
+        const io: Io = {
+          out: () => undefined,
+          err: (l) => void err.push(l),
+          errRaw: (t) => void err.push(t),
+        };
+
+        assert.equal(
+          preflightOrganization({
+            orgDir: dir,
+            command: "setup",
+            io,
+            versionRoot: dir,
+            yaml: jsYaml,
+          }),
+          1,
+          err.join("\n"),
+        );
+        const text = err.join("\n");
+        assert.ok(text.includes("mcp-servers.org.json") && text.includes("bad"), text);
+        assert.ok(text.includes(row.member), text);
+        if (row.secret !== undefined) assert.ok(!text.includes(row.secret), text);
+      });
   });
 });
 

@@ -20,6 +20,7 @@ import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
 import type { SetupCtx } from "./context.ts";
 import { mappingSafetyProblems } from "./org-mapping-safety.ts";
 import { checkOrgMcpServer, orgMcpClaudeArgv, orgMcpManifestWarnings } from "./org-mcp-fold.ts";
+import { escapeBidi } from "./org-mcp-members.ts";
 import {
   isAbsentOverlayFile,
   ORGANIZATION_OWNED_ENTRIES,
@@ -115,7 +116,7 @@ function mcpProblems(overlay: Overlay): string[] {
       orgMcpToNative("claude", new Map([[name, entry]]));
       if (!MCP_RESERVED_NAMES.includes(name)) orgMcpClaudeArgv(name, entry);
     } catch (error) {
-      problems.push(`${overlay.rel}: server ${name}: ${reasonOf(error)}`);
+      problems.push(`${overlay.rel}: server ${escapeBidi(name)}: ${reasonOf(error)}`);
     }
   }
   return problems;

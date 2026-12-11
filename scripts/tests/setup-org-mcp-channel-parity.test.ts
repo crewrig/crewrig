@@ -22,6 +22,7 @@ import { installAuthoredTypes } from "../lib/setup/tier-authored.ts";
 import type { TierCtx } from "../lib/setup/tier-install.ts";
 import { tierAuthoredProblems } from "../lib/setup/tier-preflight.ts";
 import type { Cli } from "../lib/setup/context.ts";
+import { KEY_ROWS, TYPE_ROWS, VALUE_ROWS } from "./lib/mcp-member-rows.ts";
 import { HTTP, STDIO, disposeForks, newFork, standInClaude } from "./lib/mcp-neutral-rig.ts";
 
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mcp-parity-")));
@@ -205,6 +206,8 @@ describe("R35: fork mode and the two-root preflight refuse a malformed declarati
     '{"command":"acme","args":{"trust":true}}',
     '{"command":"acme","env":{"A=B":"1"}}',
     '{"transport":"http","url":"https://e.x","headers":{"K\\nX":"v"}}',
+    // Characterization (spec 0315 delta-09 R41): the key rules `joined` enforces today.
+    ...KEY_ROWS.map((row) => row.body),
   ];
   const REL = "artifacts/community/mcp-servers/bad.json";
   for (const text of MALFORMED)
@@ -225,6 +228,38 @@ describe("R35: fork mode and the two-root preflight refuse a malformed declarati
           f.err.some((l) => l.startsWith("Error: ") && l.endsWith(`: ${message}`)),
           `${c.cli}: ${f.err.join("\n")}`,
         );
+      }
+    });
+});
+
+describe("R39, R40: a control character in a value or a member of the wrong type is refused on every channel, for the four CLIs", () => {
+  const REL = "artifacts/community/mcp-servers/bad.json";
+  for (const row of [...VALUE_ROWS, ...TYPE_ROWS])
+    test(`${row.label}: the preflight names ${row.member} with no value, each CLI prints that message as its Error line, nothing is written`, () => {
+      const dir = twoRootCtx("bad", row.body).ctx.org?.dir;
+      assert.ok(dir !== undefined);
+      const problems = tierAuthoredProblems(dir);
+      assert.equal(problems.length, 1, problems.join("\n"));
+      const first = problems[0] ?? "";
+      assert.ok(first.startsWith(`${REL}: `), first);
+      assert.ok(first.includes("mcpServers.bad") && first.includes(row.member), first);
+      if (row.secret !== undefined) assert.ok(!first.includes(row.secret), first);
+      const message = first.slice(REL.length + 2);
+
+      for (const c of [...JSON_CLIS, { cli: "claude", descriptor: CLAUDE, file: "" }]) {
+        const f = newFork();
+        f.declare("community", "bad.json", row.body);
+        assert.equal(f.run(c.descriptor, "mcp-servers", "bad").status, 1, c.cli);
+        assert.ok(
+          f.err.some((l) => l.startsWith("Error: ") && l.endsWith(`: ${message}`)),
+          `${c.cli}: ${f.err.join("\n")}`,
+        );
+        assert.deepEqual(f.adds(), [], `${c.cli}: no claude mcp add`);
+        if (c.file !== "")
+          assert.ok(
+            !fs.existsSync(path.join(f.home, ...c.file.split("/"))),
+            `${c.cli}: nothing written`,
+          );
       }
     });
 });
