@@ -26,6 +26,7 @@ import {
   droppedOrgMcpWarning,
   orgMcpClaudeArgv,
 } from "./org-mcp-claude-argv.ts";
+import { escapeBidi } from "./org-mcp-members.ts";
 import { ORGANIZATION_TIERS } from "./org-roots.ts";
 import { CLI_LABELS, authoredRoute } from "./tier-authored.ts";
 
@@ -95,7 +96,7 @@ function declarationProblems(orgDir: string, rel: string, type: string): string[
     if (!MCP_RESERVED_NAMES.includes(name)) orgMcpClaudeArgv(name, doc);
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
-    problems.push(`${rel}: ${error.message}`);
+    problems.push(`${escapeBidi(rel)}: ${error.message}`);
   }
   if (MCP_RESERVED_NAMES.includes(name))
     problems.push(

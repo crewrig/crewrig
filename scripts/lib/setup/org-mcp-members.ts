@@ -3,10 +3,11 @@
 // check refuses a `cwd` that is not a string; an `args` that is not an array of strings; an `env` or `headers` key that
 // does not match `ENV_KEY` or `HEADER_NAME`, a value that is neither a string nor null, or a value that holds a control
 // character (U+0000 to U+001F, U+007F, U+0080 to U+009F); and a `timeout` that is not an integer of at least 0. The
-// messages name the server and the member, never a value, and never the part of a refused key from its first character
-// outside the key rule: a refused key is named by its longest leading run of characters the rule allows (the RFC 7230
-// token characters of a header, the characters `ENV_KEY` allows of an env), or by its 1-based position in the map when
-// that run is empty. Names and keys are escaped by `escapeBidi` (`escapeControl`, then the R44 bidirectional controls).
+// messages name the server and the member, never a value, and never a refused key past its first four allowed characters:
+// a refused key is named by its 1-based position in the map, by the first four characters of its longest leading run of
+// characters the rule allows (the RFC 7230 token characters of a header, the characters `ENV_KEY` allows of an env) and
+// by its length in characters, or by its position alone when that run is empty. Names and keys are escaped by
+// `escapeBidi` (`escapeControl`, then the R44 bidirectional controls).
 // This module imports nothing from org-mcp-claude-argv.ts.
 
 import { escapeControl, isC1Code, isControlCode } from "../escape-control.ts";
@@ -50,15 +51,21 @@ export function escapeBidi(text: string): string {
   return out;
 }
 
+/** The mark that a shown part of a refused key is cut short (U+2026). */
+const ELLIPSIS = String.fromCodePoint(0x2026);
+
 /**
- * How a message names a refused key of an `env` or a `headers` map (spec 0315 delta-09 R41): the escaped longest leading
- * part of the key that the key rule allows, in quotes, or, when that part is empty, `#` and the key's 1-based position in
- * the map. Nothing from the first character outside the key rule on is named: a separator (':' or '=') or a secret typed
- * into the wrong place lies there.
+ * How a message names a refused key of an `env` or a `headers` map (spec 0315 delta-09 R41): the key's 1-based position
+ * in the map, then, when the longest leading part of the key that the key rule allows is not empty, its first four
+ * characters, escaped, in quotes and followed by the mark of truncation, then the key's length in characters, as in
+ * `#2 ('sk-S' and the mark, 14 characters)`. Nothing past those four characters is named: a separator (':' or '=') or
+ * a secret typed into the wrong place lies there.
  */
 function refusedKeyName(key: string, prefix: RegExp, position: number): string {
   const part = key.match(prefix)?.[0] ?? "";
-  return part === "" ? `#${position}` : `'${escapeBidi(part)}'`;
+  if (part === "") return `#${position}`;
+  const length = [...key].length;
+  return `#${position} ('${escapeBidi(part.slice(0, 4))}${ELLIPSIS}', ${length} characters)`;
 }
 
 /**

@@ -9,7 +9,7 @@ export interface MemberRow {
   readonly label: string;
   /** The declaration's JSON text (the server is called `bad` by the suites). */
   readonly body: string;
-  /** What the refusal names after `mcpServers.bad`: the member (a key with control characters escaped). */
+  /** What the refusal names after `mcpServers.bad`: the member (a refused key as its position, `key #N`). */
   readonly member: string;
   /** A text that must not appear in any output line. */
   readonly secret?: string;
@@ -88,7 +88,7 @@ export const KEY_ROWS: readonly MemberRow[] = [
   {
     label: "a header name with a colon",
     body: remote(`{"K:${SECRET}":"v"}`),
-    member: "K",
+    member: "key #1",
     secret: SECRET,
   },
   { label: "an empty header name", body: remote('{"":"v"}'), member: "headers" },
@@ -97,12 +97,12 @@ export const KEY_ROWS: readonly MemberRow[] = [
   {
     label: "an env key holding =",
     body: `{"command":"acme","env":{"A=${SECRET}":"1"}}`,
-    member: "A",
+    member: "key #1",
     secret: SECRET,
   },
   {
     label: "an env key with a leading digit",
     body: '{"command":"acme","env":{"1A":"1"}}',
-    member: "1A",
+    member: "key #1",
   },
 ];

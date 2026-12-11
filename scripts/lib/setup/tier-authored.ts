@@ -26,6 +26,7 @@ import { SetupExit } from "./exit.ts";
 import { authoredSource, noteAuthoredPath, noteClaudeServer, noteEntry } from "./install-record.ts";
 import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
 import { reservedOrgWarning } from "./org-mcp-fold.ts";
+import { escapeBidi } from "./org-mcp-members.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
 import { stagingRoot } from "./tier-build.ts";
 import type { TierCtx } from "./tier-install.ts";
@@ -190,9 +191,7 @@ function installDeclaration(
       checkOrgMcpServer(server, null);
     } catch (error) {
       if (!(error instanceof ExtError)) throw error;
-      ctx.io.err(
-        `Error: '${escapeControl(file)}': ${error.message}; nothing was installed for it.`,
-      );
+      ctx.io.err(`Error: '${escapeBidi(file)}': ${error.message}; nothing was installed for it.`);
       return 1;
     }
   }

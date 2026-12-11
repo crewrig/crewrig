@@ -36,6 +36,7 @@ import {
   droppedOrgMcpWarning,
   orgMcpClaudeArgv,
 } from "../setup/org-mcp-claude-argv.ts";
+import { escapeBidi } from "../setup/org-mcp-members.ts";
 import {
   defaultIsFile,
   planWindowsLaunch,
@@ -125,7 +126,7 @@ export function registerClaudeMcp(
   }
   const name = path.basename(jsonFile, ".json");
   // The name and the file are the organization's: printed escaped (spec 0250 R35).
-  const shown = escapeControl(name);
+  const shown = escapeBidi(name);
   // A name that is not a server name would reach `claude mcp add` as an option (`--scope=project`): refused before
   // any spawn (spec 0315 R19, security pass S2 of PR #2261).
   try {
@@ -146,7 +147,7 @@ export function registerClaudeMcp(
     checkOrgMcpMembers(name, declaration);
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
-    io.err(escapeControl(`Error: ${jsonFile}: ${error.message}`));
+    io.err(escapeBidi(`Error: ${jsonFile}: ${error.message}`));
     return { status: 1, abort: false };
   }
   if (source !== undefined) {
