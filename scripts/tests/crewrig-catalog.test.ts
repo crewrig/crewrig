@@ -13,20 +13,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
-import {
-  REPO,
-  snapshot,
-  trackRigs,
-  trackServers,
-  type RunResult,
-} from "./lib/launcher-rig.ts";
-import {
-  IGNORE_TEXT,
-  newWorld,
-  runEntryOf,
-  treeDigest,
-  type World,
-} from "./lib/org-rig.ts";
+import { REPO, snapshot, trackRigs, trackServers, type RunResult } from "./lib/launcher-rig.ts";
+import { IGNORE_TEXT, newWorld, runEntryOf, treeDigest, type World } from "./lib/org-rig.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
@@ -38,13 +26,10 @@ const WIN = process.platform === "win32";
 const NO_LINKS = WIN
   ? "creating a symbolic link needs a privilege that windows-latest runners lack"
   : false;
-const NO_CTRL_NAMES = WIN
-  ? "Windows refuses control characters in a file name"
-  : false;
+const NO_CTRL_NAMES = WIN ? "Windows refuses control characters in a file name" : false;
 const SUMMARY = (n: number, c: number, s: number, o: number): string =>
   `Catalogs: ${n} new, ${c} changed, ${s} same, ${o} organization-only.`;
-const LEFT = (rel: string): string =>
-  `Left ${rel} (changed upstream; --overwrite names it)`;
+const LEFT = (rel: string): string => `Left ${rel} (changed upstream; --overwrite names it)`;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\x00-\x09\x0b-\x1f\x7f]/;
 
@@ -63,11 +48,7 @@ async function fresh(): Promise<Fixture> {
 }
 
 /** `node crewrig catalog <args>`; the exit code is never one of 10..14 (R3). */
-async function cat(
-  f: Fixture,
-  args: readonly string[],
-  dir = f.dir,
-): Promise<RunResult> {
+async function cat(f: Fixture, args: readonly string[], dir = f.dir): Promise<RunResult> {
   const run = await f.world.run(dir, "catalog", args);
   assert.ok(
     run.code === 0 || run.code === 1 || run.code === 2,
@@ -78,8 +59,7 @@ async function cat(
 
 const pinnedDir = (f: Fixture, catalog: Catalog): string =>
   path.join(f.world.versionRoot(), "config", catalog);
-const orgFile = (f: Fixture, rel: string): string =>
-  path.join(f.dir, "config", ...rel.split("/"));
+const orgFile = (f: Fixture, rel: string): string => path.join(f.dir, "config", ...rel.split("/"));
 const pinnedBytes = (f: Fixture, rel: string): Buffer => {
   const [catalog, file] = rel.split("/") as [Catalog, string];
   return fs.readFileSync(path.join(pinnedDir(f, catalog), file));
@@ -93,10 +73,8 @@ function pinnedNames(f: Fixture, catalog: Catalog): string[] {
 }
 const totalPinned = (f: Fixture): number =>
   CATALOGS.reduce((sum, c) => sum + pinnedNames(f, c).length, 0);
-const lines = (run: RunResult): string[] =>
-  run.stdout.split(/\r?\n/).filter((l) => l !== "");
-const crlf = (buf: Buffer): Buffer =>
-  Buffer.from(buf.toString("utf8").replace(/\n/g, "\r\n"));
+const lines = (run: RunResult): string[] => run.stdout.split(/\r?\n/).filter((l) => l !== "");
+const crlf = (buf: Buffer): Buffer => Buffer.from(buf.toString("utf8").replace(/\n/g, "\r\n"));
 
 /** The organization's catalog files (names), to prove no temporary file is left next to them. */
 function orgNames(f: Fixture): Record<string, string[]> {
@@ -157,19 +135,13 @@ describe("R49 status: the comparison with the pinned catalogs", () => {
     const first = await cat(f, ["adopt"]);
     const second = await cat(f, ["adopt"]);
 
-    assert.deepEqual(lines(status), [
-      "new teams/FORGE.md",
-      SUMMARY(1, 0, totalPinned(f) - 1, 1),
-    ]);
+    assert.deepEqual(lines(status), ["new teams/FORGE.md", SUMMARY(1, 0, totalPinned(f) - 1, 1)]);
     assert.equal(first.code, 0, first.out);
     assert.deepEqual(
       fs.readFileSync(orgFile(f, "teams/FORGE.md")),
       pinnedBytes(f, "teams/FORGE.md"),
     );
-    assert.equal(
-      fs.readFileSync(orgFile(f, "teams/OPS.md"), "utf8"),
-      "# OPS\n",
-    );
+    assert.equal(fs.readFileSync(orgFile(f, "teams/OPS.md"), "utf8"), "# OPS\n");
     assert.deepEqual(lines(first), ["Wrote teams/FORGE.md"]);
     assert.equal(second.code, 0, second.out);
     assert.doesNotMatch(second.out, /^Wrote /m);
@@ -187,46 +159,30 @@ describe("R49 status: the comparison with the pinned catalogs", () => {
     assert.deepEqual(lines(status), [SUMMARY(0, 0, totalPinned(f), 0)]);
     assert.equal(adopt.code, 0, adopt.out);
     assert.doesNotMatch(adopt.out, /^(Wrote|Left) /m);
-    assert.deepEqual(
-      fs.readFileSync(target),
-      bytes,
-      "adopt leaves the CRLF copy alone",
-    );
+    assert.deepEqual(fs.readFileSync(target), bytes, "adopt leaves the CRLF copy alone");
   });
 
   test("a CRLF copy that also carries a real edit is still changed", async () => {
     const f = await fresh();
     fs.writeFileSync(
       orgFile(f, "level/EXPERT.md"),
-      Buffer.concat([
-        crlf(pinnedBytes(f, "level/EXPERT.md")),
-        Buffer.from("Extra.\r\n"),
-      ]),
+      Buffer.concat([crlf(pinnedBytes(f, "level/EXPERT.md")), Buffer.from("Extra.\r\n")]),
     );
 
     const run = await cat(f, ["status"]);
 
-    assert.deepEqual(lines(run), [
-      "changed level/EXPERT.md",
-      SUMMARY(0, 1, totalPinned(f) - 1, 0),
-    ]);
+    assert.deepEqual(lines(run), ["changed level/EXPERT.md", SUMMARY(0, 1, totalPinned(f) - 1, 0)]);
   });
 
   test("an organization with no catalog directory at all sees every entry as new, without error", async () => {
     const f = await fresh();
-    for (const c of CATALOGS)
-      fs.rmSync(path.join(f.dir, "config", c), { recursive: true });
+    for (const c of CATALOGS) fs.rmSync(path.join(f.dir, "config", c), { recursive: true });
 
     const run = await cat(f, ["status"]);
 
     assert.equal(run.code, 0, run.out);
-    const expected = CATALOGS.flatMap((c) =>
-      pinnedNames(f, c).map((n) => `new ${c}/${n}`),
-    );
-    assert.deepEqual(lines(run), [
-      ...expected,
-      SUMMARY(totalPinned(f), 0, 0, 0),
-    ]);
+    const expected = CATALOGS.flatMap((c) => pinnedNames(f, c).map((n) => `new ${c}/${n}`));
+    assert.deepEqual(lines(run), [...expected, SUMMARY(totalPinned(f), 0, 0, 0)]);
   });
 
   test("a file that is not an entry (no .md, a leading dot) is ignored, on both sides", async () => {
@@ -246,29 +202,17 @@ describe("R49 adopt: new entries are copied, changed entries are left unless nam
     const f = await fresh();
     diverge(f);
     fs.rmSync(path.join(f.dir, "config", "level"), { recursive: true });
-    const expertiseEdit = fs.readFileSync(
-      orgFile(f, "expertise/BACKEND-JAVA.md"),
-    );
+    const expertiseEdit = fs.readFileSync(orgFile(f, "expertise/BACKEND-JAVA.md"));
     const ops = fs.readFileSync(orgFile(f, "teams/OPS.md"));
 
     const run = await cat(f, ["adopt"]);
 
     assert.equal(run.code, 0, run.out);
     for (const rel of ["teams/ATLAS.md", "teams/FORGE.md"])
-      assert.deepEqual(
-        fs.readFileSync(orgFile(f, rel)),
-        pinnedBytes(f, rel),
-        rel,
-      );
+      assert.deepEqual(fs.readFileSync(orgFile(f, rel)), pinnedBytes(f, rel), rel);
     for (const n of pinnedNames(f, "level"))
-      assert.deepEqual(
-        fs.readFileSync(orgFile(f, `level/${n}`)),
-        pinnedBytes(f, `level/${n}`),
-      );
-    assert.deepEqual(
-      fs.readFileSync(orgFile(f, "expertise/BACKEND-JAVA.md")),
-      expertiseEdit,
-    );
+      assert.deepEqual(fs.readFileSync(orgFile(f, `level/${n}`)), pinnedBytes(f, `level/${n}`));
+    assert.deepEqual(fs.readFileSync(orgFile(f, "expertise/BACKEND-JAVA.md")), expertiseEdit);
     assert.deepEqual(
       fs.readFileSync(orgFile(f, "teams/OPS.md")),
       ops,
@@ -342,10 +286,7 @@ describe("R49 adopt: new entries are copied, changed entries are left unless nam
     const run = await cat(f, ["adopt"]);
 
     assert.equal(run.code, 0, run.out);
-    assert.equal(
-      fs.readFileSync(orgFile(f, "level/EXPERT.md"), "utf8"),
-      "# my own EXPERT\n",
-    );
+    assert.equal(fs.readFileSync(orgFile(f, "level/EXPERT.md"), "utf8"), "# my own EXPERT\n");
     assert.ok(lines(run).includes(LEFT("level/EXPERT.md")), run.out);
   });
 
@@ -408,25 +349,13 @@ describe("R49: a --overwrite value that names no changed entry exits 2 before an
       fs.writeFileSync(orgFile(f, "level/EXPERT.md"), "# my own EXPERT\n");
       fs.writeFileSync(orgFile(f, "teams/OPS.md"), "# OPS\n");
       fs.rmSync(orgFile(f, "teams/FORGE.md"));
-      const parentBefore = snapshot(path.dirname(f.dir)).filter(
-        (l) => !l.startsWith("home/"),
-      );
+      const parentBefore = snapshot(path.dirname(f.dir)).filter((l) => !l.startsWith("home/"));
       const before = treeDigest(f.dir);
 
-      const run = await cat(f, [
-        "adopt",
-        "--overwrite",
-        "level/EXPERT.md",
-        "--overwrite",
-        value,
-      ]);
+      const run = await cat(f, ["adopt", "--overwrite", "level/EXPERT.md", "--overwrite", value]);
 
       assert.equal(run.code, 2, run.out);
-      assert.equal(
-        treeDigest(f.dir),
-        before,
-        "nothing written, not even the valid names",
-      );
+      assert.equal(treeDigest(f.dir), before, "nothing written, not even the valid names");
       assert.deepEqual(
         snapshot(path.dirname(f.dir)).filter((l) => !l.startsWith("home/")),
         parentBefore,
@@ -434,11 +363,7 @@ describe("R49: a --overwrite value that names no changed entry exits 2 before an
       );
       assert.equal(fs.existsSync(path.join(f.dir, "x")), false);
       assert.equal(fs.existsSync(path.join(f.dir, "config", "x")), false);
-      assert.equal(
-        CONTROL.test(run.out),
-        false,
-        "no raw control character echoed",
-      );
+      assert.equal(CONTROL.test(run.out), false, "no raw control character echoed");
     });
   }
 
@@ -459,17 +384,10 @@ describe("R49: a --overwrite value that names no changed entry exits 2 before an
     const f = await fresh();
     fs.writeFileSync(orgFile(f, "teams/ATLAS.md"), "edited\n");
 
-    const run = await cat(f, [
-      "adopt",
-      "--overwrite",
-      orgFile(f, "teams/ATLAS.md"),
-    ]);
+    const run = await cat(f, ["adopt", "--overwrite", orgFile(f, "teams/ATLAS.md")]);
 
     assert.equal(run.code, 2, run.out);
-    assert.equal(
-      fs.readFileSync(orgFile(f, "teams/ATLAS.md"), "utf8"),
-      "edited\n",
-    );
+    assert.equal(fs.readFileSync(orgFile(f, "teams/ATLAS.md"), "utf8"), "edited\n");
   });
 });
 
@@ -508,14 +426,9 @@ describe("R49: usage errors exit 2 and write nothing, naming the two subcommands
     diverge(f);
     const elsewhere = f.world.rig.newDir("cwd");
 
-    const run = await f.world.run(
-      f.dir,
-      "catalog",
-      ["status", "--org-dir", f.dir],
-      {
-        cwd: elsewhere,
-      },
-    );
+    const run = await f.world.run(f.dir, "catalog", ["status", "--org-dir", f.dir], {
+      cwd: elsewhere,
+    });
 
     assert.equal(run.code, 0, run.out);
     assert.match(run.stdout, /^new teams\/ATLAS\.md$/m);
@@ -544,10 +457,7 @@ describe("R49, R9: the organization directory check and the pinned version root"
 
     // The entry point of the damaged cached root, run directly: the launcher would restore a cache that fails its digest.
     for (const sub of ["status", "adopt"]) {
-      const run = await runEntryOf(f.world, f.world.versionRoot(), f.dir, [
-        "catalog",
-        sub,
-      ]);
+      const run = await runEntryOf(f.world, f.world.versionRoot(), f.dir, ["catalog", sub]);
 
       assert.equal(run.code, 1, run.out);
       assert.match(run.out, /node crewrig setup --cli <name>/);
@@ -560,18 +470,11 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
   /** A directory outside the organization directory holding a copy of a catalog, a leak marker and a canary. */
   function outsideOf(f: Fixture, catalog: Catalog): string {
     const out = fs.realpathSync(
-      fs.mkdtempSync(
-        path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-out-"),
-      ),
+      fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-out-")),
     );
-    process.once("exit", () =>
-      fs.rmSync(out, { recursive: true, force: true }),
-    );
+    process.once("exit", () => fs.rmSync(out, { recursive: true, force: true }));
     fs.cpSync(path.join(f.dir, "config", catalog), out, { recursive: true });
-    fs.writeFileSync(
-      path.join(out, "LEAK-MARKER.md"),
-      "SECRET-OUTSIDE-CONTENT\n",
-    );
+    fs.writeFileSync(path.join(out, "LEAK-MARKER.md"), "SECRET-OUTSIDE-CONTENT\n");
     fs.writeFileSync(path.join(out, "canary.txt"), "canary\n");
     return out;
   }
@@ -599,16 +502,8 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
             /LEAK-MARKER|SECRET-OUTSIDE-CONTENT/,
             "nothing read through the link",
           );
-          assert.deepEqual(
-            snapshot(outside),
-            outsideBefore,
-            "nothing written outside",
-          );
-          assert.deepEqual(
-            snapshot(f.dir),
-            orgBefore,
-            "nothing written inside",
-          );
+          assert.deepEqual(snapshot(outside), outsideBefore, "nothing written outside");
+          assert.deepEqual(snapshot(f.dir), orgBefore, "nothing written inside");
         },
       );
     }
@@ -642,23 +537,12 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
       async () => {
         const f = await fresh();
         const outside = fs.realpathSync(
-          fs.mkdtempSync(
-            path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-file-"),
-          ),
+          fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-file-")),
         );
-        process.once("exit", () =>
-          fs.rmSync(outside, { recursive: true, force: true }),
-        );
-        fs.writeFileSync(
-          path.join(outside, "NOVA.md"),
-          "SECRET-OUTSIDE-CONTENT\n",
-        );
+        process.once("exit", () => fs.rmSync(outside, { recursive: true, force: true }));
+        fs.writeFileSync(path.join(outside, "NOVA.md"), "SECRET-OUTSIDE-CONTENT\n");
         fs.rmSync(orgFile(f, "teams/NOVA.md"));
-        fs.symlinkSync(
-          path.join(outside, "NOVA.md"),
-          orgFile(f, "teams/NOVA.md"),
-          "file",
-        );
+        fs.symlinkSync(path.join(outside, "NOVA.md"), orgFile(f, "teams/NOVA.md"), "file");
         fs.rmSync(orgFile(f, "teams/FORGE.md"));
         const orgBefore = snapshot(f.dir);
         const outsideBefore = snapshot(outside);
@@ -668,11 +552,7 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
         assert.equal(run.code, 1, run.out);
         assert.match(run.out, /teams[\\/]NOVA\.md/);
         assert.doesNotMatch(run.out, /SECRET-OUTSIDE-CONTENT/);
-        assert.deepEqual(
-          snapshot(outside),
-          outsideBefore,
-          "nothing written through the link",
-        );
+        assert.deepEqual(snapshot(outside), outsideBefore, "nothing written through the link");
         assert.deepEqual(snapshot(f.dir), orgBefore, "nothing written inside");
       },
     );
@@ -684,19 +564,11 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
     async () => {
       const f = await fresh();
       const outside = fs.realpathSync(
-        fs.mkdtempSync(
-          path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-file2-"),
-        ),
+        fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-file2-")),
       );
-      process.once("exit", () =>
-        fs.rmSync(outside, { recursive: true, force: true }),
-      );
+      process.once("exit", () => fs.rmSync(outside, { recursive: true, force: true }));
       fs.writeFileSync(path.join(outside, "x.md"), "SECRET-OUTSIDE-CONTENT\n");
-      fs.symlinkSync(
-        path.join(outside, "x.md"),
-        orgFile(f, "level/LINKED.md"),
-        "file",
-      );
+      fs.symlinkSync(path.join(outside, "x.md"), orgFile(f, "level/LINKED.md"), "file");
 
       const run = await cat(f, ["status"]);
 
@@ -738,10 +610,7 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
         "still a link",
       );
       assert.equal(fs.readlinkSync(orgFile(f, "teams/NOVA.md")), target);
-      assert.equal(
-        fs.readFileSync(path.join(notes, "nova.md"), "utf8"),
-        "# my own NOVA\n",
-      );
+      assert.equal(fs.readFileSync(path.join(notes, "nova.md"), "utf8"), "# my own NOVA\n");
     },
   );
 
@@ -752,10 +621,7 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
       const f = await fresh();
       const notes = path.join(f.dir, "notes");
       fs.mkdirSync(notes);
-      fs.writeFileSync(
-        path.join(notes, "nova.md"),
-        pinnedBytes(f, "teams/NOVA.md"),
-      );
+      fs.writeFileSync(path.join(notes, "nova.md"), pinnedBytes(f, "teams/NOVA.md"));
       fs.rmSync(orgFile(f, "teams/NOVA.md"));
       fs.symlinkSync(
         path.join("..", "..", "notes", "nova.md"),
@@ -791,10 +657,7 @@ describe("R49, delta-08, delta-09: file names are never echoed raw", () => {
           `no raw control character: ${JSON.stringify(run.out)}`,
         );
       }
-      assert.equal(
-        fs.readFileSync(orgFile(f, `teams/${evil}`), "utf8"),
-        "# evil\n",
-      );
+      assert.equal(fs.readFileSync(orgFile(f, `teams/${evil}`), "utf8"), "# evil\n");
       assert.deepEqual(
         fs.readFileSync(orgFile(f, "teams/FORGE.md")),
         pinnedBytes(f, "teams/FORGE.md"),
@@ -808,19 +671,11 @@ describe("R49, delta-08, delta-09: file names are never echoed raw", () => {
     async () => {
       const f = await fresh();
       const outside = fs.realpathSync(
-        fs.mkdtempSync(
-          path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-esc-"),
-        ),
+        fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-esc-")),
       );
-      process.once("exit", () =>
-        fs.rmSync(outside, { recursive: true, force: true }),
-      );
+      process.once("exit", () => fs.rmSync(outside, { recursive: true, force: true }));
       fs.writeFileSync(path.join(outside, "x.md"), "SECRET-OUTSIDE-CONTENT\n");
-      fs.symlinkSync(
-        path.join(outside, "x.md"),
-        orgFile(f, "teams/\u001b[31mx.md"),
-        "file",
-      );
+      fs.symlinkSync(path.join(outside, "x.md"), orgFile(f, "teams/\u001b[31mx.md"), "file");
 
       const status = await cat(f, ["status"]);
 
@@ -882,13 +737,9 @@ describe("R50: setup points to the catalogs, and writes none", () => {
     async () => {
       const f = await fresh();
       const outside = fs.realpathSync(
-        fs.mkdtempSync(
-          path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-setup-"),
-        ),
+        fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-catalog-setup-")),
       );
-      process.once("exit", () =>
-        fs.rmSync(outside, { recursive: true, force: true }),
-      );
+      process.once("exit", () => fs.rmSync(outside, { recursive: true, force: true }));
       fs.cpSync(path.join(f.dir, "config", "level"), outside, {
         recursive: true,
       });
@@ -909,9 +760,7 @@ describe("R49: no run writes a catalog file other than adopt", () => {
     const f = await fresh();
     diverge(f);
     const catalogsDigest = (): string[] =>
-      CATALOGS.flatMap((c) =>
-        snapshot(path.join(f.dir, "config", c)).map((l) => `${c}/${l}`),
-      );
+      CATALOGS.flatMap((c) => snapshot(path.join(f.dir, "config", c)).map((l) => `${c}/${l}`));
     const before = catalogsDigest();
 
     const build = await f.world.run(f.dir, "build");

@@ -52,22 +52,19 @@ const COMPILED = [
 
 const ORG_SKILL = "artifacts/org/skills/acme-skill/SKILL.md";
 
-const at = (world: World, rel: string): string =>
-  path.join(world.rig.home, ...rel.split("/"));
+const at = (world: World, rel: string): string => path.join(world.rig.home, ...rel.split("/"));
 
 /** Home paths outside the version cache that mention `needle`. */
 function homeMatches(world: World, needle: string): string[] {
   return treeList(world.rig.home).filter(
-    (entry) =>
-      !entry.startsWith(".crewrig/versions/") && entry.includes(needle),
+    (entry) => !entry.startsWith(".crewrig/versions/") && entry.includes(needle),
   );
 }
 
 /** The home as the user's tools see it: no cached versions, no timestamped settings backups. */
 function userHome(world: World): string[] {
   return treeList(world.rig.home).filter(
-    (entry) =>
-      !entry.startsWith(".crewrig/versions/") && !/\.bak\.\d/.test(entry),
+    (entry) => !entry.startsWith(".crewrig/versions/") && !/\.bak\.\d/.test(entry),
   );
 }
 
@@ -78,15 +75,10 @@ function recordText(world: World, cli: CliName): string {
 
 describe("R1, delta-11 R48: the archive built from manifest.txt holds the four compiled directories", () => {
   test("the resolved manifest lists SKILL.md and the scaffold script of init-expertise for the four CLIs", () => {
-    const paths = new Set(
-      resolveManifest(REPO, testManifestRecords()).map((file) => file.path),
-    );
+    const paths = new Set(resolveManifest(REPO, testManifestRecords()).map((file) => file.path));
 
     for (const dir of COMPILED) {
-      assert.ok(
-        paths.has(`${dir}/SKILL.md`),
-        `${dir}/SKILL.md is in the manifest`,
-      );
+      assert.ok(paths.has(`${dir}/SKILL.md`), `${dir}/SKILL.md is in the manifest`);
       assert.ok(
         paths.has(`${dir}/scripts/scaffold-config-file.ts`),
         `${dir}/scripts/scaffold-config-file.ts is in the manifest`,
@@ -97,19 +89,11 @@ describe("R1, delta-11 R48: the archive built from manifest.txt holds the four c
   test("the archive file that the launcher downloads holds them too", async () => {
     const world = await newWorld(rigs, servers);
 
-    const entries = new Set(
-      readTarGz(world.archive.file).map((record) => record.path),
-    );
+    const entries = new Set(readTarGz(world.archive.file).map((record) => record.path));
 
     for (const dir of COMPILED) {
-      assert.ok(
-        entries.has(`${dir}/SKILL.md`),
-        `${dir}/SKILL.md is in the archive`,
-      );
-      assert.ok(
-        entries.has(`${dir}/scripts/scaffold-config-file.ts`),
-        `${dir} scaffold script`,
-      );
+      assert.ok(entries.has(`${dir}/SKILL.md`), `${dir}/SKILL.md is in the archive`);
+      assert.ok(entries.has(`${dir}/scripts/scaffold-config-file.ts`), `${dir} scaffold script`);
     }
   });
 });
@@ -132,12 +116,7 @@ describe("R48: each CLI installs init-expertise next to init-team", () => {
           `${skill}/SKILL.md is installed for ${cli}`,
         );
         assert.ok(
-          fs.existsSync(
-            at(
-              world,
-              `${SKILLS[cli]}/${skill}/scripts/scaffold-config-file.ts`,
-            ),
-          ),
+          fs.existsSync(at(world, `${SKILLS[cli]}/${skill}/scripts/scaffold-config-file.ts`)),
           `${skill} scaffold script is installed for ${cli}`,
         );
       }
@@ -145,11 +124,7 @@ describe("R48: each CLI installs init-expertise next to init-team", () => {
         first.stdout,
         /^Installing the organization setup skills \(.*init-expertise.*\)/m,
       );
-      assert.deepEqual(
-        userHome(world),
-        afterFirst,
-        "a second run changes nothing",
-      );
+      assert.deepEqual(userHome(world), afterFirst, "a second run changes nothing");
     });
   }
 
@@ -160,13 +135,9 @@ describe("R48: each CLI installs init-expertise next to init-team", () => {
     const run = await world.setup(dir, "gemini");
 
     assert.equal(run.code, 0, run.out);
-    assert.ok(
-      fs.existsSync(at(world, ".gemini/skills/init-expertise/SKILL.md")),
-    );
+    assert.ok(fs.existsSync(at(world, ".gemini/skills/init-expertise/SKILL.md")));
     assert.deepEqual(
-      homeMatches(world, "init-expertise").filter((entry) =>
-        entry.startsWith(".gemini/commands"),
-      ),
+      homeMatches(world, "init-expertise").filter((entry) => entry.startsWith(".gemini/commands")),
       [],
       "no .gemini/commands entry for init-expertise",
     );
@@ -181,9 +152,7 @@ describe("R48: each CLI installs init-expertise next to init-team", () => {
     assert.equal(run.code, 0, run.out);
     assert.equal(
       treeDigest(at(world, ".claude/skills/init-expertise")),
-      treeDigest(
-        path.join(world.versionRoot(), ".claude", "skills", "init-expertise"),
-      ),
+      treeDigest(path.join(world.versionRoot(), ".claude", "skills", "init-expertise")),
     );
   });
 });
@@ -200,15 +169,8 @@ describe("R48: the install record neither lists nor removes init-expertise", () 
       const first = await world.setup(dir, cli);
 
       assert.equal(first.code, 0, first.out);
-      assert.ok(
-        recordText(world, cli).includes("acme-skill"),
-        "the record lists the org skill",
-      );
-      assert.equal(
-        recordText(world, cli).includes("init-expertise"),
-        false,
-        "not recorded",
-      );
+      assert.ok(recordText(world, cli).includes("acme-skill"), "the record lists the org skill");
+      assert.equal(recordText(world, cli).includes("init-expertise"), false, "not recorded");
 
       fs.rmSync(path.join(dir, "artifacts", "org", "skills", "acme-skill"), {
         recursive: true,
@@ -221,9 +183,7 @@ describe("R48: the install record neither lists nor removes init-expertise", () 
 
       assert.equal(second.code, 0, second.out);
       assert.equal(
-        homeMatches(world, "acme-skill").some((entry) =>
-          entry.endsWith("SKILL.md"),
-        ),
+        homeMatches(world, "acme-skill").some((entry) => entry.endsWith("SKILL.md")),
         false,
         "the org skill was removed by the record",
       );
@@ -253,11 +213,7 @@ describe("R48: a pinned version that lacks init-expertise stops cleanly", () => 
 
       assert.equal(run.code, 1, run.out);
       assert.match(run.out, /the pinned version lacks .*init-expertise/);
-      assert.deepEqual(
-        homeMatches(world, "init-expertise"),
-        [],
-        "nothing of init-expertise",
-      );
+      assert.deepEqual(homeMatches(world, "init-expertise"), [], "nothing of init-expertise");
       assert.equal(recordText(world, cli).includes("init-expertise"), false);
     });
   }
