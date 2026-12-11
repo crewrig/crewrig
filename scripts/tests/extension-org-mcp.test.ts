@@ -9,6 +9,7 @@ import { describe, test } from "node:test";
 import { parseJson } from "../lib/extension/json-ordered.ts";
 import { writeJsonCompact } from "../lib/extension/json-write.ts";
 import { ExtError } from "../lib/extension/types.ts";
+import { REMOTE_KEYS, STDIO_KEYS } from "../lib/extension/validate-mcp.ts";
 import { MCP_RESERVED_NAMES, orgMcpToNative } from "../lib/org-mcp.ts";
 
 const native = (cli: string, neutral: string): string =>
@@ -101,4 +102,19 @@ describe("shape of the input", () => {
 
 test("the reserved names are the framework's two", () => {
   assert.deepEqual([...MCP_RESERVED_NAMES], ["mempalace", "sequentialthinking"]);
+});
+
+describe("the member vocabulary lists are frozen (spec 0315 delta-09 R42)", () => {
+  test("STDIO_KEYS and REMOTE_KEYS are frozen and reject a push", () => {
+    for (const list of [STDIO_KEYS, REMOTE_KEYS]) {
+      assert.ok(Object.isFrozen(list));
+      assert.throws(() => (list as string[]).push("x"), TypeError);
+      assert.throws(() => (list as string[]).reverse(), TypeError);
+    }
+  });
+
+  test("their contents and order are unchanged", () => {
+    assert.deepEqual([...STDIO_KEYS], ["transport", "command", "args", "env", "cwd", "timeout"]);
+    assert.deepEqual([...REMOTE_KEYS], ["transport", "url", "headers", "timeout"]);
+  });
 });

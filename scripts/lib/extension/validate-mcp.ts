@@ -18,8 +18,21 @@ export const EXT_MCP_KNOWN_PATH_TOKENS: readonly string[] = [
   "${/}",
 ];
 
-export const STDIO_KEYS = ["transport", "command", "args", "env", "cwd", "timeout"];
-export const REMOTE_KEYS = ["transport", "url", "headers", "timeout"];
+// Frozen (spec 0315 R42): they decide which members the R34 line names, so no caller may change them at run time.
+export const STDIO_KEYS: readonly string[] = Object.freeze([
+  "transport",
+  "command",
+  "args",
+  "env",
+  "cwd",
+  "timeout",
+]);
+export const REMOTE_KEYS: readonly string[] = Object.freeze([
+  "transport",
+  "url",
+  "headers",
+  "timeout",
+]);
 
 /** `jq -e '(.f // "") | length > 0'`: a jq error (true, an object-less type) counts as false. */
 function lengthPositive(value: JsonValue | undefined): boolean {

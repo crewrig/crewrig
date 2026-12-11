@@ -25,6 +25,7 @@ import { writeJsonConfigSecure } from "./json-secure.ts";
 import type { JsonSecureCtx } from "./json-secure.ts";
 import {
   checkOrgMcpEndpoint,
+  checkOrgMcpMembers,
   droppedOrgMcpMembers,
   droppedOrgMcpWarning,
   sortedKeys,
@@ -144,7 +145,8 @@ export function orgMcpManifestWarnings(text: string, rel: string): string[] {
 
 /**
  * `readOrgMcpManifest` screened as spec 0315 R34 and R35 state, every server but the framework-reserved names being
- * screened: a server with no endpoint refuses the manifest, as a manifest the translator refuses (`refusedOrgMcpManifest`).
+ * screened: a server with no endpoint, or a member a CLI would misread (spec 0315 R39 to R41), refuses the manifest, as a
+ * manifest the translator refuses (`refusedOrgMcpManifest`).
  * A checkout run also names, once per server on standard output, each member outside the vocabulary; a two-root run
  * prints those lines in its preflight (`preflightOrganization`), so the translation step prints nothing there.
  */
@@ -152,7 +154,10 @@ export function readScreenedOrgMcpManifest(ctx: ManifestCtx): Servers {
   const servers = readOrgMcpManifest(ctx);
   const names = sortedKeys(servers).filter((name) => !MCP_RESERVED_NAMES.includes(name));
   try {
-    for (const name of names) checkOrgMcpEndpoint(name, servers.get(name) ?? null);
+    for (const name of names) {
+      checkOrgMcpEndpoint(name, servers.get(name) ?? null);
+      checkOrgMcpMembers(name, servers.get(name) ?? null);
+    }
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
     refusedOrgMcpManifest(ctx, error);

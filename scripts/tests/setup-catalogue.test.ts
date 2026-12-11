@@ -66,6 +66,41 @@ describe("catalogue picker", () => {
     },
   );
 
+  it(
+    "R45: a backslash, C0 and DEL name is omitted silently; a C1 or bidi name is kept (characterization)",
+    { skip: process.platform === "win32" && "those characters cannot be in a win32 file name" },
+    () => {
+      seed([
+        "ok.md",
+        "a\\b.md",
+        "del\u007fname.md",
+        "nul\u0001x.md",
+        "c1\u0085x.md",
+        "bidi\u202ex.md",
+      ]);
+      const written: string[] = [];
+      const stdout = process.stdout.write;
+      const stderr = process.stderr.write;
+      process.stdout.write = ((c: string | Uint8Array) => (
+        written.push(String(c)),
+        true
+      )) as typeof process.stdout.write;
+      process.stderr.write = ((c: string | Uint8Array) => (
+        written.push(String(c)),
+        true
+      )) as typeof process.stderr.write;
+      let entries: string[];
+      try {
+        entries = catalogueEntries(dir);
+      } finally {
+        process.stdout.write = stdout;
+        process.stderr.write = stderr;
+      }
+      assert.deepEqual(entries, ["bidi\u202ex", "c1\u0085x", "ok"]);
+      assert.deepEqual(written, [], "no output");
+    },
+  );
+
   it("lists the *.md basenames sorted ordinally, not by locale", () => {
     seed(["b.md", "Bz.md", "a.md", "Zed.md", "_x.md", "notes.txt", ".hidden.md", "é.md"]);
     assert.deepEqual(catalogueEntries(dir), ["Bz", "Zed", "_x", "a", "b", "é"]);

@@ -14,9 +14,9 @@
 // skipped with status 1 before any spawn, every name is printed escaped, and the FAILED line
 // names the declaration file instead of echoing its command and arguments (PR #2261, S2, S6, S7); a
 // framework-reserved name (`MCP_RESERVED_NAMES`) is skipped with `reservedOrgWarning` and status 1
-// before any spawn (#2270); a declaration with no endpoint is refused with one `Error:` line on standard error and
-// status 1 before any spawn, and the argv is the one of the fold (spec 0315 R33, R35, R37), so the args are no longer
-// split on their newlines.
+// before any spawn (#2270); a declaration with no endpoint, or a member a CLI would misread (spec 0315 R39 to R41), is
+// refused with one `Error:` line on standard error and status 1 before any spawn, and the argv is the one of the fold
+// (spec 0315 R33, R35, R37), so the args are no longer split on their newlines.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -30,6 +30,7 @@ import { findOnPath } from "../mempalace-python.ts";
 import { MCP_RESERVED_NAMES, reservedOrgWarning } from "../org-mcp.ts";
 import {
   checkOrgMcpEndpoint,
+  checkOrgMcpMembers,
   checkOrgMcpServer,
   droppedOrgMcpMembers,
   droppedOrgMcpWarning,
@@ -142,6 +143,7 @@ export function registerClaudeMcp(
   const declaration = parseJson(fs.readFileSync(jsonFile, "utf8"), jsonFile);
   try {
     checkOrgMcpEndpoint(name, declaration);
+    checkOrgMcpMembers(name, declaration);
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
     io.err(escapeControl(`Error: ${jsonFile}: ${error.message}`));

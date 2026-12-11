@@ -11,6 +11,7 @@ import { after, before, describe, test } from "node:test";
 
 import type { Io } from "../lib/extension/types.ts";
 import { registerClaudeMcp } from "../lib/manage/mcp-claude.ts";
+import { planWindowsLaunch } from "../lib/worktree-claim/launch-windows.ts";
 import type { ClaudeMcpCtx, SpawnFn } from "../lib/manage/mcp-claude.ts";
 
 let work: string;
@@ -76,5 +77,71 @@ describe("registerClaudeMcp on Windows with the .cmd shim", () => {
       [],
     );
     assert.ok(run.out.at(-1)?.startsWith("  jira: FAILED"), run.out.join("\n"));
+  });
+});
+
+describe("planWindowsLaunch with allowSpaces: what may sit inside a quoted argument (spec 0315 delta-09 R43)", () => {
+  const plan = (argv: readonly string[], isFile?: (p: string) => boolean) =>
+    planWindowsLaunch(argv, {
+      platform: "win32",
+      env: { PATH: "C:\\bin", ComSpec: "C:\\Windows\\System32\\cmd.exe" },
+      isFile: isFile ?? ((p) => p.toLowerCase() === "c:\\bin\\claude.cmd"),
+      toplevel: "C:\\repo",
+      allowSpaces: true,
+    });
+
+  test("a space inside an argument is quoted and spawned (control)", () => {
+    const result = plan(["claude", "mcp", "add", "--header", "Authorization: Bearer x"]);
+    assert.equal(result.kind, "spawn");
+    assert.match(
+      result.kind === "spawn" ? (result.args[3] ?? "") : "",
+      / "Authorization: Bearer x""$/,
+    );
+  });
+
+  // Characterization: UNSAFE_PATH refuses each of these inside the quotes today.
+  for (const c of ["%", "!", '"', "&", "|", "<", ">", "^"])
+    test(`${JSON.stringify(c)} inside a quoted argument is refused and nothing is spawned`, () => {
+      assert.equal(plan(["claude", "--header", `A b ${c} c`]).kind, "refused");
+    });
+
+  for (const [name, c] of [
+    ["NUL", "\u0000"],
+    ["LF", "\n"],
+    ["CR", "\r"],
+    ["TAB", "\t"],
+  ] as const)
+    test(`${name} inside a quoted argument is refused (characterization)`, () => {
+      assert.equal(plan(["claude", "--header", `A b${c}c`]).kind, "refused");
+    });
+
+  // Regression: DEL and C1 are accepted before R43.
+  for (const [name, c] of [
+    ["DEL U+007F", "\u007f"],
+    ["C1 U+0085", "\u0085"],
+    ["C1 U+0080", "\u0080"],
+    ["C1 U+009F", "\u009f"],
+  ] as const)
+    test(`${name} inside a quoted argument is refused and nothing is spawned`, () => {
+      const result = plan(["claude", "--header", `A b${c}c`]);
+      assert.equal(result.kind, "refused");
+      assert.ok(!JSON.stringify(result).includes("spawn"), "no spawn plan");
+    });
+
+  test("DEL and C1 in an argument without a space are refused too", () => {
+    for (const c of ["\u007f", "\u0085"])
+      assert.equal(plan(["claude", `a${c}b`]).kind, "refused", JSON.stringify(c));
+  });
+
+  test("a resolved .cmd path holding DEL or C1 is refused", () => {
+    for (const c of ["\u007f", "\u0085"]) {
+      const result = plan([`cl${c}aude`, "mcp"], (p) => p.toLowerCase().endsWith(".cmd"));
+      assert.equal(result.kind, "refused", JSON.stringify(c));
+    }
+  });
+
+  test("DEL or C1 in an argument of a .exe launch is untouched (no cmd.exe involved)", () => {
+    const result = plan(["tool", "a\u007fb"], (p) => p.toLowerCase() === "c:\\bin\\tool.exe");
+    assert.equal(result.kind, "spawn");
   });
 });

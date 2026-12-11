@@ -13,8 +13,10 @@ import {
   applyOrgMcpServers,
   foldOrgMcpNative,
   readOrgMcpManifest,
+  readScreenedOrgMcpManifest,
   reservedOrgWarning,
 } from "../lib/setup/org-mcp-fold.ts";
+import { KEY_ROWS, TYPE_ROWS, VALUE_ROWS } from "./lib/mcp-member-rows.ts";
 
 const posix = process.platform !== "win32";
 let dir: string;
@@ -202,5 +204,47 @@ describe("applyOrgMcpServers", () => {
       assert.ok((err[0] ?? "").startsWith("Error: ") && (err[0] ?? "").includes(tail), err[0]);
       assert.equal(fs.readFileSync(file, "utf8"), text);
     }
+  });
+});
+
+describe("readScreenedOrgMcpManifest on a checkout run refuses a malformed member (spec 0315 delta-09 R39, R40, R41)", () => {
+  /** `mcp-servers.org.json` holding `good` and the row's `bad` declaration, as text, so that control characters survive. */
+  const screened = (body: string) => {
+    manifestFile(`{"mcpServers":{"good":{"command":"g"},"bad":${body}}}`);
+    return readScreenedOrgMcpManifest(checkout());
+  };
+
+  const refusedRow = (row: { body: string; member: string; secret?: string }): void => {
+    const servers = screened(row.body);
+
+    assert.equal(servers.size, 0, "the manifest folds nothing");
+    assert.equal(err.length, 1, err.join("\n"));
+    const line = err[0] ?? "";
+    assert.match(line, /^ {2}WARNING: the org MCP manifest is ignored: /);
+    assert.ok(line.includes("mcpServers.bad") && line.includes(row.member), line);
+    assert.ok(!/[\u0000-\u001f\u007f-\u009f]/.test(line), JSON.stringify(line));
+    if (row.secret !== undefined) assert.ok(!out.concat(err).join("\n").includes(row.secret));
+    assert.deepEqual(out, [], "no R34 line for a refused manifest");
+  };
+
+  // Regression: the fold runs `checkOrgMcpEndpoint` only today.
+  for (const row of [...VALUE_ROWS, ...TYPE_ROWS, ...KEY_ROWS])
+    it(`${row.label}: the manifest folds nothing, one stderr warning names bad and ${row.member}, no value`, () =>
+      refusedRow(row));
+
+  it("a clean manifest with empty-string and null values, timeout 0 and an empty args still folds", () => {
+    const servers = screened(
+      '{"command":"b","env":{"A":"","B":null},"timeout":0,"cwd":"","args":[]}',
+    );
+    assert.deepEqual([...servers.keys()], ["good", "bad"]);
+    assert.deepEqual([out, err], [[], []]);
+  });
+
+  it("v1-F2: a stdio member of the wrong type on a remote server is dropped with the R34 line, not refused", () => {
+    const servers = screened('{"transport":"http","url":"https://e.x","cwd":{"x":1}}');
+    assert.deepEqual([...servers.keys()], ["good", "bad"]);
+    assert.deepEqual(err, []);
+    assert.equal(out.length, 1, out.join("\n"));
+    assert.ok(out[0]?.startsWith("WARNING:") && out[0].includes("cwd"), out[0]);
   });
 });
