@@ -25,4 +25,9 @@ export interface LinkOrCopyOptions {
   readonly symlinkImpl?: (target: string, path: string, type: "dir" | "file") => void;
   /** Environment read for the forced-refusal seam; defaults to `process.env`. */
   readonly env?: Record<string, string | undefined>;
+  /**
+   * Test seam, copy placements only: called with the masked copy inside its private stage, just
+   * before the swap puts it at the destination. A link has no stage, so it is never called for one.
+   */
+  readonly onStaged?: (staged: string) => void;
 }

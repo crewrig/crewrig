@@ -31,7 +31,7 @@ function sandbox(): { root: string; src: string; dest: string } {
 }
 
 function leftovers(dir: string): string[] {
-  return fs.readdirSync(dir).filter((n) => n.includes(".crewrig-tmp-") || n.includes(".old-"));
+  return fs.readdirSync(dir).filter((n) => /\.(crewrig-tmp-|old-|crewrig-stage-)/.test(n));
 }
 
 function refuse(code: string): (t: string, p: string, type: "dir" | "file") => void {
