@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { StepFn, StepRegistry } from "./descriptor.ts";
-import { maskCopiedTree } from "./files.ts";
+import { isRealDirectory, placeMasked } from "./files.ts";
 import { failClosed } from "./steps.ts";
 
 const workspaceFiles: StepFn = async ({ ctx }) => {
@@ -17,9 +17,8 @@ const workspaceFiles: StepFn = async ({ ctx }) => {
   const template = path.join(ctx.repoDir, "config", "copilot", "settings.json.template");
   if (!fs.existsSync(settings) || !fs.statSync(settings).isFile()) {
     failClosed(ctx.io, `cannot install ${settings}`, () => {
-      fs.mkdirSync(path.dirname(settings), { recursive: true });
-      fs.copyFileSync(template, settings);
-      maskCopiedTree(template, settings);
+      if (isRealDirectory(settings)) throw new Error(`EISDIR: ${settings} is a directory`);
+      placeMasked(template, settings, (staged) => fs.copyFileSync(template, staged));
     });
     out(`  Installed: ${settings} (from template)`);
   } else {

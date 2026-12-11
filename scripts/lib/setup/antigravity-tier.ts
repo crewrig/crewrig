@@ -14,7 +14,7 @@ import path from "node:path";
 import { migrateAntigravitySupersededComponents } from "../antigravity-migrate.ts";
 import { isSoleProvenanceAgentDir } from "../provenance-carrying.ts";
 import { SetupExit } from "./exit.ts";
-import { maskCopiedTree } from "./files.ts";
+import { placeMasked } from "./files.ts";
 import type { PromptSession } from "./prompt.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { TierBuildDeps } from "./tier-build.ts";
@@ -48,15 +48,17 @@ function placeSkills(
   for (const item of globNames(source)) {
     if (!isDirectory(path.join(source, item))) continue;
     tally.staged += 1;
+    const from = path.join(source, item);
     const dest = path.join(destHome, item);
     fs.rmSync(dest, { recursive: true, force: true });
     try {
-      fs.cpSync(path.join(source, item), dest, { recursive: true, verbatimSymlinks: true });
+      placeMasked(from, dest, (staged) =>
+        fs.cpSync(from, staged, { recursive: true, verbatimSymlinks: true }),
+      );
     } catch {
       // the presence check below is the single source of truth for "placed"
     }
     if (fs.existsSync(path.join(dest, "SKILL.md"))) {
-      maskCopiedTree(path.join(source, item), dest);
       tally.placed += 1;
       noteTierPlacement(ctx, tier, "skill", item, dest);
       ctx.io.out(`  Installed skill: ${tier}/${item} -> ${dest}`);
@@ -117,12 +119,13 @@ function placeAgents(
     const dest = path.join(destHome, item);
     try {
       fs.rmSync(dest, { force: true });
-      fs.copyFileSync(path.join(source, item), dest);
+      placeMasked(path.join(source, item), dest, (staged) =>
+        fs.copyFileSync(path.join(source, item), staged),
+      );
     } catch {
       // the presence check below is the single source of truth for "placed"
     }
     if (isRegularFile(dest)) {
-      maskCopiedTree(path.join(source, item), dest);
       tally.placed += 1;
       noteTierPlacement(ctx, tier, "agent", name, dest);
       ctx.io.out(`  Installed agent: ${tier}/${name} -> ${dest}`);

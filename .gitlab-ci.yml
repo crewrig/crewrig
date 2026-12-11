@@ -2597,6 +2597,8 @@ setup-modules-ts:
         - "scripts/tests/setup-copy-mode-mask.test.ts"
         - "scripts/tests/setup-writer-mode-mask-stamped.test.ts"
         - "scripts/tests/setup-writer-mode-mask-tier.test.ts"
+        - "scripts/tests/setup-writer-stage-seam.test.ts"
+        - "scripts/tests/setup-writer-stage-writers.test.ts"
         - "scripts/tests/setup-deps.test.ts"
         - "scripts/tests/setup-ensure-http.test.ts"
         - "scripts/tests/setup-ensure-http-probes.test.ts"
