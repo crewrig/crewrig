@@ -1,7 +1,7 @@
 ---
 id: "0315"
 slug: org-build-setup-update-commands
-status: draft
+status: approved
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2236
@@ -172,4 +172,4 @@ Out of scope.
 
 Open questions.
 
-- [AUTO-PARKED] Merge order and numbering. Delta-11 (#2303) is a draft today and takes R48 to R50; this delta takes R51 to R54 on that assumption. Proposal: re-verify the quoted R1, the numbering and the three scenarios of delta-01 against the merged delta-11 before this delta merges, and renumber if delta-11 changes its count.
+- [RESOLVED 2026-12-11 owner gate: approved as proposed] Merge order and numbering. Delta-11 (#2303) is a draft today and takes R48 to R50; this delta takes R51 to R54 on that assumption. Proposal: re-verify the quoted R1, the numbering and the three scenarios of delta-01 against the merged delta-11 before this delta merges, and renumber if delta-11 changes its count.
