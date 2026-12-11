@@ -1,6 +1,7 @@
 // link-or-copy-swap.ts — the staged swap of spec 0255 R14, R16: a copy or a link is built under a
-// sibling staging name, then swapped in so a failure never destroys the old destination.
-// Synchronous, standard library only, prints nothing.
+// sibling staging name, then swapped in so a failure never destroys the old destination. Also the
+// private stage of spec 0255 delta-05 R35 (`placeMasked`): a copy built in a 0700 directory beside the
+// destination, masked, then swapped in. Synchronous, standard library only, prints nothing.
 
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -11,7 +12,10 @@ export interface SwapFs {
   readonly lstatSync: (p: string) => fs.Stats;
   readonly mkdirSync: (p: string, o: { recursive: true }) => unknown;
   readonly renameSync: (from: string, to: string) => void;
-  readonly rmSync: (p: string, o: { recursive: true; force: true }) => void;
+  readonly rmSync: (
+    p: string,
+    o: { recursive: true; force: true; maxRetries?: number; retryDelay?: number },
+  ) => void;
 }
 
 export interface SwapOptions {
@@ -25,6 +29,9 @@ export interface SwapOptions {
 /** Attempts and spacing of a Windows rename that fails with `EPERM`/`EBUSY` (R16). */
 export const RENAME_ATTEMPTS = 5;
 export const RENAME_DELAY_MS = 50;
+/** Attempts and spacing of a Windows removal of a stage that a busy file keeps (`rmSync` retries). */
+export const REMOVE_RETRIES = 5;
+export const REMOVE_RETRY_DELAY_MS = 50;
 
 const realFs: SwapFs = {
   lstatSync: (p) => fs.lstatSync(p),
@@ -71,8 +78,13 @@ export function renameRetry(from: string, to: string, opts: SwapOptions = {}): v
 
 /** Remove a leftover stage (file, directory or link, never followed); errors are ignored. */
 export function discardStage(stage: string, opts: SwapOptions = {}): void {
+  const retry = (opts.platform ?? process.platform) === "win32";
   try {
-    (opts.fsImpl ?? realFs).rmSync(stage, { recursive: true, force: true });
+    (opts.fsImpl ?? realFs).rmSync(stage, {
+      recursive: true,
+      force: true,
+      ...(retry ? { maxRetries: REMOVE_RETRIES, retryDelay: REMOVE_RETRY_DELAY_MS } : {}),
+    });
   } catch {
     // a cleanup path: the caller already has the error that matters
   }
@@ -129,4 +141,112 @@ export function swapIn(
     discardStage(stage, opts);
     throw error;
   }
+}
+
+/** Whether a real directory (not a link to one) sits at `dest`. */
+export function isRealDirectory(dest: string): boolean {
+  return fs.lstatSync(dest, { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
+/**
+ * Gives every real directory under `p` owner rwx before a private stage is removed: a read-only
+ * source directory keeps its mode inside the stage, and removing its entries needs the write bit.
+ * Walks with lstat, so a link is never followed nor chmod-ed. Errors are ignored, as in `discardStage`.
+ */
+function ownerWritable(p: string): void {
+  try {
+    const st = fs.lstatSync(p);
+    if (!st.isDirectory()) return;
+    fs.chmodSync(p, (st.mode & 0o7777) | 0o700);
+    for (const name of fs.readdirSync(p)) ownerWritable(path.join(p, name));
+  } catch {
+    // a cleanup path: the removal that follows reports what it cannot remove
+  }
+}
+
+/**
+ * Removes the stages a killed run left beside `target`: real directories named exactly
+ * `.<basename>.crewrig-stage-` + the six characters `fs.mkdtempSync` appends. A link or a file of
+ * that name is never touched.
+ */
+function sweepStaleStages(target: string, opts: SwapOptions = {}): void {
+  const dir = path.dirname(target);
+  const prefix = `.${path.basename(target)}.crewrig-stage-`;
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.startsWith(prefix) || !/^[A-Za-z0-9]{6}$/.test(name.slice(prefix.length))) continue;
+    const entry = path.join(dir, name);
+    if (isRealDirectory(entry)) {
+      ownerWritable(entry);
+      discardStage(entry, opts);
+    }
+  }
+}
+
+/** The options of `placeMasked`: the swap's platform and file-system seams, and a test seam. */
+export interface PlaceMaskedOptions {
+  readonly swap?: SwapOptions;
+  /** Test seam: called with the masked entry inside its private stage, just before the swap. */
+  readonly onStaged?: (staged: string) => void;
+}
+
+/**
+ * Builds `dest` inside a private stage and swaps in only the masked result (spec 0255 delta-05 R35).
+ * The stage is a directory created by fs.mkdtempSync beside dest, named
+ * `.<basename(dest)>.crewrig-stage-XXXXXX` (mode 0700). Stages a killed run left behind are swept
+ * first. `build(staged)` writes the entry at `staged` = path.join(stageDir, basename(dest)); then
+ * maskCopiedTree(src, staged) masks it, `opts.onStaged` observes it, and swapIn(staged, dest) puts
+ * it at dest (a symbolic link at dest is replaced, never written through). The stage directory is
+ * always removed; if build, the mask or the swap throws, the error propagates and nothing new
+ * reaches dest.
+ */
+export function placeMasked(
+  src: string,
+  dest: string,
+  build: (staged: string) => void,
+  opts: PlaceMaskedOptions = {},
+): void {
+  const target = path.resolve(dest);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  sweepStaleStages(target, opts.swap);
+  const stageDir = fs.mkdtempSync(
+    path.join(path.dirname(target), `.${path.basename(target)}.crewrig-stage-`),
+  );
+  try {
+    const staged = path.join(stageDir, path.basename(target));
+    build(staged);
+    maskCopiedTree(src, staged);
+    opts.onStaged?.(staged);
+    swapIn(staged, target, opts.swap);
+  } finally {
+    ownerWritable(stageDir);
+    discardStage(stageDir, opts.swap);
+  }
+}
+
+/**
+ * The source counterpart's mode `& 0o755`. A counterpart that cannot be stat-ed (the source is
+ * absent) gives the placed entry's own mode `& 0o755`, which drops the same write bits.
+ */
+function maskedSourceMode(src: string, placed: fs.Stats): number {
+  try {
+    return fs.statSync(src).mode & 0o755;
+  } catch {
+    return placed.mode & 0o755;
+  }
+}
+
+/**
+ * Masks a tree a writer has just placed at `dest` (spec 0255 delta-05 R35): each file and
+ * directory, the root included, takes the mode of its source counterpart `& 0o755`, so no group or
+ * other write bit survives. A symbolic link is left as is and never descended into, so no `chmod`
+ * follows a link to its target. Children are masked before their directory.
+ */
+function maskCopiedTree(src: string, dest: string): void {
+  const placed = fs.lstatSync(dest);
+  if (placed.isSymbolicLink()) return;
+  if (placed.isDirectory()) {
+    for (const name of fs.readdirSync(dest))
+      maskCopiedTree(path.join(src, name), path.join(dest, name));
+  }
+  fs.chmodSync(dest, maskedSourceMode(src, placed));
 }
