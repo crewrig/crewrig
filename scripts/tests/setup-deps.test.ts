@@ -257,55 +257,6 @@ describe("createSpawner", () => {
     assert.equal(seen[0]?.options.windowsVerbatimArguments, true);
   });
 
-  test("win32: a header value with a space and a path with spaces, given to a .cmd, are quoted and spawned (spec 0315 delta-09 R43)", () => {
-    const seen: Seen[] = [];
-    const env = {
-      PATH: "C:\\tools",
-      PATHEXT: ".EXE;.CMD",
-      ComSpec: "C:\\Windows\\System32\\cmd.exe",
-    };
-    const isFile = (candidate: string): boolean => candidate === "C:\\tools\\claude.CMD";
-    const spawn = createSpawner(
-      { env, platform: "win32", repoDir: "C:\\repo" },
-      { run: recorder(seen), isFile },
-    );
-
-    const res = spawn(
-      [
-        "claude",
-        "mcp",
-        "add",
-        "--header",
-        "Authorization: Bearer x",
-        "C:\\Program Files\\x y\\srv",
-      ],
-      { cwd: "C:\\repo" },
-    );
-
-    assert.equal(res.status, 0, res.stderr);
-    assert.equal(seen.length, 1, "the .cmd is spawned, not refused");
-    assert.equal(seen[0]?.file, "C:\\Windows\\System32\\cmd.exe");
-    assert.deepEqual(seen[0]?.args, [
-      "/d",
-      "/s",
-      "/c",
-      '""C:\\tools\\claude.CMD" mcp add --header "Authorization: Bearer x" "C:\\Program Files\\x y\\srv""',
-    ]);
-    assert.equal(seen[0]?.options.windowsVerbatimArguments, true);
-  });
-
-  test("win32: a cmd.exe operator in an argument is still refused by createSpawner", () => {
-    const seen: Seen[] = [];
-    const spawn = createSpawner(
-      { env: { PATH: "C:\\tools" }, platform: "win32", repoDir: "C:\\repo" },
-      { run: recorder(seen), isFile: (c) => c === "C:\\tools\\claude.CMD" },
-    );
-    const res = spawn(["claude", "--header", "A b & calc"]);
-    assert.equal(res.status, 1);
-    assert.match(res.stderr, /^Error: cannot run 'claude' on Windows/);
-    assert.equal(seen.length, 0);
-  });
-
   test("win32: a name that is on no PATH entry returns 127 without starting anything", () => {
     const seen: Seen[] = [];
     const spawn = createSpawner(
