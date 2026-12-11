@@ -1,6 +1,6 @@
-// steps-distribution.ts — the distribution-only skills of a two-root run (spec 0315 R8). `init-team` is the script
-// that `init-soul` and `init-personal-profile` run, so setup installs the three for each CLI from the compiled
-// outputs of the version root, where the checkout keeps them. A checkout run takes no such step (flow.ts).
+// steps-distribution.ts — the distribution-only skills of a two-root run (spec 0315 R8, delta-11 R48). `init-team` is
+// the script that `init-soul` and `init-personal-profile` run, so setup installs the four skills for each CLI from the
+// compiled outputs of the version root, where the checkout keeps them. A checkout run takes no such step (flow.ts).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +14,12 @@ import { protectPath } from "./install-record.ts";
 import { filesCtx } from "./steps-rules-pick.ts";
 
 /** The skills of the distribution, and the commands that Gemini CLI receives as TOML files instead. */
-export const DISTRIBUTION_SKILLS = ["init-team", "init-soul", "init-personal-profile"] as const;
+export const DISTRIBUTION_SKILLS = [
+  "init-team",
+  "init-soul",
+  "init-personal-profile",
+  "init-expertise",
+] as const;
 const GEMINI_COMMANDS = ["init-soul", "init-personal-profile"] as const;
 
 export interface DistributionTarget {
@@ -42,7 +47,7 @@ export function distributionTargets(cli: Cli, repoDir: string, home: string): Di
     skill(".github", path.join(home, ".copilot", "skills"), DISTRIBUTION_SKILLS);
   if (cli === "antigravity") skill(".agents", antigravityHomes(home).skills, DISTRIBUTION_SKILLS);
   if (cli === "gemini") {
-    skill(".gemini", path.join(home, ".gemini", "skills"), ["init-team"]);
+    skill(".gemini", path.join(home, ".gemini", "skills"), ["init-team", "init-expertise"]);
     for (const name of GEMINI_COMMANDS) {
       targets.push({
         kind: "file",
@@ -58,9 +63,7 @@ export function distributionTargets(cli: Cli, repoDir: string, home: string): Di
 const distributionSkills: StepFn = async (env) => {
   const { ctx } = env;
   if (ctx.org === undefined) return;
-  ctx.io.out(
-    "Installing the organization setup skills (init-team, init-soul, init-personal-profile)...",
-  );
+  ctx.io.out(`Installing the organization setup skills (${DISTRIBUTION_SKILLS.join(", ")})...`);
   for (const target of distributionTargets(ctx.cli, ctx.repoDir, ctx.home)) {
     if (!fs.existsSync(target.src)) {
       ctx.io.err(`Error: the pinned version lacks ${target.src}; install that version again.`);

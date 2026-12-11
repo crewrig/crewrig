@@ -87,19 +87,23 @@ scripts/lib/yq-accessors/load.ts
 scripts/lib/yq-accessors/render.ts
 
 # The distribution-only skills that setup installs for each CLI with the commands of R8 (init-team, init-soul,
-# init-personal-profile), as compiled for the four CLIs.
+# init-personal-profile) and with the skill of spec 0315 delta-11 R48 (init-expertise), as compiled for the four CLIs.
 .claude/skills/init-team
 .claude/skills/init-soul
 .claude/skills/init-personal-profile
+.claude/skills/init-expertise
 .gemini/skills/init-team
+.gemini/skills/init-expertise
 .gemini/commands/init-soul.toml
 .gemini/commands/init-personal-profile.toml
 .github/skills/init-team
 .github/skills/init-soul
 .github/skills/init-personal-profile
+.github/skills/init-expertise
 .agents/skills/init-team
 .agents/skills/init-soul
 .agents/skills/init-personal-profile
+.agents/skills/init-expertise
 
 # Entry scripts and modules that the commands and the hooks load at run time (spec 0315 R10): the closure of
 # the walk from scripts/crewrig-cli.ts, the four hooks, session-check-hooks.ts and tls-exec.ts, with the
