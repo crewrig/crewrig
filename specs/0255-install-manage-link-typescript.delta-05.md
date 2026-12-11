@@ -65,11 +65,12 @@ list it as a setup writer, so it counts as a CLI home for this rule.*
 
 *In scope, already satisfied, no change: the settings template copy of
 `scripts/lib/setup/mcp-claude-flow.ts:176`, published by `writeFileAtomic`
-(`scripts/lib/tmp-file.ts:96`), which creates its file at `0600`. The mask only removes
-bits, it never widens: a file its writer publishes at `0600`, or a source at `0600`,
-lands at `0600`. This covers every `0600` file of spec 0263 and of the specs that
-require `0600` (0165, 0214, 0243, 0247 and others), which no writer of the enumeration
-touches.*
+(`scripts/lib/tmp-file.ts:96`), which creates its file at `0600`. Requirement 35 states a
+bound, not an equality: a deployed file or directory carries no mode bit outside
+`source mode & 0o755`. A writer that publishes narrower than its source, as this one
+does for a `0644` template, stays compliant, and so does a source already at `0600`. This
+covers every `0600` file of spec 0263 and of the specs that require `0600` (0165, 0214,
+0243, 0247 and others), which no writer of the enumeration widens.*
 
 *Out of scope by nature, with the reason. Generated files have no source mode: the JSON
 configuration merges (`writeJsonKeepingMode` of `scripts/lib/install/write-mode.ts:36`
@@ -142,37 +143,44 @@ modules, tests, and the rewording of four statements, with no new contract.*
 
 35. **Group and other write bits are never deployed into a CLI home.** Every file and
     every directory that setup or manage deploys into a CLI home from a source tree
-    SHALL end with the effective mode `source mode & 0o755`, whichever writer places it
-    and whether the destination was absent or already existed: read and execute bits kept,
-    group and other write bits dropped, setuid, setgid and sticky bits dropped. A
+    SHALL carry no mode bit outside `source mode & 0o755`, whichever writer places it
+    and whether the destination was absent or already existed: no group or other write
+    bit, no setuid, setgid or sticky bit, and no bit the source does not have. A
     directory is covered at its root and at every level below it, including a staging
-    directory swapped in whole. A source whose mode is already narrower than the mask
-    (a `0600` file) SHALL land with that mode: the mask only removes bits and never
-    widens one. The mode of a destination that existed before the placement plays no
-    part: the result depends on the source mode alone.
+    directory swapped in whole. This is a bound, not an equality: a writer whose
+    primitive gives the destination the source mode (every writer enumerated below) SHALL
+    land exactly `source mode & 0o755`, so read and execute bits are kept; a writer that
+    publishes narrower than its source (a `0600` file) stays compliant, and a source
+    already narrower than the mask lands no wider than it is. The mode of a destination
+    that existed before the placement never widens the result. A symbolic link found
+    inside a copied tree and kept as a link (`verbatimSymlinks`) is left as is: the mask
+    applies to the files and directories the writer itself creates, and SHALL never be
+    applied through a link, so no `chmod` follows a link to its target, inside or
+    outside the CLI home.
     The known writers are `installStampedFile` and `installStampedDir`
     (`scripts/lib/setup/files.ts`, spec 0316 requirement 11), `replaceDirectory` and the
     agents copy of `scripts/lib/setup/tier-install.ts`, the skill and agent copies of
     `scripts/lib/setup/antigravity-tier.ts`, and the settings template copy of
     `scripts/lib/setup/steps-copilot.ts`, with the placements already masked by
     requirement 16; the list enumerates and does not bound the rule, so a writer added
-    later is bound as these are. The rule does not apply to a symbolic-link placement,
-    nor to a generated file, which has no source mode (see Out of scope). A source that
-    is absent or an empty directory changes nothing in this respect: an empty source
-    directory is still created at its masked mode. On `win32` the behaviour is
+    later is bound as these are. The rule does not apply to a symbolic-link placement
+    (a component placed as a link, out of scope as in delta 04), nor to a generated
+    file, which has no source mode (see Out of scope). A source that is absent or an
+    empty directory changes nothing in this respect: an empty source directory is still
+    created at its masked mode. On `win32` the behaviour is
     unchanged, as in requirement 16.
 
 36. **The statements of the copy mode say what the copy does.** The implementation pull
     request of ticket 2272 SHALL reword "mode bits kept" to say that read and execute
     bits are kept and group and other write bits are dropped, in the doc comment of
-    `placeCopy` (`scripts/lib/link-or-copy.ts:74`: "dereferenced, mode bits kept. An
+    `placeCopy` (`scripts/lib/link-or-copy.ts`: "dereferenced, mode bits kept. An
     existing destination of any kind is replaced once the copy of"), in
-    `docs/cli-matrix.md:76` and in its row source `docs/cli-matrix/rows/3.md:20` (both:
+    `docs/cli-matrix.md` and in its row source `docs/cli-matrix/rows/3.md` (both:
     "skill directory (`SKILL.md`, `scripts/`, `references/`, `assets/`, mode bits kept, a
     prior install replaced) into"). `docs/cli-matrix.md` SHALL be rebuilt from the row
     source (`task cli-matrix:build`) so that `task cli-matrix:check` passes, never edited
-    by hand alone. The comment of `scripts/lib/setup/tier-install.ts:135` ("mode bits
-    kept;") states the same fact and SHALL be reworded alike. This closes the deferral
+    by hand alone. The comment of `scripts/lib/setup/tier-install.ts` that reads "mode
+    bits kept;" states the same fact and SHALL be reworded alike. This closes the deferral
     of finding `i1-F1` of seat `review/2263`.
 
 37. **Regression test of the mask at every writer.** For each writer of requirement 35
@@ -181,7 +189,12 @@ modules, tests, and the rewording of four statements, with no new contract.*
     source at `0666` lands `0644`, a source at `0755` keeps `0755`, a source at `0644`
     stays `0644`, and, where the writer creates directories, a source directory at
     `0777` lands `0755` (the root of a stamped directory included); a settings template
-    at `0600` stays `0600`. The source mode SHALL be set with `chmodSync` before the
+    at `0600` stays `0600`. For `installStampedDir` the cases SHALL cover both of its
+    paths: a `.md` entry, written stamped, and a non-`.md` entry inside a nested
+    subdirectory, copied as is. Where a writer keeps symbolic links verbatim
+    (`replaceDirectory`, the Antigravity skill copy), one case SHALL place a tree holding
+    a link to a file outside the destination at `0666` and assert that the target keeps
+    `0666` after the placement. The source mode SHALL be set with `chmodSync` before the
     run, so the assertion does not depend on the process umask; where a writer
     overwrites an existing destination, one case SHALL overwrite a destination at `0666`
     and assert the same result. The tests run in the setup suites
