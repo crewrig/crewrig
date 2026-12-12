@@ -360,7 +360,9 @@ capabilities:
   # `templates/org-repo/crewrig`, the pin, the framework entry point (`init`, `build`, `setup`, `update`), the environment
   # strip, the module scopes of the archive and the manifest closure. Every suite runs the template file unmodified against a
   # localhost server and a temporary HOME; no network, no real release. Linux only here: `windows-crewrig-launcher`
-  # runs the same suites on windows-latest and `crewrig-launcher-floor` runs the Node.js 22 floor case. The launcher is
+  # runs the same suites on windows-latest, except the author suites (crewrig-author-check, crewrig-author-evals and
+  # crewrig-author-promote), which run on Linux here and in their own Windows job `windows-crewrig-author`
+  # (ci/capabilities/windows-author.yml). `crewrig-launcher-floor` runs the Node.js 22 floor case. The launcher is
   # type-checked by `lint-typescript` (scripts/check-launcher-types.ts), its suite is `lint-typescript-selftest`.
   - id: crewrig-launcher-ts
     group: modules

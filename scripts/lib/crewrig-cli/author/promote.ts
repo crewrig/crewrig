@@ -1,14 +1,17 @@
 // promote.ts — `node crewrig author promote <skill|agent|command> <name> [--dry-run] [--org-dir <path>]` (spec 0320 R1, R2,
 // R15): one component moves from `artifacts/community/` to `artifacts/org/` of the organization directory, as a whole, in
-// one rename. The refusals come first, in this order, and nothing is written before the move: (1) the source does not
-// exist; (2) a symbolic link or junction on the source path or inside the component, or a realpath that is not the
-// expected path inside the realpath of the organization directory; (3) the destination exists, or a link on its path;
-// (4) a name collision, by folded name (NFC and NFD, lower case), with the destination type directory and, for the pair
-// a skill and a command share (FORMAT.md, rule 6), with the other type in both tiers; (5) the five checks of R12 on that
-// component, selected by its type, its tier and its name, with an error among their findings. The mapping files and the
-// compiled outputs of other components are not its checks, so a promotion does not read them. Exit 0 on a move or a dry
-// run, 1 on a refusal or a failure, 2 on a usage error (no I/O). The versions check of (5) runs read-only git plumbing, as
-// `author check` does; no git command changes state. Every string that comes from outside is escaped when it is printed.
+// one rename. The refusals come first, in this order, and nothing is written before the move: (1) an entry of the component
+// that is neither a regular file nor a directory (a pipe, a device, a socket), or a regular file with several names (a hard
+// link); each is judged by lstat alone and never opened; (2) the source does not exist; (3) a symbolic link or junction on
+// the source path or inside the component, or a realpath that is not the expected path inside the realpath of the
+// organization directory; (4) the destination exists, or a link on its path; (5) a name collision, by folded name (NFC and
+// NFD, lower case), with the destination type directory and, for the pair a skill and a command share (FORMAT.md, rule 6),
+// with the other type in both tiers; (6) the five checks of R12 on that component, selected by its type, its tier and its
+// name, with an error among their findings. The mapping files and the compiled outputs of other components are not its
+// checks, so a promotion does not read them. After the rename, the destination is checked once more (see `landedAt`).
+// Exit 0 on a move or a dry run, 1 on a refusal or a failure, 2 on a usage error (no I/O). The versions check of (6) runs
+// read-only git plumbing, as `author check` does; no git command changes state. Every string that comes from outside is
+// escaped when it is printed.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -48,7 +51,7 @@ const NEXT_STEPS = [
   "Next steps:",
   "  1. Run `node crewrig build`.",
   "  2. Commit the move for review.",
-  "  3. Run `node crewrig setup` again: its install record removes the sandbox placement and installs the organization one.",
+  "  3. Run `node crewrig setup --cli <cli>` again, with <cli> one of claude, gemini, copilot or antigravity: its install record removes the sandbox placement and installs the organization one.",
 ];
 
 interface PromoteArguments {
@@ -163,6 +166,55 @@ function codeOf(error: unknown): string {
   return typeof code === "string" ? code : "unknown";
 }
 
+/**
+ * Why one entry cannot be moved, from its lstat alone (spec 0320 R15 (b)): an entry that is neither a regular file nor a
+ * directory (a pipe, a device, a socket) is never opened, and a regular file with several names is a hard link, which can
+ * reach a file outside the organization directory. A symbolic link is left to `sourceRefusal`. `nlink` is 1 or unavailable
+ * on some Windows file systems; there this finds nothing, and it never fails for that reason.
+ */
+function fileRefusal(rel: string, stat: fs.Stats): string | undefined {
+  if (stat.isDirectory() || stat.isSymbolicLink()) return undefined;
+  if (!stat.isFile()) {
+    return `${rel} is neither a regular file nor a directory (a pipe, a device or a socket); it is never opened, so the component is not moved.`;
+  }
+  if (stat.nlink > 1) {
+    return `${rel} is a regular file with ${stat.nlink} names (a hard link), which may reach a file outside the organization directory; a component is not moved with one.`;
+  }
+  return undefined;
+}
+
+/** The first entry beneath a skill or agent directory that `fileRefusal` refuses; directories are walked, links are not. */
+function walkRefusal(orgDir: string, rel: string): string | undefined {
+  let names: string[];
+  try {
+    names = fs.readdirSync(path.join(orgDir, rel)).sort();
+  } catch (error) {
+    return `${rel} cannot be read (${codeOf(error)}).`;
+  }
+  for (const name of names) {
+    const child = `${rel}/${name}`;
+    const stat = lstatOf(path.join(orgDir, child));
+    if (stat === undefined || stat.isSymbolicLink()) continue;
+    const found = stat.isDirectory() ? walkRefusal(orgDir, child) : fileRefusal(child, stat);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/**
+ * The first entry of the component that `fileRefusal` refuses, for a command file, a skill directory or an agent directory.
+ * Nothing beneath a link is walked: the path is checked for links first, and `sourceRefusal` names a link. It runs before
+ * the existence check, so that a pipe at the source is named as refused, not reported as missing.
+ */
+function entryRefusal(orgDir: string, source: Target): string | undefined {
+  if (linkOn(orgDir, source.root) !== undefined) return undefined;
+  const root = lstatOf(path.join(orgDir, source.root));
+  if (root === undefined) return undefined;
+  const own = fileRefusal(source.root, root);
+  if (own !== undefined || source.type === "command" || !root.isDirectory()) return own;
+  return walkRefusal(orgDir, source.root);
+}
+
 /** The source is missing when its entry is not in its directory, or its component is not there (spec 0320 R15 (a)). */
 function isMissing(orgDir: string, source: Target): boolean {
   let entries: string[];
@@ -261,8 +313,8 @@ function nameRefusal(orgDir: string, type: ComponentType, name: string): string 
 }
 
 /**
- * Checks the source chain, its realpath and the absent destination again, just before the move. This narrows the window
- * between the checks and the rename; it does not close it, since nothing locks the organization directory.
+ * Checks the entries, the source chain, its realpath and the absent destination again, just before the move. This narrows
+ * the window between the checks and the rename; it does not close it, since nothing locks the organization directory.
  */
 function relisted(
   orgDir: string,
@@ -270,11 +322,25 @@ function relisted(
   destination: Target,
   realBefore: string,
 ): string | undefined {
+  const entryProblem = entryRefusal(orgDir, source);
+  if (entryProblem !== undefined) return entryProblem;
   const sourceProblem = sourceRefusal(orgDir, source);
   if (sourceProblem !== undefined) return sourceProblem;
   const realNow = realOf(path.join(orgDir, source.root));
   if (realNow !== realBefore) return `${source.root} changed before the move.`;
   return destinationRefusal(orgDir, destination);
+}
+
+/**
+ * Whether the moved component is at its expected path: a real entry (not a link) whose realpath is that path inside the
+ * realpath of the organization directory (`orgDir` is that realpath).
+ */
+function landedAt(orgDir: string, destination: Target): boolean {
+  const at = path.join(orgDir, destination.root);
+  const stat = lstatOf(at);
+  if (stat === undefined || stat.isSymbolicLink()) return false;
+  const real = realOf(at);
+  return real !== undefined && samePath(real, at);
 }
 
 async function promote(
@@ -291,6 +357,8 @@ async function promote(
   const destination = targetOf(DESTINATION_TIER, args.type, args.name);
   const move = `${source.root} to ${destination.root}`;
 
+  const entryProblem = entryRefusal(orgDir, source);
+  if (entryProblem !== undefined) return refuse(`${entryProblem} Nothing was written.`);
   if (isMissing(orgDir, source))
     return refuse(`${source.root} does not exist. Nothing was written.`);
   const sourceProblem = sourceRefusal(orgDir, source);
@@ -354,6 +422,14 @@ async function promote(
       }
     }
     return refuse(`the move of ${move} failed (${codeOf(error)}); nothing was moved.`);
+  }
+  // The rename is the last write. A path swapped for a link after the second look and before the rename is not prevented:
+  // nothing locks the organization directory, and that window is accepted (spec 0320 R15 (c)). This check reports the result
+  // of such a swap; it does not undo the move.
+  if (!landedAt(orgDir, destination)) {
+    return refuse(
+      `${source.root} was moved to ${destination.root}, but its new location resolves elsewhere; the move is not undone.`,
+    );
   }
 
   io.out(escapeOutput(`Promoted ${args.type} ${args.name}: ${source.root} -> ${destination.root}`));

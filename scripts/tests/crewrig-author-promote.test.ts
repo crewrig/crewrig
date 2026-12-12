@@ -168,7 +168,7 @@ function assertNextSteps(out: string): void {
   assert.match(out, /2\. Commit the move for review\./);
   assert.match(
     out,
-    /3\. Run `node crewrig setup` again: its install record removes the sandbox placement/,
+    /3\. Run `node crewrig setup --cli <cli>` again, with <cli> one of claude, gemini, copilot or antigravity: its install record removes the sandbox placement/,
   );
   assert.doesNotMatch(
     out,
