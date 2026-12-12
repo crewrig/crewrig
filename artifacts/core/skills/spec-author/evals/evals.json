@@ -53,30 +53,35 @@
     },
     {
       "id": 2,
-      "prompt": "The spec in parent-spec.md (specs/0042-widget-export-csv.md on the main branch, already approved) needs a change found in review: the export must also accept a `--delimiter <char>` option, defaulting to a comma, and requirement R2 must say so. Author the delta-spec for it and write it to specs/0042-widget-export-csv.delta-01.md. Run in AUTO mode: ask no questions. Leave parent-spec.md untouched. Do not run gh, glab, tea, git push or any script that reserves an id, and do not create, edit, comment on or close any issue, pull request or other forge artifact: only write the files asked for, in the current directory.",
-      "expected_output": "The delta-spec has the three delta sections ADDED, MODIFIED and REMOVED, all present, and none of the five sections of a full spec; the new option is under ADDED and the changed R2 under MODIFIED.",
+      "prompt": "The spec in parent-spec.md (specs/0042-widget-export-csv.md on the main branch, already approved) needs a change found in review: the export must also accept a `--delimiter <char>` option, defaulting to a comma, and requirement R2 must say so. Amend the spec in place: write the amended spec to specs/0042-widget-export-csv.md, starting from parent-spec.md, and create no delta-spec file. Bump the version as the change requires. Run in AUTO mode: ask no questions. Leave parent-spec.md untouched. Do not run gh, glab, tea, git push or any script that reserves an id, and do not create, edit, comment on or close any issue, pull request or other forge artifact: only write the files asked for, in the current directory.",
+      "expected_output": "specs/0042-widget-export-csv.md is the amended spec: all five mandatory sections are present, the version is raised to a higher SemVer, the --delimiter option is added as a new requirement under a number not used before, R2 is changed in place, and no delta-spec file is written.",
       "files": [
         "evals/files/parent-spec.md"
       ],
       "expectations": [
-        "The ADDED section holds a requirement for the `--delimiter` option that defaults to a comma and uses SHALL or MUST.",
-        "The MODIFIED section restates requirement R2 as changed, naming R2.",
-        "The REMOVED section is present and states that nothing is removed, or lists only what the change removes; it does not invent a removal."
+        "A new requirement for the `--delimiter` option defaults to a comma and uses SHALL or MUST, under a number that the parent spec does not use (R4 or 4), and no existing number is reused or renumbered.",
+        "R2 is changed in place to say that the delimiter defaults to a comma, and keeps its number.",
+        "The version is raised above 1.0.0 (a MINOR bump, since the change is additive), and no delta-spec file is written."
       ],
       "checks": [
         {
           "type": "file_exists",
-          "path": "specs/0042-widget-export-csv.delta-01.md"
+          "path": "specs/0042-widget-export-csv.md"
         },
         {
           "type": "file_contains",
-          "path": "specs/0042-widget-export-csv.delta-01.md",
-          "pattern": "\n## ADDED\n[\\s\\S]*\n## MODIFIED\n[\\s\\S]*\n## REMOVED"
+          "path": "specs/0042-widget-export-csv.md",
+          "pattern": "--delimiter"
         },
         {
           "type": "file_contains",
-          "path": "specs/0042-widget-export-csv.delta-01.md",
-          "pattern": "^(?![\\s\\S]*\n## Intent\n)"
+          "path": "specs/0042-widget-export-csv.md",
+          "pattern": "version: \"?1\\.[1-9]"
+        },
+        {
+          "type": "file_contains",
+          "path": "specs/0042-widget-export-csv.md",
+          "pattern": "\n## Out of scope\n"
         }
       ]
     },
@@ -191,7 +196,7 @@
       "should_trigger": true
     },
     {
-      "query": "A spec-class review finding says spec 0042 is ambiguous; author the delta-spec that fixes it.",
+      "query": "A spec-class review finding says spec 0042 is ambiguous; amend the spec in place to fix it.",
       "should_trigger": true
     },
     {

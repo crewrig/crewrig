@@ -59,13 +59,12 @@ whenever it emits a user-visible artifact in a language other than English.
   lifecycle stage and the artifact being authored; the position as "Question N
   of M, short label"; and a one-or-two-clause recap of the decisions already
   taken. Example at the third MINIMAL question: *"Issue 193, SPECS stage,
-  authoring `specs/0002-...-delta-03.md`. Question 3 of 3 (acceptance signal).
+  amending `specs/0002-...md`. Question 3 of 3 (acceptance signal).
   So far: intent confirmed as the prose-discipline edit, and the
   `harness-report` skill is out of scope."*
 - **Acronym discipline.** Spell out non-standard vocabulary at first use in the
   batch, including inside every option `description`: `OQ` (Open Question),
-  `R1`, `R2`... (Requirement N), `NNNN` (the four-digit spec id), `delta-NN` (the
-  two-digit delta number). Leave `PR`, `CI`, `URL`, `ADR` and `CLI` bare. When in
+  `R1`, `R2`... (Requirement N), `NNNN` (the four-digit spec id). Leave `PR`, `CI`, `URL`, `ADR` and `CLI` bare. When in
   doubt, spell it out.
 - **Description self-sufficiency.** Each option's `description` renders apart
   from the question and the history, so it must carry enough rationale to decide

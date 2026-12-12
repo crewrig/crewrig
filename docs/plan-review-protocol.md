@@ -160,7 +160,7 @@ exactly one `class:` field whose value drives the loop target:
   ambiguous; the spec admits the plan but the plan reveals the WHAT
   is under-specified).
 
-The full routing matrix — re-spawn composition, delta-spec impact,
+The full routing matrix — re-spawn composition, spec-PR impact,
 termination — lives in [`docs/retroactive-loop.md`](retroactive-loop.md)
 → *Routing matrix*, restated in condensed form in
 [ADR-0010](adr/0010-spec-plan-review-lifecycle.md) → *Routing matrix*;
@@ -188,11 +188,13 @@ malformed verdict per `docs/plan-format.md` → *Finding tag schema* and
 revisions (R5 of spec 0138). A plan approved on its first cold review
 consumes zero revisions, and so does a plan whose review was skipped.
 
-When a plan review routes an iteration out to the SPECS stage for
-delta-spec authoring (via a `class: spec` finding), the resulting approved
-delta-spec establishes a new specification baseline. Returning to the PLAN
-stage initiates a fresh planning cycle against that revised baseline and
-resets the PLAN-revision counter to zero for the new iteration.
+When a plan review raises a `class: spec` finding, it lands as the first commit
+of the implementation branch, as an in-place amendment of the spec
+(`docs/spec-format.md` → *Amending a spec*; ADR-0029). A MINOR or MAJOR amendment
+establishes a new specification baseline: the return to the PLAN stage initiates
+a fresh planning cycle against that revised baseline and resets the PLAN-revision
+counter to zero for the new iteration. A PATCH amendment goes straight back to
+the DEV stage and does not reset the counter.
 
 These clauses bound the plan's size and the loop's length; they remove no item from the reviewer's checklist at any tier.
 

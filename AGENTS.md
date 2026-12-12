@@ -113,8 +113,7 @@ branch for the ticket is opened. Else the issue is the contract.
 
 See [`docs/spec-pr-workflow.md`](docs/spec-pr-workflow.md) for the
 rationale and the full rule set: the one-file rule, the ordering rule,
-the independence rule, the delta-spec cumulative rule, and the worktree
-pointer.
+the independence rule, the amendment rule, and the worktree pointer.
 
 ### Branch naming
 
@@ -122,9 +121,9 @@ pointer.
   zero-padded spec id and `<slug>` is the kebab-case slug. Both values
   MUST match the spec file's frontmatter `id` and `slug` fields; the
   schema is defined in [`docs/spec-format.md`](docs/spec-format.md).
-- Delta-spec branch (produced by a `spec`-class iteration of the
-  *Retroactive review loop*): `spec/<NNNN>-<slug>-delta-<NN>` — where
-  `<NN>` is the zero-padded delta sequence number for that spec id.
+- No delta-spec branch exists. A change to a merged spec is an in-place
+  amendment in its implementation branch, with a `version` bump and a trace
+  (*Amending a spec* in [`docs/spec-format.md`](docs/spec-format.md), ADR-0029).
 
 ## Post-Merge Flow
 

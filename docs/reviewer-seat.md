@@ -39,7 +39,7 @@ number, the review surface), where the surface is exactly one of:
 
 | Surface | Artifact reviewed | Occupied by |
 |---|---|---|
-| `specs` | the spec pull request, and every delta-spec pull request of the same ticket | per `docs/agent-team-protocol/templates.md` → *Spec-reviewer obligation* |
+| `specs` | the spec pull request that introduces a new spec; an amendment is reviewed as part of its implementation pull request, on the `review` surface | per `docs/agent-team-protocol/templates.md` → *Spec-reviewer obligation* |
 | `plan` | the plan comment on the logbook issue | per `docs/plan-review-protocol.md` → *Review rule*; at `standard` the first review may be skipped (see *Vacant seat*) |
 | `review` | the implementation pull request | per `docs/retroactive-loop.md` → *REVIEW launch trigger* |
 
@@ -413,10 +413,10 @@ The `plan` surface keeps the `v<N>-F<M>` scheme
 [`docs/plan-review-protocol.md`](plan-review-protocol.md) → *Reviewer-minted
 identifiers* already mandates. This contract does not redefine it.
 
-The `specs` ordinal counts passes, not artifacts: a ticket whose spec was
-reviewed once and whose delta spec is then reviewed twice has emitted
-`s1-*`, `s2-*` and `s3-*` from one seat across two pull requests. Those
-pull requests are enumerable by a third party because
+The `specs` ordinal counts passes, not artifacts: a ticket whose spec pull
+request is reviewed once and then twice more after two revisions has emitted
+`s1-*`, `s2-*` and `s3-*` from one seat. Those passes are enumerable by a third
+party because
 [`docs/logbook-issues.md`](logbook-issues.md) already requires the logbook
 to record each stage artifact, and because the instantiation brief names
 the locations of the prior verdicts — a seat never performs a forge-wide
@@ -510,7 +510,7 @@ gate.
 ### A replaced artifact
 
 When the artifact a seat reviews is replaced rather than revised — a fresh
-delta-spec pull request on the `specs` surface — the seat examines the new
+spec pull request on the `specs` surface — the seat examines the new
 artifact **in full**, and its dossier still carries every prior finding
 for the audit above. A replaced artifact resets the reading bound; it does
 not reset the dossier or the ledger.
