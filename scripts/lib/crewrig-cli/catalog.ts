@@ -12,11 +12,11 @@
 // A new entry is published by hard-linking a sibling temporary file to its name: link(2) fails with EEXIST where a name
 // exists (a link, a dangling one included) and where the file system folds the new name onto an existing one (APFS and
 // NTFS for case), so an organization entry created after the comparison is never overwritten. Where the file system has
-// no hard links, the name is checked with lstat and renamed over instead, and that path leaves a window (see
-// `createCatalogFile`). A changed entry, named by `--overwrite`, is replaced by a rename, which replaces a link by itself
-// and never writes through it. Residual window: Node has no openat, so a swap of `config/<catalog>` for a link to the
-// outside, between the re-check and the open of the temporary file, writes outside; `refuseWrittenOutside` then removes
-// the written file if the swap is still in place, and if the swap was undone first, the file stays outside.
+// no hard links, the name is created exclusively and written in place instead (see `publishNew`). A changed entry, named
+// by `--overwrite`, is replaced by a rename, which replaces a link by itself and never writes through it. Residual window:
+// Node has no openat, so a swap of `config/<catalog>` for a link to the outside, between the re-check and the open of the
+// temporary file, writes outside; `refuseWrittenOutside` then removes the written file if the swap is still in place and
+// the name still holds that file (same device and inode), and if the swap was undone first, the file stays outside.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -238,8 +238,9 @@ function printStatus(entries: readonly CatalogEntry[], io: Io): void {
  * holds a regular file there, so a link is never written through or replaced. A new entry that collides with an
  * organization entry is left, and so is any new entry where something exists. Every `--overwrite` value is checked
  * against the comparison before the first write. Each file is written whole, by a sibling temporary file (a new entry is
- * hard-linked to its name, a changed one is renamed over it, see the header); the catalog directory and the entry are
- * judged for a link again just before each write, and the directory of the written file is judged once more after it.
+ * hard-linked to its name, or created exclusively where there are no hard links; a changed one is renamed over it, see the
+ * header); the catalog directory and the entry are judged for a link again just before each write, and the directory of
+ * the written file is judged once more after it, which removes the file only while the name still holds it.
  */
 function adopt(request: CatalogRequest, entries: readonly CatalogEntry[]): 0 | 1 | 2 {
   const { io, orgDir } = request;
@@ -256,6 +257,7 @@ function adopt(request: CatalogRequest, entries: readonly CatalogEntry[]): 0 | 1
   for (const entry of entries) {
     if (entry.state !== "new" && entry.state !== "changed") continue;
     const target = path.join(orgDir, "config", entry.catalog, entry.file);
+    const rel = `config/${entry.catalog}/${entry.file}`;
     if (entry.state === "changed") {
       const plain = lstatOrUndefined(target)?.isFile() === true;
       if (!(named.has(keyOf(entry)) && plain)) {
@@ -272,14 +274,23 @@ function adopt(request: CatalogRequest, entries: readonly CatalogEntry[]): 0 | 1
       refuseEscapingLink(orgDir, `config/${entry.catalog}`);
       refuseEscapingLink(orgDir, `config/${entry.catalog}/${entry.file}`);
       fs.mkdirSync(path.dirname(target), { recursive: true });
+      let written: FileIdentity | undefined;
       if (entry.state === "changed") {
-        writeCatalogFile(target, entry.upstream);
-      } else if (!createCatalogFile(target, entry.upstream)) {
-        // Something exists at the name: created after the comparison, or a folded form of it (see createCatalogFile).
-        io.out(`Left ${labelOf(entry)} (name collides with an organization entry)`);
-        continue;
+        written = writeCatalogFile(target, entry.upstream);
+      } else {
+        written = createCatalogFile(target, entry.upstream);
+        if (written === undefined) {
+          // Something exists at the name: created after the comparison, or a folded form of it (see createCatalogFile).
+          // A folder swapped for a link to the outside is refused before the name is taken for a collision.
+          if (leavesOrganization(orgDir, target))
+            throw new CatalogRefusal(
+              `${escapeControl(rel)} was reached through a link that leaves the organization directory; nothing was published there.`,
+            );
+          io.out(`Left ${labelOf(entry)} (name collides with an organization entry)`);
+          continue;
+        }
       }
-      refuseWrittenOutside(orgDir, target, `config/${entry.catalog}/${entry.file}`);
+      refuseWrittenOutside(orgDir, target, rel, written);
     } catch (error) {
       if (error instanceof OverlayLinkError || error instanceof CatalogRefusal) {
         io.err(`crewrig catalog: ${error.message}`);
@@ -301,46 +312,54 @@ function adopt(request: CatalogRequest, entries: readonly CatalogEntry[]): 0 | 1
  * changed entry that `--overwrite` names. A rename replaces the directory entry and never writes through a link. The mode is
  * the pinned file's permission bits, as `init` copies them; a catalog file is not a secret, so it is not owner-only. It is
  * set on the descriptor before the rename, so the published file already has it and a failed chmod cannot follow a rename.
+ * Returns the identity of the file, taken before the rename, which keeps the inode.
  */
-function writeCatalogFile(target: string, upstream: string): void {
+function writeCatalogFile(target: string, upstream: string): FileIdentity {
   const data = fs.readFileSync(upstream);
   const mode = fs.statSync(upstream).mode & 0o777;
   const tmp = createTempNextTo(target);
+  let identity: FileIdentity;
   try {
     if (process.platform !== "win32") fs.fchmodSync(tmp.fd, mode);
+    identity = fileIdentityOf(fs.fstatSync(tmp.fd, { bigint: true }));
   } catch (error) {
     discardTemp(tmp);
     throw error;
   }
   publishTemp(tmp, data);
+  return identity;
 }
 
 /**
- * The codes of `link` that mean the file system has no hard links, so a new entry falls back to an lstat check and a rename
+ * The codes of `link` that mean the file system has no hard links, so a new entry falls back to an exclusive create of its name
  * (see `publishNew`): FAT and exFAT (ENOTSUP observed on a macOS FAT volume; EPERM, which Linux may report for FAT, is not
  * checked here), network file systems that do not link (ENOTSUP or EOPNOTSUPP, not checked here) and a platform without the
- * call (ENOSYS). EPERM also reports other refusals; the fallback then renames, under the same directory permissions. EEXIST
- * is the collision, not a fallback, and EXDEV cannot occur, since the temporary file is a sibling of the target.
+ * call (ENOSYS). EPERM also reports other refusals; the fallback then opens the name, and such a refusal is reported there.
+ * EEXIST is the collision, not a fallback, and EXDEV cannot occur, since the temporary file is a sibling of the target.
  */
 const NO_HARD_LINK: ReadonlySet<string> = new Set(["ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EPERM"]);
 
 /**
- * Publish the bytes of `upstream` as a NEW entry at `target`, and only where no name exists there. The whole file is written
- * and flushed to a sibling temporary file first, so the name never shows a partial file. Returns false when the name is
+ * Publish the bytes of `upstream` as a NEW entry at `target`, and only where no name exists there. On a file system with hard
+ * links the whole file is written and flushed to a sibling temporary file first, then linked to the name, so the name never
+ * shows a partial file; without them the name is created exclusively and written in place (see `publishNew`), so it can show
+ * a partial file while the bytes are written. Returns the identity of the file published, or undefined when the name is
  * taken, which leaves it as it is. The temporary file is removed on every path.
  */
-function createCatalogFile(target: string, upstream: string): boolean {
+function createCatalogFile(target: string, upstream: string): FileIdentity | undefined {
   const data = fs.readFileSync(upstream);
   const mode = fs.statSync(upstream).mode & 0o777;
   const tmp = createTempNextTo(target);
-  let published: boolean;
+  let published: FileIdentity | undefined;
   try {
     // The mode is set on the descriptor before the file gets a name, as in writeCatalogFile.
     if (process.platform !== "win32") fs.fchmodSync(tmp.fd, mode);
     fs.writeFileSync(tmp.fd, data);
     fs.fsyncSync(tmp.fd);
+    // Taken before the file gets its name: a hard link keeps the inode.
+    const identity = fileIdentityOf(fs.fstatSync(tmp.fd, { bigint: true }));
     fs.closeSync(tmp.fd);
-    published = publishNew(tmp.path, target);
+    published = publishNew(tmp.path, target, identity, data, mode);
   } catch (error) {
     discardTemp(tmp);
     throw error;
@@ -354,39 +373,130 @@ function createCatalogFile(target: string, upstream: string): boolean {
 }
 
 /**
- * Give `tmpPath` the name `target`, and only where no name exists. The hard link fails with EEXIST where anything exists,
- * a link included, which gives `false`. Only the codes of NO_HARD_LINK reach the fallback: an lstat check, then a rename over
- * the name, so a name created between the two is overwritten. That window is the one the link closes; it stays open on a
- * file system without hard links.
+ * Give `tmpPath` the name `target`, and only where no name exists. The hard link fails with EEXIST where anything exists, a
+ * link included, which gives `undefined`. On success the name has the inode of the temporary file, whose identity `tmpIdentity`
+ * was taken before the name. Only the codes of NO_HARD_LINK reach the fallback, which creates the name exclusively and writes
+ * the bytes into it (`createExclusive`); the temporary file is not needed there and the caller removes it.
  */
-function publishNew(tmpPath: string, target: string): boolean {
+function publishNew(
+  tmpPath: string,
+  target: string,
+  tmpIdentity: FileIdentity,
+  data: Buffer,
+  mode: number,
+): FileIdentity | undefined {
   try {
     fs.linkSync(tmpPath, target);
-    return true;
+    return tmpIdentity;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code === "EEXIST") return false;
+    if (code === "EEXIST") return undefined;
     if (code === undefined || !NO_HARD_LINK.has(code)) throw error;
   }
-  if (lstatOrUndefined(target) !== undefined) return false;
-  fs.renameSync(tmpPath, target);
+  return createExclusive(target, data, mode);
+}
+
+/**
+ * The fallback of `publishNew`: `target` is created exclusively (`wx`), so the open is the collision check and the name in one
+ * atomic step: a name that exists at that moment, a link included, gives EEXIST, which gives `undefined`. The mode is set,
+ * then the bytes are written, through that descriptor, which is closed after the flush. The identity is that of the
+ * descriptor, taken right after the open. A failure after the open closes the descriptor, removes the file when the name
+ * still holds it (`removeIfSame`) and rethrows.
+ */
+function createExclusive(target: string, data: Buffer, mode: number): FileIdentity | undefined {
+  let fd: number;
+  try {
+    fd = fs.openSync(target, "wx", 0o600);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return undefined;
+    throw error;
+  }
+  let identity: FileIdentity | undefined;
+  let closed = false;
+  try {
+    identity = fileIdentityOf(fs.fstatSync(fd, { bigint: true }));
+    if (process.platform !== "win32") fs.fchmodSync(fd, mode);
+    fs.writeFileSync(fd, data);
+    fs.fsyncSync(fd);
+    closed = true;
+    fs.closeSync(fd);
+    return identity;
+  } catch (error) {
+    if (!closed) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // already closed
+      }
+    }
+    removeIfSame(target, identity);
+    throw error;
+  }
+}
+
+/**
+ * The identity of a file: its device and inode numbers, as bigints so that no 64-bit inode loses digits. Node reads the inode
+ * as 0 where a file system reports none (Windows can), and 0 identifies nothing (see sameFile).
+ */
+interface FileIdentity {
+  readonly dev: bigint;
+  readonly ino: bigint;
+}
+
+function fileIdentityOf(stat: fs.BigIntStats): FileIdentity {
+  return { dev: stat.dev, ino: stat.ino };
+}
+
+/** Whether `a` and `b` are the same file. An inode of 0 on either side is never the same file, so it is never deleted. */
+function sameFile(a: FileIdentity, b: FileIdentity): boolean {
+  return a.ino !== 0n && b.ino !== 0n && a.dev === b.dev && a.ino === b.ino;
+}
+
+/** Whether the directory of `target` lies outside the organization directory now (spec 0315 delta-06 R32). */
+function leavesOrganization(orgDir: string, target: string): boolean {
+  const root = fs.realpathSync.native(orgDir);
+  const relative = path.relative(root, fs.realpathSync.native(path.dirname(target)));
+  return !(relative === "" || (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative)));
+}
+
+/**
+ * Remove `target` only when a fresh lstat of it shows the file that was published: a regular file with the same device and
+ * inode. Through a link the name may reach a file that was already outside, which is then kept, and so is a name that holds
+ * a link or any other kind of file. Returns whether it removed the file. The lstat and the removal are two calls, so a swap
+ * between them is not closed: Node has no unlinkat.
+ */
+function removeIfSame(target: string, identity: FileIdentity | undefined): boolean {
+  if (identity === undefined) return false;
+  let stat: fs.BigIntStats;
+  try {
+    stat = fs.lstatSync(target, { bigint: true });
+  } catch {
+    return false;
+  }
+  if (!stat.isFile() || !sameFile(fileIdentityOf(stat), identity)) return false;
+  fs.rmSync(target, { force: true });
   return true;
 }
 
 /**
  * After a write, the directory of `target` must still lie inside the organization directory (spec 0315 delta-06 R32): it was
- * judged before the write, and may have been swapped for a link to the outside since. If so, the file just written is removed
- * and adopt stops with exit 1, naming the entry. This check does not close the window between the re-check before the write
- * and the open of the temporary file: Node has no openat, so a swap inside that window writes outside. When the swap is undone
- * before this check, the file written outside stays there, and nothing is removed.
+ * judged before the write, and may have been swapped for a link to the outside since. If so, adopt stops with exit 1, naming
+ * the entry, and the file just written is removed only when the name still holds it (`removeIfSame`); otherwise nothing is
+ * removed. This check does not close the window between the re-check before the write and the open of the temporary file:
+ * Node has no openat, so a swap inside that window writes outside. When the swap is undone before this check, the file written
+ * outside stays there, and nothing is removed.
  */
-function refuseWrittenOutside(orgDir: string, target: string, rel: string): void {
-  const root = fs.realpathSync.native(orgDir);
-  const relative = path.relative(root, fs.realpathSync.native(path.dirname(target)));
-  if (relative === "" || (relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative)))
-    return;
-  fs.rmSync(target, { force: true });
+function refuseWrittenOutside(
+  orgDir: string,
+  target: string,
+  rel: string,
+  written: FileIdentity,
+): void {
+  if (!leavesOrganization(orgDir, target)) return;
+  const outcome = removeIfSame(target, written)
+    ? "the written file was removed."
+    : "nothing was removed.";
   throw new CatalogRefusal(
-    `${escapeControl(rel)} was written through a link that leaves the organization directory; the written file was removed.`,
+    `${escapeControl(rel)} was written through a link that leaves the organization directory; ${outcome}`,
   );
 }

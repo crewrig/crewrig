@@ -81,7 +81,15 @@ export function runIn(
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyFn = (...args: never[]) => unknown;
-type Patchable = "openSync" | "lstatSync" | "mkdirSync" | "linkSync" | "renameSync";
+type Patchable =
+  | "openSync"
+  | "lstatSync"
+  | "mkdirSync"
+  | "linkSync"
+  | "renameSync"
+  | "writeFileSync"
+  | "writeSync"
+  | "fchmodSync";
 
 /** Run `body` with each named `fs` function replaced by `wrap(original)`, and restore every one in a finally. */
 export function withPatches<T>(
@@ -117,3 +125,28 @@ export function enoent(p: string): NodeJS.ErrnoException {
     code: "ENOENT",
   });
 }
+
+/** An error as a file system without hard links raises it from `fs.linkSync`. */
+export function noLinkError(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(`${code}: operation not permitted, link`), { code });
+}
+
+/** True when `p` is the path `<org>/config/<catalog>/<file>`. */
+export const isEntry = (p: unknown, roots: Roots, catalog: string, file: string): boolean =>
+  typeof p === "string" && path.resolve(p) === path.join(roots.org, "config", catalog, file);
+
+/**
+ * Swap `dir` for a link: the directory is renamed to `movedTo`, and a symbolic link named `dir` points at `linkTo`. With
+ * `linkTo === movedTo` the link leads to the very directory that was moved (outside the organization directory).
+ */
+export function swapDirForLink(dir: string, movedTo: string, linkTo: string): void {
+  fs.renameSync(dir, movedTo);
+  fs.symlinkSync(linkTo, dir, "dir");
+}
+
+/** The names of `dir` that are not temporary files of the catalog writer (`.<file>.tmp-<hex>`). */
+export const entriesIn = (dir: string): string[] =>
+  fs
+    .readdirSync(dir)
+    .filter((name) => !/^\..*\.tmp-[0-9a-f]{12}$/.test(name))
+    .sort();
