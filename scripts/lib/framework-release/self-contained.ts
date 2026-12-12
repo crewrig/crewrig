@@ -313,6 +313,66 @@ export const INTERIM_EXEMPTIONS: readonly Exemption[] = [
     ticket: "#2236",
     note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
   },
+  {
+    file: "artifacts/library/skills/user-validate/SKILL.md",
+    token: "scripts/setup-<cli>-interactive.ts",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "artifacts/library/skills/user-validate/SKILL.md",
+    token: "scripts/lib/node-floor-guard.js",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "dist/library/.agents/skills/user-validate/SKILL.md",
+    token: "scripts/setup-<cli>-interactive.ts",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "dist/library/.agents/skills/user-validate/SKILL.md",
+    token: "scripts/lib/node-floor-guard.js",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "dist/library/.claude/skills/user-validate/SKILL.md",
+    token: "scripts/setup-<cli>-interactive.ts",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "dist/library/.claude/skills/user-validate/SKILL.md",
+    token: "scripts/lib/node-floor-guard.js",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "dist/library/.gemini/skills/user-validate/SKILL.md",
+    token: "scripts/setup-<cli>-interactive.ts",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "dist/library/.gemini/skills/user-validate/SKILL.md",
+    token: "scripts/lib/node-floor-guard.js",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "dist/library/.github/skills/user-validate/SKILL.md",
+    token: "scripts/setup-<cli>-interactive.ts",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
+  {
+    file: "dist/library/.github/skills/user-validate/SKILL.md",
+    token: "scripts/lib/node-floor-guard.js",
+    ticket: "#2236",
+    note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+  },
 ];
 
 const TICKET = /^#\d+$/;
