@@ -1895,41 +1895,32 @@ describe("R26 (4): a pipe is refused by its path and never opened", () => {
     ["SKILL.md", "skill", (o) => swap(o, `${skill}/SKILL.md`), `${skill}/SKILL.md`],
     ["AGENT.md", "agent", (o) => swap(o, `${agent}/AGENT.md`), `${agent}/AGENT.md`],
   ];
-  // A pipe AT the root, the command path, SKILL.md or AGENT.md is reported "does not exist" by the existence check, which
-  // runs first, instead of "neither a regular file nor a directory" (R26 (4)): an implementation gap, kept as `todo`.
-  const GAP = /root|command file|SKILL\.md|AGENT\.md/;
+  // A pipe AT the root, the command path, SKILL.md or AGENT.md is a special entry, not a missing one: the existence check
+  // reads only its lstat, and it is refused as "neither a regular file nor a directory" (R26 (4)).
+  const AT_COMPONENT = /root|command file|SKILL\.md|AGENT\.md/;
   for (const [label, type, prepare, entry] of cases) {
-    const gap = GAP.test(label);
     for (const dry of [false, true]) {
-      test(
-        `${label}${dry ? " (--dry-run)" : ""}: code 1 naming the path, written nothing, opened nothing`,
-        {
-          todo: gap
-            ? "the existence check reports `does not exist` for a pipe at this path"
-            : false,
-        },
-        (t) => {
-          const sb = makeSandbox();
-          if (!canMkfifo(sb))
-            return t.skip("a named pipe cannot be made here (no mkfifo, or Windows)");
-          const org = orgWith(sb, [[type, "alpha"]]);
-          prepare(org);
-          const before = treeSnapshot(org);
+      test(`${label}${dry ? " (--dry-run)" : ""}: code 1 naming the path, written nothing, opened nothing`, (t) => {
+        const sb = makeSandbox();
+        if (!canMkfifo(sb))
+          return t.skip("a named pipe cannot be made here (no mkfifo, or Windows)");
+        const org = orgWith(sb, [[type, "alpha"]]);
+        prepare(org);
+        const before = treeSnapshot(org);
 
-          const run = promote(sb, org, [type, "alpha", ...(dry ? ["--dry-run"] : [])], TIMEOUT);
+        const run = promote(sb, org, [type, "alpha", ...(dry ? ["--dry-run"] : [])], TIMEOUT);
 
-          assert.equal(run.code, 1, run.out);
-          assert.equal(run.stdout, "");
-          assert.ok(run.stderr.includes(`${entry} ${NEITHER}`), run.stderr);
-          assert.match(run.stderr, /Nothing was written|never opened/);
-          assert.deepEqual(treeSnapshot(org), before);
-        },
-      );
+        assert.equal(run.code, 1, run.out);
+        assert.equal(run.stdout, "");
+        assert.ok(run.stderr.includes(`${entry} ${NEITHER}`), run.stderr);
+        assert.match(run.stderr, /Nothing was written|never opened/);
+        assert.deepEqual(treeSnapshot(org), before);
+      });
     }
   }
 
-  for (const [label, type, prepare] of cases.filter(([name]) => GAP.test(name))) {
-    test(`${label} as a pipe: still code 1, nothing written, the run does not hang`, (t) => {
+  for (const [label, type, prepare] of cases.filter(([name]) => AT_COMPONENT.test(name))) {
+    test(`${label} as a pipe: code 1, nothing written, the run does not hang`, (t) => {
       const sb = makeSandbox();
       if (!canMkfifo(sb)) return t.skip("a named pipe cannot be made here (no mkfifo, or Windows)");
       const org = orgWith(sb, [[type, "alpha"]]);

@@ -214,7 +214,12 @@ function entryRefusal(orgDir: string, source: Target): string | undefined {
   return walkRefusal(orgDir, source.root);
 }
 
-/** The source is missing when its entry is not in its directory, or its component is not there (spec 0320 R15 (a)). */
+/**
+ * The source is missing when its entry is not in its directory, or its component is not there (spec 0320 R15 (a)): no entry,
+ * a regular file where a directory is expected, a directory where a command file is expected, or no SKILL.md or AGENT.md (a
+ * directory there is not one either). A special entry (a pipe, a device, a socket) is not missing: it is refused by its path
+ * in `entryRefusal` (R26 (4)), and only its lstat is read here.
+ */
 function isMissing(orgDir: string, source: Target): boolean {
   let entries: string[];
   try {
@@ -226,10 +231,11 @@ function isMissing(orgDir: string, source: Target): boolean {
   const stat = lstatOf(path.join(orgDir, source.root));
   if (stat === undefined) return true;
   if (stat.isSymbolicLink()) return false;
-  if (source.type === "command") return !stat.isFile();
-  if (!stat.isDirectory()) return true;
+  if (source.type === "command") return stat.isDirectory();
+  if (stat.isFile()) return true;
+  if (!stat.isDirectory()) return false;
   const file = lstatOf(path.join(orgDir, source.file));
-  return file === undefined || !(file.isFile() || file.isSymbolicLink());
+  return file === undefined || file.isDirectory();
 }
 
 /**
@@ -262,7 +268,10 @@ function sourceRefusal(orgDir: string, source: Target): string | undefined {
   const link = linkOn(orgDir, source.root);
   if (link !== undefined)
     return `${link} is a symbolic link or a junction; a component is not moved through a link.`;
-  if (source.type !== "command") {
+  if (
+    source.type !== "command" &&
+    lstatOf(path.join(orgDir, source.root))?.isDirectory() === true
+  ) {
     const inner = firstLinkBelow(path.join(orgDir, source.root), source.root);
     if (inner !== undefined)
       return `${inner} is a symbolic link or a junction inside the component.`;
