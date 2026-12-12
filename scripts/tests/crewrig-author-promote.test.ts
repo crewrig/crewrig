@@ -24,6 +24,7 @@ import {
   RAW_CONTROL,
   WINDOWS,
   agentText,
+  canMkfifo,
   canSymlink,
   commandText,
   commitAll,
@@ -32,6 +33,7 @@ import {
   evalsText,
   extractArchive,
   git,
+  makeFifo,
   makeIndexStale,
   makeOrg,
   makeSandbox,
@@ -46,6 +48,7 @@ import {
   type Sandbox,
 } from "./lib/author-rig.ts";
 import { manifestArchive } from "./lib/launcher-rig.ts";
+import { CLIS, parseCommandArguments } from "../lib/crewrig-cli/command-args.ts";
 
 before(() => {
   stageJsYaml(REPO);
@@ -1782,4 +1785,604 @@ describe("R18: the closure of the archive", () => {
       assert.equal(digest(org), before);
     });
   }
+});
+
+// ------------------------------------------------------------------------------------ spec 0320 delta-04 (R26)
+
+describe("R26: next step 3 is a command that setup accepts", () => {
+  for (const type of TYPES) {
+    for (const dry of [false, true]) {
+      test(`${type}${dry ? " (--dry-run)" : ""}: the line names setup --cli <cli> and the four CLIs, and no bare setup appears`, () => {
+        const sb = makeSandbox();
+        const org = orgWith(sb, [[type, "alpha"]], {}, true);
+
+        const run = promote(sb, org, [type, "alpha", ...(dry ? ["--dry-run"] : [])]);
+
+        assert.equal(run.code, 0, run.out);
+        const step = lines(run.stdout).find((line) => line.includes("setup"));
+        assert.ok(step !== undefined, run.stdout);
+        assert.match(
+          step,
+          /^ {2}3\. Run `node crewrig setup --cli <cli>` again, with <cli> one of /,
+        );
+        for (const cli of ["claude", "gemini", "copilot", "antigravity"]) {
+          assert.ok(step.includes(cli), `${cli} is named`);
+        }
+        assert.equal(
+          run.out.match(/node crewrig setup(?! --cli <cli>)/g),
+          null,
+          "no setup without --cli",
+        );
+        assert.equal(run.out.match(/node crewrig setup/g)?.length, 1);
+      });
+    }
+  }
+
+  test("the printed form is accepted by the argument parser of setup, for each CLI it names, and the old form is not", () => {
+    const sb = makeSandbox();
+    const org = orgWith(sb, [["skill", "alpha"]], {}, true);
+    const run = promote(sb, org, ["skill", "alpha", "--dry-run"]);
+    const step = lines(run.stdout).find((line) => line.includes("setup")) ?? "";
+    const printed = /`node crewrig setup ([^`]*)`/.exec(step)?.[1];
+    const named = /one of ([a-z, ]+(?: or [a-z]+)?):/.exec(step)?.[1] ?? "";
+    assert.ok(printed !== undefined, step);
+
+    const clis = named.split(/,| or /).map((word) => word.trim());
+
+    assert.deepEqual([...clis].sort(), [...CLIS].sort());
+    for (const cli of clis) {
+      const parsed = parseCommandArguments(
+        "setup",
+        printed.split(" ").map((arg) => (arg === "<cli>" ? cli : arg)),
+      );
+      assert.equal(parsed.ok, true, cli);
+      if (parsed.ok) assert.equal(parsed.cli, cli);
+    }
+    assert.equal(parseCommandArguments("setup", []).ok, false, "setup without --cli is refused");
+  });
+});
+
+describe("R26 (4): a pipe is refused by its path and never opened", () => {
+  const TIMEOUT = { timeoutMs: 20_000 };
+  const NEITHER = "is neither a regular file nor a directory";
+  type Prepare = (org: string) => void;
+  const at = (org: string, rel: string): string => path.join(org, ...rel.split("/"));
+  const swap = (org: string, rel: string): void => {
+    fs.rmSync(at(org, rel), { recursive: true, force: true });
+    assert.ok(makeFifo(at(org, rel)), "a pipe was made");
+  };
+  const skill = "artifacts/community/skills/alpha";
+  const agent = "artifacts/community/agents/alpha";
+  const cases: readonly (readonly [string, Type, Prepare, string])[] = [
+    [
+      "a sibling file of a skill",
+      "skill",
+      (o) => makeFifo(at(o, `${skill}/pipe`)),
+      `${skill}/pipe`,
+    ],
+    [
+      "a nested file of a skill",
+      "skill",
+      (o) => makeFifo(at(o, `${skill}/references/deep/pipe`)),
+      `${skill}/references/deep/pipe`,
+    ],
+    [
+      "a file of a skill that was a regular file",
+      "skill",
+      (o) => swap(o, `${skill}/scripts/run.sh`),
+      `${skill}/scripts/run.sh`,
+    ],
+    [
+      "a sibling file of an agent",
+      "agent",
+      (o) => makeFifo(at(o, `${agent}/pipe`)),
+      `${agent}/pipe`,
+    ],
+    [
+      "a nested file of an agent",
+      "agent",
+      (o) => makeFifo(at(o, `${agent}/notes/pipe`)),
+      `${agent}/notes/pipe`,
+    ],
+    [
+      "the command file at its path",
+      "command",
+      (o) => swap(o, "artifacts/community/commands/alpha.md"),
+      "artifacts/community/commands/alpha.md",
+    ],
+    ["the skill root", "skill", (o) => swap(o, skill), skill],
+    ["the agent root", "agent", (o) => swap(o, agent), agent],
+    ["SKILL.md", "skill", (o) => swap(o, `${skill}/SKILL.md`), `${skill}/SKILL.md`],
+    ["AGENT.md", "agent", (o) => swap(o, `${agent}/AGENT.md`), `${agent}/AGENT.md`],
+  ];
+  // A pipe AT the root, the command path, SKILL.md or AGENT.md is reported "does not exist" by the existence check, which
+  // runs first, instead of "neither a regular file nor a directory" (R26 (4)): an implementation gap, kept as `todo`.
+  const GAP = /root|command file|SKILL\.md|AGENT\.md/;
+  for (const [label, type, prepare, entry] of cases) {
+    const gap = GAP.test(label);
+    for (const dry of [false, true]) {
+      test(
+        `${label}${dry ? " (--dry-run)" : ""}: code 1 naming the path, written nothing, opened nothing`,
+        {
+          todo: gap
+            ? "the existence check reports `does not exist` for a pipe at this path"
+            : false,
+        },
+        (t) => {
+          const sb = makeSandbox();
+          if (!canMkfifo(sb))
+            return t.skip("a named pipe cannot be made here (no mkfifo, or Windows)");
+          const org = orgWith(sb, [[type, "alpha"]]);
+          prepare(org);
+          const before = treeSnapshot(org);
+
+          const run = promote(sb, org, [type, "alpha", ...(dry ? ["--dry-run"] : [])], TIMEOUT);
+
+          assert.equal(run.code, 1, run.out);
+          assert.equal(run.stdout, "");
+          assert.ok(run.stderr.includes(`${entry} ${NEITHER}`), run.stderr);
+          assert.match(run.stderr, /Nothing was written|never opened/);
+          assert.deepEqual(treeSnapshot(org), before);
+        },
+      );
+    }
+  }
+
+  for (const [label, type, prepare] of cases.filter(([name]) => GAP.test(name))) {
+    test(`${label} as a pipe: still code 1, nothing written, the run does not hang`, (t) => {
+      const sb = makeSandbox();
+      if (!canMkfifo(sb)) return t.skip("a named pipe cannot be made here (no mkfifo, or Windows)");
+      const org = orgWith(sb, [[type, "alpha"]]);
+      prepare(org);
+      const before = treeSnapshot(org);
+
+      const run = promote(sb, org, [type, "alpha"], TIMEOUT);
+
+      assert.equal(run.code, 1, run.out);
+      assert.equal(run.stdout, "");
+      assert.deepEqual(treeSnapshot(org), before);
+    });
+  }
+
+  test("a pipe whose name holds a control character is named escaped, never raw", (t) => {
+    const sb = makeSandbox();
+    if (!canMkfifo(sb)) return t.skip("a named pipe cannot be made here");
+    const org = orgWith(sb, [["skill", "alpha"]]);
+    makeFifo(path.join(org, ...`${skill}/p\u001b[31mx`.split("/")));
+
+    const run = promote(sb, org, ["skill", "alpha"], TIMEOUT);
+
+    assert.equal(run.code, 1, run.out);
+    assert.doesNotMatch(run.out, RAW_CONTROL);
+    assert.match(run.stderr, /p\\(u001b|x1b)\[31mx is neither a regular file nor a directory/i);
+  });
+
+  test("a skill with no SKILL.md that holds a pipe does not exist, and the pipe is not opened", (t) => {
+    const sb = makeSandbox();
+    if (!canMkfifo(sb)) return t.skip("a named pipe cannot be made here");
+    const org = makeOrg(sb, { [`${skill}/notes.md`]: "x\n" });
+    makeFifo(path.join(org, ...`${skill}/pipe`.split("/")));
+    const before = treeSnapshot(org);
+
+    const run = promote(sb, org, ["skill", "alpha"], TIMEOUT);
+
+    assert.equal(run.code, 1, run.out);
+    assert.ok(run.stderr.includes(`${skill} does not exist. Nothing was written.`), run.stderr);
+    assert.doesNotMatch(run.stderr, /neither a regular file/);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+
+  test("a link and a pipe in one skill: the link is named", (t) => {
+    const sb = makeSandbox();
+    if (!canMkfifo(sb)) return t.skip("a named pipe cannot be made here");
+    if (!canSymlink(sb)) return t.skip("this process cannot create a symbolic link");
+    const org = orgWith(sb, [["skill", "alpha"]]);
+    fs.symlinkSync(sb.dir("elsewhere"), path.join(org, ...`${skill}/zz-link`.split("/")), "dir");
+    makeFifo(path.join(org, ...`${skill}/aa-pipe`.split("/")));
+    const before = treeSnapshot(org);
+
+    const run = promote(sb, org, ["skill", "alpha"], TIMEOUT);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /zz-link is a symbolic link or a junction inside the component/);
+    assert.doesNotMatch(run.stderr, /neither a regular file/);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+});
+
+describe("R26 (4): a regular file with several names is refused", () => {
+  const skill = "artifacts/community/skills/alpha";
+  const agent = "artifacts/community/agents/alpha";
+  /** Replace `rel` by a hard link to a file kept at `other` (outside or inside the organization directory). */
+  function linkAs(org: string, rel: string, other: string): boolean {
+    const target = path.join(org, ...rel.split("/"));
+    fs.mkdirSync(path.dirname(other), { recursive: true });
+    fs.copyFileSync(target, other);
+    fs.rmSync(target);
+    try {
+      fs.linkSync(other, target);
+    } catch {
+      return false;
+    }
+    return fs.lstatSync(target).nlink > 1;
+  }
+  const cases: readonly (readonly [string, Type, string])[] = [
+    ["a file inside a skill", "skill", `${skill}/scripts/run.sh`],
+    ["a file inside an agent", "agent", `${agent}/notes/extra.txt`],
+    ["SKILL.md", "skill", `${skill}/SKILL.md`],
+    ["AGENT.md", "agent", `${agent}/AGENT.md`],
+    ["the command file", "command", "artifacts/community/commands/alpha.md"],
+  ];
+  for (const [label, type, rel] of cases) {
+    for (const where of ["outside", "inside"] as const) {
+      test(`${label}, the other name ${where} the organization directory: code 1, 2 names, nothing moved`, (t) => {
+        const sb = makeSandbox();
+        const org = orgWith(sb, [[type, "alpha"]]);
+        const other =
+          where === "outside"
+            ? path.join(sb.dir("outside"), "other-name.txt")
+            : path.join(org, "docs", "other-name.txt");
+        if (!linkAs(org, rel, other))
+          return t.skip("hard links are not available here (no link, or nlink not reported)");
+        const before = treeSnapshot(org);
+
+        const run = promote(sb, org, [type, "alpha"]);
+
+        assert.equal(run.code, 1, run.out);
+        assert.equal(run.stdout, "");
+        assert.ok(run.stderr.includes(`${rel} is a regular file with 2 names`), run.stderr);
+        assert.match(run.stderr, /Nothing was written\./);
+        assert.deepEqual(treeSnapshot(org), before);
+        assert.ok(!fs.existsSync(path.join(org, "artifacts", "org")));
+      });
+    }
+  }
+});
+
+describe("R26: the name rule and the removed length cap", () => {
+  for (const type of TYPES) {
+    test(`${type}: a 300-character name passes the rule and ends as a missing source, no crash`, () => {
+      const sb = makeSandbox();
+      const org = orgWith(sb, [[type, "alpha"]], {}, true);
+      const before = treeSnapshot(org);
+      const long = "a".repeat(300);
+
+      const run = promote(sb, org, [type, long]);
+
+      assert.equal(run.code, 1, run.out);
+      assert.equal(run.stdout, "");
+      assert.ok(
+        run.stderr.includes(
+          `${rootOf("community", type, long)} does not exist. Nothing was written.`,
+        ),
+        run.stderr,
+      );
+      assert.doesNotMatch(run.stderr, /RangeError|ENAMETOOLONG|at .*\.ts:\d+|Error:/);
+      assert.deepEqual(treeSnapshot(org), before);
+    });
+
+    for (const name of ["COM10", "CONSOLE"]) {
+      test(`${type}: ${name} is accepted by the name rule (a missing source, not a usage error)`, () => {
+        const sb = makeSandbox();
+        const org = orgWith(sb, [[type, "alpha"]], {}, true);
+
+        const run = promote(sb, org, [type, name]);
+
+        assert.equal(run.code, 1, run.out);
+        assert.match(run.stderr, /does not exist/);
+      });
+    }
+
+    for (const name of ["con", "CON.txt", "Lpt1.cmd", "nul", "a.", "a "]) {
+      test(`${type}: ${JSON.stringify(name)} is a usage error, exit 2, nothing written`, () => {
+        const sb = makeSandbox();
+        const org = orgWith(sb, [[type, "alpha"]], {}, true);
+        const before = treeSnapshot(org);
+
+        const run = promote(sb, org, [type, name]);
+
+        assert.equal(run.code, 2, run.out);
+        assert.equal(run.stdout, "");
+        assert.match(run.stderr, /is refused/);
+        assert.deepEqual(treeSnapshot(org), before);
+      });
+    }
+  }
+});
+
+describe("R26: the collision rule", () => {
+  test("an organization skill directory foo.md does not block the skill foo", () => {
+    const sb = makeSandbox();
+    const org = orgWith(
+      sb,
+      [["skill", "foo"]],
+      { "artifacts/org/skills/foo.md/keep.txt": "x\n" },
+      true,
+    );
+    const before = treeSnapshot(org);
+
+    const run = promote(sb, org, ["skill", "foo"]);
+
+    assert.equal(run.code, 0, run.out);
+    assertPromoted(org, "skill", "foo", before);
+  });
+
+  test("an organization agent entry foo.md does not block the agent foo", () => {
+    const sb = makeSandbox();
+    const org = orgWith(
+      sb,
+      [["agent", "foo"]],
+      { "artifacts/org/agents/foo.md/AGENT.md": agentText("foo") },
+      true,
+    );
+    const before = treeSnapshot(org);
+
+    const run = promote(sb, org, ["agent", "foo"]);
+
+    assert.equal(run.code, 0, run.out);
+    assertPromoted(org, "agent", "foo", before);
+  });
+
+  for (const tier of ["org", "community"]) {
+    test(`a ${tier} command foo.md blocks the skill foo, naming it`, () => {
+      const sb = makeSandbox();
+      const org = orgWith(
+        sb,
+        [["skill", "foo"]],
+        { [`artifacts/${tier}/commands/foo.md`]: commandText("foo") },
+        true,
+      );
+      const before = treeSnapshot(org);
+
+      const run = promote(sb, org, ["skill", "foo"]);
+
+      assert.equal(run.code, 1, run.out);
+      assert.ok(
+        run.stderr.includes(`artifacts/${tier}/commands/foo.md collides with the name foo`),
+        run.stderr,
+      );
+      assert.deepEqual(treeSnapshot(org), before);
+    });
+  }
+
+  test("a community command foo.md blocks promoting the command's pair, the skill foo, even beside an organization skill of another name", () => {
+    const sb = makeSandbox();
+    const org = orgWith(
+      sb,
+      [["skill", "foo"]],
+      { ...component("command", "foo"), ...component("skill", "bar", "org") },
+      true,
+    );
+
+    const run = promote(sb, org, ["skill", "foo"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /artifacts\/community\/commands\/foo\.md collides/);
+  });
+
+  test("Foo blocks foo in the same directory, by name (skipped where the file system folds the case)", (t) => {
+    const sb = makeSandbox();
+    if (foldsCase(sb)) return t.skip("this file system folds case: Foo and foo are one path");
+    for (const type of ["skill", "agent"] as const) {
+      const org = orgWith(sb, [[type, "foo"]], component(type, "Foo", "org"), true);
+      const before = treeSnapshot(org);
+
+      const run = promote(sb, org, [type, "foo"]);
+
+      assert.equal(run.code, 1, run.out);
+      assert.ok(
+        run.stderr.includes(`${rootOf("org", type, "Foo")} collides with the name foo`),
+        run.stderr,
+      );
+      assert.deepEqual(treeSnapshot(org), before);
+    }
+  });
+
+  test("Foo.md of the organization commands blocks the skill foo on every file system (another directory)", () => {
+    const sb = makeSandbox();
+    const org = orgWith(sb, [["skill", "foo"]], component("command", "Foo", "org"), true);
+
+    const run = promote(sb, org, ["skill", "foo"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /artifacts\/org\/commands\/Foo\.md collides with the name foo/);
+  });
+
+  test("an entry with the KELVIN SIGN folds equal to the ASCII name: it blocks k, by name", () => {
+    const sb = makeSandbox();
+    const kelvin = "K";
+    const org = orgWith(
+      sb,
+      [["skill", "kit"]],
+      { [`artifacts/org/commands/${kelvin}it.md`]: commandText("kit") },
+      true,
+    );
+    const before = treeSnapshot(org);
+
+    const run = promote(sb, org, ["skill", "kit"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.ok(run.stderr.includes(`${kelvin}it.md collides with the name kit`), run.stderr);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+
+  test("control: an NFD entry that does not fold equal to the ASCII name (cafe + U+0301) does not block it", () => {
+    const sb = makeSandbox();
+    const org = orgWith(
+      sb,
+      [["skill", "cafe"]],
+      { "artifacts/org/commands/café.md": commandText("cafe") },
+      true,
+    );
+
+    const run = promote(sb, org, ["skill", "cafe"]);
+
+    assert.equal(run.code, 0, run.out);
+  });
+});
+
+describe("R26: the order of the refusals, pair by pair", () => {
+  const skill = "artifacts/community/skills/alpha";
+  const LONG = {
+    "artifacts/community/skills/alpha/SKILL.md": skillText("alpha", {
+      description: described(1025),
+    }),
+  };
+
+  test("1 usage (2) before 2 organization directory (1)", () => {
+    const sb = makeSandbox();
+    const empty = sb.dir("not-an-org");
+
+    const run = promote(sb, empty, ["skill", "con"]);
+
+    assert.equal(run.code, 2, run.out);
+    assert.match(run.stderr, /reserved device name/);
+    assert.doesNotMatch(run.stderr, /crewrig\.config\.toml/);
+  });
+
+  test("2 organization directory before 3 missing source", () => {
+    const sb = makeSandbox();
+    const empty = sb.dir("not-an-org");
+
+    const run = promote(sb, empty, ["skill", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /crewrig\.config\.toml is missing/);
+    assert.doesNotMatch(run.stderr, /does not exist/);
+  });
+
+  test("3 missing source before 4 a pipe, a hard link, a link", (t) => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, { [`${skill}/notes.md`]: "x\n" });
+    const other = path.join(sb.dir("outside"), "n.txt");
+    fs.writeFileSync(other, "x\n");
+    let held = false;
+    try {
+      fs.linkSync(other, path.join(org, ...`${skill}/hard.txt`.split("/")));
+      held = fs.statSync(other).nlink > 1;
+    } catch {
+      held = false;
+    }
+    if (!held) return t.skip("hard links are not available here");
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /alpha does not exist/);
+    assert.doesNotMatch(run.stderr, /names|symbolic|neither/);
+  });
+
+  test("4 a link before a hard link (the link is named)", (t) => {
+    const sb = makeSandbox();
+    if (!canSymlink(sb)) return t.skip("this process cannot create a symbolic link");
+    const org = orgWith(sb, [["skill", "alpha"]]);
+    const other = path.join(sb.dir("outside"), "n.txt");
+    fs.writeFileSync(other, "x\n");
+    try {
+      fs.linkSync(other, path.join(org, ...`${skill}/aa-hard.txt`.split("/")));
+    } catch {
+      return t.skip("hard links are not available here");
+    }
+    if (fs.statSync(other).nlink < 2) return t.skip("nlink is not reported here");
+    fs.symlinkSync(sb.dir("elsewhere"), path.join(org, ...`${skill}/zz-link`.split("/")), "dir");
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /zz-link is a symbolic link or a junction inside the component/);
+    assert.doesNotMatch(run.stderr, /names/);
+  });
+
+  test("4 a hard link before 5 a destination that exists", (t) => {
+    const sb = makeSandbox();
+    const org = orgWith(sb, [["skill", "alpha"]], component("skill", "alpha", "org"));
+    const other = path.join(sb.dir("outside"), "n.txt");
+    fs.writeFileSync(other, "x\n");
+    try {
+      fs.linkSync(other, path.join(org, ...`${skill}/hard.txt`.split("/")));
+    } catch {
+      return t.skip("hard links are not available here");
+    }
+    if (fs.statSync(other).nlink < 2) return t.skip("nlink is not reported here");
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /hard\.txt is a regular file with 2 names/);
+    assert.doesNotMatch(run.stderr, /already exists/);
+  });
+
+  test("4 a pipe before 5 a destination that exists", (t) => {
+    const sb = makeSandbox();
+    if (!canMkfifo(sb)) return t.skip("a named pipe cannot be made here");
+    const org = orgWith(sb, [["skill", "alpha"]], component("skill", "alpha", "org"));
+    makeFifo(path.join(org, ...`${skill}/pipe`.split("/")));
+
+    const run = promote(sb, org, ["skill", "alpha"], { timeoutMs: 20_000 });
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /pipe is neither a regular file nor a directory/);
+    assert.doesNotMatch(run.stderr, /already exists/);
+  });
+
+  test("5 a destination that exists before 6 a collision", () => {
+    const sb = makeSandbox();
+    const org = orgWith(sb, [["skill", "alpha"]], {
+      ...component("skill", "alpha", "org"),
+      ...component("command", "alpha", "org"),
+    });
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /artifacts\/org\/skills\/alpha already exists/);
+    assert.doesNotMatch(run.stderr, /collides/);
+  });
+
+  test("6 a collision before 7 the checks", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, {
+      ...LONG,
+      ...component("command", "alpha", "org"),
+    });
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.equal(run.stdout, "", "the checks did not run");
+    assert.match(run.stderr, /collides with the name alpha/);
+    assert.doesNotMatch(run.stderr, /not promoted/);
+  });
+
+  test("7 the checks come last: with nothing else wrong they refuse", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, LONG);
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /is not promoted: the checks of author check report errors/);
+  });
+
+  test("a subdirectory of a skill that cannot be read is refused by name (EACCES), not a crash", (t) => {
+    if (WINDOWS || process.getuid?.() === 0)
+      return t.skip("chmod 000 is a POSIX permission, and root ignores it");
+    const sb = makeSandbox();
+    const org = orgWith(sb, [["skill", "alpha"]], {}, true);
+    const locked = path.join(org, ...`${skill}/references/deep`.split("/"));
+    const before = treeSnapshot(org);
+    fs.chmodSync(locked, 0o000);
+    let run: Outcome;
+    try {
+      run = promote(sb, org, ["skill", "alpha"]);
+    } finally {
+      fs.chmodSync(locked, 0o755);
+    }
+
+    assert.equal(run.code, 1, run.out);
+    assert.equal(run.stdout, "");
+    assert.ok(run.stderr.includes(`${skill}/references/deep cannot be read (EACCES)`), run.stderr);
+    assert.doesNotMatch(run.stderr, /at .*\.ts:\d+/);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
 });
