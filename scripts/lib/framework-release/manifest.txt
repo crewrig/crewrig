@@ -146,6 +146,14 @@ scripts/lib/usage-capture
 scripts/lib/usage-store
 scripts/lib/usage-hook
 scripts/lib/usage-inventory
+# The modules that the `usage` family loads at run time (spec 0319 R12): the dashboard (form A, B and C) and the price
+# computation, both CommonJS by their own package.json; the task-form entry scripts stay out of the archive.
+scripts/lib/usage-dashboard
+scripts/lib/usage-price
+# The usage-record schema that `usage inventory` reads at run time (scripts/lib/usage-inventory/inventory.ts,
+# loadRecognizedSchemas, which reads every *.schema.json of schemas/usage-record). Only the schema the reader loads is
+# listed, not the directory, which also holds sample records; a sibling schema added to the repository is listed here too.
+schemas/usage-record/v1.schema.json
 scripts/lib/manage
 scripts/lib/extension
 scripts/lib/install

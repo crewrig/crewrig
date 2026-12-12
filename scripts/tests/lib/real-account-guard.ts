@@ -62,6 +62,8 @@ export const FIXTURE_LOCATIONS = [
   "GEMINI_TMP_DIR",
   "COPILOT_SESSIONS_DIR",
   "ANTIGRAVITY_HISTORY_FILE",
+  // The usage root: records, the journal and the declarations live there; the default is `~/.crewrig/usage` of the account.
+  "CREWRIG_USAGE_ROOT",
 ] as const;
 
 /** The variables that name the account's home, a temporary directory, a fixture, or where pipx and the tools keep data. */

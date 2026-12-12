@@ -7,7 +7,9 @@
 
 'use strict';
 
-const FIDELITIES = ['per-request', 'run-total', 'session-cumulative'];
+const layout = require('../usage-store/layout');
+
+const FIDELITIES =['per-request', 'run-total', 'session-cumulative'];
 const TOKEN_CLASSES = ['netInput', 'cacheRead', 'cacheWrite', 'output', 'reasoning'];
 const COLUMNS = ['key', 'records', 'uncaptured', ...TOKEN_CLASSES, 'fidelity', 'price', 'priced', 'unpriced', 'unconverted'];
 const NOT_SHOWN = '-';
@@ -62,7 +64,7 @@ function span(r) {
 function priceStatement(price) {
   const t = price.timestamps || {};
   if (!t.snapshotSha) {
-    return `${price.disclaimer}; no pinned price list — run task usage:price -- --refresh-pricelist`;
+    return `${price.disclaimer}; no pinned price list — run ${layout.commandLine('task usage:price', '--refresh-pricelist')}`;
   }
   const fixing = span(t.fixingDate) || (price.currency === 'USD' ? 'none (USD, no conversion)' : 'none');
   return `${price.disclaimer}; price list ${t.snapshotSha} fetched ${t.snapshotFetchedAt}; FX fixing ${fixing}; computed ${span(t.computedAt) || 'none'}`;

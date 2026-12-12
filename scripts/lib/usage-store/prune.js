@@ -209,13 +209,13 @@ function unprune(cli, per) {
   console.log(
     `Unpruned ${cli}/${per}: writability restored. This does NOT restore deleted entries, sidecars, or ` +
       `drawers, and does NOT recover records rejected while the period was pruned — 0206's cursors have ` +
-      `already advanced past them. Recovery: node scripts/usage-backfill.ts --reset-cursors.`
+      `already advanced past them. Recovery: ${layout.commandLine('node scripts/usage-backfill.ts', '--reset-cursors')}.`
   );
 }
 
 function printHelp() {
-  console.log(`Usage: node scripts/lib/usage-store/prune.js <cli> <YYYY-MM> [--force]
-       node scripts/lib/usage-store/prune.js <cli> <YYYY-MM> --unprune
+  console.log(`Usage: ${layout.commandLine('node scripts/lib/usage-store/prune.js', '<cli> <YYYY-MM> [--force]')}
+       ${layout.commandLine('node scripts/lib/usage-store/prune.js', '<cli> <YYYY-MM> --unprune')}
 
 Removes a period's journal entries and mirrored drawers together (spec 0207
 R18-R20). Never automatic — no expiry code path exists in this contract.
@@ -226,7 +226,7 @@ not confirm the drawer's deletion.
 --unprune restores writability to a pruned period ONLY. It does not restore
 deleted entries, sidecars, or drawers, and does not recover records
 rejected while the period was pruned — recover those with:
-  node scripts/usage-backfill.ts --reset-cursors
+  ${layout.commandLine('node scripts/usage-backfill.ts', '--reset-cursors')}
 
 To remove all usage data, follow one of the two procedures in
 docs/usage-organization.md → "Removing usage data": purge the data

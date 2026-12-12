@@ -28,6 +28,8 @@ async function runModule(
       return (await import("./history.ts")).runHistoryModule(sub, rest, run);
     case "machine":
       return (await import("./machine.ts")).runMachineModule(sub, rest, run);
+    case "usage":
+      return (await import("./usage.ts")).runUsageModule(sub, rest, run);
     default:
       io.err("crewrig: the worker has no such step.");
       return 2;

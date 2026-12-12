@@ -82,7 +82,11 @@ async function refresh({ sha, fetchImpl = fetch } = {}) {
 function pinned() {
   const pointerPath = layout.pinnedPointer();
   if (!fs.existsSync(pointerPath)) {
-    throw new Error(`no pinned pricelist snapshot at ${pointerPath} — run --refresh-pricelist first`);
+    // The route of spec 0319 R9: a checkout keeps the flag as it was; an archive names the launcher-form command.
+    const route = layout.isCheckout()
+      ? '--refresh-pricelist'
+      : layout.commandLine('task usage:price', '--refresh-pricelist');
+    throw new Error(`no pinned pricelist snapshot at ${pointerPath} — run ${route} first`);
   }
   const pointer = JSON.parse(fs.readFileSync(pointerPath, 'utf8'));
   const blobPath = path.join(layout.pricelistDir(), `${pointer.sha}.json`);

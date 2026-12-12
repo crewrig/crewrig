@@ -42,6 +42,7 @@ import {
 import { familyNamed } from "../../lib/crewrig-cli/runtime/families.ts";
 import { makeWorld, type World } from "./org-rig.ts";
 import {
+  closedPort,
   runLauncher,
   sha256,
   serveArchive,
@@ -280,6 +281,10 @@ export function assertLauncherRunIsSafe(
     requireFixtureFile(env["SHELL"], "SHELL", command);
     return;
   }
+  if (family === "usage") {
+    requireUsageFixtures(args, parsed.verb?.name, env, command);
+    return;
+  }
   if (!LAUNCHER_READ_ONLY_ALLOWLIST.includes(key) || parsed.args.length > 0) {
     throw new Error(
       `REFUSING TO RUN \`${command}\` through the launcher: it is not an allowlisted read-only run (${LAUNCHER_READ_ONLY_ALLOWLIST.join(", ")}, with no argument); ` +
@@ -292,6 +297,65 @@ export function assertLauncherRunIsSafe(
       `REFUSING TO RUN \`${command}\` through the launcher: it queries the real service manager of this machine. ` +
         "Pass allowRealServiceManagerReadOnly: true to say that a read-only query is intended.",
     );
+  }
+}
+
+/** The ports of the account's own daemon and Chroma: a usage run must never dial them. */
+const DEFAULT_DAEMON_PORTS: readonly string[] = ["41893", "8001", "8021"];
+
+/**
+ * `usage <subcommand>` through the launcher (the third allowance of PR C). The usage modules write records, the journal
+ * and the declarations under CREWRIG_USAGE_ROOT, read the assistants' transcripts under HOME and dial the MemPalace
+ * daemon at MEMPALACE_MCP_HOST:PORT (the account's own at its default port). So the call is allowed only when:
+ *   - CREWRIG_USAGE_ROOT names an existing directory under the temporary root;
+ *   - MEMPALACE_PYTHON, when set, names a fixture file under it (the guard also checks it);
+ *   - MEMPALACE_MCP_PORT and MEMPALACE_CHROMA_PORT are set to a port that is not a default one (the test names an unused one);
+ *   - an `--out` names a place under the temporary root (a relative one lands in the organization clone, which is under it);
+ *   - the verb is not `serve`: a server is long-running, module level only, with a timeout.
+ */
+function requireUsageFixtures(
+  args: readonly string[],
+  verb: string | undefined,
+  env: Readonly<Record<string, string | undefined>>,
+  command: string,
+): void {
+  const refuse = (why: string): never => {
+    throw new Error(
+      `REFUSING TO RUN \`${command}\` through the launcher: ${why}. A usage run needs CREWRIG_USAGE_ROOT, MEMPALACE_MCP_PORT and MEMPALACE_CHROMA_PORT set to fixtures.`,
+    );
+  };
+  if (verb === "serve")
+    refuse("`usage dashboard serve` is long-running: run it at module level with a timeout");
+  const root = env["CREWRIG_USAGE_ROOT"];
+  if (root === undefined || root === "") refuse("CREWRIG_USAGE_ROOT is not set");
+  if (!path.isAbsolute(root as string))
+    refuse(`CREWRIG_USAGE_ROOT is not an absolute path (${root})`);
+  if (!isUnderTemporaryRoot(root as string))
+    refuse(`CREWRIG_USAGE_ROOT is not under the temporary root (${root})`);
+  if (!fs.existsSync(root as string) || !fs.statSync(root as string).isDirectory()) {
+    refuse(`CREWRIG_USAGE_ROOT is not an existing directory (${root})`);
+  }
+  const python = env["MEMPALACE_PYTHON"];
+  if (python !== undefined && python !== "")
+    requireFixtureFile(python, "MEMPALACE_PYTHON", command);
+  for (const name of ["MEMPALACE_MCP_PORT", "MEMPALACE_CHROMA_PORT"] as const) {
+    const port = env[name];
+    if (
+      port === undefined ||
+      !/^[0-9]{1,5}$/.test(port) ||
+      Number(port) < 1 ||
+      Number(port) > 65535
+    ) {
+      refuse(`${name} is not set to a port number`);
+    }
+    if (DEFAULT_DAEMON_PORTS.includes(port as string))
+      refuse(`${name}=${port} is a default port of the account's own daemon`);
+  }
+  const out = args.indexOf("--out");
+  if (out >= 0) {
+    const target = args[out + 1] ?? "";
+    if (path.isAbsolute(target) && !isUnderTemporaryRoot(target))
+      refuse(`--out names a place outside the temporary root (${target})`);
   }
 }
 
@@ -355,18 +419,20 @@ export function newRuntimeWorld(
         const callEnv = env(options.env);
         assertLauncherRunIsSafe(args, options.allowRealServiceManagerReadOnly === true, callEnv);
         launches += 1;
-        const cwd = options.cwd ?? org;
+        // The launcher file is the organization clone's; `options.cwd` is the directory the command is RUN in (the usage
+        // family derives its checkout identity from it), which may be a sub-directory of the clone or another place.
         const runOptions = {
           env: callEnv,
           stdin: options.stdin,
           timeoutMs: options.timeoutMs,
+          cwd: options.cwd ?? org,
         };
         // No argument at all is the bare launcher, which gives the entry no command; an empty command is another one.
         if (args.length === 0)
-          return runLauncher(rig, cwd, [], { ...runOptions, env: world.env(runOptions.env) });
+          return runLauncher(rig, org, [], { ...runOptions, env: world.env(runOptions.env) });
         const [command, ...rest] = args;
         // world.run adds its own environment under the options; the options carry the whole of ours.
-        return world.run(cwd, command ?? "", rest, runOptions).then((result) => result);
+        return world.run(org, command ?? "", rest, runOptions).then((result) => result);
       },
       async cache() {
         const first = await runtime.run(["mempalace"]);
@@ -393,11 +459,13 @@ export function runNoCommand(world: RuntimeWorld): Promise<RunResult> {
  */
 function cloneOfTemplate(rig: Rig, template: string): string {
   let last: unknown;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
       return withUpstream(rig, template).clone;
     } catch (error) {
       last = error;
+      // a short pause: the failure is a race of the file system under a parallel run, not of the repository
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150 * (attempt + 1));
       for (const entry of [".git"])
         fs.rmSync(path.join(template, entry), { recursive: true, force: true });
     }
@@ -1253,7 +1321,7 @@ process.exitCode = await runFamily(args[0], args.slice(1), {
  */
 export async function runFamilyAtModuleLevel(
   world: RuntimeWorld,
-  family: "history" | "machine",
+  family: "history" | "machine" | "usage",
   rest: readonly string[],
   options: {
     env?: Record<string, string | undefined>;
@@ -1263,6 +1331,8 @@ export async function runFamilyAtModuleLevel(
   } = {},
 ): Promise<ProbeResult> {
   await world.cache();
+  // The usage family is held to the same conditions as through the launcher (a usage root, unused ports, no `serve`).
+  if (family === "usage") assertLauncherRunIsSafe(["usage", ...rest], true, world.env(options.env));
   const probe = path.join(world.rig.root, `family-probe-${sha256(FAMILY_BODY).slice(0, 8)}.mjs`);
   fs.writeFileSync(probe, PROBE_PREAMBLE + FAMILY_BODY);
   const env = world.rig.env(world.env(options.env));
@@ -1310,3 +1380,208 @@ export const RLO = String.fromCharCode(0x202e);
 export const RAW_TERMINAL = new RegExp(
   "[\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u061C\\u200E\\u200F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]",
 );
+
+// ------------------------------------------------------------------------------- the `usage` family (PR C)
+
+/**
+ * The environment of a `usage` run: a usage root inside the rig, and a daemon and a Chroma port where nothing listens
+ * (the usage modules dial the MemPalace daemon at MEMPALACE_MCP_HOST:PORT, which defaults to the account's own).
+ */
+export async function usageEnvironment(
+  world: RuntimeWorld,
+  extra: Record<string, string | undefined> = {},
+): Promise<Record<string, string | undefined>> {
+  const root = path.join(world.rig.root, "usage-root");
+  fs.mkdirSync(root, { recursive: true });
+  return {
+    CREWRIG_USAGE_ROOT: root,
+    MEMPALACE_MCP_HOST: "127.0.0.1",
+    MEMPALACE_MCP_PORT: String(await closedPort()),
+    MEMPALACE_CHROMA_PORT: String(await closedPort()),
+    ...extra,
+  };
+}
+
+const SEED_BODY = `import { createRequire } from "node:module";
+import fs from "node:fs";
+const require = createRequire(import.meta.url);
+const journal = require(path.join(root, "scripts", "lib", "usage-store", "journal.js"));
+const records = JSON.parse(fs.readFileSync(args[0], "utf8"));
+process.stdout.write(JSON.stringify(records.map((record) => journal.write(record))));
+`;
+
+/**
+ * Write usage records into the usage root of `env` through the version root's own store (`journal.js` `write`), in a
+ * child process of the temporary HOME. The mirror catch-up that a write would start is switched off (CREWRIG_USAGE_MIRROR=0):
+ * it spawns scripts/usage-mirror.ts, which the archive does not ship.
+ */
+export async function seedUsageRecords(
+  world: RuntimeWorld,
+  env: Record<string, string | undefined>,
+  records: readonly unknown[],
+): Promise<void> {
+  const file = path.join(
+    world.rig.root,
+    `seed-${sha256(JSON.stringify(records)).slice(0, 10)}.json`,
+  );
+  fs.writeFileSync(file, JSON.stringify(records));
+  const run = await runModuleProbe(world, SEED_BODY, [file], {
+    ...env,
+    CREWRIG_USAGE_MIRROR: "0",
+    CREWRIG_USAGE_OFFLINE: "1",
+  });
+  if (run.code !== 0) throw new Error(`seeding the usage root failed: ${run.out}`);
+  for (const result of JSON.parse(run.stdout) as Array<{ status: string }>) {
+    if (result.status !== "stored")
+      throw new Error(`a seeded record was not stored: ${run.stdout}`);
+  }
+}
+
+/**
+ * One module of the `usage` family run directly in a child of the rig (what the worker does), from the version root, in the
+ * organization clone, with the world's environment and `extra`: no launcher, no family table. It answers what the MODULE
+ * itself accepts, which a test compares with the table of the family.
+ */
+export async function runUsageModuleFile(
+  world: RuntimeWorld,
+  script: string,
+  args: readonly string[],
+  extra: Record<string, string | undefined>,
+  options: { cwd?: string; root?: string } = {},
+): Promise<ProbeResult> {
+  await world.cache();
+  const env = world.rig.env(world.env(extra));
+  assertIsolatedEnvironment(env);
+  const file = path.join(options.root ?? world.versionRoot, "scripts", "lib", script);
+  return await new Promise((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      ["--disable-warning=ExperimentalWarning", file, ...args],
+      {
+        cwd: options.cwd ?? world.org,
+        env,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (c: string) => (stdout += c));
+    child.stderr.setEncoding("utf8").on("data", (c: string) => (stderr += c));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code, stdout, stderr, out: stdout + stderr }));
+  });
+}
+
+const FAKE_MCP_SOURCE = `const http = require("node:http");
+const fs = require("node:fs");
+const [stateFile, callsFile] = process.argv.slice(2);
+const load = () => JSON.parse(fs.readFileSync(stateFile, "utf8"));
+const answer = (tool, args) => {
+  const state = load();
+  if (tool === "mempalace_list_wings") {
+    const wings = {};
+    for (const d of state.drawers) wings[d.wing] = (wings[d.wing] || 0) + 1;
+    return { wings };
+  }
+  if (tool === "mempalace_list_drawers") {
+    const all = state.drawers.filter((d) => d.wing === args.wing && (!args.room || d.room === args.room));
+    const slice = all.slice(args.offset || 0, (args.offset || 0) + (args.limit || 100));
+    return { drawers: slice.map((d) => ({ drawer_id: d.drawer_id, wing: d.wing, room: d.room, content_preview: String(d.content).slice(0, 40), metadata: {}, chunks: 1, chunk_ids: [] })), total: all.length, count: slice.length, offset: args.offset || 0, limit: args.limit || 100 };
+  }
+  if (tool === "mempalace_get_drawer") {
+    const d = state.drawers.find((x) => x.drawer_id === args.drawer_id);
+    return d ? { drawer_id: d.drawer_id, content: d.content, wing: d.wing, room: d.room, metadata: {}, chunks: 1, chunk_ids: [] } : { error: "Drawer not found: " + args.drawer_id };
+  }
+  if (tool === "mempalace_delete_drawer") {
+    const before = state.drawers.length;
+    state.drawers = state.drawers.filter((x) => x.drawer_id !== args.drawer_id);
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+    return { success: state.drawers.length < before };
+  }
+  return { error: "unknown tool " + tool };
+};
+const server = http.createServer((req, res) => {
+  const chunks = [];
+  req.on("data", (c) => chunks.push(c));
+  req.on("end", () => {
+    const hasBearer = /^Bearer \\S+$/.test(req.headers.authorization || "");
+    let body = {};
+    try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch {}
+    const tool = body.params && body.params.name;
+    fs.appendFileSync(callsFile, JSON.stringify({ tool, args: body.params && body.params.arguments, hasBearer }) + "\\n");
+    if (!hasBearer) { res.writeHead(401); res.end("{}"); return; }
+    const payload = answer(tool, (body.params && body.params.arguments) || {});
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } }));
+  });
+});
+server.listen(0, "127.0.0.1", () => process.stdout.write(String(server.address().port) + "\\n"));
+process.on("SIGTERM", () => process.exit(0));
+`;
+
+export interface FakeMcp {
+  readonly port: number;
+  /** Every tool call, oldest first (the bearer is only said to be present, never recorded). */
+  calls(): Array<{ tool: string; args: Record<string, unknown>; hasBearer: boolean }>;
+  /** The drawer ids the fake still holds. */
+  drawerIds(): string[];
+  close(): Promise<void>;
+}
+
+/**
+ * A MemPalace MCP daemon in its own process, on an ephemeral loopback port, serving the four tools the inventory calls from
+ * a state file of drawers. The usage modules reach it only because the test names its port (MEMPALACE_MCP_PORT) and writes
+ * a token file for the palace under the temporary HOME. The real daemon of the account is never dialled.
+ */
+export async function startFakeMcp(
+  rig: Rig,
+  drawers: ReadonlyArray<{ drawer_id: string; wing: string; room: string; content: string }>,
+): Promise<FakeMcp> {
+  const dir = rig.newDir("fake-mcp");
+  const script = path.join(dir, "fake-mcp.cjs");
+  const state = path.join(dir, "state.json");
+  const calls = path.join(dir, "calls.jsonl");
+  fs.writeFileSync(script, FAKE_MCP_SOURCE);
+  fs.writeFileSync(state, JSON.stringify({ drawers }));
+  fs.writeFileSync(calls, "");
+  const child: ChildProcess = spawn(process.execPath, [script, state, calls], {
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  process.once("exit", () => void child.kill());
+  const port = await new Promise<number>((resolve, reject) => {
+    let text = "";
+    child.stdout?.on("data", (chunk: Buffer) => {
+      text += chunk.toString();
+      if (text.includes("\n")) resolve(Number(text.trim()));
+    });
+    child.once("error", reject);
+    child.once("exit", () => reject(new Error("the fake MCP daemon ended before it listened")));
+  });
+  child.stdout?.destroy();
+  child.unref();
+  return {
+    port,
+    calls() {
+      return fs
+        .readFileSync(calls, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map(
+          (line) =>
+            JSON.parse(line) as { tool: string; args: Record<string, unknown>; hasBearer: boolean },
+        );
+    },
+    drawerIds() {
+      return (
+        JSON.parse(fs.readFileSync(state, "utf8")) as { drawers: Array<{ drawer_id: string }> }
+      ).drawers.map((d) => d.drawer_id);
+    },
+    close() {
+      return new Promise<void>((resolve) => {
+        if (child.exitCode !== null || child.signalCode !== null) return resolve();
+        child.once("exit", () => resolve());
+        child.kill();
+      });
+    },
+  };
+}

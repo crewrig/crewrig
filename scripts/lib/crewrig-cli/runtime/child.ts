@@ -1,6 +1,6 @@
 // child.ts — the parent side of a family command: it starts the worker (runtime/worker.ts) as a child Node.js process
-// (spec 0319 R3, R4, R7, R8). The argument vector runs with shell off, from the version root (the working directory of
-// the worker is that root, not the organization directory the launcher was started in). Standard
+// (spec 0319 R3, R4, R7, R8). The argument vector runs with shell off, in the version root by default; a request may name
+// another working directory (the usage subcommands name the directory the command was run in, see ChildRequest.cwd). Standard
 // output and error are pipes that the parent reads and passes through the writer, so a grandchild that inherits them
 // (`mempalace mine`, `systemctl`, a Python helper) reaches the terminal only through it. Standard input is inherited
 // only when the subcommand asks for it. SIGTERM is forwarded; SIGINT is not, because the terminal already sends it to
@@ -28,6 +28,12 @@ export interface ChildRequest {
   readonly stdin: boolean;
   readonly stdout: Writer;
   readonly stderr: Writer;
+  /**
+   * The working directory of the child. The version root by default; the usage subcommands pass the directory the
+   * command was run in, because their checkout identity (the scope of a declaration, the wing of a record) is derived
+   * from it (spec 0319 R3, and a relative `--out` is resolved from it).
+   */
+  readonly cwd?: string;
 }
 
 /** The raw sinks of the worker's own standard streams; the parent's writers escape what passes through them. */
@@ -63,7 +69,7 @@ export function runChild(request: ChildRequest): Promise<0 | 1 | 2> {
     }
     const child = spawn(process.execPath, [WORKER, ...request.argv], {
       shell: false,
-      cwd: VERSION_ROOT,
+      cwd: request.cwd ?? VERSION_ROOT,
       env: request.env,
       stdio: [request.stdin ? "inherit" : "ignore", "pipe", "pipe"],
     });

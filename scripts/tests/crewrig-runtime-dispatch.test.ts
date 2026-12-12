@@ -5,6 +5,8 @@
 // (10 to 14, which belong to the launcher) are reported as 1 by child.ts, exercised with a real child process.
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { before, describe, test } from "node:test";
 import { FAMILIES } from "../lib/crewrig-cli/runtime/families.ts";
@@ -38,7 +40,17 @@ const SUBCOMMANDS = [
 ];
 const BARE = ["doctor", "status", "switch-http", "rotate-token", "stop", "uninstall-daemon"];
 /** The commands the entry serves, in the order its usage message lists them (spec 0315 R1 as delta-11 amends it, spec 0319 R51). */
-const SERVED = ["init", "build", "setup", "update", "catalog", "mempalace", "history", "machine"];
+const SERVED = [
+  "init",
+  "build",
+  "setup",
+  "update",
+  "catalog",
+  "mempalace",
+  "history",
+  "machine",
+  "usage",
+];
 const COMMANDS = SERVED.join(", ");
 
 let world: RuntimeWorld;
@@ -285,22 +297,27 @@ describe("the launcher runner is an ALLOWLIST: no subcommand of the table passes
     family: (typeof FAMILIES)[number],
     sub: (typeof family.subcommands)[number],
   ): string[][] {
-    // A later PR adds a positional argument to a subcommand (`history import <cli>`); the walk gives it a value then.
-    const positional = (sub as { positional?: { values: readonly string[] } }).positional;
+    // A positional argument (`history import <cli>`, `usage prune <cli> <YYYY-MM>`) takes its first value, or a month.
     const base = [
       family.name,
       sub.name,
-      ...(positional === undefined ? [] : [positional.values[0] ?? "x"]),
+      ...(sub.positionals ?? []).map((positional) => positional.values?.[0] ?? "2026-12"),
     ];
-    const withValue = (o: (typeof sub.options)[number]): string[] =>
+    const withValue = (o: { name: string; takesValue: boolean }): string[] =>
       o.takesValue ? [o.name, "1"] : [o.name];
-    return [
-      base,
-      ...sub.options.map((o) => [...base, ...withValue(o)]),
-      [...base, ...sub.options.flatMap(withValue)],
-      [...base, "extra"],
-      [...base, "--bogus"],
-    ];
+    const shapes = (sub.verbs ?? [{ name: undefined, options: sub.options } as const]).map(
+      (verb) => ({
+        head: [...base, ...(verb.name === undefined || verb.name === "" ? [] : [verb.name])],
+        options: verb.options,
+      }),
+    );
+    return shapes.flatMap(({ head, options }) => [
+      head,
+      ...options.map((o) => [...head, ...withValue(o)]),
+      [...head, ...options.flatMap(withValue)],
+      [...head, "extra"],
+      [...head, "--bogus"],
+    ]);
   }
 
   test("every family and subcommand, with and without options: it throws unless allowlisted or refused by the checker", () => {
@@ -370,6 +387,57 @@ describe("the launcher runner is an ALLOWLIST: no subcommand of the table passes
       [...passes].sort(),
       [...EXPECTED_ALLOWLIST, "history prune", "machine doctor-shell"].sort(),
     );
+  });
+
+  test("with a usage root, a fixture and two unused ports named, every usage run passes but `usage dashboard serve`; no other family changes", () => {
+    const root = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "usage-walk-"));
+    try {
+      const env = {
+        CREWRIG_USAGE_ROOT: root,
+        MEMPALACE_MCP_PORT: "61001",
+        MEMPALACE_CHROMA_PORT: "61002",
+      };
+      const passes = new Set<string>();
+      let served = 0;
+
+      for (const family of FAMILIES) {
+        for (const sub of family.subcommands) {
+          for (const args of variants(family, sub)) {
+            const parsed = parseFamilyArguments(family.name, args.slice(1));
+            let threw = false;
+            try {
+              assertLauncherRunIsSafe(args, true, env);
+            } catch {
+              threw = true;
+            }
+            const isServe = parsed.ok && parsed.verb?.name === "serve";
+            const key = `${family.name} ${sub.name}`;
+            const listed =
+              parsed.ok && parsed.args.length === 0 && EXPECTED_ALLOWLIST.includes(key);
+            const expectThrow = parsed.ok && !(family.name === "usage" ? !isServe : listed);
+            assert.equal(threw, expectThrow, args.join(" "));
+            if (isServe) served += 1;
+            if (!threw && parsed.ok) passes.add(key);
+          }
+        }
+      }
+
+      assert.ok(served > 0, "the walk never reached `usage dashboard serve`");
+      assert.deepEqual([...passes].filter((key) => key.startsWith("usage ")).sort(), [
+        "usage attribute",
+        "usage backfill",
+        "usage dashboard",
+        "usage drain",
+        "usage inventory",
+        "usage mirror",
+        "usage price",
+        "usage prune",
+        "usage query",
+        "usage task",
+      ]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("the runner's own allowlist is exactly the three read-only mempalace subcommands", () => {
@@ -677,5 +745,128 @@ describe("the launcher runner refuses what reads real transcripts, deletes drawe
 
     assert.deepEqual([run.code, other.code, third.code], [2, 2, 2]);
     assert.equal(world.launches, launches + 3);
+  });
+});
+
+describe("the launcher runner allows a usage run only with a usage root, unused ports and no long-running server", () => {
+  const goodEnv = (): Record<string, string> => {
+    const root = path.join(world.rig.root, "usage-allowed");
+    fs.mkdirSync(root, { recursive: true });
+    return {
+      CREWRIG_USAGE_ROOT: root,
+      MEMPALACE_MCP_PORT: "61011",
+      MEMPALACE_CHROMA_PORT: "61012",
+    };
+  };
+  const QUERY = ["usage", "query", "--period", "2026-12"];
+
+  test("with a usage root under the temporary root and two non-default ports the run passes", () => {
+    assert.doesNotThrow(() => assertLauncherRunIsSafe(QUERY, false, goodEnv()));
+    assert.doesNotThrow(() =>
+      assertLauncherRunIsSafe(["usage", "dashboard", "report", "--json"], false, goodEnv()),
+    );
+  });
+
+  test("without CREWRIG_USAGE_ROOT, or with one that is relative, missing, a file or outside the temporary root, it throws", () => {
+    const env = goodEnv();
+    const file = path.join(world.rig.root, "a-file");
+    fs.writeFileSync(file, "x");
+    const outside = path.parse(process.cwd()).root;
+
+    for (const root of [
+      undefined,
+      "",
+      "relative/root",
+      path.join(world.rig.root, "missing"),
+      file,
+      outside,
+    ]) {
+      assert.throws(
+        () => assertLauncherRunIsSafe(QUERY, false, { ...env, CREWRIG_USAGE_ROOT: root }),
+        /CREWRIG_USAGE_ROOT is not/,
+        String(root),
+      );
+    }
+  });
+
+  test("without a port, with a non-numeric one or with a default one of the account's daemon, it throws", () => {
+    const env = goodEnv();
+
+    for (const name of ["MEMPALACE_MCP_PORT", "MEMPALACE_CHROMA_PORT"]) {
+      for (const value of [undefined, "", "abc", "0", "70000", "41893", "8001", "8021"]) {
+        assert.throws(
+          () => assertLauncherRunIsSafe(QUERY, false, { ...env, [name]: value }),
+          new RegExp(`${name}`),
+          `${name}=${String(value)}`,
+        );
+      }
+    }
+  });
+
+  test("a MEMPALACE_PYTHON that is not a fixture file under the temporary root throws; a fixture file passes", () => {
+    const fixture = fixtureInterpreter(world.rig).file;
+
+    assert.throws(
+      () =>
+        assertLauncherRunIsSafe(QUERY, false, {
+          ...goodEnv(),
+          MEMPALACE_PYTHON: "/usr/bin/python3",
+        }),
+      /not an absolute path|not under the temporary root/,
+    );
+    assert.throws(
+      () =>
+        assertLauncherRunIsSafe(QUERY, false, {
+          ...goodEnv(),
+          MEMPALACE_PYTHON: path.join(world.rig.root, "missing"),
+        }),
+      /not an existing file/,
+    );
+    assert.doesNotThrow(() =>
+      assertLauncherRunIsSafe(QUERY, false, { ...goodEnv(), MEMPALACE_PYTHON: fixture }),
+    );
+  });
+
+  test("`usage dashboard serve` is refused whatever the environment: it is long-running, module level only", () => {
+    assert.throws(
+      () => assertLauncherRunIsSafe(["usage", "dashboard", "serve"], true, goodEnv()),
+      /dashboard serve. is long-running/,
+    );
+    assert.throws(
+      () =>
+        assertLauncherRunIsSafe(["usage", "dashboard", "serve", "--port", "0"], true, goodEnv()),
+      /long-running/,
+    );
+  });
+
+  test("an absolute --out outside the temporary root throws; a relative one and one under the root pass", () => {
+    const env = goodEnv();
+    const outside = path.join(path.parse(process.cwd()).root, "somewhere", "page.html");
+
+    assert.throws(
+      () => assertLauncherRunIsSafe(["usage", "dashboard", "--out", outside], false, env),
+      /outside the temporary root/,
+    );
+    assert.doesNotThrow(() =>
+      assertLauncherRunIsSafe(["usage", "dashboard", "--out", "page.html"], false, env),
+    );
+    assert.doesNotThrow(() =>
+      assertLauncherRunIsSafe(
+        ["usage", "dashboard", "--out", path.join(world.rig.root, "page.html")],
+        false,
+        env,
+      ),
+    );
+  });
+
+  test("through the rig, a usage run without the environment throws before any process is started", () => {
+    const launches = world.launches;
+
+    assert.throws(
+      () => world.run(["usage", "query", "--period", "2026-12"]),
+      /CREWRIG_USAGE_ROOT is not set/,
+    );
+    assert.throws(() => world.run(["usage", "drain"]), /REFUSING TO RUN/);
+    assert.equal(world.launches, launches, "a launcher process was started");
   });
 });

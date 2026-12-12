@@ -19,9 +19,67 @@
 
 'use strict';
 
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+
+// --- Command forms (spec 0319 R11 b) -------------------------------------------
+// The spelling a message prints for a usage command: the task form in a checkout (the version root holds a Taskfile.yml),
+// the launcher form in an archive. The table holds the usage rows of scripts/lib/runtime-command.ts FORMS, which is the
+// one table of the TypeScript side; a drift test pins the two equal. Not a second copy of the rule to extend by hand.
+
+const LAUNCHER_FORMS = new Map([
+  ['task usage:query', 'node crewrig usage query'],
+  ['node scripts/usage-query.ts', 'node crewrig usage query'],
+  ['task usage:price', 'node crewrig usage price'],
+  ['node scripts/usage-price.ts', 'node crewrig usage price'],
+  ['task usage:task', 'node crewrig usage task'],
+  ['node scripts/usage-task.ts', 'node crewrig usage task'],
+  ['task usage:attribute', 'node crewrig usage attribute'],
+  ['node scripts/usage-attribute.ts', 'node crewrig usage attribute'],
+  ['task usage:prune', 'node crewrig usage prune'],
+  ['node scripts/usage-prune.ts', 'node crewrig usage prune'],
+  ['task usage:inventory', 'node crewrig usage inventory'],
+  ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usage-inventory.ts', 'node crewrig usage inventory'],
+  ['task usage:mirror', 'node crewrig usage mirror'],
+  ['node scripts/usage-mirror.ts', 'node crewrig usage mirror'],
+  ['task usage:drain', 'node crewrig usage drain'],
+  ['node scripts/usage-drain.ts', 'node crewrig usage drain'],
+  ['task usage:dashboard', 'node crewrig usage dashboard'],
+  ['task usage:dashboard:serve', 'node crewrig usage dashboard serve'],
+  ['task usage:dashboard:report', 'node crewrig usage dashboard report'],
+  ['node scripts/usage-dashboard.ts', 'node crewrig usage dashboard'],
+  ['task usage:backfill', 'node crewrig usage backfill'],
+  ['node scripts/usage-backfill.ts', 'node crewrig usage backfill'],
+  ['node scripts/lib/usage-store/prune.js', 'node crewrig usage prune'],
+]);
+
+const VERSION_ROOT = path.resolve(__dirname, '..', '..', '..');
+
+function isCheckout(versionRoot = VERSION_ROOT) {
+  return fs.existsSync(path.join(versionRoot, 'Taskfile.yml'));
+}
+
+/** The spelling of a command for a message: itself in a checkout, else its launcher form from the table. */
+function commandForm(spelling, versionRoot = VERSION_ROOT) {
+  if (isCheckout(versionRoot)) return spelling;
+  return LAUNCHER_FORMS.get(spelling) ?? spelling;
+}
+
+/**
+ * The full command line of a message: the spelling and its arguments. A checkout keeps the text as it was (a `task`
+ * target takes ' -- ' before its arguments, a `node scripts/...` spelling a space); an archive prints the launcher form
+ * and the arguments after a space.
+ */
+function commandLine(spelling, args = '', versionRoot = VERSION_ROOT) {
+  if (isCheckout(versionRoot)) {
+    if (args === '') return spelling;
+    return `${spelling}${spelling.startsWith('task ') ? ' -- ' : ' '}${args}`;
+  }
+  const form = LAUNCHER_FORMS.get(spelling) ?? spelling;
+  return args === '' ? form : `${form} ${args}`;
+}
 
 function resolveRoot() {
   return process.env.CREWRIG_USAGE_ROOT || path.join(os.homedir(), '.crewrig', 'usage');
@@ -284,6 +342,9 @@ function stateDir() {
 }
 
 module.exports = {
+  commandForm,
+  isCheckout,
+  commandLine,
   resolveRoot,
   journalRoot,
   partitionDir,

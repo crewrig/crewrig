@@ -19,6 +19,7 @@
 const crypto = require('crypto');
 
 const format = require('./format');
+const layout = require('../usage-store/layout');
 
 const STYLE = `
 :root{--bg:#ffffff;--fg:#1b1f24;--muted:#57606a;--line:#d0d7de;--accent:#0b5cad;--warn-bg:#fff4d6;--warn-fg:#5c4400;--panel:#f6f8fa}
@@ -228,7 +229,7 @@ function footer(view, mode) {
   return `<footer>${live}<p>Generated ${esc(view.generatedAt)} (UTC).</p>
 <p>Regenerate: <code>${esc(view.selection.regenerate)}</code></p>
 <p>Regenerate with prices recomputed as of today: <code>${esc(view.selection.regenerateAsOfToday)}</code></p>
-<p>Fresher FX fixing: <code>task usage:price -- --refresh-fx</code></p></footer>`;
+<p>Fresher FX fixing: <code>${layout.commandLine('task usage:price', '--refresh-fx')}</code></p></footer>`;
 }
 
 // renderPage(view, {mode: 'static'|'served', token}).
