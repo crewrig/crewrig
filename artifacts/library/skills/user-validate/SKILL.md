@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.2.1"
+    version: "2.2.2"
 claude:
   allowed-tools:
     - Read
@@ -63,8 +63,8 @@ value gives the default, so the gate never fails for a configuration reason: `in
 every CLI. Exit `0` always carries usable settings (warnings name an ignored key or value); exit `2` is a
 usage error.
 <!-- crewrig-repo-only:start -->
-CrewRig repository only: the file is written by `node scripts/setup-<cli>-interactive.ts`, run after
-`node scripts/lib/node-floor-guard.js` as a separate step.
+CrewRig repository only: the file is written by the interactive setup script of the CLI, run after
+the Node.js floor guard as a separate step.
 <!-- crewrig-repo-only:end -->
 
 ## Step 2: realise the gate on the backend

@@ -24,7 +24,7 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 const W1 =
   "- **Write**: User-controlled only — MUST ask the user before writing.\n  Never write without explicit consent.";
 const W2 =
-  "> **MCP-only access from the agent prompt.** Never use the CLI.\n>\n> **Carve-out.** See `docs/mempalace-bundled-scripts.md`.";
+  "> **MCP-only access from the agent prompt.** Never use the CLI.\n>\n> **Carve-out.** See the page *MemPalace bundled scripts*.";
 const stub = (name: string) =>
   `> Moved — \`${name}.md\`. Retrieve it via the protocol ${N_OLD} (direct read).`;
 const sec = (heading: string, body: string) => `\n## ${heading}\n\n${body}\n\n---\n`;

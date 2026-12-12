@@ -45,7 +45,7 @@ describe("rules-shared: stamped copies (spec 0316 R11, R12)", posix, () => {
   const snapshot = (): string[] => sourceFiles().map((f) => `${f}\n${fs.readFileSync(f, "utf8")}`);
 
   const MARKER =
-    /^<!-- crewrig-provenance: package="crewrig" version="1\.0\.0" canonical="https:\/\/[^"]+" feedback="https:\/\/[^"]+" -->$/;
+    /^<!-- crewrig-provenance: package="crewrig" version="\d+\.\d+\.\d+" canonical="https:\/\/[^"]+" feedback="https:\/\/[^"]+" -->$/;
   const deployed = (): string[] => [
     path.join(box.home, ".claude", "rules", "60-tools.md"),
     path.join(box.home, ".claude", "rules", "60-memory.md"),
@@ -137,7 +137,7 @@ describe("rules-shared: stamped copies (spec 0316 R11, R12)", posix, () => {
     const line = first(path.join(box.home, ".claude", "rules", "60-tools.md"));
     assert.equal(
       line,
-      '<!-- crewrig-provenance: package="crewrig" version="1.0.0" canonical="${CANONICAL_REPO}" feedback="${CANONICAL_REPO}" -->',
+      '<!-- crewrig-provenance: package="crewrig" version="1.0.1" canonical="${CANONICAL_REPO}" feedback="${CANONICAL_REPO}" -->',
     );
   });
 
@@ -186,7 +186,7 @@ describe(
   () => {
     const REPO = "https://github.com/crewrig/crewrig";
     const markerLine = (canonical: string, feedback: string): string =>
-      `<!-- crewrig-provenance: package="crewrig" version="1.0.0" canonical="${canonical}" feedback="${feedback}" -->`;
+      `<!-- crewrig-provenance: package="crewrig" version="1.0.1" canonical="${canonical}" feedback="${feedback}" -->`;
     const tools = (): string => first(path.join(box.home, ".claude", "rules", "60-tools.md"));
 
     /** An organization directory with its own files, and its crewrig.config.toml when `config` is given. */

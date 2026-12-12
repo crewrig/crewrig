@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.0"
+  version: "1.0.1"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -17,8 +17,7 @@ The orchestrator memory protocol lives in `60-memory.md`, which Claude Code work
 ## Retrieving the system-context store
 
 Several reference-heavy subsections below have been moved into a committed
-store, installed to `~/.crewrig/system-context/` (source of truth:
-`artifacts/core/system-context/`). This keeps the home-installed file small
+store, installed to `~/.crewrig/system-context/`. This keeps the home-installed file small
 enough for every supported CLI to load in full, while the moved rules stay
 reliably reachable on demand.
 
@@ -67,7 +66,7 @@ Obsidian (Tier 3) writes require prior user consent:
 > **Carve-out for bundled skill/agent scripts.** A versioned,
 > source-controlled script may use the MemPalace Python library (never the
 > shell CLI) when MCP alone is infeasible. Conditions and the *Stdout hazard*:
-> `docs/mempalace-bundled-scripts.md`.
+> the page *MemPalace bundled scripts*.
 
 ---
 
@@ -194,7 +193,7 @@ make the trigger optional.
 
 The operational procedure (identifying the offender, picking the
 room, filling the payload) lives in
-`artifacts/library/skills/harness-report/SKILL.md`. Any skill or
+the `harness-report` skill. Any skill or
 agent that needs to tag a friction must invoke `harness-report`
 rather than re-implementing the protocol inline. This keeps the
 contract single-sourced and lets future improvements (richer
@@ -205,9 +204,9 @@ The fire-and-forget tag has one documented failure mode: the MemPalace write
 path may be unavailable (MCP error `-32001`, write-lock refusal, or a
 disconnected server). Whenever an agent or operator encounters `-32001` or a
 write-lock refusal, the first diagnostic step SHALL be running
-`task mempalace:status` (`node scripts/status-mcp-server.ts`). The
-`harness-report` procedure carries the fallback. Details:
-`docs/friction-failure-mode.md`.
+`task mempalace:status`. The
+`harness-report` procedure carries the fallback. Details: the page
+*Friction tagging failure mode*.
 
 ### Where to write
 
@@ -299,5 +298,5 @@ backtick spans:
 
 This rule applies to ephemeral user-facing prose only. Content written into
 the repository or posted on GitHub (commit messages, PR bodies, spec files,
-issue comments) follows the English-only project-content rule in `AGENTS.md`
+issue comments) follows the English-only project-content rule
 and is **not** subject to this section.
