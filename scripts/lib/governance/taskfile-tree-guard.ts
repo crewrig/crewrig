@@ -47,6 +47,19 @@ export const ROOT_READER_ALLOW: ReadonlyMap<string, string> = new Map([
     "scripts/tests/taskfile-tree-references.test.ts",
     "stages a root Taskfile in a mkdtemp tree and runs it through task",
   ],
+  [
+    "scripts/lib/runtime-command.ts",
+    "decides checkout vs archive form by the root Taskfile of the version root",
+  ],
+  ["scripts/tests/crewrig-runtime-closure.test.ts", "asserts the archive ships no root Taskfile"],
+  [
+    "scripts/tests/crewrig-runtime-mempalace.test.ts",
+    "writes a Taskfile marker into a mkdtemp checkout-like root",
+  ],
+  [
+    "scripts/tests/lib/setup-sandbox.ts",
+    "writes the Taskfile marker that makes the sandbox a checkout for the setup goldens",
+  ],
 ]);
 
 export interface GuardOptions {

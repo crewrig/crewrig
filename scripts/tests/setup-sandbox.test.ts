@@ -1,6 +1,7 @@
 // setup-sandbox.test.ts — unit tests of the setup sandbox and the real-home guard (spec 0256).
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -55,6 +56,17 @@ test("the repository fixture carries a real .git, identity files and real depend
   ]) {
     assert.ok(fs.existsSync(path.join(sb.repo, rel)), rel);
   }
+});
+
+test("the repository fixture is a checkout: its shared message function answers the task form", () => {
+  const sb = createSetupSandbox();
+  const probe = `import("./scripts/lib/runtime-command.ts").then((m) => process.stdout.write(m.commandForm("task mempalace:switch-http")));`;
+  const run = spawnSync(
+    process.execPath,
+    ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "-e", probe],
+    { cwd: sb.repo, env: sb.env, encoding: "utf8" },
+  );
+  assert.equal(run.stdout, "task mempalace:switch-http", run.stderr);
 });
 
 test("omitNodeModules and omitIdentity drop exactly those files", () => {

@@ -18,6 +18,7 @@ import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { classifyFile, configPath } from "../mempalace-registration.ts";
 import type { Classification, FileRead } from "../mempalace-registration.ts";
+import { commandForm } from "../runtime-command.ts";
 
 export type Cli = "claude" | "gemini" | "copilot" | "antigravity";
 export type Arrangement = "http" | "stdio" | "none" | "unknown" | "absent";
@@ -143,7 +144,7 @@ export function reportArrangements(
         write(`  ${name} CLI not installed`);
         break;
       default:
-        write(`  ${name} *** UNRECOGNISED — run 'task mempalace:repair' ***`);
+        write(`  ${name} *** UNRECOGNISED — run '${commandForm("task mempalace:repair")}' ***`);
     }
   }
   return !lockout;

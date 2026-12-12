@@ -15,6 +15,7 @@ import { runSetup } from "../../lib/setup/flow.ts";
 import * as agy from "../../lib/setup/mcp-agy-step.ts";
 import * as copilot from "../../lib/setup/mcp-copilot-step.ts";
 import { descriptor } from "../setup-flow-fixtures.ts";
+import { plantSystemctl } from "./service-bin-stub.ts";
 
 const REAL = path.resolve(import.meta.dirname, "..", "..", "..");
 const ok = (stdout = ""): SpawnResult => ({ status: 0, stdout, stderr: "" });
@@ -67,7 +68,11 @@ export async function runCheckoutStep(
       stdin,
       stdout: { write: (t) => out.push(t) },
       stderr: { write: (t) => err.push(t) },
-      env: { HOME: home, CREWRIG_TEST_SERVICE_PLATFORM: "linux" },
+      env: {
+        HOME: home,
+        CREWRIG_TEST_SERVICE_PLATFORM: "linux",
+        CREWRIG_TEST_SERVICE_BIN_DIR: plantSystemctl(path.join(root, "bin")),
+      },
       platform: process.platform,
       home,
       repoDir: repo,

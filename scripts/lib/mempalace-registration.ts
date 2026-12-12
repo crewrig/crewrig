@@ -434,9 +434,9 @@ function geminiCommentsWarning(c: Classification, ctx: WarningContext): string {
   return fit(
     (reg) =>
       `MemPalace: the gemini "mempalace" registration in ${ctx.config} ${state(reg)}, so shared memory ` +
-      `is unavailable to this session. The file holds comments, which the CrewRig task commands cannot ` +
-      `read. Repair: run "node scripts/setup-gemini-interactive.ts" in the CrewRig checkout; it rewrites ` +
-      `the file without its comments and keeps them in a timestamped backup. Then restart this gemini session.`,
+      `is unavailable to this session. The file holds comments, which the task commands cannot read. ` +
+      `Repair: run "node scripts/setup-gemini-interactive.ts" in the CrewRig checkout; it rewrites the file ` +
+      `without its comments, keeping a timestamped backup. Then restart this gemini session.`,
     c.class === "wrong-endpoint" ? c.registered : "",
   );
 }
@@ -447,15 +447,17 @@ function geminiCommentsWarning(c: Classification, ctx: WarningContext): string {
  */
 export function warningFor(cli: Cli, c: Classification, ctx: WarningContext): string | null {
   const restart = `then restart this ${cli} session.`;
-  const run = (command: string): string =>
-    `Repair: run "${command}" in the CrewRig checkout, ${restart}`;
+  const run = (command: string, launcher?: string): string =>
+    launcher === undefined
+      ? `Repair: run "${command}" in the CrewRig checkout, ${restart}`
+      : `Repair: run "${command}" in a checkout, or "${launcher}" in an organization repository, ${restart}`;
   if (!ctx.serving) {
     if (c.class === "stdio") return null;
     return fit(
       (exp) =>
         `MemPalace: the shared memory daemon installed on this machine (${exp}) is not answering, so shared ` +
-        `memory is unavailable to this ${cli} session. Check it: run "task mempalace:status" in the CrewRig ` +
-        `checkout, ${restart}`,
+        `memory is unavailable to this ${cli} session. Check it: run "task mempalace:status" in a checkout, ` +
+        `or "node crewrig mempalace status" in an organization repository, ${restart}`,
       ctx.expected,
     );
   }
@@ -477,7 +479,7 @@ export function warningFor(cli: Cli, c: Classification, ctx: WarningContext): st
       return fit(
         (cfg) =>
           `MemPalace: ${cli} has no "mempalace" registration in ${cfg}, although ${serving}. Shared memory is ` +
-          `unavailable to this session. ${run("task mempalace:switch-http")}`,
+          `unavailable to this session. ${run("task mempalace:switch-http", "node crewrig mempalace switch-http")}`,
         ctx.config,
       );
     case "stdio":
@@ -485,7 +487,7 @@ export function warningFor(cli: Cli, c: Classification, ctx: WarningContext): st
         (cfg) =>
           `MemPalace: ${cli} registers "mempalace" in ${cfg} as a local stdio process, while ${serving}. The ` +
           `daemon holds the palace lease, so this session's memory writes are refused. ` +
-          run("task mempalace:switch-http"),
+          run("task mempalace:switch-http", "node crewrig mempalace switch-http"),
         ctx.config,
       );
     case "wrong-endpoint":
@@ -493,7 +495,7 @@ export function warningFor(cli: Cli, c: Classification, ctx: WarningContext): st
         (reg) =>
           `MemPalace: ${cli} registers "mempalace" at ${reg} (wrong-endpoint), but the shared memory daemon ` +
           `serves ${ctx.expected}. Shared memory is unavailable to this session. ` +
-          run("task mempalace:switch-http"),
+          run("task mempalace:switch-http", "node crewrig mempalace switch-http"),
         c.registered,
       );
     case "unrecognised":
@@ -501,7 +503,7 @@ export function warningFor(cli: Cli, c: Classification, ctx: WarningContext): st
         return fit(
           (cfg) =>
             `MemPalace: the "mempalace" entry of ${cli} in ${cfg} matches neither the HTTP nor the stdio ` +
-            `registration shape, so shared memory is unavailable to this session. ${run("task mempalace:repair")}`,
+            `registration shape, so shared memory is unavailable to this session. ${run("task mempalace:repair", "node crewrig mempalace repair")}`,
           ctx.config,
         );
       }
@@ -509,11 +511,11 @@ export function warningFor(cli: Cli, c: Classification, ctx: WarningContext): st
       // first, switch-http only after the rewrite (delta-02 R5).
       return fit(
         (cfg) =>
-          `MemPalace: the ${cli} configuration file ${cfg} is not a single strict JSON document, so its ` +
-          `"mempalace" registration cannot be checked. Rewrite it as one, for example by saving it again ` +
-          `without the byte order mark, by merging the concatenated documents, by making "mcpServers" an ` +
-          `object, or by restoring one of its timestamped .bak backups. If the registration still needs ` +
-          `repair afterwards, run "task mempalace:switch-http", ${restart}`,
+          `MemPalace: the ${cli} config ${cfg} is not a single strict JSON document, so its "mempalace" ` +
+          `entry cannot be checked. Rewrite it as one, by re-saving it without the byte order mark, by ` +
+          `merging the concatenated documents, by making "mcpServers" an object, or by restoring a ` +
+          `timestamped .bak file. If it still needs repair, run "task mempalace:switch-http" in a checkout ` +
+          `or "node crewrig mempalace switch-http" in an organization repository, ${restart}`,
         ctx.config,
       );
   }

@@ -82,6 +82,51 @@ export interface Rig {
 const SCRUBBED =
   /^(git_|crewrig_release_base_url$|node_options$|node_use_env_proxy$|(https?|all|no)_proxy$)/i;
 
+/**
+ * Set `key` in `env` (remove it when `value` is undefined). On Windows a name is case-insensitive but a plain object is not:
+ * `process.env` copied into one keeps `Path`, and setting `PATH` beside it leaves a child environment with two spellings of
+ * one variable, of which Windows reads either. So on `win32` every other spelling goes first. `platform` is a parameter so
+ * a test can exercise the Windows rule anywhere.
+ */
+export function setEnvVariable(
+  env: NodeJS.ProcessEnv,
+  key: string,
+  value: string | undefined,
+  platform: NodeJS.Platform = process.platform,
+): void {
+  if (platform === "win32") {
+    for (const existing of Object.keys(env)) {
+      if (existing !== key && existing.toUpperCase() === key.toUpperCase()) delete env[existing];
+    }
+  }
+  if (value === undefined) delete env[key];
+  else env[key] = value;
+}
+
+/**
+ * The scrubbed environment of a child of a rig: a copy of `base` without the names of SCRUBBED, the rig's HOME,
+ * USERPROFILE and git variables, then `extra` (an undefined value removes the variable). Every assignment goes through
+ * setEnvVariable, so on Windows a variable that `base` holds as `Path` or `Temp` and that the rig or a test sets as `PATH`
+ * or `TEMP` ends as one key, the one that was set.
+ */
+export function buildRigEnvironment(
+  base: NodeJS.ProcessEnv,
+  rig: { home: string; root: string },
+  extra: Record<string, string | undefined> = {},
+  platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(base)) {
+    if (!SCRUBBED.test(key)) env[key] = value;
+  }
+  setEnvVariable(env, "HOME", rig.home, platform);
+  setEnvVariable(env, "USERPROFILE", rig.home, platform);
+  setEnvVariable(env, "GIT_CEILING_DIRECTORIES", rig.root, platform);
+  setEnvVariable(env, "GIT_CONFIG_NOSYSTEM", "1", platform);
+  for (const [key, value] of Object.entries(extra)) setEnvVariable(env, key, value, platform);
+  return env;
+}
+
 function makeRig(): Rig {
   const root = fs.realpathSync(
     fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-launcher-")),
@@ -100,19 +145,7 @@ function makeRig(): Rig {
       return dir;
     },
     env(extra = {}) {
-      const env: NodeJS.ProcessEnv = {};
-      for (const [key, value] of Object.entries(process.env)) {
-        if (!SCRUBBED.test(key)) env[key] = value;
-      }
-      env.HOME = home;
-      env.USERPROFILE = home;
-      env.GIT_CEILING_DIRECTORIES = root;
-      env.GIT_CONFIG_NOSYSTEM = "1";
-      for (const [key, value] of Object.entries(extra)) {
-        if (value === undefined) delete env[key];
-        else env[key] = value;
-      }
-      return env;
+      return buildRigEnvironment(process.env, { home, root }, extra);
     },
     dispose() {
       fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

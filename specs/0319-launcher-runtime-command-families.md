@@ -1,7 +1,7 @@
 ---
 id: "0319"
 slug: launcher-runtime-command-families
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2236
