@@ -678,6 +678,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/tls-exec.ts`, `scripts/lib/tls-env.ts`, `scripts/setup-*-interactive.ts`, `taskfiles/setup.yml`
   (`install-mempalace`, `setup:playwright-mcp`), `scripts/setup-playwright-mcp.ts`, `scripts/lib/playwright-mcp.ts`,
   `docs/runbooks/custom-ca-tls-trust.md`
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig machine playwright-mcp`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ offer in `setup-claude-interactive.ts`; MCP via
   `claude mcp add … -- node <repo>/scripts/tls-exec.ts …`; Playwright via `task setup:playwright-mcp`
 - **Gemini CLI:** ✅ offer in `setup-gemini-interactive.ts`; `mcpServers.*` in `~/.gemini/settings.json` routed through
@@ -1184,6 +1185,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `fzf`, their two yes/no questions read standard input, `yes` or `y` meaning yes and anything else, an empty line or
   end of input meaning no)
 - **Source of truth:** `scripts/`
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <claude|gemini|copilot|antigravity>` and `node crewrig history prune`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ Transcript: `scripts/import-claude-history.ts`(reads `~/.claude/projects`); Usage:
   `scripts/usage-backfill.ts` (reads `~/.claude/projects` and emits `run-total` records per spec 0206 R19, row 11b)
 - **Gemini CLI:** ✅ Transcript: `scripts/import-gemini-history.ts`(reads `~/.gemini/tmp`); Usage:
@@ -1424,6 +1426,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   with the `.sh` kept as forwarding shim and no `fzf` precondition, spec 0253; the `create-extension` task runs
   `node scripts/create-extension.ts` behind the floor-guard step with no `fzf` precondition, spec 0258)
 - **Source of truth:** `taskfiles/*.yml` (`setup.yml`, `extensions.yml`, `components.yml`, `usage.yml`, `e2e.yml`, ...), included by the thin root `Taskfile.yml`
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <cli>` and `node crewrig history prune`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ `setup-claude-interactive` (floor guard, then the TypeScript entry, two steps; spec 0256),
   `install-claude-workspace`, `link-claude-workspace`, `install-claude-component`, `link-claude-component`,
   `build-claude-plugin`, `install-claude-plugin`, `import-claude-history`, `build-components-claude`
