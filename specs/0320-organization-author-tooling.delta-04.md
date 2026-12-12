@@ -1,7 +1,7 @@
 ---
 id: "0320"
 slug: organization-author-tooling
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2237
@@ -82,8 +82,8 @@ It SHALL NOT change the component's text or bump its version (a move is not a co
 
 (none)
 
-Out of scope, for this delta: the checks of R12 and the order of the refusals of R15; any rule on the length of a name (no requirement of this spec or of spec 0315 owns a figure for it).
+Out of scope, for this delta: the checks of R12; any rule on the length of a name (no requirement of this spec or of spec 0315 owns a figure for it).
 
 ## Open questions
 
-- [AUTO-PARKED] 1. Names outside ASCII. Proposal: refuse them in this version (R26), because the comparison of names by case folding and by Unicode normalization across file systems is not specified. Alternative, for a later delta: define the comparison (a normalization form and a folding) and accept such names.
+- [RESOLVED 2026-12-12 owner gate delegated to the coordinator: approved as proposed] 1. Names outside ASCII. Proposal: refuse them in this version (R26 limits a promoted name to ASCII; the comparison of R26 defines how an existing entry collides with it). Alternative, for a later delta: accept non-ASCII names for a promotion, which would need the rules of the format for such names.
