@@ -19,7 +19,7 @@ action.
   assignment record alone (R1). Agent memory, local files, comments and chat
   messages never override it.
 - **Exclusive.** Nobody but the owner performs an authoring action on the
-  ticket (R2): creating any of its branches (spec, delta-spec,
+  ticket (R2): creating any of its branches (spec,
   implementation), securing its spec id, opening its worktree, opening or
   pushing to any of its pull requests. Reading, commenting and reviewing stay
   open to everyone.

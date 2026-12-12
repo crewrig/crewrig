@@ -43,5 +43,5 @@ The full contract — stage definitions, transition rules, finding
 taxonomy, routing matrix, complexity tiers, and termination criterion
 — lives in [ADR-0010](adr/0010-spec-plan-review-lifecycle.md).
 The file format for the spec artifact produced by the SPECS stage —
-frontmatter schema, mandatory body sections, delta-spec convention,
+frontmatter schema, mandatory body sections, amendment rules,
 and naming rules — lives in [`docs/spec-format.md`](spec-format.md).

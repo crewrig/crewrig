@@ -14,7 +14,7 @@ Implement <issue URL>. The issue body is the contract.
 ## Sizing (decided by the coordinator, do not re-decide)
 
 - Tier: <trivial | small | standard | large>
-- Spec: <none | spec required | delta-spec of <spec id>>
+- Spec: <none | spec required | amendment of <spec id>>
 - Interaction mode: <FULL | INTERMEDIATE | MINIMAL | AUTO>
 - Branch: <prefix>/<NNNN>-<slug>
 

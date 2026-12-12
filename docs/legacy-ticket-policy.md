@@ -38,5 +38,5 @@ The one-time migration audit table — classifying every ticket open
 at the time of the cutoff into `keep-legacy`, `retrofit`, or
 `NA — post-cutoff` — lives in
 [`specs/0008-migration-of-in-flight-tickets.md`](../specs/0008-migration-of-in-flight-tickets.md)
-under *Audit table*. Reclassification requires a delta-spec
-amendment.
+under *Audit table*. Reclassification requires an in-place amendment of
+that spec (`docs/spec-format.md` → *Amending a spec*).

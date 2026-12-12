@@ -391,6 +391,11 @@
           "title": "ADR 0028 — Generate provenance markers on every frictionable artifact",
           "path": "docs/adr/0028-generate-provenance-markers-on-every-frictionable-artifact.md",
           "nav_order": 280
+        },
+        {
+          "title": "ADR 0029 — Retire delta-specs: amend specs in place",
+          "path": "docs/adr/0029-retire-delta-specs-amend-specs-in-place.md",
+          "nav_order": 290
         }
       ]
     }

@@ -45,13 +45,28 @@ All five sections are present, in this order, with the headings verbatim:
 An empty section is tolerated in a draft, but when content is derivable leave
 none empty: the spec reviewer flags it.
 
-## Delta-spec mode
+## Amend mode
 
-When the ticket already has a parent spec, the file is
-`specs/<NNNN>-<slug>.delta-<NN>.md` and its body is the three sections
-`## ADDED`, `## MODIFIED` and `## REMOVED`, all present even when empty. The
-script writes the skeleton from `--delta --parent <NNNN>`; quote the original
-line under `MODIFIED` and `REMOVED`.
+An amendment changes the base spec `specs/<NNNN>-<slug>.md` in place, and no
+file is created. The edit obeys `docs/spec-format.md` → *Amending a spec*: the
+requirements, scenarios and out-of-scope items are changed directly; `version`
+is bumped to a strictly higher SemVer in the same edit; a requirement id is
+never reused or renumbered; and a removed requirement stays as a tombstone line
+in the numbering style of its spec (`7. **R7 — removed** (see #NNNN).` for an
+ordinal list, `R7. — removed (see #NNNN).` or `**R7.** — removed (see #NNNN).`
+for the labelled styles).
+
+The amendment report returns this trace block, filled in for the logbook issue:
+
+```text
+Amended: specs/<NNNN>-<slug>.md <old version> -> <new version> (PATCH|MINOR|MAJOR)
+Requirements added: <ids, or none>
+Requirements modified: <ids, or none>
+Requirements tombstoned: <ids, or none>
+Folded legacy delta-specs: <files and evidence, or none>
+Shared contract: yes|no (gate: <reference>)
+Why: <one line, with the issue and the commit that motivated the change>
+```
 
 ## Self-validation
 

@@ -55,7 +55,7 @@ describe("spec-linter delta-specs on the base branch (Cases 52a-c, R2/R9/R10/R18
 
 describe("spec-linter delta-spec lifecycle on branches (Cases 53-58, R19-R21)", () => {
   test(
-    "Case 53 — a delta spec-PR is rejected while draft (run 1) and passes once approved (run 2) (R19)",
+    "Case 53 — a new delta is rejected while draft (run 1, draft rule) and once approved (run 2, no-new-delta rule, ADR-0029)",
     T,
     () => {
       const fx = lifecycleFixture([[TS_PARENT, "approved", 1326]]);
@@ -72,8 +72,10 @@ describe("spec-linter delta-spec lifecycle on branches (Cases 53-58, R19-R21)", 
       putLifecycleSpec(fx, TS_D3, "approved", 1392);
       expectLint(
         lintBranch(fx, branch),
-        0,
+        1,
         "-added or modified by this change carry 'status: draft'",
+        "+new delta-spec",
+        `+specs/${TS_D3}`,
       );
     },
   );

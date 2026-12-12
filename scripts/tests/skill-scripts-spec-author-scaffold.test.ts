@@ -181,42 +181,27 @@ describe("scaffold-spec: refusals (exit 1, nothing written)", () => {
   });
 });
 
-describe("scaffold-spec: delta mode", () => {
-  const withParent = (): ReturnType<typeof fakeRepo> => {
+describe("scaffold-spec: --delta and --parent are retired (ADR-0029)", () => {
+  test("--delta exits 2 naming ADR-0029, calls no tool and writes nothing", () => {
     const r = repo();
-    fs.writeFileSync(
-      path.join(r.dir, "specs", "0100-demo.md"),
-      '---\nid: "0100"\nslug: demo\nstatus: approved\ncomplexity: standard\ninteraction-mode: FULL\nrelated-issue: 1\nversion: 1.2.0\n---\n\n# Demo title\n\n## Intent\n\nx\n',
-    );
-    return r;
-  };
-  test("writes the next delta with the three headings and calls no tool", () => {
-    const r = withParent();
-    fs.writeFileSync(path.join(r.dir, "specs", "0100-demo.delta-01.md"), "d1");
+    fs.writeFileSync(path.join(r.dir, "specs", "0100-demo.md"), "x");
     const res = run(["--delta", "--parent", "0100", "--issue", "7", "--json"], { cwd: r.dir });
-    assert.equal(res.status, 0, res.stdout + res.stderr);
-    assert.deepEqual(r.calls(), []);
-    const text = read(path.join(r.dir, "specs", "0100-demo.delta-02.md"));
-    assert.match(
-      text,
-      /^---\nid: "0100"\nslug: demo\nstatus: draft\ncomplexity: standard\ninteraction-mode: FULL\nrelated-issue: 7\nversion: 1\.3\.0\n---\n\n# Demo title\n\n## ADDED\n\n## MODIFIED\n\n## REMOVED\n$/,
-    );
-    assert.ok(!text.includes("## Intent"));
-  });
-  test("a missing --parent exits 1 with a parent-missing finding and writes nothing", () => {
-    const r = withParent();
-    const res = run(["--delta", "--issue", "7", "--json"], { cwd: r.dir });
-    assert.equal(res.status, 1);
-    assert.equal(parseEnvelope(res).findings[0]?.rule, "parent-missing");
+    assert.equal(res.status, 2, res.stdout + res.stderr);
+    const env = parseEnvelope(res);
+    assert.equal(env.findings[0]?.rule, "usage");
+    assert.match(env.findings[0]?.message ?? "", /ADR-0029/);
     assert.deepEqual(r.calls(), []);
     assert.deepEqual(fs.readdirSync(path.join(r.dir, "specs")), ["0100-demo.md"]);
   });
-  test("an unknown parent exits 1 and writes nothing", () => {
-    const r = withParent();
-    const res = run(["--delta", "--parent", "0999", "--issue", "7", "--json"], { cwd: r.dir });
-    assert.equal(res.status, 1);
-    assert.equal(parseEnvelope(res).findings[0]?.rule, "parent-missing");
-    assert.deepEqual(fs.readdirSync(path.join(r.dir, "specs")).sort(), ["0100-demo.md"]);
+  test("--delta=<anything> is refused the same way", () => {
+    const r = repo();
+    assert.equal(run(["--delta=1", "--issue", "7", "--json"], { cwd: r.dir }).status, 2);
+  });
+  test("--parent is an unknown option, exit 2", () => {
+    const r = repo();
+    const res = run(["--parent", "0100", "--issue", "7", "--json"], { cwd: r.dir });
+    assert.equal(res.status, 2);
+    assert.equal(parseEnvelope(res).findings[0]?.rule, "usage");
   });
 });
 

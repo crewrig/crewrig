@@ -37,7 +37,7 @@ Folded bugs: <on a bug-type issue, list each folded item with its status
 
 ## Spec-PRs open as Draft PRs
 
-A spec-PR or delta spec-PR is opened as a Draft PR/MR (`gh pr create --draft`,
+A spec-PR is opened as a Draft PR/MR (`gh pr create --draft`,
 `glab mr create --draft`) while the spec is `status: draft`, then marked ready
 after the approval flip. See
 [`spec-pr-workflow.md`](spec-pr-workflow.md) → *Draft-PR procedure*.

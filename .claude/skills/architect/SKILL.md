@@ -12,7 +12,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.0.1"
+    version: "2.0.2"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -86,7 +86,7 @@ Read `references/shared-finding-class-taxonomy.md`. When this skill reviews a pl
 Plan and spec reviews are seated: every pass is attributed to one seat, carries a `seat:` line and, from its second pass, reads a bounded scope (`docs/reviewer-seat.md`). Two facts are specific to this skill:
 
 - **Plan reviewer** (`plan/<ticket>`): the `seat:` line goes right after the `### Verdict: …` line; identifiers are `v<N>-F<M>`; from pass two the verdict opens with a traceability audit of every prior identifier; plan `v2` and later are posted as deltas with a cumulative table.
-- **Spec reviewer** (`specs/<ticket>`): identifiers are `s<N>-F<M>`, where `<N>` counts the seat's passes across every artifact; a delta-spec pull request is a replaced artifact, examined in full while every prior finding is still audited.
+- **Spec reviewer** (`specs/<ticket>`): identifiers are `s<N>-F<M>`, where `<N>` counts the seat's passes across every artifact; a fresh spec pull request is a replaced artifact, examined in full while every prior finding is still audited.
 
 A plan or verdict comment stays within 12288 bytes: check it with `wc -c < comment.md`, and where the `pr-reviewer` skill is installed also with its `check-comment-size.ts` script. Check the verdict's format with the `lint-verdict.ts` script of the `pr-reviewer` skill, run as `node <that skill's scripts directory>/lint-verdict.ts --surface plan --transport plan --ordinal <N> [--prior-ids <ids>] <file>`: exit `1` lists malformed tags, identifiers or a misplaced seat line to fix before posting.
 

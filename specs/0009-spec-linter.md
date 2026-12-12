@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 178
-version: 1.0.0
+version: 1.1.0
 ---
 
 # ✍️ Spec format linter
@@ -28,11 +28,37 @@ The spec linter ensures that every specification file under `/specs/` strictly a
     - `version` MUST be a valid SemVer string.
     - `related-issue` MUST be an integer.
 5. For original spec files, the linter SHALL verify the presence and order of the five mandatory H2 headings: `## Intent`, `## Requirements`, `## Scenarios`, `## Out of scope`, `## Open questions`. Heading text MUST match verbatim.
-6. For delta-spec files (identified by `.delta-NN.md` suffix), the linter SHALL verify the presence and order of the three mandatory H2 headings: `## ADDED`, `## MODIFIED`, `## REMOVED`. Heading text MUST match verbatim.
+6. For legacy delta-spec files (identified by `.delta-NN.md` suffix and
+   present on the base branch, ADR-0029), the linter SHALL verify the
+   presence and order of the three mandatory H2 headings: `## ADDED`,
+   `## MODIFIED`, `## REMOVED`. Heading text MUST match verbatim.
 7. The linter SHALL exit with a non-zero status code if any violation is found.
 8. The linter SHALL provide clear, actionable error messages for every violation, including the file path and the nature of the error.
 9. A new GitHub Actions job SHALL be created (or an existing one extended) to run the spec linter on every PR that modifies files under `/specs/` or `docs/spec-format.md`.
 10. All existing files under `/specs/` SHALL be updated to pass the linter.
+11. When the base branch is resolvable, the linter SHALL reject a
+    delta-spec file (`<NNNN>-<slug>.delta-<NN>.md`) that is absent from the
+    base branch, and name it in the finding. Edits, status flips and
+    deletions of a legacy delta-spec present on the base pass.
+12. When the base branch is resolvable, the linter SHALL reject a spec
+    present on the base branch whose content changed, unless its `version`
+    is strictly higher than the base copy's (SemVer comparison). The
+    content-change predicate SHALL exempt ONLY the frontmatter `status` and
+    `superseded-by` fields, so a status flip or a superseded transition
+    alone needs no bump, while a change to `interaction-mode` does.
+13. When the base branch is resolvable, the linter SHALL reject a spec
+    present on the base branch whose requirement numbers in `## Requirements`
+    are not all present in the change. The numbers are read in three forms:
+    top-level ordinal `N.`, label `RN.` and bold label `**RN.**`. A removed
+    requirement passes only as a tombstone line that keeps its number. A
+    base whose `## Requirements` section has content but no number in these
+    three forms SHALL fail, naming the accepted forms.
+14. When the base branch is resolvable, the linter SHALL reject a content
+    change (as defined in requirement 12) to a spec while a legacy
+    delta-spec of the same id is still present in the tree, naming the
+    delta-spec, so that the delta is folded into the base first
+    (fold-on-touch). A status-only flip or a superseded transition passes
+    while a legacy delta remains.
 
 ## Scenarios
 

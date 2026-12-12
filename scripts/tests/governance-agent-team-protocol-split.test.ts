@@ -76,6 +76,19 @@ interface Amendment {
   readonly requirement: string;
 }
 const AMENDMENTS: readonly Amendment[] = [
+  // Spec 0003 R11 (ADR-0029): a spec change is an in-place amendment, not a delta-spec PR.
+  {
+    prefix: "**Selection rule.** The orchestrator SHALL read the `complexity`",
+    from: "requires a delta-spec PR routed through the\nretroactive review loop (`class: spec`).",
+    to: "requires an in-place amendment of the spec, routed through the\nretroactive review loop (`class: spec`; `docs/spec-format.md` → *Amending a spec*).",
+    requirement: "0003 R11",
+  },
+  {
+    prefix: "**Spec-reviewer obligation.** When a spec-PR is cold-reviewed, the",
+    from: "a fresh\ndelta-spec PR is a replaced artifact the seat examines in full while",
+    to: "a fresh\nspec PR is a replaced artifact the seat examines in full while",
+    requirement: "0003 R11",
+  },
   // Spec 0275 R-A1: Rule B is one comment per stage transition, no longer one comment per event.
   {
     prefix: "If the rebase raises conflicts, resolve them, then `git reba",

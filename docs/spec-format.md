@@ -33,7 +33,7 @@ be introduced without first amending this document.
 | `complexity` | enum | yes | One of `trivial`, `small`, `standard`, `large`. Must match an ADR-0010 complexity tier. |
 | `interaction-mode` | enum | from `approved` onward | One of `FULL`, `INTERMEDIATE`, `MINIMAL`, `AUTO`. Must match an ADR-0010 interaction mode. MAY be omitted in `draft`, in which case the value defaults to `INTERMEDIATE`; SHALL be present explicitly once the spec reaches `approved`. |
 | `related-issue` | integer | yes | The GitHub issue number this spec qualifies (the logbook anchor, per `AGENTS.md` → *Logbook Issues → Rule A*). |
-| `version` | semver | yes | Starts at `1.0.0` on the initial spec. Bumps follow the delta-spec convention below. |
+| `version` | semver | yes | Starts at `1.0.0` on the initial spec. Every content change bumps it per SemVer, in the same change (*Amending a spec*). |
 | `max-iterations` | integer | no | Overrides the ADR-0010 default of 5. Bounded `[1, 20]` inclusive. Omit to inherit the default. |
 | `superseded-by` | string | conditional | Required when `status: superseded`, prohibited otherwise. Value is the `id` of the spec that supersedes this one. |
 | `unsecured-id` | boolean | no | **Absent by default, and carries meaning only when present and `true`.** Marks a spec whose `id` was allocated locally but never secured on the reference repository — the fallback of `specs/0112-spec-id-reservation.md` requirement 9, reached when the author is offline or contributing from a fork. `scripts/reserve-spec-id.ts` emits this exact line on stdout on its exit-3 path, so the author pastes rather than composes it. `scripts/check-spec-id-reserved.ts` reports the condition at pull-request time: blocking for a pull request from the reference repository, non-blocking for one from a fork. The mark SHALL be removed in the same act that secures the id (requirement 10) — a merged spec never carries it. Never back-filled onto an existing spec. |
@@ -82,8 +82,7 @@ split it, or move the untestable part to `## Out of scope`.
 A requirement SHALL NOT pin a point-in-time figure of a repository artifact the
 spec does not own: a job count, the exact text of an `if:` condition, a size cap
 or the length of a list. Such a figure goes stale as soon as the artifact
-changes, and a delta-spec that copies it from its parent carries the drift
-forward. The requirement names the artifact that holds the figure as the source
+changes, and an amendment that copies it into the spec carries the drift forward. The requirement names the artifact that holds the figure as the source
 of truth instead. For CI, that is the capability reference under
 `ci/capabilities/` (see `docs/ci-reference-format.md`) or the wiring test that
 derives its counts from that reference, `scripts/tests/ci-parity-ci-job.test.ts`.
@@ -125,78 +124,143 @@ reviewer SHALL require written closure on the logbook issue (per
 in an approved spec are pre-baked `spec`-class findings in the REVIEW
 loop and waste a downstream iteration.
 
-## Delta-spec convention
+## Amending a spec
 
-`spec`-class findings produced by the REVIEW loop (per ADR-0010 →
-*Finding classification taxonomy*) do not edit the original spec on
-`main`. The original's **normative content** is immutable once merged;
-corrections chain via delta-spec files. (Lifecycle *metadata* — `status`,
-`superseded-by` — and meaning-preserving editorial edits are exempt from this
-freeze; see *Lifecycle states → Recording a status transition* and *Editorial
-edits*.)
+A spec is the single, self-contained statement of the behaviour it describes
+(ADR-0029). When that behaviour changes, the spec is amended in place: the base
+file `/specs/<NNNN>-<slug>.md` is edited in the pull request that carries the
+change, and no delta-spec file is created. The git history and the logbook
+issue record why; the spec records what is true now.
 
-### File layout
+### What is a content change
+
+A **content change** is any difference between a merged spec and its base copy
+except the frontmatter `status` and `superseded-by` lines, which the lifecycle
+table and *Recording a status transition* govern. `interaction-mode`,
+`related-issue`, `complexity` and `version` are content like any other field:
+changing one of them is an amendment.
+
+### The rules
+
+1. **Edit the base spec.** Requirements, scenarios and out-of-scope items are
+   changed directly in the spec file. The diff is the record of the change.
+2. **Bump `version` in the same change.** The version is a SemVer string that
+   increases strictly on every content change; the linter checks it
+   (spec 0009 R12).
+   - `PATCH`: a clarification, a wording fix, an editorial edit, or a scenario
+     added without changing any requirement.
+   - `MINOR`: an additive normative change, such as a new requirement or a new
+     case that a requirement constrains.
+   - `MAJOR`: a requirement modified or removed in a way that invalidates an
+     in-flight implementation.
+3. **Never reuse or renumber a requirement id.** A new requirement takes the
+   next free number. A removed requirement keeps its number as a tombstone
+   line, in the numbering style of its spec, that names the issue which removed
+   it, so every reference to the id keeps resolving:
+   - ordinal list: `7. **R7 — removed** (see #NNNN).`
+   - label style: `R7. — removed (see #NNNN).`
+   - bold label: `**R7.** — removed (see #NNNN).`
+
+   A removed number that leaves a gap fails the linter (spec 0009 R13).
+4. **Ship with the implementation.** A `MINOR` or `MAJOR` amendment is merged in
+   the implementation pull request that realises it. A `PATCH` amendment MAY
+   ship alone. An amendment never changes `status`: the implementation pull
+   request records its own status transition (*Recording a status transition*).
+5. **Trace it on the logbook issue.** Post one comment per amended spec on the
+   ticket's logbook issue, using the template below.
+6. **Pass the shared-contract gate** when the amendment changes a shared
+   contract (see *Shared-contract gate*).
+
+### Spec-class findings
+
+A `spec`-class REVIEW finding (ADR-0010 → *Routing matrix*) is resolved by an
+in-place amendment inside the implementation pull request under review, under
+the rules above. No spec-PR is opened for it. The bump level sets the next step:
+`PATCH` returns to the DEV stage; `MINOR` and `MAJOR` return to the PLAN stage,
+which starts a fresh iteration against the amended baseline and resets the plan
+revision counter (`docs/plan-review-protocol.md`). The REVIEW pass that reads an
+amendment counts toward the pass cap like any fix pass; time spent waiting on the
+shared-contract gate does not (`docs/retroactive-loop.md` → *Pass cap*).
+
+### Fold-on-touch
+
+A content change to a spec that still has legacy delta-spec files SHALL fold
+them into the base in the same pull request, and delete the delta files
+(spec 0009 R14). The fold is an equivalence, not a redesign:
+
+- each `## ADDED` item keeps the number its delta gave it;
+- each `## MODIFIED` item replaces the quoted text in the base;
+- each requirement that a `## REMOVED` section deletes becomes a tombstone in
+  the base, never a gap;
+- the folded base takes the `version` of the highest delta, and the amendment
+  then bumps it.
+
+#### Fold status rule
+
+A fold needs every file of the id, base and deltas, to carry the same `status`.
+Before folding, each delta whose status lags its evidence is flipped on that
+evidence, in its own commit, with the `pr-logbook` skill's `flip-spec-status.ts`.
+The evidence is the related issue closed as completed, plus the behaviour
+present on the default branch: an implementing commit, or the shipped artifact
+cited by path and line. The evidence is quoted in the trace comment. When a
+delta's content has not shipped, the fold, and so the amendment, waits until it
+has.
+
+If the evidence cannot be established, or the content was abandoned, the
+amendment is escalated to the user in every interaction mode. The user either
+confirms that the content is abandoned, in which case the fold drops it as a
+removal and tombstones its requirement ids, or keeps the amendment waiting. A
+fold never lowers a status: the flips come first, so the folded base already
+carries the common status.
+
+### Trace template
+
+The logbook comment for each amended spec records:
 
 ```text
-/specs/<NNNN>-<slug>.md                # original (immutable on main)
-/specs/<NNNN>-<slug>.delta-01.md       # first delta
-/specs/<NNNN>-<slug>.delta-02.md       # second delta, builds on delta-01
+Amended: specs/<NNNN>-<slug>.md <old version> -> <new version> (PATCH|MINOR|MAJOR)
+Requirements added: <ids, or none>
+Requirements modified: <ids, or none>
+Requirements tombstoned: <ids, or none>
+Folded legacy delta-specs: <files and evidence, or none>
+Shared contract: yes|no (gate: <user-validate reference, or the AUTO merge-request reference>)
+Why: <one line, with the issue and the commit that motivated the change>
 ```
 
-Delta numbers are zero-padded to two digits and allocated monotonically
-per parent spec.
+### Shared-contract gate
 
-### Delta-spec frontmatter
+An amendment that changes a shared contract (the criteria of ADR-0024) passes
+the gate before the REVIEW pass that reads it:
 
-A delta-spec carries the same frontmatter schema as the original, with
-two additional constraints:
+- In `FULL`, `INTERMEDIATE` and `MINIMAL`, a `user-validate` artifact gate on the
+  spec diff, naming the amended spec and its requirement ids.
+- In `AUTO`, the merge-authorisation request names the amended spec and its
+  requirement ids. A standing merge authorisation covers the amendment only if
+  it names the amendment (*User-gate definition* in `interaction-modes.md`).
 
-- `id` SHALL be the parent's id (the file is identified by its
-  filename suffix, not by a new id).
-- `version` SHALL bump the parent's version per the rules below.
-- The delta-spec body replaces the mandatory body sections with the
-  three delta sections defined next.
+The author declares `Shared contract: yes` or `no` in the trace. The reviewer
+MAY challenge the declaration with a `class: spec` finding. An amendment that
+changes no shared contract is covered by the pull request review.
 
-### Delta-spec body sections
+### Legacy delta-specs
 
-```markdown
-## ADDED
+Before ADR-0029, a spec changed through delta-spec files,
+`/specs/<NNNN>-<slug>.delta-<NN>.md`, each with the three H2 sections `## ADDED`,
+`## MODIFIED` and `## REMOVED` (quote the original line, then show the
+replacement). Those files stay on `main` as read-only history until they are
+folded:
 
-<requirements, scenarios, or out-of-scope items that the delta introduces>
+- No new delta-spec file is created. The linter rejects one that is absent from
+  the base branch (spec 0009 R11).
+- The linter still checks the three headings of a legacy delta (spec 0009 R6),
+  and its frontmatter like any other spec.
+- A legacy delta's `status` may be flipped on its evidence (*Fold status rule*).
+- Consolidating the remaining legacy deltas is a follow-up ticket, batched per
+  spec family. Requirement 15 of spec 0003 keeps them readable until then.
 
-## MODIFIED
-
-<requirements, scenarios, or out-of-scope items the delta changes; quote the
-original line, then show the replacement>
-
-## REMOVED
-
-<items the delta deletes; quote the original line>
-```
-
-The three delta sections SHALL be authored at H2 level. The H1 of a
-delta-spec file remains the spec's title; no intermediate H2 wrapper
-(`## Body`, `## Delta sections`, or any other) SHALL be introduced.
-
-All three sections MUST be present (empty is allowed); the linter will
-check for presence, not content. This mirrors the OpenSpec delta
-convention so external readers familiar with that vocabulary recognize
-the structure.
-
-### Versioning
-
-The `version` field on a delta-spec records the cumulative state of
-the parent after the delta lands. Bump per semver intent:
-
-- `PATCH` — clarification, wording fix, scenario added without
-  changing any existing requirement.
-- `MINOR` — additive normative change (new requirement, new scenario
-  that constrains a previously unspecified case).
-- `MAJOR` — breaking normative change (requirement modified or
-  removed in a way that invalidates an in-flight implementation).
-
-The cumulative version is read from the highest-numbered delta-spec;
-the original file's `version` is never edited after merge.
+While a spec still has legacy deltas, its cumulative version is the `version` of
+its highest-numbered delta-spec, as before ADR-0029. The fold copies that version
+into the base file, and the amendment then bumps it.
 
 ## Lifecycle states
 
@@ -210,24 +274,17 @@ table below is the contract.
 | `approved` | Spec PR merged on `main` | Spec reviewer (per the interaction mode declared in frontmatter) | Merged spec PR — its own (squash) commit already carries `status: approved`, so no separate status-transition PR is opened — plus a logbook comment recording the approval |
 | `implemented` | Implementation PR for `related-issue` merged on `main` | Implementation team's `pr-logbook` | Merged implementation PR — its own (squash) commit already carries `status: implemented`, so no separate status-transition PR is opened — plus a logbook closure comment |
 | `archived` | Related issue closed without implementation (`won't fix`, duplicate, abandoned) | Ticket closer | Logbook comment explaining the archival |
-| `superseded` | A newer spec replaces this one (often through a `spec`-class loop that grows beyond a delta) | Author of the superseding spec | `superseded-by` field set; superseding spec exists with its own id |
+| `superseded` | A newer spec replaces this one (often when a `spec`-class change outgrows an amendment) | Author of the superseding spec | `superseded-by` field set; superseding spec exists with its own id |
 
 A `status` regression (e.g. `approved` → `draft`) is prohibited; if a
 spec must be re-opened, supersede it instead.
 
-**Delta-specs follow the same table.** A delta-spec carries its own `status`,
-and every row above applies to it exactly as to a non-delta spec:
-
-- `draft` while the delta-spec exists only on its spec branch;
-- `approved` once its own delta spec-PR has merged, the squash commit carrying
-  the status (see *Recording a status transition*);
-- `implemented` once the implementation PR for its `related-issue` has merged,
-  that PR's own commit carrying the status;
-- `archived` and `superseded` as defined above.
-
-A delta-spec's status and its parent's are independent: neither is derived
-from the other, and neither constrains the other. A delta-spec whose
-`related-issue` equals its parent's reaches `implemented` through the same
+**Legacy delta-specs follow the same table.** A legacy delta-spec carries its own
+`status`, and the rows above apply to it as to a non-delta spec. No new
+delta-spec is created (ADR-0029), so the spec-PR rows apply only to legacy files
+that already exist. A delta's status and its parent's are independent: neither
+is derived from the other, and neither constrains the other. A legacy delta-spec
+whose `related-issue` equals its parent's reaches `implemented` through the same
 implementation PR as the parent.
 
 ### No spec on `main` is a draft
@@ -328,10 +385,10 @@ is the contract for delta-spec statuses and for this check.
 
 ### Recording a status transition
 
-The append-only rule (see *Delta-spec convention*) governs a spec's
-**normative content** — the body sections (`## Intent`, `## Requirements`,
-`## Scenarios`, `## Out of scope`, `## Open questions`) and the identifying
-frontmatter fields (`id`, `slug`). It does **not** freeze the
+A spec's **normative content** — the body sections (`## Intent`,
+`## Requirements`, `## Scenarios`, `## Out of scope`, `## Open questions`) and
+the identifying frontmatter fields (`id`, `slug`) — changes only by amendment
+(see *Amending a spec*), never by a metadata edit. The rule does **not** freeze the
 lifecycle-tracking metadata: the `status` and `superseded-by` fields are
 *expected* to change, since the table above defines transitions the spec
 undergoes over its life.
@@ -391,12 +448,10 @@ ready transition, and only then run `node scripts/merge-spec-pr.ts`, which
 refuses a PR still in draft. Details and per-forge caveats:
 [`spec-pr-workflow.md`](spec-pr-workflow.md) → *Draft-PR procedure*.
 
-A delta spec-PR follows the same mechanic unchanged. On
-`spec/<NNNN>-<slug>-delta-<NN>`, after the approval event, a new commit sets
-the delta-spec's own frontmatter to `status: approved`; then `git push`, then
-`node scripts/merge-spec-pr.ts`, which resolves that branch name to the delta
-file and refuses to merge it while it still reads `draft`. The parent spec's
-`status` is not touched.
+No spec-PR is opened for an amendment (ADR-0029), so no delta spec-PR exists
+either. A legacy delta's status flip is recorded in its fold commit (see *Fold
+status rule* in *Amending a spec*), and the parent spec's `status` is not
+touched by it.
 
 **Recording the `approved` → `implemented` transition (in the implementation
 PR).** The `implemented` transition is triggered by the merge of the
@@ -423,9 +478,9 @@ recorded **after** merge by a **metadata-only edit** to the merged spec's
 frontmatter. The authority named in the table above changes the `status` field
 (and sets `superseded-by` when moving to `superseded`) and touches nothing
 else — no body line, no `id`, no `slug`, no `version`. A diff that alters any
-normative content under cover of a status bump is a violation. The `version`
-field stays immutable on the original after merge; the cumulative version
-lives on the highest-numbered delta (per *Versioning*).
+normative content under cover of a status bump is a violation. A metadata-only
+edit leaves `version` unchanged; a content change bumps it (see *Amending a
+spec*).
 
 This carve-out admits lifecycle metadata. A second, equally narrow carve-out
 admits meaning-preserving editorial edits to body prose; it is defined next.
@@ -441,11 +496,13 @@ misspelling, normalizing a British spelling to American, repairing a typo.
 Forbidden, still: any change to the substance of a requirement, scenario,
 intent, or out-of-scope item. Correcting the spelling of a word inside a
 requirement is allowed; changing what that requirement obliges, permits, or
-forbids is not. Substantive corrections chain via **delta-specs** (see
-*Delta-spec convention*), never as in-place edits — exactly as before this
-carve-out. A diff that alters normative meaning under cover of an editorial
-fix is a violation, mirroring the same guard on the lifecycle-metadata
-carve-out.
+forbids is not. Substantive corrections are amendments (see *Amending a spec*):
+they bump `version` and are traced on the logbook issue. A diff that alters
+normative meaning under cover of an editorial fix is a violation, mirroring the
+same guard on the lifecycle-metadata carve-out.
+
+An editorial edit is still a content change. It bumps `version` by `PATCH` in
+the same pull request, and the linter enforces the bump (spec 0009 R12).
 
 This carve-out is deliberately narrow in the same spirit as the
 lifecycle-metadata one: it admits surface-form corrections only, leaving every
@@ -457,7 +514,7 @@ Spec files live under the top-level `/specs/` directory. The naming
 pattern is fixed:
 
 - Original: `/specs/<NNNN>-<kebab-slug>.md`
-- Delta: `/specs/<NNNN>-<kebab-slug>.delta-<NN>.md`
+- Legacy delta (read-only; no new file since ADR-0029): `/specs/<NNNN>-<kebab-slug>.delta-<NN>.md`
 
 `<NNNN>` is the spec id, zero-padded to four digits, allocated
 monotonically across the whole repository (not per-year, not
@@ -489,14 +546,21 @@ invoked via `task spec:lint` and enforced in CI on every pull request via the
   verbatim (case-sensitive, no trailing punctuation).
 - The frontmatter SHALL parse as YAML and SHALL contain every required
   field listed in the schema table.
-- For a delta-spec, the three delta section headings (`## ADDED`,
-  `## MODIFIED`, `## REMOVED`) SHALL be present in that order, at H2
-  level. The H1 of a delta-spec file is the spec title; no
+- For a legacy delta-spec (present on the base branch), the three delta section
+  headings (`## ADDED`, `## MODIFIED`, `## REMOVED`) SHALL be present in that
+  order, at H2 level. The H1 of a delta-spec file is the spec title; no
   intermediate H2 wrapper is allowed.
 - Enum-valued fields SHALL contain a value from the listed set; any
   other value is a lint error.
 - Status invariants are verified per the transition rules described above
   (governed by Spec 0109 and Spec 0168).
+- When the base branch resolves, the amendment invariants of spec 0009
+  R11-R14 are checked against it: a delta-spec absent from the base fails (no
+  new delta-spec); a spec whose content changed needs a strictly higher
+  `version`, the only exempt fields being `status` and `superseded-by`; every
+  requirement number of the base stays present, a removed one as a tombstone
+  line, the numbers being read as `N.`, `RN.` or `**RN.**`; and a content change
+  to a spec with a legacy delta still in the tree fails until the delta is folded.
 - A spec or delta file larger than 40960 bytes draws a `[WARN]` line naming
   the file and its size. The warning never fails the run; see
   *Splitting an oversized spec* below.
@@ -507,11 +571,12 @@ A spec above 40 KB (40960 bytes) is split into sub-specs. Each sub-spec is its
 own spec with its own id and its own ticket, and the parent links to it from an
 Out of scope or Requirements line.
 
-A delta is not a way to split. A delta amends a spec and adds to its size, and
-the deltas of a split spec still follow the delta-spec cumulative rule.
+An amendment is not a way to split: it adds to the size of the spec it amends.
+Split the spec into sub-specs, each with its own id, and amend them separately.
 
-To read a spec together with its deltas as one document, run
+To read a spec together with its legacy delta-specs as one document, run
 `task spec:view -- <id>` (the id may be given with or without zero padding).
 The view is read-only and never normative: it prints the base body, then each
-delta verbatim in ascending order, and the later delta prevails per the
-cumulative rule.
+legacy delta verbatim in ascending order, and the later delta prevails. A legacy
+delta is folded into the base on the next content change to the spec
+(*Fold-on-touch*); the view is then no longer needed for that spec.
