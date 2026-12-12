@@ -128,8 +128,10 @@ export function buildRigEnvironment(
 }
 
 function makeRig(): Rig {
-  const root = fs.realpathSync(
-    fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-launcher-")),
+  // The native real path: on Windows it spells the long user name, where the JavaScript one may keep the 8.3 short name
+  // (`RUNNER~1`), so every path of a test derives from the same spelling that the guard of the real account resolves to.
+  const root = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "crewrig-launcher-")),
   );
   const home = path.join(root, "home");
   fs.mkdirSync(home);
