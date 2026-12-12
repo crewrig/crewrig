@@ -66,6 +66,22 @@ const SKILL = (name: string): Record<string, string> => ({
   ...skillFiles(name, { files: { "evals/evals.json": evalsText(name) } }),
 });
 
+describe("the fixture repositories run no background maintenance", () => {
+  // A detached `git maintenance run --auto` started by a fixture commit creates and removes .git/objects/maintenance.lock
+  // while a test snapshots the tree; the rig switches it off in every repository it initializes.
+  test("an initialized fixture repository, bare or not, has maintenance.auto and gc.auto off", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, SKILL("alpha"), { git: true });
+    const bare = path.join(sb.dir("remote"), "org.git");
+    git(sb, sb.root, ["init", "-q", "--bare", "-b", "main", bare]);
+    for (const dir of [org, bare]) {
+      assert.equal(git(sb, dir, ["config", "--local", "maintenance.auto"]), "false", dir);
+      assert.equal(git(sb, dir, ["config", "--local", "gc.auto"]), "0", dir);
+      assert.equal(git(sb, dir, ["config", "--local", "gc.autoDetach"]), "false", dir);
+    }
+  });
+});
+
 describe("R11: the arguments are decided before any I/O (code 2, nothing written)", () => {
   const refusals: readonly (readonly [string, readonly string[], RegExp])[] = [
     ["an unknown option", ["--nope"], /unknown option/],

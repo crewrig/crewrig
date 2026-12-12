@@ -127,15 +127,20 @@ export function treeDigest(root: string): string {
     for (const name of names) {
       const child = rel === "" ? name : `${rel}/${name}`;
       const full = path.join(root, child);
-      const stat = fs.lstatSync(full);
-      if (stat.isSymbolicLink()) hash.update(`L ${child} ${fs.readlinkSync(full)}\n`);
-      else if (stat.isDirectory()) {
-        hash.update(`D ${child} ${(stat.mode & 0o777).toString(8)}\n`);
-        walk(child);
-      } else {
-        hash.update(
-          `F ${child} ${(stat.mode & 0o777).toString(8)} ${sha256(fs.readFileSync(full))}\n`,
-        );
+      try {
+        const stat = fs.lstatSync(full);
+        if (stat.isSymbolicLink()) hash.update(`L ${child} ${fs.readlinkSync(full)}\n`);
+        else if (stat.isDirectory()) {
+          hash.update(`D ${child} ${(stat.mode & 0o777).toString(8)}\n`);
+          walk(child);
+        } else {
+          hash.update(
+            `F ${child} ${(stat.mode & 0o777).toString(8)} ${sha256(fs.readFileSync(full))}\n`,
+          );
+        }
+      } catch (error) {
+        // An entry that vanished between the listing and the stat (a git lock file) is not part of the tree.
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
     }
   };

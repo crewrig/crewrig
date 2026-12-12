@@ -219,11 +219,22 @@ export function extractArchive(sandbox: Sandbox, file: string): string {
 
 // ------------------------------------------------------------------------------------ git
 
-/** Run git in `cwd` with the sandbox environment and a fixed identity; throws on failure. */
+/**
+ * Run git in `cwd` with the sandbox environment and a fixed identity; throws on failure. Background maintenance is off
+ * for every command (a detached `git maintenance run --auto` after a commit would create and remove
+ * `.git/objects/maintenance.lock` while a test hashes the tree), and `git init` persists the same switches in the new
+ * repository so a later `git` of the code under test cannot start it either.
+ */
 export function git(sandbox: Sandbox, cwd: string, args: readonly string[]): string {
   const run = spawnSync(
     "git",
     [
+      "-c",
+      "maintenance.auto=false",
+      "-c",
+      "gc.auto=0",
+      "-c",
+      "gc.autoDetach=false",
       "-c",
       "user.name=Test",
       "-c",
@@ -237,7 +248,24 @@ export function git(sandbox: Sandbox, cwd: string, args: readonly string[]): str
     { cwd, env: childEnv(sandbox), encoding: "utf8" },
   );
   if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${run.stderr}`);
+  if (args[0] === "init") {
+    const target = initTarget(cwd, args);
+    git(sandbox, target, ["config", "maintenance.auto", "false"]);
+    git(sandbox, target, ["config", "gc.auto", "0"]);
+    git(sandbox, target, ["config", "gc.autoDetach", "false"]);
+  }
   return run.stdout.trim();
+}
+
+/** The directory a `git init` args list creates (its last positional argument, else `cwd`). */
+function initTarget(cwd: string, args: readonly string[]): string {
+  let target = cwd;
+  for (let i = 1; i < args.length; i++) {
+    const arg = args[i] as string;
+    if (arg === "-b" || arg === "--initial-branch") i++;
+    else if (!arg.startsWith("-")) target = path.resolve(cwd, arg);
+  }
+  return target;
 }
 
 /** `git init`, `add -A` and a first commit of `dir`, on branch `branch`. */
@@ -387,14 +415,19 @@ export function treeSnapshot(root: string, skip: readonly string[] = []): Record
       if (rel === "" && skip.includes(name)) continue;
       const child = rel === "" ? name : `${rel}/${name}`;
       const full = path.join(root, child);
-      const stat = fs.lstatSync(full);
-      if (stat.isSymbolicLink()) out[child] = `link ${fs.readlinkSync(full)}`;
-      else if (stat.isDirectory()) {
-        out[child] = `dir ${(stat.mode & 0o777).toString(8)}`;
-        walk(child);
-      } else {
-        const bytes = createHash("sha256").update(fs.readFileSync(full)).digest("hex");
-        out[child] = `file ${(stat.mode & 0o777).toString(8)} ${bytes}`;
+      try {
+        const stat = fs.lstatSync(full);
+        if (stat.isSymbolicLink()) out[child] = `link ${fs.readlinkSync(full)}`;
+        else if (stat.isDirectory()) {
+          out[child] = `dir ${(stat.mode & 0o777).toString(8)}`;
+          walk(child);
+        } else {
+          const bytes = createHash("sha256").update(fs.readFileSync(full)).digest("hex");
+          out[child] = `file ${(stat.mode & 0o777).toString(8)} ${bytes}`;
+        }
+      } catch (error) {
+        // An entry that vanished between the listing and the stat (a lock file of a git process) is not part of the tree.
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
     }
   };
