@@ -5,7 +5,7 @@ status: draft
 complexity: small
 interaction-mode: AUTO
 related-issue: 2237
-version: 1.2.0
+version: 2.0.0
 ---
 
 # Organization author tooling: authoring checks, format reference, authoring skill, promotion and prices (WP15 of epic 1822)
@@ -16,11 +16,11 @@ Evidence. R13 says that `author evals` without `--mock` "needs Claude Code insta
 
 Decision (the coordinator, on behalf of the owner, 2026-12-12): real evals runs are out of scope for the distribution model in this version. `author evals` keeps `--mock`, which exercises the wiring and the output rules offline, and refuses a real run with a clear message. A later delta of this spec may add real runs (open question 1).
 
-Cumulative effect: R13 and its scenario are amended in place below, and one requirement is added, R24. Every other requirement and scenario of spec 0320 is unchanged, in particular R2 (what the commands write), R19 and the `--out` rule of R13 itself. Version: MINOR (`1.1.0` to `1.2.0`): the change narrows what one subcommand does, and the implementation of R13 is not merged. The `small` tier covers only the edits this delta makes in spec 0320's own text; the implementation stays in the pull requests of 0320 R19.
+Cumulative effect: one sentence of R13 and one bullet of the Out of scope list are amended in place below (no scenario is modified), and one requirement is added, R24. The Intent of spec 0320 and the P-authoring bullet of spec 0288 delta-05, which promise that the author can run the skill evals, are read as "run the skill evals offline with `--mock`" until the later delta of open question 1; neither text is edited. Every other requirement and scenario of spec 0320 is unchanged, in particular R2 (what the commands write), R19 and the `--out` rule of R13 itself. Version: MAJOR (`1.1.0` to `2.0.0`): R13 is modified in a way that invalidates the in-flight implementation of R13 (pull request 2311, open), which is aligned with this delta in the same ticket, as `docs/spec-format.md` (Versioning) says for a modified requirement. The `small` tier covers only the edits this delta makes in spec 0320's own text; the implementation stays in the pull requests of 0320 R19.
 
 ## ADDED
 
-**R24 (a real evals run is refused, and says so).** `author evals` without `--mock` SHALL, after the argument, organization-directory and skill checks of R13 have passed and before the runner starts, exit 1 with one message, write nothing, and start no child process. The message SHALL say that a real evals run is not offered from an organization repository, that `--mock` checks the wiring offline, and that real evals are run in the organization's continuous integration with its own Claude Code access; it SHALL name no option the command does not accept, no `task` target and no path that is not an organization-directory path (0288 R38 (d)). The order of the refusals is fixed so that an author sees the first real problem: a usage error is exit 2, a failed organization-directory check is exit 1, an unknown or ambiguous skill is exit 2, a skill with no evals file is exit 1 naming the expected path, and only then the refusal of a real run.
+**R24 (a real evals run is refused, and says so).** `author evals` without `--mock` SHALL, after the checks below have passed and before the runner starts, exit 1 with one message, write nothing, start no child process and run no file of the organization directory. The message SHALL say that a real evals run is not offered from an organization repository in this version and that `--mock` checks the wiring offline; it SHALL promise nothing about where else evals run, name no option the command does not accept, no `task` target and no path that is not an organization-directory path (0288 R38 (d)). The order of the refusals is fixed so that an author sees the first real problem: (1) a usage error is exit 2; (2) a failed organization-directory check is exit 1; (3) an unknown skill, or a skill name that exists in both tiers (an ambiguous one), is exit 2, an extension of the usage errors of R1 on the model of R11, where an unknown component name is a usage error too: the argument names nothing the command can act on; (4) an `--out` that is not inside `dist/` is exit 1 (R13); (5) a skill with no evals file is exit 1 naming the expected path; (6) a link, or a file above 1 MiB, under the skill folder is exit 1; (7) only then the refusal of a real run. The content of an existing evals file is not read before the refusal: an invalid file is reported by a `--mock` run, which runs the checks of the runner.
 
 **Scenario:** A real run is refused
 
@@ -35,7 +35,7 @@ Then  the command exits 1 with one message that says a real run is not offered h
 ```text
 Given an organization directory with no skill named `ghost`, and a skill with no `evals/evals.json`
 When  the author runs `node crewrig author evals ghost`, then `node crewrig author evals <that skill>`, both without `--mock`
-Then  the first exits 2 naming the unknown skill, the second exits 1 naming the expected evals path, and neither prints the refusal of a real run.
+Then  the first exits 2 naming the unknown skill, the second exits 1 naming the expected evals path, and neither prints the refusal of a real run; and `--out ../x` with a valid skill and no `--mock` exits 1 with the `--out` refusal, not the refusal of a real run.
 ```
 
 ## MODIFIED
@@ -61,7 +61,7 @@ Without `--mock` it SHALL refuse, as R24 says; `--mock` needs neither Claude Cod
 The bullet "Running real evals in CI: they need a logged-in Claude Code, so CI exercises `--mock` only." is replaced by:
 
 ```text
-- Running real evals from an organization repository (R24): they need a usage declaration, a ticket and a Unix host that an organization repository does not have; the organization runs them in its own CI, and a later delta of this spec may add them.
+- Running real evals from an organization repository (R24): they need a usage declaration, a ticket and a Unix host that an organization repository does not have; this version offers no way to run them, and a later delta of this spec may add one.
 ```
 
 ## REMOVED
