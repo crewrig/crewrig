@@ -9,6 +9,7 @@ import path from "node:path";
 
 import type { JsonObject } from "./hook-config.ts";
 import type { Cli, SamePath } from "./playwright-mcp-shape.ts";
+import { commandForm } from "./runtime-command.ts";
 
 export interface RunResult {
   readonly status: number;
@@ -70,11 +71,13 @@ export function configPath(cli: Cli, home: string): string {
   }
 }
 
-const OPT_IN = "remove the entry, then re-run `task setup:playwright-mcp`";
+const SETUP_FORM = commandForm("task setup:playwright-mcp");
+
+const OPT_IN = `remove the entry, then re-run \`${SETUP_FORM}\``;
 
 /** Every message the task prints; the tests assert on these exact strings. */
 export const MSG = {
-  usage: "usage: task setup:playwright-mcp (the task takes no arguments)",
+  usage: `usage: ${SETUP_FORM} (the task takes no arguments)`,
   header: "Registering the Playwright MCP server through the trust wrapper (spec 0245)...",
   skippedBinary: (label: string, binary: string) =>
     `  ${label}: skipped — \`${binary}\` is not on PATH.`,

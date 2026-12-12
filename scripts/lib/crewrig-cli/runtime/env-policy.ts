@@ -33,6 +33,8 @@ export function inStrippedClasses(name: string): boolean {
 /** The names a family keeps from the classes. A variable outside the classes is never stripped by this policy. */
 const PASSTHROUGH: Readonly<Record<FamilyName, ReadonlySet<string>>> = {
   mempalace: MEMPALACE_ALLOWLIST,
+  history: MEMPALACE_ALLOWLIST,
+  machine: new Set(),
 };
 
 /** Whether a family strips `name`: a name of the classes that the family does not keep (R6). */

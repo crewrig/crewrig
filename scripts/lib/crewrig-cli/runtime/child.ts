@@ -30,6 +30,26 @@ export interface ChildRequest {
   readonly stderr: Writer;
 }
 
+/** The raw sinks of the worker's own standard streams; the parent's writers escape what passes through them. */
+export interface WorkerIo {
+  readonly out: (line: string) => void;
+  readonly err: (line: string) => void;
+}
+
+/** The parent side of a family: the environment the child keeps and the writers that escape what it prints. */
+export interface FamilyChild {
+  readonly env: NodeJS.ProcessEnv;
+  readonly stdout: Writer;
+  readonly stderr: Writer;
+}
+
+/** The worker side of a family: the root of the running version, the environment it keeps and the raw sinks. */
+export interface WorkerRun {
+  readonly versionRoot: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly io: WorkerIo;
+}
+
 /** Start the worker and resolve, once its streams are closed, to the launcher code of the step: 0, 1 or 2. */
 export function runChild(request: ChildRequest): Promise<0 | 1 | 2> {
   return new Promise((resolve) => {

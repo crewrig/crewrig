@@ -5,13 +5,18 @@
 // (10 to 14, which belong to the launcher) are reported as 1 by child.ts, exercised with a real child process.
 
 import assert from "node:assert/strict";
+import path from "node:path";
 import { before, describe, test } from "node:test";
 import { FAMILIES } from "../lib/crewrig-cli/runtime/families.ts";
 import { parseFamilyArguments } from "../lib/crewrig-cli/runtime/args.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
   LAUNCHER_READ_ONLY_ALLOWLIST,
+  RAW_TERMINAL,
+  RLO,
   assertLauncherRunIsSafe,
+  fixtureInterpreter,
+  fixtureShell,
   childFixture,
   digestsOf,
   newRuntimeWorld,
@@ -33,7 +38,7 @@ const SUBCOMMANDS = [
 ];
 const BARE = ["doctor", "status", "switch-http", "rotate-token", "stop", "uninstall-daemon"];
 /** The commands the entry serves, in the order its usage message lists them (spec 0315 R1 as delta-11 amends it, spec 0319 R51). */
-const SERVED = ["init", "build", "setup", "update", "catalog", "mempalace"];
+const SERVED = ["init", "build", "setup", "update", "catalog", "mempalace", "history", "machine"];
 const COMMANDS = SERVED.join(", ");
 
 let world: RuntimeWorld;
@@ -331,6 +336,42 @@ describe("the launcher runner is an ALLOWLIST: no subcommand of the table passes
     );
   });
 
+  test("with a fixture interpreter and a fixture shell named, exactly two more runs pass: `history prune` without --apply and `machine doctor-shell`", () => {
+    const interpreter = fixtureInterpreter(world.rig).file;
+    const shell = fixtureShell(world.rig, []);
+    const env = { MEMPALACE_PYTHON: interpreter, SHELL: shell };
+    const passes = new Set<string>();
+
+    for (const family of FAMILIES) {
+      for (const sub of family.subcommands) {
+        for (const args of variants(family, sub)) {
+          const parsed = parseFamilyArguments(family.name, args.slice(1));
+          for (const allow of [false, true]) {
+            let threw = false;
+            try {
+              assertLauncherRunIsSafe(args, allow, env);
+            } catch {
+              threw = true;
+            }
+            const key = `${family.name} ${sub.name}`;
+            const listed =
+              parsed.ok && parsed.args.length === 0 && EXPECTED_ALLOWLIST.includes(key) && allow;
+            const pruneDryRun = parsed.ok && key === "history prune" && !args.includes("--apply");
+            const doctorShell = parsed.ok && key === "machine doctor-shell";
+            const expectThrow = parsed.ok && !(listed || pruneDryRun || doctorShell);
+            assert.equal(threw, expectThrow, `${args.join(" ")} (allow ${allow})`);
+            if (!threw && parsed.ok) passes.add(key);
+          }
+        }
+      }
+    }
+
+    assert.deepEqual(
+      [...passes].sort(),
+      [...EXPECTED_ALLOWLIST, "history prune", "machine doctor-shell"].sort(),
+    );
+  });
+
   test("the runner's own allowlist is exactly the three read-only mempalace subcommands", () => {
     assert.deepEqual([...LAUNCHER_READ_ONLY_ALLOWLIST].sort(), EXPECTED_ALLOWLIST);
   });
@@ -364,5 +405,258 @@ describe("the launcher runner is an ALLOWLIST: no subcommand of the table passes
       () => assertLauncherRunIsSafe(["mempalace", "repair", "--reset-none"], true),
       /not an allowlisted/,
     );
+  });
+});
+
+describe("R1, R2: the history and machine families refuse what their tables do not hold, and write nothing", () => {
+  const CLIS = "<cli> \\(claude, gemini, copilot, antigravity\\)";
+
+  test("no subcommand, an unknown subcommand and --org-dir name the accepted subcommands", async () => {
+    await refused(
+      ["history"],
+      /crewrig history: a subcommand is required\. Accepted: import, prune\./,
+    );
+    await refused(["history", "nope"], /unknown subcommand\. Accepted: import, prune\./);
+    await refused(["history", "prune", "--org-dir", "."], /--org-dir is not accepted/);
+    await refused(
+      ["machine"],
+      /crewrig machine: a subcommand is required\. Accepted: playwright-mcp, doctor-shell\./,
+    );
+    await refused(
+      ["machine", "nope"],
+      /unknown subcommand\. Accepted: playwright-mcp, doctor-shell\./,
+    );
+    await refused(["machine", "doctor-shell", "--org-dir=."], /--org-dir is not accepted/);
+  });
+
+  test("history import: a missing, an unknown and a differently spelt <cli> are refused with the four accepted", async () => {
+    await refused(["history", "import"], new RegExp(`<cli> is required\\. Accepted: ${CLIS}`));
+    await refused(
+      ["history", "import", "--days"],
+      new RegExp(`<cli> is required\\. Accepted: ${CLIS}`),
+    );
+    for (const cli of ["codex", "Claude", "CLAUDE", "claude-code", "all", ".", "../claude"]) {
+      await refused(
+        ["history", "import", cli],
+        new RegExp(`<cli> not accepted\\. Accepted: ${CLIS}`),
+      );
+    }
+  });
+
+  test("history import takes no option and no other argument: a path, a flag and a second <cli> are refused", async () => {
+    await refused(
+      ["history", "import", "claude", "--yes"],
+      new RegExp(`option not accepted\\. Accepted: ${CLIS}`),
+    );
+    await refused(["history", "import", "claude", "--source", "/etc"], /option not accepted/);
+    await refused(["history", "import", "claude", "/etc/passwd"], /argument not accepted/);
+    await refused(["history", "import", "claude", "gemini"], /argument not accepted/);
+    await refused(["history", "import", "gemini", "--apply"], /option not accepted/);
+  });
+
+  test("history prune: an unknown option, a stray argument and -h are refused with the accepted options", async () => {
+    await refused(
+      ["history", "prune", "--bogus"],
+      /option not accepted\. Accepted: --days, --apply, --project, --help/,
+    );
+    await refused(["history", "prune", "extra"], /argument not accepted/);
+    await refused(["history", "prune", "-h"], /option not accepted/);
+    await refused(["history", "prune", "--apply=1"], /option not accepted/);
+    await refused(["history", "prune", "--days=5"], /option not accepted/);
+  });
+
+  test("history prune: an option without a value, or whose value is another option, is refused", async () => {
+    await refused(["history", "prune", "--days"], /--days needs a value/);
+    await refused(["history", "prune", "--project"], /--project needs a value/);
+    await refused(["history", "prune", "--days", "--apply"], /--days needs a value/);
+    await refused(["history", "prune", "--project", "--apply"], /--project needs a value/);
+    await refused(["history", "prune", "--apply", "--project"], /--project needs a value/);
+  });
+
+  test("history prune: a repeated option is refused, whatever its value", async () => {
+    await refused(["history", "prune", "--days", "1", "--days", "2"], /--days is given twice/);
+    await refused(["history", "prune", "--apply", "--apply"], /--apply is given twice/);
+    await refused(
+      ["history", "prune", "--project", "a", "--project", "b"],
+      /--project is given twice/,
+    );
+    await refused(["history", "prune", "--help", "--help"], /--help is given twice/);
+  });
+
+  test("history prune: --days must be a positive integer (0, -1, 1.5, abc, empty, a sign, a huge number)", async () => {
+    for (const days of [
+      "0",
+      "-1",
+      "1.5",
+      "abc",
+      "",
+      "+5",
+      "1e3",
+      " 5",
+      "5 ",
+      "0x10",
+      "99999999999999999999",
+    ]) {
+      await refused(["history", "prune", "--days", days], /--days must be a positive integer\./);
+    }
+  });
+
+  test("history prune: --project is a name, not a path: empty, `..`, a separator and a control character are refused", async () => {
+    await refused(
+      ["history", "prune", "--project", ""],
+      /--project needs a name, and the name is empty/,
+    );
+    for (const name of [
+      "..",
+      "../x",
+      "a/b",
+      "a\\b",
+      "/abs",
+      "x..y",
+
+      "a\u001bb",
+      "a\u007fb",
+      "a\u009bb",
+    ]) {
+      await refused(["history", "prune", "--project", name], /--project .* is not a project name/);
+    }
+  });
+
+  test("a refused --project value is printed escaped, never raw, even with U+202E in it", async () => {
+    for (const name of [`evil${RLO}name/x`, `a\u001b[31m/b`, `x\u009b..`]) {
+      const message = await refused(
+        ["history", "prune", "--project", name],
+        /is not a project name/,
+      );
+
+      assert.doesNotMatch(message, RAW_TERMINAL);
+    }
+    const message = await refused(
+      ["history", "prune", "--project", `evil${RLO}name/x`],
+      /not a project name/,
+    );
+    assert.match(message, /evil\\u202ename\/x/);
+  });
+
+  // R8: a character of U+0000 to U+001F other than the TERMINATING line feed is written as \x0a. The refusal message echoes
+  // the value, and escapeText keeps every line feed, so a name with one splits the message and lets the value forge a line.
+  test("a refused --project value with a line feed in it is printed on one line (no forged second line)", async () => {
+    const message = await refused(
+      ["history", "prune", "--project", "a\nError: forged line"],
+      /is not a project name/,
+    );
+
+    assert.equal(message.trimEnd().split("\n").length, 1, message);
+    assert.match(message, /a\\x0aError: forged line/);
+  });
+
+  test("machine playwright-mcp takes no argument and no option", async () => {
+    await refused(["machine", "playwright-mcp", "extra"], /argument not accepted\. Accepted: none/);
+    await refused(["machine", "playwright-mcp", "--force"], /option not accepted\. Accepted: none/);
+    await refused(["machine", "playwright-mcp", "--org-dir", "."], /--org-dir is not accepted/);
+  });
+
+  test("machine doctor-shell takes --strict only: a second --strict, --help, -h and an argument are refused", async () => {
+    await refused(["machine", "doctor-shell", "--strict", "--strict"], /--strict is given twice/);
+    await refused(
+      ["machine", "doctor-shell", "--help"],
+      /option not accepted\. Accepted: --strict/,
+    );
+    await refused(["machine", "doctor-shell", "-h"], /option not accepted/);
+    await refused(["machine", "doctor-shell", "extra"], /argument not accepted/);
+    await refused(["machine", "doctor-shell", "--strict", "extra"], /argument not accepted/);
+  });
+
+  test("the entry's own message lists history and machine among the commands, and the families are no unknown command", async () => {
+    const message = await refused(["extension", "install"], /unknown command "extension"/);
+
+    assert.ok(message.includes("history, machine"), message);
+    assert.ok(message.includes(`(commands: ${COMMANDS})`), message);
+  });
+});
+
+describe("the launcher runner refuses what reads real transcripts, deletes drawers, writes configurations or runs a shell", () => {
+  test("history import <cli>, history prune --apply and machine playwright-mcp throw before any process is started", () => {
+    const launches = world.launches;
+    const home = digestsOf(world);
+
+    for (const cli of ["claude", "gemini", "copilot", "antigravity"]) {
+      assert.throws(
+        () => world.run(["history", "import", cli]),
+        /not an allowlisted read-only run/,
+        cli,
+      );
+    }
+    assert.throws(
+      () => world.run(["history", "prune", "--apply"]),
+      /not an allowlisted read-only run/,
+    );
+    assert.throws(
+      () => world.run(["history", "prune", "--days", "1", "--apply", "--project", "x"]),
+      /not an allowlisted read-only run/,
+    );
+    assert.throws(
+      () => world.run(["machine", "playwright-mcp"]),
+      /not an allowlisted read-only run/,
+    );
+
+    assert.equal(world.launches, launches, "a launcher process was started");
+    assert.deepEqual(world.stubs.calls(), []);
+    assert.deepEqual(digestsOf(world), home);
+  });
+
+  test("history prune without --apply throws unless MEMPALACE_PYTHON names a fixture file under the temporary root", () => {
+    const fx = fixtureInterpreter(world.rig);
+    const launches = world.launches;
+
+    assert.throws(() => world.run(["history", "prune"]), /MEMPALACE_PYTHON is not set/);
+    assert.throws(
+      () =>
+        world.run(["history", "prune"], {
+          env: { MEMPALACE_PYTHON: path.join(world.rig.root, "missing") },
+        }),
+      /is not an existing file/,
+    );
+    assert.throws(
+      () => world.run(["history", "prune"], { env: { MEMPALACE_PYTHON: "python3" } }),
+      /is not an absolute path|not under the temporary root/,
+    );
+    assert.throws(
+      () =>
+        world.run(["history", "prune", "--days", "5"], {
+          env: { MEMPALACE_PYTHON: "/usr/bin/python3" },
+        }),
+      /not under the temporary root|not isolated from the real account/,
+    );
+    assert.equal(world.launches, launches);
+    assert.doesNotThrow(() =>
+      assertLauncherRunIsSafe(["history", "prune"], false, { MEMPALACE_PYTHON: fx.file }),
+    );
+  });
+
+  test("machine doctor-shell throws unless SHELL names a fixture file under the temporary root", () => {
+    const shell = fixtureShell(world.rig, []);
+    const launches = world.launches;
+
+    assert.throws(() => world.run(["machine", "doctor-shell"]), /SHELL is not set/);
+    assert.throws(
+      () => world.run(["machine", "doctor-shell", "--strict"], { env: { SHELL: "/bin/zsh" } }),
+      /not under the temporary root|not isolated/,
+    );
+    assert.equal(world.launches, launches);
+    assert.doesNotThrow(() =>
+      assertLauncherRunIsSafe(["machine", "doctor-shell", "--strict"], false, { SHELL: shell }),
+    );
+  });
+
+  test("an argument refusal of the new families is allowed through the launcher: exit 2 comes before any module", async () => {
+    const launches = world.launches;
+
+    const run = await world.run(["history", "import", "codex"]);
+    const other = await world.run(["history", "prune", "--days", "0", "--apply"]);
+    const third = await world.run(["machine", "playwright-mcp", "extra"]);
+
+    assert.deepEqual([run.code, other.code, third.code], [2, 2, 2]);
+    assert.equal(world.launches, launches + 3);
   });
 });

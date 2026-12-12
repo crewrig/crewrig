@@ -42,6 +42,16 @@ scripts/lib/crewrig-cli
 # the shared message function that the modules of the service and setup trees import.
 scripts/lib/runtime-command.ts
 
+# The modules that the `history` and `machine` families load at run time (spec 0319 R12): the importers, the prune and
+# its Python helper (the whole tree), the doctor of the shell and the Playwright MCP registration (the four files of
+# the module and its contract, shape and Claude Code adapter). The task-form entry scripts stay out of the archive.
+scripts/lib/history-import
+scripts/lib/doctor-shell.ts
+scripts/lib/playwright-mcp.ts
+scripts/lib/playwright-mcp-claude.ts
+scripts/lib/playwright-mcp-contract.ts
+scripts/lib/playwright-mcp-shape.ts
+
 # The organization scaffold of `crewrig init` (spec 0314 R15, R18): the two templates it copies and the
 # catalogs it copies into the organization config repository.
 config/ORGANIZATION.md.template

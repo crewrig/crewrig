@@ -30,10 +30,23 @@ export const FORMS: ReadonlyMap<string, string> = new Map([
   ["node scripts/stop-mcp-server.ts", "node crewrig mempalace stop"],
   ["task mempalace:uninstall-daemon", "node crewrig mempalace uninstall-daemon"],
   ["node scripts/uninstall-mcp-daemon.ts", "node crewrig mempalace uninstall-daemon"],
+  ["task import-claude-history", "node crewrig history import claude"],
+  ["task import-gemini-history", "node crewrig history import gemini"],
+  ["task import-copilot-history", "node crewrig history import copilot"],
+  ["task import-antigravity-history", "node crewrig history import antigravity"],
+  ["task prune-transcripts", "node crewrig history prune"],
+  ["scripts/prune-transcripts.ts", "node crewrig history prune"],
+  ["task setup:playwright-mcp", "node crewrig machine playwright-mcp"],
+  ["task doctor-shell", "node crewrig machine doctor-shell"],
+  ["doctor-shell", "node crewrig machine doctor-shell"],
 ]);
 
-/** Whether `versionRoot` is a checkout of the framework (it holds a Taskfile.yml) rather than an archive. */
-function isCheckout(versionRoot: string = RUNNING_VERSION_ROOT): boolean {
+/**
+ * Whether `versionRoot` is a checkout of the framework (it holds a Taskfile.yml) rather than an archive. A checkout
+ * keeps every message as it was; an archive has no task form, so a message names its launcher form or drops a path that
+ * the archive does not ship (spec 0319 R11).
+ */
+export function isCheckout(versionRoot: string = RUNNING_VERSION_ROOT): boolean {
   return existsSync(path.join(versionRoot, "Taskfile.yml"));
 }
 

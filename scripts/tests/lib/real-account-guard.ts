@@ -49,7 +49,22 @@ export const PIPX_AND_DATA_LOCATIONS = [
   "APPDATA",
 ] as const;
 
-/** The variables that name the account's home, a temporary directory, or where pipx and the tools keep per-user data. */
+/**
+ * The variables that name a file or a directory that the history and machine commands read or run: the interpreter of the
+ * prune, the palace, the shell that doctor-shell executes (`$SHELL -ic`) and the transcript source overrides. When set they
+ * must resolve under the temporary root, or they would point a child at the account's own files.
+ */
+export const FIXTURE_LOCATIONS = [
+  "MEMPALACE_PYTHON",
+  "MEMPALACE_PALACE_PATH",
+  "SHELL",
+  "CLAUDE_PROJECTS_DIR",
+  "GEMINI_TMP_DIR",
+  "COPILOT_SESSIONS_DIR",
+  "ANTIGRAVITY_HISTORY_FILE",
+] as const;
+
+/** The variables that name the account's home, a temporary directory, a fixture, or where pipx and the tools keep data. */
 const LOCATIONS = [
   "HOME",
   "USERPROFILE",
@@ -57,6 +72,7 @@ const LOCATIONS = [
   "TEMP",
   "TMP",
   ...PIPX_AND_DATA_LOCATIONS,
+  ...FIXTURE_LOCATIONS,
 ] as const;
 
 /** The checks' inputs; the defaults are this process's platform, its `SystemRoot` and the file system. */
@@ -71,6 +87,12 @@ export interface IsolationOptions {
   readonly tmpRoot?: string;
   /** The real home of the account (default: `os.userInfo().homedir`, a path that is only named, never read). */
   readonly realHome?: string;
+  /**
+   * The real path of an EXISTING path, throwing for one that does not exist (default: `fs.realpathSync.native`). A test
+   * injects a function that maps one spelling to another (a Windows 8.3 short name to the long one), so the rule that
+   * a path is judged through its nearest existing ancestor is exercised on any platform.
+   */
+  readonly realpath?: (target: string) => string;
 }
 
 /** The real home of the account that runs the test, as a real path. */
@@ -82,12 +104,42 @@ function accountHome(): string {
   }
 }
 
-function realOrResolved(target: string): string {
+const MAX_LINKS = 40;
+
+/**
+ * The real location of `target`, also when it does not exist yet: the real path of its NEAREST EXISTING ANCESTOR with the
+ * missing tail appended; a dangling symbolic link is followed to where it points. Judging only an existing path by its
+ * real path is not enough: on Windows the temporary root can be spelled with an 8.3 short name (`RUNNER~1`) by one
+ * function and with the long name (`runneradmin`) by another, and a file that is not created yet (`...\\missing`) keeps
+ * the short spelling unless the ancestor that exists is resolved. Both sides of every containment test go through this.
+ */
+export function realOrResolved(
+  target: string,
+  realpath: (target: string) => string = fs.realpathSync.native,
+  depth = 0,
+): string {
+  const absolute = path.resolve(target);
   try {
-    return fs.realpathSync.native(target);
+    return realpath(absolute);
   } catch {
-    return path.resolve(target);
+    // not an existing path: resolved through its link, else through its parent, below
   }
+  if (depth < MAX_LINKS) {
+    try {
+      if (fs.lstatSync(absolute).isSymbolicLink()) {
+        return realOrResolved(
+          path.resolve(path.dirname(absolute), fs.readlinkSync(absolute)),
+          realpath,
+          depth + 1,
+        );
+      }
+    } catch {
+      // nothing there: climb
+    }
+  }
+  const parent = path.dirname(absolute);
+  if (parent === absolute) return absolute;
+  return path.join(realOrResolved(parent, realpath, depth), path.basename(absolute));
 }
 
 function isUnder(child: string, parent: string): boolean {
@@ -136,8 +188,9 @@ export function isolationProblems(
     ? systemDirectory(options.systemRoot ?? envValue(process.env, "SystemRoot"))
     : undefined;
   const problems: string[] = [];
-  const root = realOrResolved(options.tmpRoot ?? os.tmpdir());
-  const home = realOrResolved(options.realHome ?? accountHome());
+  const resolve = (target: string): string => realOrResolved(target, options.realpath);
+  const root = resolve(options.tmpRoot ?? os.tmpdir());
+  const home = resolve(options.realHome ?? accountHome());
   if (root === path.parse(root).root) {
     problems.push(`the temporary root ${root} is the file system root`);
   } else if (root === home || isUnder(home, root)) {
@@ -161,13 +214,13 @@ export function isolationProblems(
   for (const name of ["HOME", "USERPROFILE"] as const) {
     const value = valueOf(name);
     if (value === undefined || value === "") problems.push(`${name} is not set`);
-    else if (realOrResolved(value) === home)
+    else if (resolve(value) === home)
       problems.push(`${name}=${value} is the real home of the account`);
   }
   for (const name of LOCATIONS) {
     const value = valueOf(name);
     if (value === undefined || value === "") continue;
-    if (!isUnder(realOrResolved(value), root)) {
+    if (!isUnder(resolve(value), root)) {
       problems.push(`${name}=${value} is not under the temporary root ${root}`);
     }
   }
@@ -200,4 +253,10 @@ export function assertIsolatedEnvironment(
       `REFUSING TO RUN: the environment is not isolated from the real account:\n  ${problems.join("\n  ")}`,
     );
   }
+}
+
+/** Whether `target` resolves under the system's temporary directory (or `options.tmpRoot`). */
+export function isUnderTemporaryRoot(target: string, options: IsolationOptions = {}): boolean {
+  const resolve = (path: string): string => realOrResolved(path, options.realpath);
+  return isUnder(resolve(target), resolve(options.tmpRoot ?? os.tmpdir()));
 }

@@ -14,16 +14,33 @@ const io = {
   err: (line: string): void => void process.stderr.write(`${line}\n`),
 };
 
+/** The module of one family's subcommand; a family the worker does not serve is refused with exit code 2. */
+async function runModule(
+  name: string | undefined,
+  sub: string,
+  rest: readonly string[],
+): Promise<number> {
+  const run = { versionRoot, env: process.env, io };
+  switch (name) {
+    case "mempalace":
+      return (await import("./mempalace.ts")).runMempalaceModule(sub, rest, run);
+    case "history":
+      return (await import("./history.ts")).runHistoryModule(sub, rest, run);
+    case "machine":
+      return (await import("./machine.ts")).runMachineModule(sub, rest, run);
+    default:
+      io.err("crewrig: the worker has no such step.");
+      return 2;
+  }
+}
+
 async function main(): Promise<number> {
   try {
-    if (family !== "mempalace" || subcommand === undefined) {
+    if (subcommand === undefined) {
       io.err("crewrig: the worker has no such step.");
       return 2;
     }
-    const { runMempalaceModule } = await import("./mempalace.ts");
-    return commandCode(
-      await runMempalaceModule(subcommand, args, { versionRoot, env: process.env, io }),
-    );
+    return commandCode(await runModule(family, subcommand, args));
   } catch (error) {
     io.err(
       `crewrig ${family} ${subcommand}: ${error instanceof Error ? error.message : String(error)}`,

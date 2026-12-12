@@ -11,6 +11,7 @@ import { parsePruneArgs } from "./prune-args.ts";
 import { buildChildEnv, loadTls } from "./prune-env.ts";
 import { interpreterExists, resolveInterpreter } from "./prune-interpreter.ts";
 import type { PathIo } from "./prune-interpreter.ts";
+import { commandForm } from "../runtime-command.ts";
 import type { Io } from "./types.ts";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -43,7 +44,8 @@ function isExecutableFile(p: string): boolean {
 export function realDeps(installSpec: string): PruneDeps {
   return {
     installSpec,
-    script: "scripts/prune-transcripts.ts",
+    // The spelling of the entry in a checkout; the launcher form in an archive (spec 0319 R11 b).
+    script: commandForm("scripts/prune-transcripts.ts"),
     platform: process.platform,
     pythonFile: path.join(import.meta.dirname, "prune_drawers.py"),
     now: () => new Date(),

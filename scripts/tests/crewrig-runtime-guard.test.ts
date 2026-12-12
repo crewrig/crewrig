@@ -8,7 +8,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { assertIsolatedEnvironment, isolationProblems } from "./lib/real-account-guard.ts";
+import {
+  assertIsolatedEnvironment,
+  isUnderTemporaryRoot,
+  isolationProblems,
+  realOrResolved,
+} from "./lib/real-account-guard.ts";
 import {
   isInVersionCache,
   realLocation,
@@ -33,7 +38,12 @@ function layout(): { home: string; cache: string; version: string; outside: stri
 /** Create a link, or skip the calling test when the machine refuses (Windows without the privilege). */
 function link(target: string, at: string, t: { skip: (reason: string) => void }): boolean {
   try {
-    fs.symlinkSync(target, at, "dir");
+    // A Windows link is typed: a directory link to a file, or a file link to a directory, does not work.
+    fs.symlinkSync(
+      target,
+      at,
+      fs.statSync(target, { throwIfNoEntry: false })?.isFile() ? "file" : "dir",
+    );
     return true;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EPERM") {
@@ -737,4 +747,233 @@ describe("the rig builds a child environment with ONE spelling of every variable
     fs.mkdirSync(home, { recursive: true });
     return { tmpRoot, realHome: path.join(base, "account", "alice"), home };
   }
+});
+
+describe("the guard rejects a fixture location outside the temporary root (MEMPALACE_PYTHON, MEMPALACE_PALACE_PATH, SHELL, sources)", () => {
+  /** A fake machine: a temporary root and, beside it, an "account" directory that holds the files a test must never reach. */
+  function machine(): {
+    tmpRoot: string;
+    realHome: string;
+    env: NodeJS.ProcessEnv;
+    account: string;
+  } {
+    const rig = rigs.make();
+    const base = fs.realpathSync.native(rig.root);
+    const tmpRoot = path.join(base, "scratch");
+    const account = path.join(base, "account");
+    const childHome = path.join(tmpRoot, "run", "home");
+    fs.mkdirSync(childHome, { recursive: true });
+    fs.mkdirSync(path.join(account, ".local", "pipx", "venvs", "mempalace", "bin"), {
+      recursive: true,
+    });
+    const env: NodeJS.ProcessEnv = { HOME: childHome, USERPROFILE: childHome, PATH: childHome };
+    return { tmpRoot, realHome: path.join(base, "elsewhere"), env, account };
+  }
+
+  const NAMES = [
+    "MEMPALACE_PYTHON",
+    "MEMPALACE_PALACE_PATH",
+    "SHELL",
+    "CLAUDE_PROJECTS_DIR",
+    "GEMINI_TMP_DIR",
+    "COPILOT_SESSIONS_DIR",
+    "ANTIGRAVITY_HISTORY_FILE",
+    "PIPX_HOME",
+    "XDG_DATA_HOME",
+  ];
+
+  test("each of them, when set to a path outside the temporary root, is a problem named by its variable", () => {
+    const { tmpRoot, realHome, env, account } = machine();
+
+    for (const name of NAMES) {
+      const problems = isolationProblems(
+        {
+          ...env,
+          [name]: path.join(account, ".local", "pipx", "venvs", "mempalace", "bin", "python"),
+        },
+        { tmpRoot, realHome },
+      );
+
+      assert.match(
+        problems.join("\n"),
+        new RegExp(`${name}=.* is not under the temporary root`),
+        name,
+      );
+    }
+    assert.throws(
+      () => assertIsolatedEnvironment({ ...env, SHELL: "/bin/zsh" }, { tmpRoot, realHome }),
+      /SHELL=\/bin\/zsh is not under the temporary root/,
+    );
+  });
+
+  test("a value under the temporary root passes, and a variable that is unset or empty is not a problem", () => {
+    const { tmpRoot, realHome, env } = machine();
+    const inside = path.join(tmpRoot, "run", "fixture");
+    const all = Object.fromEntries(NAMES.map((name) => [name, inside]));
+
+    assert.deepEqual(isolationProblems({ ...env, ...all }, { tmpRoot, realHome }), []);
+    assert.deepEqual(
+      isolationProblems({ ...env, SHELL: "", MEMPALACE_PYTHON: undefined }, { tmpRoot, realHome }),
+      [],
+    );
+  });
+
+  test("a link under the temporary root that leads to the account's file is outside it, by real path", (t) => {
+    const { tmpRoot, realHome, env, account } = machine();
+    const target = path.join(account, "secret-shell");
+    fs.writeFileSync(target, "#!/bin/sh\n");
+    const alias = path.join(tmpRoot, "run", "innocent-looking-shell");
+    if (link(target, alias, t)) {
+      const problems = isolationProblems({ ...env, SHELL: alias }, { tmpRoot, realHome });
+
+      assert.match(problems.join("\n"), /SHELL=.* is not under the temporary root/);
+    }
+  });
+
+  test("isUnderTemporaryRoot tells a fixture file from the account's, and the root itself is not under itself", () => {
+    const { tmpRoot, account } = machine();
+
+    assert.equal(isUnderTemporaryRoot(path.join(tmpRoot, "run", "f"), { tmpRoot }), true);
+    assert.equal(isUnderTemporaryRoot(path.join(account, "f"), { tmpRoot }), false);
+    assert.equal(isUnderTemporaryRoot(tmpRoot, { tmpRoot }), false);
+    assert.equal(
+      isUnderTemporaryRoot(path.join(tmpRoot, "..", "scratch-other", "f"), { tmpRoot }),
+      false,
+    );
+  });
+});
+
+describe("a path that does not exist yet is judged through its nearest existing ancestor (Windows 8.3 short names, any platform)", () => {
+  /**
+   * A fake file system: the paths in `existing` exist; a path under `base/RUNNER~1` really lives under `base/runneradmin`
+   * (the 8.3 short spelling of the user name), and `base/runneradmin/Temp/alias` is a link to `base/account/secret`.
+   */
+  function fakeVolume(): {
+    base: string;
+    realpath: (target: string) => string;
+    tmpShort: string;
+    tmpLong: string;
+  } {
+    const base = fs.realpathSync.native(rigs.make().root);
+    const short = path.join(base, "RUNNER~1");
+    const long = path.join(base, "runneradmin");
+    const existing = new Set<string>([
+      short,
+      path.join(short, "Temp"),
+      path.join(short, "Temp", "run"),
+      path.join(short, "Temp", "alias"),
+      long,
+      path.join(long, "Temp"),
+      path.join(long, "Temp", "run"),
+      path.join(long, "Temp", "alias"),
+      path.join(base, "account"),
+      path.join(base, "account", "secret"),
+    ]);
+    const realpath = (target: string): string => {
+      if (!existing.has(target)) {
+        throw Object.assign(new Error(`ENOENT: ${target}`), { code: "ENOENT" });
+      }
+      const mapped = target.startsWith(short) ? long + target.slice(short.length) : target;
+      const alias = path.join(long, "Temp", "alias");
+      return mapped === alias || mapped.startsWith(alias + path.sep)
+        ? path.join(base, "account", "secret") + mapped.slice(alias.length)
+        : mapped;
+    };
+    return { base, realpath, tmpShort: path.join(short, "Temp"), tmpLong: path.join(long, "Temp") };
+  }
+
+  const env = (home: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
+    HOME: home,
+    USERPROFILE: home,
+    PATH: home,
+    ...extra,
+  });
+
+  test("a file that does not exist, under the short spelling, is under the temporary root given in the long one", () => {
+    const { base, realpath, tmpShort, tmpLong } = fakeVolume();
+    const home = path.join(tmpShort, "run");
+
+    const problems = isolationProblems(
+      env(home, {
+        MEMPALACE_PYTHON: path.join(tmpShort, "run", "missing"),
+        SHELL: path.join(tmpShort, "x"),
+      }),
+      { tmpRoot: tmpLong, realHome: path.join(base, "account"), realpath },
+    );
+
+    assert.deepEqual(problems, []);
+    assert.equal(
+      isUnderTemporaryRoot(path.join(tmpShort, "run", "missing"), { tmpRoot: tmpLong, realpath }),
+      true,
+    );
+    assert.equal(
+      isUnderTemporaryRoot(path.join(tmpLong, "run", "missing"), { tmpRoot: tmpShort, realpath }),
+      true,
+    );
+  });
+
+  test("a path that does not exist and lies outside the root is outside, whatever the spelling of the root", () => {
+    const { base, realpath, tmpShort, tmpLong } = fakeVolume();
+
+    for (const tmpRoot of [tmpShort, tmpLong]) {
+      const problems = isolationProblems(
+        env(path.join(tmpShort, "run"), {
+          MEMPALACE_PYTHON: path.join(base, "account", "missing", "python"),
+        }),
+        { tmpRoot, realHome: path.join(base, "elsewhere"), realpath },
+      );
+
+      assert.match(
+        problems.join("\n"),
+        /MEMPALACE_PYTHON=.* is not under the temporary root/,
+        tmpRoot,
+      );
+    }
+    assert.equal(
+      isUnderTemporaryRoot(path.join(base, "RUNNER~2", "x"), { tmpRoot: tmpLong, realpath }),
+      false,
+    );
+  });
+
+  test("a link under the short spelling that leads outside is outside, for the link and for a file that does not exist beneath it", () => {
+    const { base, realpath, tmpShort, tmpLong } = fakeVolume();
+    const alias = path.join(tmpShort, "alias");
+
+    const problems = isolationProblems(
+      env(path.join(tmpShort, "run"), {
+        SHELL: alias,
+        MEMPALACE_PALACE_PATH: path.join(alias, "new", "palace"),
+      }),
+      { tmpRoot: tmpLong, realHome: path.join(base, "elsewhere"), realpath },
+    );
+
+    assert.match(problems.join("\n"), /SHELL=.* is not under the temporary root/);
+    assert.match(problems.join("\n"), /MEMPALACE_PALACE_PATH=.* is not under the temporary root/);
+  });
+
+  test("realOrResolved appends the missing tail to the real path of the nearest existing ancestor", () => {
+    const { realpath, tmpShort, tmpLong } = fakeVolume();
+
+    assert.equal(
+      realOrResolved(path.join(tmpShort, "run", "a", "b"), realpath),
+      path.join(tmpLong, "run", "a", "b"),
+    );
+    assert.equal(realOrResolved(path.join(tmpShort, "run"), realpath), path.join(tmpLong, "run"));
+  });
+
+  test("with the real file system: a dangling link is followed to its target, and a missing path keeps its tail", (t) => {
+    const rig = rigs.make();
+    const outside = path.join(rig.root, "account", "gone", "file");
+    const alias = path.join(rig.root, "dangling");
+    if (!link(outside, alias, t)) return;
+
+    assert.equal(
+      realOrResolved(alias),
+      path.join(fs.realpathSync.native(rig.root), "account", "gone", "file"),
+    );
+    assert.equal(
+      realOrResolved(path.join(rig.root, "no", "such", "tail")),
+      path.join(fs.realpathSync.native(rig.root), "no", "such", "tail"),
+    );
+  });
 });
