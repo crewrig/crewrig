@@ -766,9 +766,15 @@ describe("self-contained check: the interim exemption list", () => {
 
 describe("self-contained check: the real manifest list", () => {
   const files = resolveManifest(REPO, testManifestRecords());
+  // The built copies under dist/ exist only after `build-components`; a checkout without them cannot
+  // match their entries (the release build runs on a built tree and does).
+  const built = fs.existsSync(path.join(REPO, "dist", "library"));
+  const interim = built
+    ? INTERIM_EXEMPTIONS
+    : INTERIM_EXEMPTIONS.filter((e) => !e.file.startsWith("dist/"));
 
   it("yields no finding and no stale exemption", () => {
-    const result = findSelfContainedViolations(files);
+    const result = findSelfContainedViolations(files, interim);
 
     assert.deepEqual(formatReport(result), []);
   });
@@ -776,7 +782,7 @@ describe("self-contained check: the real manifest list", () => {
   it("needs each interim exemption: without the list, every entry matches a real finding", () => {
     const bare = findSelfContainedViolations(files, []);
 
-    for (const e of INTERIM_EXEMPTIONS) {
+    for (const e of interim) {
       assert.ok(
         bare.findings.some((f) => f.path === e.file && f.token === e.token),
         `interim entry is stale against the real manifest: ${e.file} ${e.token} (${e.ticket})`,
