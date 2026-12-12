@@ -18,14 +18,14 @@ Cumulative effect: one sentence of R11 and one clause of R12 (c) are amended in 
 
 ## ADDED
 
-**R25 (component locations, odd names and a skipped version check).** A **component location** is a path beneath `artifacts/<tier>/skills/`, `artifacts/<tier>/agents/` or `artifacts/<tier>/commands/` with `<tier>` one of `org` and `community`. A path of the base tree is **odd** when it holds a control character, a line break or a leading quote, or a byte that is not valid UTF-8, because git cannot name it unambiguously to the commands that judge it. The version check of R12 (c) SHALL NOT compare an odd path outside every component location and SHALL give no notice for it: the rest of the tree is compared as usual, so an unbumped modified source is still an error. When an odd path lies beneath a component location, the check SHALL be skipped as a whole with one notice that names the reason. A skipped version check, whatever its reason (not a git work tree, no base, an unresolvable base, or an odd path beneath a component location), SHALL with `--strict` also give one error finding of rule `versions-skipped` and the exit code 1, and SHALL in the default run give the notice only and leave the exit code unchanged; with `--json` the finding is in `findings`, the notice stays in `data.notices`, `ok` is false under `--strict`, and `data.base` is null when no base was resolved.
+**R25 (component locations, odd names and a skipped version check).** A **component location** is a path beneath `artifacts/<tier>/skills/`, `artifacts/<tier>/agents/` or `artifacts/<tier>/commands/` with `<tier>` one of `org` and `community`. A path of the base tree is **odd** when it starts with the double-quote character `"`, or holds a Unicode control character (category Cc: the C0 controls, which include the tab, the line feed and the carriage return, DEL and the C1 controls) or the replacement character U+FFFD, which is also what a byte that is not valid UTF-8 decodes to, because git cannot name such a path unambiguously to the commands that judge it. The version check of R12 (c) SHALL NOT compare an odd path outside every component location and SHALL give no notice for it: the rest of the tree is compared as usual, so an unbumped modified source is still an error. When an odd path lies beneath a component location, the check SHALL be skipped as a whole with one notice that names the reason. These rules apply to a run that selects at least one component: with no component to check the version check does not run, and gives no notice and no finding, `--strict` included. A skipped version check, whatever its reason (not a git work tree, no base, an unresolvable base, a git command that the check needs failing (listing the base tree, reading the attributes of the working files, or hashing them), or an odd path beneath a component location), SHALL with `--strict` also give one error finding of rule `versions-skipped` and the exit code 1, and SHALL in the default run give the notice only and leave the exit code unchanged; with `--json` the finding is in `findings`, the notice stays in `data.notices`, `ok` is false under `--strict`, and `data.base` is null whenever the check was skipped, including when a base had been resolved and the check was then skipped (an odd path beneath a component location, or a failing git command), as well as when no base was resolved.
 
 **Scenario:** An odd name outside a component does not disable the gate
 
 ```text
 Given a git organization directory whose base tree holds `docs/a<TAB>b` and an unbumped, modified `artifacts/org/skills/alpha/SKILL.md` that carried a provenance version at the base
 When  the author runs `node crewrig author check --base <ref>`
-Then  the output holds an error `[version-not-bumped]` for that source, no notice, and the exit code is 1.
+Then  the output holds the error of the version check of R12 (c) for that source (the version is not bumped), no notice, and the exit code is 1.
 ```
 
 **Scenario:** An odd name beneath a component skips the check, and `--strict` fails it
@@ -33,13 +33,13 @@ Then  the output holds an error `[version-not-bumped]` for that source, no notic
 ```text
 Given the same directory, with the odd name at `artifacts/org/skills/alpha/refs/a<TAB>b.md`
 When  the author runs `node crewrig author check --base <ref>`, then the same command with `--strict`
-Then  the first prints one `versions: skipped (...)` notice and exits 0, and the second also prints an error `[versions-skipped]` and exits 1.
+Then  the first prints one `versions: skipped (...)` notice and exits 0, and the second also prints an error of the rule `versions-skipped` and exits 1.
 ```
 
 **Scenario:** A directory that is not a git work tree under `--strict`
 
 ```text
-Given an organization directory that is not a git work tree
+Given an organization directory that is not a git work tree and holds at least one component
 When  the author runs `node crewrig author check --strict`
 Then  the notice `versions: skipped (...)` and an error `[versions-skipped]` are printed, and the exit code is 1; without `--strict` the notice alone is printed and the code is 0.
 ```
