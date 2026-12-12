@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { before, describe, test } from "node:test";
 import {
   USAGE_ALLOWLIST_NAMES,
@@ -529,8 +530,9 @@ describe("R11 b: the table of usage-store/layout.js (JavaScript) and the usage r
   test("commandForm and commandLine answer the same in both languages, for both roots and for arguments (`-- --refresh-pricelist`)", async () => {
     const { world } = await usageWorld(rigs, servers);
     const checkout = checkoutLikeCopy(world);
+    // An ES `import()` takes a URL: an absolute Windows path (`C:\\...`) has the scheme `c:` and is refused.
     const layout = (await import(
-      path.join(world.versionRoot, "scripts", "lib", "usage-store", "layout.js")
+      pathToFileURL(path.join(world.versionRoot, "scripts", "lib", "usage-store", "layout.js")).href
     )) as {
       default: {
         commandForm: (spelling: string, root?: string) => string;
