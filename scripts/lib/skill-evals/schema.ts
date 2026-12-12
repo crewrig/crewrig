@@ -60,6 +60,12 @@ export function staysInside(rel: string): boolean {
   return !(norm === ".." || norm.startsWith("../") || norm === ".");
 }
 
+/** True when the real path `child` is strictly inside the real path `parent`. */
+export function insideDir(child: string, parent: string): boolean {
+  const rel = path.relative(parent, child);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
 export function validateEvals(
   text: string,
   ctx: ValidateContext,
@@ -128,12 +134,17 @@ export function validateEvals(
             );
           const abs = path.join(ctx.skillDir, f);
           let isFile = false;
+          let leaves = false;
           try {
-            isFile = fs.statSync(abs).isFile();
+            const real = fs.realpathSync(abs);
+            leaves = !insideDir(real, fs.realpathSync(ctx.skillDir));
+            isFile = !leaves && fs.statSync(real).isFile();
           } catch {
             isFile = false;
           }
-          if (!isFile)
+          if (leaves)
+            bad(`${at}.files[${j}]`, "R3", `"${f}" is a link that leaves the skill directory`);
+          else if (!isFile)
             bad(`${at}.files[${j}]`, "R3", `"${f}" does not resolve to an existing file`);
           const base = path.posix.basename(f.replaceAll("\\", "/"));
           if (bases.has(base))

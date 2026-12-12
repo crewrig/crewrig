@@ -47,7 +47,8 @@ export function referenceFiles(dir: string): string[] {
 
 /**
  * Cited paths resolve (R9, R12) and a reference does not cite another reference (R9 depth).
- * `text` is the file's text, `isReference` says whether it is a file under `references/`.
+ * `text` is the file's text, `isReference` says whether it is a file under `references/`. A shared reference
+ * resolves in `sharedRoot`, which defaults to the repository's own `artifacts/core/shared/references`.
  */
 export function citationRules(
   skill: SkillDir,
@@ -55,13 +56,14 @@ export function citationRules(
   text: string,
   file: string,
   isReference: boolean,
+  sharedRoot: string = path.join(repo, "artifacts", "core", "shared", "references"),
 ): Raw[] {
   const out: Raw[] = [];
   for (const c of citations(text, !isReference)) {
     const topic = sharedTopic(c.path);
     const resolved =
       topic !== undefined
-        ? isFile(path.join(repo, "artifacts", "core", "shared", "references", `${topic}.md`))
+        ? isFile(path.join(sharedRoot, `${topic}.md`))
         : isFile(path.join(skill.dir, c.path));
     if (!resolved)
       out.push({
