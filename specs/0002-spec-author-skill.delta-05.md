@@ -1,7 +1,7 @@
 ---
 id: "0002"
 slug: spec-author-skill
-status: approved
+status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 703
