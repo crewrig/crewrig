@@ -401,6 +401,180 @@ function resolveBaseContext(files) {
     return { enforced: true, ref, basePaths, relPathByFile, changed: changedPaths(ref) };
 }
 
+// --- Amendment invariants (spec 0009 R11-R14, ADR-0029) ---------------------
+// Four checks on the change under test, each against the base-branch reference
+// the base-status check resolves above. They make "amend a spec in place"
+// (docs/spec-format.md -> Amending a spec) mechanical:
+//   R11 (G1) a delta-spec absent from the base is a new delta-spec: rejected.
+//            Edits, status flips and deletions of legacy deltas pass.
+//   R12 (G2) a base spec whose content changed needs a strictly higher version.
+//   R13 (G3) every requirement number on the base is still present in the change;
+//            a removed requirement stays as a tombstone line.
+//   R14 (G4) a content change to a spec that still has a legacy delta-spec in the
+//            tree is rejected: the delta is folded into the base first.
+// R12 and R14 share one content-change predicate. It exempts ONLY the frontmatter
+// `status` and `superseded-by` fields (ADR-0010 rule 3), so a status flip or a
+// superseded transition is not an amendment, while `interaction-mode` and
+// `version` are compared like any other field. Legacy deltas are read, never
+// amended, so R12 and R13 skip them.
+
+const CONTENT_EXEMPT_FIELDS = ['status', 'superseded-by'];
+const REQUIREMENT_ACCEPTED_FORMS = 'N. (ordinal), RN. (label), **RN.** (bold label)';
+const REQUIREMENT_LINE_REGEX = /^(?:(\d+)\.|R(\d+)\.|\*\*R(\d+)\.\*\*)\s/;
+
+// baseFileText(baseRef, relPath) — the committed text of a file on the base
+// reference, or null when the file is absent there.
+function baseFileText(baseRef, relPath) {
+    const result = gitCapture(['show', `${baseRef}:${relPath}`]);
+    return result.status === 0 ? result.stdout : null;
+}
+
+// splitSpec(text) — the parsed frontmatter (null when it does not parse) and the
+// body that follows it.
+function splitSpec(text) {
+    const match = text.match(/^---\n([\s\S]*?)\n---\n?/);
+    if (!match) {
+        return { fm: null, body: text };
+    }
+    let fm = null;
+    try {
+        fm = yaml.load(match[1]) || {};
+    } catch (e) {
+        fm = null;
+    }
+    return { fm, body: text.slice(match[0].length) };
+}
+
+// contentChanged(baseText, headText) — true iff the spec differs from its base
+// copy in anything except the exempt frontmatter fields.
+function contentChanged(baseText, headText) {
+    const base = splitSpec(baseText);
+    const head = splitSpec(headText);
+    if (base.fm === null || head.fm === null) {
+        return baseText !== headText;
+    }
+    const comparable = (fm) => {
+        const out = {};
+        for (const key of Object.keys(fm).sort()) {
+            if (!CONTENT_EXEMPT_FIELDS.includes(key)) {
+                out[key] = fm[key];
+            }
+        }
+        return JSON.stringify(out);
+    };
+    return comparable(base.fm) !== comparable(head.fm) || base.body !== head.body;
+}
+
+// versionOf(fm) — the valid SemVer `version` of a parsed frontmatter, or null.
+function versionOf(fm) {
+    if (!fm || fm.version === undefined || fm.version === null) {
+        return null;
+    }
+    return semver.valid(String(fm.version));
+}
+
+// requirementNumbers(text) — the top-level requirement numbers of the
+// `## Requirements` section in the three accepted forms, plus the count of
+// non-blank lines in that section (so a section whose numbering cannot be read
+// is told apart from an empty one).
+function requirementNumbers(text) {
+    const numbers = new Set();
+    let nonBlank = 0;
+    let inSection = false;
+    let inCode = false;
+    for (const line of text.split('\n')) {
+        if (line.trim().startsWith('```')) {
+            inCode = !inCode;
+            continue;
+        }
+        if (inCode) {
+            continue;
+        }
+        if (line.startsWith('## ')) {
+            inSection = line.trim() === '## Requirements';
+            continue;
+        }
+        if (!inSection) {
+            continue;
+        }
+        if (line.trim() !== '') {
+            nonBlank++;
+        }
+        const match = line.match(REQUIREMENT_LINE_REGEX);
+        if (match) {
+            numbers.add(Number(match[1] || match[2] || match[3]));
+        }
+    }
+    return { numbers, nonBlank };
+}
+
+// amendmentErrors(baseContext, fileResults) — the R11-R14 findings, one message
+// per finding, each naming the spec or delta-spec file it concerns.
+function amendmentErrors(baseContext, fileResults) {
+    const errors = [];
+    const ref = baseContext.ref;
+    for (const { file, isDelta } of fileResults) {
+        const rel = baseContext.relPathByFile.get(file);
+        if (rel === undefined) {
+            continue;
+        }
+        const onBase = baseContext.basePaths.has(rel);
+
+        if (isDelta) {
+            // R11 (G1): delta-specs are retired; a delta absent from the base is new.
+            if (!onBase) {
+                errors.push(`${file}: new delta-spec file; delta-specs are retired (ADR-0029). Amend the base spec in place, see docs/spec-format.md -> Amending a spec.`);
+            }
+            continue;
+        }
+        if (!onBase) {
+            continue;
+        }
+
+        const baseText = baseFileText(ref, rel);
+        if (baseText === null) {
+            continue;
+        }
+        const headText = fs.readFileSync(file, 'utf8');
+        if (!contentChanged(baseText, headText)) {
+            continue;
+        }
+
+        // R12 (G2): a content change needs a strictly higher version. An invalid or
+        // missing version is reported by lintFile, so it is skipped here.
+        const baseVersion = versionOf(splitSpec(baseText).fm);
+        const headVersion = versionOf(splitSpec(headText).fm);
+        if (baseVersion !== null && headVersion !== null && semver.lte(headVersion, baseVersion)) {
+            errors.push(`${file}: content changed against ${ref} without a strictly higher version (base ${baseVersion}, change ${headVersion}). Amending a spec bumps its version (spec 0009 R12).`);
+        }
+
+        // R13 (G3): requirement numbers never disappear from the base.
+        const baseReq = requirementNumbers(baseText);
+        if (baseReq.numbers.size === 0 && baseReq.nonBlank > 0) {
+            errors.push(`${file}: the requirement numbers of the base spec cannot be read; the accepted forms are ${REQUIREMENT_ACCEPTED_FORMS} (spec 0009 R13).`);
+        }
+        const headNumbers = requirementNumbers(headText).numbers;
+        for (const n of [...baseReq.numbers].sort((a, b) => a - b)) {
+            if (!headNumbers.has(n)) {
+                errors.push(`${file}: requirement R${n} exists on ${ref} but is absent from this change. Keep it as a tombstone line in the spec's numbering style: "${n}. **R${n} — removed** (see #NNNN).", "R${n}. — removed (see #NNNN).", or "**R${n}.** — removed (see #NNNN)." (docs/spec-format.md -> Amending a spec), never a gap (spec 0009 R13).`);
+            }
+        }
+
+        // R14 (G4): fold the legacy deltas of this spec before amending it.
+        const idPrefix = path.basename(file).match(/^(\d{4})-/);
+        if (idPrefix) {
+            const dir = path.dirname(file);
+            const legacy = fs.readdirSync(dir)
+                .filter((name) => name.startsWith(`${idPrefix[1]}-`) && /\.delta-\d+\.md$/.test(name))
+                .map((name) => path.join(dir, name));
+            if (legacy.length > 0) {
+                errors.push(`${file}: content changed while legacy delta-spec file(s) ${legacy.join(', ')} remain. Fold them into the base first (fold-on-touch, docs/spec-format.md -> Amending a spec; spec 0009 R14).`);
+            }
+        }
+    }
+    return errors;
+}
+
 function lintFile(filePath) {
     let hasErrors = false;
     const errors = [];
@@ -808,6 +982,13 @@ function run() {
                 console.error(`  delta-spec of its ticket to 'status: implemented' before merging.`);
                 totalErrors++;
             }
+        }
+
+        // Spec 0009 R11-R14 (ADR-0029): amend in place, no new delta-spec, version
+        // bump on a content change, requirement numbers kept, legacy deltas folded.
+        for (const msg of amendmentErrors(baseContext, fileResults)) {
+            console.error(`\n[FAIL] ${msg}`);
+            totalErrors++;
         }
     }
 

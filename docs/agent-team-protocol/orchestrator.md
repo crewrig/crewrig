@@ -164,10 +164,10 @@ says what the coordinator decides and what the brief carries, never how a
 given tool delivers it. Every coordinator call re-reads a large context, so
 each rule below removes a call or a decision from the workers.
 
-1. **Size before assignment.** Decide the tier, whether a spec or delta-spec is
+1. **Size before assignment.** Decide the tier, whether a spec is
    needed, the interaction mode and the branch name, and write them in the
    brief. A worker is never left to choose the tier, least of all under a "no
-   new issues" constraint, where open sizing drifts toward delta-specs.
+   new issues" constraint, where open sizing drifts toward spec amendments.
 2. **Group by area.** Tickets that share files or a spec go to one worker and
    one PR. Check the shared files of the whole run before assigning work.
 3. **Batch merge approvals.** A worker never merges on its own. When its

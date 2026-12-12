@@ -6,7 +6,7 @@ compatibility: "Requires Node >= 24 (the scripts are TypeScript files run with n
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.6.1"
+    version: "2.7.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---

@@ -177,8 +177,8 @@ ticket pickup check (`task -x ticket-pickup -- --issue <N>`,
 [`docs/ticket-ownership.md`](../ticket-ownership.md)) before any branch
 or worktree; any non-zero exit stops the pickup (spec 0244 R15). Per ADR-0010, the tier — like the
 interaction mode — is immutable once SPECS merges; correcting a
-mis-tagged tier requires a delta-spec PR routed through the
-retroactive review loop (`class: spec`).
+mis-tagged tier requires an in-place amendment of the spec, routed through the
+retroactive review loop (`class: spec`; `docs/spec-format.md` → *Amending a spec*).
 
 **Independence from interaction mode.** The tier and the interaction
 mode are orthogonal axes. Any combination is legitimate
@@ -199,6 +199,6 @@ section — see
 non-blocking observation, not a blocking finding. The review is
 attributed to the `specs/<ticket>` seat, so the challenge carries an
 `s<N>-F<M>` identifier alongside its `class:` field, and a fresh
-delta-spec PR is a replaced artifact the seat examines in full while
+spec PR is a replaced artifact the seat examines in full while
 retaining its dossier — see
 [`docs/reviewer-seat.md`](../reviewer-seat.md).

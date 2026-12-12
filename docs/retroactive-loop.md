@@ -19,7 +19,7 @@ Every REVIEW finding SHALL be tagged with exactly one class. Class drives the lo
 |---|---|---|---|
 | `tech` | DEV | developer + tester | none |
 | `arch` | PLAN | architect → developer + tester | none |
-| `spec` | SPECS | spec-author → architect → developer + tester | new delta-spec PR (per #170) |
+| `spec` | SPECS (amended in place) | spec-author (amend mode) → developer + tester; architect re-runs on MINOR or MAJOR | none: the amendment rides the implementation PR (ADR-0029) |
 
 Rules:
 
@@ -29,6 +29,8 @@ Rules:
 **Termination.** The lifecycle terminates at MERGE iff a REVIEW pass verdict is APPROVE AND the pass surfaces no blocking finding AND CI is green on the head commit reviewed (ADR-0024, amending ADR-0010). Non-blocking findings are recorded in the findings ledger (#961) or a follow-up issue and never trigger another pass on their own.
 
 **Pass cap.** REVIEW runs at most **2 passes** at `trivial`/`small` and **3** at `standard`. Beyond the cap the coordinator decides: merge with ledger entries, or escalate. A fix pass is scoped to the change since the last reviewed revision (`docs/reviewer-seat.md` → *Bounded scope from the second pass*). The max-iteration guardrail below remains the outer bound.
+
+The REVIEW pass that reads an in-place amendment made for a `spec` finding counts toward the cap, like any fix pass. Time spent waiting on the shared-contract gate (`docs/spec-format.md` → *Shared-contract gate*) consumes no pass. Before ADR-0029 a `spec` finding was fixed outside the cap, in its own spec-PR; that exemption no longer exists.
 
 **Max-iteration guardrail.** The loop halts after **5 iterations** (configurable in the spec frontmatter, default 5) without termination. On halt, the orchestrator posts a structured summary on the logbook issue and pages the user regardless of mode (including AUTO).
 
@@ -74,7 +76,7 @@ exercised end-to-end.
 The reading audience is the orchestrator. Reviewers (`architect`,
 `pr-reviewer`, `spec-author` when acting as spec reviewer) need only
 the *Class tagging discipline* section below; downstream skills
-(`developer`, `tester`, `spec-author` in delta mode) need only the
+(`developer`, `tester`, `spec-author` in amend mode) need only the
 *Routing matrix* row that names them.
 
 ## REVIEW launch trigger
@@ -130,7 +132,7 @@ the two surfaces SHALL stay in lockstep when either is amended.
 |---|---|---|---|
 | `tech` | DEV | `developer` (+ `tester` if the touched surface includes test code) | none |
 | `arch` | PLAN | `architect` (PLAN-author) → on revalidation, DEV team re-runs from start of the matching template (per `AGENTS.md` → *Standard Team Templates*) | none |
-| `spec` | SPECS | `spec-author` in delta-spec mode → spec-PR review → on merge, PLAN re-runs (fresh `architect`), then DEV team re-runs | new delta-spec PR (per spec 0003 → *Delta-spec cumulative rule*) |
+| `spec` | SPECS (amended in place) | `spec-author` in amend mode, inside the implementation PR under review → PATCH: DEV team re-runs; MINOR or MAJOR: PLAN re-runs (fresh `architect`), then DEV team re-runs | none: no spec-PR; the amendment is committed to the implementation branch (spec 0003 → *Amendment rule*) |
 
 An `arch` finding at REVIEW on a `standard` ticket whose plan review was
 skipped (`docs/plan-review-protocol.md` → *Conditional review*) routes back
@@ -143,11 +145,13 @@ The re-spawn columns are minimums. Every re-spawn SHALL apply the
 Security rule* if the touched surface qualifies; the engine does not
 override the rule, it inherits it.
 
-**Delta-spec baseline reset.** When a `spec`-class iteration produces
-and merges a new delta-spec PR, the return to the PLAN stage initiates a
-fresh planning baseline against the amended specification: the PLAN-revision
-counter resets to zero for that subsequent iteration (per
-[`docs/plan-review-protocol.md`](plan-review-protocol.md) → *PLAN-loop cap*).
+**Amendment baseline reset.** When a `spec`-class finding is resolved by a
+MINOR or MAJOR in-place amendment (`docs/spec-format.md` → *Amending a spec*),
+the return to the PLAN stage initiates a fresh planning baseline against the
+amended specification: the PLAN-revision counter resets to zero for that
+subsequent iteration (per [`docs/plan-review-protocol.md`](plan-review-protocol.md)
+→ *PLAN-loop cap*). A PATCH amendment returns to the DEV stage and does not reset
+the counter.
 
 ## Class tagging discipline
 
@@ -202,23 +206,22 @@ The disambiguation rule on a tie at SPECS time (`arch` vs `spec`,
 *Finding classification taxonomy*. The engine inherits it; it does
 not redefine it.
 
-## Spec-class loop — delta mode only
+## Spec-class loop — amend in place
 
-A `spec`-class iteration SHALL invoke `spec-author` in **delta-spec
-mode** (spec 0005 R6). The original spec on `main` is immutable per
-ADR-0010 and spec 0003 — the delta-spec accumulates as a new file
-`/specs/<NNNN>-<slug>.delta-<NN>.md` on a fresh branch
-`spec/<NNNN>-<slug>-delta-<NN>` cut from `main`, reviewed as its own
-spec-PR, and merged independently. The implementation-PR then
-absorbs the delta on the next iteration per spec 0003 →
-*Delta-spec cumulative rule*.
+A `spec`-class iteration SHALL invoke `spec-author` in **amend mode**
+(spec 0005 R6). The base spec is amended in place, in the implementation-PR
+under review (`docs/spec-format.md` → *Amending a spec*; spec 0003 R6 and R11;
+ADR-0029). No delta-spec file, delta branch or separate spec-PR is created. The
+next REVIEW pass reads the amended spec together with the implementation. The
+bump level sets the next step: `PATCH` returns to DEV; `MINOR` or `MAJOR` returns
+to PLAN with the baseline reset of *Amendment baseline reset* above.
 
 Re-authoring a fundamentally broken spec — status transition to
 `superseded` — is **out of the loop**. It is a new-ticket path:
 abandon the implementation-PR, open a fresh ticket whose SPECS stage
 authors a replacement spec (frontmatter `superseded-by: <new-id>` on
-the old, `superseded` on its status line). The loop owns deltas;
-it does not own full re-authoring.
+the old, `superseded` on its status line). The loop owns in-place
+amendments; it does not own full re-authoring.
 
 ## Spec-PR ordering guard
 
@@ -241,14 +244,10 @@ parsing of comment timestamps, no spreadsheet.
 **Which PR carries the label.** The label lives on the PR whose
 content the iteration is reshaping:
 
-- `tech` and `arch` iterations → label on the **implementation-PR**
-  (`feat/<NNNN>-<slug>` or sibling).
-- `spec` iterations → label on the **spec-PR** for the active delta
-  (`spec/<NNNN>-<slug>-delta-<NN>`). Once the delta-spec merges and
-  the implementation-PR resumes its loop, the implementation-PR's
-  `iter:N` label increments on the next pass; the spec-PR's label
-  becomes a permanent record of how many spec-class passes the
-  ticket required.
+- `tech`, `arch` and `spec` iterations → label on the **implementation-PR**
+  (`feat/<NNNN>-<slug>` or sibling). An in-place amendment is part of that PR,
+  so a `spec` finding increments `iter:N` like any other (spec 0003 R11;
+  ADR-0029). No spec-PR exists to carry the label.
 
 **Increment mechanism.** Atomic via the GitHub label API:
 
@@ -398,7 +397,7 @@ route today") rather than a literal record of label state.
 - Spec 0005 — [`specs/0005-retroactive-routing-engine.md`](../specs/0005-retroactive-routing-engine.md).
 - ADR-0010 — [`docs/adr/0010-spec-plan-review-lifecycle.md`](adr/0010-spec-plan-review-lifecycle.md), specifically *Stage definitions → REVIEW* and *Finding classification taxonomy*.
 - Plan format and review protocol — [`docs/plan-format.md`](plan-format.md) and `AGENTS.md` → *Plan review protocol*.
-- Spec format and delta-spec convention — [`docs/spec-format.md`](spec-format.md).
+- Spec format and amendment rules — [`docs/spec-format.md`](spec-format.md).
 - Spec-PR workflow — [`specs/0003-spec-pr-workflow.md`](../specs/0003-spec-pr-workflow.md) and `AGENTS.md` → *Spec-PR workflow*.
 - Team Communication Rule 4 — `AGENTS.md` → *Agent Team Protocol → Team Communication*.
 - Folded bugs — [`docs/logbook-issues.md`](logbook-issues.md) → *Rule D* and [`specs/0286-fold-bugs-into-originating-issue.md`](../specs/0286-fold-bugs-into-originating-issue.md).

@@ -45,6 +45,10 @@ export interface SpecOpts {
   readonly extraFm?: string;
   readonly headings?: string;
   readonly relatedIssue?: number | string;
+  /** SemVer `version` (default 1.0.0). */
+  readonly version?: string;
+  /** Replaces the default `# Title` line. */
+  readonly title?: string;
 }
 
 export function renderSpec(o: SpecOpts = {}): string {
@@ -54,12 +58,12 @@ id: "${o.id ?? "0001"}"
 slug: "${o.slug ?? "test-spec"}"
 status: "${o.status ?? "draft"}"
 complexity: "${o.complexity ?? "standard"}"
-version: 1.0.0
+version: ${o.version ?? "1.0.0"}
 related-issue: ${o.relatedIssue ?? 123}
 ${o.extraFm ?? ""}
 ---
 
-# Title
+${o.title ?? "# Title"}
 
 ${headings}
 `;
