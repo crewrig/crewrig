@@ -1,0 +1,395 @@
+// author-rig.ts — the rig of the `author check` and `author evals` tests (spec 0320 R1, R2, R11 to R13, R18).
+//
+// The `author` dispatch of scripts/crewrig-cli.ts does not exist yet, so a test cannot go through the launcher. It
+// runs the module (`runAuthorCheck`, `runAuthorEvals`) as a REAL CHILD PROCESS: a tiny runner script written by the
+// rig, in a directory of its own, imports the module from a version root and prints the lines the module writes on
+// its two streams, so a test sees the bytes a terminal would see. The child gets a temporary HOME, a controlled PATH
+// (node, git and what the test adds) and a scrubbed environment, never the caller's HOME or credentials. The version
+// root is the checkout, or a per-test extraction of an archive built from manifest.txt alone.
+//
+// Organization directories are real directories with `crewrig.config.toml`, real git repositories (git init in a
+// temporary tree, the identity given with -c) and real files. Nothing under test is replaced.
+
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { REPO } from "./launcher-rig.ts";
+import { treeDigest } from "./org-toolchain.ts";
+import { readTarGz } from "./tar-reader.ts";
+
+export { REPO, treeDigest };
+
+export const NODE_FLAGS = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"];
+
+export const WINDOWS = process.platform === "win32";
+
+export const CONFIG_TOML =
+  'canonical_repo = "https://github.com/crewrig/crewrig"\nfeedback_repo = "https://github.com/acme/crewrig-config"\n';
+
+// ------------------------------------------------------------------------------------ the sandbox
+
+export interface Sandbox {
+  /** A real temporary root outside the checkout; everything of a test lives under it. */
+  readonly root: string;
+  /** HOME and USERPROFILE of every child; a sibling of `tmp`, never its parent. */
+  readonly home: string;
+  /** TMPDIR of every child. */
+  readonly tmp: string;
+  /** A directory first on the PATH of every child: a test puts a stand-in binary here. */
+  readonly bin: string;
+  /** A fresh empty directory under the root. */
+  dir(name: string): string;
+  dispose(): void;
+}
+
+const sandboxes: Sandbox[] = [];
+
+/** Every sandbox is removed when the process ends, whatever the test did. */
+process.once("exit", () => {
+  for (const sandbox of sandboxes) sandbox.dispose();
+});
+
+/** Remove every sandbox made so far (called after each test). */
+export function disposeSandboxes(): void {
+  for (const sandbox of sandboxes.splice(0)) sandbox.dispose();
+}
+
+export function makeSandbox(): Sandbox {
+  const root = fs.realpathSync(
+    fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-author-")),
+  );
+  let counter = 0;
+  const make = (name: string): string => {
+    const dir = path.join(root, name);
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+  };
+  const sandbox: Sandbox = {
+    root,
+    home: make("home"),
+    tmp: make("tmp"),
+    bin: make("bin"),
+    dir(name) {
+      counter += 1;
+      return make(`${name}-${counter}`);
+    },
+    dispose() {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    },
+  };
+  sandboxes.push(sandbox);
+  return sandbox;
+}
+
+/** Directory of the first `git` found on the caller's PATH (the tool, not the environment, is borrowed). */
+function gitDirectory(): string {
+  const names = WINDOWS ? ["git.exe"] : ["git"];
+  for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
+    if (dir !== "" && names.some((name) => fs.existsSync(path.join(dir, name)))) return dir;
+  }
+  throw new Error("git is not on the PATH of the test process");
+}
+
+/**
+ * The environment of a child: a temporary HOME, a PATH of the sandbox's `bin`, node and git only, no CREWRIG_*, no
+ * credential, no GIT_*. `extra` adds variables; an `undefined` value removes one.
+ */
+export function childEnv(
+  sandbox: Sandbox,
+  extra: Record<string, string | undefined> = {},
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    HOME: sandbox.home,
+    USERPROFILE: sandbox.home,
+    TMPDIR: sandbox.tmp,
+    TEMP: sandbox.tmp,
+    TMP: sandbox.tmp,
+    PATH: [sandbox.bin, path.dirname(process.execPath), gitDirectory()].join(path.delimiter),
+    LANG: "C",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: path.join(sandbox.home, ".gitconfig-absent"),
+    GIT_CEILING_DIRECTORIES: sandbox.root,
+  };
+  if (WINDOWS) {
+    for (const name of ["SystemRoot", "SYSTEMROOT", "windir", "ComSpec"]) {
+      if (process.env[name] !== undefined) env[name] = process.env[name];
+    }
+  }
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === undefined) delete env[key];
+    else env[key] = value;
+  }
+  return env;
+}
+
+// ------------------------------------------------------------------------------------ the runner
+
+export type Kind = "check" | "evals";
+
+export interface Outcome {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  /** stdout and stderr, for a message that names what failed. */
+  readonly out: string;
+}
+
+const RUNNER = `// A runner of the author tests: imports the module from the version root and prints what it writes.
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const [kind, moduleRoot, versionRoot, cwd, ...argv] = process.argv.slice(2);
+const file = kind === "check" ? "check.ts" : "evals.ts";
+const entry = kind === "check" ? "runAuthorCheck" : "runAuthorEvals";
+const module = await import(
+  pathToFileURL(path.join(moduleRoot, "scripts", "lib", "crewrig-cli", "author", file)).href
+);
+const io = {
+  out: (line) => process.stdout.write(line + "\\n"),
+  err: (line) => process.stderr.write(line + "\\n"),
+  errRaw: (text) => process.stderr.write(text),
+};
+const code = await module[entry]({ argv, cwd, versionRoot, io });
+process.exitCode = code;
+`;
+
+/** Write the runner into a directory of its own (never the organization directory, never the version root). */
+export function writeRunner(sandbox: Sandbox): string {
+  const dir = sandbox.dir("runner");
+  const file = path.join(dir, "author-runner.mjs");
+  fs.writeFileSync(file, RUNNER);
+  return file;
+}
+
+export interface RunOptions {
+  /** The working directory the module is given (the organization directory by default). */
+  readonly cwd?: string;
+  readonly env?: Record<string, string | undefined>;
+  readonly runner?: string;
+  /** Where the module is imported from, when it is not the version root handed to it as data (default: the same). */
+  readonly moduleRoot?: string;
+}
+
+/** Run `runAuthorCheck` or `runAuthorEvals` of `versionRoot` (the module and the data it reads) in a child process; resolves once it has exited. */
+export function runAuthor(
+  sandbox: Sandbox,
+  kind: Kind,
+  versionRoot: string,
+  org: string,
+  argv: readonly string[],
+  options: RunOptions = {},
+): Outcome {
+  const runner = options.runner ?? writeRunner(sandbox);
+  const cwd = options.cwd ?? org;
+  const run = spawnSync(
+    process.execPath,
+    [...NODE_FLAGS, runner, kind, options.moduleRoot ?? versionRoot, versionRoot, cwd, ...argv],
+    {
+      cwd,
+      env: childEnv(sandbox, options.env),
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 120_000,
+    },
+  );
+  const stdout = run.stdout ?? "";
+  const stderr = run.stderr ?? "";
+  if (run.status === null) {
+    throw new Error(`the runner did not exit: ${String(run.signal)} ${run.error?.message ?? ""}`);
+  }
+  return { code: run.status, stdout, stderr, out: `${stdout}${stderr}` };
+}
+
+// ------------------------------------------------------------------------------------ the archive
+
+/** Extract the archive `file` into a fresh directory of the sandbox (a per-test copy, never shared). */
+export function extractArchive(sandbox: Sandbox, file: string): string {
+  const root = sandbox.dir("version");
+  for (const record of readTarGz(file)) {
+    if (record.type !== "file") continue;
+    const target = path.join(root, ...record.path.split("/"));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, record.data);
+  }
+  return root;
+}
+
+// ------------------------------------------------------------------------------------ git
+
+/** Run git in `cwd` with the sandbox environment and a fixed identity; throws on failure. */
+export function git(sandbox: Sandbox, cwd: string, args: readonly string[]): string {
+  const run = spawnSync(
+    "git",
+    [
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.autocrlf=false",
+      ...args,
+    ],
+    { cwd, env: childEnv(sandbox), encoding: "utf8" },
+  );
+  if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${run.stderr}`);
+  return run.stdout.trim();
+}
+
+/** `git init`, `add -A` and a first commit of `dir`, on branch `branch`. */
+export function commitAll(
+  sandbox: Sandbox,
+  dir: string,
+  message = "organization",
+  branch = "main",
+): void {
+  if (!fs.existsSync(path.join(dir, ".git"))) git(sandbox, dir, ["init", "-q", "-b", branch]);
+  git(sandbox, dir, ["add", "-A"]);
+  git(sandbox, dir, ["commit", "-q", "-m", message, "--allow-empty"]);
+}
+
+// ------------------------------------------------------------------------------------ fixtures
+
+/** Write `text` at `rel` (`/` separators) under `dir`, making the directories; returns the absolute path. */
+export function put(dir: string, rel: string, text: string | Buffer): string {
+  const file = path.join(dir, ...rel.split("/"));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+const PROVENANCE = (version: string): string =>
+  `  provenance:\n    canonical: "\${CANONICAL_REPO}"\n    feedback: "\${FEEDBACK_REPO}"\n    version: ${version}\n`;
+
+export interface SkillOptions {
+  readonly description?: string;
+  /** The raw YAML of the version value (default `"1.0.0"`); `null` leaves provenance out. */
+  readonly version?: string | null;
+  readonly body?: string;
+  /** Extra files of the skill, relative to its directory. */
+  readonly files?: Record<string, string>;
+}
+
+/** A skill source that passes the quality lint clean (a `Use when` clause, a compatibility line). */
+export function skillText(name: string, options: SkillOptions = {}): string {
+  const description =
+    options.description ?? "Does the thing the fixture needs. Use when a test needs a skill.";
+  const metadata =
+    options.version === null ? "" : `metadata:\n${PROVENANCE(options.version ?? '"1.0.0"')}`;
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\ncompatibility: "Node 22 and a shell."\ntype: skill\n${metadata}---\n\n# ${name}\n\n${options.body ?? "Do the thing."}\n`;
+}
+
+export interface AgentOptions {
+  readonly description?: string;
+  readonly version?: string | null;
+  /** The raw YAML lines under `metadata.model:` (default a valid profile). */
+  readonly model?: string;
+}
+
+export function agentText(name: string, options: AgentOptions = {}): string {
+  const description = options.description ?? "An agent that the author tests compile.";
+  const model = options.model ?? "    intelligence: medium\n    reasoning: medium\n";
+  const provenance = options.version === null ? "" : PROVENANCE(options.version ?? '"1.0.0"');
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\ntype: agent\nmetadata:\n  model:\n${model}  tools: [read, search]\n${provenance}---\n\n# ${name}\n\nYou are ${name}.\n`;
+}
+
+export function commandText(name: string, options: AgentOptions = {}): string {
+  const description = options.description ?? "A command that the author tests compile.";
+  const provenance = options.version === null ? "" : PROVENANCE(options.version ?? '"1.0.0"');
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\ntype: command\n${provenance === "" ? "" : `metadata:\n${provenance}`}---\n\nRun ${name}.\n`;
+}
+
+export interface OrgDirOptions {
+  /** `git init` and commit the directory once it is written (default false). */
+  readonly git?: boolean;
+}
+
+/** An organization directory: `crewrig.config.toml` and the given files (repository-relative path to content). */
+export function makeOrg(
+  sandbox: Sandbox,
+  files: Record<string, string | Buffer> = {},
+  options: OrgDirOptions = {},
+): string {
+  const dir = sandbox.dir("org");
+  put(dir, "crewrig.config.toml", CONFIG_TOML);
+  for (const [rel, text] of Object.entries(files)) put(dir, rel, text);
+  if (options.git === true) commitAll(sandbox, dir);
+  return dir;
+}
+
+/** The files of one skill, as `makeOrg` takes them. */
+export function skillFiles(
+  name: string,
+  options: SkillOptions = {},
+  tier = "org",
+): Record<string, string> {
+  const root = `artifacts/${tier}/skills/${name}`;
+  const out: Record<string, string> = { [`${root}/SKILL.md`]: skillText(name, options) };
+  for (const [rel, text] of Object.entries(options.files ?? {})) out[`${root}/${rel}`] = text;
+  return out;
+}
+
+/** A valid evals file for the skill `name` (three evals, five probes, both kinds). */
+export function evalsText(name: string): string {
+  const evals = [1, 2, 3].map((id) => ({
+    id,
+    prompt: `Do the thing ${id}.`,
+    expected_output: "An answer.",
+    files: [],
+    expectations: ["The answer says it is a mock answer"],
+    checks: [{ type: "file_exists", path: "answer.md" }],
+  }));
+  const probes = [
+    { query: "do the thing", should_trigger: true },
+    { query: "do the other thing", should_trigger: true },
+    { query: "please do the thing now", should_trigger: true },
+    { query: "bake a cake", should_trigger: false },
+    { query: "paint a wall", should_trigger: false },
+  ];
+  return `${JSON.stringify({ skill_name: name, evals, trigger_probes: probes }, null, 2)}\n`;
+}
+
+// ------------------------------------------------------------------------------------ digests
+
+/** A digest of every path, mode and byte of the tree, `.git` included, so any write at all is seen. */
+export function digest(root: string): string {
+  return treeDigest(root);
+}
+
+/** Every path of the tree, relative with `/` separators, `.git` left out. */
+export function listTree(root: string): string[] {
+  const out: string[] = [];
+  const walk = (rel: string): void => {
+    for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+      if (rel === "" && entry.name === ".git") continue;
+      const child = rel === "" ? entry.name : `${rel}/${entry.name}`;
+      out.push(child);
+      if (entry.isDirectory()) walk(child);
+    }
+  };
+  walk("");
+  return out.sort();
+}
+
+/** The sha256 of a string. */
+export function sha(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+/** True when a symbolic link can be created here (Windows needs a privilege; a test skips when it is lacking). */
+export function canSymlink(sandbox: Sandbox): boolean {
+  const probe = path.join(sandbox.dir("probe"), "link");
+  try {
+    fs.symlinkSync(sandbox.root, probe, "dir");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A text that carries no raw control, DEL, C1 or bidirectional character. */
+export const RAW_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/;
