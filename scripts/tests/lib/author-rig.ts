@@ -1,7 +1,7 @@
 // author-rig.ts — the rig of the `author check` and `author evals` tests (spec 0320 R1, R2, R11 to R13, R18).
 //
 // The `author` dispatch of scripts/crewrig-cli.ts does not exist yet, so a test cannot go through the launcher. It
-// runs the module (`runAuthorCheck`, `runAuthorEvals`) as a REAL CHILD PROCESS: a tiny runner script written by the
+// runs the module (`runAuthorCheck`, `runAuthorEvals`, `runAuthorPromote`) as a REAL CHILD PROCESS: a tiny runner script written by the
 // rig, in a directory of its own, imports the module from a version root and prints the lines the module writes on
 // its two streams, so a test sees the bytes a terminal would see. The child gets a temporary HOME, a controlled PATH
 // (node, git and what the test adds) and a scrubbed environment, never the caller's HOME or credentials. The version
@@ -127,7 +127,7 @@ export function childEnv(
 
 // ------------------------------------------------------------------------------------ the runner
 
-export type Kind = "check" | "evals";
+export type Kind = "check" | "evals" | "promote";
 
 export interface Outcome {
   readonly code: number;
@@ -142,8 +142,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const [kind, moduleRoot, versionRoot, cwd, ...argv] = process.argv.slice(2);
-const file = kind === "check" ? "check.ts" : "evals.ts";
-const entry = kind === "check" ? "runAuthorCheck" : "runAuthorEvals";
+const file = { check: "check.ts", evals: "evals.ts", promote: "promote.ts" }[kind];
+const entry = { check: "runAuthorCheck", evals: "runAuthorEvals", promote: "runAuthorPromote" }[kind];
 const module = await import(
   pathToFileURL(path.join(moduleRoot, "scripts", "lib", "crewrig-cli", "author", file)).href
 );
@@ -175,7 +175,7 @@ export interface RunOptions {
   readonly timeoutMs?: number;
 }
 
-/** Run `runAuthorCheck` or `runAuthorEvals` of `versionRoot` (the module and the data it reads) in a child process; resolves once it has exited. */
+/** Run `runAuthorCheck`, `runAuthorEvals` or `runAuthorPromote` of `versionRoot` (the module and the data it reads) in a child process; resolves once it has exited. */
 export function runAuthor(
   sandbox: Sandbox,
   kind: Kind,
