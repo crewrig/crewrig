@@ -1,7 +1,7 @@
 ---
 id: "0320"
 slug: organization-author-tooling
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2237
@@ -72,4 +72,4 @@ Out of scope, for this delta: real evals runs (open question 1); the `--mock` be
 
 ## Open questions
 
-- [AUTO-PARKED] 1. Real evals runs from an organization repository. Proposal: refuse them (R24) in this version, as decided. Alternative, for a later delta if the owner asks: the command declares the usage through the version root's usage command run from the organization directory, accepts an optional `--ticket`, and states the Unix-only constraint.
+- [RESOLVED 2026-12-12 owner gate delegated to the coordinator: approved as proposed (option B)] 1. Real evals runs from an organization repository. Proposal: refuse them (R24) in this version, as decided. Alternative, for a later delta if the owner asks: the command declares the usage through the version root's usage command run from the organization directory, accepts an optional `--ticket`, and states the Unix-only constraint.
