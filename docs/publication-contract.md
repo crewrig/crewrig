@@ -27,7 +27,7 @@ Every page that belongs to a top-level documentation section belongs to
 | 8 | `architecture-adr` | Architecture & ADRs |
 
 This enumeration is the closed set of permitted `section` values. Adding,
-removing, or reclassifying a section requires a delta-spec amendment to spec
+removing, or reclassifying a section requires an in-place amendment to spec
 0027 (spec 0027 R10); it is not a routine documentation edit.
 
 ## Per-page metadata block

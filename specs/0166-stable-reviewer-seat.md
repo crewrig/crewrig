@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 970
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Stable reviewer seat across the review iterations of a ticket
@@ -138,7 +138,7 @@ stops emitting findings whose only cause is a change of reviewer.
     iteration SHALL NOT be routed on its account.
 
 15. When the artifact a seat reviews is replaced rather than revised — a
-    fresh delta spec pull request on the `specs` surface — the seat SHALL
+    fresh spec pull request on the `specs` surface — the seat SHALL
     examine the new artifact in full, and its dossier SHALL still carry
     every prior finding for the audit of requirement 12. The bound of
     requirement 13 SHALL attach to an artifact, never to a seat.

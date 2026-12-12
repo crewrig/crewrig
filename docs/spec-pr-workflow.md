@@ -18,7 +18,8 @@ qualification timeline from the realization timeline.
 ## One-file rule
 
 A spec-branch SHALL contain **exactly one new file** under `/specs/`
-and nothing else. No co-mingling with implementation edits, no
+and nothing else. That file is a new spec: a spec-PR never adds a
+delta-spec (ADR-0029). No co-mingling with implementation edits, no
 incidental fixes, no build outputs. The rationale: the spec-PR is the
 auditable artifact of qualification — its diff must be reviewable as a
 self-contained WHAT, without the reader having to mentally subtract
@@ -34,6 +35,10 @@ id by branch name alone. Cutting an implementation branch while the
 corresponding spec-PR is still open is a process violation; the
 *Retroactive review loop* surfaces this as a `class: tech` finding
 (see the rule there).
+
+The ordering rule governs new specs only. An amendment has no spec-PR of its
+own, so it is not gated on a separate merge: it ships in the implementation
+pull request that realises it (see *Amendment rule*).
 
 ## Reserving the spec id
 
@@ -226,20 +231,24 @@ paragraph — today's rule continues unchanged: each PR closes its own
 implementation-PR ever carries the closing directive for the shared
 logbook issue itself, consistent with *Logbook Issues → Rule C*.
 
-## Delta-spec cumulative rule
+## Amendment rule
 
-A single implementation-PR MAY absorb **N delta-spec PRs** targeting
-the same ticket. Delta-specs accumulate on `main` as immutable
-amendments to the original spec; the implementation-PR realizes the
-union of the original spec plus every merged delta. The originating
-loop iteration is defined in the *Retroactive review loop* section
-below — a `spec`-class finding produces a new delta-spec PR before
-the implementation-PR is retried.
+A change to the contract of a merged spec is not a spec-PR. The spec is
+amended **in place**, in the pull request that carries the change, under
+*Amending a spec* in [`spec-format.md`](spec-format.md). No delta-spec
+branch (`spec/<NNNN>-<slug>-delta-<NN>`) is cut, and no separate merge gates
+the amendment.
+
+A `spec`-class finding raised by the REVIEW loop is resolved by an amendment
+inside the implementation pull request under review, with no new spec-PR
+(spec 0003 R6 and R11). The amendment's `version` bump and its trace on the
+logbook issue follow `spec-format.md`. Legacy delta-spec files merged before
+ADR-0029 stay in place until they are folded (*Legacy delta-specs* there).
 
 ## Draft-PR procedure
 
 Contract: `specs/0168-spec-status-transition-enforcement.delta-01.md`
-(R7-R16). A spec-PR or delta spec-PR is opened as a **Draft PR/MR** while the
+(R7-R16). A spec-PR is opened as a **Draft PR/MR** while the
 spec is `status: draft`, so the spec linter tolerates the draft status until
 approval. The procedure is identical on every CLI.
 

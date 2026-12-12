@@ -2,7 +2,7 @@
 
 <!-- crewrig-doc: section=architecture-adr nav_order=100 published=true title="ADR 0010 — SPECS to PLAN to DEV to REVIEW lifecycle" -->
 
-**Status:** Accepted (issue #166, parent EPIC #165); amended by [ADR-0020](0020-risk-proportional-ceremony.md) and [ADR-0024](0024-scope-specs-to-product-behaviour-and-end-review-on.md)
+**Status:** Accepted (issue #166, parent EPIC #165); amended by [ADR-0020](0020-risk-proportional-ceremony.md), [ADR-0024](0024-scope-specs-to-product-behaviour-and-end-review-on.md) and [ADR-0029](0029-retire-delta-specs-amend-specs-in-place.md) (delta-specs retired)
 
 ## Context
 
@@ -88,6 +88,13 @@ and the routing engine land in dedicated tickets:
 
 ## Stage definitions and transition rules
 
+> **Amended by [ADR-0029](0029-retire-delta-specs-amend-specs-in-place.md):**
+> delta-specs are retired. A spec change after merge is an in-place amendment
+> with a `version` bump, traced in the logbook issue, shipped in the PR that
+> carries the implementation. Every "delta" mention below (rule 3, the `spec`
+> routing row, the `large`-tier row) is read accordingly; the initial spec-PR
+> for a new spec is unchanged.
+>
 > **Amended by ADR-0024:** SPECS (and its spec-PR) applies only when a change alters
 > user- or adopter-observable behaviour or a contract shared across components or CLIs.
 > Skill/agent/command content, model or tools within the existing vocabulary,
@@ -152,8 +159,8 @@ Normative transition rules:
 2. REVIEW SHALL run after every DEV iteration, including iterations
    triggered by the loop.
 3. A SPECS or PLAN stage that produces no normative change MUST still
-   emit an artifact (an "unchanged" delta spec, or a one-line plan
-   confirmation) so the audit trail records that the stage ran. At the
+   emit an artifact (an "unchanged" note in the spec amendment trace, or a
+   one-line plan confirmation; amended by ADR-0029, was an "unchanged" delta spec) so the audit trail records that the stage ran. At the
    `trivial` tier, that one-line plan confirmation IS a sufficient
    PLAN artifact (R2 of spec 0138).
 4. The lifecycle MUST be anchored to a logbook (per `AGENTS.md` →
@@ -205,7 +212,8 @@ the spec itself fails to decide a point that REVIEW now cares about.
 - **Canonical example.** REVIEW asks "what happens when the input is
   empty?". The spec says nothing. The code returns `null`; the test
   expects an empty list; reasonable people disagree. Fix: amend the
-  spec via a delta-spec PR (per #170), then re-do PLAN and DEV.
+  spec in place in the PR under review (amended by ADR-0029; was a
+  delta-spec PR per #170), then re-do PLAN and DEV.
 - **Borderline.** The spec lists "log every state transition" but
   does not specify log level. REVIEW flags a noisy `INFO`. `spec`
   if log level is normative for downstream consumers; `tech` if the
@@ -223,7 +231,7 @@ A misrouted `tech` finding wastes one team-respawn; a misrouted
 |---|---|---|---|
 | `tech` | DEV | developer + tester | none |
 | `arch` | PLAN | architect → developer + tester | none |
-| `spec` | SPECS | spec-author → architect → developer + tester | new delta-spec PR (per #170) |
+| `spec` | SPECS | spec-author → architect → developer + tester | in-place spec amendment in the PR under review (ADR-0029; was a new delta-spec PR per #170) |
 
 Normative rules:
 
@@ -235,9 +243,12 @@ Normative rules:
 2. Re-spawn columns are minimums. The orchestrator MAY add roles
    (e.g. `security` per the trigger surface defined in `AGENTS.md` →
    *Agent Team Protocol*).
-3. A `spec`-class loop SHALL produce a delta-spec PR, not an edit to
-   the original spec on `main`. The original spec's normative content is
-   immutable once merged; deltas chain via the format defined in #167.
+3. A `spec`-class loop SHALL amend the original spec in place, in the PR
+   under review, with a SemVer `version` bump and a trace in the logbook
+   issue, and SHALL NOT produce a delta-spec PR (amended by
+   [ADR-0029](0029-retire-delta-specs-amend-specs-in-place.md); this rule
+   formerly required a delta-spec PR and held merged spec content
+   immutable, with deltas chained via the format defined in #167).
    Lifecycle metadata (`status`, `superseded-by`) is exempt and transitions
    per `docs/spec-format.md` → *Recording a status transition*.
 4. The loop SHALL NOT modify the logbook issue's identity. Every
@@ -283,7 +294,7 @@ the spec PR) validates the tier.
 | **trivial** | inline (orchestrator only) | 1 | No team spawn, no worktree, no logbook (the issue itself suffices). Reserved for single-file edits with no test surface. Cold plan review: not applicable (unchanged). |
 | **small** | `developer` + `pr-logbook` + `pr-reviewer` | 1 | Worktree required. No architect, no tester. Cold plan review: not applicable (unchanged). |
 | **standard** | Templates 1 / 2 / 3 from `AGENTS.md` → *Agent Team Protocol* | 2 | Current default. Cold plan review: conditional, decided by `scripts/check-plan-review.ts` (spec 0277). |
-| **large** | `architect`-led decomposition into sub-specs, then one standard team per sub-spec | 5 | Each sub-spec gets its own spec PR (chained via the delta mechanism). Cold plan review: always. |
+| **large** | `architect`-led decomposition into sub-specs, then one standard team per sub-spec | 5 | Each sub-spec gets its own spec PR (each amended in place per ADR-0029; was chained via the delta mechanism). Cold plan review: always. |
 
 Normative rules:
 
