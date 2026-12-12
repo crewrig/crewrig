@@ -11,11 +11,11 @@
 // Every child's environment passes the guard of the real account before it is spawned.
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { before, describe, test } from "node:test";
+import * as runtimeCommand from "../lib/runtime-command.ts";
 import { trackRigs, trackServers, REPO } from "./lib/launcher-rig.ts";
 import {
   CLIS,
@@ -239,15 +239,7 @@ describe("R11 b: the one shared function names the form that exists where the mo
     assert.doesNotMatch(run.out, TASK_TARGET);
   });
 
-  interface RuntimeCommand {
-    commandForm: (task: string, root?: string) => string;
-    installRoute: (root?: string) => string | undefined;
-    FORMS: Map<string, string>;
-  }
-  const cjs = (): RuntimeCommand =>
-    createRequire(import.meta.url)(
-      path.join(import.meta.dirname, "..", "lib", "runtime-command.cjs"),
-    ) as RuntimeCommand;
+  const cjs = (): typeof runtimeCommand => runtimeCommand;
 
   test("from a root that holds a Taskfile.yml (a checkout) the same function answers the task form, from an archive root the launcher form", () => {
     const { commandForm, FORMS } = cjs();

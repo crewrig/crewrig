@@ -19,7 +19,7 @@ import { backendKindFor, selectBackend, UnsupportedOsError } from "./backend.ts"
 import { launcherPath } from "../mempalace-registration.ts";
 import { serviceNames, taskPathOf } from "./names.ts";
 import { installedPaths, uninstallPrograms } from "./program-install.ts";
-import { commandForm, installRoute } from "../runtime-command.cjs";
+import { commandForm, installRoute } from "../runtime-command.ts";
 
 /** R9: the daemon is absent when its launcher is not installed, the same test the status report makes. */
 function daemonAbsent(env: NodeJS.ProcessEnv, home: string): boolean {

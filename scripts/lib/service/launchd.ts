@@ -19,7 +19,7 @@ import { runManager } from "./exec.ts";
 import type { ExecResult } from "./exec.ts";
 import type { ServiceNames } from "./names.ts";
 import { lookupSupervisorPid } from "./supervisor-pid.ts";
-import { commandForm } from "../runtime-command.cjs";
+import { commandForm } from "../runtime-command.ts";
 
 /** `~/Library/LaunchAgents/<label>.plist`. */
 export function plistPathFor(names: Pick<ServiceNames, "label">, home: string): string {

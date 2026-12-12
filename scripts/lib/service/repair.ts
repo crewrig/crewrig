@@ -25,7 +25,7 @@ import {
   restoreBackup,
 } from "./repair-backup.ts";
 import type { RepairIo } from "./repair-backup.ts";
-import { commandForm } from "../runtime-command.cjs";
+import { commandForm } from "../runtime-command.ts";
 
 export const USAGE: readonly string[] = [
   `Usage: ${commandForm("node scripts/repair-mempalace-http.ts")} [--restore-backup | --reset-none]`,

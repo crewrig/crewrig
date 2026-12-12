@@ -254,7 +254,7 @@ describe("R6: the lists of the family are closed (drift check)", () => {
     "scripts/lib/setup/ensure-http.ts",
     "scripts/lib/setup/ensure-http-probe.ts",
     "scripts/lib/usage-store/mcp.js",
-    "scripts/lib/runtime-command.cjs",
+    "scripts/lib/runtime-command.ts",
   ];
   /** Names that sit beside the classes but are constants of the source, not variables a user sets. */
   const NOT_VARIABLES = new Set([

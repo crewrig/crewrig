@@ -14,7 +14,7 @@ import { servicePlatform } from "./exec.ts";
 import { listenerPid, pidSeam } from "./listener-pid.ts";
 import { hasAncestor, parentTable } from "./process-tree.ts";
 import type { ParentTable } from "./process-tree.ts";
-import { commandForm } from "../runtime-command.cjs";
+import { commandForm } from "../runtime-command.ts";
 
 export type OwnerKind = "VERIFIED" | "USURPED" | "UNVERIFIABLE";
 

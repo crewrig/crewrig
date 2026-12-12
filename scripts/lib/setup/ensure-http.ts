@@ -16,7 +16,7 @@ import { TokenError } from "../service/token.ts";
 import { defaultEnsureHttpDeps } from "./ensure-http-probe.ts";
 import type { EnsureHttpCtx, EnsureHttpDeps, EnsureRc } from "./ensure-http-probe.ts";
 import type { Cli, Spawner } from "./context.ts";
-import { commandForm } from "../runtime-command.cjs";
+import { commandForm } from "../runtime-command.ts";
 
 export type { EnsureHttpCtx, EnsureHttpDeps, EnsureRc };
 

@@ -495,6 +495,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   single-CLI run stays legitimate and sits outside that obligation. The arrangement classifier reports a configuration
   that does not parse as JSON as `unknown` (neither arrangement), not `none` — a non-parseable file is residue, not a
   convergeable no-registration (spec 0165 R3).
+- **Mode B (organization repository, spec 0319):** the `task mempalace:*` operations named in this row are served from an organization directory as `node crewrig mempalace <doctor|status|switch-http|rotate-token|repair|stop|uninstall-daemon>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ User-managed via `claude mcp add` / `~/.claude/mcp.json` (no repo template — managed per-user
   by the CLI). **Reference behavior for spec 0089 R5** — the idempotent server-add already preserves operator
   declarations
@@ -557,6 +558,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   with the new credential. **Backup refusal (spec 0252 delta-04, requirement 34):** the switch aborts with
   `No assistant has been changed.` and exit 1 when an assistant's configuration cannot be backed up, so
   `--restore-backup` always has a backup to restore; the shell script only warned.
+- **Mode B (organization repository, spec 0319):** the `task mempalace:*` operations named in this row are served from an organization directory as `node crewrig mempalace <doctor|status|switch-http|rotate-token|repair|stop|uninstall-daemon>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ MCP entry →
   `node <repo>/scripts/tls-exec.ts <mempalace-python> <repo>/scripts/lib/mempalace-http-wrapper.py` →
   `HttpClient → chroma run` (registered by `setup-claude-interactive.ts` via `claude mcp add`; the `tls-exec.ts`
@@ -1105,6 +1107,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   policies alone is offered too. A tier that compiled no skill or agent for the CLI prints
   `Tier '<tier>' compiled no skill or agent for this CLI.`, naming no build command, and the authored types of an
   accepted tier go to the destinations of row 12, with the gap lines listed there, on all four CLIs.
+- **Mode B (organization repository, spec 0319):** the `task mempalace:*` operations named in this row are served from an organization directory as `node crewrig mempalace <doctor|status|switch-http|rotate-token|repair|stop|uninstall-daemon>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts` (offers MemPalace auto-install via pipx; MemPalace itself
   now defaults to the shared HTTP daemon — see the delta-02 clause; installs built artifacts from `dist/<tier>/` to
   `~/.claude/skills`+`agents` — `library` automatically, `community`/`org` per opt-in prompt — ADR-0011, spec 0019;

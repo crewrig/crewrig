@@ -17,7 +17,7 @@ import type { Cli } from "../mempalace-registration.ts";
 import { evaluate, runProbe } from "./doctor-pin.ts";
 import { DoctorState, field, tildify } from "./doctor-report.ts";
 import type { Write } from "./doctor-report.ts";
-import { commandForm, installRoute } from "../runtime-command.cjs";
+import { commandForm, installRoute } from "../runtime-command.ts";
 import {
   argvDisplay,
   argvOf,

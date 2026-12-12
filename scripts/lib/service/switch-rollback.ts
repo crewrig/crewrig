@@ -8,7 +8,7 @@ import { assistantArrangement, assistantConfigPath } from "./assistant-arrangeme
 import type { Cli } from "./assistant-arrangement.ts";
 import { ASSISTANTS, restoreRegistration } from "./assistant-config.ts";
 import type { Registration } from "./assistant-config.ts";
-import { commandForm } from "../runtime-command.cjs";
+import { commandForm } from "../runtime-command.ts";
 
 interface Io {
   readonly out: (line: string) => void;

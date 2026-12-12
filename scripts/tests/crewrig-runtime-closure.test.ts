@@ -62,7 +62,7 @@ describe("R12: the archive built from the manifest alone carries what the family
     const files = new Set(filesUnder(world.versionRoot));
 
     for (const name of [
-      "scripts/lib/runtime-command.cjs",
+      "scripts/lib/runtime-command.ts",
       "scripts/lib/crewrig-cli/runtime/families.ts",
       "scripts/lib/crewrig-cli/runtime/args.ts",
       "scripts/lib/crewrig-cli/runtime/env-policy.ts",
@@ -99,7 +99,7 @@ describe("R12: the archive built from the manifest alone carries what the family
   });
 });
 
-describe("R11 b: scripts/lib/runtime-command.cjs loads from an ESM and a CJS caller without a warning", () => {
+describe("R11 b: scripts/lib/runtime-command.ts loads from an ES module caller without a warning", () => {
   /** Run a caller file with NO warning suppressed; the module must stay silent whatever the caller's module type. */
   function caller(
     world: RuntimeWorld,
@@ -119,39 +119,24 @@ describe("R11 b: scripts/lib/runtime-command.cjs loads from an ESM and a CJS cal
     });
   }
 
-  test("from an ES module (a default and a named import), a CommonJS file and a CommonJS file in a typeless package", async () => {
+  test("from an ES module (a named import and a dynamic import), and from an ES module in a module-typed package", async () => {
     const world = await cachedWorld();
-    const cjs = path.join(world.versionRoot, "scripts", "lib", "runtime-command.cjs");
+    const runtimeFile = path.join(world.versionRoot, "scripts", "lib", "runtime-command.ts");
     const expected = "node crewrig mempalace status";
     const callers: Array<[string, string, string | undefined]> = [
       [
         "esm-named.mjs",
-        `import { commandForm } from ${JSON.stringify(pathToFileURL(cjs).href)};\nprocess.stdout.write(commandForm("task mempalace:status"));\n`,
-        undefined,
-      ],
-      [
-        "esm-default.mjs",
-        `import form from ${JSON.stringify(pathToFileURL(cjs).href)};\nprocess.stdout.write(form.commandForm("task mempalace:status"));\n`,
+        `import { commandForm } from ${JSON.stringify(pathToFileURL(runtimeFile).href)};\nprocess.stdout.write(commandForm("task mempalace:status"));\n`,
         undefined,
       ],
       [
         "esm-dynamic.mjs",
-        `const m = await import(${JSON.stringify(pathToFileURL(cjs).href)});\nprocess.stdout.write(m.commandForm("task mempalace:status"));\n`,
+        `const m = await import(${JSON.stringify(pathToFileURL(runtimeFile).href)});\nprocess.stdout.write(m.commandForm("task mempalace:status"));\n`,
         undefined,
-      ],
-      [
-        "plain.cjs",
-        `process.stdout.write(require(${JSON.stringify(cjs)}).commandForm("task mempalace:status"));\n`,
-        undefined,
-      ],
-      [
-        "typeless.js",
-        `process.stdout.write(require(${JSON.stringify(cjs)}).commandForm("task mempalace:status"));\n`,
-        "{}\n",
       ],
       [
         "module-package.js",
-        `import { commandForm } from ${JSON.stringify(pathToFileURL(cjs).href)};\nprocess.stdout.write(commandForm("task mempalace:status"));\n`,
+        `import { commandForm } from ${JSON.stringify(pathToFileURL(runtimeFile).href)};\nprocess.stdout.write(commandForm("task mempalace:status"));\n`,
         '{"type":"module"}\n',
       ],
     ];
@@ -316,7 +301,7 @@ describe("R12: the closure test bites", () => {
   test("without the shared message function the status report fails with a missing file, not silently", async () => {
     const world = await cachedWorld();
 
-    const run = runWithout(world, "scripts/lib/runtime-command.cjs", ["mempalace", "status"]);
+    const run = runWithout(world, "scripts/lib/runtime-command.ts", ["mempalace", "status"]);
 
     assert.notEqual(run.status, 0);
     assert.match(run.out, FAILURE);
@@ -331,24 +316,24 @@ describe("R12: the closure test bites", () => {
     ]);
 
     assert.equal(run.status, 1, run.out);
-    assert.match(run.out, FAILURE);
-    assert.match(run.out, /worker\.ts/);
+    assert.match(run.out, /worker\.ts is missing, so the step did not start/);
   });
 
-  // KNOWN GAP (R4: "SHALL NOT print a stack trace"): Node.js itself prints the stack of a worker file that is missing,
-  // and the parent passes it through. Delete `todo` when child.ts checks the worker before it starts it.
-  test(
-    "a missing worker file prints no stack trace",
-    { todo: "child.ts does not check that the worker exists" },
-    async () => {
-      const world = await cachedWorld();
+  // R4: "SHALL NOT print a stack trace". The parent checks that the worker exists before it starts it, so a missing
+  // file is one message that names the file and the step, not the stack that Node prints for a missing entry file.
+  test("a missing worker file prints no stack trace", async () => {
+    const world = await cachedWorld();
+    fs.rmSync(
+      path.join(world.versionRoot, "scripts", "lib", "crewrig-cli", "runtime", "worker.ts"),
+    );
 
-      const run = runWithout(world, "scripts/lib/crewrig-cli/runtime/worker.ts", [
-        "mempalace",
-        "repair",
-      ]);
+    const run = await world.run(["mempalace", "status"]);
 
-      assert.doesNotMatch(run.out, /^\s+at .*\(.*:\d+:\d+\)/m);
-    },
-  );
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /worker\.ts/, run.stderr);
+    assert.match(run.stderr, /mempalace status/, run.stderr);
+    assert.equal(run.stderr.trim().split("\n").length, 1, run.stderr);
+    assert.doesNotMatch(run.out, /^\s+at .*\(.*:\d+:\d+\)/m, "a stack trace");
+    assert.doesNotMatch(run.out, FAILURE, "Node's own error text");
+  });
 });

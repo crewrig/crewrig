@@ -17,7 +17,7 @@ import { taskPathOf } from "./names.ts";
 import type { ServiceNames } from "./names.ts";
 import { readTaskSnapshot } from "./task-snapshot.ts";
 import type { Snapshot } from "./task-snapshot.ts";
-import { commandForm, installRoute } from "../runtime-command.cjs";
+import { commandForm, installRoute } from "../runtime-command.ts";
 
 export type Write = (line: string) => void;
 type Env = NodeJS.ProcessEnv;

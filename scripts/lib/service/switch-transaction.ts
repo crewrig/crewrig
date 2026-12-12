@@ -14,7 +14,7 @@
 
 import { existsSync, accessSync, constants, readFileSync } from "node:fs";
 import path from "node:path";
-import { commandForm } from "../runtime-command.cjs";
+import { commandForm } from "../runtime-command.ts";
 import { statusMcp } from "./mcp-status.ts";
 import {
   assistantArrangement,

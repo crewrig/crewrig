@@ -1,7 +1,7 @@
 // families.ts — the closed table of the command families of spec 0319 (R1, R2). A family accepts exactly the subcommands
 // of its table, each with its closed option set; args.ts refuses the rest before a module runs. Only SERVED families and
 // subcommands are listed: a row of a later PR is added when its behaviour is. The R2 task forms are in
-// scripts/lib/runtime-command.cjs (the messages that name them), not here.
+// scripts/lib/runtime-command.ts (the messages that name them), not here.
 
 export type FamilyName = "mempalace";
 

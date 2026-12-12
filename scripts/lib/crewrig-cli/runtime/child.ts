@@ -6,6 +6,7 @@
 // the whole group and a second one can abort a Python child. A code other than 0, 1 or 2, or a signal, is reported as 1.
 
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Writer } from "./writer.ts";
 
@@ -25,6 +26,14 @@ export interface ChildRequest {
 /** Start the worker and resolve, once its streams are closed, to the launcher code of the step: 0, 1 or 2. */
 export function runChild(request: ChildRequest): Promise<0 | 1 | 2> {
   return new Promise((resolve) => {
+    // R4: a missing worker is one message that names the file and the step, never the stack Node prints for it.
+    if (!existsSync(WORKER)) {
+      request.stderr.write(
+        `crewrig ${request.step}: the file ${WORKER} is missing, so the step did not start.\n`,
+      );
+      resolve(1);
+      return;
+    }
     const child = spawn(process.execPath, [WORKER, ...request.argv], {
       shell: false,
       env: request.env,

@@ -19,7 +19,7 @@ import { runManager } from "./exec.ts";
 import type { ExecResult } from "./exec.ts";
 import type { ServiceNames } from "./names.ts";
 import { lookupSupervisorPid } from "./supervisor-pid.ts";
-import { commandForm } from "../runtime-command.cjs";
+import { commandForm } from "../runtime-command.ts";
 
 /** `~/.config/systemd/user/<unit>.service`. */
 export function unitPathFor(names: Pick<ServiceNames, "unit">, home: string): string {
