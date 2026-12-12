@@ -14,7 +14,7 @@ import {
   realLocation,
   versionCacheRoot,
 } from "../lib/crewrig-cli/runtime/guard.ts";
-import { trackRigs } from "./lib/launcher-rig.ts";
+import { buildRigEnvironment, setEnvVariable, trackRigs } from "./lib/launcher-rig.ts";
 
 const rigs = trackRigs();
 
@@ -623,4 +623,118 @@ describe("the guard reads a variable under every spelling on Windows and fails o
 
     assert.deepEqual(problems, []);
   });
+});
+
+describe("the rig builds a child environment with ONE spelling of every variable it sets (Windows: Path and PATH)", () => {
+  /** What a Windows process hands the rig once copied into a plain object: the system's own spellings. */
+  const WINDOWS_PROCESS: NodeJS.ProcessEnv = {
+    Path: "C:\\Windows\\system32;C:\\Real\\bin",
+    SystemRoot: "C:\\Windows",
+    ComSpec: "C:\\Windows\\system32\\cmd.exe",
+    Temp: "C:\\Users\\real\\AppData\\Local\\Temp",
+    TMP: "C:\\Users\\real\\AppData\\Local\\Temp",
+    UserProfile: "C:\\Users\\real",
+    LocalAppData: "C:\\Users\\real\\AppData\\Local",
+  };
+  const countOf = (env: NodeJS.ProcessEnv, name: string): string[] =>
+    Object.keys(env).filter((key) => key.toUpperCase() === name.toUpperCase());
+
+  test("win32: an environment with `Path`, given PATH, USERPROFILE, TEMP and LOCALAPPDATA, ends with exactly one key of each", () => {
+    const { tmpRoot, realHome, home } = layoutOf();
+
+    const env = buildRigEnvironment(
+      WINDOWS_PROCESS,
+      { home, root: tmpRoot },
+      {
+        PATH: path.join(tmpRoot, "stubs"),
+        TEMP: tmpRoot,
+        LOCALAPPDATA: path.join(tmpRoot, "local"),
+      },
+      "win32",
+    );
+
+    for (const name of ["PATH", "USERPROFILE", "HOME", "TEMP", "LOCALAPPDATA"]) {
+      assert.equal(countOf(env, name).length, 1, `${name}: ${countOf(env, name).join(", ")}`);
+    }
+    assert.equal(env["PATH"], path.join(tmpRoot, "stubs"));
+    assert.equal(env["Path"], undefined);
+    assert.equal(env["USERPROFILE"], home);
+    assert.equal(
+      env["SystemRoot"],
+      "C:\\Windows",
+      "a variable the rig does not set is left as the system spells it",
+    );
+    assert.deepEqual(
+      isolationProblems(env, {
+        tmpRoot,
+        realHome,
+        platform: "win32",
+        systemRoot: "C:\\Windows",
+      }).filter((problem) => /spellings/.test(problem)),
+      [],
+    );
+  });
+
+  test("win32: an undefined value removes the variable under every spelling", () => {
+    const { tmpRoot, home } = layoutOf();
+
+    const env = buildRigEnvironment(
+      WINDOWS_PROCESS,
+      { home, root: tmpRoot },
+      { TEMP: undefined, LocalAppData: undefined },
+      "win32",
+    );
+
+    assert.deepEqual(countOf(env, "TEMP"), []);
+    assert.deepEqual(countOf(env, "LOCALAPPDATA"), []);
+  });
+
+  test("the guard stays strict: an environment that really holds two spellings still fails", () => {
+    const { tmpRoot, realHome, home } = layoutOf();
+    const two: NodeJS.ProcessEnv = { HOME: home, USERPROFILE: home, Path: home, PATH: home };
+
+    const problems = isolationProblems(two, { tmpRoot, realHome, platform: "win32" });
+
+    assert.match(problems.join("\n"), /PATH appears with 2 spellings \(Path, PATH\)/);
+    assert.throws(
+      () => assertIsolatedEnvironment(two, { tmpRoot, realHome, platform: "win32" }),
+      /REFUSING TO RUN/,
+    );
+  });
+
+  test("posix: names are case-sensitive, so the rig keeps `Path` and `PATH` apart as the system does", () => {
+    const { tmpRoot, home } = layoutOf();
+
+    const env = buildRigEnvironment({ Path: "a" }, { home, root: tmpRoot }, { PATH: "b" }, "linux");
+
+    assert.deepEqual(countOf(env, "PATH").sort(), ["PATH", "Path"]);
+  });
+
+  test("setEnvVariable on win32 replaces a differently spelled variable, and on linux it does not", () => {
+    const win: NodeJS.ProcessEnv = { Temp: "x" };
+    const posix: NodeJS.ProcessEnv = { Temp: "x" };
+
+    setEnvVariable(win, "TEMP", "y", "win32");
+    setEnvVariable(posix, "TEMP", "y", "linux");
+
+    assert.deepEqual(win, { TEMP: "y" });
+    assert.deepEqual(posix, { Temp: "x", TEMP: "y" });
+  });
+
+  test("the real rig's environment on this machine carries one spelling of PATH, HOME, USERPROFILE and every location", () => {
+    const rig = rigs.make();
+    const env = rig.env({ PATH: path.join(rig.root, "bin") });
+
+    for (const name of ["PATH", "HOME", "USERPROFILE"])
+      assert.equal(countOf(env, name).length, 1, name);
+  });
+
+  function layoutOf(): { tmpRoot: string; realHome: string; home: string } {
+    const rig = rigs.make();
+    const base = fs.realpathSync.native(rig.root);
+    const tmpRoot = path.join(base, "scratch");
+    const home = path.join(tmpRoot, "run", "home");
+    fs.mkdirSync(home, { recursive: true });
+    return { tmpRoot, realHome: path.join(base, "account", "alice"), home };
+  }
 });
