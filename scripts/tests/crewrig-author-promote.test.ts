@@ -1629,23 +1629,91 @@ describe("R15: the component's name in a bug-prone case", () => {
   // `author check <name>` selects every component of that name, in both tiers and of every type; the promotion runs it on
   // one component. An agent and a skill may share a name (they promote independently), so an error of the agent must not
   // refuse the skill.
-  test(
-    "a skill promotes when an agent of the same name has an error of its own",
-    { todo: "the checks are run by name, which also selects the other type" },
-    () => {
-      const sb = makeSandbox();
-      const org = makeOrg(sb, {
-        ...component("skill", "same"),
-        "artifacts/community/agents/same/AGENT.md": agentText("same", {
-          model: "    intelligence: bogus\n",
-        }),
-      });
+  test("a skill promotes when an agent of the same name has an error of its own", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, {
+      ...component("skill", "same"),
+      "artifacts/community/agents/same/AGENT.md": agentText("same", {
+        model: "    intelligence: bogus\n",
+      }),
+    });
 
-      const run = promote(sb, org, ["skill", "same"]);
+    const run = promote(sb, org, ["skill", "same"]);
 
-      assert.equal(run.code, 0, run.out);
-    },
-  );
+    assert.equal(run.code, 0, run.out);
+    assert.ok(fs.existsSync(path.join(org, rootOf("org", "skill", "same"), "SKILL.md")));
+    assert.doesNotMatch(run.stdout, /ERROR/);
+  });
+
+  test("a skill whose name the check rejects is refused with the check's own finding, not a crash", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, component("skill", "Bad_Name"));
+    const before = treeSnapshot(org);
+
+    const run = promote(sb, org, ["skill", "Bad_Name"]);
+    const reference = check(sb, org, ["Bad_Name"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.equal(reference.code, 1, reference.out);
+    assert.match(run.stdout, /^ERROR artifacts\/community\/skills\/Bad_Name\/SKILL\.md \[name\]/m);
+    assert.equal(run.stdout, reference.stdout, "the same findings, the same summary");
+    assert.match(
+      run.stderr,
+      /artifacts\/community\/skills\/Bad_Name is not promoted: the checks of author check report errors\. Nothing was written\./,
+    );
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+});
+
+describe("R15 (b): the checks of a promotion are the checks of its component", () => {
+  test("an invalid mapping file does not refuse a promotion; author check still reports it", () => {
+    const sb = makeSandbox();
+    const org = orgWith(sb, [["skill", "alpha"]], {
+      "model-mappings/claude.org.yml": "target: claude\nbogus-key: 1\n",
+    });
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+    const reference = check(sb, org, ["alpha"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.doesNotMatch(run.stdout, /model-mappings/);
+    assert.equal(reference.code, 1, reference.out);
+    assert.match(reference.stdout, /^ERROR model-mappings\/claude\.org\.yml \[model-mapping\]/m);
+    assert.ok(fs.existsSync(path.join(org, rootOf("org", "skill", "alpha"), "SKILL.md")));
+  });
+
+  test("a compiled output of another type or of another name does not refuse", () => {
+    const sb = makeSandbox();
+    const long = described(1025);
+    const org = orgWith(sb, [["skill", "alpha"]], {
+      "dist/community/.claude/agents/alpha.md": agentText("alpha", { description: long }),
+      "dist/community/.claude/skills/beta/SKILL.md": skillText("beta", { description: long }),
+    });
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.doesNotMatch(run.stdout, /dist\//);
+  });
+
+  test("a compiled output of the component itself, in its tier, is checked: an error refuses", () => {
+    const sb = makeSandbox();
+    const org = orgWith(sb, [["skill", "alpha"]], {
+      "dist/community/.claude/skills/alpha/SKILL.md": skillText("alpha", {
+        description: described(1025),
+      }),
+    });
+    const before = treeSnapshot(org);
+
+    const run = promote(sb, org, ["skill", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(
+      run.stdout,
+      /^ERROR dist\/community\/\.claude\/skills\/alpha\/SKILL\.md \[description-length\]/m,
+    );
+    assert.deepEqual(treeSnapshot(org), before);
+  });
 });
 
 describe("R18: the closure of the archive", () => {

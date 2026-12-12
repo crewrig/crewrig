@@ -11,9 +11,8 @@ import {
   MAX_DESCRIPTION_CHARS,
   readDescription,
 } from "../../governance/description-length.ts";
-import { ORGANIZATION_TIERS } from "../../setup/org-roots.ts";
 import type { YamlNamespace } from "../../skill-quality/types.ts";
-import { fileFindings, linkOn, symlinkFinding } from "./components.ts";
+import { type ComponentType, fileFindings, linkOn, symlinkFinding } from "./components.ts";
 import type { Finding } from "./output.ts";
 
 const OUTPUT_GLOBS = DESCRIPTION_GLOBS.filter((glob) => !glob.startsWith("artifacts/"));
@@ -23,14 +22,21 @@ function componentOf(rel: string): string {
   return (rel.split("/")[2] ?? "").replace(/\.md$/, "");
 }
 
-/** The description findings of the compiled outputs of each tier whose component `wanted` selects. */
-export function outputFindings(
-  orgDir: string,
-  yaml: YamlNamespace,
-  wanted: (name: string) => boolean,
-): Finding[] {
+/** The type of an output: every output glob has its type directory second (`skills` or `agents`). */
+function typeOf(rel: string): ComponentType {
+  return rel.split("/")[1] === "skills" ? "skill" : "agent";
+}
+
+/** The `dist/` tiers that are read, and the outputs of them that are checked: `wants` takes the type and the name. */
+export interface OutputScope {
+  readonly tiers: readonly string[];
+  readonly wants: (type: ComponentType, name: string) => boolean;
+}
+
+/** The description findings of the compiled outputs of the tiers and components that `scope` selects. */
+export function outputFindings(orgDir: string, yaml: YamlNamespace, scope: OutputScope): Finding[] {
   const out: Finding[] = [];
-  for (const tier of ORGANIZATION_TIERS) {
+  for (const tier of scope.tiers) {
     const root = `dist/${tier}`;
     const link = linkOn(orgDir, root);
     if (link !== undefined) {
@@ -45,7 +51,7 @@ export function outputFindings(
       .map((rel) => rel.split(path.sep).join("/"))
       .sort();
     for (const rel of files) {
-      if (!wanted(componentOf(rel))) continue;
+      if (!scope.wants(typeOf(rel), componentOf(rel))) continue;
       const file = `${root}/${rel}`;
       const blocked = fileFindings(orgDir, file);
       if (blocked.length > 0) {

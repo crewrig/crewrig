@@ -8,6 +8,8 @@
 // quality lint of fork mode, run without the bundled scripts; (c) the version bump of a modified source whose base carries
 // a provenance version; (d) the agent's metadata.model profile and the SemVer of metadata.provenance.version; (e) the
 // mapping files. Every string that comes from outside is escaped when it is printed (output.ts).
+// `checkComponents` runs the checks on an explicit list of components; `author promote` runs them on its one component
+// through the same function (spec 0320 R15 (b)), so the two commands print the same findings in the same format.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -16,11 +18,12 @@ import type { Io } from "../../build-components/types.ts";
 import { parseSkill } from "../../skill-quality/frontmatter.ts";
 import { lintSkills } from "../../skill-quality/run.ts";
 import type { SkillDir, YamlNamespace } from "../../skill-quality/types.ts";
+import { ORGANIZATION_TIERS } from "../../setup/org-roots.ts";
 import { loadVendoredYaml } from "../compile.ts";
 import { checkOrgDir } from "../org-dir.ts";
 import { parseCheckArguments, type CheckArguments } from "./check-args.ts";
 import { componentFindings, listComponents, MAX_COMPONENTS, type Component } from "./components.ts";
-import { outputFindings } from "./dist.ts";
+import { outputFindings, type OutputScope } from "./dist.ts";
 import { frontFindings, provenanceVersion } from "./metadata.ts";
 import { mappingFindings } from "./mappings.ts";
 import { escapeOutput, formatFinding, jsonFinding, type Finding } from "./output.ts";
@@ -33,10 +36,28 @@ export interface AuthorCheckRequest {
   readonly io: Io;
 }
 
-interface Report {
+/** The result of one run of the checks, before it is printed. */
+export interface Report {
   readonly findings: readonly Finding[];
   readonly components: number;
   readonly notices: readonly string[];
+  readonly base: string | undefined;
+}
+
+/**
+ * What one run of the checks covers (spec 0320 R11, R12, R15): the components that (a) to (d) read, the compiled outputs
+ * of (a), and the mapping files of (e).
+ */
+export interface CheckScope {
+  readonly components: readonly Component[];
+  readonly outputs: OutputScope;
+  /** `author check` checks the mapping files; a promotion does not, since it judges its one component (R15 (b)). */
+  readonly mappings: boolean;
+}
+
+/** The options of one run: the strictness of the lint, and the base of the versions check (`--base`, else the upstream). */
+export interface CheckOptions {
+  readonly strict: boolean;
   readonly base: string | undefined;
 }
 
@@ -52,7 +73,7 @@ function unique(findings: readonly Finding[]): Finding[] {
 }
 
 /** Print the report, as text or as the `--json` object, and return the exit status (0 or 1). */
-function emit(io: Io, json: boolean, strict: boolean, report: Report): 0 | 1 {
+export function printReport(io: Io, json: boolean, strict: boolean, report: Report): 0 | 1 {
   const findings = unique(report.findings).map((finding) =>
     strict && finding.severity === "warning" ? { ...finding, severity: "error" as const } : finding,
   );
@@ -87,49 +108,23 @@ function skipped(reason: string): string {
   return `versions: skipped (${reason})`;
 }
 
-async function check(
+/**
+ * The five checks of R12 on the components of `scope`, in the order `author check` has always run them. Nothing is printed
+ * and nothing is written: `printReport` prints the result, so that `author check` and `author promote` print one format.
+ */
+export async function checkComponents(
   request: AuthorCheckRequest,
-  args: CheckArguments,
   orgDir: string,
-): Promise<0 | 1 | 2> {
-  const listing = listComponents(orgDir);
-  const named = args.names.length > 0;
-  if (listing.candidates.length > MAX_COMPONENTS) {
-    const tooMany: Finding = {
-      severity: "error",
-      file: "artifacts",
-      rule: "too-many",
-      message: `the organization holds ${listing.candidates.length} components; author check reads at most ${MAX_COMPONENTS}, so none is read`,
-    };
-    return emit(request.io, args.json, args.strict, {
-      findings: [...listing.findings, tooMany],
-      components: 0,
-      notices: [],
-      base: undefined,
-    });
-  }
-  const unknown = args.names.find(
-    (name) => !listing.candidates.some((component) => component.name === name),
-  );
-  if (unknown !== undefined) {
-    request.io.err(
-      `crewrig author check: no component of the organization is named ${escapeOutput(unknown)}.`,
-    );
-    return 2;
-  }
-  const selected: readonly Component[] = named
-    ? listing.candidates.filter((component) => args.names.includes(component.name))
-    : listing.candidates;
+  scope: CheckScope,
+  options: CheckOptions,
+): Promise<Report> {
   const yaml = (await loadVendoredYaml(request.versionRoot)) as YamlNamespace;
 
-  const findings: Finding[] = [...listing.findings];
+  const findings: Finding[] = [];
   const notices: string[] = [];
-  if (!named && selected.length === 0 && listing.findings.length === 0) {
-    notices.push("author check: the organization defines no component.");
-  }
   const skills: SkillDir[] = [];
   const versions: VersionSource[] = [];
-  for (const component of selected) {
+  for (const component of scope.components) {
     const blocked = componentFindings(orgDir, component);
     if (blocked.length > 0) {
       findings.push(...blocked);
@@ -149,7 +144,7 @@ async function check(
   }
 
   if (skills.length > 0) {
-    const lint = lintSkills(orgDir, yaml, skills, args.strict, {
+    const lint = lintSkills(orgDir, yaml, skills, options.strict, {
       sharedRoot: path.join(request.versionRoot, "artifacts", "core", "shared", "references"),
       runScripts: false,
     });
@@ -159,7 +154,7 @@ async function check(
   // A version check that did not run: its notice, and under --strict an error too, so that the exit status shows it.
   const skipVersions = (reason: string): void => {
     notices.push(skipped(reason));
-    if (args.strict) {
+    if (options.strict) {
       findings.push({
         severity: "error",
         file: "artifacts",
@@ -169,8 +164,8 @@ async function check(
     }
   };
   let base: string | undefined;
-  if (selected.length > 0) {
-    const resolved = resolveBase(orgDir, args.base);
+  if (scope.components.length > 0) {
+    const resolved = resolveBase(orgDir, options.base);
     if (!resolved.ok) {
       skipVersions(resolved.reason);
     } else {
@@ -184,14 +179,67 @@ async function check(
     }
   }
 
-  findings.push(...outputFindings(orgDir, yaml, (name) => !named || args.names.includes(name)));
-  findings.push(...mappingFindings(orgDir, request.versionRoot, yaml));
+  findings.push(...outputFindings(orgDir, yaml, scope.outputs));
+  if (scope.mappings) findings.push(...mappingFindings(orgDir, request.versionRoot, yaml));
 
-  return emit(request.io, args.json, args.strict, {
-    findings,
-    components: selected.length,
-    notices,
-    base,
+  return { findings, components: scope.components.length, notices, base };
+}
+
+async function check(
+  request: AuthorCheckRequest,
+  args: CheckArguments,
+  orgDir: string,
+): Promise<0 | 1 | 2> {
+  const listing = listComponents(orgDir);
+  const named = args.names.length > 0;
+  if (listing.candidates.length > MAX_COMPONENTS) {
+    const tooMany: Finding = {
+      severity: "error",
+      file: "artifacts",
+      rule: "too-many",
+      message: `the organization holds ${listing.candidates.length} components; author check reads at most ${MAX_COMPONENTS}, so none is read`,
+    };
+    return printReport(request.io, args.json, args.strict, {
+      findings: [...listing.findings, tooMany],
+      components: 0,
+      notices: [],
+      base: undefined,
+    });
+  }
+  const unknown = args.names.find(
+    (name) => !listing.candidates.some((component) => component.name === name),
+  );
+  if (unknown !== undefined) {
+    request.io.err(
+      `crewrig author check: no component of the organization is named ${escapeOutput(unknown)}.`,
+    );
+    return 2;
+  }
+  const selected: readonly Component[] = named
+    ? listing.candidates.filter((component) => args.names.includes(component.name))
+    : listing.candidates;
+  const notices: string[] = [];
+  if (!named && selected.length === 0 && listing.findings.length === 0) {
+    notices.push("author check: the organization defines no component.");
+  }
+  const report = await checkComponents(
+    request,
+    orgDir,
+    {
+      components: selected,
+      outputs: {
+        tiers: ORGANIZATION_TIERS,
+        wants: (_type, name) => !named || args.names.includes(name),
+      },
+      mappings: true,
+    },
+    { strict: args.strict, base: args.base },
+  );
+  return printReport(request.io, args.json, args.strict, {
+    findings: [...listing.findings, ...report.findings],
+    components: report.components,
+    notices: [...notices, ...report.notices],
+    base: report.base,
   });
 }
 

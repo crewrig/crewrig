@@ -4,18 +4,19 @@
 // exist; (2) a symbolic link or junction on the source path or inside the component, or a realpath that is not the
 // expected path inside the realpath of the organization directory; (3) the destination exists, or a link on its path;
 // (4) a name collision, by folded name (NFC and NFD, lower case), with the destination type directory and, for the pair
-// a skill and a command share (FORMAT.md, rule 6), with the other type in both tiers; (5) the checks of `author check`,
-// run on the component where it is, with an error among their findings. Exit 0 on a move or a dry run, 1 on a refusal or
-// a failure, 2 on a usage error (no I/O). The versions check of (5) runs read-only git plumbing, as `author check` does;
-// no git command changes state. Every string that comes from outside is escaped when it is printed (output.ts).
+// a skill and a command share (FORMAT.md, rule 6), with the other type in both tiers; (5) the five checks of R12 on that
+// component, selected by its type, its tier and its name, with an error among their findings. The mapping files and the
+// compiled outputs of other components are not its checks, so a promotion does not read them. Exit 0 on a move or a dry
+// run, 1 on a refusal or a failure, 2 on a usage error (no I/O). The versions check of (5) runs read-only git plumbing, as
+// `author check` does; no git command changes state. Every string that comes from outside is escaped when it is printed.
 
 import fs from "node:fs";
 import path from "node:path";
 
 import type { Io } from "../../build-components/types.ts";
 import { checkOrgDir } from "../org-dir.ts";
-import { runAuthorCheck } from "./check.ts";
-import { linkOn, type ComponentType } from "./components.ts";
+import { checkComponents, printReport } from "./check.ts";
+import { linkOn, type Component, type ComponentType } from "./components.ts";
 import { escapeOutput } from "./output.ts";
 
 export interface AuthorPromoteRequest {
@@ -276,27 +277,6 @@ function relisted(
   return destinationRefusal(orgDir, destination);
 }
 
-/** A stand-in for the terminal that records what a command writes, so that the text can be replayed in order. */
-function recording(): { readonly io: Io; replay(to: Io): void } {
-  const calls: Array<readonly [keyof Io, string]> = [];
-  return {
-    io: {
-      out: (line) => {
-        calls.push(["out", line]);
-      },
-      err: (line) => {
-        calls.push(["err", line]);
-      },
-      errRaw: (text) => {
-        calls.push(["errRaw", text]);
-      },
-    },
-    replay(to) {
-      for (const [method, text] of calls) to[method](text);
-    },
-  };
-}
-
 async function promote(
   request: AuthorPromoteRequest,
   args: PromoteArguments,
@@ -321,14 +301,27 @@ async function promote(
   const clash = nameRefusal(orgDir, args.type, args.name);
   if (clash !== undefined) return refuse(`${clash} Nothing was written.`);
 
-  const recorded = recording();
-  const status = await runAuthorCheck({
-    argv: [args.name, "--org-dir", orgDir],
-    cwd: request.cwd,
-    versionRoot: request.versionRoot,
-    io: recorded.io,
-  });
-  recorded.replay(io);
+  const component: Component = {
+    type: args.type,
+    tier: SOURCE_TIER,
+    name: args.name,
+    root: source.root,
+    file: source.file,
+  };
+  const report = await checkComponents(
+    request,
+    orgDir,
+    {
+      components: [component],
+      outputs: {
+        tiers: [SOURCE_TIER],
+        wants: (type, name) => type === args.type && name === args.name,
+      },
+      mappings: false,
+    },
+    { strict: false, base: undefined },
+  );
+  const status = printReport(io, false, false, report);
   if (status !== 0) {
     return refuse(
       `${source.root} is not promoted: the checks of author check report errors. Nothing was written.`,
