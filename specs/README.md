@@ -18,11 +18,11 @@ specs/
 ├── _template.md                           # copy-ready template for new specs
 ├── 0001-spec-format-self.md               # worked example: spec for issue #167
 └── <NNNN>-<slug>.md                       # one spec per ticket
-    <NNNN>-<slug>.delta-<NN>.md            # delta-spec amendments (optional)
+    <NNNN>-<slug>.delta-<NN>.md            # legacy delta-spec, read-only (ADR-0029)
 ```
 
 - Spec file format, frontmatter schema, mandatory body sections, and
-  the delta-spec convention live in
+  the rules for amending a spec in place live in
   [`docs/spec-format.md`](../docs/spec-format.md).
 - Lifecycle contract (SPECS → PLAN → DEV → REVIEW), finding
   classification, complexity tiers, and interaction modes live in
@@ -30,16 +30,17 @@ specs/
 
 ## Two-PR flow
 
-Specs ship in a **dedicated spec PR**, separately from the
-implementation PR that realizes them. The spec-branch is named
-`spec/<NNNN>-<slug>` (or `spec/<NNNN>-<slug>-delta-<NN>` for
-delta-spec amendments), carries exactly one new file under `/specs/`,
+A new spec ships in a **dedicated spec PR**, separately from the
+implementation PR that realizes it. The spec-branch is named
+`spec/<NNNN>-<slug>`, carries exactly one new spec file under `/specs/`,
 and MUST merge to `main` before the implementation branch
 (`feat/<NNNN>-<slug>` and siblings) is cut. The two PRs are
 independent — each closes its own related issue, and the
-implementation-PR does not auto-close the spec-PR. The normative
-contract — branch naming, one-file rule, ordering, independence, and
-the delta-spec cumulative rule — lives in
+implementation-PR does not auto-close the spec-PR. A change to a merged
+spec is not a spec PR: it is an in-place amendment in the implementation
+PR, with a `version` bump and a trace on the logbook issue (ADR-0029). The
+normative contract — branch naming, one-file rule, ordering, independence,
+and the amendment rule — lives in
 [`AGENTS.md#spec-pr-workflow`](../AGENTS.md#spec-pr-workflow); the
 classification and routing of `spec`-class loop findings live in
 [ADR-0010](../docs/adr/0010-spec-plan-review-lifecycle.md).

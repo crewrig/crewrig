@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1028
-version: 1.0.0
+version: 1.1.0
 ---
 
 # 0186 — Incidental lifecycle findings batch
@@ -19,7 +19,7 @@ The framework tooling, automated test suites, CI workflows, and lifecycle docume
 1. The Bash 3.2 portability checking script SHALL accurately count and report only non-empty failure lines without inflating hit counts when standard output streams contain trailing newlines.
 2. The countable invariant verification guidance in the plan review protocol documentation SHALL specify a grep expression that accurately matches reviewer-minted finding identifiers in conformant plan traceability tables.
 3. The Palace path propagation test suite assertion helpers SHALL perform substring containment checks without piping commands under shell pipefail mode, preventing false assertion failures caused by broken pipe signals on large input payloads.
-4. The plan review protocol documentation SHALL explicitly state that when a plan review routes an iteration out to the SPECS stage for delta-spec authoring, the return to the PLAN stage initiates a fresh planning iteration against the revised specification baseline, resetting the plan revision counter for that new iteration.
+4. The plan review protocol documentation SHALL explicitly state that when a spec-class finding is resolved by a MINOR or MAJOR in-place amendment of a spec (ADR-0029), the return to the PLAN stage initiates a fresh planning iteration against the amended specification baseline, resetting the plan revision counter for that new iteration. A PATCH amendment returns to the DEV stage and does not reset the counter.
 5. The plan review protocol documentation SHALL reconcile prior-finding traceability rules by stating that unaddressed blocking findings require a revision verdict, whereas unaddressed non-blocking residue MAY be disposed as developer-routed named edits recorded directly in the review verdict without consuming revision counts.
 6. The monorepo release GitHub Actions workflow SHALL support manual execution via a workflow dispatch trigger to enable recovery from skipped or failed release push runs.
 7. The pull request formatting documentation and agent working rules SHALL prohibit unescaped continuous integration skip directives in branch commit messages and pull request descriptions to prevent unintended suppression of release and validation pipelines on squash merge.
@@ -44,10 +44,10 @@ Given test output containing a large text payload subject to substring assertion
 When `scripts/tests/test-palace-path-propagation.sh` executes `assert_contains` and `assert_not_contains`
 Then the assertions evaluate substring presence directly and succeed without raising broken pipe termination signals
 
-### Scenario: Delta-spec authoring excursion resets plan revision counter
+### Scenario: MINOR or MAJOR amendment excursion resets plan revision counter
 
 Given a ticket in the PLAN stage that has accumulated plan revisions and encounters a spec-class finding
-When the finding routes to the SPECS stage, produces an approved delta-spec, and returns to the PLAN stage
+When the finding is resolved by a MINOR or MAJOR in-place amendment of the spec and the ticket returns to the PLAN stage
 Then the subsequent plan iteration begins with a clean revision baseline rather than inheriting the prior revision count
 
 ### Scenario: Non-blocking plan review residue is routed to development without blocking verdict
