@@ -228,6 +228,30 @@ describe("G3 — requirement numbers never disappear", () => {
     const r = amend(BASE, (fx) => fx.put(SPEC, spec({ version: "2.0.0", reqs })));
     fails(r, G3);
   });
+
+  // The G3 message quotes the tombstone forms it suggests. Each quoted form, with the issue
+  // number filled in, must be accepted as written in a spec of its own numbering style.
+  test("every tombstone form the G3 message suggests is accepted", T, () => {
+    const reqs = reqList("ordinal", [req("ordinal", 1), req("ordinal", 2)]);
+    const failing = amend(BASE, (fx) => fx.put(SPEC, spec({ version: "2.0.0", reqs })));
+    fails(failing, G3);
+    const forms = [...failing.output.matchAll(/"([^"]*\(see #NNNN\)\.)"/g)].map((m) => m[1]);
+    assert.equal(forms.length, 3, `expected the three suggested forms\n${failing.output}`);
+    for (const form of forms) {
+      const line = form.replace("#NNNN", "#2323");
+      const style: Style = line.startsWith("**")
+        ? "bold"
+        : line.startsWith("R")
+          ? "label"
+          : "ordinal";
+      const tombstoned = reqList(style, [req(style, 1), req(style, 2), line]);
+      passes(
+        amend({ [SPEC]: spec({}, style) }, (fx) =>
+          fx.put(SPEC, spec({ version: "2.0.0", reqs: tombstoned }, style)),
+        ),
+      );
+    }
+  });
 });
 
 describe("G3 and the fold — a delta-removed requirement becomes a tombstone", () => {

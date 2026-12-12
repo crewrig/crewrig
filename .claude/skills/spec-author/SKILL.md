@@ -97,8 +97,8 @@ delta-spec is retired (ADR-0029; `docs/spec-format.md` → *Amending a spec*).
 1. **Ownership.** In the CrewRig repository run `task -x ticket-pickup -- --issue <N>`
    and stop on any non-zero exit; elsewhere read the issue's assignees and stop
    if someone else owns it.
-2. **Ground.** Read `references/pre-write-grounding.md` → *Amend mode* before
-   editing.
+2. **Ground.** Read `references/pre-write-grounding.md` → *Volatile figures and
+   carried-over content* (its amend-mode paragraph) before editing.
 3. **Classify.** Choose the bump. `PATCH`: a clarification, a wording fix, an
    editorial edit, or a scenario added without changing a requirement. `MINOR`:
    an additive normative change. `MAJOR`: a requirement modified or removed in a

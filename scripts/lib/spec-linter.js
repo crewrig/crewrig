@@ -556,7 +556,7 @@ function amendmentErrors(baseContext, fileResults) {
         const headNumbers = requirementNumbers(headText).numbers;
         for (const n of [...baseReq.numbers].sort((a, b) => a - b)) {
             if (!headNumbers.has(n)) {
-                errors.push(`${file}: requirement R${n} exists on ${ref} but is absent from this change. Keep it as a tombstone line (R${n} — removed, see #NNNN), never a gap (spec 0009 R13).`);
+                errors.push(`${file}: requirement R${n} exists on ${ref} but is absent from this change. Keep it as a tombstone line in the spec's numbering style: "${n}. **R${n} — removed** (see #NNNN).", "R${n}. — removed (see #NNNN).", or "**R${n}.** — removed (see #NNNN)." (docs/spec-format.md -> Amending a spec), never a gap (spec 0009 R13).`);
             }
         }
 
