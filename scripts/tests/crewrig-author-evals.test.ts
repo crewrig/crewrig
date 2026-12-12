@@ -23,11 +23,14 @@ import {
   extractArchive,
   git,
   listTree,
+  makeIndexStale,
   makeOrg,
   makeSandbox,
   put,
   runAuthor,
   skillFiles,
+  skillText,
+  treeSnapshot,
   evalsText,
   type Outcome,
   type Sandbox,
@@ -329,6 +332,45 @@ describe("R13: the preconditions are code 1", () => {
       [],
     );
     assert.doesNotMatch(run.stdout + run.stderr, RAW_CONTROL);
+  });
+});
+
+describe("R2: a mock run changes nothing outside dist/, .git included, with a stale index", () => {
+  // The index is made stale without a byte changing (mtimes only): a diff would refresh it and write it back. The
+  // evals runner reads the skill from the index and the working tree, and must leave the organization as it was.
+  const STALE_ON_WINDOWS =
+    "the stale-index setup of these cases is POSIX only (mtimes, not the index of Windows)";
+
+  test("a committed skill: code 0, and the organization directory is byte-identical outside dist/", (t) => {
+    if (WINDOWS) return t.skip(STALE_ON_WINDOWS);
+    const sb = makeSandbox();
+    const org = withSkill(sb);
+    makeIndexStale(org);
+    const before = treeSnapshot(org, ["dist"]);
+
+    const run = evals(sb, org, ["alpha", "--mock"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.match(run.stdout, /^alpha: status=mock /m);
+    assert.deepEqual(treeSnapshot(org, ["dist"]), before);
+  });
+
+  test("a skill edited and not committed: the organization directory is byte-identical outside dist/", (t) => {
+    if (WINDOWS) return t.skip(STALE_ON_WINDOWS);
+    const sb = makeSandbox();
+    const org = withSkill(sb);
+    put(
+      org,
+      "artifacts/org/skills/alpha/SKILL.md",
+      skillText("alpha", { body: "Edited, not committed." }),
+    );
+    makeIndexStale(org);
+    const before = treeSnapshot(org, ["dist"]);
+
+    const run = evals(sb, org, ["alpha", "--mock"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(treeSnapshot(org, ["dist"]), before);
   });
 });
 

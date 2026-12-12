@@ -24,10 +24,12 @@ import {
   disposeSandboxes,
   extractArchive,
   git,
+  makeIndexStale,
   makeOrg,
   makeSandbox,
   put,
   runAuthor,
+  treeSnapshot,
   agentText,
   commandText,
   skillFiles,
@@ -94,7 +96,7 @@ describe("R11: the arguments are decided before any I/O (code 2, nothing written
   test("an unknown component name: code 2 naming it escaped, no stdout, nothing written", () => {
     const sb = makeSandbox();
     const org = makeOrg(sb, SKILL("alpha"), { git: true });
-    const before = digest(org);
+    const before = treeSnapshot(org);
 
     const run = check(sb, org, ["alpha", "ghost\u001b[31m"]);
 
@@ -102,7 +104,7 @@ describe("R11: the arguments are decided before any I/O (code 2, nothing written
     assert.equal(run.stdout, "");
     assert.match(run.stderr, /no component of the organization is named ghost\\x1b\[31m/);
     assert.doesNotMatch(run.stderr, RAW_CONTROL);
-    assert.equal(digest(org), before);
+    assert.deepEqual(treeSnapshot(org), before);
   });
 
   test("a directory that is not an organization directory: code 1, one line, nothing written", () => {
@@ -767,6 +769,104 @@ offerings:
     assert.equal(run.code, 1, run.out);
     assert.match(run.stdout, /^ERROR model-mappings\/claude\.org\.yml \[symlink\]/m);
     assert.deepEqual(findingsOf(run, "model-mapping"), []);
+  });
+});
+
+describe("R2: no author command writes the organization directory, .git included", () => {
+  // Each case makes the index stale (mtimes only) and compares the whole tree, .git included, before and after: a diff
+  // refreshes the index it reads and writes it back, which R2 forbids. A snapshot names the path that changed.
+  const SKILL_FILE = "artifacts/org/skills/alpha/SKILL.md";
+  const STALE_ON_WINDOWS =
+    "the stale-index setup of these cases is POSIX only (mtimes, not the index of Windows)";
+
+  function committedOrg(sb: Sandbox): string {
+    return makeOrg(
+      sb,
+      {
+        ...SKILL("alpha"),
+        "artifacts/org/agents/bee/AGENT.md": agentText("bee"),
+        "artifacts/org/commands/cmd.md": commandText("cmd"),
+      },
+      { git: true },
+    );
+  }
+
+  /** The branch's upstream is a bare repository beside the organization (push, then set-upstream-to). */
+  function withUpstream(sb: Sandbox, org: string): void {
+    const bare = path.join(sb.dir("remote"), "org.git");
+    git(sb, sb.root, ["init", "-q", "--bare", "-b", "main", bare]);
+    git(sb, org, ["remote", "add", "origin", bare]);
+    git(sb, org, ["push", "-q", "origin", "main"]);
+    git(sb, org, ["branch", "--set-upstream-to=origin/main", "main"]);
+  }
+
+  test("a named check: code 0, and the whole organization directory is byte-identical", (t) => {
+    if (WINDOWS) return t.skip(STALE_ON_WINDOWS);
+    const sb = makeSandbox();
+    const org = committedOrg(sb);
+    makeIndexStale(org);
+    const before = treeSnapshot(org);
+
+    const run = check(sb, org, ["alpha"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+
+  test("--base HEAD: code 0, and the whole organization directory is byte-identical", (t) => {
+    if (WINDOWS) return t.skip(STALE_ON_WINDOWS);
+    const sb = makeSandbox();
+    const org = committedOrg(sb);
+    makeIndexStale(org);
+    const before = treeSnapshot(org);
+
+    const run = check(sb, org, ["--base", "HEAD"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+
+  test("the upstream default: code 0, and the whole organization directory is byte-identical", (t) => {
+    if (WINDOWS) return t.skip(STALE_ON_WINDOWS);
+    const sb = makeSandbox();
+    const org = committedOrg(sb);
+    withUpstream(sb, org);
+    makeIndexStale(org);
+    const before = treeSnapshot(org);
+
+    const run = check(sb, org);
+
+    assert.equal(run.code, 0, run.out);
+    assert.doesNotMatch(run.out, /versions: skipped/);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+
+  test("a modified source among stale files: code 1, and the whole organization directory is byte-identical", (t) => {
+    if (WINDOWS) return t.skip(STALE_ON_WINDOWS);
+    const sb = makeSandbox();
+    const org = committedOrg(sb);
+    put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+    makeIndexStale(org);
+    const before = treeSnapshot(org);
+
+    const run = check(sb, org, ["--base", "HEAD"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+
+  test("an unknown component name: code 2, and the whole organization directory is byte-identical", (t) => {
+    if (WINDOWS) return t.skip(STALE_ON_WINDOWS);
+    const sb = makeSandbox();
+    const org = committedOrg(sb);
+    makeIndexStale(org);
+    const before = treeSnapshot(org);
+
+    const run = check(sb, org, ["alpha", "ghost"]);
+
+    assert.equal(run.code, 2, run.out);
+    assert.deepEqual(treeSnapshot(org), before);
   });
 });
 

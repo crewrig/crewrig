@@ -375,6 +375,49 @@ export function listTree(root: string): string[] {
   return out.sort();
 }
 
+/**
+ * Every path of the tree with what it holds, `.git` included: a file by its mode and digest, a directory by its mode, a
+ * link by its target. `skip` names top-level entries that are left out (a run's `dist`). A comparison of two snapshots
+ * names the path that differs, where a digest of the whole tree would only say that something did.
+ */
+export function treeSnapshot(root: string, skip: readonly string[] = []): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (rel: string): void => {
+    for (const name of fs.readdirSync(path.join(root, rel)).sort()) {
+      if (rel === "" && skip.includes(name)) continue;
+      const child = rel === "" ? name : `${rel}/${name}`;
+      const full = path.join(root, child);
+      const stat = fs.lstatSync(full);
+      if (stat.isSymbolicLink()) out[child] = `link ${fs.readlinkSync(full)}`;
+      else if (stat.isDirectory()) {
+        out[child] = `dir ${(stat.mode & 0o777).toString(8)}`;
+        walk(child);
+      } else {
+        const bytes = createHash("sha256").update(fs.readFileSync(full)).digest("hex");
+        out[child] = `file ${(stat.mode & 0o777).toString(8)} ${bytes}`;
+      }
+    }
+  };
+  walk("");
+  return out;
+}
+
+/**
+ * The index of a committed organization directory made stale without a byte changing: every tracked file gets a later
+ * modification time than its index entry records, and the index file an older one, so every entry is racily clean too.
+ * Only mtimes are set (no waiting for a clock tick), so the state is the same on every filesystem. A diff of such a
+ * tree refreshes the index, which is the write the author commands must not make (spec 0320 R2).
+ */
+export function makeIndexStale(org: string): void {
+  const later = new Date(Date.now() + 3_600_000);
+  const past = new Date("2001-09-09T01:46:40Z");
+  for (const rel of listTree(org)) {
+    const full = path.join(org, ...rel.split("/"));
+    if (fs.lstatSync(full).isFile()) fs.utimesSync(full, later, later);
+  }
+  fs.utimesSync(path.join(org, ".git", "index"), past, past);
+}
+
 /** The sha256 of a string. */
 export function sha(text: string): string {
   return createHash("sha256").update(text).digest("hex");

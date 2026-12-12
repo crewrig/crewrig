@@ -2,9 +2,14 @@
 // `metadata.provenance.version` must change that version in the working tree. The base is `--base <ref>`, else the
 // upstream of the current branch. Nothing is fetched and nothing is written: git runs as an argument vector in the
 // organization directory, with the GIT_* environment scrubbed (spec 0279 R21), no optional lock, and its output
-// bounded. An added, deleted or renamed source is not governed, so a promotion by move needs no bump.
+// bounded. `git diff` refreshes the index it reads and writes it back, and `--no-optional-locks` does not stop that
+// (git 2.54), so the diff reads a private copy of the index in the system's temporary directory (spec 0320 R2). An
+// added, deleted or renamed source is not governed, so a promotion by move needs no bump.
 
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 import { scrubGitEnv } from "../../git-env.ts";
 import type { YamlNamespace } from "../../skill-quality/types.ts";
@@ -37,10 +42,20 @@ interface GitOutput {
   readonly stdout: Buffer;
 }
 
-function git(orgDir: string, args: readonly string[], bound: number = GIT_OUTPUT_BOUND): GitOutput {
+/** The environment of a git call of this module: the GIT_* scrub (spec 0279 R21), optional locks off, and `extra`. */
+function gitEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
+  return { ...scrubGitEnv(process.env), GIT_OPTIONAL_LOCKS: "0", ...extra };
+}
+
+function git(
+  orgDir: string,
+  args: readonly string[],
+  bound: number = GIT_OUTPUT_BOUND,
+  env: NodeJS.ProcessEnv = gitEnv(),
+): GitOutput {
   const result = spawnSync("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", ...args], {
     cwd: orgDir,
-    env: scrubGitEnv(process.env),
+    env,
     maxBuffer: bound,
     shell: false,
     windowsHide: true,
@@ -74,26 +89,73 @@ export function resolveBase(orgDir: string, requested: string | undefined): Base
   return { ok: true, sha: found.stdout.toString("utf8").trim() };
 }
 
+/** A copy of the index that git reads in place of the organization's, and the environment that makes it do so. */
+interface PrivateIndex {
+  readonly ok: true;
+  readonly env: NodeJS.ProcessEnv;
+  readonly dispose: () => void;
+}
+
+type PrivateIndexResult = PrivateIndex | { readonly ok: false; readonly reason: string };
+
+/**
+ * A private copy of the index of `orgDir` in a directory of the system's temporary files. A refresh that git makes on
+ * the copy lands there; the organization's index is only read (spec 0320 R2). A missing index is missing from the copy
+ * too, which git reads as an empty index, as it does for the organization's.
+ */
+function privateIndex(orgDir: string): PrivateIndexResult {
+  const located = git(orgDir, ["rev-parse", "--git-path", "index"]);
+  if (located.failed)
+    return { ok: false, reason: "the index of the organization cannot be located" };
+  const index = path.resolve(orgDir, located.stdout.toString("utf8").trim());
+  let dir: string | undefined;
+  try {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-author-index-"));
+    const copy = path.join(dir, "index");
+    if (fs.existsSync(index)) fs.copyFileSync(index, copy);
+    const scratch = dir;
+    return {
+      ok: true,
+      env: gitEnv({ GIT_INDEX_FILE: copy }),
+      dispose: () => fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 3 }),
+    };
+  } catch {
+    if (dir !== undefined) fs.rmSync(dir, { recursive: true, force: true });
+    return { ok: false, reason: "a copy of the index cannot be made in the temporary directory" };
+  }
+}
+
 /** The paths under the organization directory whose status against `sha` is `M`; added, deleted and renamed ones are left out. */
 export function modifiedFiles(orgDir: string, sha: string): Modified {
-  const diff = git(orgDir, [
-    "diff",
-    "--no-ext-diff",
-    "--no-renames",
-    "--relative",
-    "--name-status",
-    "-z",
-    sha,
-    "--",
-    ".",
-  ]);
-  if (diff.failed) return { ok: false, reason: "git diff against the base failed" };
-  const parts = diff.stdout.toString("utf8").split("\0");
-  const files = new Set<string>();
-  for (let index = 0; index + 1 < parts.length; index += 2) {
-    if (parts[index] === "M") files.add(parts[index + 1] ?? "");
+  const scratch = privateIndex(orgDir);
+  if (!scratch.ok) return { ok: false, reason: scratch.reason };
+  try {
+    const diff = git(
+      orgDir,
+      [
+        "diff",
+        "--no-ext-diff",
+        "--no-renames",
+        "--relative",
+        "--name-status",
+        "-z",
+        sha,
+        "--",
+        ".",
+      ],
+      GIT_OUTPUT_BOUND,
+      scratch.env,
+    );
+    if (diff.failed) return { ok: false, reason: "git diff against the base failed" };
+    const parts = diff.stdout.toString("utf8").split("\0");
+    const files = new Set<string>();
+    for (let index = 0; index + 1 < parts.length; index += 2) {
+      if (parts[index] === "M") files.add(parts[index + 1] ?? "");
+    }
+    return { ok: true, files };
+  } finally {
+    scratch.dispose();
   }
-  return { ok: true, files };
 }
 
 type BaseFile =

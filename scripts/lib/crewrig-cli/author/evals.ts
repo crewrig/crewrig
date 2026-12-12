@@ -104,12 +104,28 @@ export async function runAuthorEvals(request: AuthorEvalsRequest): Promise<0 | 1
     return 1;
   }
   try {
-    return await evaluate(request, parsed, fs.realpathSync(org.dir));
+    return await withoutOptionalLocks(() => evaluate(request, parsed, fs.realpathSync(org.dir)));
   } catch (error) {
     request.io.err(
       `crewrig author evals: ${escapeOutput(error instanceof Error ? error.message : String(error))}`,
     );
     return 1;
+  }
+}
+
+/**
+ * Run `run` with GIT_OPTIONAL_LOCKS=0 in this process, so that every git call the runner makes in it takes no optional
+ * lock (`runGit` reads the process environment when it is given none), and restore the variable after. The runner's own
+ * fork-mode code is unchanged; only this command's process sets the variable (spec 0320 R2).
+ */
+async function withoutOptionalLocks<T>(run: () => Promise<T>): Promise<T> {
+  const previous = process.env["GIT_OPTIONAL_LOCKS"];
+  process.env["GIT_OPTIONAL_LOCKS"] = "0";
+  try {
+    return await run();
+  } finally {
+    if (previous === undefined) delete process.env["GIT_OPTIONAL_LOCKS"];
+    else process.env["GIT_OPTIONAL_LOCKS"] = previous;
   }
 }
 
