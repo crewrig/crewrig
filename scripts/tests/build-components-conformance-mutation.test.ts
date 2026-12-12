@@ -34,7 +34,7 @@ import {
 } from "./lib/shell-resolve-harness.ts";
 import { yamlText } from "./lib/yaml-lib.ts";
 
-const [L, M] = ["scripts/lib/", "scripts/lib/model-resolve/"];
+const [L, M, B] = ["scripts/lib/", "scripts/lib/model-resolve/", "scripts/lib/build-components/"];
 const RANK = 'compareValues(field(p.item, "rank"), field(q.item, "rank")) ||';
 const RANK_REVERSED = RANK.replace(
   'p.item, "rank"), field(q.item',
@@ -77,7 +77,7 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 /** A copy of the twin sources with one change, imported as a module. */
 async function mutant<T>(m: Mutation, entry: string): Promise<T> {
   const dir = fs.mkdtempSync(path.join(tmp, "copy-"));
-  for (const sub of [L, M]) {
+  for (const sub of [L, M, B]) {
     fs.mkdirSync(path.join(dir, sub), { recursive: true });
     for (const f of fs.readdirSync(path.join(REPO, sub), { withFileTypes: true })) {
       if (f.isFile() && f.name.endsWith(".ts"))

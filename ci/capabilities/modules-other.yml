@@ -30,6 +30,8 @@ capabilities:
       - "scripts/lib/require-dependency.ts"
       - "scripts/lib/node-floor-guard.js"
       - "scripts/lib/model-resolve/**"
+      - "scripts/lib/format-reference/**"
+      - "scripts/tests/format-reference.test.ts"
       - "scripts/tests/build-components-*.test.ts"
       - "scripts/tests/build-sandbox.test.ts"
       - "scripts/tests/repo-agent-frontmatter.test.ts"

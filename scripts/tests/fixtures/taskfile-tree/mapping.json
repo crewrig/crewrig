@@ -15,6 +15,7 @@
   "check-description-length": "taskfiles/governance.yml",
   "check-extension-manifest-version": "taskfiles/governance.yml",
   "check-feedback-routing": "taskfiles/governance.yml",
+  "check-format-reference": "taskfiles/governance.yml",
   "check-metadata-keys": "taskfiles/governance.yml",
   "check-model-mappings": "taskfiles/governance.yml",
   "check-plan-review": "taskfiles/governance.yml",

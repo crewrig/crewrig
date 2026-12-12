@@ -242,7 +242,7 @@ capabilities:
   # artifacts/ sources and on the compiled outputs of every CLI. Spec 0293 R19: the same job lints the skill sources.
   - id: check-description-length
     group: governance
-    name: "Cap descriptions at 1024 characters, lint skill sources, fence agent script citations and check the subagent conventions block"
+    name: "Cap descriptions at 1024 characters, lint skill sources, fence agent script citations, check the subagent conventions block and the organization format reference"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]
@@ -259,6 +259,8 @@ capabilities:
       - ".agents/skills/**"
       - ".agents/agents/**"
       - "scripts/check-description-length.ts"
+      - "scripts/check-format-reference.ts"
+      - "scripts/lib/format-reference/**"
       - "scripts/check-agent-script-citations.ts"
       - "scripts/check-subagent-conventions.ts"
       - "scripts/tests/check-subagent-conventions*"
