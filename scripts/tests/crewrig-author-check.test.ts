@@ -2015,3 +2015,260 @@ describe("R11: an entry that is not a regular file is an error finding and is ne
     assert.equal(findingsOf(run, "description-length").length, 1, run.out);
   });
 });
+
+describe("R2, R12 (c): names are read alike by every git call, odd paths are skipped alone, and --strict refuses a skipped check", () => {
+  const SKILL_FILE = "artifacts/org/skills/alpha/SKILL.md";
+  const HARD_TIMEOUT = { timeoutMs: 20_000 };
+  const POSIX = "the file names of these cases need a POSIX file system";
+  const UNDER_COMPONENT =
+    "versions: skipped (a path under a component location with a control character, a leading quote or a byte that is not UTF-8 is not compared)";
+
+  const versionLines = (run: Outcome): string[] =>
+    lines(run.stdout).filter((line) => line.startsWith("versions:"));
+
+  /** An organization with the skill `alpha` and `extra`, committed; the skill is then modified without a bump. */
+  function unbumped(sb: Sandbox, extra: Record<string, string> = {}): string {
+    const org = makeOrg(sb, { ...SKILL("alpha"), ...extra }, { git: true });
+    put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+    return org;
+  }
+
+  interface Report {
+    ok: boolean;
+    data: { base: string | null; notices: string[] };
+    findings: { rule: string }[];
+  }
+
+  // Regression of the macOS precomposition bug: with a global core.precomposeunicode=true, git precomposed the path
+  // arguments of hash-object but not the names check-attr read on stdin, so an NFD file ran the filter that the
+  // attributes named for its NFC spelling.
+  test("macOS, global core.precomposeunicode=true: an NFD name is judged and hashed as the same bytes, no filter runs, and it is still listed", (t) => {
+    if (process.platform !== "darwin") return t.skip("the NFD/NFC split of git is macOS-only");
+    const sb = makeSandbox();
+    const nfd = "é.md";
+    const nfc = "é.md";
+    let org: string;
+    try {
+      org = makeOrg(
+        sb,
+        {
+          ...SKILL("alpha"),
+          [nfd]: "hello\n",
+          ".gitattributes": `${nfc} filter=evil\n`,
+        },
+        {},
+      );
+      git(sb, org, ["init", "-q", "-b", "main"]);
+      // The base keeps the NFD spelling whatever this machine's global file says.
+      git(sb, org, ["config", "core.precomposeunicode", "false"]);
+      git(sb, org, ["add", "-A"]);
+      git(sb, org, ["commit", "-q", "-m", "base"]);
+      git(sb, org, ["config", "--unset", "core.precomposeunicode"]);
+      // The global file of the child is read through HOME (the module scrubs GIT_*): a temporary one, never the real one.
+      fs.writeFileSync(path.join(sb.home, ".gitconfig"), "[core]\n\tprecomposeunicode = true\n");
+    } catch (error) {
+      return t.skip(
+        `git or the HOME configuration cannot be set here: ${String(error).slice(0, 80)}`,
+      );
+    }
+    if (!fs.readdirSync(org).includes(nfd))
+      return t.skip("this file system does not keep the NFD name");
+    const wire = makeTripwire(sb, "clean");
+    git(sb, org, ["config", "filter.evil.clean", wire.command]);
+    const base = git(sb, org, ["rev-parse", "HEAD"]);
+    put(org, nfd, "changed\n");
+    put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+
+    const listing = listModified(sb, REPO, org, base);
+    const run = check(sb, org, ["--base", "HEAD"], HARD_TIMEOUT);
+
+    assert.ok(!fs.existsSync(wire.marker), "the clean driver ran on the NFD file");
+    assert.deepEqual(listing, { ok: true, files: [SKILL_FILE, nfd].sort() });
+    assert.equal(run.code, 1, run.out);
+    assert.deepEqual(versionLines(run), []);
+    assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+  });
+
+  describe("an odd name outside every component location is skipped alone", () => {
+    test("docs/a<TAB>b beside an unbumped SKILL: version-not-bumped, exit 1, no notice", (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      const org = unbumped(sb, { "docs/a\tb": "x\n" });
+
+      const run = check(sb, org, ["--base", "HEAD"], HARD_TIMEOUT);
+
+      assert.equal(run.code, 1, run.out);
+      assert.deepEqual(versionLines(run), []);
+      assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+    });
+
+    test("docs/a<TAB>b modified and nothing else: exit 0, no notice, no finding", (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      const org = makeOrg(sb, { ...SKILL("alpha"), "docs/a\tb": "x\n" }, { git: true });
+      put(org, "docs/a\tb", "changed\n");
+
+      const run = check(sb, org, ["--base", "HEAD"], HARD_TIMEOUT);
+
+      assert.equal(run.code, 0, run.out);
+      assert.deepEqual(versionLines(run), []);
+      assert.match(run.stdout, /1 component\(s\) checked: 0 error\(s\), 0 warning\(s\)/);
+    });
+
+    const odd: readonly (readonly [string, string])[] = [
+      ["a leading quote", '"q.txt'],
+      ["a carriage return", "cr\rname.txt"],
+      ["a line break", "odd\nname.txt"],
+    ];
+    for (const [label, name] of odd) {
+      test(`a name with ${label}: no notice, and the other sources are still judged`, (t) => {
+        if (WINDOWS) return t.skip(POSIX);
+        const sb = makeSandbox();
+        let org: string;
+        try {
+          org = unbumped(sb, { [name]: "x\n" });
+        } catch (error) {
+          return t.skip(`this file system or git refuses the name: ${String(error).slice(0, 80)}`);
+        }
+
+        const run = check(sb, org, ["--base", "HEAD"], HARD_TIMEOUT);
+
+        assert.equal(run.code, 1, run.out);
+        assert.deepEqual(versionLines(run), []);
+        assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+      });
+    }
+
+    test("a name that is not UTF-8 (put in the base by plumbing): no notice, the unbumped SKILL is judged; --strict adds nothing", () => {
+      const sb = makeSandbox();
+      const org = makeOrg(sb, SKILL("alpha"), { git: true });
+      const base = commitWithRawName(sb, org, Buffer.from([0x62, 0x61, 0x64, 0xff, 0x2e, 0x74]));
+      put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+
+      const run = check(sb, org, ["--base", base, "--strict"], HARD_TIMEOUT);
+
+      assert.equal(run.code, 1, run.out);
+      assert.deepEqual(versionLines(run), []);
+      assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+      assert.deepEqual(findingsOf(run, "versions-skipped"), []);
+    });
+  });
+
+  describe("an odd name under a component location skips the whole version check", () => {
+    const ODD = "artifacts/org/skills/alpha/refs/a\tb.md";
+
+    test("the notice, exit 0, no version-not-bumped", (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      const org = unbumped(sb, { [ODD]: "x\n" });
+
+      const run = check(sb, org, ["--base", "HEAD"], HARD_TIMEOUT);
+
+      assert.equal(run.code, 0, run.out);
+      assert.deepEqual(versionLines(run), [UNDER_COMPONENT]);
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
+    });
+
+    test("--strict: exit 1 with [versions-skipped]", (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      const org = unbumped(sb, { [ODD]: "x\n" });
+
+      const run = check(sb, org, ["--base", "HEAD", "--strict"], HARD_TIMEOUT);
+
+      assert.equal(run.code, 1, run.out);
+      assert.deepEqual(versionLines(run), [UNDER_COMPONENT]);
+      assert.equal(findingsOf(run, "versions-skipped").length, 1, run.out);
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
+    });
+
+    test("--strict --json: ok false, the notice, the finding, data.base null", (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      const org = unbumped(sb, { [ODD]: "x\n" });
+
+      const run = check(sb, org, ["--base", "HEAD", "--strict", "--json"], HARD_TIMEOUT);
+
+      assert.equal(run.code, 1, run.out);
+      const report = JSON.parse(run.stdout) as Report;
+      assert.equal(report.ok, false);
+      assert.deepEqual(report.data.notices, [UNDER_COMPONENT]);
+      assert.deepEqual(
+        report.findings.map((finding) => finding.rule),
+        ["versions-skipped"],
+      );
+      assert.equal(report.data.base, null);
+    });
+  });
+
+  describe("--strict makes each skipped version check an error; the default run keeps the notice and the exit status", () => {
+    const reasons: readonly (readonly [
+      string,
+      (sb: Sandbox) => { org: string; args: string[] },
+      RegExp,
+    ])[] = [
+      [
+        "not a git work tree",
+        (sb) => ({ org: makeOrg(sb, SKILL("alpha")), args: [] }),
+        /^versions: skipped \(not a git work tree\)$/,
+      ],
+      [
+        "no upstream and no --base",
+        (sb) => ({ org: makeOrg(sb, SKILL("alpha"), { git: true }), args: [] }),
+        /^versions: skipped \(no base: the current branch has no upstream/,
+      ],
+      [
+        "an unresolvable --base",
+        (sb) => ({
+          org: makeOrg(sb, SKILL("alpha"), { git: true }),
+          args: ["--base", "no-such-ref"],
+        }),
+        /^versions: skipped \(base no-such-ref does not resolve to a commit\)$/,
+      ],
+    ];
+    for (const [label, setup, notice] of reasons) {
+      test(`${label}: the notice and exit 0 by default, [versions-skipped] and exit 1 with --strict`, () => {
+        const sb = makeSandbox();
+        const { org, args } = setup(sb);
+
+        const plain = check(sb, org, args, HARD_TIMEOUT);
+        const strict = check(sb, org, [...args, "--strict"], HARD_TIMEOUT);
+        const json = check(sb, org, [...args, "--strict", "--json"], HARD_TIMEOUT);
+
+        assert.equal(plain.code, 0, plain.out);
+        assert.equal(versionLines(plain).length, 1, plain.out);
+        assert.match(versionLines(plain)[0] ?? "", notice);
+        assert.deepEqual(findingsOf(plain, "versions-skipped"), []);
+        assert.equal(strict.code, 1, strict.out);
+        assert.deepEqual(versionLines(strict), versionLines(plain));
+        assert.equal(findingsOf(strict, "versions-skipped").length, 1, strict.out);
+        assert.equal(json.code, 1, json.out);
+        const report = JSON.parse(json.stdout) as Report;
+        assert.equal(report.ok, false);
+        assert.equal(report.data.base, null);
+        assert.deepEqual(
+          report.findings.map((finding) => finding.rule),
+          ["versions-skipped"],
+        );
+      });
+    }
+  });
+
+  describe("modifiedFiles lists a modified file whatever its name looks like to git", () => {
+    const names = ["*", "-dash", ":(glob)x", "[ab]"];
+    test("*, -dash, :(glob)x and [ab] are listed, with their siblings untouched", (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      const files = Object.fromEntries(
+        [...names, "a", "b", "x", "keep.txt"].map((n) => [n, "before\n"]),
+      );
+      const org = makeOrg(sb, files, { git: true });
+      const base = git(sb, org, ["rev-parse", "HEAD"]);
+      for (const name of names) put(org, name, "after\n");
+
+      const listing = listModified(sb, REPO, org, base);
+
+      assert.deepEqual(listing, { ok: true, files: [...names].sort() });
+    });
+  });
+});
