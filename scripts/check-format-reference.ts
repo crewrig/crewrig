@@ -8,13 +8,15 @@
 // dist/reference/organization-format.md); it needs no repository. `CREWRIG_REPO_DIR` overrides the
 // repository root (default: this repository) for the source form.
 //
-// Exit: 0 clean, 1 findings or a malformed source, 2 usage error or missing input.
-// Finding lines (stdout): `FAIL <field path or table line> <case>`; each detail goes to stderr.
+// Exit: 0 clean, 1 findings or a malformed source, 2 usage error or missing, unreadable or
+// non-file input. Finding lines (stdout): `FAIL <field path or table line> <case>`; each detail
+// goes to stderr. The text taken from the checked file is escaped on the way out (escape-control.ts).
 
 import fs from "node:fs";
 import path from "node:path";
 
 import { FIELD_INVENTORY } from "./lib/build-components/field-inventory.ts";
+import { escapeControl } from "./lib/escape-control.ts";
 import { divergenceFindings } from "./lib/format-reference/divergence.ts";
 import { generateFormatReference } from "./lib/format-reference/generate.ts";
 import { FormatReferenceError } from "./lib/format-reference/markers.ts";
@@ -22,6 +24,13 @@ import { fail, fatal, ok } from "./lib/governance/report.ts";
 import { repoRootFrom } from "./lib/paths.ts";
 
 const USAGE = "Usage: check-format-reference.ts [<reference.md>]";
+
+/** The system error code of `error` (`ENOENT`, `EACCES`), or `error` when it carries none. */
+function codeOf(error: unknown): string {
+  return error instanceof Error && "code" in error && typeof error.code === "string"
+    ? error.code
+    : "error";
+}
 
 /** Check the reference named by `args`, or the one generated from the source under `repoDir`. */
 function run(args: readonly string[]): number {
@@ -51,11 +60,23 @@ function run(args: readonly string[]): number {
     }
   } else {
     const file = path.resolve(args[0]);
-    if (!fs.existsSync(file)) {
-      fatal(`missing input: ${file}`);
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(file);
+    } catch (error) {
+      fatal(`missing input: ${file} (${codeOf(error)})`);
       return 2;
     }
-    reference = fs.readFileSync(file, "utf8");
+    if (!stat.isFile()) {
+      fatal(`not a regular file: ${file}`);
+      return 2;
+    }
+    try {
+      reference = fs.readFileSync(file, "utf8");
+    } catch (error) {
+      fatal(`unreadable input: ${file} (${codeOf(error)})`);
+      return 2;
+    }
   }
   const findings = divergenceFindings(reference, FIELD_INVENTORY);
   if (findings.length === 0) {
@@ -65,8 +86,8 @@ function run(args: readonly string[]): number {
     return 0;
   }
   for (const finding of findings) {
-    fail(`FAIL ${finding.subject} ${finding.case}`);
-    fatal(`  ${finding.message}`);
+    fail(`FAIL ${escapeControl(finding.subject)} ${finding.case}`);
+    fatal(`  ${escapeControl(finding.message)}`);
   }
   return 1;
 }

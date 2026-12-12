@@ -128,6 +128,8 @@ function readMarker(text: string, origin: string, at: number, openAt: number): M
     const replacement = (afterOrg.startsWith(" ") ? afterOrg.slice(1) : afterOrg).trimEnd();
     if (replacement.includes("\n")) fail(origin, line, "replacement text is one line");
     if (replacement.includes("|")) fail(origin, line, "replacement text may not hold a pipe");
+    // Only a NUL character is refused in a replacement text (a line feed and a pipe by the rules
+    // above); any other control character is written into the reference unchanged.
     if (replacement.includes("\u0000"))
       fail(origin, line, "replacement text holds a control character");
     return { ...plain, kind: "org", text: replacement };

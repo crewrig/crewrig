@@ -120,10 +120,12 @@ scripts/lib/mempalace-http-wrapper.py
 scripts/lib/service
 scripts/lib/setup
 scripts/lib/build-components
-# The generator of the organization format reference, loaded by the build (spec 0320 R4). The divergence check
-# (format-reference/divergence.ts) and the check script read the generated file in CI and are not shipped.
+# The generator of the organization format reference and its self-containment check (spec 0320 R4, R5), loaded
+# by the build. The divergence check (format-reference/divergence.ts) and the check script read the generated
+# file in CI and are not shipped.
 scripts/lib/format-reference/generate.ts
 scripts/lib/format-reference/markers.ts
+scripts/lib/format-reference/self-contained.ts
 scripts/lib/model-resolve
 scripts/lib/model-resolve.ts
 scripts/lib/usage-capture

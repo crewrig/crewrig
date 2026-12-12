@@ -142,6 +142,8 @@ function writeTables(
   const lines = body.split("\n");
   const out: string[] = [];
   let pending: Extract<Block, { kind: "fields" }> | null = null;
+  // Known limit: a marker cannot sit in a code fence; an omit region that spans the fence's closing
+  // line drops that line, which leaves the fence open in the reference.
   let fence = false;
   const unmarked = (block: Extract<Block, { kind: "fields" }>): never =>
     fail(origin, block.line, "a fields marker is not followed by a field table");

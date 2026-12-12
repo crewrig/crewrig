@@ -13,6 +13,7 @@ import path from "node:path";
 
 import { generateFormatReference } from "../format-reference/generate.ts";
 import { FormatReferenceError } from "../format-reference/markers.ts";
+import { findReferencePathViolations } from "../format-reference/self-contained.ts";
 import { joinRoot } from "./args.ts";
 import { escapeControl } from "./diagnostics.ts";
 import { BuildFailure } from "./types.ts";
@@ -23,8 +24,10 @@ export const REFERENCE_PATH = "dist/reference/organization-format.md";
 
 /**
  * Generate the reference from `frameworkArtifactsDir/FORMAT.md` and publish it under `repoDir`.
+ * The generated text is checked against the self-containment rule (R5) before anything is written.
  *
- * @throws BuildFailure (status 1) naming the file and the line when the source is malformed.
+ * @throws BuildFailure (status 1) naming the file and the line when the source is malformed, and
+ *   naming each token and line when the generated reference holds a path R5 forbids.
  */
 export function writeFormatReference(
   ctx: Pick<BaseCtx, "platform" | "repoDir" | "frameworkArtifactsDir">,
@@ -39,6 +42,16 @@ export function writeFormatReference(
       throw new BuildFailure(`Error: ${escapeControl(error.message)}`);
     }
     throw error;
+  }
+  const violations = findReferencePathViolations(text);
+  if (violations.length > 0) {
+    const lines = violations.map(
+      (violation) =>
+        `  line ${violation.line}: ${escapeControl(violation.token)} (${violation.rule})`,
+    );
+    throw new BuildFailure(
+      [`Error: ${REFERENCE_PATH} names a path that spec 0320 R5 forbids:`, ...lines].join("\n"),
+    );
   }
   const target = joinRoot(ctx.platform, ctx.repoDir, REFERENCE_PATH);
   const dir = path.dirname(target);
