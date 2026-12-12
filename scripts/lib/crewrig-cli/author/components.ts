@@ -164,6 +164,20 @@ function entriesOf(orgDir: string, dir: string): fs.Dirent[] {
   }
 }
 
+/**
+ * Whether `rel` lies beneath a component location of a tier (`artifacts/<tier>/skills/`, `.../agents/` or `.../commands/`):
+ * a name there may be a component source, so the version check cannot skip it as it skips other names (versions.ts).
+ */
+export function underComponentLocation(rel: string): boolean {
+  const segments = rel.split("/");
+  return (
+    segments.length >= 4 &&
+    segments[0] === "artifacts" &&
+    ORGANIZATION_TIERS.includes(segments[1] ?? "") &&
+    Object.values(DIRECTORY).includes(segments[2] ?? "")
+  );
+}
+
 /** Every candidate component of the tiers of the organization directory, from directory entries and link tests. */
 export function listComponents(orgDir: string): Listing {
   const candidates: Component[] = [];

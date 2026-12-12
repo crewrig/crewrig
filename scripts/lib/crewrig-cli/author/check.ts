@@ -1,6 +1,7 @@
 // check.ts — `node crewrig author check` (spec 0320 R1, R11, R12): the five checks on the components of the organization
 // directory, or on the named ones, printed as findings and a summary. Exit 0 when no finding is an error, 1 when one is,
-// 2 for a usage error (no I/O). `--strict` makes each warning an error. Nothing is written in the organization directory
+// 2 for a usage error (no I/O). `--strict` makes each warning an error, and each version check that did not run (its
+// `versions: skipped` notice) a `versions-skipped` error. Nothing is written in the organization directory
 // (R2). Framework data comes from the version root alone: the vendored YAML library and the shared references.
 //
 // The checks: (a) the description cap of an agent or a command, and of each compiled output (dist/); (b) the skill
@@ -155,15 +156,27 @@ async function check(
     findings.push(...lint.findings);
   }
 
+  // A version check that did not run: its notice, and under --strict an error too, so that the exit status shows it.
+  const skipVersions = (reason: string): void => {
+    notices.push(skipped(reason));
+    if (args.strict) {
+      findings.push({
+        severity: "error",
+        file: "artifacts",
+        rule: "versions-skipped",
+        message: `the version check did not run (${reason}); --strict makes that an error`,
+      });
+    }
+  };
   let base: string | undefined;
   if (selected.length > 0) {
     const resolved = resolveBase(orgDir, args.base);
     if (!resolved.ok) {
-      notices.push(skipped(resolved.reason));
+      skipVersions(resolved.reason);
     } else {
       const modified = modifiedFiles(orgDir, resolved.sha);
       if (!modified.ok) {
-        notices.push(skipped(modified.reason));
+        skipVersions(modified.reason);
       } else {
         base = resolved.sha;
         findings.push(...versionFindings(orgDir, resolved.sha, modified.files, versions, yaml));

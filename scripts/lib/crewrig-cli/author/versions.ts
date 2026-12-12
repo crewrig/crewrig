@@ -15,7 +15,7 @@ import path from "node:path";
 import { scrubGitEnv } from "../../git-env.ts";
 import type { YamlNamespace } from "../../skill-quality/types.ts";
 import { parseSkill } from "../../skill-quality/frontmatter.ts";
-import { linkOn, MAX_FILE_BYTES } from "./components.ts";
+import { linkOn, MAX_FILE_BYTES, underComponentLocation } from "./components.ts";
 import { provenanceVersion } from "./metadata.ts";
 import type { Finding } from "./output.ts";
 
@@ -64,21 +64,32 @@ function gitEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv
   return { ...scrubGitEnv(process.env), ...safeGitConfigEnv(), ...extra };
 }
 
-function git(
-  orgDir: string,
-  args: readonly string[],
-  bound: number = GIT_OUTPUT_BOUND,
-  env: NodeJS.ProcessEnv = gitEnv(),
-  input: string = "",
-): GitOutput {
-  const result = spawnSync("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", ...args], {
-    cwd: orgDir,
-    env,
-    input,
-    maxBuffer: bound,
-    shell: false,
-    windowsHide: true,
-  });
+/** The reason of a path under a component location that is not compared (see `modifiedFiles`). */
+const UNDER_COMPONENT_REASON =
+  "a path under a component location with a control character, a leading quote or a byte that is not UTF-8 is not compared";
+
+function git(orgDir: string, args: readonly string[], bound: number = GIT_OUTPUT_BOUND): GitOutput {
+  // core.precomposeunicode=false: when the global file sets it to true (common on macOS), git precomposes a path argument
+  // to NFC, while a name on stdin keeps its bytes. One attribute could then judge one spelling of a name and another
+  // command hash the other, and run its filter. Every call of this module reads a name as its bytes.
+  const result = spawnSync(
+    "git",
+    [
+      "--no-optional-locks",
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "core.precomposeunicode=false",
+      ...args,
+    ],
+    {
+      cwd: orgDir,
+      env: gitEnv(),
+      maxBuffer: bound,
+      shell: false,
+      windowsHide: true,
+    },
+  );
   const overflow = (result.error as NodeJS.ErrnoException | undefined)?.code === "ENOBUFS";
   const failed = result.error !== undefined || result.status !== 0;
   return { failed, overflow, stdout: result.stdout ?? Buffer.alloc(0) };
@@ -126,14 +137,12 @@ export function modifiedFiles(orgDir: string, sha: string): Modified {
   }
   const candidates: string[] = [];
   for (const file of base.keys()) {
-    if (file.includes("\n"))
-      return { ok: false, reason: "a path with a line break is not compared" };
-    if (ambiguousName(file))
-      return {
-        ok: false,
-        reason:
-          "a path with a control character, a leading quote or a byte that is not UTF-8 is not compared",
-      };
+    if (ambiguousName(file)) {
+      // Not compared: git could read such a name as other bytes, and no other name depends on it. Under a component
+      // location it could be a component source, so the whole version check is skipped instead (fail-safe).
+      if (underComponentLocation(file)) return { ok: false, reason: UNDER_COMPONENT_REASON };
+      continue;
+    }
     if (linkOn(orgDir, file) !== undefined) continue;
     if (fs.lstatSync(path.join(orgDir, file), { throwIfNoEntry: false })?.isFile() === true)
       candidates.push(file);
@@ -141,23 +150,12 @@ export function modifiedFiles(orgDir: string, sha: string): Modified {
   const files = new Set<string>();
   if (candidates.length === 0) return { ok: true, files };
   // A file that names a filter driver is hashed raw, so that no driver runs; any other file is hashed with git's built-in
-  // text and eol conversions, so that a CRLF checkout is not a change, as `git diff` reads it. The names reach hash-object
-  // as arguments, never on stdin: `--stdin-paths` unquotes a line that starts with a quote and drops a trailing CR, so it
-  // would hash another file than the one check-attr judged.
-  const attrs = git(
-    orgDir,
-    ["check-attr", "-z", "--stdin", "filter"],
-    GIT_OUTPUT_BOUND,
-    gitEnv(),
-    `${candidates.join("\0")}\0`,
-  );
-  if (attrs.failed) return { ok: false, reason: "git check-attr of the working files failed" };
-  const driven = new Set<string>();
-  const triples = attrs.stdout.toString("utf8").split("\0");
-  for (let index = 0; index + 2 < triples.length; index += 3) {
-    const value = triples[index + 2] ?? "";
-    if (value !== "unspecified" && value !== "unset") driven.add(triples[index] ?? "");
-  }
+  // text and eol conversions, so that a CRLF checkout is not a change, as `git diff` reads it. The names reach check-attr
+  // and hash-object as arguments, never on stdin: `--stdin-paths` unquotes a line that starts with a quote and drops a
+  // trailing CR, so it would hash another file than the one check-attr judged.
+  const driven = filterDriven(orgDir, candidates);
+  if (driven === undefined)
+    return { ok: false, reason: "git check-attr of the working files failed" };
   const built = candidates.filter((file) => !driven.has(file));
   const raw = candidates.filter((file) => driven.has(file));
   const builtOids = hashPaths(orgDir, built, false);
@@ -175,7 +173,7 @@ export function modifiedFiles(orgDir: string, sha: string): Modified {
 
 /**
  * A path name that git could read as other than its bytes, so that it is not compared: a quote at the start, a control
- * character (CR included; a line break is refused by its own reason) or a byte that is not UTF-8 (decoded as U+FFFD).
+ * character (a line break and a CR included) or a byte that is not UTF-8 (decoded as U+FFFD).
  */
 function ambiguousName(file: string): boolean {
   return file.startsWith('"') || file.includes(String.fromCharCode(0xfffd)) || /\p{Cc}/u.test(file);
@@ -219,6 +217,28 @@ function hashPaths(orgDir: string, paths: readonly string[], raw: boolean): stri
     oids.push(...lines.slice(0, group.length));
   }
   return oids;
+}
+
+/**
+ * The paths of `paths` whose attributes name a filter driver (a `filter` value other than unspecified or unset). check-attr
+ * takes the names as arguments after `--`, in the groups of hash-object, and each answer must carry the name it judges, in
+ * order; undefined when git fails or does not answer for every name.
+ */
+function filterDriven(orgDir: string, paths: readonly string[]): Set<string> | undefined {
+  const driven = new Set<string>();
+  for (const group of groupsOf(paths)) {
+    const answer = git(orgDir, ["check-attr", "-z", "filter", "--", ...group]);
+    if (answer.failed) return undefined;
+    // Each answer is three NUL-ended fields: the path, the attribute and its value.
+    const fields = answer.stdout.toString("utf8").split("\0");
+    if (fields.length !== 3 * group.length + 1 || fields[3 * group.length] !== "") return undefined;
+    for (const [index, file] of group.entries()) {
+      if (fields[3 * index] !== file) return undefined;
+      const value = fields[3 * index + 2] ?? "";
+      if (value !== "unspecified" && value !== "unset") driven.add(file);
+    }
+  }
+  return driven;
 }
 
 type BaseFile =

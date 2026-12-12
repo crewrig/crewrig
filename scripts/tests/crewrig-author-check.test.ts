@@ -127,7 +127,7 @@ describe("R11: the arguments are decided before any I/O (code 2, nothing written
     const sb = makeSandbox();
     const org = makeOrg(sb, SKILL("alpha"), { git: true });
 
-    const run = check(sb, org, ["--strict", "--json"]);
+    const run = check(sb, org, ["--strict", "--json", "--base", "HEAD"]);
 
     assert.equal(run.code, 0, run.out);
     assert.equal((JSON.parse(run.stdout) as { ok: boolean }).ok, true);
@@ -328,9 +328,9 @@ describe("R12 (b): the quality lint of fork mode", () => {
 
   test("a clean protected skill passes with no finding", () => {
     const sb = makeSandbox();
-    const org = makeOrg(sb, SKILL("clean"));
+    const org = makeOrg(sb, SKILL("clean"), { git: true });
 
-    const run = check(sb, org, ["--strict"]);
+    const run = check(sb, org, ["--strict", "--base", "HEAD"]);
 
     assert.equal(run.code, 0, run.out);
     assert.match(run.stdout, /1 component\(s\) checked: 0 error\(s\), 0 warning\(s\)/);
@@ -900,7 +900,7 @@ describe("R2, R12 (c): the version check compares blob ids and runs no program o
       assert.deepEqual(findingsOf(run, "version-not-bumped"), [], run.out);
     });
 
-    test("a path with a line break in the base: one versions: skipped notice, no finding, the code of the other checks", (t) => {
+    test("a path with a line break in the base is not compared: no notice, and the unbumped source is still reported", (t) => {
       if (WINDOWS) return t.skip("Windows file names cannot hold a line break");
       const sb = makeSandbox();
       const org = committed(sb, { "docs/odd\nname.txt": "x\n" });
@@ -908,12 +908,12 @@ describe("R2, R12 (c): the version check compares blob ids and runs no program o
 
       const run = check(sb, org, ["--base", "HEAD"]);
 
-      assert.equal(run.code, 0, run.out);
+      assert.equal(run.code, 1, run.out);
       assert.deepEqual(
         lines(run.stdout).filter((line) => line.startsWith("versions:")),
-        ["versions: skipped (a path with a line break is not compared)"],
+        [],
       );
-      assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
+      assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
     });
   });
 });
@@ -969,14 +969,13 @@ describe("R12 (c): modifiedFiles lists the paths whose bytes differ from the bas
     assert.deepEqual(listed(org, base), []);
   });
 
-  test("a path with a line break is not compared: the listing refuses with its reason", (t) => {
+  test("a path with a line break is not compared: it is not listed, and the listing is made", (t) => {
     if (WINDOWS) return t.skip("Windows file names cannot hold a line break");
     const sb = makeSandbox();
     const { org, base } = based(sb, { "odd\nname.txt": "x\n" });
+    put(org, "odd\nname.txt", "changed\n");
 
-    const result = modifiedFiles(org, base);
-
-    assert.deepEqual(result, { ok: false, reason: "a path with a line break is not compared" });
+    assert.deepEqual(listed(org, base), []);
   });
 });
 
@@ -1742,8 +1741,6 @@ describe("R18: the closure of the archive", () => {
 
 describe("R2, R12 (c): a name that git could read as other than its bytes is never compared, and no filter driver runs", () => {
   const POSIX = "the filter drivers of these cases are POSIX shell scripts";
-  const NOTICE =
-    "versions: skipped (a path with a control character, a leading quote or a byte that is not UTF-8 is not compared)";
   const SKILL_FILE = "artifacts/org/skills/alpha/SKILL.md";
 
   /** An organization whose `.gitattributes` gives `x` the driver `evil`, committed with `extra`; the driver is set up afterwards. */
@@ -1765,7 +1762,7 @@ describe("R2, R12 (c): a name that git could read as other than its bytes is nev
     ["a file named x followed by a carriage return", "x\r"],
   ];
   for (const [label, name] of siblings) {
-    test(`${label} beside a filtered x: no driver runs, one versions: skipped notice, no version-not-bumped`, (t) => {
+    test(`${label} beside a filtered x: no driver runs, no notice, and the unbumped SKILL is still reported`, (t) => {
       if (WINDOWS) return t.skip(POSIX);
       const sb = makeSandbox();
       let org: string;
@@ -1782,16 +1779,16 @@ describe("R2, R12 (c): a name that git could read as other than its bytes is nev
       const run = check(sb, org, ["--base", "HEAD"]);
 
       assert.ok(!fs.existsSync(wire.marker), "the clean driver of x ran");
-      assert.equal(run.code, 0, run.out);
+      assert.equal(run.code, 1, run.out);
       assert.deepEqual(
         lines(run.stdout).filter((line) => line.startsWith("versions:")),
-        [NOTICE],
+        [],
       );
-      assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
+      assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
     });
   }
 
-  test("a path whose bytes are not UTF-8 (a name no file system has to accept, put in the base by plumbing): the same notice", () => {
+  test("a path whose bytes are not UTF-8 (a name no file system has to accept, put in the base by plumbing) is not compared: no notice, the unbumped SKILL is reported", () => {
     const sb = makeSandbox();
     const org = makeOrg(sb, SKILL("alpha"), { git: true });
     const base = commitWithRawName(sb, org, Buffer.from([0x62, 0x61, 0x64, 0xff, 0x2e, 0x74]));
@@ -1800,28 +1797,26 @@ describe("R2, R12 (c): a name that git could read as other than its bytes is nev
     const run = check(sb, org, ["--base", base]);
     const listing = listModified(sb, REPO, org, base);
 
-    assert.equal(run.code, 0, run.out);
+    assert.equal(run.code, 1, run.out);
     assert.deepEqual(
       lines(run.stdout).filter((line) => line.startsWith("versions:")),
-      [NOTICE],
+      [],
     );
-    assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
-    assert.deepEqual(listing, {
-      ok: false,
-      reason: NOTICE.slice("versions: skipped (".length, -1),
-    });
+    assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+    assert.deepEqual(listing, { ok: true, files: [SKILL_FILE] });
   });
 
-  test("a path with a line break keeps its own notice, which is not the new one", (t) => {
+  test("a path with a line break outside a component location gives no notice", (t) => {
     if (WINDOWS) return t.skip("Windows file names cannot hold a line break");
     const sb = makeSandbox();
     const org = makeOrg(sb, { ...SKILL("alpha"), "odd\nname.txt": "x\n" }, { git: true });
 
     const run = check(sb, org, ["--base", "HEAD"]);
 
+    assert.equal(run.code, 0, run.out);
     assert.deepEqual(
       lines(run.stdout).filter((line) => line.startsWith("versions:")),
-      ["versions: skipped (a path with a line break is not compared)"],
+      [],
     );
   });
 
