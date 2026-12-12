@@ -983,6 +983,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   storage, never before or after.
 - **Source of truth:** `scripts/usage-task.ts`, `scripts/usage-attribute.ts`, `scripts/lib/usage-wrapper.ts`,
   `scripts/lib/usage-store/{declaration,ledger,query,attribution}.js`, `docs/usage-attribution.md`
+- **Mode B (organization repository, spec 0319):** the `task usage:*` and `node scripts/usage-*.ts` forms named in this row are served from an organization directory as `node crewrig usage <subcommand>` (for example `node crewrig usage task set --channel protocol`), run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ All CLIs share the same TypeScript entries and Node module tree; no CLI-specific registration,
   environment substitution, or hook wiring
 - **Gemini CLI:** ✅ same
@@ -1426,7 +1427,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   with the `.sh` kept as forwarding shim and no `fzf` precondition, spec 0253; the `create-extension` task runs
   `node scripts/create-extension.ts` behind the floor-guard step with no `fzf` precondition, spec 0258)
 - **Source of truth:** `taskfiles/*.yml` (`setup.yml`, `extensions.yml`, `components.yml`, `usage.yml`, `e2e.yml`, ...), included by the thin root `Taskfile.yml`
-- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <cli>` and `node crewrig history prune`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <cli>`, `node crewrig history prune` and `node crewrig usage <subcommand>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ `setup-claude-interactive` (floor guard, then the TypeScript entry, two steps; spec 0256),
   `install-claude-workspace`, `link-claude-workspace`, `install-claude-component`, `link-claude-component`,
   `build-claude-plugin`, `install-claude-plugin`, `import-claude-history`, `build-components-claude`
@@ -2354,6 +2355,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Source of truth:** `scripts/lib/usage-capture/adapters/{claude-code,gemini-cli,copilot-cli,antigravity}.js`,
   `scripts/lib/usage-capture/attribution.js`, `scripts/tests/usage-attribution-channels.test.ts`,
   `docs/usage-attribution.md`
+- **Mode B (organization repository, spec 0319):** the `task usage:*` and `node scripts/usage-*.ts` forms named in this row are served from an organization directory as `node crewrig usage <subcommand>` (for example `node crewrig usage task set --channel protocol`), run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ parent session declaration covers the subagent (same `sessionId`, proven by test)
 - **Gemini CLI:** ⚠️ worktree/branch channel only (own session id, `projectRoot` unknown)
 - **Copilot CLI:** ✅ parent session declaration covers the sub-agent row (same `session_id`)
