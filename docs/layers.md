@@ -168,6 +168,14 @@ see `artifacts/FORMAT.md` → *Build Outputs → Command*:
 | `artifacts/core/commands/init-personal-profile.md` | Guided interview writing `config/PROFILE.md`. |
 | `artifacts/core/commands/init-soul.md` | Guided interview writing `config/SOUL.md`. |
 
+Guided bootstrap skill sources (spec 0021, spec 0315 delta-11 R48) — compiled to all four CLI skill surfaces, and installed
+for each CLI by a two-root `setup` with the commands above (Gemini CLI receives them as skill directories):
+
+| Path | Description |
+|---|---|
+| `artifacts/core/skills/init-team/` | Guided interview writing a team file under `config/teams/`. |
+| `artifacts/core/skills/init-expertise/` | Guided interview writing an expertise file under `config/expertise/`. |
+
 Core rules files (deployed to user home at a fixed priority number):
 
 | Path | Description |
@@ -350,6 +358,11 @@ moved here from the *Examples layer* (where they were copy-and-own starting
 points) so adopters receive upstream catalog improvements in place rather
 than re-copying. Adopters may add their own role and team files through the
 `init-expertise` and `init-team` guided skills.
+
+In an organization config repository, `init` copies the three catalogs once and the organization owns them afterwards.
+`node crewrig catalog status` lists the entries that the pinned version adds or changes, and writes nothing;
+`node crewrig catalog adopt` copies the added entries, and replaces a changed entry only when `--overwrite <catalog>/<file>`
+names it (spec 0315 delta-11 R49).
 
 | Path | Description |
 |---|---|

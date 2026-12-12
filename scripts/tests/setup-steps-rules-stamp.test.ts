@@ -205,7 +205,7 @@ describe(
     function distributionSkills(): void {
       const real = path.resolve(import.meta.dirname, "..", "..", ".claude", "skills");
       fs.mkdirSync(path.join(box.repo, ".claude", "skills"), { recursive: true });
-      for (const name of ["init-team", "init-soul", "init-personal-profile"]) {
+      for (const name of ["init-team", "init-soul", "init-personal-profile", "init-expertise"]) {
         fs.cpSync(path.join(real, name), path.join(box.repo, ".claude", "skills", name), {
           recursive: true,
         });

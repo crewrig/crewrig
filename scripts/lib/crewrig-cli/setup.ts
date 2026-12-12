@@ -21,6 +21,7 @@ import {
   temporaryDirectory,
 } from "./compile.ts";
 import { personalLinesMissing } from "./gitignore.ts";
+import { upstreamCatalogLine } from "./catalog.ts";
 import type { CliName } from "./command-args.ts";
 
 export interface SetupRequest {
@@ -110,7 +111,7 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
     if (library === "failed") return 1;
     const { runSetup } = await import("../setup/flow.ts");
     const descriptor = await descriptorOf(request.cli);
-    return await runSetup(descriptor, {
+    const code = await runSetup(descriptor, {
       argv: request.answers.flatMap((answer) => ["--answer", answer]),
       stdin: process.stdin as StdinLike,
       stdout: process.stdout,
@@ -126,6 +127,10 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
         sources: tierSources(orgDir, yaml),
       },
     });
+    // R50: the one line after the summary of a successful run; it writes nothing and never changes the code.
+    const upstream = code === 0 ? upstreamCatalogLine(orgDir, request.versionRoot) : undefined;
+    if (upstream !== undefined) io.out(upstream);
+    return code;
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });
   }
