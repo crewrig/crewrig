@@ -19,17 +19,22 @@ import {
   REPO,
   RAW_CONTROL,
   WINDOWS,
+  canMkfifo,
   canSymlink,
   commitAll,
+  commitWithRawName,
   digest,
   disposeSandboxes,
   extractArchive,
   git,
+  listModified,
+  makeFifo,
   makeIndexStale,
   makeOrg,
   makeSandbox,
   makeTripwire,
   put,
+  recordGit,
   runAuthor,
   treeSnapshot,
   agentText,
@@ -94,6 +99,13 @@ describe("R11: the arguments are decided before any I/O (code 2, nothing written
     ["--org-dir with an empty value", ["--org-dir", ""], /--org-dir needs a value/],
     ["--base given twice", ["--base", "a", "--base", "b"], /--base is given twice/],
     ["--org-dir given twice", ["--org-dir", ".", "--org-dir", "."], /--org-dir is given twice/],
+    ["--strict given twice", ["--strict", "--strict"], /--strict is given twice\./],
+    ["--json given twice", ["--json", "--json"], /--json is given twice\./],
+    [
+      "--strict given twice around --json",
+      ["--strict", "--json", "--strict"],
+      /--strict is given twice\./,
+    ],
   ];
   for (const [label, args, message] of refusals) {
     test(`${label}: code 2, usage on stderr, no stdout, the organization directory untouched`, () => {
@@ -110,6 +122,16 @@ describe("R11: the arguments are decided before any I/O (code 2, nothing written
       assert.equal(digest(org), before);
     });
   }
+
+  test("--strict and --json together, each once, are fine", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, SKILL("alpha"), { git: true });
+
+    const run = check(sb, org, ["--strict", "--json"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.equal((JSON.parse(run.stdout) as { ok: boolean }).ok, true);
+  });
 
   test("an unknown component name: code 2 naming it escaped, no stdout, nothing written", () => {
     const sb = makeSandbox();
@@ -1716,4 +1738,285 @@ describe("R18: the closure of the archive", () => {
       assert.equal(digest(org), before);
     });
   }
+});
+
+describe("R2, R12 (c): a name that git could read as other than its bytes is never compared, and no filter driver runs", () => {
+  const POSIX = "the filter drivers of these cases are POSIX shell scripts";
+  const NOTICE =
+    "versions: skipped (a path with a control character, a leading quote or a byte that is not UTF-8 is not compared)";
+  const SKILL_FILE = "artifacts/org/skills/alpha/SKILL.md";
+
+  /** An organization whose `.gitattributes` gives `x` the driver `evil`, committed with `extra`; the driver is set up afterwards. */
+  function armed(sb: Sandbox, extra: Record<string, string>) {
+    const org = makeOrg(
+      sb,
+      { ...SKILL("alpha"), ".gitattributes": "x filter=evil\n", x: "x\n", ...extra },
+      { git: true },
+    );
+    const wire = makeTripwire(sb, "clean");
+    git(sb, org, ["config", "filter.evil.clean", wire.command]);
+    return { org, wire };
+  }
+
+  // Regression of the hash-object --stdin-paths bug: git unquoted a line that starts with a quote and dropped a CR, so it
+  // hashed `x` (and ran its driver) where check-attr had judged another file.
+  const siblings: readonly (readonly [string, string])[] = [
+    ["a file named with two quote characters", '"x"'],
+    ["a file named x followed by a carriage return", "x\r"],
+  ];
+  for (const [label, name] of siblings) {
+    test(`${label} beside a filtered x: no driver runs, one versions: skipped notice, no version-not-bumped`, (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      let org: string;
+      let wire: ReturnType<typeof makeTripwire>;
+      try {
+        ({ org, wire } = armed(sb, { [name]: "sibling\n" }));
+      } catch (error) {
+        return t.skip(`this file system or git refuses the name: ${String(error).slice(0, 80)}`);
+      }
+      put(org, "x", "x, modified\n");
+      put(org, name, "sibling, modified\n");
+      put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.ok(!fs.existsSync(wire.marker), "the clean driver of x ran");
+      assert.equal(run.code, 0, run.out);
+      assert.deepEqual(
+        lines(run.stdout).filter((line) => line.startsWith("versions:")),
+        [NOTICE],
+      );
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
+    });
+  }
+
+  test("a path whose bytes are not UTF-8 (a name no file system has to accept, put in the base by plumbing): the same notice", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, SKILL("alpha"), { git: true });
+    const base = commitWithRawName(sb, org, Buffer.from([0x62, 0x61, 0x64, 0xff, 0x2e, 0x74]));
+    put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+
+    const run = check(sb, org, ["--base", base]);
+    const listing = listModified(sb, REPO, org, base);
+
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(
+      lines(run.stdout).filter((line) => line.startsWith("versions:")),
+      [NOTICE],
+    );
+    assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
+    assert.deepEqual(listing, {
+      ok: false,
+      reason: NOTICE.slice("versions: skipped (".length, -1),
+    });
+  });
+
+  test("a path with a line break keeps its own notice, which is not the new one", (t) => {
+    if (WINDOWS) return t.skip("Windows file names cannot hold a line break");
+    const sb = makeSandbox();
+    const org = makeOrg(sb, { ...SKILL("alpha"), "odd\nname.txt": "x\n" }, { git: true });
+
+    const run = check(sb, org, ["--base", "HEAD"]);
+
+    assert.deepEqual(
+      lines(run.stdout).filter((line) => line.startsWith("versions:")),
+      ["versions: skipped (a path with a line break is not compared)"],
+    );
+  });
+
+  describe("clean names are compared as arguments, in bounded groups", () => {
+    test("a modified filtered x and names with a quote inside, a space and an accent are reported; no driver runs", (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      const names = ['a"b.txt', "sp ace.txt", "\u00e9t\u00e9.txt"];
+      const { org, wire } = armed(sb, {
+        ...Object.fromEntries(names.map((name) => [name, "before\n"])),
+        "keep.txt": "keep\n",
+      });
+      const base = git(sb, org, ["rev-parse", "HEAD"]);
+      put(org, "x", "x, modified\n");
+      for (const name of names) put(org, name, "after\n");
+      put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+
+      const listing = listModified(sb, REPO, org, base);
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.deepEqual(listing, {
+        ok: true,
+        files: [SKILL_FILE, "x", ...names].sort(),
+      });
+      assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+      assert.doesNotMatch(run.out, /versions: skipped/);
+      assert.ok(!fs.existsSync(wire.marker), "the clean driver of x ran");
+    });
+
+    test("more than 100 modified files, and a name starting with a dash, are all reported", () => {
+      const sb = makeSandbox();
+      const dashed = ["-dash", "--no-filters", "--stdin-paths"];
+      const numbered = Array.from(
+        { length: 250 },
+        (_, n) => `d/f${String(n).padStart(3, "0")}.txt`,
+      );
+      const files = Object.fromEntries([...dashed, ...numbered].map((name) => [name, "before\n"]));
+      const org = makeOrg(sb, { ...files, ".gitattributes": "-dash filter=evil\n" }, { git: true });
+      const base = git(sb, org, ["rev-parse", "HEAD"]);
+      for (const name of [...dashed, ...numbered]) put(org, name, "after\n");
+
+      const listing = listModified(sb, REPO, org, base);
+
+      assert.deepEqual(listing, { ok: true, files: [...dashed, ...numbered].sort() });
+    });
+
+    test("every git hash-object call holds at most 100 names and 24 KiB of them, after --", (t) => {
+      if (WINDOWS) return t.skip("the git recorder is a POSIX shell script");
+      const sb = makeSandbox();
+      const short = Array.from({ length: 250 }, (_, n) => `s/f${String(n).padStart(3, "0")}.txt`);
+      const long = Array.from(
+        { length: 60 },
+        (_, n) =>
+          `${"a".repeat(200)}/${"b".repeat(200)}/${"c".repeat(190)}${String(n).padStart(3, "0")}.txt`,
+      );
+      const org = makeOrg(
+        sb,
+        Object.fromEntries([...short, ...long].map((name) => [name, "before\n"])),
+        { git: true },
+      );
+      const base = git(sb, org, ["rev-parse", "HEAD"]);
+      for (const name of [...short, ...long]) put(org, name, "after\n");
+      const log = recordGit(sb);
+
+      const listing = listModified(sb, REPO, org, base);
+
+      assert.deepEqual(listing, { ok: true, files: [...short, ...long].sort() });
+      const calls = fs
+        .readFileSync(log, "utf8")
+        .split("\n")
+        .filter((line) => / hash-object /.test(` ${line} `));
+      const hashed = new Set<string>();
+      for (const call of calls) {
+        const words = call.split(" ");
+        const separator = words.indexOf("--", words.indexOf("hash-object"));
+        assert.ok(separator > 0, `the names do not follow --: ${call.slice(0, 120)}`);
+        const names = words.slice(separator + 1);
+        for (const name of names) hashed.add(name);
+        assert.ok(names.length <= 100, `${names.length} names in one call`);
+        const bytes = names.reduce((sum, name) => sum + Buffer.byteLength(name) + 1, 0);
+        assert.ok(bytes <= 24 * 1024, `${bytes} bytes of names in one call`);
+      }
+      for (const name of [...short, ...long]) assert.ok(hashed.has(name), `${name} is not hashed`);
+      assert.ok(calls.length >= 4, `${calls.length} calls`);
+    });
+  });
+});
+
+describe("R11: an entry that is not a regular file is an error finding and is never opened", () => {
+  const HARD_TIMEOUT = { timeoutMs: 20_000 };
+
+  interface Pipe {
+    readonly label: string;
+    /** The files of the organization, written before the pipe is made. */
+    readonly files: Record<string, string>;
+    /** The path of the pipe, `/`-separated; its parent directories are made as needed. */
+    readonly pipe: string;
+    /** What the finding line prints for it. */
+    readonly printed: string;
+  }
+  const pipes: readonly Pipe[] = [
+    {
+      label: "a reference of a skill, with an escape character in its name",
+      files: SKILL("alpha"),
+      pipe: "artifacts/org/skills/alpha/references/r\u001b[31m.md",
+      printed: "artifacts/org/skills/alpha/references/r\\x1b[31m.md",
+    },
+    {
+      label: "a SKILL.md",
+      files: { "artifacts/org/skills/alpha/evals/evals.json": evalsText("alpha") },
+      pipe: "artifacts/org/skills/alpha/SKILL.md",
+      printed: "artifacts/org/skills/alpha/SKILL.md",
+    },
+    {
+      label: "an AGENT.md",
+      files: {},
+      pipe: "artifacts/org/agents/bee/AGENT.md",
+      printed: "artifacts/org/agents/bee/AGENT.md",
+    },
+    {
+      label: "a command",
+      files: {},
+      pipe: "artifacts/org/commands/cmd.md",
+      printed: "artifacts/org/commands/cmd.md",
+    },
+    {
+      label: "a compiled output",
+      files: {},
+      pipe: "dist/org/.claude/agents/out.md",
+      printed: "dist/org/.claude/agents/out.md",
+    },
+    {
+      label: "an organization mapping file",
+      files: {},
+      pipe: "model-mappings/claude.org.yml",
+      printed: "model-mappings/claude.org.yml",
+    },
+  ];
+  for (const entry of pipes) {
+    for (const json of [false, true]) {
+      test(`a named pipe as ${entry.label}: the run ends, code 1, one not-regular error (${json ? "--json" : "text"})`, (t) => {
+        const sb = makeSandbox();
+        if (!canMkfifo(sb)) return t.skip("mkfifo does not make a named pipe here");
+        const org = makeOrg(sb, entry.files);
+        assert.ok(makeFifo(path.join(org, ...entry.pipe.split("/"))));
+
+        const run = check(sb, org, json ? ["--json"] : [], HARD_TIMEOUT);
+
+        assert.equal(run.code, 1, run.out);
+        assert.doesNotMatch(run.stdout + run.stderr, RAW_CONTROL);
+        if (json) {
+          const report = JSON.parse(run.stdout) as { findings: { file: string; rule: string }[] };
+          const found = report.findings.filter((finding) => finding.rule === "not-regular");
+          assert.deepEqual(
+            found.map((finding) => finding.file),
+            [entry.printed],
+          );
+        } else {
+          const found = findingsOf(run, "not-regular");
+          assert.equal(found.length, 1, run.out);
+          assert.ok(found[0]?.startsWith(`ERROR ${entry.printed} [not-regular] `), found[0]);
+        }
+      });
+    }
+  }
+
+  test("a directory named SKILL.md is a not-regular error", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, SKILL("alpha"));
+    fs.rmSync(path.join(org, "artifacts", "org", "skills", "alpha", "SKILL.md"));
+    fs.mkdirSync(path.join(org, "artifacts", "org", "skills", "alpha", "SKILL.md"));
+
+    const run = check(sb, org, [], HARD_TIMEOUT);
+
+    assert.equal(run.code, 1, run.out);
+    const found = findingsOf(run, "not-regular");
+    assert.equal(found.length, 1, run.out);
+    assert.ok(found[0]?.startsWith("ERROR artifacts/org/skills/alpha/SKILL.md [not-regular] "));
+  });
+
+  test("a named pipe beside a regular skill does not stop the other components from being checked", (t) => {
+    const sb = makeSandbox();
+    if (!canMkfifo(sb)) return t.skip("mkfifo does not make a named pipe here");
+    const org = makeOrg(sb, {
+      ...SKILL("alpha"),
+      "artifacts/org/commands/long.md": commandText("long", { description: described(1100) }),
+    });
+    assert.ok(
+      makeFifo(path.join(org, "artifacts", "org", "skills", "alpha", "references", "p.md")),
+    );
+
+    const run = check(sb, org, [], HARD_TIMEOUT);
+
+    assert.equal(run.code, 1, run.out);
+    assert.equal(findingsOf(run, "not-regular").length, 1, run.out);
+    assert.equal(findingsOf(run, "description-length").length, 1, run.out);
+  });
 });

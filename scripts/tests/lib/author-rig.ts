@@ -171,6 +171,8 @@ export interface RunOptions {
   readonly runner?: string;
   /** Where the module is imported from, when it is not the version root handed to it as data (default: the same). */
   readonly moduleRoot?: string;
+  /** How long the child may run before it is killed and the run throws (default 120 s); a case that must not hang gives less. */
+  readonly timeoutMs?: number;
 }
 
 /** Run `runAuthorCheck` or `runAuthorEvals` of `versionRoot` (the module and the data it reads) in a child process; resolves once it has exited. */
@@ -192,7 +194,7 @@ export function runAuthor(
       env: childEnv(sandbox, options.env),
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
-      timeout: 120_000,
+      timeout: options.timeoutMs ?? 120_000,
     },
   );
   const stdout = run.stdout ?? "";
@@ -420,7 +422,10 @@ export function treeSnapshot(root: string, skip: readonly string[] = []): Record
       try {
         const stat = fs.lstatSync(full);
         if (stat.isSymbolicLink()) out[child] = `link ${fs.readlinkSync(full)}`;
-        else if (stat.isDirectory()) {
+        else if (!stat.isFile() && !stat.isDirectory()) {
+          // A pipe, a socket or a device is never opened here: a read would block on a pipe.
+          out[child] = `special ${(stat.mode & 0o170000).toString(8)}`;
+        } else if (stat.isDirectory()) {
           out[child] = `dir ${(stat.mode & 0o777).toString(8)}`;
           walk(child);
         } else {
@@ -467,6 +472,91 @@ export function canSymlink(sandbox: Sandbox): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Make a named pipe at `file` (POSIX; `mkfifo` of the system). Returns false where a pipe cannot be made (Windows, a
+ * system without `mkfifo`), so that a test skips with a reason that was observed, not assumed.
+ */
+export function makeFifo(file: string): boolean {
+  if (WINDOWS) return false;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const run = spawnSync("mkfifo", [file], { stdio: "ignore" });
+  return run.status === 0 && fs.lstatSync(file).isFIFO();
+}
+
+/** True when `makeFifo` works here (tried once in a directory of the sandbox). */
+export function canMkfifo(sandbox: Sandbox): boolean {
+  return makeFifo(path.join(sandbox.dir("fifo-probe"), "pipe"));
+}
+
+/** `git` in `cwd` with `input` on its standard input (bytes, not text); the output as a trimmed string. */
+export function gitInput(
+  sandbox: Sandbox,
+  cwd: string,
+  args: readonly string[],
+  input: Buffer,
+): string {
+  const run = spawnSync("git", [...args], { cwd, env: childEnv(sandbox), input });
+  if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${String(run.stderr)}`);
+  return run.stdout.toString("utf8").trim();
+}
+
+/**
+ * A commit on top of HEAD whose tree is the root tree of HEAD plus one top-level blob named by the raw bytes `name`
+ * (the name goes through `git mktree -z`, so no file system has to accept it). The checked-out tree is not touched.
+ * Returns the id of the new commit.
+ */
+export function commitWithRawName(
+  sandbox: Sandbox,
+  dir: string,
+  name: Buffer,
+  content = "raw\n",
+): string {
+  const blob = gitInput(sandbox, dir, ["hash-object", "-w", "--stdin"], Buffer.from(content));
+  const listed = spawnSync("git", ["ls-tree", "-z", "HEAD"], { cwd: dir, env: childEnv(sandbox) });
+  if (listed.status !== 0) throw new Error(`git ls-tree failed: ${String(listed.stderr)}`);
+  const entry = Buffer.concat([Buffer.from(`100644 blob ${blob}\t`), name, Buffer.from([0])]);
+  const tree = gitInput(sandbox, dir, ["mktree", "-z"], Buffer.concat([listed.stdout, entry]));
+  return git(sandbox, dir, ["commit-tree", tree, "-p", "HEAD", "-m", "a raw name"]);
+}
+
+const LISTER = `// A runner of the author tests: prints what modifiedFiles of the version root finds.
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const [moduleRoot, org, sha] = process.argv.slice(2);
+const module = await import(
+  pathToFileURL(path.join(moduleRoot, "scripts", "lib", "crewrig-cli", "author", "versions.ts")).href
+);
+const result = module.modifiedFiles(org, sha);
+process.stdout.write(
+  JSON.stringify(result.ok ? { ok: true, files: [...result.files].sort() } : result),
+);
+`;
+
+export type Listing =
+  | { readonly ok: true; readonly files: string[] }
+  | { readonly ok: false; readonly reason: string };
+
+/** `modifiedFiles(org, sha)` of `versionRoot` run as a child (temporary HOME, controlled PATH), as the check runs it. */
+export function listModified(
+  sandbox: Sandbox,
+  versionRoot: string,
+  org: string,
+  sha: string,
+): Listing {
+  const file = path.join(sandbox.dir("lister"), "lister.mjs");
+  fs.writeFileSync(file, LISTER);
+  const run = spawnSync(process.execPath, [...NODE_FLAGS, file, versionRoot, org, sha], {
+    cwd: org,
+    env: childEnv(sandbox),
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 120_000,
+  });
+  if (run.status !== 0) throw new Error(`the lister failed: ${run.stderr}`);
+  return JSON.parse(run.stdout) as Listing;
 }
 
 /** A text that carries no raw control, DEL, C1 or bidirectional character. */

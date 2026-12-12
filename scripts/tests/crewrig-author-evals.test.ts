@@ -19,6 +19,7 @@ import {
   REPO,
   RAW_CONTROL,
   WINDOWS,
+  canMkfifo,
   canSymlink,
   commitAll,
   digest,
@@ -27,6 +28,7 @@ import {
   filesHolding,
   git,
   listTree,
+  makeFifo,
   makeIndexStale,
   makeOrg,
   makeSandbox,
@@ -606,6 +608,7 @@ const MESSAGES = {
   dist: /dist\/ of the organization directory is a symbolic link or leaves it/,
   missing: /no evals file: artifacts\/org\/skills\/alpha\/evals\/evals\.json is missing/,
   notRegular: /evals\.json is not a regular file/,
+  entry: /is not a regular file; author evals does not open it/,
   link: /is a symbolic link or a junction; author evals does not follow a link/,
   large: /is larger than 1 MiB/,
   real: /a real evals run is not offered from an organization repository/,
@@ -786,6 +789,8 @@ describe("R24, R13: the order of the refusals is fixed", () => {
   const cases: readonly {
     label: string;
     links?: boolean;
+    /** The case makes a named pipe: it is skipped where `mkfifo` does not make one. */
+    fifo?: boolean;
     code: number;
     expect: keyof typeof MESSAGES;
     build: (sb: Sandbox) => Built;
@@ -956,6 +961,107 @@ describe("R24, R13: the order of the refusals is fixed", () => {
       }),
     },
     {
+      label: "an unknown skill given with --mock alone, in a valid organization",
+      code: 2,
+      expect: "unknown",
+      build: (sb) => ({ org: withSkill(sb), args: ["ghost", "--mock"] }),
+    },
+    {
+      label:
+        "--out outside dist, without --mock, a valid skill: the --out refusal, not the real-run one",
+      code: 1,
+      expect: "out",
+      build: (sb) => ({ org: withSkill(sb), args: ["alpha", "--out", "../x"] }),
+    },
+    {
+      label: "a missing evals file before a named pipe under the skill folder, with --mock",
+      fifo: true,
+      code: 1,
+      expect: "missing",
+      build: (sb) => {
+        const org = noEvals(sb);
+        pipe(org, `${SKILL_DIR}/references/p.md`);
+        return { org, args: ["alpha", "--mock"] };
+      },
+    },
+    {
+      label: "a named pipe under the skill folder, without --mock: only the real-run refusal",
+      fifo: true,
+      code: 1,
+      expect: "real",
+      build: (sb) => {
+        const org = withSkill(sb);
+        pipe(org, `${SKILL_DIR}/references/p.md`);
+        return { org, args: ["alpha"] };
+      },
+    },
+    {
+      label: "a named pipe as the evals file, without --mock: only the real-run refusal",
+      fifo: true,
+      code: 1,
+      expect: "real",
+      build: (sb) => {
+        const org = withSkill(sb);
+        fs.rmSync(path.join(org, ...`${SKILL_DIR}/evals/evals.json`.split("/")));
+        pipe(org, `${SKILL_DIR}/evals/evals.json`);
+        return { org, args: ["alpha"] };
+      },
+    },
+    {
+      label: "a named pipe as the evals file, with --mock: not a regular file, no run",
+      fifo: true,
+      code: 1,
+      expect: "notRegular",
+      build: (sb) => {
+        const org = withSkill(sb);
+        fs.rmSync(path.join(org, ...`${SKILL_DIR}/evals/evals.json`.split("/")));
+        pipe(org, `${SKILL_DIR}/evals/evals.json`);
+        return { org, args: ["alpha", "--mock"] };
+      },
+    },
+    {
+      label: "a named pipe listed as an input of an eval, with --mock: refused, never opened",
+      fifo: true,
+      code: 1,
+      expect: "entry",
+      build: (sb) => {
+        const org = makeOrg(
+          sb,
+          skillFiles("alpha", {
+            files: { "evals/evals.json": evalsWithFiles("alpha", ["evals/files/in.txt"]) },
+          }),
+          { git: true },
+        );
+        pipe(org, `${SKILL_DIR}/evals/files/in.txt`);
+        return { org, args: ["alpha", "--mock"] };
+      },
+    },
+    {
+      label: "a named pipe under the skill folder before the exit_code refusal of --mock",
+      fifo: true,
+      code: 1,
+      expect: "entry",
+      build: (sb) => {
+        const org = makeOrg(sb, withScript(), { git: true });
+        pipe(org, `${SKILL_DIR}/references/p.md`);
+        return { org, args: ["alpha", "--mock"] };
+      },
+    },
+    {
+      label: "a named pipe under the skill folder before the git work tree check, with --mock",
+      fifo: true,
+      code: 1,
+      expect: "entry",
+      build: (sb) => {
+        const org = makeOrg(
+          sb,
+          skillFiles("alpha", { files: { "evals/evals.json": evalsText("alpha") } }),
+        );
+        pipe(org, `${SKILL_DIR}/references/p.md`);
+        return { org, args: ["alpha", "--mock"] };
+      },
+    },
+    {
       label: "the git work tree check last, with --mock",
       code: 1,
       expect: "notGit",
@@ -969,6 +1075,10 @@ describe("R24, R13: the order of the refusals is fixed", () => {
     },
   ];
 
+  /** Make a named pipe at `rel` of the organization, after its commit (a git add would block on a pipe). */
+  function pipe(org: string, rel: string): void {
+    assert.ok(makeFifo(path.join(org, ...rel.split("/"))), `no named pipe at ${rel}`);
+  }
   function twoTiers(sb: Sandbox): string {
     return withSkill(sb, "org", {
       ...skillFiles("alpha", { files: { "evals/evals.json": evalsText("alpha") } }, "community"),
@@ -1003,10 +1113,13 @@ describe("R24, R13: the order of the refusals is fixed", () => {
       const sb = makeSandbox();
       if (entry.links === true && !canSymlink(sb))
         return t.skip("symbolic links are not permitted here");
+      if (entry.fifo === true && !canMkfifo(sb))
+        return t.skip("mkfifo does not make a named pipe here");
       const { org, args, cwd } = entry.build(sb);
       const before = treeSnapshot(org);
 
-      const run = evals(sb, org, args, { cwd: cwd ?? org });
+      // A run that would open a pipe blocks: the child is killed after 20 s and the case fails.
+      const run = evals(sb, org, args, { cwd: cwd ?? org, timeoutMs: 20_000 });
 
       assert.equal(run.code, entry.code, run.out);
       assert.equal(run.stdout, "");
