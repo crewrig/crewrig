@@ -3,8 +3,9 @@
 // The `author` dispatch of scripts/crewrig-cli.ts is not in the entry file yet, so every case runs the module
 // `runAuthorEvals` as a real child process (author-rig.ts) in a per-test temporary tree with a temporary HOME and a
 // controlled PATH. The cases that go through the launcher are added when the dispatch lands. The runs are `--mock`
-// (the runner's own mock executor, no model) except the credential cases, which put a stand-in `claude` script on the
-// temporary PATH: it records its argv and environment and never calls a model. The real `claude` is never reached.
+// (the runner's own mock executor, no model), and the real-run cases, which are refused (spec 0320 R24): they put a
+// stand-in `claude` script on the temporary PATH that records every start and never calls a model, so a start is seen.
+// The real `claude` is never reached.
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -19,14 +20,18 @@ import {
   WINDOWS,
   canSymlink,
   commitAll,
+  digest,
   disposeSandboxes,
   extractArchive,
+  filesHolding,
   git,
   listTree,
   makeIndexStale,
   makeOrg,
   makeSandbox,
+  makeTripwire,
   put,
+  recordGit,
   runAuthor,
   skillFiles,
   skillText,
@@ -35,6 +40,7 @@ import {
   type Outcome,
   type Sandbox,
 } from "./lib/author-rig.ts";
+import { validateEvals } from "../lib/skill-evals/schema.ts";
 import { manifestArchive } from "./lib/launcher-rig.ts";
 import { readCalls, writeSessionStub } from "./lib/skill-evals-fixtures.ts";
 
@@ -302,39 +308,6 @@ describe("R13: the preconditions are code 1", () => {
     assert.equal(run.code, 0, run.out);
     assert.ok(fs.existsSync(path.join(org, "dist", "evals", "alpha")));
   });
-
-  // Obsolete under spec 0320 R24: a real run is refused before the runner, so the R32 guard is not reached from author
-  // evals. Its own cases are in skill-evals-claude-child.test.ts. Kept skipped until a test of the refusal replaces it.
-  test.skip("a runner precondition (a temporary directory inside HOME, code 3) is code 1 with the message escaped", (t) => {
-    if (WINDOWS) return t.skip("Windows file names cannot hold control characters");
-    const sb = makeSandbox();
-    const org = withSkill(sb);
-    const hostile = path.join(sb.home, "tmp\u001b[31m‮");
-    fs.mkdirSync(hostile);
-
-    const run = evals(sb, org, ["alpha"], { env: { TMPDIR: hostile } });
-
-    assert.equal(run.code, 1, run.out);
-    assert.match(run.stderr, /inside|HOME|home/i);
-    assert.match(run.stderr, /tmp\\x1b\[31m\\u202e/);
-    assert.doesNotMatch(run.stdout + run.stderr, RAW_CONTROL);
-  });
-
-  test("a real run when Claude Code is not logged in is a precondition: code 1, no model call", (t) => {
-    if (WINDOWS) return t.skip("the stand-in claude is a script with a shebang");
-    const sb = makeSandbox();
-    const org = realRunOrg(sb);
-    const claude = writeSessionStub(sb.bin, { loggedIn: false }, "claude");
-
-    const run = evals(sb, org, ["alpha"]);
-
-    assert.equal(run.code, 1, run.out);
-    assert.deepEqual(
-      readCalls(claude).filter((call) => call.kind !== "auth"),
-      [],
-    );
-    assert.doesNotMatch(run.stdout + run.stderr, RAW_CONTROL);
-  });
 });
 
 describe("R2: a mock run changes nothing outside dist/, .git included, with a stale index", () => {
@@ -400,17 +373,22 @@ describe("R2, R13: the results are written beneath dist/ and nowhere else", () =
     assert.equal(git(sb, org, ["diff", "--stat"]), "", "no tracked file changed");
   });
 
-  test("the skill evals file is not given a results file, with or without --mock", () => {
+  test("no results.json is written anywhere, in a mock run or in a refused real run", () => {
     const sb = makeSandbox();
     const org = withSkill(sb);
 
-    evals(sb, org, ["alpha", "--mock"]);
+    const mock = evals(sb, org, ["alpha", "--mock"]);
+    const real = evals(sb, org, ["alpha"]);
 
-    assert.ok(
-      !fs.existsSync(
-        path.join(org, "artifacts", "org", "skills", "alpha", "evals", "results.json"),
-      ),
+    assert.equal(mock.code, 0, mock.out);
+    assert.equal(real.code, 1, real.out);
+    assert.match(real.stderr, /a real evals run is not offered/);
+    assert.deepEqual(
+      listTree(org).filter((rel) => rel.endsWith("results.json")),
+      [],
+      "no results.json in the organization directory, the skill's evals folder included",
     );
+    assert.deepEqual(filesNamed(sb.root, "results.json"), [], "nor anywhere in the sandbox");
   });
 
   test("--out dist/x/y is accepted: the results are beneath dist/x/y/<skill>/ and not beneath dist/evals", () => {
@@ -542,13 +520,66 @@ describe("R2, R13: the results are written beneath dist/ and nowhere else", () =
   });
 });
 
-/** An organization the stand-in `claude` can serve: a ticket branch, an origin, a usage script that exits 0. */
-function realRunOrg(sb: Sandbox): string {
+/** Every file of `root` with this base name (links not followed). */
+function filesNamed(root: string, name: string): string[] {
+  const found: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === name) found.push(full);
+    }
+  };
+  walk(root);
+  return found;
+}
+
+/** The evals file of `name` with `files` as the input files of its first eval. */
+function evalsWithFiles(name: string, files: readonly string[]): string {
+  const doc = JSON.parse(evalsText(name)) as { evals: { files: string[] }[] };
+  doc.evals[0]!.files = [...files];
+  return `${JSON.stringify(doc, null, 2)}\n`;
+}
+
+/** The evals file of `name` whose first eval holds an `exit_code` check on `scripts/check.js` of the skill. */
+function evalsWithScriptCheck(name: string): string {
+  const doc = JSON.parse(evalsText(name)) as { evals: { checks: unknown[] }[] };
+  doc.evals[0]!.checks.push({
+    type: "exit_code",
+    script: "scripts/check.js",
+    args: [],
+    expected: 0,
+  });
+  return `${JSON.stringify(doc, null, 2)}\n`;
+}
+
+/** An organization with committed files, then links (relative path of the link to its target), committed too. */
+function linkedOrg(
+  sb: Sandbox,
+  files: Record<string, string>,
+  links: Record<string, string>,
+): string {
+  const org = makeOrg(sb, files);
+  for (const [rel, target] of Object.entries(links)) {
+    const file = path.join(org, ...rel.split("/"));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.symlinkSync(target, file);
+  }
+  commitAll(sb, org);
+  return org;
+}
+
+const SKILL_DIR = "artifacts/org/skills/alpha";
+
+/** An organization on a ticket branch with an origin, whose `scripts/usage-task.ts` records that it ran and its environment. */
+function usageOrg(sb: Sandbox, loot: string): string {
+  const marker = path.join(loot, "usage-ran");
+  const dump = path.join(loot, "usage-env.json");
   const org = makeOrg(sb, {
     ...skillFiles("alpha", {
       files: { "evals/evals.json": evalsText("alpha"), "evals/files/in.txt": "in\n" },
     }),
-    "scripts/usage-task.ts": "process.exit(0);\n",
+    "scripts/usage-task.ts": `const fs = require("node:fs");\nfs.writeFileSync(${JSON.stringify(marker)}, "ran");\nfs.writeFileSync(${JSON.stringify(dump)}, JSON.stringify(process.env));\nprocess.exit(0);\n`,
   });
   git(sb, org, ["init", "-q", "-b", "feat/1-credentials"]);
   git(sb, org, ["remote", "add", "origin", "https://github.com/acme/widgets.git"]);
@@ -556,123 +587,644 @@ function realRunOrg(sb: Sandbox): string {
   return org;
 }
 
-describe("R13: the credential reaches the child's environment only", () => {
-  const SENTINEL = "SENTINEL-oauth-token-0123456789";
-  const KEY = "SENTINEL-api-key-9876543210";
+const SECRETS = {
+  ANTHROPIC_API_KEY: "SENTINEL-A",
+  GH_TOKEN: "SENTINEL-B",
+  CLAUDE_CODE_OAUTH_TOKEN: "SENTINEL-C",
+  CREWRIG_X: "SENTINEL-D",
+};
 
-  /** Every file of `root` whose bytes contain `needle`. */
-  function filesHolding(root: string, needle: string, skip: (file: string) => boolean): string[] {
-    const found: string[] = [];
-    const walk = (dir: string): void => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (entry.isFile() && !skip(full) && fs.readFileSync(full).includes(needle))
-          found.push(full);
-      }
-    };
-    walk(root);
-    return found;
-  }
+// What the refusal says, one expression per message, so that a case names the message it expects and the rest are
+// forbidden: a wrong order shows as another message.
+const MESSAGES = {
+  usage: /a skill is required|--out needs a value/,
+  organization: /crewrig\.config\.toml is missing/,
+  unknown: /no skill named ghost/,
+  ambiguous: /skill alpha is ambiguous/,
+  out: /--out must be inside dist\//,
+  dist: /dist\/ of the organization directory is a symbolic link or leaves it/,
+  missing: /no evals file: artifacts\/org\/skills\/alpha\/evals\/evals\.json is missing/,
+  notRegular: /evals\.json is not a regular file/,
+  link: /is a symbolic link or a junction; author evals does not follow a link/,
+  large: /is larger than 1 MiB/,
+  real: /a real evals run is not offered from an organization repository/,
+  script: /has an exit_code check, which runs a script of the skill/,
+  notGit: /not a git work tree with a commit/,
+} as const;
 
-  // Obsolete under spec 0320 R24: author evals passes no credential to the runner, and a real run is refused. Kept skipped
-  // until a test of the refusal replaces these three.
-  test.skip("the token is in the child's environment, never in an argument, a file under dist/, stdout or stderr", (t) => {
-    if (WINDOWS) return t.skip("the stand-in claude is a script with a shebang");
+describe("R24: a real evals run is refused before any child process and any code of the organization", () => {
+  test("without --mock: code 1, one line naming only --mock, no child process, nothing written, no secret anywhere", (t) => {
+    if (WINDOWS) return t.skip("the stand-ins are scripts with a shebang");
     const sb = makeSandbox();
-    const org = realRunOrg(sb);
+    const loot = sb.dir("loot");
+    const org = usageOrg(sb, loot);
     const claude = writeSessionStub(sb.bin, { loggedIn: true }, "claude");
-    const decoy = writeSessionStub(sb.dir("decoy"), { loggedIn: true }, "decoy-claude.js");
+    const gitLog = recordGit(sb);
+    const before = digest(org);
+    const tree = treeSnapshot(org);
 
-    const run = evals(sb, org, ["alpha"], {
-      env: {
-        CLAUDE_CODE_OAUTH_TOKEN: SENTINEL,
-        ANTHROPIC_API_KEY: KEY,
-        CREWRIG_RELEASE_BASE_URL: "http://127.0.0.1:1",
-        CREWRIG_USAGE_ROOT: sb.dir("usage"),
-        SKILL_EVALS_CLAUDE_BIN: decoy,
-      },
-    });
+    const run = evals(sb, org, ["alpha"], { env: SECRETS });
 
-    assert.equal(run.code, 0, run.out);
-    const calls = readCalls(claude);
-    assert.ok(
-      calls.some((call) => call.kind === "executor"),
-      "the stand-in ran an executor",
-    );
-    assert.ok(
-      calls.some((call) => call.kind === "judge"),
-      "the stand-in ran a judge",
-    );
-    assert.deepEqual(readCalls(decoy), [], "a runner test seam of the caller is not honoured");
-    for (const call of calls) {
-      assert.equal(call.env["CLAUDE_CODE_OAUTH_TOKEN"], SENTINEL, `${call.kind} gets the token`);
-      assert.equal(call.env["ANTHROPIC_API_KEY"], undefined, `${call.kind}: no API key`);
-      assert.deepEqual(
-        Object.keys(call.env).filter((name) => /^(CREWRIG_|SKILL_EVALS_)/.test(name)),
-        [],
-        `${call.kind}: no CREWRIG_* and no seam`,
-      );
-      assert.ok(
-        !call.argv.join("\0").includes(SENTINEL),
-        `${call.kind}: the token is not an argument`,
-      );
-      assert.ok(!call.argv.join("\0").includes(KEY));
-      assert.ok(!(call.input ?? "").includes(SENTINEL), `${call.kind}: nor an input`);
-    }
-    assert.ok(!run.out.includes(SENTINEL) && !run.out.includes(KEY));
-    const skipCalls = (file: string): boolean => file.startsWith(sb.bin);
+    assert.equal(run.code, 1, run.out);
+    assert.equal(run.stdout, "");
+    assert.equal(run.stderr.trimEnd().split("\n").length, 1, "one line");
+    assert.match(run.stderr, MESSAGES.real);
+    assert.deepEqual(run.stderr.match(/--[a-z][a-z-]*/g), ["--mock"], "names no option but --mock");
+    assert.doesNotMatch(run.stderr, /\bCI\b|continuous integration|\btask\b|ci:|--ticket/i);
     assert.deepEqual(
-      filesHolding(org, SENTINEL, skipCalls),
+      readCalls(claude),
       [],
-      "no file of the organization holds the token",
+      "the stand-in claude was never started, not even to probe",
     );
-    assert.deepEqual(filesHolding(org, KEY, skipCalls), []);
-    assert.deepEqual(filesHolding(sb.tmp, SENTINEL, skipCalls), [], "no temporary file holds it");
-    assert.ok(fs.existsSync(path.join(org, "dist", "evals", "alpha")));
-    assert.ok(
-      !listTree(org).some((rel) => rel.endsWith("results.json")),
-      "no results.json is recorded",
-    );
+    assert.ok(!fs.existsSync(gitLog), "git was never started");
+    assert.ok(!fs.existsSync(path.join(loot, "usage-ran")), "scripts/usage-task.ts never ran");
+    assert.ok(!fs.existsSync(path.join(loot, "usage-env.json")));
+    assert.equal(digest(org), before, "the tree, .git included, is unchanged");
+    assert.deepEqual(treeSnapshot(org), tree);
+    assert.ok(!fs.existsSync(path.join(org, "dist")), "no dist/");
     assert.deepEqual(
-      git(sb, org, ["status", "--porcelain"])
-        .split("\n")
-        .filter((line) => line !== "" && !line.startsWith("?? dist/")),
+      filesHolding(sb.root, Object.values(SECRETS)),
       [],
-      "git sees nothing but dist/",
+      "no sentinel in a file of the organization, the temporary directory, any dist/ or the loot directory",
     );
-    assert.equal(git(sb, org, ["diff", "--stat"]), "", "no tracked file changed");
+    assert.ok(!Object.values(SECRETS).some((value) => run.out.includes(value)));
   });
 
-  test.skip("without a token the child gets none, and a token set to the empty string is not passed", (t) => {
+  test("a stand-in claude that is not logged in changes nothing: the same refusal, and no start, not even an auth probe", (t) => {
     if (WINDOWS) return t.skip("the stand-in claude is a script with a shebang");
     const sb = makeSandbox();
-    const org = realRunOrg(sb);
-    const claude = writeSessionStub(sb.bin, { loggedIn: true }, "claude");
-
-    const run = evals(sb, org, ["alpha"], { env: { CLAUDE_CODE_OAUTH_TOKEN: "" } });
-
-    assert.equal(run.code, 0, run.out);
-    for (const call of readCalls(claude)) {
-      assert.equal(call.env["CLAUDE_CODE_OAUTH_TOKEN"], undefined);
-    }
-  });
-
-  test.skip("the HOME and the PATH the child sees are the sandbox's, never the caller's", (t) => {
-    if (WINDOWS) return t.skip("the stand-in claude is a script with a shebang");
-    const sb = makeSandbox();
-    const org = realRunOrg(sb);
-    const claude = writeSessionStub(sb.bin, { loggedIn: true }, "claude");
+    const org = withSkill(sb);
+    const claude = writeSessionStub(sb.bin, { loggedIn: false }, "claude");
 
     const run = evals(sb, org, ["alpha"]);
 
-    assert.equal(run.code, 0, run.out);
-    for (const call of readCalls(claude)) {
-      assert.equal(call.env["HOME"], sb.home);
-      assert.ok(String(call.env["PATH"]).startsWith(sb.bin));
-    }
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, MESSAGES.real);
+    assert.doesNotMatch(
+      run.out,
+      /logged|log in|login/i,
+      "no word about a login: no probe was made",
+    );
+    assert.deepEqual(readCalls(claude), []);
+    assert.doesNotMatch(run.out, RAW_CONTROL);
   });
 
+  test("a hostile TMPDIR changes nothing: the same one-line refusal, nothing created in it, nothing raw printed", (t) => {
+    if (WINDOWS) return t.skip("Windows file names cannot hold control characters");
+    const sb = makeSandbox();
+    const org = withSkill(sb);
+    const hostile = path.join(sb.home, "tmp\u001b[31m‮");
+    fs.mkdirSync(hostile);
+
+    const run = evals(sb, org, ["alpha"], { env: { TMPDIR: hostile } });
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, MESSAGES.real);
+    assert.equal(run.stderr.trimEnd().split("\n").length, 1);
+    assert.doesNotMatch(run.out, RAW_CONTROL);
+    assert.deepEqual(fs.readdirSync(hostile), []);
+  });
+
+  test("with --mock the same organization runs no code of its own: usage-task.ts is never reached", (t) => {
+    if (WINDOWS) return t.skip("the stand-ins are scripts with a shebang");
+    const sb = makeSandbox();
+    const loot = sb.dir("loot");
+    const org = usageOrg(sb, loot);
+    const claude = writeSessionStub(sb.bin, { loggedIn: true }, "claude");
+
+    const run = evals(sb, org, ["alpha", "--mock"], { env: SECRETS });
+
+    assert.equal(run.code, 0, run.out);
+    assert.ok(!fs.existsSync(path.join(loot, "usage-ran")), "scripts/usage-task.ts never ran");
+    assert.deepEqual(readCalls(claude), [], "no model child either");
+    assert.deepEqual(filesHolding(sb.root, Object.values(SECRETS)), []);
+  });
+
+  /** A skill whose `scripts/check.js` is executable (shebang, mode 755) and writes `marker` when it runs. */
+  function scriptOrg(sb: Sandbox, marker: string, evalsFile: string): string {
+    const org = makeOrg(
+      sb,
+      skillFiles("alpha", {
+        files: {
+          "evals/evals.json": evalsFile,
+          "scripts/check.js": `#!/usr/bin/env node\nrequire("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran");\n`,
+        },
+      }),
+    );
+    fs.chmodSync(path.join(org, ...SKILL_DIR.split("/"), "scripts", "check.js"), 0o755);
+    commitAll(sb, org);
+    return org;
+  }
+
+  test("with --mock an exit_code check is refused: code 1, the script of the skill never runs, nothing is written", () => {
+    const sb = makeSandbox();
+    const marker = path.join(sb.dir("loot"), "check-ran");
+    const org = scriptOrg(sb, marker, evalsWithScriptCheck("alpha"));
+    const before = digest(org);
+
+    const run = evals(sb, org, ["alpha", "--mock"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, MESSAGES.script);
+    assert.ok(!fs.existsSync(marker), "the script of the skill never ran");
+    assert.equal(digest(org), before);
+    assert.ok(!fs.existsSync(path.join(org, "dist")));
+  });
+
+  test("with --mock the script of the skill does not run either when the committed evals file names it and the edited one does not", () => {
+    const sb = makeSandbox();
+    const marker = path.join(sb.dir("loot"), "check-ran");
+    const org = scriptOrg(sb, marker, evalsWithScriptCheck("alpha"));
+    put(org, `${SKILL_DIR}/evals/evals.json`, evalsText("alpha"));
+
+    const run = evals(sb, org, ["alpha", "--mock"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.ok(!fs.existsSync(marker), "the script of the skill never ran");
+  });
+
+  test("a mock run does not run a program the organization configured for git (fsmonitor, hooks, filters, attributes)", (t) => {
+    if (WINDOWS) return t.skip("the configured programs are POSIX shell scripts");
+    const sb = makeSandbox();
+    const org = withSkill(sb);
+    const fsmonitor = makeTripwire(sb, "fsmonitor");
+    const hook = makeTripwire(sb, "hook");
+    const clean = makeTripwire(sb, "clean");
+    const smudge = makeTripwire(sb, "smudge");
+    const hooks = sb.dir("hooks");
+    for (const name of [
+      "pre-commit",
+      "post-checkout",
+      "post-index-change",
+      "reference-transaction",
+      "post-commit",
+    ]) {
+      fs.copyFileSync(hook.script, path.join(hooks, name));
+      fs.chmodSync(path.join(hooks, name), 0o755);
+    }
+    // Configured after the commit, so that the fixture's own commit does not trip a wire: only the code under test can.
+    git(sb, org, ["config", "core.fsmonitor", fsmonitor.command]);
+    git(sb, org, ["config", "core.hooksPath", hooks]);
+    git(sb, org, ["config", "filter.pwn.clean", clean.command]);
+    git(sb, org, ["config", "filter.pwn.smudge", smudge.command]);
+    git(sb, org, ["config", "filter.pwn.process", clean.command]);
+    put(org, ".gitattributes", "* filter=pwn\n");
+    makeIndexStale(org);
+
+    const run = evals(sb, org, ["alpha", "--mock"]);
+
+    assert.equal(run.code, 0, run.out);
+    for (const wire of [fsmonitor, hook, clean, smudge]) {
+      assert.ok(!fs.existsSync(wire.marker), `${wire.script} was run`);
+    }
+  });
+});
+
+describe("R24, R13: the order of the refusals is fixed", () => {
+  type Built = { org: string; args: readonly string[]; cwd?: string };
+  const cases: readonly {
+    label: string;
+    links?: boolean;
+    code: number;
+    expect: keyof typeof MESSAGES;
+    build: (sb: Sandbox) => Built;
+  }[] = [
+    {
+      label: "a usage error before a directory that is not an organization",
+      code: 2,
+      expect: "usage",
+      build: (sb) => ({ org: sb.dir("plain"), args: [] }),
+    },
+    {
+      label: "the organization-directory check before an unknown skill",
+      code: 1,
+      expect: "organization",
+      build: (sb) => ({ org: sb.dir("plain"), args: ["ghost", "--mock"] }),
+    },
+    {
+      label: "an unknown skill before a --out outside dist",
+      code: 2,
+      expect: "unknown",
+      build: (sb) => ({ org: withSkill(sb), args: ["ghost", "--mock", "--out", "../x"] }),
+    },
+    {
+      label: "an unknown skill without --mock (not the refusal of a real run)",
+      code: 2,
+      expect: "unknown",
+      build: (sb) => ({ org: withSkill(sb), args: ["ghost"] }),
+    },
+    {
+      label: "an ambiguous skill before a --out outside dist",
+      code: 2,
+      expect: "ambiguous",
+      build: (sb) => ({ org: twoTiers(sb), args: ["alpha", "--out", "../x"] }),
+    },
+    {
+      label: "an ambiguous skill without --mock (not the refusal of a real run)",
+      code: 2,
+      expect: "ambiguous",
+      build: (sb) => ({ org: twoTiers(sb), args: ["alpha"] }),
+    },
+    {
+      label: "--out outside dist before the refusal of a real run, a valid skill",
+      code: 1,
+      expect: "out",
+      build: (sb) => ({ org: withSkill(sb), args: ["alpha", "--out", "../x"] }),
+    },
+    {
+      label: "--out outside dist before a missing evals file, with --mock",
+      code: 1,
+      expect: "out",
+      build: (sb) => ({ org: noEvals(sb), args: ["alpha", "--mock", "--out", "../x"] }),
+    },
+    {
+      label: "--out outside dist before a missing evals file, without --mock",
+      code: 1,
+      expect: "out",
+      build: (sb) => ({ org: noEvals(sb), args: ["alpha", "--out", "../x"] }),
+    },
+    {
+      label: "a dist that is a link before a missing evals file",
+      links: true,
+      code: 1,
+      expect: "dist",
+      build: (sb) => {
+        const org = noEvals(sb);
+        fs.symlinkSync(sb.dir("outside"), path.join(org, "dist"), "dir");
+        return { org, args: ["alpha", "--mock"] };
+      },
+    },
+    {
+      label: "a missing evals file before the refusal of a real run",
+      code: 1,
+      expect: "missing",
+      build: (sb) => ({ org: noEvals(sb), args: ["alpha"] }),
+    },
+    {
+      label: "a missing evals file before a link under the skill folder, with --mock",
+      links: true,
+      code: 1,
+      expect: "missing",
+      build: (sb) => ({
+        org: linkedOrg(sb, skillFiles("alpha"), { [`${SKILL_DIR}/notes`]: sb.dir("outside") }),
+        args: ["alpha", "--mock"],
+      }),
+    },
+    {
+      label: "a missing evals file before a link under the skill folder, without --mock",
+      links: true,
+      code: 1,
+      expect: "missing",
+      build: (sb) => ({
+        org: linkedOrg(sb, skillFiles("alpha"), { [`${SKILL_DIR}/notes`]: sb.dir("outside") }),
+        args: ["alpha"],
+      }),
+    },
+    {
+      label:
+        "an evals path that is not a regular file before a file over 1 MiB under it, without --mock",
+      code: 1,
+      expect: "notRegular",
+      build: (sb) => ({
+        org: makeOrg(
+          sb,
+          {
+            ...skillFiles("alpha"),
+            [`${SKILL_DIR}/evals/evals.json/big`]: "x".repeat(1024 * 1024 + 1),
+          },
+          { git: true },
+        ),
+        args: ["alpha"],
+      }),
+    },
+    {
+      label: "a link under the skill folder before the refusal of a real run",
+      links: true,
+      code: 1,
+      expect: "link",
+      build: (sb) => ({
+        org: linkedOrg(
+          sb,
+          skillFiles("alpha", { files: { "evals/evals.json": evalsText("alpha") } }),
+          {
+            [`${SKILL_DIR}/notes`]: sb.dir("outside"),
+          },
+        ),
+        args: ["alpha"],
+      }),
+    },
+    {
+      label: "a file over 1 MiB under the skill folder before the refusal of a real run",
+      code: 1,
+      expect: "large",
+      build: (sb) => ({ org: withBig(sb), args: ["alpha"] }),
+    },
+    {
+      label: "a link under the skill folder before the exit_code refusal of --mock",
+      links: true,
+      code: 1,
+      expect: "link",
+      build: (sb) => ({
+        org: linkedOrg(sb, withScript(), { [`${SKILL_DIR}/notes`]: sb.dir("outside") }),
+        args: ["alpha", "--mock"],
+      }),
+    },
+    {
+      label: "the refusal of a real run before the exit_code refusal",
+      code: 1,
+      expect: "real",
+      build: (sb) => ({ org: makeOrg(sb, withScript(), { git: true }), args: ["alpha"] }),
+    },
+    {
+      label: "the exit_code refusal of --mock before the git work tree check",
+      code: 1,
+      expect: "script",
+      build: (sb) => ({ org: makeOrg(sb, withScript()), args: ["alpha", "--mock"] }),
+    },
+    {
+      label: "the refusal of a real run before the git work tree check",
+      code: 1,
+      expect: "real",
+      build: (sb) => ({
+        org: makeOrg(
+          sb,
+          skillFiles("alpha", { files: { "evals/evals.json": evalsText("alpha") } }),
+        ),
+        args: ["alpha"],
+      }),
+    },
+    {
+      label: "the git work tree check last, with --mock",
+      code: 1,
+      expect: "notGit",
+      build: (sb) => ({
+        org: makeOrg(
+          sb,
+          skillFiles("alpha", { files: { "evals/evals.json": evalsText("alpha") } }),
+        ),
+        args: ["alpha", "--mock"],
+      }),
+    },
+  ];
+
+  function twoTiers(sb: Sandbox): string {
+    return withSkill(sb, "org", {
+      ...skillFiles("alpha", { files: { "evals/evals.json": evalsText("alpha") } }, "community"),
+    });
+  }
+  function noEvals(sb: Sandbox): string {
+    return makeOrg(sb, skillFiles("alpha"), { git: true });
+  }
+  function withBig(sb: Sandbox): string {
+    return makeOrg(
+      sb,
+      skillFiles("alpha", {
+        files: {
+          "evals/evals.json": evalsText("alpha"),
+          "evals/big.bin": "x".repeat(1024 * 1024 + 1),
+        },
+      }),
+      { git: true },
+    );
+  }
+  function withScript(): Record<string, string> {
+    return skillFiles("alpha", {
+      files: {
+        "evals/evals.json": evalsWithScriptCheck("alpha"),
+        "scripts/check.js": "process.exit(0);\n",
+      },
+    });
+  }
+
+  for (const entry of cases) {
+    test(`${entry.label}: code ${entry.code}, only the first message`, (t) => {
+      const sb = makeSandbox();
+      if (entry.links === true && !canSymlink(sb))
+        return t.skip("symbolic links are not permitted here");
+      const { org, args, cwd } = entry.build(sb);
+      const before = treeSnapshot(org);
+
+      const run = evals(sb, org, args, { cwd: cwd ?? org });
+
+      assert.equal(run.code, entry.code, run.out);
+      assert.equal(run.stdout, "");
+      assert.match(run.stderr, MESSAGES[entry.expect]);
+      for (const [name, pattern] of Object.entries(MESSAGES)) {
+        if (name !== entry.expect)
+          assert.doesNotMatch(run.stderr, pattern, `${name} is printed too`);
+      }
+      assert.deepEqual(treeSnapshot(org), before, "nothing was written");
+    });
+  }
+});
+
+describe("R2, R24: a link or a large file under the skill folder is refused, with and without --mock", () => {
+  const MODES: readonly (readonly string[])[] = [["alpha", "--mock"], ["alpha"]];
+
+  /** A skill whose first eval lists `files`, the listed file `rel` and what `extra` adds, then the links. */
+  function inputsOrg(
+    sb: Sandbox,
+    listed: readonly string[],
+    files: Record<string, string>,
+    links: Record<string, string> = {},
+  ): string {
+    return linkedOrg(
+      sb,
+      skillFiles("alpha", {
+        files: { "evals/evals.json": evalsWithFiles("alpha", listed), ...files },
+      }),
+      links,
+    );
+  }
+
+  test("control: a regular input file that is listed is accepted in a mock run", () => {
+    const sb = makeSandbox();
+    const org = inputsOrg(sb, ["evals/files/in.txt"], { "evals/files/in.txt": "in\n" });
+
+    const run = evals(sb, org, ["alpha", "--mock"]);
+
+    assert.equal(run.code, 0, run.out);
+  });
+
+  for (const args of MODES) {
+    const mode = args.includes("--mock") ? "--mock" : "no --mock";
+
+    test(`an input file that is a link to a file outside the organization: code 1, the target never read or copied (${mode})`, (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+      const secret = put(sb.dir("victim"), "secret.txt", "VICTIM-SECRET-CONTENT\n");
+      const org = inputsOrg(
+        sb,
+        ["evals/files/in.txt"],
+        {},
+        { [`${SKILL_DIR}/evals/files/in.txt`]: secret },
+      );
+      const before = treeSnapshot(org);
+
+      const run = evals(sb, org, args);
+
+      assert.equal(run.code, 1, run.out);
+      assert.match(run.stderr, MESSAGES.link);
+      assert.ok(run.stderr.includes("evals/files/in.txt"), run.stderr);
+      assert.deepEqual(
+        filesHolding(sb.root, ["VICTIM-SECRET-CONTENT"]).filter((f) => f !== secret),
+        [],
+      );
+      assert.ok(!fs.existsSync(path.join(org, "dist")));
+      assert.deepEqual(treeSnapshot(org), before);
+    });
+
+    // The implementation refuses EVERY link under the skill folder (componentFindings), whatever its target: one that
+    // stays inside the folder is refused as well, and so is a link that no eval lists.
+    test(`an input file that is a link to a file inside the skill folder is refused too, the target is not looked at (${mode})`, (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+      const org = inputsOrg(
+        sb,
+        ["evals/files/in.txt"],
+        { "evals/files/real.txt": "real\n" },
+        { [`${SKILL_DIR}/evals/files/in.txt`]: "real.txt" },
+      );
+
+      const run = evals(sb, org, args);
+
+      assert.equal(run.code, 1, run.out);
+      assert.match(run.stderr, MESSAGES.link);
+      assert.ok(!fs.existsSync(path.join(org, "dist")));
+    });
+
+    test(`a link to a directory under the skill folder is refused (${mode})`, (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+      const org = inputsOrg(
+        sb,
+        ["evals/files/in.txt"],
+        { "evals/real/in.txt": "in\n" },
+        { [`${SKILL_DIR}/evals/files`]: "real" },
+      );
+
+      const run = evals(sb, org, args);
+
+      assert.equal(run.code, 1, run.out);
+      assert.match(run.stderr, MESSAGES.link);
+    });
+
+    test(`a link that no eval lists, anywhere in the skill folder, is refused (${mode})`, (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+      const org = inputsOrg(
+        sb,
+        [],
+        {},
+        { [`${SKILL_DIR}/references/notes.md`]: sb.dir("outside") },
+      );
+
+      const run = evals(sb, org, args);
+
+      assert.equal(run.code, 1, run.out);
+      assert.match(run.stderr, MESSAGES.link);
+    });
+
+    test(`a file over 1 MiB under the skill folder is refused, listed or not (${mode})`, () => {
+      const sb = makeSandbox();
+      const listed = inputsOrg(sb, ["evals/files/big.bin"], {
+        "evals/files/big.bin": "x".repeat(1024 * 1024 + 1),
+      });
+      const unlisted = inputsOrg(sb, [], { "references/big.md": "x".repeat(1024 * 1024 + 1) });
+
+      for (const org of [listed, unlisted]) {
+        const run = evals(sb, org, args);
+
+        assert.equal(run.code, 1, run.out);
+        assert.match(run.stderr, MESSAGES.large);
+        assert.ok(!fs.existsSync(path.join(org, "dist")));
+      }
+    });
+  }
+
+  test("a file of exactly 1 MiB is accepted, and a link outside the skill folder is not this command's business", () => {
+    const sb = makeSandbox();
+    const org = inputsOrg(sb, ["evals/files/edge.bin"], {
+      "evals/files/edge.bin": "x".repeat(1024 * 1024),
+    });
+    if (canSymlink(sb)) fs.symlinkSync(sb.dir("outside"), path.join(org, "docs-link"), "dir");
+
+    const run = evals(sb, org, ["alpha", "--mock"]);
+
+    assert.equal(run.code, 0, run.out);
+  });
+
+  test("a link in the skill folder is refused by the unit of the schema too: a files entry that leaves the skill folder", (t) => {
+    const sb = makeSandbox();
+    if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+    const secret = put(sb.dir("victim"), "secret.txt", "VICTIM-SECRET-CONTENT\n");
+    const org = inputsOrg(sb, ["evals/files/in.txt", "evals/files/ok.txt"], {
+      "evals/files/ok.txt": "ok\n",
+    });
+    fs.symlinkSync(secret, path.join(org, ...SKILL_DIR.split("/"), "evals", "files", "in.txt"));
+    const skillDir = path.join(org, ...SKILL_DIR.split("/"));
+
+    const result = validateEvals(
+      fs.readFileSync(path.join(skillDir, "evals", "evals.json"), "utf8"),
+      { file: "evals/evals.json", skillDir, skillName: "alpha" },
+    );
+
+    assert.equal(result.evals, undefined);
+    assert.deepEqual(
+      result.violations.map((v) => `${v.path} ${v.message}`),
+      ['$.evals[0].files[0] "evals/files/in.txt" is a link that leaves the skill directory'],
+    );
+  });
+
+  test("a files entry that is a link staying inside the skill folder is accepted by the schema (the author command refuses it earlier)", (t) => {
+    const sb = makeSandbox();
+    if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+    const org = inputsOrg(sb, ["evals/files/in.txt"], { "evals/real.txt": "real\n" });
+    const skillDir = path.join(org, ...SKILL_DIR.split("/"));
+    fs.mkdirSync(path.join(skillDir, "evals", "files"), { recursive: true });
+    fs.symlinkSync("../real.txt", path.join(skillDir, "evals", "files", "in.txt"));
+
+    const result = validateEvals(
+      fs.readFileSync(path.join(skillDir, "evals", "evals.json"), "utf8"),
+      { file: "evals/evals.json", skillDir, skillName: "alpha" },
+    );
+
+    assert.deepEqual(result.violations, []);
+  });
+});
+
+describe("R2: a dist that is a symbolic link is refused, whatever it points at", () => {
+  const targets: readonly (readonly [string, (sb: Sandbox) => string])[] = [
+    ["the .git directory of the organization", () => ".git"],
+    ["a skill source of the organization", () => SKILL_DIR],
+    ["the organization directory itself", () => "."],
+    ["a directory outside the organization", (sb) => sb.dir("outside")],
+  ];
+  for (const [label, target] of targets) {
+    for (const args of [["alpha", "--mock"], ["alpha", "--mock", "--out", "dist/x"], ["alpha"]]) {
+      test(`dist -> ${label}, ${args.slice(1).join(" ") || "no option"}: code 1, nothing written`, (t) => {
+        const sb = makeSandbox();
+        if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+        const org = withSkill(sb);
+        fs.symlinkSync(target(sb), path.join(org, "dist"), "dir");
+        const before = treeSnapshot(org);
+
+        const run = evals(sb, org, args);
+
+        assert.equal(run.code, 1, run.out);
+        assert.match(run.stderr, MESSAGES.dist);
+        assert.deepEqual(
+          treeSnapshot(org),
+          before,
+          ".git, the sources and the link are as they were",
+        );
+        assert.ok(fs.lstatSync(path.join(org, "dist")).isSymbolicLink());
+      });
+    }
+  }
+});
+
+describe("R24: the caller's environment has no effect on a mock run", () => {
   test("a CREWRIG_* variable of the caller has no effect on a mock run", () => {
     const sb = makeSandbox();
     const quiet = withSkill(sb);

@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, afterEach, before, describe, test } from "node:test";
 
+import { modifiedFiles } from "../lib/crewrig-cli/author/versions.ts";
 import { stageJsYaml } from "../lib/framework-release/vendor.ts";
 import {
   REPO,
@@ -27,6 +28,7 @@ import {
   makeIndexStale,
   makeOrg,
   makeSandbox,
+  makeTripwire,
   put,
   runAuthor,
   treeSnapshot,
@@ -623,6 +625,336 @@ describe("R12 (c): the version bump of a modified source", () => {
       run.stdout,
       /^ERROR artifacts\/org\/commands\/big\.md \[too-large\] its base version/m,
     );
+  });
+});
+
+describe("R2, R12 (c): the version check compares blob ids and runs no program of the organization", () => {
+  const SKILL_FILE = "artifacts/org/skills/alpha/SKILL.md";
+  const POSIX = "the programs of these cases are POSIX shell scripts";
+
+  /** An organization committed once (a skill, an agent, a command), plus `extra` files in the same commit. */
+  function committed(sb: Sandbox, extra: Record<string, string> = {}): string {
+    return makeOrg(
+      sb,
+      {
+        ...SKILL("alpha"),
+        "artifacts/org/agents/bee/AGENT.md": agentText("bee"),
+        "artifacts/org/commands/cmd.md": commandText("cmd"),
+        ...extra,
+      },
+      { git: true },
+    );
+  }
+
+  /** Every program a hostile configuration could name: configured after the commit, so that only the check can run one. */
+  function arm(
+    sb: Sandbox,
+    org: string,
+    attributes: "gitattributes" | "info" | "attributesFile",
+    kind: "clean" | "process" = "clean",
+  ) {
+    const wires = {
+      clean: makeTripwire(sb, "clean"),
+      smudge: makeTripwire(sb, "smudge"),
+      process: makeTripwire(sb, "process"),
+      fsmonitor: makeTripwire(sb, "fsmonitor"),
+      hook: makeTripwire(sb, "hook"),
+    };
+    // `process` wins over `clean` when both are set, so each is configured alone: either one would run a program.
+    git(sb, org, ["config", `filter.pwn.${kind}`, wires[kind].command]);
+    git(sb, org, ["config", "filter.pwn.smudge", wires.smudge.command]);
+    git(sb, org, ["config", "core.fsmonitor", wires.fsmonitor.command]);
+    const hooks = sb.dir("hooks");
+    for (const name of ["post-index-change", "reference-transaction", "pre-commit"]) {
+      fs.copyFileSync(wires.hook.script, path.join(hooks, name));
+      fs.chmodSync(path.join(hooks, name), 0o755);
+    }
+    git(sb, org, ["config", "core.hooksPath", hooks]);
+    const rule = "*.md filter=pwn\n";
+    if (attributes === "gitattributes") put(org, ".gitattributes", rule);
+    else if (attributes === "info") put(org, ".git/info/attributes", rule);
+    else {
+      const file = put(sb.dir("attributes"), "attributes", rule);
+      git(sb, org, ["config", "core.attributesFile", file]);
+    }
+    makeIndexStale(org);
+    return wires;
+  }
+
+  const sources = ["gitattributes", "info", "attributesFile"] as const;
+  for (const source of sources) {
+    for (const kind of ["clean", "process"] as const) {
+      test(`${source}, filter.pwn.${kind}: a modified source is still found, and no filter, fsmonitor or hook runs`, (t) => {
+        if (WINDOWS) return t.skip(POSIX);
+        const sb = makeSandbox();
+        const org = committed(sb);
+        put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+        const wires = arm(sb, org, source, kind);
+        const before = treeSnapshot(org);
+
+        const run = check(sb, org, ["--base", "HEAD"]);
+
+        assert.equal(run.code, 1, run.out);
+        assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+        for (const [name, wire] of Object.entries(wires)) {
+          assert.ok(!fs.existsSync(wire.marker), `the ${name} program ran`);
+        }
+        assert.deepEqual(treeSnapshot(org), before, "nothing was written, the index included");
+      });
+    }
+
+    test(`${source}: an unchanged source is not a finding (the driver is not run, the raw bytes equal the blob)`, (t) => {
+      if (WINDOWS) return t.skip(POSIX);
+      const sb = makeSandbox();
+      const org = committed(sb);
+      const wires = arm(sb, org, source);
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.equal(run.code, 0, run.out);
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
+      for (const [name, wire] of Object.entries(wires)) {
+        assert.ok(!fs.existsSync(wire.marker), `the ${name} program ran`);
+      }
+    });
+  }
+
+  test("a source that names a driver and is edited with its version bumped passes, still without running the driver", (t) => {
+    if (WINDOWS) return t.skip(POSIX);
+    const sb = makeSandbox();
+    const org = committed(sb);
+    put(org, SKILL_FILE, skillText("alpha", { body: "Changed.", version: '"1.0.1"' }));
+    const wires = arm(sb, org, "gitattributes");
+
+    const run = check(sb, org, ["--base", "HEAD"]);
+
+    assert.equal(run.code, 0, run.out);
+    assert.ok(!fs.existsSync(wires.clean.marker));
+  });
+
+  test("a .gitattributes of the base commit that names the driver does not make the check run it either", (t) => {
+    if (WINDOWS) return t.skip(POSIX);
+    const sb = makeSandbox();
+    const org = committed(sb, { ".gitattributes": "*.md filter=pwn\n" });
+    put(org, SKILL_FILE, skillText("alpha", { body: "Changed." }));
+    const wires = arm(sb, org, "info");
+
+    const run = check(sb, org, ["--base", "HEAD"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+    assert.ok(!fs.existsSync(wires.clean.marker));
+  });
+
+  test("a hostile TMPDIR does not matter: the index is not copied, so no temporary file is needed", () => {
+    const sb = makeSandbox();
+    const org = committed(sb);
+    put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+    const missing = path.join(sb.root, "no-such-temporary-directory");
+
+    const run = check(sb, org, ["--base", "HEAD"], {
+      env: { TMPDIR: missing, TEMP: missing, TMP: missing },
+    });
+
+    assert.equal(run.code, 1, run.out);
+    assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+    assert.doesNotMatch(run.out, /versions: skipped/);
+    assert.ok(!fs.existsSync(missing));
+  });
+
+  test("the index is byte-identical and no temporary file is left, with a stale index", (t) => {
+    if (WINDOWS) return t.skip("the stale-index setup is POSIX only");
+    const sb = makeSandbox();
+    const org = committed(sb);
+    put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+    makeIndexStale(org);
+    const index = fs.readFileSync(path.join(org, ".git", "index"));
+    const mtime = fs.statSync(path.join(org, ".git", "index")).mtimeMs;
+
+    const run = check(sb, org, ["--base", "HEAD"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.ok(fs.readFileSync(path.join(org, ".git", "index")).equals(index));
+    assert.equal(fs.statSync(path.join(org, ".git", "index")).mtimeMs, mtime);
+    assert.deepEqual(fs.readdirSync(sb.tmp), [], "nothing was left in the temporary directory");
+  });
+
+  describe("line endings are a conversion of git, not a change", () => {
+    const crlf = (text: string): string => text.replaceAll("\n", "\r\n");
+
+    test("an unchanged source checked out with CRLF under text=auto is no version-not-bumped", () => {
+      const sb = makeSandbox();
+      const org = committed(sb, { ".gitattributes": "* text=auto\n" });
+      put(org, SKILL_FILE, crlf(skillText("alpha")));
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), [], run.out);
+    });
+
+    test("the same with core.autocrlf=true and no attribute", () => {
+      const sb = makeSandbox();
+      const org = committed(sb);
+      git(sb, org, ["config", "core.autocrlf", "true"]);
+      put(org, SKILL_FILE, crlf(skillText("alpha")));
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), [], run.out);
+    });
+
+    test("a CRLF source whose text changed is still a version-not-bumped", () => {
+      const sb = makeSandbox();
+      const org = committed(sb, { ".gitattributes": "* text=auto\n" });
+      put(org, SKILL_FILE, crlf(skillText("alpha", { body: "Another thing." })));
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+    });
+
+    test("with no conversion configured a CRLF rewrite is a real change of bytes: a finding", () => {
+      const sb = makeSandbox();
+      const org = committed(sb);
+      put(org, SKILL_FILE, crlf(skillText("alpha")));
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.equal(findingsOf(run, "version-not-bumped").length, 1, run.out);
+    });
+  });
+
+  describe("what is not governed", () => {
+    test("a source replaced by a symbolic link in the working tree is not a version-not-bumped", (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+      const org = committed(sb);
+      fs.rmSync(path.join(org, "artifacts", "org", "commands", "cmd.md"));
+      fs.symlinkSync(
+        "../agents/bee/AGENT.md",
+        path.join(org, "artifacts", "org", "commands", "cmd.md"),
+      );
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), [], run.out);
+    });
+
+    test("a symbolic link of the base is not compared, whatever it points at now", (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+      const org = makeOrg(sb, {
+        ...SKILL("alpha"),
+        "artifacts/org/commands/cmd.md": commandText("cmd"),
+      });
+      fs.symlinkSync("cmd.md", path.join(org, "artifacts", "org", "commands", "link.md"));
+      commitAll(sb, org);
+      fs.rmSync(path.join(org, "artifacts", "org", "commands", "link.md"));
+      fs.symlinkSync(
+        "../skills/alpha/SKILL.md",
+        path.join(org, "artifacts", "org", "commands", "link.md"),
+      );
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.deepEqual(
+        findingsOf(run, "version-not-bumped").filter((line) => line.includes("link.md")),
+        [],
+        run.out,
+      );
+    });
+
+    test("a source reached through a directory that is a symbolic link in the working tree is not compared", (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+      const org = committed(sb);
+      const elsewhere = sb.dir("elsewhere");
+      put(elsewhere, "cmd.md", commandText("cmd", { description: "Changed." }));
+      fs.rmSync(path.join(org, "artifacts", "org", "commands"), { recursive: true });
+      fs.symlinkSync(elsewhere, path.join(org, "artifacts", "org", "commands"), "dir");
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), [], run.out);
+    });
+
+    test("a path with a line break in the base: one versions: skipped notice, no finding, the code of the other checks", (t) => {
+      if (WINDOWS) return t.skip("Windows file names cannot hold a line break");
+      const sb = makeSandbox();
+      const org = committed(sb, { "docs/odd\nname.txt": "x\n" });
+      put(org, SKILL_FILE, skillText("alpha", { body: "Changed, without a bump." }));
+
+      const run = check(sb, org, ["--base", "HEAD"]);
+
+      assert.equal(run.code, 0, run.out);
+      assert.deepEqual(
+        lines(run.stdout).filter((line) => line.startsWith("versions:")),
+        ["versions: skipped (a path with a line break is not compared)"],
+      );
+      assert.deepEqual(findingsOf(run, "version-not-bumped"), []);
+    });
+  });
+});
+
+describe("R12 (c): modifiedFiles lists the paths whose bytes differ from the base blob, and only those", () => {
+  /** An organization with `files` committed; the base is its HEAD. */
+  function based(sb: Sandbox, files: Record<string, string>): { org: string; base: string } {
+    const org = makeOrg(sb, files, { git: true });
+    return { org, base: git(sb, org, ["rev-parse", "HEAD"]) };
+  }
+
+  /** The paths of a successful listing, sorted. */
+  function listed(org: string, base: string): string[] {
+    const result = modifiedFiles(org, base);
+    assert.ok(result.ok, "the listing is made");
+    return [...result.files].sort();
+  }
+
+  test("a modified file is listed; an added, a deleted and an unchanged file are not", () => {
+    const sb = makeSandbox();
+    const { org, base } = based(sb, { "a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n" });
+    put(org, "a.txt", "changed\n");
+    fs.rmSync(path.join(org, "b.txt"));
+    put(org, "new.txt", "new\n");
+
+    assert.deepEqual(listed(org, base), ["a.txt"]);
+  });
+
+  test("a symbolic link of the base replaced by a regular file, and the reverse, are not listed", (t) => {
+    const sb = makeSandbox();
+    if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+    const org = makeOrg(sb, { "target.txt": "t\n", "file.txt": "f\n" });
+    fs.symlinkSync("target.txt", path.join(org, "link.txt"));
+    commitAll(sb, org);
+    const base = git(sb, org, ["rev-parse", "HEAD"]);
+    fs.rmSync(path.join(org, "link.txt"));
+    put(org, "link.txt", "now a file\n");
+    fs.rmSync(path.join(org, "file.txt"));
+    fs.symlinkSync("target.txt", path.join(org, "file.txt"));
+
+    assert.deepEqual(listed(org, base), []);
+  });
+
+  test("a file reached through a directory that is now a symbolic link is not listed", (t) => {
+    const sb = makeSandbox();
+    if (!canSymlink(sb)) return t.skip("symbolic links are not permitted here");
+    const { org, base } = based(sb, { "dir/x.txt": "x\n", "keep.txt": "k\n" });
+    const elsewhere = sb.dir("elsewhere");
+    put(elsewhere, "x.txt", "other bytes\n");
+    fs.rmSync(path.join(org, "dir"), { recursive: true });
+    fs.symlinkSync(elsewhere, path.join(org, "dir"), "dir");
+
+    assert.deepEqual(listed(org, base), []);
+  });
+
+  test("a path with a line break is not compared: the listing refuses with its reason", (t) => {
+    if (WINDOWS) return t.skip("Windows file names cannot hold a line break");
+    const sb = makeSandbox();
+    const { org, base } = based(sb, { "odd\nname.txt": "x\n" });
+
+    const result = modifiedFiles(org, base);
+
+    assert.deepEqual(result, { ok: false, reason: "a path with a line break is not compared" });
   });
 });
 

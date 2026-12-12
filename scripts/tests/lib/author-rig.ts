@@ -85,7 +85,7 @@ export function makeSandbox(): Sandbox {
 }
 
 /** Directory of the first `git` found on the caller's PATH (the tool, not the environment, is borrowed). */
-function gitDirectory(): string {
+export function gitDirectory(): string {
   const names = WINDOWS ? ["git.exe"] : ["git"];
   for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
     if (dir !== "" && names.some((name) => fs.existsSync(path.join(dir, name)))) return dir;
@@ -469,3 +469,57 @@ export function canSymlink(sandbox: Sandbox): boolean {
 
 /** A text that carries no raw control, DEL, C1 or bidirectional character. */
 export const RAW_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/;
+
+// ------------------------------------------------------------------------------------ tripwires
+
+/** A command of the organization that a hostile configuration could make git or node run, and the file it writes. */
+export interface Tripwire {
+  /** A shell command line (POSIX): `cat`s its input, so that a filter using it stays a valid filter. */
+  readonly command: string;
+  /** The script file itself, for a hook directory. */
+  readonly script: string;
+  /** Exists once the command ran at least once. */
+  readonly marker: string;
+}
+
+/** A script that appends to a marker file and copies its input to its output; both live in a directory of their own. */
+export function makeTripwire(sandbox: Sandbox, name: string): Tripwire {
+  const dir = sandbox.dir(`tripwire-${name}`);
+  const marker = path.join(dir, "marker");
+  const script = path.join(dir, "run.sh");
+  fs.writeFileSync(script, `#!/bin/sh\necho ran >> '${marker}'\ncat\n`);
+  fs.chmodSync(script, 0o755);
+  return { command: `/bin/sh '${script}'`, script, marker };
+}
+
+/**
+ * A `git` first on the PATH of every child that logs each invocation (one line per call, argument vector joined by a
+ * space) and runs the real git. POSIX only. Returns the log file, which does not exist until git was started.
+ */
+export function recordGit(sandbox: Sandbox): string {
+  const log = path.join(sandbox.dir("gitlog"), "calls.log");
+  const shim = path.join(sandbox.bin, "git");
+  fs.writeFileSync(
+    shim,
+    `#!/bin/sh\necho "$*" >> '${log}'\nexec '${path.join(gitDirectory(), "git")}' "$@"\n`,
+  );
+  fs.chmodSync(shim, 0o755);
+  return log;
+}
+
+/** Every file under `root` (links not followed) whose bytes contain one of `needles`. */
+export function filesHolding(root: string, needles: readonly string[]): string[] {
+  const found: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) {
+        const bytes = fs.readFileSync(full);
+        if (needles.some((needle) => bytes.includes(needle))) found.push(full);
+      }
+    }
+  };
+  walk(root);
+  return found;
+}

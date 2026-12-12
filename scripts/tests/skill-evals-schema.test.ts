@@ -1,6 +1,8 @@
 // skill-evals-schema.test.ts — validator of evals/evals.json (spec 0290 R1-R6, R25).
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
@@ -130,6 +132,71 @@ test("two files entries with the same base name are invalid", () => {
       r.violations.some((v) => v.path === "$.evals[0].files[1]" && v.message.includes("repeats")),
     );
   } finally {
+    repo.cleanup();
+  }
+});
+
+/** Link `target` at `file` (relative targets are relative to the link); undefined when links are not permitted here. */
+function tryLink(target: string, file: string): true | undefined {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.symlinkSync(target, file);
+    return true;
+  } catch {
+    return undefined;
+  }
+}
+
+// Spec 0320 R2: an input listed by an evals file is followed only while its real path stays inside the skill directory.
+test("a files entry that is a link leaving the skill directory is invalid (R3), and its target is not read", (t) => {
+  const repo = makeRepo();
+  const victim = fs.mkdtempSync(path.join(os.tmpdir(), "skill-evals-victim-"));
+  try {
+    writeSkill(repo, "demo", { "evals/files/in.txt": null });
+    const target = path.join(victim, "secret.txt");
+    fs.writeFileSync(target, "VICTIM-SECRET\n");
+    const dir = path.join(repo.root, skillRel("demo"), "evals", "files");
+    if (tryLink(target, path.join(dir, "in.txt")) === undefined)
+      return t.skip("no symbolic links here");
+    const doc = JSON.parse(evalsJson("demo")) as { evals: { files: string[] }[] };
+    doc.evals[0]!.files = ["evals/files/in.txt"];
+
+    const r = validateEvals(JSON.stringify(doc), ctxFor(repo.root, "demo"));
+
+    assert.equal(r.evals, undefined);
+    assert.deepEqual(r.violations.map(formatViolation), [
+      `${skillRel("demo")}/evals/evals.json: $.evals[0].files[0]: R3: "evals/files/in.txt" is a link that leaves the skill directory`,
+    ]);
+  } finally {
+    fs.rmSync(victim, { recursive: true, force: true });
+    repo.cleanup();
+  }
+});
+
+test("a files entry that is a link staying inside the skill directory is valid, and so is a file with a link on its way outside it only when the real path stays inside", (t) => {
+  const repo = makeRepo();
+  const victim = fs.mkdtempSync(path.join(os.tmpdir(), "skill-evals-victim-"));
+  try {
+    writeSkill(repo, "demo", { "evals/files/in.txt": null, "evals/real/in.txt": "real\n" });
+    const base = path.join(repo.root, skillRel("demo"), "evals");
+    if (tryLink("../real/in.txt", path.join(base, "files", "in.txt")) === undefined)
+      return t.skip("no symbolic links here");
+    const doc = JSON.parse(evalsJson("demo")) as { evals: { files: string[] }[] };
+    doc.evals[0]!.files = ["evals/files/in.txt"];
+    assert.deepEqual(validateEvals(JSON.stringify(doc), ctxFor(repo.root, "demo")).violations, []);
+
+    // a directory link on the way to the file, leaving the skill directory
+    fs.writeFileSync(path.join(victim, "in2.txt"), "x\n");
+    fs.symlinkSync(victim, path.join(base, "out"), "dir");
+    doc.evals[0]!.files = ["evals/out/in2.txt"];
+    const r = validateEvals(JSON.stringify(doc), ctxFor(repo.root, "demo"));
+
+    assert.deepEqual(
+      r.violations.map((v) => v.message),
+      ['"evals/out/in2.txt" is a link that leaves the skill directory'],
+    );
+  } finally {
+    fs.rmSync(victim, { recursive: true, force: true });
     repo.cleanup();
   }
 });
