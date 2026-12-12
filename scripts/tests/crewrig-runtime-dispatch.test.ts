@@ -6,8 +6,11 @@
 
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
+import { FAMILIES } from "../lib/crewrig-cli/runtime/families.ts";
+import { parseFamilyArguments } from "../lib/crewrig-cli/runtime/args.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
+  LAUNCHER_READ_ONLY_ALLOWLIST,
   assertLauncherRunIsSafe,
   childFixture,
   digestsOf,
@@ -265,5 +268,101 @@ describe("the launcher runner of the rig never reaches the real daemon (an isola
     ]) {
       assert.doesNotThrow(() => assertLauncherRunIsSafe(args, false), args.join(" "));
     }
+  });
+});
+
+describe("the launcher runner is an ALLOWLIST: no subcommand of the table passes unless it is listed or the checker refuses it", () => {
+  /** What the runner must let through with the read-only option: written here, not derived from the runner. */
+  const EXPECTED_ALLOWLIST = ["mempalace doctor", "mempalace repair", "mempalace status"];
+
+  /** Every way to call a subcommand: bare, with each option alone (with a value when it takes one), with all of them, and a stray argument. */
+  function variants(
+    family: (typeof FAMILIES)[number],
+    sub: (typeof family.subcommands)[number],
+  ): string[][] {
+    // A later PR adds a positional argument to a subcommand (`history import <cli>`); the walk gives it a value then.
+    const positional = (sub as { positional?: { values: readonly string[] } }).positional;
+    const base = [
+      family.name,
+      sub.name,
+      ...(positional === undefined ? [] : [positional.values[0] ?? "x"]),
+    ];
+    const withValue = (o: (typeof sub.options)[number]): string[] =>
+      o.takesValue ? [o.name, "1"] : [o.name];
+    return [
+      base,
+      ...sub.options.map((o) => [...base, ...withValue(o)]),
+      [...base, ...sub.options.flatMap(withValue)],
+      [...base, "extra"],
+      [...base, "--bogus"],
+    ];
+  }
+
+  test("every family and subcommand, with and without options: it throws unless allowlisted or refused by the checker", () => {
+    const passes = new Set<string>();
+
+    for (const family of FAMILIES) {
+      for (const sub of family.subcommands) {
+        for (const args of variants(family, sub)) {
+          const parsed = parseFamilyArguments(family.name, args.slice(1));
+          for (const allow of [false, true]) {
+            let threw = false;
+            try {
+              assertLauncherRunIsSafe(args, allow);
+            } catch {
+              threw = true;
+            }
+            const listed =
+              parsed.ok &&
+              parsed.args.length === 0 &&
+              EXPECTED_ALLOWLIST.includes(`${family.name} ${sub.name}`);
+            const expectThrow = parsed.ok && !(listed && allow);
+            assert.equal(threw, expectThrow, `${args.join(" ")} (allow ${allow})`);
+            if (!threw && parsed.ok) passes.add(`${family.name} ${sub.name}`);
+          }
+        }
+      }
+    }
+
+    assert.deepEqual(
+      [...passes].sort(),
+      EXPECTED_ALLOWLIST,
+      "a subcommand passes that is not on the expected list",
+    );
+  });
+
+  test("the runner's own allowlist is exactly the three read-only mempalace subcommands", () => {
+    assert.deepEqual([...LAUNCHER_READ_ONLY_ALLOWLIST].sort(), EXPECTED_ALLOWLIST);
+  });
+
+  test("a subcommand that a later change adds to a family is refused until it is allowlisted", () => {
+    const added = {
+      name: "future-subcommand",
+      maxOptions: 0,
+      options: [],
+      stdin: false,
+      stdoutJson: false,
+    };
+    const mempalace = FAMILIES.find((family) => family.name === "mempalace");
+    assert.ok(mempalace !== undefined);
+    const table = mempalace.subcommands as unknown as unknown[];
+    table.push(added);
+    try {
+      assert.throws(
+        () => assertLauncherRunIsSafe(["mempalace", "future-subcommand"], true),
+        /not an allowlisted read-only run/,
+      );
+    } finally {
+      table.pop();
+    }
+    assert.doesNotThrow(() => assertLauncherRunIsSafe(["mempalace", "status"], true));
+  });
+
+  test("a read-only allowlisted subcommand with an argument is refused by the checker, so it never reaches the runner's throw", () => {
+    assert.doesNotThrow(() => assertLauncherRunIsSafe(["mempalace", "status", "extra"], false));
+    assert.throws(
+      () => assertLauncherRunIsSafe(["mempalace", "repair", "--reset-none"], true),
+      /not an allowlisted/,
+    );
   });
 });

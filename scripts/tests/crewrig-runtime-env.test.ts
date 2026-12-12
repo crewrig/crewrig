@@ -21,8 +21,10 @@ import {
   classifyEnvName,
 } from "./lib/env-classes.ts";
 import { REPO, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { isolationProblems } from "./lib/real-account-guard.ts";
 import {
   isolatedEnv,
+  isolatedLocationEnv,
   newRuntimeWorld,
   requireIsolation,
   type RuntimeWorld,
@@ -422,3 +424,179 @@ describe("R6: one predicate defines the classes, for the three commands and for 
     assert.doesNotMatch(code, /MCP_DAEMON_REPLACE_DEADLINE/);
   });
 });
+
+describe(
+  "no real interpreter can be found or spawned: pipx's home, the XDG directories and the PATH are all the rig's",
+  { skip: NO_PROBE },
+  () => {
+    /** A stand-in for the account's pipx: a venv whose python writes a marker if it is ever run. */
+    function realLookingPipx(root: string): { home: string; marker: string; pythons: string[] } {
+      const home = fs.mkdtempSync(path.join(fs.realpathSync(root), "real-looking-pipx-"));
+      const marker = path.join(home, "WAS-RUN");
+      const pythons: string[] = [];
+      // PIPX_HOME/venvs/mempalace, and XDG_DATA_HOME/pipx/venvs/mempalace: the two places the lookup derives from a variable
+      for (const venv of [
+        path.join(home, "venvs", "mempalace"),
+        path.join(home, "pipx", "venvs", "mempalace"),
+      ]) {
+        const bin = path.join(venv, "bin");
+        fs.mkdirSync(bin, { recursive: true });
+        const python = path.join(bin, "python");
+        fs.writeFileSync(python, `#!/bin/sh\necho "$0 $*" >> '${marker}'\nexit 0\n`, {
+          mode: 0o755,
+        });
+        pythons.push(python);
+      }
+      return { home, marker, pythons };
+    }
+
+    test("the child receives PIPX_HOME and the XDG and APPDATA variables under the rig, whatever this process holds", async () => {
+      const world = await newRuntimeWorld(rigs, servers);
+      const names = [
+        "PIPX_HOME",
+        "PIPX_BIN_DIR",
+        "XDG_DATA_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_STATE_HOME",
+        "XDG_CACHE_HOME",
+        "LOCALAPPDATA",
+        "APPDATA",
+      ];
+      const real = realLookingPipx(world.rig.root);
+      const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+      for (const name of names) process.env[name] = real.home;
+      try {
+        const env = world.env();
+
+        for (const name of names) {
+          assert.ok(
+            env[name]?.startsWith(world.rig.root),
+            `${name}=${env[name]} is not under the rig`,
+          );
+        }
+        assert.deepEqual(isolationProblems(world.rig.env(env)), []);
+        assert.ok(isolatedEnv(world.rig)["PIPX_HOME"]?.startsWith(world.rig.root));
+      } finally {
+        for (const name of names) {
+          if (saved[name] === undefined) delete process.env[name];
+          else process.env[name] = saved[name];
+        }
+      }
+    });
+
+    test(
+      "every other spelling of a location variable that this process holds is removed from the child's environment",
+      { skip: process.platform === "win32" && "a Windows process holds one spelling of a name" },
+      () => {
+        const rig = rigs.make();
+        const spellings = ["LocalAppData", "Pipx_Home", "xdg_data_home", "Temp", "tmpdir"];
+        for (const name of spellings) process.env[name] = "/somewhere/real";
+        try {
+          const locations = isolatedLocationEnv(rig);
+
+          for (const name of spellings) {
+            assert.ok(
+              Object.hasOwn(locations, name) && locations[name] === undefined,
+              `${name} would reach the child`,
+            );
+          }
+          assert.ok(locations["LOCALAPPDATA"]?.startsWith(rig.root));
+          assert.ok(locations["TEMP"]?.startsWith(rig.root));
+          const child = rig.env(locations);
+          for (const name of spellings) assert.equal(child[name], undefined, name);
+        } finally {
+          for (const name of spellings) delete process.env[name];
+        }
+      },
+    );
+
+    test("mempalace doctor through the launcher never runs an interpreter of a pipx home that this process names", async () => {
+      const world = await newRuntimeWorld(rigs, servers);
+      const real = realLookingPipx(world.rig.root);
+      const names = ["PIPX_HOME", "XDG_DATA_HOME", "LOCALAPPDATA"];
+      const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+      for (const name of names) process.env[name] = real.home;
+      try {
+        // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+        const run = await world.run(["mempalace", "doctor"], {
+          allowRealServiceManagerReadOnly: true,
+          env: { MEMPALACE_MCP_HOST: "127.0.0.1", MEMPALACE_MCP_PORT: "9" },
+        });
+
+        assert.equal(run.code, 1, run.out);
+        assert.equal(
+          fs.existsSync(real.marker),
+          false,
+          "an interpreter of the pipx home of this process was run",
+        );
+        // The lookup did run: its probe reached the PATH stub, not the venv, and every program it started is a rig stub.
+        const calls = world.stubs.calls();
+        assert.ok(
+          calls.some((call) => call.tool === "python3"),
+          "the detection probe never ran",
+        );
+        for (const call of calls)
+          assert.ok(["python3", "mempalace", "pipx"].includes(call.tool), call.tool);
+        for (const call of calls)
+          assert.ok(
+            call.env["PIPX_HOME"]?.startsWith(world.rig.root),
+            `${call.tool}: PIPX_HOME=${call.env["PIPX_HOME"]}`,
+          );
+      } finally {
+        for (const name of names) {
+          if (saved[name] === undefined) delete process.env[name];
+          else process.env[name] = saved[name];
+        }
+      }
+    });
+
+    test("with the child's own environment, no candidate of the interpreter lookup and no program of it resolves outside the rig", async () => {
+      const world = await newRuntimeWorld(rigs, servers);
+      await world.cache();
+      const module = pathToFileURL(
+        path.join(world.versionRoot, "scripts", "lib", "mempalace-python.ts"),
+      ).href;
+      const file = path.join(world.rig.root, "candidates.mjs");
+      fs.writeFileSync(
+        file,
+        `import { findOnPath, mempalacePythonCandidates } from ${JSON.stringify(module)};\n` +
+          `const found = Object.fromEntries(["mempalace", "mempalace-mcp", "python3", "python", "pipx", "py"].map((n) => [n, findOnPath(n, process.env, undefined) ?? null]));\n` +
+          `process.stdout.write(JSON.stringify({ candidates: mempalacePythonCandidates(process.env), found }));\n`,
+      );
+
+      const run = spawnSync(
+        process.execPath,
+        ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", file],
+        {
+          cwd: world.rig.root,
+          env: world.rig.env(world.env()),
+          encoding: "utf8",
+        },
+      );
+
+      assert.equal(run.status, 0, run.stderr);
+      const { candidates, found } = JSON.parse(run.stdout) as {
+        candidates: string[];
+        found: Record<string, string | null>;
+      };
+      for (const candidate of candidates) {
+        assert.ok(
+          candidate === "python3" || candidate.startsWith(world.rig.root),
+          `a candidate outside the rig: ${candidate}`,
+        );
+      }
+      for (const [name, resolved] of Object.entries(found)) {
+        assert.ok(
+          resolved === null || resolved.startsWith(world.rig.root),
+          `${name} resolves outside the rig: ${resolved}`,
+        );
+      }
+      assert.equal(
+        found["python3"]?.startsWith(world.stubs.dir),
+        true,
+        "python3 is not the rig's stub",
+      );
+      assert.equal(found["pipx"]?.startsWith(world.stubs.dir), true, "pipx is not the rig's stub");
+    });
+  },
+);

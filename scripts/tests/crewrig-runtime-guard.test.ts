@@ -469,3 +469,158 @@ describe("the guard rejects the real home and a temporary root that contains it 
     );
   });
 });
+
+describe("the guard covers where pipx keeps its interpreter (PIPX_HOME, XDG_*, LOCALAPPDATA, APPDATA), by platform", () => {
+  /** A fake machine: a temporary root, a real home outside it, and a child environment that is isolated. */
+  function machine(): { tmpRoot: string; realHome: string; env: NodeJS.ProcessEnv } {
+    const rig = rigs.make();
+    const base = fs.realpathSync.native(rig.root);
+    const tmpRoot = path.join(base, "scratch");
+    const realHome = path.join(base, "account", "alice");
+    const childHome = path.join(tmpRoot, "run", "home");
+    fs.mkdirSync(childHome, { recursive: true });
+    fs.mkdirSync(realHome, { recursive: true });
+    return { tmpRoot, realHome, env: { HOME: childHome, USERPROFILE: childHome, PATH: childHome } };
+  }
+
+  const NAMES = [
+    "PIPX_HOME",
+    "PIPX_BIN_DIR",
+    "XDG_DATA_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CACHE_HOME",
+    "LOCALAPPDATA",
+    "APPDATA",
+  ];
+
+  for (const platform of ["win32", "linux", "darwin"] as const) {
+    test(`${platform}: each of them set to a place under the real home fails, named by its variable`, () => {
+      const { tmpRoot, realHome, env } = machine();
+
+      for (const name of NAMES) {
+        const problems = isolationProblems(
+          { ...env, [name]: path.join(realHome, ".local", "share", "pipx") },
+          { tmpRoot, realHome, platform },
+        );
+
+        assert.match(
+          problems.join("\n"),
+          new RegExp(`${name}=.* is not under the temporary root`),
+          name,
+        );
+      }
+    });
+  }
+
+  test("LOCALAPPDATA or PIPX_HOME set to the real home itself fails (the incident: the account's pipx venv would run)", () => {
+    const { tmpRoot, realHome, env } = machine();
+
+    for (const name of ["LOCALAPPDATA", "PIPX_HOME"]) {
+      assert.throws(
+        () =>
+          assertIsolatedEnvironment(
+            { ...env, [name]: realHome },
+            { tmpRoot, realHome, platform: "win32" },
+          ),
+        new RegExp(`${name}=.* is not under the temporary root`),
+        name,
+      );
+    }
+  });
+
+  test("a value under the temporary root passes for every one of them, and an unset one is not a problem", () => {
+    const { tmpRoot, realHome, env } = machine();
+    const inside = Object.fromEntries(NAMES.map((name) => [name, path.join(tmpRoot, "run", name)]));
+
+    for (const platform of ["win32", "linux"] as const) {
+      assert.deepEqual(
+        isolationProblems({ ...env, ...inside }, { tmpRoot, realHome, platform }),
+        [],
+        platform,
+      );
+      assert.deepEqual(isolationProblems(env, { tmpRoot, realHome, platform }), [], platform);
+    }
+  });
+});
+
+describe("the guard reads a variable under every spelling on Windows and fails on two spellings of one variable", () => {
+  function machine(): {
+    tmpRoot: string;
+    realHome: string;
+    outside: string;
+    env: NodeJS.ProcessEnv;
+  } {
+    const rig = rigs.make();
+    const base = fs.realpathSync.native(rig.root);
+    const tmpRoot = path.join(base, "scratch");
+    const childHome = path.join(tmpRoot, "run", "home");
+    fs.mkdirSync(childHome, { recursive: true });
+    return {
+      tmpRoot,
+      realHome: path.join(base, "account", "alice"),
+      outside: path.join(base, "account", "elsewhere"),
+      env: { HOME: childHome, USERPROFILE: childHome, PATH: childHome },
+    };
+  }
+
+  test("win32: `Temp`, `UserProfile` and `LocalAppData` are read as TEMP, USERPROFILE and LOCALAPPDATA", () => {
+    const { tmpRoot, realHome, outside, env } = machine();
+    const { USERPROFILE: _u, ...rest } = env;
+
+    const problems = isolationProblems(
+      { ...rest, UserProfile: realHome, Temp: outside, LocalAppData: outside },
+      { tmpRoot, realHome, platform: "win32" },
+    ).join("\n");
+
+    assert.match(problems, /USERPROFILE=.* is the real home of the account/);
+    assert.match(problems, /TEMP=.* is not under the temporary root/);
+    assert.match(problems, /LOCALAPPDATA=.* is not under the temporary root/);
+  });
+
+  test("win32: a variable that appears with two spellings fails, even when both values are fine", () => {
+    const { tmpRoot, realHome, env } = machine();
+    const inside = path.join(tmpRoot, "run", "tmp");
+
+    const problems = isolationProblems(
+      {
+        ...env,
+        TEMP: inside,
+        Temp: inside,
+        Path: env["PATH"],
+        LOCALAPPDATA: inside,
+        LocalAppData: inside,
+      },
+      { tmpRoot, realHome, platform: "win32" },
+    );
+
+    assert.match(problems.join("\n"), /TEMP appears with 2 spellings \(TEMP, Temp\)/);
+    assert.match(problems.join("\n"), /LOCALAPPDATA appears with 2 spellings/);
+    assert.match(problems.join("\n"), /PATH appears with 2 spellings/);
+  });
+
+  test("win32: one spelling, whatever its case, is accepted when its value is isolated", () => {
+    const { tmpRoot, realHome, env } = machine();
+    const inside = path.join(tmpRoot, "run", "tmp");
+    const { PATH: p, ...rest } = env;
+
+    const problems = isolationProblems(
+      { ...rest, Path: p, Temp: inside, tmp: inside, LocalAppData: inside },
+      { tmpRoot, realHome, platform: "win32" },
+    );
+
+    assert.deepEqual(problems, []);
+  });
+
+  test("posix: names are case-sensitive, so `Temp` is not TEMP and two spellings are two variables", () => {
+    const { tmpRoot, realHome, outside, env } = machine();
+    const inside = path.join(tmpRoot, "run", "tmp");
+
+    const problems = isolationProblems(
+      { ...env, TEMP: inside, Temp: outside },
+      { tmpRoot, realHome, platform: "linux" },
+    );
+
+    assert.deepEqual(problems, []);
+  });
+});

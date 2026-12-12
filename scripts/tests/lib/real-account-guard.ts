@@ -31,8 +31,33 @@ const MANAGERS = /^(launchctl|systemctl|schtasks)(\.(exe|cmd|bat|com))?$/i;
 /** The one manager the Windows system directory may hold: `schtasks.exe` (see the header). */
 const SYSTEM_SCHTASKS = /^schtasks\.exe$/i;
 
-/** The variables that name the account's home or a temporary directory. */
-const LOCATIONS = ["HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP"] as const;
+/**
+ * The variables that decide where pipx keeps its virtual environments and where a tool looks for per-user data. The
+ * detection probe of `mempalace doctor` and `status` spawns `<pipx home>/venvs/mempalace/bin/python -c "import
+ * mempalace.mcp_server"` (scripts/lib/mempalace-python.ts): `PIPX_HOME`, else `LOCALAPPDATA` (Windows) or `XDG_DATA_HOME`
+ * (Linux), so a child that inherits the account's values would RUN THE ACCOUNT'S OWN pipx interpreter. A test sets each of
+ * them under its temporary root (`isolatedLocationEnv` of runtime-rig.ts), and this guard refuses any other value.
+ */
+export const PIPX_AND_DATA_LOCATIONS = [
+  "PIPX_HOME",
+  "PIPX_BIN_DIR",
+  "XDG_DATA_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_STATE_HOME",
+  "XDG_CACHE_HOME",
+  "LOCALAPPDATA",
+  "APPDATA",
+] as const;
+
+/** The variables that name the account's home, a temporary directory, or where pipx and the tools keep per-user data. */
+const LOCATIONS = [
+  "HOME",
+  "USERPROFILE",
+  "TMPDIR",
+  "TEMP",
+  "TMP",
+  ...PIPX_AND_DATA_LOCATIONS,
+] as const;
 
 /** The checks' inputs; the defaults are this process's platform, its `SystemRoot` and the file system. */
 export interface IsolationOptions {
@@ -120,20 +145,33 @@ export function isolationProblems(
       `the temporary root ${root} is the real home of the account or an ancestor of it`,
     );
   }
+  // Windows names are case-insensitive: `Temp` is TEMP, and a child that gets both spellings reads one of them, so every
+  // spelling is read and a variable that appears twice fails. On POSIX `Temp` is another variable and only the exact name counts.
+  const valueOf = (name: string): string | undefined => (windows ? envValue(env, name) : env[name]);
+  if (windows) {
+    for (const name of ["PATH", "HOME", "USERPROFILE", ...LOCATIONS]) {
+      const spellings = Object.keys(env).filter((key) => key.toUpperCase() === name);
+      if (spellings.length > 1) {
+        problems.push(
+          `${name} appears with ${spellings.length} spellings (${spellings.join(", ")})`,
+        );
+      }
+    }
+  }
   for (const name of ["HOME", "USERPROFILE"] as const) {
-    const value = env[name];
+    const value = valueOf(name);
     if (value === undefined || value === "") problems.push(`${name} is not set`);
     else if (realOrResolved(value) === home)
       problems.push(`${name}=${value} is the real home of the account`);
   }
   for (const name of LOCATIONS) {
-    const value = env[name];
+    const value = valueOf(name);
     if (value === undefined || value === "") continue;
     if (!isUnder(realOrResolved(value), root)) {
       problems.push(`${name}=${value} is not under the temporary root ${root}`);
     }
   }
-  const pathValue = envValue(env, "PATH") ?? "";
+  const pathValue = valueOf("PATH") ?? "";
   const entries = pathValue.split(delimiter).filter((entry) => entry !== "");
   for (const entry of entries) {
     const inSystem = systemDir !== undefined && windowsKey(entry) === windowsKey(systemDir);

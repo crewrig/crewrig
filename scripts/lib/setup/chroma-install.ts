@@ -227,6 +227,11 @@ function installUnit(args: ChromaInstallArgs, platform: "darwin" | "linux"): Uni
     return loadLaunchd(args, exe, unit.target) ? "supervised" : "failed";
   }
   const exe = executableFor("systemctl", platform, ctx.env);
+  if (exe === undefined) {
+    // No systemctl at an absolute location: the absent manager, as a probe of a program that is not there reports.
+    reportNoUserManager(ctx, { kind: "absent" });
+    return "unsupervised";
+  }
   const manager = probeUserManager(args.spawn, exe);
   if (manager.kind !== "ready") {
     reportNoUserManager(ctx, manager);

@@ -44,7 +44,8 @@ test("service managers resolve to the operating system's own path, never a bare 
   );
   assert.equal(
     executableFor("systemctl", "linux", {}, () => false),
-    "systemctl",
+    undefined,
+    "no systemctl at an absolute location is no program, never the bare name",
   );
   setExecutableOverride("schtasks", "/seam/schtasks");
   assert.equal(executableFor("schtasks", "win32", {}), "/seam/schtasks");
@@ -69,7 +70,7 @@ test(
     const env = { CREWRIG_TEST_SERVICE_BIN_DIR: "/stubs" };
     const has = (f: string): boolean => f === "/stubs/launchctl";
     assert.equal(executableFor("launchctl", "darwin", env, has), "/stubs/launchctl");
-    assert.equal(executableFor("systemctl", "linux", env, has), "systemctl");
+    assert.equal(executableFor("systemctl", "linux", env, has), undefined);
     setExecutableOverride("launchctl", "/seam/launchctl");
     assert.equal(executableFor("launchctl", "darwin", env, has), "/seam/launchctl");
     setExecutableOverride("launchctl", null);
@@ -102,12 +103,64 @@ test(
 );
 
 test("the seam replaces the executable and can be removed", () => {
+  // Off Linux there is no systemctl program, so `real` may be undefined; the seam must still come back to it.
   const real = executableFor("systemctl");
-  assert.match(real, /systemctl$/);
+  if (real !== undefined) assert.match(real, /systemctl$/);
   setExecutableOverride("systemctl", "/x/fake");
   assert.equal(executableFor("systemctl"), "/x/fake");
   setExecutableOverride("systemctl", null);
   assert.equal(executableFor("systemctl"), real);
+});
+
+test("on Linux systemctl is a fixed location, else an absolute PATH entry that holds it, else no program: never a bare name", () => {
+  // Temporary directories only, planted executables only: no real systemctl is probed or started.
+  const none = (): boolean => false;
+  const plant = (where: string): string => {
+    fs.mkdirSync(where, { recursive: true });
+    const file = path.join(where, "systemctl");
+    fs.writeFileSync(file, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    return file;
+  };
+  const absolute = plant(path.join(dir, "linux-abs-bin"));
+  const empty = path.join(dir, "linux-empty");
+  fs.mkdirSync(empty, { recursive: true });
+
+  // A fixed location wins over the PATH.
+  assert.equal(
+    executableFor(
+      "systemctl",
+      "linux",
+      { PATH: path.dirname(absolute) },
+      (f) => f === "/bin/systemctl",
+    ),
+    "/bin/systemctl",
+  );
+  // Else the absolute PATH entry that holds it.
+  assert.equal(
+    executableFor("systemctl", "linux", { PATH: [empty, path.dirname(absolute)].join(":") }, none),
+    absolute,
+  );
+  // Relative and empty PATH entries are never searched: the current directory and `rel` both hold one, and neither is found.
+  const cwd = path.join(dir, "linux-cwd");
+  plant(cwd);
+  plant(path.join(cwd, "rel"));
+  const was = process.cwd();
+  process.chdir(cwd);
+  try {
+    assert.equal(
+      executableFor("systemctl", "linux", { PATH: ["", ".", "rel"].join(":") }, none),
+      undefined,
+    );
+  } finally {
+    process.chdir(was);
+  }
+  // No program at any absolute location: undefined, which the callers read as an absent manager.
+  assert.equal(executableFor("systemctl", "linux", { PATH: empty }, none), undefined);
+  // systemctl is a Linux program only.
+  assert.equal(
+    executableFor("systemctl", "darwin", { PATH: path.dirname(absolute) }, none),
+    undefined,
+  );
 });
 
 test(
@@ -200,5 +253,7 @@ test("exec.ts has no code path to the inspection tools and no shell", () => {
     assert.doesNotMatch(source, banned);
   }
   const spawned = [...source.matchAll(/\bspawn(?:Sync)?\(\s*([^,]+),/g)].map((m) => m[1]?.trim());
-  assert.deepEqual(spawned, ["executableFor(tool)", "program"]);
+  assert.deepEqual(spawned, ["program", "program"]);
+  // Both spawns take the program that the manager lookup resolved, and runManager resolves it only through executableFor.
+  assert.match(source, /const program = executableFor\(tool\);/);
 });

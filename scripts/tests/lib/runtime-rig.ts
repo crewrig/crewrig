@@ -33,7 +33,8 @@ import { pathToFileURL } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
 import { archiveOfVersion, gitIn, withUpstream } from "./org-rig.ts";
 import { parseFamilyArguments } from "../../lib/crewrig-cli/runtime/args.ts";
-import { assertIsolatedEnvironment } from "./real-account-guard.ts";
+import { PIPX_AND_DATA_LOCATIONS, assertIsolatedEnvironment } from "./real-account-guard.ts";
+import { familyNamed } from "../../lib/crewrig-cli/runtime/families.ts";
 import { makeWorld, type World } from "./org-rig.ts";
 import {
   runLauncher,
@@ -158,6 +159,26 @@ export function runtimeArchive(): Archive {
 
 // ------------------------------------------------------------------------------------------- the world
 
+/**
+ * Every variable that decides where pipx keeps its virtual environments, where a tool keeps per-user data, or where a
+ * temporary file goes, set under the rig and with every other spelling of its name removed (a Windows process may carry
+ * `LocalAppData` or `Temp`, and a second spelling in the child would be read instead). A child of the rig so never finds
+ * the account's own `<pipx home>/venvs/mempalace` interpreter, which the detection probe of doctor and status would run.
+ */
+export function isolatedLocationEnv(rig: Rig): Record<string, string | undefined> {
+  const tmp = path.join(rig.root, "tmp");
+  fs.mkdirSync(tmp, { recursive: true });
+  const values: Record<string, string> = { TMPDIR: tmp, TEMP: tmp, TMP: tmp };
+  for (const name of PIPX_AND_DATA_LOCATIONS) {
+    const dir = path.join(rig.root, "locations", name.toLowerCase());
+    fs.mkdirSync(dir, { recursive: true });
+    values[name] = dir;
+  }
+  const out: Record<string, string | undefined> = {};
+  for (const key of Object.keys(process.env)) if (key.toUpperCase() in values) out[key] = undefined;
+  return { ...out, ...values };
+}
+
 const SCRUBBED_NAMES = /^(mempalace_|crewrig_(?!release_base_url$)|mcp_daemon_)/i;
 
 export interface RuntimeWorld {
@@ -195,36 +216,41 @@ export interface RuntimeWorld {
 
 // ------------------------------------------------------------- the launcher runner never reaches the real daemon
 
-/** The subcommands that act on the service manager and on the assistants' files: never run through the launcher. */
-const MUTATING_SUBCOMMANDS: ReadonlySet<string> = new Set([
-  "switch-http",
-  "rotate-token",
-  "stop",
-  "uninstall-daemon",
-]);
+/**
+ * THE ALLOWLIST of family runs that may go through the launcher with `allowRealServiceManagerReadOnly`: the three
+ * read-only `mempalace` subcommands, with no argument. They only read, but they ask the machine's own service manager.
+ * A subcommand that a later change adds to runtime/families.ts is NOT here, so it is refused until someone adds it on
+ * purpose (a test walks the table of families and fails on any other pass).
+ */
+export const LAUNCHER_READ_ONLY_ALLOWLIST: readonly string[] = [
+  "mempalace doctor",
+  "mempalace status",
+  "mempalace repair",
+];
 
 /**
  * Throw, before any process is started, unless a launcher run with `args` is safe on a machine that has a real daemon.
  * An isolated HOME does not isolate the service manager: the service modules run the absolute `/bin/launchctl`,
  * `/usr/bin/systemctl` or `schtasks.exe`, and the family strips the seam that would redirect it, so
  * `node crewrig mempalace stop|uninstall-daemon|switch-http|rotate-token` would act on the account's REAL daemon.
+ * For a command that is a family of runtime/families.ts:
  *   - a refusal (the real argument checker of runtime/args.ts says no) exits 2 before any module runs: allowed;
- *   - the four subcommands above, and `repair` with a flag (it writes an assistant's configuration): refused here;
- *   - `doctor`, `status` and `repair` without a flag only read, but they query the real manager: they need `allowRead`.
- * Commands other than the `mempalace` family (init, build, setup, update, an unknown one) are not the family's concern.
+ *   - an entry of LAUNCHER_READ_ONLY_ALLOWLIST with no argument needs `allowRead`;
+ *   - everything else, a stop, a repair with a flag, a subcommand of a later PR: refused here.
+ * A command that is no family (init, build, setup, update, an unknown one) is not the family's concern.
  */
 export function assertLauncherRunIsSafe(args: readonly string[], allowRead: boolean): void {
-  if (args[0] !== "mempalace") return;
-  const rest = args.slice(1);
-  const parsed = parseFamilyArguments("mempalace", rest);
+  const family = familyNamed(args[0]);
+  if (family === undefined) return;
+  const parsed = parseFamilyArguments(family, args.slice(1));
   if (!parsed.ok) return;
-  const name = parsed.subcommand.name;
   const command = `node crewrig ${args.join(" ")}`;
-  if (MUTATING_SUBCOMMANDS.has(name) || (name === "repair" && parsed.args.length > 0)) {
+  const key = `${family} ${parsed.subcommand.name}`;
+  if (!LAUNCHER_READ_ONLY_ALLOWLIST.includes(key) || parsed.args.length > 0) {
     throw new Error(
-      `REFUSING TO RUN \`${command}\` through the launcher: it would act on the real service manager and daemon of this ` +
-        "machine (an isolated HOME does not isolate launchctl, systemctl or schtasks). Run it at module level " +
-        "(runModuleProbe and its wrappers) with the inert manager stubs.",
+      `REFUSING TO RUN \`${command}\` through the launcher: it is not an allowlisted read-only run (${LAUNCHER_READ_ONLY_ALLOWLIST.join(", ")}, with no argument); ` +
+        "it could act on the real service manager and daemon of this machine (an isolated HOME does not isolate launchctl, " +
+        "systemctl or schtasks). Run it at module level (runModuleProbe and its wrappers) with the inert manager stubs.",
     );
   }
   if (!allowRead) {
@@ -255,15 +281,11 @@ export function newRuntimeWorld(
       const scrub: Record<string, undefined> = {};
       for (const name of Object.keys(process.env))
         if (SCRUBBED_NAMES.test(name)) scrub[name] = undefined;
-      const tmp = path.join(rig.root, "tmp");
-      fs.mkdirSync(tmp, { recursive: true });
       const result = {
         ...world.env(),
         ...scrub,
         PATH: `${stubs.dir}${path.delimiter}${world.tools.pathValue}`,
-        TMPDIR: tmp,
-        TEMP: tmp,
-        TMP: tmp,
+        ...isolatedLocationEnv(rig),
         ...extra,
       };
       // The environment a child will really receive (the rig adds HOME and USERPROFILE): checked before any spawn.
@@ -520,7 +542,8 @@ export function managerTool(): "launchctl" | "systemctl" | "schtasks" {
 /**
  * Whether a PATH stub is what the family runs for the platform's service manager. `executableFor` of the version
  * root answers an absolute path when the real program exists (`/bin/launchctl`, `/usr/bin/systemctl`,
- * `System32\schtasks.exe`) and the bare name otherwise; only the bare name is resolved through the stub PATH.
+ * `System32\schtasks.exe`), and nothing or a name that is not absolute otherwise; no stub is then reached by a bare
+ * name, which is what this reports.
  */
 export async function stubsReachManager(world: RuntimeWorld): Promise<boolean> {
   await world.cache();
@@ -532,11 +555,11 @@ export async function stubsReachManager(world: RuntimeWorld): Promise<boolean> {
       tool: string,
       platform: NodeJS.Platform,
       env: Record<string, string | undefined>,
-    ) => string;
+    ) => string | undefined;
   };
   const env = world.env();
   const found = exec.executableFor(managerTool(), process.platform, env);
-  return !path.isAbsolute(found);
+  return found === undefined || !path.isAbsolute(found);
 }
 
 // ---------------------------------------------------------------------------------------- a real daemon
@@ -700,15 +723,11 @@ export function isolatedEnv(
   rig: Rig,
   extra: Record<string, string | undefined> = {},
 ): NodeJS.ProcessEnv {
-  const tmp = path.join(rig.root, "tmp");
-  fs.mkdirSync(tmp, { recursive: true });
   const empty = path.join(rig.root, "empty-path");
   fs.mkdirSync(empty, { recursive: true });
   const env = rig.env({
     PATH: empty,
-    TMPDIR: tmp,
-    TEMP: tmp,
-    TMP: tmp,
+    ...isolatedLocationEnv(rig),
     NODE_OPTIONS: undefined,
     ...extra,
   });
