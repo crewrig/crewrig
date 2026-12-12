@@ -1,7 +1,7 @@
 ---
 id: "0320"
 slug: organization-author-tooling
-status: draft
+status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 2237
