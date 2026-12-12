@@ -1,9 +1,10 @@
 // components.ts — the components of the organization directory that `author check` reads (spec 0320 R11, R12). A skill is
 // `artifacts/<tier>/skills/<name>/SKILL.md`, an agent `artifacts/<tier>/agents/<name>/AGENT.md` and a command
 // `artifacts/<tier>/commands/<name>.md`, for the tiers of ORGANIZATION_TIERS. No path is followed through a symbolic
-// link or a junction: every segment is `lstat`ed, and a link is a finding, never read. A file over 1 MiB is a finding,
-// never read, and more than MAX_COMPONENTS components is a finding. Discovery reads directory entries and link tests
-// only; no component file is read here.
+// link or a junction: every segment is `lstat`ed, and a link is a finding, never read. Every entry of a skill is `lstat`ed
+// too: an entry that is not a regular file (a pipe, a socket, a device) is a finding and is never opened, as a read would
+// block on it; a file over 1 MiB is a finding, never read. More than MAX_COMPONENTS components is a finding. Discovery
+// reads directory entries and link tests only; no component file is read here.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -72,12 +73,24 @@ export function linkOn(orgDir: string, rel: string): string | undefined {
   return undefined;
 }
 
-/** The findings that keep one file from being read: a link on its path, or a size over the bound. */
-export function fileFindings(orgDir: string, rel: string): Finding[] {
-  const link = linkOn(orgDir, rel);
-  if (link !== undefined) return [symlinkFinding(link)];
-  const size = lstatOf(path.join(orgDir, rel))?.size ?? 0;
-  if (size <= MAX_FILE_BYTES) return [];
+/** The finding of an entry that is not a regular file (a pipe, a socket, a device, a directory where a file is read). */
+function notRegularFinding(file: string): Finding {
+  return {
+    severity: "error",
+    file,
+    rule: "not-regular",
+    message: "is not a regular file; author check does not open it, so nothing is read from it",
+  };
+}
+
+/**
+ * The findings of one entry from its lstat: none for a regular file of the bound. An entry that is not a regular file is
+ * a finding and is never opened; a file over the bound is a finding. An entry that cannot be stat-ed is not read here.
+ */
+function entryFindings(rel: string, stat: fs.Stats | undefined): Finding[] {
+  if (stat === undefined) return [];
+  if (!stat.isFile()) return [notRegularFinding(rel)];
+  if (stat.size <= MAX_FILE_BYTES) return [];
   return [
     {
       severity: "error",
@@ -89,20 +102,32 @@ export function fileFindings(orgDir: string, rel: string): Finding[] {
 }
 
 /**
- * The findings that keep a component from being read: a link at its path or on the way to it, a link inside a skill,
- * a file over the bound. An empty list means each file of the component may be read.
+ * The findings that keep one file from being read: a link on its path, an entry that is not a regular file, or a size
+ * over the bound. The entry is judged by lstat alone; nothing is opened here.
+ */
+export function fileFindings(orgDir: string, rel: string): Finding[] {
+  const link = linkOn(orgDir, rel);
+  if (link !== undefined) return [symlinkFinding(link)];
+  return entryFindings(rel, lstatOf(path.join(orgDir, rel)));
+}
+
+/**
+ * The findings that keep a component from being read: a link at its path or on the way to it, a link or an entry that is
+ * not a regular file inside a skill, a file over the bound. An empty list means each file of the component may be read.
+ * Every entry of a skill is lstat-ed, so that a pipe or a socket is never opened (a read would block on it).
  */
 export function componentFindings(orgDir: string, component: Component): Finding[] {
   const link = linkOn(orgDir, component.root);
   if (link !== undefined) return [symlinkFinding(link)];
   if (component.type !== "skill") return fileFindings(orgDir, component.file);
-  const out: Finding[] = [];
+  const out: Finding[] = fileFindings(orgDir, component.file);
   const walk = (rel: string): void => {
     for (const entry of fs.readdirSync(path.join(orgDir, rel), { withFileTypes: true })) {
       const child = `${rel}/${entry.name}`;
-      if (entry.isSymbolicLink()) out.push(symlinkFinding(child));
-      else if (entry.isDirectory()) walk(child);
-      else out.push(...fileFindings(orgDir, child));
+      const stat = lstatOf(path.join(orgDir, child));
+      if (stat?.isSymbolicLink() === true) out.push(symlinkFinding(child));
+      else if (stat?.isDirectory() === true) walk(child);
+      else out.push(...entryFindings(child, stat));
     }
   };
   walk(component.root);

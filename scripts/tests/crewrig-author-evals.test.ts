@@ -883,9 +883,9 @@ describe("R24, R13: the order of the refusals is fixed", () => {
     },
     {
       label:
-        "an evals path that is not a regular file before a file over 1 MiB under it, without --mock",
+        "an evals path that is not a regular file and a file over 1 MiB under it, without --mock: the real-run refusal comes first",
       code: 1,
-      expect: "notRegular",
+      expect: "real",
       build: (sb) => ({
         org: makeOrg(
           sb,
@@ -899,10 +899,10 @@ describe("R24, R13: the order of the refusals is fixed", () => {
       }),
     },
     {
-      label: "a link under the skill folder before the refusal of a real run",
+      label: "a link under the skill folder, without --mock: the real-run refusal comes first",
       links: true,
       code: 1,
-      expect: "link",
+      expect: "real",
       build: (sb) => ({
         org: linkedOrg(
           sb,
@@ -915,9 +915,10 @@ describe("R24, R13: the order of the refusals is fixed", () => {
       }),
     },
     {
-      label: "a file over 1 MiB under the skill folder before the refusal of a real run",
+      label:
+        "a file over 1 MiB under the skill folder, without --mock: the real-run refusal comes first",
       code: 1,
-      expect: "large",
+      expect: "real",
       build: (sb) => ({ org: withBig(sb), args: ["alpha"] }),
     },
     {
@@ -1019,8 +1020,12 @@ describe("R24, R13: the order of the refusals is fixed", () => {
   }
 });
 
-describe("R2, R24: a link or a large file under the skill folder is refused, with and without --mock", () => {
+describe("R2, R24: a link or a large file under the skill folder is refused; without --mock the real-run refusal comes first", () => {
   const MODES: readonly (readonly string[])[] = [["alpha", "--mock"], ["alpha"]];
+
+  /** The message of a folder refusal: a --mock run scans the skill folder; a real run is refused before that scan (R24). */
+  const folderMessage = (args: readonly string[], message: RegExp): RegExp =>
+    args.includes("--mock") ? message : MESSAGES.real;
 
   /** A skill whose first eval lists `files`, the listed file `rel` and what `extra` adds, then the links. */
   function inputsOrg(
@@ -1065,8 +1070,8 @@ describe("R2, R24: a link or a large file under the skill folder is refused, wit
       const run = evals(sb, org, args);
 
       assert.equal(run.code, 1, run.out);
-      assert.match(run.stderr, MESSAGES.link);
-      assert.ok(run.stderr.includes("evals/files/in.txt"), run.stderr);
+      assert.match(run.stderr, folderMessage(args, MESSAGES.link));
+      if (args.includes("--mock")) assert.ok(run.stderr.includes("evals/files/in.txt"), run.stderr);
       assert.deepEqual(
         filesHolding(sb.root, ["VICTIM-SECRET-CONTENT"]).filter((f) => f !== secret),
         [],
@@ -1090,7 +1095,7 @@ describe("R2, R24: a link or a large file under the skill folder is refused, wit
       const run = evals(sb, org, args);
 
       assert.equal(run.code, 1, run.out);
-      assert.match(run.stderr, MESSAGES.link);
+      assert.match(run.stderr, folderMessage(args, MESSAGES.link));
       assert.ok(!fs.existsSync(path.join(org, "dist")));
     });
 
@@ -1107,7 +1112,7 @@ describe("R2, R24: a link or a large file under the skill folder is refused, wit
       const run = evals(sb, org, args);
 
       assert.equal(run.code, 1, run.out);
-      assert.match(run.stderr, MESSAGES.link);
+      assert.match(run.stderr, folderMessage(args, MESSAGES.link));
     });
 
     test(`a link that no eval lists, anywhere in the skill folder, is refused (${mode})`, (t) => {
@@ -1123,7 +1128,7 @@ describe("R2, R24: a link or a large file under the skill folder is refused, wit
       const run = evals(sb, org, args);
 
       assert.equal(run.code, 1, run.out);
-      assert.match(run.stderr, MESSAGES.link);
+      assert.match(run.stderr, folderMessage(args, MESSAGES.link));
     });
 
     test(`a file over 1 MiB under the skill folder is refused, listed or not (${mode})`, () => {
@@ -1137,7 +1142,7 @@ describe("R2, R24: a link or a large file under the skill folder is refused, wit
         const run = evals(sb, org, args);
 
         assert.equal(run.code, 1, run.out);
-        assert.match(run.stderr, MESSAGES.large);
+        assert.match(run.stderr, folderMessage(args, MESSAGES.large));
         assert.ok(!fs.existsSync(path.join(org, "dist")));
       }
     });

@@ -12,8 +12,10 @@
 // allowlist (`childBaseEnv` of the runner, spec 0290 R42): no CREWRIG_* variable, no credential and no runner test seam
 // reaches it.
 //
-// Only `--mock` runs (spec 0320 R24): a real run is refused before the runner starts, so no model is called, no usage is
-// declared and no script of the organization runs. The one check that runs a script, `exit_code`, is refused as well.
+// Only `--mock` runs (spec 0320 R24): a real run is refused once the evals file is known to exist and before the skill
+// folder is scanned or any file of it is read, so no model is called, no usage is declared and no script of the
+// organization runs. A `--mock` run refuses a link, an entry that is not a regular file and a file over 1 MiB in the
+// skill folder, and the one check that runs a script, `exit_code`, before the runner starts.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -309,6 +311,12 @@ async function evaluate(
     io.err(`crewrig author evals: no evals file: ${evals} is missing.`);
     return 1;
   }
+  if (!args.mock) {
+    io.err(
+      "crewrig author evals: a real evals run is not offered from an organization repository in this version; --mock checks the wiring offline.",
+    );
+    return 1;
+  }
   if (!stat.isFile() && !stat.isSymbolicLink()) {
     io.err(`crewrig author evals: ${evals} is not a regular file.`);
     return 1;
@@ -325,14 +333,10 @@ async function evaluate(
     const reason =
       found.rule === "symlink"
         ? "is a symbolic link or a junction; author evals does not follow a link."
-        : "is larger than 1 MiB; author evals does not read a file that large.";
+        : found.rule === "not-regular"
+          ? "is not a regular file; author evals does not open it."
+          : "is larger than 1 MiB; author evals does not read a file that large.";
     io.err(`crewrig author evals: ${escapeOutput(found.file)} ${reason}`);
-    return 1;
-  }
-  if (!args.mock) {
-    io.err(
-      "crewrig author evals: a real evals run is not offered from an organization repository in this version; --mock checks the wiring offline.",
-    );
     return 1;
   }
   if (hasScriptCheck(path.join(orgDir, evals))) {

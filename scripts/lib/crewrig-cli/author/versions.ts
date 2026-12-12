@@ -128,6 +128,12 @@ export function modifiedFiles(orgDir: string, sha: string): Modified {
   for (const file of base.keys()) {
     if (file.includes("\n"))
       return { ok: false, reason: "a path with a line break is not compared" };
+    if (ambiguousName(file))
+      return {
+        ok: false,
+        reason:
+          "a path with a control character, a leading quote or a byte that is not UTF-8 is not compared",
+      };
     if (linkOn(orgDir, file) !== undefined) continue;
     if (fs.lstatSync(path.join(orgDir, file), { throwIfNoEntry: false })?.isFile() === true)
       candidates.push(file);
@@ -135,7 +141,9 @@ export function modifiedFiles(orgDir: string, sha: string): Modified {
   const files = new Set<string>();
   if (candidates.length === 0) return { ok: true, files };
   // A file that names a filter driver is hashed raw, so that no driver runs; any other file is hashed with git's built-in
-  // text and eol conversions, so that a CRLF checkout is not a change, as `git diff` reads it.
+  // text and eol conversions, so that a CRLF checkout is not a change, as `git diff` reads it. The names reach hash-object
+  // as arguments, never on stdin: `--stdin-paths` unquotes a line that starts with a quote and drops a trailing CR, so it
+  // would hash another file than the one check-attr judged.
   const attrs = git(
     orgDir,
     ["check-attr", "-z", "--stdin", "filter"],
@@ -165,13 +173,52 @@ export function modifiedFiles(orgDir: string, sha: string): Modified {
   return { ok: true, files };
 }
 
-/** The blob ids of `paths`, in order, computed by git with its built-in conversions or raw (`raw`); undefined on failure. */
+/**
+ * A path name that git could read as other than its bytes, so that it is not compared: a quote at the start, a control
+ * character (CR included; a line break is refused by its own reason) or a byte that is not UTF-8 (decoded as U+FFFD).
+ */
+function ambiguousName(file: string): boolean {
+  return file.startsWith('"') || file.includes(String.fromCharCode(0xfffd)) || /\p{Cc}/u.test(file);
+}
+
+/** At most this many paths, and this many bytes of names, per `git hash-object` call (Windows allows 32 767 characters). */
+const HASH_CALL_PATHS = 100;
+const HASH_CALL_BYTES = 24 * 1024;
+
+/** The paths in consecutive groups, each within the bounds of one `git hash-object` call. */
+function groupsOf(paths: readonly string[]): string[][] {
+  const groups: string[][] = [];
+  let group: string[] = [];
+  let bytes = 0;
+  for (const file of paths) {
+    const size = Buffer.byteLength(file, "utf8") + 1;
+    if (group.length > 0 && (group.length === HASH_CALL_PATHS || bytes + size > HASH_CALL_BYTES)) {
+      groups.push(group);
+      group = [];
+      bytes = 0;
+    }
+    group.push(file);
+    bytes += size;
+  }
+  if (group.length > 0) groups.push(group);
+  return groups;
+}
+
+/**
+ * The blob ids of `paths`, in order, computed by git with its built-in conversions or raw (`raw`); undefined on failure.
+ * Each name follows `--` in an argument vector, so git reads it literally; no shell is involved.
+ */
 function hashPaths(orgDir: string, paths: readonly string[], raw: boolean): string[] | undefined {
-  if (paths.length === 0) return [];
-  const args = ["hash-object", ...(raw ? ["--no-filters"] : []), "--stdin-paths"];
-  const hashed = git(orgDir, args, GIT_OUTPUT_BOUND, gitEnv(), `${paths.join("\n")}\n`);
-  if (hashed.failed) return undefined;
-  return hashed.stdout.toString("utf8").split("\n");
+  const oids: string[] = [];
+  for (const group of groupsOf(paths)) {
+    const args = ["hash-object", ...(raw ? ["--no-filters"] : []), "--", ...group];
+    const hashed = git(orgDir, args);
+    if (hashed.failed) return undefined;
+    const lines = hashed.stdout.toString("utf8").split("\n");
+    if (lines.length !== group.length + 1 || lines[group.length] !== "") return undefined;
+    oids.push(...lines.slice(0, group.length));
+  }
+  return oids;
 }
 
 type BaseFile =

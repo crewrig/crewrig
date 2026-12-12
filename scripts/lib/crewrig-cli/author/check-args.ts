@@ -33,10 +33,10 @@ export function parseCheckArguments(argv: readonly string[]): CheckParse {
   let orgDir: string | undefined;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] ?? "";
-    if (arg === "--strict") {
-      strict = true;
-    } else if (arg === "--json") {
-      json = true;
+    if (arg === "--strict" || arg === "--json") {
+      if (arg === "--strict" ? strict : json) return refuse(`${arg} is given twice.`);
+      if (arg === "--strict") strict = true;
+      else json = true;
     } else if (arg === "--base" || arg === "--org-dir") {
       const value = argv[index + 1];
       if (value === undefined || value === "" || value.startsWith("-")) {
