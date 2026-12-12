@@ -192,8 +192,9 @@ them into the base in the same pull request, and delete the delta files
 - each `## MODIFIED` item replaces the quoted text in the base;
 - each requirement that a `## REMOVED` section deletes becomes a tombstone in
   the base, never a gap;
-- the folded base takes the `version` of the highest delta, and the amendment
-  then bumps it.
+- the folded base takes the `version` of the highest delta, so a fold that
+  changes no meaning adds no bump of its own; a content change made together
+  with the fold then bumps that version per its level.
 
 #### Fold status rule
 
