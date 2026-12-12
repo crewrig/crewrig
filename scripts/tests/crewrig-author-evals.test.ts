@@ -303,7 +303,9 @@ describe("R13: the preconditions are code 1", () => {
     assert.ok(fs.existsSync(path.join(org, "dist", "evals", "alpha")));
   });
 
-  test("a runner precondition (a temporary directory inside HOME, code 3) is code 1 with the message escaped", (t) => {
+  // Obsolete under spec 0320 R24: a real run is refused before the runner, so the R32 guard is not reached from author
+  // evals. Its own cases are in skill-evals-claude-child.test.ts. Kept skipped until a test of the refusal replaces it.
+  test.skip("a runner precondition (a temporary directory inside HOME, code 3) is code 1 with the message escaped", (t) => {
     if (WINDOWS) return t.skip("Windows file names cannot hold control characters");
     const sb = makeSandbox();
     const org = withSkill(sb);
@@ -533,7 +535,7 @@ describe("R2, R13: the results are written beneath dist/ and nowhere else", () =
       assert.equal(run.code, 1, run.out);
       assert.match(
         run.stderr,
-        /dist\/ of the organization directory is a symbolic link that leaves it/,
+        /dist\/ of the organization directory is a symbolic link or leaves it/,
       );
       assert.deepEqual(fs.readdirSync(outside), []);
     }
@@ -573,7 +575,9 @@ describe("R13: the credential reaches the child's environment only", () => {
     return found;
   }
 
-  test("the token is in the child's environment, never in an argument, a file under dist/, stdout or stderr", (t) => {
+  // Obsolete under spec 0320 R24: author evals passes no credential to the runner, and a real run is refused. Kept skipped
+  // until a test of the refusal replaces these three.
+  test.skip("the token is in the child's environment, never in an argument, a file under dist/, stdout or stderr", (t) => {
     if (WINDOWS) return t.skip("the stand-in claude is a script with a shebang");
     const sb = makeSandbox();
     const org = realRunOrg(sb);
@@ -640,7 +644,7 @@ describe("R13: the credential reaches the child's environment only", () => {
     assert.equal(git(sb, org, ["diff", "--stat"]), "", "no tracked file changed");
   });
 
-  test("without a token the child gets none, and a token set to the empty string is not passed", (t) => {
+  test.skip("without a token the child gets none, and a token set to the empty string is not passed", (t) => {
     if (WINDOWS) return t.skip("the stand-in claude is a script with a shebang");
     const sb = makeSandbox();
     const org = realRunOrg(sb);
@@ -654,7 +658,7 @@ describe("R13: the credential reaches the child's environment only", () => {
     }
   });
 
-  test("the HOME and the PATH the child sees are the sandbox's, never the caller's", (t) => {
+  test.skip("the HOME and the PATH the child sees are the sandbox's, never the caller's", (t) => {
     if (WINDOWS) return t.skip("the stand-in claude is a script with a shebang");
     const sb = makeSandbox();
     const org = realRunOrg(sb);

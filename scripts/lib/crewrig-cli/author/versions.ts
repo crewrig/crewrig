@@ -1,10 +1,11 @@
 // versions.ts — the version check of `author check` (spec 0320 R12 (c)). A component source whose base carries
 // `metadata.provenance.version` must change that version in the working tree. The base is `--base <ref>`, else the
 // upstream of the current branch. Nothing is fetched and nothing is written: git runs as an argument vector in the
-// organization directory, with the GIT_* environment scrubbed (spec 0279 R21), no optional lock, and its output
-// bounded. `git diff` refreshes the index it reads and writes it back, and `--no-optional-locks` does not stop that
-// (git 2.54), so the diff reads a private copy of the index in the system's temporary directory (spec 0320 R2). An
-// added, deleted or renamed source is not governed, so a promotion by move needs no bump.
+// organization directory, with the GIT_* environment scrubbed (spec 0279 R21), no optional lock, no file-system monitor,
+// no hook and no system or global configuration (`safeGitConfigEnv`), and its output bounded. A source is compared by
+// blob id, never by `git diff`: a diff applies the filters of the attributes, and `--attr-source` does not cover
+// `.git/info/attributes` (git 2.54). An added, deleted or renamed source is not governed, so a promotion by move needs
+// no bump.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -14,7 +15,7 @@ import path from "node:path";
 import { scrubGitEnv } from "../../git-env.ts";
 import type { YamlNamespace } from "../../skill-quality/types.ts";
 import { parseSkill } from "../../skill-quality/frontmatter.ts";
-import { MAX_FILE_BYTES } from "./components.ts";
+import { linkOn, MAX_FILE_BYTES } from "./components.ts";
 import { provenanceVersion } from "./metadata.ts";
 import type { Finding } from "./output.ts";
 
@@ -42,9 +43,27 @@ interface GitOutput {
   readonly stdout: Buffer;
 }
 
-/** The environment of a git call of this module: the GIT_* scrub (spec 0279 R21), optional locks off, and `extra`. */
+/**
+ * The git configuration that keeps a command of this package from running a program the organization configured: no
+ * system or global file, no hook directory, no file-system monitor, no optional lock (spec 0320 R2). GIT_CONFIG_COUNT
+ * sets it on top of the local file, which these variables cannot switch off.
+ */
+export function safeGitConfigEnv(): Record<string, string> {
+  return {
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: os.devNull,
+    GIT_CONFIG_COUNT: "2",
+    GIT_CONFIG_KEY_0: "core.fsmonitor",
+    GIT_CONFIG_VALUE_0: "false",
+    GIT_CONFIG_KEY_1: "core.hooksPath",
+    GIT_CONFIG_VALUE_1: os.devNull,
+    GIT_OPTIONAL_LOCKS: "0",
+  };
+}
+
+/** The environment of a git call of this module: the GIT_* scrub (spec 0279 R21), `safeGitConfigEnv` and `extra`. */
 function gitEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
-  return { ...scrubGitEnv(process.env), GIT_OPTIONAL_LOCKS: "0", ...extra };
+  return { ...scrubGitEnv(process.env), ...safeGitConfigEnv(), ...extra };
 }
 
 function git(
@@ -52,10 +71,12 @@ function git(
   args: readonly string[],
   bound: number = GIT_OUTPUT_BOUND,
   env: NodeJS.ProcessEnv = gitEnv(),
+  input: string = "",
 ): GitOutput {
   const result = spawnSync("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", ...args], {
     cwd: orgDir,
     env,
+    input,
     maxBuffer: bound,
     shell: false,
     windowsHide: true,
@@ -89,73 +110,70 @@ export function resolveBase(orgDir: string, requested: string | undefined): Base
   return { ok: true, sha: found.stdout.toString("utf8").trim() };
 }
 
-/** A copy of the index that git reads in place of the organization's, and the environment that makes it do so. */
-interface PrivateIndex {
-  readonly ok: true;
-  readonly env: NodeJS.ProcessEnv;
-  readonly dispose: () => void;
-}
-
-type PrivateIndexResult = PrivateIndex | { readonly ok: false; readonly reason: string };
-
 /**
- * A private copy of the index of `orgDir` in a directory of the system's temporary files. A refresh that git makes on
- * the copy lands there; the organization's index is only read (spec 0320 R2). A missing index is missing from the copy
- * too, which git reads as an empty index, as it does for the organization's.
+ * The paths under the organization directory whose content against `sha` is modified: each regular file of the base tree
+ * is hashed by git and compared with its blob id (see below for the conversions). A symbolic link on the way to a file is
+ * not read; added, deleted and renamed paths are left out (not governed).
  */
-function privateIndex(orgDir: string): PrivateIndexResult {
-  const located = git(orgDir, ["rev-parse", "--git-path", "index"]);
-  if (located.failed)
-    return { ok: false, reason: "the index of the organization cannot be located" };
-  const index = path.resolve(orgDir, located.stdout.toString("utf8").trim());
-  let dir: string | undefined;
-  try {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-author-index-"));
-    const copy = path.join(dir, "index");
-    if (fs.existsSync(index)) fs.copyFileSync(index, copy);
-    const scratch = dir;
-    return {
-      ok: true,
-      env: gitEnv({ GIT_INDEX_FILE: copy }),
-      dispose: () => fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 3 }),
-    };
-  } catch {
-    if (dir !== undefined) fs.rmSync(dir, { recursive: true, force: true });
-    return { ok: false, reason: "a copy of the index cannot be made in the temporary directory" };
+export function modifiedFiles(orgDir: string, sha: string): Modified {
+  const listed = git(orgDir, ["ls-tree", "-r", "-z", sha, "--", "."]);
+  if (listed.failed) return { ok: false, reason: "git ls-tree of the base failed" };
+  const base = new Map<string, string>();
+  for (const entry of listed.stdout.toString("utf8").split("\0")) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) continue;
+    const [mode, type, oid] = entry.slice(0, tab).split(" ");
+    if (type !== "blob" || mode === "120000") continue;
+    base.set(entry.slice(tab + 1), oid ?? "");
   }
+  const candidates: string[] = [];
+  for (const file of base.keys()) {
+    if (file.includes("\n"))
+      return { ok: false, reason: "a path with a line break is not compared" };
+    if (linkOn(orgDir, file) !== undefined) continue;
+    if (fs.lstatSync(path.join(orgDir, file), { throwIfNoEntry: false })?.isFile() === true)
+      candidates.push(file);
+  }
+  const files = new Set<string>();
+  if (candidates.length === 0) return { ok: true, files };
+  // A file that names a filter driver is hashed raw, so that no driver runs; any other file is hashed with git's built-in
+  // text and eol conversions, so that a CRLF checkout is not a change, as `git diff` reads it.
+  const attrs = git(
+    orgDir,
+    ["check-attr", "-z", "--stdin", "filter"],
+    GIT_OUTPUT_BOUND,
+    gitEnv(),
+    `${candidates.join("\0")}\0`,
+  );
+  if (attrs.failed) return { ok: false, reason: "git check-attr of the working files failed" };
+  const driven = new Set<string>();
+  const triples = attrs.stdout.toString("utf8").split("\0");
+  for (let index = 0; index + 2 < triples.length; index += 3) {
+    const value = triples[index + 2] ?? "";
+    if (value !== "unspecified" && value !== "unset") driven.add(triples[index] ?? "");
+  }
+  const built = candidates.filter((file) => !driven.has(file));
+  const raw = candidates.filter((file) => driven.has(file));
+  const builtOids = hashPaths(orgDir, built, false);
+  const rawOids = hashPaths(orgDir, raw, true);
+  if (builtOids === undefined || rawOids === undefined)
+    return { ok: false, reason: "git hash-object of the working files failed" };
+  built.forEach((file, index) => {
+    if (builtOids[index] !== base.get(file)) files.add(file);
+  });
+  raw.forEach((file, index) => {
+    if (rawOids[index] !== base.get(file)) files.add(file);
+  });
+  return { ok: true, files };
 }
 
-/** The paths under the organization directory whose status against `sha` is `M`; added, deleted and renamed ones are left out. */
-export function modifiedFiles(orgDir: string, sha: string): Modified {
-  const scratch = privateIndex(orgDir);
-  if (!scratch.ok) return { ok: false, reason: scratch.reason };
-  try {
-    const diff = git(
-      orgDir,
-      [
-        "diff",
-        "--no-ext-diff",
-        "--no-renames",
-        "--relative",
-        "--name-status",
-        "-z",
-        sha,
-        "--",
-        ".",
-      ],
-      GIT_OUTPUT_BOUND,
-      scratch.env,
-    );
-    if (diff.failed) return { ok: false, reason: "git diff against the base failed" };
-    const parts = diff.stdout.toString("utf8").split("\0");
-    const files = new Set<string>();
-    for (let index = 0; index + 1 < parts.length; index += 2) {
-      if (parts[index] === "M") files.add(parts[index + 1] ?? "");
-    }
-    return { ok: true, files };
-  } finally {
-    scratch.dispose();
-  }
+/** The blob ids of `paths`, in order, computed by git with its built-in conversions or raw (`raw`); undefined on failure. */
+function hashPaths(orgDir: string, paths: readonly string[], raw: boolean): string[] | undefined {
+  if (paths.length === 0) return [];
+  const args = ["hash-object", ...(raw ? ["--no-filters"] : []), "--stdin-paths"];
+  const hashed = git(orgDir, args, GIT_OUTPUT_BOUND, gitEnv(), `${paths.join("\n")}\n`);
+  if (hashed.failed) return undefined;
+  return hashed.stdout.toString("utf8").split("\n");
 }
 
 type BaseFile =
