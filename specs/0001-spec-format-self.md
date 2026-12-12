@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 167
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Specification format and `/specs/` scaffold
@@ -23,8 +23,9 @@ without leaving the repository.
 
 1. The repository SHALL contain a normative document `docs/spec-format.md`
    that defines the spec frontmatter schema, the mandatory body
-   sections, the delta-spec convention, the lifecycle states, and the
-   filename naming convention.
+   sections, the amendment rule for a merged spec, the legacy
+   delta-spec convention, the lifecycle states, and the filename naming
+   convention.
 2. The frontmatter schema SHALL include the fields `id`, `slug`,
    `status`, `complexity`, `interaction-mode`, `related-issue`,
    `version`, and the optional `max-iterations` and `superseded-by`
@@ -42,10 +43,11 @@ without leaving the repository.
 6. `AGENTS.md` SHALL contain a single-sentence pointer from its
    *Lifecycle* section to `docs/spec-format.md`, and SHALL NOT
    duplicate the schema.
-7. The spec file naming pattern SHALL be `/specs/<NNNN>-<kebab-slug>.md`
-   for originals and `/specs/<NNNN>-<kebab-slug>.delta-<NN>.md` for
-   delta-specs, with `<NNNN>` zero-padded to four digits and allocated
-   monotonically across the repository.
+7. The spec file naming pattern SHALL be `/specs/<NNNN>-<kebab-slug>.md`,
+   with `<NNNN>` zero-padded to four digits and allocated monotonically
+   across the repository. No new `.delta-<NN>.md` file is created for a
+   change to a merged spec (ADR-0029); the legacy delta-spec files that
+   remain are read-only until folded.
 
 ## Scenarios
 
@@ -56,25 +58,26 @@ When  an author copies it to `specs/<next-id>-<their-slug>.md`
 Then  the new file passes `markdownlint` with the project configuration
 and  every mandatory frontmatter field and body section is present.
 
-**Scenario:** Author writes a delta-spec for a `spec`-class finding
+**Scenario:** Author amends a spec for a `spec`-class finding
 
 Given an approved spec `specs/0042-build-dryrun.md` exists on `main`
-When  the REVIEW loop surfaces a `spec`-class finding
-Then  the author creates `specs/0042-build-dryrun.delta-01.md`
-and   the delta file contains the `## ADDED`, `## MODIFIED`, and
-      `## REMOVED` sections at H2 level
-and   the original spec on `main` is left untouched.
+When  the REVIEW loop surfaces a `spec`-class finding on the
+      implementation pull request
+Then  the author edits `specs/0042-build-dryrun.md` in place on the
+      implementation branch and bumps its `version`
+and   no delta-spec file is created, and the original spec on `main`
+      is left untouched until the implementation pull request merges.
 
-**Scenario:** Reviewer rejects a delta-spec that violates MD001
+**Scenario:** Reviewer rejects an amendment whose sub-sections skip a heading level
 
-Given a delta-spec PR is opened with `### ADDED`, `### MODIFIED`,
-      `### REMOVED` sub-sections placed directly under the file's
+Given an implementation pull request amends a spec and places its
+      sub-sections as `###` headings directly under the file's
       `# <title>` H1 heading
-When  `markdownlint` runs on the file with the project's default
+When  `markdownlint` runs on the amended file with the project's default
       configuration
 Then  the linter rejects the file with MD001 (heading-increment)
-and   the reviewer asks the author to promote the three headings
-      to H2 per `docs/spec-format.md` → *Delta-spec body sections*.
+and   the reviewer asks the author to use level-2 headings, per
+      `docs/spec-format.md` → *Mandatory body sections*.
 
 **Scenario:** Reviewer rejects a spec with implicit scope
 

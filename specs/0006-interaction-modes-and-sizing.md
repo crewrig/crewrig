@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 173
-version: 1.0.0
+version: 3.0.0
 ---
 
 # Interaction modes and complexity-based team sizing
@@ -50,8 +50,8 @@ ticket pickup.
 5. The orchestrator SHALL read the `complexity` and `interaction-mode`
    fields from the spec's frontmatter once at ticket pickup and SHALL
    NOT re-evaluate them mid-lifecycle; per ADR-0010, the mode is
-   immutable once SPECS merges, and the tier can only change via a
-   delta-spec amendment routed by the retroactive review loop (#172).
+   immutable once SPECS merges, and the tier can only change via an
+   in-place amendment routed by the retroactive review loop (#172).
 6. `community-config/skills/pr-reviewer/SKILL.md` SHALL be amended with
    an explicit obligation: when acting as **spec-reviewer**, the role
    MUST challenge a complexity tier that appears under-stated relative
@@ -65,11 +65,21 @@ ticket pickup.
    that the `complexity` fields already declared in the merged specs
    `0001` through `0005` are coherent with the new sizing rule. Any
    discordance SHALL be documented as a comment on this ticket's
-   logbook (issue #173) WITHOUT editing the merged specs — the
-   originals on `main` are immutable per ADR-0010 and spec 0003.
-9. A retroactive correction of a mis-tagged tier SHALL go through a
-   delta-spec PR per the spec-class routing path; it is NOT in scope
+   logbook (issue #173) WITHOUT editing the merged specs in this ticket
+   (a correction is an in-place amendment, R9; ADR-0029).
+9. A retroactive correction of a mis-tagged tier SHALL go through an
+   in-place amendment, in the implementation pull request that carries
+   it, per the spec-class routing path; it is NOT in scope
    for this ticket, only the audit and its journal are.
+10. The REVIEW-stage user-gate contract SHALL be: in FULL mode the
+    orchestrator SHALL fire a bounded AskUserQuestion to triage the
+    non-blocking findings of a REVIEW pass (per spec 0005 R10, FULL
+    branch), in addition to the per-iteration non-blocking notification;
+    in INTERMEDIATE, MINIMAL, and AUTO modes the REVIEW loop SHALL fire
+    no user gate. The AGENTS.md (mode x stage) matrix SHALL reflect this
+    contract in its REVIEW row, and the bounded FULL triage
+    AskUserQuestion SHALL be the sole exception to the prior "REVIEW
+    fires no AskUserQuestion" reading of the FULL cell.
 
 ## Scenarios
 
@@ -97,21 +107,22 @@ And SHALL still call `AskUserQuestion` at the FULL-mode gates that
   apply to inline work (intent confirmation before edit; merge
   authorization).
 
-### Failure path — under-stated tier caught at spec-review
+### Failure path — under-stated tier caught on an amendment
 
-Given a spec declaring `complexity: trivial` but listing 12 distinct
-  file paths under `## Requirements`
-When the spec-reviewer (second `architect` cold-spawned per spec 0004
-  → *Plan review protocol*, applied to SPECS via spec 0005
-  *Routing matrix*) reads the spec-PR
+Given an implementation pull request amends a merged spec whose
+  `complexity` is `trivial` and whose amended `## Requirements` list
+  12 distinct file paths
+When the spec-reviewer (the REVIEW pass of the implementation pull
+  request, under the spec-review obligation of the `pr-reviewer` skill)
+  reads the amended spec
 Then the spec-reviewer SHALL post a `## Verdict: REQUEST CHANGES`
   with at least one finding tagged `class: spec` citing
   *Team sizing by complexity*
-And the spec-PR SHALL NOT be merged until the tier is corrected to a
-  level coherent with the declared blast radius (`small` or
-  `standard`)
-And the iteration counter on the spec-PR SHALL be incremented per
-  spec 0005 *Iteration mechanics*.
+And the implementation pull request SHALL NOT be merged until the tier
+  is corrected by an amendment to a level coherent with the declared
+  blast radius (`small` or `standard`)
+And the iteration counter on the implementation pull request SHALL be
+  incremented per spec 0005 R7.
 
 ## Out of scope
 
@@ -120,15 +131,15 @@ And the iteration counter on the spec-PR SHALL be incremented per
   issue #168. This spec consumes those fields; it does not author
   them.
 - The retroactive routing engine that processes `class: spec` findings
-  and re-spawns `spec-author` in delta mode — already shipped in
+  and re-spawns `spec-author` in amend mode — already shipped in
   issue #172. This spec emits the finding shape; it does not route.
 - The plan format and plan-review protocol — already shipped in issue
   #169. The PLAN-stage tier challenge (post-SPECS) is implicitly
   covered by the existing plan-reviewer cold-spawn pattern; no new
   rule needed.
 - Editing merged specs `0001` through `0005` to correct any
-  discordant tier. Originals on `main` are immutable; corrections go
-  through delta-spec PRs in their own tickets if and when needed.
+  discordant tier. This ticket does not edit them; corrections go
+  through an in-place amendment in their own tickets if and when needed.
 - A mechanical linter that enforces the (mode × stage) gate contract
   — tracked under the spec-linter follow-up #178 if the contract
   proves to need enforcement after the first ten real REVIEW cycles
