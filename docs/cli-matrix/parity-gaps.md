@@ -222,11 +222,11 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   Per-CLI detail: `docs/usage-capture.md` → *Exit status and blocking*.
 - [CLOSED] Usage mirror on Windows (row 8d; spec 0253 delta-04, closed by issue
   [#1515](https://github.com/crewrig/crewrig/issues/1515)) — the detached spawn at the end of `onWrite` in
-  `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/usage-mirror.ts --from-write` (no shell,
-  no `bash`, `windowsHide: true`), with an `error` listener attached before `unref()` and a `try`/`catch` around the
-  call, so a failed spawn never changes the write outcome; the pending marker is the recovery. Proved on Linux and on
-  `windows-latest` (job `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no
-  `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
+  `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write`
+  (spec 0253 delta-04 as amended for the target by spec 0319 delta-01 R12; no shell, no `bash`, `windowsHide: true`),
+  with an `error` listener attached before `unref()` and a `try`/`catch` around the call, so a failed spawn never
+  changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (job
+  `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
 - [GAP] Windows: a real MemPalace is unverified, every flow is verified against a fake package (rows 11, 16; spec 0253
   R23 and R27 as modified by delta-03) — the four history importers
   (`scripts/import-{claude,gemini,copilot,antigravity}-history.ts`) and `scripts/prune-transcripts.ts` reach MemPalace

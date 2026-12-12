@@ -2,8 +2,8 @@
 //
 // Every run uses a fresh HOME, a usage root inside the rig (CREWRIG_USAGE_ROOT), a MemPalace daemon port and a Chroma
 // port where nothing listens (the usage modules dial MEMPALACE_MCP_HOST:PORT, which defaults to the account's own daemon),
-// the offline switch, and no mirror catch-up (a capture write would otherwise spawn scripts/usage-mirror.ts, which the
-// archive does not ship). Records are written through the version root's own store.
+// the offline switch, and no mirror catch-up (a capture write would otherwise spawn the shipped
+// scripts/lib/usage-store/mirror.js with --from-write). Records are written through the version root's own store.
 
 import fs from "node:fs";
 import path from "node:path";

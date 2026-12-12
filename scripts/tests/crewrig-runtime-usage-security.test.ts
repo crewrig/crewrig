@@ -849,3 +849,200 @@ describe("the archive ships every usage-record schema that the inventory reads, 
     assert.equal(mcp.drawerIds().length, 1);
   });
 });
+
+describe("i1-F8: the two --sha validators accept and refuse exactly the same values", () => {
+  /** `[value, accepted]`: the verdict that BOTH validators must give. Built from escapes: no raw control or look-alike character. */
+  const LOWER = "0123456789abcdef0123456789abcdef01234567";
+  const TABLE: Array<[string, string, boolean]> = [
+    ["a 40-hex lower-case sha", LOWER, true],
+    ["forty zeros", "0".repeat(40), true],
+    ["forty f", "f".repeat(40), true],
+    ["digits only", "1234567890".repeat(4), true],
+    ["39 hex characters", LOWER.slice(1), false],
+    ["41 hex characters", `${LOWER}a`, false],
+    ["a 64-hex digest", LOWER + LOWER.slice(0, 24), false],
+    ["an empty value", "", false],
+    ["upper-case hex", LOWER.toUpperCase(), false],
+    ["mixed case", `A${LOWER.slice(1)}`, false],
+    ["a non-hex letter", `${LOWER.slice(0, 39)}g`, false],
+    ["a traversal", "../x", false],
+    ["a bare ..", "..", false],
+    [
+      "a traversal with a query",
+      "../../../attacker/repo/main/x.json?/../../../../.claude/settings",
+      false,
+    ],
+    ["a query after 39 hex characters", `${LOWER.slice(0, 39)}?`, false],
+    ["a trailing slash", `${LOWER.slice(0, 39)}/`, false],
+    ["a trailing backslash", `${LOWER.slice(0, 39)}\\`, false],
+    ["a trailing line feed", `${LOWER}\n`, false],
+    ["a trailing space", `${LOWER} `, false],
+    ["a leading space", ` ${LOWER}`, false],
+    ["a trailing tab", `${LOWER}\t`, false],
+    [
+      "40 characters ending in an Arabic-Indic digit",
+      LOWER.slice(0, 39) + String.fromCharCode(0x0660),
+      false,
+    ],
+    [
+      "40 characters with a full-width letter",
+      LOWER.slice(0, 39) + String.fromCharCode(0xff41),
+      false,
+    ],
+    ["a NUL in 40 characters", `${LOWER.slice(0, 39)}${String.fromCharCode(0)}`, false],
+    ["a 0x prefix on 38 hex characters", `0x${LOWER.slice(0, 38)}`, false],
+  ];
+
+  /** The verdict of pricelist.js: a sha is accepted iff refresh() goes on to fetch (the check precedes the fetch). */
+  const BODY = `import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const pricelist = require(path.join(root, "scripts", "lib", "usage-price", "pricelist.js"));
+const verdicts = [];
+for (const sha of JSON.parse(args[0])) {
+  let fetched = false;
+  const fetchImpl = async () => { fetched = true; return { ok: false, status: 404, headers: { get: () => null }, text: async () => "{}" }; };
+  let refused = false;
+  try { await pricelist.refresh({ sha, fetchImpl }); } catch (error) { refused = /40-hex lower-case commit SHA/.test(error.message); }
+  verdicts.push({ sha, fetched, refused });
+}
+process.stdout.write(JSON.stringify(verdicts));
+`;
+
+  test("over a table of hostile and good values, checkCommitSha (TypeScript) and pricelist.js (CommonJS) agree with each other and with the table", async () => {
+    const { world, env } = await usageWorld(rigs, servers);
+    // an empty sha is the "resolve the latest" default of refresh(), not a value: only the family refuses it
+    const values = TABLE.filter(([, sha]) => sha !== "").map(([, sha]) => sha);
+
+    const run = await runModuleProbe(world, BODY, [JSON.stringify(values)], env);
+
+    assert.equal(run.code, 0, run.out);
+    const verdicts = new Map(
+      (JSON.parse(run.stdout) as Array<{ sha: string; fetched: boolean; refused: boolean }>).map(
+        (v) => [v.sha, v],
+      ),
+    );
+    for (const [label, sha, accepted] of TABLE) {
+      assert.equal(checkCommitSha(sha) === undefined, accepted, `checkCommitSha: ${label}`);
+      if (sha === "") continue;
+      const module = verdicts.get(sha);
+      assert.ok(module !== undefined, label);
+      assert.equal(module.fetched, accepted, `pricelist.js (fetched): ${label}`);
+      assert.equal(module.refused, !accepted, `pricelist.js (refused): ${label}`);
+    }
+  });
+
+  test("the table discriminates: a regex that accepts upper case, or a longer or newline-terminated value, would fail it", () => {
+    const loose = [
+      /^[0-9a-fA-F]{40}$/,
+      /^[0-9a-f]{40,}$/,
+      /^[0-9a-f]{40}\s*$/,
+      /^[\w]{40}$/u,
+      /^[0-9a-f]{40}/,
+    ];
+
+    for (const regex of loose) {
+      const wrong = TABLE.filter(([, sha, accepted]) => regex.test(sha) !== accepted);
+      assert.ok(wrong.length > 0, `${regex} would pass the table`);
+    }
+  });
+});
+
+describe("mirror.js gitOnPath() accepts a PATH entry on Windows only when it is drive-absolute or UNC (a drive-relative one is not absolute)", () => {
+  /**
+   * The module runs with `process.platform` set to win32 BEFORE it is loaded, and every `fs.statSync` of a path that names a git
+   * program is recorded: an entry that gitOnPath() accepts is looked up (`<entry>\\git.exe`), one that it refuses is never
+   * looked at. So the acceptance is observed on any platform, with no program planted anywhere, and on Windows itself it is the
+   * very code path that runs.
+   */
+  const BODY = `import { createRequire } from "node:module";
+import fs from "node:fs";
+const require = createRequire(import.meta.url);
+Object.defineProperty(process, "platform", { value: "win32" });
+const looked = [];
+const stat = fs.statSync;
+fs.statSync = function (target, ...rest) {
+  if (/git(\\.exe)?$/i.test(String(target))) looked.push(String(target));
+  return stat.call(this, target, ...rest);
+};
+process.env.PATH = args[0];
+process.env.CREWRIG_USAGE_WING = "";
+const mirror = require(path.join(root, "scripts", "lib", "usage-store", "mirror.js"));
+const wing = mirror.resolveWing(args[1]);
+process.stdout.write(JSON.stringify({ looked, wing }));
+`;
+
+  const ACCEPTED = ["C:\\tools\\bin", "c:/tools/bin", "D:\\", "\\\\server\\share\\bin"];
+  const REFUSED = [
+    "\\planted",
+    "\\planted\\bin",
+    "/planted",
+    "/planted/bin",
+    "C:planted",
+    "C:",
+    "planted",
+    "planted\\bin",
+    ".",
+    "..\\planted",
+    "",
+  ];
+
+  /** The `git` paths that gitOnPath() looked up for a PATH, given as entries. */
+  async function looked(entries: readonly string[]): Promise<string[]> {
+    const { world, env } = await usageWorld(rigs, servers);
+    const run = await runModuleProbe(world, BODY, [entries.join(";"), world.org], env);
+    assert.equal(run.code, 0, run.out);
+    return (JSON.parse(run.stdout) as { looked: string[] }).looked;
+  }
+
+  const norm = (value: string): string => value.replace(/\\/g, "/").toLowerCase();
+
+  test("a drive-absolute and a UNC entry are looked up for git.exe", async () => {
+    const seen = (await looked(ACCEPTED)).map(norm);
+
+    for (const entry of ACCEPTED) {
+      assert.ok(
+        seen.some((path) => path.startsWith(norm(entry).replace(/\/$/, ""))),
+        `${entry} was not looked at: ${JSON.stringify(seen)}`,
+      );
+    }
+  });
+
+  /** A path that a lookup under an accepted entry produces: drive-absolute (`C:\\...`, `C:/...`) or UNC (`\\\\server\\...`). */
+  const DRIVE_ABSOLUTE = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
+  test("each refused entry (\\planted, a rooted one without a drive, a drive without a root, a relative one) is never looked at: every path looked up is drive-absolute", async () => {
+    for (const entry of REFUSED.filter((value) => value !== "")) {
+      const seen = await looked([entry, "C:\\tools\\bin"]);
+
+      assert.ok(
+        seen.length > 0,
+        `${entry}: the accepted entry after it was not looked at either (the test would be vacuous)`,
+      );
+      assert.deepEqual(
+        seen.filter((path) => !DRIVE_ABSOLUTE.test(path)),
+        [],
+        `${entry} was looked at`,
+      );
+    }
+  });
+
+  test("with only refused entries nothing at all is looked up for git, and the wing resolves without it", async () => {
+    const seen = await looked(REFUSED);
+
+    assert.deepEqual(seen, [], "a git was looked up under a refused entry");
+  });
+
+  test("the refusal is by entry, not for the whole PATH: `\\planted;C:\\Windows\\System32` still looks under System32 and not under \\planted", async () => {
+    const seen = (await looked(["\\planted", "C:\\Windows\\System32"])).map(norm);
+
+    assert.ok(
+      seen.some((path) => path.startsWith("c:/windows/system32/")),
+      JSON.stringify(seen),
+    );
+    assert.deepEqual(
+      seen.filter((path) => !DRIVE_ABSOLUTE.test(path)),
+      [],
+      JSON.stringify(seen),
+    );
+  });
+});

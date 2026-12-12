@@ -1428,7 +1428,7 @@ process.stdout.write(JSON.stringify(records.map((record) => journal.write(record
 /**
  * Write usage records into the usage root of `env` through the version root's own store (`journal.js` `write`), in a
  * child process of the temporary HOME. The mirror catch-up that a write would start is switched off (CREWRIG_USAGE_MIRROR=0):
- * it spawns scripts/usage-mirror.ts, which the archive does not ship.
+ * it spawns the shipped scripts/lib/usage-store/mirror.js with `--from-write`.
  */
 export async function seedUsageRecords(
   world: RuntimeWorld,

@@ -91,6 +91,8 @@ function gitOnPath() {
   const names = win ? ['git.exe'] : ['git'];
   for (const dir of dirs) {
     if (dir === '' || !p.isAbsolute(dir)) continue;
+    // path.win32.isAbsolute() also accepts a rooted '\planted' with no drive, which resolves against the caller's drive.
+    if (win && !/^(?:[A-Za-z]:[\\/]|\\\\)/.test(dir)) continue;
     for (const name of names) {
       const file = p.join(dir, name);
       if (isExecutableFile(file)) return file;

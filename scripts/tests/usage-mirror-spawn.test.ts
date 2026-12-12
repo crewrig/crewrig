@@ -109,7 +109,7 @@ const marker = (sb: Sandbox, rec: ReturnType<typeof makeRecord>): string =>
   pendingMarker(sb, "claude-code", periodOf(rec), rec.recordId);
 
 describe("usage mirror detached spawn (spec 0253 delta-04)", () => {
-  test("token present, no bash on PATH: spawns node on usage-mirror.ts --from-write", async () => {
+  test("token present, no bash on PATH: spawns node on usage-store/mirror.js --from-write", async () => {
     const sb = fresh();
     placeToken(sb);
     const { sentinel, preload } = recorderPreload(sb);
