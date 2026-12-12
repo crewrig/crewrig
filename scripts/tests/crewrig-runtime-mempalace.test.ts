@@ -21,10 +21,16 @@ import {
   CLIS,
   NO_MANAGER_STUB,
   STDIO_ENTRY,
+  assertSameTrees,
   configOf,
-  digestsOf,
+  diffListings,
+  digestOf,
   installLauncherFixture,
+  isWindowsProfileEntry,
+  listingOf,
+  listTree,
   newRuntimeWorld,
+  snapshotOf,
   requireIsolation,
   runDoctorFromRoot,
   runLifecycleFromVersionRoot,
@@ -84,7 +90,7 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
       headers: { Authorization: `Bearer ${SENTINEL}` },
     });
     await world.cache();
-    const before = digestsOf(world);
+    const before = snapshotOf(world);
 
     const run = await world.run(["mempalace", "status"], { env });
     await daemon.close();
@@ -94,9 +100,9 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
     assert.match(run.stdout, /gemini\s+http \(shared daemon\)/);
     for (const line of lines(run.out))
       assert.ok(!line.includes(SENTINEL), `a line holds the token: ${line}`);
-    assert.deepEqual(
-      digestsOf(world),
+    assertSameTrees(
       before,
+      snapshotOf(world),
       "status wrote into the home, the version root or the organization directory",
     );
     assert.deepEqual(
@@ -123,7 +129,7 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
         headers: { Authorization: `Bearer ${SENTINEL}` },
       });
       world.stubs.superviseWith(daemon.pid);
-      const before = digestsOf(world);
+      const before = snapshotOf(world);
 
       const run = await runStatusFromVersionRoot(world, env);
       await daemon.close();
@@ -134,8 +140,12 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
       assert.match(run.stdout, /owner:\s+VERIFIED/);
       for (const line of lines(run.out))
         assert.ok(!line.includes(SENTINEL), `a line holds the token: ${line}`);
-      assert.equal(digestsOf(world).versionRoot, before.versionRoot);
-      assert.equal(digestsOf(world).org, before.org);
+      assertSameTrees(
+        before,
+        snapshotOf(world),
+        "status changed the version root or the organization directory",
+        ["versionRoot", "org"],
+      );
       assert.ok(
         world.stubs.calls().some((call) => call.tool === MANAGER),
         "the manager stub was not called: the real one was",
@@ -171,7 +181,7 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
   test("no daemon at that endpoint: exit 1, NOT SERVING, and the home is still unchanged", async () => {
     const world = await newRuntimeWorld(rigs, servers);
     await world.cache();
-    const before = digestsOf(world);
+    const before = snapshotOf(world);
 
     const run = await world.run(["mempalace", "status"], {
       env: { MEMPALACE_MCP_HOST: "127.0.0.1", MEMPALACE_MCP_PORT: "9" },
@@ -179,7 +189,11 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
 
     assert.equal(run.code, 1, run.out);
     assert.match(run.stdout, /NOT SERVING/);
-    assert.deepEqual(digestsOf(world), before);
+    assertSameTrees(
+      before,
+      snapshotOf(world),
+      "status wrote into the home, the version root or the organization directory",
+    );
   });
 });
 
@@ -189,7 +203,7 @@ describe("scenario: a divergent daemon makes doctor fail (`mempalace doctor`)", 
     const { daemon, env } = await fixture(world);
     writeConfig(world.home, "gemini", STDIO);
     await world.cache();
-    const before = digestsOf(world);
+    const before = snapshotOf(world);
 
     const run = await world.run(["mempalace", "doctor"], { env });
     await daemon.close();
@@ -202,7 +216,7 @@ describe("scenario: a divergent daemon makes doctor fail (`mempalace doctor`)", 
       /- Gemini CLI: registered as stdio while shared MCP daemon is running; locked out of writes \(run: node crewrig mempalace switch-http\)/,
     );
     assert.doesNotMatch(run.out, TASK_TARGET);
-    assert.deepEqual(digestsOf(world), before, "doctor is read only");
+    assertSameTrees(before, snapshotOf(world), "doctor is read only");
   });
 
   test("every message of a read-only run names the launcher form: no `task` target, no Taskfile, in any subcommand's output", async () => {
@@ -327,7 +341,7 @@ describe(
       const { daemon, tokenFile, env } = await fixture(world);
       const configs = allAssistants(world);
       await world.cache();
-      const before = digestsOf(world);
+      const before = snapshotOf(world);
 
       const run = await runSwitchFromVersionRoot(world, "rotate", env);
       await daemon.close();
@@ -365,10 +379,18 @@ describe(
           !fs.readFileSync(file, "utf8").includes(SENTINEL),
           `${file} holds the superseded token`,
         );
-      const after = digestsOf(world);
-      assert.notEqual(after.home, before.home, "the rotation wrote nothing under the home");
-      assert.equal(after.versionRoot, before.versionRoot);
-      assert.equal(after.org, before.org);
+      const after = snapshotOf(world);
+      assert.notEqual(
+        after.home.digest,
+        before.home.digest,
+        "the rotation wrote nothing under the home",
+      );
+      assertSameTrees(
+        before,
+        after,
+        "the rotation changed the version root or the organization directory",
+        ["versionRoot", "org"],
+      );
     });
 
     test("switch-http and rotate-token run past the status call from the archive, which ships no status entry script", async () => {
@@ -404,7 +426,7 @@ describe("R9: absent input has a defined result, with the permitted route", () =
   test("`status` through the launcher with no daemon installed: the route appears once in an archive; exit 1", async () => {
     const world = await newRuntimeWorld(rigs, servers, { stubTools: ["gemini"] });
     await world.cache();
-    const before = digestsOf(world);
+    const before = snapshotOf(world);
 
     const run = await world.run(["mempalace", "status"], {
       env: { MEMPALACE_MCP_HOST: "127.0.0.1", MEMPALACE_MCP_PORT: "9" },
@@ -414,13 +436,13 @@ describe("R9: absent input has a defined result, with the permitted route", () =
     const naming = withRoute(run.out);
     assert.equal(naming.length, 1, run.out);
     assert.match(naming[0] ?? "", /shared MemPalace daemon is not installed/);
-    assert.deepEqual(digestsOf(world), before, "the subcommand created what it found absent");
+    assertSameTrees(before, snapshotOf(world), "the subcommand created what it found absent");
   });
 
   test("`doctor` through the launcher with no mempalace command on the machine: the route appears once; exit 1", async () => {
     const world = await newRuntimeWorld(rigs, servers, { stubTools: [] });
     await world.cache();
-    const before = digestsOf(world);
+    const before = snapshotOf(world);
 
     const run = await world.run(["mempalace", "doctor"], {
       env: { MEMPALACE_MCP_HOST: "127.0.0.1", MEMPALACE_MCP_PORT: "9" },
@@ -430,7 +452,11 @@ describe("R9: absent input has a defined result, with the permitted route", () =
     const naming = withRoute(run.out);
     assert.equal(naming.length, 1, run.out);
     assert.match(naming[0] ?? "", /mempalace command is not installed/);
-    assert.deepEqual(digestsOf(world), before);
+    assertSameTrees(
+      before,
+      snapshotOf(world),
+      "doctor wrote into the home, the version root or the organization directory",
+    );
   });
 
   test("a checkout (a root with a Taskfile.yml) keeps its output: no route in status and doctor, run from the checkout's own modules", async () => {
@@ -499,17 +525,21 @@ describe("R5: the files a subcommand writes are those of the task form, under th
     // Neither the http nor the stdio shape: the residue of an interrupted switch (spec 0165).
     const file = writeConfig(world.home, "gemini", { weird: true });
     await world.cache();
-    const before = digestsOf(world);
+    const before = snapshotOf(world);
 
     const run = await runRepairFromVersionRoot(world, ["--reset-none"]);
 
     assert.equal(run.code, 0, run.out);
-    const after = digestsOf(world);
-    assert.equal(after.versionRoot, before.versionRoot);
-    assert.equal(after.org, before.org);
+    const after = snapshotOf(world);
+    assertSameTrees(
+      before,
+      after,
+      "repair changed the version root or the organization directory",
+      ["versionRoot", "org"],
+    );
     assert.notEqual(
-      after.home,
-      before.home,
+      after.home.digest,
+      before.home.digest,
       "the repair changed nothing, so the fixture is not a residue",
     );
     const doc = JSON.parse(fs.readFileSync(file, "utf8")) as {
@@ -540,4 +570,94 @@ describe("the isolation premise of spec 0315 delta-01 R14 and spec 0319 R6", () 
       );
     },
   );
+});
+
+describe("the home digest leaves the Windows profile trees out on win32 only, and names the files that differ", () => {
+  /** A home holding what a Windows profile holds, and entries that look like it but are not profile trees. */
+  function profileHome(): string {
+    const home = rigs.make().home;
+    const put = (rel: string, text: string): void => {
+      fs.mkdirSync(path.dirname(path.join(home, rel)), { recursive: true });
+      fs.writeFileSync(path.join(home, rel), text);
+    };
+    put("AppData/Local/Microsoft/Windows/usrclass.dat", "profile");
+    put("NTUSER.DAT", "hive");
+    put("ntuser.dat.LOG1", "log");
+    put("notes/NTUSER.DAT", "kept");
+    put(".crewrig/AppData/kept.txt", "kept");
+    put("plain.txt", "kept");
+    return home;
+  }
+  const KEPT_ON_WINDOWS = [
+    ".crewrig",
+    ".crewrig/AppData",
+    ".crewrig/AppData/kept.txt",
+    "notes",
+    "notes/NTUSER.DAT",
+    "plain.txt",
+  ];
+  const onWindows = (rel: string): boolean => isWindowsProfileEntry(rel, "win32");
+
+  test("isWindowsProfileEntry names AppData and NTUSER* directly under the home on win32, and nothing on other platforms", () => {
+    for (const rel of ["AppData", "appdata", "AppData/Local", "NTUSER.DAT", "ntuser.dat.LOG1"])
+      assert.equal(isWindowsProfileEntry(rel, "win32"), true, rel);
+    for (const rel of ["notes/NTUSER.DAT", ".crewrig/AppData", "AppDataX", "plain.txt"])
+      assert.equal(isWindowsProfileEntry(rel, "win32"), false, rel);
+    for (const platform of ["linux", "darwin"] as const)
+      assert.equal(isWindowsProfileEntry("AppData", platform), false, platform);
+  });
+
+  test("the listing of the home leaves the profile trees out on win32 and keeps every entry elsewhere", () => {
+    const home = profileHome();
+
+    const win = [...listTree(home, { skip: onWindows }).keys()].sort();
+    assert.deepEqual(win, [...KEPT_ON_WINDOWS].sort());
+
+    const elsewhere = [
+      ...listTree(home, { skip: (rel) => isWindowsProfileEntry(rel, "linux") }).keys(),
+    ];
+    assert.ok(elsewhere.includes("AppData/Local/Microsoft/Windows/usrclass.dat"));
+    assert.ok(elsewhere.includes("NTUSER.DAT"));
+  });
+
+  test("the digest of the home is unchanged by the profile trees on win32, and changes with them elsewhere", () => {
+    const home = profileHome();
+    const digestOn = (platform: NodeJS.Platform): string =>
+      digestOf(listTree(home, { skip: (rel) => isWindowsProfileEntry(rel, platform) }));
+    const win = digestOn("win32");
+    const linux = digestOn("linux");
+
+    fs.writeFileSync(path.join(home, "AppData/Local/Microsoft/Windows/usrclass.dat"), "rewritten");
+    fs.writeFileSync(path.join(home, "NTUSER.DAT"), "rewritten hive");
+    assert.equal(digestOn("win32"), win, "a profile tree changed the digest on win32");
+    assert.notEqual(digestOn("linux"), linux, "a profile tree was left out off Windows");
+  });
+
+  test("a change beyond the profile trees fails on win32, and the message names the first differing paths", () => {
+    const home = profileHome();
+    const listing = (): ReturnType<typeof listingOf> => listingOf(home, { skip: onWindows });
+    const before = { versionRoot: listing(), org: listing(), home: listing() };
+    fs.writeFileSync(path.join(home, "plain.txt"), "changed");
+    fs.writeFileSync(path.join(home, "new.txt"), "added");
+    const after = { versionRoot: listing(), org: listing(), home: listing() };
+
+    assert.throws(
+      () => assertSameTrees(before, after, "the home changed", ["home"]),
+      (error: Error) =>
+        error.message.startsWith("the home changed\nhome differs:") &&
+        error.message.includes("\n  + new.txt") &&
+        error.message.includes("\n  ~ plain.txt"),
+    );
+  });
+
+  test("the listing of a difference names at most 20 paths and says how many are left", () => {
+    const names = Array.from({ length: 25 }, (_, i) => `f${String(i).padStart(2, "0")}`);
+    const before = new Map(names.map((name): [string, string] => [name, "a"]));
+    const after = new Map(names.map((name): [string, string] => [name, "b"]));
+
+    const lines = diffListings(before, after);
+    assert.equal(lines.length, 21);
+    assert.equal(lines[0], "~ f00");
+    assert.equal(lines[20], "... and 5 more");
+  });
 });

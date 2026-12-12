@@ -24,6 +24,7 @@
 // with a retry on the EPERM that a concurrent build of another test file can raise on Windows while it stages
 // `dist/vendor/js-yaml` in the shared checkout.
 
+import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -275,12 +276,35 @@ function cloneOfTemplate(rig: Rig, template: string): string {
 
 // ---------------------------------------------------------------------------------------------- digests
 
+export interface TreeOptions {
+  /** Leave the top-level `.git` out (the metadata of the clone is not a file of the working tree for R5). */
+  readonly excludeGit?: boolean;
+  /** Whether a relative path (`/` separated) is left out, with everything beneath it. */
+  readonly skip?: (rel: string) => boolean;
+}
+
 /**
- * The digest of a tree: every path, mode and file content in byte order, links by target. `excludeGit` leaves the
- * top-level `.git` out (the metadata of the clone is not a file of the working tree for R5).
+ * The profile trees that Windows creates under a USERPROFILE by itself: `AppData` directly under the home, and the
+ * `NTUSER*` registry hives and their logs directly under it. A child that the launcher starts for `status` or `doctor`
+ * runs PowerShell and the Task Scheduler, and those write these trees outside the code under test. Only on win32;
+ * elsewhere nothing is left out. `rel` is relative to the home, with `/` separators.
  */
-export function digestTree(root: string, options: { excludeGit?: boolean } = {}): string {
-  const hash = createHash("sha256");
+export function isWindowsProfileEntry(
+  rel: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (platform !== "win32") return false;
+  const [first = "", ...rest] = rel.split("/");
+  if (first.toLowerCase() === "appdata") return true;
+  return rest.length === 0 && /^ntuser/i.test(first);
+}
+
+/**
+ * Every entry of a tree by its relative path (`/` separated, in byte order): a kind and a mode with a content digest
+ * for a file, the target for a link, and `D` for a directory (whose entries follow it).
+ */
+export function listTree(root: string, options: TreeOptions = {}): Map<string, string> {
+  const entries = new Map<string, string>();
   const walk = (rel: string): void => {
     const names = fs
       .readdirSync(path.join(root, rel))
@@ -288,20 +312,65 @@ export function digestTree(root: string, options: { excludeGit?: boolean } = {})
     for (const name of names) {
       if (rel === "" && name === ".git" && options.excludeGit === true) continue;
       const child = rel === "" ? name : `${rel}/${name}`;
+      if (options.skip?.(child) === true) continue;
       const full = path.join(root, child);
       const stat = fs.lstatSync(full);
-      if (stat.isSymbolicLink()) hash.update(`L ${child} ${fs.readlinkSync(full)}\n`);
+      if (stat.isSymbolicLink()) entries.set(child, `L ${fs.readlinkSync(full)}`);
       else if (stat.isDirectory()) {
-        hash.update(`D ${child}\n`);
+        entries.set(child, "D");
         walk(child);
       } else
-        hash.update(
-          `F ${child} ${(stat.mode & 0o777).toString(8)} ${sha256(fs.readFileSync(full))}\n`,
-        );
+        entries.set(child, `F ${(stat.mode & 0o777).toString(8)} ${sha256(fs.readFileSync(full))}`);
     }
   };
   walk("");
+  return entries;
+}
+
+/** The digest of a listing: every entry in its order, so two trees are equal when their listings are. */
+export function digestOf(entries: ReadonlyMap<string, string>): string {
+  const hash = createHash("sha256");
+  for (const [rel, entry] of entries) hash.update(`${JSON.stringify([rel, entry])}\n`);
   return hash.digest("hex");
+}
+
+/** The digest of a tree (see listTree and digestOf). */
+export function digestTree(root: string, options: TreeOptions = {}): string {
+  return digestOf(listTree(root, options));
+}
+
+/** A tree's listing and its digest, kept together so a failed comparison can name the files that differ. */
+export interface TreeListing {
+  readonly digest: string;
+  readonly entries: ReadonlyMap<string, string>;
+}
+
+export function listingOf(root: string, options: TreeOptions = {}): TreeListing {
+  const entries = listTree(root, options);
+  return { digest: digestOf(entries), entries };
+}
+
+/** The listings of the three trees that R5 and the scenarios compare before and after a run. */
+export interface Snapshot {
+  readonly versionRoot: TreeListing;
+  readonly org: TreeListing;
+  readonly home: TreeListing;
+}
+
+/**
+ * The listings of the version root, the organization directory and the home. On win32 the home leaves out the profile
+ * trees that Windows creates (isWindowsProfileEntry); every other path of the home, and every path of the other two
+ * trees, is compared in full.
+ */
+export function snapshotOf(
+  world: RuntimeWorld,
+  platform: NodeJS.Platform = process.platform,
+): Snapshot {
+  return {
+    versionRoot: listingOf(world.versionRoot),
+    org: listingOf(world.org, { excludeGit: true }),
+    home: listingOf(world.home, { skip: (rel) => isWindowsProfileEntry(rel, platform) }),
+  };
 }
 
 export interface Digests {
@@ -310,13 +379,56 @@ export interface Digests {
   readonly home: string;
 }
 
-/** The three digests that R5 and the scenarios compare before and after a run. */
+/** The digests of snapshotOf, for the comparisons that need no listing. */
 export function digestsOf(world: RuntimeWorld): Digests {
+  const snapshot = snapshotOf(world);
   return {
-    versionRoot: digestTree(world.versionRoot),
-    org: digestTree(world.org, { excludeGit: true }),
-    home: digestTree(world.home),
+    versionRoot: snapshot.versionRoot.digest,
+    org: snapshot.org.digest,
+    home: snapshot.home.digest,
   };
+}
+
+/** The first `limit` differences of two listings, one line each: `+` added, `-` removed, `~` changed. */
+export function diffListings(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+  limit = 20,
+): string[] {
+  const names = [...new Set([...before.keys(), ...after.keys()])].sort((a, b) =>
+    Buffer.compare(Buffer.from(a), Buffer.from(b)),
+  );
+  const lines: string[] = [];
+  for (const name of names) {
+    const was = before.get(name);
+    const now = after.get(name);
+    if (was === now) continue;
+    lines.push(was === undefined ? `+ ${name}` : now === undefined ? `- ${name}` : `~ ${name}`);
+  }
+  const shown = lines.slice(0, limit);
+  if (lines.length > limit) shown.push(`... and ${lines.length - limit} more`);
+  return shown;
+}
+
+/**
+ * Fail unless the named trees of `after` equal those of `before`. The failure message is `message` followed, for each
+ * tree that changed, by the first 20 differing relative paths of that tree, so a failure names the files.
+ */
+export function assertSameTrees(
+  before: Snapshot,
+  after: Snapshot,
+  message: string,
+  names: readonly (keyof Snapshot)[] = ["versionRoot", "org", "home"],
+): void {
+  const report: string[] = [];
+  for (const name of names) {
+    if (before[name].digest === after[name].digest) continue;
+    report.push(
+      `${name} differs:`,
+      ...diffListings(before[name].entries, after[name].entries).map((line) => `  ${line}`),
+    );
+  }
+  if (report.length > 0) assert.fail(`${message}\n${report.join("\n")}`);
 }
 
 /** Every file path under `root`, relative with `/` separators (a missing root is empty). */
