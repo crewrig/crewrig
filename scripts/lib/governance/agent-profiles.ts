@@ -208,6 +208,17 @@ function resolveFiles(args: readonly string[], repoDir: string): string[] | Outc
   return files;
 }
 
+/**
+ * The `metadata.model` profile of one agent source, read from `text` and reported through `fail` (spec 0195 R23-R25).
+ * `file` names the source in the message of a deliberate rejection; a YAML parse error throws AgentProfilesError.
+ */
+export function checkSource(file: string, text: string, fail: Fail): void {
+  const doc = loadDoc(file, text);
+  if (doc === undefined) return;
+  const model = modelNode(doc);
+  if (model !== undefined) checkModel(model, fail);
+}
+
 /** The whole check, as the shell ran it. */
 export function runCheck(args: readonly string[], repoDir: string): Outcome {
   const files = resolveFiles(args, repoDir);
@@ -229,10 +240,7 @@ export function runCheck(args: readonly string[], repoDir: string): Outcome {
       } catch (e) {
         throw new AgentProfilesError(`${f}: ${e instanceof Error ? e.message : String(e)}`);
       }
-      const doc = loadDoc(f, text);
-      if (doc === undefined) continue;
-      const model = modelNode(doc);
-      if (model !== undefined) checkModel(model, fail);
+      checkSource(f, text, fail);
     }
   } catch (e) {
     if (e instanceof AgentProfilesError) {

@@ -202,3 +202,15 @@ scripts/lib/tmp-file.ts
 scripts/lib/transcript-hook-rewrite.ts
 scripts/lib/transcript-recognition.ts
 scripts/lib/yaml-text.ts
+
+# The checks of `author check` (spec 0320 R11, R12) beyond the modules listed above: the skill-quality lint of fork mode
+# (its whole directory), the evals schema that its evals rule validates with, the description cap, the agent profile
+# checker of spec 0195 with its two helpers, and first-line.ts. The author commands are under scripts/lib/crewrig-cli,
+# listed above; the mapping checker, the YAML library and the organization helpers are listed above too.
+scripts/lib/skill-quality
+scripts/lib/skill-evals/schema.ts
+scripts/lib/governance/description-length.ts
+scripts/lib/governance/agent-profiles.ts
+scripts/lib/governance/agent-profiles-tuning.ts
+scripts/lib/governance/agent-profiles-yq.ts
+scripts/lib/first-line.ts
