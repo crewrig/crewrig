@@ -23,6 +23,9 @@ import {
 import { REPO, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { isolationProblems } from "./lib/real-account-guard.ts";
 import {
+  NO_POSIX_FIXTURES,
+  fixtureInterpreter,
+  fixtureShell,
   isolatedEnv,
   isolatedLocationEnv,
   newRuntimeWorld,
@@ -236,10 +239,12 @@ describe("R6: the entry reads the family from its first argument, before any mod
     const world = await newRuntimeWorld(rigs, servers);
     const names = [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES, ...ALLOWLIST, LAUNCHER_VARIABLE];
 
+    // The values are under the temporary root: the guard of the real account refuses a MEMPALACE_PYTHON or a
+    // MEMPALACE_PALACE_PATH that names anything else.
     const kept = await survivors(
       world,
       "mempalace",
-      Object.fromEntries(names.map((n) => [n, "x"])),
+      Object.fromEntries(names.map((n) => [n, path.join(world.rig.root, "x")])),
     );
 
     for (const name of names) {
@@ -260,7 +265,8 @@ describe("R6: the entry reads the family from its first argument, before any mod
       "catalog",
       "frobnicate",
       "Mempalace",
-      "history",
+      "History",
+      "Machine",
     ]) {
       const kept = await survivors(world, first, env);
 
@@ -600,3 +606,187 @@ describe(
     });
   },
 );
+
+describe("R6: the history and machine families (closed table: history keeps the six, machine keeps none)", () => {
+  const SIX = [
+    "MEMPALACE_MCP_HOST",
+    "MEMPALACE_MCP_PORT",
+    "MEMPALACE_CHROMA_HOST",
+    "MEMPALACE_CHROMA_PORT",
+    "MEMPALACE_PALACE_PATH",
+    "MEMPALACE_PYTHON",
+  ];
+  /** The three settings that the importers read in a checkout (flow.ts) and that the closed table does not keep. */
+  const READ_BY_THE_TASK_FORM = [
+    "MEMPALACE_HISTORY_WING",
+    "MEMPALACE_HISTORY_AGENT",
+    "MEMPALACE_EXTRACT",
+  ];
+
+  test("policy rows: history keeps the six and the launcher variable; machine keeps neither; both strip every seam and secret", () => {
+    for (const name of SIX) {
+      assert.equal(isStrippedForFamily("history", name), false, `history ${name}`);
+      assert.equal(isStrippedForFamily("machine", name), true, `machine ${name}`);
+    }
+    for (const family of ["history", "machine"] as const) {
+      for (const name of [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES, ...READ_BY_THE_TASK_FORM]) {
+        assert.equal(isStrippedForFamily(family, name), true, `${family} ${name}`);
+      }
+      assert.equal(isStrippedForFamily(family, LAUNCHER_VARIABLE), false, family);
+      for (const name of [
+        "HOME",
+        "PATH",
+        "SHELL",
+        "NODE_EXTRA_CA_CERTS",
+        "SSL_CERT_FILE",
+        "CLAUDE_PROJECTS_DIR",
+      ]) {
+        assert.equal(isStrippedForFamily(family, name), false, `${family} ${name}`);
+      }
+    }
+  });
+
+  test("the entry reads the family from its first argument: history keeps the six, machine strips them", async () => {
+    const world = await newRuntimeWorld(rigs, servers);
+    const dump = async (first: string): Promise<string[]> => {
+      await world.cache();
+      const file = path.join(world.rig.root, `dump-${first}.mjs`);
+      const envModule = pathToFileURL(
+        path.join(world.versionRoot, "scripts", "lib", "crewrig-cli", "env.ts"),
+      ).href;
+      fs.writeFileSync(
+        file,
+        `import ${JSON.stringify(envModule)};\nprocess.stdout.write(JSON.stringify(Object.keys(process.env)));\n`,
+      );
+      const run = spawnSync(
+        process.execPath,
+        ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", file, first],
+        {
+          env: isolatedEnv(
+            world.rig,
+            Object.fromEntries(
+              [...SIX, ...READ_BY_THE_TASK_FORM, ...SEAMS_AND_SECRETS].map((n) => [
+                n,
+                path.join(world.rig.root, "x"),
+              ]),
+            ),
+          ),
+          encoding: "utf8",
+        },
+      );
+      assert.equal(run.status, 0, run.stderr);
+      return JSON.parse(run.stdout) as string[];
+    };
+
+    const history = await dump("history");
+    const machine = await dump("machine");
+
+    for (const name of SIX) assert.equal(history.includes(name), true, `history ${name}`);
+    for (const name of [...READ_BY_THE_TASK_FORM, ...SEAMS_AND_SECRETS])
+      assert.equal(history.includes(name), false, `history ${name}`);
+    for (const name of [...SIX, ...READ_BY_THE_TASK_FORM, ...SEAMS_AND_SECRETS])
+      assert.equal(machine.includes(name), false, `machine ${name}`);
+  });
+
+  test("drift check: every MEMPALACE_*, CREWRIG_* and MCP_DAEMON_* name that the history and machine code mentions is placed", () => {
+    const sources = [
+      "scripts/lib/history-import",
+      "scripts/lib/doctor-shell.ts",
+      "scripts/lib/playwright-mcp.ts",
+      "scripts/lib/playwright-mcp-claude.ts",
+      "scripts/lib/playwright-mcp-contract.ts",
+      "scripts/lib/playwright-mcp-shape.ts",
+      "scripts/lib/crewrig-cli/runtime/history.ts",
+      "scripts/lib/crewrig-cli/runtime/machine.ts",
+    ];
+    const names = new Set<string>();
+    for (const rel of sources) {
+      const abs = path.join(REPO, rel);
+      const files = fs.statSync(abs).isDirectory()
+        ? fs
+            .readdirSync(abs, { withFileTypes: true })
+            .filter((e) => e.isFile() && /\.(ts|py)$/.test(e.name))
+            .map((e) => path.join(abs, e.name))
+        : [abs];
+      for (const file of files) {
+        for (const match of fs
+          .readFileSync(file, "utf8")
+          .matchAll(/\b(?:MEMPALACE|CREWRIG)_[A-Z0-9_]+\b/g))
+          names.add(match[0]);
+      }
+    }
+
+    assert.ok(names.size >= 4, `the scan found ${names.size} names; the source list is stale`);
+    for (const name of [...names].sort()) {
+      if (name.endsWith("_")) continue;
+      const oracle = classifyEnvName(name);
+      for (const family of ["history", "machine"] as const) {
+        const placed = isStrippedForFamily(family, name);
+        const expected = family === "machine" ? oracle !== "launcher" : oracle === "stripped";
+        assert.equal(
+          placed,
+          expected,
+          `${family} ${name}: oracle ${oracle}, policy stripped=${placed}`,
+        );
+      }
+    }
+  });
+
+  test(
+    "machine doctor-shell: the shell that is probed sees none of the six, a seam or the TLS variable; HOME and PATH stay",
+    { skip: NO_POSIX_FIXTURES },
+    async () => {
+      const world = await newRuntimeWorld(rigs, servers);
+      const file = path.join(world.rig.newDir("probe-shell"), "probe-sh");
+      // The shell reports what it inherited inside the one alias line that doctor-shell prints back as a warning.
+      fs.writeFileSync(
+        file,
+        `#!/bin/sh\nprintf "alias rm='rm -i port=[%s] host=[%s] tls=[%s] seam=[%s] home=[%s]'\\n" "$MEMPALACE_MCP_PORT" "$MEMPALACE_MCP_HOST" "$CREWRIG_TLS_CA" "$CREWRIG_TEST_X" "$HOME"\n`,
+      );
+      fs.chmodSync(file, 0o755);
+
+      const run = await world.run(["machine", "doctor-shell"], {
+        env: {
+          SHELL: file,
+          MEMPALACE_MCP_PORT: "9",
+          MEMPALACE_MCP_HOST: "127.0.0.9",
+          CREWRIG_TLS_CA: path.join(world.rig.root, "ca.pem"),
+          CREWRIG_TEST_X: "1",
+        },
+      });
+
+      assert.equal(run.code, 0, run.out);
+      assert.ok(
+        run.stdout.includes(`port=[] host=[] tls=[] seam=[] home=[${world.home}]`),
+        run.stdout,
+      );
+    },
+  );
+
+  test(
+    "history prune through the launcher: the six reach the helper, MEMPALACE_HISTORY_WING and a seam do not",
+    { skip: NO_POSIX_FIXTURES },
+    async () => {
+      const world = await newRuntimeWorld(rigs, servers);
+      const fx = fixtureInterpreter(world.rig);
+      fx.setDrawers(world.home, ["app-2020-01-01-abcdef12"]);
+
+      const run = await world.run(["history", "prune"], {
+        env: {
+          MEMPALACE_PYTHON: fx.file,
+          MEMPALACE_MCP_PORT: "9",
+          MEMPALACE_HISTORY_WING: "other",
+          CREWRIG_TEST_X: "1",
+          CREWRIG_TLS_CA: "x",
+        },
+      });
+
+      assert.equal(run.code, 0, run.out);
+      const helper = fx.records().find((record) => record.kind === "prune");
+      assert.equal(helper?.env["MEMPALACE_MCP_PORT"], "9");
+      assert.equal(helper?.env["MEMPALACE_PYTHON"], fx.file);
+      for (const name of ["MEMPALACE_HISTORY_WING", "CREWRIG_TEST_X", "CREWRIG_TLS_CA"])
+        assert.equal(helper?.env[name], undefined, name);
+    },
+  );
+});

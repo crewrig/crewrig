@@ -3,6 +3,8 @@
 
 import { parseFamilyArguments } from "./args.ts";
 import type { FamilyName } from "./families.ts";
+import { runHistoryChild } from "./history.ts";
+import { runMachineChild } from "./machine.ts";
 import { runMempalaceChild } from "./mempalace.ts";
 import { createWriter } from "./writer.ts";
 
@@ -26,8 +28,13 @@ export async function runFamily(
     return 2;
   }
   const stdout = createWriter(deps.out, parsed.subcommand.stdoutJson ? "json" : "text");
+  const child = { env: deps.env, stdout, stderr };
   switch (family) {
     case "mempalace":
-      return runMempalaceChild(parsed.subcommand, parsed.args, { env: deps.env, stdout, stderr });
+      return runMempalaceChild(parsed.subcommand, parsed.args, child);
+    case "history":
+      return runHistoryChild(parsed.subcommand, parsed.args, child);
+    case "machine":
+      return runMachineChild(parsed.subcommand, parsed.args, child);
   }
 }

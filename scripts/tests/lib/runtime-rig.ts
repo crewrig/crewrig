@@ -33,7 +33,12 @@ import { pathToFileURL } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
 import { archiveOfVersion, gitIn, withUpstream } from "./org-rig.ts";
 import { parseFamilyArguments } from "../../lib/crewrig-cli/runtime/args.ts";
-import { PIPX_AND_DATA_LOCATIONS, assertIsolatedEnvironment } from "./real-account-guard.ts";
+import {
+  FIXTURE_LOCATIONS,
+  PIPX_AND_DATA_LOCATIONS,
+  assertIsolatedEnvironment,
+  isUnderTemporaryRoot,
+} from "./real-account-guard.ts";
 import { familyNamed } from "../../lib/crewrig-cli/runtime/families.ts";
 import { makeWorld, type World } from "./org-rig.ts";
 import {
@@ -179,6 +184,19 @@ export function isolatedLocationEnv(rig: Rig): Record<string, string | undefined
   return { ...out, ...values };
 }
 
+/**
+ * The names of this machine's environment that no child of the rig may inherit: the seams and settings of the classes
+ * (MEMPALACE_*, CREWRIG_*, MCP_DAEMON_*) and every variable that points a child at the account's own interpreter, shell or
+ * transcripts (FIXTURE_LOCATIONS). A test that needs one sets it to a fixture under the temporary root.
+ */
+function scrubbedNames(): Record<string, undefined> {
+  const scrub: Record<string, undefined> = {};
+  for (const name of Object.keys(process.env))
+    if (SCRUBBED_NAMES.test(name)) scrub[name] = undefined;
+  for (const name of FIXTURE_LOCATIONS) scrub[name] = undefined;
+  return scrub;
+}
+
 const SCRUBBED_NAMES = /^(mempalace_|crewrig_(?!release_base_url$)|mcp_daemon_)/i;
 
 export interface RuntimeWorld {
@@ -236,16 +254,32 @@ export const LAUNCHER_READ_ONLY_ALLOWLIST: readonly string[] = [
  * For a command that is a family of runtime/families.ts:
  *   - a refusal (the real argument checker of runtime/args.ts says no) exits 2 before any module runs: allowed;
  *   - an entry of LAUNCHER_READ_ONLY_ALLOWLIST with no argument needs `allowRead`;
+ *   - `history prune` without `--apply`, and `machine doctor-shell`, only when MEMPALACE_PYTHON (prune) or SHELL (doctor-shell)
+ *     in `env` names a fixture file under the temporary root; `history import`, `history prune --apply` and
+ *     `machine playwright-mcp` stay refused (module level only);
  *   - everything else, a stop, a repair with a flag, a subcommand of a later PR: refused here.
  * A command that is no family (init, build, setup, update, an unknown one) is not the family's concern.
  */
-export function assertLauncherRunIsSafe(args: readonly string[], allowRead: boolean): void {
+export function assertLauncherRunIsSafe(
+  args: readonly string[],
+  allowRead: boolean,
+  env: Readonly<Record<string, string | undefined>> = {},
+): void {
   const family = familyNamed(args[0]);
   if (family === undefined) return;
   const parsed = parseFamilyArguments(family, args.slice(1));
   if (!parsed.ok) return;
   const command = `node crewrig ${args.join(" ")}`;
   const key = `${family} ${parsed.subcommand.name}`;
+  // The two family-specific allowances of PR B: a fixture file under the temporary root must be named by the environment.
+  if (key === "history prune" && !parsed.args.includes("--apply")) {
+    requireFixtureFile(env["MEMPALACE_PYTHON"], "MEMPALACE_PYTHON", command);
+    return;
+  }
+  if (key === "machine doctor-shell") {
+    requireFixtureFile(env["SHELL"], "SHELL", command);
+    return;
+  }
   if (!LAUNCHER_READ_ONLY_ALLOWLIST.includes(key) || parsed.args.length > 0) {
     throw new Error(
       `REFUSING TO RUN \`${command}\` through the launcher: it is not an allowlisted read-only run (${LAUNCHER_READ_ONLY_ALLOWLIST.join(", ")}, with no argument); ` +
@@ -259,6 +293,21 @@ export function assertLauncherRunIsSafe(args: readonly string[], allowRead: bool
         "Pass allowRealServiceManagerReadOnly: true to say that a read-only query is intended.",
     );
   }
+}
+
+/** Throw unless `value` names a regular file under the temporary root (a fixture the test wrote). */
+function requireFixtureFile(value: string | undefined, name: string, command: string): void {
+  const problem = (why: string): never => {
+    throw new Error(
+      `REFUSING TO RUN \`${command}\` through the launcher: ${name} ${why}. It must name a fixture file under the temporary root.`,
+    );
+  };
+  if (value === undefined || value === "") problem("is not set");
+  const file = value as string;
+  if (!path.isAbsolute(file)) problem(`is not an absolute path (${file})`);
+  if (!isUnderTemporaryRoot(file)) problem(`is not under the temporary root (${file})`);
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile())
+    problem(`is not an existing file (${file})`);
 }
 
 /** A fresh HOME, a fresh organization clone and a server that serves the archive of manifest.txt. */
@@ -278,9 +327,7 @@ export function newRuntimeWorld(
     const env = (
       extra: Record<string, string | undefined> = {},
     ): Record<string, string | undefined> => {
-      const scrub: Record<string, undefined> = {};
-      for (const name of Object.keys(process.env))
-        if (SCRUBBED_NAMES.test(name)) scrub[name] = undefined;
+      const scrub = scrubbedNames();
       const result = {
         ...world.env(),
         ...scrub,
@@ -305,11 +352,12 @@ export function newRuntimeWorld(
         return launches;
       },
       run(args, options = {}) {
-        assertLauncherRunIsSafe(args, options.allowRealServiceManagerReadOnly === true);
+        const callEnv = env(options.env);
+        assertLauncherRunIsSafe(args, options.allowRealServiceManagerReadOnly === true, callEnv);
         launches += 1;
         const cwd = options.cwd ?? org;
         const runOptions = {
-          env: env(options.env),
+          env: callEnv,
           stdin: options.stdin,
           timeoutMs: options.timeoutMs,
         };
@@ -726,6 +774,7 @@ export function isolatedEnv(
   const empty = path.join(rig.root, "empty-path");
   fs.mkdirSync(empty, { recursive: true });
   const env = rig.env({
+    ...scrubbedNames(),
     PATH: empty,
     ...isolatedLocationEnv(rig),
     NODE_OPTIONS: undefined,
@@ -937,3 +986,324 @@ export async function installLauncherFixture(world: RuntimeWorld, port: number):
   const run = await runModuleProbe(world, LAUNCHER_BODY, [String(port)]);
   if (run.code !== 0) throw new Error(`the launcher fixture failed: ${run.out}`);
 }
+
+// ------------------------------------------------------------------ fixtures of the history and machine families
+
+/** The fixtures below are POSIX programs (a `#!/bin/sh` wrapper around Node.js); the Windows legs are not covered. */
+export const NO_POSIX_FIXTURES: string | false =
+  process.platform === "win32" && "the interpreter, shell and CLI fixtures are #!/bin/sh programs";
+
+const INTERPRETER_SOURCE = `// fixture interpreter: stands for python3 in three roles and records every call without reading standard input.
+const fs = require("node:fs");
+const path = require("node:path");
+const argv = process.argv.slice(2);
+const dir = path.dirname(process.argv[1]);
+const mempalaceEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^MEMPALACE_|^CREWRIG_|^MCP_DAEMON_/i.test(k)));
+const record = (extra) =>
+  fs.appendFileSync(path.join(dir, "interpreter-records.jsonl"), JSON.stringify({ argv, cwd: process.cwd(), env: mempalaceEnv, ...extra }) + "\\n");
+function names(root) {
+  const out = [];
+  const walk = (rel) => {
+    for (const name of fs.readdirSync(path.join(root, rel))) {
+      const child = rel === "" ? name : rel + "/" + name;
+      if (fs.statSync(path.join(root, child)).isDirectory()) walk(child);
+      else out.push(child);
+    }
+  };
+  if (fs.existsSync(root) && fs.statSync(root).isDirectory()) walk("");
+  else out.push(path.basename(root));
+  return out.sort();
+}
+if (argv[0] === "-c") {
+  // the importability probe of detectMempalacePython
+  record({ kind: "probe" });
+  process.exit(Number(process.env.FIXTURE_PROBE_EXIT || 0));
+}
+if (argv[0] === "-m" && argv[1] === "mempalace" && argv[2] === "mine") {
+  const source = argv[3];
+  const dryRun = argv.includes("--dry-run");
+  record({ kind: "mine", source, dryRun, files: names(source) });
+  process.stdout.write("fixture mine: " + source + (dryRun ? " (dry run)" : "") + "\\n");
+  process.exit(Number(process.env.FIXTURE_MINE_EXIT || 0));
+}
+if (argv[0] && argv[0].endsWith("prune_drawers.py")) {
+  // a stand-in for the helper: the drawers are rooms <project>-<date>-<sid> in a JSON file under the HOME
+  const e = process.env;
+  record({ kind: "prune", wing: e.TRANSCRIPTS_WING, project: e.PROJECT_FILTER, cutoff: e.CUTOFF_DATE, dryRun: e.DRY_RUN });
+  const file = path.join(e.HOME, ".fixture-palace", "drawers.json");
+  const rooms = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
+  const keep = [];
+  let aged = 0;
+  for (const room of rooms) {
+    const m = /^(.+)-(\\d{4}-\\d{2}-\\d{2})-([a-f0-9]{8})$/.exec(room);
+    const old = m !== null && m[2] < e.CUTOFF_DATE && (e.PROJECT_FILTER === "" || m[1] === e.PROJECT_FILTER);
+    if (!old) { keep.push(room); continue; }
+    aged += 1;
+    process.stdout.write((e.DRY_RUN === "true" ? "would delete: " : "deleted: ") + room + "\\n");
+  }
+  if (e.DRY_RUN !== "true") fs.writeFileSync(file, JSON.stringify(keep));
+  process.stdout.write("aged out: " + aged + "\\n");
+  process.exit(0);
+}
+record({ kind: "other" });
+process.exit(3);
+`;
+
+export interface InterpreterRecord {
+  readonly kind: "probe" | "mine" | "prune" | "other";
+  readonly argv: string[];
+  readonly cwd: string;
+  /** The MEMPALACE_*, CREWRIG_* and MCP_DAEMON_* variables the interpreter received. */
+  readonly env: Record<string, string>;
+  readonly source?: string;
+  readonly dryRun?: boolean | string;
+  readonly files?: string[];
+  readonly project?: string;
+  readonly cutoff?: string;
+}
+
+export interface FixtureInterpreter {
+  /** The interpreter as one executable file: a value for MEMPALACE_PYTHON. */
+  readonly file: string;
+  /** A directory whose `python3` is the same interpreter: put it first on a PATH. */
+  readonly binDir: string;
+  /** `PATH` with the fixture's `python3` ahead of the rig's own. */
+  pathWith(world: RuntimeWorld): string;
+  /** Every call, oldest first. */
+  records(): InterpreterRecord[];
+  /** The drawers of the fixture palace of `home`: rooms named `<project>-<YYYY-MM-DD>-<8 hex>`. */
+  setDrawers(home: string, rooms: readonly string[]): void;
+  drawers(home: string): string[];
+}
+
+/** An interpreter fixture under the rig's root: it answers the probe, `-m mempalace mine` and the prune helper. */
+export function fixtureInterpreter(rig: Rig): FixtureInterpreter {
+  const dir = path.join(rig.root, "fixture-interpreter");
+  const binDir = path.join(dir, "bin");
+  fs.mkdirSync(binDir, { recursive: true });
+  const script = path.join(dir, "interpreter.cjs");
+  fs.writeFileSync(script, INTERPRETER_SOURCE);
+  const file = path.join(dir, "fixture-python");
+  const shim = `#!/bin/sh\nexec '${process.execPath}' '${script}' "$@"\n`;
+  for (const target of [file, path.join(binDir, "python3")]) {
+    fs.writeFileSync(target, shim);
+    fs.chmodSync(target, 0o755);
+  }
+  const record = path.join(dir, "interpreter-records.jsonl");
+  const palace = (home: string): string => path.join(home, ".fixture-palace", "drawers.json");
+  return {
+    file,
+    binDir,
+    pathWith(world) {
+      return `${binDir}${path.delimiter}${world.env()["PATH"] ?? ""}`;
+    },
+    records() {
+      if (!fs.existsSync(record)) return [];
+      return fs
+        .readFileSync(record, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as InterpreterRecord);
+    },
+    setDrawers(home, rooms) {
+      fs.mkdirSync(path.dirname(palace(home)), { recursive: true });
+      fs.writeFileSync(palace(home), JSON.stringify(rooms));
+    },
+    drawers(home) {
+      return fs.existsSync(palace(home))
+        ? (JSON.parse(fs.readFileSync(palace(home), "utf8")) as string[])
+        : [];
+    },
+  };
+}
+
+/** A transcript line that no output, argument vector or environment may ever carry. */
+export const TRANSCRIPT_SENTINEL = "SENTINEL-TRANSCRIPT-LINE-1";
+
+export type SourceCli = "claude" | "gemini" | "copilot" | "antigravity";
+
+/** The source each importer reads under a home (spec 0253 R14: a fixed per-assistant layout), with the sentinel line. */
+export function transcriptSource(home: string, cli: SourceCli): string {
+  return {
+    claude: path.join(home, ".claude", "projects"),
+    gemini: path.join(home, ".gemini", "tmp"),
+    copilot: path.join(home, ".copilot", "session-state"),
+    antigravity: path.join(home, ".gemini", "antigravity-cli", "history.jsonl"),
+  }[cli];
+}
+
+/** Write fixture transcripts for `cli` under `source` (default: its real layout under `home`); returns the source. */
+export function writeTranscripts(
+  home: string,
+  cli: SourceCli,
+  source = transcriptSource(home, cli),
+): string {
+  const line = JSON.stringify({ role: "user", text: TRANSCRIPT_SENTINEL });
+  const put = (file: string, text: string): void => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  if (cli === "claude") put(path.join(source, "-work-app", "0001.jsonl"), `${line}\n`);
+  if (cli === "gemini") {
+    put(path.join(source, "abc123", "chats", "session-1.json"), `${line}\n`);
+    put(path.join(source, "abc123", "logs.json"), `[${line}]\n`);
+  }
+  if (cli === "copilot") put(path.join(source, "sess-1", "events.jsonl"), `${line}\n`);
+  if (cli === "antigravity") put(source, `${line}\n${line}\n`);
+  return source;
+}
+
+/** The environment variable that overrides the source of `cli`. */
+export const SOURCE_VARIABLE: Readonly<Record<SourceCli, string>> = {
+  claude: "CLAUDE_PROJECTS_DIR",
+  gemini: "GEMINI_TMP_DIR",
+  copilot: "COPILOT_SESSIONS_DIR",
+  antigravity: "ANTIGRAVITY_HISTORY_FILE",
+};
+
+/** A shell fixture for doctor-shell: `$SHELL -ic alias` prints `aliases`, one per line, and nothing else. */
+export function fixtureShell(rig: Rig, aliases: readonly string[], name = "fixture-sh"): string {
+  const file = path.join(rig.newDir("fixture-shell"), name);
+  // The lines are written as they are (a heredoc with a quoted delimiter, read with builtins: the PATH of a test holds no `cat`).
+  const body =
+    aliases.length === 0
+      ? ""
+      : `while IFS= read -r line; do printf '%s\\n' "$line"; done <<'FIXTURE_ALIASES'\n${aliases.join("\n")}\nFIXTURE_ALIASES\n`;
+  fs.writeFileSync(
+    file,
+    `#!/bin/sh\n# fixture shell: only \`-ic alias\` is answered\n${body}exit 0\n`,
+  );
+  fs.chmodSync(file, 0o755);
+  return file;
+}
+
+const CLAUDE_FIXTURE_SOURCE = `// fixture claude: records argv and keeps user-scope servers in ~/.claude.json as Claude Code stores them.
+const fs = require("node:fs");
+const path = require("node:path");
+const argv = process.argv.slice(2);
+fs.appendFileSync(path.join(path.dirname(process.argv[1]), "claude-records.jsonl"), JSON.stringify({ argv }) + "\\n");
+const file = path.join(process.env.HOME, ".claude.json");
+const doc = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+doc.mcpServers = doc.mcpServers || {};
+const [mcp, verb] = argv;
+if (mcp === "mcp" && verb === "add") {
+  const rest = argv.slice(2).filter((a, i, all) => a !== "--scope" && all[i - 1] !== "--scope");
+  const split = rest.indexOf("--");
+  const name = rest[0];
+  const launch = rest.slice(split + 1);
+  doc.mcpServers[name] = { type: "stdio", command: launch[0], args: launch.slice(1), env: {} };
+  fs.writeFileSync(file, JSON.stringify(doc, null, 2) + "\\n");
+} else if (mcp === "mcp" && verb === "remove") {
+  delete doc.mcpServers[argv[argv.length - 1]];
+  fs.writeFileSync(file, JSON.stringify(doc, null, 2) + "\\n");
+} else if (mcp === "mcp" && verb === "add-json") {
+  doc.mcpServers[argv[argv.length - 2]] = JSON.parse(argv[argv.length - 1]);
+  fs.writeFileSync(file, JSON.stringify(doc, null, 2) + "\\n");
+}
+`;
+
+export interface FixtureClaude {
+  /** A directory holding `claude`: put it first on a PATH. */
+  readonly binDir: string;
+  /** Every `claude` call, oldest first. */
+  calls(): string[][];
+}
+
+/** A `claude` that stores the registrations it is given in `~/.claude.json`, as the real one does. */
+export function fixtureClaude(rig: Rig): FixtureClaude {
+  const binDir = rig.newDir("fixture-claude");
+  const script = path.join(binDir, "claude.cjs");
+  fs.writeFileSync(script, CLAUDE_FIXTURE_SOURCE);
+  const file = path.join(binDir, "claude");
+  fs.writeFileSync(file, `#!/bin/sh\nexec '${process.execPath}' '${script}' "$@"\n`);
+  fs.chmodSync(file, 0o755);
+  const record = path.join(binDir, "claude-records.jsonl");
+  return {
+    binDir,
+    calls() {
+      if (!fs.existsSync(record)) return [];
+      return fs
+        .readFileSync(record, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => (JSON.parse(line) as { argv: string[] }).argv);
+    },
+  };
+}
+
+// ----------------------------------------------------- a family run at module level (no launcher, no real worker input)
+
+const FAMILY_BODY = `// The entry's own first lines: the family is read from the first argument, then env.ts strips the classes.
+process.argv[2] = args[0];
+await load("crewrig-cli/env.ts");
+const { runFamily } = await load("crewrig-cli/runtime/run.ts");
+process.exitCode = await runFamily(args[0], args.slice(1), {
+  env: process.env,
+  out: (text) => process.stdout.write(text),
+  err: (text) => process.stderr.write(text),
+});
+`;
+
+/**
+ * `runFamily` of the version root (the dispatch the entry calls, its worker, writer and modules), in a child Node.js
+ * process in the temporary HOME, after the strip that the entry applies. The launcher and the real service manager are
+ * not involved: only `history` and `machine` are accepted here, and every location they read comes from the world's
+ * environment (HOME, the source variables, the PATH of the fixtures), which the guard of the real account has checked.
+ * `stdin` is the text the family's standard input carries; `undefined` leaves it closed (an end of input at once).
+ */
+export async function runFamilyAtModuleLevel(
+  world: RuntimeWorld,
+  family: "history" | "machine",
+  rest: readonly string[],
+  options: {
+    env?: Record<string, string | undefined>;
+    stdin?: string;
+    root?: string;
+    maskModuleTypeWarning?: boolean;
+  } = {},
+): Promise<ProbeResult> {
+  await world.cache();
+  const probe = path.join(world.rig.root, `family-probe-${sha256(FAMILY_BODY).slice(0, 8)}.mjs`);
+  fs.writeFileSync(probe, PROBE_PREAMBLE + FAMILY_BODY);
+  const env = world.rig.env(world.env(options.env));
+  assertIsolatedEnvironment(env);
+  return await new Promise((resolve, reject) => {
+    const flags =
+      options.maskModuleTypeWarning === false
+        ? []
+        : ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"];
+    const child = spawn(
+      process.execPath,
+      [
+        ...flags,
+        probe,
+        options.root ?? world.versionRoot,
+        world.home,
+        world.stubs.managerDir,
+        family,
+        ...rest,
+      ],
+      {
+        cwd: world.org,
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+      },
+    );
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (c: string) => (stdout += c));
+    child.stderr.setEncoding("utf8").on("data", (c: string) => (stderr += c));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code, stdout, stderr, out: stdout + stderr }));
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(options.stdin ?? "");
+  });
+}
+
+/** U+202E, written without an escape sequence in the source (the formatter rewrites a bidirectional escape into the raw character). */
+export const RLO = String.fromCharCode(0x202e);
+
+/** The pattern of what a terminal acts on, for the tests of the writer: C0 but LF, DEL, C1 and the bidirectional controls. */
+export const RAW_TERMINAL = new RegExp(
+  "[\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]",
+);

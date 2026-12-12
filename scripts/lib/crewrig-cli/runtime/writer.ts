@@ -24,6 +24,17 @@ export function escapeText(text: string): string {
   return text.replace(CONTROLS, textEscape);
 }
 
+/** The line breaks that a single line may not hold: the line feed and the two Unicode line and paragraph separators. */
+const LINE_BREAKS = new RegExp(`[\n${String.fromCharCode(0x2028, 0x2029)}]`, "g");
+
+/**
+ * The text of `text` on one line, for a value echoed inside a refusal message: `escapeText`, and the line feed and the
+ * Unicode line separators written in their escape forms too, so the value cannot start a second line.
+ */
+export function escapeLine(text: string): string {
+  return escapeText(text).replace(LINE_BREAKS, textEscape);
+}
+
 /** The text of `text` with every control character of R8 written as a JSON escape (valid inside a JSON string). */
 export function escapeJson(text: string): string {
   return text.replace(CONTROLS, jsonEscape);

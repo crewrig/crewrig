@@ -8,7 +8,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { assertIsolatedEnvironment, isolationProblems } from "./lib/real-account-guard.ts";
+import {
+  assertIsolatedEnvironment,
+  isUnderTemporaryRoot,
+  isolationProblems,
+} from "./lib/real-account-guard.ts";
 import {
   isInVersionCache,
   realLocation,
@@ -737,4 +741,98 @@ describe("the rig builds a child environment with ONE spelling of every variable
     fs.mkdirSync(home, { recursive: true });
     return { tmpRoot, realHome: path.join(base, "account", "alice"), home };
   }
+});
+
+describe("the guard rejects a fixture location outside the temporary root (MEMPALACE_PYTHON, MEMPALACE_PALACE_PATH, SHELL, sources)", () => {
+  /** A fake machine: a temporary root and, beside it, an "account" directory that holds the files a test must never reach. */
+  function machine(): {
+    tmpRoot: string;
+    realHome: string;
+    env: NodeJS.ProcessEnv;
+    account: string;
+  } {
+    const rig = rigs.make();
+    const base = fs.realpathSync.native(rig.root);
+    const tmpRoot = path.join(base, "scratch");
+    const account = path.join(base, "account");
+    const childHome = path.join(tmpRoot, "run", "home");
+    fs.mkdirSync(childHome, { recursive: true });
+    fs.mkdirSync(path.join(account, ".local", "pipx", "venvs", "mempalace", "bin"), {
+      recursive: true,
+    });
+    const env: NodeJS.ProcessEnv = { HOME: childHome, USERPROFILE: childHome, PATH: childHome };
+    return { tmpRoot, realHome: path.join(base, "elsewhere"), env, account };
+  }
+
+  const NAMES = [
+    "MEMPALACE_PYTHON",
+    "MEMPALACE_PALACE_PATH",
+    "SHELL",
+    "CLAUDE_PROJECTS_DIR",
+    "GEMINI_TMP_DIR",
+    "COPILOT_SESSIONS_DIR",
+    "ANTIGRAVITY_HISTORY_FILE",
+    "PIPX_HOME",
+    "XDG_DATA_HOME",
+  ];
+
+  test("each of them, when set to a path outside the temporary root, is a problem named by its variable", () => {
+    const { tmpRoot, realHome, env, account } = machine();
+
+    for (const name of NAMES) {
+      const problems = isolationProblems(
+        {
+          ...env,
+          [name]: path.join(account, ".local", "pipx", "venvs", "mempalace", "bin", "python"),
+        },
+        { tmpRoot, realHome },
+      );
+
+      assert.match(
+        problems.join("\n"),
+        new RegExp(`${name}=.* is not under the temporary root`),
+        name,
+      );
+    }
+    assert.throws(
+      () => assertIsolatedEnvironment({ ...env, SHELL: "/bin/zsh" }, { tmpRoot, realHome }),
+      /SHELL=\/bin\/zsh is not under the temporary root/,
+    );
+  });
+
+  test("a value under the temporary root passes, and a variable that is unset or empty is not a problem", () => {
+    const { tmpRoot, realHome, env } = machine();
+    const inside = path.join(tmpRoot, "run", "fixture");
+    const all = Object.fromEntries(NAMES.map((name) => [name, inside]));
+
+    assert.deepEqual(isolationProblems({ ...env, ...all }, { tmpRoot, realHome }), []);
+    assert.deepEqual(
+      isolationProblems({ ...env, SHELL: "", MEMPALACE_PYTHON: undefined }, { tmpRoot, realHome }),
+      [],
+    );
+  });
+
+  test("a link under the temporary root that leads to the account's file is outside it, by real path", (t) => {
+    const { tmpRoot, realHome, env, account } = machine();
+    const target = path.join(account, "secret-shell");
+    fs.writeFileSync(target, "#!/bin/sh\n");
+    const alias = path.join(tmpRoot, "run", "innocent-looking-shell");
+    if (link(target, alias, t)) {
+      const problems = isolationProblems({ ...env, SHELL: alias }, { tmpRoot, realHome });
+
+      assert.match(problems.join("\n"), /SHELL=.* is not under the temporary root/);
+    }
+  });
+
+  test("isUnderTemporaryRoot tells a fixture file from the account's, and the root itself is not under itself", () => {
+    const { tmpRoot, account } = machine();
+
+    assert.equal(isUnderTemporaryRoot(path.join(tmpRoot, "run", "f"), { tmpRoot }), true);
+    assert.equal(isUnderTemporaryRoot(path.join(account, "f"), { tmpRoot }), false);
+    assert.equal(isUnderTemporaryRoot(tmpRoot, { tmpRoot }), false);
+    assert.equal(
+      isUnderTemporaryRoot(path.join(tmpRoot, "..", "scratch-other", "f"), { tmpRoot }),
+      false,
+    );
+  });
 });

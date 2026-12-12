@@ -49,7 +49,22 @@ export const PIPX_AND_DATA_LOCATIONS = [
   "APPDATA",
 ] as const;
 
-/** The variables that name the account's home, a temporary directory, or where pipx and the tools keep per-user data. */
+/**
+ * The variables that name a file or a directory that the history and machine commands read or run: the interpreter of the
+ * prune, the palace, the shell that doctor-shell executes (`$SHELL -ic`) and the transcript source overrides. When set they
+ * must resolve under the temporary root, or they would point a child at the account's own files.
+ */
+export const FIXTURE_LOCATIONS = [
+  "MEMPALACE_PYTHON",
+  "MEMPALACE_PALACE_PATH",
+  "SHELL",
+  "CLAUDE_PROJECTS_DIR",
+  "GEMINI_TMP_DIR",
+  "COPILOT_SESSIONS_DIR",
+  "ANTIGRAVITY_HISTORY_FILE",
+] as const;
+
+/** The variables that name the account's home, a temporary directory, a fixture, or where pipx and the tools keep data. */
 const LOCATIONS = [
   "HOME",
   "USERPROFILE",
@@ -57,6 +72,7 @@ const LOCATIONS = [
   "TEMP",
   "TMP",
   ...PIPX_AND_DATA_LOCATIONS,
+  ...FIXTURE_LOCATIONS,
 ] as const;
 
 /** The checks' inputs; the defaults are this process's platform, its `SystemRoot` and the file system. */
@@ -200,4 +216,9 @@ export function assertIsolatedEnvironment(
       `REFUSING TO RUN: the environment is not isolated from the real account:\n  ${problems.join("\n  ")}`,
     );
   }
+}
+
+/** Whether `target` resolves under the system's temporary directory (or `options.tmpRoot`). */
+export function isUnderTemporaryRoot(target: string, options: IsolationOptions = {}): boolean {
+  return isUnder(realOrResolved(target), realOrResolved(options.tmpRoot ?? os.tmpdir()));
 }

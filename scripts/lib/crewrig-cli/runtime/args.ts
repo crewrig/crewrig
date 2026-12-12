@@ -10,14 +10,26 @@ export type FamilyArguments =
 
 const refuse = (message: string): FamilyArguments => ({ ok: false, message });
 
-/** The options a subcommand accepts, as the message states them. */
+/** The positional argument and the options a subcommand accepts, as the message states them. */
 function acceptedOf(sub: SubcommandSpec): string {
-  if (sub.options.length === 0) return "none";
-  const names = sub.options.map((option) => option.name).join(", ");
-  return sub.maxOptions < sub.options.length ? `${names} (at most ${sub.maxOptions})` : names;
+  const parts: string[] = [];
+  if (sub.positional !== undefined) {
+    parts.push(`${sub.positional.label} (${sub.positional.values.join(", ")})`);
+  }
+  if (sub.options.length > 0) {
+    const names = sub.options.map((option) => option.name).join(", ");
+    parts.push(
+      sub.maxOptions < sub.options.length ? `${names} (at most ${sub.maxOptions})` : names,
+    );
+  }
+  return parts.length === 0 ? "none" : parts.join("; ");
 }
 
-/** Check the arguments that follow the family name: `[subcommand, ...options]`. */
+/**
+ * Check the arguments that follow the family name: `[subcommand, ...arguments]`. A positional argument comes first
+ * and is checked against its closed values; then each option at most once, a value that is not another option, and
+ * the value checks of the table (`--days`, `--project`), all before a module runs.
+ */
 export function parseFamilyArguments(family: FamilyName, argv: readonly string[]): FamilyArguments {
   const spec = FAMILIES.find((candidate) => candidate.name === family);
   const head = `crewrig ${family}`;
@@ -33,8 +45,19 @@ export function parseFamilyArguments(family: FamilyName, argv: readonly string[]
   if (sub === undefined) return refuse(`${head}: unknown subcommand. Accepted: ${served}.`);
   const where = `${head} ${sub.name}`;
   const accepted = acceptedOf(sub);
+  let index = 0;
+  if (sub.positional !== undefined) {
+    const value = rest[0];
+    if (value === undefined || value.startsWith("-")) {
+      return refuse(`${where}: ${sub.positional.label} is required. Accepted: ${accepted}.`);
+    }
+    if (!sub.positional.values.includes(value)) {
+      return refuse(`${where}: ${sub.positional.label} not accepted. Accepted: ${accepted}.`);
+    }
+    index = 1;
+  }
   const seen: string[] = [];
-  for (let index = 0; index < rest.length; index += 1) {
+  for (; index < rest.length; index += 1) {
     const arg = rest[index] ?? "";
     const option = sub.options.find((candidate) => candidate.name === arg);
     if (option === undefined) {
@@ -50,9 +73,12 @@ export function parseFamilyArguments(family: FamilyName, argv: readonly string[]
     }
     seen.push(arg);
     if (option.takesValue) {
+      // A value is the token that follows, unless that token is an option: a project name may begin with a dash.
       const value = rest[index + 1];
-      if (value === undefined || value.startsWith("-"))
+      if (value === undefined || value.startsWith("--"))
         return refuse(`${where}: ${arg} needs a value.`);
+      const problem = option.check?.(value);
+      if (problem !== undefined) return refuse(`${where}: ${problem}`);
       index += 1;
     }
   }

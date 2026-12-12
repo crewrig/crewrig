@@ -226,8 +226,12 @@ const ENTRIES = [
   "scripts/lib/node-floor-guard.js",
 ];
 
-/** A reference a command makes on purpose to a checkout-only file: `build-components.ts` is only named for diagnostics. */
-const UNSHIPPED = new Set(["scripts/build-components.ts"]);
+/**
+ * A reference a command makes on purpose to a checkout-only file: `build-components.ts` is only named for diagnostics,
+ * and `prune-transcripts.ts` is only the usage name a checkout prints (`commandForm` in runtime-command.ts and
+ * history-import/prune-run.ts; an archive prints the launcher form and never loads the file).
+ */
+const UNSHIPPED = new Set(["scripts/build-components.ts", "scripts/prune-transcripts.ts"]);
 
 describe("R10: the static closure of build, setup, update and the hooks, over the archive", () => {
   test("follows module-path strings and spawned scripts, not only import specifiers", () => {

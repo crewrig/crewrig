@@ -15,11 +15,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { before, describe, test } from "node:test";
-import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { REPO, testManifestEntries, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
   digestTree,
   filesUnder,
   NO_MANAGER_STUB,
+  NO_POSIX_FIXTURES,
+  fixtureInterpreter,
+  fixtureShell,
+  runFamilyAtModuleLevel,
   assertLauncherRunIsSafe,
   isolatedEnv,
   newRuntimeWorld,
@@ -475,6 +479,190 @@ describe("R3: the worker runs from the version root, and a program is never look
       fs.writeFileSync(path.join(dir, "mempalace"), "not executable\n", { mode: 0o644 });
 
       assert.equal(find(world, dir, "mempalace", dir), null);
+    },
+  );
+});
+
+describe("R12: the archive built from the manifest alone carries what the history and machine families load", () => {
+  test("the manifest names scripts/lib/history-import, doctor-shell.ts and every scripts/lib/playwright-mcp*.ts file", () => {
+    const entries = new Set(testManifestEntries());
+    const onDisk = fs
+      .readdirSync(path.join(REPO, "scripts", "lib"))
+      .filter((name) => /^playwright-mcp.*\.ts$/.test(name));
+
+    assert.ok(
+      entries.has("scripts/lib/history-import") ||
+        [...entries].some((e) => e.startsWith("scripts/lib/history-import/")),
+      "history-import",
+    );
+    assert.ok(entries.has("scripts/lib/doctor-shell.ts"));
+    assert.ok(onDisk.length >= 4, "the scan found no playwright-mcp file");
+    for (const name of onDisk)
+      assert.ok(entries.has(`scripts/lib/${name}`), `${name} is not in the manifest`);
+    assert.ok(entries.has("scripts/tls-exec.ts"), "the wrapper that the Playwright entry names");
+  });
+
+  test("every file of the history-import tree, the Python helper, the machine modules and the wrapper are in the version root", async () => {
+    const world = await cachedWorld();
+    const files = new Set(filesUnder(world.versionRoot));
+    const tree = fs.readdirSync(path.join(REPO, "scripts", "lib", "history-import"));
+
+    for (const name of tree)
+      assert.ok(files.has(`scripts/lib/history-import/${name}`), `history-import/${name}`);
+    assert.ok(files.has("scripts/lib/history-import/prune_drawers.py"));
+    for (const name of [
+      "scripts/lib/doctor-shell.ts",
+      "scripts/lib/playwright-mcp.ts",
+      "scripts/lib/playwright-mcp-claude.ts",
+      "scripts/lib/playwright-mcp-contract.ts",
+      "scripts/lib/playwright-mcp-shape.ts",
+      "scripts/lib/crewrig-cli/runtime/history.ts",
+      "scripts/lib/crewrig-cli/runtime/machine.ts",
+      "scripts/tls-exec.ts",
+    ]) {
+      assert.ok(files.has(name), `${name} is not in the archive`);
+    }
+    for (const entry of [
+      "scripts/import-claude-history.ts",
+      "scripts/prune-transcripts.ts",
+      "scripts/setup-playwright-mcp.ts",
+      "scripts/doctor-shell.ts",
+    ]) {
+      assert.equal(files.has(entry), false, `${entry}, an entry of the task form, is shipped`);
+    }
+  });
+
+  test("the module graph of both families loads from the archive with no warning and no missing file", async () => {
+    const world = await cachedWorld();
+    const modules = [
+      "history-import/sources.ts",
+      "history-import/flow.ts",
+      "history-import/prompt.ts",
+      "history-import/detect.ts",
+      "history-import/pin.ts",
+      "history-import/prune-run.ts",
+      "doctor-shell.ts",
+      "playwright-mcp.ts",
+      "crewrig-cli/runtime/history.ts",
+      "crewrig-cli/runtime/machine.ts",
+      "crewrig-cli/runtime/run.ts",
+    ].map((rel) => pathToFileURL(path.join(world.versionRoot, "scripts", "lib", rel)).href);
+    const file = path.join(world.rig.root, "load-history-machine.mjs");
+    fs.writeFileSync(
+      file,
+      `for (const url of ${JSON.stringify(modules)}) await import(url);\nprocess.stdout.write("loaded");\n`,
+    );
+
+    const run = spawnSync(process.execPath, [file], {
+      cwd: world.rig.root,
+      env: isolatedEnv(world.rig),
+      encoding: "utf8",
+    });
+
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout, "loaded");
+    assert.equal(run.stderr, "", "a warning or a message on standard error");
+  });
+
+  test(
+    "each subcommand runs from the extracted archive with fixtures: no missing file, no warning, no task, nothing written beneath the version root",
+    { skip: NO_POSIX_FIXTURES },
+    async () => {
+      const world = await cachedWorld();
+      const fx = fixtureInterpreter(world.rig);
+      const shell = fixtureShell(world.rig, ["alias rm='rm -i'"]);
+      fs.mkdirSync(path.join(world.home, ".claude", "projects"), { recursive: true });
+      fx.setDrawers(world.home, ["app-2020-01-01-abcdef12"]);
+      const before = digestTree(world.versionRoot);
+      const unmasked = { maskModuleTypeWarning: false };
+
+      const runs = [
+        [
+          "import nothing",
+          await runFamilyAtModuleLevel(world, "history", ["import", "claude"], {
+            env: { PATH: fx.pathWith(world) },
+            ...unmasked,
+          }),
+        ],
+        [
+          "prune dry run",
+          await runFamilyAtModuleLevel(world, "history", ["prune"], {
+            env: { MEMPALACE_PYTHON: fx.file },
+            ...unmasked,
+          }),
+        ],
+        [
+          "prune --apply",
+          await runFamilyAtModuleLevel(world, "history", ["prune", "--apply"], {
+            env: { MEMPALACE_PYTHON: fx.file },
+            ...unmasked,
+          }),
+        ],
+        [
+          "playwright-mcp",
+          await runFamilyAtModuleLevel(world, "machine", ["playwright-mcp"], {
+            env: { PATH: world.world.tools.binDir },
+            ...unmasked,
+          }),
+        ],
+        [
+          "doctor-shell",
+          await runFamilyAtModuleLevel(world, "machine", ["doctor-shell", "--strict"], {
+            env: { SHELL: shell },
+            ...unmasked,
+          }),
+        ],
+      ] as const;
+
+      const expected: Record<string, number> = {
+        "import nothing": 0,
+        "prune dry run": 0,
+        "prune --apply": 0,
+        "playwright-mcp": 0,
+        "doctor-shell": 1,
+      };
+      for (const [name, run] of runs) {
+        assert.equal(run.code, expected[name], `${name}: ${run.out}`);
+        assert.doesNotMatch(run.out, FAILURE, `${name}: a file is missing`);
+        assert.doesNotMatch(run.stderr, WARNING, `${name}: a warning on standard error`);
+        assert.doesNotMatch(run.out, TASK_FORM, `${name}: names a task`);
+        assert.doesNotMatch(
+          run.out,
+          /scripts\/(prune-transcripts|import-|setup-playwright|doctor-shell)/,
+          name,
+        );
+        assert.ok(run.out.length > 0, `${name} printed nothing`);
+      }
+      assert.equal(
+        digestTree(world.versionRoot),
+        before,
+        "a subcommand wrote beneath the version root",
+      );
+      assert.equal(
+        filesUnder(world.versionRoot).some(
+          (f) => f.startsWith("node_modules/") || f === "Taskfile.yml",
+        ),
+        false,
+      );
+    },
+  );
+
+  test(
+    "without a module of the import flow the family fails with a missing file, not silently",
+    { skip: NO_POSIX_FIXTURES },
+    async () => {
+      const world = await cachedWorld();
+      const copy = path.join(world.rig.root, "without-flow");
+      fs.cpSync(world.versionRoot, copy, { recursive: true });
+      fs.rmSync(path.join(copy, "scripts", "lib", "history-import", "flow.ts"));
+      fs.mkdirSync(path.join(world.home, ".claude", "projects"), { recursive: true });
+
+      const run = await runFamilyAtModuleLevel(world, "history", ["import", "claude"], {
+        root: copy,
+      });
+
+      assert.equal(run.code, 1, run.out);
+      assert.match(run.out, FAILURE);
     },
   );
 });

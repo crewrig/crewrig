@@ -20,6 +20,7 @@
 
 export * from "./playwright-mcp-contract.ts";
 
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -41,6 +42,7 @@ import {
   type Context,
   type Outcome,
   type Read,
+  type RunResult,
   type SetupDeps,
 } from "./playwright-mcp-contract.ts";
 import {
@@ -184,6 +186,27 @@ async function processCli(ctx: Context, cli: Cli): Promise<Outcome> {
     return "skipped";
   }
   return cli === "claude" ? processClaude(ctx, file) : processFile(ctx, cli, file);
+}
+
+/**
+ * The `run` of the registration: the assistant's own `mcp add`, with both streams captured and resolved to its status.
+ * Shared by the task entry (scripts/setup-playwright-mcp.ts) and the `machine playwright-mcp` family command.
+ */
+export function runCli(argv: readonly string[]): Promise<RunResult> {
+  return new Promise((resolve) => {
+    const [cmd, ...args] = argv;
+    if (cmd === undefined) {
+      resolve({ status: 127, stdout: "", stderr: "empty command" });
+      return;
+    }
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr += d));
+    child.on("error", (error) => resolve({ status: 127, stdout, stderr: error.message }));
+    child.on("close", (status) => resolve({ status: status ?? 1, stdout, stderr }));
+  });
 }
 
 /**

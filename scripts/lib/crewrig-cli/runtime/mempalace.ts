@@ -5,14 +5,11 @@
 
 import { homedir } from "node:os";
 import path from "node:path";
-import { runChild } from "./child.ts";
+import { runChild, type WorkerIo } from "./child.ts";
 import type { SubcommandSpec } from "./families.ts";
 import type { Writer } from "./writer.ts";
 
-export interface WorkerIo {
-  readonly out: (line: string) => void;
-  readonly err: (line: string) => void;
-}
+export type { WorkerIo } from "./child.ts";
 
 export interface MempalaceChild {
   readonly env: NodeJS.ProcessEnv;
