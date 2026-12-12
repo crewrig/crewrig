@@ -278,3 +278,96 @@ describe("the guard of the real account (assertIsolatedEnvironment)", () => {
     assert.equal(env["HOME"], rig.home);
   });
 });
+
+describe("the Windows system directory holds schtasks.exe, and only that (any platform, by parameters)", () => {
+  const SYSTEM = "C:\\Windows\\system32";
+  const OTHER = "D:\\tools";
+  /** The names each directory holds: the listing a test passes in place of the file system. */
+  const listing =
+    (held: Record<string, readonly string[]>) =>
+    (dir: string): readonly string[] =>
+      held[dir] ?? [];
+  /** An environment with an isolated HOME and USERPROFILE and the given PATH, in the separator of the platform. */
+  function envWith(pathValue: string): NodeJS.ProcessEnv {
+    const home = rigs.make().home;
+    return { HOME: home, USERPROFILE: home, PATH: pathValue };
+  }
+
+  test("on win32 the schtasks.exe of the system directory is allowed, the same file in another directory is refused", () => {
+    const problems = isolationProblems(envWith([SYSTEM, OTHER].join(";")), {
+      platform: "win32",
+      systemRoot: "C:\\Windows",
+      listDir: listing({ [SYSTEM]: ["schtasks.exe", "notepad.exe"], [OTHER]: ["schtasks.exe"] }),
+    });
+
+    assert.deepEqual(problems, [`PATH entry ${OTHER} holds schtasks.exe`]);
+  });
+
+  test("the system directory is compared as Windows compares directories: case, slashes and a trailing separator", () => {
+    const entry = "c:/WINDOWS/SYSTEM32/";
+    const problems = isolationProblems(envWith(entry), {
+      platform: "win32",
+      systemRoot: "C:\\Windows",
+      listDir: listing({ [entry]: ["schtasks.exe"] }),
+    });
+
+    assert.deepEqual(problems, []);
+  });
+
+  test("in the system directory only schtasks.exe is allowed: launchctl, systemctl and a bare schtasks are refused", () => {
+    const problems = isolationProblems(envWith(SYSTEM), {
+      platform: "win32",
+      systemRoot: "C:\\Windows",
+      listDir: listing({
+        [SYSTEM]: ["launchctl.exe", "systemctl.exe", "schtasks", "schtasks.exe"],
+      }),
+    });
+
+    assert.deepEqual(problems, [
+      `PATH entry ${SYSTEM} holds launchctl.exe`,
+      `PATH entry ${SYSTEM} holds systemctl.exe`,
+      `PATH entry ${SYSTEM} holds schtasks`,
+    ]);
+  });
+
+  test("without a known system root the exemption does not apply: the system directory is refused like any other", () => {
+    const problems = isolationProblems(envWith(SYSTEM), {
+      platform: "win32",
+      systemRoot: "",
+      listDir: listing({ [SYSTEM]: ["schtasks.exe"] }),
+    });
+
+    assert.deepEqual(problems, [`PATH entry ${SYSTEM} holds schtasks.exe`]);
+  });
+
+  test("off Windows a directory named like the system directory is not special: its schtasks.exe is refused", () => {
+    const posix = "/opt/windows/system32";
+    const problems = isolationProblems(envWith(posix), {
+      platform: "linux",
+      systemRoot: "/opt/windows",
+      listDir: listing({ [posix]: ["schtasks.exe"] }),
+    });
+
+    assert.deepEqual(problems, [`PATH entry ${posix} holds schtasks.exe`]);
+  });
+
+  test("on win32 the home and temporary-directory checks still apply to the system directory's PATH", () => {
+    const problems = isolationProblems(
+      { HOME: "D:\\Users\\someone", USERPROFILE: "D:\\Users\\someone", PATH: SYSTEM },
+      {
+        platform: "win32",
+        systemRoot: "C:\\Windows",
+        listDir: listing({ [SYSTEM]: ["schtasks.exe"] }),
+      },
+    );
+
+    assert.ok(
+      problems.some((p) => p.startsWith("HOME=")),
+      problems.join("\n"),
+    );
+    assert.deepEqual(
+      problems.filter((p) => p.startsWith("PATH entry")),
+      [],
+    );
+  });
+});

@@ -56,6 +56,10 @@ export const ROOT_READER_ALLOW: ReadonlyMap<string, string> = new Map([
     "scripts/tests/crewrig-runtime-mempalace.test.ts",
     "writes a Taskfile marker into a mkdtemp checkout-like root",
   ],
+  [
+    "scripts/tests/lib/setup-sandbox.ts",
+    "writes the Taskfile marker that makes the sandbox a checkout for the setup goldens",
+  ],
 ]);
 
 export interface GuardOptions {
