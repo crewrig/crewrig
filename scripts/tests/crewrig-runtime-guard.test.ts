@@ -371,3 +371,101 @@ describe("the Windows system directory holds schtasks.exe, and only that (any pl
     );
   });
 });
+
+describe("the guard rejects the real home and a temporary root that contains it (fixed paths, any platform)", () => {
+  /** A fake account: a home that exists, a sibling temporary root, and an isolated child environment under the root. */
+  function account(): { realHome: string; tmpRoot: string; env: NodeJS.ProcessEnv; base: string } {
+    const rig = rigs.make();
+    const base = fs.realpathSync.native(rig.root);
+    const realHome = path.join(base, "account", "alice");
+    const tmpRoot = path.join(base, "scratch");
+    const childHome = path.join(tmpRoot, "run-1", "home");
+    fs.mkdirSync(realHome, { recursive: true });
+    fs.mkdirSync(childHome, { recursive: true });
+    const env: NodeJS.ProcessEnv = {
+      HOME: childHome,
+      USERPROFILE: childHome,
+      TMPDIR: path.join(tmpRoot, "run-1"),
+      PATH: childHome,
+    };
+    return { realHome, tmpRoot, env, base };
+  }
+
+  test("an environment under a temporary root that does not contain the account's home passes", () => {
+    const { realHome, tmpRoot, env } = account();
+
+    assert.deepEqual(isolationProblems(env, { tmpRoot, realHome }), []);
+  });
+
+  test("a HOME or a USERPROFILE equal to the real home is rejected, by name and also through a link to it", (t) => {
+    const { tmpRoot, env } = account();
+    // The real home is inside the temporary root here, so only the equality rule can tell it from a fresh directory.
+    const inside = path.join(tmpRoot, "account-home");
+    fs.mkdirSync(inside);
+
+    assert.match(
+      isolationProblems({ ...env, HOME: inside }, { tmpRoot, realHome: inside }).join("\n"),
+      /HOME=.* is the real home of the account/,
+    );
+    assert.match(
+      isolationProblems({ ...env, USERPROFILE: inside }, { tmpRoot, realHome: inside }).join("\n"),
+      /USERPROFILE=.* is the real home of the account/,
+    );
+    assert.throws(
+      () => assertIsolatedEnvironment({ ...env, HOME: inside }, { tmpRoot, realHome: inside }),
+      /REFUSING TO RUN/,
+    );
+    const alias = path.join(tmpRoot, "alias-of-home");
+    if (link(inside, alias, t)) {
+      assert.match(
+        isolationProblems({ ...env, HOME: alias }, { tmpRoot, realHome: inside }).join("\n"),
+        /is the real home of the account/,
+      );
+    }
+  });
+
+  test("a temporary root that is the file system root is rejected", () => {
+    const { realHome, env } = account();
+    const fsRoot = path.parse(realHome).root;
+
+    const problems = isolationProblems(env, { tmpRoot: fsRoot, realHome });
+
+    assert.match(problems.join("\n"), /the temporary root .* is the file system root/);
+  });
+
+  test("a temporary root that is an ancestor of the real home, or the real home itself, is rejected", () => {
+    const { realHome, env, base } = account();
+
+    for (const tmpRoot of [base, path.dirname(realHome), realHome]) {
+      const problems = isolationProblems(env, { tmpRoot, realHome });
+
+      assert.match(
+        problems.join("\n"),
+        /the temporary root .* is the real home of the account or an ancestor of it/,
+        tmpRoot,
+      );
+    }
+  });
+
+  test("a temporary root beside the real home, or below it only through a sibling, is not an ancestor", () => {
+    const { realHome, env, tmpRoot } = account();
+
+    assert.deepEqual(isolationProblems(env, { tmpRoot, realHome }), []);
+    assert.deepEqual(
+      isolationProblems(env, { tmpRoot, realHome: path.join(tmpRoot, "..", "account", "alice") }),
+      [],
+    );
+  });
+
+  test("the default reference is the account's real home from os.userInfo(): a child HOME equal to it throws", (t) => {
+    const { env, tmpRoot } = account();
+    const real = fs.realpathSync.native(os.userInfo().homedir);
+    if (real.startsWith(fs.realpathSync.native(os.tmpdir())))
+      return t.skip("the home of this account is itself under the temporary root");
+
+    assert.throws(
+      () => assertIsolatedEnvironment({ ...env, HOME: real, USERPROFILE: real }, { tmpRoot }),
+      /is the real home of the account/,
+    );
+  });
+});

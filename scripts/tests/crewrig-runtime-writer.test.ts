@@ -191,7 +191,9 @@ describe("R8, through the launcher: an environment value that a module prints is
   test("`mempalace status` writes the host it was given with U+202E and U+009B as escapes, on standard output", async () => {
     const world = await newRuntimeWorld(rigs, servers);
 
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
     const run = await world.run(["mempalace", "status"], {
+      allowRealServiceManagerReadOnly: true,
       env: { MEMPALACE_MCP_HOST: "127.0.0.1\u202e\u009b2J", MEMPALACE_MCP_PORT: "9" },
     });
 

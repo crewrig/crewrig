@@ -32,6 +32,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
 import { archiveOfVersion, gitIn, withUpstream } from "./org-rig.ts";
+import { parseFamilyArguments } from "../../lib/crewrig-cli/runtime/args.ts";
 import { assertIsolatedEnvironment } from "./real-account-guard.ts";
 import { makeWorld, type World } from "./org-rig.ts";
 import {
@@ -178,10 +179,60 @@ export interface RuntimeWorld {
       stdin?: string;
       cwd?: string;
       timeoutMs?: number;
+      /**
+       * `mempalace doctor`, `status` and `repair` with no flag only read, but they ask the machine's own service manager
+       * (`executableFor` runs `/bin/launchctl` or `/usr/bin/systemctl` by absolute path, whatever the HOME and the PATH
+       * hold). A test that runs one through the launcher says so with this option. Nothing else is accepted but a refusal.
+       */
+      allowRealServiceManagerReadOnly?: boolean;
     },
   ): Promise<RunResult>;
+  /** How many launcher processes this world has started (a refused call starts none). */
+  readonly launches: number;
   /** Let the launcher download, verify and cache the version (a refused family call does it as a side effect). */
   cache(): Promise<void>;
+}
+
+// ------------------------------------------------------------- the launcher runner never reaches the real daemon
+
+/** The subcommands that act on the service manager and on the assistants' files: never run through the launcher. */
+const MUTATING_SUBCOMMANDS: ReadonlySet<string> = new Set([
+  "switch-http",
+  "rotate-token",
+  "stop",
+  "uninstall-daemon",
+]);
+
+/**
+ * Throw, before any process is started, unless a launcher run with `args` is safe on a machine that has a real daemon.
+ * An isolated HOME does not isolate the service manager: the service modules run the absolute `/bin/launchctl`,
+ * `/usr/bin/systemctl` or `schtasks.exe`, and the family strips the seam that would redirect it, so
+ * `node crewrig mempalace stop|uninstall-daemon|switch-http|rotate-token` would act on the account's REAL daemon.
+ *   - a refusal (the real argument checker of runtime/args.ts says no) exits 2 before any module runs: allowed;
+ *   - the four subcommands above, and `repair` with a flag (it writes an assistant's configuration): refused here;
+ *   - `doctor`, `status` and `repair` without a flag only read, but they query the real manager: they need `allowRead`.
+ * Commands other than the `mempalace` family (init, build, setup, update, an unknown one) are not the family's concern.
+ */
+export function assertLauncherRunIsSafe(args: readonly string[], allowRead: boolean): void {
+  if (args[0] !== "mempalace") return;
+  const rest = args.slice(1);
+  const parsed = parseFamilyArguments("mempalace", rest);
+  if (!parsed.ok) return;
+  const name = parsed.subcommand.name;
+  const command = `node crewrig ${args.join(" ")}`;
+  if (MUTATING_SUBCOMMANDS.has(name) || (name === "repair" && parsed.args.length > 0)) {
+    throw new Error(
+      `REFUSING TO RUN \`${command}\` through the launcher: it would act on the real service manager and daemon of this ` +
+        "machine (an isolated HOME does not isolate launchctl, systemctl or schtasks). Run it at module level " +
+        "(runModuleProbe and its wrappers) with the inert manager stubs.",
+    );
+  }
+  if (!allowRead) {
+    throw new Error(
+      `REFUSING TO RUN \`${command}\` through the launcher: it queries the real service manager of this machine. ` +
+        "Pass allowRealServiceManagerReadOnly: true to say that a read-only query is intended.",
+    );
+  }
 }
 
 /** A fresh HOME, a fresh organization clone and a server that serves the archive of manifest.txt. */
@@ -219,6 +270,7 @@ export function newRuntimeWorld(
       assertIsolatedEnvironment(rig.env(result));
       return result;
     };
+    let launches = 0;
     const runtime: RuntimeWorld = {
       world,
       rig,
@@ -227,7 +279,12 @@ export function newRuntimeWorld(
       versionRoot: world.versionRoot(),
       stubs,
       env,
+      get launches() {
+        return launches;
+      },
       run(args, options = {}) {
+        assertLauncherRunIsSafe(args, options.allowRealServiceManagerReadOnly === true);
+        launches += 1;
         const cwd = options.cwd ?? org;
         const runOptions = {
           env: env(options.env),

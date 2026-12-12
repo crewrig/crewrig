@@ -69,7 +69,8 @@ function onPath(name: string, env: EnvLike, platform: NodeJS.Platform): string |
   const exts =
     platform === "win32" ? ["", ...(env["PATHEXT"] ?? ".EXE").split(";").filter(Boolean)] : [""];
   for (const dir of (env["PATH"] ?? env["Path"] ?? "").split(delimiter)) {
-    if (dir === "") continue;
+    // A relative entry is the current directory in another name: never searched (spec 0319 R3).
+    if (dir === "" || !isAbsolute(dir)) continue;
     for (const ext of exts) {
       const candidate = join(dir, name + ext);
       if (isExecutable(candidate, platform)) return candidate;

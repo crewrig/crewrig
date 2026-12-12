@@ -70,7 +70,11 @@ async function workerEnvironment(
   env: Record<string, string | undefined>;
   run: Awaited<ReturnType<RuntimeWorld["run"]>>;
 }> {
-  const run = await world.run(["mempalace", "doctor"], { env: extra });
+  // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+  const run = await world.run(["mempalace", "doctor"], {
+    allowRealServiceManagerReadOnly: true,
+    env: extra,
+  });
   const probe = world.stubs.calls().find((call) => call.tool === "python3");
   assert.ok(
     probe !== undefined,
@@ -115,7 +119,9 @@ describe("R6: the six allowed variables reach the module", { skip: NO_PROBE }, (
   test("an allowed variable that is empty or unset leaves the default behaviour (the daemon port is the default one)", async () => {
     const world = await newRuntimeWorld(rigs, servers);
 
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
     const run = await world.run(["mempalace", "status"], {
+      allowRealServiceManagerReadOnly: true,
       env: { MEMPALACE_MCP_HOST: "", MEMPALACE_MCP_PORT: "" },
     });
 
@@ -163,7 +169,9 @@ describe(
       const evict = `${JSON.stringify(process.execPath)} ${JSON.stringify(script)}`;
 
       for (const sub of ["doctor", "status", "repair"]) {
+        // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
         await world.run(["mempalace", sub], {
+          allowRealServiceManagerReadOnly: true,
           env: { MEMPALACE_MCP_EVICT_CMD: evict, MEMPALACE_MCP_PORT: "9" },
         });
       }
@@ -177,8 +185,15 @@ describe(
       const world = await newRuntimeWorld(rigs, servers);
       const missing = path.join(world.rig.root, "no-such-bundle.pem");
 
-      const without = await world.run(["mempalace", "repair"]);
-      const withCa = await world.run(["mempalace", "repair"], { env: { CREWRIG_TLS_CA: missing } });
+      // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+      const without = await world.run(["mempalace", "repair"], {
+        allowRealServiceManagerReadOnly: true,
+      });
+      // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+      const withCa = await world.run(["mempalace", "repair"], {
+        allowRealServiceManagerReadOnly: true,
+        env: { CREWRIG_TLS_CA: missing },
+      });
 
       assert.equal(withCa.code, without.code);
       assert.doesNotMatch(withCa.out, /CREWRIG_TLS_CA|no-such-bundle/);
@@ -351,5 +366,59 @@ describe("R6: the lists of the family are closed (drift check)", () => {
   test("every family of the table has a policy, so a family added without one fails here", () => {
     for (const family of FAMILIES)
       assert.doesNotThrow(() => isStrippedForFamily(family.name, "CREWRIG_TEST_X"), family.name);
+  });
+});
+
+describe("R6: one predicate defines the classes, for the three commands and for the family alike", () => {
+  /** [name, in a class of delta-01 R12, stripped for build/setup/update, stripped for the mempalace family]. */
+  const TABLE: ReadonlyArray<readonly [string, boolean, boolean, boolean]> = [
+    ["CREWRIG_RELEASE_BASE_URL", false, false, false],
+    ["crewrig_release_base_url", false, false, false],
+    ["CREWRIG_TLS_CA", true, true, true],
+    ["crewrig_tls_ca", true, true, true],
+    ["CREWRIG_TEST_X", true, true, true],
+    ["CREWRIG_TEST_SERVICE_PLATFORM", true, true, true],
+    ["CREWRIG_UNLISTED_FUTURE_SETTING", true, true, true],
+    ["MEMPALACE_MCP_HOST", true, false, false],
+    ["mempalace_mcp_host", true, false, false],
+    ["MEMPALACE_PYTHON", true, false, false],
+    ["MEMPALACE_X", true, true, true],
+    ["mempalace_x", true, true, true],
+    ["MEMPALACE_MCP_HTTP_TOKEN", true, true, true],
+    ["MEMPALACE_MCP_EVICT_CMD", true, true, true],
+    ["MCP_DAEMON_REPLACE_DEADLINE", true, true, true],
+    ["mcp_daemon_replace_deadline", true, true, true],
+    ["MCP_DAEMON_OTHER", false, false, false],
+    ["HOME", false, false, false],
+    ["PATH", false, false, false],
+    ["NODE_EXTRA_CA_CERTS", false, false, false],
+    ["SSL_CERT_FILE", false, false, false],
+  ];
+
+  test("env.ts and env-policy.ts agree with the table on every name, in any letter case", async () => {
+    // Importing env.ts strips the classes from this process, as it does in the entry; the table names are only compared.
+    const { isStrippedVariable } = await import("../lib/crewrig-cli/env.ts");
+    const { inStrippedClasses, isStrippedForFamily } =
+      await import("../lib/crewrig-cli/runtime/env-policy.ts");
+
+    for (const [name, inClass, commands, family] of TABLE) {
+      assert.equal(inStrippedClasses(name), inClass, `${name}: class`);
+      assert.equal(isStrippedVariable(name), commands, `${name}: build, setup, update`);
+      assert.equal(isStrippedForFamily("mempalace", name), family, `${name}: mempalace family`);
+    }
+  });
+
+  test("env.ts holds no class test of its own: the classes are written once, in env-policy.ts", () => {
+    const source = fs.readFileSync(
+      path.join(REPO, "scripts", "lib", "crewrig-cli", "env.ts"),
+      "utf8",
+    );
+    const code = source
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("//"))
+      .join("\n");
+
+    assert.doesNotMatch(code, /startsWith\(\s*["'](CREWRIG|MEMPALACE)_/);
+    assert.doesNotMatch(code, /MCP_DAEMON_REPLACE_DEADLINE/);
   });
 });

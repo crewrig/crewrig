@@ -1,5 +1,6 @@
 // child.ts — the parent side of a family command: it starts the worker (runtime/worker.ts) as a child Node.js process
-// (spec 0319 R3, R4, R7, R8). The argument vector runs with shell off and the working directory untouched. Standard
+// (spec 0319 R3, R4, R7, R8). The argument vector runs with shell off, from the version root (the working directory of
+// the worker is that root, not the organization directory the launcher was started in). Standard
 // output and error are pipes that the parent reads and passes through the writer, so a grandchild that inherits them
 // (`mempalace mine`, `systemctl`, a Python helper) reaches the terminal only through it. Standard input is inherited
 // only when the subcommand asks for it. SIGTERM is forwarded; SIGINT is not, because the terminal already sends it to
@@ -11,6 +12,12 @@ import path from "node:path";
 import type { Writer } from "./writer.ts";
 
 const WORKER = path.join(import.meta.dirname, "worker.ts");
+
+/**
+ * The root of the running version: this file sits in scripts/lib/crewrig-cli/runtime, four directories below it. The
+ * worker runs from there, not from the organization directory the launcher was started in (spec 0319 R3).
+ */
+const VERSION_ROOT = path.resolve(import.meta.dirname, "..", "..", "..", "..");
 
 export interface ChildRequest {
   /** The family and the subcommand, named in the message when the child ends with a code that is not 0, 1 or 2. */
@@ -36,6 +43,7 @@ export function runChild(request: ChildRequest): Promise<0 | 1 | 2> {
     }
     const child = spawn(process.execPath, [WORKER, ...request.argv], {
       shell: false,
+      cwd: VERSION_ROOT,
       env: request.env,
       stdio: [request.stdin ? "inherit" : "ignore", "pipe", "pipe"],
     });

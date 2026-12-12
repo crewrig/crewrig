@@ -92,7 +92,11 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
     await world.cache();
     const before = snapshotOf(world);
 
-    const run = await world.run(["mempalace", "status"], { env });
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+    const run = await world.run(["mempalace", "status"], {
+      allowRealServiceManagerReadOnly: true,
+      env,
+    });
     await daemon.close();
 
     assert.match(run.stdout, /state:\s+HEALTHY/);
@@ -183,7 +187,9 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
     await world.cache();
     const before = snapshotOf(world);
 
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
     const run = await world.run(["mempalace", "status"], {
+      allowRealServiceManagerReadOnly: true,
       env: { MEMPALACE_MCP_HOST: "127.0.0.1", MEMPALACE_MCP_PORT: "9" },
     });
 
@@ -205,7 +211,11 @@ describe("scenario: a divergent daemon makes doctor fail (`mempalace doctor`)", 
     await world.cache();
     const before = snapshotOf(world);
 
-    const run = await world.run(["mempalace", "doctor"], { env });
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+    const run = await world.run(["mempalace", "doctor"], {
+      allowRealServiceManagerReadOnly: true,
+      env,
+    });
     await daemon.close();
 
     assert.equal(run.code, 1, run.out);
@@ -225,7 +235,11 @@ describe("scenario: a divergent daemon makes doctor fail (`mempalace doctor`)", 
     writeConfig(world.home, "gemini", STDIO);
 
     for (const sub of ["doctor", "status", "repair"]) {
-      const run = await world.run(["mempalace", sub], { env });
+      // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+      const run = await world.run(["mempalace", sub], {
+        allowRealServiceManagerReadOnly: true,
+        env,
+      });
 
       assert.ok(
         run.code === 0 || run.code === 1,
@@ -246,7 +260,11 @@ describe("R11 b: the one shared function names the form that exists where the mo
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, "{ this is not json");
 
-    const run = await world.run(["mempalace", "status"], { env });
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+    const run = await world.run(["mempalace", "status"], {
+      allowRealServiceManagerReadOnly: true,
+      env,
+    });
     await daemon.close();
 
     assert.match(run.stdout, /gemini\s+\S*\s*.*UNRECOGNISED — run 'node crewrig mempalace repair'/);
@@ -428,7 +446,9 @@ describe("R9: absent input has a defined result, with the permitted route", () =
     await world.cache();
     const before = snapshotOf(world);
 
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
     const run = await world.run(["mempalace", "status"], {
+      allowRealServiceManagerReadOnly: true,
       env: { MEMPALACE_MCP_HOST: "127.0.0.1", MEMPALACE_MCP_PORT: "9" },
     });
 
@@ -444,7 +464,9 @@ describe("R9: absent input has a defined result, with the permitted route", () =
     await world.cache();
     const before = snapshotOf(world);
 
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
     const run = await world.run(["mempalace", "doctor"], {
+      allowRealServiceManagerReadOnly: true,
       env: { MEMPALACE_MCP_HOST: "127.0.0.1", MEMPALACE_MCP_PORT: "9" },
     });
 

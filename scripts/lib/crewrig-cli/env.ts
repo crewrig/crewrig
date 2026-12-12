@@ -5,33 +5,23 @@
 //
 // Classes stripped (a name is compared in upper case, as Windows does):
 //   (a) every CREWRIG_* except CREWRIG_RELEASE_BASE_URL, which only the launcher reads;
-//   (b) every MEMPALACE_* except the six documented settings of the allowlist below;
+//   (b) every MEMPALACE_* except the six documented settings of MEMPALACE_ALLOWLIST (runtime/env-policy.ts, which
+//       defines the classes for these commands and for the families alike);
 //   (c) MCP_DAEMON_REPLACE_DEADLINE.
 // Nothing else is removed: HOME, PATH, TMPDIR, NODE_EXTRA_CA_CERTS and SSL_CERT_FILE keep their meaning.
 // This file must keep no top-level read of `process.env`; the closure test checks it.
 
-import { stripForFamily } from "./runtime/env-policy.ts";
+import { inStrippedClasses, MEMPALACE_ALLOWLIST, stripForFamily } from "./runtime/env-policy.ts";
 import { familyNamed } from "./runtime/families.ts";
 
-/** The only MEMPALACE_* settings the commands pass through (delta-01 R12, the closed allowlist). */
-export const MEMPALACE_ALLOWLIST: ReadonlySet<string> = new Set([
-  "MEMPALACE_MCP_HOST",
-  "MEMPALACE_MCP_PORT",
-  "MEMPALACE_CHROMA_HOST",
-  "MEMPALACE_CHROMA_PORT",
-  "MEMPALACE_PALACE_PATH",
-  "MEMPALACE_PYTHON",
-]);
+export { MEMPALACE_ALLOWLIST };
 
-/** The CREWRIG_* variable the launcher reads and the commands leave in place. */
-const LAUNCHER_VARIABLE = "CREWRIG_RELEASE_BASE_URL";
-
-/** Whether a variable name belongs to a stripped class of delta-01 R12. */
+/**
+ * Whether a variable name belongs to a stripped class of delta-01 R12 and is not one of the six settings that the
+ * commands pass through. The classes are defined once, in runtime/env-policy.ts.
+ */
 export function isStrippedVariable(name: string): boolean {
-  const upper = name.toUpperCase();
-  if (upper.startsWith("CREWRIG_")) return upper !== LAUNCHER_VARIABLE;
-  if (upper.startsWith("MEMPALACE_")) return !MEMPALACE_ALLOWLIST.has(upper);
-  return upper === "MCP_DAEMON_REPLACE_DEADLINE";
+  return inStrippedClasses(name) && !MEMPALACE_ALLOWLIST.has(name.toUpperCase());
 }
 
 /** Remove every stripped variable from `env` (`process.env` by default); returns the removed names. */

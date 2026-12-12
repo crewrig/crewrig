@@ -2,15 +2,24 @@
 //
 // A test of a command that writes an assistant configuration, a token, a unit or a launcher must run with a HOME, a
 // USERPROFILE and a temporary directory under a fresh directory of the system's temporary root, and with a PATH that
-// holds no service manager: the service modules run the real `launchctl`, `systemctl` or `schtasks` by absolute path
-// (`executableFor` of scripts/lib/service/exec.ts) and no PATH stub redirects them, so a PATH that even names one is a
-// sign that a test could reach the account's own services. `assertIsolatedEnvironment` throws, which fails the test
-// file, before any child process is spawned.
+// holds no service manager.
 //
-// Windows: the system directory (`<SystemRoot>\System32`) is on every PATH and holds `schtasks.exe`, which a child
-// cannot run without. That one file is allowed there, and nowhere else: the tests run no mutating subcommand through
-// the launcher (the modules run with overrides), so a schtasks of the system directory is the account's own and inert
-// to them. Every other manager, in that directory or any other, is still refused.
+// AN ISOLATED HOME DOES NOT ISOLATE THE SERVICE MANAGER. The service modules run the real `launchctl`, `systemctl` or
+// `schtasks` by absolute path (`executableFor` of scripts/lib/service/exec.ts), no PATH stub redirects them, and the
+// family strips the one seam that would (`CREWRIG_TEST_SERVICE_BIN_DIR`). So `node crewrig mempalace stop`,
+// `uninstall-daemon`, `switch-http` or `rotate-token` run through the launcher in a temporary HOME would still act on the
+// account's real daemon. The launcher runner of runtime-rig.ts therefore refuses those subcommands before it spawns
+// anything (`assertLauncherRunIsSafe`); they are tested at module level with the manager stubs installed through
+// `setExecutableOverride`. This guard covers the rest: the environment a child receives.
+//
+// On Windows the system directory (`%SystemRoot%\\System32`) holds `schtasks.exe` and is on every PATH: that one file of
+// that one directory is the only service manager a PATH entry may hold (the family runs it by absolute path anyway, and the
+// launcher runner refuses the mutating subcommands); `launchctl`, `systemctl` or any other `schtasks` fails the guard.
+//
+// `assertIsolatedEnvironment` throws, which fails the test file, before any child process is spawned. It rejects a HOME or
+// USERPROFILE that is the real home of the account (compared by real path, from `os.userInfo().homedir`, which only
+// names a path), and a temporary root that is the file system root or an ancestor of the real home: the temporary root
+// comes from the process's TMPDIR, so a hostile or mistaken TMPDIR could otherwise make the account's own home "temporary".
 
 import fs from "node:fs";
 import os from "node:os";
@@ -33,6 +42,19 @@ export interface IsolationOptions {
   readonly systemRoot?: string;
   /** The names in one PATH entry (default: its directory listing). A test passes a fixed listing. */
   readonly listDir?: (dir: string) => readonly string[];
+  /** The temporary root (default: `os.tmpdir()`, which comes from the process's TMPDIR). */
+  readonly tmpRoot?: string;
+  /** The real home of the account (default: `os.userInfo().homedir`, a path that is only named, never read). */
+  readonly realHome?: string;
+}
+
+/** The real home of the account that runs the test, as a real path. */
+function accountHome(): string {
+  try {
+    return realOrResolved(os.userInfo().homedir);
+  } catch {
+    return realOrResolved(os.homedir());
+  }
 }
 
 function realOrResolved(target: string): string {
@@ -89,9 +111,20 @@ export function isolationProblems(
     ? systemDirectory(options.systemRoot ?? envValue(process.env, "SystemRoot"))
     : undefined;
   const problems: string[] = [];
-  const root = realOrResolved(os.tmpdir());
+  const root = realOrResolved(options.tmpRoot ?? os.tmpdir());
+  const home = realOrResolved(options.realHome ?? accountHome());
+  if (root === path.parse(root).root) {
+    problems.push(`the temporary root ${root} is the file system root`);
+  } else if (root === home || isUnder(home, root)) {
+    problems.push(
+      `the temporary root ${root} is the real home of the account or an ancestor of it`,
+    );
+  }
   for (const name of ["HOME", "USERPROFILE"] as const) {
-    if (env[name] === undefined || env[name] === "") problems.push(`${name} is not set`);
+    const value = env[name];
+    if (value === undefined || value === "") problems.push(`${name} is not set`);
+    else if (realOrResolved(value) === home)
+      problems.push(`${name}=${value} is the real home of the account`);
   }
   for (const name of LOCATIONS) {
     const value = env[name];

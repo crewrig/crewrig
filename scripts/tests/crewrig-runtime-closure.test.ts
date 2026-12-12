@@ -20,6 +20,7 @@ import {
   digestTree,
   filesUnder,
   NO_MANAGER_STUB,
+  assertLauncherRunIsSafe,
   isolatedEnv,
   newRuntimeWorld,
   requireIsolation,
@@ -159,7 +160,9 @@ describe("R12: each served subcommand runs from the extracted archive with a fix
 
     const runs = [] as Array<{ sub: string; code: number | null; out: string; stderr: string }>;
     for (const sub of ["doctor", "status", "repair"]) {
+      // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
       const run = await world.run(["mempalace", sub], {
+        allowRealServiceManagerReadOnly: true,
         env: { MEMPALACE_MCP_HOST: "127.0.0.1", MEMPALACE_MCP_PORT: String(daemon.port) },
       });
       runs.push({ sub, code: run.code, out: run.out, stderr: run.stderr });
@@ -283,6 +286,8 @@ describe("R12: the closure test bites", () => {
     missing: string,
     args: readonly string[],
   ): { status: number | null; out: string } {
+    // status and repair only read; the copy lacks a file, so a module that would ask the service manager never loads.
+    assertLauncherRunIsSafe(["mempalace", ...args.slice(1)], true);
     const copy = path.join(world.rig.root, `without-${path.basename(missing)}`);
     fs.cpSync(world.versionRoot, copy, { recursive: true });
     fs.rmSync(path.join(copy, missing));
@@ -327,7 +332,8 @@ describe("R12: the closure test bites", () => {
       path.join(world.versionRoot, "scripts", "lib", "crewrig-cli", "runtime", "worker.ts"),
     );
 
-    const run = await world.run(["mempalace", "status"]);
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+    const run = await world.run(["mempalace", "status"], { allowRealServiceManagerReadOnly: true });
 
     assert.equal(run.code, 1, run.out);
     assert.match(run.stderr, /worker\.ts/, run.stderr);
@@ -336,4 +342,139 @@ describe("R12: the closure test bites", () => {
     assert.doesNotMatch(run.out, /^\s+at .*\(.*:\d+:\d+\)/m, "a stack trace");
     assert.doesNotMatch(run.out, FAILURE, "Node's own error text");
   });
+});
+
+describe("R3: the worker runs from the version root, and a program is never looked for in the current directory", () => {
+  test("the worker's working directory is the version root, whatever directory the entry was started in", async () => {
+    const world = await cachedWorld();
+    const copy = path.join(world.rig.root, "cwd-probe-root");
+    fs.cpSync(world.versionRoot, copy, { recursive: true });
+    // Only the scratch copy gets a probe worker: it reports where it runs and loads no module, so no service is queried.
+    fs.writeFileSync(
+      path.join(copy, "scripts", "lib", "crewrig-cli", "runtime", "worker.ts"),
+      'process.stdout.write(JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2) }) + "\\n");\n',
+    );
+    const elsewhere = world.rig.newDir("elsewhere");
+
+    for (const cwd of [world.org, elsewhere, world.home]) {
+      const run = spawnSync(
+        process.execPath,
+        [path.join(copy, "scripts", "crewrig-cli.ts"), "mempalace", "status"],
+        { cwd, env: isolatedEnv(world.rig), encoding: "utf8" },
+      );
+
+      assert.equal(run.status, 0, run.stderr);
+      const report = JSON.parse(run.stdout) as { cwd: string; argv: string[] };
+      assert.equal(fs.realpathSync(report.cwd), fs.realpathSync(copy), `started in ${cwd}`);
+      assert.deepEqual(report.argv, ["mempalace", "status"]);
+    }
+  });
+
+  const POSIX_ONLY =
+    process.platform === "win32" && "the executable bit and the PATH separator are POSIX rules";
+
+  /** Run findOnPath of the version root's own module in a child whose working directory is `cwd`. */
+  function find(world: RuntimeWorld, cwd: string, name: string, pathValue: string): string | null {
+    const file = path.join(world.rig.root, "find-on-path.mjs");
+    const module = pathToFileURL(
+      path.join(world.versionRoot, "scripts", "lib", "mempalace-python.ts"),
+    ).href;
+    fs.writeFileSync(
+      file,
+      `import { findOnPath } from ${JSON.stringify(module)};\n` +
+        `process.stdout.write(JSON.stringify(findOnPath(process.argv[2], { PATH: process.argv[3] }, undefined) ?? null));\n`,
+    );
+    const run = spawnSync(process.execPath, [file, name, pathValue], {
+      cwd,
+      env: isolatedEnv(world.rig),
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0, run.stderr);
+    return JSON.parse(run.stdout) as string | null;
+  }
+
+  function planted(dir: string, name: string): string {
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    return file;
+  }
+
+  test(
+    "an executable planted in the current directory is not returned for an empty entry, `.` or a relative entry",
+    { skip: POSIX_ONLY },
+    async () => {
+      const world = await cachedWorld();
+      const cwd = world.rig.newDir("hostile-cwd");
+      planted(cwd, "mempalace");
+      planted(path.join(cwd, "bin"), "mempalace");
+
+      for (const value of [
+        "",
+        ":",
+        ".",
+        "./",
+        ":.:",
+        "bin",
+        "./bin",
+        `bin${path.delimiter}.`,
+        `${path.delimiter}bin`,
+      ]) {
+        assert.equal(find(world, cwd, "mempalace", value), null, `PATH=${JSON.stringify(value)}`);
+      }
+    },
+  );
+
+  test(
+    "an absolute entry is searched and the result is an absolute path, even when relative entries come first",
+    { skip: POSIX_ONLY },
+    async () => {
+      const world = await cachedWorld();
+      const cwd = world.rig.newDir("hostile-cwd");
+      planted(cwd, "mempalace");
+      const real = planted(world.rig.newDir("real-bin"), "mempalace");
+
+      const found = find(
+        world,
+        cwd,
+        "mempalace",
+        [".", "", "bin", path.dirname(real)].join(path.delimiter),
+      );
+
+      assert.equal(found, real);
+      assert.ok(path.isAbsolute(found ?? ""));
+    },
+  );
+
+  test(
+    "a name that carries a separator is refused unless it is an absolute path to an executable",
+    { skip: POSIX_ONLY },
+    async () => {
+      const world = await cachedWorld();
+      const cwd = world.rig.newDir("hostile-cwd");
+      const local = planted(cwd, "mempalace");
+      const real = planted(world.rig.newDir("real-bin"), "mempalace");
+
+      assert.equal(find(world, cwd, "./mempalace", ""), null);
+      assert.equal(find(world, cwd, "../" + path.basename(cwd) + "/mempalace", ""), null);
+      assert.equal(
+        find(world, cwd, local, ""),
+        local,
+        "an absolute path to an executable is itself",
+      );
+      assert.equal(find(world, cwd, real, path.dirname(real)), real);
+    },
+  );
+
+  test(
+    "a file without the executable bit is not a program, in an absolute entry as well",
+    { skip: POSIX_ONLY },
+    async () => {
+      const world = await cachedWorld();
+      const dir = world.rig.newDir("plain-bin");
+      fs.writeFileSync(path.join(dir, "mempalace"), "not executable\n", { mode: 0o644 });
+
+      assert.equal(find(world, dir, "mempalace", dir), null);
+    },
+  );
 });

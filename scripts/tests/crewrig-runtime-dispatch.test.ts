@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
+  assertLauncherRunIsSafe,
   childFixture,
   digestsOf,
   newRuntimeWorld,
@@ -133,7 +134,8 @@ describe("R1: an unknown command, and no command, are refused by the entry with 
 
 describe("R4: success is 0, and a code that the child ends with is the launcher's only as 0, 1 or 2", () => {
   test("a subcommand with nothing to repair exits 0 through the launcher", async () => {
-    const run = await world.run(["mempalace", "repair"]);
+    // Read-only, but it queries the machine's own service manager: opted in on purpose (runtime-rig.ts, assertLauncherRunIsSafe).
+    const run = await world.run(["mempalace", "repair"], { allowRealServiceManagerReadOnly: true });
 
     assert.equal(run.code, 0, run.out);
     assert.match(run.stdout, /No residue found/);
@@ -192,4 +194,76 @@ describe("R4: success is 0, and a code that the child ends with is the launcher'
       assert.match(err.join(""), /ended with signal SIGKILL; reported as 1/);
     },
   );
+});
+
+describe("the launcher runner of the rig never reaches the real daemon (an isolated HOME does not isolate launchctl)", () => {
+  const MUTATING = ["stop", "uninstall-daemon", "switch-http", "rotate-token"];
+
+  test("stop, uninstall-daemon, switch-http and rotate-token throw before any process is started", () => {
+    const launches = world.launches;
+    const home = digestsOf(world);
+
+    for (const sub of MUTATING) {
+      assert.throws(() => world.run(["mempalace", sub]), /REFUSING TO RUN/, sub);
+      assert.throws(
+        () => world.run(["mempalace", sub], { allowRealServiceManagerReadOnly: true }),
+        /act on the real service manager/,
+        `${sub} with the read-only option`,
+      );
+    }
+
+    assert.equal(world.launches, launches, "a launcher process was started");
+    assert.deepEqual(world.stubs.calls(), []);
+    assert.deepEqual(digestsOf(world), home);
+  });
+
+  test("repair with a flag throws before any process is started, with or without the read-only option", () => {
+    const launches = world.launches;
+
+    for (const flag of ["--restore-backup", "--reset-none"]) {
+      assert.throws(() => world.run(["mempalace", "repair", flag]), /REFUSING TO RUN/, flag);
+      assert.throws(
+        () => world.run(["mempalace", "repair", flag], { allowRealServiceManagerReadOnly: true }),
+        /REFUSING TO RUN/,
+        flag,
+      );
+    }
+
+    assert.equal(world.launches, launches);
+  });
+
+  test("doctor, status and repair with no flag throw unless the read-only option is passed", () => {
+    const launches = world.launches;
+
+    for (const sub of ["doctor", "status", "repair"]) {
+      assert.throws(() => world.run(["mempalace", sub]), /allowRealServiceManagerReadOnly/, sub);
+      assert.doesNotThrow(() => assertLauncherRunIsSafe(["mempalace", sub], true), sub);
+    }
+
+    assert.equal(world.launches, launches, "a launcher process was started");
+  });
+
+  test("a refusal case is allowed: the real argument checker says no, so exit 2 comes before any module", async () => {
+    const launches = world.launches;
+
+    const run = await world.run(["mempalace", "stop", "--org-dir", "."]);
+    const other = await world.run(["mempalace", "switch-http", "--rotate"]);
+
+    assert.equal(run.code, 2, run.out);
+    assert.equal(other.code, 2, other.out);
+    assert.equal(world.launches, launches + 2, "a refusal is run through the launcher");
+  });
+
+  test("a command that is not the mempalace family is not the family's concern", () => {
+    for (const args of [
+      ["init"],
+      ["build"],
+      ["setup", "--cli", "claude"],
+      ["update"],
+      ["nope"],
+      [],
+    ]) {
+      assert.doesNotThrow(() => assertLauncherRunIsSafe(args, false), args.join(" "));
+    }
+  });
 });
