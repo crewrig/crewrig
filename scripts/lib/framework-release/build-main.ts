@@ -7,6 +7,7 @@ import { writeFrameworkArchive } from "./archive.ts";
 import { parseFlags, required, UsageError } from "./cli.ts";
 import type { Io } from "./cli.ts";
 import { MANIFEST_FILE, parseManifestEntries, resolveManifest } from "./manifest.ts";
+import { findSelfContainedViolations, formatReport, INTERIM_EXEMPTIONS } from "./self-contained.ts";
 import { stageJsYaml } from "./vendor.ts";
 import { releaseNotes } from "./notes.ts";
 import { RELEASE_BRANCH } from "./guard-main.ts";
@@ -48,6 +49,20 @@ export function main(
     stageJsYaml(root);
     // Resolve first: nothing is written when an entry is absent.
     const files = resolveManifest(root, parseManifestEntries(fs.readFileSync(manifest, "utf8")));
+    // The self-contained check (spec 0318 R5, spec 0310 delta-03 R20) runs before any output is written. A manifest
+    // given with --manifest (a fixture or another set of files) takes only the interim entries of the files it
+    // lists, so no entry is judged stale against a file that the build does not hold.
+    const listed = new Set(files.map((file) => file.path));
+    const exemptions =
+      typeof flags["manifest"] === "string"
+        ? INTERIM_EXEMPTIONS.filter((entry) => listed.has(entry.file))
+        : INTERIM_EXEMPTIONS;
+    const report = formatReport(findSelfContainedViolations(files, exemptions));
+    if (report.length > 0) {
+      for (const line of report) io.err(line);
+      io.err("Error: the self-contained check (spec 0318 R5) failed; no archive was written");
+      return 1;
+    }
     fs.mkdirSync(out, { recursive: true });
     const asset = assetName(parsed.version);
     const sha256 = writeFrameworkArchive(files, path.join(out, asset));

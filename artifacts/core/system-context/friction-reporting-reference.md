@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.0"
+  version: "1.0.1"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -94,7 +94,7 @@ subcategory: yq-merge
 canonical: https://github.com/crewrig/crewrig
 severity: med
 evidence:
-  - artifacts/core/skills/architect/SKILL.md:42
+  - <skill>/SKILL.md:42
 suggestion: Replace `yq m -i` with `yq eval-all '. as $i ireduce ...'`.
 ```
 

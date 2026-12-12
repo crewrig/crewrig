@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.0"
+  version: "1.0.1"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -69,7 +69,7 @@ storage, a temporal knowledge graph, semantic search, and an agent diary.
 > **Carve-out for bundled skill/agent scripts.** A versioned,
 > source-controlled script may use the MemPalace Python library (never the
 > shell CLI) when MCP alone is infeasible. Conditions and the *Stdout hazard*:
-> `docs/mempalace-bundled-scripts.md`.
+> the page *MemPalace bundled scripts*.
 
 ### Palace Structure Conventions
 
@@ -146,7 +146,7 @@ system-context store*.
    `handoff_key` is the bare decimal ticket number, identical across every CLI.
 
 **Why not an unscoped search or a diary read for resume?** Rationale:
-`docs/mempalace-sweep-rationale.md`. The steps above are normative.
+the page *MemPalace sweep rationale*. The steps above are normative.
 
 **Optional — System-context store mirror (MemPalace only).** An opportunistic
 enhancement layered on the sweep above, not a required part of it: attempted
@@ -160,11 +160,11 @@ file read remains the default and no rule becomes unreachable.
 
 **Subagents.** No sweep call. A non-seat subagent MAY make one
 `mempalace_get_drawer` call with the `handoff_key` and drawer id its brief
-carries; a seated pass gets neither. Rules: `AGENTS.md` → *Session Bootstrap*.
+carries; a seated pass gets neither.
 
 **Wake-up budget.** The optional store-mirror step is shed first when the
 budget would be exceeded and is never a core sweep step. Layered wake-up is
-not an agent action. Figures: `docs/mempalace-wakeup-budget.md`.
+not an agent action. Figures: the page *MemPalace wake-up budget*.
 
 #### 2. During Work — Continuous Persistence
 

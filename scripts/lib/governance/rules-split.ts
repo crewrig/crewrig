@@ -18,7 +18,7 @@ export const OBLIGATIONS_HEADING = "Memory obligations that bind every agent";
 export const OBLIGATIONS_MAX = 1600;
 const W1_START = "- **Write**: User-controlled only";
 const W2_START = "> **MCP-only access from the agent prompt.**";
-const W2_END = "`docs/mempalace-bundled-scripts.md`.";
+const W2_END = "the page *MemPalace bundled scripts*.";
 /** Heading prefixes of the sections that move (R1). */
 const MOVED = [
   "Memory Architecture",
