@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.1"
+  version: "1.0.0"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -27,7 +27,7 @@ Obsidian.
 
 ## Vault Governance
 
-If an instructions file exists at the root of the Obsidian vault, the
+If an `AGENTS.md` file exists at the root of the Obsidian vault, the
 agent MUST conform to its rules. This file governs:
 
 - Note naming conventions.

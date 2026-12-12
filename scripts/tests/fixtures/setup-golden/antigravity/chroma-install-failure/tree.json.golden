@@ -8,7 +8,7 @@
     {"path":"<HOME>/.crewrig/system-context/friction-reporting-reference.md","kind":"file","mode":"0644","sha256":"9f22c9e4bf5b7432f0e0ff877a27331200964284695e4030a7a68c2b6b00ff5a"},
     {"path":"<HOME>/.crewrig/system-context/long-running-task-convention.md","kind":"file","mode":"0644","sha256":"a62865b4ec58d2ec23b1e7d34a05ef06e3052d068b37291f05fca9d1bc4cc1aa"},
     {"path":"<HOME>/.crewrig/system-context/mcp-tools-reference.md","kind":"file","mode":"0644","sha256":"5e136829c687fa92e8b605cc5469d7117c605031bf59b9a2653d9ce19f32350a"},
-    {"path":"<HOME>/.crewrig/system-context/obsidian-protocol.md","kind":"file","mode":"0644","sha256":"22b651989ca0e40d6bf1b9ba76d91b3a87cbf3b53c7097841dcfde0cff5867d7"},
+    {"path":"<HOME>/.crewrig/system-context/obsidian-protocol.md","kind":"file","mode":"0644","sha256":"04950d8f30430e8c2ddfce71e29746396a932c531b90019f362799581f52f84a"},
     {"path":"<HOME>/.crewrig/system-context/palace-structure-conventions.md","kind":"file","mode":"0644","sha256":"9d5f769df15ac6d63755a6f42d046a20dbbbc7dec7d4c29642068184f1fb44fd"},
     {"path":"<HOME>/.crewrig/validation.conf","kind":"file","mode":"0644","sha256":"985ae7a9749795d5fb1b6acc1a957ea419723879fed3a88254b504e8581e6f2e"},
     {"path":"<HOME>/.gemini","kind":"dir"},

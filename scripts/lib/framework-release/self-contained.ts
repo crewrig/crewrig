@@ -19,7 +19,11 @@ export interface Finding {
   rule: string;
 }
 
-/** A finding the build accepts for now: the exact (file, token) pair, owned by a ticket. */
+/**
+ * A finding the build accepts for now: the exact (file, token) pair, owned by a ticket, with the number of
+ * occurrences the owner reviewed. A second occurrence of the token in the file fails the build (a count
+ * mismatch), so an exemption never hides a later addition.
+ */
 export interface Exemption {
   /** Archive path, exact. */
   file: string;
@@ -28,12 +32,25 @@ export interface Exemption {
   /** Owner ticket, `#<digits>`. */
   ticket: string;
   note: string;
+  /** The expected number of occurrences of the token in the file: a positive integer. */
+  count: number;
+}
+
+/** An exemption whose token occurs in the file a number of times other than its `count`. */
+export interface CountMismatch {
+  file: string;
+  token: string;
+  ticket: string;
+  expected: number;
+  actual: number;
 }
 
 export interface CheckResult {
   findings: Finding[];
   /** Exemptions that match no token of the scan; they fail the build until the owner removes them. */
   staleExemptions: Exemption[];
+  /** Exemptions whose token occurs a count of times other than `count`; they fail the build. */
+  countMismatches: CountMismatch[];
 }
 
 /**
@@ -102,282 +119,331 @@ export const INTERIM_EXEMPTIONS: readonly Exemption[] = [
     token: "scripts/lib/node-floor-guard.js",
     ticket: "#2236",
     note: "Session Start floor guard (spec 0208 R3, rewritten with the usage declaration by spec 0319 R11): WP14 (#2236) removes this entry in the diff that gives the Session Start instruction its launcher form (R4 (c)).",
+    count: 1,
   },
   {
     file: "artifacts/core/rules/60-memory.md",
     token: "scripts/usage-task.ts",
     ticket: "#2236",
     note: "Spec 0319 R2 and R11 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "artifacts/core/rules/60-memory.md",
     token: "task mempalace:status",
     ticket: "#2236",
     note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "artifacts/core/rules/60-tools.md",
     token: "task mempalace:status",
     ticket: "#2236",
     note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "artifacts/core/system-context/long-running-task-convention.md",
     token: "scripts/lib/node-floor-guard.js",
     ticket: "#2236",
     note: "Session Start floor guard (spec 0208 R3, rewritten with the usage declaration by spec 0319 R11): WP14 (#2236) removes this entry in the diff that gives the Session Start instruction its launcher form (R4 (c)).",
+    count: 1,
   },
   {
     file: "artifacts/core/system-context/long-running-task-convention.md",
     token: "scripts/usage-task.ts",
     ticket: "#2236",
     note: "Spec 0319 R2 and R11 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "artifacts/library/skills/harness-curator/SKILL.md",
     token: "task harness-curate",
     ticket: "#2155",
     note: "Feedback-routing form (spec 0319 R11, row feedback-routing): WP9 (#2155) removes this entry in the diff that gives the curator its launcher form or drops the form.",
+    count: 1,
   },
   {
     file: "artifacts/library/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/exec.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "artifacts/library/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "artifacts/library/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-names.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "artifacts/library/skills/harness-curator/scripts/schedule-curator.ts",
     token: "scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 3,
   },
   {
     file: "artifacts/library/skills/harness-report/references/operating-mode.md",
     token: "task mempalace:status",
     ticket: "#2236",
     note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "dist/library/.agents/skills/harness-curator/SKILL.md",
     token: "task harness-curate",
     ticket: "#2155",
     note: "Feedback-routing form (spec 0319 R11, row feedback-routing): WP9 (#2155) removes this entry in the diff that gives the curator its launcher form or drops the form.",
+    count: 1,
   },
   {
     file: "dist/library/.agents/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/exec.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.agents/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.agents/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-names.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.agents/skills/harness-curator/scripts/schedule-curator.ts",
     token: "scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 3,
   },
   {
     file: "dist/library/.agents/skills/harness-report/references/operating-mode.md",
     token: "task mempalace:status",
     ticket: "#2236",
     note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "dist/library/.claude/skills/harness-curator/SKILL.md",
     token: "task harness-curate",
     ticket: "#2155",
     note: "Feedback-routing form (spec 0319 R11, row feedback-routing): WP9 (#2155) removes this entry in the diff that gives the curator its launcher form or drops the form.",
+    count: 1,
   },
   {
     file: "dist/library/.claude/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/exec.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.claude/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.claude/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-names.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.claude/skills/harness-curator/scripts/schedule-curator.ts",
     token: "scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 3,
   },
   {
     file: "dist/library/.claude/skills/harness-report/references/operating-mode.md",
     token: "task mempalace:status",
     ticket: "#2236",
     note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "dist/library/.gemini/skills/harness-curator/SKILL.md",
     token: "task harness-curate",
     ticket: "#2155",
     note: "Feedback-routing form (spec 0319 R11, row feedback-routing): WP9 (#2155) removes this entry in the diff that gives the curator its launcher form or drops the form.",
+    count: 1,
   },
   {
     file: "dist/library/.gemini/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/exec.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.gemini/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.gemini/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-names.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.gemini/skills/harness-curator/scripts/schedule-curator.ts",
     token: "scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 3,
   },
   {
     file: "dist/library/.gemini/skills/harness-report/references/operating-mode.md",
     token: "task mempalace:status",
     ticket: "#2236",
     note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "dist/library/.github/skills/harness-curator/SKILL.md",
     token: "task harness-curate",
     ticket: "#2155",
     note: "Feedback-routing form (spec 0319 R11, row feedback-routing): WP9 (#2155) removes this entry in the diff that gives the curator its launcher form or drops the form.",
+    count: 1,
   },
   {
     file: "dist/library/.github/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/exec.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.github/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.github/skills/harness-curator/scripts/schedule-curator.ts",
     token: "../../../../../scripts/lib/service/schedule-names.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 1,
   },
   {
     file: "dist/library/.github/skills/harness-curator/scripts/schedule-curator.ts",
     token: "scripts/lib/service/schedule-backend.ts",
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
+    count: 3,
   },
   {
     file: "dist/library/.github/skills/harness-report/references/operating-mode.md",
     token: "task mempalace:status",
     ticket: "#2236",
     note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
+    count: 1,
   },
   {
     file: "artifacts/library/skills/user-validate/SKILL.md",
     token: "scripts/setup-<cli>-interactive.ts",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "artifacts/library/skills/user-validate/SKILL.md",
     token: "scripts/lib/node-floor-guard.js",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "dist/library/.agents/skills/user-validate/SKILL.md",
     token: "scripts/setup-<cli>-interactive.ts",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "dist/library/.agents/skills/user-validate/SKILL.md",
     token: "scripts/lib/node-floor-guard.js",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "dist/library/.claude/skills/user-validate/SKILL.md",
     token: "scripts/setup-<cli>-interactive.ts",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "dist/library/.claude/skills/user-validate/SKILL.md",
     token: "scripts/lib/node-floor-guard.js",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "dist/library/.gemini/skills/user-validate/SKILL.md",
     token: "scripts/setup-<cli>-interactive.ts",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "dist/library/.gemini/skills/user-validate/SKILL.md",
     token: "scripts/lib/node-floor-guard.js",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "dist/library/.github/skills/user-validate/SKILL.md",
     token: "scripts/setup-<cli>-interactive.ts",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the setup script named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
   {
     file: "dist/library/.github/skills/user-validate/SKILL.md",
     token: "scripts/lib/node-floor-guard.js",
     ticket: "#2236",
     note: "user-validate step 1 names the checkout form of the Node.js floor guard named in the repository-only note; the reference stays shipped until WP14 (#2236), which gives the setup and floor-guard instructions their launcher form (R4 (c)), rewrites it and removes this entry (spec 0318 R4 asks for its removal now; owner decision, 2026-12-12, no paid evals re-measure of user-validate in WP13).",
+    count: 1,
   },
 ];
 
 const TICKET = /^#\d+$/;
 
-/** Throws on a malformed list: an entry with an empty field, a non-ticket owner, a glob or a duplicate. */
+/**
+ * Throws on a malformed list: an entry with an empty field, a non-ticket owner, a count that is not a
+ * positive integer, a glob or a duplicate.
+ */
 function assertWellFormed(list: readonly Exemption[], label: string): void {
   const seen = new Set<string>();
   for (const entry of list) {
@@ -387,6 +453,11 @@ function assertWellFormed(list: readonly Exemption[], label: string): void {
     }
     if (!TICKET.test(entry.ticket)) {
       throw new Error(`${label}: '${entry.ticket}' is not a ticket (#<digits>) for ${entry.file}`);
+    }
+    if (!Number.isInteger(entry.count) || entry.count < 1) {
+      throw new Error(
+        `${label}: count ${String(entry.count)} is not a positive integer for ${entry.file} ${entry.token}`,
+      );
     }
     if (entry.file.includes("*") || entry.token.includes("*")) {
       throw new Error(`${label}: a glob is not allowed in ${entry.file} ${entry.token}`);
@@ -433,11 +504,24 @@ const ORG_ARTIFACTS = "artifacts/org";
 
 const SEG = String.raw`(?:[A-Za-z0-9_.+@-]|<[A-Za-z0-9_.-]*>|\{[A-Za-z0-9_.,-]*\}|\*)+`;
 const PATH = String.raw`${SEG}(?:/${SEG})*`;
-/** A CrewRig repository path: its first segment, then an optional path with placeholders (spec 0318 R3). */
+const FIRST_SEGMENTS = ["docs", "specs", "scripts", "taskfiles", "extensions", "ci", "artifacts"];
+const FIRST = FIRST_SEGMENTS.join("|");
+/**
+ * A CrewRig repository path: its first segment, then an optional path with placeholders (spec 0318 R3).
+ * Leading `./` and `../` segments are part of the match: a dot run starts after a non-path character, or
+ * after a `/` that does not follow `.` or `~` (so `$DIR/../../scripts/x.ts` matches, and a run is not
+ * re-entered at each of its own `/`).
+ */
 const REPO_PATH = new RegExp(
-  String.raw`(?<![A-Za-z0-9_.~/+@-])(?:docs|specs|scripts|taskfiles|extensions|ci|artifacts)/(?:${PATH})?`,
+  String.raw`(?:(?<![A-Za-z0-9_.~/+@-])(?:\.{1,2}/)*|(?<=[^~.]/)(?:\.{1,2}/)+)(?:${FIRST})/(?:${PATH})?`,
   "g",
 );
+/** A `join(...)` or `resolve(...)` call without nested parentheses, its arguments only (spec 0318 R3). */
+const SEGMENT_CALL = /\b(?:join|resolve)\s*\(([^()]*)\)/g;
+/** A string argument, its quote and its value. */
+const STRING_ARG = /^\s*(['"\x60])([^'"\x60\n]*)\1\s*$/;
+/** The phrase that makes an `AGENTS.md` token the vault's own file, not a CrewRig path (spec 0318 R3). */
+const VAULT_ROOT_AGENTS = /`AGENTS\.md`(?= file exists at the root of the Obsidian vault\b)/g;
 /** A path of the version cache: `~/.crewrig/versions/<version>/<path>`. */
 const VERSION_CACHE = new RegExp(
   String.raw`~/\.crewrig/versions/(?:<[^<>/\s]*>|[^\s/\x60'"()<>]+)/(${PATH})`,
@@ -452,12 +536,16 @@ const FENCE = /^\s*(?:```|~~~)/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
 const TABLE_ROW = /^\s*\|/;
 const HEADING = /^\s*#/;
-/** The import and require specifiers of a TypeScript or JavaScript file (spec 0318 R3). */
+/**
+ * The import and require specifiers of a TypeScript or JavaScript file (spec 0318 R3). The gap between
+ * `import` and `from` is bounded at 512 characters: an unbounded lazy gap is quadratic on a file of
+ * repeated `import` words. A specifier may be a string, a double-quoted or a template literal.
+ */
 const JS_SPECIFIERS = [
-  /\b(?:import|export)\b[^'"`;]*?\bfrom\s*(['"])([^'"\n]+)\1/g,
-  /\bimport\s*\(\s*(['"])([^'"\n]+)\1/g,
-  /\brequire\s*\(\s*(['"])([^'"\n]+)\1/g,
-  /\bimport\s*(['"])([^'"\n]+)\1/g,
+  /\b(?:import|export)\b[^'"\x60;]{0,512}?\bfrom\s*(['"\x60])([^'"\x60\n]+)\1/g,
+  /\bimport\s*\(\s*(['"\x60])([^'"\x60\n]+)\1/g,
+  /\brequire\s*\(\s*(['"\x60])([^'"\x60\n]+)\1/g,
+  /\bimport\s*(['"\x60])([^'"\x60\n]+)\1/g,
 ];
 const PY_SPECIFIER = /^[ \t]*from[ \t]+(\.+)([A-Za-z0-9_.]*)[ \t]+import\b/gm;
 const SH_SPECIFIER = /(?:^|[\s;&|(])(?:source|\.)[ \t]+(\.{1,2}\/[^\s;&|"'`)]+)/gm;
@@ -466,6 +554,55 @@ const INVISIBLE = /[\p{Cf}\u2028\u2029]/gu;
 
 function keyOf(file: string, token: string): string {
   return JSON.stringify([file, token]);
+}
+
+/** The path without its leading `./` and `../` segments: the first-segment test applies to what is left. */
+function stripDots(token: string): string {
+  return token.replace(/^(?:\.{1,2}\/)+/, "");
+}
+
+const PLAIN_SEGMENT = /^[A-Za-z0-9_.+@-]+$/;
+const DOT_SEGMENT = /^\.{1,2}$/;
+
+/**
+ * The paths a `join` or `resolve` argument list builds from string literals, e.g.
+ * `path.join(root, "scripts", "lib", "x.ts")` gives `scripts/lib/x.ts`. A run of `"."` or `".."` arguments
+ * may lead; the first segment is a CrewRig first segment and at least one plain segment follows it.
+ * Each path carries the offset of its first argument within `args`.
+ */
+function segmentPaths(args: string): Array<{ token: string; offset: number }> {
+  const pieces: Array<{ value: string | undefined; offset: number }> = [];
+  let base = 0;
+  for (const piece of args.split(",")) {
+    const match = STRING_ARG.exec(piece);
+    const quote = match ? piece.search(/['"\x60]/) : -1;
+    pieces.push({ value: match?.[2], offset: base + Math.max(quote, 0) });
+    base += piece.length + 1;
+  }
+  const paths: Array<{ token: string; offset: number }> = [];
+  for (let i = 0; i < pieces.length;) {
+    const head = pieces[i]?.value;
+    if (head === undefined || !FIRST_SEGMENTS.includes(head)) {
+      i += 1;
+      continue;
+    }
+    let start = i;
+    while (start > 0 && DOT_SEGMENT.test(pieces[start - 1]?.value ?? "")) start -= 1;
+    const segments: string[] = [];
+    let end = i;
+    while (end < pieces.length) {
+      const value = pieces[end]?.value;
+      if (value === undefined || !PLAIN_SEGMENT.test(value)) break;
+      segments.push(value);
+      end += 1;
+    }
+    if (segments.length >= 2) {
+      const dots = pieces.slice(start, i).map((piece) => piece.value ?? "");
+      paths.push({ token: [...dots, ...segments].join("/"), offset: pieces[start]?.offset ?? 0 });
+    }
+    i = Math.max(end, i + 1);
+  }
+  return paths;
 }
 
 function byteCompare(a: string, b: string): number {
@@ -748,21 +885,34 @@ function scanText(file: string, text: string, root: string | undefined, ctx: Con
     return { key: `L${index}:${found}`, text: line.slice(range[0], range[1]) };
   };
   const hits: Hit[] = [];
+  const starts = lineStarts(text);
+  /**
+   * One CrewRig path at a line and column, after its leading `./` and `../` segments are stripped: the
+   * organization artifacts, the bundled scripts/ resolution and the launcher pairing are not findings.
+   */
+  const flagPath = (token: string, index: number, at: number): void => {
+    const head = stripDots(token);
+    const bare = head.replace(/\/+$/, "");
+    if (bare === ORG_ARTIFACTS || bare.startsWith(`${ORG_ARTIFACTS}/`)) return;
+    const scope = scopeAt(index, at);
+    const bundled = bare.split("/")[0] === "scripts";
+    if (bundled && root !== undefined && resolvesIn(root, bare, ctx)) return;
+    if (isPaired(head, scope)) return;
+    hits.push({ line: index + 1, column: at, token, rule: "repo-path" });
+  };
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
     const line1 = index + 1;
     const spans: Array<readonly [number, number]> = [];
     for (const match of line.matchAll(REPO_PATH)) {
-      const token = (match[0] ?? "").replace(/\.+$/, "");
       const at = match.index ?? 0;
       spans.push([at, at + (match[0] ?? "").length]);
-      const bare = token.replace(/\/+$/, "");
-      if (bare === ORG_ARTIFACTS || bare.startsWith(`${ORG_ARTIFACTS}/`)) continue;
-      const scope = scopeAt(index, at);
-      if (bare.split("/")[0] === "scripts" && root !== undefined && resolvesIn(root, token, ctx))
-        continue;
-      if (isPaired(token, scope)) continue;
-      hits.push({ line: line1, column: at, token, rule: "repo-path" });
+      flagPath((match[0] ?? "").replace(/\.+$/, ""), index, at);
+    }
+    const vault: Array<readonly [number, number]> = [];
+    for (const match of line.matchAll(VAULT_ROOT_AGENTS)) {
+      const at = match.index ?? 0;
+      vault.push([at + 1, at + 1 + "AGENTS.md".length]);
     }
     for (const match of line.matchAll(VERSION_CACHE)) {
       const token = (match[0] ?? "").replace(/\.+$/, "");
@@ -775,6 +925,7 @@ function scanText(file: string, text: string, root: string | undefined, ctx: Con
     for (const match of line.matchAll(REPO_FILE)) {
       const at = match.index ?? 0;
       if (spans.some(([start, end]) => at >= start && at < end)) continue;
+      if (vault.some(([start, end]) => at >= start && at < end)) continue;
       hits.push({ line: line1, column: at, token: match[1] ?? "", rule: "repo-file" });
     }
     for (const match of line.matchAll(ADR)) {
@@ -793,6 +944,14 @@ function scanText(file: string, text: string, root: string | undefined, ctx: Con
     }
   }
   if (SCRIPT_EXTENSIONS.has(path.posix.extname(file).toLowerCase())) {
+    for (const call of text.matchAll(SEGMENT_CALL)) {
+      const args = call[1] ?? "";
+      const argsAt = (call.index ?? 0) + (call[0].indexOf("(") + 1);
+      for (const { token, offset } of segmentPaths(args)) {
+        const at = argsAt + offset;
+        flagPath(token, lineOf(starts, at) - 1, columnOf(starts, at));
+      }
+    }
     hits.push(...leavingSpecifiers(file, text, root));
   }
   return hits;
@@ -829,23 +988,42 @@ export function findSelfContainedViolations(
     if (!isShipped(file.path, root)) continue;
     raw.push(...scanFile(file, root, ctx));
   }
+  // One occurrence is one (line, column, token): a token matched by two rules at one place is one hit,
+  // the first rule of the scan (the path rule before the import rule) is kept.
   const unique = new Map<string, Finding & { readonly column: number }>();
   for (const finding of raw) {
-    unique.set(JSON.stringify([finding.path, finding.line, finding.token, finding.rule]), finding);
+    const key = JSON.stringify([finding.path, finding.line, finding.column, finding.token]);
+    if (!unique.has(key)) unique.set(key, finding);
   }
   const hits = [...unique.values()];
-  const reported = new Set(
-    hits.filter((hit) => hit.rule !== "unreadable").map((hit) => keyOf(hit.path, hit.token)),
-  );
+  const occurrences = new Map<string, number>();
+  for (const hit of hits) {
+    if (hit.rule === "unreadable") continue;
+    const key = keyOf(hit.path, hit.token);
+    occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
+  }
   const exempt = new Set(exemptions.map((entry) => keyOf(entry.file, entry.token)));
   const findings = hits
     .filter((hit) => hit.rule === "unreadable" || !exempt.has(keyOf(hit.path, hit.token)))
     .sort((a, b) => compareFindings(a, b) || a.column - b.column || byteCompare(a.token, b.token))
     .map(({ column: _column, ...finding }) => finding);
   const staleExemptions = exemptions
-    .filter((entry) => !reported.has(keyOf(entry.file, entry.token)))
+    .filter((entry) => !occurrences.has(keyOf(entry.file, entry.token)))
     .sort((a, b) => byteCompare(a.file, b.file) || byteCompare(a.token, b.token));
-  return { findings, staleExemptions: [...staleExemptions] };
+  const countMismatches: CountMismatch[] = [];
+  for (const entry of exemptions) {
+    const actual = occurrences.get(keyOf(entry.file, entry.token));
+    if (actual === undefined || actual === entry.count) continue;
+    countMismatches.push({
+      file: entry.file,
+      token: entry.token,
+      ticket: entry.ticket,
+      expected: entry.count,
+      actual,
+    });
+  }
+  countMismatches.sort((a, b) => byteCompare(a.file, b.file) || byteCompare(a.token, b.token));
+  return { findings, staleExemptions: [...staleExemptions], countMismatches };
 }
 
 /**
@@ -862,7 +1040,8 @@ function show(text: string): string {
 
 /**
  * One line per finding, `<path>:<line>: <token> (<rule>)`, sorted by path then line in byte order, then
- * one line per stale exemption, `stale exemption: <file> <token> (owner <ticket>): remove the entry`.
+ * one line per stale exemption, `stale exemption: <file> <token> (owner <ticket>): remove the entry`, then
+ * one line per count mismatch, `count mismatch: <file> <token> (owner <ticket>): expected <n>, found <m>`.
  */
 export function formatReport(result: CheckResult): string[] {
   const findings = [...result.findings]
@@ -877,5 +1056,9 @@ export function formatReport(result: CheckResult): string[] {
       (entry) =>
         `stale exemption: ${show(entry.file)} ${show(entry.token)} (owner ${show(entry.ticket)}): remove the entry`,
     );
-  return [...findings, ...stale];
+  const counts = [...result.countMismatches].map(
+    (entry) =>
+      `count mismatch: ${show(entry.file)} ${show(entry.token)} (owner ${show(entry.ticket)}): expected ${entry.expected}, found ${entry.actual}: review the new occurrences, then fix the count`,
+  );
+  return [...findings, ...stale, ...counts];
 }

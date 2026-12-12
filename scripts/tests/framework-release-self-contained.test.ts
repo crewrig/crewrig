@@ -70,8 +70,14 @@ function tokensOf(result: CheckResult, archivePath: string): string[] {
   return result.findings.filter((f) => f.path === archivePath).map((f) => f.token);
 }
 
-function ex(file: string, token: string, ticket = "#2236", note = "owner removes it"): Exemption {
-  return { file, token, ticket, note };
+function ex(
+  file: string,
+  token: string,
+  ticket = "#2236",
+  note = "owner removes it",
+  count = 1,
+): Exemption {
+  return { file, token, ticket, note, count };
 }
 
 // ---------------------------------------------------------------------------------- token classes
@@ -523,6 +529,7 @@ describe("self-contained check: unreadable files are findings, never followed", 
         token: "not a regular file",
         ticket: "#2155",
         note: "tries to hide the refusal",
+        count: 1,
       },
     ];
 
@@ -608,8 +615,10 @@ describe("self-contained check: reports escape what they print", () => {
           token: `t${HOSTILE}`,
           ticket: `#1${HOSTILE}`,
           note: "n",
+          count: 1,
         },
       ],
+      countMismatches: [],
     };
 
     const lines = formatReport(result);
@@ -647,6 +656,7 @@ describe("self-contained check: reports escape what they print", () => {
     const lines = formatReport({
       findings: [finding],
       staleExemptions: [stale],
+      countMismatches: [],
     });
 
     assert.deepEqual(lines, [
@@ -656,7 +666,7 @@ describe("self-contained check: reports escape what they print", () => {
   });
 
   it("formats a clean result as no line", () => {
-    assert.deepEqual(formatReport({ findings: [], staleExemptions: [] }), []);
+    assert.deepEqual(formatReport({ findings: [], staleExemptions: [], countMismatches: [] }), []);
   });
 });
 
@@ -759,6 +769,228 @@ describe("self-contained check: the interim exemption list", () => {
       assert.ok(!seen.has(key), `duplicate entry ${e.file} ${e.token}`);
       seen.add(key);
     }
+  });
+});
+
+// ------------------------------------------------------------------- relative and call-built forms
+
+describe("self-contained check: relative links, commands and call-built paths that leave the component", () => {
+  const FORMS: { name: string; file: string; content: string; token: string }[] = [
+    {
+      name: "a markdown relative link",
+      file: `${DEMO}/references/link.md`,
+      content: "# l\nSee [x](../../../docs/guide.md) for more.\n",
+      token: "../../../docs/guide.md",
+    },
+    {
+      name: "a node command on a ./scripts/ path in a markdown file",
+      file: `${DEMO}/references/cmd.md`,
+      content: "# c\nRun node ./scripts/foo.ts now.\n",
+      token: "./scripts/foo.ts",
+    },
+    {
+      name: "a quoted string in a ts file",
+      file: `${DEMO}/scripts/str.ts`,
+      content: 'const target = "../../../../scripts/lib/x.ts";\nexport { target };\n',
+      token: "../../../../scripts/lib/x.ts",
+    },
+    {
+      name: "a template-literal dynamic import",
+      file: `${DEMO}/scripts/dyn.ts`,
+      content: "const m = await import(`../../../../scripts/lib/x.ts`);\nexport { m };\n",
+      token: "../../../../scripts/lib/x.ts",
+    },
+    {
+      name: "a path.join of segments",
+      file: `${DEMO}/scripts/join.ts`,
+      content: 'const p = path.join(root, "scripts", "lib", "x.ts");\nexport { p };\n',
+      token: "scripts/lib/x.ts",
+    },
+    {
+      name: "a path.resolve of segments",
+      file: `${DEMO}/scripts/res.ts`,
+      content: 'const p = path.resolve(here, "scripts", "lib", "x.ts");\nexport { p };\n',
+      token: "scripts/lib/x.ts",
+    },
+    {
+      name: "a sys.path.insert in a python file",
+      file: `${DEMO}/scripts/ins.py`,
+      content: 'import sys\nsys.path.insert(0, "../../../scripts/lib")\n',
+      token: "../../../scripts/lib",
+    },
+    {
+      name: "a node command on a $DIR-relative path in a shell file",
+      file: `${DEMO}/scripts/run.sh`,
+      content: '#!/bin/sh\nnode "$DIR/../../../scripts/lib/x.ts"\n',
+      token: "../../../scripts/lib/x.ts",
+    },
+  ];
+  for (const form of FORMS) {
+    it(`reports ${form.name} with its token`, () => {
+      const files = demoSkill({ [form.file]: form.content });
+      assert.ok(files.some((f) => f.path === form.file));
+
+      const result = check(files);
+
+      assert.ok(
+        tokensOf(result, form.file).includes(form.token),
+        `${form.token} in ${JSON.stringify(tokensOf(result, form.file))}`,
+      );
+    });
+  }
+
+  const CONTROLS: { name: string; content: string }[] = [
+    { name: "a home path", content: "# c\nSee ~/scripts/x for more.\n" },
+    { name: "a home path with a parent segment", content: "# c\nSee ~/../docs/x for more.\n" },
+    { name: "an in-component scripts/ path that exists", content: "# c\nRun `scripts/run.ts`.\n" },
+    {
+      name: "a relative link that stays inside the component",
+      content: "# c\nSee [o](../references/other.md) for more.\n",
+    },
+    { name: "a plain ./references/ path", content: "# c\nSee [a](./references/a.md).\n" },
+  ];
+  for (const control of CONTROLS) {
+    it(`does not report ${control.name}`, () => {
+      const files = demoSkill({
+        [`${DEMO}/references/other.md`]: "other\n",
+        [`${DEMO}/references/a.md`]: "a\n",
+        [`${DEMO}/references/ctl.md`]: control.content,
+      });
+
+      const result = check(files);
+
+      assert.deepEqual(tokensOf(result, `${DEMO}/references/ctl.md`), []);
+    });
+  }
+});
+
+// -------------------------------------------------------------------------- exemption occurrence count
+
+describe("self-contained check: an exemption pins the number of occurrences", () => {
+  const A = "artifacts/core/rules/a.md";
+
+  it("reports a count mismatch for an extra occurrence on another line and on the same line", () => {
+    const files = listOf({ [A]: "See docs/x.md\nand docs/x.md\nthen docs/x.md docs/x.md\n" });
+
+    const result = check(files, [ex(A, "docs/x.md", "#2236", "n", 1)]);
+
+    assert.deepEqual(result.findings, []);
+    assert.deepEqual(result.staleExemptions, []);
+    assert.deepEqual(result.countMismatches, [
+      { file: A, token: "docs/x.md", ticket: "#2236", expected: 1, actual: 4 },
+    ]);
+    const line = formatReport(result).find((l) => l.startsWith("count mismatch:"));
+    assert.ok(line, "a count mismatch line");
+    for (const part of [A, "docs/x.md", "#2236", "expected 1", "found 4"])
+      assert.ok(line.includes(part), `${part} in ${line}`);
+  });
+
+  it("reports a mismatch for two occurrences on one line alone", () => {
+    const files = listOf({ [A]: "See docs/x.md and docs/x.md\n" });
+
+    const result = check(files, [ex(A, "docs/x.md")]);
+
+    assert.equal(result.countMismatches.length, 1);
+    assert.equal(result.countMismatches[0]?.actual, 2);
+  });
+
+  it("passes when the count is exact", () => {
+    const files = listOf({ [A]: "See docs/x.md\nand docs/x.md\n" });
+
+    const result = check(files, [ex(A, "docs/x.md", "#2236", "n", 2)]);
+
+    assert.deepEqual(result.countMismatches, []);
+    assert.deepEqual(result.staleExemptions, []);
+    assert.deepEqual(formatReport(result), []);
+  });
+
+  const BAD_COUNTS: { name: string; count: unknown }[] = [
+    { name: "a count of zero", count: 0 },
+    { name: "a negative count", count: -1 },
+    { name: "a non-integer count", count: 1.5 },
+    { name: "a missing count", count: undefined },
+  ];
+  for (const bad of BAD_COUNTS) {
+    it(`refuses ${bad.name}`, () => {
+      const files = listOf({ [A]: "See docs/x.md\n" });
+      const entry = { ...ex(A, "docs/x.md"), count: bad.count } as unknown as Exemption;
+
+      assert.throws(() => check(files, [entry]), /count/);
+    });
+  }
+});
+
+// ------------------------------------------------------------------------------- bounded import regex
+
+describe("self-contained check: the import scan is bounded", () => {
+  const NEAR_MAX = MAX_BYTES - 16;
+  // Generous fixed budget: the scan takes well under a second on a development machine.
+  const BUDGET_MS = 10_000;
+
+  for (const [name, unit] of [
+    ["import and a space", "import "],
+    ["import and a newline", "import\n"],
+  ] as const) {
+    it(`finishes in the budget on a near-limit file of repeated ${name}`, () => {
+      const files = listOf({
+        [`${DEMO}/scripts/bomb.ts`]: unit.repeat(Math.floor(NEAR_MAX / unit.length)),
+      });
+
+      const started = performance.now();
+      const result = check(files);
+      const elapsed = performance.now() - started;
+
+      assert.ok(Array.isArray(result.findings));
+      assert.ok(elapsed < BUDGET_MS, `took ${Math.round(elapsed)} ms`);
+    });
+  }
+
+  it("still checks the specifier of a long legitimate import list", () => {
+    const names = Array.from({ length: 40 }, (_, i) => `name${i}`).join(", ");
+    assert.ok(names.length < 512);
+    const files = demoSkill({
+      [`${DEMO}/scripts/long.ts`]: `import { ${names} } from "../../../../scripts/x.ts";\n`,
+    });
+
+    const result = check(files);
+
+    assert.deepEqual(tokensOf(result, `${DEMO}/scripts/long.ts`), ["../../../../scripts/x.ts"]);
+  });
+});
+
+// ------------------------------------------------------------------------ the Obsidian vault AGENTS.md
+
+describe("self-contained check: the vault AGENTS.md mention is not a finding", () => {
+  const FILE = "artifacts/core/system-context/obsidian-protocol.md";
+  const VAULT = "If an `AGENTS.md` file exists at the root of the Obsidian vault, the";
+
+  it("does not report the vault root sentence", () => {
+    const files = listOf({ [FILE]: `# p\n${VAULT}\nagent follows it.\n` });
+
+    assert.deepEqual(tokensOf(check(files), FILE), []);
+  });
+
+  it("still reports another AGENTS.md mention in the same file", () => {
+    const files = listOf({ [FILE]: `# p\n${VAULT}\nRead \`AGENTS.md\` first.\n` });
+
+    const result = check(files);
+
+    assert.deepEqual(
+      result.findings.map((f) => [f.line, f.token]),
+      [[3, "AGENTS.md"]],
+    );
+  });
+
+  it("yields no AGENTS.md finding for the real file of this checkout", () => {
+    const real = path.join(REPO, FILE);
+    const files: ShippedFile[] = [{ path: FILE, abs: real, mode: 0o644 }];
+
+    const result = check(files);
+
+    assert.deepEqual(
+      tokensOf(result, FILE).filter((t) => t === "AGENTS.md"),
+      [],
+    );
   });
 });
 
@@ -965,6 +1197,34 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
         .includes(
           `stale exemption: ${target.file} ${target.token} (owner ${target.ticket}): remove the entry`,
         ),
+      res.err.join("\n"),
+    );
+  });
+
+  it("takes only the interim entries of the files a --manifest lists: unlisted ones are not stale", () => {
+    vendorYaml();
+    fx.commit({ ...CLEAN_SKILL });
+    // none of the interim entries' files is listed, so none of them can be reported stale
+    assert.ok(INTERIM_EXEMPTIONS.length > 0);
+
+    const res = build(Object.keys(CLEAN_SKILL));
+
+    assert.equal(res.code, 0, res.err.join("\n"));
+    assert.doesNotMatch(res.err.join("\n"), /stale exemption/);
+  });
+
+  it("still reports stale an interim entry whose file the --manifest lists with the token absent", () => {
+    vendorYaml();
+    fx.commit({ ...CLEAN_SKILL });
+    const target = INTERIM_EXEMPTIONS.find((e) => fs.existsSync(path.join(REPO, e.file)));
+    assert.ok(target, "an interim entry whose file exists in this checkout");
+    fx.commit({ [target.file]: "# clean\n" });
+
+    const res = build([...Object.keys(CLEAN_SKILL), target.file]);
+
+    assert.notEqual(res.code, 0);
+    assert.ok(
+      res.err.join("\n").includes(`stale exemption: ${target.file} ${target.token} (`),
       res.err.join("\n"),
     );
   });
