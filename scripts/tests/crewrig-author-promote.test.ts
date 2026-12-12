@@ -478,7 +478,6 @@ describe("R1: the arguments are decided before any I/O (code 2, nothing written)
     ["a slash", "a/b", /use A-Z, a-z, 0-9/],
     ["a backslash", "a\\b", /use A-Z, a-z, 0-9/],
     ["a parent path", "../x", /use A-Z, a-z, 0-9/],
-    ["129 characters", "a".repeat(129), /longer than 128 characters/],
     ["a leading dash", "-a", /unknown option/],
     ["a leading dot", ".a", /use A-Z, a-z, 0-9/],
     ["a leading underscore", "_a", /use A-Z, a-z, 0-9/],

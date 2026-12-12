@@ -1,17 +1,18 @@
 // promote.ts — `node crewrig author promote <skill|agent|command> <name> [--dry-run] [--org-dir <path>]` (spec 0320 R1, R2,
-// R15): one component moves from `artifacts/community/` to `artifacts/org/` of the organization directory, as a whole, in
-// one rename. The refusals come first, in this order, and nothing is written before the move: (1) an entry of the component
-// that is neither a regular file nor a directory (a pipe, a device, a socket), or a regular file with several names (a hard
-// link); each is judged by lstat alone and never opened; (2) the source does not exist; (3) a symbolic link or junction on
-// the source path or inside the component, or a realpath that is not the expected path inside the realpath of the
-// organization directory; (4) the destination exists, or a link on its path; (5) a name collision, by folded name (NFC and
-// NFD, lower case), with the destination type directory and, for the pair a skill and a command share (FORMAT.md, rule 6),
-// with the other type in both tiers; (6) the five checks of R12 on that component, selected by its type, its tier and its
-// name, with an error among their findings. The mapping files and the compiled outputs of other components are not its
-// checks, so a promotion does not read them. After the rename, the destination is checked once more (see `landedAt`).
-// Exit 0 on a move or a dry run, 1 on a refusal or a failure, 2 on a usage error (no I/O). The versions check of (6) runs
-// read-only git plumbing, as `author check` does; no git command changes state. Every string that comes from outside is
-// escaped when it is printed.
+// R15, R26): one component moves from `artifacts/community/` to `artifacts/org/` of the organization directory, as a whole,
+// in one rename. Nothing is written before the move. The refusals come in the order of R26, each exit 1 naming the path:
+// (1) a usage error, exit 2, before any I/O (the arguments and the name rule); (2) the organization-directory check; (3) a
+// source that does not exist; (4) a symbolic link or junction on the source path or inside the component, or a realpath
+// that is not the expected path inside the realpath of the organization directory, then an entry of the component that is
+// neither a regular file nor a directory (a pipe, a device, a socket), or a regular file with several names (a hard link),
+// each judged by lstat alone and never opened; (5) the destination exists, or a link is on its path; (6) a name collision,
+// by folded name (NFC and NFD, lower case), with the destination type directory and, for the pair a skill and a command
+// share (FORMAT.md, rule 6), with the other type in both tiers; (7) the five checks of R12 on that component, selected by
+// its type, its tier and its name, with an error among their findings. The mapping files and the compiled outputs of other
+// components are not its checks, so a promotion does not read them. After the rename, the destination is checked once more
+// (see `landedAt`). Exit 0 on a move or a dry run, 1 on a refusal or a failure, 2 on a usage error. The versions check of
+// (7) runs read-only git plumbing, as `author check` does; no git command changes state. Every string that comes from
+// outside is escaped when it is printed.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -33,7 +34,6 @@ const USAGE =
   "usage: node crewrig author promote <skill|agent|command> <name> [--dry-run] [--org-dir <path>]";
 const SOURCE_TIER = "community";
 const DESTINATION_TIER = "org";
-const MAX_NAME_LENGTH = 128;
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** The names that Windows reserves for devices, with or without an extension; refused on every platform. */
 const DEVICE_NAME = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$/i;
@@ -72,7 +72,6 @@ function usageError(reason: string): PromoteParse {
 /** The reason a component name is not allowed, or undefined when it is (spec 0320 R15). Checked before any path is built. */
 function nameDefect(name: string): string | undefined {
   if (name.length === 0) return "it is empty.";
-  if (name.length > MAX_NAME_LENGTH) return `it is longer than ${MAX_NAME_LENGTH} characters.`;
   if (!NAME_PATTERN.test(name)) {
     return "use A-Z, a-z, 0-9, '.', '_' and '-' only, starting with a letter or a digit.";
   }
@@ -203,8 +202,8 @@ function walkRefusal(orgDir: string, rel: string): string | undefined {
 
 /**
  * The first entry of the component that `fileRefusal` refuses, for a command file, a skill directory or an agent directory.
- * Nothing beneath a link is walked: the path is checked for links first, and `sourceRefusal` names a link. It runs before
- * the existence check, so that a pipe at the source is named as refused, not reported as missing.
+ * Nothing beneath a link is walked: `sourceRefusal` names a link, and it runs first. It runs after the existence check
+ * (R26 (3) before (4)): a source that is not there has nothing to walk.
  */
 function entryRefusal(orgDir: string, source: Target): string | undefined {
   if (linkOn(orgDir, source.root) !== undefined) return undefined;
@@ -233,9 +232,18 @@ function isMissing(orgDir: string, source: Target): boolean {
   return file === undefined || !(file.isFile() || file.isSymbolicLink());
 }
 
-/** The first link inside a directory, walked with lstat and never followed (spec 0320 R15 (b)). */
+/**
+ * The first link inside a directory, walked with lstat and never followed (spec 0320 R15 (b)). A directory that cannot be
+ * read has no link found here; `walkRefusal` refuses it by name.
+ */
 function firstLinkBelow(dir: string, rel: string): string | undefined {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return undefined;
+  }
+  for (const entry of entries) {
     const child = `${rel}/${entry.name}`;
     if (entry.isSymbolicLink()) return child;
     if (entry.isDirectory()) {
@@ -284,14 +292,20 @@ function foldedForms(name: string): string[] {
 
 /** Why the name is taken in the destination (spec 0320 R15 (a), FORMAT.md rule 6), or undefined when it is free. */
 function nameRefusal(orgDir: string, type: ComponentType, name: string): string | undefined {
-  const dirs = [`artifacts/${DESTINATION_TIER}/${TYPE_DIRECTORY[type]}`];
+  const dirs: { readonly dir: string; readonly holdsCommands: boolean }[] = [
+    {
+      dir: `artifacts/${DESTINATION_TIER}/${TYPE_DIRECTORY[type]}`,
+      holdsCommands: type === "command",
+    },
+  ];
   const paired = PAIRED_TYPE[type];
   if (paired !== undefined) {
-    dirs.push(`artifacts/${DESTINATION_TIER}/${TYPE_DIRECTORY[paired]}`);
-    dirs.push(`artifacts/${SOURCE_TIER}/${TYPE_DIRECTORY[paired]}`);
+    const holdsCommands = paired === "command";
+    dirs.push({ dir: `artifacts/${DESTINATION_TIER}/${TYPE_DIRECTORY[paired]}`, holdsCommands });
+    dirs.push({ dir: `artifacts/${SOURCE_TIER}/${TYPE_DIRECTORY[paired]}`, holdsCommands });
   }
   const wanted = foldedForms(name);
-  for (const dir of dirs) {
+  for (const { dir, holdsCommands } of dirs) {
     const link = linkOn(orgDir, dir);
     if (link !== undefined)
       return `${link} is a symbolic link or a junction; its names cannot be compared.`;
@@ -303,7 +317,10 @@ function nameRefusal(orgDir: string, type: ComponentType, name: string): string 
       return `${dir} cannot be read (${codeOf(error)}).`;
     }
     for (const entry of entries) {
-      const stem = entry.name.endsWith(".md") ? entry.name.slice(0, -".md".length) : entry.name;
+      const stem =
+        holdsCommands && entry.name.endsWith(".md")
+          ? entry.name.slice(0, -".md".length)
+          : entry.name;
       if (foldedForms(stem).some((form) => wanted.includes(form))) {
         return `${dir}/${entry.name} collides with the name ${name} (compared case-folded and normalized).`;
       }
@@ -313,8 +330,9 @@ function nameRefusal(orgDir: string, type: ComponentType, name: string): string 
 }
 
 /**
- * Checks the entries, the source chain, its realpath and the absent destination again, just before the move. This narrows
- * the window between the checks and the rename; it does not close it, since nothing locks the organization directory.
+ * Checks the source chain, its realpath, the entries and the absent destination again, in the order of R26, just before the
+ * move. This narrows the window between the checks and the rename; it does not close it, since nothing locks the
+ * organization directory.
  */
 function relisted(
   orgDir: string,
@@ -322,10 +340,10 @@ function relisted(
   destination: Target,
   realBefore: string,
 ): string | undefined {
-  const entryProblem = entryRefusal(orgDir, source);
-  if (entryProblem !== undefined) return entryProblem;
   const sourceProblem = sourceRefusal(orgDir, source);
   if (sourceProblem !== undefined) return sourceProblem;
+  const entryProblem = entryRefusal(orgDir, source);
+  if (entryProblem !== undefined) return entryProblem;
   const realNow = realOf(path.join(orgDir, source.root));
   if (realNow !== realBefore) return `${source.root} changed before the move.`;
   return destinationRefusal(orgDir, destination);
@@ -357,12 +375,12 @@ async function promote(
   const destination = targetOf(DESTINATION_TIER, args.type, args.name);
   const move = `${source.root} to ${destination.root}`;
 
-  const entryProblem = entryRefusal(orgDir, source);
-  if (entryProblem !== undefined) return refuse(`${entryProblem} Nothing was written.`);
   if (isMissing(orgDir, source))
     return refuse(`${source.root} does not exist. Nothing was written.`);
   const sourceProblem = sourceRefusal(orgDir, source);
   if (sourceProblem !== undefined) return refuse(`${sourceProblem} Nothing was written.`);
+  const entryProblem = entryRefusal(orgDir, source);
+  if (entryProblem !== undefined) return refuse(`${entryProblem} Nothing was written.`);
   const realBefore = realOf(path.join(orgDir, source.root)) ?? "";
   const destinationProblem = destinationRefusal(orgDir, destination);
   if (destinationProblem !== undefined) return refuse(`${destinationProblem} Nothing was written.`);
