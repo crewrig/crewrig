@@ -46,7 +46,11 @@ interface SpecShape {
 }
 
 const req = (style: Style, n: number, text = `Requirement ${n} text.`): string =>
-  style === "ordinal" ? `${n}. ${text}` : style === "label" ? `R${n}. ${text}` : `**R${n}.** ${text}`;
+  style === "ordinal"
+    ? `${n}. ${text}`
+    : style === "label"
+      ? `R${n}. ${text}`
+      : `**R${n}.** ${text}`;
 
 const tomb = (style: Style, n: number): string =>
   style === "ordinal"
@@ -59,7 +63,10 @@ const reqList = (style: Style, lines: readonly string[]): string =>
   lines.join(style === "ordinal" ? "\n" : "\n\n");
 
 const threeReqs = (style: Style): string =>
-  reqList(style, [1, 2, 3].map((n) => req(style, n)));
+  reqList(
+    style,
+    [1, 2, 3].map((n) => req(style, n)),
+  );
 
 function spec(o: SpecShape = {}, style: Style = "ordinal"): string {
   const status = o.status ?? "implemented";
@@ -160,9 +167,7 @@ describe("G2 — a content change needs a strictly higher version", () => {
   });
 
   test("a superseded transition (status and superseded-by only) needs no bump", T, () => {
-    passes(
-      amend(BASE, (fx) => fx.put(SPEC, spec({ status: "superseded", supersededBy: "0501" }))),
-    );
+    passes(amend(BASE, (fx) => fx.put(SPEC, spec({ status: "superseded", supersededBy: "0501" }))));
   });
 
   test("an interaction-mode change without a bump fails (not exempt)", T, () => {
@@ -177,7 +182,15 @@ describe("G2 — a content change needs a strictly higher version", () => {
   test("a spec new on the branch is not subject to G2", T, () => {
     passes(
       amend(BASE, (fx) =>
-        fx.put("specs/0501-brand-new.md", renderSpec({ id: "0501", slug: "brand-new", status: "approved", extraFm: "interaction-mode: AUTO" })),
+        fx.put(
+          "specs/0501-brand-new.md",
+          renderSpec({
+            id: "0501",
+            slug: "brand-new",
+            status: "approved",
+            extraFm: "interaction-mode: AUTO",
+          }),
+        ),
       ),
     );
   });
@@ -201,7 +214,10 @@ describe("G3 — requirement numbers never disappear", () => {
     });
 
     test(`${style} form: adding a requirement passes`, T, () => {
-      const reqs = reqList(style, [1, 2, 3, 4].map((n) => req(style, n)));
+      const reqs = reqList(
+        style,
+        [1, 2, 3, 4].map((n) => req(style, n)),
+      );
       passes(amend(base, (fx) => fx.put(SPEC, bumped(reqs))));
     });
   }
@@ -219,7 +235,9 @@ describe("G3 and the fold — a delta-removed requirement becomes a tombstone", 
   const base = { [SPEC]: spec({ version: "1.0.0" }), [DELTA]: removing };
 
   test("fold with a tombstone for the removed requirement passes", T, () => {
-    const reqs = ["1. Requirement 1 text.", tomb("ordinal", 2), "3. Requirement 3 text."].join("\n");
+    const reqs = ["1. Requirement 1 text.", tomb("ordinal", 2), "3. Requirement 3 text."].join(
+      "\n",
+    );
     passes(amend(base, (fx) => fx.put(SPEC, spec({ version: "2.0.0", reqs })), [DELTA]));
   });
 
