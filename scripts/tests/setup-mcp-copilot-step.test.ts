@@ -17,6 +17,7 @@ import type { EnsureHttpDeps } from "../lib/setup/ensure-http.ts";
 import { runSetup } from "../lib/setup/flow.ts";
 import { run as mcpStep } from "../lib/setup/mcp-copilot-step.ts";
 import { descriptor } from "./setup-flow-fixtures.ts";
+import { plantSystemctl } from "./lib/service-bin-stub.ts";
 import { normalize } from "./lib/setup-golden-tree.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -118,7 +119,11 @@ async function go(o: Opts = {}) {
     stdin,
     stdout: { write: (t) => out.push(t) },
     stderr: { write: (t) => err.push(t) },
-    env: { HOME: home, CREWRIG_TEST_SERVICE_PLATFORM: "linux" },
+    env: {
+      HOME: home,
+      CREWRIG_TEST_SERVICE_PLATFORM: "linux",
+      CREWRIG_TEST_SERVICE_BIN_DIR: plantSystemctl(path.join(root, "bin")),
+    },
     platform: process.platform,
     home,
     repoDir: repo,
