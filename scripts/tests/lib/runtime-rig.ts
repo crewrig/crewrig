@@ -35,6 +35,7 @@ import { archiveOfVersion, gitIn, withUpstream } from "./org-rig.ts";
 import { assertIsolatedEnvironment } from "./real-account-guard.ts";
 import { makeWorld, type World } from "./org-rig.ts";
 import {
+  runLauncher,
   sha256,
   serveArchive,
   type Archive,
@@ -227,15 +228,18 @@ export function newRuntimeWorld(
       stubs,
       env,
       run(args, options = {}) {
+        const cwd = options.cwd ?? org;
+        const runOptions = {
+          env: env(options.env),
+          stdin: options.stdin,
+          timeoutMs: options.timeoutMs,
+        };
+        // No argument at all is the bare launcher, which gives the entry no command; an empty command is another one.
+        if (args.length === 0)
+          return runLauncher(rig, cwd, [], { ...runOptions, env: world.env(runOptions.env) });
         const [command, ...rest] = args;
         // world.run adds its own environment under the options; the options carry the whole of ours.
-        return world
-          .run(options.cwd ?? org, command ?? "", rest, {
-            env: env(options.env),
-            stdin: options.stdin,
-            timeoutMs: options.timeoutMs,
-          })
-          .then((result) => result);
+        return world.run(cwd, command ?? "", rest, runOptions).then((result) => result);
       },
       async cache() {
         const first = await runtime.run(["mempalace"]);

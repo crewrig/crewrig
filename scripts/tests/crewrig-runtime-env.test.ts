@@ -231,16 +231,31 @@ describe("R6: the entry reads the family from its first argument, before any mod
     }
   });
 
-  test("an unknown command, no command and a differently spelt family keep stripping every class, as build, setup and update do", async () => {
+  test("an unknown command, no command and a differently spelt family keep stripping every class, as build, setup, update and catalog do", async () => {
     const world = await newRuntimeWorld(rigs, servers);
     const names = [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES];
     const env = Object.fromEntries(names.map((n) => [n, "x"]));
 
-    for (const first of ["build", "setup", "update", "frobnicate", "Mempalace", "history"]) {
+    for (const first of [
+      "build",
+      "setup",
+      "update",
+      "catalog",
+      "frobnicate",
+      "Mempalace",
+      "history",
+    ]) {
       const kept = await survivors(world, first, env);
 
       for (const name of names) assert.equal(kept.includes(name), false, `${first}: ${name}`);
     }
+
+    // catalog is an organization command: it keeps exactly what build keeps (the three-command policy, not a family's).
+    const [catalog, build] = await Promise.all([
+      survivors(world, "catalog", env),
+      survivors(world, "build", env),
+    ]);
+    assert.deepEqual([...catalog].sort(), [...build].sort(), "catalog keeps what build does not");
   });
 });
 

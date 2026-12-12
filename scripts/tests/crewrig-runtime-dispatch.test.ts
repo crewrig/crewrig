@@ -28,7 +28,9 @@ const SUBCOMMANDS = [
   "uninstall-daemon",
 ];
 const BARE = ["doctor", "status", "switch-http", "rotate-token", "stop", "uninstall-daemon"];
-const COMMANDS = "init, build, setup, update, mempalace";
+/** The commands the entry serves, in the order its usage message lists them (spec 0315 R1 as delta-11 amends it, spec 0319 R51). */
+const SERVED = ["init", "build", "setup", "update", "catalog", "mempalace"];
+const COMMANDS = SERVED.join(", ");
 
 let world: RuntimeWorld;
 
@@ -111,16 +113,21 @@ describe("R1, R2: the family refuses what its table does not hold, and writes no
 });
 
 describe("R1: an unknown command, and no command, are refused by the entry with its own message", () => {
+  /** The commands that a message lists in its `(commands: …)`, as the entry printed them. */
+  const listedBy = (message: string): string[] =>
+    (/\(commands: ([^)]*)\)/.exec(message)?.[1] ?? "").split(", ");
+
   test("an unknown family: exit 2, every command that the entry serves is listed, no launcher code", async () => {
     const message = await refused(["extension", "install"], /unknown command "extension"/);
 
+    assert.deepEqual(listedBy(message), SERVED);
     assert.ok(message.includes(`(commands: ${COMMANDS})`), message);
   });
 
-  test("no command at all lists the commands as well", async () => {
-    const message = await refused([], /unknown command/);
+  test("no command at all (the bare launcher, no argument): exit 2 with the usage line, which lists the same commands", async () => {
+    const message = await refused([], /usage: node crewrig <command>/);
 
-    assert.ok(message.includes(`(commands: ${COMMANDS})`), message);
+    assert.deepEqual(listedBy(message), SERVED);
   });
 });
 
