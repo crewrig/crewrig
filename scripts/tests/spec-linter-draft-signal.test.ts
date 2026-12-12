@@ -79,11 +79,12 @@ describe("spec-linter Draft-PR signal (spec 0168 delta-01)", () => {
   });
 
   test(
-    "a new draft delta-spec under CREWRIG_PR_DRAFT=true passes and a [NOTICE] names it",
+    "a new draft delta-spec under CREWRIG_PR_DRAFT=true still gets the [NOTICE] but fails the no-new-delta rule (ADR-0029)",
     T,
     () => {
       const r = lint(newDraftDelta(), BRANCH, "true");
-      assert.equal(r.status, 0, r.output);
+      assert.equal(r.status, 1, r.output);
+      assert.ok(r.output.includes("new delta-spec"), r.output);
       assert.ok(r.output.includes(NOTICE), r.output);
       assert.ok(r.output.includes(NEW_DELTA), r.output);
       assert.ok(!r.output.includes(R1_FAIL), r.output);

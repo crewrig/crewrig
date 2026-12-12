@@ -38,6 +38,9 @@ const correct0200 = (fx: { put(rel: string, text: string): void }): void =>
       id: "0200",
       slug: "on-base",
       status: "implemented",
+      // The draft -> implemented correction sets `interaction-mode`, a content change under
+      // spec 0003 R11 / spec 0009 (ADR-0029), so it carries a version bump.
+      version: "1.0.1",
       extraFm: "interaction-mode: INTERMEDIATE",
     }),
   );
