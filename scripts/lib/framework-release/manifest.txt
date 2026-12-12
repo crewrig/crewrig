@@ -203,6 +203,38 @@ scripts/lib/transcript-hook-rewrite.ts
 scripts/lib/transcript-recognition.ts
 scripts/lib/yaml-text.ts
 
+# The skill eval runner that `author evals` calls (spec 0320 R13): the modules of the runner's closure, file by file.
+# attest-cli.ts (the CI attestation gate) is not shipped. The judge library lives beneath tests/e2e/lib, which the
+# runner imports at run time, so it is shipped file by file too; no other file of the test tree is.
+scripts/lib/governance/git-run.ts
+scripts/lib/skill-evals/attest.ts
+scripts/lib/skill-evals/budget.ts
+scripts/lib/skill-evals/checks.ts
+scripts/lib/skill-evals/claude-child.ts
+scripts/lib/skill-evals/cli.ts
+scripts/lib/skill-evals/credentials.ts
+scripts/lib/skill-evals/evidence.ts
+scripts/lib/skill-evals/executor/claude-code.ts
+scripts/lib/skill-evals/executor/mock.ts
+scripts/lib/skill-evals/executor/types.ts
+scripts/lib/skill-evals/grade.ts
+scripts/lib/skill-evals/hash.ts
+scripts/lib/skill-evals/judge.ts
+scripts/lib/skill-evals/layout.ts
+scripts/lib/skill-evals/report.ts
+scripts/lib/skill-evals/results.ts
+scripts/lib/skill-evals/run.ts
+scripts/lib/skill-evals/select.ts
+scripts/lib/skill-evals/settings.ts
+scripts/lib/skill-evals/usage.ts
+tests/e2e/lib/llm_judge.ts
+tests/e2e/lib/llm_judge_drivers/anthropic.ts
+tests/e2e/lib/llm_judge_drivers/anthropic-complete.ts
+tests/e2e/lib/llm_judge_drivers/claude-cli.ts
+tests/e2e/lib/llm_judge_drivers/claude-code.ts
+tests/e2e/lib/llm_judge_drivers/gemini.ts
+tests/e2e/lib/llm_judge_drivers/ollama-cloud.ts
+
 # The checks of `author check` (spec 0320 R11, R12) beyond the modules listed above: the skill-quality lint of fork mode
 # (its whole directory), the evals schema that its evals rule validates with, the description cap, the agent profile
 # checker of spec 0195 with its two helpers, and first-line.ts. The author commands are under scripts/lib/crewrig-cli,

@@ -95,6 +95,8 @@ export interface RunOptions {
   readonly judgeConfigFile?: string;
   /** `--use-api-key`: use ANTHROPIC_API_KEY as the credential (R33). */
   readonly useApiKey?: boolean;
+  /** `false`: a real run writes no `evals/results.json` in the skill directory (`author evals`, spec 0320 R2). */
+  readonly recordResults?: boolean;
   /** Test seam: the temporary root of workspaces (default `os.tmpdir()`), subject to the R32 guard. */
   readonly tempRoot?: string;
   readonly settings?: Partial<RunSettings>;
@@ -592,7 +594,7 @@ export async function runEvals(
       evidenceWindow: s.evalRuns.reduce((n, r) => n + r.acceptedByWindow, 0),
       messages,
     });
-    if (!opts.mock)
+    if (!opts.mock && opts.recordResults !== false)
       writeResults(s.sel.skill.dirAbs, {
         skill_name: name,
         content_hash: s.sel.headHash!,

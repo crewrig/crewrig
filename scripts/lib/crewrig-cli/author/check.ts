@@ -172,7 +172,7 @@ async function check(
   }
 
   findings.push(...outputFindings(orgDir, yaml, (name) => !named || args.names.includes(name)));
-  if (!named) findings.push(...mappingFindings(orgDir));
+  findings.push(...mappingFindings(orgDir, request.versionRoot, yaml));
 
   return emit(request.io, args.json, args.strict, {
     findings,
