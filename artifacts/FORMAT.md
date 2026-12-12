@@ -1,10 +1,11 @@
-# Unified Community Component Format
+# <!-- org-format: org Organization Component Format -->Unified Community Component Format<!-- org-format: end-org -->
 
+<!-- org-format: org This document specifies the single-source format of the components of the organization directory, in the tiers `org` and `community`. The `community` tier is the sandbox tier: its components move to `org` by promotion. Components written in this format are compiled by `node crewrig build` into tool-specific outputs for Gemini CLI and Claude Code. -->
 This document specifies the single-source format for community components
 in `artifacts/community/`. Components written in this format are compiled by
 `scripts/build-components.ts` into
 tool-specific outputs for Gemini CLI
-and Claude Code.
+and Claude Code.<!-- org-format: end-org -->
 
 ## Principles
 
@@ -20,20 +21,20 @@ and Claude Code.
 
 | Type | Source location | Gemini CLI output | Claude Code output |
 |------|----------------|-------------------|--------------------|
-| `skill` | `skills/<name>/SKILL.md` | `.gemini/skills/<name>/SKILL.md` | `.claude/skills/<name>/SKILL.md` |
-| `command` | `commands/<name>.md` | `.gemini/commands/<name>.toml` | `.claude/skills/<name>/SKILL.md` |
-| `agent` | `agents/<name>/AGENT.md` | `.gemini/agents/<name>.md` | `.claude/agents/<name>.md` |
+| `skill` | <!-- org-format: org `artifacts/org/skills/<name>/SKILL.md` -->`skills/<name>/SKILL.md`<!-- org-format: end-org --> | <!-- org-format: org `dist/org/.gemini/skills/<name>/SKILL.md` -->`.gemini/skills/<name>/SKILL.md`<!-- org-format: end-org --> | <!-- org-format: org `dist/org/.claude/skills/<name>/SKILL.md` -->`.claude/skills/<name>/SKILL.md`<!-- org-format: end-org --> |
+| `command` | <!-- org-format: org `artifacts/org/commands/<name>.md` -->`commands/<name>.md`<!-- org-format: end-org --> | <!-- org-format: org `dist/org/.gemini/commands/<name>.toml` -->`.gemini/commands/<name>.toml`<!-- org-format: end-org --> | <!-- org-format: org `dist/org/.claude/skills/<name>/SKILL.md` -->`.claude/skills/<name>/SKILL.md`<!-- org-format: end-org --> |
+| `agent` | <!-- org-format: org `artifacts/org/agents/<name>/AGENT.md` -->`agents/<name>/AGENT.md`<!-- org-format: end-org --> | <!-- org-format: org `dist/org/.gemini/agents/<name>.md` -->`.gemini/agents/<name>.md`<!-- org-format: end-org --> | <!-- org-format: org `dist/org/.claude/agents/<name>.md` -->`.claude/agents/<name>.md`<!-- org-format: end-org --> |
 
 This table shows the two outputs common to every component kind; each kind
-also compiles to GitHub Copilot CLI (`.github/skills/…` or `.github/agents/…`)
-and Antigravity CLI (`.agents/skills/…` or `.agents/agents/…`). Neither Copilot
+also compiles to GitHub Copilot CLI (<!-- org-format: org `dist/org/.github/skills/…` or `dist/org/.github/agents/…` -->`.github/skills/…` or `.github/agents/…`<!-- org-format: end-org -->)
+and Antigravity CLI (<!-- org-format: org `dist/org/.agents/skills/…` or `dist/org/.agents/agents/…` -->`.agents/skills/…` or `.agents/agents/…`<!-- org-format: end-org -->). Neither Copilot
 nor Antigravity has a first-class slash-command file format, so `command`
 sources compile to a wrapper skill on both — four build outputs in total, not
 two. The full four-surface breakdown for `command` is in
 [Build Outputs](#build-outputs) below.
 
 Hooks, policies, and MCP servers use JSON formats and are handled
-separately by the build script (merged into tool-specific config files).
+separately <!-- org-format: org outside the compile of skills, commands and agents described here. -->by the build script (merged into tool-specific config files).<!-- org-format: end-org -->
 
 ## Source File Format
 
@@ -81,12 +82,26 @@ Detailed instructions, workflows, constraints...
 
 ### Universal Fields (required)
 
+<!-- org-format: fields not-read=type -->
 | Field | Type | Description |
 |-------|------|-------------|
 | `name` | string | Component identifier (kebab-case) |
 | `description` | string | Brief description for discovery. Used by both tools. |
 | `type` | string | `skill`, `command`, or `agent` |
-| `metadata` | mapping | Optional container recognized by the agentskills.io spec for non-standard keys. crewrig curates `metadata.provenance` here (see [Provenance & Forks](#provenance--forks)). |
+| `metadata` | mapping | Optional container recognized by the agentskills.io spec for non-standard keys. <!-- org-format: org The build reads `metadata.provenance`, `metadata.model` and `metadata.tools`; their fields are listed in this section and below. -->crewrig curates `metadata.provenance` here (see [Provenance & Forks](#provenance--forks)).<!-- org-format: end-org --> |
+
+<!-- org-format: emit
+| Field | Type | Read by build | Description |
+|---|---|---|---|
+| `license` | string | yes | License of the component. Copied into every skill output and into the Claude Code agent output, when present and not empty or `null`. |
+| `compatibility` | string | yes | Copied into every skill output, when present and not empty or `null`. |
+
+| Field | Type | Read by build | Description |
+|---|---|---|---|
+| `metadata.provenance.version` | string | yes | The component's own version, `MAJOR.MINOR.PATCH`, copied into the provenance marker of each output. A component whose committed base already carries it bumps it in the same change whenever its content changes. |
+| `metadata.provenance.canonical` | string | yes | The origin of the component, a URL. The build replaces the placeholder `${CANONICAL_REPO}` in every output by the `canonical_repo` of the organization's `crewrig.config.toml`. |
+| `metadata.provenance.feedback` | string | yes | Where feedback about the component is sent. The build replaces the placeholder `${FEEDBACK_REPO}` in every output by the `feedback_repo` of `crewrig.config.toml`. |
+-->
 
 ### Gemini CLI Overrides (optional)
 
@@ -97,7 +112,7 @@ fields by default:
   the frontmatter, body as-is.
 - For `command`: generates a `.toml` file with `description` and the
   body wrapped in `prompt = """..."""`.
-- For `agent`: generates a flat `.gemini/agents/<name>.md` file with YAML
+- For `agent`: generates a flat <!-- org-format: org `dist/org/.gemini/agents/<name>.md` -->`.gemini/agents/<name>.md`<!-- org-format: end-org --> file with YAML
   frontmatter (`name`, `description`) — required by Gemini CLI's
   sub-agent discovery — followed by the body as the system prompt.
 
@@ -105,6 +120,7 @@ fields by default:
 
 The `claude:` section adds Claude Code-specific frontmatter fields:
 
+<!-- org-format: fields prefix=claude -->
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `allowed-tools` | string[] | *(none)* | Tools the skill or command can use. Skills and commands only: no agent emitter reads it, so an agent source declares its allowlist under `metadata.tools` (below) |
@@ -113,6 +129,7 @@ The `claude:` section adds Claude Code-specific frontmatter fields:
 | `context` | string | *(none)* | Run context (`fork` for isolated subagent) |
 | `agent` | string | *(none)* | Agent type (`Explore`, `Plan`, etc.) |
 
+<!-- org-format: org **`model` and `effort` are native Claude Code per-agent frontmatter keys, not `claude:`-section fields an agent source authors.** A compiled Claude Code agent output's `model:` and `effort:` frontmatter, when present, is written by the build from the capability profile of the agent (`metadata.model`) through the model mapping of the target. A source that declares `claude.model` or `claude.effort` under its `claude:` section gets no such line: no build step reads those keys. -->
 **`model` and `effort` are native Claude Code per-agent frontmatter keys, not
 `claude:`-section fields an agent source authors.** A compiled Claude Code
 agent output's `model:` and `effort:` frontmatter, when present, is written
@@ -122,13 +139,13 @@ profile onto that surface — never by a source declaring
 source-authored `claude.model` or `claude.effort` is read by no build step
 (spec 0200 requirement 26). The two keys stay recorded here, and not
 deleted, because `model-mappings/claude.yml` grounds both of its
-frontmatter items on a citation of this record.
+frontmatter items on a citation of this record.<!-- org-format: end-org -->
 
 ### `metadata.model:` (optional, agent sources only)
 
 An **agent** source (`type: agent`) MAY declare a CLI-agnostic **capability
-profile** under `metadata.model:`, sibling of `metadata.provenance:` (spec
-0195). It states what the agent's work needs from a model — never a
+profile** under `metadata.model:`, sibling of `metadata.provenance:`<!-- org-format: org --> (spec
+0195)<!-- org-format: end-org -->. It states what the agent's work needs from a model — never a
 concrete model, vendor, or CLI-namespaced key — and is optional: a source
 carrying no `metadata.model:` mapping, or one that declares no axis and no
 tuning knob, keeps exactly the behavior it has today (session-model
@@ -136,13 +153,14 @@ inheritance). Skills and commands do not carry this field.
 
 `metadata.model:` is the **only** surface on which an agent source
 declares a model need — there is no other key, on any section, that
-states one. On the upstream-owned tiers (`artifacts/core/` and
+states one. <!-- org-format: org A source's `metadata:` block carries the keys `provenance`, `model` and, on an `AGENT.md` only, `tools`. The build reads those keys and does not refuse another key of `metadata:`, nor a `tools` key on a skill or a command, which it ignores. -->On the upstream-owned tiers (`artifacts/core/` and
 `artifacts/library/`), a source's `metadata:` block admits exactly three
 keys, `provenance`, `model` and, on an `AGENT.md` only, `tools`;
 `scripts/check-component-metadata-keys.ts` is the gate that rejects any
 other, and `tools` on a skill or command source (spec 0200 requirement 8,
-spec 0291 R9).
+spec 0291 R9).<!-- org-format: end-org -->
 
+<!-- org-format: fields prefix=metadata.model -->
 | Key | Type | Domain | Unconstrained state |
 |---|---|---|---|
 | `intelligence` | string | `minimal`, `low`, `medium`, `high`, `xhigh`, `xxhigh`, `max` (ascending) | *(axis omitted — no model is selected)* |
@@ -156,6 +174,7 @@ spec 0291 R9).
 
 `tuning:` admits exactly:
 
+<!-- org-format: fields prefix=metadata.model.tuning -->
 | Key | Type | Domain |
 |---|---|---|
 | `temperature` | number | `0.0` to `2.0` inclusive |
@@ -164,6 +183,7 @@ spec 0291 R9).
 | `max-output-tokens` | integer | at least `1` |
 | `max-turns` | integer | at least `1` |
 
+<!-- org-format: org A key outside these eight, or a `tuning:` key outside these five, is reported by `node crewrig author check`, and `build` never refuses it. A value outside a closed domain is reported the same way; an unenumerated `specialization` value is not, because that axis is an open enum. `build` resolves a profile it cannot read against the mapping, the keys it cannot read degrading rather than failing. -->
 A key outside these eight, or a `tuning:` key outside these five, is
 rejected at authoring time by `scripts/check-agent-profiles.ts` — a
 hermetic check over the source and these domains alone, consulting no
@@ -171,8 +191,9 @@ mapping. A value outside a closed domain is rejected the same way; an
 unenumerated `specialization` value is not, because that axis is an open
 enum. The check never runs inside the build and its rejection never blocks
 a build: a profile it rejects is still resolved against, the keys it
-cannot read degrading rather than failing (spec 0198 R39).
+cannot read degrading rather than failing (spec 0198 R39).<!-- org-format: end-org -->
 
+<!-- org-format: org The per-CLI mapping that turns a declared profile into a target's native fields or prose is `model-mappings/<target>.yml` of the framework. An organization changes what a mapping resolves to for its own components with `model-mappings/<target>.org.yml` in the organization directory, which the build merges with the framework's mapping. -->
 The per-CLI mapping that turns a declared profile into a target's native
 fields or prose lives in `model-mappings/<target>.yml`, normatively
 described in [`docs/model-mapping-format.md`](../docs/model-mapping-format.md);
@@ -183,24 +204,24 @@ fork is documented in
 [`docs/org-model-mapping-override.md`](../docs/org-model-mapping-override.md);
 what the migration of the core agents and of the compiled Claude Code layout
 asks of that organization is documented in
-[`docs/agent-profile-migration.md`](../docs/agent-profile-migration.md).
+[`docs/agent-profile-migration.md`](../docs/agent-profile-migration.md).<!-- org-format: end-org --><!-- org-format: omit-begin -->
 
 **Obligation:** a later delta of spec 0195 that changes one of the domains
 above SHALL update this section and `scripts/check-agent-profiles.ts` in
 the same change — the same obligation
 [`docs/model-mapping-format.md`](../docs/model-mapping-format.md) → *Domains*
-already carries for the mapping side.
+already carries for the mapping side.<!-- org-format: omit-end -->
 
 ### `metadata.tools:` (optional, agent sources only)
 
 An **agent** source MAY declare which classes of tool the agent needs under
-`metadata.tools:`, sibling of `metadata.model:` (spec 0291). It is a
+`metadata.tools:`, sibling of `metadata.model:`<!-- org-format: org --> (spec 0291)<!-- org-format: end-org -->. It is a
 non-empty YAML list of strings drawn from a closed vocabulary, without
 duplicates, and CLI-agnostic like the capability profile: each emitter
 translates the classes to its own CLI's tool names, in the vocabulary's
 order whatever the order in the source. The key is opt-in on Claude Code,
 Copilot CLI and Gemini CLI: an agent that declares nothing gets no `tools`
-key there and compiles exactly as it did before. On Antigravity CLI an agent
+key there and compiles <!-- org-format: org without a `tools` key -->exactly as it did before<!-- org-format: end-org -->. On Antigravity CLI an agent
 that declares nothing gets the vendor's all-tools line (see below). A top-level `tools:` key is never used, because the root
 frontmatter keeps to the agentskills.io fields.
 
@@ -210,6 +231,12 @@ metadata:
     intelligence: high
   tools: [read, search, web]
 ```
+
+<!-- org-format: emit
+| Field | Type | Read by build | Description |
+|---|---|---|---|
+| `metadata.tools` | string[] | yes | Agent sources only. A non-empty list, without duplicates, of the classes `read`, `search`, `edit`, `execute`, `web`, `agent`, `skill` and `message`. The build refuses any other value, an empty list and a duplicate. |
+-->
 
 | Class | Claude Code | Copilot CLI | Gemini CLI |
 |---|---|---|---|
@@ -225,7 +252,7 @@ metadata:
 - Claude Code receives a comma-separated string, `tools: Read, Grep, Glob`.
   Copilot CLI and Gemini CLI receive a one-line flow sequence, such as
   `tools: [read, search]`. The line follows the directed `model:` line and
-  precedes the provenance block.
+  precedes the <!-- org-format: org `metadata` block of the output -->provenance block<!-- org-format: end-org -->.
 - Gemini CLI documents that subagents cannot call other subagents, so the
   `agent` class has no Gemini name, and it documents no tool that sends a
   message to a parent agent, so `message` has none either. Copilot CLI names
@@ -233,11 +260,11 @@ metadata:
   have no Copilot name. Each emitter omits such a class with one
   `tools-drop` record per agent (reason `no-equivalent-on-cli`), and a
   declaration that leaves no tool on that CLI stops the build, naming the
-  CLI and the reason, rather than write an empty list. The empty cells are
+  CLI and the reason, rather than write an empty list. <!-- org-format: org The empty cells of the table have no name on that CLI, and a name is never guessed. -->The empty cells are
   `[GAP-confirmation]` in `docs/cli-matrix/parity-gaps.md`: a name is never
-  guessed (spec 0291 delta 01 R28, R29).
+  guessed (spec 0291 delta 01 R28, R29).<!-- org-format: end-org -->
 - Antigravity CLI always receives a `tools` line, written after `description`
-  and before `metadata` (spec 0291 delta 03 R37 to R41; names pinned to `agy`
+  and before `metadata` (<!-- org-format: org  -->spec 0291 delta 03 R37 to R41; <!-- org-format: end-org -->names pinned to `agy`
   1.5.9, probed 2026-11-15). `read` and `search` map to
   `read_file`; `edit`: `edit_file`, `write_file`; `execute`: `run_command`,
   `manage_task`; `web`: `search_web`; `agent`: `invoke_subagent`; `message`:
@@ -253,9 +280,9 @@ metadata:
   broadens such an agent (`run_command`, `edit_file`, `write_file`) and
   narrows it (`schedule`, `generate_image`, and `send_message` as main
   agent are no longer received). A renamed tool fails loudly at agent start;
-  a name that turns into a silent no-op does not, so re-probe the table on
+  a name that turns into a silent no-op does not, <!-- org-format: org so the framework re-probes its table of names on each Antigravity CLI bump. -->so re-probe the table on
   each Antigravity CLI bump
-  ([`docs/cli-matrix.md`](../docs/cli-matrix.md), row 4c).
+  ([`docs/cli-matrix.md`](../docs/cli-matrix.md), row 4c).<!-- org-format: end-org -->
 - The build stops, naming the source file, the key, the offending value and
   the eight classes, when `metadata.tools` is not a list, is empty, holds a
   string outside the vocabulary or holds a duplicate, whichever CLI targets
@@ -272,8 +299,8 @@ it also withholds `SendMessage`, `ToolSearch` and `TodoWrite` is an
 inference from it, not a statement). An agent whose body requires one of
 the latter three SHALL NOT declare `metadata.tools` until the vocabulary
 covers it, and an agent whose body requires `Skill` or `SendMessage` names
-`skill` or `message` in its allowlist. An agent that declares an allowlist and carries a
-`harness-report` paragraph says, in its body, that it reports a friction in
+`skill` or `message` in its allowlist. An agent that declares an allowlist and <!-- org-format: org reports frictions through an MCP tool -->carries a
+`harness-report` paragraph<!-- org-format: end-org --> says, in its body, that it reports a friction in
 its final reply when its tool set withholds the MCP tool that records it.
 
 **The rule:** an allowlist withholds every tool it does not name, so an editing agent's allowlist names skill.
@@ -284,18 +311,18 @@ has `edit` or `execute` and omits `skill` loses the skill listing and the
 its caller through `SendMessage` and omits `message` loses that channel. The
 `skill` class is therefore named by every allowlist that contains `edit` or
 `execute`, and the `message` class by every allowlist of an agent whose body
-talks to its caller through `SendMessage` (ADR-0025, *Path to the targets*).
+talks to its caller through `SendMessage`<!-- org-format: org  --> (ADR-0025, *Path to the targets*)<!-- org-format: end-org -->. <!-- org-format: org The build does not refuse a combination of classes on any tier: it accepts the whole vocabulary, and the choice of classes, `message` in particular, which depends on the body, is left to review. -->
 `scripts/check-component-metadata-keys.ts` enforces the part it can decide on
 `artifacts/core/` and `artifacts/library/`, rejecting a `metadata.tools` that
 contains `edit` or `execute` and not `skill`; it does not judge `message`,
 which depends on the body and is left to review. The adopter tiers
 (`artifacts/community/`, `artifacts/org/`) and the build itself are not bound
-by it and accept the whole vocabulary. With `execute` the restriction still
+by it and accept the whole vocabulary.<!-- org-format: end-org --> With `execute` the restriction still
 protects nothing, since a shell can write files and mutate remote state: for
 such an agent the allowlist is a context-size tool, not a protection.
 
-**The shared `.claude/agents/` surface.** Copilot CLI also reads
-`.claude/agents/`. It treats `Bash`, `Read`, `Edit`, `Write`, `Grep`,
+**<!-- org-format: org The shared agent folder of Claude Code. -->The shared `.claude/agents/` surface.<!-- org-format: end-org -->** Copilot CLI also reads <!-- org-format: org the Claude Code agent folder -->
+`.claude/agents/`<!-- org-format: end-org -->. It treats `Bash`, `Read`, `Edit`, `Write`, `Grep`,
 `Glob`, `WebFetch`, `WebSearch` and `Task` as aliases of its own names, but
 `Agent` is not an alias and is ignored there, nor are `Skill` and
 `SendMessage`. A declared `agent`, `skill` or `message` class therefore
@@ -304,9 +331,9 @@ toward fewer tools.
 
 ## Build Outputs
 
-### Skill: `artifacts/core/skills/<name>/SKILL.md`
+### Skill: <!-- org-format: org `artifacts/org/skills/<name>/SKILL.md` -->`artifacts/core/skills/<name>/SKILL.md`<!-- org-format: end-org -->
 
-Gemini CLI → `.gemini/skills/<name>/SKILL.md`
+Gemini CLI → <!-- org-format: org `dist/org/.gemini/skills/<name>/SKILL.md` -->`.gemini/skills/<name>/SKILL.md`<!-- org-format: end-org -->
 
 ```yaml
 ---
@@ -316,7 +343,7 @@ description: <description>
 <body>
 ```
 
-Claude Code → `.claude/skills/<name>/SKILL.md`
+Claude Code → <!-- org-format: org `dist/org/.claude/skills/<name>/SKILL.md` -->`.claude/skills/<name>/SKILL.md`<!-- org-format: end-org -->
 
 ```yaml
 ---
@@ -330,7 +357,7 @@ user-invocable: true  # from claude.user-invocable (if present)
 <body>
 ```
 
-### Skill resource subfolders (`scripts/`, `references/`, `assets/`)
+### Skill resource subfolders (<!-- org-format: org `scripts`, `references`, `assets` -->`scripts/`, `references/`, `assets/`<!-- org-format: end-org -->)
 
 Per the [Agent Skills spec](https://agentskills.io/specification), a
 skill may ship three optional resource subfolders alongside its
@@ -338,22 +365,22 @@ skill may ship three optional resource subfolders alongside its
 
 | Subfolder | Purpose |
 |---|---|
-| `scripts/` | Executable code the skill invokes (Python, Bash, JavaScript). |
-| `references/` | Additional documentation loaded on demand. |
-| `assets/` | Templates, fixtures, static resources. |
+| <!-- org-format: org `scripts` -->`scripts/`<!-- org-format: end-org --> | Executable code the skill invokes (Python, Bash, JavaScript). |
+| <!-- org-format: org `references` -->`references/`<!-- org-format: end-org --> | Additional documentation loaded on demand. |
+| <!-- org-format: org `assets` -->`assets/`<!-- org-format: end-org --> | Templates, fixtures, static resources. |
 
-When present in a source under `artifacts/core/skills/<name>/`,
-these subfolders are **propagated verbatim** to both build outputs
+When present in a source under <!-- org-format: org `artifacts/org/skills/<name>/` -->`artifacts/core/skills/<name>/`<!-- org-format: end-org -->,
+these subfolders are **propagated verbatim** to both build outputs<!-- org-format: org  (`dist/org/.gemini/skills/<name>/<subfolder>/...` and `dist/org/.claude/skills/<name>/<subfolder>/...`). -->
 (`.gemini/skills/<name>/<subfolder>/...` and
-`.claude/skills/<name>/<subfolder>/...`). Executable bits are
+`.claude/skills/<name>/<subfolder>/...`).<!-- org-format: end-org --> Executable bits are
 preserved. Skill bodies should reference resources by path relative
-to the skill root (e.g. `scripts/curate.ts`), so the same invocation
-works regardless of whether the skill lives at project level
-(`.gemini/.claude/`) or user level (`~/.gemini/`, `~/.claude/`).
+to the skill root (e.g. <!-- org-format: org `tools/curate.ts` -->`scripts/curate.ts`<!-- org-format: end-org -->), so the same invocation
+works regardless of whether the skill lives at project level<!-- org-format: org  or user level -->
+(`.gemini/.claude/`) or user level (`~/.gemini/`, `~/.claude/`)<!-- org-format: end-org -->.
 
-### Command: `artifacts/<tier>/commands/<name>.md`
+### Command: <!-- org-format: org `artifacts/org/commands/<name>.md` -->`artifacts/<tier>/commands/<name>.md`<!-- org-format: end-org -->
 
-Gemini CLI → `.gemini/commands/<name>.toml`
+Gemini CLI → <!-- org-format: org `dist/org/.gemini/commands/<name>.toml` -->`.gemini/commands/<name>.toml`<!-- org-format: end-org -->
 
 ```toml
 description = "<description>"
@@ -363,7 +390,7 @@ prompt = """
 """
 ```
 
-Claude Code → `.claude/skills/<name>/SKILL.md`
+Claude Code → <!-- org-format: org `dist/org/.claude/skills/<name>/SKILL.md` -->`.claude/skills/<name>/SKILL.md`<!-- org-format: end-org -->
 
 ```yaml
 ---
@@ -377,7 +404,7 @@ allowed-tools:        # from claude.allowed-tools (if present)
 <body>
 ```
 
-GitHub Copilot CLI → `.github/skills/<name>/SKILL.md`
+GitHub Copilot CLI → <!-- org-format: org `dist/org/.github/skills/<name>/SKILL.md` -->`.github/skills/<name>/SKILL.md`<!-- org-format: end-org -->
 
 ```yaml
 ---
@@ -390,7 +417,7 @@ allowed-tools:         # from claude.allowed-tools (if present)
 <body>
 ```
 
-Antigravity CLI → `.agents/skills/<name>/SKILL.md`
+Antigravity CLI → <!-- org-format: org `dist/org/.agents/skills/<name>/SKILL.md` -->`.agents/skills/<name>/SKILL.md`<!-- org-format: end-org -->
 
 ```yaml
 ---
@@ -401,13 +428,13 @@ description: "<description>"
 ```
 
 Neither Copilot nor Antigravity has a first-class slash-command file format,
-so `build_commands` compiles a command source into a user-invocable skill on
-both — the same fallback `build_skills` and `build_agents` already use for
-their own Copilot and Antigravity outputs.
+so <!-- org-format: org the build -->`build_commands`<!-- org-format: end-org --> compiles a command source into a user-invocable skill on
+both — <!-- org-format: org the same fallback the build uses for its own skill and agent outputs on these two CLIs. -->the same fallback `build_skills` and `build_agents` already use for
+their own Copilot and Antigravity outputs.<!-- org-format: end-org -->
 
-### Agent: `artifacts/core/agents/<name>/AGENT.md`
+### Agent: <!-- org-format: org `artifacts/org/agents/<name>/AGENT.md` -->`artifacts/core/agents/<name>/AGENT.md`<!-- org-format: end-org -->
 
-Gemini CLI → `.gemini/agents/<name>.md`
+Gemini CLI → <!-- org-format: org `dist/org/.gemini/agents/<name>.md` -->`.gemini/agents/<name>.md`<!-- org-format: end-org -->
 
 ```yaml
 ---
@@ -422,7 +449,7 @@ metadata:          # propagated when source declares metadata.provenance
 <body — becomes the agent's system prompt>
 ```
 
-Claude Code → `.claude/agents/<name>.md`
+Claude Code → <!-- org-format: org `dist/org/.claude/agents/<name>.md` -->`.claude/agents/<name>.md`<!-- org-format: end-org -->
 
 ```yaml
 ---
@@ -439,28 +466,28 @@ omitClaudeMd: true        # always, last line before the spliced metadata block 
 ```
 
 Every compiled agent, on all four CLIs, ends with a blank line and the
-verbatim text of `artifacts/core/fragments/subagent-conventions.md` (spec
-0306), appended by the build; an agent source never carries it, and a body
+verbatim text of <!-- org-format: org the conventions block of the framework -->`artifacts/core/fragments/subagent-conventions.md` (spec
+0306)<!-- org-format: end-org -->, appended by the build; an agent source never carries it, and a body
 line equal to the fragment's heading fails the build. The `omitClaudeMd` key
-exists on Claude Code only. Trade-off for adopters: the six rules are
+exists on Claude Code only. <!-- org-format: org The six rules are hard-coded in the framework (`gh`, Gitmoji), and a subagent does not load the instruction file of the project. -->Trade-off for adopters: the six rules are
 hard-coded in core (`gh`, Gitmoji), a subagent does not load `AGENTS.org.md`,
 and the fragment path is `strict` in `.crewrig/core-paths.txt`, so a local edit
-is not kept.
+is not kept.<!-- org-format: end-org -->
 
-Copilot CLI → `.github/agents/<name>.md` carries the same `name`,
+Copilot CLI → <!-- org-format: org `dist/org/.github/agents/<name>.md` -->`.github/agents/<name>.md`<!-- org-format: end-org --> carries the same `name`,
 `description`, directed lines and `tools:` (its own primary names, as a flow
-sequence); Antigravity CLI → `.agents/agents/<name>.md` carries `name`,
-`description` and the provenance block only. Gemini CLI's file above gains
+sequence); Antigravity CLI → <!-- org-format: org `dist/org/.agents/agents/<name>.md` -->`.agents/agents/<name>.md`<!-- org-format: end-org --> carries `name`,
+`description` and the <!-- org-format: org `metadata` block -->provenance block<!-- org-format: end-org --> only. Gemini CLI's file above gains
 `model:` and `tools:` (native Gemini names) the same way.
 
-The model has one carrier at a time (spec 0291 R2): on Claude Code the
+The model has one carrier at a time<!-- org-format: org --> (spec 0291 R2)<!-- org-format: end-org -->: on Claude Code the
 `model:` key carries it, and the description no longer ends with
 `Run this agent on the <model> model.`; that sentence stays on the
 Antigravity description, whose target has no frontmatter model surface, and
 returns to Claude Code when the mapping's guard is `withheld`. Likewise the
 reasoning rung is carried by `effort:` alone on Claude Code, without the
 sentence `Give its work <rung> reasoning effort.`, which returns under
-`withheld` (spec 0291 delta-02 R34).
+`withheld`<!-- org-format: org --> (spec 0291 delta-02 R34)<!-- org-format: end-org -->.<!-- org-format: omit-begin -->
 
 ## Provenance & Forks
 
@@ -621,17 +648,17 @@ is not a thing — it always accompanies a content edit.
 Components shipped before the provenance contract existed (or
 intentionally unscoped) build unchanged — the resolver only acts on
 content that actually contains placeholders. There is no automatic
-backfill.
+backfill.<!-- org-format: omit-end -->
 
 ## Parser Requirements
 
-The build (`scripts/build-components.ts`) requires:
+The build (<!-- org-format: org `node crewrig build` -->`scripts/build-components.ts`<!-- org-format: end-org -->) requires:
 
-- **Node.js 24** or later, checked by `scripts/lib/node-floor-guard.js` before
+- **Node.js 24** or later, checked by <!-- org-format: org the framework's Node.js floor guard -->`scripts/lib/node-floor-guard.js`<!-- org-format: end-org --> before
   anything is written.
-- **`js-yaml`** for YAML frontmatter parsing, a production dependency installed
-  by the setup dependency step (`npm ci --omit=dev --workspaces=false`). The
-  build needs neither `yq` nor `jq`.
+- **`js-yaml`** for YAML frontmatter parsing, a production dependency installed<!-- org-format: org  with the framework. -->
+  by the setup dependency step (`npm ci --omit=dev --workspaces=false`).<!-- org-format: end-org --> The
+  build needs neither `yq` nor `jq`.<!-- org-format: omit-begin -->
 
 The extension and plugin builders (`scripts/build-extension.ts` and its
 siblings, TypeScript since spec 0254; the shell shims were removed) need no `yq` or `jq`:
@@ -639,38 +666,41 @@ they run on Node.js 24 or later with `js-yaml` from the setup dependency step.
 The Bash scripts that have not migrated still need:
 
 - **`yq`** for YAML frontmatter parsing, and **`jq`** for JSON merging (hooks,
-  policies, MCP servers), until row G1b of the TypeScript migration moves them.
+  policies, MCP servers), until row G1b of the TypeScript migration moves them.<!-- org-format: omit-end -->
 
 ## Validation Rules
 
-1. Every source file MUST have `name`, `description`, and `type` in
-   the frontmatter.
-2. The `type` field MUST be one of: `skill`, `command`, `agent`.
-3. The body (content after the closing `---`) MUST NOT be empty.
+1. Every<!-- org-format: org  source file MUST have `name`, `description`, and `type` in the frontmatter. This is a rule of the format that the author follows. `build` refuses a `name` that is a `..` path segment or holds a control character, skips with one warning and exit 0 a component with no `name`, does not read `type`, and reads `description` and the body without refusing an absent or empty one. The authoring skill applies the rule, and `node crewrig author check` reports part of it for a skill: a malformed `name`, a `name` that differs from its folder, and a missing or empty `description`. --> source file MUST have `name`, `description`, and `type` in
+   the frontmatter.<!-- org-format: end-org -->
+2. The<!-- org-format: org  `type` field MUST be one of: `skill`, `command`, `agent`. `build` does not read `type`: it takes each component's kind from the folder that holds it, so it does not refuse a wrong `type`. No check reports a missing `type` on an agent or a command. --> `type` field MUST be one of: `skill`, `command`, `agent`.<!-- org-format: end-org -->
+3. The<!-- org-format: org  body (content after the closing `---`) MUST NOT be empty. `build` does not refuse an empty body. No check reports an empty body of an agent or a command; the authoring skill applies the rule. --> body (content after the closing `---`) MUST NOT be empty.<!-- org-format: end-org -->
 4. Tool-specific sections (`gemini:`, `claude:`) are optional.
 5. Unknown fields in tool-specific sections are silently ignored.
 6. Two components MUST NOT be installed under the same name into the same
    landing zone. The build refuses such a pair before writing anything, naming
-   the colliding name and every tier that declares it (spec 0119 R13). The
+   the colliding name and every tier that declares it<!-- org-format: org --> (spec 0119 R13)<!-- org-format: end-org -->. The
    bound is the landing zone, not the name: two components whose landing zones
-   differ do not collide, however their names relate (R12).
+   differ do not collide, however their names relate<!-- org-format: org --> (R12)<!-- org-format: end-org -->.
 
    The contrast is worth stating, because both halves are load-bearing:
 
-   - **Legal.** `architect` exists as both a skill and an agent. A skill lands
+   - **Legal.**<!-- org-format: org  A skill and an agent may share one name, such as `reviewer`: a skill lands in a folder named after it and an agent in a file named after it, so the pair builds. --> `architect` exists as both a skill and an agent. A skill lands
      in `.claude/skills/architect`, an agent in `.claude/agents/architect.md` —
      different landing zones, so the pair builds. Eight other name pairs in
      this repository are legal for the same reason. A `core` component may
      likewise share a name with an overlay one: `core` lands in the committed
-     project tree, every overlay tier lands in the user home.
-   - **Refused.** A *command* and a *skill* sharing one name. Three of the four
+     project tree, every overlay tier lands in the user home.<!-- org-format: end-org -->
+   - **Refused.**<!-- org-format: org  A *command* and a *skill* sharing one name. Three of the four supported CLIs have no first-class slash-command format and compile a command into the skills namespace, so the pair would claim one landing zone under one name. Two policies of one name are refused on the same ground, even though nothing compiles a policy. --> A *command* and a *skill* sharing one name. Three of the four
      supported CLIs have no first-class slash-command format and compile a
      command into the skills namespace — `.claude/skills/<name>`,
      `.github/skills/<name>`, `.agents/skills/<name>` — so the pair would claim
      one landing zone under one name. Two tiers declaring one `policies` name
-     is refused on the same ground, even though nothing compiles a policy.
+     is refused on the same ground, even though nothing compiles a policy.<!-- org-format: end-org -->
 
    The check keys on the installed target each component reaches, not on its
    source path, so it covers every type an install command can resolve —
    including `policies`, `hooks`, `themes` and `mcp-servers`, which no CLI
    compiles and which a guard scoped to build output could not reach.
+
+<!-- org-format: org **What `build` enforces.** `build` refuses with exit 1 a `name` that is a `..` path segment or holds a control character, a `metadata.tools` value outside the vocabulary, and two components that claim one landing zone (rule 6). It skips a component with no `name` with one warning and exit 0. It does not read `type`, and it reads `description` and the body without refusing an absent or empty one. Rules 1 to 3 are rules of the format that the author follows: the authoring skill applies them, and `node crewrig author check` reports part of them (rule 1). No check reports an agent or a command with no `description` or `type`, or with an empty body. -->
+<!-- org-format: end-org -->

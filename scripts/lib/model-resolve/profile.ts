@@ -11,6 +11,18 @@
 // scripts/lib/yaml-text.ts (R11): the characters written, trailing line feeds
 // removed. `extractFrontmatter` is injected (see ExtractFrontmatter in types.ts).
 
+import {
+  MODEL_CONTEXT,
+  MODEL_INTELLIGENCE,
+  MODEL_LOCALITY,
+  MODEL_MAPPING,
+  MODEL_MODALITIES,
+  MODEL_REASONING,
+  MODEL_SPECIALIZATION,
+  MODEL_SPEED,
+  MODEL_TUNING,
+} from "../build-components/field-inventory.ts";
+import type { Field } from "../build-components/field-inventory.ts";
 import type { YamlDoc, YamlText } from "../yaml-text.ts";
 import type { Axis, AxisValue, ExtractFrontmatter, Profile } from "./types.ts";
 
@@ -50,11 +62,11 @@ function readFrontmatter(extract: ExtractFrontmatter, source: string): string {
   }
 }
 
-function readAxis(yaml: YamlText, doc: YamlDoc | null, axis: string): AxisValue {
-  const path = ["metadata", "model", axis];
+function readAxis(yaml: YamlText, doc: YamlDoc | null, field: Field): AxisValue {
+  const path = field.segments;
   if (!yaml.has(doc, path)) return NONE;
   // modalities: `.metadata.model.modalities[]?` joined with spaces.
-  const value = axis === "modalities" ? yaml.seq(doc, path).join(" ") : yaml.plain(doc, path);
+  const value = field === MODEL_MODALITIES ? yaml.seq(doc, path).join(" ") : yaml.plain(doc, path);
   return { has: true, value };
 }
 
@@ -65,25 +77,26 @@ function readAxis(yaml: YamlText, doc: YamlDoc | null, axis: string): AxisValue 
  */
 export function profileRead(yaml: YamlText, extract: ExtractFrontmatter, source: string): Profile {
   const doc = yaml.parse(`${readFrontmatter(extract, source)}\n`);
-  if (!yaml.has(doc, ["metadata", "model"])) return EMPTY_PROFILE;
+  if (!yaml.has(doc, MODEL_MAPPING)) return EMPTY_PROFILE;
 
+  // Every entry of `tuning` is read, whatever its key (the build filters none); see field-inventory.ts.
   const tuning: Array<readonly [string, string]> = [];
-  if (yaml.has(doc, ["metadata", "model", "tuning"])) {
-    for (const entry of yaml.entries(doc, ["metadata", "model", "tuning"])) {
+  if (yaml.has(doc, MODEL_TUNING.segments)) {
+    for (const entry of yaml.entries(doc, MODEL_TUNING.segments)) {
       if (entry.key === "") continue;
-      tuning.push([entry.key, yaml.plain(doc, ["metadata", "model", "tuning", entry.key])]);
+      tuning.push([entry.key, yaml.plain(doc, [...MODEL_TUNING.segments, entry.key])]);
     }
   }
   return {
     present: true,
-    intelligence: readAxis(yaml, doc, "intelligence"),
+    intelligence: readAxis(yaml, doc, MODEL_INTELLIGENCE),
     axes: {
-      reasoning: readAxis(yaml, doc, "reasoning"),
-      specialization: readAxis(yaml, doc, "specialization"),
-      context: readAxis(yaml, doc, "context"),
-      speed: readAxis(yaml, doc, "speed"),
-      modalities: readAxis(yaml, doc, "modalities"),
-      locality: readAxis(yaml, doc, "locality"),
+      reasoning: readAxis(yaml, doc, MODEL_REASONING),
+      specialization: readAxis(yaml, doc, MODEL_SPECIALIZATION),
+      context: readAxis(yaml, doc, MODEL_CONTEXT),
+      speed: readAxis(yaml, doc, MODEL_SPEED),
+      modalities: readAxis(yaml, doc, MODEL_MODALITIES),
+      locality: readAxis(yaml, doc, MODEL_LOCALITY),
     },
     tuning,
   };
@@ -110,9 +123,9 @@ export function axisDeclaredValue(profile: Profile, axis: Axis): string {
 
 /** `_dotted_path`: the profile path a drop record names. */
 export function dottedPath(item: string): string {
-  if (item === "model") return "metadata.model.intelligence";
-  if (item === "reasoning") return "metadata.model.reasoning";
-  return `metadata.model.tuning.${item}`;
+  if (item === "model") return MODEL_INTELLIGENCE.path;
+  if (item === "reasoning") return MODEL_REASONING.path;
+  return `${MODEL_TUNING.path}.${item}`;
 }
 
 /** `_declared_value_of`: the declared text of an item; the first tuning key of that name wins. */

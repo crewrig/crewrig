@@ -21,6 +21,9 @@ artifacts/core/claude-profiles
 # Compiled skills and agents of the `library` tier, built for the four CLIs.
 dist/library
 
+# The organization format reference, generated from artifacts/FORMAT.md by the framework compile (spec 0320 R4).
+dist/reference/organization-format.md
+
 # The sources of the `library` tier (spec 0315 delta-04 R22, R27): a two-root `setup` recompiles the tier from them
 # with the organization mapping when that mapping declares something. They hold none of the role and lifecycle skills
 # and agents that spec 0288 delta-04 R34 excludes.
@@ -117,6 +120,10 @@ scripts/lib/mempalace-http-wrapper.py
 scripts/lib/service
 scripts/lib/setup
 scripts/lib/build-components
+# The generator of the organization format reference, loaded by the build (spec 0320 R4). The divergence check
+# (format-reference/divergence.ts) and the check script read the generated file in CI and are not shipped.
+scripts/lib/format-reference/generate.ts
+scripts/lib/format-reference/markers.ts
 scripts/lib/model-resolve
 scripts/lib/model-resolve.ts
 scripts/lib/usage-capture

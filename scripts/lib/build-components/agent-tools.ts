@@ -10,6 +10,7 @@
 // (R12); on Antigravity CLI it gets the vendor's all-tools line (delta 03 R40).
 
 import { escapeControl } from "./diagnostics.ts";
+import { METADATA, TOOLS } from "./field-inventory.ts";
 import { BuildFailure } from "./types.ts";
 import type { CliId, SourceDoc } from "./types.ts";
 
@@ -25,9 +26,6 @@ export const TOOL_CLASSES = [
   "message",
 ] as const;
 export type ToolClass = (typeof TOOL_CLASSES)[number];
-
-const KEY = "metadata.tools";
-const PATH = ["metadata", "tools"] as const;
 
 /** The eight classes, as an error message names them. */
 const ADMITTED = TOOL_CLASSES.join(", ");
@@ -107,7 +105,7 @@ const isToolClass = (value: string): value is ToolClass =>
 
 function refuse(source: SourceDoc, what: string, value: string): BuildFailure {
   return new BuildFailure(
-    `Error: ${escapeControl(source.file)}: ${KEY} ${what}; value: ${escapeControl(value)}; ` +
+    `Error: ${escapeControl(source.file)}: ${TOOLS.path} ${what}; value: ${escapeControl(value)}; ` +
       `the admitted classes are ${ADMITTED}`,
   );
 }
@@ -121,12 +119,16 @@ function refuse(source: SourceDoc, what: string, value: string): BuildFailure {
  *   duplicate (R10).
  */
 export function readAgentTools(source: SourceDoc): readonly ToolClass[] | null {
-  if (!source.has(PATH)) return null;
-  const kind = source.entries(["metadata"]).find((entry) => entry.key === "tools")?.kind;
+  if (!source.has(TOOLS.segments)) return null;
+  const kind = source.entries(METADATA.segments).find((entry) => entry.key === TOOLS.key)?.kind;
   if (kind !== "sequence") {
-    throw refuse(source, "must be a list", kind === "scalar" ? source.alt(PATH) : String(kind));
+    throw refuse(
+      source,
+      "must be a list",
+      kind === "scalar" ? source.alt(TOOLS.segments) : String(kind),
+    );
   }
-  const written = source.seq(PATH);
+  const written = source.seq(TOOLS.segments);
   if (written.length === 0) throw refuse(source, "must not be empty", "[]");
   const seen = new Set<string>();
   for (const value of written) {
@@ -163,7 +165,7 @@ export function toolsDrop(
   declared: readonly ToolClass[],
   reason: "unsupported-on-cli" | "no-equivalent-on-cli",
 ): string {
-  return ["tools-drop", agent, target, KEY, declared.join(","), reason].join("\t");
+  return ["tools-drop", agent, target, TOOLS.path, declared.join(","), reason].join("\t");
 }
 
 /**

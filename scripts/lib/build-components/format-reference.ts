@@ -1,0 +1,54 @@
+// format-reference.ts — publishes the organization format reference of a framework compile (spec
+// 0320 R4; spec 0310 delta-01 R16): `dist/reference/organization-format.md`, generated from
+// artifacts/FORMAT.md by scripts/lib/format-reference/generate.ts.
+//
+// main.ts calls it for a normal framework compile only: not `--check`, not `--list-output-dirs`,
+// not `--resolve`, and not a two-root organization run, which writes nothing here. The text is
+// generated before anything is written, and the file is published by a rename from a sibling
+// temporary file, so a reader never sees a part-written reference. A framework without
+// artifacts/FORMAT.md writes nothing; the release manifest then fails on the missing entry.
+
+import fs from "node:fs";
+import path from "node:path";
+
+import { generateFormatReference } from "../format-reference/generate.ts";
+import { FormatReferenceError } from "../format-reference/markers.ts";
+import { joinRoot } from "./args.ts";
+import { escapeControl } from "./diagnostics.ts";
+import { BuildFailure } from "./types.ts";
+import type { BaseCtx } from "./types.ts";
+
+/** The reference's path under the framework tree, beneath its git-ignored `dist/`. */
+export const REFERENCE_PATH = "dist/reference/organization-format.md";
+
+/**
+ * Generate the reference from `frameworkArtifactsDir/FORMAT.md` and publish it under `repoDir`.
+ *
+ * @throws BuildFailure (status 1) naming the file and the line when the source is malformed.
+ */
+export function writeFormatReference(
+  ctx: Pick<BaseCtx, "platform" | "repoDir" | "frameworkArtifactsDir">,
+): void {
+  const source = joinRoot(ctx.platform, ctx.frameworkArtifactsDir, "FORMAT.md");
+  if (!fs.existsSync(source)) return;
+  let text: string;
+  try {
+    text = generateFormatReference(fs.readFileSync(source, "utf8"), "artifacts/FORMAT.md");
+  } catch (error) {
+    if (error instanceof FormatReferenceError) {
+      throw new BuildFailure(`Error: ${escapeControl(error.message)}`);
+    }
+    throw error;
+  }
+  const target = joinRoot(ctx.platform, ctx.repoDir, REFERENCE_PATH);
+  const dir = path.dirname(target);
+  fs.mkdirSync(dir, { recursive: true });
+  const temp = path.join(dir, `.organization-format.${process.pid}.tmp`);
+  try {
+    fs.writeFileSync(temp, text);
+    fs.renameSync(temp, target);
+  } catch (error) {
+    fs.rmSync(temp, { force: true });
+    throw error;
+  }
+}

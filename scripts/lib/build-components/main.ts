@@ -11,6 +11,7 @@
 //   7. the `--check` staging root                  (:1095-1097)
 //   8. the installed-name collision pre-pass       (:1106-1111) before any file is written,
 //      over every tier and all four CLIs whatever `--tier` and `--target` say, both modes
+//   8a. the organization format reference          (spec 0320 R4), a normal framework compile only
 //   9. the tier loop                               (:1115-1125)
 //  10. the verdict                                 (:1127-1139)
 // The temporary roots (the staging root and the merge root the model library derived) are
@@ -36,6 +37,7 @@ import { buildAgents } from "./emit-agents.ts";
 import { buildCommands } from "./emit-commands.ts";
 import { buildSkills } from "./emit-skills.ts";
 import { createFrontmatter } from "./frontmatter.ts";
+import { writeFormatReference } from "./format-reference.ts";
 import { outputDirLines } from "./output-dirs.ts";
 import { runResolveArm } from "./resolve-arm.ts";
 import { createStagingRoot, installCleanup } from "./staging.ts";
@@ -179,6 +181,7 @@ export async function main(input: MainInput): Promise<number> {
     banner(ctx);
     if (opts.check) base.state.stagingRoot = createStagingRoot(env);
     if (!namesAreFree(ctx)) return 1;
+    if (roots === undefined && !opts.check) writeFormatReference(ctx);
     await buildTiers(ctx, model);
     return verdict(ctx);
   } catch (error) {

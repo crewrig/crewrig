@@ -45,6 +45,7 @@ tasks:
         msg: "Run: task lint-bootstrap"
     cmds:
       - task: :check-description-length
+      - task: :check-format-reference
       - task: :check-agent-script-citations
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/agent-script-citations.test.ts
       - task: :check-subagent-conventions
