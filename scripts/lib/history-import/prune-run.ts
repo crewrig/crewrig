@@ -12,6 +12,7 @@ import { buildChildEnv, loadTls } from "./prune-env.ts";
 import { interpreterExists, resolveInterpreter } from "./prune-interpreter.ts";
 import type { PathIo } from "./prune-interpreter.ts";
 import { commandForm } from "../runtime-command.ts";
+import { escapeLine } from "../crewrig-cli/runtime/writer.ts";
 import type { Io } from "./types.ts";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -124,7 +125,8 @@ export function runPrune(
   io.out("Wing:        transcripts");
   io.out(`Cutoff date: ${cutoff} (older than ${args.days} days)`);
   io.out(`Dry run:     ${args.apply ? "false" : "true"}`);
-  if (args.project !== "") io.out(`Project:      ${args.project} (filter only)`);
+  // The direct entry prints this banner with no family writer in front of it, so the name is escaped here.
+  if (args.project !== "") io.out(`Project:      ${escapeLine(args.project)} (filter only)`);
   io.out("");
 
   const childEnv = buildChildEnv(env, tls.vars, {

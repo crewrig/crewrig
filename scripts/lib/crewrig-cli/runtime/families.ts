@@ -3,7 +3,7 @@
 // subcommands are listed: a row of a later PR is added when its behaviour is. The R2 task forms are in
 // scripts/lib/runtime-command.ts (the messages that name them), not here.
 
-import { escapeLine } from "./writer.ts";
+import { escapeLine, LINE_AND_ORDER_CONTROL } from "./writer.ts";
 
 export type FamilyName = "mempalace" | "history" | "machine";
 
@@ -123,18 +123,18 @@ export function checkDays(value: string): string | undefined {
   return Number.isSafeInteger(days) && days >= 1 ? undefined : "--days must be a positive integer.";
 }
 
-/** C0, DEL, C1 and the bidirectional controls: a `--project` value may hold none of them (spec 0319 R8). */
-const UNSAFE_NAME = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+/** The shared set of R8 (writer.ts): a `--project` value may hold none of its characters. */
+const UNSAFE_NAME = LINE_AND_ORDER_CONTROL;
 
 /**
- * `--project`: a non-empty name with no control or bidirectional character, no path separator and no `..`. The
- * helper matches it for equality against a drawer's project, so these refusals are a guard, not a need of the filter.
- * The value is printed escaped, never raw.
+ * `--project`: a non-empty name with no control, line-separator or bidirectional character, no path separator and no
+ * `..`. The helper matches it for equality against a drawer's project, so these refusals are a guard, not a need of the
+ * filter. The value is printed escaped, never raw.
  */
 export function checkProject(value: string): string | undefined {
   if (value === "") return "--project needs a name, and the name is empty.";
   if (UNSAFE_NAME.test(value) || /[\\/]/.test(value) || value.includes("..")) {
-    return `--project "${escapeLine(value)}" is not a project name: it holds a control or bidirectional character, a path separator or "..".`;
+    return `--project "${escapeLine(value)}" is not a project name: it holds a control, line-separator or bidirectional character, a path separator or "..".`;
   }
   return undefined;
 }

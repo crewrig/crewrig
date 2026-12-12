@@ -517,13 +517,27 @@ describe("R1, R2: the history and machine families refuse what their tables do n
       "a\u001bb",
       "a\u007fb",
       "a\u009bb",
+      "a\u2028b",
+      "a\u2029b",
+      "a\u200eb",
+      "a\u200fb",
+      "a\u061cb",
     ]) {
       await refused(["history", "prune", "--project", name], /--project .* is not a project name/);
     }
   });
 
   test("a refused --project value is printed escaped, never raw, even with U+202E in it", async () => {
-    for (const name of [`evil${RLO}name/x`, `a\u001b[31m/b`, `x\u009b..`]) {
+    for (const name of [
+      `evil${RLO}name/x`,
+      `a\u001b[31m/b`,
+      `x\u009b..`,
+      `a\u2028b/c`,
+      `a\u2029b/c`,
+      `a\u200eb/c`,
+      `a\u200fb/c`,
+      `a\u061cb/c`,
+    ]) {
       const message = await refused(
         ["history", "prune", "--project", name],
         /is not a project name/,
@@ -536,6 +550,11 @@ describe("R1, R2: the history and machine families refuse what their tables do n
       /not a project name/,
     );
     assert.match(message, /evil\\u202ename\/x/);
+    const separator = await refused(
+      ["history", "prune", "--project", "a\u2028b/c"],
+      /not a project name/,
+    );
+    assert.match(separator, /a\\u2028b\/c/);
   });
 
   // R8: a character of U+0000 to U+001F other than the TERMINATING line feed is written as \x0a. The refusal message echoes

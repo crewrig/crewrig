@@ -1303,7 +1303,10 @@ export async function runFamilyAtModuleLevel(
 /** U+202E, written without an escape sequence in the source (the formatter rewrites a bidirectional escape into the raw character). */
 export const RLO = String.fromCharCode(0x202e);
 
-/** The pattern of what a terminal acts on, for the tests of the writer: C0 but LF, DEL, C1 and the bidirectional controls. */
+/**
+ * The pattern of what a terminal acts on, for the tests of the writer: C0 but LF, DEL, C1, the line and paragraph
+ * separators, the direction marks and the bidirectional controls (spec 0319 R8).
+ */
 export const RAW_TERMINAL = new RegExp(
-  "[\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]",
+  "[\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u061C\\u200E\\u200F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]",
 );

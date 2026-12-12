@@ -5,9 +5,20 @@
 
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
-import { createWriter, escapeJson, escapeText } from "../lib/crewrig-cli/runtime/writer.ts";
+import {
+  createWriter,
+  escapeJson,
+  escapeLine,
+  escapeText,
+  LINE_AND_ORDER_CONTROL,
+} from "../lib/crewrig-cli/runtime/writer.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
-import { childFixture, newRuntimeWorld, requireIsolation } from "./lib/runtime-rig.ts";
+import {
+  childFixture,
+  newRuntimeWorld,
+  RAW_TERMINAL,
+  requireIsolation,
+} from "./lib/runtime-rig.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
@@ -17,16 +28,15 @@ before(() => requireIsolation(rigs));
 
 const hex = (code: number, width: number): string => code.toString(16).padStart(width, "0");
 const BIDI = [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069];
+/** The line and paragraph separators and the direction marks: the other characters that R8 escapes. */
+const SEPARATORS_AND_MARKS = [0x2028, 0x2029, 0x200e, 0x200f, 0x061c];
 /** Every character that R8 escapes: C0 but the line feed, DEL, C1 and the bidirectional controls. */
 const CONTROLS: number[] = [];
 for (let code = 0; code <= 0x9f; code += 1) {
   if (code === 0x0a) continue;
   if (code <= 0x1f || code >= 0x7f) CONTROLS.push(code);
 }
-CONTROLS.push(...BIDI);
-
-/** The raw characters R8 forbids on a terminal line, as a pattern (the line feed is the terminator, so not one). */
-const RAW = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/;
+CONTROLS.push(...BIDI, ...SEPARATORS_AND_MARKS);
 
 describe("R8, text lines: \\xNN up to U+009F, \\uNNNN for the bidirectional controls", () => {
   test("every C0 character but LF, DEL and every C1 character becomes \\x and two lower-case digits", () => {
@@ -49,10 +59,46 @@ describe("R8, text lines: \\xNN up to U+009F, \\uNNNN for the bidirectional cont
     }
   });
 
+  test("every line or paragraph separator and direction mark (U+2028, U+2029, U+200E, U+200F, U+061C) becomes \\u and four lower-case digits", () => {
+    for (const code of SEPARATORS_AND_MARKS) {
+      assert.equal(
+        escapeText(`a${String.fromCharCode(code)}b`),
+        `a\\u${hex(code, 4)}b`,
+        `U+${hex(code, 4)}`,
+      );
+    }
+  });
+
   test("the line feed ends the line and is kept; the characters around the classes are not changed", () => {
-    const text = "line one\nTést é ✓ 日本 😀 U+00A0:\u00a0 U+2028:\u2028 U+200E:\u200e\n";
+    const text = "line one\nTést é ✓ 日本 😀 U+00A0:\u00a0 U+200B:\u200b U+200D:\u200d\n";
 
     assert.equal(escapeText(text), text);
+  });
+
+  test("escapeLine writes the line feed too, so a value echoed in a refusal stays on one line", () => {
+    assert.equal(escapeLine("a\nb\u2028c\u202ed\u009be"), "a\\x0ab\\u2028c\\u202ed\\x9be");
+    const all = String.fromCharCode(...CONTROLS) + "\n";
+
+    assert.doesNotMatch(escapeLine(all), RAW_TERMINAL);
+    assert.equal(escapeLine(all).includes("\n"), false);
+  });
+
+  test("the shared set is the R8 classes exactly: it matches each of them and nothing else in the basic plane", () => {
+    for (let code = 0; code <= 0xffff; code += 1) {
+      const expected =
+        code <= 0x1f ||
+        (code >= 0x7f && code <= 0x9f) ||
+        code === 0x061c ||
+        (code >= 0x200e && code <= 0x200f) ||
+        (code >= 0x2028 && code <= 0x2029) ||
+        (code >= 0x202a && code <= 0x202e) ||
+        (code >= 0x2066 && code <= 0x2069);
+      assert.equal(
+        LINE_AND_ORDER_CONTROL.test(String.fromCharCode(code)),
+        expected,
+        `U+${hex(code, 4)}`,
+      );
+    }
   });
 
   test("a string that already holds a backslash is not altered, so the escape form stays one reading", () => {
@@ -62,7 +108,7 @@ describe("R8, text lines: \\xNN up to U+009F, \\uNNNN for the bidirectional cont
   test("no escaped line holds a character that a terminal acts on", () => {
     const all = String.fromCharCode(...CONTROLS) + "\n";
 
-    assert.doesNotMatch(escapeText(all), RAW);
+    assert.doesNotMatch(escapeText(all), RAW_TERMINAL);
     assert.equal(escapeText(all).split("\n").length, 2);
   });
 });
@@ -75,12 +121,22 @@ describe("R8, JSON lines: \\u00XX and \\uNNNN, the document stays valid and pars
     const escaped = escapeJson(line);
 
     assert.deepEqual(JSON.parse(escaped), value);
-    assert.doesNotMatch(escaped, RAW);
+    assert.doesNotMatch(escaped, RAW_TERMINAL);
     assert.ok(
       escaped.includes("\\u007f") && escaped.includes("\\u0085") && escaped.includes("\\u202e"),
       escaped,
     );
     assert.doesNotMatch(escaped, /\\x[0-9a-f]{2}/);
+  });
+
+  test("the line and paragraph separators and the direction marks in a string value are \\u escapes and parse back unchanged", () => {
+    const value = { project: "a\u2028b\u2029c\u200ed\u200fe\u061cf", n: 1 };
+
+    const escaped = escapeJson(JSON.stringify(value));
+
+    assert.deepEqual(JSON.parse(escaped), value);
+    assert.doesNotMatch(escaped, RAW_TERMINAL);
+    assert.ok(escaped.includes("\\u2028") && escaped.includes("\\u061c"), escaped);
   });
 
   test("every character of the classes, one per line, parses back to the same value", () => {
@@ -165,8 +221,8 @@ describe("R8, a grandchild of the worker reaches the terminal only through the w
     assert.equal(result, 0);
     assert.equal(out.join(""), "project \\u202eevil\\x9b2J\nown line\n");
     assert.equal(err.join(""), "failure \\x85 \\x1b]0;title\\x07 \\u2066x\n");
-    assert.doesNotMatch(out.join(""), RAW);
-    assert.doesNotMatch(err.join(""), RAW);
+    assert.doesNotMatch(out.join(""), RAW_TERMINAL);
+    assert.doesNotMatch(err.join(""), RAW_TERMINAL);
   });
 
   test("a grandchild's JSON stream line still parses to the same value on a JSON-mode standard output", async () => {
@@ -183,7 +239,7 @@ describe("R8, a grandchild of the worker reaches the terminal only through the w
     const lines = out.join("").split("\n").filter(Boolean);
     assert.equal(lines.length, 1);
     assert.deepEqual(JSON.parse(lines[0] ?? ""), value);
-    assert.doesNotMatch(lines[0] ?? "", RAW);
+    assert.doesNotMatch(lines[0] ?? "", RAW_TERMINAL);
   });
 });
 
@@ -199,7 +255,7 @@ describe("R8, through the launcher: an environment value that a module prints is
 
     assert.equal(run.code, 1, run.out);
     assert.match(run.stdout, /endpoint: http:\/\/127\.0\.0\.1\\u202e\\x9b2J:9\/mcp/);
-    assert.doesNotMatch(run.stdout, RAW);
-    assert.doesNotMatch(run.stderr, RAW);
+    assert.doesNotMatch(run.stdout, RAW_TERMINAL);
+    assert.doesNotMatch(run.stderr, RAW_TERMINAL);
   });
 });

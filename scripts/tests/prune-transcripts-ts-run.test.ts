@@ -166,6 +166,15 @@ describe("runPrune", () => {
     assert.equal(call.env["TRANSCRIPTS_WING"], "transcripts");
     assert.equal(call.env["MEMPALACE_INSTALL_SPEC"], "mempalace>=3.6.0,<3.7");
   });
+  test("the banner prints a project with a line separator and a bidirectional control in escape form, on one line", () => {
+    const r = drive(["--project", "a\u2028b\u202ec"], { home: "/nonexistent-home" });
+    assert.equal(r.status, 0);
+    assert.ok(
+      r.out.includes("Project:      a\\u2028b\\u202ec (filter only)"),
+      JSON.stringify(r.out),
+    );
+    assert.equal(r.spawned[0]?.env["PROJECT_FILTER"], "a\u2028b\u202ec");
+  });
   test("--apply flips DRY_RUN and omits the Project line when unfiltered", () => {
     const r = drive(["--apply"], { home: "/nonexistent-home" });
     assert.ok(r.out.includes("Dry run:     false"));
