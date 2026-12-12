@@ -112,3 +112,29 @@ describe("the package field (R2, R8)", () => {
     assert.match(res.stderr, /double quote/);
   });
 });
+
+describe("an unknown provenance key is refused, never dropped", () => {
+  const withKey = (line: string) =>
+    tree("crewrig", ["metadata:", "  provenance:", "    version: 1.0", line]);
+
+  for (const key of ["bogus", "__proto__"]) {
+    test(`${key} fails the build and builds nothing`, () => {
+      const t = withKey(`    ${key}: x`);
+
+      const res = t.run([]);
+
+      assert.equal(res.status, 1, res.stdout + res.stderr);
+      assert.match(res.stderr, new RegExp(`provenance\\.${key} is not a provenance field`));
+      assert.equal(t.exists(".claude/skills/s/SKILL.md"), false);
+    });
+  }
+
+  test("a valid provenance block still builds", () => {
+    const t = withKey("    feedback: https://h/o/f");
+
+    const res = t.run([]);
+
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(t.read(".claude/skills/s/SKILL.md"), /feedback: "https:\/\/h\/o\/f"/);
+  });
+});

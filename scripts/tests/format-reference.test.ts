@@ -17,6 +17,10 @@ import { FIELD_INVENTORY } from "../lib/build-components/field-inventory.ts";
 import { divergenceFindings } from "../lib/format-reference/divergence.ts";
 import { generateFormatReference } from "../lib/format-reference/generate.ts";
 import { FormatReferenceError } from "../lib/format-reference/markers.ts";
+import {
+  findReferencePathViolations,
+  type ReferencePathViolation,
+} from "../lib/format-reference/self-contained.ts";
 import { createFixtureTree, REPO, REMOVE_OPTIONS } from "./lib/build-fixture-tree.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { archiveOfVersion, newWorld } from "./lib/org-rig.ts";
@@ -61,7 +65,10 @@ function fieldTables(text: string): { header: string[]; rows: string[][] }[] {
     if (!TABLE_HEADER.test(lines[i])) continue;
     let end = i + 2;
     while (end < lines.length && lines[end].trim().startsWith("|")) end += 1;
-    tables.push({ header: cells(lines[i]), rows: lines.slice(i + 2, end).map(cells) });
+    tables.push({
+      header: cells(lines[i]),
+      rows: lines.slice(i + 2, end).map(cells),
+    });
     i = end - 1;
   }
   return tables;
@@ -307,29 +314,61 @@ describe("delta-01 R20 the reference states what build does not require", () => 
   });
 });
 
-describe("R4 self-containment of the generated reference", () => {
-  // A local classifier, until the shared self-containment check lands: replace this one test by it.
-  test("SELF-CONTAINMENT (local classifier): the reference names no framework-only path, document or task", () => {
-    const text = REFERENCE.replace(/code\.claude\.com\/docs\/\S*/g, "");
-    const banned: [string, RegExp][] = [
-      ["docs/", /(^|[^\w.-])docs\//],
-      ["specs/", /(^|[^\w.-])specs\//],
-      ["scripts/", /(^|[^\w.-])scripts\//],
-      ["AGENTS.md", /AGENTS\.md/],
-      ["ADR-", /ADR-/],
-      ["artifacts/core", /artifacts\/core/],
-      ["artifacts/community", /artifacts\/community/],
-      ["artifacts/library", /artifacts\/library/],
-      ["task <target>", /(^|[\s`])task [a-z][\w:-]*/],
-    ];
-    const found = banned.flatMap(([name, pattern]) =>
-      text
-        .split("\n")
-        .flatMap((line, i) =>
-          pattern.test(line) ? [`${name} (line ${i + 1}): ${line.slice(0, 100)}`] : [],
-        ),
-    );
-    assert.deepEqual(found, []);
+describe("R4 R5 self-containment of the generated reference", () => {
+  // The build refuses with this same function (build-components/format-reference.ts).
+  const tokensOf = (text: string): string[] =>
+    findReferencePathViolations(text).map((v) => v.token);
+
+  test("the real generated reference has no violation", () => {
+    assert.deepEqual(findReferencePathViolations(REFERENCE), []);
+  });
+
+  // Built at run time: a home-directory literal in a tracked file fails the machine-path scan.
+  const HOME_LIKE = ["", "Users", "someone", "crewrig"].join("/");
+  const flagged: [string, string, string][] = [
+    ["an absolute macOS path", `See \`${HOME_LIKE}\` here.`, HOME_LIKE],
+    ["a parent segment", "Read ../../templates/x.md first.", "../../templates/x.md"],
+    ["a framework directory", "See taskfiles/ci/governance.yml.", "taskfiles/ci/governance.yml"],
+    [
+      "artifacts/Community in any case",
+      "In artifacts/Community/skills/x it lives.",
+      "artifacts/Community/skills/x",
+    ],
+    [
+      "a parent segment behind the organization directory",
+      "Go to artifacts/org/../../docs/x now.",
+      "artifacts/org/../../docs/x",
+    ],
+    ["a Windows drive path", "Open C:\\Users\\me\\x today.", "C:\\Users\\me\\x"],
+    ["a task command in a code span", "Run `task ci:pre-push` first.", "task ci:pre-push"],
+  ];
+  for (const [name, text, token] of flagged) {
+    test(`${name} is flagged`, () => {
+      assert.ok(
+        tokensOf(text).includes(token),
+        `${token} not in ${JSON.stringify(tokensOf(text))}`,
+      );
+    });
+  }
+
+  const allowed: [string, string][] = [
+    ["the organization directory", "Put it in artifacts/org/skills/x/SKILL.md."],
+    ["dist", "Output goes to dist/org/.claude/skills/x/SKILL.md."],
+    ["the user data directory", "State is under ~/.crewrig/cache."],
+    ["the author command", "Run `node crewrig author format`."],
+    ["an https URL", "See https://code.claude.com/docs/en/skills for more."],
+    ["a slash command", "Type /init-team to start."],
+    ["prose that says task list", "The task list is short."],
+  ];
+  for (const [name, text] of allowed) {
+    test(`${name} is not flagged`, () => {
+      assert.deepEqual(findReferencePathViolations(text), []);
+    });
+  }
+
+  test("a finding carries the 1-based line and the rule", () => {
+    const found: ReferencePathViolation[] = findReferencePathViolations("ok\n\nsee ../x/y\n");
+    assert.deepEqual(found, [{ line: 3, token: "../x/y", rule: "parent-segment" }]);
   });
 });
 
@@ -436,6 +475,51 @@ describe("R22 (e) scripts/check-format-reference.ts as a child process", () => {
     assert.match(result.stderr, /missing input/);
   });
 
+  test("control characters of the checked file are printed escaped, never raw", () => {
+    const file = path.join(freshDir(), "organization-format.md");
+    let text = replaceLine(REFERENCE, "| `claude.context` |", (l) =>
+      l.replace("| `claude.context` |", "| `claude.context\x1b[2J` |"),
+    );
+    text = replaceLine(text, "| `claude.agent` |", (l) =>
+      l.replace("| string |", "| str\x07ing |"),
+    );
+    fs.writeFileSync(file, text);
+
+    const result = run([file]);
+
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    const out = result.stdout + result.stderr;
+    assert.doesNotMatch(out, /[\x1b\x07]/);
+    assert.ok(result.stdout.includes("\\x1b[2J"), result.stdout);
+    assert.ok(result.stderr.includes("\\x07"), result.stderr);
+  });
+
+  test("a directory argument exits 2 with one line and no stack trace", () => {
+    const result = run([freshDir()]);
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /not a regular file/);
+    assert.equal(result.stderr.trim().split("\n").length, 1, result.stderr);
+    assert.doesNotMatch(result.stderr, /^\s+at /m);
+  });
+
+  const root = typeof process.getuid === "function" && process.getuid() === 0;
+  test(
+    "an unreadable file exits 2 with one line and no stack trace",
+    { skip: process.platform === "win32" || root },
+    () => {
+      const file = path.join(freshDir(), "organization-format.md");
+      fs.writeFileSync(file, REFERENCE);
+      fs.chmodSync(file, 0o000);
+
+      const result = run([file]);
+
+      assert.equal(result.status, 2, result.stdout + result.stderr);
+      assert.match(result.stderr, /unreadable input/);
+      assert.doesNotMatch(result.stderr, /^\s+at /m);
+    },
+  );
+
   test("two arguments exit 2 with the usage line", () => {
     const result = run(["a.md", "b.md"]);
     assert.equal(result.status, 2);
@@ -535,6 +619,43 @@ describe("R4 the build publishes the reference", () => {
       "the archive ships the reference the framework compile wrote",
     );
   });
+});
+
+describe("R5 the build refuses a reference that names a forbidden path", () => {
+  const REFERENCE_FILE = "dist/reference/organization-format.md";
+  const ANCHOR = "This document specifies the single-source format";
+  const withText = (text: string): string => {
+    assert.ok(SOURCE.includes(ANCHOR));
+    return SOURCE.replace(ANCHOR, `${text} ${ANCHOR}`);
+  };
+  const lineOf = (source: string, token: string): number =>
+    generateFormatReference(source)
+      .split("\n")
+      .findIndex((l) => l.includes(token)) + 1;
+
+  const cases: [string, string, string][] = [
+    ["an absolute path", "/opt/crewrig/notes.md", "(absolute-path)"],
+    ["a parent path", "../../templates/x.md", "(parent-segment)"],
+  ];
+  for (const [name, token, rule] of cases) {
+    test(`${name} in the replacement text fails the compile, names the token and line, and writes nothing`, () => {
+      const tree = createFixtureTree();
+      const source = withText(`See ${token}.`);
+      tree.artifact("FORMAT.md", source);
+      const line = lineOf(source, token);
+      assert.ok(line > 0);
+
+      const result = tree.run([]);
+
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.ok(
+        result.stderr.includes(`line ${line}: ${token} ${rule}`),
+        `stderr: ${result.stderr}`,
+      );
+      assert.ok(!tree.exists(REFERENCE_FILE), "a reference was written");
+      assert.ok(!tree.exists("dist/reference"), "dist/reference was created");
+    });
+  }
 });
 
 describe("R5 the inventory and the build agree on the checkout", () => {
