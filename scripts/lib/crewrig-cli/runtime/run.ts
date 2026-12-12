@@ -1,11 +1,12 @@
 // run.ts — the entry's dispatch of a family command (spec 0319 R1 to R4). `runFamily` refuses what args.ts refuses,
 // before any module runs, and otherwise runs the subcommand in its worker through child.ts. It resolves to 0, 1 or 2.
 
-import { parseFamilyArguments } from "./args.ts";
+import { isJsonStdout, parseFamilyArguments } from "./args.ts";
 import type { FamilyName } from "./families.ts";
 import { runHistoryChild } from "./history.ts";
 import { runMachineChild } from "./machine.ts";
 import { runMempalaceChild } from "./mempalace.ts";
+import { runUsageChild } from "./usage.ts";
 import { createWriter } from "./writer.ts";
 
 export interface FamilyDeps {
@@ -27,7 +28,9 @@ export async function runFamily(
     stderr.write(`${parsed.message}\n`);
     return 2;
   }
-  const stdout = createWriter(deps.out, parsed.subcommand.stdoutJson ? "json" : "text");
+  // R8: the classification is per stream and per invocation (a `--json` flag can make the output a document).
+  const shape = parsed.verb ?? parsed.subcommand;
+  const stdout = createWriter(deps.out, isJsonStdout(shape, parsed.given) ? "json" : "text");
   const child = { env: deps.env, stdout, stderr };
   switch (family) {
     case "mempalace":
@@ -36,5 +39,7 @@ export async function runFamily(
       return runHistoryChild(parsed.subcommand, parsed.args, child);
     case "machine":
       return runMachineChild(parsed.subcommand, parsed.args, child);
+    case "usage":
+      return runUsageChild(parsed.subcommand, parsed.args, child);
   }
 }

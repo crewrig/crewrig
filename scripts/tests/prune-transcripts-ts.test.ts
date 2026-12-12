@@ -122,6 +122,10 @@ describe("resolveInterpreter", () => {
       "/h/venvs/mempalace/bin/python3",
     );
   });
+  test("a relative PATH entry is not searched: pipx in a relative directory does not count", () => {
+    const io = fakeIo(["bin/pipx", "/h/venvs/mempalace"], "/h");
+    assert.equal(resolveInterpreter({ PATH: "bin" }, "linux", io), "python3");
+  });
   test("pipx without a mempalace venv, or no pipx, fall back to python3", () => {
     assert.equal(
       resolveInterpreter({ PATH: "/bin" }, "linux", fakeIo(["/bin/pipx"], "/h")),
@@ -156,6 +160,20 @@ describe("interpreterExists", () => {
     );
     assert.equal(
       interpreterExists("python3", { PATH: "/x" }, "linux", fakeIo(["/bin/python3"])),
+      false,
+    );
+  });
+  test("a relative or empty PATH entry is skipped, on POSIX and on Windows", () => {
+    assert.equal(
+      interpreterExists("python3", { PATH: "bin::" }, "linux", fakeIo(["bin/python3"])),
+      false,
+    );
+    assert.equal(
+      interpreterExists("python3", { PATH: "./bin:/bin" }, "linux", fakeIo(["/bin/python3"])),
+      true,
+    );
+    assert.equal(
+      interpreterExists("python", { PATH: ".\\bin" }, "win32", fakeIo(["bin\\python.EXE"])),
       false,
     );
   });

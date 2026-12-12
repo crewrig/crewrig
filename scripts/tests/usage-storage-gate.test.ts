@@ -49,7 +49,7 @@ async function waitFor(file: string, ms: number): Promise<boolean> {
 /**
  * A `--require` preload that only records the detached `--from-write` spawn (it exits before
  * the real mirror entry runs). Spec 0253 delta-04: the spawn is `process.execPath` on
- * scripts/usage-mirror.ts, so no `bash` is involved.
+ * scripts/lib/usage-store/mirror.js, so no `bash` is involved.
  */
 function stubSpawn(sb: Sandbox): { sentinel: string; env: Record<string, string> } {
   const sentinel = path.join(sb.home, "mirror-spawned.sentinel");

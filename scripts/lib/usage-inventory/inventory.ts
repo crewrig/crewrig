@@ -115,6 +115,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { period as layoutPeriod } from "../usage-store/layout.js";
+import { commandForm } from "../runtime-command.ts";
 import {
   deleteDrawer as mcpDeleteDrawer,
   getDrawer as mcpGetDrawer,
@@ -166,13 +167,18 @@ export interface RecognizedSchema {
   cliEnum: string[];
 }
 
+/** The directory of the usage-record schemas, under the version root (or the checkout) this module sits in. */
+export function usageRecordSchemasDir(): string {
+  return path.join(moduleDir, "..", "..", "..", "schemas", "usage-record");
+}
+
 // loadRecognizedSchemas() — reads every schemas/usage-record/*.schema.json
 // file's own declared version and CLI enum. Never a hardcoded single
 // version: a later schema version this repository ships (a new sibling
 // file, never an edit of v1 — see v1.schema.json's own schemaVersion
 // description) is picked up on the next invocation with no code change here.
 export function loadRecognizedSchemas(): RecognizedSchema[] {
-  const schemasDir = path.join(moduleDir, "..", "..", "..", "schemas", "usage-record");
+  const schemasDir = usageRecordSchemasDir();
   let names: string[];
   try {
     names = readdirSync(schemasDir).filter((n) => n.endsWith(".schema.json"));
@@ -493,6 +499,15 @@ export interface SweepOpts {
 // the same order its input array was given.
 export async function sweep(opts: SweepOpts = {}): Promise<SweepResult> {
   const recognizedSchemas = loadRecognizedSchemas();
+  // With no schema read, every drawer would be excluded and the report would read as a confirmed empty inventory, and a
+  // delete would select nothing and exit 0. That is a failure to confirm, so it stops here, before MemPalace is asked.
+  if (recognizedSchemas.length === 0) {
+    return {
+      ok: false,
+      kind: "schemas",
+      message: `no usage-record schema can be read from ${usageRecordSchemasDir()}, so no drawer can be recognised`,
+    };
+  }
 
   const wingsResult = await resolveWings(opts.wings ?? null);
   if (!wingsResult.ok) {
@@ -683,8 +698,8 @@ export function parseArgs(argv: string[]): Args {
 }
 
 export function printHelp(): void {
-  console.log(`Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usage-inventory.ts [list] [--wing <name>[,<name>...]] [--cli <cli>] [--period <YYYY-MM>] [--json]
-       node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usage-inventory.ts delete [--wing <name>[,<name>...]] [--cli <cli>] [--period <YYYY-MM>] [--json] [--commit [--confirm-count <N>]]
+  console.log(`Usage: ${commandForm("node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usage-inventory.ts")} [list] [--wing <name>[,<name>...]] [--cli <cli>] [--period <YYYY-MM>] [--json]
+       ${commandForm("node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usage-inventory.ts")} delete [--wing <name>[,<name>...]] [--cli <cli>] [--period <YYYY-MM>] [--json] [--commit [--confirm-count <N>]]
 
 Inventories every drawer MemPalace holds in the usage-records room, confirmed
 solely from each drawer's own content (spec 0239). Independent of the local

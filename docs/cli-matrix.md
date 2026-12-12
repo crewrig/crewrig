@@ -974,15 +974,17 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/usage-<name>.sh` forwarding shims of spec 0253 were removed in #1344, including `usage-mirror.sh`. Windows
   evidence: the `windows-usage-wrappers` job (`.github/workflows/_ci-windows.yml`) runs the nine entries from pwsh, offline,
   with no Python and no `bash`, and records each command's wall time without gating on it (spec 0253 R24, R27). The
-  usage mirror's detached spawn runs `process.execPath` on `scripts/usage-mirror.ts --from-write` with no `bash`, proved
-  on Linux and `windows-latest` by `scripts/tests/usage-mirror-spawn.test.ts` (spec 0253 delta-04, #1515; see *Parity
-  gaps* → usage mirror on Windows, closed). Attribution is resolved once, at capture time (spec 0208 R1), from one of
+  usage mirror's detached spawn runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write` (spec 0253
+  delta-04 as amended for the target by spec 0319 delta-01 R12) with no `bash`, proved on Linux and `windows-latest`
+  by `scripts/tests/usage-mirror-spawn.test.ts` (spec 0253 delta-04, #1515; see *Parity gaps* → usage mirror on
+  Windows, closed). Attribution is resolved once, at capture time (spec 0208 R1), from one of
   four ordered declaration channels (explicit human declaration, `CREWRIG_TASK` environment variable, worktree/branch
   derivation, session-start protocol). The attribution sidecar (`.attr.json`) and ledger (spec 0208 R13) are
   storage-contract artifacts (spec 0207), not capture-step features; a record's attribution resolves at hand-over to
   storage, never before or after.
 - **Source of truth:** `scripts/usage-task.ts`, `scripts/usage-attribute.ts`, `scripts/lib/usage-wrapper.ts`,
   `scripts/lib/usage-store/{declaration,ledger,query,attribution}.js`, `docs/usage-attribution.md`
+- **Mode B (organization repository, spec 0319):** the `task usage:*` and `node scripts/usage-*.ts` forms named in this row are served from an organization directory as `node crewrig usage <subcommand>` (for example `node crewrig usage task set --channel protocol`), run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ All CLIs share the same TypeScript entries and Node module tree; no CLI-specific registration,
   environment substitution, or hook wiring
 - **Gemini CLI:** ✅ same
@@ -1185,7 +1187,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `fzf`, their two yes/no questions read standard input, `yes` or `y` meaning yes and anything else, an empty line or
   end of input meaning no)
 - **Source of truth:** `scripts/`
-- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <claude|gemini|copilot|antigravity>` and `node crewrig history prune`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <claude|gemini|copilot|antigravity>`, `node crewrig history prune` and, for the usage backfill, `node crewrig usage backfill`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ Transcript: `scripts/import-claude-history.ts`(reads `~/.claude/projects`); Usage:
   `scripts/usage-backfill.ts` (reads `~/.claude/projects` and emits `run-total` records per spec 0206 R19, row 11b)
 - **Gemini CLI:** ✅ Transcript: `scripts/import-gemini-history.ts`(reads `~/.gemini/tmp`); Usage:
@@ -1426,7 +1428,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   with the `.sh` kept as forwarding shim and no `fzf` precondition, spec 0253; the `create-extension` task runs
   `node scripts/create-extension.ts` behind the floor-guard step with no `fzf` precondition, spec 0258)
 - **Source of truth:** `taskfiles/*.yml` (`setup.yml`, `extensions.yml`, `components.yml`, `usage.yml`, `e2e.yml`, ...), included by the thin root `Taskfile.yml`
-- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <cli>` and `node crewrig history prune`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <cli>`, `node crewrig history prune` and `node crewrig usage <subcommand>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ `setup-claude-interactive` (floor guard, then the TypeScript entry, two steps; spec 0256),
   `install-claude-workspace`, `link-claude-workspace`, `install-claude-component`, `link-claude-component`,
   `build-claude-plugin`, `install-claude-plugin`, `import-claude-history`, `build-components-claude`
@@ -2354,6 +2356,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Source of truth:** `scripts/lib/usage-capture/adapters/{claude-code,gemini-cli,copilot-cli,antigravity}.js`,
   `scripts/lib/usage-capture/attribution.js`, `scripts/tests/usage-attribution-channels.test.ts`,
   `docs/usage-attribution.md`
+- **Mode B (organization repository, spec 0319):** the `task usage:*` and `node scripts/usage-*.ts` forms named in this row are served from an organization directory as `node crewrig usage <subcommand>` (for example `node crewrig usage task set --channel protocol`), run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ parent session declaration covers the subagent (same `sessionId`, proven by test)
 - **Gemini CLI:** ⚠️ worktree/branch channel only (own session id, `projectRoot` unknown)
 - **Copilot CLI:** ✅ parent session declaration covers the sub-agent row (same `session_id`)
@@ -2755,11 +2758,11 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   Per-CLI detail: `docs/usage-capture.md` → *Exit status and blocking*.
 - [CLOSED] Usage mirror on Windows (row 8d; spec 0253 delta-04, closed by issue
   [#1515](https://github.com/crewrig/crewrig/issues/1515)) — the detached spawn at the end of `onWrite` in
-  `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/usage-mirror.ts --from-write` (no shell,
-  no `bash`, `windowsHide: true`), with an `error` listener attached before `unref()` and a `try`/`catch` around the
-  call, so a failed spawn never changes the write outcome; the pending marker is the recovery. Proved on Linux and on
-  `windows-latest` (job `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no
-  `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
+  `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write`
+  (spec 0253 delta-04 as amended for the target by spec 0319 delta-01 R12; no shell, no `bash`, `windowsHide: true`),
+  with an `error` listener attached before `unref()` and a `try`/`catch` around the call, so a failed spawn never
+  changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (job
+  `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
 - [GAP] Windows: a real MemPalace is unverified, every flow is verified against a fake package (rows 11, 16; spec 0253
   R23 and R27 as modified by delta-03) — the four history importers
   (`scripts/import-{claude,gemini,copilot,antigravity}-history.ts`) and `scripts/prune-transcripts.ts` reach MemPalace

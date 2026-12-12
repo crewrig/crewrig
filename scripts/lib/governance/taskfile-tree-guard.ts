@@ -51,6 +51,10 @@ export const ROOT_READER_ALLOW: ReadonlyMap<string, string> = new Map([
     "scripts/lib/runtime-command.ts",
     "decides checkout vs archive form by the root Taskfile of the version root",
   ],
+  [
+    "scripts/lib/usage-store/layout.js",
+    "decides checkout vs archive form of a usage message by the root Taskfile of the version root (its CommonJS twin of runtime-command.ts)",
+  ],
   ["scripts/tests/crewrig-runtime-closure.test.ts", "asserts the archive ships no root Taskfile"],
   [
     "scripts/tests/crewrig-runtime-mempalace.test.ts",

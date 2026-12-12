@@ -7,7 +7,7 @@
 // its token file under the REAL home, this rig never does. The rig sets the
 // process environment of the test process itself (journal.js is driven in-process),
 // so a test file creates exactly one rig and its tests run one after the other.
-// The write-time detached spawn is `process.execPath scripts/usage-mirror.ts --from-write`
+// The write-time detached spawn is `process.execPath scripts/lib/usage-store/mirror.js --from-write`
 // (spec 0253 delta-04); the suites below stay POSIX-only for their bash shims and lock mtime.
 
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";

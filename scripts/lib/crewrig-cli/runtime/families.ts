@@ -2,10 +2,16 @@
 // of its table, each with its closed option set; args.ts refuses the rest before a module runs. Only SERVED families and
 // subcommands are listed: a row of a later PR is added when its behaviour is. The R2 task forms are in
 // scripts/lib/runtime-command.ts (the messages that name them), not here.
+//
+// A subcommand either takes its options and positional arguments directly, or has verbs: the argument that follows the
+// subcommand selects one verb, and each verb has its own closed option set (`usage task set|show|clear`, where the usage
+// text of each verb lists different options). A verb marked `implicit` runs when no verb is typed; its `name` is then
+// empty when the verb cannot be typed at all (`usage dashboard` with no verb is the page, and `page` is not a verb).
 
-import { escapeLine } from "./writer.ts";
+import { escapeLine, LINE_AND_ORDER_CONTROL } from "./writer.ts";
+import { USAGE_SUBCOMMANDS } from "./usage-table.ts";
 
-export type FamilyName = "mempalace" | "history" | "machine";
+export type FamilyName = "mempalace" | "history" | "machine" | "usage";
 
 export interface OptionSpec {
   /** The exact option token, for example `--restore-backup`. */
@@ -16,24 +22,53 @@ export interface OptionSpec {
   readonly check?: (value: string) => string | undefined;
 }
 
-/** The one positional argument of a subcommand, given before its options (`history import <cli>`). */
+/** A positional argument, given before the options (`history import <cli>`, `usage prune <cli> <YYYY-MM>`). */
 export interface PositionalSpec {
   /** The placeholder that the messages name, for example `<cli>`. */
   readonly label: string;
-  /** The values it accepts, in the order the messages list them. */
-  readonly values: readonly string[];
+  /** The values it accepts, in the order the messages list them; absent when any value is accepted. */
+  readonly values?: readonly string[];
+  /** The problem with the value, or undefined when it is accepted (checked before a module runs). */
+  readonly check?: (value: string) => string | undefined;
 }
 
-export interface SubcommandSpec {
-  readonly name: string;
+/** What a subcommand or a verb takes: its positional arguments and its options. */
+export interface ArgumentShape {
   /** How many of `options` may be given at once (`repair`: one of two). */
   readonly maxOptions: number;
   readonly options: readonly OptionSpec[];
-  readonly positional?: PositionalSpec;
+  readonly positionals?: readonly PositionalSpec[];
+  /**
+   * At least one of these options must be given: the forms that a module with no bare run requires (`usage price`
+   * needs a selector or one of its modes). Refused with exit code 2 before a module runs.
+   */
+  readonly requiresOneOf?: readonly string[];
+}
+
+/** Whether a subcommand or a verb writes its standard output as JSON lines (R8). */
+export interface OutputShape {
+  /** Every line of standard output is a JSON line (`usage query`, `usage price`). */
+  readonly stdoutJson: boolean;
+  /** Standard output is a JSON document only when this option is given (`usage inventory --json`). */
+  readonly jsonFlag?: string;
+}
+
+/** One verb of a subcommand (`usage task set`); its arguments are the module's, the verb token first. */
+export interface VerbSpec extends ArgumentShape, OutputShape {
+  /** The verb as typed; empty for the implicit verb that cannot be typed (the page of `usage dashboard`). */
+  readonly name: string;
+  /** The token the module reads first (`set`, `page`, `list`). */
+  readonly module: string;
+  /** The verb that runs when none of the typed verbs is given; its arguments then start at the first option. */
+  readonly implicit?: boolean;
+}
+
+export interface SubcommandSpec extends ArgumentShape, OutputShape {
+  readonly name: string;
+  /** The verbs of the subcommand; when present, the shape above is not used and each verb has its own. */
+  readonly verbs?: readonly VerbSpec[];
   /** Whether the standard input is inherited (`history import`, which asks two questions on it). */
   readonly stdin: boolean;
-  /** Whether the standard output is a JSON-lines stream (R8). */
-  readonly stdoutJson: boolean;
 }
 
 export interface FamilySpec {
@@ -79,7 +114,7 @@ export const FAMILIES: readonly FamilySpec[] = [
         name: "import",
         maxOptions: 0,
         options: [],
-        positional: { label: "<cli>", values: ["claude", "gemini", "copilot", "antigravity"] },
+        positionals: [{ label: "<cli>", values: ["claude", "gemini", "copilot", "antigravity"] }],
         stdin: true,
         stdoutJson: false,
       },
@@ -110,6 +145,10 @@ export const FAMILIES: readonly FamilySpec[] = [
       },
     ],
   },
+  {
+    name: "usage",
+    subcommands: USAGE_SUBCOMMANDS,
+  },
 ];
 
 /** The family a command name is, when the entry serves it; undefined for every other command. */
@@ -123,18 +162,18 @@ export function checkDays(value: string): string | undefined {
   return Number.isSafeInteger(days) && days >= 1 ? undefined : "--days must be a positive integer.";
 }
 
-/** C0, DEL, C1 and the bidirectional controls: a `--project` value may hold none of them (spec 0319 R8). */
-const UNSAFE_NAME = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+/** The shared set of R8 (writer.ts): a `--project` value may hold none of its characters. */
+const UNSAFE_NAME = LINE_AND_ORDER_CONTROL;
 
 /**
- * `--project`: a non-empty name with no control or bidirectional character, no path separator and no `..`. The
- * helper matches it for equality against a drawer's project, so these refusals are a guard, not a need of the filter.
- * The value is printed escaped, never raw.
+ * `--project`: a non-empty name with no control, line-separator or bidirectional character, no path separator and no
+ * `..`. The helper matches it for equality against a drawer's project, so these refusals are a guard, not a need of the
+ * filter. The value is printed escaped, never raw.
  */
 export function checkProject(value: string): string | undefined {
   if (value === "") return "--project needs a name, and the name is empty.";
   if (UNSAFE_NAME.test(value) || /[\\/]/.test(value) || value.includes("..")) {
-    return `--project "${escapeLine(value)}" is not a project name: it holds a control or bidirectional character, a path separator or "..".`;
+    return `--project "${escapeLine(value)}" is not a project name: it holds a control, line-separator or bidirectional character, a path separator or "..".`;
   }
   return undefined;
 }

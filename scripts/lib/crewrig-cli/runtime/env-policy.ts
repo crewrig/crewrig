@@ -15,6 +15,51 @@ export const MEMPALACE_ALLOWLIST: ReadonlySet<string> = new Set([
   "MEMPALACE_PYTHON",
 ]);
 
+/**
+ * The CREWRIG_* settings that the `usage` family passes through (spec 0319 R6, one decision each): each is read at run
+ * time by a usage subcommand, or by the capture hooks, which the reports and the backfill must agree with.
+ */
+export const USAGE_CREWRIG_ALLOWLIST: readonly string[] = [
+  "CREWRIG_USAGE_ROOT",
+  "CREWRIG_USAGE_OFFLINE",
+  "CREWRIG_USAGE_WING",
+  "CREWRIG_USAGE_ALLOW_PRUNED",
+  "CREWRIG_USAGE_MIRROR",
+  "CREWRIG_USAGE_MIRROR_BACKOFF_MS",
+  "CREWRIG_USAGE_MIRROR_LOCK_STALE_MS",
+  "CREWRIG_USAGE_MIRROR_WAIT_MS",
+  "CREWRIG_USAGE_MIRROR_TOOL_ERROR_BREAKER",
+  "CREWRIG_USAGE_DRAIN_BUDGET_MS",
+  "CREWRIG_USAGE_DRAIN_LOCK_STALE_MS",
+  "CREWRIG_USAGE_TMP_STALE_MS",
+  "CREWRIG_USAGE_INVENTORY_CONCURRENCY",
+  "CREWRIG_SESSION_ID",
+  "CREWRIG_TASK_DECLARATION_TTL_MS",
+];
+
+/** The names the `usage` family passes through: the list above and the six MEMPALACE_* settings of delta-01 R12. */
+export const USAGE_ALLOWLIST_NAMES: ReadonlySet<string> = new Set([
+  ...USAGE_CREWRIG_ALLOWLIST,
+  ...MEMPALACE_ALLOWLIST,
+]);
+
+/**
+ * The closed stripped list of the `usage` family (spec 0319 R6): test seams, a guard that the environment must not loosen,
+ * and variables that no usage subcommand reads. Every name of the prefix list is stripped too. The drift check counts the
+ * names written here, so a name that is neither allowed nor listed here fails it.
+ */
+export const USAGE_STRIPPED_NAMES: readonly string[] = [
+  "CREWRIG_USAGE_CAPTURE_TEST",
+  "CREWRIG_USAGE_CAPTURE_CLI",
+  "CREWRIG_USAGE_INVENTORY_WIDE_DELETE_THRESHOLD",
+  "CREWRIG_TASK",
+  "CREWRIG_FORGE_HOSTS",
+  "CREWRIG_TLS_CA",
+];
+
+/** The prefixes of the usage family's stripped list. */
+export const USAGE_STRIPPED_PREFIXES: readonly string[] = ["CREWRIG_TEST_"];
+
 /** The one CREWRIG_* variable of delta-01 R12 that only the launcher reads; it is outside the classes. */
 export const LAUNCHER_VARIABLE = "CREWRIG_RELEASE_BASE_URL";
 
@@ -34,6 +79,7 @@ export function inStrippedClasses(name: string): boolean {
 const PASSTHROUGH: Readonly<Record<FamilyName, ReadonlySet<string>>> = {
   mempalace: MEMPALACE_ALLOWLIST,
   history: MEMPALACE_ALLOWLIST,
+  usage: USAGE_ALLOWLIST_NAMES,
   machine: new Set(),
 };
 

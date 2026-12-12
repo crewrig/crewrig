@@ -39,6 +39,32 @@ export const FORMS: ReadonlyMap<string, string> = new Map([
   ["task setup:playwright-mcp", "node crewrig machine playwright-mcp"],
   ["task doctor-shell", "node crewrig machine doctor-shell"],
   ["doctor-shell", "node crewrig machine doctor-shell"],
+  ["task usage:query", "node crewrig usage query"],
+  ["node scripts/usage-query.ts", "node crewrig usage query"],
+  ["task usage:price", "node crewrig usage price"],
+  ["node scripts/usage-price.ts", "node crewrig usage price"],
+  ["task usage:task", "node crewrig usage task"],
+  ["node scripts/usage-task.ts", "node crewrig usage task"],
+  ["task usage:attribute", "node crewrig usage attribute"],
+  ["node scripts/usage-attribute.ts", "node crewrig usage attribute"],
+  ["task usage:prune", "node crewrig usage prune"],
+  ["node scripts/usage-prune.ts", "node crewrig usage prune"],
+  ["task usage:inventory", "node crewrig usage inventory"],
+  [
+    "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/usage-inventory.ts",
+    "node crewrig usage inventory",
+  ],
+  ["task usage:mirror", "node crewrig usage mirror"],
+  ["node scripts/usage-mirror.ts", "node crewrig usage mirror"],
+  ["task usage:drain", "node crewrig usage drain"],
+  ["node scripts/usage-drain.ts", "node crewrig usage drain"],
+  ["task usage:dashboard", "node crewrig usage dashboard"],
+  ["task usage:dashboard:serve", "node crewrig usage dashboard serve"],
+  ["task usage:dashboard:report", "node crewrig usage dashboard report"],
+  ["node scripts/usage-dashboard.ts", "node crewrig usage dashboard"],
+  ["task usage:backfill", "node crewrig usage backfill"],
+  ["node scripts/usage-backfill.ts", "node crewrig usage backfill"],
+  ["node scripts/lib/usage-store/prune.js", "node crewrig usage prune"],
 ]);
 
 /**
@@ -57,6 +83,24 @@ export function isCheckout(versionRoot: string = RUNNING_VERSION_ROOT): boolean 
 export function commandForm(task: string, versionRoot: string = RUNNING_VERSION_ROOT): string {
   if (isCheckout(versionRoot)) return task;
   return FORMS.get(task) ?? task;
+}
+
+/**
+ * The full command line that a message prints for a spelling and its arguments (R11 b). A checkout prints the spelling as
+ * it was: a `task` target takes " -- " before its arguments, a `node scripts/...` spelling a space. An archive prints the
+ * launcher form with the arguments after a space, so the separator of a task form disappears.
+ */
+export function commandLine(
+  spelling: string,
+  args = "",
+  versionRoot: string = RUNNING_VERSION_ROOT,
+): string {
+  if (isCheckout(versionRoot)) {
+    if (args === "") return spelling;
+    return `${spelling}${spelling.startsWith("task ") ? " -- " : " "}${args}`;
+  }
+  const form = FORMS.get(spelling) ?? spelling;
+  return args === "" ? form : `${form} ${args}`;
 }
 
 /**

@@ -778,6 +778,7 @@ describe("the guard rejects a fixture location outside the temporary root (MEMPA
     "GEMINI_TMP_DIR",
     "COPILOT_SESSIONS_DIR",
     "ANTIGRAVITY_HISTORY_FILE",
+    "CREWRIG_USAGE_ROOT",
     "PIPX_HOME",
     "XDG_DATA_HOME",
   ];

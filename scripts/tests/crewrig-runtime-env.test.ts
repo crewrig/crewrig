@@ -256,7 +256,8 @@ describe("R6: the entry reads the family from its first argument, before any mod
   test("an unknown command, no command and a differently spelt family keep stripping every class, as build, setup, update and catalog do", async () => {
     const world = await newRuntimeWorld(rigs, servers);
     const names = [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES];
-    const env = Object.fromEntries(names.map((n) => [n, "x"]));
+    // Under the temporary root: the guard of the real account refuses a CREWRIG_USAGE_ROOT or a MEMPALACE_PYTHON elsewhere.
+    const env = Object.fromEntries(names.map((n) => [n, path.join(world.rig.root, "x")]));
 
     for (const first of [
       "build",

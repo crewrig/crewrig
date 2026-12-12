@@ -126,7 +126,7 @@ When the token file is present:
 
 1. A pending marker is created at `<root>/mirror/pending/<cli>/<period>/<recordId>`.
 2. The unreachable stamp is checked. If it exists and is younger than `CREWRIG_USAGE_MIRROR_BACKOFF_MS`, the write returns without spawning.
-3. Otherwise, a detached catch-up process (`process.execPath scripts/usage-mirror.ts --from-write`, spawned by `scripts/lib/usage-store/mirror.js` with no shell and no `bash`; a failed spawn never changes the write outcome, the pending marker is the recovery) is spawned to move markers from `pending/` to `mirrored/` by creating drawers in MemPalace.
+3. Otherwise, a detached catch-up process (`process.execPath scripts/lib/usage-store/mirror.js --from-write`, the shipped module itself, spawned with no shell and no `bash`; a failed spawn never changes the write outcome, the pending marker is the recovery) is spawned to move markers from `pending/` to `mirrored/` by creating drawers in MemPalace.
 
 ### Explicit vs. write-time catch-up, and the mirror lock
 

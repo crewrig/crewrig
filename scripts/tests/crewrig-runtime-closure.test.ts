@@ -16,6 +16,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { before, describe, test } from "node:test";
 import { REPO, testManifestEntries, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { usageWorld } from "./lib/usage-family-rig.ts";
 import {
   digestTree,
   filesUnder,
@@ -665,4 +666,117 @@ describe("R12: the archive built from the manifest alone carries what the histor
       assert.match(run.out, FAILURE);
     },
   );
+});
+
+describe("R12: the archive built from the manifest alone carries what the usage family loads, and nothing of the task form", () => {
+  /** The files that the family must not ship: the entry scripts of the task form and three libraries that only they load. */
+  const NOT_SHIPPED = [
+    "scripts/lib/usage-record-validator.js",
+    "scripts/lib/usage-wrapper.ts",
+    "scripts/lib/usage-headless.ts",
+  ];
+
+  test("the manifest names the dashboard and the price trees, and none of the entry scripts or of the three libraries that stay out", () => {
+    const entries = testManifestEntries();
+
+    assert.ok(entries.includes("scripts/lib/usage-dashboard"), "usage-dashboard");
+    assert.ok(entries.includes("scripts/lib/usage-price"), "usage-price");
+    assert.ok(entries.includes("scripts/lib/usage-store"), "usage-store");
+    assert.ok(entries.includes("scripts/lib/usage-inventory"), "usage-inventory");
+    assert.ok(entries.includes("scripts/lib/usage-capture"), "usage-capture (the backfill)");
+    for (const name of NOT_SHIPPED)
+      assert.equal(entries.includes(name), false, `${name} is in the manifest`);
+    assert.deepEqual(
+      entries.filter((entry) => /^scripts\/usage-[^/]*\.ts$/.test(entry)),
+      [],
+      "an entry script of the task form is in the manifest",
+    );
+  });
+
+  test("the version root holds the modules of every subcommand, the two CommonJS package.json files, and ships no task-form entry", async () => {
+    const { world } = await usageWorld(rigs, servers);
+    const files = new Set(filesUnder(world.versionRoot));
+
+    for (const module of [
+      "usage-store/query.js",
+      "usage-store/declaration.js",
+      "usage-store/ledger.js",
+      "usage-store/prune.js",
+      "usage-store/mirror.js",
+      "usage-store/journal.js",
+      "usage-price/cli.js",
+      "usage-dashboard/cli.js",
+      "usage-dashboard/server.js",
+      "usage-capture/backfill.js",
+      "usage-inventory/inventory.ts",
+    ]) {
+      assert.ok(files.has(`scripts/lib/${module}`), module);
+    }
+    for (const tree of ["usage-dashboard", "usage-price"]) {
+      const manifest = `scripts/lib/${tree}/package.json`;
+      assert.ok(files.has(manifest), manifest);
+      assert.deepEqual(
+        JSON.parse(fs.readFileSync(path.join(world.versionRoot, manifest), "utf8")),
+        { type: "commonjs" },
+      );
+    }
+    for (const name of NOT_SHIPPED) assert.equal(files.has(name), false, `${name} is shipped`);
+    assert.deepEqual(
+      [...files].filter((f) => /^scripts\/usage-[^/]*\.ts$/.test(f)),
+      [],
+    );
+    assert.equal(
+      [...files].some(
+        (f) =>
+          f === "Taskfile.yml" ||
+          f.startsWith("taskfiles/") ||
+          f.split("/").includes("node_modules"),
+      ),
+      false,
+    );
+  });
+
+  test("every subcommand runs from the extracted archive: no missing file, no `require is not defined`, no module-type warning, no task, nothing beneath the version root", async () => {
+    const { world, env, seed } = await usageWorld(rigs, servers);
+    await seed();
+    const before = digestTree(world.versionRoot);
+    const commands: string[][] = [
+      ["query", "--period", "2026-12"],
+      ["price", "--period", "2026-12"],
+      ["task", "show"],
+      ["task", "set", "--task-key", "1", "--channel", "explicit"],
+      ["task", "clear"],
+      ["attribute", "list", "--period", "2026-12"],
+      ["prune", "claude-code", "2026-01"],
+      ["inventory", "list", "--json"],
+      ["mirror"],
+      ["drain"],
+      ["dashboard"],
+      ["dashboard", "report"],
+      ["dashboard", "report", "--json"],
+      ["backfill"],
+    ];
+
+    for (const args of commands) {
+      const run = await world.run(["usage", ...args], { env });
+
+      assert.ok(
+        run.code === 0 || run.code === 1,
+        `${args.join(" ")}: exit ${run.code}: ${run.out}`,
+      );
+      assert.doesNotMatch(run.out, FAILURE, `${args.join(" ")}: a file is missing`);
+      assert.doesNotMatch(
+        run.out,
+        /require is not defined|ERR_REQUIRE_ESM|ReferenceError/,
+        args.join(" "),
+      );
+      assert.doesNotMatch(run.stderr, WARNING, `${args.join(" ")}: a warning on standard error`);
+      assert.doesNotMatch(run.out, TASK_FORM, `${args.join(" ")}: names a task`);
+    }
+    assert.equal(
+      digestTree(world.versionRoot),
+      before,
+      "a subcommand wrote beneath the version root",
+    );
+  });
 });

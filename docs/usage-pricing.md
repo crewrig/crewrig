@@ -66,11 +66,13 @@ Use `--refresh-pricelist` to fetch the current primary-source snapshot by its co
 scripts/lib/usage-price/cli.js --refresh-pricelist
 ```
 
-To pin a specific historical snapshot:
+To pin a specific historical snapshot, give its commit SHA, a 40-hex lower-case commit SHA:
 
 ```bash
-scripts/lib/usage-price/cli.js --refresh-pricelist --sha <commit-sha>
+scripts/lib/usage-price/cli.js --refresh-pricelist --sha <40-hex-commit-sha>
 ```
+
+Any other value is refused before anything is fetched: the launcher (`node crewrig usage price --refresh-pricelist --sha <value>`) exits with status 2, and the module reports an error (the task form, `task usage:price -- --refresh-pricelist --sha <value>`, reaches the same module).
 
 Exchange rates (currency conversion) are cached from the European Central Bank. To refresh them:
 
