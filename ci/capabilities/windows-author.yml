@@ -1,0 +1,60 @@
+# CI capabilities: group windows, part author (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Spec 0320 (ticket #2237): the author check, evals and promote suites on Windows, moved out of `windows-crewrig-launcher`
+  # so that the launcher job keeps its own suites. A copy of that capability's shape; the Linux leg of the same three files is
+  # `crewrig-launcher-ts`. The `paths:` are the closure of the three files, not only the author modules: the imports reach
+  # most of `scripts/lib/`, and the promote closure proof (spec 0320 R18) archives every entry of
+  # `scripts/lib/framework-release/manifest.txt`, which names the configuration, hooks, model mappings, init skills and
+  # package files listed below.
+  - id: windows-crewrig-author
+    group: windows
+    name: "Windows author tools: check, evals and promote suites"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/**"
+      - "scripts/tests/crewrig-author-*.test.ts"
+      - "scripts/tests/lib/**"
+      - "scripts/crewrig-cli.ts"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/start-chroma-server.ts"
+      - "crewrig.entry.json"
+      - "package.json"
+      - "package-lock.json"
+      - "config/**"
+      - "hooks/**"
+      - "artifacts/core/**"
+      - "artifacts/library/**"
+      - "model-mappings/**"
+      - "tests/e2e/lib/**"
+      - ".claude/skills/init-*/**"
+      - ".gemini/skills/init-*/**"
+      - ".gemini/commands/init-*"
+      - ".github/skills/init-*/**"
+      - ".agents/skills/init-*/**"
+    portability: specific
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:windows-crewrig-author
+    exception:
+      engine: github-actions
+      evidence: >
+        Runs on the GitHub-hosted `windows-latest` runner
+        (.github/workflows/_ci-windows.yml, job `windows-crewrig-author`), where the
+        promotion's Windows-only file-system behaviour is exercised: a rename over an
+        existing target and junction or link refusals. GitLab CI, as configured for this repository, exposes no
+        Windows runner: every generated GitLab job derives its `image` from
+        `requires.runtime` through `runtime_to_image` (scripts/build-ci.ts), which maps
+        only to Linux Docker images, and .gitlab-ci.yml declares no runner `tags:` that
+        could select a Windows executor. The Linux leg of the same suites is
+        `crewrig-launcher-ts` (spec 0314 R19). There is no faithful equivalent on the
+        other supported engines (spec 0240 R15, spec 0320 R18).

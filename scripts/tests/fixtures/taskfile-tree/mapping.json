@@ -110,6 +110,7 @@
   "ci:windows-build-components": "taskfiles/ci/windows-b.yml",
   "ci:windows-chroma-trio": "taskfiles/ci/windows.yml",
   "ci:windows-create-extension": "taskfiles/ci/windows-b.yml",
+  "ci:windows-crewrig-author": "taskfiles/ci/windows.yml",
   "ci:windows-crewrig-launcher": "taskfiles/ci/windows.yml",
   "ci:windows-doctor-repair": "taskfiles/ci/windows.yml",
   "ci:windows-e2e-harness": "taskfiles/ci/windows-b.yml",

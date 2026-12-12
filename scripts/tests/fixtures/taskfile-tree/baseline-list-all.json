@@ -444,6 +444,10 @@
     "desc": "Windows proof of create extension (CI mirror of the windows-latest job)"
   },
   {
+    "name": "ci:windows-crewrig-author",
+    "desc": "Windows proof of the author tools (CI mirror of the windows-latest job)"
+  },
+  {
     "name": "ci:windows-crewrig-launcher",
     "desc": "Windows proof of the organization launcher (CI mirror of the windows-latest job)"
   },

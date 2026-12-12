@@ -259,3 +259,15 @@ jobs:
       - uses: ./.github/actions/ci-job
         with:
           id: windows-crewrig-launcher
+
+  # Spec 0320 (ticket #2237): the author check, evals and promote suites, moved out of `windows-crewrig-launcher`
+  # (ci/capabilities/windows-author.yml, `windows-crewrig-author`). Path-gated like the Linux leg, so the gate input stays
+  # at its default. 30 minutes: the three suites run one after another.
+  windows-crewrig-author:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: windows-crewrig-author
