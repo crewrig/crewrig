@@ -864,6 +864,174 @@ describe("self-contained check: relative links, commands and call-built paths th
   }
 });
 
+describe("self-contained check: literal runs of path segments, whatever surrounds them", () => {
+  const FORMS: { name: string; file: string; content: string; token: string }[] = [
+    {
+      name: "a nested path.join with a dirname and a parent segment",
+      file: `${DEMO}/scripts/nested.ts`,
+      content:
+        'const p = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "lib", "x.ts");\nexport { p };\n',
+      token: "../scripts/lib/x.ts",
+    },
+    {
+      name: "a python os.path.join with a nested dirname",
+      file: `${DEMO}/scripts/nested.py`,
+      content: 'import os\np = os.path.join(os.path.dirname(__file__), "..", "scripts", "lib")\n',
+      token: "../scripts/lib",
+    },
+    {
+      name: "a pathlib slash chain",
+      file: `${DEMO}/scripts/chain.py`,
+      content: 'from pathlib import Path\np = Path(__file__).parents[3] / "scripts" / "lib"\n',
+      token: "scripts/lib",
+    },
+    {
+      name: "a template literal after an interpolation",
+      file: `${DEMO}/scripts/tpl.ts`,
+      content: "const p = `${root}/docs/x.md`;\nexport { p };\n",
+      token: "docs/x.md",
+    },
+    {
+      name: "a join whose last literal holds a slash",
+      file: `${DEMO}/scripts/slash.ts`,
+      content: 'const p = join(root, "scripts", "lib/x.ts");\nexport { p };\n',
+      token: "scripts/lib/x.ts",
+    },
+    {
+      name: "a join with one argument per line",
+      file: `${DEMO}/scripts/multi.ts`,
+      content: 'const p = join(\n  root,\n  "scripts",\n  "lib",\n  "x.ts",\n);\nexport { p };\n',
+      token: "scripts/lib/x.ts",
+    },
+  ];
+  for (const form of FORMS) {
+    it(`reports ${form.name} with its token`, () => {
+      const files = demoSkill({ [form.file]: form.content });
+
+      const result = check(files);
+
+      assert.deepEqual(tokensOf(result, form.file), [form.token]);
+    });
+  }
+
+  const CONTROLS: { name: string; content: string }[] = [
+    { name: "a first segment alone", content: 'const s = "scripts";\nexport { s };\n' },
+    {
+      name: "a join of one first segment",
+      content: 'const p = join(dir, "scripts");\nexport { p };\n',
+    },
+    {
+      name: "a join with an interpolated argument before the first segment",
+      content: 'const p = join(root, `${name}`, "scripts");\nexport { p };\n',
+    },
+    {
+      name: "a run that resolves among the bundled scripts",
+      content: 'const p = join(root, "scripts", "run.ts");\nexport { p };\n',
+    },
+    {
+      name: "a run inside the exempted org artifacts path",
+      content: 'const p = join(root, "artifacts", "org", "x.md");\nexport { p };\n',
+    },
+  ];
+  for (const control of CONTROLS) {
+    it(`does not report ${control.name}`, () => {
+      const file = `${DEMO}/scripts/ctl.ts`;
+      const files = demoSkill({ [file]: control.content });
+
+      const result = check(files);
+
+      assert.deepEqual(tokensOf(result, file), []);
+    });
+  }
+
+  // The boundary of the literal-run scan, asserted as it is: a path a variable takes part in is not read.
+  const NOT_COVERED: { name: string; content: string; tokens: string[] }[] = [
+    {
+      name: "not covered: a join whose last segment is a variable",
+      content: 'const p = join(root, "scripts", name);\nexport { p };\n',
+      tokens: [],
+    },
+    {
+      name: "not covered: a path split across a variable that holds the first segment",
+      content:
+        'const d = join(root, "scripts");\nconst p = join(d, "lib", "x.ts");\nexport { p };\n',
+      tokens: [],
+    },
+    {
+      name: "not covered: a single literal with a variable prefix",
+      content: 'const p = "$REPO_ROOT/scripts/x.ts";\nexport { p };\n',
+      tokens: [],
+    },
+  ];
+  for (const nc of NOT_COVERED) {
+    it(nc.name, () => {
+      const file = `${DEMO}/scripts/nc.ts`;
+      const files = demoSkill({ [file]: nc.content });
+
+      const result = check(files);
+
+      assert.deepEqual(tokensOf(result, file), nc.tokens);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------- scan time on one very long line
+
+describe("self-contained check: a near-limit line of many matches is scanned in the budget", () => {
+  const NEAR_MAX = MAX_BYTES - 16;
+  const BUDGET_MS = 10_000;
+
+  function timed(entries: Record<string, string>): { result: CheckResult; elapsed: number } {
+    const files = listOf(entries);
+    const started = performance.now();
+    const result = check(files);
+    return { result, elapsed: performance.now() - started };
+  }
+  const repeated = (unit: string): string => unit.repeat(Math.floor(NEAR_MAX / unit.length));
+
+  it("finishes a markdown line of repeated path and AGENTS.md tokens", () => {
+    const { result, elapsed } = timed({
+      [`${DEMO}/references/long.md`]: repeated("docs/x.md AGENTS.md "),
+    });
+
+    assert.ok(result.findings.length > 0);
+    assert.ok(elapsed < BUDGET_MS, `took ${Math.round(elapsed)} ms`);
+  });
+
+  it("finishes a line of repeated vault phrases", () => {
+    const unit = "`AGENTS.md` file exists at the root of the Obsidian vault ";
+    const { result, elapsed } = timed({ [`${DEMO}/references/vault.md`]: repeated(unit) });
+
+    assert.deepEqual(tokensOf(result, `${DEMO}/references/vault.md`), []);
+    assert.ok(elapsed < BUDGET_MS, `took ${Math.round(elapsed)} ms`);
+  });
+
+  it("reports every occurrence of a repeated AGENTS.md without a RangeError", () => {
+    const unit = "AGENTS.md ";
+    const text = repeated(unit);
+
+    const { result, elapsed } = timed({ [`${DEMO}/references/agents.md`]: text });
+
+    assert.equal(
+      tokensOf(result, `${DEMO}/references/agents.md`).length,
+      text.length / unit.length,
+    );
+    assert.ok(elapsed < BUDGET_MS, `took ${Math.round(elapsed)} ms`);
+  });
+
+  for (const [name, unit] of [
+    ["repeated literal segments", '"scripts", "lib"; '],
+    ["repeated template literals", "`${a}/docs/x`"],
+  ] as const) {
+    it(`finishes a script line of ${name}`, () => {
+      const { result, elapsed } = timed({ [`${DEMO}/scripts/long.ts`]: repeated(unit) });
+
+      assert.ok(Array.isArray(result.findings));
+      assert.ok(elapsed < BUDGET_MS, `took ${Math.round(elapsed)} ms`);
+    });
+  }
+});
+
 // -------------------------------------------------------------------------- exemption occurrence count
 
 describe("self-contained check: an exemption pins the number of occurrences", () => {

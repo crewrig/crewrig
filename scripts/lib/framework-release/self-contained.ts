@@ -516,10 +516,37 @@ const REPO_PATH = new RegExp(
   String.raw`(?:(?<![A-Za-z0-9_.~/+@-])(?:\.{1,2}/)*|(?<=[^~.]/)(?:\.{1,2}/)+)(?:${FIRST})/(?:${PATH})?`,
   "g",
 );
-/** A `join(...)` or `resolve(...)` call without nested parentheses, its arguments only (spec 0318 R3). */
-const SEGMENT_CALL = /\b(?:join|resolve)\s*\(([^()]*)\)/g;
-/** A string argument, its quote and its value. */
-const STRING_ARG = /^\s*(['"\x60])([^'"\x60\n]*)\1\s*$/;
+/** One string literal of any of the three quotes, its body matched by `body`; a body never spans a line break. */
+const QUOTED = (body: string): string =>
+  String.raw`(?:"(?:${body})"|'(?:${body})'|\x60(?:${body})\x60)`;
+/** A separator of a run: a comma (an argument list, an array) or a slash (a pathlib chain), line breaks included. */
+const RUN_SEP = String.raw`\s*[,/]\s*`;
+const DOT_LITERAL = QUOTED(String.raw`\.{1,2}`);
+const FIRST_LITERAL = QUOTED(FIRST);
+const PLAIN_LITERAL = QUOTED(String.raw`[A-Za-z0-9_.+@-][A-Za-z0-9_.+@/-]{0,254}`);
+/**
+ * A run of separated string literals that builds a CrewRig path (spec 0318 R3), whatever surrounds it: up to 8
+ * leading `"."` or `".."` literals, a first-segment literal, then 1 to 16 plain-segment literals, a plain literal
+ * may hold slashes (`"lib/x.ts"`). It matches `path.join(path.dirname(f), "..", "scripts", "lib")`,
+ * `os.path.join(d, "..", "scripts")`, `path.join(root, "scripts", "lib/x.ts")` and
+ * `Path(f).parents[3] / "scripts" / "lib"`; a single literal, or a first segment with no plain segment after
+ * it, is no run. Linear on any input: every repetition is bounded, so a start reads at most 25 literals.
+ */
+const SEGMENT_RUN = new RegExp(
+  String.raw`(?:${DOT_LITERAL}${RUN_SEP}){0,8}${FIRST_LITERAL}(?:${RUN_SEP}${PLAIN_LITERAL}){1,16}`,
+  "g",
+);
+/**
+ * A template literal whose path follows an interpolation, `` `${root}/docs/x.md` ``: group 1 is the path after
+ * the `}` (`docs/x.md`). A segment holding an interpolation is no segment, so `` `${root}/scripts/${n}.ts` `` is
+ * no run. Bounded like SEGMENT_RUN: the interpolation is at most 64 characters, and the path at most 16 segments.
+ */
+const TEMPLATE_RUN = new RegExp(
+  String.raw`\x60\$\{[^}\n\x60]{0,64}\}/((?:${FIRST})(?:/[A-Za-z0-9_.+@-]{1,255}){1,16})\x60`,
+  "g",
+);
+/** One literal of a run, its value in the group of its quote. */
+const RUN_LITERAL = /"([^"\n]*)"|'([^'\n]*)'|\x60([^\x60\n]*)\x60/g;
 /** The phrase that makes an `AGENTS.md` token the vault's own file, not a CrewRig path (spec 0318 R3). */
 const VAULT_ROOT_AGENTS = /`AGENTS\.md`(?= file exists at the root of the Obsidian vault\b)/g;
 /** A path of the version cache: `~/.crewrig/versions/<version>/<path>`. */
@@ -561,48 +588,14 @@ function stripDots(token: string): string {
   return token.replace(/^(?:\.{1,2}\/)+/, "");
 }
 
-const PLAIN_SEGMENT = /^[A-Za-z0-9_.+@-]+$/;
-const DOT_SEGMENT = /^\.{1,2}$/;
-
 /**
- * The paths a `join` or `resolve` argument list builds from string literals, e.g.
- * `path.join(root, "scripts", "lib", "x.ts")` gives `scripts/lib/x.ts`. A run of `"."` or `".."` arguments
- * may lead; the first segment is a CrewRig first segment and at least one plain segment follows it.
- * Each path carries the offset of its first argument within `args`.
+ * The token of one run of SEGMENT_RUN: its literal values joined by `/`, leading dot literals included, e.g.
+ * `"..", "scripts", "lib"` gives `../scripts/lib`. The path rule classifies it without those dots (stripDots).
  */
-function segmentPaths(args: string): Array<{ token: string; offset: number }> {
-  const pieces: Array<{ value: string | undefined; offset: number }> = [];
-  let base = 0;
-  for (const piece of args.split(",")) {
-    const match = STRING_ARG.exec(piece);
-    const quote = match ? piece.search(/['"\x60]/) : -1;
-    pieces.push({ value: match?.[2], offset: base + Math.max(quote, 0) });
-    base += piece.length + 1;
-  }
-  const paths: Array<{ token: string; offset: number }> = [];
-  for (let i = 0; i < pieces.length;) {
-    const head = pieces[i]?.value;
-    if (head === undefined || !FIRST_SEGMENTS.includes(head)) {
-      i += 1;
-      continue;
-    }
-    let start = i;
-    while (start > 0 && DOT_SEGMENT.test(pieces[start - 1]?.value ?? "")) start -= 1;
-    const segments: string[] = [];
-    let end = i;
-    while (end < pieces.length) {
-      const value = pieces[end]?.value;
-      if (value === undefined || !PLAIN_SEGMENT.test(value)) break;
-      segments.push(value);
-      end += 1;
-    }
-    if (segments.length >= 2) {
-      const dots = pieces.slice(start, i).map((piece) => piece.value ?? "");
-      paths.push({ token: [...dots, ...segments].join("/"), offset: pieces[start]?.offset ?? 0 });
-    }
-    i = Math.max(end, i + 1);
-  }
-  return paths;
+function runToken(run: string): string {
+  return [...run.matchAll(RUN_LITERAL)]
+    .map((match) => match[1] ?? match[2] ?? match[3] ?? "")
+    .join("/");
 }
 
 function byteCompare(a: string, b: string): number {
@@ -752,6 +745,25 @@ function columnOf(starts: readonly number[], index: number): number {
   return index - (starts[lineOf(starts, index) - 1] ?? 0);
 }
 
+/**
+ * Whether an offset lies in one of the ranges. The ranges are sorted by start and do not overlap, as the matches
+ * of one `matchAll` are, so the only candidate is the last range that starts at or before the offset: a binary
+ * search, not a scan, so a line of many matches stays n log n.
+ */
+function within(ranges: ReadonlyArray<readonly [number, number]>, at: number): boolean {
+  let low = 0;
+  let high = ranges.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if ((ranges[mid]?.[0] ?? Infinity) <= at) {
+      found = mid;
+      low = mid + 1;
+    } else high = mid - 1;
+  }
+  return found !== -1 && at < (ranges[found]?.[1] ?? 0);
+}
+
 /** The 1-based line holding a character offset. */
 function lineOf(starts: readonly number[], index: number): number {
   let low = 0;
@@ -894,10 +906,11 @@ function scanText(file: string, text: string, root: string | undefined, ctx: Con
     const head = stripDots(token);
     const bare = head.replace(/\/+$/, "");
     if (bare === ORG_ARTIFACTS || bare.startsWith(`${ORG_ARTIFACTS}/`)) return;
-    const scope = scopeAt(index, at);
     const bundled = bare.split("/")[0] === "scripts";
     if (bundled && root !== undefined && resolvesIn(root, bare, ctx)) return;
-    if (isPaired(head, scope)) return;
+    // The scope is read only for a path a checkout form names: a long line of many paths is not re-read per path.
+    if (CHECKOUT_FORMS.some((form) => form.token.test(head)) && isPaired(head, scopeAt(index, at)))
+      return;
     hits.push({ line: index + 1, column: at, token, rule: "repo-path" });
   };
   for (let index = 0; index < lines.length; index += 1) {
@@ -924,8 +937,7 @@ function scanText(file: string, text: string, root: string | undefined, ctx: Con
     }
     for (const match of line.matchAll(REPO_FILE)) {
       const at = match.index ?? 0;
-      if (spans.some(([start, end]) => at >= start && at < end)) continue;
-      if (vault.some(([start, end]) => at >= start && at < end)) continue;
+      if (within(spans, at) || within(vault, at)) continue;
       hits.push({ line: line1, column: at, token: match[1] ?? "", rule: "repo-file" });
     }
     for (const match of line.matchAll(ADR)) {
@@ -944,15 +956,15 @@ function scanText(file: string, text: string, root: string | undefined, ctx: Con
     }
   }
   if (SCRIPT_EXTENSIONS.has(path.posix.extname(file).toLowerCase())) {
-    for (const call of text.matchAll(SEGMENT_CALL)) {
-      const args = call[1] ?? "";
-      const argsAt = (call.index ?? 0) + (call[0].indexOf("(") + 1);
-      for (const { token, offset } of segmentPaths(args)) {
-        const at = argsAt + offset;
-        flagPath(token, lineOf(starts, at) - 1, columnOf(starts, at));
-      }
+    for (const run of text.matchAll(SEGMENT_RUN)) {
+      const at = run.index ?? 0;
+      flagPath(runToken(run[0]), lineOf(starts, at) - 1, columnOf(starts, at));
     }
-    hits.push(...leavingSpecifiers(file, text, root));
+    for (const template of text.matchAll(TEMPLATE_RUN)) {
+      const at = template.index ?? 0;
+      flagPath(template[1] ?? "", lineOf(starts, at) - 1, columnOf(starts, at));
+    }
+    for (const hit of leavingSpecifiers(file, text, root)) hits.push(hit);
   }
   return hits;
 }
@@ -986,7 +998,7 @@ export function findSelfContainedViolations(
   for (const file of files) {
     const root = rootOf(file.path, roots);
     if (!isShipped(file.path, root)) continue;
-    raw.push(...scanFile(file, root, ctx));
+    for (const finding of scanFile(file, root, ctx)) raw.push(finding);
   }
   // One occurrence is one (line, column, token): a token matched by two rules at one place is one hit,
   // the first rule of the scan (the path rule before the import rule) is kept.
