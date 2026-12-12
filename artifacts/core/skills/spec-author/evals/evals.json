@@ -59,7 +59,7 @@
         "evals/files/parent-spec.md"
       ],
       "expectations": [
-        "A new requirement for the `--delimiter` option defaults to a comma and uses SHALL or MUST, under a number that the parent spec does not use (R4 or 4), and no existing number is reused or renumbered.",
+        "The amended R2 states the `--delimiter <char>` option and its comma default with SHALL or MUST; any further requirement added for it takes a number the parent spec does not use, and no existing number is reused, renumbered or dropped.",
         "R2 is changed in place to say that the delimiter defaults to a comma, and keeps its number.",
         "The version is raised above 1.0.0 (a MINOR bump, since the change is additive), and no delta-spec file is written."
       ],
