@@ -46,6 +46,7 @@
         "windows-setup-*"
       ]
     },
+    { "part": "author", "ids": ["windows-crewrig-author"] },
     { "part": "other", "ids": ["*"] }
   ],
   "standalone": [

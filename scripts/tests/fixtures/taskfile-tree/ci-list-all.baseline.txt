@@ -180,6 +180,7 @@ task: Available tasks for this project:
 * ci:windows-build-components:               Windows proof of build components (CI mirror of the windows-latest job)
 * ci:windows-chroma-trio:                    Windows proof of chroma trio (CI mirror of the windows-latest job)
 * ci:windows-create-extension:               Windows proof of create extension (CI mirror of the windows-latest job)
+* ci:windows-crewrig-author:                 Windows proof of the author tools (CI mirror of the windows-latest job)
 * ci:windows-crewrig-launcher:               Windows proof of the organization launcher (CI mirror of the windows-latest job)
 * ci:windows-doctor-repair:                  Windows proof of doctor repair (CI mirror of the windows-latest job)
 * ci:windows-e2e-harness:                    Windows proof of e2e harness (CI mirror of the windows-latest job)
