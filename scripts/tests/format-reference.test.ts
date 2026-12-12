@@ -71,7 +71,11 @@ function fieldTables(text: string): { header: string[]; rows: string[][] }[] {
 function replaceLine(text: string, prefix: string, to: (line: string) => string | null): string {
   const lines = text.split("\n");
   const at = lines.map((l, i) => (l.startsWith(prefix) ? i : -1)).filter((i) => i !== -1);
-  assert.equal(at.length, 1, `the mutation target '${prefix}' must be one line, found ${at.length}`);
+  assert.equal(
+    at.length,
+    1,
+    `the mutation target '${prefix}' must be one line, found ${at.length}`,
+  );
   const next = to(lines[at[0]]);
   if (next === null) lines.splice(at[0], 1);
   else lines[at[0]] = next;
@@ -80,10 +84,13 @@ function replaceLine(text: string, prefix: string, to: (line: string) => string 
 
 function throwsFormatError(source: string, pattern: RegExp): FormatReferenceError {
   let caught: unknown;
-  assert.throws(() => generateFormatReference(source), (error: unknown) => {
-    caught = error;
-    return error instanceof FormatReferenceError && pattern.test(error.message);
-  });
+  assert.throws(
+    () => generateFormatReference(source),
+    (error: unknown) => {
+      caught = error;
+      return error instanceof FormatReferenceError && pattern.test(error.message);
+    },
+  );
   return caught as FormatReferenceError;
 }
 
@@ -95,14 +102,25 @@ describe("R3 the generator on the real source", () => {
     assert.ok(REFERENCE.endsWith("\n") && !REFERENCE.endsWith("\n\n"));
   });
 
+  test("the reference opens with its H1 and the note follows it (MD041)", () => {
+    const [heading, , note] = REFERENCE.split("\n");
+    assert.match(heading, /^# \S/);
+    assert.match(note, /^> Reference for the framework version /);
+  });
+
   test("no marker comment survives, and an omitted region is gone while its source text is not", () => {
     assert.match(SOURCE, /org-format:/);
     assert.doesNotMatch(REFERENCE, /org-format/);
     assert.doesNotMatch(REFERENCE, /<!--/);
-    const regions = [...SOURCE.matchAll(/<!-- org-format: omit-begin -->([\s\S]*?)<!-- org-format: omit-end -->/g)];
+    const regions = [
+      ...SOURCE.matchAll(/<!-- org-format: omit-begin -->([\s\S]*?)<!-- org-format: omit-end -->/g),
+    ];
     assert.ok(regions.length > 0, "the source has omit regions");
     for (const region of regions) {
-      const probe = region[1].split("\n").map((l) => l.trim()).find((l) => l.length > 30);
+      const probe = region[1]
+        .split("\n")
+        .map((l) => l.trim())
+        .find((l) => l.length > 30);
       assert.ok(probe !== undefined);
       assert.ok(SOURCE.includes(probe));
       assert.ok(!REFERENCE.includes(probe), `omitted text is in the reference: ${probe}`);
@@ -121,7 +139,9 @@ describe("R3 the generator on the real source", () => {
 
   test("every field table reads Field, Type, Read by build, with a full dotted path and a yes or no cell", () => {
     const tables = fieldTables(REFERENCE);
-    const embedded = SOURCE.split("\n").filter((l) => /^\| Field \| Type \| Read by build/.test(l)).length;
+    const embedded = SOURCE.split("\n").filter((l) =>
+      /^\| Field \| Type \| Read by build/.test(l),
+    ).length;
     const markers = (SOURCE.match(/<!-- org-format: fields/g) ?? []).length;
     assert.ok(markers >= 4, "the source marks at least the four field tables");
     assert.equal(tables.length, markers + embedded);
@@ -149,7 +169,10 @@ describe("R3 the generator on the real source", () => {
 
 describe("R22 (b) the generator refuses a malformed source and returns nothing", () => {
   test("a field table with no fields marker is refused, naming the table and its line", () => {
-    const error = throwsFormatError(small(), /artifacts\/FORMAT\.md:3: field table '\| Field \| Type \| Description \|' has no fields marker/);
+    const error = throwsFormatError(
+      small(),
+      /artifacts\/FORMAT\.md:3: field table '\| Field \| Type \| Description \|' has no fields marker/,
+    );
     assert.equal(error.name, "FormatReferenceError");
   });
 
@@ -165,20 +188,62 @@ describe("R22 (b) the generator refuses a malformed source and returns nothing",
   });
 
   const cases: [string, string, RegExp][] = [
-    ["an omit-begin never closed", small("<!-- org-format: omit-begin -->", "hidden", ""), /omit-begin is never closed/],
-    ["an omit-end with no opening marker", small("<!-- org-format: omit-end -->", ""), /omit-end without its opening marker/],
-    ["an org region never closed", small("<!-- org-format: org text -->", "visible", ""), /org is never closed/],
-    ["an end-org with no opening marker", small("<!-- org-format: end-org -->", ""), /end-org without its opening marker/],
-    ["an omit region closed by end-org", small("<!-- org-format: omit-begin -->", "x", "<!-- org-format: end-org -->", ""), /end-org inside the omit-begin region/],
-    ["an unknown org-format marker", small("<!-- org-format: bogus -->", ""), /unknown org-format marker 'bogus'/],
-    ["a typo of a marker name", small("<!-- org-format: omit-bgin -->", ""), /unknown org-format marker/],
-    ["org-format outside a comment", small("org-format: omit-begin", ""), /outside an HTML comment opener/],
+    [
+      "an omit-begin never closed",
+      small("<!-- org-format: omit-begin -->", "hidden", ""),
+      /omit-begin is never closed/,
+    ],
+    [
+      "an omit-end with no opening marker",
+      small("<!-- org-format: omit-end -->", ""),
+      /omit-end without its opening marker/,
+    ],
+    [
+      "an org region never closed",
+      small("<!-- org-format: org text -->", "visible", ""),
+      /org is never closed/,
+    ],
+    [
+      "an end-org with no opening marker",
+      small("<!-- org-format: end-org -->", ""),
+      /end-org without its opening marker/,
+    ],
+    [
+      "an omit region closed by end-org",
+      small("<!-- org-format: omit-begin -->", "x", "<!-- org-format: end-org -->", ""),
+      /end-org inside the omit-begin region/,
+    ],
+    [
+      "an unknown org-format marker",
+      small("<!-- org-format: bogus -->", ""),
+      /unknown org-format marker 'bogus'/,
+    ],
+    [
+      "a typo of a marker name",
+      small("<!-- org-format: omit-bgin -->", ""),
+      /unknown org-format marker/,
+    ],
+    [
+      "org-format outside a comment",
+      small("org-format: omit-begin", ""),
+      /outside an HTML comment opener/,
+    ],
     ["a marker not closed by -->", small("<!-- org-format: omit-begin", ""), /not closed by '-->'/],
-    ["a fields marker with no table", ["# T", "", "<!-- org-format: fields -->", "plain text", ""].join("\n"), /not followed by a field table/],
-    ["a not-read key the table lacks", small("<!-- org-format: fields not-read=zzz -->"), /not-read names 'zzz', which this table does not list/],
+    [
+      "a fields marker with no table",
+      ["# T", "", "<!-- org-format: fields -->", "plain text", ""].join("\n"),
+      /not followed by a field table/,
+    ],
+    [
+      "a not-read key the table lacks",
+      small("<!-- org-format: fields not-read=zzz -->"),
+      /not-read names 'zzz', which this table does not list/,
+    ],
   ];
   for (const [name, source, pattern] of cases) {
-    test(`${name} is refused`, () => throwsFormatError(source, pattern));
+    test(`${name} is refused`, () => {
+      throwsFormatError(source, pattern);
+    });
   }
 
   test("the real source with one omit-end, one end-org or one marker word damaged is refused", () => {
@@ -187,9 +252,15 @@ describe("R22 (b) the generator refuses a malformed source and returns nothing",
       assert.ok(at !== -1, marker);
       return text.slice(0, at) + text.slice(at + marker.length);
     };
-    throwsFormatError(first(SOURCE, "<!-- org-format: omit-end -->"), /omit-begin|inside the omit-begin/);
+    throwsFormatError(
+      first(SOURCE, "<!-- org-format: omit-end -->"),
+      /omit-begin|inside the omit-begin/,
+    );
     throwsFormatError(first(SOURCE, "<!-- org-format: end-org -->"), /org|end-org/);
-    throwsFormatError(SOURCE.replace("org-format: omit-begin", "org-format: omit-bgein"), /unknown org-format marker/);
+    throwsFormatError(
+      SOURCE.replace("org-format: omit-begin", "org-format: omit-bgein"),
+      /unknown org-format marker/,
+    );
   });
 
   test("a valid small source is generated, so the refusals above are not a generator that always throws", () => {
@@ -202,7 +273,10 @@ describe("delta-01 R20 the reference states what build does not require", () => 
   const stripped = SOURCE.replace(MARKER_COMMENT, "");
 
   test("the marker comments leave the visible text of the source as it was", () => {
-    assert.match(stripped, /1\. Every source file MUST have `name`, `description`, and `type` in\n {3}the frontmatter\./);
+    assert.match(
+      stripped,
+      /1\. Every source file MUST have `name`, `description`, and `type` in\n {3}the frontmatter\./,
+    );
     assert.match(stripped, /2\. The `type` field MUST be one of: `skill`, `command`, `agent`\./);
     assert.match(stripped, /3\. The body \(content after the closing `---`\) MUST NOT be empty\./);
     assert.match(
@@ -218,7 +292,10 @@ describe("delta-01 R20 the reference states what build does not require", () => 
       assert.ok(line !== undefined, `rule ${n}`);
       return line;
     };
-    assert.match(rule(1), /`build` refuses a `name` that is a `\.\.` path segment or holds a control character/);
+    assert.match(
+      rule(1),
+      /`build` refuses a `name` that is a `\.\.` path segment or holds a control character/,
+    );
     assert.match(rule(1), /skips with one warning and exit 0 a component with no `name`/);
     assert.match(rule(1), /does not read `type`/);
     assert.match(rule(1), /without refusing an absent or empty one/);
@@ -246,14 +323,19 @@ describe("R4 self-containment of the generated reference", () => {
       ["task <target>", /(^|[\s`])task [a-z][\w:-]*/],
     ];
     const found = banned.flatMap(([name, pattern]) =>
-      text.split("\n").flatMap((line, i) => (pattern.test(line) ? [`${name} (line ${i + 1}): ${line.slice(0, 100)}`] : [])),
+      text
+        .split("\n")
+        .flatMap((line, i) =>
+          pattern.test(line) ? [`${name} (line ${i + 1}): ${line.slice(0, 100)}`] : [],
+        ),
     );
     assert.deepEqual(found, []);
   });
 });
 
 describe("R6 R22 (e) the divergence check reads the marking of each field", () => {
-  const cases = (text: string): string[] => divergenceFindings(text, FIELD_INVENTORY).map((f) => `${f.subject} ${f.case}`);
+  const cases = (text: string): string[] =>
+    divergenceFindings(text, FIELD_INVENTORY).map((f) => `${f.subject} ${f.case}`);
 
   test("the real generated reference agrees with the real inventory", () => {
     assert.deepEqual(cases(REFERENCE), []);
@@ -261,17 +343,41 @@ describe("R6 R22 (e) the divergence check reads the marking of each field", () =
 
   const rowOf = (key: string): string => `| \`${key}\` |`;
   const mutations: [string, string, string][] = [
-    ["a yes row dropped", replaceLine(REFERENCE, rowOf("claude.agent"), () => null), "claude.agent validated-not-documented"],
-    ["type marked yes", replaceLine(REFERENCE, rowOf("type"), (l) => l.replace("| no |", "| yes |")), "type documented-not-validated"],
-    ["a Type cell changed", replaceLine(REFERENCE, rowOf("claude.context"), (l) => l.replace("| string |", "| integer |")), "claude.context type-mismatch"],
-    ["a field the inventory has marked no", replaceLine(REFERENCE, rowOf("metadata.tools"), (l) => l.replace("| yes |", "| no |")), "metadata.tools documented-not-read"],
-    ["a Read by build cell that is maybe", replaceLine(REFERENCE, rowOf("license"), (l) => l.replace("| yes |", "| maybe |")), "malformed-read-by-build"],
+    [
+      "a yes row dropped",
+      replaceLine(REFERENCE, rowOf("claude.agent"), () => null),
+      "claude.agent validated-not-documented",
+    ],
+    [
+      "type marked yes",
+      replaceLine(REFERENCE, rowOf("type"), (l) => l.replace("| no |", "| yes |")),
+      "type documented-not-validated",
+    ],
+    [
+      "a Type cell changed",
+      replaceLine(REFERENCE, rowOf("claude.context"), (l) =>
+        l.replace("| string |", "| integer |"),
+      ),
+      "claude.context type-mismatch",
+    ],
+    [
+      "a field the inventory has marked no",
+      replaceLine(REFERENCE, rowOf("metadata.tools"), (l) => l.replace("| yes |", "| no |")),
+      "metadata.tools documented-not-read",
+    ],
+    [
+      "a Read by build cell that is maybe",
+      replaceLine(REFERENCE, rowOf("license"), (l) => l.replace("| yes |", "| maybe |")),
+      "malformed-read-by-build",
+    ],
   ];
   for (const [name, text, expected] of mutations) {
     test(`${name} is reported as '${expected}'`, () => {
       const found = cases(text);
       assert.ok(
-        found.some((f) => f === expected || (expected === "malformed-read-by-build" && f.endsWith(expected))),
+        found.some(
+          (f) => f === expected || (expected === "malformed-read-by-build" && f.endsWith(expected)),
+        ),
         `got ${JSON.stringify(found)}`,
       );
       assert.ok(found.length >= 1 && found.length <= 2, "only the mutated field is reported");
@@ -279,9 +385,16 @@ describe("R6 R22 (e) the divergence check reads the marking of each field", () =
   }
 
   test("a table whose header lacks Read by build is reported as a malformed header", () => {
-    const text = replaceLine(REFERENCE, "| Field | Type | Read by build | Domain | Unconstrained state |", () => "| Field | Type | Domain | Unconstrained state |");
+    const text = replaceLine(
+      REFERENCE,
+      "| Field | Type | Read by build | Domain | Unconstrained state |",
+      () => "| Field | Type | Domain | Unconstrained state |",
+    );
     const found = cases(text);
-    assert.ok(found.some((f) => f.endsWith("malformed-header")), JSON.stringify(found));
+    assert.ok(
+      found.some((f) => f.endsWith("malformed-header")),
+      JSON.stringify(found),
+    );
   });
 });
 
@@ -308,7 +421,10 @@ describe("R22 (e) scripts/check-format-reference.ts as a child process", () => {
 
   test("a mutated file exits 1 and prints FAIL <field> <case> for the field", () => {
     const file = path.join(freshDir(), "organization-format.md");
-    fs.writeFileSync(file, replaceLine(REFERENCE, "| `claude.context` |", (l) => l.replace("| string |", "| integer |")));
+    fs.writeFileSync(
+      file,
+      replaceLine(REFERENCE, "| `claude.context` |", (l) => l.replace("| string |", "| integer |")),
+    );
     const result = run([file]);
     assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.match(result.stdout, /^FAIL claude\.context type-mismatch$/m);
@@ -393,7 +509,9 @@ describe("R4 the build publishes the reference", () => {
   test("the two-root organization build writes no reference", { timeout: 300_000 }, async () => {
     // The archive also carries the source (the manifest does not ship it), so a two-root run that wrote
     // the reference would have a source to generate it from.
-    const archive = archiveOfVersion("1.0.0-test.1", { replace: { "artifacts/FORMAT.md": SOURCE } });
+    const archive = archiveOfVersion("1.0.0-test.1", {
+      replace: { "artifacts/FORMAT.md": SOURCE },
+    });
     const world = await newWorld(rigs, servers, archive);
     const dir = world.makeOrg();
     const shipped = path.join(world.versionRoot(), ...REFERENCE_FILE.split("/"));
@@ -411,17 +529,25 @@ describe("R4 the build publishes the reference", () => {
     };
     walk(dir);
     assert.deepEqual(found, [], "the organization directory holds a generated reference");
-    assert.equal(fs.readFileSync(shipped, "utf8"), REFERENCE, "the archive ships the reference the framework compile wrote");
+    assert.equal(
+      fs.readFileSync(shipped, "utf8"),
+      REFERENCE,
+      "the archive ships the reference the framework compile wrote",
+    );
   });
 });
 
 describe("R5 the inventory and the build agree on the checkout", () => {
   test("build-components --check exits 0: the committed outputs match the sources the inventory reads", () => {
-    const result = spawnSync(process.execPath, [...NODE_FLAGS, path.join(REPO, "scripts", "build-components.ts"), "--check"], {
-      cwd: REPO,
-      encoding: "utf8",
-      env: { ...process.env, CI: "", LC_ALL: "C" },
-    });
+    const result = spawnSync(
+      process.execPath,
+      [...NODE_FLAGS, path.join(REPO, "scripts", "build-components.ts"), "--check"],
+      {
+        cwd: REPO,
+        encoding: "utf8",
+        env: { ...process.env, CI: "", LC_ALL: "C" },
+      },
+    );
     assert.equal(result.status, 0, result.stdout.slice(-600) + result.stderr.slice(-600));
     assert.match(result.stdout, /OK: All generated files match source\./);
   });

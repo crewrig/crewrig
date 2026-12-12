@@ -18,7 +18,7 @@
 import { fail, findMarkers } from "./markers.ts";
 import type { FieldsMarker, Marker } from "./markers.ts";
 
-/** The note the reference opens with: the framework version it is the reference of. */
+/** The note that follows the reference's H1: the framework version it is the reference of. */
 const NOTE =
   "> Reference for the framework version this archive ships, which the `version` of " +
   "`crewrig.pin.json` pins. The build generates it from the framework's format source; " +
@@ -210,7 +210,9 @@ export function generateFormatReference(source: string, origin = "artifacts/FORM
   const blocks: Block[] = [];
   const body = removeRegions(text, findMarkers(text, origin), origin, blocks);
   const lines = writeTables(body, text, origin, blocks);
-  const out = [NOTE, "", ...lines].join("\n");
+  // The H1 comes first (markdownlint MD041): the note follows it, then the body without its leading blank lines.
+  const [title = "", ...rest] = lines;
+  const out = [title, "", NOTE, "", rest.join("\n").replace(/^\n+/, "")].join("\n");
   if (out.includes("org-format")) fail(origin, 0, "a marker survived the generation");
   return out.endsWith("\n") ? out : `${out}\n`;
 }

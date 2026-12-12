@@ -15,6 +15,7 @@ task: Available tasks for this project:
 * check-description-length:                  Fail when a skill or agent description exceeds 1024 characters (spec 0293)
 * check-extension-manifest-version:          Enforce a single authoritative version across an extension's manifests (local mirror of the CI guard, spec 0044)
 * check-feedback-routing:                    Enforce upstream-tier feedback routing to canonical (local mirror of the CI guard, spec 0030)
+* check-format-reference:                    Fail when the organization format reference disagrees with the fields build reads (spec 0320 R6, R22)
 * check-metadata-keys:                       Check the metadata: closed key set on artifacts/core/** and artifacts/library/** (local mirror of the CI guard, spec 0200)
 * check-model-mappings:                      Check model-mapping conformance against docs/model-mapping-format.md (local mirror of the CI guard, spec 0197)
 * check-plan-review:                         Decide whether a plan needs the cold second-architect review (spec 0277). Orchestrator-side at PLAN time: task check-plan-review -- <spec>|--issue <N> [<plan>|-] [--prior-review] (plan on stdin when absent)
