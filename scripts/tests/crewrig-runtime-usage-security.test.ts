@@ -13,7 +13,7 @@ import path from "node:path";
 import { before, describe, test } from "node:test";
 import { parseFamilyArguments } from "../lib/crewrig-cli/runtime/args.ts";
 import { checkCommitSha } from "../lib/crewrig-cli/runtime/usage-checks.ts";
-import { REPO, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { REPO, testManifestEntries, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
   NO_POSIX_FIXTURES,
   digestTree,
@@ -567,5 +567,285 @@ describe("R8: the set of line and order controls of the writer is the set that u
       1,
       run.stderr,
     );
+  });
+});
+
+describe("record.js: the version probe of an assistant CLI resolves the program over ABSOLUTE PATH entries only, and runs in the version root", () => {
+  const POSIX_ONLY =
+    process.platform === "win32" &&
+    "the probe is off on Windows (a .cmd shim needs a shell): the Windows leg asserts that nothing runs";
+
+  /** `cliVersionFor(cli, {binary})` of the archive's record.js, run in a child whose working directory is the clone. */
+  const VERSION_BODY = `import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const record = require(path.join(root, "scripts", "lib", "usage-capture", "record.js"));
+process.stdout.write(JSON.stringify({ version: record.cliVersionFor(args[0], { binary: args[1] }), cwd: process.cwd() }));
+`;
+  const BINARIES: Array<[string, string]> = [
+    ["gemini-cli", "gemini"],
+    ["copilot-cli", "copilot"],
+    ["claude-code", "claude"],
+    ["antigravity", "agy"],
+  ];
+
+  /** A `#!/bin/sh` program that records that it ran (and where) in `marker`, and prints `version`. */
+  function program(file: string, marker: string, version = "9.9.9-planted"): void {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `#!/bin/sh\npwd > '${marker}'\nprintf '%s' '${version}'\n`, {
+      mode: 0o755,
+    });
+  }
+
+  async function probe(
+    world: RuntimeWorld,
+    env: Record<string, string | undefined>,
+    cli: string,
+    binary: string,
+    pathValue: string,
+  ): Promise<{ version: string | null; cwd: string }> {
+    const run = await runModuleProbe(world, VERSION_BODY, [cli, binary], {
+      ...env,
+      PATH: pathValue,
+    });
+    assert.equal(run.code, 0, run.out);
+    return JSON.parse(run.stdout) as { version: string | null; cwd: string };
+  }
+
+  for (const [cli, binary] of BINARIES) {
+    test(
+      `${binary}: an executable planted in the working directory is never run, under the entries ".", "", "rel/bin" and a trailing ":"`,
+      { skip: POSIX_ONLY },
+      async () => {
+        const { world, env } = await usageWorld(rigs, servers);
+        const empty = world.rig.newDir("no-programs");
+        const marker = path.join(world.rig.root, `ran-${binary}`);
+        program(path.join(world.org, binary), marker);
+        program(path.join(world.org, "rel", "bin", binary), marker);
+        const entries = [".", "", "rel/bin", "./rel/bin", empty, ""];
+
+        const found = await probe(world, env, cli, binary, entries.join(path.delimiter));
+
+        assert.equal(fs.existsSync(marker), false, `the planted ${binary} ran`);
+        assert.equal(found.version, null, "a program of the caller's directory was used");
+        assert.equal(
+          fs.realpathSync(found.cwd),
+          fs.realpathSync(world.org),
+          "the module runs in the directory of the command",
+        );
+      },
+    );
+  }
+
+  test(
+    "a program on an ABSOLUTE entry is probed, its version is used, and it runs with the version root as its working directory",
+    { skip: POSIX_ONLY },
+    async () => {
+      const { world, env } = await usageWorld(rigs, servers);
+      const bin = world.rig.newDir("absolute-bin");
+      const marker = path.join(world.rig.root, "gemini-ran-in");
+      program(path.join(bin, "gemini"), marker, "gemini 1.2.3");
+      program(
+        path.join(world.org, "gemini"),
+        path.join(world.rig.root, "planted-ran"),
+        "6.6.6-planted",
+      );
+
+      const found = await probe(
+        world,
+        env,
+        "gemini-cli",
+        "gemini",
+        [".", "", bin].join(path.delimiter),
+      );
+
+      assert.equal(found.version, "gemini 1.2.3");
+      assert.equal(
+        fs.realpathSync(fs.readFileSync(marker, "utf8").trim()),
+        fs.realpathSync(world.versionRoot),
+        "the probe ran in the caller's directory",
+      );
+      assert.equal(
+        fs.existsSync(path.join(world.rig.root, "planted-ran")),
+        false,
+        "the planted program ran",
+      );
+    },
+  );
+
+  test(
+    "a file that is not executable and a directory named like the binary are ignored; the executable after them is used",
+    { skip: POSIX_ONLY },
+    async () => {
+      const { world, env } = await usageWorld(rigs, servers);
+      const plain = world.rig.newDir("plain-file");
+      fs.writeFileSync(path.join(plain, "copilot"), "#!/bin/sh\nexit 0\n", { mode: 0o644 });
+      const directory = world.rig.newDir("directory-entry");
+      fs.mkdirSync(path.join(directory, "copilot"));
+      const good = world.rig.newDir("good-bin");
+      program(path.join(good, "copilot"), path.join(world.rig.root, "good-ran"), "copilot 3.1.4");
+
+      // `none` comes first: once a version is memoized, an unresolvable program answers with the cached one by design.
+      const none = await probe(
+        world,
+        env,
+        "copilot-cli",
+        "copilot",
+        [plain, directory].join(path.delimiter),
+      );
+      const found = await probe(
+        world,
+        env,
+        "copilot-cli",
+        "copilot",
+        [plain, directory, good].join(path.delimiter),
+      );
+
+      assert.equal(found.version, "copilot 3.1.4");
+      assert.equal(
+        none.version,
+        null,
+        "a non-executable file or a directory was taken for the program",
+      );
+    },
+  );
+
+  test(
+    "a memoized version is not used for another program: the cache is keyed on the resolved absolute path",
+    { skip: POSIX_ONLY },
+    async () => {
+      const { world, env } = await usageWorld(rigs, servers);
+      const first = world.rig.newDir("bin-one");
+      const second = world.rig.newDir("bin-two");
+      program(path.join(first, "gemini"), path.join(world.rig.root, "m1"), "gemini 1.0.0");
+      program(path.join(second, "gemini"), path.join(world.rig.root, "m2"), "gemini 2.0.0");
+
+      const one = await probe(world, env, "gemini-cli", "gemini", first);
+      const two = await probe(world, env, "gemini-cli", "gemini", second);
+
+      assert.equal(one.version, "gemini 1.0.0");
+      assert.equal(two.version, "gemini 2.0.0");
+    },
+  );
+
+  test(
+    "`usage backfill` through the launcher, from a directory that holds planted gemini, copilot, claude and agy, runs none of them",
+    { skip: POSIX_ONLY },
+    async () => {
+      const { world, env } = await usageWorld(rigs, servers);
+      const markers: string[] = [];
+      for (const [, binary] of BINARIES) {
+        const marker = path.join(world.rig.root, `backfill-ran-${binary}`);
+        markers.push(marker);
+        program(path.join(world.org, binary), marker);
+      }
+
+      const run = await world.run(["usage", "backfill"], {
+        env: { ...env, PATH: `.${path.delimiter}${world.env()["PATH"] ?? ""}` },
+      });
+
+      assert.equal(run.code, 0, run.out);
+      for (const marker of markers)
+        assert.equal(
+          fs.existsSync(marker),
+          false,
+          `${path.basename(marker)}: a planted program ran`,
+        );
+    },
+  );
+
+  test(
+    "on Windows nothing is run: a gemini.exe planted in the working directory stays off, and the version is unknown",
+    { skip: process.platform !== "win32" && "a Windows-only leg: the probe is off there" },
+    async () => {
+      const { world, env } = await usageWorld(rigs, servers);
+      const marker = path.join(world.rig.root, "ran-gemini-exe");
+      const hook = path.join(world.rig.root, "gemini-hook.cjs");
+      fs.copyFileSync(process.execPath, path.join(world.org, "gemini.exe"));
+      fs.writeFileSync(
+        hook,
+        `if (/^gemini(\\.exe)?$/i.test(require("node:path").basename(process.execPath))) require("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran");\n`,
+      );
+
+      const run = await runModuleProbe(world, VERSION_BODY, ["gemini-cli", "gemini"], {
+        ...env,
+        NODE_OPTIONS: `--require ${hook}`,
+      });
+
+      assert.equal(run.code, 0, run.out);
+      assert.equal(fs.existsSync(marker), false, "the planted gemini.exe ran");
+      assert.equal((JSON.parse(run.stdout) as { version: string | null }).version, null);
+    },
+  );
+});
+
+describe("the archive ships every usage-record schema that the inventory reads, and says which directory is missing without them", () => {
+  const SCHEMAS = path.join(REPO, "schemas", "usage-record");
+  const schemaFiles = (): string[] =>
+    fs
+      .readdirSync(SCHEMAS)
+      .filter((name) => name.endsWith(".schema.json"))
+      .sort();
+
+  test("the manifest holds every *.schema.json file of schemas/usage-record (the reader loads them all), and no stale entry", () => {
+    const entries = testManifestEntries();
+
+    const listed = entries
+      .filter((entry) => /^schemas\/usage-record\/[^/]+\.schema\.json$/.test(entry))
+      .map((entry) => path.basename(entry))
+      .sort();
+
+    assert.ok(schemaFiles().length > 0, "the directory holds no schema: the test is vacuous");
+    assert.deepEqual(
+      listed,
+      schemaFiles(),
+      "a schema of the directory is not in the manifest, or the manifest names one that is not there",
+    );
+  });
+
+  test("the archive's version root holds exactly those files, byte for byte", async () => {
+    const { world } = await usageWorld(rigs, servers);
+
+    const shipped = fs
+      .readdirSync(path.join(world.versionRoot, "schemas", "usage-record"))
+      .filter((name) => name.endsWith(".schema.json"))
+      .sort();
+
+    assert.deepEqual(shipped, schemaFiles());
+    for (const name of shipped) {
+      assert.equal(
+        fs.readFileSync(path.join(world.versionRoot, "schemas", "usage-record", name), "utf8"),
+        fs.readFileSync(path.join(SCHEMAS, name), "utf8"),
+        name,
+      );
+    }
+  });
+
+  test("`usage inventory` with the whole directory missing exits 1 on one line that names schemas/usage-record, and deletes nothing", async () => {
+    const uw = await usageWorld(rigs, servers);
+    const { mcp, env } = await withFakeDaemon(uw, [
+      {
+        drawer_id: "d1",
+        wing: "w1",
+        room: "usage-records",
+        content: JSON.stringify(makeRecord({ requestInstant: "2026-12-01T10:00:00.000Z" })),
+      },
+    ]);
+    fs.rmSync(path.join(uw.world.versionRoot, "schemas", "usage-record"), { recursive: true });
+
+    const list = await uw.world.run(["usage", "inventory", "list"], { env });
+    const del = await uw.world.run(["usage", "inventory", "delete", "--wing", "w1", "--commit"], {
+      env,
+    });
+    await mcp.close();
+
+    assert.equal(list.code, 1, list.out);
+    assert.equal(lines(list.stderr).filter((line) => line !== "").length, 1, list.stderr);
+    assert.match(list.stderr, /UNCONFIRMED \(schemas: .*schemas[\\/]usage-record/);
+    assert.equal(del.code, 1, del.out);
+    assert.deepEqual(
+      mcp.calls().filter((call) => call.tool === "mempalace_delete_drawer"),
+      [],
+    );
+    assert.equal(mcp.drawerIds().length, 1);
   });
 });

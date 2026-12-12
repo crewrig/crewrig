@@ -203,13 +203,34 @@ function stateDir(cli) {
 // (a Node.js-based CLI printing a DeprecationWarning) would otherwise leak.
 const QUIET_CHILD = ['ignore', 'pipe', 'ignore'];
 
-function resolveBinaryPath(binary) {
+// The version root (this file sits in scripts/lib/usage-capture): the working directory of the version probe, so the
+// child never starts in the caller's directory. The same root mirror.js uses for its git probe.
+const VERSION_ROOT = path.resolve(__dirname, '..', '..', '..');
+
+function isExecutableFile(file) {
   try {
-    const out = execFileSync('/bin/sh', ['-c', `command -v -- ${binary}`], { encoding: 'utf8', stdio: QUIET_CHILD }).trim();
-    return out || null;
+    if (!fs.statSync(file).isFile()) return false;
+    fs.accessSync(file, fs.constants.X_OK);
+    return true;
   } catch (err) {
-    return null;
+    return false;
   }
+}
+
+// resolveBinaryPath(binary) — the absolute path of `binary` over the ABSOLUTE PATH entries only (the lookup of mirror.js
+// gitOnPath()). A relative or empty entry is skipped: `command -v` through /bin/sh answered a relative entry with a file of
+// the caller's directory, and an executable planted there ran. Returns null when nothing is found, which cliVersionFor()
+// treats as a failed probe.
+function resolveBinaryPath(binary) {
+  // The probe never ran on Windows before (there was no /bin/sh), and a .cmd or .bat shim needs a shell, so it stays off.
+  if (process.platform === 'win32') return null;
+  const dirs = (process.env.PATH || '').split(':');
+  for (const dir of dirs) {
+    if (dir === '' || !path.isAbsolute(dir)) continue;
+    const file = path.join(dir, binary);
+    if (isExecutableFile(file)) return file;
+  }
+  return null;
 }
 
 function readJsonSafe(file) {
@@ -256,7 +277,7 @@ function cliVersionFor(cli, { binary, versionArgs = ['--version'], parse } = {})
 
   let raw;
   try {
-    raw = execFileSync(resolvedPath, versionArgs, { encoding: 'utf8', timeout: 5000, stdio: QUIET_CHILD }).trim();
+    raw = execFileSync(resolvedPath, versionArgs, { cwd: VERSION_ROOT, encoding: 'utf8', timeout: 5000, stdio: QUIET_CHILD }).trim();
   } catch (err) {
     return cached ? cached.version : null;
   }
