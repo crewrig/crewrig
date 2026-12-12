@@ -65,16 +65,53 @@ function writeWingMemo(projectRoot, wingInfo) {
   fs.renameSync(tmp, memoPath);
 }
 
+// The version root (this file sits in scripts/lib/usage-store): the working directory of the git probe below, so no
+// lookup of a relative name can land in the caller's directory.
+const VERSION_ROOT = path.resolve(__dirname, '..', '..', '..');
+
+function isExecutableFile(file) {
+  try {
+    if (!fs.statSync(file).isFile()) return false;
+    if (process.platform !== 'win32') fs.accessSync(file, fs.constants.X_OK);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+// gitOnPath() — git's absolute path, found over the ABSOLUTE PATH entries only (the pattern of prune-interpreter.ts
+// onPath() and mempalace-python.ts findOnPath()). A bare `git` is searched on Windows in the child's working directory
+// before PATH, so a git.exe in an untrusted checkout would run, and a relative PATH entry names a directory that depends
+// on the caller. Undefined when no absolute entry holds git: the probe then answers null, as a failed spawn did.
+function gitOnPath() {
+  const win = process.platform === 'win32';
+  const p = win ? path.win32 : path.posix;
+  const key = Object.keys(process.env).find((k) => (win ? k.toUpperCase() === 'PATH' : k === 'PATH'));
+  const dirs = (key === undefined ? '' : process.env[key] || '').split(win ? ';' : ':');
+  const names = win ? ['git.exe'] : ['git'];
+  for (const dir of dirs) {
+    if (dir === '' || !p.isAbsolute(dir)) continue;
+    for (const name of names) {
+      const file = p.join(dir, name);
+      if (isExecutableFile(file)) return file;
+    }
+  }
+  return undefined;
+}
+
 // gitCommonDirWing(dir) — `git -C <dir> rev-parse --path-format=absolute
 // --git-common-dir`, then `basename(dirname(realpath(commonDir)))`. Returns
-// null (never throws) when `dir` is not inside a git working tree.
+// null (never throws) when `dir` is not inside a git working tree, or when git
+// is not on PATH.
 function gitCommonDirWing(dir) {
+  const git = gitOnPath();
+  if (git === undefined) return null;
   let out;
   try {
     out = execFileSync(
-      'git',
+      git,
       ['-C', dir, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+      { cwd: VERSION_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
     ).trim();
   } catch (err) {
     return null;
@@ -229,7 +266,7 @@ function readOrRepairSidecar(cli, per, recordId, record) {
 // present ⇒ one pending marker, then a detached catch-up unless a fresh
 // unreachable stamp or CREWRIG_USAGE_MIRROR=0 forbids it.
 //
-// The detached spawn (`process.execPath` on `usage-mirror.ts`) passes
+// The detached spawn (`process.execPath` on this module, mirror.js) passes
 // `--from-write`, which keeps catchUp() on its original NON-BLOCKING single lock attempt (contended ⇒ `{ ran: false }`
 // immediately — another child already holds the lock and the next write's
 // spawn will retry). Whichever child DOES acquire the lock drains pending/
@@ -272,13 +309,12 @@ function onWrite(record, entryPath, wingInfo) {
     return;
   }
 
-  // `process.execPath` on the TypeScript entry: no `bash`, no shell, so the
-  // spawn works on Windows. The error listener (attached before unref) and the
-  // try/catch keep a failed spawn from ever changing the outcome of the write:
+  // `process.execPath` on this module: no `bash`, no shell, so the spawn works on Windows. The module is shipped in an
+  // archive, unlike scripts/usage-mirror.ts, and the node flag is the one the task-form wrapper gives it. The error
+  // listener (attached before unref) and the try/catch keep a failed spawn from ever changing the outcome of the write:
   // the pending marker written above is the recovery.
-  const scriptPath = path.join(__dirname, '..', '..', 'usage-mirror.ts');
   try {
-    const child = spawn(process.execPath, [scriptPath, '--from-write'], {
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', __filename, '--from-write'], {
       detached: true,
       stdio: 'ignore',
       windowsHide: true,

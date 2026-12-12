@@ -264,7 +264,7 @@ describe("R2: each row of the table is pinned against the usage text of the entr
     "--to": "2026-12-31",
     "--model": "claude-sonnet-5",
     "--bucket": "day",
-    "--sha": "0123456",
+    "--sha": "0123456789abcdef0123456789abcdef01234567",
   };
   /** These options reach the network when the module reads them: the usage text pins them, the module is not run with them. */
   const NETWORK = new Set(["--refresh-pricelist", "--refresh-fx", "--fx-mirror", "--cross-check"]);
@@ -911,19 +911,5 @@ describe(
   },
 );
 
-describe("known gap: the capture write's mirror catch-up needs an entry script that the archive does not ship", () => {
-  // KNOWN GAP (recorded, not fixed here). `usage-store/mirror.js` starts `scripts/usage-mirror.ts --from-write` detached
-  // after a capture write (CREWRIG_USAGE_MIRROR unset or 1); the archive ships no `scripts/usage-*.ts`, so from an
-  // archive that catch-up never runs. The tests switch it off (CREWRIG_USAGE_MIRROR=0). Delete `todo` when the catch-up
-  // has a route that the archive ships.
-  test(
-    "a record written with the mirror switch on starts a catch-up from the archive",
-    { todo: "the archive ships no scripts/usage-mirror.ts" },
-    async () => {
-      const { world } = await usageWorld(rigs, servers);
-      const script = path.join(world.versionRoot, "scripts", "usage-mirror.ts");
-
-      assert.equal(fs.existsSync(script), true, "scripts/usage-mirror.ts is not in the archive");
-    },
-  );
-});
+// The write-time mirror catch-up from an archive (it spawns the shipped mirror.js, not scripts/usage-mirror.ts) is tested in
+// crewrig-runtime-usage-security.test.ts, with the mirror left enabled and a fake daemon: the former `todo` is gone.

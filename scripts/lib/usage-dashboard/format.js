@@ -9,7 +9,7 @@
 
 const layout = require('../usage-store/layout');
 
-const FIDELITIES =['per-request', 'run-total', 'session-cumulative'];
+const FIDELITIES = ['per-request', 'run-total', 'session-cumulative'];
 const TOKEN_CLASSES = ['netInput', 'cacheRead', 'cacheWrite', 'output', 'reasoning'];
 const COLUMNS = ['key', 'records', 'uncaptured', ...TOKEN_CLASSES, 'fidelity', 'price', 'priced', 'unpriced', 'unconverted'];
 const NOT_SHOWN = '-';

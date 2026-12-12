@@ -4,7 +4,7 @@
 // in families.ts holds this list; the types come from families.ts, so this file imports nothing at run time from it.
 
 import type { OptionSpec, PositionalSpec, SubcommandSpec, VerbSpec } from "./families.ts";
-import { checkAsset, checkNonEmptyPath, checkPeriod } from "./usage-checks.ts";
+import { checkAsset, checkCommitSha, checkNonEmptyPath, checkPeriod } from "./usage-checks.ts";
 
 /** The four assistants' usage CLI values (scripts/lib/usage-capture/record.js, CLI_VALUES). */
 export const USAGE_CLI_VALUES: readonly string[] = [
@@ -58,7 +58,7 @@ export const USAGE_PRICE_OPTIONS: readonly OptionSpec[] = [
   switchOpt("--no-store"),
   switchOpt("--rollup"),
   switchOpt("--refresh-pricelist"),
-  valueOpt("--sha"),
+  { name: "--sha", takesValue: true, check: checkCommitSha },
   switchOpt("--refresh-fx"),
   valueOpt("--fx-mirror"),
   valueOpt("--cross-check"),

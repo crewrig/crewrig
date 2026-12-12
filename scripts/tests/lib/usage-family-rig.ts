@@ -7,19 +7,26 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { LINE_AND_ORDER_CONTROL } from "../../lib/crewrig-cli/runtime/writer.ts";
 import { makeRecord, type RecordOptions } from "./usage-storage-rig.ts";
 import {
   newRuntimeWorld,
   seedUsageRecords,
+  startFakeMcp,
+  tokenFileOf,
   usageEnvironment,
+  type FakeMcp,
   type RuntimeWorld,
 } from "./runtime-rig.ts";
 import type { TestServer, Rig } from "./launcher-rig.ts";
 
-/** What a terminal acts on: no output line of a family command may hold one (the line feed ends a line). */
-export const RAW = new RegExp(
-  "[\\u0000-\\u0009\\u000B-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]",
-);
+/**
+ * What a terminal or a reader may treat as controlling a line or reordering text, the line feed excepted (it ends a line):
+ * built from the very set that the writer escapes (LINE_AND_ORDER_CONTROL of runtime/writer.ts), so a character added to
+ * the writer's set is guarded in the output of every usage test, and a character dropped from it fails them.
+ */
+export const RAW = new RegExp(`(?!\\n)${LINE_AND_ORDER_CONTROL.source}`);
+
 /** A `task` target of the usage rows, a `node scripts/usage-*.ts` entry or the Taskfile: no archive message names one. */
 export const TASK_FORM =
   /\btask\s+usage:|node\s+scripts\/usage-|node\s+--disable-warning=\S+\s+scripts\/usage-inventory|Taskfile/;
@@ -74,3 +81,23 @@ export function checkoutLikeCopy(world: RuntimeWorld, name = "checkout-like"): s
 }
 
 export const lines = (text: string): string[] => text.split(/\r?\n/);
+
+/**
+ * A fake MemPalace daemon (its own process, an ephemeral loopback port) and a token file for the palace under the
+ * temporary HOME: the usage environment that names them. The account's own daemon is never dialled.
+ */
+export async function withFakeDaemon(
+  uw: UsageWorld,
+  drawers: ReadonlyArray<{ drawer_id: string; wing: string; room: string; content: string }> = [],
+): Promise<{ mcp: FakeMcp; env: Record<string, string | undefined> }> {
+  const mcp = await startFakeMcp(uw.world.rig, drawers);
+  const palace = path.join(uw.world.home, "palace");
+  fs.mkdirSync(palace, { recursive: true });
+  const token = tokenFileOf(uw.world.home, palace);
+  fs.mkdirSync(path.dirname(token), { recursive: true });
+  fs.writeFileSync(token, "TOKEN-FIXTURE-1\n", { mode: 0o600 });
+  return {
+    mcp,
+    env: { ...uw.env, MEMPALACE_MCP_PORT: String(mcp.port), MEMPALACE_PALACE_PATH: palace },
+  };
+}

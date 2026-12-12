@@ -19,3 +19,12 @@ export function checkAsset(value: string): string | undefined {
 export function checkNonEmptyPath(value: string): string | undefined {
   return value === "" ? "--out needs a path, and the path is empty." : undefined;
 }
+
+/**
+ * `--sha <commit>`: a 40-hex lower-case commit SHA, the one rule of scripts/lib/usage-price/pricelist.js (blobPathFor).
+ * The value is joined into a URL path and a file name there, so a value that is not one is refused here, before any
+ * module runs. The message does not echo the value.
+ */
+export function checkCommitSha(value: string): string | undefined {
+  return /^[0-9a-f]{40}$/.test(value) ? undefined : "--sha must be a 40-hex commit SHA.";
+}

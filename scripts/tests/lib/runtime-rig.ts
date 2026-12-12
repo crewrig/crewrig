@@ -300,6 +300,14 @@ export function assertLauncherRunIsSafe(
   }
 }
 
+/** The options of `usage price` that reach the network. */
+const NETWORK_USAGE_OPTIONS: readonly string[] = [
+  "--refresh-pricelist",
+  "--refresh-fx",
+  "--fx-mirror",
+  "--cross-check",
+];
+
 /** The ports of the account's own daemon and Chroma: a usage run must never dial them. */
 const DEFAULT_DAEMON_PORTS: readonly string[] = ["41893", "8001", "8021"];
 
@@ -326,6 +334,13 @@ function requireUsageFixtures(
   };
   if (verb === "serve")
     refuse("`usage dashboard serve` is long-running: run it at module level with a timeout");
+  // The options that make the price command reach the network (a commits API, a raw file host, the exchange-rate mirrors,
+  // OpenRouter): never run through the launcher in a test, whatever the environment says. A value that the argument
+  // checker refuses (a bad `--sha`) never gets here: the run exits 2 before any module.
+  for (const option of NETWORK_USAGE_OPTIONS) {
+    if (args.includes(option))
+      refuse(`\`${option}\` reaches the network: a test never runs it through the launcher`);
+  }
   const root = env["CREWRIG_USAGE_ROOT"];
   if (root === undefined || root === "") refuse("CREWRIG_USAGE_ROOT is not set");
   if (!path.isAbsolute(root as string))
@@ -1498,6 +1513,8 @@ const answer = (tool, args) => {
     fs.writeFileSync(stateFile, JSON.stringify(state));
     return { success: state.drawers.length < before };
   }
+  if (tool === "mempalace_add_drawer") return { success: true, drawer_id: "added-" + (args.source_file || "") };
+  if (tool === "mempalace_delete_by_source") return { success: true, dry_run: false, deleted: 0 };
   return { error: "unknown tool " + tool };
 };
 const server = http.createServer((req, res) => {
@@ -1584,4 +1601,45 @@ export async function startFakeMcp(
       });
     },
   };
+}
+
+const MIRROR_WRITE_BODY = `import { createRequire } from "node:module";
+import fs from "node:fs";
+const require = createRequire(import.meta.url);
+const journal = require(path.join(root, "scripts", "lib", "usage-store", "journal.js"));
+const layout = require(path.join(root, "scripts", "lib", "usage-store", "layout.js"));
+const records = JSON.parse(fs.readFileSync(args[0], "utf8"));
+process.stdout.write(JSON.stringify(records.map((record) => {
+  const result = journal.write(record);
+  const per = layout.period(record);
+  return {
+    status: result.status,
+    pending: layout.pendingMarker(record.provenance.cli, per, record.recordId),
+    mirrored: layout.mirroredMarker(record.provenance.cli, per, record.recordId),
+  };
+})));
+`;
+
+/**
+ * Write usage records through the version root's own store WITH THE MIRROR LEFT ENABLED: a write that finds a token file
+ * leaves a pending marker and starts the detached catch-up (`mirror.js --from-write`) that drains it. The probe returns the
+ * paths of each record's pending and mirrored markers; the catch-up outlives the probe, so a test polls for them.
+ */
+export async function writeUsageRecordsWithMirror(
+  world: RuntimeWorld,
+  env: Record<string, string | undefined>,
+  records: readonly unknown[],
+): Promise<Array<{ status: string; pending: string; mirrored: string }>> {
+  const file = path.join(
+    world.rig.root,
+    `mirror-write-${sha256(JSON.stringify(records)).slice(0, 10)}.json`,
+  );
+  fs.writeFileSync(file, JSON.stringify(records));
+  const run = await runModuleProbe(world, MIRROR_WRITE_BODY, [file], {
+    ...env,
+    CREWRIG_USAGE_MIRROR: undefined,
+    CREWRIG_USAGE_OFFLINE: "1",
+  });
+  if (run.code !== 0) throw new Error(`writing with the mirror enabled failed: ${run.out}`);
+  return JSON.parse(run.stdout) as Array<{ status: string; pending: string; mirrored: string }>;
 }

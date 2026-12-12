@@ -411,10 +411,15 @@ describe("the launcher runner is an ALLOWLIST: no subcommand of the table passes
               threw = true;
             }
             const isServe = parsed.ok && parsed.verb?.name === "serve";
+            // the options of `usage price` that reach the network are never run through the launcher
+            const network = args.some((arg) =>
+              ["--refresh-pricelist", "--refresh-fx", "--fx-mirror", "--cross-check"].includes(arg),
+            );
             const key = `${family.name} ${sub.name}`;
             const listed =
               parsed.ok && parsed.args.length === 0 && EXPECTED_ALLOWLIST.includes(key);
-            const expectThrow = parsed.ok && !(family.name === "usage" ? !isServe : listed);
+            const expectThrow =
+              parsed.ok && !(family.name === "usage" ? !isServe && !network : listed);
             assert.equal(threw, expectThrow, args.join(" "));
             if (isServe) served += 1;
             if (!threw && parsed.ok) passes.add(key);
