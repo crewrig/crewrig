@@ -1,15 +1,15 @@
 // versions.ts — the version check of `author check` (spec 0320 R12 (c)). A component source whose base carries
 // `metadata.provenance.version` must change that version in the working tree. The base is `--base <ref>`, else the
 // upstream of the current branch. Nothing is fetched and nothing is written: git runs as an argument vector in the
-// organization directory, with the GIT_* environment scrubbed (spec 0279 R21), no optional lock, no file-system monitor,
-// no hook and no system or global configuration (`safeGitConfigEnv`), and its output bounded. A source is compared by
+// organization directory, with the GIT_* environment scrubbed (spec 0279 R21), no optional lock and no file-system
+// monitor (`safeGitConfigEnv`), and its output bounded. The commands are plumbing, which runs no hook, and a file that
+// names a filter driver is hashed raw, so the configuration of the repository runs no program. A source is compared by
 // blob id, never by `git diff`: a diff applies the filters of the attributes, and `--attr-source` does not cover
 // `.git/info/attributes` (git 2.54). An added, deleted or renamed source is not governed, so a promotion by move needs
 // no bump.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { scrubGitEnv } from "../../git-env.ts";
@@ -45,18 +45,16 @@ interface GitOutput {
 
 /**
  * The git configuration that keeps a command of this package from running a program the organization configured: no
- * system or global file, no hook directory, no file-system monitor, no optional lock (spec 0320 R2). GIT_CONFIG_COUNT
- * sets it on top of the local file, which these variables cannot switch off.
+ * file-system monitor and no optional lock (spec 0320 R2). GIT_CONFIG_COUNT sets the monitor switch on top of the local
+ * file, which the repository cannot switch back on. The system and global files are read as usual: a null device is not
+ * a configuration path that git reads on Windows (on the Windows CI leg the check then found no git work tree). No
+ * command of this package runs a hook, so no hook directory is set.
  */
 export function safeGitConfigEnv(): Record<string, string> {
   return {
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: os.devNull,
-    GIT_CONFIG_COUNT: "2",
+    GIT_CONFIG_COUNT: "1",
     GIT_CONFIG_KEY_0: "core.fsmonitor",
     GIT_CONFIG_VALUE_0: "false",
-    GIT_CONFIG_KEY_1: "core.hooksPath",
-    GIT_CONFIG_VALUE_1: os.devNull,
     GIT_OPTIONAL_LOCKS: "0",
   };
 }

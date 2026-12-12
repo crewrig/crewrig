@@ -223,7 +223,8 @@ export function extractArchive(sandbox: Sandbox, file: string): string {
  * Run git in `cwd` with the sandbox environment and a fixed identity; throws on failure. Background maintenance is off
  * for every command (a detached `git maintenance run --auto` after a commit would create and remove
  * `.git/objects/maintenance.lock` while a test hashes the tree), and `git init` persists the same switches in the new
- * repository so a later `git` of the code under test cannot start it either.
+ * repository so a later `git` of the code under test cannot start it either. The code under test reads the system file
+ * (a Git for Windows install may set `core.autocrlf` there), so `git init` also pins `core.autocrlf` off in the repository.
  */
 export function git(sandbox: Sandbox, cwd: string, args: readonly string[]): string {
   const run = spawnSync(
@@ -253,6 +254,7 @@ export function git(sandbox: Sandbox, cwd: string, args: readonly string[]): str
     git(sandbox, target, ["config", "maintenance.auto", "false"]);
     git(sandbox, target, ["config", "gc.auto", "0"]);
     git(sandbox, target, ["config", "gc.autoDetach", "false"]);
+    git(sandbox, target, ["config", "core.autocrlf", "false"]);
   }
   return run.stdout.trim();
 }

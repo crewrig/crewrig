@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { Io } from "../../build-components/types.ts";
+import { scrubGitEnv } from "../../git-env.ts";
 import { runGit } from "../../governance/git-run.ts";
 import { ORGANIZATION_TIERS } from "../../setup/org-roots.ts";
 import { childBaseEnv } from "../../skill-evals/claude-child.ts";
@@ -116,13 +117,18 @@ export async function runAuthorEvals(request: AuthorEvalsRequest): Promise<0 | 1
 }
 
 /**
- * Run `run` with the git environment of `safeGitConfigEnv` in this process: the runner's git calls (`runGit` reads the
- * process environment when it is given none) then take no optional lock and read no configuration that runs a program.
- * The variables are restored after. The runner's fork-mode code is unchanged; only this command's process sets them.
+ * Run `run` in this process with the git environment of `safeGitConfigEnv` and without any other GIT_* variable of the
+ * caller (a caller's GIT_DIR would steer the runner's git calls to another repository): `runGit` reads the process
+ * environment when it is given none. The variables are restored after. The runner's fork-mode code is unchanged; only
+ * this command's process sets them.
  */
 async function withSafeGit<T>(run: () => Promise<T>): Promise<T> {
   const safe = safeGitConfigEnv();
-  const previous = Object.keys(safe).map((name) => [name, process.env[name]] as const);
+  const kept = scrubGitEnv(process.env);
+  const removed = Object.keys(process.env).filter((name) => !Object.hasOwn(kept, name));
+  const names = [...new Set([...removed, ...Object.keys(safe)])];
+  const previous = names.map((name) => [name, process.env[name]] as const);
+  for (const name of removed) delete process.env[name];
   Object.assign(process.env, safe);
   try {
     return await run();

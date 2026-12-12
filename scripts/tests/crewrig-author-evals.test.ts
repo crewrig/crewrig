@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, afterEach, before, describe, test } from "node:test";
 
+import { safeGitConfigEnv } from "../lib/crewrig-cli/author/versions.ts";
 import { stageJsYaml } from "../lib/framework-release/vendor.ts";
 import {
   REPO,
@@ -1247,6 +1248,34 @@ describe("R24: the caller's environment has no effect on a mock run", () => {
     assert.equal(noisy.stdout, plain.stdout);
     assert.equal(noisy.stderr, plain.stderr);
     assert.deepEqual(listTree(loud), listTree(quiet));
+  });
+});
+
+describe("R24, R2: the git environment of the author commands keeps the protections that run on every platform", () => {
+  test("it pins the file-system monitor and the optional locks off, and nulls no configuration file", () => {
+    // A null device is not a configuration path git reads on Windows: the global and system files stay as the user has them.
+    assert.deepEqual(safeGitConfigEnv(), {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "core.fsmonitor",
+      GIT_CONFIG_VALUE_0: "false",
+      GIT_OPTIONAL_LOCKS: "0",
+    });
+  });
+
+  test("a GIT_DIR of the caller does not steer a mock run", () => {
+    const sb = makeSandbox();
+    const org = withSkill(sb);
+    const other = sb.dir("other");
+    git(sb, other, ["init", "-q", "-b", "main"]);
+
+    const plain = evals(sb, org, ["alpha", "--mock"]);
+    const steered = evals(sb, org, ["alpha", "--mock"], {
+      env: { GIT_DIR: path.join(other, ".git") },
+    });
+
+    assert.equal(plain.code, 0, plain.out);
+    assert.equal(steered.code, 0, steered.out);
+    assert.equal(steered.stdout, plain.stdout);
   });
 });
 
