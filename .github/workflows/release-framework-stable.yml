@@ -1,9 +1,12 @@
 name: Release framework (stable)
 
 # Spec 0310 R7 and R9, spec 0288 R25. Publishes `crewrig-v<X.Y.Z>` as a GitHub release, never as latest, from
-# the head of `main`, on manual dispatch only. GitHub dispatches a workflow only when its file is on the
-# default branch, so no run is possible before the final merge (spec 0288 R29). The prerelease workflow and
-# this one share only the version source (package.json) and the guard script.
+# the head of `main`, on manual dispatch only. This file may reach `main` at the first integration of the
+# release branch (spec 0288 R29), and GitHub dispatches a workflow once its file is on the default branch, so
+# a dispatch is technically possible from then on. It SHALL be run only after the last integration (the one
+# that opens 1.0.0); the guard is the administrator approval below, and the approver refuses a dispatch made
+# before that. The prerelease workflow and this one share only the version source (package.json) and the
+# guard script.
 #
 # APPROVER READ DUTY (spec 0310 R9). The job declares the deployment environment `framework-release`, which
 # holds it until a repository administrator approves. Before approving, READ this file and

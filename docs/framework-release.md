@@ -10,8 +10,8 @@ parent [spec 0288](../specs/0288-distribution-model.md) and [ADR-0022](adr/0022-
 
 | Workflow | Trigger | Publishes | Runs from |
 |---|---|---|---|
-| `.github/workflows/release-framework-prerelease.yml` | push of a tag `crewrig-v<X.Y.Z>-next.<N>` | a prerelease, never latest | the release branch only (the file exists there only) |
-| `.github/workflows/release-framework-stable.yml` | manual dispatch, input `version` | `crewrig-v<X.Y.Z>`, never latest | `main`, after the final merge (0288 R29) |
+| `.github/workflows/release-framework-prerelease.yml` | push of a tag `crewrig-v<X.Y.Z>-next.<N>` | a prerelease, never latest | the release branch; the file may reach `main` through an integration (0288 R29), where its guards keep it inert |
+| `.github/workflows/release-framework-stable.yml` | manual dispatch, input `version` | `crewrig-v<X.Y.Z>`, never latest | `main`; run only after the last integration (0288 R29), the approving administrator refuses an earlier dispatch (0310 R7) |
 
 Both workflows have two jobs, so no dependency runs where a write permission or the App key is available:
 
@@ -57,7 +57,8 @@ key to the job, so before approving:
 1. Read `.github/workflows/release-framework-stable.yml` and `scripts/framework-release-guard.ts` at the commit
    being released, and the scripts they run (`framework-release-build.ts`, `framework-release-publish.ts`, `scripts/lib/framework-release/`).
 2. Compare them with the last released version (`git diff <last release commit>..<this commit> -- <those paths>`).
-3. Deny the run when anything is unexplained. A denied or unanswered approval publishes nothing.
+3. Check that the last integration of the release branch into `main` (0288 R29, the one that opens 1.0.0) has landed; deny a dispatch made before it (0310 R7).
+4. Deny the run when anything is unexplained. A denied or unanswered approval publishes nothing.
 
 Neither `main-protected` nor `release-protected` requires a pull-request review, so this reading is the control.
 
