@@ -67,4 +67,4 @@ Grounding, read on `release/1822-distribution` at `e7a13851`: the curator opens 
 
 ## Open questions
 
-None. The five questions of the first draft were closed by the owner at the gate of 2026-12-13: issue #2334 carries this spec and #2155 keeps `ci-scaffold`; the GitLab gap lives in `docs/cli-matrix/parity-gaps.md` (R7); the five `task harness-curate` exemptions go in the implementation PR (R4, R8); no default feedback marker in the scaffold (R2); the `--from-stdin` dry run without MemPalace suffices for tier 1.0 (R5).
+None. The five questions of the first draft were closed by the owner at the gate of 2026-12-13: issue #2334 carries this spec and #2155 keeps `ci-scaffold`; the GitLab gap lives in `docs/cli-matrix/parity-gaps.md` (R7); the `task harness-curate` exemptions go in the implementation PR (R4, R8); no default feedback marker in the scaffold (R2); the `--from-stdin` dry run without MemPalace suffices for tier 1.0 (R5).
