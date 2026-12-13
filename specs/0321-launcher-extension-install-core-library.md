@@ -1,0 +1,91 @@
+---
+id: "0321"
+slug: launcher-extension-install-core-library
+status: draft
+complexity: standard
+interaction-mode: INTERMEDIATE
+related-issue: 2156
+version: 1.0.0
+---
+
+# Install the core and library extensions from an organization directory (WP10 of epic 1822, tier 1.0)
+
+## Intent
+
+A colleague of an organization config repository, who has the launcher, the pinned framework version and no checkout of the framework, can install the CrewRig core extension (`hello-world`) and any library extension into the assistants present on their machine, and see which extensions are available, with no `task` and no clone of the framework. Today only the fork mode serves this, through `task` targets, and the distribution documents never mention extensions, so the rows `ext-core` and `ext-library` of the parity matrix stay `open`. When the library ships no extension, which is the case today, the user is told so plainly and nothing fails. The organization's own extensions (`ext-org`) and extension authoring (`ext-authoring`) belong to a later tier and are not covered here.
+
+## Requirements
+
+Parent specs: `specs/0288-distribution-model.md` (R12, R13, R33, R35, R36), `specs/0314-org-template-launcher-pin-init.md` (R5, R10), `specs/0315-org-build-setup-update-commands.md` (R3, R9, R12; delta-04 R16 and R24) and `specs/0319-launcher-runtime-command-families.md` (R1, R2, R6). Wherever this spec is silent they govern; the launcher itself does not change (0314 R5). Pointers read in the worktree of this ticket at `release/1822-distribution` @ `e7a13851` on 2026-12-13. This spec lands on `release/1822-distribution` only (0288 R16, R18). Its tier is 1.0 of the owner's two-tier bar of 2026-12-11; `ext-org` and `ext-authoring` are tier 1.1 (see Out of scope).
+
+Shared definitions. The **install flow** is the way a user of an organization directory installs and lists extensions; its invocation form is `node crewrig extension install <name>...` and `node crewrig extension list`, an **internal** launcher family (owner decision 2026-12-13): it is not listed in the ADR-0022 *Public surfaces* table and carries no SemVer promise. The family name `extension` is added to the entry point's dispatch beside the families of spec 0319 R1, and the launcher itself does not change (0314 R5). The **task form** is the `task` target of a checkout of the framework. The **tiers** are the `core` and `library` directories under `extensions/` that the framework owns.
+
+1. **R1 (core extension, no checkout).** From an organization directory with the launcher and a pin, a user SHALL be able to install the core extension `hello-world` for the assistants they select, through the install flow, with no `task` and no checkout of the framework. The result SHALL be the one the task form `install-extension-all` gives for each present assistant: the same placements, per assistant, for the extension at the pinned version. A user who names an extension that no tier holds SHALL get exit code 1 and one message naming it and listing the extensions that are available; nothing is written.
+2. **R2 (library extensions).** The install flow SHALL install any extension of the `library` tier by the same path as R1, with no rule of its own. The library ships empty today (`extensions/library/README.md` is its only file): when it holds no extension, the install flow SHALL say so in one line on standard output, exit 0, and write nothing. A library extension added later SHALL become installable by adding its directory, with no change to the flow's code. A test SHALL show this with a fixture library extension.
+3. **R3 (list).** The install flow SHALL offer a read-only listing that names, for each extension of the `core` and `library` tiers, its tier, its name and its version, and, for each assistant, whether it is installed on this machine. The listing SHALL write nothing and SHALL exit 0, including when the library holds no extension (one line saying so, as R2).
+4. **R4 (source and version).** The extensions the flow installs SHALL be those of the pinned framework version: the version that `build` and `setup` run, never a different version of an extension fetched at install time. How the extensions reach the machine (inside the framework archive, or as separate release units verified by SHA-256) is open question 1, decided by the architect study before the PLAN stage; whichever is chosen, an extension that fails its integrity check SHALL NOT be installed, SHALL be named in the message, and SHALL leave the user's assistants unchanged, and the base URL of the pin (0314 R8) SHALL be the only network location used.
+5. **R5 (opt-in, idempotent, no surprise).** The install flow SHALL install an extension only when the user names it (or names all); `setup` SHALL NOT install the core demonstration extension as a side effect (owner decision 2026-12-13: the core demonstration extension is opt-in only and never installed implicitly). Running the flow twice for the same extension and version SHALL leave the installed copy byte-identical and exit 0. An assistant that is absent from the machine SHALL be skipped with one line naming it, as the task form `install-extension-all` reports `[SKIPPED]`, and SHALL NOT make the run fail; when every assistant is absent the run SHALL say so and exit 0 with nothing written.
+6. **R6 (prerequisites).** Installing an extension of the pinned version SHALL need Node.js and the assistant's own tools only, which is what the launcher already needs: it SHALL NOT require `task`, a compiler, a package manager run or a network access beyond R4. Whichever source open question 1 selects, what the flow installs SHALL run without a build step on the user's machine, runtime dependencies included (`hello-world` needs `@modelcontextprotocol/sdk` at runtime and its `dist/` is git-ignored, so the source must supply a built tree with its dependencies). Where an extension's tree cannot be used without such a step, the flow SHALL fail with exit code 1 and a message naming the missing step, rather than install a tree that does not run.
+7. **R7 (exit codes and environment).** The install flow SHALL exit with exactly one of `0` success (including the empty library of R2 and the all-skipped case of R5), `1` any failure other than a usage error, and `2` a usage error (an unknown or missing subcommand or option, a repeated option); no code from 10 to 14 SHALL ever come from it (0314 R10, 0315 R3). Every failure SHALL print one message naming the extension, assistant or step at fault, and SHALL NOT print a credential, a signed query string or a stack trace. The flow SHALL strip the environment variables that 0315 R12 strips and keep the allowlist of 0315 delta-01 R12, so that the extension scripts it runs inherit no `CREWRIG_*` variable other than the base URL.
+8. **R8 (shipped content is self-contained).** Whatever the flow adds to the framework archive SHALL be listed in `scripts/lib/framework-release/manifest.txt`, covered by the archive-closure check, and SHALL name no CrewRig repository path nor `task` target in a message it prints (0288 R38, 0318 R5). The self-contained check SHALL still refuse an archive that does not satisfy this.
+9. **R9 (internal surface, documented as unstable).** The `extension` family SHALL NOT be added to the ADR-0022 *Public surfaces* table, and the implementation pull request SHALL say so (0288 R13: a surface absent from the table is internal). It SHALL accept exactly the subcommands `install` (one or more extension names, or `all`) and `list`, and SHALL refuse any other or missing subcommand, `--org-dir` and any option outside that set with exit code 2 (the closed-table rule of spec 0319 R2). `docs/layers.md` and the README of the organization template SHALL say how an organization user installs an extension, naming the launcher form first and stating that the family is unstable and may change without a SemVer promise.
+10. **R10 (matrix rows).** The implementation pull request SHALL flip the rows `ext-core` and `ext-library` of `docs/distribution-parity-matrix.md` to `covered` in its own diff, each with the requirement, the merged pull request and the check, and each check SHALL run the flow on a fixture organization directory with no checkout and no `task` on `PATH`, on Linux and `windows-latest`. The rows `ext-org` and `ext-authoring` SHALL stay `open`, their evidence rewritten to name tier 1.1 and the issue that owns them. The row `ext-library` SHALL cite the fixture library extension of R2, since the library ships empty.
+11. **R11 (fork mode unchanged).** The `task` targets of fork mode (`install-extension-all` and the per-assistant install targets of `taskfiles/extensions.yml`) SHALL keep working with no change to their behavior, and the install flow SHALL reuse the same installer modules under `scripts/lib/install/` rather than a second implementation, so that a fix to one serves both.
+
+## Scenarios
+
+### Happy path: core extension from an organization directory
+
+- **Given** an organization directory with the launcher and a valid pin, no checkout of the framework, no `task` on `PATH`, and Claude Code and Gemini CLI present,
+- **When** the user installs `hello-world` through the install flow, selecting both,
+- **Then** the extension is placed for each of the two assistants as the task form places it, one line names each, the exit code is 0, and running the flow again leaves both copies byte-identical.
+
+### Happy path: list with an empty library
+
+- **Given** the same directory and a library tier that holds no extension,
+- **When** the user lists the extensions,
+- **Then** `hello-world` of the `core` tier is shown with its version and its per-assistant state, one line says the library holds none, nothing is written, and the exit code is 0.
+
+### Happy path: a library extension
+
+- **Given** a fixture library extension in the library tier of the pinned version,
+- **When** the user installs it by name,
+- **Then** it is installed by the same path as the core extension, with no code change in the flow.
+
+### Failure path: unknown extension
+
+- **Given** an organization directory and the pinned version,
+- **When** the user names an extension that neither the core nor the library tier holds,
+- **Then** the exit code is 1, one message names the extension and lists the available ones, and no file of any assistant is written.
+
+### Failure path: integrity
+
+- **Given** an extension whose digest does not match the one expected (R4),
+- **When** the user installs it,
+- **Then** nothing is installed, the message names the extension, the exit code is 1 and the assistants are unchanged.
+
+### Failure path: usage
+
+- **Given** any directory,
+- **When** the user runs the flow with an unknown subcommand, a missing subcommand or a repeated option,
+- **Then** the exit code is 2, one message lists what is accepted, and nothing is written.
+
+### Edge: no assistant present
+
+- **Given** a machine with none of the four assistants,
+- **When** the user installs `hello-world`,
+- **Then** each assistant is named as skipped, nothing is written, and the exit code is 0.
+
+## Out of scope
+
+- `ext-org` (organization extensions under `extensions/org/`, their pin or config member, their `build`, `test` and install): tier 1.1 of the owner's bar of 2026-12-11. Spec 0315 delta-04 R24 keeps `extensions/org/` resolvable and unread, and that stays true here.
+- `ext-authoring` (`create-extension`, `package`, `build-*-plugin`, `migrate-extension`): tier 1.1.
+- Making Task a prerequisite: decided against (2026-12-03); Task stays optional.
+- Any new public launcher command family or ADR-0022 row: new public families are frozen by owner decision until further notice; `extension` is internal.
+- The scaffolded `Taskfile.yml` of the issue body (scope 3) and the amendment of spec 0314 R14, R15 and R19 that it needs: moved to a separate ticket (owner decision 2026-12-13).
+- CI scaffold per forge, organization hooks (#2116), the `library-skills` row (WP13, #2235): separate packages.
+- Unlinking or removing an installed extension, and the debugging `link-*` targets of fork mode.
+
+## Open questions
+
+1. **Where do the extensions come from? Decided by the architect study before the PLAN stage.** Verified today: the framework archive contains no extension (`scripts/lib/framework-release/manifest.txt` lists `scripts/lib/extension` and `scripts/lib/install` but no `extensions/` path), `extensions/core/hello-world/dist` is git-ignored, and `hello-world` needs `@modelcontextprotocol/sdk` at runtime. Options: (a) ship `extensions/core` and `extensions/library` inside the framework archive: one version and one digest, no new network path, but it implies building the extensions and bundling their runtime dependencies into the archive, and an extension cannot be updated without a framework release. (b) Fetch the extension release units `<ext>-v<version>` (the one-asset installable tree of spec 0257) at the version the framework pins, SHA-256 verified like the archive: independent cadence, but it needs a pin member or key (a public surface, 0314 R1) or a table inside the archive, a second download path and a second mirror layout; whether that tree already carries `dist/` and its dependencies is to be verified by the study. R4 and R6 hold for both options.
