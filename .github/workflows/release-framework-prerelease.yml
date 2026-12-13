@@ -2,8 +2,9 @@ name: Release framework (prerelease)
 
 # Spec 0310 R6, spec 0288 R26. Publishes `crewrig-v<X.Y.Z>-next.<N>` as a GitHub prerelease, never as latest,
 # when a maintainer pushes that tag by hand. It triggers on that tag push and on nothing else: no branch push,
-# no schedule, no manual dispatch. The file lives on the release branch only (spec 0288 R26, Fate at the final
-# merge) and is removed from it by its own pull request before the final merge.
+# no schedule, no manual dispatch. The file lives on the release branch and may reach `main` through an integration
+# (spec 0288 R26, R29; spec 0310 R6); its guards keep it inert there, since guard 3 refuses a tag on any commit
+# already on `main`.
 #
 # Two jobs. `build` is read-only: it runs the dependency install, the guards and the archive build, and hands the
 # archive, its notes and its digest to `publish` as a workflow artifact. `publish` installs and compiles nothing:
