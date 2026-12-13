@@ -1,7 +1,7 @@
 ---
 id: "0322"
 slug: feedback-routing-in-mode-b
-status: draft
+status: approved
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2334
