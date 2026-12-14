@@ -23,6 +23,7 @@ import { setArtifactRoots, setStagingRoots } from "../component-roots.ts";
 import { ExtError } from "../extension/types.ts";
 import type { Io } from "../extension/types.ts";
 import { MCP_RESERVED_NAMES, reservedOrgWarning } from "../org-mcp.ts";
+import { skipLinkedDir } from "../setup/home-link-guard.ts";
 import { mergeJsonEntry } from "./mcp-json.ts";
 import { registerClaudeMcp } from "./mcp-claude.ts";
 import type { ClaudeMcpCtx } from "./mcp-claude.ts";
@@ -150,6 +151,8 @@ export function runOverlayLoop(req: LoopRequest, deps: LoopDeps): LoopResult {
     install = declarationInstaller(req, type, deps);
   } else {
     const dest = path.join(req.home, type.dest ?? "");
+    // An explicit request that cannot be placed under a link fails, with nothing created or placed (home-link-guard.ts).
+    if (skipLinkedDir({ home: req.home, io }, dest)) return done(1);
     fs.mkdirSync(dest, { recursive: true });
     install = (src) => {
       placeComponent(src, dest, req.mode, deps.place);
@@ -176,6 +179,8 @@ export function runOverlayLoop(req: LoopRequest, deps: LoopDeps): LoopResult {
 
   // Narrow by design: only the names this invocation placed, and only when it placed any.
   if (type.migratesSuperseded === true && deps.place.placed.length > 0) {
+    // The superseded placement is the CLI home: nothing is removed from inside a link (home-link-guard.ts).
+    if (skipLinkedDir({ home: req.home, io }, path.join(req.home, cli.home))) return done(0);
     const migrated = migrateAntigravitySupersededComponents(
       path.join(req.home, cli.home),
       path.join(req.repoDir, "artifacts"),

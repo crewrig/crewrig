@@ -18,6 +18,7 @@ import { noteTierPlacement } from "./install-record.ts";
 import { overlayTiersOf, tierRoot } from "./org-roots.ts";
 import { installDir, isRealDirectory, placeMasked } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
 import { installAuthoredTypes, tierDefinesComponent } from "./tier-authored.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
@@ -94,8 +95,8 @@ function installSkillsAndAgents(ctx: TierCtx, cli: "claude" | "gemini", tier: st
     return;
   }
   const skillsStaging = path.join(staging, "skills");
-  if (isDirectory(skillsStaging)) {
-    const skillsHome = path.join(homeDir, "skills");
+  const skillsHome = path.join(homeDir, "skills");
+  if (isDirectory(skillsStaging) && !skipLinkedDir(ctx, skillsHome)) {
     fs.mkdirSync(skillsHome, { recursive: true });
     for (const name of globNames(skillsStaging)) {
       if (!isDirectory(path.join(skillsStaging, name))) continue;
@@ -115,7 +116,7 @@ function installAgents(
   agentsStaging: string,
   agentsHome: string,
 ): void {
-  if (!isDirectory(agentsStaging)) return;
+  if (!isDirectory(agentsStaging) || skipLinkedDir(ctx, agentsHome)) return;
   fs.mkdirSync(agentsHome, { recursive: true });
   for (const file of globNames(agentsStaging)) {
     if (!file.endsWith(".md") || !isFile(path.join(agentsStaging, file))) continue;
@@ -153,8 +154,8 @@ function installCopilotSkillsAndAgents(ctx: TierCtx, tier: string): void {
     ctx.io.out(notBuiltLine(ctx, tier, skillsStaging, "copilot"));
     return;
   }
-  if (isDirectory(skillsStaging)) {
-    const skillsHome = path.join(ctx.home, ".copilot", "skills");
+  const skillsHome = path.join(ctx.home, ".copilot", "skills");
+  if (isDirectory(skillsStaging) && !skipLinkedDir(ctx, skillsHome)) {
     fs.mkdirSync(skillsHome, { recursive: true });
     for (const name of globNames(skillsStaging)) {
       if (!isDirectory(path.join(skillsStaging, name))) continue;

@@ -36,6 +36,7 @@ import type { Io, SetupCtx } from "./context.ts";
 import type { StepFn, StepRegistry } from "./descriptor.ts";
 import { SetupExit } from "./exit.ts";
 import { reportUnreadableHooksFile } from "./hooks-rewrite.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import { failClosed } from "./steps.ts";
 
 type PrepareFn = (env: Parameters<StepFn>[0]) => Promise<void> | void;
@@ -194,7 +195,7 @@ export function removeLegacyContextFile(ctx: SetupCtx, trailingBlank: boolean): 
   } catch {
     marked = false;
   }
-  if (!marked) return;
+  if (!marked || skipLinkedDir(ctx, path.dirname(legacy))) return;
   failClosed(ctx.io, `cannot remove ${legacy}`, () => fs.rmSync(legacy, { force: true }));
   ctx.io.out(`  Removed superseded context file: ${legacy}`);
   if (trailingBlank) ctx.io.out("");
@@ -211,6 +212,7 @@ function generate(ctx: SetupCtx, agyHome: string, target: string, io: Io): numbe
     io.out(`  No context files found in ${agyHome} — ${target} not written.`);
     return 0;
   }
+  if (skipLinkedDir(ctx, path.dirname(target))) return 0;
   const parts: Buffer[] = [];
   for (const name of names) {
     parts.push(Buffer.from(`${SECTION_MARK} ${name} -->\n\n`));

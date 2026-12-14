@@ -9,6 +9,7 @@ import type { PickKind, StepEnv, StepFn } from "./descriptor.ts";
 import { pickCatalogueEntry } from "./catalogue.ts";
 import { installFile } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import { overlayPath } from "./org-roots.ts";
 import { failClosed } from "./steps.ts";
 
@@ -98,6 +99,8 @@ async function resolveProfile(env: StepEnv): Promise<void> {
 
 export const rulesSelection: StepFn = async (env) => {
   if (env.state.skipRules) return;
+  // The picks and the profile write into the rules directory and the marker into the CLI home: under a link, none runs.
+  if (skipLinkedDir(env.ctx, path.join(env.ctx.home, env.descriptor.homes.rulesDir))) return;
   for (const kind of env.descriptor.rules.pickOrder) await pick(env, kind);
   // Copilot (`direct`) installed the profile inside `rules-shared`, at its own position.
   if (env.descriptor.rules.profile.mode === "method") await resolveProfile(env);

@@ -8,6 +8,7 @@ import path from "node:path";
 import type { Cli } from "./context.ts";
 import type { StepFn, StepRegistry } from "./descriptor.ts";
 import { installDir, installFile } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import { SetupExit } from "./exit.ts";
 import { antigravityHomes } from "./antigravity-tier.ts";
 import { protectPath } from "./install-record.ts";
@@ -69,6 +70,7 @@ const distributionSkills: StepFn = async (env) => {
       ctx.io.err(`Error: the pinned version lacks ${target.src}; install that version again.`);
       throw new SetupExit(1);
     }
+    if (skipLinkedDir(ctx, path.dirname(target.dest))) continue;
     if (target.kind === "dir") installDir(filesCtx(env), target.src, target.dest, target.label);
     else installFile(filesCtx(env), target.src, target.dest, target.label);
     // Never recorded, never removed by the install record (spec 0315 R25).
