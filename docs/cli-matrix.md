@@ -1184,7 +1184,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `Skipped: <file>`, and skips that operation with exit 0 and no failure reported; an explicit `manage` JSON merge exits
   1 (row 12). A configuration file that is itself a link is not
   covered: setup replaces it and manage writes through it. A file directly in HOME, and HOME itself as a link, are never
-  covered. A link to HOME itself is accepted, and removal keeps refusing a symlinked parent.
+  covered. A link to HOME itself is accepted, and removal keeps refusing a symlinked parent. Known residual, out of scope
+  of setup and not guarded: the machine-wide switch and repair flows (`scripts/lib/service/assistant-config.ts`) and the
+  Antigravity plugin MCP config (`scripts/lib/install/antigravity-tokens.ts`) still write MCP configs through a linked
+  CLI home.
 - **Source of truth:** `scripts/setup-*-interactive.ts`, `scripts/lib/setup/`, `scripts/lib/crewrig-cli/`,
   `scripts/tests/setup-differential*.test.ts`, `scripts/tests/lib/windows-setup-proof.ts`
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts`

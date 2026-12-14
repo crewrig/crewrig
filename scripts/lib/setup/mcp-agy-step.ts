@@ -65,6 +65,7 @@ export async function run(env: StepEnv): Promise<void> {
   if (python !== undefined) await chromaStep(env);
   if (captured === undefined) {
     state.mempalaceInstalled = false;
+    if (linked) state.mcpSkippedFile = target;
     ctx.io.out("");
     return;
   }
