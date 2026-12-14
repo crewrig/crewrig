@@ -18,7 +18,10 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { CLI_NAMES, IGNORE_TEXT, answerArgs, type CliName, type World } from "./lib/org-rig.ts";
-import { isolatedWorld } from "./lib/mode-b-stubs.ts";
+import { isolatedWorld, namedScripts } from "./lib/mode-b-stubs.ts";
+
+/** The session check is registered on darwin and linux only (scripts/session-check-hooks.ts). */
+const POSIX = process.platform !== "win32";
 
 const rigs = trackRigs();
 const servers = trackServers();
@@ -56,15 +59,13 @@ function strings(value: unknown, into: string[] = []): string[] {
   return into;
 }
 
-/** The quoted absolute paths ending in `name` that the command strings of a JSON file mention. */
+/**
+ * The absolute paths ending in `name` that the command strings of a JSON file launch: quoted on POSIX, bare on the
+ * Windows surfaces measured as cmd.exe (namedScripts, shared with the statusline tests).
+ */
 function pathsNaming(file: string, name: string): string[] {
   const text = fs.readFileSync(file, "utf8");
-  const found: string[] = [];
-  const pattern = new RegExp(`"([^"]*[\\\\/]${name.replace(".", "\\.")})"`, "g");
-  for (const command of strings(JSON.parse(text))) {
-    for (const match of command.matchAll(pattern)) found.push(match[1] as string);
-  }
-  return found;
+  return strings(JSON.parse(text)).flatMap((command) => namedScripts(command, name));
 }
 
 function assertNamed(world: World, rel: string, name: string, dir: string): void {
@@ -99,9 +100,11 @@ describe("R6 core-hooks: setup wires the session-recording hook, the worktree gu
   }
 
   // Spec 0318 R6 (v1.1.0): the session check is not under the version root. `setup` installs it at
-  // ~/.crewrig/hooks/session-check (spec 0246 R9), and the registration names that installed absolute path.
+  // ~/.crewrig/hooks/session-check (spec 0246 R9), and the registration names that installed absolute path. The check
+  // is registered on macOS and Linux only (spec 0246 delta-01 R11, *Platform*): on win32 no CLI
+  // carries a registration, and the copilot file is not created.
   for (const cli of CLI_NAMES) {
-    test(`${cli}: the session-check registration names the installed script under ~/.crewrig/hooks/session-check, byte-equal to the archive's`, async () => {
+    test(`${cli}: the session-check registration names the installed script under ~/.crewrig/hooks/session-check, byte-equal to the archive's (darwin and linux; win32 registers none)`, async () => {
       const world = await isolatedWorld(rigs, servers);
       const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
 
@@ -110,6 +113,11 @@ describe("R6 core-hooks: setup wires the session-recording hook, the worktree gu
       assert.equal(run.code, 0, run.out);
       const rel = HOOK_FILES[cli].sessionCheck;
       const file = homeFile(world, rel);
+      if (!POSIX) {
+        const named = fs.existsSync(file) ? pathsNaming(file, SESSION_CHECK) : [];
+        assert.deepEqual(named, [], `${rel} names no session check on win32`);
+        return;
+      }
       assert.ok(fs.existsSync(file), `${rel} is written`);
       const named = pathsNaming(file, SESSION_CHECK);
       assert.equal(named.length, 1, `${rel} names the session check once`);

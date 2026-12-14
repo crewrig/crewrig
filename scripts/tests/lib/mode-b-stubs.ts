@@ -74,6 +74,27 @@ export function stubCalls(state: string, name: StubName): string[][] {
     .map((line) => (JSON.parse(line) as { argv: string[] }).argv);
 }
 
+/**
+ * The launch of `node` in a hook or statusline command as `setup` writes it: the bare `node` behind the guarded prefix
+ * on a cmd.exe-measured Windows surface, or `node "<path>"` quoted everywhere else (scripts/lib/hook-command.ts). As the
+ * source of a RegExp, it matches either form, so one assertion serves both platforms.
+ */
+export const NODE_INVOCATION = "(?:set NoDefaultCurrentDirectoryInExePath=1&& )?node ";
+
+/**
+ * The script paths that end in `name` and that `command` launches, in order, in either form: quoted (`node "<path>"`)
+ * or bare (`node <path>`, followed by a space, `&` or the end). On POSIX only the quoted form occurs, so the matches
+ * there are the ones the quoted-only pattern found before.
+ */
+export function namedScripts(command: string, name: string): string[] {
+  const escaped = name.replaceAll(".", "\\.");
+  const quoted = new RegExp(`"([^"]*[\\\\/]${escaped})"`, "g");
+  const bare = new RegExp(`node ([^\\s"&]*[\\\\/]${escaped})(?=[\\s&]|$)`, "g");
+  return [...command.matchAll(quoted), ...command.matchAll(bare)].map(
+    (match) => match[1] as string,
+  );
+}
+
 /** A directory of stubs to put on the PATH after the toolchain's own: `pipx`, `systemctl` and `launchctl`. */
 export function managerStubs(dir: string, state: string): void {
   for (const name of ["pipx", "systemctl", "launchctl"] as const) {

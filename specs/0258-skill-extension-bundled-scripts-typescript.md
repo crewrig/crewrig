@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1337
-version: 1.5.0
+version: 1.5.1
 ---
 
 # Skill- and extension-bundled scripts in TypeScript
@@ -665,7 +665,7 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     caller can depend on the difference. `lint-json` without `jq` is already deviation (r).
 
 41. **Copilot user-scope install places the whole skill directory.** For each built
-    skill of a tier, `installCopilotSkills` of `scripts/lib/setup/tier-install.ts` SHALL
+    skill of a tier, `installCopilotSkillsAndAgents` of `scripts/lib/setup/tier-install.ts` SHALL
     place the whole staged skill directory (`SKILL.md`, `scripts/`, `references/`,
     `assets/` and any other file the skill carries) at `~/.copilot/skills/<name>/`, through
     the existing `installDir` placement of `scripts/lib/setup/files.ts`: a copy or a link

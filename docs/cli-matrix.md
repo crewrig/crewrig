@@ -1126,8 +1126,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `community`/`org` opt-in, and a tier that ships only agents installs too; `dist/library/.github/skills` is auto-built
   via `node scripts/build-components.ts --target copilot` if missing, before the install step — spec 0107, issue #618.
   The summary prints the MemPalace manual-registration route after a "no" answer, as for the other CLIs. In two-root
-  mode the statusline step prints `No statusline to wire for copilot (only Antigravity CLI has one).`, the same line
-  as for Claude Code and Gemini CLI)
+  mode the statusline step prints `No statusline to wire for Copilot CLI (only Antigravity CLI has one).`; Claude Code
+  and Gemini CLI print the same line with their own label)
 - **Antigravity CLI:** ✅ `scripts/setup-antigravity-interactive.ts` (same HTTP-by-default MemPalace registration;
   installs from `dist/<tier>/.agents/` to `~/.gemini/config/skills`+`agents` — the machine-local customization root
   the vendor documents — `library` auto, `community`/`org` opt-in. **Spec 0123 moved both kinds here from
@@ -1857,7 +1857,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   the contradiction here. **Probe B run `20260902T154627Z-0d89`** (issue #1103, comment
   [5512320726](https://github.com/crewrig/crewrig/issues/1103#issuecomment-5512320726)): all three cells recorded
   `consumed` — `.claude/agents/` nested, `.claude/agents/` flat, and the documented `~/.copilot/agents/<n>.md`
-  surface (the layout `setup` and `manage` install compiled Copilot agents to, rows 10 and 12). Consequence for spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
+  surface (the layout `setup` and `manage` install compiled Copilot agents to, rows 10 and 12). Consequence for
+  spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
   remove Copilot's consumption of the `.claude/agents/` surface under either per-file layout — the requirement 8
   shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md` remains necessary regardless.
   **Probe of 2026-11-10, Copilot CLI 1.0.109** (issue #1851, standard GitHub-hosted account, agents in

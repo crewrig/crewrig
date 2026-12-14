@@ -85,29 +85,39 @@ async function machine(withPipx: boolean): Promise<{
   return { world, state, env };
 }
 
+// On win32 the rig's pipx is a `.cmd` stub, and the Windows launch plan (scripts/lib/worktree-claim/launch-windows.ts,
+// spec 0315 R43) refuses a `.cmd` argument holding `<` or `>` before any stub runs: the pin `mempalace>=3.9.0,<4.0` is
+// such an argument. A real pipx.exe is spawned directly, with the pin as one argument. The answered-yes cases therefore
+// run on POSIX only; the answered-no and failing-pipx cases run on every platform.
+const POSIX = process.platform !== "win32";
+
 describe("R6 mempalace-install: answered yes, the install command names the pin of the version root", () => {
   for (const cli of CLI_NAMES) {
-    test(`${cli}: pipx install '${SPEC}' is run once, exit 0, no MemPalace entry when pipx leaves no interpreter`, async () => {
-      const before = hostServices();
-      const { world, state, env } = await machine(true);
-      const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
+    test(
+      `${cli}: pipx install '${SPEC}' is run once, exit 0, no MemPalace entry when pipx leaves no interpreter`,
+      { skip: !POSIX },
+      async () => {
+        const before = hostServices();
+        const { world, state, env } = await machine(true);
+        const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
 
-      const run = await world.run(
-        dir,
-        "setup",
-        ["--cli", cli, ...answerArgs({ "mempalace-install": "yes" })],
-        { env },
-      );
+        const run = await world.run(
+          dir,
+          "setup",
+          ["--cli", cli, ...answerArgs({ "mempalace-install": "yes" })],
+          { env },
+        );
 
-      assert.equal(run.code, 0, run.out);
-      assert.match(run.stdout, /MemPalace not found\./);
-      assert.match(run.stdout, /\[answer\] mempalace-install=yes/);
-      assert.deepEqual(stubCalls(state, "pipx"), [["install", SPEC]]);
-      assert.match(run.stdout, /MemPalace installed\./);
-      assert.equal(holdsMempalaceEntry(world, cli), false, `${cli} holds no MemPalace entry`);
-      assert.deepEqual(daemonFilesUnder(treeList(world.rig.home)), []);
-      assert.deepEqual(hostServices(), before, "the host's service manager is unchanged");
-    });
+        assert.equal(run.code, 0, run.out);
+        assert.match(run.stdout, /MemPalace not found\./);
+        assert.match(run.stdout, /\[answer\] mempalace-install=yes/);
+        assert.deepEqual(stubCalls(state, "pipx"), [["install", SPEC]]);
+        assert.match(run.stdout, /MemPalace installed\./);
+        assert.equal(holdsMempalaceEntry(world, cli), false, `${cli} holds no MemPalace entry`);
+        assert.deepEqual(daemonFilesUnder(treeList(world.rig.home)), []);
+        assert.deepEqual(hostServices(), before, "the host's service manager is unchanged");
+      },
+    );
   }
 
   test("a failing pipx install ends on the documented line, exit 0, nothing registered", async () => {

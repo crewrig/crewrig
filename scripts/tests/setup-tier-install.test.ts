@@ -155,6 +155,29 @@ describe("installTierToHome, Copilot", () => {
     assert.equal(fs.readFileSync(path.join(home, ".copilot/agents/a.md"), "utf8"), "a\n");
   });
 
+  it("a skills-only Copilot tier creates no ~/.copilot/agents directory (spec 0258 R43 d)", () => {
+    stage("library", ".github", { "skills/s/SKILL.md": "s\n" });
+    installTierToHome({ ctx: ctxOf(), cli: "copilot", tier: "library" });
+    assert.deepEqual(out, ["  Copied dir: library/s -> ~/.copilot/skills/s"]);
+    assert.equal(fs.existsSync(path.join(home, ".copilot/agents")), false);
+  });
+
+  it("leaves an agent already in ~/.copilot/agents that the tier does not ship untouched (spec 0258 R42)", () => {
+    put(path.join(home, ".copilot/agents/mine.md"), "mine\n");
+    stage("library", ".github", { "skills/s/SKILL.md": "s\n" });
+    installTierToHome({ ctx: ctxOf(), cli: "copilot", tier: "library" });
+    assert.equal(fs.readFileSync(path.join(home, ".copilot/agents/mine.md"), "utf8"), "mine\n");
+    assert.deepEqual(out, ["  Copied dir: library/s -> ~/.copilot/skills/s"]);
+  });
+
+  it("an agent the tier ships is placed beside an unrelated agent, which stays untouched", () => {
+    put(path.join(home, ".copilot/agents/mine.md"), "mine\n");
+    stage("library", ".github", { "skills/s/SKILL.md": "s\n", "agents/a.md": "a\n" });
+    installTierToHome({ ctx: ctxOf(), cli: "copilot", tier: "library" });
+    assert.equal(fs.readFileSync(path.join(home, ".copilot/agents/mine.md"), "utf8"), "mine\n");
+    assert.equal(fs.readFileSync(path.join(home, ".copilot/agents/a.md"), "utf8"), "a\n");
+  });
+
   it("replaces a prior install with a link in link mode and labels it Linked dir", () => {
     stage("library", ".github", { "skills/s/SKILL.md": "s\n", "skills/s/scripts/run.ts": "x\n" });
     put(path.join(home, ".copilot/skills/s/stale.md"));

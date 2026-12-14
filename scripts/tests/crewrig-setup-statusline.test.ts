@@ -16,7 +16,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import { trackRigs, trackServers, treeList } from "./lib/launcher-rig.ts";
 import { CLI_NAMES, IGNORE_TEXT, answerArgs, type CliName, type World } from "./lib/org-rig.ts";
-import { isolatedWorld } from "./lib/mode-b-stubs.ts";
+import { isolatedWorld, NODE_INVOCATION, namedScripts } from "./lib/mode-b-stubs.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
@@ -24,6 +24,13 @@ const servers = trackServers();
 const SETTINGS = ".gemini/antigravity-cli/settings.json";
 const MARKER = ".crewrig/usage/state/antigravity-statusline.json";
 const SHIM = "antigravity-statusline-shim.ts";
+
+/** The label each CLI's no-statusline line prints (scripts/lib/setup/steps-usage.ts, `LABEL`). */
+const PRINTED_LABEL: Readonly<Record<Exclude<CliName, "antigravity">, string>> = {
+  claude: "Claude Code",
+  gemini: "Gemini CLI",
+  copilot: "Copilot CLI",
+};
 
 const same = (a: string, b: string): boolean =>
   a.replaceAll("\\", "/").toLowerCase() === b.replaceAll("\\", "/").toLowerCase();
@@ -53,7 +60,7 @@ describe("R6 statusline: Antigravity CLI", () => {
     assert.equal(run.code, 0, run.out);
     const command = readSettings(world).statusLine?.command ?? "";
     const shim = path.join(world.versionRoot(), "hooks", SHIM);
-    const named = /"([^"]+)"/.exec(command)?.[1] ?? "";
+    const [named = ""] = namedScripts(command, SHIM);
     assert.ok(path.isAbsolute(named), `the shim is named by an absolute path: ${command}`);
     assert.ok(
       same(named, shim),
@@ -155,7 +162,7 @@ describe("R6 statusline: the other three CLIs wire nothing and, in a two-root ru
       }
     });
 
-    test(`${cli}: the output says in exactly one line that no statusline is wired`, async () => {
+    test(`${cli}: the output's one statusline line is exactly the no-statusline line of ${PRINTED_LABEL[cli]}`, async () => {
       const world = await isolatedWorld(rigs, servers);
       const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
 
@@ -163,8 +170,9 @@ describe("R6 statusline: the other three CLIs wire nothing and, in a two-root ru
 
       assert.equal(run.code, 0, run.out);
       const lines = run.out.split(/\r?\n/).filter((line) => /status ?line/i.test(line));
-      assert.equal(lines.length, 1, `one line names the statusline, got: ${JSON.stringify(lines)}`);
-      assert.match(lines[0] as string, /no|not|none/i);
+      assert.deepEqual(lines, [
+        `No statusline to wire for ${PRINTED_LABEL[cli]} (only Antigravity CLI has one).`,
+      ]);
     });
   }
 });
@@ -178,6 +186,6 @@ describe("R9: an organization with no overlay, no extension and no hook", () => 
 
     assert.equal(run.code, 0, run.out);
     assert.doesNotMatch(run.out, /FAILED|^Error:|\bERROR\b|\bWARNING\b|NOT enabled/m);
-    assert.match(run.out, /Usage capture wired to node /);
+    assert.match(run.out, new RegExp(`Usage capture wired to ${NODE_INVOCATION}`));
   });
 });
