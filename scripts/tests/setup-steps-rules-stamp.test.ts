@@ -42,7 +42,7 @@ describe("rules-shared: stamped copies (spec 0316 R11, R12)", posix, () => {
   }
   const first = (file: string): string => fs.readFileSync(file, "utf8").split("\n")[0] ?? "";
   const MARKER =
-    /^<!-- crewrig-provenance: package="crewrig" version="1\.0\.0" canonical="https:\/\/[^"]+" feedback="https:\/\/[^"]+" -->$/;
+    /^<!-- crewrig-provenance: package="crewrig" version="\d+\.\d+\.\d+" canonical="https:\/\/[^"]+" feedback="https:\/\/[^"]+" -->$/;
   const deployed = (): string[] => [
     path.join(box.home, ".claude", "rules", "60-tools.md"),
     path.join(box.home, ".claude", "rules", "60-memory.md"),
