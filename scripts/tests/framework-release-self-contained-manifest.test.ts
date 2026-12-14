@@ -1,0 +1,101 @@
+// Spec 0318 R3 and R5, spec 0310 delta-03 R20: the self-contained check of the shipped set, and the
+// release build that refuses an archive which fails it. Real files in per-test temporary directories,
+// no mock. The unit cases pass an explicit exemption list (`[]`) so the interim list never colours them.
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+import { resolveManifest } from "../lib/framework-release/manifest.ts";
+import type { ShippedFile } from "../lib/framework-release/manifest.ts";
+import {
+  INTERIM_EXEMPTIONS,
+  findSelfContainedViolations,
+  formatReport,
+} from "../lib/framework-release/self-contained.ts";
+import { testManifestRecords } from "./lib/launcher-rig.ts";
+import { REPO, listOf, check, tokensOf } from "./lib/framework-release-self-contained-rig.ts";
+
+describe("self-contained check: the vault AGENTS.md mention is not a finding", () => {
+  const FILE = "artifacts/core/system-context/obsidian-protocol.md";
+  const VAULT = "If an `AGENTS.md` file exists at the root of the Obsidian vault, the";
+
+  it("does not report the vault root sentence", () => {
+    const files = listOf({ [FILE]: `# p\n${VAULT}\nagent follows it.\n` });
+
+    assert.deepEqual(tokensOf(check(files), FILE), []);
+  });
+
+  it("still reports another AGENTS.md mention in the same file", () => {
+    const files = listOf({ [FILE]: `# p\n${VAULT}\nRead \`AGENTS.md\` first.\n` });
+
+    const result = check(files);
+
+    assert.deepEqual(
+      result.findings.map((f) => [f.line, f.token]),
+      [[3, "AGENTS.md"]],
+    );
+  });
+
+  it("yields no AGENTS.md finding for the real file of this checkout", () => {
+    const real = path.join(REPO, FILE);
+    const files: ShippedFile[] = [{ path: FILE, abs: real, mode: 0o644 }];
+
+    const result = check(files);
+
+    assert.deepEqual(
+      tokensOf(result, FILE).filter((t) => t === "AGENTS.md"),
+      [],
+    );
+  });
+});
+
+// ------------------------------------------------------------------------- the real manifest
+
+describe("self-contained check: the real manifest list", () => {
+  const files = resolveManifest(REPO, testManifestRecords());
+  // The built copies under dist/ exist only after `build-components`; a checkout without them cannot
+  // match their entries (the release build runs on a built tree and does).
+  const built = fs.existsSync(path.join(REPO, "dist", "library"));
+  const interim = built
+    ? INTERIM_EXEMPTIONS
+    : INTERIM_EXEMPTIONS.filter((e) => !e.file.startsWith("dist/"));
+
+  it("yields no finding and no stale exemption", () => {
+    const result = findSelfContainedViolations(files, interim);
+
+    assert.deepEqual(formatReport(result), []);
+  });
+
+  it("needs each interim exemption: without the list, every entry matches a real finding", () => {
+    const bare = findSelfContainedViolations(files, []);
+
+    for (const e of interim) {
+      assert.ok(
+        bare.findings.some((f) => f.path === e.file && f.token === e.token),
+        `interim entry is stale against the real manifest: ${e.file} ${e.token} (${e.ticket})`,
+      );
+    }
+  });
+
+  it("keeps the system-context store at its five files", () => {
+    const dir = "artifacts/core/system-context";
+    const tracked = spawnSync("git", ["ls-tree", "--name-only", "HEAD", `${dir}/`], {
+      cwd: REPO,
+      encoding: "utf8",
+    });
+    assert.equal(tracked.status, 0, tracked.stderr);
+    const atHead = tracked.stdout
+      .split("\n")
+      .filter((l) => l !== "")
+      .map((l) => path.posix.basename(l))
+      .sort();
+
+    const onDisk = fs.readdirSync(path.join(REPO, dir)).sort();
+
+    assert.equal(atHead.length, 5, "spec 0270 delta-01 records five store files");
+    assert.deepEqual(onDisk, atHead);
+  });
+});
