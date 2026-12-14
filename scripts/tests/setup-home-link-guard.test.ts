@@ -1,6 +1,7 @@
-// setup-home-link-guard.test.ts — the guard of placements under a symbolic link (scripts/lib/setup/home-link-guard.ts,
-// issue #2341): the first link on the way from HOME down to a directory with its resolved target, a dangling link
-// named by the path it points to, HOME itself accepted even when it is a link, and one warning per link and run.
+// setup-home-link-guard.test.ts — the guard of placements and configuration writes under a symbolic link
+// (scripts/lib/setup/home-link-guard.ts, issues #2341 and #2347): the first link on the way from HOME down to a
+// directory with its resolved target, a dangling link named by the path it points to, HOME itself accepted even when
+// it is a link, one warning per link and run, and a configuration file's folder checked but not the file itself.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -8,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { homeLinkOf, skipLinkedDir } from "../lib/setup/home-link-guard.ts";
+import { homeLinkOf, skipLinkedConfig, skipLinkedDir } from "../lib/setup/home-link-guard.ts";
 
 let base: string;
 let home: string;
@@ -112,7 +113,7 @@ describe("skipLinkedDir", POSIX, () => {
     assert.ok(run.err.join("\n").includes(fs.realpathSync(target)));
   });
 
-  it("states what it skips and what it leaves to setup, so the warning claims no more than the guard does", () => {
+  it("states what it skips, components and configuration files alike, so the warning claims no more than the guard does", () => {
     const run = io();
     const target = path.join(elsewhere, "agents");
     fs.mkdirSync(target);
@@ -121,15 +122,14 @@ describe("skipLinkedDir", POSIX, () => {
     skipLinkedDir({ home, io: run.io }, path.join(home, ".claude", "agents"));
     const text = run.err.join("\n");
     assert.ok(
-      text.includes("no skill, agent, command, hook, policy, rule, instruction or context file"),
-      text,
-    );
-    assert.ok(
       text.includes(
-        "Configuration files (settings, MCP, hooks, statusline, backups) are not covered",
+        "no component is placed and no configuration file (settings, MCP, hooks, statusline, backups)" +
+          " is written under it in this run.",
       ),
       text,
     );
+    assert.equal(text.includes("are not covered"), false, text);
+    assert.equal(text.includes("setup still writes"), false, text);
   });
 
   it("warns again in another run, which has its own output channel", () => {
@@ -143,5 +143,98 @@ describe("skipLinkedDir", POSIX, () => {
     skipLinkedDir({ home, io: second.io }, dir);
     assert.equal(first.err.length > 0, true);
     assert.equal(second.err.length > 0, true);
+  });
+});
+
+describe("skipLinkedConfig", POSIX, () => {
+  it("returns false and prints nothing for a file in a plain folder, in HOME, or in a linked HOME", () => {
+    const run = io();
+    fs.mkdirSync(path.join(home, ".copilot"));
+    assert.equal(
+      skipLinkedConfig({ home, io: run.io }, path.join(home, ".copilot", "mcp-config.json")),
+      false,
+    );
+    assert.equal(skipLinkedConfig({ home, io: run.io }, path.join(home, ".claude.json")), false);
+    const realHome = path.join(base, "real-home");
+    fs.mkdirSync(realHome);
+    const linkedHome = path.join(base, "linked-home");
+    fs.symlinkSync(realHome, linkedHome, "dir");
+    assert.equal(
+      skipLinkedConfig({ home: linkedHome, io: run.io }, path.join(linkedHome, ".claude.json")),
+      false,
+    );
+    assert.deepEqual(run.err, []);
+  });
+
+  it("returns false for a configuration file that is itself a link: the write goes through it", () => {
+    const run = io();
+    const target = path.join(elsewhere, "mcp-config.json");
+    fs.writeFileSync(target, "{}\n");
+    fs.mkdirSync(path.join(home, ".copilot"));
+    fs.symlinkSync(target, path.join(home, ".copilot", "mcp-config.json"));
+    assert.equal(
+      skipLinkedConfig({ home, io: run.io }, path.join(home, ".copilot", "mcp-config.json")),
+      false,
+    );
+    assert.deepEqual(run.err, []);
+  });
+
+  it("returns true when the folder of the file is a link: the link is named once, the file listed once, and components keep their silence", () => {
+    const run = io();
+    const target = path.join(elsewhere, "copilot");
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, path.join(home, ".copilot"), "dir");
+    const file = path.join(home, ".copilot", "mcp-config.json");
+    assert.equal(skipLinkedConfig({ home, io: run.io }, file), true);
+    assert.equal(skipLinkedDir({ home, io: run.io }, path.join(home, ".copilot", "skills")), true);
+    assert.equal(skipLinkedConfig({ home, io: run.io }, file), true);
+    assert.equal(run.err.filter((line) => line.includes("WARNING")).length, 1);
+    assert.ok(run.err.join("\n").includes(path.join(home, ".copilot")));
+    assert.ok(run.err.join("\n").includes(fs.realpathSync(target)));
+    assert.deepEqual(run.out, [`  Skipped: ${file} (symbolic link on its path)`]);
+    assert.deepEqual(fs.readdirSync(target), []);
+  });
+
+  it("returns true when any one of several files sits under a link, and lists only that file", () => {
+    const run = io();
+    const target = path.join(elsewhere, "gemini");
+    fs.mkdirSync(target);
+    fs.mkdirSync(path.join(home, "plain"));
+    fs.symlinkSync(target, path.join(home, ".gemini"), "dir");
+    const linked = path.join(home, ".gemini", "settings.json");
+    const plain = path.join(home, "plain", "settings.json");
+    assert.equal(skipLinkedConfig({ home, io: run.io }, plain, linked), true);
+    assert.equal(run.err.filter((line) => line.includes("WARNING")).length, 1);
+    assert.deepEqual(run.out, [`  Skipped: ${linked} (symbolic link on its path)`]);
+    assert.equal(skipLinkedConfig({ home, io: run.io }, plain), false);
+    assert.equal(run.out.length, 1);
+  });
+
+  it("lists each skipped file once and names each link once: two files under one link give two lines and one warning", () => {
+    const run = io();
+    const target = path.join(elsewhere, "copilot");
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, path.join(home, ".copilot"), "dir");
+    const first = path.join(home, ".copilot", "mcp-config.json");
+    const second = path.join(home, ".copilot", "settings.json");
+    skipLinkedConfig({ home, io: run.io }, first);
+    skipLinkedConfig({ home, io: run.io }, second, first);
+    assert.deepEqual(run.out, [
+      `  Skipped: ${first} (symbolic link on its path)`,
+      `  Skipped: ${second} (symbolic link on its path)`,
+    ]);
+    assert.equal(run.err.filter((line) => line.includes("WARNING")).length, 1);
+  });
+
+  it("escapes a control character in the listed path, so the line carries none", () => {
+    const run = io();
+    const target = path.join(elsewhere, "copilot");
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, path.join(home, ".copilot"), "dir");
+    const file = path.join(home, ".copilot", "a\nb.json");
+    skipLinkedConfig({ home, io: run.io }, file);
+    assert.deepEqual(run.out, [
+      `  Skipped: ${path.join(home, ".copilot", "a\\x0ab.json")} (symbolic link on its path)`,
+    ]);
   });
 });

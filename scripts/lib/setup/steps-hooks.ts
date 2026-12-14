@@ -14,6 +14,7 @@ import type { WiredCli } from "../hook-descriptor.ts";
 import type { StepEnv, StepFn, StepRegistry } from "./descriptor.ts";
 import { SetupExit } from "./exit.ts";
 import { rewriteInstalledHooks } from "./hooks-rewrite.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { agyHooksRewriteInstalled, agySessionRecording } from "./steps-agy.ts";
 import {
   claudeEnvPatch,
@@ -118,6 +119,8 @@ const sessionRecording: StepFn = async (env) => {
   const { out, err } = ctx.io;
   const text = TEXTS[cli];
   const file = hooksFile(env);
+  // Not asked, and nothing is merged, when the hooks file lies under a link (home-link-guard.ts, issue #2347).
+  if (skipLinkedConfig(ctx, file)) return;
   const repo = ctx.repoDir;
   const src = path.join(repo, descriptor.hooks.src);
   const python = state.pythonBin ?? "";

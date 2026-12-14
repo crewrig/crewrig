@@ -14,9 +14,9 @@ import type { CliDescriptor, TypeDescriptor } from "../lib/manage/types.ts";
 import { CLIS } from "../lib/setup/context.ts";
 import type { Cli } from "../lib/setup/context.ts";
 import { SetupExit } from "../lib/setup/exit.ts";
+import { authoredRoute } from "../lib/setup/tier-authored-route.ts";
 import {
   AUTHORED_TYPES,
-  authoredRoute,
   installAuthoredTypes,
   tierDefinesComponent,
 } from "../lib/setup/tier-authored.ts";

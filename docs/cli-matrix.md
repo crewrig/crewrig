@@ -661,7 +661,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Custom root-CA / native-TLS delegation (spec 0084) — opt-in setup offer writes only
   `~/.crewrig/tls-env.sh` (never the shell profile); MCP registrations, the launchd/systemd ChromaDB daemon, the
-  standalone `task install-mempalace` and the opt-in Playwright MCP registration (`task setup:playwright-mcp`, spec 0245)
+  standalone `task install-mempalace` and the opt-in Playwright MCP registration (`task setup:playwright-mcp`, spec 0245; a file under a symbolic link on its path is skipped, issue #2347)
   are routed through the shared `scripts/tls-exec.ts` wrapper so runtime network inherits the trust. The
   session-recording hook (row 8b, spec 0247 R16) **reads** `~/.crewrig/tls-env.sh` through `scripts/lib/tls-env.ts` and
   never executes or sources it: the reader accepts only the format the TypeScript offer writes
@@ -1178,9 +1178,16 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   link is never written through by a component placement (issue #2341, `scripts/lib/setup/home-link-guard.ts`): setup
   names the link and its resolved target on standard error and places no skill, agent, command, hook, policy, rule,
   instruction or context file under it (skills, agents, instructions, authored types, distribution skills, the
-  Antigravity context file), recording none. Configuration files (settings, MCP, hooks, statusline and their backups)
-  are not covered and are still written by setup, under a link too. A link to HOME itself is accepted, and removal keeps
-  refusing a symlinked parent.
+  Antigravity context file), recording none. A configuration write (settings, MCP, hooks, statusline and their backups)
+  is not made when a directory on the way from HOME to the configuration file's folder, the folder included, is a
+  symbolic link (issue #2347): setup names the link once per run, lists each skipped file once on standard output as
+  `Skipped: <file>`, and skips that operation with exit 0 and no failure reported; an explicit `manage` JSON merge exits
+  1 (row 12). A configuration file that is itself a link is not
+  covered: setup replaces it and manage writes through it. A file directly in HOME, and HOME itself as a link, are never
+  covered. A link to HOME itself is accepted, and removal keeps refusing a symlinked parent. Known residual, out of scope
+  of setup and not guarded: the machine-wide switch and repair flows (`scripts/lib/service/assistant-config.ts`) and the
+  Antigravity plugin MCP config (`scripts/lib/install/antigravity-tokens.ts`) still write MCP configs through a linked
+  CLI home.
 - **Source of truth:** `scripts/setup-*-interactive.ts`, `scripts/lib/setup/`, `scripts/lib/crewrig-cli/`,
   `scripts/tests/setup-differential*.test.ts`, `scripts/tests/lib/windows-setup-proof.ts`
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts`
@@ -1248,8 +1255,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs. Since issue
   #2341 a file component (skill, agent, command, hook or policy) placed into a CLI home that lies under a symbolic link
   is refused on all four CLIs: the link and its resolved target are named on standard error, nothing is placed, and the
-  command exits 1 (`scripts/lib/setup/home-link-guard.ts`). The `mcp-servers` and `themes` types write declarations into
-  configuration files, which the guard does not cover.
+  command exits 1 (`scripts/lib/setup/home-link-guard.ts`). The `mcp-servers` and `themes` types merge declarations into
+  configuration files: a JSON merge whose configuration folder lies under a link (issue #2347) is refused before any
+  write, the link is named on standard error, the file is listed once on standard output as `Skipped: <file>`, and the
+  command exits 1 (the rule is stated in row 10b).
 - **Source of truth:** `scripts/`
 - **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19, R26):** `node crewrig setup --cli
   <name>` compiles the tiers `community` and `org` of the organization directory (never the version root's

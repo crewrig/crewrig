@@ -1,7 +1,8 @@
 // setup-home-link-tiers.test.ts — a symbolic link on the way to a CLI home, skills or agents directory is never
 // written through by the tier installs (issue #2341): installTierToHome (Claude, Gemini, Copilot) and
 // installAntigravityTier, against temporary directories with the link target outside HOME. Each case has a
-// regular directory beside it as its control. The rules and instructions cases are in setup-home-link-rules.test.ts.
+// regular directory beside it as its control. The authored JSON merge route, a configuration write (issue #2347),
+// is covered at the end. The rules and instructions cases are in setup-home-link-rules.test.ts.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -17,6 +18,7 @@ import { newPlacementLog, sourceKey } from "../lib/setup/install-record.ts";
 import { installAuthoredTypes } from "../lib/setup/tier-authored.ts";
 import { installTierToHome } from "../lib/setup/tier-install.ts";
 import type { TierCtx } from "../lib/setup/tier-install.ts";
+import { linkUnder, put as putFile } from "./setup-home-link-fixtures.ts";
 
 /** The staging root of each CLI (tier-build.ts), the directories a tier installs into, and the one a link replaces. */
 const ROOTS = {
@@ -81,24 +83,15 @@ function recorded(ctx: TierCtx): number {
   return (ctx.placements?.noted.size ?? 0) + (ctx.placements?.protectedPaths.size ?? 0);
 }
 
-function put(file: string, text = "x\n"): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-}
+const put = (file: string, text = "x\n"): void => putFile(file, text);
 
 function stage(tier: string, cli: keyof typeof ROOTS, files: Record<string, string>): void {
   for (const [rel, text] of Object.entries(files))
     put(path.join(repo, "dist", tier, ROOTS[cli], rel), text);
 }
 
-/** A link under HOME at `rel` to an empty directory outside HOME; returns the link and the target's real path. */
-function linkHome(rel: string): { link: string; target: string } {
-  const target = path.join(elsewhere, rel.replaceAll("/", "_"));
-  fs.mkdirSync(target);
-  fs.mkdirSync(path.dirname(path.join(home, rel)), { recursive: true });
-  fs.symlinkSync(target, path.join(home, rel), "dir");
-  return { link: path.join(home, rel), target: fs.realpathSync(target) };
-}
+/** A link under HOME at `rel` to an empty directory outside HOME (`elsewhere`); see `linkUnder`. */
+const linkHome = (rel: string): { link: string; target: string } => linkUnder(home, base, rel);
 
 /** The warning names the link under HOME and its resolved target. */
 function assertWarned(link: string, target: string): void {
@@ -232,6 +225,46 @@ describe("installAuthoredTypes, a link on the way to the authored place route", 
       "x\n",
     );
     assert.equal(recorded(ctx), 1);
+  });
+});
+
+describe("installAuthoredTypes, a link on the way to the authored JSON merge route", POSIX, () => {
+  const declaration = (): void =>
+    put(
+      path.join(repo, "artifacts", "library", "mcp-servers", "acme.json"),
+      '{"command":"node"}\n',
+    );
+
+  it("gemini: a CLI home that is a link receives no entry, no backup and records no entry, and its file is listed once", () => {
+    const { link, target } = linkHome(".gemini");
+    declaration();
+    put(
+      path.join(repo, "artifacts", "library", "mcp-servers", "beta.json"),
+      '{"command":"node"}\n',
+    );
+    const ctx = ctxOf();
+    const backedUp = new Set<string>();
+    installAuthoredTypes({ ctx, cli: "gemini", tier: "library", backedUp });
+    assert.deepEqual(fs.readdirSync(target), []);
+    assert.deepEqual(out, [
+      `  Skipped: ${path.join(home, ".gemini", "settings.json")} (symbolic link on its path)`,
+    ]);
+    assertWarned(link, target);
+    assert.equal(recorded(ctx), 0);
+    assert.equal(backedUp.size, 0);
+  });
+
+  it("control: a regular CLI home still receives the entry, which is backed up and recorded", () => {
+    declaration();
+    const ctx = ctxOf();
+    const backedUp = new Set<string>();
+    installAuthoredTypes({ ctx, cli: "gemini", tier: "library", backedUp });
+    const settings = JSON.parse(
+      fs.readFileSync(path.join(home, ".gemini", "settings.json"), "utf8"),
+    ) as { mcpServers: Record<string, unknown> };
+    assert.deepEqual(Object.keys(settings.mcpServers), ["acme"]);
+    assert.equal(recorded(ctx), 1);
+    assert.equal(backedUp.size, 1);
   });
 });
 

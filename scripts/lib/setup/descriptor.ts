@@ -135,6 +135,8 @@ export interface FlowState {
   pythonBin?: string;
   mempalaceVersion?: string;
   mempalaceInstalled: boolean;
+  /** The MCP configuration a step skipped because a link stands on its path (issue #2347); the summary names it. */
+  mcpSkippedFile?: string;
   settingsTarget?: string;
   tlsVars: Readonly<Record<string, string>>;
   tlsWrote: boolean;

@@ -23,7 +23,7 @@ import { setArtifactRoots, setStagingRoots } from "../component-roots.ts";
 import { ExtError } from "../extension/types.ts";
 import type { Io } from "../extension/types.ts";
 import { MCP_RESERVED_NAMES, reservedOrgWarning } from "../org-mcp.ts";
-import { skipLinkedDir } from "../setup/home-link-guard.ts";
+import { skipLinkedConfig, skipLinkedDir } from "../setup/home-link-guard.ts";
 import { mergeJsonEntry } from "./mcp-json.ts";
 import { registerClaudeMcp } from "./mcp-claude.ts";
 import type { ClaudeMcpCtx } from "./mcp-claude.ts";
@@ -148,6 +148,15 @@ export function runOverlayLoop(req: LoopRequest, deps: LoopDeps): LoopResult {
       : setArtifactRoots(req.repoDir, type.rootArg);
   let install: ComponentInstaller;
   if (type.action === "mcp") {
+    // A JSON merge whose config folder lies under a link fails before any merge, as a placement does
+    // (home-link-guard.ts). The spawn handler writes through `claude mcp add`, so it is not checked.
+    const handler = cli.mcp;
+    if (
+      handler.kind === "json" &&
+      skipLinkedConfig({ home: req.home, io }, path.join(req.home, handler.file))
+    ) {
+      return done(1);
+    }
     install = declarationInstaller(req, type, deps);
   } else {
     const dest = path.join(req.home, type.dest ?? "");
