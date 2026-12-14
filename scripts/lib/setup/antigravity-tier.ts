@@ -15,6 +15,7 @@ import { migrateAntigravitySupersededComponents } from "../antigravity-migrate.t
 import { isSoleProvenanceAgentDir } from "../provenance-carrying.ts";
 import { SetupExit } from "./exit.ts";
 import { placeMasked } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { TierBuildDeps } from "./tier-build.ts";
@@ -43,7 +44,7 @@ function placeSkills(
   missing: string[],
 ): KindTally {
   const tally: KindTally = { staged: 0, placed: 0 };
-  if (!isDirectory(source)) return tally;
+  if (!isDirectory(source) || skipLinkedDir(ctx, destHome)) return tally;
   fs.mkdirSync(destHome, { recursive: true });
   for (const item of globNames(source)) {
     if (!isDirectory(path.join(source, item))) continue;
@@ -110,7 +111,7 @@ function placeAgents(
   missing: string[],
 ): KindTally {
   const tally: KindTally = { staged: 0, placed: 0 };
-  if (!isDirectory(source)) return tally;
+  if (!isDirectory(source) || skipLinkedDir(ctx, destHome)) return tally;
   fs.mkdirSync(destHome, { recursive: true });
   for (const item of globNames(source)) {
     if (!item.endsWith(".md") || !isRegularFile(path.join(source, item))) continue;
@@ -225,6 +226,8 @@ export async function runAntigravityTiers(options: AntigravityTierOptions): Prom
 export function migrateSupersededPlacement(ctx: TierCtx): void {
   ctx.io.out("Migrating components left at the superseded placement...");
   const superseded = path.join(ctx.home, ".gemini", "antigravity-cli");
+  // The superseded placement is the Antigravity CLI home: a migration removes from inside it, never through a link.
+  if (skipLinkedDir(ctx, superseded)) return;
   const result = migrateAntigravitySupersededComponents(
     superseded,
     path.join(ctx.repoDir, "artifacts"),

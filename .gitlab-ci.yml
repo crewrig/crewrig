@@ -2468,6 +2468,7 @@ install-ts:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/lib/link-or-copy*.ts"
+        - "scripts/lib/setup/home-link-guard.ts"
         - "scripts/lib/component-roots.ts"
         - "scripts/lib/component-overlay.ts"
         - "scripts/lib/component-install.ts"
@@ -2513,6 +2514,7 @@ install-ts:
         - "scripts/tests/manage-mcp-json.test.ts"
         - "scripts/tests/manage-mcp-json-members.test.ts"
         - "scripts/tests/manage-overlay-loop.test.ts"
+        - "scripts/tests/manage-home-link.test.ts"
         - "scripts/tests/manage-place.test.ts"
         - "scripts/tests/print-manage-declarations.test.ts"
         - "scripts/tests/tree-copy-dereferenced.test.ts"
@@ -2619,6 +2621,9 @@ setup-modules-ts:
         - "scripts/tests/setup-gemini-settings-write.test.ts"
         - "scripts/tests/setup-golden-evidence.test.ts"
         - "scripts/tests/setup-hint-strings.test.ts"
+        - "scripts/tests/setup-home-link-guard.test.ts"
+        - "scripts/tests/setup-home-link-rules.test.ts"
+        - "scripts/tests/setup-home-link-tiers.test.ts"
         - "scripts/tests/setup-hooks-rewrite.test.ts"
         - "scripts/tests/setup-json-secure.test.ts"
         - "scripts/tests/setup-json-secure-failure.test.ts"

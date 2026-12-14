@@ -22,6 +22,7 @@ import { SetupExit } from "./exit.ts";
 import { authoredSource, noteAuthoredPath, noteClaudeServer, noteEntry } from "./install-record.ts";
 import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
 import { reservedOrgWarning } from "./org-mcp-fold.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import { escapeBidi } from "./org-mcp-members.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
 import { stagingRoot } from "./tier-build.ts";
@@ -253,6 +254,7 @@ function installType(options: AuthoredOptions, type: string, route: AuthoredRout
       return 0;
     case "place": {
       const dest = path.join(ctx.home, route.dest);
+      if (skipLinkedDir(ctx, dest)) return 0;
       fs.mkdirSync(dest, { recursive: true });
       const options: LinkOrCopyOptions = {
         env: ctx.env,
