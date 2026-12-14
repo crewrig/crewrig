@@ -9,6 +9,7 @@
 
 import type { Cli } from "./context.ts";
 import type { StepFn, StepRegistry } from "./descriptor.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { hooksFile, wiredCli } from "./steps-hooks.ts";
 import { agyUsageCapture } from "./steps-agy.ts";
 import {
@@ -50,6 +51,8 @@ const usageCapture: StepFn = async (env) => {
     err(`  WARNING: cannot read ${file} as JSON; usage-capture step skipped.`);
     return;
   }
+  // Not disclosed, asked or written under a link (home-link-guard.ts, issue #2347): checked before the questions.
+  if (skipLinkedConfig(ctx, file)) return;
   const deps = { spawn };
   const options: UcOptions = { ctx, cli, settingsPath: file, repoDir: ctx.repoDir, deps };
   const ucState = captureState(cli, config);

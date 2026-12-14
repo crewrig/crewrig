@@ -16,6 +16,7 @@ import path from "node:path";
 
 import type { JsonValue } from "../extension/types.ts";
 import type { StepEnv } from "./descriptor.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import { backupAndCapture, writeAntigravityMcpConfig } from "./mcp-json-writers.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
@@ -43,6 +44,8 @@ function targetOf(env: StepEnv): string {
 export async function prepare(env: StepEnv): Promise<void> {
   const target = targetOf(env);
   env.ctx.io.out(`Configuring ${target}...`);
+  // The folder is not created under a link (home-link-guard.ts, issue #2347); `run` names the skip.
+  if (skipLinkedConfig(env.ctx, target)) return;
   failClosed(env.ctx.io, `cannot create ${path.dirname(target)}`, () =>
     fs.mkdirSync(path.dirname(target), { recursive: true }),
   );
@@ -52,11 +55,19 @@ export async function run(env: StepEnv): Promise<void> {
   const { ctx, state, session } = env;
   const target = targetOf(env);
 
+  // A config under a link is not written (home-link-guard.ts, issue #2347): no backup, capture, question, write or
+  // org fold. The MemPalace detection and the Chroma daemon still run, and MemPalace is then not registered.
+  const linked = skipLinkedConfig(ctx, target);
   // `backup_file` then the capture, BEFORE the file is rebuilt from the empty base.
-  const captured = backupAndCapture(ctx, target);
+  const captured = linked ? undefined : backupAndCapture(ctx, target);
 
   const python = await detectMempalace(env, { detected: "Detected MemPalace interpreter" });
   if (python !== undefined) await chromaStep(env);
+  if (captured === undefined) {
+    state.mempalaceInstalled = false;
+    ctx.io.out("");
+    return;
+  }
 
   // The question precedes the write, as in the shell (`install-seqthink`, abort on cancel).
   const answer = await session.choose({

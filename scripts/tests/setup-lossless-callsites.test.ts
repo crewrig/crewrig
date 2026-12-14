@@ -72,7 +72,7 @@ describe("session-recording step of the hook-file CLIs", { skip: POSIX_ONLY }, (
       errRaw: (t: string) => void err.push(t),
     };
     const result = mergeSessionRecordingHooks({
-      ctx: { io },
+      ctx: { io, home: rig.home },
       cli: "copilot",
       config: file,
       patched: { hooks: {} },

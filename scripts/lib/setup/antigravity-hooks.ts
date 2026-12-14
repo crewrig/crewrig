@@ -6,20 +6,16 @@
 // (hook-guard-manifest.ts, hook-transcript-manifest.ts, hook-antigravity-transcript.ts,
 // hook-antigravity-write.ts); the only child process is the Node.js floor guard, through the
 // injected `Spawner`. Messages are the shell's, byte for byte.
-import { reportStaleEntries } from "./hooks-rewrite.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { writeJsonConfig, readJsonObject, type JsonObject } from "../hook-config.ts";
 import { GUARD_HOOK_NAME, guardRenderFile } from "../hook-guard-manifest.ts";
-import { rewriteAntigravityGuardFile } from "../hook-antigravity-write.ts";
-import {
-  mergeAntigravityTranscriptFile,
-  rewriteAntigravityTranscriptFile,
-} from "../hook-antigravity-transcript.ts";
+import { mergeAntigravityTranscriptFile } from "../hook-antigravity-transcript.ts";
 import { TRANSCRIPT_HOOK_NAME, transcriptRenderFile } from "../hook-transcript-manifest.ts";
 import { backupFile } from "./backup.ts";
+import { skipLinkedConfig, skipLinkedDir } from "./home-link-guard.ts";
 import { reportIfLossy } from "./lossless.ts";
 import type { InstallCtx, Spawner } from "./context.ts";
 import { warnIfLinkedWorktree } from "./worktree-warning.ts";
@@ -129,6 +125,9 @@ export function deployAntigravityTranscriptHooks(
   request: DeployRequest,
 ): { readonly ok: boolean; readonly wired: boolean } {
   const { manifestSrc, hooksDir, manifestTarget } = request;
+  // Nothing is made or written under a link (home-link-guard.ts, issue #2347). Not a failure: the caller reports none.
+  if (skipLinkedConfig(ctx, manifestTarget) || skipLinkedDir(ctx, hooksDir))
+    return { ok: true, wired: false };
   const guardRepo = fs.realpathSync(path.join(path.dirname(request.guardSrc), ".."));
   const refused = { ok: false, wired: false };
   fs.mkdirSync(hooksDir, { recursive: true });
@@ -259,41 +258,4 @@ export function applyTranscriptHooks(ctx: AgyCtx, spawn: Spawner, paths: AgyPath
     );
   }
   return result.ok;
-}
-
-/** Per-run guard and transcript rewrites plus the unused-copy notice; none fails the run. */
-export function rewriteInstalledAntigravityHooks(
-  ctx: AgyCtx,
-  spawn: Spawner,
-  paths: AgyPaths,
-): void {
-  const { hooksJson } = paths;
-  const text = fs.existsSync(hooksJson) ? fs.readFileSync(hooksJson, "utf8") : "";
-  const mentions = (needle: string): boolean => text.includes(needle);
-  if (mentions("worktree-git-guard")) {
-    if (requireNodeFloor(ctx, spawn, "this step")) {
-      rewriteAntigravityGuardFile(hooksJson, { platform: ctx.platform }, ctx.io.out, ctx.io.err);
-    } else {
-      ctx.io.err("  Installed worktree git guard command left as it is.");
-      reportStaleEntries(ctx, hooksJson, "worktree-git-guard", "Worktree git guard");
-    }
-  }
-  if (mentions("mempalace-transcript")) {
-    if (requireNodeFloor(ctx, spawn, "this step")) {
-      const io = { log: ctx.io.out, warn: ctx.io.err };
-      rewriteAntigravityTranscriptFile(
-        hooksJson,
-        { repo: ctx.repoDir, platform: ctx.platform },
-        io,
-      );
-    } else {
-      ctx.io.err("  Installed session-recording commands left as they are.");
-      reportStaleEntries(ctx, hooksJson, "mempalace-transcript", "Session recording");
-    }
-  }
-  const copy = path.join(paths.agyHome, "hooks", "mempalace-transcript.sh");
-  if (fs.existsSync(copy) && fs.statSync(copy).isFile()) {
-    ctx.io.out(`  No longer used (left on disk): ${copy} — session recording now runs the`);
-    ctx.io.out("  hook from this checkout.");
-  }
 }

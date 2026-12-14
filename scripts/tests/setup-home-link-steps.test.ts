@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
 
 import type { OrgRoots } from "../lib/setup/context.ts";
 import { distributionTargets } from "../lib/setup/steps-distribution.ts";
+import { linkUnder, put } from "./setup-home-link-fixtures.ts";
 import { box, rulesDescriptor, runRules, useRulesSandbox } from "./setup-steps-rules-fixtures.ts";
 
 useRulesSandbox();
@@ -26,18 +27,8 @@ const POSIX = {
 };
 
 /** A link under HOME at `rel` to an empty directory outside HOME; returns the link and the target's real path. */
-function linkHome(rel: string): { link: string; target: string } {
-  const target = path.join(box.root, "elsewhere", rel.replaceAll("/", "_"));
-  fs.mkdirSync(target, { recursive: true });
-  fs.mkdirSync(path.dirname(path.join(box.home, rel)), { recursive: true });
-  fs.symlinkSync(target, path.join(box.home, rel), "dir");
-  return { link: path.join(box.home, rel), target: fs.realpathSync(target) };
-}
-
-function put(file: string, text: string): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-}
+const linkHome = (rel: string): { link: string; target: string } =>
+  linkUnder(box.home, box.root, rel);
 
 /** An organization directory with the two files a run requires, and the Claude Code distribution skills. */
 function orgWithDistribution(): OrgRoots {

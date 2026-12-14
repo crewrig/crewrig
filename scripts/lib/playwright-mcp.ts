@@ -34,6 +34,7 @@ import {
 } from "./hook-config.ts";
 import { resolveReal } from "./paths.ts";
 import { processClaude } from "./playwright-mcp-claude.ts";
+import { skipLinkedConfig } from "./setup/home-link-guard.ts";
 import {
   CLI_BINARY,
   CLI_LABEL,
@@ -130,6 +131,8 @@ function processFile(ctx: Context, cli: Cli, file: string): Outcome {
     deps.err(MSG.untouched(label, file));
     return "left untouched";
   }
+  // Not written under a link (home-link-guard.ts, issue #2347): this assistant is skipped and the run still exits 0.
+  if (skipLinkedConfig({ home: ctx.home, io: deps }, file)) return "skipped";
 
   const backup = backupFile(file, { now: deps.now(), warn: deps.err });
   if (backup.status !== "made") {

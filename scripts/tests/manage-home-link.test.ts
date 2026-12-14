@@ -1,7 +1,8 @@
-// manage-home-link.test.ts — a manage placement into a CLI home that lies under a symbolic link (issue #2341,
-// scripts/lib/manage/overlay-loop.ts through scripts/lib/setup/home-link-guard.ts). Nothing is created or placed in
-// the link's target, the warning names the link and its resolved target, and the explicit request fails with status 1.
-// The control is a regular skills directory, which still receives the component.
+// manage-home-link.test.ts — a manage placement or JSON merge into a CLI home that lies under a symbolic link (issues
+// #2341 and #2347, scripts/lib/manage/overlay-loop.ts through scripts/lib/setup/home-link-guard.ts). Nothing is created
+// or placed in the link's target, the warning names the link and its resolved target, and the explicit request fails
+// with status 1. The controls are a regular skills directory, and a configuration file that is itself a link, which
+// still receive their component or entry.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,7 +10,7 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 
 import { ANTIGRAVITY, CLAUDE, COPILOT, GEMINI } from "../lib/manage/descriptors.ts";
-import { disposeBoxes, newBox, skill } from "./lib/overlay-loop-box.ts";
+import { disposeBoxes, newBox, skill, write } from "./lib/overlay-loop-box.ts";
 import type { Box } from "./lib/overlay-loop-box.ts";
 
 after(disposeBoxes);
@@ -56,6 +57,41 @@ describe("manage, a placement into a CLI home under a link", () => {
     assert.deepEqual(b.run(CLAUDE, "claude-skills"), { status: 1, abort: true });
     assert.deepEqual(fs.readdirSync(target), []);
     assert.ok(warned(b, link, target), b.err.join("\n"));
+  });
+
+  test("copilot mcp-servers: a CLI home that is a link refuses the JSON merge with status 1, and nothing is written", () => {
+    const b = newBox();
+    write(
+      path.join(b.repo, "artifacts/community/mcp-servers/playwright.json"),
+      '{"command":"npx"}',
+    );
+    const { link, target } = linkHome(b, ".copilot");
+    assert.deepEqual(b.run(COPILOT, "mcp-servers"), { status: 1, abort: true });
+    assert.deepEqual(fs.readdirSync(target), []);
+    assert.deepEqual(b.out, [
+      `  Skipped: ${path.join(b.home, ".copilot", "mcp-config.json")} (symbolic link on its path)`,
+    ]);
+    assert.ok(warned(b, link, target), b.err.join("\n"));
+  });
+
+  test("control: a configuration file that is itself a link is still merged through, the target receives the entry", () => {
+    const b = newBox();
+    write(
+      path.join(b.repo, "artifacts/community/mcp-servers/playwright.json"),
+      '{"command":"npx"}',
+    );
+    const target = path.join(path.dirname(b.home), "elsewhere", "mcp-config.json");
+    write(target, '{"mcpServers":{}}\n');
+    fs.mkdirSync(path.join(b.home, ".copilot"));
+    const config = path.join(b.home, ".copilot", "mcp-config.json");
+    fs.symlinkSync(target, config);
+    assert.deepEqual(b.run(COPILOT, "mcp-servers"), { status: 0, abort: false });
+    assert.ok(fs.lstatSync(config).isSymbolicLink());
+    assert.match(fs.readFileSync(target, "utf8"), /"playwright"/);
+    assert.equal(
+      b.err.some((line) => line.includes("WARNING")),
+      false,
+    );
   });
 
   test("control: a regular skills directory still receives the component", () => {

@@ -21,6 +21,7 @@ import type { OrgRoots } from "./context.ts";
 import { noteEntry } from "./install-record.ts";
 import type { NoteCtx } from "./install-record.ts";
 import { SetupExit } from "./exit.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import type { JsonSecureCtx } from "./json-secure.ts";
 import {
@@ -263,6 +264,9 @@ export function applyOrgMcpServers(
 ): boolean {
   const native = nativeOf(ctx, cli, manifest);
   if (native.size === 0) return false;
+  // Not folded under a link (home-link-guard.ts, issue #2347): the file is left as it is and nothing is recorded.
+  if (ctx.home !== undefined && skipLinkedConfig({ home: ctx.home, io: ctx.io }, file))
+    return false;
   writeJsonConfigSecure({
     ctx,
     file,

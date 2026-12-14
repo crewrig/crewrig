@@ -8,6 +8,7 @@ import path from "node:path";
 
 import type { StepEnv } from "./descriptor.ts";
 import { explainGeminiRc, geminiSettingsWrite } from "./gemini-settings.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { noteOrgMcpServers } from "./org-mcp-fold.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
 import {
@@ -25,11 +26,18 @@ export async function run(env: StepEnv): Promise<void> {
   const target = path.join(ctx.home, ".gemini", "settings.json");
   state.settingsTarget = target;
   io.out("Configuring ~/.gemini/settings.json...");
+  // A settings file under a link is not merged (home-link-guard.ts, issue #2347): no merge, no "Merged" line and no
+  // registration; the MemPalace detection and the Chroma daemon still run, as for the other CLIs.
+  const linked = skipLinkedConfig({ home: ctx.home, io }, target);
   prepareTrustWrapper(env);
 
   const python = await detectMempalace(env, { detected: "Detected MemPalace interpreter" });
-  state.mempalaceInstalled = python !== undefined;
+  state.mempalaceInstalled = !linked && python !== undefined;
   if (python !== undefined) await chromaStep(env);
+  if (linked) {
+    io.out("");
+    return;
+  }
 
   const now = mcpSeams(env).now;
   const orgNative = orgNativeFor(env);

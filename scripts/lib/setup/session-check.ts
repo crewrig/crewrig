@@ -6,11 +6,16 @@
 
 import path from "node:path";
 
+import { hookFilePath } from "../session-check-config.ts";
 import type { StepFn } from "./descriptor.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 
 export const SESSION_CHECK_FAILED = "  Session check registration FAILED — setup continues.";
 
 export const sessionCheckStep: StepFn = async ({ ctx, spawn }) => {
+  // The child is not started when the CLI's hook file lies under a link (home-link-guard.ts, issue #2347): it would
+  // register the check through that link. Neither the file nor the failure line is produced.
+  if (skipLinkedConfig(ctx, hookFilePath(ctx.cli, ctx.home))) return;
   const guard = path.join(ctx.repoDir, "scripts", "lib", "node-floor-guard.js");
   const hooks = path.join(ctx.repoDir, "scripts", "session-check-hooks.ts");
   // `command -v node` is the spawner's 127 for a missing `node`; the children write to the terminal.

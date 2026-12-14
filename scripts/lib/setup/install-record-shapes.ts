@@ -21,7 +21,8 @@ import { copilotDescriptor } from "./cli-copilot.ts";
 import { geminiDescriptor } from "./cli-gemini.ts";
 import type { Cli } from "./context.ts";
 import type { SetupDescriptor } from "./descriptor.ts";
-import { AUTHORED_TYPES, authoredRoute } from "./tier-authored.ts";
+import { AUTHORED_TYPES } from "./tier-authored.ts";
+import { authoredRoute } from "./tier-authored-route.ts";
 import { frameworkRuleFiles } from "./tier-preflight.ts";
 
 const DESCRIPTORS: Readonly<Record<Cli, SetupDescriptor>> = {
