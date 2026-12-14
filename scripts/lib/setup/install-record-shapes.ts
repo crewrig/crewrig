@@ -70,7 +70,7 @@ function shapesOf(cli: Cli): Shapes {
   const descriptor = DESCRIPTORS[cli];
   const { homes, rules } = descriptor;
   const parents = new Set<string>([homes.skillsDir]);
-  if (homes.agentsDir !== undefined && cli !== "copilot") parents.add(homes.agentsDir);
+  if (homes.agentsDir !== undefined) parents.add(homes.agentsDir);
   const entries = new Set<string>([`${mcpManifestFile(cli, descriptor)}\0mcpServers`]);
   for (const type of AUTHORED_TYPES) {
     const route = authoredRoute(cli, type);

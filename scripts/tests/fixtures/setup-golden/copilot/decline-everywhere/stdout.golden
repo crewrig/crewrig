@@ -32,9 +32,9 @@ Tier not built (no <REPO>/dist/library/.github/skills) — building automaticall
 Done.
   Tier 'library' has no built skills (no <REPO>/dist/library/.github/skills) — run 'node scripts/build-components.ts --target copilot' first.
 
-  'community' skills install skipped.
+  'community' install skipped.
 
-  'org' skills install skipped.
+  'org' install skipped.
 
   Session recording disabled (re-run this script to enable).
 
@@ -64,6 +64,10 @@ Active user-level instruction files:
 
 MCP servers (from mcp-config.json):
   - sequentialthinking
+
+Note: MemPalace MCP server is NOT installed in mcp-config.json.
+      Install MemPalace at the supported version, then re-run this script:
+      pipx install 'mempalace>=3.6.0,<3.7'
 
 Copilot looks for skills under .github/skills/ and agents under .github/agents/.
 Run 'node scripts/build-components.ts --target copilot' to (re)generate them.

@@ -51,7 +51,7 @@ export interface CliDescriptor {
   /** Singular to plural, in the order of the script's normalisation `case`. */
   readonly aliases: Readonly<Record<string, string>>;
   readonly types: readonly TypeDescriptor[];
-  /** Plural types the dispatch refuses with an error (copilot `agents`). */
+  /** Plural types the dispatch refuses with an error; none today, every CLI installs its agents (spec 0318 R6). */
   readonly refused: readonly string[];
   /** The link-mode lines between the two-line header and `Only use if you trust ...`. */
   readonly linkWarning: readonly string[];

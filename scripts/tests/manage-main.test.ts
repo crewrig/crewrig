@@ -19,7 +19,7 @@ after(disposeBoxes);
 describe("usage and unknown type", () => {
   const typesLines: [CliDescriptor, string][] = [
     [CLAUDE, "claude-skills, policies, mcp-servers"],
-    [COPILOT, "skills, commands, mcp-servers"],
+    [COPILOT, "skills, commands, agents, mcp-servers"],
     [ANTIGRAVITY, "antigravity-skills, policies, mcp-servers"],
     [GEMINI, "commands, skills, hooks, agents, policies, mcp-servers, themes"],
   ];
@@ -229,13 +229,14 @@ describe("fallback notice and statuses", () => {
     assert.deepEqual(r.out, ["Error: 'claude' CLI required to register MCP servers."]);
   });
 
-  test("an unresolved name returns 1 and Copilot agents are refused on standard error", async () => {
+  test("an unresolved name returns 1 for Claude and for Copilot agents (spec 0318 R6)", async () => {
     const ghost = await run(CLAUDE, ["install", "claude-skills", "ghost"]);
     assert.equal(ghost.status, 1);
     assert.match(ghost.raw.join(""), /no component named 'ghost'/);
-    const agents = await run(COPILOT, ["install", "agent"]);
+    const agents = await run(COPILOT, ["install", "agent", "ghost"]);
     assert.equal(agents.status, 1);
     assert.deepEqual(agents.out, []);
-    assert.match(agents.err[0] ?? "", /^Error: this command installs no Copilot agent\./);
+    assert.match(agents.raw.join(""), /no component named 'ghost' of type 'agents'/);
+    assert.ok(!agents.err.some((l) => /installs no/.test(l)), "Copilot agents are not refused");
   });
 });

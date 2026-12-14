@@ -59,9 +59,9 @@ Shared memory daemon (spec 0113 delta-02): defaulting copilot to HTTP.
 Installing library skills to <HOME>/.copilot/skills (automatic)...
   Copied dir: library/library-skill -> ~/.copilot/skills/library-skill
 
-  'community' skills install skipped.
+  'community' install skipped.
 
-  'org' skills install skipped.
+  'org' install skipped.
 
   Session recording disabled (re-run this script to enable).
 

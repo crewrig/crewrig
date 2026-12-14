@@ -1121,9 +1121,13 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   auto-built via `node scripts/build-components.ts --target gemini` if missing, before the install step — spec 0107,
   issue #618)
 - **Copilot CLI:** ✅ `scripts/setup-copilot-interactive.ts` (same HTTP-by-default MemPalace registration; installs
-  skills from `dist/<tier>/.github/skills/` to `~/.copilot/skills` — `library` auto, `community`/`org` opt-in; agents
-  skipped, see row 4 **[GAP-confirmation]**; `dist/library/.github/skills` is auto-built via
-  `node scripts/build-components.ts --target copilot` if missing, before the install step — spec 0107, issue #618)
+  skills from `dist/<tier>/.github/skills/` to `~/.copilot/skills` and agents from `dist/<tier>/.github/agents/` to
+  `~/.copilot/agents/<name>.md` (the user-level layout verified by probe B, row 32; spec 0258 R42) — `library` auto,
+  `community`/`org` opt-in, and a tier that ships only agents installs too; `dist/library/.github/skills` is auto-built
+  via `node scripts/build-components.ts --target copilot` if missing, before the install step — spec 0107, issue #618.
+  The summary prints the MemPalace manual-registration route after a "no" answer, as for the other CLIs. In two-root
+  mode the statusline step prints `No statusline to wire for Copilot CLI (only Antigravity CLI has one).`; Claude Code
+  and Gemini CLI print the same line with their own label)
 - **Antigravity CLI:** ✅ `scripts/setup-antigravity-interactive.ts` (same HTTP-by-default MemPalace registration;
   installs from `dist/<tier>/.agents/` to `~/.gemini/config/skills`+`agents` — the machine-local customization root
   the vendor documents — `library` auto, `community`/`org` opt-in. **Spec 0123 moved both kinds here from
@@ -1247,7 +1251,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `dist/<tier>/.gemini/commands/<name>.toml` in `~/.gemini/commands`, where fork mode places the authored `.md`. Every
   placement is a copy, since the compile of the run is a temporary directory. A pair with no destination prints one
   line, `Not installed for <CLI>: <tier>/<type> (<count>) — <reason>.`, and the exit code is unaffected: **[GAP]**
-  Claude Code `themes`; **[GAP]** Copilot CLI `agents` (the refusal below, not widened), `policies` and `themes`;
+  Claude Code `themes`; **[GAP]** Copilot CLI `policies` and `themes`;
   **[GAP]** Antigravity CLI `themes`. Gemini CLI has a destination for every type. Before any write, the preflight of
   `build` and `setup` refuses, with code 1 naming the file: an entry of `mcp-servers/` or `themes/` that is not a
   `<name>.json` JSON object, a `<name>` outside `^[A-Za-z0-9][A-Za-z0-9_.-]*$` (the rule of `mcp-servers.org.json`, so
@@ -1277,9 +1281,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Copilot CLI:** ✅ `scripts/manage-copilot-component.ts` — `skills`/`commands` → `~/.copilot/skills` (was
   `.github/skills` in the committed tree, which spec 0119 R3 forbids for a non-`core` tier), basis
   `dist/{library,community,org}/.github/skills`; `mcp-servers` → `~/.copilot/mcp-config.json`, basis
-  `artifacts/{library,community,org}/mcp-servers`. **[GAP]** `agents` is refused with a non-zero status: R3 bars the
-  project tree for a non-`core` tier, R6 bars `core`, and R4 declines to oblige a landing zone where the assisted setup
-  installs none — see rows 4 and 10 for the underlying repo-level-layout gap.
+  `artifacts/{library,community,org}/mcp-servers`. `agents` → `~/.copilot/agents/<name>.md`, basis
+  `dist/{library,community,org}/.github/agents` (layout verified by probe B, row 32; spec 0258 R42). **[GAP]**
+  `policies` and `themes` have no destination.
 - **Antigravity CLI:** ✅ `scripts/manage-antigravity-component.ts` — `antigravity-skills` →
   `~/.gemini/config/skills` (spec 0123 R7: the same location a full setup run places it, row 10), basis
   `dist/{library,community,org}/.agents/skills`, followed by a per-name sweep of the superseded placement. Only the
@@ -1853,7 +1857,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   the contradiction here. **Probe B run `20260902T154627Z-0d89`** (issue #1103, comment
   [5512320726](https://github.com/crewrig/crewrig/issues/1103#issuecomment-5512320726)): all three cells recorded
   `consumed` — `.claude/agents/` nested, `.claude/agents/` flat, and the documented `~/.copilot/agents/<n>.md`
-  surface. Consequence for spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
+  surface (the layout `setup` and `manage` install compiled Copilot agents to, rows 10 and 12). Consequence for
+  spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
   remove Copilot's consumption of the `.claude/agents/` surface under either per-file layout — the requirement 8
   shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md` remains necessary regardless.
   **Probe of 2026-11-10, Copilot CLI 1.0.109** (issue #1851, standard GitHub-hosted account, agents in

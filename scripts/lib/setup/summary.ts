@@ -26,7 +26,7 @@
 //   mcpSource    `claude-mcp-list` runs `claude mcp list` through the Spawner (each line indented);
 //                `settings.json` reads `homes.settings`, `mcp-config.json` / `mcp_config.json` read
 //                `homes.mcpConfig`: the `.mcpServers` keys, one `  - <key>` line each.
-//   note         the FULL first line of the MemPalace-missing note, `Note: ` included (absent: Copilot);
+//   note         the FULL first line of the MemPalace-missing note, `Note: ` included (absent: none today);
 //                the two pin lines are added here from the pin of retired scripts/lib/common.sh.
 //   extraLines   lines printed verbatim after the MCP list and its blank (Copilot only; `""` is a blank).
 //   restartLine  the closing line (absent: Copilot).

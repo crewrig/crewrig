@@ -65,11 +65,11 @@ const EXPECTED: Record<string, string[]> = {
   ],
   copilot: [
     ...COMMON,
-    "refused",
     "mcp-target",
     ...alias("skill", "agent", "command", "mcp-server"),
     ...staged("skills", "copilot"),
     ...staged("commands", "copilot"),
+    ...staged("agents", "copilot"),
     ...authored("mcp-servers", false),
     "mcp-key.mcp-servers",
   ],
