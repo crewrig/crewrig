@@ -68,12 +68,7 @@ function resolvesIn(root: string, token: string, ctx: Context): boolean {
 }
 
 /** The findings of one shipped text file, before exemptions (spec 0318 R3). */
-function scanText(
-  file: string,
-  text: string,
-  root: string | undefined,
-  ctx: Context,
-): Hit[] {
+function scanText(file: string, text: string, root: string | undefined, ctx: Context): Hit[] {
   const lines = text.split("\n");
   const fenced: boolean[] = [];
   let open = false;
