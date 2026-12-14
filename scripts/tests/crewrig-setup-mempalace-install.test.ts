@@ -86,7 +86,7 @@ async function machine(withPipx: boolean): Promise<{
 }
 
 // On win32 the rig's pipx is a `.cmd` stub, and the Windows launch plan (scripts/lib/worktree-claim/launch-windows.ts,
-// spec 0315 R43) refuses a `.cmd` argument holding `<` or `>` before any stub runs: the pin `mempalace>=3.9.0,<4.0` is
+// spec 0315 R43) refuses a `.cmd` argument holding `<` or `>` before any stub runs: the pinned range (`mempalace>=<min>,<<max>`) is
 // such an argument. A real pipx.exe is spawned directly, with the pin as one argument. The answered-yes cases therefore
 // run on POSIX only; the answered-no and failing-pipx cases run on every platform.
 const POSIX = process.platform !== "win32";
