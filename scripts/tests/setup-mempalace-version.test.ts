@@ -9,8 +9,8 @@ import { describe, it } from "node:test";
 
 import { inRange, rangeErrorLines } from "../lib/setup/mempalace-version.ts";
 
-const MIN = "3.6.0";
-const MAX = "3.7";
+const MIN = "3.12.0";
+const MAX = "3.13";
 
 function check(vectors: ReadonlyArray<readonly [string | undefined, boolean]>): void {
   for (const [version, expected] of vectors) {
@@ -21,21 +21,21 @@ function check(vectors: ReadonlyArray<readonly [string | undefined, boolean]>): 
 describe("inRange: the vectors of delta-01 deviation (r)", () => {
   it("orders pre, dev, final, post and local around the lower bound", () => {
     check([
-      ["3.6.0rc1", false],
-      ["3.6.0.dev0", false],
-      ["3.6.0", true],
-      ["3.6.0.post1", true],
-      ["3.6.0+local", true],
-      ["3.6.99", true],
+      ["3.12.0rc1", false],
+      ["3.12.0.dev0", false],
+      ["3.12.0", true],
+      ["3.12.0.post1", true],
+      ["3.12.0+local", true],
+      ["3.12.99", true],
     ]);
   });
 
   it("orders pre, dev, final and post around the upper bound", () => {
     check([
-      ["3.7.0.dev0", true],
-      ["3.7.0rc1", true],
-      ["3.7.0", false],
-      ["3.7.0.post1", false],
+      ["3.13.0.dev0", true],
+      ["3.13.0rc1", true],
+      ["3.13.0", false],
+      ["3.13.0.post1", false],
     ]);
   });
 
@@ -51,11 +51,11 @@ describe("inRange: the vectors of delta-01 deviation (r)", () => {
 describe("inRange: further PEP 440 vectors", () => {
   it("pads the release with zeros", () => {
     check([
-      ["3.6", true],
-      ["3.6.0.0", true],
-      ["3.6.0.0.1", true],
-      ["3.5.99.99", false],
-      ["3.7.0.0", false],
+      ["3.12", true],
+      ["3.12.0.0", true],
+      ["3.12.0.0.1", true],
+      ["3.11.99.99", false],
+      ["3.13.0.0", false],
     ]);
   });
 
@@ -63,7 +63,7 @@ describe("inRange: further PEP 440 vectors", () => {
     check([
       ["3.10.0", false],
       ["3.9", false],
-      ["3.6.10", true],
+      ["3.12.10", true],
     ]);
     assert.equal(inRange("3.9", "3.10", "3.11"), false);
     assert.equal(inRange("3.10", "3.9", "3.11"), true);
@@ -71,83 +71,83 @@ describe("inRange: further PEP 440 vectors", () => {
 
   it("orders pre-release letters a < b < rc below the final release", () => {
     check([
-      ["3.6.0a1", false],
-      ["3.6.0b2", false],
-      ["3.6.0RC1", false],
-      ["3.6.0-rc.1", false],
-      ["3.6.0alpha1", false],
-      ["3.6.0c1", false],
+      ["3.12.0a1", false],
+      ["3.12.0b2", false],
+      ["3.12.0RC1", false],
+      ["3.12.0-rc.1", false],
+      ["3.12.0alpha1", false],
+      ["3.12.0c1", false],
     ]);
-    assert.equal(inRange("3.6.0b1", "3.6.0a9", MAX), true);
-    assert.equal(inRange("3.6.0rc1", "3.6.0b9", MAX), true);
-    assert.equal(inRange("3.6.0a2", "3.6.0a10", MAX), false);
+    assert.equal(inRange("3.12.0b1", "3.12.0a9", MAX), true);
+    assert.equal(inRange("3.12.0rc1", "3.12.0b9", MAX), true);
+    assert.equal(inRange("3.12.0a2", "3.12.0a10", MAX), false);
   });
 
   it("orders dev below pre below final below post", () => {
-    assert.equal(inRange("3.6.0rc1.dev1", "3.6.0b9", MAX), true);
-    assert.equal(inRange("3.6.0rc1.dev1", "3.6.0rc1", MAX), false);
-    assert.equal(inRange("3.6.0.post1.dev1", "3.6.0", MAX), true);
-    assert.equal(inRange("3.6.0.post1.dev1", "3.6.0.post1", MAX), false);
-    assert.equal(inRange("3.6.0.dev9", "3.6.0a1", MAX), false);
+    assert.equal(inRange("3.12.0rc1.dev1", "3.12.0b9", MAX), true);
+    assert.equal(inRange("3.12.0rc1.dev1", "3.12.0rc1", MAX), false);
+    assert.equal(inRange("3.12.0.post1.dev1", "3.12.0", MAX), true);
+    assert.equal(inRange("3.12.0.post1.dev1", "3.12.0.post1", MAX), false);
+    assert.equal(inRange("3.12.0.dev9", "3.12.0a1", MAX), false);
   });
 
   it("reads the post-release spellings -N, rev, r and the bare post", () => {
     check([
-      ["3.6.0-1", true],
-      ["3.6.0rev2", true],
-      ["3.6.0r3", true],
-      ["3.6.0.post", true],
-      ["3.7.0-1", false],
+      ["3.12.0-1", true],
+      ["3.12.0rev2", true],
+      ["3.12.0r3", true],
+      ["3.12.0.post", true],
+      ["3.13.0-1", false],
     ]);
   });
 
   it("accepts a leading v, whitespace and any case", () => {
     check([
-      ["v3.6.0", true],
-      ["V3.6.0", true],
-      [" 3.6.0 ", true],
-      ["3.6.0.POST1", true],
-      ["3.7.0RC1", true],
+      ["v3.12.0", true],
+      ["V3.12.0", true],
+      [" 3.12.0 ", true],
+      ["3.12.0.POST1", true],
+      ["3.13.0RC1", true],
     ]);
   });
 
   it("honours the epoch", () => {
     check([
-      ["1!3.6.0", false],
-      ["0!3.6.0", true],
+      ["1!3.12.0", false],
+      ["0!3.12.0", true],
     ]);
     assert.equal(inRange("1!1.0", "1!0.5", "1!2"), true);
     assert.equal(inRange("2.0", "1!0.5", "1!2"), false);
   });
 
   it("sorts a local label above its public version and orders labels", () => {
-    assert.equal(inRange("3.6.0+local", "3.6.0", "3.6.1"), true);
-    assert.equal(inRange("3.6.0", "3.6.0+local", "3.6.1"), false);
-    assert.equal(inRange("3.6.0+abc", "3.6.0+1", "3.6.1"), false);
-    assert.equal(inRange("3.6.0+1", "3.6.0+abc", "3.6.1"), true);
-    assert.equal(inRange("3.6.0+a.1", "3.6.0+a", "3.6.1"), true);
-    assert.equal(inRange("3.6.0+a_1", "3.6.0+A.1", "3.6.1"), true);
+    assert.equal(inRange("3.12.0+local", "3.12.0", "3.12.1"), true);
+    assert.equal(inRange("3.12.0", "3.12.0+local", "3.12.1"), false);
+    assert.equal(inRange("3.12.0+abc", "3.12.0+1", "3.12.1"), false);
+    assert.equal(inRange("3.12.0+1", "3.12.0+abc", "3.12.1"), true);
+    assert.equal(inRange("3.12.0+a.1", "3.12.0+a", "3.12.1"), true);
+    assert.equal(inRange("3.12.0+a_1", "3.12.0+A.1", "3.12.1"), true);
   });
 
   it("rejects strings packaging rejects", () => {
-    for (const bad of ["3.", ".3", "3..6", "3.6.0+", "3.6.0+_a", "3.6.x", "3.6.0 rc1", "-1"]) {
+    for (const bad of ["3.", ".3", "3..6", "3.12.0+", "3.12.0+_a", "3.12.x", "3.12.0 rc1", "-1"]) {
       assert.equal(inRange(bad, "0", "100"), false, `inRange(${JSON.stringify(bad)})`);
     }
-    assert.equal(inRange("3.6.0", "garbage", MAX), false);
-    assert.equal(inRange("3.6.0", MIN, "garbage"), false);
+    assert.equal(inRange("3.12.0", "garbage", MAX), false);
+    assert.equal(inRange("3.12.0", MIN, "garbage"), false);
   });
 
   it("handles segments beyond the safe integer range", () => {
-    assert.equal(inRange("3.6.0", "3.6.0", "3.6.99999999999999999999999"), true);
-    assert.equal(inRange("3.6.99999999999999999999999", MIN, MAX), true);
+    assert.equal(inRange("3.12.0", "3.12.0", "3.12.99999999999999999999999"), true);
+    assert.equal(inRange("3.12.99999999999999999999999", MIN, MAX), true);
   });
 });
 
 describe("rangeErrorLines", () => {
   it("prints the two ERROR lines of the shell", () => {
-    assert.deepEqual(rangeErrorLines("3.5.1", MIN, MAX), [
-      "  ERROR: MemPalace 3.5.1 is outside the supported range >=3.6.0,<3.7.",
-      "         Install a supported version with: pipx install --force 'mempalace>=3.6.0,<3.7'",
+    assert.deepEqual(rangeErrorLines("3.11.1", MIN, MAX), [
+      "  ERROR: MemPalace 3.11.1 is outside the supported range >=3.12.0,<3.13.",
+      "         Install a supported version with: pipx install --force 'mempalace>=3.12.0,<3.13'",
     ]);
   });
 
@@ -184,14 +184,14 @@ function pythonHasPackaging(): boolean {
 
 function generate(): string[] {
   const releases = [
-    "3.6",
-    "3.6.0",
-    "3.6.0.0",
-    "3.5.9",
-    "3.6.1",
-    "3.7",
-    "3.7.0",
-    "3.6.99",
+    "3.12",
+    "3.12.0",
+    "3.12.0.0",
+    "3.11.9",
+    "3.12.1",
+    "3.13",
+    "3.13.0",
+    "3.12.99",
     "3.10.0",
     "3.9",
   ];
@@ -219,17 +219,17 @@ function generate(): string[] {
         for (const dev of devs)
           for (const local of locals) all.push(`${r}${pre}${post}${dev}${local}`);
   all.push(
-    "1!3.6.0",
-    "0!3.6.0",
-    "v3.6.0",
-    " 3.6.0 ",
+    "1!3.12.0",
+    "0!3.12.0",
+    "v3.12.0",
+    " 3.12.0 ",
     "",
     "not-a-version",
     "3",
     "3.",
-    "3.6.0+",
-    "3.6.x",
-    "3.6.0 rc1",
+    "3.12.0+",
+    "3.12.x",
+    "3.12.0 rc1",
   );
   return all;
 }
@@ -241,8 +241,8 @@ describe(
     it("agrees on every generated vector and bound pair", () => {
       const bounds: ReadonlyArray<readonly [string, string]> = [
         [MIN, MAX],
-        ["3.6.0rc1", "3.6.1.dev0"],
-        ["3.6.0.post1+a", "3.7.0+1"],
+        ["3.12.0rc1", "3.12.1.dev0"],
+        ["3.12.0.post1+a", "3.13.0+1"],
       ];
       const triples: Array<[string, string, string]> = [];
       for (const v of generate()) for (const [lo, hi] of bounds) triples.push([v, lo, hi]);

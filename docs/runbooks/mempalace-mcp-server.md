@@ -21,7 +21,7 @@ deadline and refuses to start if it never becomes reachable.
 ## Prerequisites
 
 - **MemPalace** installed at the pinned version:
-  `pipx install 'mempalace>=3.6.0,<3.7'` (`task install-mempalace`).
+  `pipx install 'mempalace>=3.12.0,<3.13'` (`task install-mempalace`).
 - **The shared ChromaDB daemon (tier 1) already running** — see
   [the ChromaDB runbook](chroma-http-server.md). The launcher waits up to
   `MEMPALACE_MCP_CHROMA_WAIT` seconds (default `60`) before giving up.
@@ -357,6 +357,49 @@ To read the installed endpoint, which the check and status both use:
 ```sh
 grep -E '^MCP_(HOST|PORT)=' ~/.crewrig/mcp-daemon-launcher.sh
 ```
+
+## Upgrading the pinned MemPalace
+
+The supported range is declared in `scripts/lib/mempalace-pin.json`
+(`>=3.12.0,<3.13` at the time of writing); the launch-time guard refuses a
+MemPalace outside it.
+
+**Back up the palace before upgrading.** Stop the daemon (see
+*Stopping is not uninstalling*) and copy the palace directory, by default
+`~/.mempalace/palace`, to a location outside the repository. Running
+`mempalace migrate --dry-run` on the palace first shows whether the on-disk
+format needs a migration: on a clone of a palace checked for issue #2344, it
+reported that none was needed.
+
+Then install the pinned range:
+
+```sh
+task install-mempalace
+```
+
+**`EmbedderIdentityUnknownWarning`.** A palace created before MemPalace 3.12.0
+records no embedder identity, and opening it emits
+`EmbedderIdentityUnknownWarning` ("no recorded embedder identity"). The warning
+is not fatal. The identity is recorded on the next write, after which later
+opens are checked against it. To record it explicitly, name the model the palace
+was built with:
+
+```sh
+mempalace palace set-embedder --model <name>
+```
+
+**Rollback.** `mempalace migrate` and `mempalace repair` copy the palace before
+they overwrite it. `migrate` writes that copy as `<palace>.pre-migrate.<timestamp>`
+next to the palace, and keeps at most `max_backups` of those copies (default 10).
+To roll back:
+
+1. Stop the daemon and every CLI session that uses the palace.
+2. Re-pin the previous MemPalace version, for example
+   `pipx install --force 'mempalace==<previous version>'`.
+3. Restore the palace from the backup taken before the upgrade, or from the
+   timestamped backup that `migrate` or `repair` wrote, so the directory again
+   holds the data the older version reads.
+4. Restart the daemon and the CLI sessions.
 
 ## Replacing the bearer token
 

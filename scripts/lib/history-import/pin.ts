@@ -4,7 +4,7 @@
 
 import { installSpec, readMempalacePin } from "../mempalace-pin.ts";
 
-/** The pip requirement string, e.g. `mempalace>=3.6.0,<3.7`. */
+/** The pip requirement string, e.g. `mempalace>=3.12.0,<3.13`. */
 export function installSpecFor(repoRoot: string): string {
   return installSpec(readMempalacePin(repoRoot));
 }

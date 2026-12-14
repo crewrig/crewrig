@@ -41,8 +41,8 @@ def predecessor(text):
     """The next plain release strictly below *text*.
 
     Decrements the last non-zero component, turning each trailing zero it
-    borrows through into 9999 — so `3.6.0` yields `3.5.9999`, strictly below the
-    floor while staying adjacent to it, and `3.7` yields `3.6`, the highest
+    borrows through into 9999 — so `3.12.0` yields `3.11.9999`, strictly below the
+    floor while staying adjacent to it, and `3.13` yields `3.12`, the highest
     release the range still admits.
     """
     parts = list(release_tuple(text))

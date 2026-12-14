@@ -16,4 +16,4 @@ base.ollama=0.40.2
 claude.cli=2.1.295 (Claude Code)
 gemini.cli=0.63.0
 copilot.cli=GitHub Copilot CLI 1.0.94.
-mempalace.cli=MemPalace 3.6.0
+mempalace.cli=MemPalace 3.12.0

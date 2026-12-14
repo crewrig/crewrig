@@ -11,7 +11,7 @@ CLI session connects to it via `chromadb.HttpClient` through
 
 ## Prerequisites
 
-- **MemPalace** installed via `pipx` (`pipx install 'mempalace>=3.6.0,<3.7'`).
+- **MemPalace** installed via `pipx` (`pipx install 'mempalace>=3.12.0,<3.13'`).
   The interpreter at `<pipx-home>/venvs/mempalace/bin/python` ships the
   `chromadb` package the daemon needs. `<pipx-home>` is resolved the way pipx
   itself resolves it: `$PIPX_HOME` when set, else `~/.local/pipx` when that

@@ -1,4 +1,4 @@
 {
-  "min": "3.6.0",
-  "maxExclusive": "3.7"
+  "min": "3.12.0",
+  "maxExclusive": "3.13"
 }
