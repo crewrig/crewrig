@@ -38,6 +38,9 @@ const usageCapture: StepFn = async (env) => {
   const file = hooksFile(env);
   const label = LABEL[cli];
   out("");
+  // Two-root runs only (spec 0318 R6): a checkout run keeps the bytes of the shell goldens, which have no such line.
+  if (ctx.org !== undefined)
+    out(`No statusline to wire for ${label} (only Antigravity CLI has one).`);
   let config;
   try {
     config = readCaptureConfig(file);

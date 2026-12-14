@@ -101,10 +101,10 @@ const EXPECTED: Readonly<
     files: [
       ".copilot/skills/acme-community-skill/SKILL.md",
       ".copilot/skills/acme-command/SKILL.md",
+      ".copilot/agents/acme-community-agent.md",
     ],
     json: [[".copilot/mcp-config.json", "mcpServers", "acme-mcp"]],
     gaps: [
-      "Not installed for Copilot CLI: community/agents (1)",
       "Not installed for Copilot CLI: community/policies (1)",
       "Not installed for Copilot CLI: org/policies (1)",
       "Not installed for Copilot CLI: community/themes (1)",

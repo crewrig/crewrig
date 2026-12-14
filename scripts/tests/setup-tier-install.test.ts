@@ -125,7 +125,7 @@ describe("installTierToHome, Gemini", () => {
 });
 
 describe("installTierToHome, Copilot", () => {
-  it("installs the whole skill directory, keeps exec bits, drops stale files, never an agent", () => {
+  it("installs the whole skill directory, keeps exec bits, drops stale files, and the compiled agents", () => {
     stage("library", ".github", {
       "skills/s/SKILL.md": "s\n",
       "skills/s/references/r.md": "r\n",
@@ -135,13 +135,24 @@ describe("installTierToHome, Copilot", () => {
     fs.chmodSync(path.join(repo, "dist/library/.github/skills/s/scripts/run.ts"), 0o755);
     put(path.join(home, ".copilot/skills/s/stale.md"));
     installTierToHome({ ctx: ctxOf(), cli: "copilot", tier: "library" });
-    assert.deepEqual(out, ["  Copied dir: library/s -> ~/.copilot/skills/s"]);
+    assert.deepEqual(out, [
+      "  Copied dir: library/s -> ~/.copilot/skills/s",
+      "  Installed agent: library/a.md -> ~/.copilot/agents/a.md",
+    ]);
     const dest = path.join(home, ".copilot/skills/s");
     assert.deepEqual(fs.readdirSync(dest).sort(), ["SKILL.md", "references", "scripts"]);
     assert.equal(fs.readFileSync(path.join(dest, "references/r.md"), "utf8"), "r\n");
     if (process.platform !== "win32")
       assert.equal(fs.statSync(path.join(dest, "scripts/run.ts")).mode & 0o111, 0o111);
-    assert.equal(fs.existsSync(path.join(home, ".copilot/agents")), false);
+    assert.equal(fs.readFileSync(path.join(home, ".copilot/agents/a.md"), "utf8"), "a\n");
+  });
+
+  it("installs a tier compiled with agents alone and creates no skills directory", () => {
+    stage("community", ".github", { "agents/a.md": "a\n" });
+    installTierToHome({ ctx: ctxOf(), cli: "copilot", tier: "community" });
+    assert.deepEqual(out, ["  Installed agent: community/a.md -> ~/.copilot/agents/a.md"]);
+    assert.equal(fs.existsSync(path.join(home, ".copilot/skills")), false);
+    assert.equal(fs.readFileSync(path.join(home, ".copilot/agents/a.md"), "utf8"), "a\n");
   });
 
   it("replaces a prior install with a link in link mode and labels it Linked dir", () => {
@@ -207,23 +218,26 @@ describe("runOverlayTiers", () => {
     assert.deepEqual(out, []);
   });
 
-  it("gates Copilot on .github/skills and words its header and skip line for skills", async () => {
-    stage("community", ".github", { "agents/a.md": "a\n" });
+  it("offers a Copilot tier with no skills or agents staging nothing", async () => {
+    fs.mkdirSync(path.join(repo, "dist/community/.github"), { recursive: true });
     const asked: Question[] = [];
     await runOverlayTiers({ ctx: ctxOf(), session: sessionOf({}, asked), cli: "copilot" });
     assert.equal(asked.length, 0);
-    stage("community", ".github", { "skills/s/SKILL.md": "s\n" });
-    const second: Question[] = [];
+  });
+
+  it("offers a Copilot tier compiled with agents alone, and words its header as components", async () => {
+    stage("community", ".github", { "agents/a.md": "a\n" });
+    const asked: Question[] = [];
     await runOverlayTiers({
       ctx: ctxOf(),
-      session: sessionOf({ "overlay.community": "no" }, second),
+      session: sessionOf({ "overlay.community": "no" }, asked),
       cli: "copilot",
     });
     assert.equal(
-      second[0]?.header,
-      `Install 'community' skills to ${path.join(home, ".copilot", "skills")}? (opt-in)`,
+      asked[0]?.header,
+      `Install 'community' components to ${path.join(home, ".copilot", "skills")}? (opt-in)`,
     );
-    assert.deepEqual(out, ["  'community' skills install skipped.", ""]);
+    assert.deepEqual(out, ["  'community' install skipped.", ""]);
   });
 
   it("treats a cancelled (undefined) answer as a decline of the install", async () => {

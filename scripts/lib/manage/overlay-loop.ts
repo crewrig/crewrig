@@ -60,14 +60,6 @@ export interface LoopDeps {
   readonly rebuild?: RebuildFn;
 }
 
-const AGENTS_REFUSAL = [
-  "Error: this command installs no Copilot agent.",
-  "       The repository-level Copilot agent layout is a documented",
-  "       parity gap (docs/cli-matrix.md rows 4 and 10), and spec 0119",
-  "       R3/R4/R6 leave this command no landing zone it may serve.",
-  "       Agents ship compiled in .github/agents/ via the build.",
-];
-
 /** The shell's `exit 1` inside an installer: stops the driver loop, not just one component. */
 class AbortLoop extends Error {
   readonly status: number;
@@ -139,7 +131,7 @@ export function runOverlayLoop(req: LoopRequest, deps: LoopDeps): LoopResult {
   const { io } = deps;
 
   if (cli.refused.includes(req.type)) {
-    for (const line of AGENTS_REFUSAL) io.err(line);
+    io.err(`Error: this command installs no ${req.type} for ${cli.cli}.`);
     return done(1);
   }
   const type = cli.types.find((t) => t.name === req.type);

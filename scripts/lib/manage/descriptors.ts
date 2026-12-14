@@ -56,15 +56,17 @@ export const COPILOT: CliDescriptor = {
   script: "manage-copilot-component.ts",
   home: ".copilot",
   defaultMode: "install",
-  typesLine: "skills, commands, mcp-servers",
+  typesLine: "skills, commands, agents, mcp-servers",
   aliases: { skill: "skills", agent: "agents", command: "commands", "mcp-server": "mcp-servers" },
-  // Commands compile as skills for Copilot: one landing zone and one staging root for both.
+  // Commands compile as skills for Copilot: one landing zone and one staging root for both. Agents are the compiled
+  // `<name>.md` files of .github/agents, placed flat under ~/.copilot/agents (spec 0318 R6, issue #2235).
   types: [
     staged("skills", ".github/skills", ".copilot/skills", "copilot"),
     staged("commands", ".github/skills", ".copilot/skills", "copilot"),
+    staged("agents", ".github/agents", ".copilot/agents", "copilot"),
     mcp("mcp-servers", "mcpServers"),
   ],
-  refused: ["agents"],
+  refused: [],
   linkWarning: [
     "         For skills the link target is the regenerable staging tree",
     "         dist/<tier>/, which a rebuild replaces wholesale: an edit to",
