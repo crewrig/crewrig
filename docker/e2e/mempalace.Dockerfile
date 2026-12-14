@@ -10,7 +10,7 @@
 # Pin matches the `install-mempalace` task in taskfiles/setup.yml.
 FROM crewrig/e2e-base:latest
 
-ARG MEMPALACE_VERSION=">=3.6.0,<3.7"
+ARG MEMPALACE_VERSION=">=3.12.0,<3.13"
 
 USER agent
 WORKDIR /home/agent/workspace

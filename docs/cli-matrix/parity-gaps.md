@@ -121,8 +121,8 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   the requirement 8 shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md`; neither the Copilot
   emission nor that guard changes, and both remain necessary regardless of per-file layout.
 - [GAP] MemPalace layered wake-up (row 7g) — MemPalace's `MemoryStack.wake_up()` (`L0–L3`) is exposed by the Python
-  library and the `mempalace` CLI (`wake-up`) but is **absent from the agent-facing MCP tool surface** on the installed **3.6.0**
-  (pinned `>=3.6.0,<3.7`; re-verified 2026-07-20 against the live 36-tool surface, issue #566). Unlike the gaps above,
+  library and the `mempalace` CLI (`wake-up`) but is **absent from the agent-facing MCP tool surface** on the installed **3.12.0**
+  (pinned `>=3.12.0,<3.13`; re-verified on 3.12.0 against the 47-tool registry, issue #2344). Unlike the gaps above,
   this is **not** a cross-CLI asymmetry: all four CLIs share the one MCP surface (row 7d), so the gap is uniform across
   them. The **MCP-only access** guard in `artifacts/core/rules/60-memory.md` forbids reaching it ad-hoc, and the
   deterministic session-start sweep (that file's *Wake-up budget* stub; full figures in

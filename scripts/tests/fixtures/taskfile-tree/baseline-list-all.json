@@ -701,7 +701,7 @@
   },
   {
     "name": "install-mempalace",
-    "desc": "Install or upgrade MemPalace at the pinned version (>=3.6.0,<3.7)"
+    "desc": "Install or upgrade MemPalace at the pinned version (>=3.12.0,<3.13)"
   },
   {
     "name": "install-workspace",

@@ -105,12 +105,12 @@ test("npm ci copies the fixture packages as node_modules markers, and can fail",
 test("python3 reports the scripted version, a missing module, a range verdict", () => {
   const code = "from importlib.metadata import version; print(version('mempalace'))";
   assert.equal(
-    sandbox({ mempalaceVersion: "3.6.1" }).run("python3", ["-c", code]).stdout,
-    "3.6.1\n",
+    sandbox({ mempalaceVersion: "3.12.1" }).run("python3", ["-c", code]).stdout,
+    "3.12.1\n",
   );
   assert.equal(sandbox({ mempalaceMissing: true }).run("python3", ["-c", code]).status, 1);
-  const script = 'mn = Version("3.6.0")\nmx = Version("4.0.0")\n';
-  assert.equal(sandbox({ mempalaceVersion: "3.6.1" }).run("python3", ["-"], script).status, 0);
+  const script = 'mn = Version("3.12.0")\nmx = Version("4.0.0")\n';
+  assert.equal(sandbox({ mempalaceVersion: "3.12.1" }).run("python3", ["-"], script).status, 0);
   assert.equal(sandbox({ mempalaceVersion: "4.1.0" }).run("python3", ["-"], script).status, 1);
   assert.equal(sandbox({ noPackaging: true }).run("python3", ["-"], script).status, 1);
 });

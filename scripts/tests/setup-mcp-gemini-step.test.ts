@@ -23,7 +23,7 @@ function start(options: Partial<HarnessOptions> = {}): Harness {
 }
 
 const HEAD = ["Configuring ~/.gemini/settings.json..."];
-const DETECTED = `  Detected MemPalace interpreter: ${PYTHON} (mempalace 3.6.0)`;
+const DETECTED = `  Detected MemPalace interpreter: ${PYTHON} (mempalace 3.12.0)`;
 const CHROMA = ["", CHROMA_HEADER, "  Installed: unit"];
 const MERGED =
   "  Merged: settings.json (existing content kept; mempalace registered with the detected Python + wrapper path)";
@@ -58,7 +58,7 @@ describe("Gemini mcp step", () => {
     const { state } = t.env;
     assert.equal(state.mempalaceInstalled, true);
     assert.equal(state.pythonBin, PYTHON);
-    assert.equal(state.mempalaceVersion, "3.6.0");
+    assert.equal(state.mempalaceVersion, "3.12.0");
     assert.equal(state.settingsTarget, settings(t));
     assert.ok("mempalace" in servers(t));
     assert.deepEqual(t.err, []);
@@ -109,12 +109,12 @@ describe("Gemini mcp step", () => {
   });
 
   it("an out-of-range version prints the two ERROR lines and exits 1 before any write", async () => {
-    const t = start({ version: "3.7.0" });
+    const t = start({ version: "3.13.0" });
     await assert.rejects(run(t.env), exits(1));
     assert.deepEqual(t.out, [
       ...HEAD,
-      "  ERROR: MemPalace 3.7.0 is outside the supported range >=3.6.0,<3.7.",
-      "         Install a supported version with: pipx install --force 'mempalace>=3.6.0,<3.7'",
+      "  ERROR: MemPalace 3.13.0 is outside the supported range >=3.12.0,<3.13.",
+      "         Install a supported version with: pipx install --force 'mempalace>=3.12.0,<3.13'",
     ]);
     assert.ok(!fs.existsSync(settings(t)));
   });

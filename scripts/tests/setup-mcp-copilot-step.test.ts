@@ -23,7 +23,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const realRepo = path.resolve(here, "..", "..");
 const golden = path.join(here, "fixtures", "setup-golden", "copilot");
 const posix = process.platform !== "win32";
-const PIN = { min: "3.6.0", maxExclusive: "3.7" };
+const PIN = { min: "3.12.0", maxExclusive: "3.13" };
 const OPERATOR = JSON.stringify(
   { mcpServers: { "operator-tool": { command: "node", args: ["__CREWRIG_REPO_DIR__/op.js"] } } },
   null,
@@ -77,7 +77,7 @@ function block(cell: string, until: string | undefined = "Installing library ski
   return text.slice(from, to);
 }
 const ok = (stdout = ""): SpawnResult => ({ status: 0, stdout, stderr: "" });
-const spawn: Spawner = (argv) => ok(argv.includes("-c") ? "3.6.0\n" : "");
+const spawn: Spawner = (argv) => ok(argv.includes("-c") ? "3.12.0\n" : "");
 
 interface Opts {
   readonly ensure?: Partial<EnsureHttpDeps>;
@@ -151,7 +151,7 @@ describe("copilot mcp step", { skip: !posix }, () => {
     assert.equal(r.out, block("default-answers"));
     assert.equal(r.state?.mempalaceInstalled, true);
     assert.equal(r.state?.pythonBin, python);
-    assert.equal(r.state?.mempalaceVersion, "3.6.0");
+    assert.equal(r.state?.mempalaceVersion, "3.12.0");
     assert.equal(r.err, "");
     assert.equal(fs.statSync(target()).mode & 0o777, 0o600);
   });
@@ -279,7 +279,7 @@ describe("copilot mcp step", { skip: !posix }, () => {
     assert.equal(
       out.join(""),
       "Configuring ~/.copilot/mcp-config.json...\n" +
-        `  ERROR: MemPalace 3.6.0 is outside the supported range >=${min},<${max}.\n` +
+        `  ERROR: MemPalace 3.12.0 is outside the supported range >=${min},<${max}.\n` +
         `         Install a supported version with: pipx install --force 'mempalace>=${min},<${max}'\n`,
     );
   });

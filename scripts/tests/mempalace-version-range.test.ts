@@ -26,8 +26,8 @@ const REPO =
   process.env["CREWRIG_REPO_DIR"] ??
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const OLD_MIN = "3.3.3";
-const OLD_MAX = "3.4";
+const OLD_MIN = "3.6.0";
+const OLD_MAX = "3.7";
 const DIVERGENT = ["mempalace>", "=3.5.0,<3.6"].join("");
 const PIN = readMempalacePin(REPO);
 const EXPECTED = installSpec(PIN);
