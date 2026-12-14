@@ -66,7 +66,8 @@ describe("readAuthoredProvenance", () => {
         file,
         syntax,
       );
-      assert.equal(got.version, "1.0.0", file);
+      // Any semver: shipped sources are bumped over time (Version Bump Convention).
+      assert.match(String(got.version), /^\d+\.\d+\.\d+$/, file);
       assert.equal(got.canonical, "${CANONICAL_REPO}", file);
     }
   });
