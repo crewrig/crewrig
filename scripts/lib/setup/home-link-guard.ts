@@ -1,9 +1,13 @@
-// home-link-guard.ts — placements under a symbolic link (issue #2341). A CLI home, or one of its skills, agents or
-// rules directories, may be a link to a directory elsewhere (a personal configuration repository on a maintainer's
-// machine). A placement written through it lands in that target, and the install record cannot remove it later
-// (`guardedPath` refuses a symlinked parent). So a placement under a link is skipped: the link and its resolved target
-// are named once per run on standard error, the manual route is printed, and nothing is staged, created or recorded
-// there. HOME itself may be a link and is accepted (`guardedPath`, install-record-remove.ts).
+// home-link-guard.ts — component placements under a symbolic link (issue #2341). A CLI home, or one of its skills,
+// agents, rules or instructions directories, may be a link to a directory elsewhere (a personal configuration
+// repository on a maintainer's machine). A placement written through it lands in that target, and the install record
+// cannot remove it later (`guardedPath` refuses a symlinked parent). So a component placement under a link is skipped:
+// the link and its resolved target are named once per run on standard error, the manual route is printed, and no
+// skill, agent, command, hook, policy, rule, instruction or context file is staged, created or recorded there.
+// Configuration files (settings, MCP, hooks, statusline and their backups) do not ask this guard: setup still writes
+// them, under a link too. HOME itself may be a link and is accepted (`guardedPath`, install-record-remove.ts).
+// The check is an lstat walk made before the write, not atomic with it: it guards against a link that already stands,
+// not against one created or swapped in between, so it is not a race-proof boundary.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -60,9 +64,11 @@ export function homeLinkOf(home: string, dir: string): HomeLink | undefined {
 const named = new WeakMap<Io, Set<string>>();
 
 /**
- * Whether the placements into `dir` are skipped because a link stands on the way from HOME (issue #2341). When one
- * does, the link and its resolved target are named once per run, with the manual route, and the caller places nothing
- * under `dir`. Every placement site asks this before it stages, creates, removes or records anything there.
+ * Whether the component placements into `dir` are skipped because a link stands on the way from HOME (issue #2341).
+ * When one does, the link and its resolved target are named once per run, with the manual route, and the caller
+ * places nothing under `dir`. Every component placement site asks this before it stages, creates, removes or records
+ * anything there; the configuration writers do not. The check is advisory: an lstat walk, not atomic with the later
+ * write, so a link created or swapped in between is not seen.
  */
 export function skipLinkedDir(
   ctx: { readonly home: string; readonly io: Io },
@@ -79,7 +85,11 @@ export function skipLinkedDir(
     seen.add(found.link);
     ctx.io.err(
       `  WARNING: ${escapeControl(found.link)} is a symbolic link to ${escapeControl(found.target)}; ` +
-        "nothing is placed under it in this run.",
+        "no skill, agent, command, hook, policy, rule, instruction or context file is placed under it in this run.",
+    );
+    ctx.io.err(
+      "           Configuration files (settings, MCP, hooks, statusline, backups) are not covered:" +
+        " setup still writes them.",
     );
     ctx.io.err(
       "           To install there, replace the link with a real directory and run again," +

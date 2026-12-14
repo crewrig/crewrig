@@ -9,8 +9,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { installAntigravityTier } from "../lib/setup/antigravity-tier.ts";
-import { newPlacementLog } from "../lib/setup/install-record.ts";
+import {
+  installAntigravityTier,
+  migrateSupersededPlacement,
+} from "../lib/setup/antigravity-tier.ts";
+import { newPlacementLog, sourceKey } from "../lib/setup/install-record.ts";
+import { installAuthoredTypes } from "../lib/setup/tier-authored.ts";
 import { installTierToHome } from "../lib/setup/tier-install.ts";
 import type { TierCtx } from "../lib/setup/tier-install.ts";
 
@@ -54,7 +58,7 @@ afterEach(() => fs.rmSync(base, { recursive: true, force: true }));
  * The run's context. An organization is set so that the library tier's placements are recorded (as protected paths):
  * without one, noteTierPlacement records nothing and "no placement recorded" could not fail.
  */
-function ctxOf(): TierCtx {
+function ctxOf(sources?: ReadonlyMap<string, string>): TierCtx {
   const io = { out: (l: string) => out.push(l), err: (l: string) => err.push(l), errRaw: () => {} };
   return {
     io,
@@ -63,7 +67,11 @@ function ctxOf(): TierCtx {
     link: false,
     home,
     repoDir: repo,
-    org: { dir: repo, staging: path.join(base, "staging") },
+    org: {
+      dir: repo,
+      staging: path.join(base, "staging"),
+      ...(sources === undefined ? {} : { sources }),
+    },
     placements: newPlacementLog(),
   };
 }
@@ -195,5 +203,64 @@ describe("installAntigravityTier, a link on the way to a placement directory", P
     assert.deepEqual(fs.readdirSync(target), []);
     assert.equal(fs.existsSync(path.join(home, DIRS.antigravity.skills, "s", "SKILL.md")), true);
     assert.equal(recorded(ctx), 1);
+  });
+});
+
+/** The organization's source of the compiled command `init`: a staged route records a placement only with it. */
+function commandSources(): ReadonlyMap<string, string> {
+  const source = path.join(repo, "artifacts", "library", "commands", "init.md");
+  return new Map([[sourceKey("library", "skill", "init"), source]]);
+}
+
+describe("installAuthoredTypes, a link on the way to the authored place route", POSIX, () => {
+  it("gemini: a commands directory that is a link receives no compiled command and records none", () => {
+    const { link, target } = linkHome(".gemini/commands");
+    stage("library", "gemini", { "commands/init.toml": "x\n" });
+    const ctx = ctxOf(commandSources());
+    installAuthoredTypes({ ctx, cli: "gemini", tier: "library" });
+    assert.deepEqual(fs.readdirSync(target), []);
+    assertWarned(link, target);
+    assert.equal(recorded(ctx), 0);
+  });
+
+  it("control: a regular commands directory still receives the compiled command, and it is recorded", () => {
+    stage("library", "gemini", { "commands/init.toml": "x\n" });
+    const ctx = ctxOf(commandSources());
+    installAuthoredTypes({ ctx, cli: "gemini", tier: "library" });
+    assert.equal(
+      fs.readFileSync(path.join(home, ".gemini", "commands", "init.toml"), "utf8"),
+      "x\n",
+    );
+    assert.equal(recorded(ctx), 1);
+  });
+});
+
+describe("migrateSupersededPlacement, a link on the superseded Antigravity home", POSIX, () => {
+  /** A framework skill that the library serves, and its superseded copy under `root` with the provenance it carries. */
+  function supersededCopy(root: string): string {
+    put(
+      path.join(repo, "artifacts", "library", "skills", "alpha", "SKILL.md"),
+      "---\nname: alpha\n---\n",
+    );
+    const file = path.join(root, "skills", "alpha", "SKILL.md");
+    put(
+      file,
+      '---\nname: alpha\nmetadata:\n  provenance:\n    canonical: "https://example.test/x"\n---\n',
+    );
+    return file;
+  }
+
+  it("a superseded home that is a link keeps the framework skill it holds", () => {
+    const { link, target } = linkHome(".gemini/antigravity-cli");
+    const file = supersededCopy(target);
+    migrateSupersededPlacement(ctxOf());
+    assert.equal(fs.existsSync(file), true);
+    assertWarned(link, target);
+  });
+
+  it("control: a regular superseded home loses the framework skill it holds", () => {
+    const file = supersededCopy(path.join(home, ".gemini", "antigravity-cli"));
+    migrateSupersededPlacement(ctxOf());
+    assert.equal(fs.existsSync(file), false);
   });
 });

@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 
-import { CLAUDE, COPILOT } from "../lib/manage/descriptors.ts";
+import { ANTIGRAVITY, CLAUDE, COPILOT, GEMINI } from "../lib/manage/descriptors.ts";
 import { disposeBoxes, newBox, skill } from "./lib/overlay-loop-box.ts";
 import type { Box } from "./lib/overlay-loop-box.ts";
 
@@ -68,5 +68,49 @@ describe("manage, a placement into a CLI home under a link", () => {
       b.err.some((line) => line.includes("WARNING")),
       false,
     );
+  });
+
+  test("gemini-skills: a skills directory that is a link receives nothing and the request fails", () => {
+    const b = newBox();
+    skill(path.join(b.repo, "dist/library/.gemini/skills/alpha/SKILL.md"), "alpha", true);
+    const { link, target } = linkHome(b, ".gemini/skills");
+    assert.deepEqual(b.run(GEMINI, "skills", "alpha"), { status: 1, abort: true });
+    assert.deepEqual(fs.readdirSync(target), []);
+    assert.ok(warned(b, link, target), b.err.join("\n"));
+  });
+
+  test("antigravity-skills: a customization skills directory that is a link receives nothing, request fails", () => {
+    const b = newBox();
+    skill(path.join(b.repo, "dist/library/.agents/skills/alpha/SKILL.md"), "alpha", true);
+    const { link, target } = linkHome(b, ".gemini/config/skills");
+    assert.deepEqual(b.run(ANTIGRAVITY, "antigravity-skills", "alpha"), { status: 1, abort: true });
+    assert.deepEqual(fs.readdirSync(target), []);
+    assert.ok(warned(b, link, target), b.err.join("\n"));
+  });
+
+  test("antigravity migration: a superseded home that is a link keeps the framework skill it holds", () => {
+    const b = newBox();
+    skill(path.join(b.repo, "dist/library/.agents/skills/alpha/SKILL.md"), "alpha", true);
+    const { link, target } = linkHome(b, ".gemini/antigravity-cli");
+    const superseded = path.join(target, "skills/alpha/SKILL.md");
+    skill(superseded, "alpha", true);
+    assert.deepEqual(b.run(ANTIGRAVITY, "antigravity-skills", "alpha"), {
+      status: 0,
+      abort: false,
+    });
+    assert.ok(fs.existsSync(superseded), "the superseded copy is not removed through the link");
+    assert.ok(warned(b, link, target), b.err.join("\n"));
+  });
+
+  test("control: a regular superseded home loses the framework skill it holds", () => {
+    const b = newBox();
+    skill(path.join(b.repo, "dist/library/.agents/skills/alpha/SKILL.md"), "alpha", true);
+    const superseded = path.join(b.home, ".gemini/antigravity-cli/skills/alpha/SKILL.md");
+    skill(superseded, "alpha", true);
+    assert.deepEqual(b.run(ANTIGRAVITY, "antigravity-skills", "alpha"), {
+      status: 0,
+      abort: false,
+    });
+    assert.equal(fs.existsSync(superseded), false);
   });
 });

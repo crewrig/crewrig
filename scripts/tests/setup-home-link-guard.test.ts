@@ -112,6 +112,26 @@ describe("skipLinkedDir", POSIX, () => {
     assert.ok(run.err.join("\n").includes(fs.realpathSync(target)));
   });
 
+  it("states what it skips and what it leaves to setup, so the warning claims no more than the guard does", () => {
+    const run = io();
+    const target = path.join(elsewhere, "agents");
+    fs.mkdirSync(target);
+    fs.mkdirSync(path.join(home, ".claude"));
+    fs.symlinkSync(target, path.join(home, ".claude", "agents"), "dir");
+    skipLinkedDir({ home, io: run.io }, path.join(home, ".claude", "agents"));
+    const text = run.err.join("\n");
+    assert.ok(
+      text.includes("no skill, agent, command, hook, policy, rule, instruction or context file"),
+      text,
+    );
+    assert.ok(
+      text.includes(
+        "Configuration files (settings, MCP, hooks, statusline, backups) are not covered",
+      ),
+      text,
+    );
+  });
+
   it("warns again in another run, which has its own output channel", () => {
     const first = io();
     const second = io();

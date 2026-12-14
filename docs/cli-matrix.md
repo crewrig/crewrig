@@ -1175,10 +1175,12 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `node crewrig setup --cli <name>` (`scripts/crewrig-cli.ts`, `scripts/lib/crewrig-cli/setup.ts`): the framework
   content comes from the pinned version, the organization files from the repository, and no dependency install, git
   check or Copilot workspace file runs. On all four CLIs a CLI home, skills, agents or rules directory that is a symbolic
-  link is never written through (issue #2341, `scripts/lib/setup/home-link-guard.ts`): setup names the link and its
-  resolved target on standard error, skips every placement under it (skills, agents, instructions, authored types,
-  distribution skills, the Antigravity context file) and records none; a link to HOME itself is accepted, and removal
-  keeps refusing a symlinked parent.
+  link is never written through by a component placement (issue #2341, `scripts/lib/setup/home-link-guard.ts`): setup
+  names the link and its resolved target on standard error and places no skill, agent, command, hook, policy, rule,
+  instruction or context file under it (skills, agents, instructions, authored types, distribution skills, the
+  Antigravity context file), recording none. Configuration files (settings, MCP, hooks, statusline and their backups)
+  are not covered and are still written by setup, under a link too. A link to HOME itself is accepted, and removal keeps
+  refusing a symlinked parent.
 - **Source of truth:** `scripts/setup-*-interactive.ts`, `scripts/lib/setup/`, `scripts/lib/crewrig-cli/`,
   `scripts/tests/setup-differential*.test.ts`, `scripts/tests/lib/windows-setup-proof.ts`
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts`
@@ -1244,8 +1246,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/lib/link-or-copy*.ts`, run on Node.js 24 behind `scripts/lib/node-floor-guard.js`). macOS, Linux and Windows
   parity (`windows-install-entries` CI job): in link mode, a Windows account without the symlink privilege gets a copy
   through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs. Since issue
-  #2341 a component placed into a CLI home that lies under a symbolic link is refused on all four CLIs: the link and its
-  resolved target are named on standard error, nothing is placed, and the command exits 1 (`scripts/lib/setup/home-link-guard.ts`).
+  #2341 a file component (skill, agent, command, hook or policy) placed into a CLI home that lies under a symbolic link
+  is refused on all four CLIs: the link and its resolved target are named on standard error, nothing is placed, and the
+  command exits 1 (`scripts/lib/setup/home-link-guard.ts`). The `mcp-servers` and `themes` types write declarations into
+  configuration files, which the guard does not cover.
 - **Source of truth:** `scripts/`
 - **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19, R26):** `node crewrig setup --cli
   <name>` compiles the tiers `community` and `org` of the organization directory (never the version root's

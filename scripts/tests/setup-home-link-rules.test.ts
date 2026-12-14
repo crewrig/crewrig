@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
 import type { Cli } from "../lib/setup/context.ts";
 import type { StepId } from "../lib/setup/descriptor.ts";
 import {
+  PICKS,
   VALIDATION,
   box,
   rulesDescriptor,
@@ -97,5 +98,22 @@ describe("the rules steps, a link on the way to the rules directory", POSIX, () 
     assert.equal(result.status, 0, result.err);
     assert.equal(result.err.includes("WARNING"), false);
     assert.ok(fs.readdirSync(dir).length > 0);
+  });
+});
+
+describe("the rules selection, a link on the way to the rules directory", POSIX, () => {
+  it("claude: a rules directory that is a link receives no catalogue pick and no marker", async () => {
+    const { link, target } = linkHome(".claude/rules");
+    const result = await runRules(rulesDescriptor("claude", ["rules-selection"]), PICKS);
+    assert.deepEqual(fs.readdirSync(target), []);
+    assert.equal(fs.existsSync(path.join(box.home, ".claude", ".selected_team")), false);
+    assert.ok(result.err.includes(link) && result.err.includes(target), result.err);
+  });
+
+  it("control: a regular rules directory receives the catalogue pick and its marker", async () => {
+    const result = await runRules(rulesDescriptor("claude", ["rules-selection"]), PICKS);
+    assert.equal(result.status, 0, result.err);
+    assert.ok(fs.readdirSync(path.join(box.home, ".claude", "rules")).length > 0);
+    assert.equal(fs.existsSync(path.join(box.home, ".claude", ".selected_team")), true);
   });
 });

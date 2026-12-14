@@ -2623,6 +2623,7 @@ setup-modules-ts:
         - "scripts/tests/setup-hint-strings.test.ts"
         - "scripts/tests/setup-home-link-guard.test.ts"
         - "scripts/tests/setup-home-link-rules.test.ts"
+        - "scripts/tests/setup-home-link-steps.test.ts"
         - "scripts/tests/setup-home-link-tiers.test.ts"
         - "scripts/tests/setup-hooks-rewrite.test.ts"
         - "scripts/tests/setup-json-secure.test.ts"
