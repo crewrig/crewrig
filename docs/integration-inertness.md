@@ -1,0 +1,53 @@
+# Integration inertness check (spec 0288 R39)
+
+Each integration of `release/1822-distribution` into `main` (R29) must add or
+change nothing a fork-mode adopter runs.
+`scripts/check-integration-inertness.ts` enforces it;
+`.github/workflows/integration-inertness.yml` runs it on the integration pull
+request (against the merge result, before the merge) and again on `main` after
+the landing.
+
+## What counts as a finding
+
+The check diffs the merge commit against its first parent (`HEAD^1..HEAD`),
+deletions included, and reports a changed path when it is executable **and**
+reaches a fork:
+
+- **workflow** — a `.github/workflows/*` file that can fire on `main`, on a pull
+  request to `main`, on a schedule, or through `workflow_call` / `workflow_run`.
+  A tag-push-only or `workflow_dispatch`-only workflow (the R26 prerelease
+  workflow) is inert.
+- **sync** — an executable-class file under a path that
+  `.crewrig/core-paths.txt` governs (any policy but `excluded`), i.e. a file
+  `sync-from-upstream` copies into a fork.
+- **adoption-guide** — an executable-class file named in
+  `docs/adoption-guide.md`.
+
+Executable classes: `scripts/**` and `hooks/**` (except tests and Markdown),
+`taskfiles/**`, `Taskfile.yml`, `package.json`, lockfile, `*.sh`, workflows and
+local actions. This is a conservative path-class approximation; there is no
+per-file reachability analysis, so a behaviour-neutral edit to a synced script
+is still a finding until accepted.
+
+## Reporting and acceptance
+
+The job comments on epic #1822: a pass names the integration it checked, a
+finding names each path. A finding is cleared by fixing it on the release
+branch, or by the owner accepting it in a #1822 comment and recording one line
+in `.crewrig/inertness-accepted.txt`:
+
+```text
+<path><TAB><blob sha, or "deleted"><TAB>https://github.com/<org>/<repo>/issues/1822#issuecomment-<id>
+```
+
+The line is bound to the blob, so any later edit of the file re-opens the
+finding.
+
+## Limits
+
+- Blocking a merge needs the `integration-inertness` check set as required on
+  the `main-protected` ruleset (an administrator action, not part of this
+  change).
+- "No further integration while a finding is open" rests on the post-merge run
+  going red on `main`; no automation refuses to open the next integration pull
+  request.
