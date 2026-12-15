@@ -7,7 +7,7 @@
 [spec 0280](../../specs/0280-task-ci-contract.md). Amended 2026-10-25 by
 [spec 0287](../../specs/0287-staged-reusable-workflows.md) (issue #1828): see
 *Amendment: shared stage taxonomy*. Amended again by
-[spec 0287 delta-02](../../specs/0287-staged-reusable-workflows.delta-02.md)
+[spec 0287](../../specs/0287-staged-reusable-workflows.md)
 (issue #1933): see *Third amendment: the Windows group on spec-only pull
 requests*.
 
@@ -272,7 +272,7 @@ are a count from the generated file, not a measurement.
 
 ## Third amendment: the Windows group on spec-only pull requests
 
-Spec [0287 delta-02](../../specs/0287-staged-reusable-workflows.delta-02.md)
+Spec [0287](../../specs/0287-staged-reusable-workflows.md)
 (issue #1933, plan v2 approved in review) R22 to R27 and the modified R1 to R4,
 R9, R11, R13, R14 and R21. The earlier amendments keep their text; this one
 follows their shape.
