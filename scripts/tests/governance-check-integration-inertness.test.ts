@@ -138,7 +138,7 @@ describe("R39 inertness check", () => {
     assert.match(body, /FINDINGS\*\* — PR #9/);
     assert.match(body, /`scripts\/new\.ts`/);
   });
-  it("flags default-branch events and a deleted synced script", () => {
+  it("flags workflow events that run from the default branch", () => {
     assert.match(workflowMainReach("on:\n  issue_comment:\njobs: {}\n") ?? "", /issue_comment/);
     assert.match(workflowMainReach("on: release\njobs: {}\n") ?? "", /release/);
   });
