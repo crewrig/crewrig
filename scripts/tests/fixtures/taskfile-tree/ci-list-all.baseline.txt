@@ -97,6 +97,7 @@ task: Available tasks for this project:
 * ci:alert-scheduled-failure-check:          Check the alert job wiring in the exhaustive-run workflow
 * ci:alert-scheduled-failure-selftest:       Run the scheduled-failure alert self-test against a fake gh
 * ci:build-components-ts:                    Run the build-components-ts CI capability (pre-push mirror of the CI job)
+* ci:build-components-ts-node-24-0:          Run the build-components-ts-node-24-0 CI capability (pre-push mirror of the CI job)
 * ci:check-agent-profiles:                   Run the check-agent-profiles CI capability (pre-push mirror of the CI job)
 * ci:check-agents-size:                      Fail when the AGENTS.md size budget is exceeded (pre-push mirror of the CI job)
 * ci:check-ci-parity:                        Check the CI reference, workflow and GitLab outputs agree (pre-push mirror of the CI job)
@@ -131,6 +132,7 @@ task: Available tasks for this project:
 * ci:doctor-shell:                           Run the doctor-shell CI capability (pre-push mirror of the CI job)
 * ci:e2e:                                    Run the e2e CI capability (pre-push mirror of the CI job)
 * ci:extension-builders-ts:                  Run the extension-builders-ts CI capability (pre-push mirror of the CI job)
+* ci:extension-builders-ts-node-24-0:        Run the extension-builders-ts-node-24-0 CI capability (pre-push mirror of the CI job)
 * ci:extension-install:                      Run the extension-install CI capability (pre-push mirror of the CI job)
 * ci:extension-manifest:                     Run the extension-manifest CI capability (pre-push mirror of the CI job)
 * ci:extension-render:                       Run the extension-render CI capability (pre-push mirror of the CI job)
@@ -148,6 +150,7 @@ task: Available tasks for this project:
 * ci:host-safety:                            Run the host-safety check (pre-push mirror of the CI job)
 * ci:host-safety-selftest:                   Run the host-safety self-tests (pre-push mirror of the CI job)
 * ci:install-ts:                             Run the install-ts CI capability (pre-push mirror of the CI job)
+* ci:install-ts-node-24-0:                   Run the install-ts-node-24-0 CI capability (pre-push mirror of the CI job)
 * ci:lint-markdown:                          Lint every Markdown file (pre-push mirror of the CI job)
 * ci:lint-specs:                             Lint the spec files (pre-push mirror of the CI job)
 * ci:lint-specs-selftest:                    Run the spec-linter self-tests (pre-push mirror of the CI job)
@@ -157,6 +160,7 @@ task: Available tasks for this project:
 * ci:mempalace:                              Run the mempalace CI capability (pre-push mirror of the CI job)
 * ci:mempalace-session-check:                Run the mempalace-session-check CI capability (pre-push mirror of the CI job)
 * ci:mempalace-transcript:                   Run the mempalace-transcript CI capability (pre-push mirror of the CI job)
+* ci:mempalace-transcript-node-24-0:         Run the mempalace-transcript-node-24-0 CI capability (pre-push mirror of the CI job)
 * ci:misc:                                   Run the misc CI capability (pre-push mirror of the CI job)
 * ci:model-ci-tooling-ts:                    Run the model-ci-tooling-ts CI capability (pre-push mirror of the CI job)
 * ci:org-workspaces:                         Run the org-workspaces CI capability (pre-push mirror of the CI job)
@@ -181,6 +185,7 @@ task: Available tasks for this project:
 * ci:test-wiring-selftest:                   Run the test-wiring and test-strays guard self-tests (pre-push mirror of the CI job)
 * ci:ticket-pickup:                          Run the ticket-pickup CI capability (pre-push mirror of the CI job)
 * ci:usage-attribution:                      Run the usage-attribution CI capability (pre-push mirror of the CI job)
+* ci:usage-capture-node-24-0:                Run the usage-capture-node-24-0 CI capability (pre-push mirror of the CI job)
 * ci:usage-dashboard:                        Run the usage-dashboard CI capability (pre-push mirror of the CI job)
 * ci:usage-record-schema:                    Run the usage-record-schema CI capability (pre-push mirror of the CI job)
 * ci:windows-build-components:               Windows proof of build components (CI mirror of the windows-latest job)
@@ -209,6 +214,7 @@ task: Available tasks for this project:
 * ci:windows-usage-wrappers:                 Windows proof of usage wrappers (CI mirror of the windows-latest job)
 * ci:windows-worktree-git-guard:             Windows proof of worktree git guard (CI mirror of the windows-latest job)
 * ci:worktree-guard:                         Run the worktree-guard CI capability (pre-push mirror of the CI job)
+* ci:worktree-guard-node-24-0:               Run the worktree-guard-node-24-0 CI capability (pre-push mirror of the CI job)
 * cli-matrix:build:                          Regenerate docs/cli-matrix.md from docs/cli-matrix/ (spec 0272)
 * cli-matrix:check:                          Fail when docs/cli-matrix.md is stale against docs/cli-matrix/ (local mirror of the CI guard, spec 0272)
 * cli-matrix:row:                            Print one CLI-matrix row source. Usage: task cli-matrix:row -- <id>

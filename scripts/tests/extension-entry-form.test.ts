@@ -6,7 +6,8 @@
 // module (`entry-ctx.ts`, through `loadDependency`), no POSIX tool is spawned, no module exits the
 // process. Part 3 runs each entry UNSTUBBED in a fixture tree on the runner's Node.js, no flag and no
 // option in the environment, and asserts nothing reaches standard error. It runs on Node.js 24.0.0 too
-// (the `extension-builders-ts-node-24-0` job, after the production install).
+// (the `extension-builders-ts-node-24-0` capability, a step of the `node-24-0-floor` job, after the
+// production install).
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

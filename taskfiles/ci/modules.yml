@@ -64,3 +64,32 @@ tasks:
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test '{{.REPO_DIR}}/scripts/tests/model-ci-tooling-*.test.ts'
+  # The Node.js 24.0.0 floor capabilities (spec 0049 R33, the grouped job node-24-0-floor). Each command is the one its
+  # capability ran before the migration; the production install of the omit-dev ones is `requires.install`, not a task step.
+  install-ts-node-24-0:
+    desc: Run the install-ts-node-24-0 CI capability (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/install-entry-form.test.ts
+  build-components-ts-node-24-0:
+    desc: Run the build-components-ts-node-24-0 CI capability (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-components-entry-form.test.ts
+  extension-builders-ts-node-24-0:
+    desc: Run the extension-builders-ts-node-24-0 CI capability (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/extension-entry-form.test.ts
+  usage-capture-node-24-0:
+    desc: Run the usage-capture-node-24-0 CI capability (pre-push mirror of the CI job)
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/hook-entry-form.test.ts
+  worktree-guard-node-24-0:
+    desc: Run the worktree-guard-node-24-0 CI capability (pre-push mirror of the CI job)
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/worktree-entry-form.test.ts
+  mempalace-transcript-node-24-0:
+    desc: Run the mempalace-transcript-node-24-0 CI capability (pre-push mirror of the CI job)
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/mempalace-transcript-entry-form.test.ts

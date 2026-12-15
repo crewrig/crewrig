@@ -74,23 +74,6 @@ jobs:
         with:
           id: install-ts
 
-  # Spec 0255 R3: the install, manage and link entries print nothing on the oldest Node.js 24 release.
-  # No path filter, like `extension-builders-ts-node-24-0`.
-  install-ts-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.0.0
-      - name: Install production dependencies
-        run: npm ci --omit=dev --workspaces=false
-      - name: Test the install entries
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/install-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
   # Spec 0256 R40 (ticket #1335), PR B1: the portable unit suites of the TypeScript setup modules,
   # the TLS environment quoting and writer, and the confirm remainder. The POSIX-only suites skip
   # themselves off Linux; the Windows exercise is `windows-setup-units`.
@@ -125,90 +108,78 @@ jobs:
           id: packaging-modules-ts
           install: ci
 
-  # Spec 0250 R3, R27: the build entry prints nothing on the oldest Node.js 24
-  # release. No path filter, like `mempalace-transcript-node-24-0`.
-  build-components-ts-node-24-0:
+  # Issue #2321 step 6 (spec 0049 R33, spec 0283 R5, spec 0287 R19): the six Node.js 24.0.0 floor checks as one grouped
+  # job with six named steps. Each member runs the entry-form suite of its capability on the oldest Node.js 24 release
+  # (spec 0255 R3, 0250 R3, 0254 R4, 0243 R5, 0248 R10, 0247 R1). No member has a `paths:` filter, so each step runs with
+  # `gate: false`. The members share the setup exactly: node 24.0.0, no yq, python or apt. The setup step provisions Task
+  # and the production install that the omit-dev members need; the install-none members run after it, as repo-checks does.
+  # Install levels ascend: none, then omit-dev (spec 0049 R33 d).
+  # timeout-minutes: Linux jobs have no calibrated limit (spec 0264 R15 covers windows-latest jobs only). This limit
+  # guards against a hung entry suite in any member holding one of the 20 concurrency slots until the six-hour default.
+  # The former six jobs ran 12 to 21 s each on the runner (last eight green build runs, 2026-12-15), so 10 minutes is a
+  # hang guard for the whole group; it is not the sum of member limits, since the former jobs had none.
+  node-24-0-floor:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/ci-job
         with:
-          node-version: 24.0.0
-
-      - name: Install production dependencies
-        run: npm ci --omit=dev --workspaces=false
-
-      - name: Entry form and silence runs on Node.js 24.0.0
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/build-components-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0254 R4: the extension entries print nothing on the oldest Node.js 24 release. No path
-  # filter, like `build-components-ts-node-24-0`.
-  extension-builders-ts-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+          mode: setup
+          node: "24.0.0"
+      - name: usage-capture-node-24-0
+        id: usage-capture-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          node-version: 24.0.0
-      - name: Install production dependencies
-        run: npm ci --omit=dev --workspaces=false
-      - name: Test the extension entries
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/extension-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0243 R5: the usage-capture hook entries print nothing on the oldest
-  # Node.js 24 release, where type stripping still emits an ExperimentalWarning.
-  usage-capture-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+          mode: run
+          id: usage-capture-node-24-0
+          install: none
+          gate: false
+      - name: worktree-guard-node-24-0
+        id: worktree-guard-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          node-version: 24.0.0
-
-      - name: Entry form and unstubbed silence runs on Node.js 24.0.0
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/hook-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0248 R10: the guard and claim entries print nothing on the oldest
-  # Node.js 24 release, where type stripping still emits an ExperimentalWarning.
-  worktree-guard-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+          mode: run
+          id: worktree-guard-node-24-0
+          install: none
+          gate: false
+      - name: mempalace-transcript-node-24-0
+        id: mempalace-transcript-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          node-version: 24.0.0
-
-      - name: Entry form and unstubbed silence runs on Node.js 24.0.0
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/worktree-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0247 R1: the transcript hook entry prints nothing on the oldest
-  # Node.js 24 release, where type stripping still emits an ExperimentalWarning.
-  mempalace-transcript-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+          mode: run
+          id: mempalace-transcript-node-24-0
+          install: none
+          gate: false
+      - name: install-ts-node-24-0
+        id: install-ts-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          node-version: 24.0.0
-
-      - name: Entry form and silence runs on Node.js 24.0.0
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/mempalace-transcript-entry-form.test.ts
-      - name: Cancel workflow on job failure
+          mode: run
+          id: install-ts-node-24-0
+          install: omit-dev
+          gate: false
+      - name: build-components-ts-node-24-0
+        id: build-components-ts-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: build-components-ts-node-24-0
+          install: omit-dev
+          gate: false
+      - name: extension-builders-ts-node-24-0
+        id: extension-builders-ts-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: extension-builders-ts-node-24-0
+          install: omit-dev
+          gate: false
+      - uses: ./.github/actions/cancel-on-failure
         if: failure()
-        uses: ./.github/actions/cancel-on-failure

@@ -103,7 +103,9 @@ capabilities:
       - task ci:install-ts
 
   # Spec 0255 R3: the install, manage and link entries print nothing on the oldest Node.js 24 release. No `paths:` filter,
-  # like extension-builders-ts-node-24-0: any shared-module change can reintroduce a warning.
+  # like extension-builders-ts-node-24-0: any shared-module change can reintroduce a warning. The production install is
+  # `requires.install: omit-dev`, and the task runs the entry suite only. The command is `task ci:<id>` so that the grouped
+  # job node-24-0-floor can run it as one of its steps (spec 0049 R33).
   - id: install-ts-node-24-0
     group: modules
     name: "Install, manage and link entries are silent on Node.js 24.0.0"
@@ -115,9 +117,10 @@ capabilities:
     portability: portable
     requires:
       runtime: node@24.0.0
+      tools: [task]
+      install: omit-dev
     command:
-      - npm ci --omit=dev --workspaces=false
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/install-entry-form.test.ts
+      - task ci:install-ts-node-24-0
 
   - id: setup-modules-ts
     group: modules

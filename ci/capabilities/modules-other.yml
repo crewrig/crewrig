@@ -85,7 +85,8 @@ capabilities:
 
   # Spec 0250 R3, R27: the build entry prints nothing on the oldest Node.js 24 release, where type stripping still emits an
   # ExperimentalWarning. No `paths:` filter, like mempalace-transcript-node-24-0 below: any shared-module change can
-  # reintroduce a warning. The production install comes first, as the entry-form suite runs a build that loads js-yaml.
+  # reintroduce a warning. The production install is `requires.install: omit-dev`, as the entry-form suite runs a build that
+  # loads js-yaml. The command is `task ci:<id>` so that the grouped job node-24-0-floor can run it (spec 0049 R33).
   - id: build-components-ts-node-24-0
     group: modules
     name: "Component build entry is silent on Node.js 24.0.0"
@@ -97,9 +98,10 @@ capabilities:
     portability: portable
     requires:
       runtime: node@24.0.0
+      tools: [task]
+      install: omit-dev
     command:
-      - npm ci --omit=dev --workspaces=false
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/build-components-entry-form.test.ts
+      - task ci:build-components-ts-node-24-0
 
   # Spec 0254 R22, R27: the TypeScript extension and plugin builder modules, entries and twin suites (row G1b of epic
   # #1231). `jq`, `yq` and `bash` are spawned on purpose by suites that retire with the shell scripts (PR D, rows I1, J3,
@@ -157,7 +159,8 @@ capabilities:
       - task ci:extension-builders-ts
 
   # Spec 0254 R4: the extension entries print nothing on the oldest Node.js 24 release. No `paths:` filter, like
-  # build-components-ts-node-24-0: any shared-module change can reintroduce a warning.
+  # build-components-ts-node-24-0: any shared-module change can reintroduce a warning. The production install is
+  # `requires.install: omit-dev`; the command is `task ci:<id>` for the grouped job node-24-0-floor (spec 0049 R33).
   - id: extension-builders-ts-node-24-0
     group: modules
     name: "Extension and plugin builder entries are silent on Node.js 24.0.0"
@@ -169,9 +172,10 @@ capabilities:
     portability: portable
     requires:
       runtime: node@24.0.0
+      tools: [task]
+      install: omit-dev
     command:
-      - npm ci --omit=dev --workspaces=false
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/extension-entry-form.test.ts
+      - task ci:extension-builders-ts-node-24-0
 
   # Spec 0258 R27-R29 (ticket #1337), PR A: the skill-script oracle: each skill's bundled shell script runs in a sandbox
   # and is compared with the committed goldens. Linux only (Linux-byte goldens; suites spawn `bash`, `jq` and Go `yq`). No
@@ -288,7 +292,8 @@ capabilities:
 
   # Spec 0243 R5: the hook entries print nothing on the oldest Node.js 24 release (entry form check and unstubbed silence
   # runs of every CLI's slow path, v1-F5, under exactly 24.0.0). No `paths:` filter, like node-floor-guard: any
-  # shared-module change can reintroduce a warning.
+  # shared-module change can reintroduce a warning. No install: the entry needs none. The command is `task ci:<id>` for
+  # the grouped job node-24-0-floor (spec 0049 R33).
   - id: usage-capture-node-24-0
     group: modules
     name: "Usage-capture hook entries are silent on Node.js 24.0.0"
@@ -300,12 +305,14 @@ capabilities:
     portability: portable
     requires:
       runtime: node@24.0.0
+      tools: [task]
     command:
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/hook-entry-form.test.ts
+      - task ci:usage-capture-node-24-0
 
   # Spec 0248 R10: the two TypeScript entries print nothing on the oldest Node.js 24 release (entry form check and
   # unstubbed silence runs of the guard and the claim tool under exactly 24.0.0). No `paths:` filter, like
-  # usage-capture-node-24-0 above: any shared-module change can reintroduce a warning.
+  # usage-capture-node-24-0 above: any shared-module change can reintroduce a warning. The command is `task ci:<id>` for
+  # the grouped job node-24-0-floor (spec 0049 R33).
   - id: worktree-guard-node-24-0
     group: modules
     name: "Worktree guard and claim entries are silent on Node.js 24.0.0"
@@ -317,11 +324,13 @@ capabilities:
     portability: portable
     requires:
       runtime: node@24.0.0
+      tools: [task]
     command:
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/worktree-entry-form.test.ts
+      - task ci:worktree-guard-node-24-0
 
   # Spec 0247 R1: the transcript hook entry prints nothing on the oldest Node.js 24 release. No `paths:` filter, like
-  # usage-capture-node-24-0 above: any shared-module change can reintroduce a warning.
+  # usage-capture-node-24-0 above: any shared-module change can reintroduce a warning. The command is `task ci:<id>` for
+  # the grouped job node-24-0-floor (spec 0049 R33).
   - id: mempalace-transcript-node-24-0
     group: modules
     name: "MemPalace transcript hook entry is silent on Node.js 24.0.0"
@@ -333,5 +342,6 @@ capabilities:
     portability: portable
     requires:
       runtime: node@24.0.0
+      tools: [task]
     command:
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/mempalace-transcript-entry-form.test.ts
+      - task ci:mempalace-transcript-node-24-0
