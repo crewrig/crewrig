@@ -1,12 +1,13 @@
 // Replaces scripts/tests/test-check-ci-parity.sh (GitHub path filters FX1-FX17, spec 0049
 // R12-R18). One shared run of the mutated GHA-only matrix (lib/ci-parity-matrix.ts); expected lists
-// of FX12/FX13/FX14/FX17 are derived from the REAL reference, never hard-coded.
+// of FX12/FX13/FX17 are derived from the REAL reference, never hard-coded. FX6 and FX14 read the
+// fixture hosts' own lists (FX6_PATHS, FX14_PATHS), which the matrix writes into the temp copy.
 
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 
 import { expectNBlocks, expectSide, needBlock } from "./lib/ci-parity-blocks.ts";
-import { matrixRun } from "./lib/ci-parity-matrix.ts";
+import { FX14_HOST, FX14_PATHS, FX6_HOST, FX6_PATHS, matrixRun } from "./lib/ci-parity-matrix.ts";
 import { refPaths } from "./lib/ci-parity-fixture.ts";
 
 let err = "";
@@ -41,8 +42,12 @@ test("FX4: dedicated push gains an entry the reference lacks", () => {
   nb("usage-capture", 1, "FX4: event-specific, no block for pull_request");
 });
 
-// FX6 (a spelling variant of a dedicated workflow's glob, R13) is retired by issue #2321 step 5b: its host,
-// release-notes.yml, is folded into release-tests.yml, whose pull_request block PF2 must keep printing nothing.
+test("FX6: a different spelling of the same glob (dedicated, R13)", () => {
+  const b = block(FX6_HOST, "event 'pull_request'", "FX6: dedicated workflow, pull_request block");
+  expectSide(b, "ref", "FX6: reference-only spelling", [FX6_PATHS[0] ?? ""]);
+  expectSide(b, "gh", "FX6: GitHub-only spelling", [`${FX6_PATHS[0] ?? ""}/*`]);
+  nb(FX6_HOST, 1, "FX6: push is unchanged, no block for it");
+});
 
 test("FX8: negated entry in a dedicated workflow is reported (R16)", () => {
   const b = block("usage-capture", "negated entries", "FX8: dedicated negation reported");
@@ -77,8 +82,17 @@ test("FX13: filtered reference vs deleted filter step", () => {
   nb("check-description-length", 1, "FX13: one block, for the pull_request event only");
 });
 
-// FX14 (an unfiltered reference against a filtered dedicated workflow, spec 0309 R6) is retired by issue #2321
-// step 5b: its host, windows-hook-probe.yml, is folded into Build, so no dedicated workflow carries that filter.
+test("FX14: unfiltered reference vs filtered workflow", () => {
+  const pr = block(
+    FX14_HOST,
+    "event 'pull_request'",
+    "FX14: unfiltered reference vs filtered workflow (pull_request)",
+  );
+  expectSide(pr, "gh", "FX14: pull_request block lists the workflow paths", [...FX14_PATHS]);
+  expectSide(pr, "ref", "FX14: pull_request block reference-only list is empty", []);
+  // The push of the host is unfiltered on both sides (spec 0309 R6), so it has no block.
+  nb(FX14_HOST, 1, "FX14: one block, the unfiltered push agrees (spec 0309 R6)");
+});
 
 test("FX15: workflow filters push, the reference has no push trigger", () => {
   const b = block(
