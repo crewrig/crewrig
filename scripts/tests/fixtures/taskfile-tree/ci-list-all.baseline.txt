@@ -77,7 +77,7 @@ task: Available tasks for this project:
 * setup-gemini-interactive:                  Interactive setup with team/expertise/level selection
 * skill-evals:                               Run the evals of one skill, or of every changed skill (--changed), locally (spec 0290); pass the arguments after --
 * test-components:                           Test the build-components canonical_repo validator
-* test-derive-spec-status:                   Run the merged-spec status derivation suite, as CI does (spec 0109 delta-04)
+* test-derive-spec-status:                   Run the merged-spec status derivation suite, as CI does (spec 0109)
 * test-doctor-shell:                         Run the shell alias check's suite (parser, probe, report, entry point), as CI does (issue #2138)
 * test-fixed-context-probe:                  Run the fixed-context probe's unit suite on fixture transcripts (no model call)
 * test-harness-curate:                       Smoke-test the Harness Curator against the bundled fixture
@@ -226,7 +226,7 @@ task: Available tasks for this project:
 * mempalace:uninstall-daemon:                End the shared MemPalace MCP HTTP daemon and remove its supervisor unit. Run this BEFORE reverting the ticket that introduced it — the launcher lives outside the repository, so a revert alone would leave a unit that keeps autostarting.
 * setup:playwright-mcp:                      Register the Playwright MCP server (opt-in) in Claude Code, Gemini CLI, GitHub Copilot CLI and Antigravity CLI, routed through scripts/tls-exec.ts; converges a legacy or relocated entry, leaves a customised one untouched (spec 0245). Requires Node.js >= 24; run it from the checkout you keep. Idempotent.
 * skill:check:                               Verify built skill (+ optional agent) mirrors for one component across .claude/, .gemini/, .github/. Usage: task skill:check NAME=<skill-name>
-* spec:derive-status:                        Derive merged spec and delta-spec statuses from evidence (spec 0109 delta-04 R23)
+* spec:derive-status:                        Derive merged spec and delta-spec statuses from evidence (spec 0109 R23)
 * spec:lint:                                 Lint spec files for format compliance (markdown + custom semantic rules)
 * spec:view:                                 Print a spec and its deltas as one read-only Markdown document (spec 0273)
 * taskfile-tree:regen:                       Regenerate the taskfile-tree baseline fixtures from task --list-all (issue #2139); pass an output directory after --

@@ -28,9 +28,9 @@ tasks:
     desc: "Time a Node.js script against a budget (spec 0240 R13); pass the harness arguments after --"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts {{.CLI_ARGS}}
 
-  # Spec 0109 delta-04: the exact CI command of the `derive-spec-status` capability.
+  # Spec 0109: the exact CI command of the `derive-spec-status` capability.
   test-derive-spec-status:
-    desc: "Run the merged-spec status derivation suite, as CI does (spec 0109 delta-04)"
+    desc: "Run the merged-spec status derivation suite, as CI does (spec 0109)"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/derive-spec-status.test.ts
 
   # Spec 0273: the exact CI command of the `spec-view` capability.

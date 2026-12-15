@@ -5,13 +5,13 @@ status: approved
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1103
-version: 1.0.0
+version: 1.0.1
 ---
 
 # e2e Copilot workstation authentication and agent-surface probes
 
 Authored for issue #1103, the blocking precondition of issue #1101 and its
-pull request. The maintainer decided at the spec 0143 delta-01 content gate
+pull request. The maintainer decided at the spec 0143 content gate
 (2026-09-02) that the status of the upstream defect `github/copilot-cli#4437`
 must be adjudicated by a live probe before that delta merges: requirement 8 of
 the delta admits `model:` emission into the `.claude/agents/` surface only on

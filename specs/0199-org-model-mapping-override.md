@@ -5,7 +5,7 @@ status: approved
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1119
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Organization-level override channel for model mappings
@@ -14,7 +14,7 @@ Authored for issue #1119, seam (e) of epic #1100 (CLI-agnostic model
 declaration for subagents). Four seams are on `main`: the capability-profile
 vocabulary ([`specs/0195-agent-capability-profile.md`](0195-agent-capability-profile.md),
 `bdfdd8c`), the spec 0143 delta
-([`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md),
+([`specs/0143-copilot-subagent-model-fallback.md`](0143-copilot-subagent-model-fallback.md),
 `b565e87`), the four core default mappings
 ([`specs/0197-model-mapping.md`](0197-model-mapping.md), `f8336dc`), and the
 build's resolution of a profile against the mapping in force
@@ -130,7 +130,7 @@ removal considered — an offering with a null rank, an empty `native-value` —
 is a malformed node that the checker would have to start tolerating. So removal
 is a top-level `remove:` list of addresses, explicit and reportable. It is
 refused on `guard` and on `guard/terms/<id>`: that guard encodes requirement 8
-of spec 0143 delta-01, a live upstream defect, and deleting it is how an
+of spec 0143, a live upstream defect, and deleting it is how an
 organization silently re-enables the defect for its own fork. An organization
 that has evidence the defect is fixed replaces `guard/state` instead — and then
 meets requirement 33 of spec 0197 at the merged mapping, where the checker
@@ -335,7 +335,7 @@ surfaces.
 22. No override SHALL cause a resolution to fail, block, or raise an error,
     which is requirement 15 of spec 0197: every situation the merge leaves
     unresolvable SHALL degrade to the fallback path of requirement 6 of spec
-    0143 delta-01 and SHALL be recorded on the diagnostic output alone.
+    0143 and SHALL be recorded on the diagnostic output alone.
 23. `mapping_in_force` in `scripts/lib/model-resolve.sh` SHALL return a handle
     to the mapping in force for the requested target, and SHALL remain the only
     point at which the build obtains a mapping — requirement 2 of spec 0198.

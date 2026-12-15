@@ -116,10 +116,10 @@ offerings:
           resolves to `claude-haiku-4-5-20251001`, which natively supports
           extended thinking. An agent defined with `model: haiku` and `effort:
           medium` cleanly executes and emits thinking tokens without error
-          (spec 0197 delta-02 R36).
+          (spec 0197 R36).
       - declares: supports-reasoning-surface.behavior
         citation: >-
-          Spec 0197 delta-02 R36: with `supports-reasoning-surface: true`,
+          Spec 0197 R36: with `supports-reasoning-surface: true`,
           Claude Code directs a declared reasoning rung to `effort:` in
           frontmatter and to the guidance surface prose without dropping.
   - id: sonnet
@@ -180,7 +180,7 @@ offerings:
 
 guard:
   id: copilot-shared-read
-  spec: specs/0143-copilot-subagent-model-fallback.delta-01.md R8
+  spec: specs/0143-copilot-subagent-model-fallback.md R8
   state: withheld
   terms:
     - id: defect-not-established-fixed

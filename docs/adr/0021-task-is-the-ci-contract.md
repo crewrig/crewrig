@@ -117,8 +117,8 @@ Rejected alternative: host both jobs in `_ci-gate.yml` and update the rulesets t
 This amendment records the implementation of
 [`specs/0309-split-ci-capabilities-filter-coverage.md`](../../specs/0309-split-ci-capabilities-filter-coverage.md)
 as amended by its
-[delta-01](../../specs/0309-split-ci-capabilities-filter-coverage.delta-01.md) and
-[delta-02](../../specs/0309-split-ci-capabilities-filter-coverage.delta-02.md)
+[delta-01](../../specs/0309-split-ci-capabilities-filter-coverage.md) and
+[delta-02](../../specs/0309-split-ci-capabilities-filter-coverage.md)
 (issue #2012). The earlier paragraphs of this ADR keep their text; where they
 name `ci/ci-capabilities.yml` or measure the CI surfaces by a line total, this
 amendment is the current reading.
@@ -219,7 +219,7 @@ naming `ci/capabilities/`.
 - **Counting lines only for the reference.** Rejected: the callee workflows
   are hand-authored, and `_ci-governance.yml` is the largest workflow file.
 - **A static filter-coverage check over what each test reads.** Rejected after
-  measurement by spec 0309 delta-02: it flagged 862 of 873 tests, needed about
+  measurement by spec 0309: it flagged 862 of 873 tests, needed about
   1,000 declarations, a shrink-only baseline and drain pull requests. Delta-02
   replaces it with an unfiltered run of every capability on a push to a
   protected branch, now implemented (second amendment below).
@@ -231,11 +231,11 @@ places outside the spec set that narrate the supersession of spec 0285 R1
 (the 8,880-line total, its ratchet and its report), spec 0285 R2 (the
 comment-line count of the reference) and spec 0287 R13 (the line ratchet,
 floor and hard cap, as amended). The wiring of the new
-`ci-file-limit` capability follows spec 0309 delta-02 R12(a): its
+`ci-file-limit` capability follows spec 0309 R12(a): its
 pull-request trigger carries the path filter and its push trigger carries
 none, from its first commit.
 
-## Second amendment: the unfiltered run on a push to a protected branch (spec 0309 delta-02 R6)
+## Second amendment: the unfiltered run on a push to a protected branch (spec 0309 R6)
 
 Every capability with a `push` trigger on `main` or `release/**` now runs with no path
 filter on both engines, whatever the push changed. The push trigger inherits no

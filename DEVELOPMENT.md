@@ -425,7 +425,7 @@ supervised MCP HTTP daemon that every CLI registers against —
 `task mempalace:switch-http` — removes that contention between sibling
 sessions by construction. Every CrewRig setup run defaults a machine to this
 arrangement: setup probes the daemon, installs and starts it, and registers
-the HTTP entry without a prompt (spec 0113 delta-02); `task
+the HTTP entry without a prompt (spec 0113); `task
 mempalace:switch-http` remains the machine-wide all-or-nothing converger for
 machines set up before that change or where one CLI's setup failed. See
 [the runbook](docs/runbooks/mempalace-mcp-server.md) for the conversion

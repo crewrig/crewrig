@@ -87,7 +87,7 @@ describe("spec-linter automated status transitions (spec 0168)", () => {
   );
 });
 
-describe("spec-linter implementation-branch notice and prefixes (spec 0109 delta-04)", () => {
+describe("spec-linter implementation-branch notice and prefixes (spec 0109)", () => {
   test(
     "Case 59 — a ticket-numbered branch matching no file prints the notice and exits zero (R22)",
     T,

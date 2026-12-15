@@ -145,7 +145,7 @@ function assertCapabilities(text: string): void {
   assert.ok((cap.requires?.tools ?? []).includes("task"), "requires the task tool");
   assert.equal(cap["changeset-gated"], true);
   assert.deepEqual(cap.trigger?.map((t) => t.on).sort(), ["pull-request", "push"]);
-  // Spec 0309 delta-02 R6: only the pull-request trigger is filtered; push runs unfiltered.
+  // Spec 0309 R6: only the pull-request trigger is filtered; push runs unfiltered.
   for (const t of (cap.trigger ?? []).filter((x) => x.on === "pull-request"))
     for (const p of TREE_PATHS) assert.ok((t.paths ?? []).includes(p), `${t.on} paths has ${p}`);
   // Spec 0283 R1: the capability is the single `task ci:<id>` entry; the commands live in the task.

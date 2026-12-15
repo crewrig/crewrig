@@ -1,4 +1,4 @@
-// spec-status-derivation.ts — the spec 0109 delta-04 Requirement 23 rule: the
+// spec-status-derivation.ts — the spec 0109 Requirement 23 rule: the
 // status a merged spec or delta-spec truly carries on a branch B, determined
 // from evidence (commit-graph reachability plus the forge's merged-PR record).
 // CLI entry: scripts/derive-spec-status.ts. Every dependency (git, gh, the

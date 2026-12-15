@@ -1,4 +1,4 @@
-// usage-dashboard-home-marker.test.ts — the HOME marker of the usage dashboard suite (spec 0216 delta-01
+// usage-dashboard-home-marker.test.ts — the HOME marker of the usage dashboard suite (spec 0216
 // classification; replaces the last block of test-usage-dashboard.sh, spec 0260 row J1a). The classifier is
 // a pure function over the before/after file lists of `$HOME/.crewrig/usage`; the live check snapshots the
 // real home read-only around a dashboard run done under a temp HOME and feeds the classifier.
@@ -19,7 +19,7 @@ const isIn = (p: string, queue: string): boolean =>
   p.split("\\").join("/").includes(`/mirror/${queue}/`);
 
 /**
- * Offenders of a before/after difference (spec 0216 delta-01): a removed path is excused only when it was
+ * Offenders of a before/after difference (spec 0216): a removed path is excused only when it was
  * under mirror/pending and an identically named file now sits under mirror/mirrored (R2); every other
  * removal offends; an added path offends only when its basename names a file the suite itself produced (R3).
  */
@@ -58,7 +58,7 @@ const list = (dir: string): string[] => {
   return out.sort();
 };
 
-describe("HOME marker classifier (spec 0216 delta-01)", () => {
+describe("HOME marker classifier (spec 0216)", () => {
   const own = new Set(["abc123.json"]);
   const pend = "/h/.crewrig/usage/mirror/pending/q/x.json";
   const mirr = "/h/.crewrig/usage/mirror/mirrored/q/x.json";

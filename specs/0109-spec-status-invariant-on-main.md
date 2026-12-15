@@ -28,7 +28,7 @@ moved to the merge.
    assigns to `approved`, so `draft` on `main` is a contradiction rather
    than a lagging value. For a row of epic #1231, the invariant holds on
    `release/1231-ts-migration` in the same terms
-   (`specs/0215-shell-to-typescript-migration.delta-04.md` R29, R38).
+   (`specs/0215-shell-to-typescript-migration.md` R29, R38).
 2. The spec linter SHALL identify every spec and every delta-spec
    that is present on the base branch of the change under test and carries
    `status: draft`, and SHALL name every such file. Presence on the base
@@ -136,7 +136,7 @@ moved to the merge.
     delta-spec whose `related-issue` equals its parent's reaches `implemented`
     through the same implementation PR as the parent. For a row of epic #1231,
     both triggers read with `release/1231-ts-migration` in place of `main`, per
-    `specs/0215-shell-to-typescript-migration.delta-04.md` R29 and R38.
+    `specs/0215-shell-to-typescript-migration.md` R29 and R38.
 18. A delta-spec SHALL carry `status: draft` only while it is absent from the
     base branch. That means while its spec-PR is open, or after that spec-PR
     closed without merging, in which case the file never reaches the base
@@ -180,7 +180,7 @@ moved to the merge.
     convention", deferred in that spec's *Out of scope*. This requirement and
     Requirement 19 are that convention.
 21. A branch whose name matches `chore/<NNNN>-sync-main*` SHALL NOT trigger the check of Requirement 20.
-    That is the form `specs/0215-shell-to-typescript-migration.delta-04.md`
+    That is the form `specs/0215-shell-to-typescript-migration.md`
     R31 prescribes for its sync PRs, and every one measured uses it: `chore/1231-sync-main-20261001` (#1425,
     #1434), `chore/1231-sync-main-into-release` (#1399) and
     `chore/1231-sync-main-into-release-2` (#1411). Their number names the epic,
@@ -555,7 +555,7 @@ And   it exits zero
 **Scenario:** an amendment that post-dates its ticket's implementation is not claimed implemented
 
 ```text
-Given specs/0013-layer-taxonomy-boundary-contract.delta-03.md on main,
+Given specs/0013-layer-taxonomy-boundary-contract.md on main,
       related-issue: 227, first present on main after PR #234 merged
 And   no other implementation PR for 227
 When  its status is determined per Requirement 23
@@ -720,15 +720,15 @@ identical when the rule is applied on the release branch.
 | `0005-retroactive-routing-engine.delta-01.md` | 288 | `implemented` | #291 |
 | `0005-retroactive-routing-engine.delta-02.md` | 885 | `implemented` | #962 |
 | `0006-interaction-modes-and-sizing.delta-01.md` | 288 | `implemented` | #291 |
-| `0007-build-install-spec-author.delta-01.md` | 174 | `implemented` | #190 |
-| `0012-core-framework-separation.delta-01.md` | 224 | `approved` | no implementation PR found |
-| `0012-core-framework-separation.delta-02.md` | 224 | `approved` | no implementation PR found |
-| `0012-core-framework-separation.delta-03.md` | 224 | `approved` | no implementation PR found |
-| `0012-core-framework-separation.delta-04.md` | 224 | `approved` | no implementation PR found |
-| `0013-layer-taxonomy-boundary-contract.delta-01.md` | 227 | `implemented` | #234 |
-| `0013-layer-taxonomy-boundary-contract.delta-02.md` | 227 | `implemented` | #234 |
-| `0013-layer-taxonomy-boundary-contract.delta-03.md` | 227 | `approved` | #234 precedes the delta |
-| `0013-layer-taxonomy-boundary-contract.delta-04.md` | 227 | `approved` | #234 precedes the delta |
+| `0007-build-install-spec-author.md` | 174 | `implemented` | #190 |
+| `0012-core-framework-separation.md` | 224 | `approved` | no implementation PR found |
+| `0012-core-framework-separation.md` | 224 | `approved` | no implementation PR found |
+| `0012-core-framework-separation.md` | 224 | `approved` | no implementation PR found |
+| `0012-core-framework-separation.md` | 224 | `approved` | no implementation PR found |
+| `0013-layer-taxonomy-boundary-contract.md` | 227 | `implemented` | #234 |
+| `0013-layer-taxonomy-boundary-contract.md` | 227 | `implemented` | #234 |
+| `0013-layer-taxonomy-boundary-contract.md` | 227 | `approved` | #234 precedes the delta |
+| `0013-layer-taxonomy-boundary-contract.md` | 227 | `approved` | #234 precedes the delta |
 | `0017-adoption-guide.delta-01.md` | 231 | `implemented` | #254 |
 | `0018-assembly-verification.delta-01.md` | 232 | `implemented` | #257 |
 | `0026-reconcile-rule4-modes.delta-01.md` | 281 | `implemented` | #287 |

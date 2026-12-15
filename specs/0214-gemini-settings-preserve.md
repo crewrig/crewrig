@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1210
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Gemini setup preserves operator settings across re-runs
@@ -92,7 +92,7 @@ backup that keeps them.
    absent — SHALL leave no entry under its name. Spec 0089 R7, R8, and R9,
    including the R9 warning, SHALL keep holding for the Gemini setup.
 9. The custom-CA / native-TLS wrapping of the reserved entries (spec 0084) and
-   the HTTP registration of the `mempalace` entry (spec 0113 delta-02 R17 to
+   the HTTP registration of the `mempalace` entry (spec 0113 R17 to
    R20) SHALL produce the same reserved entries they produce today for the
    same answers and the same environment; in particular the
    `sequentialthinking` entry SHALL carry the TLS wrapper exactly once,

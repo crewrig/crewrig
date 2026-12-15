@@ -15,7 +15,7 @@ declaration for subagents). Seams (a) through (e) are on `main`: the
 capability-profile vocabulary
 ([`specs/0195-agent-capability-profile.md`](0195-agent-capability-profile.md)),
 the reconciliation of spec 0143
-([`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md)),
+([`specs/0143-copilot-subagent-model-fallback.md`](0143-copilot-subagent-model-fallback.md)),
 the four core default mappings
 ([`specs/0197-model-mapping.md`](0197-model-mapping.md)), the build's
 resolution of a profile against the mapping in force
@@ -207,7 +207,7 @@ migration wrote would be invented rather than translated, in a change set
 whose warrant is equivalence. Second, on `high` and `xhigh` sources a
 declared rung is emitted as an `effort:` frontmatter field into
 `.claude/agents/` — the surface GitHub Copilot CLI also reads, whose
-shared-read hazard spec 0143 delta-01 R8 exists to police and whose prose
+shared-read hazard spec 0143 R8 exists to police and whose prose
 leg is exactly what probe C of issue #1113 has not yet tested. The merged
 specs permit that emission (spec 0197 R31 directs every item other than the
 model onto the frontmatter even under a `withheld` guard), so this is a
@@ -635,7 +635,7 @@ And   it differs from that content in no other byte, carrying no model:
   stays recorded `withheld`, and this change set carries no evidence that
   would move it.
 - **Any change to the normative text of specs 0195, 0197, 0198, 0199, or
-  spec 0143 delta-01.** Decision 5 exists so that requirement 38 of spec
+  spec 0143.** Decision 5 exists so that requirement 38 of spec
   0198 needs no delta; the byte-identity of requirement 26 of spec 0198 is
   not amended but ceases to bind the migrated sources by its own conditional
   antecedent.

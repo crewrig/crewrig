@@ -121,7 +121,7 @@ describe("mcp common helpers", () => {
     });
     assert.equal(await makeEnsure(t.env)(), 0);
     assert.ok(
-      t.out.includes("Shared memory daemon (spec 0113 delta-02): defaulting claude to HTTP."),
+      t.out.includes("Shared memory daemon (spec 0113): defaulting claude to HTTP."),
     );
   });
 });

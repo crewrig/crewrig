@@ -274,7 +274,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Extension command render (spec 0042) — an extension's command pivot source `commands/<name>.md` is
   rendered per-CLI by how that CLI *loads* the extension (row 13), NOT by the component build
-  (`scripts/build-components.ts`, formerly `build_components`) (spec 0024 delta-01 forbids it from walking
+  (`scripts/build-components.ts`, formerly `build_components`) (spec 0024 forbids it from walking
   `extensions/`). Both paths share `scripts/lib/render-command.ts` (with `scripts/lib/yaml-text.ts`; the shell library
   `render-command.sh` was retired in #1344), so no `yq` is involved. **Carrier is format-specific (R5):** the
   command→TOML path carries provenance as a TOML `# crewrig-provenance: …` comment line (a bare HTML comment between
@@ -467,7 +467,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Feature:** MCP server configuration file — pre-existing **non-reserved** `mcpServers` declarations are preserved
   across a setup run on all four CLIs (spec 0089). The names `mempalace` / `sequentialthinking` are **framework-reserved**
   (`MCP_RESERVED_NAMES` in `scripts/lib/org-mcp.ts`; formerly `scripts/lib/common.sh`, retired in #1344): framework-wins
-  on selection (the reserved entry replaces any prior one), removed on decline (a decline that since spec 0113 delta-02
+  on selection (the reserved entry replaces any prior one), removed on decline (a decline that since spec 0113
   no longer exists for `mempalace` — setup registers it against the shared HTTP daemon by default, row 10;
   `sequentialthinking` keeps its decline), each with a non-silent warning + timestamped backup. The two overwrite-based
   setups (Copilot/Antigravity) get this by folding the captured pre-run config back over the framework write via the
@@ -760,18 +760,18 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   names spec 0056 shipped do not exist; spec 0116 supersedes 0056 R2/R4/R6. **`Stop` is the only event registered under
   the named transcript hook `crewrig-mempalace-transcript`, and it is the only one that fires once per turn.** The
   manifest also carries the named hook `crewrig-worktree-git-guard` (`PreToolUse` grouped `run_command`, deployed to the
-  repository path, not installed, as a direct `node` command line — spec 0116 delta-03 R27/R28; spec 0169; spec 0248,
+  repository path, not installed, as a direct `node` command line — spec 0116 R27/R28; spec 0169; spec 0248,
   row 29), which answers `{"decision": "ask"}` on every allow outcome because `agy` reads an empty `PreToolUse`
   stdout as a denial (spec 0248, #1489); spec 0206 registers no usage-capture hook in this manifest — the only Antigravity usage channel is the
   statusline shim, wired into `statusLine.command` by `setup-antigravity-interactive.ts` (row 8c,
-  `docs/usage-capture.md`). Measured on `agy` 1.0.16 (spec 0116 delta-02 R26 — the exercise, not just the counts). **Exercise
+  `docs/usage-capture.md`). Measured on `agy` 1.0.16 (spec 0116 R26 — the exercise, not just the counts). **Exercise
   A**, one `agy --print` turn issuing three shell commands: `PreInvocation` 4×, `PostInvocation` 4×, `PreToolUse` 3×,
   `Stop` 1× — the other four have roughly per-tool-round cardinality and the CLI runs hooks synchronously, blocking
   the agent loop. **Exercise B**, two turns in ONE conversation (`agy --print`, then `agy --continue --print`): `Stop`
   2×, same `conversationId`, `executionNum` **0 on both**. B is the one that clears R23's bar — A alone cannot
   separate once-per-turn from once-per-execution-process, since it contains one turn. B also shows `executionNum` does
   NOT accumulate, so `conversationId`+`executionNum` is not a unique key and per-turn idempotence is not buildable from
-  the payload at all (spec 0116 delta-01; the parent spec mislabelled `PreInvocation` as a start-of-turn event, on the
+  the payload at all (spec 0116; the parent spec mislabelled `PreInvocation` as a start-of-turn event, on the
   strength of a single-prompt probe in which one invocation equals one turn). **[GAP-content]** Antigravity entries are
   turn markers only — `[AGENT] Session turn completed (<terminationReason>)` — where Claude, Gemini and Copilot
   persist actual prompt and response text: no Antigravity hook payload carries either, so the content is unavailable
@@ -1037,7 +1037,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Feature:** Interactive setup script — since spec 0256 (ticket #1335) the real implementation is the TypeScript
   entries `scripts/setup-<cli>-interactive.ts` (row 10b). Parity covers all four CLIs and macOS, Linux and Windows
   (`windows-setup-entries` CI job); the deviations are (a)-(t) of spec 0256 requirement 44 (as amended)
-- **Source of truth:** `scripts/` **Spec 0113 delta-02:** each script makes the shared MemPalace MCP HTTP daemon the
+- **Source of truth:** `scripts/` **Spec 0113:** each script makes the shared MemPalace MCP HTTP daemon the
   default outcome of setup (`ensure_mempalace_http`, no opt-in prompt): it probes the daemon with an authenticated
   accept probe (never `/healthz`), installs and starts it when it is not serving, and registers the HTTP entry —
   falling back to the stdio arrangement only on a reported failure, naming the repair (`task mempalace:status` /
@@ -1697,7 +1697,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `command` key on Windows. **`preToolUse` is fail-closed**, so a guard that cannot start fails every tool call (see the
   setup guidance under *Parity gaps*)
 - **Antigravity CLI:** ✅ `hooks/antigravity-transcript-hooks.json` (`PreToolUse` grouped `run_command` guard — spec
-  0153 R4 / spec 0116 delta-03 R27; fires once per tool step, on `run_command` only; `timeout` 5). macOS and Linux
+  0153 R4 / spec 0116 R27; fires once per tool step, on `run_command` only; `timeout` 5). macOS and Linux
   `node <abs>/hooks/worktree-git-guard.ts`; on Windows the guarded form
   `set NoDefaultCurrentDirectoryInExePath=1&& node <abs>/hooks/worktree-git-guard.ts`, path unquoted and in forward
   slashes (row 37f), written only where the module finds that surface measured, never otherwise (parity gaps below)
@@ -1774,7 +1774,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `consumed` — `.claude/agents/` nested, `.claude/agents/` flat, and the documented `~/.copilot/agents/<n>.md`
   surface. Consequence for spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
   remove Copilot's consumption of the `.claude/agents/` surface under either per-file layout — the requirement 8
-  shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md` remains necessary regardless.
+  shared-read guard of `specs/0143-copilot-subagent-model-fallback.md` remains necessary regardless.
   **Probe of 2026-11-10, Copilot CLI 1.0.109** (issue #1851, standard GitHub-hosted account, agents in
   `.claude/agents/`): Copilot **honors `tools:`** there. `tools: Read, Grep, Glob` exposed `glob`, `grep` and `view`
   (plus Copilot's default `skill` and `sql`) and refused file creation and shell, through the alias table (`Bash`,
@@ -1801,10 +1801,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   where `github/copilot-cli#4437` was reported (Copilot 1.0.79, Ollama), and an account on which Claude models are
   served. Rollback is one step: `guard.state` back to `withheld` and `copilot-reader-fails-on-unserved-model` back to
   `holds: true`, then rebuild; an organization re-withholds through its own mapping
-  (`docs/org-model-mapping-override.md`). **Superseded, without editing those specs:** spec 0143 delta-01 R8 (its
+  (`docs/org-model-mapping-override.md`). **Superseded, without editing those specs:** spec 0143 R8 (its
   BYOK clause, narrowed to a standard account), spec 0197 R30 (second term, now `copilot-reader-fails-on-unserved-model`),
-  the word "additionally" in R31, R37 (recorded `withheld`) and the scenario "the shared-read guard is directed", spec 0197
-  delta-02 ("stays withheld"), and the statements in spec 0200 that the guard stays `withheld`; R31's withheld clause, R32
+  the word "additionally" in R31, R37 (recorded `withheld`) and the scenario "the shared-read guard is directed", spec 0197 ("stays withheld"), and the statements in spec 0200 that the guard stays `withheld`; R31's withheld clause, R32
   and R35 stay in force
 - **Gemini CLI:** ✅ frontmatter `model`/`temperature`/`max_turns`; reasoning ⚠️ out-of-band in `settings.json`
   `modelConfigs.overrides` only, no guidance surface
@@ -2556,7 +2555,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   recorded `consumed` for the `.claude/agents/` surface — nested, flat, and the documented `~/.copilot/agents/`
   surface — confirming the shared-read hazard this note tracks holds on **both** compiled per-file layouts. Flattening
   the compiled Claude Code output to `.claude/agents/<name>.md` (spec 0201) therefore does **not** retire this note or
-  the requirement 8 shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md`; neither the Copilot
+  the requirement 8 shared-read guard of `specs/0143-copilot-subagent-model-fallback.md`; neither the Copilot
   emission nor that guard changes, and both remain necessary regardless of per-file layout.
 - [GAP] MemPalace layered wake-up (row 7g) — MemPalace's `MemoryStack.wake_up()` (`L0–L3`) is exposed by the Python
   library and the `mempalace` CLI (`wake-up`) but is **absent from the agent-facing MCP tool surface** on the installed **3.12.0**
@@ -2866,7 +2865,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   embedded in `agy` 1.2.14 is the evidence for every Antigravity cell of row 8e: `conversationId` among the *Common
   Input Fields* of every payload (the throttle key), `injectSteps[].ephemeralMessage` as the `PreInvocation` output, and
   `timeout` in seconds. Only the suppressed-path cost was measured, outside `agy`. Earlier live evidence disagrees on
-  one point: on `agy` 1.0.16, `conversationId` was observed on `Stop` only (row 8, Exercise B; spec 0116 delta-03). If
+  one point: on `agy` 1.0.16, `conversationId` was observed on `Stop` only (row 8, Exercise B; spec 0116). If
   `PreInvocation` lacks it, the throttle falls back to the 30-minute window, whose measured p95 (85.6 ms) is also within
   the R8 bound. The live confirmation is tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472): it settles
   the payload key, the model channel, and whether a user channel exists.

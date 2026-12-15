@@ -1,4 +1,4 @@
-// Spec 0309 delta-02 R6 and R1(d): the reverse of the invariant spec 0283 R6 set. A job of
+// Spec 0309 R6 and R1(d): the reverse of the invariant spec 0283 R6 set. A job of
 // build.yml that the workflow runs on both `pull_request` and `push` is filtered on `pull_request`
 // and runs unfiltered on a push to main and release/**: the effective path set of its `push`
 // trigger is empty. The invariant that the two path sets are identical (0283 R6, the plan
@@ -90,7 +90,7 @@ test("R7: the gate decision of a paths-filtered capability is unchanged by the s
   const now = eff["pull-request"] ?? [];
   assert.ok(now.includes(".github/workflows/build.yml"), "pull-request: build.yml stays");
   assert.ok(now.includes(callee), `pull-request: the callee file is a path of ${id}`);
-  assert.equal(eff["push"], undefined, "push: unfiltered (spec 0309 delta-02 R6)");
+  assert.equal(eff["push"], undefined, "push: unfiltered (spec 0309 R6)");
   const before = Object.fromEntries(
     Object.entries(eff).map(([k, v]) => [k, v.filter((p) => p !== callee)]),
   );

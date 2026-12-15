@@ -83,7 +83,7 @@ test("FX13: filtered reference vs deleted filter step", () => {
     refPaths("check-description-length", "pull-request"),
   );
   expectSide(pr, "gh", "FX13: pull_request block GitHub-only list is empty", []);
-  // A push is unfiltered on both sides (spec 0309 delta-02 R6), so it has no block.
+  // A push is unfiltered on both sides (spec 0309 R6), so it has no block.
   nb("check-description-length", 1, "FX13: one block, for the pull_request event only");
 });
 
@@ -103,7 +103,7 @@ test("FX14: unfiltered reference vs filtered workflow", () => {
   nb(
     "windows-hook-probe",
     1,
-    "FX14: one block, the unfiltered push agrees (spec 0309 delta-02 R6)",
+    "FX14: one block, the unfiltered push agrees (spec 0309 R6)",
   );
 });
 

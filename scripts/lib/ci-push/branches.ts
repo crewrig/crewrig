@@ -1,4 +1,4 @@
-// branches.ts — the GitHub `on.push` branch evaluator of the R6 wiring test (spec 0309 delta-02
+// branches.ts — the GitHub `on.push` branch evaluator of the R6 wiring test (spec 0309
 // R6, wiring test (b)): does a workflow's `push` trigger name `main` or a `release/` branch, and
 // does it carry a path filter.
 //

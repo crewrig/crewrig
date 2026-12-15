@@ -22,7 +22,7 @@ reads a mapping today. This spec makes the build read one.
 The three merged specs this one consumes divide cleanly. Seam (a) —
 [`specs/0195-agent-capability-profile.md`](0195-agent-capability-profile.md),
 merged as `bdfdd8c` — defines what an agent source declares. Seam (b) —
-[`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md),
+[`specs/0143-copilot-subagent-model-fallback.md`](0143-copilot-subagent-model-fallback.md),
 merged as `b565e87` — defines what happens when nothing maps and guards the
 `.claude/agents/` surface. Seam (c) — spec 0197 — defines the mapping, the
 resolution rules, and the four core mappings. This spec adds no vocabulary, no
@@ -68,7 +68,7 @@ uncontested, and would do so while showing a green board — the drift job
 having never run. Requirement 45 closes it.
 
 **Contradiction 3 — `scripts/check-components.sh` does not exist.** Both the
-parent spec 0143 requirement 4 and its delta-01 replacement name that script as
+parent spec 0143 requirement 4 and its replacement name that script as
 the checker that verifies compiled outputs against their sources. No such file
 is in the tree; the drift check is `bash scripts/build-components.sh --target
 all --check`, run by the `component-drift` capability. The replaced requirement
@@ -146,7 +146,7 @@ requirement 6 exists to prevent.
 **Decision 5 — a source that declares no profile produces byte-identical
 output, and that is a requirement rather than an expectation.** Requirement 45
 of spec 0197 obliges the four core mappings to leave every committed compiled
-output unchanged, and requirement 7 of spec 0143 delta-01 obliges the compiled
+output unchanged, and requirement 7 of spec 0143 obliges the compiled
 outputs to carry no `model:` field while no resolution applies. Both hold
 trivially today because no agent source declares a profile, and both stop
 holding trivially the moment this spec's code path exists — the path could
@@ -334,7 +334,7 @@ the continuous-integration guards.
     the guidance surface instead, and SHALL record one diagnostic note naming
     the guard, the term that holds and the surface the model item was directed
     onto — requirements 29 through 32 of spec 0197 and requirement 8 of
-    spec 0143 delta-01.
+    spec 0143.
 21. The Gemini CLI emission SHALL write, into `.gemini/agents/`, the native keys
     the mapping's frontmatter surface declares for the `model`, `temperature`
     and `max-turns` items, carrying the values requirements 12 and 15 direct.
@@ -369,7 +369,7 @@ the continuous-integration guards.
     produced for that source before this spec was implemented, and
     `bash scripts/build-components.sh --target all --check` SHALL report zero
     drift on the tree that implements this spec — requirement 45 of spec 0197
-    and requirement 7 of spec 0143 delta-01.
+    and requirement 7 of spec 0143.
 27. Rendered guidance prose SHALL be emitted into the compiled agent output's
     `description` field, after the description the source declares, and SHALL
     NOT be emitted into the compiled body. The compiled body SHALL remain
@@ -638,7 +638,7 @@ And   no rule of the resolution and no line of the emission is changed
   `modelConfigs.overrides`, GitHub Copilot CLI's `~/.copilot/config.json`
   `subagents.agents.<name>`, and every session-level flag of every target.
   Requirement 19 forbids it; promoting one is an additive delta of spec 0197.
-- Any change to the normative text of specs 0195, 0197, 0143 or its delta-01.
+- Any change to the normative text of specs 0195, 0197, 0143.
   The three contradictions named above are named, not repaired; the two that
   sit in ordinary repository documents are corrected by requirements 41 and 45.
 - A committed report of drop records or diagnostic notes, per Decision 2. The
@@ -694,7 +694,7 @@ no closure is owed on the logbook issue.
   the mapping is a delta of spec 0197 and is out of scope here. Recorded for
   audit.
 - [GROUNDING:] **audit.** `scripts/check-components.sh`, named by requirement 4
-  of spec 0143 and by its delta-01 replacement as the checker that verifies
+  of spec 0143 and by its replacement as the checker that verifies
   compiled outputs against their sources, does not exist in the tree. The check
   that exists is `bash scripts/build-components.sh --target all --check`, run by
   the `component-drift` capability, and requirements 26 and 46 are stated

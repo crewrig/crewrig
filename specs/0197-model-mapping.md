@@ -14,7 +14,7 @@ Authored for issue #1111, seam (c) of epic #1100 (CLI-agnostic model
 declaration for subagents). Seam (a) —
 [`specs/0195-agent-capability-profile.md`](0195-agent-capability-profile.md),
 merged as `bdfdd8c` — defines what an agent source declares. Seam (b) —
-[`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md),
+[`specs/0143-copilot-subagent-model-fallback.md`](0143-copilot-subagent-model-fallback.md),
 merged as `b565e87` — defines what happens when nothing maps. This spec
 defines the thing in between: the mapping itself, how a declared profile
 resolves against it, and what the four core default mappings contain. The
@@ -61,7 +61,7 @@ user configuration file. The first two are parts of the compiled agent output;
 the third is not.
 
 A **resolution** is the term
-[spec 0143 delta-01](0143-copilot-subagent-model-fallback.delta-01.md) defines:
+[spec 0143](0143-copilot-subagent-model-fallback.md) defines:
 the outcome, for one agent and one target, of resolving that agent's capability
 profile against the mapping in force. Its outcome is either a **directed
 declination** — the native values the target is to receive, each on a named
@@ -175,7 +175,7 @@ one is an additive change a later delta of this spec can make once seam (d)
 establishes a mechanism, which is cheaper than specifying a mechanism now for a
 surface no build writes.
 
-**Decision 4 — the guard of spec 0143 delta-01 requirement 8 withholds the
+**Decision 4 — the guard of spec 0143 requirement 8 withholds the
 frontmatter `model:` field alone, and a Claude Code resolution still applies
 under it.** The first draft of this spec made the guard suppress the whole
 resolution, because the delta's replaced requirement 2 obliges a compiled output
@@ -269,7 +269,7 @@ content gate of issue #1111 is that a failure to associate an agnostic mapping
 with a real model must never block: keeping the same model by transitivity is
 always preferable to an error. So a resolution has no failure outcome at all.
 A malformed mapping cell, a profile no offering serves, a target with no mapping,
-a withheld guard — each degrades to the fallback path of spec 0143 delta-01
+a withheld guard — each degrades to the fallback path of spec 0143
 requirement 6, the agent running on the orchestrating session's model, with the
 whole account of what happened on the diagnostic output. The hermetic checker
 keeps its teeth, because it is a different instrument at a different moment: it
@@ -378,7 +378,7 @@ requirement pins a model identifier.
     check, or on the agent. Every situation this spec's rules leave unresolvable
     — a malformed or unreadable mapping cell, a profile no offering serves, a
     target carrying no mapping, a guard withholding a surface — SHALL degrade to
-    the fallback path of requirement 6 of spec 0143 delta-01, the agent running
+    the fallback path of requirement 6 of spec 0143, the agent running
     on the orchestrating session's model, and SHALL be recorded on the
     diagnostic output alone.
 16. A resolution SHALL select a model only where the profile declares the
@@ -445,7 +445,7 @@ requirement pins a model identifier.
     total order over its offerings, so that requirement 23 names exactly one
     offering whenever the candidate set is not empty.
 29. The Claude Code mapping SHALL declare a guard encoding requirement 8 of spec
-    0143 delta-01, and that guard SHALL be evaluable from the mapping alone by
+    0143, and that guard SHALL be evaluable from the mapping alone by
     whatever performs the resolution.
 30. The guard SHALL declare exactly two terms — that the upstream defect
     `github/copilot-cli#4437` is not established fixed, and that a GitHub
@@ -463,7 +463,7 @@ requirement pins a model identifier.
     model item was directed onto instead. That note SHALL NOT be a drop record
     and SHALL NOT be placed inside any compiled agent output.
 33. A change of the guard's recorded state to **directed** SHALL carry, in the
-    mapping, the evidence requirement 8 of spec 0143 delta-01 demands, and SHALL
+    mapping, the evidence requirement 8 of spec 0143 demands, and SHALL
     NOT be made on the strength of an indeterminate or absent observation.
 34. The Claude Code mapping SHALL declare a frontmatter surface with the native
     key `model`, whose domain this mapping declares as exactly the four family
@@ -576,7 +576,7 @@ requirement pins a model identifier.
     leave every committed compiled agent output unchanged at implementation
     time — no agent source present on `main` then declaring a capability
     profile, so that no resolution applies to any agent on any target — and
-    requirement 7 of spec 0143 delta-01 SHALL continue to hold on that tree.
+    requirement 7 of spec 0143 SHALL continue to hold on that tree.
 46. A mapping file SHALL be verifiable by a check that is hermetic: decidable
     from the mapping file and the domains of spec 0195 alone, without network
     access, without an installed CLI, and without resolving any agent source.
@@ -882,7 +882,7 @@ Then  the mapping is rejected, whatever the identifier the offering names
   declares a capability profile today, which is why requirement 45 holds
   trivially at implementation time.
 - The compiled-layout convention for agent outputs. Seam (g). Requirement 8 of
-  spec 0143 delta-01 binds the `.claude/agents/` surface whatever per-file
+  spec 0143 binds the `.claude/agents/` surface whatever per-file
   layout it adopts, and the guard of requirement 29 inherits that property.
 - Directed emission onto any out-of-band surface — Gemini CLI's `settings.json`
   `modelConfigs.overrides`, GitHub Copilot CLI's `~/.copilot/config.json`
@@ -890,7 +890,7 @@ Then  the mapping is rejected, whatever the identifier the offering names
   These are named as recorded evidence and nothing more; promoting one is an
   additive delta of this spec.
 - Any change to the normative text of spec 0195, of spec 0143, or of that
-  spec's delta-01. The three contradicted premises above are named, not
+  spec. The three contradicted premises above are named, not
   repaired.
 - Runtime routing. Nothing here changes a target's session default model, its
   interactive model picker, or the behavior of its Auto router. In particular
@@ -905,7 +905,7 @@ Then  the mapping is rejected, whatever the identifier the offering names
 - Any change to the Claude Code, Gemini CLI, or GitHub Copilot CLI mapping files (`model-mappings/claude.yml`, `model-mappings/gemini.yml`, `model-mappings/copilot.yml`).
 - Any new model identifiers beyond the five Google-family offerings established in spec 0197 requirement 44.
 - Any change to the Gemini CLI, GitHub Copilot CLI, or Antigravity CLI mapping files.
-- Any change to the shared-read guard state or terms (spec 0143 delta-01 R8 stays withheld).
+- Any change to the shared-read guard state or terms (spec 0143 R8 stays withheld).
 - Modelling a reasoning surface for Antigravity CLI. It is a follow-up.
 - Any change to requirements 24, 25, 43 and 49, to the checker assertions, or to the resolver.
 - Any change to spec 0195.

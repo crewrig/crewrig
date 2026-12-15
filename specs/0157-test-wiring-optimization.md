@@ -16,7 +16,7 @@ The `test-wiring` CI job completes in well under two minutes. The `Check Test St
 
 ## Requirements
 
-1. The `test-wiring` job's `Check Test Strays` step SHALL complete in under two seconds, matching spec 0170 delta-01 requirement R9.
+1. The `test-wiring` job's `Check Test Strays` step SHALL complete in under two seconds, matching spec 0170 requirement R9.
 2. **R2 — removed** (see #1445).
 3. **R3 — removed** (see #1445).
 4. **R4 — removed** (see #1445).
@@ -24,8 +24,8 @@ The `test-wiring` CI job completes in well under two minutes. The `Check Test St
 6. **R6 — removed** (see #1445).
 7. **R7 — removed** (see #1445).
 8. The change SHALL preserve the GitHub-GitLab parity contract (spec 0049): `.github/workflows/build.yml` and the generated `.gitlab-ci.yml` SHALL be updated symmetrically, and `scripts/check-ci-parity.sh` SHALL remain green.
-9. The behavior of the other `test-wiring` steps (`Check Test Wiring`, `Test Check Test Wiring`, `Test Check Test Strays`, `Test Worktree Git Guard`) SHALL be unchanged, except that the three steps that execute a test suite are checked for strays as suite commands under spec 0170 delta-01 requirements R10 and R11.
-10. The stray verdict of a changed test suite SHALL be produced by the job that owns the suite, as specified by spec 0170 delta-01 requirements R10 and R11, and SHALL NOT be produced by the `Check Test Strays` step.
+9. The behavior of the other `test-wiring` steps (`Check Test Wiring`, `Test Check Test Wiring`, `Test Check Test Strays`, `Test Worktree Git Guard`) SHALL be unchanged, except that the three steps that execute a test suite are checked for strays as suite commands under spec 0170 requirements R10 and R11.
+10. The stray verdict of a changed test suite SHALL be produced by the job that owns the suite, as specified by spec 0170 requirements R10 and R11, and SHALL NOT be produced by the `Check Test Strays` step.
 
 ## Scenarios
 

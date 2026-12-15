@@ -45,10 +45,10 @@ the organization.
    `pr-logbook`, `pr-reviewer`), the SDLC lifecycle agent set under
    `artifacts/core/agents/` (`spec-author`, `pr-logbook`, `pr-reviewer`,
    `architect`), the operational role skills under `artifacts/core/skills/`
-   enumerated in spec 0012 R8 (as amended by delta-04): `architect`, `developer`,
+   enumerated in spec 0012 R8: `architect`, `developer`,
    `tester`, `astro`, `frontend`, `doc-writer`, `security`, `web-tester`,
    `github-actions`, `copywriting`; the operational role agents under
-   `artifacts/core/agents/` enumerated in spec 0012 R8 (as amended by delta-04):
+   `artifacts/core/agents/` enumerated in spec 0012 R8:
    `accessibility-auditor`, `accessibility-tester`, `astro-developer`,
    `ci-configurator`, `ci-debugger`, `copywriter`, `designer`, `developer`,
    `doc-writer`, `frontend-developer`, `regression-sentinel`, `scenario-author`,
@@ -57,7 +57,7 @@ the organization.
    `artifacts/library/skills/` (`harness-report`, `harness-curator`) and the
    harness agent set under `artifacts/library/agents/` (`harness-curator`).
 7. `docs/layers.md` SHALL classify as `overlay`, at minimum, paths covering the
-   categories named in spec 0012 R7 (as amended by delta-02):
+   categories named in spec 0012 R7:
    `crewrig.config.toml`, `config/ORGANIZATION.md`, `config/TOOLS.md`,
    `config/claude/`, `config/gemini/`, `config/copilot/`, `extensions/`,
    `artifacts/community/mcp-servers/`, `artifacts/community/hooks/`, and the two
@@ -70,12 +70,11 @@ the organization.
    `config/teams/`; and the identity template files `config/SOUL.md.template` and
    `config/PROFILE.md.template`. The operational role skills and agents formerly
    enumerated here are now classified as `core` under `artifacts/library/` per
-   spec 0012 R8 (as amended by delta-03) and SHALL be listed under the core layer
+   spec 0012 R8 and SHALL be listed under the core layer
    in `docs/layers.md`.
 9. For paths not yet present in the repository at authoring time — notably the
    `artifacts/` directory and its four sub-directories `core/`, `library/`,
-   `community/`, and `organisation/`, defined by spec 0012 R11 (as amended by
-   delta-03) and introduced by the directory-restructuring sub-specification —
+   `community/`, and `organisation/`, defined by spec 0012 R11 and introduced by the directory-restructuring sub-specification —
    `docs/layers.md` SHALL note that these paths are forthcoming and reference
    the sub-specification that introduces them.
 10. `docs/layers.md` SHALL provide a classification structure (table, enumerated

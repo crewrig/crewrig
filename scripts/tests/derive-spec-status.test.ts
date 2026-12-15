@@ -1,4 +1,4 @@
-// derive-spec-status.test.ts — the spec 0109 delta-04 R23 derivation end to
+// derive-spec-status.test.ts — the spec 0109 R23 derivation end to
 // end: `main(argv, deps)` against a real throwaway git repository (a `main`
 // and a `release` line) and an in-process fake `gh` (merged-PR list, GraphQL
 // totalCount, issue state). Cases D1–D10 of PLAN v1 *Test strategy*, plus the
