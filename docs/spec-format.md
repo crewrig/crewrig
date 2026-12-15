@@ -345,7 +345,7 @@ named spec's status on the base branch, and nothing in the change under test
 will make it go away. When the linter cannot determine which files the change
 modifies, it reports every named spec as blocking and says so — an
 indeterminate answer never becomes an exemption.
-[`specs/0109-spec-status-invariant-on-main.delta-02.md`](../specs/0109-spec-status-invariant-on-main.delta-02.md)
+[`specs/0109-spec-status-invariant-on-main.md`](../specs/0109-spec-status-invariant-on-main.md)
 is the contract.
 
 #### The implementation-PR check
@@ -389,7 +389,7 @@ still runs on a sync PR. A branch that does not match the implementation form
 at all — a spec branch, the base branch's own build, a release branch's
 final-merge head — does not run the check either.
 
-[`specs/0109-spec-status-invariant-on-main.delta-04.md`](../specs/0109-spec-status-invariant-on-main.delta-04.md)
+[`specs/0109-spec-status-invariant-on-main.md`](../specs/0109-spec-status-invariant-on-main.md)
 is the contract for delta-spec statuses and for this check.
 
 ### Recording a status transition

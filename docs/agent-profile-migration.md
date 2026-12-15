@@ -7,7 +7,7 @@ Since spec 0313, the eleven web and SEO agents that spec 0307 had moved to `arti
 The core agent sources declare CLI-agnostic capability profiles
 (`metadata.model:`) instead of a Claude Code model alias
 (`metadata.claude.model`), per [spec 0200](../specs/0200-core-agent-profile-migration.md)
-and [its delta-01](../specs/0200-core-agent-profile-migration.delta-01.md).
+and [its delta-01](../specs/0200-core-agent-profile-migration.md).
 This is the HOW record of that change: the per-source translation table,
 the adopter-facing migration note, the corrected tiering audit, the
 narrowing this change set's own requirement 22 forces on two of the
@@ -143,7 +143,7 @@ missed them.
 
 ## The narrowing of requirements 17 and 19
 
-[Spec 0200 delta-01](../specs/0200-core-agent-profile-migration.delta-01.md)
+[Spec 0200](../specs/0200-core-agent-profile-migration.md)
 is the **normative** source for this narrowing — not a plan reading.
 Requirement 22 obliges every source this change set modifies to bump its
 `metadata.provenance.version` by a MINOR increment, and that bump reaches

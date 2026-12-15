@@ -350,8 +350,8 @@ A capability entry MAY declare a capability-level `paths:` list, next to
   to the paths. The conversion was proven equivalent against a frozen snapshot, since deleted
   with the `dorny/paths-filter` removal. `scripts/tests/ci-paths-push-trigger.test.ts` holds
   the reverse invariant of the push form: the `push` path set of every `ci-job` job of
-  `build.yml` is empty (spec 0309 delta-02 R1(d), R6).
-- **Push form (spec 0309 delta-02 R6).** On a push to `main` or `release/**` every
+  `build.yml` is empty (spec 0309 R1(d), R6).
+- **Push form (spec 0309 R6).** On a push to `main` or `release/**` every
   capability with a `push` trigger runs with no path filter, on both engines, whatever
   the push changed. A `push` trigger therefore inherits no capability-level `paths:`: the
   capability-level list is the pull-request filter only, beside an unfiltered `push`

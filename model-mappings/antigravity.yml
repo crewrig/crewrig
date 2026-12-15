@@ -58,7 +58,7 @@ offerings:
     grounds:
       - declares: native-value
         assumption: >-
-          Dated 2026-11-16: the owner reported the `gemini-3.5-flash-lite` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-3.5-flash-lite-medium` is an assumed identifier to confirm. Within the `medium` rung this is the lowest rank (rank 1), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197 delta-01, issue #1134).
+          Dated 2026-11-16: the owner reported the `gemini-3.5-flash-lite` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-3.5-flash-lite-medium` is an assumed identifier to confirm. Within the `medium` rung this is the lowest rank (rank 1), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197, issue #1134).
       - declares: provides.intelligence
         assumption: >-
           Dated 2026-11-16: the owner's report maps `gemini-3.5-flash-lite` (the haiku anchor) onto the spec 0195
@@ -130,7 +130,7 @@ offerings:
     grounds:
       - declares: native-value
         assumption: >-
-          Dated 2026-11-16: the owner reported the `gemini-4-hydrogen` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-4-hydrogen-medium` is an assumed identifier to confirm. Within the `high` rung this is the lowest rank (rank 4), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197 delta-01, issue #1134).
+          Dated 2026-11-16: the owner reported the `gemini-4-hydrogen` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-4-hydrogen-medium` is an assumed identifier to confirm. Within the `high` rung this is the lowest rank (rank 4), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197, issue #1134).
       - declares: provides.intelligence
         assumption: >-
           Dated 2026-11-16: the owner's report maps `gemini-4-hydrogen` (the sonnet anchor) onto the spec 0195
@@ -202,7 +202,7 @@ offerings:
     grounds:
       - declares: native-value
         assumption: >-
-          Dated 2026-11-15: `agy models` output reported by the owner on 2026-11-15 lists `gemini-4-argon-medium`; the owner reported the gemini-4-argon suffixes the same day without a verbatim extract. Within the `xhigh` rung this is the lowest rank (rank 7), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197 delta-01, issue #1134).
+          Dated 2026-11-15: `agy models` output reported by the owner on 2026-11-15 lists `gemini-4-argon-medium`; the owner reported the gemini-4-argon suffixes the same day without a verbatim extract. Within the `xhigh` rung this is the lowest rank (rank 7), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197, issue #1134).
       - declares: provides.intelligence
         assumption: >-
           Dated 2026-11-15: the owner's report maps `gemini-4-argon` (the opus anchor) onto the spec 0195

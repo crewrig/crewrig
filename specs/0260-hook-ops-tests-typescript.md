@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1340
-version: 1.1.1
+version: 1.1.2
 ---
 
 # Bash tests of hooks, usage and operational commands in TypeScript
@@ -709,7 +709,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | `usage-dashboard-readonly.test.ts` | 13.16 offline guard with `fetch` stub (split out only if server file passes 300) | 100 |
 | `usage-dashboard-static.test.ts` | 13.17 require closure, 13.13 single `.listen(` read | 90 |
 | `usage-dashboard-mutations.test.ts` | 13.20 M1..M15: one `test()` per mutant, spawns `node --test <target file> --test-name-pattern` with `USAGE_DASHBOARD_REPO=<copy>`, expects non-zero exit; honours `USAGE_DASHBOARD_SKIP_MUTATIONS=1` | 200 |
-| `usage-dashboard-home-marker.test.ts` | HOME marker classifier unit tests (spec 0216 delta-01 rules) + live before/after snapshot in `before()`/`after()` of the heaviest files | 100 |
+| `usage-dashboard-home-marker.test.ts` | HOME marker classifier unit tests (spec 0216 rules) + live before/after snapshot in `before()`/`after()` of the heaviest files | 100 |
 
 - **Assertion mapping.**
 
@@ -741,7 +741,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | i1-F1 `case_session_subtree` | `--session sess-parent`: sessions[X] agents/tokens/prices/tallies equal unfiltered in A/C/B/Bv; drill-down lists `agent-reviewer`, never `No subordinate agent`; cells equal `format()` | render::session-subtree | `sess-parent` |
 | hardening `case_control_chars` | `--json` has no raw DEL/C1/U+2028/9, has `\u007f \u0080 \u0085 \u009f` escapes, ids round-trip; HTML maps C0 (not tab/LF), DEL, C1 to U+FFFD, keeps tab; `page --out` onto symlink replaces link, mode 600, victim untouched | page::controls x2, ::symlink | U+FFFD, escapes above |
 | 13.20 M1..M15 | each mutant turns its case red; anchor mismatch FAILs loudly | mutations::15 tests | see Mutation set |
-| HOME marker | `$HOME/.crewrig/usage` unchanged, spec 0216 delta-01 classification | home-marker::classifier + live | message `$HOME/.crewrig/usage is unchanged by the suite` |
+| HOME marker | `$HOME/.crewrig/usage` unchanged, spec 0216 classification | home-marker::classifier + live | message `$HOME/.crewrig/usage is unchanged by the suite` |
 | #1371 orphan check | no `driver.js hold-port` process outlives the run | server::teardown asserts child exited | message `no driver.js hold-port process outlives this run` (reworded to the child handle) |
 
 - **Changed or dropped assertions.** The `pgrep -fl` orphan check becomes a child-handle assertion (`exitCode`/`killed` after teardown), since there is no driver.js process any more; same regression (#1371), stronger. The preflight `scripts/usage-dashboard.sh` existence check is dropped (shims are not deleted; shim forwarding is already in `usage-wrappers.test.ts`). 13.13 FAILs (not skips) when no non-internal IPv4 exists in the Bash suite; VERIFY with the spec whether to keep FAIL or skip in CI sandboxes (inventory suggests skip). 13.15 traversal: Bash `path: u.pathname` was normalised by `URL` so it may never have sent `/../..`; the replacement sends a raw `/../../etc/passwd` (strengthening, expect 404).

@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 766
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Pre-merge guard for spec-PR draft→approved flip
@@ -46,7 +46,7 @@ And   the PR merges successfully if gh succeeds
 ## Out of scope
 
 - Retroactive changes to previously merged specs that were merged with `status: draft` (this was already handled by spec 0109).
-- Modifying the CI `lint-specs` behaviour (this was handled by spec 0109 delta-02).
+- Modifying the CI `lint-specs` behaviour (this was handled by spec 0109).
 - Automatically performing the `draft` → `approved` commit within the script. The script is a guard, not an authoring tool; the author retains responsibility for creating the explicit status-flip commit prior to merge.
 
 ## Open questions

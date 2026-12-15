@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1410
-version: 3.0.1
+version: 3.0.2
 ---
 
 # A missing MemPalace registration is announced at session start, never silent
@@ -249,7 +249,7 @@ quietly skipping the memory protocol.
    no daemon is installed, when the platform has no supported daemon
    supervisor, and when the daemon is installed but not serving and the CLI is
    registered `stdio` (the stdio fallback that setup leaves behind on purpose,
-   spec 0113 delta-02 R19). Nothing in this requirement prevents the check
+   spec 0113 R19). Nothing in this requirement prevents the check
    from writing to its own private state (requirement 8).
 
 7. **(Both audiences)** On each CLI, the warning SHALL reach the human
@@ -306,9 +306,8 @@ quietly skipping the memory protocol.
      does not carry it. So it never passes through the transcript deploy
      path, which spec 0116 R4 governs and which rewrites every named hook
      except `crewrig-worktree-git-guard` into a transcript invocation. The
-     prohibition of `PreInvocation` in spec 0116
-     delta-01 replacement R3 was rescoped by
-     `specs/0116-antigravity-transcript-activation.delta-03.md` replacement R3
+     prohibition of `PreInvocation` in spec 0116 replacement R3 was rescoped by
+     `specs/0116-antigravity-transcript-activation.md` replacement R3
      to the named hook `crewrig-mempalace-transcript` alone. That replacement
      allows other named hooks with their own normative base, so the
      prohibition does not bind this hook, and this spec leaves it in force
@@ -749,12 +748,11 @@ Then the check classifies the registration `ok`, because `url` is compared first
   needs the owner to confirm again).** The owner approved an earlier
   wording, which keyed a once-per-conversation guard on a conversation
   identifier assumed to be in the `PreInvocation` payload. The recorded
-  evidence does not show one there: spec 0116 delta-03 lists only
+  evidence does not show one there: spec 0116 lists only
   `invocationNum` and `initialNumSteps`, and row 8 shows `conversationId`
   on `Stop` only. Requirement 8 now does the following:
   - registers a new named hook, `crewrig-mempalace-session-check`, on
-    `PreInvocation`, with requirement 8 as its normative base. Spec 0116
-    delta-03 replacement R3 scopes the `PreInvocation` prohibition to
+    `PreInvocation`, with requirement 8 as its normative base. Spec 0116 replacement R3 scopes the `PreInvocation` prohibition to
     `crewrig-mempalace-transcript` alone and allows other named hooks;
   - keys the throttle on a conversation identifier only if a DEV live
     probe shows one in the `PreInvocation` payload, and otherwise on a

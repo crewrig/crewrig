@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 755
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Antigravity built outputs carry the same upstream-sync guarantee as their siblings
@@ -31,10 +31,18 @@ of built outputs cannot enter the repository while that guarantee is missing.
 2. Every directory that the component build writes component outputs into
    SHALL carry the same upstream-synchronisation guarantee as every other such
    directory, and no such directory SHALL be left without one.
-3. A local modification to a built Antigravity component output SHALL halt an
-   upstream synchronisation and name the affected core-layer path, exactly as
-   a local modification to a built Claude Code, Gemini CLI, or GitHub Copilot
-   CLI component output does.
+3. A local modification to a built Antigravity component output SHALL be treated
+   exactly as a local modification to the built Claude Code, Gemini CLI, or
+   GitHub Copilot CLI component output of the same kind. Where the output
+   belongs to a compiled **skill** or **command** output tree — the trees that
+   remain **strict** per requirement 45 of spec 0199 — the modification SHALL
+   halt an upstream synchronisation and name the affected core-layer path. Where
+   it belongs to one of the four compiled **agent** output trees —
+   `.claude/agents`, `.gemini/agents`, `.github/agents`, `.agents/agents`, which
+   all carry the **regenerable** policy per requirement 43 of spec 0199 — the
+   synchronisation SHALL NOT halt: the output SHALL be restored from upstream
+   exactly as a **strict** path is restored, and each restored member whose
+   local content had diverged SHALL be reported.
 4. Adopter-local Antigravity CLI state SHALL remain outside the
    upstream-synchronisation guarantee, so that it is never restored over and
    never halts a synchronisation.
@@ -50,6 +58,26 @@ of built outputs cannot enter the repository while that guarantee is missing.
    directories SHALL be stated in both the human-readable and the
    machine-readable record of the core layer, and the two statements SHALL
    agree.
+8. The guarantee requirement 2 requires of every directory the component build
+   writes component outputs into is **membership of the governed class** — the
+   class of paths carrying **strict**, **adopt-on-edit**, or the **regenerable**
+   policy of requirement 42 of spec 0199 — and not an identical policy across
+   those directories. Two such directories MAY therefore carry different
+   policies, provided no such directory is left ungoverned. A path carrying the
+   **regenerable** policy SHALL count as governed for the purpose of requirement
+   2, so that `scripts/check-core-paths.sh` neither fails it as ungoverned nor
+   exempts it from resolving at `HEAD`.
+9. Every directory the component build writes component outputs into SHALL carry
+   exactly one synchronisation policy, preserving the *exactly one* clause of
+   requirement 8 of spec 0020 unchanged. Reclassifying the compiled agent output
+   trees SHALL replace their policy, never layer a second one over it.
+
+**Vocabulary.** The **regenerable** policy is the fourth synchronisation policy
+of spec 0199 requirement 42: it restores a path from upstream exactly as
+**strict** restores it, including the orphan cleanup of spec 0064, never aborts
+on a local modification, and reports each restored member whose local content
+had diverged. *Governed*, *built output* and *core-layer path* carry the
+meanings spec 0121 and spec 0020 give them.
 
 ## Scenarios
 
@@ -64,15 +92,14 @@ Then  both files match upstream's content at the synchronised revision, and a
       subsequent drift check over the built components reports no drift
 ```
 
-**Scenario:** a locally edited Antigravity output halts the synchronisation
+**Scenario:** a locally edited Antigravity agent output is restored instead of halting the synchronisation
 
 ```text
 Given an adopter has hand-edited `.agents/agents/developer/AGENT.md`
 When  the adopter synchronises from upstream
-Then  the synchronisation halts without restoring anything, and names the
-      Antigravity output directory among the core-layer paths carrying local
-      modifications, exactly as a hand-edited `.claude/agents/developer/AGENT.md`
-      makes it name the Claude Code one
+Then  the synchronisation does not halt: it restores that file from upstream
+      and reports it among the diverged members it restored over, exactly as a
+      hand-edited `.claude/agents/developer/AGENT.md` is restored and reported
 ```
 
 **Scenario:** adopter-local Antigravity state survives a synchronisation
@@ -99,6 +126,29 @@ Given the guard required in requirement 5 no longer reports a built output
       directory that carries no upstream-synchronisation guarantee
 When  continuous integration runs
 Then  the build fails, rather than reporting the repository clean
+```
+
+**Scenario:** a regenerated compiled agent output does not halt the synchronisation
+
+```text
+Given a fork whose org channel file changes what two agents resolve to
+And   whose compiled agent outputs under `.agents/agents` and `.claude/agents`
+      were regenerated from the declarations in force and committed
+When  the adopter synchronises from upstream
+Then  the synchronisation does not halt, restores those agent outputs from
+      upstream, and reports each restored member whose local content had
+      diverged, so the fork knows to regenerate them
+```
+
+**Scenario:** a hand-edited compiled skill output still halts the synchronisation
+
+```text
+Given an adopter has hand-edited `.agents/skills/spec-author/SKILL.md`
+When  the adopter synchronises from upstream
+Then  the synchronisation halts without restoring anything, and names that
+      Antigravity skill output among the core-layer paths carrying local
+      modifications, exactly as a hand-edited
+      `.claude/skills/spec-author/SKILL.md` makes it name the Claude Code one
 ```
 
 ## Out of scope

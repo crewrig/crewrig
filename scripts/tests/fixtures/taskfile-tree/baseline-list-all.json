@@ -841,7 +841,7 @@
   },
   {
     "name": "spec:derive-status",
-    "desc": "Derive merged spec and delta-spec statuses from evidence (spec 0109 delta-04 R23)"
+    "desc": "Derive merged spec and delta-spec statuses from evidence (spec 0109 R23)"
   },
   {
     "name": "spec:lint",
@@ -861,7 +861,7 @@
   },
   {
     "name": "test-derive-spec-status",
-    "desc": "Run the merged-spec status derivation suite, as CI does (spec 0109 delta-04)"
+    "desc": "Run the merged-spec status derivation suite, as CI does (spec 0109)"
   },
   {
     "name": "test-doctor-shell",

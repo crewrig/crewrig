@@ -145,10 +145,10 @@ capabilities:
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/mempalace-registration-agreement.test.ts scripts/tests/mempalace-registration.test.ts scripts/tests/mempalace-session-check.test.ts scripts/tests/session-check-throttle.test.ts scripts/tests/session-check-hooks.test.ts
 
-  # Spec 0109 delta-04 R23 (issue #1441): the merged-spec status derivation, end to end against a throwaway git repository
+  # Spec 0109 R23 (issue #1441): the merged-spec status derivation, end to end against a throwaway git repository
   # (a main and a release line) and an in-process fake gh.
   - id: derive-spec-status
-    name: "Merged-spec status derivation (spec 0109 delta-04 R23)"
+    name: "Merged-spec status derivation (spec 0109 R23)"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]

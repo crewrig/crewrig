@@ -5,7 +5,7 @@ status: approved
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1109
-version: 1.0.0
+version: 1.0.1
 ---
 
 # CLI-agnostic agent capability profile
@@ -19,7 +19,7 @@ existing agent sources is seam (f), and the compiled-layout convention is
 seam (g). Seam (b) — the reconciliation of spec 0143 — is already merged, and
 this spec depends on it: the semantics of an absent profile are exactly the
 fallback path that
-[`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md)
+[`specs/0143-copilot-subagent-model-fallback.md`](0143-copilot-subagent-model-fallback.md)
 requirement 6 establishes.
 
 **Vocabulary.** A **capability profile** is the set of characteristics one
@@ -33,7 +33,7 @@ rather than selecting the model it runs on. A **target** is one pair of a
 supported CLI and the model a resolution names for it. To **drop** a declared
 item is to omit it from what a target receives, without substituting anything
 for it. A
-**model-mapping resolution** is the term spec 0143 delta-01 defines: the
+**model-mapping resolution** is the term spec 0143 defines: the
 outcome, for one agent and one CLI, of resolving that agent's capability
 profile against the mapping in force for that CLI. This spec defines the
 profile that such a resolution reads; it defines neither the mapping nor the
@@ -186,7 +186,7 @@ drop is visible to whoever ran the resolution.
 3. An agent source that carries no `metadata.model:` mapping SHALL keep the
    behavior in force before this vocabulary exists — session-model inheritance
    — which is the fallback path that requirement 6 of
-   `specs/0143-copilot-subagent-model-fallback.delta-01.md` establishes. This
+   `specs/0143-copilot-subagent-model-fallback.md` establishes. This
    vocabulary SHALL NOT make a profile mandatory on any agent source.
 4. A `metadata.model:` mapping that declares no axis and no tuning knob SHALL
    be indistinguishable in meaning from an absent one.
@@ -339,7 +339,7 @@ And   a tuning mapping that declares none of the five is indistinguishable in
 Given an agent source that carries no metadata.model mapping
 When  that agent runs on any supported CLI
 Then  it inherits the active session model, the fallback path requirement 6 of
-      spec 0143 delta-01 establishes
+      spec 0143 establishes
 And   the hermetic profile check reports no error for that source
 And   a source whose metadata.model mapping is empty behaves identically
 ```
@@ -433,8 +433,7 @@ And   the constraint is dropped and one drop record is emitted with the reason
 - Any change to the normative text of spec 0143 or of its delta-01. This spec
   consumes the fallback rule that delta established and amends neither
   document. In particular, it places no requirement on `model:` emission into
-  any compiled output surface: requirements 1 through 4 and 8 of spec 0143
-  delta-01 continue to govern that question alone.
+  any compiled output surface: requirements 1 through 4 and 8 of spec 0143 continue to govern that question alone.
 - Model declaration for skills and commands. The vocabulary is an agent-source
   surface; the `disable-model-invocation` field is untouched.
 - Runtime routing. Nothing here changes a CLI's session default model, its

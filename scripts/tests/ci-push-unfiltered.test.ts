@@ -1,4 +1,4 @@
-// The R6 wiring test (spec 0309 delta-02 R6 and R7; ADR-0021 amendments): every capability with a
+// The R6 wiring test (spec 0309 R6 and R7; ADR-0021 amendments): every capability with a
 // `push` trigger on main or release/** runs with no path filter on a push, on both engines, except
 // the capabilities of ci/push-main-exemptions.txt. The fixtures exercise each case (a) to (h) of the
 // spec on both engines and show the fixed fixture passing. The real tree is read offline from

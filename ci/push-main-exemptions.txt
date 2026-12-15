@@ -1,4 +1,4 @@
-# Exemptions of the unfiltered push on main and release/** (spec 0309 delta-02 R6).
+# Exemptions of the unfiltered push on main and release/** (spec 0309 R6).
 #
 # Format: one entry per line, `<kind><TAB><id><TAB><reason>`; blank lines and `#` lines are ignored.
 #   no-push      a capability with no `push` trigger on those branches (pull-request-only, scheduled,

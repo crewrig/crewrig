@@ -1,11 +1,11 @@
 ---
 id: "0216"
 slug: usage-home-guard-concurrent-capture
-status: approved
+status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 1259
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Usage-suite HOME safety check vs. concurrently capturing sessions
@@ -27,10 +27,21 @@ any concurrently running session has touched that root at all.
    concurrently running process produced, and SHALL report a failure only
    for the former.
 2. The check SHALL report a failure whenever any file that existed under the
-   real usage root before the suite ran is no longer present after the run,
-   regardless of which process is responsible — the suite MUST NOT ever
-   remove content from the real usage root, and a disappearance SHALL never
-   be excused as a concurrent writer's activity.
+   real usage root before the suite ran is no longer present after the run
+   — the suite MUST NOT ever remove content from the real usage root — UNLESS
+   every one of the following holds, in which case the check SHALL NOT
+   report a failure for that specific path:
+   (a) the disappeared file's parent is the real usage root's mirror
+       synchronization pending queue, and
+   (b) a file bearing the identical name is present, after the run, somewhere
+       under the mirror synchronization mirrored queue.
+   This is the real usage-capture pipeline's own documented pending-to-
+   mirrored promotion, not data loss, and is the ONLY disappearance this
+   check SHALL ever excuse. Every other disappearance — including a
+   pending-queue file that vanishes with no corresponding mirrored-queue
+   counterpart, and any disappearance anywhere outside the pending and
+   mirrored queues — SHALL still never be excused as a concurrent writer's
+   activity, exactly as before.
 3. The check SHALL classify a newly observed file under the real usage root
    as a failure only when its identity matches content the suite is known
    to have produced during the run. A newly observed file whose identity
@@ -78,9 +89,25 @@ listing
 Given a file exists under the real usage root before a usage-suite test
 script runs
 When that file is no longer present under the real usage root after the
-suite completes, for any reason
+suite completes, for any reason other than the pending-to-mirrored-queue
+promotion excused by R2
 Then the HOME safety check reports a failure naming the missing path,
+regardless of any concurrently running session's activity during the run —
+unless that file was a pending-queue entry legitimately promoted to the
+mirrored queue during the run, per R2's exception, in which case the new
+fourth scenario governs instead
+
+**Scenario:** A pending-queue entry is legitimately promoted during the run
+
+```text
+Given a file exists in the real usage root's pending queue before a
+usage-suite test script runs
+When that file is no longer present in the pending queue after the suite
+completes, and a file with the identical name is present in the mirrored
+queue
+Then the HOME safety check does not report a failure for that path,
 regardless of any concurrently running session's activity during the run
+```
 
 ## Out of scope
 
@@ -99,6 +126,12 @@ regardless of any concurrently running session's activity during the run
 - Consolidating the HOME safety check of the affected usage-suite test
   scripts into a shared implementation; each script's check may continue to
   be realized independently.
+- Excusing any disappearance other than the pending-to-mirrored promotion of
+  requirement 2, for example a hypothetical prune or cleanup sweep of stale
+  entries in either queue, or in any other subtree. Such a removal remains
+  unconditionally a failure under requirement 2. Widening the exception to
+  cover such a sweep needs its own amendment, grounded in its own empirical
+  observation, if it ever causes flakiness.
 
 ## Open questions
 

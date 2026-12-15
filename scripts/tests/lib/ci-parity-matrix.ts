@@ -54,7 +54,7 @@ const newStep = (id: string, filters: string): YMap => ({
 
 /**
  * Spec 0283 R3: the mutations below edit per-trigger lists, so expand the inherited capability list
- * first. A push trigger inherits nothing (spec 0309 delta-02 R6), so only pull-request triggers gain it.
+ * first. A push trigger inherits nothing (spec 0309 R6), so only pull-request triggers gain it.
  */
 function expandInherited(doc: YMap): void {
   for (const c of list(doc["capabilities"]).map((x) => map(x))) {

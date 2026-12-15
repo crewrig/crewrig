@@ -1,11 +1,11 @@
 ---
 id: "0197"
 slug: model-mapping
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1111
-version: 1.0.0
+version: 3.0.0
 ---
 
 # Per-CLI model mapping and core default mappings
@@ -14,7 +14,7 @@ Authored for issue #1111, seam (c) of epic #1100 (CLI-agnostic model
 declaration for subagents). Seam (a) —
 [`specs/0195-agent-capability-profile.md`](0195-agent-capability-profile.md),
 merged as `bdfdd8c` — defines what an agent source declares. Seam (b) —
-[`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md),
+[`specs/0143-copilot-subagent-model-fallback.md`](0143-copilot-subagent-model-fallback.md),
 merged as `b565e87` — defines what happens when nothing maps. This spec
 defines the thing in between: the mapping itself, how a declared profile
 resolves against it, and what the four core default mappings contain. The
@@ -61,7 +61,7 @@ user configuration file. The first two are parts of the compiled agent output;
 the third is not.
 
 A **resolution** is the term
-[spec 0143 delta-01](0143-copilot-subagent-model-fallback.delta-01.md) defines:
+[spec 0143](0143-copilot-subagent-model-fallback.md) defines:
 the outcome, for one agent and one target, of resolving that agent's capability
 profile against the mapping in force. Its outcome is either a **directed
 declination** — the native values the target is to receive, each on a named
@@ -175,7 +175,7 @@ one is an additive change a later delta of this spec can make once seam (d)
 establishes a mechanism, which is cheaper than specifying a mechanism now for a
 surface no build writes.
 
-**Decision 4 — the guard of spec 0143 delta-01 requirement 8 withholds the
+**Decision 4 — the guard of spec 0143 requirement 8 withholds the
 frontmatter `model:` field alone, and a Claude Code resolution still applies
 under it.** The first draft of this spec made the guard suppress the whole
 resolution, because the delta's replaced requirement 2 obliges a compiled output
@@ -269,7 +269,7 @@ content gate of issue #1111 is that a failure to associate an agnostic mapping
 with a real model must never block: keeping the same model by transitivity is
 always preferable to an error. So a resolution has no failure outcome at all.
 A malformed mapping cell, a profile no offering serves, a target with no mapping,
-a withheld guard — each degrades to the fallback path of spec 0143 delta-01
+a withheld guard — each degrades to the fallback path of spec 0143
 requirement 6, the agent running on the orchestrating session's model, with the
 whole account of what happened on the diagnostic output. The hermetic checker
 keeps its teeth, because it is a different instrument at a different moment: it
@@ -312,7 +312,8 @@ entry, without touching the ones upstream ships.
 Requirements 1 through 9 define the mapping artifact and its extension point,
 10 through 14 its surfaces, 15 through 28 the resolution rules, 29 through 33
 the shared-read guard, 34 through 45 the content of the four core default
-mappings, and 46 through 51 the validation surface.
+mappings, 46 through 51 the validation surface, and 52 the rule that no
+requirement pins a model identifier.
 
 1. The framework SHALL carry, for each supported target, at most one core-level
    default mapping, and each such mapping SHALL be a single committed file in
@@ -377,7 +378,7 @@ mappings, and 46 through 51 the validation surface.
     check, or on the agent. Every situation this spec's rules leave unresolvable
     — a malformed or unreadable mapping cell, a profile no offering serves, a
     target carrying no mapping, a guard withholding a surface — SHALL degrade to
-    the fallback path of requirement 6 of spec 0143 delta-01, the agent running
+    the fallback path of requirement 6 of spec 0143, the agent running
     on the orchestrating session's model, and SHALL be recorded on the
     diagnostic output alone.
 16. A resolution SHALL select a model only where the profile declares the
@@ -444,7 +445,7 @@ mappings, and 46 through 51 the validation surface.
     total order over its offerings, so that requirement 23 names exactly one
     offering whenever the candidate set is not empty.
 29. The Claude Code mapping SHALL declare a guard encoding requirement 8 of spec
-    0143 delta-01, and that guard SHALL be evaluable from the mapping alone by
+    0143, and that guard SHALL be evaluable from the mapping alone by
     whatever performs the resolution.
 30. The guard SHALL declare exactly two terms — that the upstream defect
     `github/copilot-cli#4437` is not established fixed, and that a GitHub
@@ -462,7 +463,7 @@ mappings, and 46 through 51 the validation surface.
     model item was directed onto instead. That note SHALL NOT be a drop record
     and SHALL NOT be placed inside any compiled agent output.
 33. A change of the guard's recorded state to **directed** SHALL carry, in the
-    mapping, the evidence requirement 8 of spec 0143 delta-01 demands, and SHALL
+    mapping, the evidence requirement 8 of spec 0143 demands, and SHALL
     NOT be made on the strength of an indeterminate or absent observation.
 34. The Claude Code mapping SHALL declare a frontmatter surface with the native
     key `model`, whose domain this mapping declares as exactly the four family
@@ -481,12 +482,14 @@ mappings, and 46 through 51 the validation surface.
     `opus` the `xhigh` rung, and `fable` the `xxhigh` rung — each encoding its
     `intelligence` rung in its alias and encoding no reasoning rung. It SHALL
     project the six reasoning rungs onto the `effort` domain identically for
-    `low` through `max` and as unmapped for `none`, and SHALL declare the
-    `haiku` offering as supporting no frontmatter reasoning surface, so that a
-    reasoning rung declared alongside it is ignored rather than emitted or
-    refused. That last declaration SHALL be carried as an assumption on the
-    per-model fact and SHALL cite the content gate of issue #1111 for the
-    behavior.
+    `low` through `max` and as unmapped for `none`. It SHALL declare all four
+    offerings, including `haiku`, as supporting the frontmatter reasoning surface
+    (`supports-reasoning-surface: true`), so that a reasoning rung declared
+    alongside `haiku` is directed to `effort:` in frontmatter and to the guidance
+    surface rather than dropped. The `haiku` offering's
+    `supports-reasoning-surface` declaration SHALL be carried as a citation of live
+    verification (observing `claude-haiku-4-5-20251001` in Claude Code 2.1.263
+    producing thinking tokens under `effort: medium`).
 37. The Claude Code mapping's guard SHALL be recorded in the **withheld** state,
     both of its terms holding: probe run `20260902T153919Z-0aa9` of issue #1103
     returned the verdict `BUG-PRESENT` against `github/copilot-cli#4437` on
@@ -496,11 +499,19 @@ mappings, and 46 through 51 the validation surface.
     key `model`, admitting the concrete identifiers its offerings name; the
     native key `temperature`, admitting `0.0` through `2.0`; and the native key
     `max_turns`, admitting integers of at least `1`.
-39. The Gemini CLI mapping SHALL declare exactly three offerings, ranked
-    ascending — `gemini-3.1-flash-lite` providing the `low` rung,
-    `gemini-3.5-flash` the `medium` rung, and `gemini-3.1-pro-preview` the
-    `high` rung — each encoding its `intelligence` rung in its family name and
-    encoding no reasoning rung.
+39. The Gemini CLI mapping SHALL declare its offerings, each with a distinct
+    rank and an `intelligence` rung, in `model-mappings/gemini.yml`, each
+    justified by its own citation or assumption (requirement 5). No offering
+    SHALL encode a reasoning rung, and every offering SHALL declare
+    `supports-reasoning-surface: false`, since the mapping declares no frontmatter
+    reasoning item (requirement 25). A declared reasoning rung is dropped with the
+    reason `unsupported-on-cli`, because no surface of this mapping expresses
+    reasoning (requirement 40). Every `intelligence` rung a core agent declares
+    SHALL resolve to an offering, directly or through the highest-declared-rung
+    fallback of requirement 17, which records no drop on that axis; requirement 49
+    stays the gate. Every rung assignment that rests on no vendor measurement SHALL
+    be carried as an assumption bearing the date it was made. The empty offering
+    set remains permitted, as requirement 41 does for another target.
 40. The Gemini CLI mapping SHALL name `settings.json` `modelConfigs.overrides`,
     matched by `overrideScope`, as the out-of-band surface carrying reasoning,
     `top-p`, `top-k` and `max-output-tokens`, and SHALL declare no guidance
@@ -534,22 +545,30 @@ mappings, and 46 through 51 the validation surface.
     Having no frontmatter surface, that mapping expresses none of the five
     tuning knobs of spec 0195, each of which is therefore dropped with the
     reason `unsupported-on-cli`.
-44. The Antigravity CLI mapping SHALL declare exactly five composite offerings,
-    ranked ascending, drawn from the fourteen identifiers `agy models` reports —
-    `gemini-3.8-flash-low`, `gemini-3.8-flash-medium` and `gemini-3.8-flash-high`
-    each providing the `medium` rung and encoding the reasoning rung their suffix
-    names, and `gemini-3.1-pro-low` and `gemini-3.1-pro-high` each providing the
-    `high` rung and likewise encoding their suffix. It SHALL declare no offering
-    naming a model outside the Google family, on the ground the maintainer gave
-    at the content gate of issue #1111 — the plan under which Antigravity CLI
-    serves those models is markedly less generous than the one serving the
-    Google family — and that ground SHALL be recorded as a citation of the gate
-    rather than as an assumption. The `high` rung is therefore the highest rung
-    this mapping declares, so a declared `xhigh`, `xxhigh` or `max` rung selects
-    between the two `gemini-3.1-pro` offerings under the ceiling clause of
-    requirement 17 rather than reaching any non-Google model. It SHALL record
-    the remaining nine observed identifiers as evidence it declares no offering
-    for, and SHALL carry every rung assignment as an assumption.
+44. The Antigravity CLI mapping SHALL declare its offerings, each with a
+    distinct rank and an `intelligence` rung, in `model-mappings/antigravity.yml`,
+    each justified by its own citation or assumption (requirement 5), drawn from
+    the identifiers `agy models` reports. It SHALL declare only offerings naming a
+    Google-family model, on the ground the maintainer gave at the content gate of
+    issue #1111 — the plan under which Antigravity CLI serves non-Google models is
+    markedly less generous than the one serving the Google family — and that
+    ground SHALL be recorded as a citation of the gate rather than as an
+    assumption. It SHALL record every observed identifier it declares no offering
+    for as evidence, with the ground for leaving it undeclared. An offering whose
+    native identifier encodes a reasoning rung SHALL be composite and SHALL provide
+    the rung it encodes (requirement 48). Every offering SHALL declare
+    `supports-reasoning-surface: false`, since the mapping declares no frontmatter
+    surface (requirements 25 and 43); a declared reasoning rung that the selected
+    offering does not encode is therefore not directed onto any surface and is
+    dropped with the reason `unsupported-on-cli`. Every `intelligence` rung a core
+    agent declares SHALL resolve to an offering, directly or through the
+    highest-declared-rung fallback of requirement 17, which records no drop on that
+    axis; requirement 49 stays the gate. Under requirement 23 the lowest-ranked
+    candidate is selected, so the ranks SHALL be authored such that a profile
+    declaring no reasoning axis selects the offering the maintainer intends as the
+    default for its rung, and that choice SHALL be carried in the mapping. Every
+    rung assignment that rests on no vendor measurement SHALL be carried as an
+    assumption bearing the date it was made.
 45. Every offering, surface item and guard term across the four core default
     mappings SHALL trace to an observation of the live-verification research
     report of issue #1111 or to the content gate of that issue, except where
@@ -557,7 +576,7 @@ mappings, and 46 through 51 the validation surface.
     leave every committed compiled agent output unchanged at implementation
     time — no agent source present on `main` then declaring a capability
     profile, so that no resolution applies to any agent on any target — and
-    requirement 7 of spec 0143 delta-01 SHALL continue to hold on that tree.
+    requirement 7 of spec 0143 SHALL continue to hold on that tree.
 46. A mapping file SHALL be verifiable by a check that is hermetic: decidable
     from the mapping file and the domains of spec 0195 alone, without network
     access, without an installed CLI, and without resolving any agent source.
@@ -584,6 +603,14 @@ mappings, and 46 through 51 the validation surface.
     a proposed change, and its rejection SHALL NOT become a resolution failure:
     a mapping the check would reject SHALL still be resolvable against under
     requirement 15, degrading the cells it cannot read.
+52. A requirement of this spec, or of its deltas, SHALL NOT be the place where a
+    model identifier is pinned for a core default mapping. Where a core default
+    mapping's offering set changes, the change SHALL be made in
+    `model-mappings/<cli>.yml` alone, each added or retained offering carrying its
+    own citation or assumption under requirement 5, and SHALL NOT require a
+    delta-spec. Every `intelligence` rung a core agent declares SHALL resolve to an
+    offering, directly or through requirement 17's highest-declared-rung fallback,
+    which records no drop on that axis; the check of requirement 49 stays the gate.
 
 ## Scenarios
 
@@ -632,48 +659,40 @@ And   a declaration of intelligence: low selects that same offering
 **Scenario:** a composite offering serves reasoning through model selection
 
 ```text
-Given an agent source whose metadata.model declares intelligence: medium and
-      reasoning: high
-And   the Antigravity CLI core default mapping, whose medium-rung offerings
-      encode the reasoning rungs low, medium and high
+Given an agent source declaring intelligence: medium and reasoning: high
+And   the Antigravity CLI core default mapping, whose composite offerings at
+      the medium rung encode more than one reasoning rung including high
 When  that profile is resolved against the mapping
-Then  the selection names the gemini-3.8-flash-high offering, whose encoded rung
-      matches the declared rung exactly
-And   no drop record is emitted for the reasoning axis, because the rung was
-      served by model selection
-And   the model item is directed onto the guidance surface, the only surface
-      that mapping declares
+Then  the selection names the offering at the medium rung whose encoded
+      reasoning rung is high
+And   no drop record is emitted for the reasoning axis
+And   the model item is directed onto the guidance surface
 ```
 
 **Scenario:** an inexact encoded match is noted, not dropped
 
 ```text
-Given an agent source whose metadata.model declares intelligence: high and
-      reasoning: medium
-And   the Antigravity CLI core default mapping, whose high-rung offerings encode
-      the reasoning rungs low and high and none encodes medium
+Given an agent source declaring intelligence: <rung> and reasoning: <r>
+And   the Antigravity CLI core default mapping, whose candidate offerings at
+      that rung encode reasoning rungs none of which equals <r>
 When  that profile is resolved against the mapping
-Then  the selection names the gemini-3.1-pro-low offering, the nearest rung below
-      the declared one
-And   one diagnostic note is recorded naming the declared rung medium and the
-      encoded rung low
-And   no drop record is emitted, because model selection is projection rather
-      than an omission from what the target receives
+Then  the selection names the candidate encoding the nearest rung below <r>,
+      otherwise the nearest above
+And   one diagnostic note names the declared rung and the encoded rung
+And   no drop record is emitted
 ```
 
 **Scenario:** an item no in-band surface expresses is dropped
 
 ```text
-Given an agent source whose metadata.model declares intelligence: medium and
-      reasoning: high
+Given an agent source declaring intelligence: <rung> and reasoning: high
 And   the Gemini CLI core default mapping, which declares no guidance surface
-      and names settings.json modelConfigs.overrides as the out-of-band surface
-      carrying reasoning
 When  that profile is resolved against the mapping
-Then  the selection names the gemini-3.5-flash offering
+Then  the selection names the offering the mapping ranks lowest among those
+      at or above <rung>, or, where no offering reaches <rung>, among those at
+      the highest rung the mapping declares
 And   the reasoning rung is dropped with the reason unsupported-on-cli
-And   the resolution directs no value onto the out-of-band surface the mapping
-      names
+And   no value is directed onto the out-of-band surface the mapping names
 ```
 
 **Scenario:** reasoning none has no image in the target domain
@@ -734,13 +753,12 @@ And   the agent runs on the orchestrating session's model
 **Scenario:** a specialization no offering serves falls back to general
 
 ```text
-Given an agent source whose metadata.model declares intelligence: high and
-      specialization: image-generation
+Given an agent source declaring intelligence: high and specialization:
+      image-generation
 And   the Gemini CLI core default mapping, whose offerings serve only the
       general specialization
 When  that profile is resolved against the mapping
-Then  the selection is unchanged by the specialization narrowing and names the
-      gemini-3.1-pro-preview offering
+Then  the selection is unchanged by the specialization narrowing
 And   one drop record is emitted with the reason unserved-value
 ```
 
@@ -799,6 +817,49 @@ And   the check reports no error for a mapping declaring zero offerings, which
       is the supported unconfigured state
 ```
 
+**Scenario:** an Antigravity profile resolves to the mapping's declared offering
+
+```text
+Given an agent profile declaring intelligence: <rung> and, optionally,
+      reasoning: <r>
+When  the profile resolves against model-mappings/antigravity.yml
+Then  the selected offering is the lowest-ranked candidate left by the
+      narrowings of requirements 17, 19 and 21
+And   the compiled guidance prose is "Run this agent on the <native id of
+      that offering> model."
+```
+
+**Scenario:** Profile declaring medium intelligence and medium reasoning directs effort on Claude Code
+
+```text
+Given an agent profile declaring intelligence: medium and reasoning: medium
+When  the profile resolves against model-mappings/claude.yml
+Then  the selected offering is haiku
+And   the frontmatter field effort is directed with value medium
+And   the compiled guidance prose includes "Give its work medium reasoning effort."
+And   no unsupported-on-model drop diagnostic is emitted
+```
+
+**Scenario:** an offering is swapped without a spec change
+
+```text
+Given the Gemini CLI core default mapping
+When  a maintainer replaces one offering with another in the mapping file
+And   the new offering carries a citation or an assumption and a rank not
+      already used
+Then  the check of requirements 46 through 48 accepts the file
+And   no delta-spec is required
+```
+
+**Scenario:** an offering with neither citation nor assumption is rejected
+
+```text
+Given a core default mapping gaining an offering that carries neither a
+      citation nor an assumption
+When  the check of requirement 47 runs
+Then  the mapping is rejected, whatever the identifier the offering names
+```
+
 ## Out of scope
 
 - The build's consumption of a mapping — the resolution of agent sources
@@ -821,7 +882,7 @@ And   the check reports no error for a mapping declaring zero offerings, which
   declares a capability profile today, which is why requirement 45 holds
   trivially at implementation time.
 - The compiled-layout convention for agent outputs. Seam (g). Requirement 8 of
-  spec 0143 delta-01 binds the `.claude/agents/` surface whatever per-file
+  spec 0143 binds the `.claude/agents/` surface whatever per-file
   layout it adopts, and the guard of requirement 29 inherits that property.
 - Directed emission onto any out-of-band surface — Gemini CLI's `settings.json`
   `modelConfigs.overrides`, GitHub Copilot CLI's `~/.copilot/config.json`
@@ -829,7 +890,7 @@ And   the check reports no error for a mapping declaring zero offerings, which
   These are named as recorded evidence and nothing more; promoting one is an
   additive delta of this spec.
 - Any change to the normative text of spec 0195, of spec 0143, or of that
-  spec's delta-01. The three contradicted premises above are named, not
+  spec. The three contradicted premises above are named, not
   repaired.
 - Runtime routing. Nothing here changes a target's session default model, its
   interactive model picker, or the behavior of its Auto router. In particular
@@ -839,6 +900,15 @@ And   the check reports no error for a mapping declaring zero offerings, which
   not a mapping surface.
 - Model declaration for skills and commands, and the `disable-model-invocation`
   field. The mapping serves agent sources alone.
+- Any change to the agent capability profile vocabulary defined in spec 0195.
+- Any change to the 22 core agent source profiles under `artifacts/core/agents/*/AGENT.md` (no source gains a `reasoning` declaration).
+- Any change to the Claude Code, Gemini CLI, or GitHub Copilot CLI mapping files (`model-mappings/claude.yml`, `model-mappings/gemini.yml`, `model-mappings/copilot.yml`).
+- Any new model identifiers beyond the five Google-family offerings established in spec 0197 requirement 44.
+- Any change to the Gemini CLI, GitHub Copilot CLI, or Antigravity CLI mapping files.
+- Any change to the shared-read guard state or terms (spec 0143 R8 stays withheld).
+- Modelling a reasoning surface for Antigravity CLI. It is a follow-up.
+- Any change to requirements 24, 25, 43 and 49, to the checker assertions, or to the resolver.
+- Any change to spec 0195.
 
 ## Open questions
 
@@ -891,22 +961,12 @@ no closure is owed on the logbook issue.
   declares a context window and every declared `context` floor is dropped with
   `unserved-value` per requirement 19. A later delta populates the windows once
   an observation grounds them.
-- [GROUNDING:] **confirm.** The intelligence rungs assigned to the three Gemini
-  offerings in requirement 39 and to the five Antigravity offerings in
-  requirement 44 rest on the vendors' own family naming — pro above flash above
-  flash-lite, and the higher version within a family — which is observable in the identifiers themselves but is not a
-  capability measurement. Every assignment is carried as an assumption in the
-  mapping files.
-- [GROUNDING:] **audit.** Requirement 44 declares five of the fourteen
-  identifiers `agy models` reports. The nine it leaves undeclared fall into two
-  groups with two distinct grounds. Six are superseded generations — the three
-  `gemini-3.7-flash` variants and the three `gemini-3.6-flash` variants —
-  displaced by `gemini-3.8-flash` within the same family. Three are non-Google
-  models the maintainer excluded at the content gate of issue #1111 for the
-  comparative ungenerosity of the plan serving them on that CLI:
-  `claude-sonnet-4-6`, `claude-opus-4-6-thinking` and `gpt-oss-120b-medium`.
-  All nine are recorded in the mapping as observed rather than dropped from the
-  record.
+- [GROUNDING:] **audit.** The rung assignments of the Gemini CLI and Antigravity CLI
+  mappings rest on the vendors' own family naming where no measurement exists;
+  each such assignment SHALL be a dated assumption in the mapping file
+  (requirements 39 and 44). The identifiers an Antigravity mapping leaves
+  undeclared, and the ground for each, are recorded in the mapping file as
+  observed evidence, not in this spec.
 - [GROUNDING:] **audit.** Whether Gemini CLI 0.46.0 accepts `model:`,
   `temperature:` and `max_turns:` in `.gemini/agents/*.md` was not re-probed. The
   bundled documentation of that release enumerates all three; this repository's

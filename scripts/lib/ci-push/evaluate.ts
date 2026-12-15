@@ -1,4 +1,4 @@
-// evaluate.ts — the R6 wiring checks (spec 0309 delta-02 R6, R7) over in-memory inputs, so a
+// evaluate.ts — the R6 wiring checks (spec 0309 R6, R7) over in-memory inputs, so a
 // fixture and the real tree go through the same code. Each check returns findings, one line each,
 // naming the capability or job, the file and the engine; an empty list means the check passes.
 //

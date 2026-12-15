@@ -231,26 +231,26 @@ describe("the facts no descriptor carries are pinned to their sources", () => {
       ["sequential-thinking", "Sequential Thinking MCP server (working memory):"],
       ["mempalace-detect", "  Detected interpreter:"],
       ["chroma-daemon", "Installing shared ChromaDB HTTP daemon supervisor"],
-      ["ensure-mempalace-http", "Shared memory daemon (spec 0113 delta-02)"],
+      ["ensure-mempalace-http", "Shared memory daemon (spec 0113)"],
       ["settings-template", "  Installed: settings.json"],
     ],
     gemini: [
       ["mempalace-detect", "  Detected MemPalace interpreter:"],
       ["chroma-daemon", "Installing shared ChromaDB HTTP daemon supervisor"],
       ["gemini-settings-write", "  Merged: settings.json"],
-      ["ensure-mempalace-http", "Shared memory daemon (spec 0113 delta-02)"],
+      ["ensure-mempalace-http", "Shared memory daemon (spec 0113)"],
     ],
     copilot: [
       ["mempalace-detect", "  Detected MemPalace interpreter:"],
       ["chroma-daemon", "Installing shared ChromaDB HTTP daemon supervisor"],
       ["write-mcp-config", "  Installed: mcp-config.json (mempalace patched"],
-      ["ensure-mempalace-http", "Shared memory daemon (spec 0113 delta-02)"],
+      ["ensure-mempalace-http", "Shared memory daemon (spec 0113)"],
     ],
     antigravity: [
       ["mempalace-detect", "  Detected MemPalace interpreter:"],
       ["chroma-daemon", "Installing shared ChromaDB HTTP daemon supervisor"],
       ["sequential-thinking", "  sequentialthinking MCP server configured."],
-      ["ensure-mempalace-http", "Shared memory daemon (spec 0113 delta-02)"],
+      ["ensure-mempalace-http", "Shared memory daemon (spec 0113)"],
     ],
   };
   for (const cli of CLIS) {

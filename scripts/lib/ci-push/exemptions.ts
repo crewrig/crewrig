@@ -1,4 +1,4 @@
-// exemptions.ts — the push-on-main exemption list of the R6 wiring test (spec 0309 delta-02 R6
+// exemptions.ts — the push-on-main exemption list of the R6 wiring test (spec 0309 R6
 // exemption list and wiring test (f)): ci/push-main-exemptions.txt, one `kind<TAB>id<TAB>reason` line
 // per entry.
 //

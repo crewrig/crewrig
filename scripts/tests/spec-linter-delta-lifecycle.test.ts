@@ -1,5 +1,5 @@
 // Replaces scripts/tests/test-spec-linter.sh (Cases 52a-c, 53-58: delta-specs follow the lifecycle
-// table and an implementation branch checks everything its ticket implements, spec 0109 delta-04
+// table and an implementation branch checks everything its ticket implements, spec 0109
 // R27). "-(current status:" means "no implementation-PR status violation". Guard cases are
 // green on the pre-delta-04 linter; the others are the ones that went red first.
 import { describe, test } from "node:test";
