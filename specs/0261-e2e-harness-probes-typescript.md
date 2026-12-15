@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1342
-version: 1.0.0
+version: 1.2.0
 ---
 
 # End-to-end harness and probes in TypeScript
@@ -73,6 +73,11 @@ probe returns the same verdict for each CLI after it.
    written to the conventions of parent requirement 2, and SHALL keep its logic in importable
    functions so that a test calls them without a child process. Standard output, standard
    error and exit statuses are the contract; a warning on standard error SHALL NOT appear.
+   An entry is run as `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON <path>.ts`
+   (the repository's convention for a TypeScript file in a typeless package, used by every
+   `Taskfile.yml` entry and CI step), so the loader notice the module syntax would cause never
+   reaches standard error; a forwarding shim, a `Taskfile.yml` entry, a workflow step and a
+   runbook SHALL name that flag.
 
 3. **Observable contract.** Each entry SHALL preserve the observable contract of the script
    it replaces (parent requirement 14): arguments, environment variables read, exit codes
@@ -250,10 +255,17 @@ probe returns the same verdict for each CLI after it.
     `Taskfile.yml` entry or a workflow still names: `tests/e2e/run.sh`, the seven scenario
     `run.sh`, `tests/e2e/lib/{report,toml_merge}.sh`, the four `auth-*.sh`,
     `publish-probe-verdict.sh`, the three probes and `e2e-capture-versions.sh`. A shim is a
-    `bash` file of three lines that runs `node` on the sibling `.ts` and forwards its arguments
-    and status, stays on `ci/shell-allowlist.txt`, and is deleted in the pull request that
-    migrates the last J3 suite that spawns it when no file outside this row names it, and is
-    otherwise left to row J4. A sourced library with no executable caller (requirement 13)
+    `bash` file that checks that `node` is on the path, runs the Node.js floor guard, then runs
+    `exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON <stem>.ts "$@"` on the sibling
+    `.ts`, so that every argument, the standard input and the exit status reach the entry and
+    the loader notice that an entry written with `import` would cause never reaches standard
+    error (a plain `exec node` prints it); it stays on `ci/shell-allowlist.txt`, is deleted in
+    the pull request that migrates the last J3 suite that spawns it when no file outside this
+    row names it, and is otherwise left to row J4. The form follows the shims of the earlier
+    rows, which load a self-contained entry and so need no flag; this row's entries import
+    their modules. A differential test that compares the shell leg with the TypeScript leg
+    SHALL skip the shell leg when the shell file is such a shim: the recorded goldens are then
+    the oracle. A sourced library with no executable caller (requirement 13)
     SHALL be deleted, not shimmed, in the pull request of its suite.
 
 17. **Retirement of `usage-headless.sh` and `extension-hooks.sh`.** `scripts/lib/usage-headless.ts`
@@ -271,10 +283,20 @@ probe returns the same verdict for each CLI after it.
     `scripts/check-extension-hook-map.sh`, `scripts/check-extension-hook-tokens.sh` of row I1,
     and the sandbox-mutating suites of rows J1a and J2). This row SHALL delete each of the two
     files in its last pull request when `git grep` finds no `source` of it and no
-    sandbox-mutating suite that reads its text; when a consumer of another row remains, this
-    row SHALL leave the file, its allowlist line and its path filters untouched and SHALL
-    record the retirement as ledgered for the row that removes the last consumer (J4 at the
-    latest), with the consumers named, in the logbook of #1342.
+    sandbox-mutating suite that reads its text, except that a consumer that row J1a has ported
+    and declared in its spec `specs/0260-*` as a test this row deletes with the library (at
+    authoring time `scripts/tests/usage-headless-agy.test.ts`, the port of group G15 of
+    `test-usage-capture.sh`) is deleted in that same pull request, with its CI wiring, and is
+    not a reason to leave the library. Before that deletion, the TypeScript test of
+    `scripts/lib/usage-headless.ts` SHALL assert every check of group G15 (the reply written
+    to the out file byte for byte; exactly one record stored and the canary absent from the
+    usage root; no temporary file ever held the reply; the temporary directory empty
+    afterwards; a non-JSON file and a non-string `response` left byte-identical), so that the
+    deletion drops no assertion. When any other consumer of another row remains, this row
+    SHALL leave the file, its allowlist line and its path filters untouched and SHALL record
+    the retirement as ledgered for the row that removes the last consumer (J4 at the latest),
+    with the consumers named, in the logbook of #1342. A test file that is not on the release
+    branch when the last pull request is rebased is not a consumer.
 
 18. **Callers.** Every `Taskfile.yml` task, workflow step, documentation page and runbook
     that names an old invocation SHALL be updated in the pull request that migrates the
@@ -345,8 +367,11 @@ probe returns the same verdict for each CLI after it.
     introduces are: (a) the runner no longer reports a missing `jq` or `yq` and no longer
     requires Bash 4: the diagnostic lines `jq is required` and `yq is required` disappear and
     no prerequisite of those tools exists; (b) `toml_merge` refuses a TOML construct outside the
-    subset of requirement 6 with the diagnostic of that requirement where `yq` accepted it;
-    (c) the random four-hex suffix of a run identifier is drawn with `node:crypto`, in the
+    subset of requirement 6 with the diagnostic of that requirement where `yq` accepted it,
+    and it also covers the diagnostics of a TOML file that `yq` rejected ("malformed" input),
+    whose wording is the twin's, and the float text, which follows the `yq` version of the
+    recording (`0.0` prints as `0`), and `{}` for an empty defaults file where `yq` printed
+    `null`; (c) the random four-hex suffix of a run identifier is drawn with `node:crypto`, in the
     same format; (d) `mask_command` and the `invocation.txt` writer quote with the rules of
     requirement 7's normaliser, which the recording pins, instead of Bash `%q`, when and only
     when the PLAN shows a command line that Bash `%q` quotes in a way no JSON consumer can tell
@@ -354,8 +379,55 @@ probe returns the same verdict for each CLI after it.
     `curl` honoured is honoured only as Node.js honours it; (f) on a machine with no
     `docker`, `e2e-capture-versions` and the auth scripts print the same diagnostic and exit
     with the same status, never a Node.js stack trace; (g) the assertions of requirement 14
-    are removed. Any other difference found in the differential of requirement 10 is a defect
-    of this row unless a delta-spec of this spec lists it.
+    are removed;
+    (h) the hooks probe prints `R10 time-unit check: confirmed — seconds, default 30.` wherever
+    the Antigravity hooks document holds the sentence; the shell printed it only where `grep`
+    reads a backslash-backtick as a literal backtick (BSD `grep`, macOS), never with GNU
+    `grep`;
+    (i) the publisher `publish-probe-verdict` words the diagnostics of an `--issue` with no
+    value, of a missing `gh` when `jq` is also missing, and of an unparsable `verdict.json` in
+    its own text (exit statuses unchanged); its jq-error texts follow `jq` 1.7, the version of
+    the recordings and of the runner image, and the text of a number literal (`1.10`) and the
+    order of integer-like object keys follow `JSON.parse`;
+    (j) the runner and the scenarios word the diagnostics that Bash prints with its own
+    `<script>: line N:` prefix (a flag with no value, an unset `E2E_*` variable, `docker` not
+    found) without that prefix, and treat a non-numeric `--keep` as 0;
+    (k) `invocation.txt` and the masked command lines quote every byte of a non-ASCII argument
+    as an octal escape in every locale, the form Bash `printf %q` prints in the C locale of
+    the recordings;
+    (l) the twins rebuild the text of `mktemp`, `chmod` and `cp` failures (GNU wording) from
+    the Node.js error, and the file mode of a copied file follows the source mode where `cp`
+    applied the umask;
+    (m) an extended regular expression is matched after a trailing carriage return is stripped
+    from each line, and character classes are mapped to their JavaScript equivalents; text is
+    measured in characters where the shell measured bytes under `LC_ALL=C` (the truncation of
+    a diagnostic at 200 bytes), except where a golden pins the byte form;
+    (n) the judge drivers reach their endpoint with `fetch`, honour no proxy variable, report
+    the exit status of a failed token refresh as 22 (an HTTP status of 400 or more) or 7 (a
+    network failure) in the `curl rc=` diagnostic, and drop the preflight check of `jq`,
+    `curl` and `openssl`;
+    (o) the Model Context Protocol token probe has no signal handler (the `finally` covers a
+    normal exit and a thrown error, the shell's `EXIT` trap also ran on `SIGINT` and
+    `SIGTERM`), bounds its calls (60 s for the Copilot sessions of Q1, 90 s for the
+    Antigravity session, 120 s for the two listing calls of Q4) and prints a single-hunk
+    normal-format `diff`;
+    (p) the Antigravity discovery probe does not print the job notice (`Terminated: 15 ...` or
+    a bare `Terminated`) that Bash prints for its watchdog subshell, and
+    `AGY_FORCE_NO_JOB_CONTROL` is accepted and has no effect because every call runs in its
+    own process group;
+    (q) the hooks probe bounds the Copilot call with a child-process timeout whether or not a
+    `timeout` binary exists, and reports an expiry as status 124;
+    (r) the library `assert` writes the `mempalace` diagnostics of a drawer assertion with
+    standard output before standard error where the shell interleaved them;
+    (s) a TOML construct outside the subset of requirement 6 exits 1 with one diagnostic
+    naming the file, the line and the construct (this restates (b) for `defaults.toml`);
+    (t) the `report` library writes the parity matrix with the clock injected by its caller and
+    measures column widths in bytes;
+    (u) the version-capture script never exits 2, as the shell never did: its header promised
+    exit 2 on an empty version, but the shell's empty-field list is lost in a subshell, so an
+    empty version prints `<unknown>` and the script exits 0; the twin preserves what callers
+    saw. Any other difference found in the differential of requirement 10 is a defect
+    of this row unless this list covers it.
 
 ### Delivery
 
@@ -513,10 +585,38 @@ Then every assertion passes.
 
 **Scenario:** A retired library still has a consumer
 
-Given `scripts/tests/test-usage-capture.sh` still sources `scripts/lib/usage-headless.sh`
+Given `scripts/tests/test-usage-capture.sh` or any other suite of another row that row J1a
+has not declared as deleted by this row still sources `scripts/lib/usage-headless.sh`
 When the last pull request of this row runs `git grep` for its `source`
 Then the file is left in place, its retirement is ledgered with the consumer named, and the
 allowlist line is untouched.
+
+**Scenario:** The ported library test is deleted with the library
+
+Given row J1a has merged `scripts/tests/usage-headless-agy.test.ts`, which spawns `bash`
+to source `scripts/lib/usage-headless.sh` and asserts the six checks of its group G15, and
+the TypeScript test of `scripts/lib/usage-headless.ts` asserts the same six checks
+When the last pull request of this row retires the library
+Then that pull request deletes `scripts/lib/usage-headless.sh`, its allowlist line and
+`scripts/tests/usage-headless-agy.test.ts` together, with the CI wiring of the test, and
+`git grep` finds no `source` of the library.
+
+**Scenario:** A shim runs the entry without a Node.js warning
+
+Given the forwarding shim `scripts/e2e/auth-claude.sh` and no `docker` on the path
+When `bash scripts/e2e/auth-claude.sh` runs
+Then its standard error holds only the diagnostic of the entry, with no
+`MODULE_TYPELESS_PACKAGE_JSON` warning, because the shim passes
+`--disable-warning=MODULE_TYPELESS_PACKAGE_JSON`.
+
+**Scenario:** A Gemini probe that exits 124 is not tolerated, as in the shell
+
+Given scenario `01-layered-context` for Gemini CLI and a stand-in `docker` that exits 124
+after writing the answer file
+When the runner runs the case
+Then the sub-test `docker run probe exited non-zero (exit 0)` is `not ok` and the case exits
+1, the shell's recorded behaviour (its `if ! cmd; then rc=$?` reads the status of the
+negation).
 
 ## Out of scope
 
