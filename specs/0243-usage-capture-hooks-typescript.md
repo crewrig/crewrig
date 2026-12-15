@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1326
-version: 1.0.0
+version: 3.2.0
 ---
 
 # Usage-capture hook and Antigravity statusline in TypeScript
@@ -184,8 +184,14 @@ and the mechanism that does so is the one the other hook migrations reuse.
     status 2, which some of the four CLIs give a blocking meaning, and SHALL
     show no unhandled module-resolution error. This is how parent requirement 6
     is discharged for a hook, and the only case in which requirement 5's
-    exit-zero contract yields; the plan SHALL verify, per CLI, that status 1
-    does not block that CLI's turn.
+    exit-zero contract yields. The per-CLI check that status 1 does not block
+    the turn is discharged: ticket #1398 measured it on every wired event on
+    2026-10-01
+    (<https://github.com/crewrig/crewrig/issues/1398#issuecomment-5935751970>).
+    Writing to standard error does not by itself make the diagnostic reach the
+    user. Requirement 37 records where it does and accepts the gap while
+    requirement 11 holds, and requirement 38 binds the change that makes this
+    path reachable.
 
 13. **Prior command and payload.** `hooks/antigravity-statusline-shim.ts` SHALL
     read its whole standard input and then read
@@ -230,7 +236,7 @@ and the mechanism that does so is the one the other hook migrations reuse.
 16. **Per-CLI command-line shape.** One shared TypeScript module under
     `scripts/lib/` (spec 0240 requirement 11) SHALL be the single source of the
     direct `node` command line each CLI receives, in the form the interpreter
-    that CLI uses on Windows parses (rows 37–37d of `docs/cli-matrix.md`):
+    that CLI uses on Windows parses (rows 37–37f of `docs/cli-matrix.md`):
     (a) Claude Code (Git Bash) and, on macOS and Linux, all four CLIs:
     `node "<abs>" <args>`, path in double quotes; (b) Gemini CLI and Copilot CLI
     (Windows PowerShell 5.1): the same text, with the absolute path spelled out
@@ -241,53 +247,93 @@ and the mechanism that does so is the one the other hook migrations reuse.
     or `powershell` key, never `bash` (row 37); (c) Antigravity CLI on Windows:
     `node <abs> <args>` with the path unquoted, because a double-quoted argument
     does not group in the `cmd.exe` that parses its hook command lines (row 37b).
-    Row 37b measured Antigravity CLI's hooks surface only, and the module wires
-    only its `statusLine.command` surface (requirement 18), so the form of
-    this item applies to `statusLine.command` on Windows if and only if row 37e
-    records the same interpreter and quoting for it. If row 37e records
-    otherwise, the module SHALL refuse a Windows `statusLine.command`, and a
-    delta of this spec SHALL set its shape before any is written; the hooks
-    surface, wired by later rows, keeps the form of this item. Every absolute
-    path SHALL use forward slashes on Windows (rows 37b and 37d) and be the
-    physical path of the checkout.
+    For its `statusLine.command` surface, which row 37e records with the same
+    interpreter and quoting, the bare `node` of that form is resolved from the
+    directory the user starts Antigravity CLI in, before `PATH` (CWE-427,
+    row 37e, requirement 31). The module SHALL therefore produce for that
+    surface only the **guarded form**
+    `set NoDefaultCurrentDirectoryInExePath=1&& node <abs> <args>`, with the
+    path unquoted. `cmd.exe` then leaves out its current-directory step. `set`
+    is a builtin that no file can replace, and the variable lives only in that
+    `cmd.exe` process and its children (requirement 35). The module SHALL
+    produce the guarded form only under requirement 32(e), that is, when row
+    37e and the entry of requirement 18 record a measurement of the guarded
+    form under Antigravity CLI in which the real `node` ran and a planted one
+    did not. In every other state it SHALL refuse with the single diagnostic
+    of requirement 32, which names ticket #1392. The `&&` and the `=` belong to
+    the template and are never judged as part of the path, which requirement
+    17 judges for `cmd.exe` as before. The hooks surface, whose `cmd.exe` runs
+    in `~\.gemini\config` (row 37), SHALL receive the same guarded form under
+    requirement 33. The outcome for each surface is the one requirement 32
+    gives in the state of that surface's own row and entry. In the states
+    where requirement 32 gives the hooks surface the bare form of this item,
+    that text is the module's output only, and no row writes it on Windows
+    (requirement 33). Should row 37e
+    ever record an interpreter or quoting other than row 37b's, the module
+    refuses (requirement 18). Every absolute path SHALL use forward slashes on
+    Windows (rows 37b and 37d) and be the physical path of the checkout. The
+    null case: on macOS and Linux no form carries the guarded prefix.
 
 17. **Unsafe path refusal.** The module SHALL refuse, with a diagnostic naming
     the character and the path and without writing anything, a checkout path
     that its target interpreter would read as syntax: `"`, `$`, a backtick or a
     newline for every interpreter, plus, for `cmd.exe`, whitespace and any of
-    `& | < > ^ % ( )`. Refusing is the null case of requirement 16(c), and
-    applies to the Windows `statusLine.command` only once requirement 18 no
-    longer refuses it: a Windows checkout path containing a space cannot then
-    be wired for Antigravity CLI, is reported as a parity gap per parent
-    requirement 19 in `docs/cli-matrix.md` in the implementation PR, and no
-    command line that cannot launch is ever written. When requirements 17 and
-    18 would both refuse, the diagnostic of requirement 18 SHALL be the one
-    reported, since it concerns the surface and precedes any judgement of the
-    path.
+    `& | < > ^ % ( )`. Only the checkout path is judged. The `&&` and `=` of
+    the guarded prefix of requirement 16(c) belong to the template, which the
+    module writes itself. Refusing is the null case of requirement 16(c) for
+    both Antigravity CLI surfaces on Windows. For the hooks surface, and for
+    the `statusLine.command` once requirement 32(e) applies, a checkout path
+    containing a space cannot be wired. The implementation PR reports it as a
+    parity gap per parent requirement 19 in `docs/cli-matrix.md`. The
+    parity-gap entry SHALL name both surfaces in that case. While requirement
+    32(e) does not apply, it SHALL state the statusline refusal of requirement
+    32 as a separate case, with the evidence of row 37e and ticket #1392. It
+    SHALL state the residual of requirement 36. When requirement 17 and a
+    statusline refusal of requirement 32 would both refuse, the
+    statusline diagnostic SHALL be the one reported, since it concerns the
+    surface and precedes any judgement of the path. No command line that
+    cannot launch, or that would launch the wrong program, is ever written.
 
-18. **Statusline surface unmeasured.** Row 37 records how each CLI parses a
+18. **Statusline surface measured, guarded or refused.** Row 37 records how
+    each CLI parses a
     hook command line in its hooks file; `statusLine.command` in
     `~/.gemini/antigravity-cli/settings.json` is a different surface whose
-    Windows parsing is not recorded. The implementation PR SHALL reproduce it on
-    Windows with the probe of spec 0237 and add a row 37e to
-    `docs/cli-matrix.md` (interpreter, quoting, working directory, path
-    separators) before setup writes a Windows statusline command line. The
+    Windows parsing was measured on ticket #1389
+    (<https://github.com/crewrig/crewrig/issues/1389#issuecomment-5914514220>),
+    and whose guarded form was measured on ticket #1392
+    (<https://github.com/crewrig/crewrig/issues/1392#issuecomment-5934346722>).
+    Row 37e of `docs/cli-matrix.md` SHALL record the interpreter,
+    the quoting, the working directory and the path separators. It SHALL also
+    record the planted-binary result of the bare form and the planted-binary
+    result of the guarded form, each with its caveats (requirement 31). The
     module SHALL hold a constant with one entry per measured (CLI, surface,
-    operating system) triple, each entry carrying the recorded interpreter and
-    quoting rule and a status, `conforming` when they equal row 37b's for
-    Antigravity CLI and `contradicting` when they differ. It SHALL hold no
-    Windows statusline entry until the implementation PR adds row 37e and the
-    entry in the same diff. The module SHALL refuse to produce a Windows
-    statusline command line when the entry is absent, with a diagnostic saying
-    the surface is unmeasured, and when the entry is `contradicting`, with a
-    diagnostic naming the recorded shape, so the refusal of requirement 16(c) is
-    decided from the constant alone; it SHALL NOT read `docs/cli-matrix.md` at
-    run time. A test, which does read the matrix, SHALL fail when the presence
-    of row 37e and the presence of the entry disagree, or when the entry's
-    recorded interpreter and quoting differ from row 37e's. A delta of this spec
-    that resets the shape after a `contradicting` row SHALL land in one diff
-    with the row and the entry, so no head shows them out of step. macOS and
-    Linux are unaffected.
+    operating system) triple. Each entry SHALL carry the recorded interpreter
+    and quoting rule, the planted-binary result of the bare form, the
+    guarded-form result where one is recorded, and a status: `conforming` when
+    the interpreter and quoting equal row 37b's for Antigravity CLI,
+    `contradicting` when they differ. The implementation PR of ticket #1392
+    SHALL add the guarded-form result to row 37e and to the entry in one diff
+    with the code that produces the guarded form. It SHALL do the same, in
+    that diff, for the Antigravity CLI hooks surface, through the row and the
+    hooks entry of requirement 33.
+
+    The module SHALL produce a Windows statusline command line only in state
+    (e) of requirement 32. In each other state it SHALL refuse with the single
+    diagnostic that requirement 32 chooses from the constant alone. It SHALL
+    NOT read `docs/cli-matrix.md` at run time. When it refuses, setup SHALL
+    change neither `statusLine.command` nor
+    `<usage root>/state/antigravity-statusline.json`. It SHALL leave an
+    existing statusline command as registered, without a backup, and SHALL
+    report the refusal as requirement 26 reports a command it left. Every
+    state that refuses is a parity gap recorded per requirement 17.
+
+    A test, which does read the matrix, SHALL fail in each of these cases:
+    the presence of row 37e and the presence of the entry disagree; the
+    entry's recorded interpreter and quoting differ from row 37e's; or a
+    planted-binary result disagrees as requirement 31 provides. A delta of
+    this spec that changes the shape, or that resets it after a
+    `contradicting` row, SHALL land in one diff with the row and the entry, so
+    no head shows them out of step. macOS and Linux are unaffected.
 
 19. **Rewrite on the next setup run.** On every run of
     `scripts/setup-claude-interactive.sh`, `scripts/setup-gemini-interactive.sh`,
@@ -296,12 +342,47 @@ and the mechanism that does so is the one the other hook migrations reuse.
     registered capture command and the user does not choose to remove it, setup
     SHALL rewrite each such command to the shape of requirement 16, keeping its
     event, selector, key order, every other key and every other entry exactly as
-    they were. For Antigravity CLI the same applies to `statusLine.command`, and
+    they were, except a command that carries an environment assignment, which
+    the next paragraph leaves unchanged. For Antigravity CLI the same applies to
+    `statusLine.command`, and
     the `installedStatusLineCommand` value in
     `<usage root>/state/antigravity-statusline.json` SHALL change in the same run,
     so the framework's own status line never reads as foreign; a crash between
     the two writes SHALL leave a state from which the next run still recognises
     the command as the framework's.
+
+    **Environment assignment.** A recognised capture command whose prefix
+    carries an environment assignment — one or more `NAME=value` words that
+    precede any `env` or interpreter word, the grammar the signature of
+    requirement 20 already accepts (`NAME=value … [env] [bash|sh|node] <path>
+    <cli-id> <Event>`) — and which setup would otherwise rewrite, SHALL be left
+    byte for byte as registered, because the direct form of requirement 16 has
+    no place for the assignment (row 37c records `NAME=value` as unusable on
+    Windows PowerShell 5.1) and dropping it would silently lose the operator's
+    setting, such as `CREWRIG_USAGE_ROOT`, which moves the usage root
+    (requirement 8). Leaving a command writes nothing, so it makes no backup.
+    Setup SHALL report it as requirement 26 says. Such a command stays a
+    capture command under requirement 20 for every purpose — keep,
+    deduplication, re-pointing and removal (spec 0211 requirements 10 to 12,
+    requirement 22) — with this paragraph changing neither requirement 20 nor
+    requirement 22. Re-pointing a vanished path changes the path token only
+    and keeps the prefix, and is written only
+    where the prefix still launches: on Gemini CLI and Copilot CLI on Windows
+    (Windows PowerShell 5.1, row 37c) setup SHALL leave the command as
+    registered and report it instead, since the re-pointed line would carry a
+    prefix that interpreter cannot launch; for Claude Code on every platform
+    and for the other CLIs on macOS and Linux the re-point is written. A
+    re-point that is written is a write like any other under requirement 23:
+    backup-first, mode 0600, every other entry preserved. The null case: a
+    prefix that holds only `env`, an interpreter (`bash`, `sh` or `node`) or
+    nothing carries no assignment, and its command is rewritten as before. The
+    permitted path to the direct form: the operator edits the assignment out
+    of the registered command or chooses `remove` and enables capture again,
+    and supplies the variable through the environment of the CLI; the next
+    setup run then rewrites or registers the direct form. This paragraph
+    concerns the hook commands that requirement 20 recognises and adds nothing
+    for `statusLine.command`; a command whose assignment follows `env` is not
+    recognised by requirement 20 and is outside this paragraph.
 
 20. **Recognition by content.** A registered command is a capture command when
     its whole shape matches: an optional interpreter or environment prefix, a
@@ -350,11 +431,19 @@ and the mechanism that does so is the one the other hook migrations reuse.
     `hooks/gemini-usage-capture-hooks.json` and
     `hooks/copilot-usage-capture-hooks.json` SHALL carry the direct `node …
     usage-capture.ts <cli-id> <Event>` form with the tokens they carry today,
-    which setup always replaces with the absolute path; no installed command
-    line SHALL carry a token that row 37c records as unusable on its CLI. Setup
+    which setup always replaces with the absolute path; no command line that
+    setup writes SHALL carry a token that row 37c records as unusable on its
+    CLI, and a command left under requirement 19 is not one setup wrote, nor
+    is a re-point that requirement 19 leaves unwritten. Setup
     SHALL tell the user, by name and count, which commands it rewrote, which it
     left and why, and the disclosure before enabling capture SHALL name the
-    direct form.
+    direct form. A command left for an environment assignment, by the rewrite
+    or by a re-point, SHALL appear in that report with its event, its
+    registered script path and the name of each variable the prefix assigns,
+    SHALL say that rewriting would drop the setting (or, for a re-point, that
+    the prefix cannot launch on that CLI's Windows interpreter), and SHALL
+    never print a value, which can hold a secret; when another reason to leave
+    the command also holds (requirement 21), the line SHALL name each reason.
 
 27. **Deviations from the shell behaviour (parent requirement 14).** The
     observable contract of both scripts SHALL be preserved except for exactly
@@ -370,19 +459,37 @@ and the mechanism that does so is the one the other hook migrations reuse.
 28. **`windows-latest` proof (parent requirement 17).** The implementation PR
     SHALL add jobs, copied from the template of spec 0240 requirement 12 and
     recorded in `ci/ci-capabilities.yml` as `portability: specific`
-    (spec 0240 requirement 15), that from a non-POSIX interpreter (a) invoke
-    `hooks/usage-capture.ts` and `hooks/antigravity-statusline-shim.ts` and
-    assert a record appears in a temporary usage root, the prior command's
-    output is forwarded, and standard error is empty; (b) run the command line
-    produced for each of the four CLIs through the invocation row 37 records
-    for that CLI — `bash -c` for Claude Code, `powershell.exe -NoProfile
-    -NonInteractive -Command` for Gemini CLI and Copilot CLI, `cmd /c` for
-    Antigravity CLI's hooks surface, and the interpreter row 37e records for
-    its `statusLine.command` surface — and assert the hook ran; the
-    `cmd /c` leg proves the launch semantics of that interpreter, not which
-    interpreter Antigravity CLI uses for a status line, which is row 37e's
-    to state; and (c) enforce the budgets of
-    requirement 15.
+    (spec 0240 requirement 15). From a non-POSIX interpreter, the jobs SHALL:
+
+    - (a) invoke `hooks/usage-capture.ts` and
+      `hooks/antigravity-statusline-shim.ts` and assert that a record appears
+      in a temporary usage root, that the prior command's output is forwarded,
+      and that standard error is empty;
+    - (b) run the command line the module produces for each CLI and surface
+      through the invocation row 37 or row 37e records for it, and assert that
+      the hook ran. The invocations are `bash -c` for Claude Code,
+      `powershell.exe -NoProfile -NonInteractive -Command` for Gemini CLI and
+      Copilot CLI, and, for both Antigravity CLI surfaces, the guarded form
+      through `cmd /c` with the whole command in one pair of quotes and each
+      inner `"` escaped as `\"` (rows 37e and 37f). Each leg proves the launch
+      semantics of its interpreter. For the `statusLine.command` the jobs
+      SHALL further assert (b1), and for both Antigravity CLI surfaces (b2)
+      and (b3):
+      - (b1) the module's result from a checkout path with a space, which is
+        the refusal of requirement 17 naming the whitespace when requirement
+        32(e) applies, and the single diagnostic of requirement 32 otherwise;
+      - (b2) with a working directory holding a planted `node.cmd`, and
+        separately with one holding a planted `node.bat`, the guarded form
+        produced by the module for the surface runs the real `node` and not the planted one.
+        When a planted one runs, the job SHALL fail naming the guard and the
+        planted file;
+      - (b3) from the same working directory, the bare `node <abs> <args>`
+        text of requirement 16(c), used as a fixture and never produced by the
+        module for this surface, still runs the planted `node.cmd` and not the
+        real `node`. When it does not, the job SHALL fail naming the premise
+        of the guard, so that the guard is revisited instead of staying on an
+        outdated premise;
+    - (c) enforce the budgets of requirement 15.
 
 29. **Oracle (parent requirement 13).** The scripts `hooks/usage-capture.sh` and
     `hooks/antigravity-statusline-shim.sh` migrate here, so
@@ -410,6 +517,342 @@ and the mechanism that does so is the one the other hook migrations reuse.
     that these hooks need Node.js 24 or later when they fire, and that a Node.js
     downgraded after setup makes them fail with Node.js's own non-zero status
     until setup is re-run.
+
+31. **Measurement record and caveats.** Row 37e of
+    `docs/cli-matrix.md` SHALL record, for Antigravity CLI's `statusLine.command` on
+    Windows, the four fields of requirement 18 as the source measurement states them
+    — interpreter `cmd.exe` (the command wrapped by `agy.exe` as `cmd /c "<command>"`
+    with each inner `"` escaped as `\"`, which `cmd.exe` does not honour, so a
+    double-quoted argument does not group); quoting `cmd-no-grouping`; working
+    directory the directory `agy` is started in (`ANTIGRAVITY_PROJECT_DIR` is not
+    set); path separators both accepted — and a fifth,
+    the planted-binary result: a `node.cmd` placed in that working directory ran on
+    every status-line draw and the real `node` ran on none. The row and the
+    constant's entry of requirement 18 SHALL carry these caveats, stated as the
+    source states them, so that no reader takes the row as wider than it is:
+
+    - The measurement ran on Windows 11 Pro 10.0.26200 **ARM64** in a virtual
+      machine, whereas the CI job of requirement 28 runs on `windows-latest`, which
+      is x64; it was not repeated on x64 hardware.
+    - It ran on Antigravity CLI **1.2.14**, whereas row 37b was measured on
+      **1.2.13**; the `conforming` verdict compares two versions.
+    - It observed `statusLine.command` on the idle start-up screen of an
+      interactive `agy` session, because the scripted prompt did not reach `agy`;
+      the surface ran on every draw of that screen, and no turn was observed.
+    - The bare-form planted-binary result was measured on ticket #1389 with
+      `node.cmd` only, with `NoDefaultCurrentDirectoryInExePath` unset (the
+      Windows default), and no alternative command form was measured there,
+      whereas the #1392 measurement planted `node.cmd`, `node.bat` and `node.exe`
+      for both the bare and the guarded form.
+
+    The `windows-latest` leg of requirement 28(b) is the only repetition on x64
+    that this ticket makes, and only for the planted-binary cases; it does not turn
+    the row's ARM64 or version caveats into findings about x64 or about another
+    Antigravity CLI release. The test of requirement 18 SHALL also fail when the
+    planted-binary result recorded in row 37e and the one carried by the constant's
+    entry differ, when the entry lacks the result whatever its status, or when the
+    row lacks it while the entry carries it.
+
+    **Guarded-form result.** Row 37e and the entry SHALL also
+    carry the result of the guarded form of requirement 16(c), measured under
+    Antigravity CLI from a working directory holding a planted binary. The result
+    says whether the real `node` ran and the planted one did not. It comes with
+    its caveats, stated as the source states them
+    (<https://github.com/crewrig/crewrig/issues/1392#issuecomment-5934346722>).
+    The recorded result: with a `node.cmd`, a `node.bat` or a `node.exe` planted
+    in the working directory, the guarded form ran the real
+    `C:\Program Files\nodejs\node.exe` on every draw (11, 7 and 9 draws) and the
+    planted one on none, while the bare-`node` controls ran the planted one on
+    every draw (12, 9 and 2 draws). The caveats:
+
+    - Windows 11 Pro 10.0.26200 **ARM64** in a virtual machine, whereas
+      `windows-latest` is x64; Antigravity CLI **1.2.14**, the release of the
+      first row 37e measurement; Node.js 24.21.0.
+    - `statusLine.command` was observed on the idle start-up screen only, as on
+      #1389, and no turn was observed.
+    - One plant was present per run, in the surface's working directory only.
+      Nothing was planted earlier on `PATH` (requirement 36).
+    - The measurement used a purpose-built marker probe, not the probe of spec
+      0237: that probe hides the value of `NoDefaultCurrentDirectoryInExePath`.
+      The parent command line was captured from inside `cmd.exe` through
+      `%CMDCMDLINE%`, because `wmic` is no longer present on the host.
+    - The `node.exe` bare control drew twice in 60 s, against 7 to 12 draws for
+      every other case; the cause was not investigated.
+
+    The test of requirement 18 SHALL fail when row 37e and the entry
+    disagree on the guarded-form result or its caveats, and when one carries the
+    result and the other does not.
+
+    The null case: an entry that carries no guarded-form result is not malformed.
+    It is the state before the guarded form was measured. When it also carries
+    the bare result and is `conforming`, it is state (c) of requirement 32, and
+    the module SHALL refuse the statusline under that state.
+    A row or entry that omits the bare planted-binary result is still malformed,
+    and the module SHALL treat a Windows `statusLine.command` entry that lacks it
+    as unmeasured — whatever its status, `contradicting` included, and whatever
+    guarded-form result it carries — and refuse under requirement 32(a). The
+    permitted path for a reader who needs a different Windows, architecture or
+    release coverage: a later delta that records its own measurement in a new
+    row or a revised entry, in one diff, never a silent widening of this one.
+
+32. **States of the Windows Antigravity CLI entries.** For each Antigravity CLI
+    surface on Windows, the
+    `statusLine.command` and the hooks surface, the module SHALL decide from the
+    constant alone, by the state of that surface's entry, between exactly one
+    refusal diagnostic, the bare form of requirement 16(c) and the guarded form.
+    The state is read from four facts about the entry: whether it exists, whether
+    it carries the bare planted-binary result, its status, and its guarded-form
+    result, which is absent, holding or hijacked. A guarded-form result is
+    **holding** only when every planted candidate it records was bypassed, so
+    that the real `node` ran and no planted one did. A single hijack, even one
+    among several candidates, makes the result **hijacked**.
+
+    | State | Entry | `statusLine.command` | Hooks surface |
+    |---|---|---|---|
+    | (a1) | none | refusal: unmeasured | refusal: unmeasured |
+    | (a2) | no bare result, a guarded-form result (malformed, requirement 31) | refusal: unmeasured | refusal: unmeasured |
+    | (a3) | no bare result, no guarded-form result, `conforming` (malformed, requirement 31; transitional) | refusal: unmeasured | bare form |
+    | (a4) | no bare result, no guarded-form result, `contradicting` (malformed, requirement 31; transitional) | refusal: unmeasured | refusal: the recorded shape |
+    | (b) | bare result, `contradicting`, any guarded-form result | refusal: the recorded shape | refusal: the recorded shape |
+    | (c) | bare result, `conforming`, no guarded-form result | refusal: the working-directory lookup, naming #1392 | bare form |
+    | (d) | bare result, `conforming`, a hijacked guarded-form result | refusal: the guarded form was found hijacked, naming #1392 | refusal: the same, worded for the hooks surface |
+    | (e) | bare result, `conforming`, a holding guarded-form result | guarded form | guarded form |
+
+    The states are mutually exclusive and exhaustive by construction. (a1)
+    takes the absent entries. (a2) to (a4) divide the entries without the bare
+    result: those that carry a guarded-form result, then those that carry none,
+    by status. (b) takes the `contradicting` entries among the rest. (c), (d) and
+    (e) divide the `conforming` ones by their guarded-form result: absent,
+    hijacked or holding. A reference elsewhere in this spec to requirement 32(a)
+    means states (a1) to (a4). States (a2) to (a4) are all malformed under
+    requirement 31, and the guard test fails on each of them once it covers the
+    entry. None is a steady state. (a3) is the state of the hooks entry on the
+    release branch only until the implementation PR of ticket #1392 adds row 37f
+    and the hooks entry's results in one diff (requirement 33). From then on, the
+    guard test of requirements 18 and 31 keeps both entries out of (a2) to (a4).
+    The outcomes in the table are what the module returns if such an entry is
+    met anyway. Three decisions are deliberate:
+
+    - A `contradicting` entry refuses on both surfaces, even with a holding
+      guarded-form result. The guarded form is the row 37b shape with a prefix,
+      so an interpreter or quoting other than row 37b's leaves the template itself
+      unproven, and a delta must set the shape (requirement 18).
+    - The status line refuses in (a3) and (c), while the hooks surface yields the
+      bare form there. This is not an exposure. No row writes the hooks surface
+      on Windows unless its entry is in (e) (requirement 33), so in those states
+      the bare form is only the module's text, as it stood for rows 37 to 37d,
+      and never a command line written to `hooks.json`. Keeping it avoids
+      changing an output the shipped implementation already returns.
+    - (a4) on the hooks surface keeps the recorded-shape refusal that requirement
+      18 gives every `contradicting` hooks triple.
+
+    Each refusal comes before, and replaces, any judgement of the checkout path
+    under requirement 17, because it concerns the surface and not the path. In
+    those states a path that requirement 17 would refuse gives the same single
+    diagnostic as one it would accept. Wherever the outcome is the bare form or
+    the guarded form, requirement 17 then judges the path. The null case: on
+    macOS and Linux, and for every CLI other than Antigravity CLI on Windows,
+    none of these states applies, and requirements 16 and 17 apply as before.
+
+33. **The hooks surface is measured and guarded on Windows.** Row 37 of
+    `docs/cli-matrix.md` records the working
+    directory of Antigravity CLI's hooks surface on Windows as `~\.gemini\config`,
+    the directory holding `hooks.json` (Antigravity CLI 1.2.13, case I). The
+    measurement on ticket #1392
+    (<https://github.com/crewrig/crewrig/issues/1392#issuecomment-5934346722>)
+    confirmed that directory under Antigravity CLI 1.2.14. On a `Stop` firing,
+    with a `node.cmd`, a `node.bat` or a `node.exe` planted there, the bare
+    `node` form ran the planted one each time and the guarded form ran the real
+    `node` each time. The implementation PR of ticket #1392 SHALL record this in
+    a row 37f of `docs/cli-matrix.md`, following the pattern of row 37e. The row
+    SHALL carry one machine-parseable `[measured: …]` token with the interpreter,
+    the quoting, the bare planted-binary result, the guarded-form result and the
+    caveats, and it SHALL state the working directory and the caveats in prose.
+    The caveats are those of requirement 31, except that the surface was fired
+    once per run by `Stop`, from a non-interactive `agy --print` in the console
+    session, the method of row 37. In the same diff, the hooks entry of the
+    constant of requirement 18 SHALL carry the same values. The guard test of
+    requirements 18 and 31 SHALL apply to row 37f and that entry as it applies to
+    row 37e and the statusline entry.
+
+    The module SHALL decide the hooks surface on Windows by the hooks-surface
+    column of requirement 32: the guarded form in (e), the bare form in (a3) and
+    (c), and the refusal of that column in every other state. Rows C2 and
+    C3 SHALL wire the Antigravity CLI hooks surface on Windows only through this
+    module and in the guarded form. That surface's working directory is the
+    user's own configuration directory, not a repository, so a plant there needs
+    write access to the user's home. The exposure is lower than on the status
+    line, and this is not a reason to keep the bare form. No row SHALL write an
+    Antigravity CLI hooks command line on Windows while the hooks entry is in a
+    state other than (e).
+
+    The null case: the release branch, before the guarded form is implemented,
+    holds the hooks entry in state (a3). There the module keeps returning the
+    bare form of requirement 16(c) for that surface, and no row
+    wires the surface on Windows. On macOS
+    and Linux nothing changes. The permitted path for a later measurement that
+    contradicts this one: a delta of this spec that revises row 37f and the hooks
+    entry in one diff, never a silent change of either.
+
+34. **Recognition of the guarded form.** The guarded prefix is the
+    exact text `set NoDefaultCurrentDirectoryInExePath=1&&` followed by one
+    space. That is `set`, one
+    space, the variable name in this letter case, `=1`, `&&` with no space before
+    it, and one space after it, followed by `node`, one space, an unquoted
+    forward-slash absolute path and the arguments of requirement 16(c). Setup SHALL
+    recognise a command made of that prefix and the direct form of requirement 16(c)
+    as the direct form of requirement 16, and treat it as it treats any
+    direct-form command, for keep, remove and re-point. In particular:
+
+    - keep: a recognised guarded command is already the direct form, so it writes
+      nothing and creates no backup;
+    - remove: restoring the prior command, which identifies the framework's status
+      line by the equality of the marker of requirement 19, behaves as before;
+    - re-point: the command is rebuilt from the registered path's checkout as a
+      direct-form command would be.
+
+    This recognition SHALL be distinct from the POSIX `NAME=value` prefix grammar
+    that requirement 20 accepts and that the environment-assignment paragraph of
+    requirement 19 leaves unchanged. The guarded prefix is not an environment
+    assignment in the sense of requirement 19. A guarded command is never left or
+    reported for carrying one. Requirement 19 neither widens nor narrows the
+    POSIX grammar.
+    The guarded prefix SHALL be accepted only for the descriptors whose command
+    lines the module produces in that form: in this ticket, the Antigravity CLI
+    statusline descriptor, and the Antigravity CLI hooks-surface descriptors that
+    rows C2 and C3 register (requirement 33). The usage-capture
+    signature of requirement 20 SHALL keep rejecting it in both twins. The shared
+    fixture corpus SHALL gain rejection cases proving this, in the Bash library and
+    in the TypeScript module alike.
+
+    On Windows, a statusline command that setup recognises as the framework's, by
+    the marker equality of requirement 19, and that has the bare
+    `node <abs> <args>` shape of requirement 16(c) without the guarded prefix,
+    SHALL be rewritten to the guarded form when requirement 32(e) applies, as
+    requirement 19 rewrites any shape that is not current. It SHALL be left and
+    reported otherwise. A bare `node` command line is never kept silently on
+    Windows as if it were the current form.
+
+    The null case: a command that differs from the guarded prefix by any byte is
+    not the framework's guarded form, and setup SHALL NOT treat it as one. Examples
+    are another variable (`set FOO=1&& node …`), a second `set` before or after
+    ours, a space before `&&`, another letter case, a quoted path or other
+    arguments. Setup leaves it as an unrecognised shape, rewrites, removes and
+    deduplicates nothing on its strength, and reports it as requirement 26 reports
+    a command it left. On macOS and Linux the module never produces the guarded
+    form, and the shapes of requirement 16(a) are recognised as before. The
+    permitted path for an operator who wants their own `set …&&` prefix: they keep
+    it outside the framework's command, since setup only ever writes and recognises
+    its own.
+
+35. **Propagation of the variable is intended.** The variable set
+    by the guarded prefix is inherited by the `node` process it launches and by
+    every child process of it. That includes the prior command that
+    `hooks/antigravity-statusline-shim.ts` hands to `%ComSpec%` under requirement 13
+    (`priorStatusLineCommand`), and every process a hook started through the
+    guarded form on the hooks surface launches (requirement 33). That prior command and anything it launches
+    therefore no longer find a program in the current directory without a path.
+    This SHALL be the intended behaviour, not a deviation to mitigate. A prior
+    status line that relied on that lookup was exposed to the same hijack the guard
+    closes.
+
+    Setup SHALL report this in the install and rewrite messages for a Windows
+    statusline when the marker records a non-empty `priorStatusLineCommand`. The
+    implementation PR SHALL document it beside the guarded form in
+    `docs/usage-capture.md` and in row 37e. The null case: with an empty or absent
+    prior command nothing inherits the variable except the shim itself, and setup
+    reports nothing more. On macOS and Linux nothing changes. The permitted path
+    for an operator whose prior command needs a program in the current directory:
+    they name that program by an explicit path in their prior command.
+
+36. **What the guard does not cover.** The guard SHALL be
+    described, in row 37e and in `docs/usage-capture.md`, as closing the implicit
+    current-directory step of the `cmd.exe` search only. It does not close a `PATH`
+    that itself names the current directory: a `.` entry, an empty entry, a
+    relative entry, or an entry that the user can write and that comes before the
+    real `node`. The module SHALL NOT read, rewrite or judge `PATH`. The null case:
+    a `PATH` with no such entry leaves the real `node` as the only candidate the
+    search can reach. The permitted path for a user whose `PATH` holds such an
+    entry: they remove it. That is machine configuration and outside setup's
+    writes.
+
+37. **Visibility of the diagnostic, accepted as a gap.** Where the
+    diagnostic of requirement 12 reaches the user was measured on 2026-10-01 on
+    macOS, on every wired event, headless and interactive (ticket #1398):
+
+    | CLI and version | Wired events | What the user sees |
+    |---|---|---|
+    | Claude Code 2.1.285 | `Stop`, `SessionEnd` | Once per event. `Stop`: the transcript notice `Stop hook error: Failed with non-blocking status code: <line>` (interactive only). `SessionEnd`: a terminal line `SessionEnd hook [<command>] failed: <line>` after exit |
+    | Gemini CLI 0.46.0, interactive | `AfterModel` | A generic notice once per `AfterModel` firing: `⚠ Hook(s) [<name>] failed for event AfterModel. Press F12 to see the debug drawer for more details.` The diagnostic text itself (the package name and "re-run setup") appears only in the debug drawer behind F12 |
+    | Gemini CLI 0.46.0, headless | `AfterModel` | The line itself on standard error, `Hook system message: Warning: <line>`, once per `AfterModel` firing |
+    | Copilot CLI 1.0.87 | `agentStop`, `sessionEnd` | Nothing. The line reaches only `~/.copilot/logs/process-*.log` |
+
+    On Gemini CLI, in both modes, `AfterModel` fires once per streamed chunk
+    (three times for a one-word reply), so the notice or the line can repeat
+    several times in one turn.
+
+    This state SHALL be recorded as an accepted, explicit gap for as long as
+    requirement 11 holds. While no entry point imports a third-party package, no
+    firing takes the path of requirement 12, so no user can meet the gap. The
+    measurement covers macOS only. Linux and Windows visibility was not measured.
+    Antigravity CLI is out of this requirement's reach. No capture hook is wired
+    for it, and its statusline shim always exits zero (requirement 14), so
+    requirement 12 does not apply there.
+
+38. **Obligation on the change that makes the path reachable.**
+    The trigger is the first change that makes `hooks/usage-capture.ts`, or a module
+    it loads, depend on a third-party package. That change is the first one under
+    which a firing can take the path of requirement 12, and it must also amend
+    requirement 11. In the same pull request, that change SHALL:
+
+    - (a) make the diagnostic of requirement 12 reach the user on every CLI whose
+      capture fragment wires `hooks/usage-capture.ts`, during the session or at its
+      end. A line written only to a log file does not count. A generic notice
+      that does not show the diagnostic text itself, the package name and the
+      instruction to re-run setup, does not count either, such as the interactive
+      Gemini CLI notice that defers it to a debug drawer. For a CLI where the
+      change cannot reach the user, it SHALL instead record a per-CLI parity gap in
+      `docs/cli-matrix.md` → *Parity gaps*, with evidence that the CLI offers no
+      surface that reaches the user, as the multi-CLI parity rule of `AGENTS.md`
+      requires;
+    - (b) show the diagnostic at most once per turn on Gemini CLI, whatever the
+      number of `AfterModel` firings in that turn;
+    - (c) keep the exit-status contract of requirement 12: never status 2. Any
+      exit status, or any standard-output content, that its mechanism adds on a
+      wired event SHALL be probed on that event as #1398 did, and SHALL be shown
+      not to block or alter the turn on that CLI;
+    - (d) cite, from `docs/usage-capture.md` → *Exit status and blocking*, one
+      probe result per wired CLI and event, recorded on its ticket, that shows the
+      outcome of (a) and (b).
+
+    This spec does not choose the mechanism. A sentinel read by a later hook or by
+    the status line, a per-session marker under the usage root, or a CLI-native
+    message field are all left to that change's plan. A setup or doctor check may
+    complement an in-session surface, but it cannot satisfy (a) on its own,
+    because it does not reach the user during the session or at its end. A
+    review of that change SHALL treat a missing item (a) to (d) as unmet. This
+    spec authorises no third-party import.
+
+39. **Documentation of the accepted gap.** The
+    implementation pull request SHALL change documentation only:
+
+    - `docs/usage-capture.md` → *Exit status and blocking* SHALL state the per-CLI
+      visibility of requirement 37 as an accepted gap, Claude Code included, citing
+      ticket #1398. It SHALL also state the obligation of requirement 38. The
+      existing paragraph that introduces "Two observed facts" and its two bullets
+      already carry the Copilot CLI and Gemini CLI facts. They SHALL be reworded
+      into that statement, not duplicated;
+    - `docs/cli-matrix.md`, row 8c, already points to that section for the exit
+      statuses. It SHALL gain one clause saying that where the diagnostic is
+      visible differs per CLI, and that this difference is an accepted gap while
+      requirement 11 holds;
+    - `docs/cli-matrix.md` → *Parity gaps* SHALL gain one `[GAP]` entry. The entry
+      names Copilot CLI (no notice, log only) and Gemini CLI. For Gemini CLI it
+      names the interactive generic notice, which hides the diagnostic text behind
+      F12, and the repetition once per streamed chunk in both modes. It cites the #1398 evidence, states that the gap is latent
+      while requirement 11 holds, and points to requirement 38.
+
+    No hook, setup script, manifest or test changes.
 
 ## Scenarios
 
@@ -543,18 +986,24 @@ Then setup prints the floor guard's diagnostic naming version 20 and the floor
 Given a `windows-latest` job with a temporary usage root
 When it runs the command line the module produces for each CLI through that CLI's
 interpreter invocation — for Antigravity CLI the hooks-surface shape of row 37b
-and, once row 37e exists, the statusline shape it records — from a checkout path
-that has no space for Antigravity CLI
+only, since the module produces no `statusLine.command` on Windows
+(requirement 18) — from a checkout path that has no space for Antigravity CLI
 Then all four launch the hook and a record or a fast-path exit results.
 
-**Scenario:** A Windows path with a space cannot be wired for Antigravity CLI
+**Scenario:** A Windows path with a space is refused for the statusline by
+the surface, not by the path
 
 Given row 37e records `cmd.exe` and unquoted-path parsing for
-`statusLine.command`, the module's measured-surface constant carries the entry,
-and a Windows checkout at `C:/Users/Ana Diaz/crewrig`
+`statusLine.command`, the module's measured-surface constant carries the entry
+with the status `conforming`, the bare planted-binary result and no
+guarded-form result (requirement 32(c)), and a Windows checkout at
+`C:/Users/Ana Diaz/crewrig`
 When the module is asked for the Antigravity CLI `statusLine.command`
-Then it writes nothing, names the space and the path, and the gap is recorded in
-`docs/cli-matrix.md`.
+Then it writes nothing and reports the working-directory-lookup diagnostic of
+requirement 32(c) naming #1392, without naming the space or the path as the
+reason; and, when the module is asked instead for the Antigravity CLI hooks
+surface from that same checkout, it writes nothing, names the space and the
+path, and the gap is recorded in `docs/cli-matrix.md`.
 
 **Scenario:** A Windows statusline line is not written before it is measured
 
@@ -571,7 +1020,8 @@ and a test fails if the presence of the entry and of row 37e in
 
 Given row 37e records that Antigravity CLI parses `statusLine.command` with an
 interpreter or quoting other than row 37b's, and the constant's entry carries
-that recorded shape with the status `contradicting`
+that recorded shape and the planted-binary result with the status
+`contradicting`
 When setup is asked for a Windows `statusLine.command`
 Then the module refuses with a diagnostic naming the recorded shape, no command
 line is written, and the guard test passes; no command line is written until a
@@ -593,6 +1043,236 @@ arguments
 When the rewrite runs over a configuration holding its legacy command
 Then it is rewritten and recognised exactly like a capture command, and the
 mechanism itself is unchanged.
+
+**Scenario:** A capture command with an environment prefix is left and reported
+
+Given a Claude Code settings file holding
+`CREWRIG_USAGE_ROOT=/Volumes/enc/usage bash "/repo/hooks/usage-capture.sh" claude-code Stop`
+and `CREWRIG_USAGE_ROOT=/Volumes/enc/usage env bash "/repo/hooks/usage-capture.sh" claude-code SessionEnd`,
+and a checkout at `/repo` that holds `hooks/usage-capture.ts`
+When the user re-runs `scripts/setup-claude-interactive.sh` and keeps capture
+Then both commands are byte-identical to what they were, setup creates no
+backup for them, and its report lists each one by event and registered script
+path with the reason that it carries the environment assignment
+`CREWRIG_USAGE_ROOT` and that rewriting would drop it, without printing the
+value `/Volumes/enc/usage`; setup offers `keep` or `remove` and not the enable
+question, because both commands still count as capture commands under
+requirement 20; a second run writes nothing; and choosing `remove` deletes
+both.
+
+**Scenario:** A vanished path on an assignment-prefixed command is re-pointed
+only where the prefix still launches
+
+Given a settings file whose capture command is
+`CREWRIG_USAGE_ROOT=/Volumes/enc/usage bash "/old/hooks/usage-capture.sh" <cli-id> Stop`,
+with `/old/hooks/usage-capture.sh` no longer existing, for Claude Code, and for
+Gemini CLI and Copilot CLI on each platform
+When the user re-runs setup for that CLI and keeps capture
+Then for Claude Code, and for Gemini CLI and Copilot CLI on macOS and Linux,
+the command is re-pointed at the current checkout's script with the prefix and
+the arguments kept, after a 0600 backup; and for Gemini CLI and Copilot CLI on
+Windows the command is left byte-identical, creates no backup, and is reported
+with its vanished path, the variable name `CREWRIG_USAGE_ROOT` and the reason
+that writing the prefix is unusable on Windows PowerShell 5.1 (row 37c), and no
+value is printed.
+
+**Scenario:** A conforming row 37e without a guarded-form result does not wire
+a Windows statusline
+
+Given row 37e recording `cmd.exe` and `cmd-no-grouping` for Antigravity CLI's
+`statusLine.command` with the planted-binary result and no guarded-form
+result, the constant's entry carrying the same values with the status
+`conforming`, and a Windows checkout at `C:/Users/ana/crewrig` (then another
+at `C:/Users/Ana Diaz/crewrig`)
+When setup is asked for the Antigravity CLI `statusLine.command`, for a fresh
+enable and for a configuration that already holds a statusline command
+Then the module produces no command line, setup writes neither
+`statusLine.command` nor `<usage root>/state/antigravity-statusline.json`,
+creates no backup and leaves the existing command byte-identical; the single
+diagnostic says that the bare `node` of the command resolves from the directory
+the user starts Antigravity CLI in, before `PATH`, and names #1392, and it is
+the same diagnostic for both paths, without naming the space; the refusal is
+reported as a parity gap with its evidence in `docs/cli-matrix.md`; the
+Antigravity CLI hooks surface and the other three CLIs keep the command lines of
+requirement 16; and macOS and Linux still receive their `statusLine.command`.
+
+**Scenario:** The planted-binary case pins the reason of the refusal
+
+Given a `windows-latest` job, a temporary directory holding a `node.cmd` that
+only appends a line to a file under another temporary directory, and the bare
+`node <abs> <args>` text of requirement 16(c) used as a fixture and never
+produced by the module for this surface
+When the job runs that text through the invocation row 37e records — `cmd /c`
+with the whole command wrapped in one pair of quotes and each inner `"` escaped
+as `\"` — with the temporary directory as working directory
+Then the planted `node.cmd` runs and the real `node` does not; and when the
+planted one does not run, the job fails naming the premise of the refusal, so
+the refusal is revisited instead of staying on an outdated premise.
+
+**Scenario:** An entry without the planted-binary result is unmeasured
+
+Given a constant whose Windows Antigravity `statusLine.command` entry has the
+status `contradicting` (then `conforming`) and records no planted-binary result
+When setup is asked for that `statusLine.command`, and when the guard test runs
+Then the module produces no command line and reports the diagnostic that the
+surface is unmeasured, not the recorded-shape one and not the
+working-directory-lookup one, and the guard test fails naming the missing
+planted-binary result.
+
+**Scenario:** A measured guarded form wires the Windows statusline
+
+Given row 37e and the constant's entry, `conforming`, carrying the bare
+planted-binary result of requirement 31 and a guarded-form result recording
+that the real `node` ran and the planted one did not, with no prior status line
+(then one prior command `mytool --brief`), and a Windows checkout at
+`C:/Users/ana/crewrig`
+When setup is asked for the Antigravity CLI `statusLine.command`, for a fresh
+enable
+Then setup writes the command
+`set NoDefaultCurrentDirectoryInExePath=1&& node C:/Users/ana/crewrig/hooks/antigravity-statusline-shim.ts`
+to `statusLine.command` and records it as `installedStatusLineCommand` in the
+marker, after a 0600 backup. With the prior command, setup's message also says
+that `mytool --brief` now runs with the current-directory lookup disabled. A
+second run, answering `keep`, writes nothing and creates no backup. Answering
+`remove` restores the prior command.
+
+**Scenario:** A path with a space is refused by the path for the statusline
+
+Given the entry of the previous scenario and a Windows checkout at
+`C:/Users/Ana Diaz/crewrig`
+When setup is asked for the Antigravity CLI `statusLine.command`
+Then the module produces no command line and reports the diagnostic of
+requirement 17 naming the whitespace and the path, not a statusline diagnostic
+of requirement 32. Setup writes nothing and creates no backup. The case is the
+parity gap of requirement 17 recorded in `docs/cli-matrix.md`.
+
+**Scenario:** An entry without a guarded-form result keeps the lookup refusal
+
+Given row 37e and the entry, `conforming`, carrying the bare planted-binary
+result and no guarded-form result, as the release branch records them before
+the guarded form is implemented
+When setup is asked for a Windows `statusLine.command`, from
+`C:/Users/ana/crewrig` and from `C:/Users/Ana Diaz/crewrig`
+Then the module produces no command line and reports, for both paths, the
+single working-directory-lookup diagnostic of requirement 32(c) naming #1392.
+
+**Scenario:** A guarded form that does not hold is refused
+
+Given an entry whose guarded-form result records that the planted binary ran
+When setup is asked for a Windows `statusLine.command`
+Then the module produces no command line and reports the single diagnostic of
+requirement 32(d), saying that the recorded measurement found the guarded form
+hijacked and naming #1392. Setup writes nothing.
+
+**Scenario:** Only the framework's own guarded prefix is recognised
+
+Given a marker whose `installedStatusLineCommand` equals the current
+`statusLine.command`, and that command being, in turn,
+`set FOO=1&& node C:/repo/hooks/antigravity-statusline-shim.ts`,
+`set NoDefaultCurrentDirectoryInExePath=1 && node C:/repo/hooks/antigravity-statusline-shim.ts`
+and
+`set NoDefaultCurrentDirectoryInExePath=1&& node C:/repo/hooks/antigravity-statusline-shim.ts`
+When setup runs with `keep`
+Then the first two are left byte-identical and reported as an unrecognised
+shape, and the third is kept as the direct form, with nothing written in any of
+the three cases. And when the usage-capture signature of requirement 20, in
+both twins, is given
+`set NoDefaultCurrentDirectoryInExePath=1&& node "/repo/hooks/usage-capture.ts" claude-code Stop`,
+it rejects it. When the signature is given
+`NoDefaultCurrentDirectoryInExePath=1 node "/repo/hooks/usage-capture.ts" claude-code Stop`,
+it still recognises it, under the POSIX `NAME=value` grammar that the
+environment-assignment paragraph of requirement 19 leaves unchanged.
+
+**Scenario:** A framework statusline in the bare form is upgraded on Windows
+
+Given a Windows `statusLine.command` equal to the marker's
+`installedStatusLineCommand` and reading
+`node C:/Users/ana/crewrig/hooks/antigravity-statusline-shim.ts`, and an entry
+under which requirement 32(e) applies
+When setup runs with `keep`
+Then the command is rewritten to the guarded form in the three ordered writes
+of requirement 19, after a 0600 backup, and the rewrite is reported. Under an
+entry where requirement 32(e) does not apply, the command is left byte-identical
+and reported with the statusline diagnostic of requirement 32.
+
+**Scenario:** The hooks surface receives the guarded form once row 37f exists
+
+Given row 37f and the constant's Antigravity CLI hooks entry, `conforming`,
+carrying the bare planted-binary result and a guarded-form result recording
+that the real `node` ran, and a descriptor registered by a later row (the
+fixture descriptor of requirement 25 in this ticket's tests)
+When the module is asked for that descriptor's Antigravity CLI hooks command
+line on Windows, from `C:/Users/ana/crewrig` (then from
+`C:/Users/Ana Diaz/crewrig`)
+Then it produces `set NoDefaultCurrentDirectoryInExePath=1&& node <abs> <args>`
+with the path unquoted and in forward slashes, and from the path with a space
+it refuses with the diagnostic of requirement 17 naming the whitespace. When
+the hooks entry carries no guarded-form result instead, the module produces
+the bare form of requirement 16(c), and the guard test fails, because row 37f
+carries a result that the entry does not.
+
+**Scenario:** The guarded prefix is recognised on a hooks descriptor
+
+Given the hooks entry in state (e) of requirement 32, and a Windows Antigravity
+CLI `hooks.json` holding two entries for the fixture descriptor of requirement
+25: the command the module produces for it,
+`set NoDefaultCurrentDirectoryInExePath=1&& node C:/repo/hooks/<fixture>.ts <args>`,
+and the same text with a space before `&&`
+When setup runs over that file with `keep` (then with `remove`)
+Then, with `keep`, the first entry is kept as the direct form and the second
+is left byte-identical and reported as an unrecognised shape, with nothing
+written and no backup created. With `remove`, the first entry is deleted after
+a 0600 backup and the second is left byte-identical.
+
+**Scenario:** A mixed guarded-form result is hijacked
+
+Given a statusline entry, `conforming`, carrying the bare planted-binary result
+and a guarded-form result whose `node.cmd` and `node.bat` plants were bypassed
+but whose `node.exe` plant ran
+When setup is asked for a Windows `statusLine.command`
+Then the entry is in state (d) of requirement 32, and the module refuses with
+that state's diagnostic.
+
+**Scenario:** macOS and Linux are untouched
+
+Given the entry of the first scenario and a checkout on macOS (then Linux)
+When setup is asked for the Antigravity CLI `statusLine.command`
+Then it writes `node "<abs>/hooks/antigravity-statusline-shim.ts"` as before,
+without the guarded prefix.
+
+**Scenario:** The accepted gap is documented
+
+Given the release branch after the implementation pull request of requirement 39
+When a reader opens `docs/usage-capture.md` → *Exit status and blocking*
+Then it states, for Claude Code, Gemini CLI and Copilot CLI, what the user sees
+of the diagnostic of requirement 12 as measured on 2026-10-01, calls that an
+accepted gap while no third-party package is imported, cites ticket #1398, and
+states the obligation of requirement 38. Row 8c of `docs/cli-matrix.md` and one
+`[GAP]` entry under *Parity gaps* say the same and point to that section.
+
+**Scenario:** A third-party import that leaves Copilot CLI silent is incomplete
+
+Given a pull request that makes a module loaded by `hooks/usage-capture.ts`
+import a third-party package
+And its diff leaves the Copilot CLI diagnostic in `~/.copilot/logs/` only, with
+no *Parity gaps* entry giving evidence that no user-facing surface exists
+When it is reviewed
+Then requirement 38(a) is unmet and the review records it.
+
+**Scenario:** The Gemini CLI repetition is bounded
+
+Given the change of requirement 38 and a Gemini CLI turn whose reply streams in
+three chunks, with the added package unresolvable
+When the turn ends
+Then the user has seen the diagnostic at most once in that turn, and the model's
+response is kept.
+
+**Scenario:** A change without a third-party import is not bound
+
+Given a pull request that edits `hooks/usage-capture.ts` but adds no
+third-party import to it or to any module it loads
+When it is reviewed
+Then requirement 38 does not apply, and requirement 37's gap stays accepted.
 
 ## Out of scope
 
@@ -616,6 +1296,55 @@ mechanism itself is unchanged.
 - Windows behaviour of any CLI on a checkout path that a shipped interpreter
   cannot parse beyond refusing it (requirement 17).
 - Node.js version management on the user's machine.
+- An assignment placed after `env`, as in
+  `env NAME=value bash "<abs>/hooks/usage-capture.sh" <cli-id> <Event>`: the
+  signature of requirement 20 accepts assignments only before `env`, so that
+  command is not recognised as a capture command, and the environment-assignment
+  paragraph of requirement 19 neither widens the signature nor gives that form
+  any treatment. Widening a positive signature that the Bash library and the
+  TypeScript module share, and their fixture corpus, is a change to requirement
+  20 for a later amendment to decide.
+- Choosing, among several capture commands registered on one event, the one
+  that carries an environment assignment: the live-path rule of spec 0211
+  requirement 11 (requirement 22) is unchanged by the environment-assignment
+  paragraph of requirement 19. It decides by the liveness of the registered path
+  alone, so a duplicate that carries an assignment can still lose to one that
+  carries none. Noted here so the gap is a recorded decision, not a silent one;
+  a later amendment may close it.
+- Any delta of spec 0215 that a form with an intermediate entry point would
+  need. Requirement 16(c) sets the safe form of the Windows Antigravity CLI
+  `statusLine.command` to the guarded form, which needs none. The rejected
+  alternatives are recorded in an item below.
+- Wiring the Antigravity CLI hooks surface, the work of rows C2 and C3: their
+  descriptors, their entries in `hooks.json` and their setup flow. This spec
+  sets the form that surface receives on Windows, its measurement record and
+  its guard test (requirement 33). C2 and C3 consume that form through the
+  module and do not redefine it.
+- Reading, setting or unsetting the Windows
+  `NoDefaultCurrentDirectoryInExePath` policy. The refusal does not depend on
+  it: it is unconditional for the triple, decided from the constant alone, and
+  setup changes no machine policy. The guarded prefix sets the variable only in
+  the environment of the `cmd.exe` process that Antigravity CLI starts for each
+  draw.
+- Alternatives rejected for the safe form, recorded so the choice is a
+  decision:
+  - (A) An absolute interpreter path in its 8.3 short form, needed because a
+    quoted spaced path does not launch under this wrapper (row 37e, Q0). 8.3
+    names can be disabled per volume. The path would also be pinned at setup,
+    so it breaks as soon as nvm-windows, volta or fnm switches the active
+    Node.js.
+  - (C) A generated `.cmd` shim at a fixed absolute path. It needs a delta of
+    spec 0215 (requirements 1 and 15), since it adds an intermediate entry
+    point. The shim's own path must contain no space. `C:\ProgramData` would be
+    a new surface where a file could be planted. A naive shim that calls a bare
+    `node` is itself hijacked: only `%~$PATH:` resolution protects it.
+  - (D)+(A) The guarded form with an 8.3 fallback: two code paths for a risk
+    that the measurement of the guarded form removes.
+- Planting `node.exe`, or a candidate other than `node.cmd` and `node.bat`, in
+  the `windows-latest` job of requirement 28(b). The CI leg plants those two
+  text scripts only, and the bare-node control of (b3) plants `node.cmd` only.
+  The wider coverage stays with the exploratory pre-check and the recorded
+  measurement, as caveats of requirement 31 state.
 
 ## Open questions
 
