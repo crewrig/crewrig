@@ -137,3 +137,8 @@ tasks:
           exit 1
         fi
         echo "Rule 1 clean."
+  paths-plan:
+    desc: Decide the path filters of every capability once, the leading job of the gate stage (spec 0287 R28; fails open)
+    preconditions: *needs-js-yaml
+    cmds:
+      - '{{.NODE_SCRIPTS}}/ci-paths-gate.ts --all --json'

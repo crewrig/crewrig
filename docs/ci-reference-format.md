@@ -981,9 +981,64 @@ whose `command:` is absent or is not `task ci:<id>`:
   posts on epic #1822 and gates itself, with no `task` command.
 - `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 R22), whose own `run:` step
   must not go through `ci-job` because a failure there runs `cancel-on-failure`.
+- `paths-plan`: the path decision of every capability, the leading job of `_ci-gate.yml` (spec 0287 R28),
+  whose own `run:` step must not go through `ci-job` for the same reason: a failure there would run
+  `cancel-on-failure` and cancel the run that the fail-open rule keeps alive.
 
 Other capabilities whose command is not `task ci:<id>` are `portable` and not yet migrated: they are
 not exceptions.
+
+## The path decision of the gate stage (spec 0287 R28)
+
+`paths-plan` (group `gate`, GitHub only, `exception` engine `github-actions`) is the leading job of
+`_ci-gate.yml`. It runs `scripts/ci-paths-gate.ts --all --json` once for every capability. The script prints one
+JSON document (`selected`, `event`, `failOpen` when it failed open, `decisions`) and appends `selected=<value>` to
+`$GITHUB_OUTPUT`. The job exports the value through the `selected` output of `_ci-gate.yml`. `build.yml` passes it as
+`with: selected:` to the four later-stage callees (`modules`, `governance`, `extensions`, `integration`), and each of
+those declares `inputs.selected` with `default: 'all'`.
+
+The value is one of two shapes:
+
+- `all` when every capability runs. It is also the value of every fail-open: a git failure, an unreadable reference,
+  bad input, and a `push` or any other non-pull-request event.
+- otherwise a comma-delimited list `,<id>,<id>,`: one leading comma, then each selected capability id followed by a
+  comma, for example `,docs-only,always,`. With nothing selected the value is a lone `,`. Capability ids match
+  `[a-z0-9-]+` (the script refuses any other id, so a comma or a space can never appear inside an id), and
+  `contains(inputs.selected, ',<id>,')` matches a whole id only: `,check-a-selftest,` does not contain `,check-a,`.
+  Commas, not spaces, keep the value intact through every whitespace-trimming hop.
+
+The job checks out with `fetch-depth: 2`, the depth the path-gate jobs reach through the deepening of `ci-job`: a pull
+request needs `HEAD^1` only. The script fetches a push base outside that depth (`fetch --depth=1 origin <before>`), and
+an unfetchable base fails open. The `paths-plan` job has no `cancel-on-failure` step, so a failure of the job does not
+cancel the run. It also sets `continue-on-error: true`, so a failure does not fail the `gate` caller and skip every
+later-stage caller (their `needs` default to `success()`): the failure stays visible as a red `gate / paths-plan`, and
+the callees read the missing output as `all`. This is the one job of the gate stage with `continue-on-error`.
+
+The job-run predicate of a later-stage job, with one `contains` per member capability `<m>` of the job (a grouped job
+lists every member):
+
+```text
+github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',<m1>,') || ...
+```
+
+- A later-stage job with no sibling `needs` runs on `if: ${{ <predicate> }}`.
+- A lane successor, a job with exactly one sibling `needs` (spec 0287 R29), runs on
+  `if: ${{ !cancelled() && (<predicate>) }}`. The status function removes the implicit `success()`, so a skipped
+  predecessor or a failed one whose cancel was refused does not hide the successor.
+- A job with a member that has no pull-request `paths:` is always selected, so it carries no `if:`. Such a job
+  keeps an `if:` it already had.
+- `ratchet`, `lint-typescript` and the gate-stage jobs carry no selection predicate. The `windows` caller keeps its
+  own condition (spec 0287 R23) and does not read `selected`.
+
+On a `push` the first operand is true, so every job runs as before. The per-member gate of `ci-job`
+(`ci-paths-gate.ts --capability <id>`) stays as the second safety net: a member whose own gate says no still skips its
+own steps inside a job that runs.
+
+The `if:` lines are written by hand in each callee. `scripts/lib/ci-paths-gate/plan.ts` (`selectionPredicate`,
+`laneCondition`) gives the expected text, and the push checker (`scripts/lib/ci-push/gha-if.ts`) evaluates
+`inputs.<name>`, `contains()`, `cancelled()` and `failure()`, so a job condition outside that grammar still fails closed.
+
+GitLab generates no job for `paths-plan` (it is specific); the GitLab pipeline keeps its own `rules:changes`.
 
 ## The `ci-job` thin job (spec 0283 R5, R6)
 

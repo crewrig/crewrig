@@ -4,12 +4,15 @@ name: CI modules
 
 on:
   workflow_call:
+    # Spec 0287 R28: `selected` is paths-plan's decision (docs/ci-reference-format.md, the path decision section).
+    inputs: {selected: {type: string, default: 'all'}}
 
 jobs:
   # Spec 0250 R27: production install (spec 0240 R4), floor guard, `--check` on the
   # real tree, the Linux run of the Windows proof script, then the named suites
   # (the dev-toolchain suite runs in `lint-typescript`). Needs yq for the parity suites.
   build-components-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',build-components-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +24,7 @@ jobs:
   # Spec 0254 R22, R27: the TypeScript extension and plugin builder suites, the golden proof and
   # the real-tree check.
   extension-builders-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-builders-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +38,7 @@ jobs:
   # goldens are Linux bytes. `jq` and `git` come with the runner image; `yq` is pinned to v4.44.3 (the
   # version the goldens were generated with) and its sha256 is checked.
   skill-scripts-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',skill-scripts-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +50,7 @@ jobs:
   # Spec 0259 R26-R28 (ticket #1338), PR P0: the governance-check suites.
   # Linux only. The shell oracle legs retired with the switch PR, so no jq or yq is installed.
   governance-checks-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',governance-checks-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +62,7 @@ jobs:
   # Linux only. `jq` comes with the runner image; `yq` is pinned to v4.44.3 and its sha256 is checked.
   # Glob discovery: later PRs add scripts/tests/model-ci-tooling-*.test.ts files without editing this job.
   model-ci-tooling-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',model-ci-tooling-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +74,7 @@ jobs:
   # Spec 0255 (row F2), PR B: the dark link-or-copy, component twin and manage module suites.
   # Linux only: the conformance suites spawn `bash` and `jq`.
   install-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',install-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +86,7 @@ jobs:
   # the TLS environment quoting and writer, and the confirm remainder. The POSIX-only suites skip
   # themselves off Linux; the Windows exercise is `windows-setup-units`.
   setup-modules-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',setup-modules-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +98,7 @@ jobs:
   # modules (refusals, forge, mode, branch, identity, credentials, classification, engine-log
   # parsing, the release configuration and the prepare commands) and their unit suites. Linux only.
   release-driver-modules-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',release-driver-modules-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,6 +110,7 @@ jobs:
   # documentation index and the release packaging modules. The release differential suite spawns
   # `bash`, `jq` and `tar`, the archive suite cross-checks with `tar` and `gzip`; all exist on the runner.
   packaging-modules-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',packaging-modules-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

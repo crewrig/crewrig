@@ -168,6 +168,7 @@ task: Available tasks for this project:
 * ci:packaging-modules-ts:                   Run the packaging-modules-ts CI capability (pre-push mirror of the CI job)
 * ci:path-ownership:                         Run the path-ownership and stray-scan wiring checks (pre-push mirror of the CI job)
 * ci:path-ownership-selftest:                Run the path-ownership and stray-scan wiring self-tests (pre-push mirror of the CI job)
+* ci:paths-plan:                             Decide the path filters of every capability once, the leading job of the gate stage (spec 0287 R28; fails open)
 * ci:playwright-mcp:                         Run the playwright-mcp CI capability (pre-push mirror of the CI job)
 * ci:pre-push:                               Run the fast subset of the CI checks the pushed changeset can affect, concurrently (spec 0279). Usage: task ci:pre-push [-- <wrapper args>]
 * ci:ratchet:                                Run the footprint ratchet (pre-push mirror of the CI job)

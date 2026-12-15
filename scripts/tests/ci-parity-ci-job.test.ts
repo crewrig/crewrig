@@ -34,8 +34,10 @@ import {
 const WF = ".github/workflows/build.yml";
 const DORNY =
   "      - uses: dorny/paths-filter@v3\n        id: filter\n        with:\n          filters: |\n            figure-labels:\n";
-const CHECKOUT =
-  "  figure-labels:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n";
+// Spec 0287 R28: figure-labels carries its selection predicate (one member) between its key and runs-on.
+const FIGURE_IF =
+  "    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',figure-labels,') }}\n";
+const CHECKOUT = `  figure-labels:\n${FIGURE_IF}    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n`;
 /** The dorny filter left build.yml (spec 0283 R9): re-create the one figure-labels carried, from the reference. */
 function addFilter(root: string): void {
   const globs = refPaths("figure-labels", "pull-request")
@@ -49,11 +51,7 @@ const wf = (root: string) => path.join(root, WF);
 
 /** Insert a ci-job step right after the checkout of the figure-labels job. */
 function addCiJob(root: string, id: string): void {
-  replaceOnce(
-    wf(root),
-    "  figure-labels:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n",
-    `  figure-labels:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n${ciStep(id)}`,
-  );
+  replaceOnce(wf(root), CHECKOUT, `${CHECKOUT}${ciStep(id)}`);
 }
 const figureBlocks = (err: string) => err.split("\n").filter((l) => l.includes("figure-labels"));
 
@@ -537,6 +535,6 @@ test("docs/ci-reference-format.md lists exactly the own-command capabilities (D2
     /^## Capabilities that keep their own command[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(doc);
   assert.ok(m, "the section exists");
   const listed = [...(m[1] ?? "").matchAll(/^- `([a-z0-9-]+)`/gm)].map((x) => x[1] ?? "").sort();
-  assert.deepEqual(listed, ["integration-inertness", "pr-scope"]);
+  assert.deepEqual(listed, ["integration-inertness", "paths-plan", "pr-scope"]);
   assert.deepEqual(ownCommandCapabilities(), listed);
 });

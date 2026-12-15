@@ -10,7 +10,17 @@ import { test } from "node:test";
 
 import { cacheKey } from "../lib/ci-cache-guard/key.ts";
 import { decide } from "../lib/ci-paths-gate/gate.ts";
+import {
+  checkId,
+  laneCondition,
+  selectedValue,
+  selectionPredicate,
+} from "../lib/ci-paths-gate/plan.ts";
+import { readCapabilities, readReference } from "../lib/ci-parity/reference-read.ts";
+import { evalJobIf } from "../lib/ci-push/gha-if.ts";
+import { parse } from "../lib/yq-accessors/index.ts";
 import { writeReferenceDir } from "./lib/ci-reference-fixtures.ts";
+import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 
 const ok = (out: string) => async () => out;
 const G = { "pull-request": ["a/**"], push: ["a/**"] };
@@ -61,10 +71,10 @@ function repo(): string {
   return d;
 }
 // The gate reads GITHUB_OUTPUT and the event variables; a CI runner sets them, so scrub every
-// GITHUB_* and GATE_* variable to keep the stdout assertions hermetic on any host.
+// GITHUB_*, GATE_* and GIT_* variable (a git hook exports GIT_DIR) to keep the assertions hermetic on any host.
 const hermeticEnv = (env: Record<string, string>): NodeJS.ProcessEnv => {
   const base = { ...process.env };
-  for (const k of Object.keys(base)) if (/^(GITHUB_|GATE_)/.test(k)) delete base[k];
+  for (const k of Object.keys(base)) if (/^(GITHUB_|GATE_|GIT_)/.test(k)) delete base[k];
   return { ...base, ...env };
 };
 const cli = (script: string, args: string[], cwd: string, env: Record<string, string> = {}) =>
@@ -273,3 +283,269 @@ test(
     }
   },
 );
+
+// Spec 0287 R28: `--all --json` decides every capability once. Any error selects everything and exits 0.
+const REF_ALL = `capabilities:
+  - id: docs-only
+    name: "Docs"
+    trigger:
+      - on: pull-request
+        branches: [main]
+    portability: portable
+    paths:
+      - "docs/**"
+    command:
+      - echo docs
+  - id: code
+    name: "Code"
+    trigger:
+      - on: pull-request
+        branches: [main]
+    portability: portable
+    paths:
+      - "src/**"
+    command:
+      - echo code
+  - id: always
+    name: "Always"
+    trigger:
+      - on: pull-request
+        branches: [main]
+    portability: portable
+    command:
+      - echo always
+`;
+const plainGitEnv = (): NodeJS.ProcessEnv => {
+  const base = { ...process.env };
+  for (const k of Object.keys(base)) if (k.startsWith("GIT_")) delete base[k];
+  return base;
+};
+function git(d: string, args: string[]): void {
+  const r = spawnSync(
+    "git",
+    ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args],
+    { cwd: d, encoding: "utf8", env: plainGitEnv() },
+  );
+  assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+}
+/** A repository with a base commit holding the reference, docs/a.md and src/x.ts. */
+function gitRepo(): string {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "plan-"));
+  git(d, ["init", "-q", "-b", "main"]);
+  writeReferenceDir(d, REF_ALL);
+  fs.mkdirSync(path.join(d, "docs"));
+  fs.mkdirSync(path.join(d, "src"));
+  fs.writeFileSync(path.join(d, "docs/a.md"), "a\n");
+  fs.writeFileSync(path.join(d, "src/x.ts"), "x\n");
+  git(d, ["add", "-A"]);
+  git(d, ["commit", "-q", "-m", "base"]);
+  return d;
+}
+/** One commit on top of HEAD that appends to each of `files` (none gives an empty commit). */
+function commitChange(d: string, files: string[]): void {
+  for (const f of files) fs.appendFileSync(path.join(d, f), "more\n");
+  git(d, ["add", "-A"]);
+  git(d, ["commit", "-q", "--allow-empty", "-m", "change"]);
+}
+const allDoc = (r: ReturnType<typeof cli>) =>
+  JSON.parse(r.stdout) as {
+    selected: string;
+    failOpen?: string;
+    decisions: Record<string, boolean>;
+  };
+
+test("--all --json: the selected list is comma-framed (,<id>,<id>,) and exported as selected=", () => {
+  const d = gitRepo();
+  commitChange(d, ["docs/a.md"]);
+  const out = path.join(d, "github-output");
+  fs.writeFileSync(out, "");
+  const r = cli("scripts/ci-paths-gate.ts", ["--all", "--json", "--event", "pull_request"], d, {
+    GITHUB_OUTPUT: out,
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const doc = allDoc(r);
+  assert.equal(doc.selected, ",docs-only,always,");
+  assert.deepEqual(doc.decisions, { "docs-only": true, code: false, always: true });
+  assert.equal(doc.failOpen, undefined);
+  assert.equal(fs.readFileSync(out, "utf8"), "selected=,docs-only,always,\n");
+});
+
+test("--all --json: all when every capability runs, and a diff that matches nothing keeps the unfiltered ones", () => {
+  const d = gitRepo();
+  commitChange(d, ["docs/a.md", "src/x.ts"]);
+  assert.equal(
+    allDoc(cli("scripts/ci-paths-gate.ts", ["--all", "--json", "--event", "pull_request"], d))
+      .selected,
+    "all",
+  );
+  commitChange(d, []);
+  assert.equal(
+    allDoc(cli("scripts/ci-paths-gate.ts", ["--all", "--json", "--event", "pull_request"], d))
+      .selected,
+    ",always,",
+  );
+});
+
+test("--all --json: fail open in process, exit 0, on a broken git state, a missing reference and bad input", () => {
+  const onePush = gitRepo(); // the base commit has no HEAD^1, so the pull-request diff fails
+  const notGit = repo(); // a reference and no repository at all
+  const noReference = fs.mkdtempSync(path.join(os.tmpdir(), "plan-noref-"));
+  const cases: [string, string, string[]][] = [
+    ["no HEAD^1", onePush, ["--all", "--json", "--event", "pull_request"]],
+    ["not a repository", notGit, ["--all", "--json", "--event", "pull_request"]],
+    ["no reference", noReference, ["--all", "--json", "--event", "pull_request"]],
+    ["missing --json", notGit, ["--all", "--event", "pull_request"]],
+    ["unknown flag", notGit, ["--all", "--json", "--bogus", "x"]],
+  ];
+  for (const [name, d, args] of cases) {
+    const out = path.join(d, `out-${name.replace(/\W+/g, "-")}`);
+    fs.writeFileSync(out, "");
+    const r = cli("scripts/ci-paths-gate.ts", args, d, { GITHUB_OUTPUT: out });
+    assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+    const doc = allDoc(r);
+    assert.equal(doc.selected, "all", name);
+    assert.ok(doc.failOpen !== undefined && doc.failOpen !== "", `${name} names its reason`);
+    assert.equal(fs.readFileSync(out, "utf8"), "selected=all\n", name);
+  }
+});
+
+test("--capability keeps its own contract: a bad id is still exit 2", () => {
+  const d = repo();
+  assert.equal(
+    cli("scripts/ci-paths-gate.ts", ["--capability", "nope", "--event", "pull_request"], d).status,
+    2,
+  );
+});
+
+// The committed workflow shapes the R28 checks read (only the keys they use).
+interface WfStep {
+  uses?: string;
+  run?: string;
+  with?: { id?: string; mode?: string };
+}
+interface WfJob {
+  if?: string;
+  needs?: unknown;
+  steps?: WfStep[];
+  with?: Record<string, string>;
+  outputs?: Record<string, string>;
+}
+interface WfFile {
+  on: {
+    workflow_call?: {
+      inputs?: Record<string, { type?: string; default?: string }>;
+      outputs?: Record<string, { value?: string }>;
+    };
+  };
+  jobs: Record<string, WfJob>;
+}
+const readWorkflow = (root: string, file: string): WfFile =>
+  yaml.load(fs.readFileSync(path.join(root, ".github", "workflows", file), "utf8")) as WfFile;
+
+// Spec 0287 R28: each later-stage job carries the predicate of its members, read back from the committed files.
+test("every later-stage job carries the selection predicate of its members (spec 0287 R28)", () => {
+  const root = path.resolve(import.meta.dirname, "..", "..");
+  const pullRequestFiltered = new Map<string, boolean>();
+  for (const c of readCapabilities(parse(readReference(root).text)))
+    pullRequestFiltered.set(
+      c.id,
+      (c.triggers.find((t) => t.kind === "pull-request")?.paths.length ?? 0) > 0,
+    );
+  const build = readWorkflow(root, "build.yml");
+  for (const group of ["modules", "governance", "extensions", "integration"]) {
+    assert.equal(
+      build.jobs[group]?.with?.["selected"],
+      "${{ needs.gate.outputs.selected }}",
+      `${group} passes selected`,
+    );
+    const callee = readWorkflow(root, `_ci-${group}.yml`);
+    const input = callee.on.workflow_call?.inputs?.["selected"];
+    assert.deepEqual(
+      [input?.type, input?.default],
+      ["string", "all"],
+      `${group} declares inputs.selected`,
+    );
+    for (const [key, job] of Object.entries(callee.jobs)) {
+      const members = (job.steps ?? [])
+        .filter((s) => (s.uses ?? "").includes("ci-job") && s.with?.mode !== "setup")
+        .map((s) => s.with?.id ?? "");
+      const ids = members.length > 0 ? members : [key];
+      for (const id of ids)
+        assert.ok(pullRequestFiltered.has(id), `${group}/${key}: ${id} is a capability`);
+      const ifText = job.if ?? "";
+      const lane = job.needs !== undefined;
+      if (!lane && ids.some((id) => pullRequestFiltered.get(id) === false)) {
+        assert.ok(!ifText.includes("inputs.selected"), `${group}/${key} is always selected`);
+        continue;
+      }
+      const expected = lane ? laneCondition(ids) : selectionPredicate(ids);
+      assert.equal(ifText, `\${{ ${expected} }}`, `${group}/${key}`);
+    }
+  }
+});
+
+test("paths-plan exports selected through the gate callee's workflow_call output", () => {
+  const root = path.resolve(import.meta.dirname, "..", "..");
+  const gate = readWorkflow(root, "_ci-gate.yml");
+  assert.equal(
+    gate.on.workflow_call?.outputs?.["selected"]?.value,
+    "${{ jobs.paths-plan.outputs.selected }}",
+  );
+  const plan = gate.jobs["paths-plan"];
+  assert.equal(plan?.outputs?.["selected"], "${{ steps.plan.outputs.selected }}");
+  assert.ok(plan?.steps?.at(-1)?.run?.includes("ci-paths-gate.ts --all --json"));
+});
+
+// Spec 0287 R28: the predicate of a job, evaluated on the `selected` value it receives on a pull request.
+const jobRuns = (members: string[], selected: string): boolean =>
+  evalJobIf(`\${{ ${selectionPredicate(members)} }}`, {
+    event_name: "pull_request",
+    ref: "refs/heads/feature",
+    ref_name: "feature",
+    repository: "crewrig/crewrig",
+    inputs: { selected },
+  });
+
+test("the selection predicate runs a job for the first, the middle and the last selected id, never for a substring", () => {
+  const ids = ["first-id", "check-a", "middle-id", "check-a-selftest", "last-id"];
+  const picked = new Set(["first-id", "middle-id", "check-a-selftest", "last-id"]);
+  const selected = selectedValue(ids, Object.fromEntries(ids.map((id) => [id, picked.has(id)])));
+  assert.equal(selected, ",first-id,middle-id,check-a-selftest,last-id,");
+  assert.equal(jobRuns(["first-id"], selected), true, "first");
+  assert.equal(jobRuns(["middle-id"], selected), true, "middle");
+  assert.equal(jobRuns(["last-id"], selected), true, "last");
+  assert.equal(jobRuns(["check-a-selftest"], selected), true, "the longer id itself");
+  assert.equal(jobRuns(["check-a"], selected), false, "check-a is a substring of a selected id");
+  assert.equal(jobRuns(["check-a", "last-id"], selected), true, "a job with two members");
+  const only = selectedValue(ids, Object.fromEntries(ids.map((id) => [id, id === "check-a"])));
+  assert.equal(only, ",check-a,");
+  assert.equal(jobRuns(["check-a-selftest"], only), false, "the longer id is not selected");
+  assert.equal(jobRuns(["check-a"], only), true, "the shorter id is selected alone");
+});
+
+test("the selection predicate runs every job for '' (fail open) and for all, and no filtered job for a lone comma", () => {
+  for (const members of [["check-a"], ["check-a", "check-a-selftest"]]) {
+    assert.equal(jobRuns(members, ""), true, `'' with ${members.join(" ")}`);
+    assert.equal(jobRuns(members, "all"), true, `all with ${members.join(" ")}`);
+  }
+  assert.equal(jobRuns(["check-a"], ","), false, "nothing selected");
+});
+
+test("selected is all or made only of commas and capability ids; an id that cannot be framed is refused", () => {
+  const ids = ["alpha", "beta-2"];
+  for (const decisions of [
+    { alpha: true, "beta-2": true },
+    { alpha: true, "beta-2": false },
+    { alpha: false, "beta-2": false },
+  ])
+    assert.match(selectedValue(ids, decisions), /^(all|,(?:[a-z0-9-]+,)*)$/);
+  for (const bad of ["a,b", "a b", " a", "A", ""])
+    assert.throws(() => checkId(bad), /cannot be framed in selected/, JSON.stringify(bad));
+});
+
+test("every capability id of the reference matches [a-z0-9-]+ (spec 0287 R28)", () => {
+  const root = path.resolve(import.meta.dirname, "..", "..");
+  const ids = readCapabilities(parse(readReference(root).text)).map((c) => c.id);
+  assert.ok(ids.length > 0);
+  for (const id of ids) assert.match(id, /^[a-z0-9-]+$/, id);
+});

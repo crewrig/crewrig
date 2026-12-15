@@ -4,8 +4,41 @@ name: CI gate
 
 on:
   workflow_call:
+    # Spec 0287 R28: the path decision of every capability, read by the later-stage callers.
+    outputs:
+      selected:
+        description: "all, or a comma-delimited list framed by one leading and one trailing comma, ,<id>,<id>, (spec 0287 R28)."
+        value: ${{ jobs.paths-plan.outputs.selected }}
 
 jobs:
+  # Spec 0287 R28: the leading job of the gate stage. It decides the path filters of every capability once and
+  # exports `selected`, which build.yml passes to the later-stage callees. It fails open: the script exits 0 and
+  # selects every capability on any error, and the callees read an empty value as `all`. No ci-job, so a failure
+  # never runs cancel-on-failure, which would cancel the run (the reason of pr-scope, spec 0287 R22). continue-on-error
+  # keeps a failed job from failing the gate caller, which would skip every later-stage caller (their needs default to
+  # success()): the failure stays visible as a red `gate / paths-plan`, and the empty output runs everything.
+  paths-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    outputs:
+      selected: ${{ steps.plan.outputs.selected }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev --workspaces=false
+      - id: plan
+        env:
+          GATE_BEFORE: ${{ github.event.before }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-paths-gate.ts --all --json
+
   check-taskfile-commands:
     runs-on: ubuntu-latest
     steps:

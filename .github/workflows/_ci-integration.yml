@@ -4,11 +4,14 @@ name: CI integration
 
 on:
   workflow_call:
+    # Spec 0287 R28: `selected` is paths-plan's decision (docs/ci-reference-format.md, the path decision section).
+    inputs: {selected: {type: string, default: 'all'}}
 
 jobs:
   # Spec 0256 R40 (ticket #1335), PR A: the setup entry-point oracle. Linux only: the golden suites
   # skip elsewhere; `jq` and `git` come with the runner image.
   setup-oracle:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',setup-oracle,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +23,7 @@ jobs:
   # writes nothing on a copy of the tree. One classic job per capability. No timeout-minutes: spec 0264 R18 requires
   # one on windows-latest jobs only, and these run on ubuntu-latest.
   golden-regen-setup:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',golden-regen-setup,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +33,7 @@ jobs:
           yq: "4.54.1"
 
   golden-regen-skills:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',golden-regen-skills,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +43,7 @@ jobs:
           yq: "4.54.1"
 
   golden-regen-base:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',golden-regen-base,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +53,7 @@ jobs:
           yq: "4.54.1"
 
   figure-labels:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',figure-labels,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +64,7 @@ jobs:
           apt: tesseract-ocr
 
   mempalace:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',mempalace,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +76,7 @@ jobs:
           cache: true
 
   chroma-mcp:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',chroma-mcp,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +88,7 @@ jobs:
           cache: true
 
   e2e:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',e2e,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -150,6 +160,7 @@ jobs:
   # (test-wiring, mempalace, chroma-mcp). `jq` is preinstalled on
   # ubuntu-latest and serves the differential test of the payload chain (R5).
   worktree-guard:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',worktree-guard,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -176,6 +187,7 @@ jobs:
           install: none
 
   skill-evals-tests:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',skill-evals-tests,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -188,6 +200,7 @@ jobs:
   # MemPalace transcript hook and of its wiring; the Bash oracle runs through
   # the shim in the `mempalace` job.
   mempalace-transcript:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',mempalace-transcript,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

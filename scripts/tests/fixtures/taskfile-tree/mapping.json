@@ -99,6 +99,7 @@
   "ci:packaging-modules-ts": "taskfiles/ci/modules.yml",
   "ci:path-ownership": "taskfiles/ci/governance.yml",
   "ci:path-ownership-selftest": "taskfiles/ci/governance.yml",
+  "ci:paths-plan": "taskfiles/ci/gate.yml",
   "ci:playwright-mcp": "taskfiles/ci/governance.yml",
   "ci:pre-push": "taskfiles/ci.yml",
   "ci:ratchet": "taskfiles/ci/gate.yml",

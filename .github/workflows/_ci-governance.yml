@@ -4,9 +4,12 @@ name: CI governance
 
 on:
   workflow_call:
+    # Spec 0287 R28: `selected` is paths-plan's decision (docs/ci-reference-format.md, the path decision section).
+    inputs: {selected: {type: string, default: 'all'}}
 
 jobs:
   agent-profile-migration:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',agent-profile-migration,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +20,7 @@ jobs:
           cache: true
 
   ci-parity:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-parity,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +31,7 @@ jobs:
           cache: true
 
   test-wiring:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',test-wiring,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +41,7 @@ jobs:
           install: none
 
   test-wiring-selftest:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',test-wiring-selftest,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +51,7 @@ jobs:
           install: omit-dev
 
   check-model-mappings:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-model-mappings,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +63,7 @@ jobs:
           yq: "4.54.1"
 
   check-agent-profiles:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-agent-profiles,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +75,7 @@ jobs:
           yq: "4.54.1"
 
   check-metadata-keys:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-metadata-keys,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +86,7 @@ jobs:
           id: check-metadata-keys
 
   check-claude-agent-layout:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-claude-agent-layout,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +98,7 @@ jobs:
           install: none
 
   ci-pre-push-replay:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-pre-push-replay,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -99,6 +110,7 @@ jobs:
           install: ci
 
   misc:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',misc,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -152,6 +164,7 @@ jobs:
           install: ci
 
   path-ownership-selftest:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',path-ownership-selftest,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -180,6 +193,7 @@ jobs:
           install: ci
 
   host-safety-selftest:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',host-safety-selftest,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -246,6 +260,7 @@ jobs:
           install: none
 
   check-description-length:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-description-length,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -300,6 +315,7 @@ jobs:
 
   # Spec 0276 R10-R11: author-side brief linter; CI only checks the script against committed fixtures, never a live brief.
   check-seat-brief:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-seat-brief,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -312,6 +328,7 @@ jobs:
 
   # Spec 0277 R19-R20: author-side plan review gate; CI only checks the script against committed fixtures, never a live plan.
   check-plan-review:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-plan-review,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -366,6 +383,7 @@ jobs:
           id: check-ci-parity
 
   alert-scheduled-failure-selftest:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',alert-scheduled-failure-selftest,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -374,6 +392,7 @@ jobs:
           id: alert-scheduled-failure-selftest
 
   alert-scheduled-failure-check:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',alert-scheduled-failure-check,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -382,6 +401,7 @@ jobs:
           id: alert-scheduled-failure-check
 
   ci-file-limit:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-file-limit,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -390,6 +410,7 @@ jobs:
           id: ci-file-limit
 
   ci-push-unfiltered:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-push-unfiltered,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -402,6 +423,7 @@ jobs:
   # ubuntu-latest and needs no apt step), and every member is install none, so the single setup step is the whole
   # provisioning. Each member keeps its own path gate (ci-paths-gate.ts --capability <id>) and runs `task ci:<id>`.
   repo-checks:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',derive-spec-status,') || contains(inputs.selected, ',doctor-shell,') || contains(inputs.selected, ',ticket-pickup,') || contains(inputs.selected, ',playwright-mcp,') || contains(inputs.selected, ',windows-hook-probe,') || contains(inputs.selected, ',mempalace-session-check,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -464,6 +486,7 @@ jobs:
   # install ci, the top of the install ladder; with one install per member the ladder ascends trivially. They sit in
   # their own job, not in repo-checks, so that the nine checks do not form one group of about 275 s on the critical path.
   usage-checks:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',usage-record-schema,') || contains(inputs.selected, ',usage-attribution,') || contains(inputs.selected, ',usage-dashboard,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

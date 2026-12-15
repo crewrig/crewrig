@@ -400,6 +400,10 @@
     "desc": "Run the path-ownership and stray-scan wiring self-tests (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:paths-plan",
+    "desc": "Decide the path filters of every capability once, the leading job of the gate stage (spec 0287 R28; fails open)"
+  },
+  {
     "name": "ci:playwright-mcp",
     "desc": "Run the playwright-mcp CI capability (pre-push mirror of the CI job)"
   },
