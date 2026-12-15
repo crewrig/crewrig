@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1331
-version: 1.0.0
+version: 2.3.0
 ---
 
 # History import and operational commands in TypeScript
@@ -141,10 +141,13 @@ prune,query,task}.sh`.
    `scripts/usage-inventory.ts` with `scripts/lib/usage-store/inventory.ts`.
 
 9. **No reference to MemPalace in the back-fill entry.** `scripts/usage-backfill.ts`
-   and its shim SHALL NOT contain the strings `mempalace` or
-   `import-<cli>-history`, because `scripts/tests/test-usage-capture.sh` (section 5,
-   requirement 24 check, line 422) greps the shim and `backfill.js` for them and is
-   an unchanged oracle.
+   and its shim SHALL NOT contain the strings `mempalace` or `import-<cli>-history`,
+   in any letter case, comments included. `scripts/tests/test-usage-capture.sh` (the
+   R24 check) greps only the shim (`usage-backfill.sh`) and `backfill.js`,
+   case-insensitively, and never `usage-backfill.ts`; it is an unchanged oracle for
+   those two files only. The pull request that migrates the usage wrappers SHALL
+   therefore carry a unit test asserting that `scripts/usage-backfill.ts` and
+   `scripts/usage-backfill.sh` contain neither string, matched case-insensitively.
 
 10. **Public contract of `usage-task` (owner decision D2a, 2026-10-09).**
     `artifacts/core/rules/60-tools.md` (step 6 of *Session Start*, line 275) names
@@ -243,11 +246,17 @@ prune,query,task}.sh`.
     (the failure surfaces in the Python body, exit 2, as today). A missing
     interpreter SHALL print on standard error `Error: <interpreter> not found` then
     `Install MemPalace via pipx: pipx install '<install spec>'` and exit 1. The
-    custom-CA variables of `~/.crewrig/tls-env.sh` SHALL be applied to the child
-    environment through `readTlsEnv` (no sourcing of a shell file), with the
-    precedence that sourcing gave today (requirement 25, item 8 and *Open
-    questions*); the import scripts do not read `tls-env.sh` today and keep not
-    doing so.
+    custom-CA variables of `~/.crewrig/tls-env.sh` SHALL be applied through
+    `readTlsEnv` (no sourcing of a shell file). When `readTlsEnv` returns `ok`, the
+    child environment SHALL be `{ ...process.env, ...vars }` for every child the
+    entry spawns, including `pipx environment --value PIPX_HOME`, which reproduces
+    the precedence that sourcing gave today: a value in the file overrides an
+    inherited variable of the same name. When it returns `absent`, nothing is
+    applied. When it returns `malformed` or `unreadable`, requirement 25, item 9
+    applies, and the precedence of sourcing is not reproduced. A test SHALL prove the
+    well-formed precedence (see the scenario *A well-formed trust file overrides an
+    inherited variable*). The import scripts do not read `tls-env.sh` today and keep
+    not doing so.
 
 19. **Contract unchanged.** `sync-from-upstream` SHALL preserve every flag
     (including `--preserve-history`), message, exit status and file written of the
@@ -300,8 +309,31 @@ prune,query,task}.sh`.
     `fzf` removal, and, for each (CLI x operating system) cell the script cannot
     serve, a parity gap with evidence. The expected gaps to prove or disprove on
     Windows are the Python and MemPalace availability for the four import scripts
-    and `prune-transcripts`; the Copilot usage back-fill reads
-    `~/.copilot/session-store.db`, unchanged here.
+    and `prune-transcripts`. Measured: every flow of these scripts is verified on
+    `windows-latest` against a fake `mempalace` package on the runner's real Python
+    (requirement 27), and a real `mempalace` installed on Windows with a real palace
+    is unverified (it is equally unexercised on Linux and macOS, where the oracle of
+    PR A also uses stub interpreters; the parity rule records the Windows cell). That
+    SHALL be recorded as a parity gap for (the four import scripts x Windows) and
+    (`prune-transcripts` x Windows) in the words "real MemPalace on Windows
+    unverified; every flow of the scripts verified against a fake package"; the
+    Copilot usage back-fill reads `~/.copilot/session-store.db`, unchanged here. The
+    usage-mirror gap (usage mirror x Windows) is closed. After the gates of
+    `onWrite`, all unchanged (a token file present; no unreachable stamp younger than
+    `CREWRIG_USAGE_MIRROR_BACKOFF_MS`; `CREWRIG_USAGE_MIRROR` not `0`; the pending
+    marker written first), `scripts/lib/usage-store/mirror.js` SHALL spawn
+    `process.execPath` with the argument list [absolute path of
+    `scripts/usage-mirror.ts`, `"--from-write"`], with no shell, `detached: true`,
+    `stdio: 'ignore'` and `windowsHide: true`, then call `unref()`. The spawn is never
+    awaited and adds no latency to the write. An `error` listener SHALL be attached
+    before `unref()`, and the `spawn` call SHALL sit in a `try`/`catch`, so that a
+    failed spawn (`ENOENT`, `EACCES`, `EMFILE` and the like, asynchronous or a
+    synchronous throw) never raises an unhandled event and never changes the outcome
+    of the write: the pending marker is the recovery, since the next write's spawn or
+    `usage-mirror --reconcile` retries it. No `bash` on `PATH` is required anywhere on
+    this path. This function is the one place of the JavaScript under
+    `scripts/lib/usage-store/` that this spec edits. `scripts/usage-mirror.sh` is kept
+    as a forwarding shim and is not deleted here.
 
 24. **Operator commands and latency.** These scripts are operator commands, not CLI
     integration points (parent requirement 15), so no latency budget applies, as
@@ -323,52 +355,130 @@ prune,query,task}.sh`.
     5. `prune-transcripts --days` or `--project` with no value prints
        `Error: <flag> requires a value` on standard error and exits 1, replacing Bash's
        `unbound variable` diagnostic, which is a shell artefact and not a contract;
-    6. `prune-transcripts --help` prints the name of the `.ts` entry in its `Usage:`
-       line, because the shim forwards to it;
+    6. `prune-transcripts` prints the name of the `.ts` entry,
+       `scripts/prune-transcripts.ts`, wherever the shell version prints the script
+       path as invoked (`$0`), because the shim forwards to the entry and the entry
+       cannot know the name of the shim that started it. That is three lines: the
+       `Usage:` line of `--help` (and `-h`), the `MEMPALACE_PYTHON=... <name> ...`
+       example line of the same `--help` text, and the `Run '<name> --help' for
+       usage.` hint that follows `Unknown option: <arg>`, written on standard error
+       with the exit status unchanged (1). Neither the text of the other lines nor
+       the stream of any line changes;
     7. on Windows only, the `prune-transcripts` interpreter lookup uses `Scripts\python.exe` for the pipx
        environment and `python` for the system fallback; POSIX behaviour is
        unchanged;
     8. TLS variables come from `readTlsEnv` instead of sourcing `tls-env.sh`
-       (requirement 18), with the precedence preserved.
-    Any further difference the oracle reveals SHALL be added by a delta-spec before
-    its pull request merges.
+       (requirement 18), with the sourcing precedence preserved for a well-formed
+       file;
+    9. a malformed or unreadable trust file applies no variable at all, where the
+       shell executes whatever the file holds, partly applied and possibly aborting
+       under `set -e` or failing in `.`. `prune-transcripts` prints one line
+       beginning `Warning:` on standard error that names the file and, when
+       `readTlsEnv` reports one, the line, and the run continues with the inherited
+       environment.
+    Any further difference the oracle reveals SHALL be added to this list by an
+    amendment of this spec before its pull request merges.
 
 26. **Oracle per script (parent requirement 13).** The oracle of each script is the
     test that executes it and passes unchanged against the TypeScript version.
-    Scripts with an existing suite: `usage-attribute`
-    (`test-usage-attribution.sh`, `test-usage-pricing.sh`, `test-usage-dashboard.sh`),
-    `usage-backfill` (`test-usage-capture.sh`), `usage-dashboard`
-    (`test-usage-dashboard.sh`, `test-usage-pricing.sh`), `usage-mirror`
-    (`test-usage-storage.sh`, `test-usage-storage-mirror.sh`), `usage-price`
-    (`test-usage-pricing.sh`, `test-usage-dashboard.sh`), `usage-prune` and
-    `usage-query` (`test-usage-storage.sh`, `test-usage-attribution.sh` and the
-    others that name them), `sync-from-upstream` (`test-sync-from-upstream.sh`).
-    The plan SHALL confirm that each named suite executes its script and not merely
-    names it. No test references `usage-drain.sh`, `usage-task.sh`, the four import
-    scripts or `prune-transcripts.sh`: PR A SHALL add black-box Bash tests for
-    those seven, with stubbed `python` / `mempalace` (for the import scripts, a
-    `python3` stub first on `PATH` that answers the `import mempalace.mcp_server`
-    probe and records the arguments of `-m mempalace mine`, since they ignore
-    `MEMPALACE_PYTHON`; for `prune-transcripts`, a stub on `MEMPALACE_PYTHON`
-    recording its environment) and prompts answered on standard input, covering at least the scenarios of this
-    spec. A script and its Bash test SHALL NOT migrate in the same pull request:
-    the Bash tests migrate later in J1a (#1340), not here.
+    Scripts with an existing suite that executes them: `usage-attribute`
+    (`test-usage-attribution.sh`, `test-usage-pricing.sh`,
+    `test-usage-dashboard.sh`), `usage-dashboard` (`test-usage-dashboard.sh`,
+    `test-usage-pricing.sh`), `usage-mirror` (`test-usage-storage-mirror.sh` alone),
+    `usage-price` (`test-usage-pricing.sh`, `test-usage-dashboard.sh`), `usage-prune`
+    and `usage-query` (`test-usage-storage.sh`, `test-usage-attribution.sh` and the
+    others that run them), `sync-from-upstream` (`test-sync-from-upstream.sh`). The
+    executing lines were confirmed: `test-usage-attribution.sh`,
+    `test-usage-pricing.sh` and `test-usage-dashboard.sh` run `usage-attribute.sh`;
+    `test-usage-pricing.sh` and `test-usage-dashboard.sh` run `usage-dashboard.sh`
+    and `usage-price.sh`; `test-usage-storage.sh` and `test-usage-attribution.sh`
+    run `usage-prune.sh` and `usage-query.sh`; `test-sync-from-upstream.sh` runs
+    `sync-from-upstream.sh`. Two named suites do not run their script. The oracle of
+    `usage-mirror` is `test-usage-storage-mirror.sh` alone, because
+    `test-usage-storage.sh` only intercepts `usage-mirror.sh` as a sentinel in a stub
+    `bash`. `test-usage-capture.sh` does not run `usage-backfill.sh`: it greps the
+    shim and `backfill.js` and runs `backfill.js` directly, so `usage-backfill` has
+    no executing oracle for its shim forwarding or its `--reset-cursors` option. No
+    test references `usage-drain.sh`, `usage-task.sh`, the four import scripts or
+    `prune-transcripts.sh`. PR A SHALL therefore add black-box tests for those
+    eight scripts (the seven above and `usage-backfill`).
+
+    **Form of the tests.** The ratchet (`scripts/check-ratchet.ts`,
+    `ci/shell-allowlist.txt`, parent requirement 10) forbids any new tracked shell
+    file, so the tests SHALL be TypeScript `node:test` files under `scripts/tests/`
+    named `*.test.ts`, in the shape of `scripts/tests/usage-inventory.test.ts`, and
+    SHALL add no `.sh` file. Each drives the `.sh` path as a subprocess, black-box,
+    with stubs written at run time into a temporary directory and never tracked, so
+    that it passes against the shell version today and, unchanged, through the shim
+    after the migration. These tests need a POSIX `bash` and run on the Linux and
+    macOS jobs only.
+
+    **Stubs.** For the import scripts, a `python3` stub first on `PATH` that
+    answers the `import mempalace.mcp_server` probe and records the arguments of
+    `-m mempalace mine`, since they ignore `MEMPALACE_PYTHON`, and an `fzf` stub; for
+    `prune-transcripts`, a stub on `MEMPALACE_PYTHON` recording its environment,
+    and the trust-file precedence assertion of requirement 18. The tests cover the
+    scenarios of this spec that the shell version can satisfy today: import with no
+    sessions, missing prerequisite, declined and confirmed prompts, the Antigravity
+    temporary directory, prune dry run, `--apply` and argument validation, the
+    `usage-drain` arguments and budget, and `usage-task` `set`, `show` and `clear`.
+    The scenarios that exist only for the TypeScript version (the malformed trust
+    file, the `node` form of `usage-task` against its shim, the substring test on
+    `usage-backfill.ts`, the self-update of the sync) belong to the tests of the
+    pull request that migrates the script.
+
+    **Dual-channel answers.** The import oracle SHALL give each scripted answer
+    through both channels at once: as a line on the script's standard input, which
+    the `readline` prompt of the TypeScript version reads, and as the next scripted
+    answer of the `fzf` stub, which the shell version reads. The same assertions then
+    pass against the shell version and against the TypeScript version without an
+    edit in the pull request that migrates the import scripts, and the `fzf` stub is
+    inert for the TypeScript version, which never spawns `fzf`. This is how deviation
+    1 of requirement 25 (`fzf` to `readline`, requirement 12) stays compatible with
+    parent requirement 13, which asks for an oracle that passes unchanged. A script
+    and its test SHALL NOT migrate in the same pull request, and no pull request
+    SHALL change an assertion of an oracle test it makes pass, with one exception:
+    the assertion of `scripts/tests/prune-transcripts-oracle.test.ts` that pins the
+    name in the hint line of an unknown option (the regular expression
+    `/^Run '.*prune-transcripts\.sh --help' for usage\.$/`, deviation 6 of
+    requirement 25) SHALL be relaxed, by the pull request that migrates
+    `prune-transcripts`, to accept `prune-transcripts.sh` or `prune-transcripts.ts`
+    in the quoted name. That relaxation SHALL be the only edit of an oracle
+    assertion in that pull request, SHALL be listed in its description, and no other
+    assertion changes. The existing Bash tests migrate later in J1a (#1340), not
+    here.
 
 27. **`windows-latest` proof (parent requirement 17).** Each migrating pull request
     SHALL ship a `windows-latest` job that invokes its scripts from PowerShell (not
     `bash`) and asserts an observable outcome, and the job SHALL pass before merge.
     For the usage wrappers: a real command (for example `usage-query` on an empty
-    store, `usage-task set` then `read`). For `sync-from-upstream`: a sync against a
+    store, `usage-task set` then `show`; the subcommands of `usage-task` are `set`,
+    `show` and `clear`). For `sync-from-upstream`: a sync against a
     local upstream repository created in the job, including the strict-dirty abort.
     For the import scripts and `prune-transcripts`, which need Python, MemPalace and
     a populated history, the job SHALL assert the deterministic offline paths only:
     the missing-interpreter diagnostic and exit 1, the missing-source diagnostic and
     exit 1, the empty-source message and exit 0, `--help`, argument validation, the
-    declined-prompt exit 0 and a dry-run against a stub interpreter (a `.cmd` file named for the candidate
-    the Windows lookup of `detectMempalacePython` probes, or set through
-    `MEMPALACE_PYTHON` for `prune-transcripts`).
-    The job states this limit in its name or comments; the end-to-end `mempalace`
-    path is covered on Linux and macOS only, and recorded as such in requirement 23.
+    declined-prompt exit 0, the confirmed-prompt flow with its dry-run and real
+    `mine` calls and a failing `mine`, and, for `prune-transcripts`, a dry run,
+    `--apply` and `--project`, all against a fake `mempalace` package. The
+    interpreter is the runner's real Python, provisioned by `actions/setup-python`,
+    not a stub executable: the test writes a fake `mempalace` package into a
+    temporary directory and puts it on `PYTHONPATH`. The package holds
+    `mempalace/__init__.py`; `mempalace/__main__.py`, which appends `sys.argv[1:]` as
+    one JSON line to the file named by `MEMPALACE_FAKE_LOG` and exits with the
+    integer in `MEMPALACE_FAKE_EXIT`; and `mempalace/mcp_server.py` with dummy
+    `tool_list_drawers` and `tool_delete_drawer`. It answers the interpreter probe,
+    the `mine` calls and the extracted `prune_drawers.py` unchanged. A `.cmd` or
+    `.bat` stub cannot be used: the probe and the importers spawn the interpreter
+    without a shell, and Node.js refuses to spawn such a file without `shell: true`
+    and throws `EINVAL` (CVE-2024-27980). The same suite also runs on Linux and
+    macOS. The job states in its comments that the interpreter is the runner's real
+    Python with a fake `mempalace` package; a real `mempalace` with a real palace is
+    not exercised by this job, nor by the Bash-driven oracle of PR A, which also
+    drives stub interpreters, so the unverified real-MemPalace path is the same on
+    the three platforms and is recorded for Windows, the platform of the parity
+    rule, in requirement 23.
 
 28. **Implementation split (expected; the PLAN confirms).** **Owner decision D3a
     (2026-10-09).** Four pull requests against the release branch: PR A, the oracle
@@ -394,6 +504,19 @@ prune,query,task}.sh`.
     file, shims on the allowlist, every new TypeScript file within strict typing and
     erasable syntax.
 
+30. **Proof of the mirror spawn.** The proof of requirement 23 SHALL run on Linux and
+    on `windows-latest`. Its test file SHALL join the `windows-usage-wrappers` job. It
+    SHALL use a scratch `HOME` and `USERPROFILE`, a scratch `CREWRIG_USAGE_ROOT` and a
+    stub target, and SHALL never touch the real usage store or the network. The spawn
+    is observed by a `NODE_OPTIONS --require` preload stub; production code SHALL
+    carry no test seam for it.
+
+31. **Parity record of the mirror gap.** `docs/cli-matrix.md` row 8d and the `[GAP]`
+    entry "Usage mirror on Windows" SHALL be updated in the same implementation diff:
+    the gap is recorded as closed, with the new test file named as evidence, and the
+    sentence "Known gap: the usage mirror's detached spawn needs `bash`" of row 8d is
+    replaced accordingly.
+
 ## Scenarios
 
 **Scenario:** A usage wrapper runs from PowerShell on Windows
@@ -401,9 +524,9 @@ prune,query,task}.sh`.
 Given `windows-latest`, an empty usage store under a temporary home
 When PowerShell runs `node scripts/usage-query.ts --rollup`, then `node
 scripts/usage-task.ts set --task-key 1331 --channel protocol` and `node
-scripts/usage-task.ts read`
+scripts/usage-task.ts show`
 Then each exits with the status of its JavaScript command line, the declaration
-read back names task 1331 and channel `protocol`, and no Node.js warning is printed.
+shown names task 1331 and channel `protocol`, and no Node.js warning is printed.
 
 **Scenario:** The `usage-task` shim and the `node` form are equivalent
 
@@ -480,6 +603,111 @@ When the sync runs to completion
 Then both files are restored, the run exits 0, and no module was loaded after the
 first write.
 
+**Scenario:** A well-formed trust file overrides an inherited variable
+
+Given a temporary home holding `~/.crewrig/tls-env.sh` with the line `export
+SSL_CERT_FILE=<path-a>`, an inherited `SSL_CERT_FILE=<path-b>`, and a recording
+interpreter stub
+When `prune-transcripts` runs (through the `.sh` path against the shell version,
+then through the shim against the TypeScript version, with the same assertions)
+Then the environment recorded by the interpreter stub, and by a `pipx` stub
+answering `pipx environment --value PIPX_HOME`, holds `SSL_CERT_FILE=<path-a>`.
+
+**Scenario:** A malformed trust file applies nothing and the run continues
+
+Given `~/.crewrig/tls-env.sh` whose second line is not a variable assignment the
+format of `scripts/lib/tls-env.ts` allows, and an inherited `SSL_CERT_FILE`
+When `node scripts/prune-transcripts.ts --days 30` runs
+Then exactly one line beginning `Warning:` is written to standard error naming the
+file and line 2, the interpreter stub sees the inherited `SSL_CERT_FILE` and no
+variable of the file, and the exit status is the one the run would have had with no
+trust file.
+
+**Scenario:** The oracle answers the import prompts through both channels
+
+Given the import oracle of requirement 26 with an `fzf` stub whose scripted answers
+are `yes` then `y`, and the same two answers as lines on standard input
+When the oracle runs against `scripts/import-claude-history.sh` before the
+migration and against the same path through the shim after it
+Then the same assertions pass in both runs, with no assertion edited by the pull
+request that migrates the import scripts.
+
+**Scenario:** The back-fill entry names neither MemPalace nor an import script
+
+Given `scripts/usage-backfill.ts` and `scripts/usage-backfill.sh`
+When the unit test of requirement 9 searches both, case-insensitively, for
+`mempalace` and `import-<cli>-history`
+Then neither file matches.
+
+**Scenario:** An unknown option names the entry that ran
+
+Given `prune-transcripts` and a stub on `MEMPALACE_PYTHON` recording its
+invocations
+When `bash scripts/prune-transcripts.sh --bogus` runs against the shell version,
+then `node scripts/prune-transcripts.ts --bogus` against the TypeScript version
+Then each prints `Unknown option: --bogus` as the first line of standard error and,
+as the second, `Run '<name> --help' for usage.` where `<name>` is the path of the
+entry that ran (`scripts/prune-transcripts.sh` for the first,
+`scripts/prune-transcripts.ts` for the second), each exits 1, and the stub records
+no invocation.
+
+**Scenario:** The Windows job drives the importers and `prune-transcripts` through a
+fake `mempalace` package
+
+Given `windows-latest` with Python provisioned by `actions/setup-python`, and a
+fake `mempalace` package on `PYTHONPATH` whose `mine` logs its arguments
+When PowerShell runs each of the four importers with `yes` then `yes` on standard
+input, then `node scripts/prune-transcripts.ts --days 30`, then `node
+scripts/prune-transcripts.ts --days 30 --apply`
+Then the fake `mine` log shows the dry-run call, then the real call, each with
+`--mode convos --wing transcripts --agent <label> --extract exchange`; each importer
+prints `Import complete` and exits 0; the dry run of `prune-transcripts` lists
+exactly the rooms older than the cutoff and deletes none; and `--apply` deletes
+exactly those rooms through the fake `tool_delete_drawer`. The same tests assert, on
+the same runner, the missing-interpreter diagnostic with exit 1 (on standard output
+for the Claude, Gemini and Copilot importers, on standard error for the Antigravity
+importer, as requirement 11 fixes), the missing-source diagnostic with exit 1, the
+empty-source message with exit 0, the declined prompt with exit 0, `--help`, and
+argument validation.
+
+**Scenario:** A write with a token file spawns the TypeScript mirror entry without
+`bash`
+
+Given a scratch `HOME` (`USERPROFILE` on Windows), `CREWRIG_USAGE_ROOT` pointing
+at a temporary directory, a token file present, a `PATH` that holds no `bash`, and
+a preload stub (`NODE_OPTIONS=--require <stub>`) that records the arguments of
+every spawn and replaces the target so that nothing real runs
+When a usage record is written through the journal write path
+Then the write returns `stored` and exits 0, exactly one pending marker exists,
+and the recorded spawn is `[process.execPath, <abs>/scripts/usage-mirror.ts,
+--from-write]`, spawned with no shell.
+
+**Scenario:** A failed spawn never changes the outcome of the write
+
+Given the setup above, with the spawn made to fail by a
+`NODE_OPTIONS --require` preload stub loaded in the writing process, once as
+an asynchronous `error` event and once as a synchronous throw from `spawn`
+When a usage record is written
+Then the write exits 0 with its record stored, the pending marker exists, nothing
+is written to standard error, and no unhandled `error` event is raised.
+
+**Scenario:** The gates are unchanged and no spawn happens behind a closed gate
+
+Given the setup above
+When there is no token file
+Then no spawn is recorded and no `mirror` directory exists under
+`CREWRIG_USAGE_ROOT`.
+When `CREWRIG_USAGE_MIRROR` is `0`
+Then the marker is written and no spawn is recorded.
+When an unreachable stamp younger than `CREWRIG_USAGE_MIRROR_BACKOFF_MS` exists
+Then the marker is written and no spawn is recorded.
+
+**Scenario:** The same proof holds on Windows
+
+Given `windows-latest`, the `windows-usage-wrappers` job
+When the first two scenarios of the mirror spawn run unchanged from PowerShell
+Then both pass.
+
 ## Out of scope
 
 - `scripts/build-docs-index.sh` and its row G2: `sync-from-upstream` does not call
@@ -500,8 +728,4 @@ first write.
 - **Stability of D's interface.** The signatures of requirement 4 were frozen by
   ticket #1330 for F3's planning and will land with spec 0252. PR C is blocked
   until D's first pull request has merged; if spec 0252 changes either signature
-  before then, F3 adapts through a delta-spec of this spec and does not dictate.
-- **Precedence of `tls-env.sh` variables.** Sourcing `~/.crewrig/tls-env.sh` lets the
-  file override an inherited variable; `readTlsEnv` (spec 0247) returns the parsed
-  values. The PLAN SHALL verify the semantics match and either apply them as the
-  child environment or add a delta-spec listing a deviation.
+  before then, F3 adapts through an amendment of this spec and does not dictate.
