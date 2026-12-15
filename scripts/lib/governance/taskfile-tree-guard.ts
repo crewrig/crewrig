@@ -8,8 +8,7 @@
 //   (d) every Taskfile of the tree declares the uniform `version` string
 //   (e) an included file does not use TASKFILE_DIR
 //   (f) every `deps:` entry and `- task:` call resolves from the namespace of its file (R20)
-//   (g) no include carries `dir:`, `excludes:` or `aliases:` (R7, R9); the one exception (delta-02
-//       R32) is `dir: ..` on an include declared in taskfiles/ci.yml whose target is under taskfiles/ci/
+//   (g) no include carries `dir:`, `excludes:` or `aliases:` (R7, R9); the one exception (spec 0278 R32) is `dir: ..` on an include declared in taskfiles/ci.yml whose target is under taskfiles/ci/
 // R14: the loader's effective names must equal `task --list-all --json`; when the `task` binary is
 // absent the comparison is skipped with an explicit notice, never silently.
 // Throws TaskfileTreeError when the tree cannot be loaded (the CLI maps it to exit 2).
@@ -289,7 +288,7 @@ function compareWithTaskBinary(
 }
 
 /** Run every check against the tree under `repoDir`. */
-/** Delta-02 R32: `dir: ..` on a taskfiles/ci.yml include whose target lies under taskfiles/ci/. */
+/** Spec 0278 R32: `dir: ..` on a taskfiles/ci.yml include whose target lies under taskfiles/ci/. */
 function isCiGroupDir(file: string, include: { file: string; dir?: unknown }): boolean {
   return (
     file === "taskfiles/ci.yml" && include.file.startsWith("taskfiles/ci/") && include.dir === ".."

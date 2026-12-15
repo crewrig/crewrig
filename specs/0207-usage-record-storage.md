@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1170
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Usage record storage — append-only local journal of record, MemPalace as indexed mirror
@@ -88,9 +88,10 @@ text inside a usage record.
 18. No journal entry or mirrored drawer SHALL ever be removed by an
     automatic expiry; removal SHALL occur only through an explicit prune
     naming the period to remove.
-19. An explicit prune of a period SHALL remove both the journal entries for
-    that period and their mirrored drawers together, leaving neither
-    behind on its own.
+19. An explicit prune of a period SHALL remove the journal entries for that
+    period, their mirrored drawers, and every item any registered derived
+    store holds for that period, together, leaving none of them behind on
+    its own.
 20. Once a period has been pruned, that period SHALL be recorded as
     pruned, so that a later backfill over the same source history does not
     silently repopulate it without an explicit instruction to do so.
@@ -139,6 +140,33 @@ text inside a usage record.
     record unchanged, so that a failed capture is as visible in the mirror
     as in the journal; the slimming of requirement 11 applies to `captured`
     records only.
+28. An explicit prune of a period SHALL also remove, together with that
+    period's journal entries and mirrored drawers, every item that any
+    derived store registered with the storage contract holds for that
+    period, leaving no such item behind on its own.
+29. No item a registered derived store holds SHALL ever be removed by an
+    automatic expiry; such items SHALL be removed only through the explicit
+    prune naming their period.
+30. Registering a derived store with the storage contract SHALL NOT alter
+    any journal entry, sidecar, marker, or mirrored drawer already written;
+    a later specification registers a derived store by declaring it to the
+    storage contract, not by writing through any of those journal-owned
+    paths, so requirement 3's append-only guarantee for the journal stays
+    whole.
+31. The explicit prune's own report SHALL name each registered derived store
+    it reached and, for each, how many of that store's items it removed.
+32. An explicit prune of a period for which no derived store has anything
+    recorded SHALL behave exactly as a prune over the journal entries and
+    mirrored drawers alone, with no derived store named in the report.
+33. A continuous-integration suite SHALL verify, with no shared memory
+    service present and under the same root override the storage contract
+    already reads, that an explicit prune of a period removes the items of
+    two registered derived stores for that period together with the journal
+    entries and mirrored drawers, and reports each store with the count of
+    items it removed; and that an explicit prune of a period for which no
+    registered derived store has anything recorded behaves exactly as a
+    prune over the journal entries and mirrored drawers alone, with no
+    derived store named in the report.
 
 ## Scenarios
 
@@ -225,6 +253,29 @@ Then  the journal entries for that period and their mirrored drawers are
       both removed, and the period is recorded as pruned
 ```
 
+**Scenario:** Pruning removes registered derived stores together with the journal and mirror
+
+```text
+Given a period holding journal entries, mirrored drawers, and items in
+      two derived stores registered with the storage contract
+When  an explicit prune is requested for that period
+Then  the journal entries, the mirrored drawers, and both derived
+      stores' items for that period are all removed together, the
+      period is recorded as pruned, and the prune's report names both
+      derived stores with the count of items it removed from each
+```
+
+**Scenario:** Pruning with no registered derived store touches the journal and mirror only
+
+```text
+Given a period holding journal entries and mirrored drawers, and no
+      derived store has anything recorded for that period
+When  an explicit prune is requested for that period
+Then  the journal entries and mirrored drawers are removed together and
+      the period is recorded as pruned, with no derived-store removal
+      attempted and no derived store named in the report
+```
+
 **Scenario:** An organization without MemPalace operates on the journal alone
 
 ```text
@@ -271,9 +322,14 @@ Then  exactly one drawer is created carrying the record unchanged, and no
 
 - Capture and its per-CLI triggers, addressed by the capture-adapters
   specification for seam (b), issue #1169.
-- Attribution semantics and rollups across records — seam (d), issue
-  #1171.
-- Pricing computation and any monetary value — seam (e), issue #1172.
+- Attribution semantics and rollups across records remain out of scope —
+  seam (d), issue #1171 — except that the attribution ledger's own
+  entries, once registered as a derived store under requirement 28, fall
+  under the prune obligation of requirement 28.
+- Pricing computation and any monetary value remain out of scope — seam
+  (e), issue #1172 — except that stored prices, once registered as a
+  derived store under requirement 28, fall under the prune obligation of
+  requirement 28.
 - The dashboard and tracked-asset navigation surface — seam (f), issue
   #1173.
 - The transcripts wing and the transcript hook that writes to it; this

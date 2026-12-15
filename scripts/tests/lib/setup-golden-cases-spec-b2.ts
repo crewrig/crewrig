@@ -1,5 +1,5 @@
 // setup-golden-cases-spec-b2.ts — shared seeds and the Antigravity half of the R7 spec cells of
-// the Copilot and Antigravity shell setups (spec 0256 requirement 7 and delta-01, plan v2 step A4a).
+// the Copilot and Antigravity shell setups (spec 0256 requirement 7, as amended, plan v2 step A4a).
 // The Copilot half and the concatenation live in setup-golden-cases-spec-b.ts.
 import fs from "node:fs";
 import path from "node:path";

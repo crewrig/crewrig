@@ -13,7 +13,7 @@
 // no session header, no SSE, mirroring `_mcp_daemon_probe_accepts`
 // (scripts/lib/common.sh l. 948-999).
 //
-// `mempalace_add_drawer`'s content-addressed id mimics MemPalace 3.6.0's own
+// `mempalace_add_drawer`'s content-addressed id mimics MemPalace 3.12.0's own
 // `make_drawer_id_from_content` (mempalace/ids.py l. 80, cited in PLAN v3
 // step 7's "Why there is no de-duplication probe"): the same
 // (wing, room, content) triple always yields the same id, and a repeat
@@ -25,8 +25,8 @@
 // for anything this suite asserts.
 //
 // Envelope (issue #1211, PLAN v2 step 5). Every successful `tools/call`
-// answers in MemPalace 3.6.0's own envelope (mempalace/mcp_server.py
-// l. 4849-4857): `result.content[0].text` holds the tool's payload serialised
+// answers in MemPalace 3.12.0's own envelope (mempalace/mcp_server/protocol.py
+// `_tool_call_response`): `result.content[0].text` holds the tool's payload serialised
 // with `json.dumps(result, indent=2)`, and `isError` is never set. The
 // payloads carry the real success fields:
 //   - add_drawer stored:        {success: true, drawer_id, wing, room, chunks: 1}

@@ -19,8 +19,8 @@
 // It NEVER throws, not even from its response handler: every outcome
 // resolves to one of three not-ok kinds, or to `{ok:true, result}` where
 // `result` is the tool's PARSED payload, decoded by decodeToolResult() from
-// `result.content[].text` (MemPalace 3.6.0 fills that text with
-// `json.dumps(payload)`, mcp_server.py l. 4849-4857):
+// `result.content[].text` (MemPalace 3.12.0 fills that text with
+// `json.dumps(result)`, `mempalace/mcp_server/protocol.py` `_tool_call_response`):
 //   - `transport` — the daemon is not reachable as a JSON-RPC peer: a
 //     missing token, an endpoint that cannot be dialled (including a
 //     malformed MEMPALACE_MCP_PORT), a connection refusal, a timeout, a
@@ -42,7 +42,7 @@
 // `PER_CALL_JSONRPC_ERROR_CODES` is a CLOSED allow-list: `-32000` (the
 // generic per-call tool exception) and `-32602` (invalid params) are the
 // only codes classified `tool-error`. Every other code — including the
-// three preflight refusals MemPalace 3.6.0 answers BEFORE it ever reaches
+// three preflight refusals MemPalace 3.12.0 answers BEFORE it ever reaches
 // tool logic (`-32001` peer holds the writer lease, `-32002` SQLite
 // integrity failure, `-32003` read-only palace) — defaults to
 // `tool-unavailable`, and so does any future or otherwise unrecognized
@@ -57,16 +57,17 @@
 // misclassifying a palace-wide refusal as `tool-error` reopens exactly
 // that cost.
 //
-// `isError` in the installed MemPalace 3.6.0 (`mempalace/mcp_server.py`) is
-// never set (confirmed: 0 occurrences), so treating it as `tool-unavailable`
-// (decodeToolResult(), below) remains correct and needs no code change: MCP
-// itself defines `isError` as per-call, but since MemPalace never emits it,
-// there is no live case where the current classification causes a problem.
+// MemPalace 3.12.0 sets `isError` only on the refusals that answer every
+// call until the config or the palace is fixed (a model error, or "Backend open
+// failed": `mempalace/mcp_server/protocol.py` `_tool_result_is_error`). Those are
+// palace-wide conditions, which `tool-unavailable` already covers, so treating
+// `isError` as `tool-unavailable` (decodeToolResult(), below) remains correct and
+// needs no code change. Per-call failures such as "Drawer not found" do not set it.
 //
 // The two mutating wrappers require a positive acknowledgment
 // (requireSuccess(): `success: true`), and deleteBySource() also rejects an
 // explicit `dry_run: true`, because the server's default is a dry run
-// (mcp_server.py l. 2948). The write path never calls this module —
+// (`mempalace/mcp_server/tools_write.py`, `tool_delete_by_source`). The write path never calls this module —
 // journal.js's write() only checks tokenPath() for existence (R4).
 
 'use strict';
@@ -291,7 +292,7 @@ function requireSuccess(res) {
 }
 
 // rejectDryRun(res) — an acknowledged delete that reports `dry_run: true`
-// deleted nothing (the server's default, mcp_server.py l. 2948).
+// deleted nothing (the server's default: `tool_delete_by_source`, `dry_run=True`).
 function rejectDryRun(res) {
   if (res.ok && res.result.dry_run === true) {
     return { ok: false, kind: 'tool-error', message: 'MemPalace answered a dry run; nothing was deleted' };
@@ -335,7 +336,7 @@ function deleteBySource(args) {
 //   - mempalace_get_drawer(drawer_id) -> {drawer_id, content: "<JSON text>",
 //     wing, room, metadata, chunks, chunk_ids} on success. Its ONLY failure
 //     shape, confirmed by reading the installed MemPalace server source
-//     (mempalace/mcp_server.py, tool_get_drawer()), is a normal 200 JSON-RPC
+//     (mempalace/mcp_server/tools_write.py, tool_get_drawer()), is a normal 200 JSON-RPC
 //     envelope whose payload is `{"error": "Drawer not found: ..."}"}` (or any
 //     other server-side exception message) — no `content` key, no `success`
 //     key. `call()`'s envelope decoder resolves this to `{ok:true,
@@ -347,7 +348,7 @@ function deleteBySource(args) {
 //     its live tool schema: no `dry_run` parameter exists, unlike
 //     deleteBySource() above — and its description states the deletion is
 //     irreversible. Its success/error contract WAS confirmed by reading the
-//     installed MemPalace server source (mempalace/mcp_server.py,
+//     installed MemPalace server source (mempalace/mcp_server/tools_write.py,
 //     tool_delete_drawer()) rather than exercised live (an irreversible side
 //     effect to avoid during verification): it returns the SAME
 //     `{"success": true/false, ...}` convention addDrawer()/deleteBySource()

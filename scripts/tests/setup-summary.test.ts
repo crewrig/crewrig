@@ -155,7 +155,7 @@ function populate(cli: Cli, tail: readonly string[]): { spawn: Spawner } {
 function pin(): void {
   const file = path.join(sandbox.tmp, "scripts", "lib", "mempalace-pin.json");
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, '{"min": "3.6.0", "maxExclusive": "3.7"}\n');
+  fs.writeFileSync(file, '{"min": "3.12.0", "maxExclusive": "3.13"}\n');
 }
 
 function setup(installed: boolean, lines = 0): Record<string, StepFn> {
@@ -189,7 +189,7 @@ describe("summary step", () => {
       const result = await run(build(cli), setup(false), { spawn });
       const note = ROWS[cli].spec.note ?? "";
       assert.ok(
-        result.out.includes(`${note}\n${PIPX}\n      pipx install 'mempalace>=3.6.0,<3.7'\n\n`),
+        result.out.includes(`${note}\n${PIPX}\n      pipx install 'mempalace>=3.12.0,<3.13'\n\n`),
         cli,
       );
     }

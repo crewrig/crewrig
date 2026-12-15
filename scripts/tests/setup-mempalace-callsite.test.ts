@@ -1,4 +1,4 @@
-// setup-mempalace-callsite.test.ts — the arm table of requirement 26 (delta-01) and the call
+// setup-mempalace-callsite.test.ts — the arm table of requirement 26 (as amended) and the call
 // order of scripts/lib/setup/mempalace-callsite.ts, pinned against the golden cells of the shell
 // oracle (stdout fragments, nothing on stderr). It is the analogue of test-setup-mempalace-rc-guard.sh: return
 // codes 1 and 2 never throw and the step that follows still runs.

@@ -148,7 +148,7 @@ capabilities:
         Linux Docker images, and .gitlab-ci.yml declares no runner `tags:` that
         could select a Windows executor. There is no faithful equivalent on the
         other supported engines (spec 0240 R15).
-  # Spec 0243 R28 (reworded at delta-03): the usage-capture row's copy of the template above. Both TypeScript entries run
+  # Spec 0243 R28 (as reworded): the usage-capture row's copy of the template above. Both TypeScript entries run
   # from pwsh, each CLI and surface through the invocation rows 37 and 37e/37f of docs/cli-matrix.md (Antigravity CLI
   # surfaces in the guarded form, `cmd /c "<command>"`); the b1/b2/b3 legs prove the guard against a planted node.cmd and
   # node.bat; three timing budgets (R15) apply.

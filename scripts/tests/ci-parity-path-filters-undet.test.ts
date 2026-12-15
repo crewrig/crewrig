@@ -1,6 +1,6 @@
 // Replaces scripts/tests/test-check-ci-parity.sh (malformed reference paths UX8, passing verdicts
 // PF1a-PF4, run-level count). Runs the same matrix as ci-parity-path-filters.test.ts through the
-// shared lib/ci-parity-matrix.ts (one harness run per test file, spec 0049 delta-01 R22 bound).
+// shared lib/ci-parity-matrix.ts (one harness run per test file, spec 0049 R22 bound).
 
 import assert from "node:assert/strict";
 import { before, test } from "node:test";

@@ -13,7 +13,7 @@
 // hook that merely names a script called `<basename>.sh` with other arguments
 // is never recognised.
 //
-// The guarded form of spec 0243 delta-03 R34 is a separate, stricter grammar,
+// The guarded form of spec 0243 R34 is a separate, stricter grammar,
 // tried only for a descriptor that sets `guardedPrefix`: exactly
 // `GUARDED_PREFIX`, then `node`, one space, an unquoted forward-slash absolute
 // path (optionally with a drive) ending in `/hooks/<basename>.ts`, then the

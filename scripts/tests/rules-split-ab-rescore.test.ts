@@ -1,4 +1,4 @@
-// Tests of the offline re-score (spec 0308 delta-02 ADDED 5): existing run directories are scored
+// Tests of the offline re-score (spec 0308 ADDED 5): existing run directories are scored
 // again without any model call, per arm, and the runs whose status changed are listed.
 
 import assert from "node:assert/strict";

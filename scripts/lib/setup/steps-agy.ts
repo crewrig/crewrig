@@ -193,8 +193,7 @@ function lineCount(content: Buffer): number {
 }
 
 /**
- * `rm -f ~/.gemini/GEMINI.md` when it still carries the generated-section marker (spec 0061
- * delta-02, issue #1082); `trailingBlank` is Antigravity's `echo ""` after the notice.
+ * `rm -f ~/.gemini/GEMINI.md` when it still carries the generated-section marker (spec 0061, issue #1082); `trailingBlank` is Antigravity's `echo ""` after the notice.
  */
 export function removeLegacyContextFile(ctx: SetupCtx, trailingBlank: boolean): void {
   const legacy = path.join(ctx.home, ".gemini", "GEMINI.md");

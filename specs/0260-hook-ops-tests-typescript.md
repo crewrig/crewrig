@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1340
-version: 1.0.0
+version: 1.1.1
 ---
 
 # Bash tests of hooks, usage and operational commands in TypeScript
@@ -14,15 +14,15 @@ version: 1.0.0
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent
 spec: `specs/0215-shell-to-typescript-migration.md` (requirement 13, row J, step (e) of
 requirement 8), under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38): this
 spec-PR and its implementation pull requests target `release/1231-ts-migration`,
 "shipped" means merged there, not reached `main`, and the base ref wherever a protocol
 names `main` is `origin/release/1231-ts-migration` (requirement 34). Depends on the
 sub-specs whose scripts these suites exercise and which shipped green: C1
-(`specs/0243-usage-capture-hooks-typescript.md` and its deltas), C2
+(`specs/0243-usage-capture-hooks-typescript.md`), C2
 (`specs/0248-worktree-git-guard-typescript.md`), C3
-(`specs/0247-mempalace-transcript-hook-typescript.md` and its deltas) and F3
-(`specs/0253-history-import-operational-commands-typescript.md` and its deltas), and on
+(`specs/0247-mempalace-transcript-hook-typescript.md`) and F3
+(`specs/0253-history-import-operational-commands-typescript.md`), and on
 row H (`specs/0258-skill-extension-bundled-scripts-typescript.md`), the most recent row
 of the release branch. Siblings of the same wave: J1b (#1341), J2 (#1343), J3 (#1342)
 and the final removal J4 (#1344).*
@@ -164,9 +164,17 @@ suite red too.
     Bash file, remove its line from `ci/shell-allowlist.txt` and keep `check-test-wiring`
     and `check-test-strays` green (parent requirements 10 and 12).
 16. **CI wiring.** Each CI job that ran a deleted suite SHALL run its replacement through
-    `node --test`, inside the stray-scan wrapper wherever the Bash invocation had it,
-    in the same file and under the same job id, and the path filters of the job SHALL name
-    the replacement files. The new suites SHALL join the existing TypeScript jobs, on
+    `node --test`, in the same file and under the same job id, in the same form as the Bash
+    step: a step that was wrapped by `bash scripts/ci-cache-guard.sh --stray-scan --` stays
+    wrapped; a step that ran inside a cache layer keeps the layer with the wrapper nested
+    inside it (the two options of the guard are mutually exclusive in one invocation); a
+    step that was neither stays plain. A replacement file whose name matches the glob of an
+    existing capability joins that capability's job, and is wired nowhere else. The path
+    filters, the cache key inputs and the `hashFiles` and `--key-files` lists of the job
+    SHALL name the replacement files in lockstep, and the job's declared command in
+    `ci/ci-capabilities.yml` SHALL equal its step once the cache layer is removed. A suite
+    that prints the phrase `command not found` SHALL NOT let it reach the output that the
+    scan reads. The new suites SHALL join the existing TypeScript jobs, on
     Linux and on `windows-latest` (parent requirement 17), and the generated files SHALL be
     regenerated from `ci/ci-capabilities.yml` rather than edited.
 17. **Windows.** The files of a suite that need no POSIX tool SHALL run on `windows-latest`
@@ -184,14 +192,17 @@ suite red too.
     request body SHALL say so and a note SHALL be left on #1343; (b) the comments of
     `scripts/lib/usage-capture/record.js`, `scripts/lib/usage-capture/sink.js`,
     `scripts/lib/usage-store/mcp.js` and `scripts/worktree-claim.sh` that name a deleted
-    suite MAY be edited, comment text only, with no change of behaviour.
+    suite MAY be edited, comment text only, with no change of behaviour. A comment in a
+    file of another row that names a deleted suite and that is not named in (b) SHALL be
+    left to its owning row and reported to the coordinator in the pull request body; this
+    row SHALL NOT edit that file. This applies to the comment in
+    `scripts/tests/test-mcp-daemon.sh` (row J1b).
 
 ### Delivery
 
 19. **Pull requests.** The implementation SHALL ship as five pull requests into the
     release branch, in the grouping of the *Decision record*. Every implementation branch
-    but the last SHALL be named `test/1340-<slug>`, and the last SHALL flip this spec and
-    its deltas to `status: implemented`. Each pull request SHALL be rebased on the release
+    but the last SHALL be named `test/1340-<slug>`, and the last SHALL flip this spec to `status: implemented`. Each pull request SHALL be rebased on the release
     tip, SHALL have green CI including `ratchet`, `lint-typescript` and the Windows jobs,
     and SHALL get an `APPROVE` verdict from a cold reviewer seat before a merge is asked.
 20. **Behaviour of the scripts is frozen.** No pull request of this row SHALL change the
@@ -496,7 +507,7 @@ at the base commit remains the reference.
 | G8 | refuse safe commands | 2, 6 |
 
 - **Platform.** windows-latest: `GUARD_TS` leg (paths via `path.join` under realTmp). POSIX-only: `GUARD_SH` shim leg (bash), `SKIP_POSIX`.
-- **Static reads and wiring.** No static reads. Wiring: `.github/workflows/build.yml` paths ~1411 and stray-scan ~1545; `.gitlab-ci.yml:1659,1712,1745,1775`; `ci/ci-capabilities.yml:2063,2097,2139,2170,2246`; `ci/shell-allowlist.txt:225`; specs 0170 delta-01, 0248. Ensure the CI `*.test.ts` glob catches the new name (not `worktree-guard-*`).
+- **Static reads and wiring.** No static reads. Wiring: `.github/workflows/build.yml` paths ~1411 and stray-scan ~1545; `.gitlab-ci.yml:1659,1712,1745,1775`; `ci/ci-capabilities.yml:2063,2097,2139,2170,2246`; `ci/shell-allowlist.txt:225`; specs 0170, 0248. Ensure the CI `*.test.ts` glob catches the new name (not `worktree-guard-*`).
 
 #### Usage store and attribution (pull requests A, C and D)
 
@@ -535,7 +546,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | replacement file | what it holds | est. lines |
 |---|---|---|
 | `scripts/tests/lib/usage-storage-rig.ts` (shared, also used by the mirror suite where useful) | sandbox, env builder (set USAGE_ROOT, PALACE, MIRROR=0; delete the 5 unset vars), `makeRecord` (recordId = sha256(session + U+001F + idem)), `writeRecord` via driver child, path algebra (entry/sidecar/partition/pending/pruned/lock), `periodOf`, `countFiles`, `backdate`, `query`/`prune` via `node scripts/usage-{query,prune}.ts` | ~220 |
-| `scripts/tests/lib/usage-storage-driver.cjs` | committed CJS driver: write, resolve-wing, token-path, drain-and-sweep, repair-sidecar | ~70 |
+| `scripts/tests/lib/usage-storage-driver.ts` | committed TypeScript driver: write, resolve-wing, token-path, drain-and-sweep, repair-sidecar | ~70 |
 | `scripts/tests/lib/usage-mutants.ts` (shared by storage and attribution; coordinate) | `copyLibTree`, `applyMutation(file, marker, replacement)` that fails loudly if the marker is missing, CRLF to LF normalisation | ~90 |
 | `usage-storage-journal.test.ts` | (a),(b),(c),(d),(f),(n) | ~240 |
 | `usage-storage-query.test.ts` | (e),(e2), `--undrained` part of (k), MUT-3 | ~210 |
@@ -555,7 +566,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | (e) L482 | R1-R5 across cli: `--session`, `--agent`+`--parent`, `--task-key`, `--asset kind:ref`, `--period`+`--cli`, +`--fidelity` each return exactly the id set; every line has `schemaVersion`, no `wingDerivation`; `--agent` alone refused (R15) | query::`selector <s> returns exact id set`; `no sidecar leak`; `agent alone refused` | `wingDerivation` absent; R15 refusal exit status |
 | (e2) L577 | #1205 composed selectors ANDed: `--period`+{task-key, asset, session, agent+parent}; `--session`+`--cli` match and mismatch (empty); `--asset bad` exits 2 | query::`composed selectors AND`; `bad asset exits 2` | `--asset must be <kind>:<ref>`; exit 2 |
 | (f) L617, wave 2 L685 | 8 concurrent writers, one partition: all stored, 8 entries + 8 sidecars, each parses whole, filename == recordId; wave 2 = 2 replays duplicate + 6 new concurrently, 14 entries | journal::`8 concurrent writers` (Promise.all of spawned children), `replay wave` | counts 8, 8, 14 |
-| (g1) L729 | stub `bash` on PATH intercepts `usage-mirror.sh` (sentinel): no token file and `CREWRIG_USAGE_MIRROR=''` means no `mirror/` and no spawn; after token file exists, exactly 1 pending marker, 0 mirrored | gate::`no token: no mirror dir, no spawn`; `token present: 1 pending, 0 mirrored` | sentinel; counts 1 and 0 (VERIFY sentinel: `mirror.js` L276 now spawns `bash <scriptPath> --from-write`, see 0253 delta-01 about the `bash` stub sentinel at Bash l.220) |
+| (g1) L729 | stub `bash` on PATH intercepts `usage-mirror.sh` (sentinel): no token file and `CREWRIG_USAGE_MIRROR=''` means no `mirror/` and no spawn; after token file exists, exactly 1 pending marker, 0 mirrored | gate::`no token: no mirror dir, no spawn`; `token present: 1 pending, 0 mirrored` | sentinel; counts 1 and 0 (VERIFY sentinel: `mirror.js` L276 now spawns `bash <scriptPath> --from-write`, see 0253 about the `bash` stub sentinel at Bash l.220) |
 | (h) L799 | Node `tokenPath()` equals `bash -c '. scripts/lib/common.sh; mcp_token_path'`, for existing and not-yet-existing palace path | gate::`tokenPath parity` x2 | exact string equality |
 | (g2) L823 | fresh `mirror/unreachable.stamp` suppresses spawn (0.5 s absence wait); stamp backdated 15 min allows spawn (poll up to 3 s) | gate::`fresh stamp suppresses spawn`; `expired stamp allows spawn` | 15 min backdate |
 | (i) L867 | wing derivation in synthetic repo + linked worktree: root -> `git-common-dir` (wing = basename) + memo count 1 under `cache/wings`; subdir same wing, memo 2; live linked worktree memo 3; removed worktree subpath -> `git-common-dir-ancestor`, no new memo; `unknown` with cwd in repo -> `process-cwd`; `unknown` non-git cwd -> `unknown-residual` wing `unknown`; nonexistent path -> `basename-fallback`; `CREWRIG_USAGE_WING` -> `env-override`, no memo | wing::one test per branch (~7), children with controlled cwd, `realTmp()` for macOS | derivation labels above verbatim; memo counts 1,2,3 |
@@ -575,7 +586,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 - **Changed or dropped assertions.** 1260-A and 1260-B (11 assertions in Bash) are DROPPED: they test the Bash EXIT trap and `MUTATION_GUARD_CONFIRMED_CLEAN` ordering, which cannot exist once mutations run on a copy. Replacement in `usage-storage-wing.test.ts` (titled `#1260 mutation helper never touches tracked tree`): after the mutation tests `git diff --quiet` on the mutated lib files, plus `applyMutation` throws on a missing marker. Preflight/FATAL texts and the real-`$HOME` token-dir register/cleanup in (g) are dropped if a temp `HOME`+`USERPROFILE` works (VERIFY `mcp.js` L132 uses `os.homedir()`); then assert the real `~/.mempalace` is untouched via `realHomeGuard`. (k2) strengthened: more records than the Bash 5 to make a 1 ms budget deterministic. Test titles keep `MUTATION RED`.
 - **Mutation set.** All on the temp copy of `scripts/lib/usage-store`: MUT-1 `journal.js` drop sidecar link, expect (a) sidecar assertion and wing::sidecar red; MUT-2 `mirror.js` L244 gate removed, expect gate::`no token: no mirror dir` red; MUT-3 `query.js` final filter dropped, expect query::`composed selectors AND` red; additional proposals: `journal.js` skip dedup check (expect (b) red), `journal.js` rewrite base on correction (expect (c) red), `journal.js` write entry before validate (expect (d) file counts red), `query.js` return sidecar fields (expect (e) `wingDerivation`), `prune.js` drop current-period refusal (expect (m) red), `build-usage-validator.js` drift check always exits 0 (expect (o) red).
 - **Platform.** POSIX-only with `SKIP_POSIX` reason: gate (bash stub on PATH, `bash -c` parity), drain lock/timing if it relies on bash, journal concurrency test only if it needs `&` (children via `Promise.all` are portable, keep on win). Likely windows-latest: journal, query, wing (use `os.tmpdir()/nonexistent` and expect basename of last segment), prune, record-driven drain. `git worktree` symlink paths in wing: SKIP_WINDOWS if realpath differs (VERIFY). CI today is `ubuntu-latest` only for `.github/workflows/usage-storage.yml`.
-- **Static reads and wiring.** `.github/workflows/usage-storage.yml` L24, L57 (`test-usage-storage*.sh` filters, also matches the mirror suite), L98, L101; `.gitlab-ci.yml` L2937-2938, L2962, L2994; `ci/ci-capabilities.yml` L3758, L3791, L3818-3819; `ci/shell-allowlist.txt` L222-223; comment refs `scripts/lib/usage-store/mcp.js` L10, `scripts/tests/fixtures/usage-storage/fake-mempalace-mcp.js` header, `scripts/tests/usage-inventory.test.ts` L4, L20, L38, L44, `scripts/tests/test-usage-pricing.sh` and `test-usage-capture.sh` comments, specs 0253, 0253 delta-01, 0170 delta-01, 0218 (prose, left as history).
+- **Static reads and wiring.** `.github/workflows/usage-storage.yml` L24, L57 (`test-usage-storage*.sh` filters, also matches the mirror suite), L98, L101; `.gitlab-ci.yml` L2937-2938, L2962, L2994; `ci/ci-capabilities.yml` L3758, L3791, L3818-3819; `ci/shell-allowlist.txt` L222-223; comment refs `scripts/lib/usage-store/mcp.js` L10, `scripts/tests/fixtures/usage-storage/fake-mempalace-mcp.js` header, `scripts/tests/usage-inventory.test.ts` L4, L20, L38, L44, `scripts/tests/test-usage-pricing.sh` and `test-usage-capture.sh` comments, specs 0253, 0253, 0170, 0218 (prose, left as history).
 
 ##### `scripts/tests/test-usage-storage-mirror.sh` (1844 lines)
 
@@ -626,7 +637,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | replacement file | what it holds | est. lines |
 |---|---|---|
 | `scripts/tests/lib/usage-attribution-rig.ts` | `usageEnv`, `buildCheckout(dir, branch, remoteUrl?)` (hand-written `.git/HEAD` + `config`), `cli()` spawner, `rollupFig`, `listLines`, path helpers (`journal/<cli>/<period>/<rid>[.wing\|.attr].json`), `recordId`, `walkFiles` | ~190 |
-| `scripts/tests/lib/usage-attribution-driver.cjs` | committed driver: resolve, submit, capture-throw, period, sha256-file, ledger-append, declaration-write (JSON argv or `ATTR_*` env) | ~80 |
+| `scripts/tests/lib/usage-attribution-driver.ts` | committed driver: resolve, submit, capture-throw, period, sha256-file, ledger-append, declaration-write (JSON argv or `ATTR_*` env) | ~80 |
 | `scripts/tests/lib/usage-mutants.ts` | shared copy-tree helper | ~90 |
 | `usage-attribution-channels.test.ts` | R25 groups 1-13 | ~230 |
 | `usage-attribution-ledger-rollup.test.ts` | R26, R27, R27 failure-record, R28, R29 | ~230 |
@@ -764,7 +775,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | replacement file | what it holds | est. lines |
 |---|---|---|
 | `scripts/tests/lib/usage-pricing-rig.ts` | `makeCheckout()`, `mutate(co, rel, needle, repl)`, `caseRoot()` (env: OFFLINE=1, CAPTURE_TEST=1, MIRROR=0, palace path with no token file; unset WING/ALLOW_PRUNED/PRICE_ORG_FILE/PRICE_CURRENCY/PRICE_AS_OF_TODAY/FX_INJECT_SEED_FILE; env built from scratch plus PATH/SystemRoot/TEMP), `driver()`, `makeRecord()` (recordId = sha256(sessionId + U+001F + idempotencyKey)), `approx(a,b,1e-12)`, `entry()`, HOME marker snapshot | 190 |
-| `scripts/tests/lib/usage-pricing-driver.js` | the ported driver subcommands | 190 |
+| `scripts/tests/lib/usage-pricing-driver.ts` | the ported driver subcommands | 190 |
 | `usage-pricing-compute.test.ts` | Cases 1-5, ladder L, R38 | 240 |
 | `usage-pricing-fx.test.ts` | Cases 6-10 | 200 |
 | `usage-pricing-rollup.test.ts` | Cases 11/12, 13, 16, 17, 18, 19 task-key | 260 |
@@ -852,7 +863,7 @@ coordinator's request.
 | B | `test/1340-worktree-sync` | `test-worktree-claim`, `test-sync-from-upstream` | about 4.9 k | `build.yml` |
 | C | `test/1340-usage-store-attribution` | `test-usage-storage`, `test-usage-attribution` | about 3.1 k | `usage-storage.yml`, `usage-attribution.yml` |
 | D | `test/1340-usage-mirror-pricing` | `test-usage-storage-mirror`, `test-usage-pricing` | about 4.4 k | `usage-storage.yml`, `usage-pricing.yml` |
-| E | `chore/1340-usage-dashboard` | `test-usage-dashboard`; flips this spec and its deltas to `implemented`; documentation sweep | about 2.9 k | `usage-dashboard.yml` |
+| E | `chore/1340-usage-dashboard` | `test-usage-dashboard`; flips this spec to `implemented`; documentation sweep | about 2.9 k | `usage-dashboard.yml` |
 
 A is first because it is small, it carries the shared helper, and it settles the shape of
 the CI rewiring that B to E repeat. C and D both touch `usage-storage.yml`; D rebases on
@@ -938,6 +949,26 @@ Given a replacement test that exposes a behaviour of a script that looks wrong
 When the developer reaches that test
 Then the behaviour is reported to the coordinator, the test asserts the current behaviour
 with a comment naming the report, and the script is unchanged.
+
+**Scenario:** A step inside a cache layer keeps its scan
+
+Given a Bash suite whose job step runs inside
+`bash scripts/ci-cache-guard.sh --cache-dir ... --key-files ... --key-env "" --` and
+inside the stray-scan wrapper
+When its replacement is wired
+Then the step keeps the cache layer and the wrapper nested inside it, around the
+`node --test` command, the declared command in `ci/ci-capabilities.yml` equals the step
+once the cache layer is removed, and the cache key inputs of the capability, the
+`hashFiles` list and every `--key-files` list of the job name the same files.
+
+**Scenario:** A replacement file named like an existing glob joins that job
+
+Given a replacement file whose name matches the `node --test` glob of an existing
+capability (for example `worktree-*.test.ts`)
+When the replacement is wired
+Then it runs in that capability's job on Linux and, where the job has one and subject to
+requirement 17, on `windows-latest`, it gets no second step, and the job that ran the
+deleted Bash suite loses its step.
 
 ## Out of scope
 

@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 470
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Antigravity extension formalism
@@ -22,9 +22,11 @@ artifacts as plugin sources are removed.
 ## Requirements
 
 R1. `extension.json` SHALL accept an optional top-level `antigravity` object
-    with the following optional fields: `pluginName` (string), `contextFileName`
-    (string), and `hooks` (object following the `hooks/antigravity-transcript-hooks.json`
-    schema).
+    with the following optional fields: `pluginName` (string) and
+    `contextFileName` (string). A `hooks` field SHALL NOT be admissible in that
+    object: hooks are declared once in the generic top-level hook section fixed
+    by `specs/0179-extension-neutral-hooks.md`, and a `hooks` key inside the
+    `antigravity` object SHALL be rejected as a manifest validation error.
 
 R2. `extension-skeleton/base/extension.json` SHALL include an `antigravity`
     section with placeholder values for `pluginName` and `contextFileName`.
@@ -69,8 +71,7 @@ R12. `scripts/build-antigravity-extension.sh` SHALL copy MCP server artifacts
      (`dist/` and `package.json`) when the `mcpServers` field is present in
      the manifest.
 
-R13. `scripts/build-antigravity-extension.sh` SHALL generate a `hooks.json`
-     at the output root when `antigravity.hooks` is defined and non-empty.
+R13. — removed (see #1005).
 
 R14. `scripts/install-antigravity-extension.sh` SHALL accept an extension name,
      invoke `build-antigravity-extension.sh` into a temporary output directory,
@@ -86,6 +87,23 @@ R16. `docs/cli-matrix.md` row 13 (extension build) and row 14 (extension
 
 R17. `docs/cli-matrix.md` row 17 (per-CLI extension manifest) SHALL note the
      `antigravity:` section in `extension.json`.
+
+R18. An extension that declares a hook SHALL continue to receive an
+     Antigravity `hooks.json` in its build output, produced from the generic
+     hook declaration fixed by `specs/0179-extension-neutral-hooks.md` rather
+     than from a per-CLI manifest key, so that no interval exists in which an
+     extension can declare a hook and receive no Antigravity output. An
+     extension that declares no hook SHALL receive no `hooks.json`.
+
+R19. The generation step formerly mandated by requirement 13 SHALL NOT be
+     retained in a form that reads an absent per-CLI key, produces no file, and
+     reports success. A retained step of that shape SHALL be a violation of
+     this requirement, whether or not any extension currently declares the key.
+
+R20. The row of the per-CLI key allowlist that admitted `antigravity.hooks` by
+     deferral SHALL NOT exist, so a re-introduced `antigravity.hooks` key is
+     rejected as a manifest validation error rather than admitted by a row
+     whose deferral has expired.
 
 ## Scenarios
 
@@ -113,13 +131,6 @@ Given `agy` is available on PATH
 When  `scripts/install-antigravity-extension.sh hello-world` is executed
 Then  the script calls `build-antigravity-extension.sh` into a temp directory
       and subsequently calls `agy plugin install <temp-dir>`.
-
-**Scenario:** hooks.json generated from antigravity.hooks
-
-Given an extension with `"antigravity": {"hooks": {"postMessage": [...]}}` defined
-When  `scripts/build-antigravity-extension.sh <extension>` is executed
-Then  `hooks.json` is written to the output root with the content of
-      `antigravity.hooks`.
 
 **Scenario:** commands converted to skills
 
@@ -163,6 +174,15 @@ Then  `name`, `version`, and `description` in `plugin.json` are read from
   follow-on spec removes the dependency.
 - The `extension-skeleton` new-extension generator script; updating the
   skeleton's `extension.json` is sufficient.
+- The neutral hook vocabulary itself — the event names, the matcher
+  abstraction, the per-target structural translation, the time-unit
+  conversion, the extension-root token, and the per-event gap policy —
+  belongs to `specs/0179-extension-neutral-hooks.md` (issue #1005); this spec
+  does not restate what replaces the per-CLI hook key.
+- The `components.*` toggle references that survive in requirements 8, 9 and
+  10 of this spec. Their subject is the enablement model, re-specified by spec
+  0173 and cleared by the migration sub-spec S5 (issue #1008); they are left
+  exactly as written.
 
 ## Open questions
 

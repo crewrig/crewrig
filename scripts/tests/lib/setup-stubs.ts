@@ -45,7 +45,7 @@ export interface StubOptions {
   readonly npmFixture?: string;
   /** `npm ci` exits 1 with this stderr diagnostic. */
   readonly npmFail?: string;
-  /** The mempalace version the python3 stub reports (default `3.6.0`). */
+  /** The mempalace version the python3 stub reports (default `3.12.0`). */
   readonly mempalaceVersion?: string;
   /** python3 reports `ModuleNotFoundError` for `importlib.metadata`'s `mempalace` lookup. */
   readonly mempalaceMissing?: boolean;
@@ -126,7 +126,7 @@ export function installStubs(binDir: string, options: StubOptions = {}): StubHan
     probe: String(options.probe ?? 0),
     npm_fixture: options.npmFixture ?? "",
     npm_fail: options.npmFail ?? "",
-    mp_version: options.mempalaceVersion ?? "3.6.0",
+    mp_version: options.mempalaceVersion ?? "3.12.0",
     mp_missing: options.mempalaceMissing === true ? "1" : "0",
     no_packaging: options.noPackaging === true ? "1" : "0",
     placeholder: PLACEHOLDER_BEARER,

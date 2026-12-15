@@ -1,5 +1,5 @@
 // setup-golden-cases-pins-b2.ts — the shared seed helpers of the pin-b cells and the ANTIGRAVITY
-// pin cells of the golden matrix (spec 0256 requirements 25-26, delta-01, plan v2 step A4b); the
+// pin cells of the golden matrix (spec 0256 requirements 25-26, as amended, plan v2 step A4b); the
 // Copilot cells live in setup-golden-cases-pins-b.ts, which re-exports every case of this module.
 import crypto from "node:crypto";
 import fs from "node:fs";

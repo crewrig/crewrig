@@ -14,7 +14,7 @@
 // The prior command is read from the settings file itself, never from `argv`
 // (R23: configuration content never appears on a process argument list).
 //
-// On Windows (spec 0243 delta-03 R34) every direct `.ts` command — bare,
+// On Windows (spec 0243 R34) every direct `.ts` command — bare,
 // guarded or pointing at another checkout — takes one path: the command is
 // rebuilt from the registered path's checkout, kept when equal, left with the
 // R32 diagnostic when the module refuses, and rewritten otherwise. A guarded

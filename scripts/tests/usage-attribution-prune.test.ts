@@ -1,5 +1,5 @@
 // usage-attribution-prune.test.ts — Prune of test-usage-attribution.sh (spec 0260 groups PRUNE-26,
-// PRUNE-27, PRUNE-28; Bash L858-952; spec 0208 R17, delta-01 R31-R33). The synthetic cli-period
+// PRUNE-27, PRUNE-28; Bash L858-952; spec 0208 R17, spec 0207 R31-R33). The synthetic cli-period
 // store `test-store` is registered on a temp COPY of the usage libraries, and `usage-prune.ts`
 // of that copy runs against it; no tracked file is edited (PRUNE-28 is therefore a hash check).
 

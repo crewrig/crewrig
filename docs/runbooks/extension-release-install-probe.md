@@ -53,7 +53,7 @@ reported success.
   --title ... --notes ...` — verified with `gh release view <tag> --json
   assets` to carry **exactly one asset** before running the probe (the
   measured vendor constraint this project's own ground for Ruling A rests
-  on; see `specs/0183-extension-model-migration.delta-01.md`).
+  on; see `specs/0183-extension-model-migration.md`).
 - Probe command: `gemini extensions install
   https://github.com/hcross/crewrig-probe-1008 --ref <tag> --consent`.
 - Tool version: **Gemini CLI 0.46.0** (`gemini --version`) — the same

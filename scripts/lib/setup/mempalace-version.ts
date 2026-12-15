@@ -1,5 +1,5 @@
 // mempalace-version.ts — the MemPalace supported-range check of the four setups
-// (spec 0256 requirement 44 deviation (r), delta-01).
+// (spec 0256 requirement 44 deviation (r)).
 //
 // The shell evaluated `min <= version < max` with `packaging.version.Version` in
 // the MemPalace environment (`mempalace_version_in_range`, retired scripts/lib/common.sh);
@@ -98,7 +98,7 @@ function cmpNum(a: Num, b: Num): number {
 function cmpRelease(a: readonly Num[], b: readonly Num[]): number {
   const length = Math.max(a.length, b.length);
   for (let i = 0; i < length; i += 1) {
-    // A missing segment is a zero: 3.6 equals 3.6.0 (trailing zeros are stripped).
+    // A missing segment is a zero: 3.12 equals 3.12.0 (trailing zeros are stripped).
     const c = cmpNum(a[i] ?? 0n, b[i] ?? 0n);
     if (c !== 0) return c;
   }

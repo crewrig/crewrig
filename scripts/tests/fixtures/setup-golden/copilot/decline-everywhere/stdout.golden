@@ -67,7 +67,7 @@ MCP servers (from mcp-config.json):
 
 Note: MemPalace MCP server is NOT installed in mcp-config.json.
       Install MemPalace at the supported version, then re-run this script:
-      pipx install 'mempalace>=3.6.0,<3.7'
+      pipx install 'mempalace>=3.12.0,<3.13'
 
 Copilot looks for skills under .github/skills/ and agents under .github/agents/.
 Run 'node scripts/build-components.ts --target copilot' to (re)generate them.

@@ -1,5 +1,5 @@
 // mcp-json-writers.ts — the MCP configuration files of the Copilot and Antigravity setups (spec
-// 0256 requirement 27, delta-01): `~/.copilot/mcp-config.json` and `~/.gemini/config/mcp_config.json`.
+// 0256 requirement 27, as amended): `~/.copilot/mcp-config.json` and `~/.gemini/config/mcp_config.json`.
 // Both setups overwrite the file from the framework's own content, so the operator's servers are
 // captured BEFORE the overwrite (`backupAndCapture`) and folded back afterwards, as
 // `merge_preexisting_mcp_servers` of retired scripts/lib/common.sh does (spec 0089): every non-reserved

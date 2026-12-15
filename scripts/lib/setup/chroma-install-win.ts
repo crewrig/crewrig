@@ -1,5 +1,4 @@
-// chroma-install-win.ts — the Windows twin of `install_chroma_daemon` (spec 0256 requirement 25 as
-// replaced by delta-01, deviation (n); scenario "On Windows the Chroma daemon is a scheduled task").
+// chroma-install-win.ts — the Windows twin of `install_chroma_daemon` (spec 0256 requirement 25 as replaced, deviation (n); scenario "On Windows the Chroma daemon is a scheduled task").
 // Where the shell stops with `ERROR: unsupported OS`, the Chroma daemon is registered as a per-user
 // scheduled task through the existing service layer (scripts/lib/service/*, spec 0252): the trust
 // wrapper program is installed (`installTrustWrapperProgram`), the task XML is rendered from

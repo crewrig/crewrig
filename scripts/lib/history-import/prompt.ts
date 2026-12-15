@@ -1,4 +1,4 @@
-// prompt.ts — the yes/no prompter of the history importers (spec 0253 R12 and delta-01).
+// prompt.ts — the yes/no prompter of the history importers (spec 0253 R12, as amended).
 //
 // ONE `readline` interface over the input serves the whole run. Every line read is queued the
 // moment it arrives, so a line that reaches the interface before `ask` is called (piped input,

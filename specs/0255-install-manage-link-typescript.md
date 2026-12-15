@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1334
-version: 1.0.0
+version: 1.6.0
 ---
 
 # Install, manage and link scripts in TypeScript
@@ -14,9 +14,9 @@ version: 1.0.0
 decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirements 9, 13,
-14, 17, 19 and 21, row F, as ordered by `specs/0215-shell-to-typescript-migration.delta-01.md`),
+14, 17, 19 and 21, row F, as ordered by `specs/0215-shell-to-typescript-migration.md`),
 under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38):
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38):
 this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`,
 and the base ref wherever a protocol names `main` is
@@ -157,10 +157,14 @@ adopt later.
    (`~/.gemini/antigravity-cli`, customization root `~/.gemini/config`;
    `antigravity-skills`, `policies`, `mcp-servers`; skills to
    `~/.gemini/config/skills` from `.agents/skills`, then the supersession
-   migration of requirement 2; MCP servers merged into `settings.json`) and
+   migration of requirement 2; MCP servers merged into
+   `~/.gemini/config/mcp_config.json`, under the customization root) and
    `workspace` (home `~/.gemini`; `commands`, `skills`, `hooks`, `agents`,
    `policies`, `mcp-servers`, `themes`; the JSON types merged into `settings.json`
-   under the type's key). Singular aliases (`skill`, `policy`, `mcp-server`, ...)
+   under the type's key). The antigravity MCP destination is the one value of the four
+   descriptors that is not the shell's; the other values, including `policies` to
+   `~/.gemini/antigravity-cli/rules` and the home, stay (deviation (n) of requirement
+   22). Singular aliases (`skill`, `policy`, `mcp-server`, ...)
    SHALL normalise as in the shell. An unknown type SHALL print
    `Error: unknown type '<type>'` and the per-CLI `Types:` line on standard output
    and exit 1; a missing type SHALL print the `Usage:` and `Types:` lines on
@@ -185,9 +189,11 @@ adopt later.
    `<name>: missing 'command' field, skipping` (indented by two spaces), `<name>: FAILED — re-run manually: claude mcp add …`) and return the shell's statuses; an absent `claude`
    binary SHALL print `Error: 'claude' CLI required to register MCP servers.` and
    exit 1. The `copilot`, `antigravity` and `workspace` handlers SHALL merge the
-   declaration into `~/.copilot/mcp-config.json`, `~/.gemini/antigravity-cli/settings.json`
+   declaration into `~/.copilot/mcp-config.json`, `~/.gemini/config/mcp_config.json`
    and `~/.gemini/settings.json` (key `mcpServers`, or the type's key for
-   `workspace`) as the shell's `jq` expression does: the target file is created as
+   `workspace`) as the shell's `jq` expression does, the destination of the
+   `antigravity` handler being the departure listed as deviation (n) of requirement
+   22: the target file is created as
    `{"mcpServers":{}}` (or `{}` for `workspace`) when absent, copied to `<file>.bak`
    first, and rewritten with the entry added under the declaration's basename
    without `.json`, `Merged: <name> into <key>` printed. The files SHALL be written
@@ -325,9 +331,17 @@ adopt later.
     code it observes, under the seam and for the real attempt.
 
 16. **Link-or-copy: copy semantics.** A copy SHALL be byte for byte (no CRLF
-    conversion, parent requirement 22), keep file mode bits, not preserve mtimes, and
-    dereference symbolic links found inside the source (none exist in `artifacts/`,
-    `extensions/` or `dist/` today). `copyTree` of `tree-copy.ts` merges into its
+    conversion, parent requirement 22), keep the read and execute bits of the source
+    and drop its group and other write bits, not preserve mtimes, and dereference
+    symbolic links found inside the source (none exist in `artifacts/`, `extensions/` or
+    `dist/` today). The effective mode of every file and directory the copy writes SHALL
+    be `source mode & 0o755`: a `0666` source lands as `0644`, a `0755` script keeps
+    `0755`, a `0644` source is unchanged, a `0777` directory lands as `0755`; the setuid,
+    setgid and sticky bits stay dropped, as today. The mask SHALL be applied by the
+    dereferencing export of `tree-copy.ts`, so every caller of that export gets it, and
+    SHALL NOT change `copyTree`. On `win32` the behaviour is unchanged: Node.js maps only
+    the owner write bit to the read-only attribute there, and the mask keeps that bit.
+    `copyTree` of `tree-copy.ts` merges into its
     destination and recreates the symbolic links found inside the source, so the copy
     SHALL use a new dereferencing export added to `tree-copy.ts` (requirement 2 allows
     it), and the existing behaviour of `copyTree` stays untouched; the copy reuses
@@ -419,9 +433,38 @@ adopt later.
     `install-extension` in its all-extensions loop ends the run with status 1 where
     the shell's `set -e` ended it with the failing command's own status (the plan's
     differential test fixes which); (k) the shell's `ln -s` on Windows (Git Bash
-    msys, which may copy silently) is not reproduced. Letters (l) onward are reserved
-    for deviations the plan's differential test discovers and a `delta-01` of this
-    spec records.
+    msys, which may copy silently) is not reproduced; (l) when the target of a JSON
+    configuration merge (the `mcpServers` merge of the Copilot, Antigravity and Gemini
+    manage scripts and the `themes` merge of the Gemini manage script) is a symbolic
+    link whose own target cannot be created (for example `~/.copilot/mcp-config.json`,
+    `~/.gemini/settings.json` or `~/.gemini/config/mcp_config.json` pointing into
+    a directory that does not exist; a link to a missing file in an existing directory
+    is written through, as the shell did), the shell's merge sequence (the initial
+    write, the `.bak` copy and the `jq … > "$config_file"` redirect) failed on standard
+    error, yet, because every driver runs the merge handler under `|| exit $?`, which
+    suspends `set -e`, the script printed `Merged: <name> into <key>` and exited 0
+    having written nothing; the TypeScript entry exits 1 with one `Error: <message>`
+    line on standard error, which names the path of the link, the target that cannot be
+    created and the corrective action (create the target's directory or remove the
+    link), prints no `Merged:` line and writes nothing (no `.bak` file either), because
+    reporting success while nothing was written is a defect, and the observable changes
+    are that exit status and that output line; (m) deviation (c) includes one
+    difference of the last output byte: at end of input the shell's `read -n 1` failed
+    and `set -e` aborted the script before its `echo ""`, so it printed no trailing line
+    feed, whereas the TypeScript entry prints the line feed it prints on every other
+    answer, then exits 1 as the shell did; (n) the `mcp-servers` merge of the
+    `antigravity` manage entry, and of the `setup` tier install that reuses its
+    descriptor, targets `~/.gemini/config/mcp_config.json` where the shell merged into
+    `~/.gemini/antigravity-cli/settings.json`, because Antigravity CLI reads MCP servers
+    from the former and not from the latter; the observable change is the file written,
+    and the key, the initial content, the `.bak` copy, the atomic write and the
+    `Merged:` line are the shell's. Letters (o) onward are reserved for
+    deviations the plan's differential test discovers, to be recorded by an amendment
+    of this spec.
+
+    The modes of the JSON files the merge writes are not a deviation: the TypeScript
+    entries keep the shell's behaviour (an existing file keeps its mode; a new file
+    takes `0666` less the process `umask`), so no letter is listed for them.
 
 23. **Line endings, paths, case (parent requirement 22).** Every file a script writes
     SHALL have LF line endings. Paths SHALL use platform-aware handling and be written
@@ -461,7 +504,8 @@ adopt later.
 
 26. **Oracle and black-box tests (parent requirement 13).** No pull request SHALL both
     migrate a script and edit a Bash assertion of its tests. The Bash suites stay
-    unchanged in their assertions: `scripts/tests/test-antigravity-component-install.sh`
+    unchanged in their assertions, except the assertions retargeted under this
+    requirement: `scripts/tests/test-antigravity-component-install.sh`
     (runs `manage-antigravity-component.sh` against a sandbox with `HOME` redirected),
     `test-component-tier-resolution.sh` (drives the claude, workspace and copilot
     manage scripts, 38 touch points, among them the `Continue?` prompt with stdin
@@ -474,18 +518,125 @@ adopt later.
     `test-check-extension-provenance.sh` (its fixtures reproduce the `ln -s` and `cp
     -rf` primitives and stay a Bash suite until row I1) and
     `test-release-package-extension.sh` (sources `extension-install.sh`, requirement
-    25). All of them SHALL pass unchanged through the shims on Linux and macOS; a
+    25). All of them SHALL pass through the shims on Linux and macOS with their
+    assertions unchanged, save for the retargeting of (a) to (e) below; a
     sandbox needs, beyond today's, a `node` on the restricted `PATH`, the root
     `package.json`, and the fixture closure the shim and the entries import (the
     fixtures copy `scripts/lib` and `scripts/*.sh|*.ts` whole, so `scripts/lib/link-or-copy*.ts`,
     `scripts/lib/install/` and `scripts/lib/manage/` are staged automatically; an
-    import outside those paths would not be). The only edits allowed are in a
-    preparatory pull request that leaves the thirteen scripts byte-identical (an empty
-    diff, asserted in its description) and lets a suite stage those dependencies. The
-    four oracles never assert `-L`, only `-e`, `-f` and `-d`, and symbolic links always
+    import outside those paths would not be). The only edits allowed are
+    those of the pull requests that migrate no script and leave the thirteen scripts
+    and the libraries of requirements 2 and 25 byte-identical (an empty diff, asserted
+    in each description): the preparatory pull request, which lets a suite stage the
+    dependencies of the entries, and the two retargeting pull requests, the one of (b)
+    for the source-text assertions of (a) and a second one of (e) for the assertion
+    that reads `Taskfile.yml` entries, each merged before the pull request that installs
+    the shims. The four oracles never assert `-L`, only `-e`, `-f` and `-d`, and symbolic links always
     succeed on macOS and Linux, so they cannot see the fallback: the fallback is
     covered by TypeScript tests with the seam of requirement 21 (checking `lstat` and
     the target).
+    (a) An assertion that reads the source text of a script of requirement 1 (a `grep`,
+    `sed`, `awk` or `cat` of the file, or of the libraries it sources), or that reads
+    the `Taskfile.yml` entries that run such a script, instead of running it cannot
+    pass against the shim or against the rewritten entry, which hold none of that text,
+    so it is not an oracle of the observable contract once the switch lands (parent
+    requirement 13: the Bash suites are the unchanged oracle of observable behaviour).
+    What such an assertion checks here is a declared fact (a destination, a staging
+    root, the served tier set) that has a TypeScript equivalent, so it is retargeted,
+    not removed.
+
+    (b) A pull request that migrates no script and leaves the thirteen scripts and the
+    libraries of requirements 2 and 25 byte-identical, merged after the TypeScript
+    declaration modules exist on the release branch and before the pull request that
+    installs the shims and rewrites the `Taskfile.yml` entries, SHALL retarget each
+    such assertion. An assertion that reads a declared fact reads the same fact from
+    the TypeScript declaration. The declaration modules are the per-CLI descriptors of
+    requirement 6 (home, accepted types and aliases, staging roots, destinations,
+    refresh CLI) and the component-resolution twins of requirement 5, which carry the
+    shared tier constant `COMPONENT_OVERLAY_TIERS` (`scripts/lib/component-resolve.sh`;
+    it is not a per-CLI field). A Bash suite SHALL read a TypeScript declaration by
+    **evaluating** the module, through a helper that imports it and prints the
+    declared facts (for example a `node` helper under `scripts/tests/lib/`), and never
+    by matching the module's text; the sandbox already requires a `node` on the
+    restricted `PATH`. A retargeted assertion SHALL keep its vacuity guard (a guard
+    that **fails** when the helper prints nothing, never one that passes on an empty
+    read) and its mutation property (mutating the declared fact in the TypeScript
+    declaration makes the assertion fail), and the single-declaration property of the
+    tier set is restated for TypeScript (one exported constant, or a guard that fails
+    on two). No check SHALL be weakened or deleted; where a fact has no TypeScript
+    declaration yet, the declaration is added rather than the check dropped. This is a
+    bounded application of the oracle rule in a pull request that migrates no script,
+    and a narrower edit than the removal parent requirement 13 prescribes for a
+    property that has no TypeScript equivalent; it does not derogate from the parent.
+
+    (c) Every retargeted assertion SHALL be listed in the description of that pull
+    request, with its text before and after.
+
+    (d) Every other Bash assertion of the suites of requirement 26 stays unchanged and
+    passes through the shims.
+
+    (e) The assertion that reads `Taskfile.yml` entries (at authoring, case 20 of
+    `scripts/tests/test-component-tier-resolution.sh`, `taskfile_cmd` and the `tsk`
+    helper) SHALL be retargeted in one additional pull request that satisfies (b) (it
+    migrates no script, leaves the thirteen scripts and the libraries byte-identical,
+    and is merged before the pull request that installs the shims), distinct from the
+    retargeting pull request of (b), to a form that passes against **both** the current
+    `Taskfile.yml` (one `cmd:`) and the rewritten one (`cmds:`, two commands): the
+    extraction SHALL take every command of the entry, in order, whichever of the two
+    keys declares it; the structural check SHALL accept either the shell script's name
+    or the TypeScript entry's name in the entry's commands; and, when go-task is
+    absent, the fallback runner SHALL execute the extracted commands in order, with the
+    same variable substitution as today, failing on the first non-zero status. The
+    `go-task` driver arm is unchanged. No check is weakened or deleted. The retargeted
+    case SHALL keep a vacuity guard (it fails when the extraction yields no command for
+    an entry) and its mutation property for the new form: each of a Taskfile entry from
+    which the second command is removed, an entry whose first command fails and does
+    not stop the run, and an entry that no longer names its script in either spelling
+    turns the case red, and the mutation test of the oracle covers all three. The case
+    keeps its label, and the retargeted assertion is listed in the description of that
+    pull request with its text before and after (clause (c)).
+
+    The assertions of (a) that the plan review and a search of `scripts/tests/` found
+    at authoring are:
+
+    - `scripts/tests/test-component-tier-resolution.sh`, case `R20/R1`: `resolved_by_name`
+      and `scan_set` read the landing zone declared by each command,
+      `manage-claude-component.sh`, `manage-workspace-component.sh`,
+      `manage-copilot-component.sh` and `manage-antigravity-component.sh`, and by the
+      sourced `scripts/lib/*.sh` files, and compare it with the one in the assisted
+      setup script of the same CLI. Only the command side moves to the TypeScript
+      descriptor; the setup side is a row F1 script and stays text until that row
+      migrates it.
+    - the same suite, case `R20/R2+R5`, two facts: the arguments of every
+      `component_set_staging_roots` call in `scan_set "$cmd"`, compared with the
+      setup's staging root (the guard of trap 5, read the argument of the call and
+      never a bare substring, becomes a guard on the evaluated descriptor); and the
+      **tier set**, the single `COMPONENT_OVERLAY_TIERS` declaration across the
+      scanned set, which must include `library`, `community` and `org` and fails on
+      zero or on more than one declaration (the retarget reads it from the TypeScript
+      twin of the constant).
+    - `scripts/tests/test-antigravity-component-install.sh`, six `grep` assertions on
+      `$MANAGE`. Four read a declared destination and move to the descriptor: the
+      customization root constant, the skills destination, the policies destination,
+      still under `ANTIGRAVITY_HOME` (spec 0123's exclusion), and the MCP settings
+      target. The other two check that `PLACED_NAMES` is fed and that the supersession
+      migration is called with the right arguments; they check an internal channel of
+      the shell, have no declaration to move, and SHALL be retargeted to the
+      observable that channel serves, a behavioural assertion that the supersession
+      migration actually runs after a placement and fails when it is never reached. No
+      check of this suite is deleted.
+
+    A search of the other suites that exercise these scripts found no further reader
+    of their text: `test-install-extension-all.sh`,
+    `test-install-claude-plugin-marketplace.sh` and `test-build-extension.sh` run the
+    scripts and assert on output and files, and `test-check-extension-provenance.sh`
+    only mentions `install-extension.sh` and `link-extensions.sh` in comments and
+    reproduces the `cp -rf` and `ln -s` primitives itself. The list above is a
+    finding, not a closed enumeration: the plan fixes the exhaustive list by a
+    call-trace of every suite against the thirteen scripts and the libraries they
+    source, and an assertion that call-trace finds and that this list omits is
+    retargeted under (b) with no further amendment.
+
     Scripts with no Bash test SHALL receive a black-box test before or with their
     migration, as a `node:test` suite that runs the unchanged shell first and the
     TypeScript entry after over the same sandbox (parent requirement 13): at least
@@ -494,8 +645,8 @@ adopt later.
     `unlink-extensions`, `link-extensions` (tier order, `--include-org`, `INCLUDE_ORG`),
     `install-extension` (install and link, the all-extensions loop, a render failure)
     and `install-copilot-plugin` and `install-antigravity-extension` (stub CLIs, the
-    token rewrite, each diagnostic). These suites SHALL land in the preparatory pull
-    request, against the shell, before any entry exists.
+    token rewrite, each diagnostic). The suites that requirement 26 asks for scripts with no Bash test SHALL land in
+    the preparatory pull request, against the shell, before any entry exists.
 
 27. **Parity proof (parent requirements 13, 14, 17, 22).** The pull request that
     ships the entries SHALL carry: a Linux differential test running the unchanged
@@ -602,6 +753,79 @@ adopt later.
     prefix `test/1334-<slug>`, because the spec linter binds a `feat/` prefix to a
     `status: implemented` spec; the last uses `feat/1334-<slug>`.
 
+34. **Regression test of the copy mask.** A test SHALL place a file by copy through
+    `placeCopy` of `scripts/lib/link-or-copy.ts` into a temporary directory (never a
+    real CLI home) and assert the effective mode (`statSync(dest).mode & 0o777`) for a
+    source at `0666` (lands `0644`), a source at `0755` (lands `0755`) and a source at
+    `0644` (lands `0644`), and the same mask on a directory copied with a `0777` source
+    (lands `0755`). The source mode SHALL be set with `chmodSync` before the run, so the
+    assertion does not depend on the process umask. The test runs in the setup suites
+    (`scripts/tests/setup-*.test.ts`) and SHALL be skipped on `win32` with the reason
+    "NTFS has no POSIX mode bits".
+
+35. **Group and other write bits are never deployed into a CLI home.** Every file and
+    every directory that setup or manage deploys into a CLI home from a source tree
+    SHALL carry no mode bit outside `source mode & 0o755`, whichever writer places it
+    and whether the destination was absent or already existed: no group or other write
+    bit, no setuid, setgid or sticky bit, and no bit the source does not have. A
+    directory is covered at its root and at every level below it, including a staging
+    directory swapped in whole. This is a bound, not an equality: a writer whose
+    primitive gives the destination the source mode (every writer enumerated below) SHALL
+    land exactly `source mode & 0o755`, so read and execute bits are kept; a writer that
+    publishes narrower than its source (a `0600` file) stays compliant, and a source
+    already narrower than the mask lands no wider than it is. The mode of a destination
+    that existed before the placement never widens the result. A symbolic link found
+    inside a copied tree and kept as a link (`verbatimSymlinks`) is left as is: the mask
+    applies to the files and directories the writer itself creates, and SHALL never be
+    applied through a link, so no `chmod` follows a link to its target, inside or
+    outside the CLI home.
+    The known writers are `installStampedFile` and `installStampedDir`
+    (`scripts/lib/setup/files.ts`, spec 0316 requirement 11), `replaceDirectory` and the
+    agents copy of `scripts/lib/setup/tier-install.ts`, the skill and agent copies of
+    `scripts/lib/setup/antigravity-tier.ts`, and the settings template copy of
+    `scripts/lib/setup/steps-copilot.ts`, with the placements already masked by
+    requirement 16; the list enumerates and does not bound the rule, so a writer added
+    later is bound as these are. The rule does not apply to a symbolic-link placement
+    (a component placed as a link, out of scope as for requirement 16), nor to a generated
+    file, which has no source mode (see Out of scope). A source that is absent or an
+    empty directory changes nothing in this respect: an empty source directory is still
+    created at its masked mode. On `win32` the behaviour is
+    unchanged, as in requirement 16.
+
+36. **The statements of the copy mode say what the copy does.** The implementation pull
+    request of ticket 2272 SHALL reword "mode bits kept" to say that read and execute
+    bits are kept and group and other write bits are dropped, in the doc comment of
+    `placeCopy` (`scripts/lib/link-or-copy.ts`: "dereferenced, mode bits kept. An
+    existing destination of any kind is replaced once the copy of"), in
+    `docs/cli-matrix.md` and in its row source `docs/cli-matrix/rows/3.md` (both:
+    "skill directory (`SKILL.md`, `scripts/`, `references/`, `assets/`, mode bits kept, a
+    prior install replaced) into"). `docs/cli-matrix.md` SHALL be rebuilt from the row
+    source (`task cli-matrix:build`) so that `task cli-matrix:check` passes, never edited
+    by hand alone. The comment of `scripts/lib/setup/tier-install.ts` that reads "mode
+    bits kept;" states the same fact and SHALL be reworded alike. This closes the deferral
+    of finding `i1-F1` of seat `review/2263`.
+
+37. **Regression test of the mask at every writer.** For each writer of requirement 35
+    that is in scope, a test SHALL place a source into a temporary directory (never a
+    real CLI home) and assert the effective mode (`statSync(dest).mode & 0o777`): a
+    source at `0666` lands `0644`, a source at `0755` keeps `0755`, a source at `0644`
+    stays `0644`, and, where the writer creates directories, a source directory at
+    `0777` lands `0755` (the root of a stamped directory included); a settings template
+    at `0600` stays `0600`. For `installStampedDir` the cases SHALL cover both of its
+    paths: a `.md` entry, written stamped, and a non-`.md` entry inside a nested
+    subdirectory, copied as is. Where a writer keeps symbolic links verbatim
+    (`replaceDirectory`, the Antigravity skill copy), one case SHALL place a tree holding
+    a link to a file outside the destination at `0666` and assert that the target keeps
+    `0666` after the placement. The source mode SHALL be set with `chmodSync` before the
+    run, so the assertion does not depend on the process umask; where a writer
+    overwrites an existing destination, one case SHALL overwrite a destination at `0666`
+    and assert the same result. The tests run in the setup suites
+    (`scripts/tests/setup-*.test.ts`), and in the manage suites
+    (`scripts/tests/manage-*.test.ts`) for a manage writer, and SHALL be skipped on
+    `win32` with the reason "NTFS has no POSIX mode bits". The tests respect the size
+    cap of the setup modules and test files: they go into files of their own where an
+    existing one cannot take them.
+
 ### Decision record
 
 **Decision: link-or-copy by attempt, no marker, no registry (taken by two
@@ -622,7 +846,7 @@ Rejected alternatives:
 - *NTFS junctions for directories.* Requirement 21 of the parent and the scenario say
   "copies the target instead"; junctions are local-volume and absolute-only, are not
   symbolic links, add a third state to unlink and refresh, and files need the
-  copy path anyway. Reopen through a delta of this spec if wanted.
+  copy path anyway. Reopen through an amendment of this spec if wanted.
 - *Hard links for files.* Same-volume only, and the link silently breaks when an
   editor replaces the file.
 - *A copy by `rm -rf` then `cp -rf` (the shell's behaviour).* An interrupt leaves an
@@ -644,7 +868,7 @@ Rejected alternatives:
   any case, since a copy does not preserve mtimes.
 
 **Deferred.** Drift reporting and `inspectPlacement` are deferred to the row that
-needs them (G2 or I1), added through a delta of this spec, together with the
+needs them (G2 or I1), added through an amendment of this spec, together with the
 registry reopen condition above. The requirement that a copy cannot silently go
 stale is met by the unconditional refresh of requirement 17.
 
@@ -739,6 +963,133 @@ When the shim of any of the thirteen scripts runs
 Then one line names Node.js 24 as the floor, the exit status is 1 and no file is
 written.
 
+**Scenario:** A source-reading assertion follows the declaration into TypeScript
+
+Given a Bash suite that greps a manage script's destination assignments
+(`DEST="$AGY_CUSTOMIZATION_ROOT/skills"` and the like) to prove where it installs
+When the shim replaces the script
+Then the retargeted assertion reads the same fact by evaluating the TypeScript
+descriptor of that CLI through a helper, it fails when the helper prints nothing (the
+vacuity guard), it fails when the declared destination is mutated, and every other assertion of the suite passes
+unchanged through the shim.
+
+**Scenario:** An unwritable link at a JSON configuration is an error, not a success
+
+Given `~/.copilot/mcp-config.json` is a symbolic link into a directory that does not exist, and an
+MCP declaration `<name>.json`
+When `node scripts/manage-copilot-component.ts install mcp-servers <name>` runs
+Then it exits 1 with one `Error: <message>` line on standard error naming the link's
+path, its unresolvable target and the corrective action (create the target's directory
+or remove the link), prints no
+`Merged:` line, and creates nothing: the link is unchanged, nothing exists at its
+target and no `.bak` file is left.
+
+**Scenario:** A Taskfile entry written as two commands still runs through the oracle
+
+Given the `Taskfile.yml` entry `install-workspace` written as two commands (`cmds:`:
+the floor guard, then `node scripts/install-workspace.ts install`), and an
+environment without go-task
+When case 20 of `scripts/tests/test-component-tier-resolution.sh` runs that entry
+Then the retargeted extraction takes both commands in order, the structural check
+accepts the TypeScript entry name, the fallback runner executes the two commands in
+order and stops on the first non-zero status, and the case still asserts the outcome
+of the install (the files placed and the exit status) under its unchanged label.
+
+**Scenario:** A Taskfile entry whose first command fails stops the run and turns the
+case red
+
+Given the entry `install-workspace` written as two commands whose first command exits
+non-zero, and an environment without go-task
+When the oracle runs it
+Then the fallback runner stops on that status without running the second command, and
+case 20 fails.
+
+**Scenario:** A world-writable source lands without group or other write bits
+
+Given an organization rules source file at mode `0666` on a POSIX host
+When setup places it by copy into a CLI home
+Then the deployed file has mode `0644`, its bytes equal the source's, and the source
+keeps mode `0666`.
+
+**Scenario:** An executable script keeps its execute bits
+
+Given a script source file at mode `0755` inside a skill directory on a POSIX host
+When setup places the skill directory by copy into a CLI home
+Then the deployed script has mode `0755`.
+
+**Scenario:** A source without group or other write bits is unchanged
+
+Given a source file at mode `0644` on a POSIX host
+When setup places it by copy into a CLI home
+Then the deployed file has mode `0644`.
+
+**Scenario:** A world-writable source directory lands without group or other write bits
+
+Given a source directory at mode `0777` on a POSIX host
+When setup places it by copy into a CLI home
+Then the deployed directory has mode `0755`.
+
+**Scenario:** A world-writable source lands without group or other write bits, whichever writer
+
+Given a source file at mode `0666` on a POSIX host and a process umask of `0`
+When setup places it into a CLI home through a stamped rule file, a stamped directory,
+a tier skill directory, a tier agent file, an Antigravity skill or agent, or the Copilot
+settings template
+Then each deployed file has mode `0644` and its bytes are those the writer is specified
+to write (stamped where it stamps), and the source keeps mode `0666`.
+
+**Scenario:** An executable script keeps its execute bits, whichever writer
+
+Given a script at mode `0755` inside a skill directory and a stamped directory on a
+POSIX host
+When setup places each by its writer into a CLI home
+Then the deployed script has mode `0755`.
+
+**Scenario:** A world-writable source directory lands without group or other write bits, whichever writer
+
+Given a source directory at mode `0777` holding a subdirectory at `0777` on a POSIX
+host and a process umask of `0`
+When setup places it as a stamped directory or as a tier skill directory
+Then the deployed directory and its subdirectory have mode `0755`.
+
+**Scenario:** An overwrite is masked like a first write
+
+Given an agent file already deployed at mode `0666` and a source agent file at `0644`
+When setup places the source again by the agents copy of a tier
+Then the deployed file has mode `0644`.
+
+**Scenario:** A file tighter than the mask stays tight
+
+Given a settings template at mode `0600` on a POSIX host
+When setup places it into a CLI home
+Then the deployed file has mode `0600`, and no placement widens a mode.
+
+**Scenario:** The Antigravity MCP declaration lands in `mcp_config.json`
+
+Given a fixture home with no `~/.gemini/config/mcp_config.json` and no
+`~/.gemini/antigravity-cli/settings.json`, and an MCP declaration `<name>.json`
+When `node scripts/manage-antigravity-component.ts install mcp-servers <name>` runs
+Then it exits 0 and prints `Merged: <name> into mcpServers`; `<home>/.gemini/config/mcp_config.json`
+holds `{"mcpServers":{"<name>":<declaration>}}`; and `<home>/.gemini/antigravity-cli/settings.json`
+is not created.
+
+**Scenario:** An existing `mcp_config.json` keeps its other server and a settings file is not modified
+
+Given a fixture home whose `~/.gemini/config/mcp_config.json` holds `mcpServers.other` (as
+spec 0315 R21 writes it) and whose `~/.gemini/antigravity-cli/settings.json` holds a
+statusline entry
+When `node scripts/manage-antigravity-component.ts install mcp-servers <name>` runs
+Then `mcp_config.json` holds `other` unchanged and `<name>`, in that key order, a
+`mcp_config.json.bak` copy of the prior file exists, and `settings.json` is byte-identical
+to its prior content.
+
+**Scenario:** A tier MCP declaration of the two-root `setup` follows the same destination
+
+Given a fixture home and an organization directory holding `artifacts/<tier>/mcp-servers/<name>.json`
+When `setup` installs the tier for the `antigravity` CLI
+Then the entry is under `mcpServers` of `<home>/.gemini/config/mcp_config.json` and
+`<home>/.gemini/antigravity-cli/settings.json` gains no `mcpServers` key.
+
 ## Out of scope
 
 - The setup entry points (`scripts/setup-*.sh`, row F1, #1335) and any edit of
@@ -753,6 +1104,29 @@ written.
   overlay tier set.
 - Windows junctions, hard links and a registry of copies (see the Decision record).
 - A Windows run of the Bash oracles, and a latency budget.
+- **Link placements.** A placement made as a symbolic link has no mode of its own;
+  the source's permissions govern it, and requirement 16 does not apply to links.
+- **Existing deployed files.** Files already placed with group or other write bits are
+  corrected by the next placement, which replaces them through the staged swap; no
+  migration pass is added (this holds for requirement 35 as it did for requirement 16).
+- **Generated files.** A file that setup or manage writes from no source file takes the
+  mode its own writer gives it: the JSON configuration merges keep the rule stated
+  after requirement 22 (an existing file keeps its mode, a new file takes `0666` less
+  the umask), the Antigravity aggregated context file, the selection markers and the
+  directories created as containers take the process umask, and the writers that
+  publish at `0600` keep `0600`. They inherit no mode from a source tree, so the
+  exposure requirement 35 closes does not arise for them.
+- **win32.** Behaviour is unchanged there: Node.js maps only the owner write bit to the
+  read-only attribute, and the mask keeps that bit.
+- **Writers outside a CLI home.** The service files of spec 0252, the dependency stamp
+  and the build outputs are not bound by requirement 35.
+- **The `policies` placement.** `policies` stay in `~/.gemini/antigravity-cli/rules`; spec
+  0123's exclusion stands for them, for want of an observation.
+- **The descriptor home and the statusline.** `~/.gemini/antigravity-cli` stays the
+  descriptor home, and the statusline entry of its `settings.json` is untouched.
+- **The `copilot`, `claude` and `workspace` handlers.**
+- **The install record, the quote of requirement 8 and the authored types of a tier.**
+  Owned by spec 0315 (R19, R25, R37 and R47).
 
 ## Open questions
 
@@ -760,11 +1134,11 @@ written.
   `ERROR_PRIVILEGE_NOT_HELD` of `CreateSymbolicLinkW` as `EPERM`. The `windows-latest`
   job of requirement 28 records the code it observes under a forced refusal when the
   runner can link, and proves the real fallback when it cannot; a different code
-  (for example `EACCES` or `UNKNOWN`) is a `spec`-class finding and a delta of this
+  (for example `EACCES` or `UNKNOWN`) is a `spec`-class finding and an amendment of this
   spec.
 - **Unverified:** the code that a Windows volume which cannot create symbolic links
   yields. Under requirement 15 any code outside the admitted set propagates and fails
-  loudly; a delta of this spec widens the set if the `windows-latest` job (or a
+  loudly; an amendment of this spec widens the set if the `windows-latest` job (or a
   maintainer) observes one.
 - **Assumption, unverified:** the Windows `EPERM`/`EBUSY` retry bound of requirement
   16 (5 attempts, 50 ms) is enough against antivirus and indexer locks; the PLAN
@@ -772,3 +1146,7 @@ written.
 - Whether the new module shares `LINK_REFUSALS` of `tree-copy.ts` (requirement 15) is
   left to the PLAN.
 - The environment variable name of requirement 21 is proposed, not fixed.
+- [RESOLVED 2026-12-11 at the owner gate] Entries that earlier installs wrote into
+  `~/.gemini/antigravity-cli/settings.json` are dead but harmless. Decision: no sweep and
+  no migration; recorded entries are removed only through the install-record path of
+  spec 0315 (R25, R47).

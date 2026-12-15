@@ -1,6 +1,6 @@
 // agent-layout.ts — flat `.claude/agents` and `.agents/agents` layout logic (spec 0259; replaces the
 // logic of scripts/check-claude-agent-layout.ts, spec 0201 requirements 6-7; the `.agents/agents`
-// tree was added by spec 0053 delta-01 R17). Each tree is checked independently.
+// tree was added by spec 0053 R17). Each tree is checked independently.
 //
 // Usage: checkLayout(repoDir, io) -> exit code
 // Inspects the WORKING TREE (not git). An entry directly inside `.claude/agents` is legal iff it
@@ -107,7 +107,7 @@ function checkTree(repoDir: string, io: Io, spec: TreeSpec): number {
 
 /**
  * Check every compiled-agent tree, each independently (an absent `.claude/agents` never skips
- * `.agents/agents`): `.claude/agents` first, then `.agents/agents` (spec 0053 delta-01 R17).
+ * `.agents/agents`): `.claude/agents` first, then `.agents/agents` (spec 0053 R17).
  * Exit 1 when either has offenders.
  */
 export function checkLayout(repoDir: string, io: Io): number {

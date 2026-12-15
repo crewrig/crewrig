@@ -32,7 +32,7 @@ export interface HookDescriptor {
    */
   readonly legacySpaced?: { readonly cliId: string; readonly event: string };
   /**
-   * Spec 0243 delta-03 R34: only for descriptors whose Windows command lines
+   * Spec 0243 R34: only for descriptors whose Windows command lines
    * the module produces in the guarded form (`GUARDED_PREFIX` of
    * hook-command.ts) — the Antigravity CLI statusline, and the Antigravity CLI
    * hooks-surface descriptors of rows C2/C3. Never on `USAGE_CAPTURE`, whose
@@ -40,7 +40,7 @@ export interface HookDescriptor {
    */
   readonly guardedPrefix?: true;
   /**
-   * Spec 0247 R28 (descriptor fields, delta-01): the arguments may also be
+   * Spec 0247 R28 (descriptor fields, as amended): the arguments may also be
    * absent — the argument-less legacy command — on top of `argsPattern`.
    */
   readonly bareArgs?: true;
@@ -57,7 +57,7 @@ export interface HookDescriptor {
    */
   readonly retarget?: "running-checkout";
   /**
-   * Spec 0247 R28 (delta-01): the recognised script path ends in
+   * Spec 0247 R28 (as amended): the recognised script path ends in
    * `/<basename>.sh` or `/<basename>.ts` in any directory, without the
    * `/hooks/` segment the signature requires otherwise.
    */
@@ -92,8 +92,7 @@ export const ANTIGRAVITY_STATUSLINE: HookDescriptor = {
  * argument — it reads its payload from standard input — and is wired on all
  * four CLIs. The per-CLI ids are never passed (`args` is empty and the
  * arguments pattern accepts none). `guardedPrefix` is set because the guard's
- * Antigravity CLI command line takes the guarded form on Windows (spec 0243
- * delta-03 R34); the bare `node` forms of the other CLIs are unaffected.
+ * Antigravity CLI command line takes the guarded form on Windows (spec 0243 R34); the bare `node` forms of the other CLIs are unaffected.
  */
 export const WORKTREE_GIT_GUARD: HookDescriptor = {
   id: "worktree-git-guard",

@@ -1,6 +1,6 @@
 // transcript-fixtures.ts — throwaway checkouts, installed configurations and
-// runners for the MemPalace transcript wiring suites (spec 0247 R20-R29,
-// delta-01; plan step 23).
+// runners for the MemPalace transcript wiring suites (spec 0247 R20-R29, as amended;
+// plan step 23).
 //
 // A checkout is C2's (guard-wiring-fixtures.ts: the real transcript manifests
 // and a guard entry) plus stub `hooks/mempalace-transcript.{ts,sh}`, which is
@@ -98,7 +98,7 @@ export function agyCommands(home: string) {
     unmarked: `bash "${copy}" Stop`,
     disabled: `MEMPALACE_TRANSCRIPT_ENABLED=0 bash "${copy}" Stop`,
     foreign: `MEMPALACE_MCP_PORT=41999 bash "${copy}" Stop`,
-    /** Delta-01: a script called mempalace-transcript.* with other arguments, never a transcript command. */
+    /** Spec 0247, as amended: a script called mempalace-transcript.* with other arguments, never a transcript command. */
     otherArgs: "bash /x/mempalace-transcript.sh --foo bar",
     otherArgsStop: 'bash "/x/hooks/mempalace-transcript.sh" Stop extra',
   };

@@ -1,5 +1,5 @@
 // skill-evals-probes.test.ts — trigger probes, the effort flag and `skill_loaded`
-// (spec 0290 R45, R47, R48 as added by delta-04, R25). The real executor and judge driver run against
+// (spec 0290 R45, R47, R48, as amended, R25). The real executor and judge driver run against
 // a recording stub `claude` (see `stubRig`): it emits a `Skill` tool_use naming the skill, or plain
 // text. No model call, no network.
 

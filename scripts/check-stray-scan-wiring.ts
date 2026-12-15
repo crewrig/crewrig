@@ -1,4 +1,4 @@
-// check-stray-scan-wiring.ts — stray-scan wiring check (spec 0170 delta-01 R16-R17).
+// check-stray-scan-wiring.ts — stray-scan wiring check (spec 0170 R16-R17).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-stray-scan-wiring.ts
 //
@@ -25,7 +25,7 @@
 // It reads the working tree and one `git ls-files -z`; no base ref, no execution of any
 // suite. `CREWRIG_REPO_DIR` overrides the repository root like the sibling checks.
 //
-// Known limits (spec 0170 delta-01 R14 — what this check cannot see):
+// Known limits (spec 0170 R14 — what this check cannot see):
 //   - Only the first program of a line is read. A suite run inside a loop
 //     (`for s in ...; do bash "$s"; done`), behind `bash -c '...'`, after `&&`, `;` or `|`,
 //     or on a continuation line of a `\`-joined command is not recognised, bare or not.

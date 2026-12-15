@@ -1,4 +1,4 @@
-// stray.ts — the `--stray-scan` mode of ci-cache-guard (spec 0170 delta-01 R10-R14): probe that
+// stray.ts — the `--stray-scan` mode of ci-cache-guard (spec 0170 R10-R14): probe that
 // the shell still prints 'command not found', run the command once with stdout and stderr passed
 // through byte for byte and captured in memory, then report a stray. Exit 0 or the command's
 // status, 70 on a stray after a clean command, 71 when the detector is inactive.

@@ -1,5 +1,5 @@
 // model-ci-tooling-edge-differences.test.ts — TS-only assertions of two edge differences between
-// the shell scripts and their TypeScript twins (spec 0262 delta-06 item k). Everything written is
+// the shell scripts and their TypeScript twins (spec 0262 item k). Everything written is
 // inside a directory this file created with mkdtemp; nothing is derived from the caller's env.
 
 import assert from "node:assert/strict";

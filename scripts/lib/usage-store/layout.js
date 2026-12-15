@@ -238,7 +238,7 @@ function dashboardFile() {
   return path.join(dashboardDir(), 'usage-dashboard.html');
 }
 
-// derivedStores() — the registry spec 0207 delta-01 R28 removal walks. One
+// derivedStores() — the registry spec 0207 R28 removal walks. One
 // key name, arity dispatched by `scope`: dirFor(period) for scope 'period',
 // dirFor(cli, period) for scope 'cli-period' (handshake:
 // https://github.com/crewrig/crewrig/issues/1172#issuecomment-5774287936).

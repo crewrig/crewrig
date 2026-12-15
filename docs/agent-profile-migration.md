@@ -43,7 +43,7 @@ offering, appended after a single space, with no new frontmatter key
 (requirements 14 and 18). "unchanged" on GitHub Copilot CLI means the
 compiled output is identical to its content at `723ad8f` except for the
 `metadata.provenance.version` line every source's requirement 22 bump
-reaches (requirement 17 as narrowed by delta-01). `harness-curator`'s four
+reaches (spec 0291 requirement 17, as narrowed). `harness-curator`'s four
 "unchanged" cells mean byte-identical to `723ad8f` on every target
 (requirement 20) — it declares no profile and keeps session-model
 inheritance (spec 0195 requirement 3).
@@ -150,7 +150,7 @@ Requirement 22 obliges every source this change set modifies to bump its
 all four of a migrated source's compiled outputs through
 `inject_provenance` (three targets) and `gemini_provenance_comment` (the
 fourth), which made the parent spec's original requirements 17 and 19
-unsatisfiable in conjunction with requirement 22. Delta-01 replaces both:
+unsatisfiable in conjunction with requirement 22. Spec 0291, as amended, replaces both:
 
 - **Requirement 17, replaced.** Each migrated source's compiled GitHub
   Copilot CLI output SHALL be identical to its content at `723ad8f` except
@@ -182,11 +182,11 @@ requirement 22 obliges, and differ in no other byte.
 
 ## The diagnostic stream
 
-Re-measured at spec 0313 (2026-11-20; the web and SEO agents left CrewRig, spec 0291 delta 03 and the guard lift before it) with all four targets built (run `node scripts/lib/node-floor-guard.js` first, as a separate step; the build needs Node.js 24 or newer, and `js-yaml` comes from the setup dependency step):
+Re-measured at spec 0313 (2026-11-20; the web and SEO agents left CrewRig, spec 0291 and the guard lift before it) with all four targets built (run `node scripts/lib/node-floor-guard.js` first, as a separate step; the build needs Node.js 24 or newer, and `js-yaml` comes from the setup dependency step):
 
 | Invocation | Lines | Shapes |
 |---|---|---|
-| `node scripts/build-components.ts --target all` | **54** | 22 `model-drop … copilot` + 11 `model-drop … gemini` + 10 `tools-drop … copilot` + 1 `tools-drop … gemini` + 10 `tools-drop … antigravity metadata.tools skill no-equivalent-on-cli` (one per agent that declares `skill`, spec 0291 delta 03 R42; it was 12 `unsupported-on-cli`, one per declaring agent, before). Measured on 2026-11-20 from a real build (65 lines before spec 0313, which removed the eleven web and SEO agents). No `guard-withheld` line: the guard is `directed` (spec 0291 R1, R5). The plain run builds the library tier as well |
+| `node scripts/build-components.ts --target all` | **54** | 22 `model-drop … copilot` + 11 `model-drop … gemini` + 10 `tools-drop … copilot` + 1 `tools-drop … gemini` + 10 `tools-drop … antigravity metadata.tools skill no-equivalent-on-cli` (one per agent that declares `skill`, spec 0291 R42; it was 12 `unsupported-on-cli`, one per declaring agent, before). Measured on 2026-11-20 from a real build (65 lines before spec 0313, which removed the eleven web and SEO agents). No `guard-withheld` line: the guard is `directed` (spec 0291 R1, R5). The plain run builds the library tier as well |
 | `node scripts/build-components.ts --target all --check` | **54** | the same 33 `model-drop` and 21 `tools-drop` lines (10 of them Antigravity); `--check` also prints its own progress lines, and does not run the assembly suite (spec 0250 R33, (c)) |
 | the 11-core-source root of `agent-profile-build.test.ts` | derived | 11 `model-drop`, plus one `tools-drop` per source for each target that has no name for a declared class, plus 11 `guard-withheld` only while the committed guard is `withheld`; the Antigravity `tools-drop` count is 10, pinned by the test |
 | the assembly suite's synthetic root, added | **+4** | `model-note developer <target> no-mapping …` — one per target, for the single agent of `scripts/tests/build-assembly-routing.test.ts`'s root, which holds no `model-mappings/`: **58** lines when counted together with the stream above (spec 0291 R7) |
@@ -236,9 +236,9 @@ acting either: the compiled agent trees carry the `regenerable` policy
 restores the new flat files, removes the retired nested ones as orphans, and
 reports rather than aborts on any member a fork had locally diverged.
 
-**Follow-up (spec 0053 delta-01, issue #1847).** The compiled Antigravity
+**Follow-up (spec 0053, issue #1847).** The compiled Antigravity
 agent is now the flat `.agents/agents/<name>.md`, like the other three CLIs,
-carrying `name`, `description`, `tools` (spec 0291 delta 03; first omitted) and the `metadata` provenance block
+carrying `name`, `description`, `tools` (spec 0291; first omitted) and the `metadata` provenance block
 (the `enable_*`, `license` and `compatibility` keys are no longer emitted).
 An adopter who installed the retired `~/.gemini/config/agents/<name>/AGENT.md`
 has that directory removed at their next Antigravity setup (`Migrated away:

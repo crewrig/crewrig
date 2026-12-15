@@ -1,5 +1,5 @@
 // mempalace-registration.test.ts — the pure helpers of the session-start check
-// (spec 0246 R1, R5, R7 as amended by delta-01; plan v4 steps 2 and 8, v1-F2).
+// (spec 0246 R1, R5, R7, as amended; plan v4 steps 2 and 8, v1-F2).
 //
 // scripts/lib/mempalace-registration.ts is imported directly. Wherever the
 // shell had an equivalent (the launcher endpoint, the configuration path), the outcomes are

@@ -121,7 +121,7 @@ export async function replaceDaemonProcess(o: ReplaceOptions): Promise<boolean> 
 
   const status = backend.status(names);
   // A Windows task that has ended is started again by `start` whatever its state: the
-  // repeating trigger is only the backstop (spec 0252 requirement 7, delta-02).
+  // repeating trigger is only the backstop (spec 0252 requirement 7, as amended).
   const loaded =
     backend.kind === "launchd" || backend.kind === "schtasks" ? status.registered : status.running;
   if (!loaded) {

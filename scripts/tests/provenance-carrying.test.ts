@@ -1,4 +1,4 @@
-// provenance-carrying.test.ts — spec 0053 delta-01 R26: frontmatter-scoped provenance check.
+// provenance-carrying.test.ts — spec 0053 R26: frontmatter-scoped provenance check.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

@@ -1,5 +1,5 @@
 // setup-legacy-gemini-md-declaration.test.ts — the legacy ~/.gemini/GEMINI.md cleanup declared by
-// the gemini and antigravity setups (spec 0061 delta-02, issue #1082), ported from group G1 of
+// the gemini and antigravity setups (spec 0061, issue #1082), ported from group G1 of
 // scripts/tests/test-setup-gemini-md-cleanup.sh (spec 0263, row A). The behaviour (G2) is the
 // "legacy GEMINI.md cleanup" describe of setup-retarget-entry-behaviour.test.ts.
 

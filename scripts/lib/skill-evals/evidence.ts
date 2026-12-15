@@ -1,9 +1,9 @@
-// evidence.ts — the evidence rule of the judge (spec 0290 R13 as modified by delta-01).
+// evidence.ts — the evidence rule of the judge (spec 0290 R13, as amended).
 //
 // The judge answers each expectation with a line `<n> VERDICT=<word> EVIDENCE=<JSON string>`.
 // An expectation is `passed: true` only when the verdict is PASS and the evidence is valid:
 // non-empty and either matches the run's transcript.md or a file the
-// run produced under spec 0290 R49 (delta-05), or is a `path:line` reference naming a produced
+// run produced under spec 0290 R49 (as amended), or is a `path:line` reference naming a produced
 // file and an existing line of it. Anything else is an unsupported PASS. R49, in order:
 //   1. exact substring (line endings normalised);
 //   2. normalised match: NFKC, letters and digits only, ellipsis pieces found whole-word and in order;

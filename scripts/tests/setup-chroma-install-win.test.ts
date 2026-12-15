@@ -1,4 +1,4 @@
-// Tests of scripts/lib/setup/chroma-install-win.ts (spec 0256 requirement 25, delta-01 deviation
+// Tests of scripts/lib/setup/chroma-install-win.ts (spec 0256 requirement 25, deviation
 // (n)): the Chroma daemon as a scheduled task. `schtasks` is the fake behind the exec.ts seam, the
 // platform is injected as win32 on the host, and no real Windows call is made. The real Task
 // Scheduler is exercised by the windows-setup-units job.

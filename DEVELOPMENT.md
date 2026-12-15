@@ -61,7 +61,7 @@ from the setup dependency step):
 ```text
 extension-skeleton/
 ├── base/                                  # Always copied
-│   ├── extension.json                     # Unified manifest (all tools; the ONLY manifest — gemini-extension.json is a build output, never committed, spec 0173 delta-01). Declares no subject: a base-only scaffold is a valid extension (spec 0183 R1).
+│   ├── extension.json                     # Unified manifest (all tools; the ONLY manifest — gemini-extension.json is a build output, never committed, spec 0173). Declares no subject: a base-only scaffold is a valid extension (spec 0183 R1).
 │   ├── CONTEXT.md                         # Agent-facing context source, rendered per target (spec 0181)
 │   ├── package.json                       # npm package with MCP SDK dependency
 │   ├── tsconfig.json                      # TypeScript ES2022 / Node16
@@ -213,7 +213,7 @@ by area and never by CLI so the four CLIs stay side by side:
 | `e2e.yml` | `e2e:*` Docker images, auth flow and runner |
 | `cli-matrix.yml` | `cli-matrix:*` build, check and row viewer |
 | `ci.yml` | `ci:pre-push` and `ci:hooks-*` (spec 0279), plus the includes of the `ci/` group files |
-| `ci/<group>.yml` | the `ci:<id>` tasks, one per CI capability, split by stage group: `gate`, `modules`, `governance`, `extensions`, `integration`, `windows`, `windows-b` (spec 0278 delta-01) |
+| `ci/<group>.yml` | the `ci:<id>` tasks, one per CI capability, split by stage group: `gate`, `modules`, `governance`, `extensions`, `integration`, `windows`, `windows-b` (spec 0278) |
 
 Prefixed groups (`mempalace:`, `usage:`, `e2e:`, `spec:`, `cli-matrix:`) are
 include namespaces; every other file is flattened, so its tasks keep their
@@ -390,8 +390,7 @@ and `require-dependency.ts`.
 script the way the `windows-node-floor-guard` job does. From 5 runs up, the
 step fails when the median run exceeds the budget; below 5 runs, when any run
 does. It also fails when an exit status differs from `--expect-exit`. Runs over
-the budget print with the label `tolerated` when the step passes (spec 0264
-delta-03). Recalibrate a budget from at least 5 green `windows-latest` runs as
+the budget print with the label `tolerated` when the step passes (spec 0264). Recalibrate a budget from at least 5 green `windows-latest` runs as
 `max(3 x S, 300 ms)` rounded up to the next 50 ms, where S is the largest
 second-worst run, never above the carrier spec's cap (spec 0264).
 

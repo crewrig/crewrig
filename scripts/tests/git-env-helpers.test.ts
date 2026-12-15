@@ -1,4 +1,4 @@
-// Tests for the GIT_* scrub in the shared git-backed test helpers (spec 0279 delta-02 R21(c)).
+// Tests for the GIT_* scrub in the shared git-backed test helpers (spec 0279 R21(c)).
 // Git exports GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_PREFIX to a hook; a helper that copies
 // process.env into a fixture child would let that child act on the real repository. Each test pollutes
 // process.env with sentinels, calls the helper's env builder and asserts no sentinel survives. Git is

@@ -1,6 +1,6 @@
 // Per-file limit on the hand-authored CI files (spec 0309 R1, R5). It replaces the global line cap:
 // 0285 R1 (the 8,880-line total and its ratchet and report), 0285 R2 (the comment-line count of the
-// reference) and 0287 R13 (the line ratchet, floor and hard cap, as amended by its delta-01).
+// reference) and 0287 R13 (the line ratchet, floor and hard cap, as amended).
 // Hand-authored files: build.yml, every `_ci-*.yml` and every file of ci/capabilities/. Generated
 // files are excluded by their marker, never by name; `.gitlab-ci.yml` is generated, so it fails
 // when the marker is absent. LIMIT: the largest file after the split is ci/capabilities/

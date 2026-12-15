@@ -161,7 +161,7 @@ capabilities:
       - node scripts/build-usage-validator.js --check
 
   # usage-attribution validates spec 0208's declaration channels, attribution ledger and per-fidelity rollups, and the
-  # registered-derived-store prune reach (spec 0207 delta-01 R28/R33). NOT changeset-gated, as usage-storage above. The
+  # registered-derived-store prune reach (spec 0207 R28/R33). NOT changeset-gated, as usage-storage above. The
   # capture tree is in the paths filter because the resolution point is scripts/lib/usage-capture/index.js and the
   # backfill's no-channel rule is backfill.js: without it, an edit dropping the resolveAttribution() call would leave
   # usage-capture, usage-storage and the attribution suite all green or unrun.
@@ -203,7 +203,7 @@ capabilities:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/usage-attribution-channels.test.ts scripts/tests/usage-attribution-ledger-rollup.test.ts scripts/tests/usage-attribution-period-rollup.test.ts scripts/tests/usage-attribution-prune.test.ts scripts/tests/usage-attribution-mutations.test.ts
 
   # usage-pricing validates spec 0209's comparative pricing engine, including the R37 registered-derived-store prune reach
-  # (the two-store case delta-01 R33 requires). Fully offline: a hand-built ~14-entry fixture price list, never the real
+  # (the two-store case spec 0207 R33 requires). Fully offline: a hand-built ~14-entry fixture price list, never the real
   # 2.9 MB snapshot. NOT changeset-gated, as usage-storage above. The usage-store tree is in the paths filter because step
   # 9 of the plan puts both halves of the R37 mechanism there: without it, a changeset touching only one would not run the
   # suite that owns the R37 assertion. The usage-dashboard tree and entry script (cases 17 and 19) and the three

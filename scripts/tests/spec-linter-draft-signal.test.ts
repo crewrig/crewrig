@@ -1,4 +1,4 @@
-// Spec 0168 delta-01 (R7, R8, R9, R17): the Draft-PR signal. When the CI engine reports the change
+// Spec 0168 (R7, R8, R9, R17): the Draft-PR signal. When the CI engine reports the change
 // as a Draft PR/MR through CREWRIG_PR_DRAFT, ONLY the spec 0168 R1 `status: draft` block is
 // skipped (replaced by a [NOTICE] naming the tolerated files). Fail-closed: any value other than
 // the exact string 'true' keeps R1 enforced, and every other check keeps failing under 'true'.

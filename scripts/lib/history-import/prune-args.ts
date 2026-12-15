@@ -16,7 +16,7 @@ export type PruneArgs =
 export interface PruneArgsContext {
   /** The entry as the user types it, named in `Usage:` and in the hint (deviation 6). */
   readonly script: string;
-  /** The pip requirement string, e.g. `mempalace>=3.6.0,<3.7`. */
+  /** The pip requirement string, e.g. `mempalace>=3.12.0,<3.13`. */
   readonly installSpec: string;
 }
 

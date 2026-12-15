@@ -1,5 +1,4 @@
-// prompt-ids.ts — the closed inventory of the setup questions (spec 0256 requirement 12, as
-// corrected by delta-02). Frozen data: a stable id per question, its options (the first is the
+// prompt-ids.ts — the closed inventory of the setup questions (spec 0256 requirement 12, as corrected). Frozen data: a stable id per question, its options (the first is the
 // default), the setups that ask it and, per setup, the cancel class of requirement 15. The source
 // of truth for the askers and the cancel classes is what the shell does, recorded by the oracle in
 // `scripts/tests/fixtures/setup-golden/prompt-inventory.json.golden`; the pin test compares both.

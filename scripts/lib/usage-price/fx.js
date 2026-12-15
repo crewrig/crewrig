@@ -20,10 +20,10 @@
 //   (e) No fixing at all after the gate has run -> {status:
 //       "no-fixing-on-or-before"}; an ISO 4217 code the fixing does not list
 //       -> "no-such-currency", never a guess. The latter carries the consulted
-//       fixing's date as conversion.fixingDate (spec 0209 delta-02 R51).
+//       fixing's date as conversion.fixingDate (spec 0209 R51).
 //   (f) Per-pass memo: when ctx.fxMemo is a Map, resolve() runs at most once
 //       per (date, mirror) and every later call in that pass reuses the same
-//       promise — so re-attempting failed conversions (delta-02 R52) costs one
+//       promise — so re-attempting failed conversions (spec 0209 R52) costs one
 //       refresh attempt per computation date per pass, not one per record. The
 //       caller owns the Map (one per usage:price run, rollup or dashboard
 //       build); it is never held at module level, because a long-lived form-B

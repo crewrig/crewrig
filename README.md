@@ -355,9 +355,9 @@ claude mcp remove <name>
 - **Sequential Thinking** — Working memory; registered as user-scope.
 - **MemPalace** — Persistent agent memory; registered as user-scope (the
   setup script auto-detects the right Python interpreter and verifies the
-  installed version is within the supported range `>=3.6.0,<3.7`). Install
+  installed version is within the supported range `>=3.12.0,<3.13`). Install
   or upgrade with `task install-mempalace` (or
-  `pipx install --force 'mempalace>=3.6.0,<3.7'`). Session recording, an
+  `pipx install --force 'mempalace>=3.12.0,<3.13'`). Session recording, an
   opt-in of each setup script, wires `hooks/mempalace-transcript.ts` by its
   absolute path in the checkout that ran setup (no copy under the CLI's
   home, no `jq` or `curl`). It needs **Node.js 24 or later when the hook

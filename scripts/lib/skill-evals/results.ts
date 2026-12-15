@@ -1,5 +1,4 @@
-// results.ts — `evals/results.json`, the committed attestation (spec 0290 R19, R20, R36, R37, R38,
-// delta-04), and the decision both the runner and the attestation take from its figures.
+// results.ts — `evals/results.json`, the committed attestation (spec 0290 R19, R20, R36, R37, R38, as amended), and the decision both the runner and the attestation take from its figures.
 //
 // The writer fixes the key order and writes only for a non-mock run whose status is `pass`, `fail`
 // or `regression` (temp file then rename). The verifier reports why a results file is `stale`; with

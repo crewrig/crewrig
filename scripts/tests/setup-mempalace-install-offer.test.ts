@@ -12,8 +12,8 @@ import type { SpawnOptions, SpawnResult, Spawner } from "../lib/setup/context.ts
 import { offerMempalaceInstall } from "../lib/setup/mempalace-install-offer.ts";
 import type { PromptSession, Question } from "../lib/setup/prompt.ts";
 
-const PIN = { min: "3.6.0", maxExclusive: "3.7" };
-const SPEC = "mempalace>=3.6.0,<3.7";
+const PIN = { min: "3.12.0", maxExclusive: "3.13" };
+const SPEC = "mempalace>=3.12.0,<3.13";
 const POSIX = process.platform === "win32";
 
 let dir: string;
@@ -74,7 +74,7 @@ describe("pipx absent", () => {
     assert.equal(await offer("linux", { PATH: path.join(dir, "empty") }, "yes"), false);
     assert.deepEqual(out, [
       "  pipx not found — install MemPalace manually:",
-      "    pipx install 'mempalace>=3.6.0,<3.7'",
+      "    pipx install 'mempalace>=3.12.0,<3.13'",
       "  Install pipx: brew install pipx (macOS) or python3 -m pip install --user pipx",
     ]);
     assert.deepEqual(asked, []);
@@ -85,7 +85,7 @@ describe("pipx absent", () => {
     assert.equal(await offer("win32", { PATH: path.join(dir, "empty") }, "yes"), false);
     assert.deepEqual(out, [
       "  pipx not found — install MemPalace manually:",
-      "    pipx install 'mempalace>=3.6.0,<3.7'",
+      "    pipx install 'mempalace>=3.12.0,<3.13'",
       "  Install pipx: scoop install pipx or py -m pip install --user pipx",
     ]);
     assert.deepEqual(asked, []);
@@ -104,7 +104,7 @@ describe("pipx present", { skip: POSIX }, () => {
     assert.deepEqual(asked, [
       {
         id: "mempalace-install",
-        header: "MemPalace not found — install via pipx now? (mempalace>=3.6.0,<3.7)",
+        header: "MemPalace not found — install via pipx now? (mempalace>=3.12.0,<3.13)",
         options: ["no", "yes"],
         cancel: "decline",
       },

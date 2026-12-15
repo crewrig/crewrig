@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1337
-version: 1.5.1
+version: 1.5.2
 ---
 
 # Skill- and extension-bundled scripts in TypeScript
@@ -14,15 +14,15 @@ version: 1.5.1
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent
 spec: `specs/0215-shell-to-typescript-migration.md` (requirements 9, 13, 14, 15, 17,
 19, 20 and 23, row H, step (d) of requirement 8), under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38): this
 spec-PR and its implementation pull requests target `release/1231-ts-migration`,
 "shipped" means merged there, not reached `main`, and the base ref wherever a protocol
 names `main` is `origin/release/1231-ts-migration` (requirement 34). Requirement 23 of
-the parent applies as narrowed by `specs/0215-shell-to-typescript-migration.delta-05.md`,
-and requirement 26 (delta-01) removes `lint-shell.sh` from this row. Depends on
+the parent applies as narrowed by `specs/0215-shell-to-typescript-migration.md`,
+and requirement 26 removes `lint-shell.sh` from this row. Depends on
 sub-specs A2 (`specs/0240-runtime-foundations-shared-ts-modules.md`: the entry form,
 `scripts/check-timing-budget.ts`, the `windows-latest` job conventions), C1
-(`specs/0243-usage-capture-hooks-typescript.md` and its deltas: the hook budget rule,
+(`specs/0243-usage-capture-hooks-typescript.md`: the hook budget rule,
 the cheap-guard and lazy-`import()` pattern, `docs/cli-matrix.md` rows 37-37f), D
 (`specs/0252-windows-service-management.md`: `scripts/lib/service/`), G1b
 (`specs/0254-extension-plugin-builders-typescript.md`: `scripts/build-extension.ts`,
@@ -159,7 +159,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
 7. **Text scans.** `check-pinned-actions`, `check-secrets-exposure` (both skills) and
    `check-pinned-images` SHALL scan the files line by line with the shell's rules and
    print the same `[UNPINNED]`, `[RISK]`, `[OK]` and `[FAIL]` lines with the same file
-   and line numbers, the same summary on standard error and exit 0, 1 or 2. Colour
+   and line numbers, the same summary on standard error and exit 0, 1 or 2, except that
+   `check-pinned-actions` follows requirement 46 for the step form, which the shell did
+   not detect. Colour
    escapes SHALL be emitted exactly when standard output is a terminal. A file with LF
    or CRLF line endings SHALL give the same findings (parent requirement 22). The
    limitations the scripts document (inline `uses:`, `image:` and `name:` values
@@ -291,34 +293,29 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     dispatcher and no intermediate entry (parent requirement 15). The quotes keep a
     root that holds a space whole under the POSIX and PowerShell parsers recorded in
     `docs/cli-matrix.md` row 37b. The builders (spec 0254 requirement 10) SHALL emit
-    the line for the four targets from this one source, the Antigravity line being the
-    plugin-relative `node "hooks/<hook>.ts"` on every build host whose platform is not
-    `win32`. On a `win32` build host the Antigravity line SHALL be
-    `set NoDefaultCurrentDirectoryInExePath=1&& node "hooks/<hook>.ts"`, the guarded prefix
-    `GUARDED_PREFIX` of `scripts/lib/hook-command.ts` that spec 0243 delta-03 adopted after
-    `docs/cli-matrix.md` row 37f measured it holding on the Antigravity hooks surface, in
-    front of an unquoted absolute script path: under `cmd.exe` a bare `node` is looked up in
-    the working directory before `PATH` (CWE-427). The working directory of an Antigravity
-    plugin hook, and the behaviour of the quoted plugin-relative remainder under `cmd.exe`,
-    are not measured (row 37g and issue #1601 keep those cells as not measured), and the
-    guard applies whichever directory it is. The builder SHALL take the platform from the
-    build context (`ctx.platform`, set from `process.platform`), and a test SHALL inject
-    `win32` and `linux` and compare both lines. This covers every path that can put an
-    Antigravity `hooks.json` on a Windows machine, because the build host is always the
-    machine that runs the builder: the release archive of spec 0257 is built on Linux CI
-    with `--target gemini` and serves the Gemini CLI alone (option (a) of spec 0183
-    delta-01), so it can never carry an Antigravity `hooks.json`; the Antigravity plugin is
+    the line for the four targets from this
+    one source, the Antigravity line being the plugin-relative `node "hooks/<hook>.ts"` on every
+    build host whose platform is not `win32`. On a `win32` build host the Antigravity line SHALL
+    be `set NoDefaultCurrentDirectoryInExePath=1&& node "hooks/<hook>.ts"`, the guarded prefix
+    `GUARDED_PREFIX` of `scripts/lib/hook-command.ts` that spec 0243 adopted after
+    `docs/cli-matrix.md` row 37f measured it holding on the Antigravity hooks surface, in front
+    of an unquoted absolute script path: under `cmd.exe` a bare `node` is looked up in the
+    working directory before `PATH` (CWE-427). The working directory of an Antigravity plugin
+    hook, and the behaviour of the quoted plugin-relative remainder under `cmd.exe`, are not
+    measured (row 37g and issue #1601 keep those cells as not measured; this requirement claims
+    neither), and the guard applies whichever directory it is. The
+    builder SHALL take the platform from the build context (`ctx.platform`, set from
+    `process.platform`), and a test SHALL inject `win32` and `linux` and compare both lines. This
+    covers every path that can put an Antigravity `hooks.json` on a Windows machine, because the
+    build host is always the machine that runs the builder: the release archive of spec 0257 is
+    built on Linux CI with `--target gemini` and serves the Gemini CLI alone (option (a) of spec
+    0183), so it can never carry an Antigravity `hooks.json`; the Antigravity plugin is
     built in place by `build-extension.ts --target antigravity` (the installer
     `scripts/lib/install/antigravity-plugin.ts` builds on the user's machine and `agy plugin
     install` copies the result); `dist-antigravity-plugin/` is git-ignored and is never
-    link-or-copied. Rejected alternatives: an absolute interpreter path resolved at install
-    time (it bakes a machine-specific `process.execPath` into the plugin and breaks the
-    deterministic outputs and goldens); refusing to emit the Antigravity hook file on a
-    `win32` build host until issue #1601 measures the plugin-root forms (zero risk, but the
-    example hooks would be absent on Antigravity for Windows meanwhile); keeping the bare
-    `node` with a recorded risk acceptance (ruled out by the maintainer). The Gemini, Claude
-    Code and Copilot lines are unchanged: their interpreters are PowerShell and Git Bash,
-    which do not search the working directory first.
+    link-or-copied. The Gemini, Claude Code and Copilot lines are
+    unchanged: their interpreters are PowerShell and Git Bash, which do not search the working
+    directory first.
 
 18. **Hook latency budget.** Each of the two `hello-world` hooks SHALL have a
     budget, stated as an upper bound on wall-clock time from process start to exit,
@@ -481,24 +478,10 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
 
 ### Shims, callers and the rest of the repository
 
-31. **Deviations.** The deviations from the shell contract are a closed list; the
-    letters (a) to (n) are below and the letters (o) to (r) are the following, each found
-    by a test that names it: (o) when a wrapped tool dies of `SIGTERM`, bash prints its
-    own `Terminated` line on standard error and the entry prints nothing, the exit status
-    being the same as the shell's (143 where the wrapped tool's status passes through, as
-    in `simulate-job` and `simulate-workflow`; 1 where the script maps any failure to
-    `[FAIL]`, as in `lint-workflow`); bash prints a similar line for some other signals,
-    and only `SIGTERM` is pinned by a test; (p) a hook started with a closed standard
-    input or a non-blocking input with no data writes one line feed and nothing on
-    standard error, where the shell twin's `read` prints `read: read error: <errno text>`
-    on standard error; (q) a hook that received a partial line before a read error
-    (`EAGAIN`) writes what it received followed by one line feed, where bash drops the
-    partial line and writes one line feed; (r) `lint-json` without `jq` on the path
-    validates the file with `JSON.parse` and reports `invalid JSON` (exit 1), where the
-    shell printed that `jq` was not found, skipped the parse and exited 0 for a file whose
-    only defect the parse detects (it kept only the trailing-comma heuristic); scripted
-    callers see exit 1 instead of the silent exit 0. Letters from (s) onward are reserved
-    for what a later test finds and SHALL be added by amending this spec.
+31. **Deviations.** The deviations from the shell contract are a closed list; the letters
+    (a) to (r) are below, each found by a test that names it, and letters from (s)
+    onward are reserved for what a later test finds and SHALL be added through an
+    amendment of this spec.
     - (a) The script name printed in usage lines and diagnostics (`$(basename "$0")`)
       is the entry's name, ending in `.ts`.
     - (b) Files are listed in byte order of their UTF-8 path; `find` printed them in
@@ -537,6 +520,22 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
       `nan` and `NaN` that `jq` accepted are reported as `invalid JSON`.
     - (n) `schedule-curator` needs a CrewRig checkout in every mode but `--help`, `--dry-run` included
       (requirement 3); the shell ran from any directory.
+    - (o) When a wrapped tool dies of `SIGTERM`, bash prints its own `Terminated` line on
+      standard error and the entry prints nothing, the exit status being the same as the
+      shell's (143 where the wrapped tool's status passes through, as in `simulate-job` and
+      `simulate-workflow`; 1 where the script maps any failure to `[FAIL]`, as in
+      `lint-workflow`); bash prints a similar line for some other signals, and only
+      `SIGTERM` is pinned by a test.
+    - (p) A hook started with a closed standard input or a non-blocking input with no data
+      writes one line feed and nothing on standard error, where the shell twin's `read`
+      prints `read: read error: <errno text>` on standard error.
+    - (q) A hook that received a partial line before a read error (`EAGAIN`) writes what it
+      received followed by one line feed, where bash drops the partial line and writes one
+      line feed.
+    - (r) `lint-json` without `jq` on the path validates the file with `JSON.parse` and
+      reports `invalid JSON` (exit 1), where the shell printed that `jq` was not found,
+      skipped the parse and exited 0 for a file whose only defect the parse detects (it kept
+      only the trailing-comma heuristic).
 
 32. **Shims, deletion and callers.** A script with a Bash oracle or a CI or Taskfile
     caller that is not retargeted in the same pull request SHALL become a forwarding
@@ -614,18 +613,18 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     only. S2 regenerates the `create-extension` goldens that
     E committed, because the skeleton it changes is their input.
 
+### Review-ledger hardening, Copilot skill placement and the step-form scan
+
 36. **Install of the extension-builder job stays as is.** The CI job
-    `extension-builders-ts` SHALL keep `npm install --include=dev`. The ledger asked for
-    `npm ci --workspaces=false` (a frozen lockfile, 544 packages instead of 620), and the
-    first CI run of that change (pull request #1667, closed unmerged) showed why it cannot
-    be taken: the scaffold toolchain tests (`create-extension-skeleton-toolchain.test.ts`)
-    need the root's `@modelcontextprotocol/sdk`, which npm hoists only from the
-    `extensions/core/hello-world` workspace, so `--workspaces=false` leaves it out and three
-    tests fail. A scoped frozen install (`npm ci --include-workspace-root -w
-    extensions/core/hello-world`) would work around it but ties a CI line to one
-    extension's name for a gain of a frozen lockfile that the release jobs do not have
-    either; rejected. The dry run the ledger relied on (exit 0) proves the resolution, not
-    the test closure.
+    `extension-builders-ts` SHALL keep `npm install --include=dev`. A frozen install
+    (`npm ci --workspaces=false`) cannot be taken: the scaffold toolchain tests
+    (`create-extension-skeleton-toolchain.test.ts`) need the root's
+    `@modelcontextprotocol/sdk`, which npm hoists only from the `extensions/core/hello-world`
+    workspace, so `--workspaces=false` leaves it out and three tests fail (pull request #1667,
+    closed unmerged). A scoped frozen install (`npm ci --include-workspace-root -w
+    extensions/core/hello-world`) would work around it but ties a CI line to one extension's
+    name for a gain of a frozen lockfile that the release jobs do not have either; rejected. A
+    dry run that exits 0 proves the resolution, not the test closure.
 
 37. **Unit tests of the scaffolder prompt.** `parseAnswer` and `promptComponents` of
     `scripts/lib/create-extension/prompt.ts` SHALL each have a unit test that does not go
@@ -701,45 +700,42 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     agent, `<HOME>/.copilot/agents/<name>.md` exists, and over a tier with no agent
     `<HOME>/.copilot/agents` does not exist.
 
-44. **Parity rows.** In the same diff, `docs/cli-matrix/rows/3.md`, `4d.md` and `37g.md`
-    (the three rows that state the asymmetry) SHALL be updated to say that the Copilot CLI
-    user-scope install places the whole skill directory under `~/.copilot/skills/<name>/`,
-    and `docs/cli-matrix.md` SHALL be rebuilt from the row sources
-    (`AGENTS.md`, *CLI Matrix Maintenance*). No row SHALL keep the sentence that the Copilot
-    CLI installs `SKILL.md` only.
+44. **Parity rows.** `docs/cli-matrix/rows/3.md`, `4d.md` and `37g.md` (the three rows that
+    stated the asymmetry) SHALL say that the Copilot CLI user-scope install places the whole
+    skill directory under `~/.copilot/skills/<name>/`, and `docs/cli-matrix.md` SHALL be
+    rebuilt from the row sources (`AGENTS.md`, *CLI Matrix Maintenance*). No row SHALL keep
+    the sentence that the Copilot CLI installs `SKILL.md` only.
 
-45. **Base-spec statements superseded.** Every statement of this spec and of the specs that
-    cite it that the Copilot CLI user-scope install places only `SKILL.md`, never
-    `scripts/`, as an asymmetry to keep, is superseded by requirements 41 to 44. The
-    parity statement of requirement 34, that the four CLIs consume the same skill scripts,
-    holds for the user-scope install too.
+45. **No `SKILL.md`-only asymmetry.** The Copilot CLI user-scope install is not an
+    exception to the parity statement of requirement 34, that the four CLIs consume the same
+    skill scripts: requirements 41 to 44 place `scripts/` for it too.
 
 46. **Step-form `uses:` is scanned.** `check-pinned-actions` SHALL treat a line as a
     `uses:` reference when `uses:` is its first token, or when it follows a YAML list marker:
-    zero or more whitespace characters, then `-`, then one or more whitespace characters,
-    then `uses:`. The value is then read exactly as for the plain form (up to the first blank
-    or `#`, surrounding single or double quotes stripped, `./`, `../` and `docker://` values
-    skipped, anything not ending in `@` plus 40 hexadecimal digits reported as
-    `[UNPINNED]`). A line where `-` is not followed by a blank (for example `-uses:`) or
-    where `uses:` is not the first token after the marker (for example `- name: uses: x`)
-    SHALL NOT match. Acceptance: for a workflow holding the step line
-    `- uses: actions/checkout@v4` on line 5 and a job-level line
-    `uses: org/repo/.github/workflows/x.yml@v1` on line 8, the script prints both findings,
-    `2 unpinned action reference(s) found` on standard error, and exits 1.
+    zero or more whitespace characters, then `-`, then one or more whitespace characters, then `uses:`. The value is then
+    read exactly as for the plain form (up to the first blank or `#`, surrounding single or
+    double quotes stripped, `./`, `../` and `docker://` values skipped, anything not ending
+    in `@` plus 40 hexadecimal digits reported as `[UNPINNED]`). A line where `-` is not
+    followed by a blank (for example `-uses:`) or where `uses:` is not the first token after
+    the marker (for example `- name: uses: x`) SHALL NOT match.
+    Acceptance: for a workflow holding the step line `- uses: actions/checkout@v4` on line 5 and a
+    job-level line `uses: org/repo/.github/workflows/x.yml@v1` on line 8, the script prints
+    both findings, `2 unpinned action reference(s) found` on standard error, and exits 1.
 
-47. **Goldens follow the fix.** The committed golden of the case `dash-form` (whose
-    `- uses:` lines encoded the defect) SHALL be updated to the three findings the fixed
-    matcher reports, and cases SHALL be added for the step form together with the job-level
-    form, for a tab-indented step form, and for the non-matching `-uses:` and `- - uses:`
-    lines. These are base goldens, not overlays: the shell leg is retired and the base
-    goldens now state the contract. No deviation letter is added.
+47. **Goldens follow the fix.** The committed golden of the case `dash-form` SHALL state the
+    three findings the matcher of requirement 46 reports, and cases SHALL cover the step form
+    together with the job-level form, a tab-indented step form, and the non-matching
+    `-uses:` and `- - uses:` lines. These are base goldens, not overlays: the shell leg is
+    retired and the base goldens state the contract. No deviation letter is added.
 
 48. **Skill version.** The `github-actions` skill SHALL carry a PATCH bump of
-    `metadata.provenance.version` in the implementing change, which SHALL also correct the
-    header comment of `check-pinned-actions.ts` and the limitation text of the skill that
-    say the dash form is not matched. Known limitation, accepted: a `uses:` token at the
-    start of a line inside a `run: |` block is matched like a real reference, as before; the
-    step form widens this only to `- uses:` lines inside such a block.
+    `metadata.provenance.version` in the implementing change, which SHALL also correct the header comment of
+    `check-pinned-actions.ts` and the limitation text of the skill that say the dash form
+    is not matched.
+
+    Known limitation, accepted: a `uses:` token at the start of a line inside a `run: |`
+    block is matched like a real reference, as before; the step form widens this only to
+    `- uses:` lines inside such a block.
 
 ### Decision record
 
@@ -768,7 +764,7 @@ which drops a documented skill capability; (ii) bundling a linter as a dependenc
 puts `markdownlint` and a Python tool into the runtime closure that parent requirement 6
 limits to production dependencies; (iii) a delta of parent requirement 23 naming the
 tools, held back because the requirement forbids POSIX-only utilities and these are
-not; a reviewer who reads the requirement as a closed list, as delta-05 read it for
+not; a reviewer who reads the requirement as a closed list, as the narrowing of requirement 23 read it for
 `powershell`, can obtain that delta, which SHOULD name the class (a user-installed,
 cross-platform tool run only as an optional check, by argument array with no shell,
 whose absence degrades to a note and exit 0, and which is not a tool the requirement

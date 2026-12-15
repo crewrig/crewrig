@@ -1,4 +1,4 @@
-// Spec 0278 delta-02 R31, R33: every task of a `taskfiles/ci/*.yml` file runs from the repository
+// Spec 0278 R31, R33: every task of a `taskfiles/ci/*.yml` file runs from the repository
 // root, from the root and from a subdirectory. Runs the real `task` (Task 3.54) on a staged mkdtemp
 // copy of the Taskfile tree in which each group file is replaced by one `pwd` recorder task, so the
 // checkout is never mutated. The mutation proof drops `dir: ..` from one include and expects that

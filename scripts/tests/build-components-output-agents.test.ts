@@ -317,7 +317,7 @@ describe("metadata.tools: one declaration, three spellings (spec 0291 R11-R14)",
   const drop = (target: string, declared: string, reason: string): string =>
     ["tools-drop", "ag", target, "metadata.tools", declared, reason].join("\t");
 
-  // The four names that `agy` 1.5.9 accepts and silently ignores (delta 03 R37): never emitted.
+  // The four names that `agy` 1.5.9 accepts and silently ignores (spec 0291 R37): never emitted.
   const SILENT = ["grep_search", "find_by_name", "list_dir", "read_url_content"];
   const ANTI_ALL =
     "[read_file, edit_file, write_file, run_command, manage_task, search_web, invoke_subagent, send_message]";
@@ -338,7 +338,7 @@ describe("metadata.tools: one declaration, three spellings (spec 0291 R11-R14)",
 
   for (const [cls, claude, copilot, gemini, antigravity] of TABLE) {
     test(`the class ${cls} alone`, () => {
-      // A CLI with no name for the class fails the build (R13, R29, delta 03 R39); the others write the bytes.
+      // A CLI with no name for the class fails the build (R13, R29, spec 0291 R39); the others write the bytes.
       const targets = ["claude"];
       if (antigravity !== null) targets.push("antigravity");
       if (copilot !== null) targets.push("copilot");

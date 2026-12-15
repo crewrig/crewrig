@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1410
-version: 1.0.0
+version: 3.0.1
 ---
 
 # A missing MemPalace registration is announced at session start, never silent
@@ -65,43 +65,147 @@ quietly skipping the memory protocol.
    serving, and actually authenticated*, in the header of
    `scripts/status-mcp-server.sh`, and in issue #880. No spec carries it:
    the `scripts/lib/common.sh` comment that attributes it to spec 0139
-   delta-01 is a mis-attribution. A refused connection, a timeout, or
+   is a mis-attribution. A refused connection, a timeout, or
    any other answer SHALL count as "not serving".
 
 3. **(Registration classes)** When the daemon is serving, the check SHALL
-   classify the CLI's user-level `mempalace` registration as exactly one of:
-   `ok` (an HTTP entry whose endpoint equals the expected endpoint);
-   `absent` (no `mempalace` entry, including a configuration file that does
-   not exist); `stdio` (an entry that launches a local process);
-   `wrong-endpoint` (an HTTP entry aimed at any other endpoint); and
-   `unrecognised` (a configuration file that does not parse, or an entry
-   matching neither the HTTP nor the stdio shape). The four registration
+   classify the CLI's user-level `mempalace` registration as exactly one
+   of the classes below. "Strict" is defined in requirement 4.
+   - `ok`: in a strict file, an object entry that carries a `url` or a
+     `serverUrl` key whose *compared value* equals the expected endpoint.
+     The compared value is the entry's `url` when that value is neither
+     `null` nor `false`, and its `serverUrl` otherwise. This is the order
+     `scripts/doctor-mempalace.sh` uses (`.url // .serverUrl`).
+   - `wrong-endpoint`: in a strict file, an object entry that carries a
+     `url` or a `serverUrl` key whose compared value is anything else,
+     including a value that is not a string.
+   - `stdio`: in a strict file, an object entry that carries a `command`
+     key and neither `url` nor `serverUrl`.
+   - `absent`: no `mempalace` entry. That covers a configuration file
+     that does not exist and, in a strict file, an `mcpServers` that is
+     missing or `null`, or a `mempalace` entry that is missing, `null`, or
+     `false`. A non-null `mcpServers` that is not an object makes the file
+     not strict (requirement 4), so it is `unrecognised`.
+   - `unrecognised`: a configuration file that is not strict, or a strict
+     file whose entry is neither an object carrying `url`, `serverUrl`, or
+     `command` nor one of the `absent` cases.
+
+   The four registration
    shapes recorded in `scripts/lib/common.sh` (`type`+`url` for Claude Code,
    Gemini CLI, and Copilot CLI; `serverUrl` with no transport key for
    Antigravity CLI) SHALL all be recognised. Because the check runs inside the
    CLI, a missing configuration file SHALL be classified `absent`, never as
    "CLI not installed".
 
-4. **(Agreement with `task mempalace:status`)** For every configuration file
-   that exists, the check's class SHALL agree with the arrangement that
-   `task mempalace:status` reports for the same file: `ok` and
-   `wrong-endpoint` with `http`, `stdio` with `stdio`, `absent` with `none`,
-   and `unrecognised` with `unknown`. `task mempalace:status` SHALL report a
-   `wrong-endpoint` registration on a line distinct from a correct HTTP one,
-   naming the registered endpoint and the expected endpoint and nothing else
-   from the entry. The expected endpoint `task mempalace:status` compares
-   against SHALL be the requirement 1 endpoint, read from the same source
-   (the installed launcher), never from environment variables or hard-coded
-   defaults, so the two readers agree on `wrong-endpoint` on a machine
-   installed with a non-default port. The agreement SHALL be guaranteed
-   either by one shared definition or by an automated test that runs both
-   readers over the same fixtures.
+4. **(Agreement with `task mempalace:status`)** The check SHALL parse each
+   configuration file with the JSON parser of the Node.js standard library,
+   and SHALL NOT spawn `jq` or any other external parser. That follows the
+   direction of spec 0215 R23. A configuration file is *strict* when its
+   bytes meet all of the following:
+   - they do not begin with the UTF-8 byte order mark `EF BB BF`;
+   - they are valid UTF-8 under a decoder that fails on invalid input
+     instead of substituting replacement characters, and that does not
+     strip a byte order mark;
+   - the decoded text is exactly one JSON value as RFC 8259 defines it,
+     with optional surrounding whitespace, and that value is a JSON object
+     whose `mcpServers` member, when present, is an object or `null`;
+   - for Gemini CLI only, the two byte conditions above apply to the file
+     as stored, and every other condition applies to the decoded text
+     *after comment removal*. Gemini CLI reads `~/.gemini/settings.json`
+     that way (spec 0214 R12, whose reference behaviour is
+     `JSON.parse(stripJsonComments(...))`):
+     - comment removal deletes `//` line comments and `/* … */` block
+       comments that sit outside a string literal;
+     - it replaces each comment with whitespace;
+     - a block comment that is never closed runs to the end of the text;
+     - the content of strings is never changed;
+     - trailing commas are not removed. Gemini CLI does not remove them
+       either, so a file with a trailing comma is not strict;
+   - containers (objects and arrays) are nested at most 64 levels deep.
+     Only containers count, the top-level object is level 1, and scalars
+     add no level. RFC 8259 section 9 lets a parser limit nesting depth.
+     An assistant configuration is a handful of levels deep, so 64 keeps a
+     wide margin below every limit observed in a `jq` binary that
+     `task mempalace:status` may run;
+   - no string or member name contains an unpaired UTF-16 surrogate
+     escape. RFC 8259 section 8.2 calls the behaviour of such strings
+     unpredictable, and RFC 7493 section 2.1 forbids them. Their handling
+     also diverges between the two readers: `jq` rejects a lone high
+     surrogate and replaces a lone low one with U+FFFD, while the Node.js
+     parser keeps both.
+
+   Any other existing file is *not strict*. The check SHALL classify it
+   `unrecognised` and SHALL give it the warning that requirement 5 sets for
+   a file that is not strict. Examples of files that are not strict:
+   - an empty file, or a truncated one;
+   - several concatenated documents;
+   - number syntax that only `jq` accepts, such as `NaN`, `Infinity`, or a
+     leading zero;
+   - invalid UTF-8;
+   - a leading byte order mark. RFC 8259 section 8.1 forbids adding one to a
+     transmitted JSON text and lets a parser ignore one. This check chooses
+     not to ignore it, because no supported CLI writes one, and a visible
+     warning is the safer error;
+   - a top-level value that is not an object, such as `null`, `false`, an
+     array, or a scalar;
+   - an `mcpServers` member that is neither an object nor `null`;
+   - a trailing comma, in a Gemini CLI file as in any other;
+   - containers nested deeper than 64 levels;
+   - an unpaired surrogate escape in a string or a member name.
+
+   In a strict file, the check SHALL locate the entry the way the reader of
+   `task mempalace:status` does (`.mcpServers.mempalace // empty`).
+   Requirement 3 states the class each case yields.
+
+   For every strict configuration file that holds no comment, the check's
+   class SHALL agree with the arrangement that `task mempalace:status`
+   reports for the same file: `ok` and `wrong-endpoint` with `http`,
+   `stdio` with `stdio`, `absent` with `none`, and `unrecognised` with
+   `unknown`. For a file that is not strict, and for a Gemini CLI file that
+   holds comments, how `task mempalace:status` classifies the file is
+   unchanged, and agreement is not required. The reader of
+   `task mempalace:status` rejects comments and reports such a Gemini file
+   `unknown`. Making that reader accept comments would refactor the core
+   reader that `switch-http`, `repair`, and the daemon uninstall share,
+   which is the reason given below. Gemini CLI setup also rewrites the file
+   as plain JSON on every run (spec 0214), so comments appear only after a
+   hand edit or a restored backup. This narrower scope is deliberate:
+   - no supported CLI writes such files;
+   - a shared `jq` definition would add a `jq` runtime dependency to the
+     hook, contrary to the direction of spec 0215 R23;
+   - it would also force a refactor of the core reader that
+     `task mempalace:switch-http`, `task mempalace:repair`, and the daemon
+     uninstall share;
+   - and agreement "by construction" through `jq` was measured during PLAN
+     to break across `jq` binaries and through `~/.jq`.
+
+   `task mempalace:status` SHALL report a `wrong-endpoint` registration on
+   a line distinct from a correct HTTP one, naming the registered endpoint
+   and the expected endpoint and nothing else from the entry. The expected
+   endpoint `task mempalace:status` compares against SHALL be the
+   requirement 1 endpoint, read from the same source (the installed
+   launcher), never from environment variables or hard-coded defaults. That
+   way the two readers agree on `wrong-endpoint` on a machine installed
+   with a non-default port. The agreement SHALL be guaranteed either by one
+   shared definition or by an automated test that runs both readers over
+   the same strict fixtures.
 
 5. **(Warning content)** For `absent`, `stdio`, and `wrong-endpoint`, the
    check SHALL emit exactly one warning that names the CLI, states the class
    in plain words, says that shared memory is unavailable to this session (or,
    for `stdio`, that its writes are refused by the daemon), and names
    `task mempalace:switch-http` followed by a session restart as the repair.
+   For every class other than `ok`, a Gemini CLI file that holds comments
+   and is strict after comment removal (requirement 4) gets a different
+   warning. It SHALL name `scripts/setup-gemini-interactive.sh` in place of
+   `task mempalace:switch-http` or `task mempalace:repair`, and SHALL say
+   that this setup rewrites the file without its comments and keeps them in
+   a timestamped backup (spec 0214 R12). This override applies to `absent`,
+   `stdio`, `wrong-endpoint`, and `unrecognised` alike, and takes
+   precedence over every other repair pointer in this requirement. Both
+   `task` commands read the file with `jq`, which rejects comments.
+   `switch-http` would refuse, because its pre-flight reads the file as
+   `unknown`, and `repair` could not write it.
    When the class is `absent` because the CLI's configuration file does not
    exist, the warning SHALL instead name that CLI's own setup script
    (`scripts/setup-<cli>-interactive.sh`), because
@@ -109,7 +213,32 @@ quietly skipping the memory protocol.
    configuration file and asks for its own setup script to be run first
    (`scripts/lib/common.sh`, the R12 pre-flight of
    `switch_assistants_to_http`).
-   For `unrecognised`, the warning SHALL name `task mempalace:repair` instead.
+   For `unrecognised`, the warning depends on the cause.
+   - **Strict file, unknown entry shape.** When the file is strict
+     (requirement 4) but the entry matches neither the HTTP shape nor the
+     stdio shape, the warning SHALL name the CLI and
+     `task mempalace:repair`.
+   - **File not strict.** When the file is not strict, the warning SHALL:
+     - name the CLI and the file's path;
+     - say that the file is not a single strict JSON document;
+     - tell the operator to rewrite it as one, for example by saving it
+       again without the byte order mark, by merging the concatenated
+       documents, or by making `mcpServers` an object;
+     - then name `task mempalace:switch-http` for the case where the
+       registration still needs repair after the rewrite.
+
+     An empty or truncated file also gets this text. This is an accepted
+     trade-off. The reader of `task mempalace:status` does report such a file
+     `unknown`, so `task mempalace:repair -- --restore-backup` could restore
+     it, but a single rule for every file that is not strict keeps the
+     warning correct in all cases. The warning SHALL say that restoring one
+     of the file's timestamped `.bak` backups is one way to rewrite it.
+
+     It SHALL NOT name `task mempalace:repair`, because that command selects
+     its targets with the reader of `task mempalace:status`. That reader
+     accepts many files that are not strict, and on most of them it reports
+     nothing to repair.
+
    When the daemon is installed but not serving and the CLI's registration is
    anything other than `stdio`, the check SHALL emit one warning that the
    shared memory daemon is not answering and that names
@@ -135,6 +264,35 @@ quietly skipping the memory protocol.
    SHALL be recorded as an evidenced gap and SHALL be covered by
    requirement 13 alone.
 
+   **Evidence when no live probe is possible.** Sometimes a live probe
+   cannot run because no eligible account is available for the CLI. In that
+   case, the vendor documentation shipped inside the installed CLI version
+   SHALL be accepted as the evidence for the hook payload fields, the
+   output channels, and the timeout unit. `docs/cli-matrix.md` SHALL record
+   three things: the CLI's name and version, the verbatim documentation
+   excerpt, and the fact that no live probe ran. A follow-up issue, linked
+   from #1410, SHALL track the live confirmation. This rule covers every
+   CLI and every channel that cannot be probed live, for example Gemini
+   CLI's model channel. The account that was tried there is rejected with
+   `IneligibleTierError`, while its user channel `systemMessage` was
+   verified live.
+
+   Shipped documentation that lists no user-facing output for an event
+   SHALL count as evidence that the user channel is absent only when both
+   of the following hold:
+   - the documentation itself states that its output schema for that event
+     is complete;
+   - every machine-readable schema shipped in the same version agrees with
+     it.
+
+   One output variant present in a shipped schema but absent from the
+   prose voids the inference. Without that evidence, the user channel
+   SHALL be recorded in `docs/cli-matrix.md` as unconfirmed
+   (`[GAP-confirmation]`), not as an evidenced gap, until the live
+   follow-up settles it. `docs/cli-matrix-maintenance.md` →
+   *Gap-acceptance evidence rule* rejects "the reference does not mention
+   it", and this rule does not relax that.
+
 8. **(When it runs)** On Claude Code, Gemini CLI, and Copilot CLI, the check
    SHALL run on the CLI's session-start event, at least for a new session and
    for a resumed one. On Antigravity CLI, which has no session-start event
@@ -155,18 +313,43 @@ quietly skipping the memory protocol.
      allows other named hooks with their own normative base, so the
      prohibition does not bind this hook, and this spec leaves it in force
      for the transcript hook.
-   - **Throttle key.** The recorded evidence shows the `PreInvocation`
-     payload carrying `invocationNum` and `initialNumSteps` (spec 0116
-     delta-03, item 3), and `conversationId` only on `Stop` (row 8,
-     Exercise B). The DEV stage SHALL establish, by a live `agy` probe
-     recorded in `docs/cli-matrix.md`, whether `PreInvocation` carries a
-     conversation identifier. If it does, the check SHALL read configuration
-     and probe the daemon at most once per conversation, keyed by that
-     identifier. If it does not, the check SHALL read configuration and probe
-     at most once per 30-minute window per user. The window is long enough
-     that one working conversation is not warned at every model call. It is
-     short enough that a session opened later the same half-day is checked
-     again. Each conversation's agent is still covered by requirement 13.
+   - **Throttle key.** The hooks documentation shipped in `agy` states that
+     "Every hook payload sent to `stdin` includes these common system
+     metadata fields: `conversationId`, `workspacePaths`, `transcriptPath`,
+     `artifactDirectoryPath`, `modelName`." Under requirement 7's evidence
+     rule, the check SHALL read configuration and probe the daemon at most
+     once per conversation, keyed by the `conversationId` of the
+     `PreInvocation` payload. A payload that lacks a usable
+     `conversationId` at run time SHALL fall back to at most one check per
+     30-minute window per user. The window is long enough that one working
+     conversation is not warned at every model call. It is short enough
+     that a session opened later the same half-day is checked again. Each
+     conversation's agent is still covered by requirement 13.
+   - **Channels.** The model channel SHALL be the documented `PreInvocation`
+     output `{"injectSteps":[{"ephemeralMessage":"…"}]}`, which the shipped
+     documentation describes as a "transient system message". The check
+     SHALL emit that step and no other step type.
+
+     The user channel SHALL be recorded in `docs/cli-matrix.md` as
+     unconfirmed (`[GAP-confirmation]`), pending issue #1472, not as an
+     evidenced gap. The protobuf schema compiled into `agy` gives
+     `HookInjectedStep` variants, two of which could reach the operator:
+     `system_message`, and `error_message` with its `user_message` field.
+     Neither appears in the prose documentation, which also does not say
+     whether a documented `userMessage` step is shown to the operator. Under
+     requirement 7, that voids an inference of absence.
+   - **Undocumented `SessionStart`.** `agy` also contains an undocumented
+     `SessionStart` hook (`CallSessionStartHook`, `SessionStartHookResult`),
+     absent from the shipped documentation's table of supported events. The
+     check SHALL NOT use it while it is undocumented. Issue #1472 probes it,
+     and adopting it would take a later amendment.
+   - **Timeout and interpreter.** The hook's `timeout` SHALL be written in
+     seconds. The shipped documentation says: "`timeout` (int, optional):
+     Execution timeout in seconds. Defaults to `30`." The command SHALL be
+     written for `sh -c`, which runs hook commands on Unix.
+   - **Evidence record.** `docs/cli-matrix.md` SHALL record the `agy`
+     version, the verbatim excerpts quoted above, and the fact that no live
+     probe ran. The live confirmation is issue #1472, linked from #1410.
    - **Guarded path.** Every invocation that the throttle suppresses SHALL
      emit nothing and SHALL NOT probe or read any assistant configuration.
    - **Cost bound.** The hook runs synchronously on every model call, about
@@ -175,10 +358,13 @@ quietly skipping the memory protocol.
      included. The DEV stage SHALL measure that cost as the 95th percentile
      of at least 20 consecutive invocations and record the figure, the
      machine, and the `agy` version in `docs/cli-matrix.md`.
-   - **Fallback.** If the measured cost exceeds the bound, or `PreInvocation`
-     offers no channel to the user or the model (requirement 7), the hook
-     SHALL NOT be registered. Antigravity CLI SHALL then be recorded as an
-     evidenced gap covered by requirement 13 alone.
+   - **Fallback.** If the measured cost exceeds the bound, the hook SHALL
+     NOT be registered. Antigravity CLI SHALL then be recorded as an
+     evidenced gap covered by requirement 13 alone. The model channel rests
+     on requirement 7's documentation evidence (the *Channels* bullet), so
+     a missing channel does not trigger this fallback. If issue #1472 shows
+     that `ephemeralMessage` does not reach the model, a later amendment
+     decides.
    - **State.** The throttle state SHALL be private to the user (mode `0600`
      or stricter, in a directory only the user can write) and SHALL NOT grow
      without bound.
@@ -205,10 +391,20 @@ quietly skipping the memory protocol.
 11. **(Installed by default)** Every run of
     `scripts/setup-{claude,gemini,copilot,antigravity}-interactive.sh` SHALL
     register the check in that CLI's user-level hook configuration without
-    asking, with one exception. On Antigravity CLI it SHALL register the
-    check only while requirement 8's evidence conditions hold. When
-    requirement 8's fallback applies, the Antigravity setup SHALL NOT register
-    the check, and SHALL remove any check entry an earlier run registered.
+    asking, with two exceptions.
+    - **Platform.** On a platform other than macOS and Linux, setup SHALL
+      NOT register the check on any CLI, and SHALL remove any check entry an
+      earlier run registered. Requirement 6 already makes the check silent
+      where no supported daemon supervisor exists. On Windows the CLIs run
+      hook commands under PowerShell 5.1 (Gemini CLI, Copilot CLI) or
+      `cmd.exe` (Antigravity CLI) (`docs/cli-matrix.md` row 37). A POSIX
+      hook command would fail at every session start there, against
+      requirement 9.
+    - **Antigravity.** On Antigravity CLI, setup SHALL register the check
+      only while requirement 8's evidence conditions hold. When requirement
+      8's fallback applies, the Antigravity setup SHALL NOT register the
+      check, and SHALL remove any check entry an earlier run registered.
+
     Registration SHALL NOT depend on the session-recording opt-in (row 8) or
     the usage-capture opt-in (spec 0211), nor on the outcome of that run's
     MemPalace step (HTTP registered, stdio fallback, or MemPalace not
@@ -253,8 +449,9 @@ quietly skipping the memory protocol.
 15. **(Documentation and matrix)** `docs/cli-matrix.md` SHALL describe the
     check for each of the four CLIs in one row: the event it runs on, the
     file its entry lands in, the user channel, the model channel, and, for
-    Antigravity CLI, the throttle key that requirement 8's probe selected and
-    the measured cost of the suppressed path. Each gap SHALL be listed
+    Antigravity CLI, the documented throttle key that requirement 8 sets, the
+    fallback that applied if any, and the measured cost of the suppressed
+    path. Each gap SHALL be listed
     under *Parity gaps* with its evidence. Row 10 (setup) SHALL mention the
     default registration of requirement 11. `docs/runbooks/mempalace-mcp-server.md`
     SHALL document each warning of requirement 5, what it means, and its
@@ -272,7 +469,24 @@ quietly skipping the memory protocol.
     against a fixture home directory and a fake loopback endpoint on an
     ephemeral port. The tests SHALL NOT contact the live daemon on
     `127.0.0.1:41893`. They SHALL cover, at minimum: every class of
-    requirement 3 for each of the four registration shapes; `absent` from a
+    requirement 3 for each of the four registration shapes, where the
+    agreement test of requirement 4 runs over strict fixtures that hold no
+    comment, including containers nested at exactly 64 levels and every entry
+    case that requirement 4 maps for a strict file; each kind of file that
+    requirement 4 lists as not strict, which the check classifies
+    `unrecognised` with requirement 5's not-strict warning text, with
+    assertions on that text, among them a leading byte order mark and
+    invalid UTF-8 asserted in the same run, containers nested at 65 levels,
+    a top-level value that is not an object, an `mcpServers` that is
+    neither an object nor `null`, a Gemini CLI file with a trailing comma,
+    and an unpaired surrogate escape in a value and in a member name; a
+    Gemini CLI file holding a line comment, a block comment, a never-closed
+    block comment, and `//` and `/*` inside strings, classified on its
+    content after comment removal and, when not `ok`, warned with the Gemini
+    setup text of requirement 5; an entry carrying both `url` and
+    `serverUrl` with different values, in both orders of correctness; setup
+    on a platform other than macOS and Linux, which registers no check and
+    removes an earlier entry (requirement 11); `absent` from a
     missing configuration file, whose warning names the CLI's setup script
     (requirement 5); a launcher recording a non-default port, against which
     the check and `task mempalace:status` agree on `wrong-endpoint`
@@ -414,6 +628,72 @@ When the implementation PR is opened
 Then issue #1410 carries a comment with the Claude Code version, platform, steps, number of trials, outcome, and one verdict
 And a `confirmed` or `inconclusive` verdict links a separate issue
 
+**Scenario:** A configuration file that is not strict JSON points at a rewrite, not at the repair
+
+Given the daemon is installed and serving
+And `~/.copilot/mcp-config.json` holds a correct HTTP `mempalace` entry, but also a second concatenated JSON document, a number written `NaN`, a leading UTF-8 byte order mark, containers nested deeper than 64 levels, or an unpaired surrogate escape
+When a Copilot CLI session starts
+Then the check classifies the file `unrecognised`
+And its warning names `copilot` and the path `~/.copilot/mcp-config.json`, says the file is not a single strict JSON document, and says to rewrite it as one
+And the warning names `task mempalace:switch-http` for the case where the registration still needs repair after the rewrite
+And the warning does not name `task mempalace:repair`, which reports nothing to repair on most such files
+And no agreement with the class `task mempalace:status` reports for that file is required
+
+**Scenario:** A strict file with an unknown entry shape still points at the repair
+
+Given the daemon is installed and serving
+And `~/.gemini/settings.json` is strict JSON whose `mcpServers.mempalace` entry is a string
+When a Gemini CLI session starts
+Then the check classifies the file `unrecognised`
+And its warning names `task mempalace:repair`, as requirement 5 sets for that case
+And `task mempalace:status` reports Gemini CLI as `unknown`
+
+**Scenario:** Setup on Windows registers no session check
+
+Given a Windows machine where an earlier setup run left a session-check entry in Gemini CLI's user-level hook file
+When `scripts/setup-gemini-interactive.sh` runs
+Then it registers no session-check entry
+And it removes the earlier entry, leaving every other hook entry and every non-hook key unchanged
+
+**Scenario:** A working Gemini configuration with comments starts silently
+
+Given the daemon is installed and serving
+And `~/.gemini/settings.json` holds a `// team proxy` line comment, a `/* … */` block comment, and a correct HTTP `mempalace` entry whose `$schema` URL contains `//` inside a string
+When a new Gemini CLI session starts
+Then the check classifies the registration `ok` and emits nothing
+
+**Scenario:** A Gemini configuration with comments and a missing entry points at the Gemini setup
+
+Given the daemon is installed and serving
+And `~/.gemini/settings.json` holds comments and no `mempalace` entry
+When a new Gemini CLI session starts
+Then the warning names `gemini`, the class `absent`, and `scripts/setup-gemini-interactive.sh`
+And it says that this setup rewrites the file without its comments and keeps them in a timestamped backup
+And it names neither `task mempalace:switch-http` nor `task mempalace:repair`, because both read the file with `jq`, which rejects comments
+
+**Scenario:** A Gemini file with a trailing comma is not strict
+
+Given `~/.gemini/settings.json` holds a trailing comma after its last member
+When a Gemini CLI session starts
+Then the check classifies the file `unrecognised` with the not-strict warning text of requirement 5
+
+**Scenario:** A non-object `mcpServers` gets the rewrite advice before `switch-http`
+
+Given the daemon is installed and serving
+And `~/.copilot/mcp-config.json` is `{"mcpServers": []}`
+When a Copilot CLI session starts
+Then the check classifies the file `unrecognised` with the not-strict warning text of requirement 5
+And the warning gives the rewrite advice, including "by making `mcpServers` an object"
+And it names `task mempalace:switch-http` only as the step after the rewrite, because its pre-flight would refuse every CLI while the file stays as it is
+And it never names `task mempalace:repair`
+
+**Scenario:** An entry carrying both `url` and `serverUrl` compares one value
+
+Given the installed daemon's expected endpoint is `http://127.0.0.1:41893/mcp`
+And Claude Code's entry carries `"url": "http://127.0.0.1:41893/mcp"` and `"serverUrl": "http://127.0.0.1:41000/mcp"`
+When a Claude Code session starts
+Then the check classifies the registration `ok`, because `url` is compared first
+
 ## Out of scope
 
 - Fixing again the setup bugs that probably caused the 2026-09-27 loss
@@ -441,6 +721,10 @@ And a `confirmed` or `inconclusive` verdict links a separate issue
 - Other MCP servers, such as `sequentialthinking`.
 - Supporting the daemon on platforms without a supervisor this framework
   installs (Windows). The check stays silent there (requirement 6).
+- Making the reader of `task mempalace:status`, which `switch-http`, `repair`,
+  and the daemon uninstall share, read comments in a Gemini CLI
+  configuration file. It reports such a file `unknown`, as it does on `main`
+  today.
 
 ## Open questions
 
@@ -500,7 +784,7 @@ And a `confirmed` or `inconclusive` verdict links a separate issue
   from `mcp_daemon_url` (environment variables and defaults) to the
   installed launcher (requirement 4). It also corrects the
   `scripts/lib/common.sh` comment near `ensure_mempalace_http` that
-  attributes the `/healthz` reasoning to spec 0139 delta-01
+  attributes the `/healthz` reasoning to spec 0139
   (requirement 2).
 - [GROUNDING:] The same reader returns `absent` ("CLI not installed") for a
   missing Gemini, Copilot, or Antigravity configuration file, and also for

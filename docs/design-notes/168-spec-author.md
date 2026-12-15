@@ -184,11 +184,9 @@ template when any of the following fires:
    bypass — the orchestrator handles them inline.
 3. **`spec`-class REVIEW finding** (per ADR-0010 § *Routing matrix*).
    The retroactive routing engine (#172) re-invokes `spec-author` to
-   author a delta-spec (`/specs/<NNNN>-<slug>.delta-<NN>.md`) per
-   `docs/spec-format.md` § *Delta-spec convention*. The skill detects
-   delta mode by the presence of an existing parent spec for the
-   ticket and switches its output template to the three delta
-   sections (`### ADDED` / `### MODIFIED` / `### REMOVED`).
+   amend the parent spec in place per `docs/spec-format.md`
+   § *Amending a spec* (ADR-0029): a `version` bump and a trace,
+   with no delta file.
 
 ## 5. Routing note for `AGENTS.md`
 

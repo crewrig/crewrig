@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 636
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Document the solo-maintainer `gh pr merge` classifier-block workaround
@@ -67,18 +67,29 @@ author-and-reviewer identity blocks an agent from posting its own verdict.
    already executed, SHALL carry a cross-reference to the new
    *Branching Strategy* guidance, so an agent that reaches the post-merge
    documentation from a blocked merge is pointed back to the workaround.
-8. The guidance of Requirements 1–7 SHALL be introduced under an explicit
-   heading or lead sentence that names Claude Code as the CLI it applies to,
-   so that an agent operating a different CLI can recognize the guidance
-   does not apply to its session without reading the full passage. The
-   guidance SHALL live inline in `AGENTS.md` → *Branching Strategy* as such
-   a labelled Claude-Code section or callout, mirroring the established
-   pattern in `docs/agent-team-protocol.md`, whose
-   *On Claude Code CLI (single implicit session team)* and *On CLIs with no
-   multi-agent coordination surface (e.g. Gemini CLI)* sections co-locate
-   CLI-scoped guidance in one shared file, each headed by the CLI or CLIs it
-   governs. The guidance SHALL NOT be relocated to a separate file, a new
-   skill, or a memory space.
+8. The guidance of Requirements 1–7 SHALL be introduced under an
+   explicit heading or lead sentence that names Claude Code as the CLI
+   it applies to, so that an agent operating a different CLI can
+   recognize the guidance does not apply to its session without reading
+   the full passage. `AGENTS.md` → *Branching Strategy* SHALL carry that
+   labelled Claude-Code section, and the section SHALL retain inline the
+   single operationally critical rule: re-attempt a classifier-denied
+   `gh pr merge` once as the same agent, hand a persistent hard block to
+   the user, and never delegate the denied merge to a sibling agent. The
+   remaining detail of Requirements 1–7 and 9–11 MAY be extracted into a
+   dedicated `docs/*.md` file that the labelled section links by an
+   inline pointer, following the established `AGENTS.md`-extraction
+   convention introduced by commit `c5eb2f4` (issue #500) — under which a
+   short pointer plus a critical-rule excerpt stays inline in `AGENTS.md`
+   while the full section body lives in a dedicated `docs/` file, as
+   `docs/agent-team-protocol.md` and `docs/plan-review-protocol.md`
+   already do. The extracted file, if any, SHALL load identically for all
+   four CLIs; its Claude-Code labelling is a reader-facing recognizability
+   label, not a loading condition. The guidance SHALL NOT be relocated to
+   a new skill or a memory space, and SHALL NOT be placed behind a
+   CLI-conditional loading mechanism that would deliver it to Claude Code
+   only — no such mechanism exists in this repository (see this spec's
+   *Out of scope*).
 9. The documentation SHALL state that the block is a mechanism of the
    Claude Code CLI's own auto-mode classifier — evidenced by the denial
    text itself, which names "the Claude Code auto mode classifier" — and
@@ -173,6 +184,37 @@ Then  the explicit Claude Code label lets it recognize the guidance does not
       apply to its session without reading the full passage
 And   it proceeds without acting on a classifier its CLI is not documented to
       have
+```
+
+**Scenario:** Extracted docs file with an inline pointer and inline
+critical rule satisfies R8
+
+```text
+Given the Requirements 1–7 and 9–11 detail is extracted into
+      docs/solo-merge-classifier-workaround.md to keep AGENTS.md within
+      the scripts/check-agents-size.sh budget
+And   AGENTS.md → Branching Strategy retains a Claude-Code-labelled
+      section carrying an inline pointer to that file and the inline
+      critical rule (re-attempt once, hand a hard block to the user,
+      never delegate to a sibling)
+When  R8 is evaluated against this layout
+Then  the layout conforms, because the section names Claude Code, the
+      critical rule stays inline, and the extracted file loads
+      identically for all four CLIs
+And   the separate-file extraction is not treated as an R8 violation
+```
+
+**Scenario:** Extraction that drops the inline label or critical rule
+violates R8
+
+```text
+Given the full guidance is moved entirely into a docs/ file
+And   AGENTS.md → Branching Strategy carries no Claude-Code-labelled
+      section, or omits the inline critical rule
+When  R8 is evaluated against this layout
+Then  the layout violates R8, because the Claude-Code-labelled section
+      and the inline critical rule are both mandatory even when the
+      Requirements 1–11 detail is extracted
 ```
 
 ## Out of scope

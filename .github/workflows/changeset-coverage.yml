@@ -1,6 +1,6 @@
 name: Exhaustive Run
 
-# Spec 0147 delta-01 R21, R22: mirrors the `changeset-coverage` capability of
+# Spec 0147 R21, R22: mirrors the `changeset-coverage` capability of
 # ci/capabilities/. It runs every command of every changeset-gated
 # capability, with no diff and no base ref. It is deliberately a workflow of its
 # own: a `schedule:` trigger on build.yml would start every job of that file on
@@ -26,7 +26,7 @@ jobs:
           sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.54.1/yq_linux_amd64
           echo "8e34fc298390875de416e6a4afcb8cabeceb25d9aa8506c1a2f9353cf702ea5f  /usr/local/bin/yq" | sha256sum -c -
           sudo chmod +x /usr/local/bin/yq
-      # Spec 0147 delta-02 R26, R27: every tool of the gated union is installed here, and a
+      # Spec 0147 R26, R27: every tool of the gated union is installed here, and a
       # failed install fails the step. Spec 0282: Task comes from the pinned, checksum-verified
       # composite action, which ends with a failing `task --version` check.
       - uses: ./.github/actions/setup-task

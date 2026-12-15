@@ -1,4 +1,4 @@
-// usage-pricing-conversion.test.ts — the delta-02 conversion group of the pricing engine
+// usage-pricing-conversion.test.ts — the spec 0209 conversion group of the pricing engine
 // (spec 0260, row J1a; replaces the second "Case 19", sub-cases 19a-19h, of
 // test-usage-pricing.sh; mutants M19-1..M19-5 live in usage-pricing-conversion-b.test.ts).
 // The group is STATEFUL and runs in order inside one describe: 19d seeds the fixings

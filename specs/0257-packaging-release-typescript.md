@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1336
-version: 1.0.0
+version: 1.2.1
 ---
 
 # Documentation index, extension packaging and monorepo release in TypeScript
@@ -15,26 +15,26 @@ decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirements 7, 9, 13,
 14, 17, 21, 22 and 23, row G, as ordered by
-`specs/0215-shell-to-typescript-migration.delta-01.md`), under the release-branch
-regime of `specs/0215-shell-to-typescript-migration.delta-04.md` (requirements
+`specs/0215-shell-to-typescript-migration.md`), under the release-branch
+regime of `specs/0215-shell-to-typescript-migration.md` (requirements
 27-38): this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`, and
 the base ref wherever a protocol names `main` is `origin/release/1231-ts-migration`
 (requirement 34). Requirement 23 of the parent applies as narrowed by
-`specs/0215-shell-to-typescript-migration.delta-05.md`. Depends on sub-specs A2
+`specs/0215-shell-to-typescript-migration.md`. Depends on sub-specs A2
 (`specs/0240-runtime-foundations-shared-ts-modules.md`: `scripts/lib/paths.ts`,
 `tmp-file.ts`, `line-endings.ts`, `require-dependency.ts`, `node-floor-guard.js`, the
 entry form and the `windows-latest` job conventions), G1a
 (`specs/0250-component-build-core-typescript.md`), G1b
-(`specs/0254-extension-plugin-builders-typescript.md` and its delta-01: the extension
+(`specs/0254-extension-plugin-builders-typescript.md`: the extension
 builder `scripts/build-extension.ts`, `scripts/lib/extension/*`, and requirement 30,
 the real-copy staging of `js-yaml` and `argparse` in the release clone), F2
 (`specs/0255-install-manage-link-typescript.md`: `scripts/lib/link-or-copy.ts`, the
 shim form of its requirement 25) and F1
 (`specs/0256-setup-entry-points-typescript.md`, which completes step (b)). It
-inherits the behavioural contracts of `specs/0183-extension-model-migration.md` and
-its delta-01 (Ruling A: the release archive serves the Gemini CLI alone),
-`specs/0213-gitlab-release-publisher.md` and its delta-01 (one release engine, both
+inherits the behavioural contracts of `specs/0183-extension-model-migration.md`
+(Ruling A: the release archive serves the Gemini CLI alone),
+`specs/0213-gitlab-release-publisher.md` (one release engine, both
 forges), `specs/0044-extension-version-lockstep.md`, `specs/0027-docs-publication-contract.md`
 and the release-PR flow of issue #1379 (`docs/github-release-pr.md`).*
 
@@ -223,8 +223,8 @@ chain keeps working when it next runs on `main`.
     `url.<mirror>.insteadOf`, spawning Git only. Pushes from the checkout SHALL use
     `--no-verify`. The clone's `node_modules` SHALL be a real directory holding real
     copies of `js-yaml` and its closure (`argparse`) and, for every other entry, a
-    link made by `scripts/lib/link-or-copy.ts` (requirement 30 of spec 0254's
-    delta-01, kept; Decision D4).
+    link made by `scripts/lib/link-or-copy.ts` (requirement 30 of spec 0254,
+    kept; Decision D4).
 
 18. **Credentials.** Every exported variable whose name matches the release core's
     masking rule (`token`, `password`, `credential`, `secret`, `private`, any case)
@@ -336,7 +336,12 @@ chain keeps working when it next runs on `main`.
     and the release driver (every refusal with exit 2, and a rehearsal against a
     hermetic fixture repository), asserting files, lines and statuses, with no
     `bash` on the narrowed path and no carriage return in a written file. The proof
-    SHALL be written under the rules of spec 0255 requirement 29.
+    SHALL be written under the rules of spec 0255 requirement 29. The Windows proof
+    runs the entries from PowerShell against a hermetic fixture repository whose
+    engine is a stub that replaces `scripts/lib/release-rehearse.mjs` in the sandbox
+    copy only, so that no production code carries a test seam; the real engine runs
+    in the Linux jobs (the black-box suite on both legs and the real-repository
+    rehearsal comparison).
 
 ### Switch, callers and cross-cutting
 
@@ -368,7 +373,7 @@ chain keeps working when it next runs on `main`.
     helpers of spec 0240; every input SHALL be accepted with LF or CRLF line endings;
     every committed generated file (`docs/index.json`) SHALL be byte-identical on
     every platform; no two paths SHALL differ only by letter case. The release
-    archive serves the Gemini CLI alone (Ruling A, spec 0183 delta-01): the Claude
+    archive serves the Gemini CLI alone (Ruling A, spec 0183): the Claude
     Code, GitHub Copilot CLI and Antigravity CLI extension and plugin outputs keep
     their builders (spec 0254) and local render-and-install paths and are neither
     packaged nor changed here, which `docs/cli-matrix.md` SHALL record in the same
@@ -391,19 +396,64 @@ chain keeps working when it next runs on `main`.
     and breaks on a space, with the refusal of a root or output path that holds one of the
     characters of requirement 16; and a failed manifest rewrite that stops the run
     before packaging in publish and rehearsal modes, where the shell packaged
-    regardless. Letters (i) onward are reserved for what the
-    differential test finds, each added through a delta of this spec.
+    regardless. The list continues with the deviations that the differential tests, the black-box suite and
+    the seated reviews found; each is listed here and none other exists: (i) the usage line of
+    the documentation index is `Usage: build-docs-index [--check]`, where the shell prints
+    `Usage: <$0> [--check]` with the path it was started by (a forwarding shim has no `$0` to
+    report); (j) a documentation page that is not valid UTF-8 contributes its title with each
+    maximal invalid byte sequence replaced by one U+FFFD, where the shell copies the bytes; (k) a root or output path
+    of the prepare commands that starts with two separators is refused as a UNC path on every
+    platform, where requirement 16 refuses it on Windows only; (l) the
+    manifest synchronisation parses both manifests before writing either, so that a malformed
+    sibling leaves both untouched where the shell loop could rewrite the first and then fail, keeps
+    the permission bits of an existing manifest where the shell's `jq > tmp && mv` made a fresh
+    file at the umask's default, writes numbers as `JSON.stringify` does (`1.0` as `1`, an integer
+    above 2^53 rounded) where `jq` 1.7 keeps the literal, and refuses an empty version and a manifest
+    that is not a JSON object, which none of the repository's manifests is; (m) the release
+    driver removes its scratch directory and what it created under `dist/` also when a flow
+    throws, treats an engine verdict that is not JSON as `RELEASE-FAILED <ext> step=engine` where
+    the shell aborted under `set -e`, and on a termination signal stops every child it started
+    (the engine, the release-PR synchronisation and the prepare command), removes the scratch
+    directory, prints neither a failure line nor the closing summary, skips the release-PR
+    synchronisation (an empty list of entries would close an open release PR), and exits 130 or
+    143, where the shell's trap only removed the directory on exit; (n) the packager spawns the
+    builder with the running Node.js executable rather than a bare `node`; (o) the Gemini build
+    tree and the release archive hold no directory named `node_modules`, where the shell copies
+    the one a workspace install left in the extension directory (requirement 33). Entries that
+    were suspected and found identical are not deviations: an unreadable or malformed
+    `extension.json` makes both implementations exit silently with `jq`'s own statuses (2 and 5),
+    and both skip hidden directories in the extension walk.
 
-32. **Staging.** The work SHALL ship as: oracle hardening and black-box coverage of the
-    driver; dark modules (archive writer and documentation index; packaging entries;
-    release driver), each with its unit suites; the entries, the differential proof,
-    the goldens and the Windows job; the retargeting of static reads; the
-    switch (requirements 22 and 28); the status flip. Every implementation pull
+32. **Staging.** The work SHALL ship as: dark modules (release driver preflight and
+    configuration; archive writer and documentation index), the black-box coverage of
+    the driver, and then the rest of the dark modules (packaging modules; release
+    driver process layer, mirror, flows and `main`), each with its unit suites; the
+    entries, the differential proof, the goldens and the Windows job; the retargeting
+    of static reads, which needs no entry and may land before or beside the entries;
+    the switch (requirements 22 and 28); the status flip. The goldens SHALL be
+    generated in a Linux container and regenerated in a second image with Node.js
+    under a runner-like path, and a TEST sandbox that copies an extension SHALL leave
+    out its `node_modules` and `dist` directories, so that no host-installed package
+    reaches a build tree or an archive; the release clone of requirement 17 is not a
+    test sandbox and keeps its own rule. Every implementation pull
     request but the last SHALL use a `test/1336-<slug>` branch, because the spec
     linter reads a `feat/`, `fix/`, `refactor/`, `perf/` or `chore/` prefix as the
     implementation-complete pull request and demands `status: implemented`; the last
     SHALL use `feat/1336-<slug>`. Every pull request targets
     `release/1231-ts-migration`.
+
+33. **No host-installed package in a build tree.** The Gemini render of
+    spec 0254 (the `build/extensions/<name>` tree that requirement 9 packages) SHALL NOT copy a
+    directory, or a symbolic link, named `node_modules`, at any depth of the extension directory, into the build
+    tree. The filter lives in the tree copy of the render, so that the build tree and the archive
+    of requirement 10 follow one definition and the packager holds no second one. A regular file
+    named `node_modules` is copied as before. This narrows the "verbatim copy of the
+    extension source" that requirement 14 of spec 0254 defines: a directory or a symbolic link
+    named `node_modules`, at any depth, is not copied. The `dist/` directory is not
+    filtered: it is the declared output of the extension's own build (the delivered MCP server of
+    spec 0254 requirement 11), untracked by design, and the render has no way to tell a stale
+    `dist/` from a fresh one. The copy of requirement 17's release clone, the plugin outputs of the
+    other three CLIs and the test sandboxes of requirement 32 are unchanged.
 
 ### Decision record
 
@@ -416,7 +466,7 @@ entry order, times and modes still to be normalised by hand; it stays the fallba
 the writer outgrows 200 lines; (ii) spawning the host `tar` — GNU `tar` and `bsdtar`
 write different headers, the determinism flags exist in GNU `tar` only, Git for Windows
 can shadow `tar.exe` and reads `C:\...` as a remote host, and the closed list of
-parent requirement 23 as narrowed by its delta-05 does not name it; (iii) `git archive`
+parent requirement 23 as narrowed does not name it; (iii) `git archive`
 — it archives a committed tree, not the untracked render in `build/`, and
 `core.autocrlf` can rewrite content on Windows; (iv) `zip` — the installer resolves the
 generic asset by the `.tar.gz` name (Ruling A, the R20 probe runbook). The deterministic
@@ -454,6 +504,23 @@ every place that creates a link. *Rejected:* `onRefusal: "throw"`, which spec 02
 anticipated for this row — it fails a release on a machine that refuses links, when
 the clone is a throwaway directory and a slower copy is correct; copying every
 `node_modules` entry (needless on every platform that links).
+
+**Decision D5 — where the filter lives.** *Adopted:* requirement 33, a name filter in the tree
+copy of the Gemini render (spec 0254 requirement 14), so that `build/extensions/<name>` and every
+consumer of it, the archive included, are clean by construction. *Rejected:* (i) a filter in the
+archive writer only: the build tree would stay dirty, `--check` and the install paths would
+still read host packages, and the writer, which requirement 11 keeps a pure function of the tree
+it is given, would gain a policy; (ii) copying `git ls-files` only: the release clone and the
+test sandboxes carry no `.git` of their own, and the declared `dist/` is untracked; (iii) a
+tracked-or-declared allow-list in `extension.json`: a new manifest field and a migration for
+one input that no extension wants shipped; (iv) also dropping `dist/`: it is the delivered MCP
+server, so the filter would break the extensions that ship one.
+
+**Known consequence.** An extension whose `package.json` lists runtime `dependencies` (the
+reference extension `hello-world` does) ships them only if its own build bundles them into
+`dist/`; the archive no longer carries the packager machine's installed copies. Installing
+declared dependencies is the consumer's concern, and is not changed here; this spec opens no
+follow-up because the shell shipped them only by accident of the packaging machine's state.
 
 ## Scenarios
 
@@ -546,6 +613,54 @@ When a push to `main` triggers it
 Then it prints the same lines, opens or updates the release PR through
 `scripts/release-pr.ts`, and the release-PR flow of issue #1379 is unchanged.
 
+**Scenario:** The usage line of the documentation index names the entry, not the shell path
+
+Given no argument other than an unknown flag
+When `node scripts/build-docs-index.ts --bogus` runs
+Then standard error holds `Usage: build-docs-index [--check]` and the exit status is 2.
+
+**Scenario:** A termination signal stops the release driver without a failure line
+
+Given a rehearsal in progress with the engine running in a child process
+When the driver receives `SIGTERM`
+Then the child is stopped, the scratch directory is removed, no `RELEASE-FAILED` line and no
+closing summary is printed, and the exit status is 143.
+
+**Scenario:** A synchronised manifest keeps its permission bits (POSIX)
+
+Given a `package.json` of mode `0644` and an `extension.json` of mode `0664`
+When `node scripts/release-sync-manifests.ts 1.2.3` runs in their directory
+Then both are rewritten with the new version, two-space indented with a trailing line feed, and
+keep their modes.
+
+**Scenario:** An untracked `node_modules` does not reach the build tree or the archive
+
+Given an extension whose directory holds an untracked `node_modules/some-package/index.js`, a
+nested `tools/node_modules/other/index.js` and a tracked `src/index.js`
+When `node scripts/release-package-extension.ts <name> --version <v> --out <dir>` runs
+Then no entry of `build/extensions/<name>` and no entry of `<dir>/<name>-<v>.tar.gz` has a
+path component `node_modules`, and `src/index.js` is in both.
+
+**Scenario:** The archive does not depend on the install state of the machine
+
+Given the same extension packaged once on a checkout without `node_modules` and once on a
+checkout where `npm install` left `extensions/<tier>/<name>/node_modules`
+When the two archives are written
+Then their decompressed streams are byte-identical.
+
+**Scenario:** A link or a file named `node_modules` is handled by its kind
+
+Given an extension directory holding a symbolic link `node_modules` and, in another
+directory, a regular file named `node_modules`
+When the Gemini render runs
+Then the link is not in `build/extensions/<name>` and the regular file is.
+
+**Scenario:** `dist/` still travels
+
+Given an extension whose directory holds a built `dist/index.js`
+When the Gemini render runs
+Then `build/extensions/<name>/dist/index.js` exists.
+
 ## Out of scope
 
 - Any Bash test migration (row J2, #1343), including
@@ -564,9 +679,6 @@ Then it prints the same lines, opens or updates the release PR through
 
 ## Open questions
 
-- Whether the Windows job can run the real engine (it needs the development
-  dependencies) or must stub `release-rehearse.mjs` behind a test seam, to be
-  measured on `windows-latest`.
 - The exact quoting of the prepare command for `cmd.exe` and `sh -c` when the root
   holds a space or a quote, to be pinned by the unit suite and the Windows job.
 - Whether `gemini extensions validate` under PowerShell needs the `.cmd` launch

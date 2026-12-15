@@ -1,4 +1,4 @@
-// git-env.ts — scrub of the GIT_* environment variables (spec 0279 delta-02, R21).
+// git-env.ts — scrub of the GIT_* environment variables (spec 0279 R21).
 //
 // Usage: import { scrubGitEnv } from "./git-env.ts"; spawn(cmd, { env: scrubGitEnv(process.env) });
 // Git exports GIT_DIR, GIT_EXEC_PATH and GIT_PREFIX to a hook; a child that runs git in a temporary

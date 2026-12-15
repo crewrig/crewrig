@@ -78,7 +78,7 @@ function callerJobs(jobs: YqNode): Set<string> {
 }
 
 /**
- * Spec 0287 delta-01 R21 and delta-02 R22: the two required contexts and `pr-scope` are hosted by
+ * Spec 0287 R21 and R22: the two required contexts and `pr-scope` are hosted by
  * build.yml, not by the gate callee.
  */
 export const TOP_LEVEL_JOBS = ["pr-scope", "ratchet", "lint-typescript"];
@@ -130,7 +130,7 @@ function harvestGha(state: ParityState): void {
     } catch (e) {
       if (e instanceof YqParseError && e.kind === "multi-document")
         inputGap(wf, "more than one YAML document is not supported");
-      // delta-05 item (j): the shell skips an unparseable workflow silently; the twin stops.
+      // spec 0262 item (j): the shell skips an unparseable workflow silently; the twin stops.
       return inputGap(wf, "not valid YAML");
     }
     if (isYqFalsy(jobs)) continue;

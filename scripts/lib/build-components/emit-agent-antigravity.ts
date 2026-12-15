@@ -1,5 +1,5 @@
-// emit-agent-antigravity.ts — the Antigravity CLI agent file (spec 0053 delta-01 R11-R13,
-// superseded for `tools` by spec 0291 delta-03 R37-R41).
+// emit-agent-antigravity.ts — the Antigravity CLI agent file (spec 0053 R11-R13,
+// superseded for `tools` by spec 0291 R37-R41).
 //
 // Supersedes the directory layout of spec 0250 R13 and R15 (`.agents/agents/<name>/AGENT.md`
 // with `license`, `compatibility` and the `enable_*` keys): the compiled agent is the flat
@@ -47,7 +47,7 @@ export function emitAntigravityAgent(ctx: Ctx, model: ResolveContext, job: Agent
   for (const line of resolved.diagLines) emitDiagLine(ctx, line);
 
   const withProse = resolved.prose === "" ? description : `${description} ${resolved.prose}`;
-  // Spec 0053 delta-01 R12: no directed lines exist for antigravity; fail loudly if that changes.
+  // Spec 0053 R12: no directed lines exist for antigravity; fail loudly if that changes.
   if (resolved.fmLines.length > 0) {
     throw new BuildFailure(
       `Error: ${source.file}: the antigravity profile produced frontmatter lines; the flat agent carries none`,

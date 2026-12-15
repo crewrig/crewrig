@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1324
-version: 1.0.0
+version: 2.0.1
 ---
 
 # Runtime foundations and shared TypeScript modules
@@ -19,10 +19,10 @@ Discharges parent requirements 1, 3, 4, 5, 6, 15 (the timing-harness half),
 `specs/0238-shell-ratchet-and-typescript-toolchain.md` (issue #1321): every
 TypeScript source this spec introduces is written to, and checked by, A1's
 already-approved ratchet and toolchain gates. This spec neither restates nor
-re-decides A1's tool choices. `0215.delta-01` (pull request #1357, merged)
+re-decides A1's tool choices. `0215` (pull request #1357, merged)
 reorders the strangler steps and retires shell-only tooling; this spec's
 requirements are unaffected by it either way — none of them assumes either
-change, and none would need to change had the delta gone the other way.*
+change, and none would need to change had that change gone the other way.*
 
 ## Intent
 
@@ -31,8 +31,9 @@ told so immediately and precisely — the version detected, the version
 required, and where to obtain it — before a single file is touched, on every
 Node.js release including ones that cannot execute TypeScript at all. Every
 one of the four setup entry points installs the repository's pinned
-production dependencies on every run, not only the first, so a contributor
-who pulls a change that added one is never left resolving it by hand; and
+production dependencies on the first run and again whenever the committed
+lockfile has changed, so a contributor who pulls a change that added one is
+never left resolving it by hand; and
 when a script still cannot find a package it needs, it says so plainly
 instead of failing with a raw module-resolution error. A later sub-spec that
 needs to build a path, read a file whose line endings it cannot predict, or
@@ -72,18 +73,31 @@ moment a change makes it slow enough to miss that budget.
 
 4. **Production-dependency step — command and verification.** The dependency
    step SHALL run `npm ci --omit=dev --workspaces=false` at the repository
-   root, which this sub-spec SHALL verify, against the root `package.json`
-   `workspaces` field, installs only the transitive closure of the root
-   package's own `dependencies` — no `devDependencies`, and no package
-   declared only by a workspace under `extensions/*/*` — discharging the
-   command-naming half of parent requirement 6.
+   root. This sub-spec SHALL verify, against the root `package.json`'s
+   `workspaces` field and the committed lockfile, that the command: (a)
+   installs every package reachable through the transitive closure of the
+   root package's own `dependencies`; (b) installs no package reachable ONLY
+   through the transitive closure of the root package's `devDependencies`; (c)
+   installs no package reachable ONLY through a workspace's own dependencies
+   under `extensions/*/*`, and installs and links no workspace package itself.
+   A package reachable through both a root `devDependencies` entry and some
+   workspace's own dependencies — an overlap package — MAY be present after
+   the command runs; such a package is tolerated, is not a supported runtime
+   dependency, and SHALL NOT be imported by a migrated script — discharging
+   the command-naming half of parent requirement 6.
 
 5. **Production-dependency step — wiring and re-run.** Each of
    `scripts/setup-claude-interactive.sh`, `scripts/setup-gemini-interactive.sh`,
    `scripts/setup-copilot-interactive.sh` and
    `scripts/setup-antigravity-interactive.sh` SHALL run the dependency step
-   of requirement 4 on every invocation, not only on a first install, before
-   any step of that script that could depend on a third-party package.
+   of requirement 4, before any step of that script that could depend on a
+   third-party package, when the current checkout holds no record of a
+   previously successful run of that step, or when the content hash of the
+   repository's committed `package-lock.json` differs from the hash recorded
+   at that prior successful run. Otherwise it SHALL skip the step and report
+   to the user, by name, that the step was skipped and why. Each script SHALL
+   record its own successful run and the `package-lock.json` content hash at
+   that time, so a later invocation can make this comparison.
 
 6. **Production-dependency step — failure handling.** When the dependency
    step of requirement 4 exits non-zero, the invoking setup script SHALL
@@ -203,6 +217,27 @@ Then only the root package's own `dependencies` are installed, and neither
 the root's `devDependencies` nor the workspace package's dependency appear
 under `node_modules`.
 
+**Scenario:** An overlapping dependency is tolerated, not rejected
+
+Given the root `package.json` declares a `devDependencies` entry and a
+workspace under `extensions/*/*` that declares the same package as one of
+its own production dependencies
+When `npm ci --omit=dev --workspaces=false` runs at the repository root
+Then that package, and any of its own transitive dependencies reachable
+through the workspace's production closure, remain installed under
+`node_modules` as a tolerated overlap package, and the pull request is not
+rejected for their presence.
+
+**Scenario:** The dependency step is skipped when the lockfile is unchanged
+
+Given a checkout with a record of a successful prior run of the dependency
+step of requirement 4 and the `package-lock.json` content hash recorded at
+that run
+When setup reaches the dependency step and the current `package-lock.json`
+content hash matches the recorded hash
+Then setup skips the step, reports to the user that it was skipped and why,
+and does not invoke `npm ci`.
+
 **Scenario:** The dependency step fails at first install
 
 Given a first install on a machine that cannot reach the npm registry
@@ -294,8 +329,8 @@ the reference already records it as engine-specific with evidence.
   (`scripts/check-bash32-portability.sh`, `scripts/check-pipefail-grep.sh`,
   `scripts/lib/bash32-array-guard.sh` and
   `artifacts/core/skills/pr-reviewer/scripts/lint-shell.sh`, per
-  requirement 26) that `0215.delta-01` (pull request #1357, merged)
-  enacted. This spec's requirements are unaffected by that delta and would
+  requirement 26) that `0215` (pull request #1357, merged)
+  enacted. This spec's requirements are unaffected by that change and would
   hold identically had it gone the other way.
 - Replacing the `js-yaml` library, or any other justified-replacement
   decision under parent requirement 23. Sub-spec H (issue #1337) owns that

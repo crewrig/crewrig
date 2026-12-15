@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 281
-version: 1.0.0
+version: 3.0.0
 ---
 
 # Reconcile review-finding handling with the interaction modes
@@ -25,13 +25,16 @@ instead of a single rule that reads as if the user is always consulted.
 
 1. The team protocol SHALL make the handling of reviewer findings
    conditional on the ticket's declared interaction mode.
-2. In the fully interactive mode, the team protocol SHALL require that
-   every finding — blocking and non-blocking — is presented to the user
-   for a fix, skip, or defer decision before the fix cycle proceeds.
-3. In every non-fully-interactive mode, the team protocol SHALL require
-   that every finding — blocking and non-blocking — is routed into the
-   fix cycle automatically, in the same session, with no user gate other
-   than the merge authorization.
+2. Review-finding handling SHALL be conditional on the ticket's
+   interaction mode and SHALL match spec 0005 R10. In FULL and
+   INTERMEDIATE modes, blocking findings SHALL be routed into the fix
+   cycle automatically, and every non-blocking finding SHALL be presented
+   to the user, with only the findings the user accepts routed into the
+   fix cycle and the rest journalled in the logbook.
+3. In MINIMAL and AUTO modes, the team protocol SHALL require that every
+   finding — blocking and non-blocking — is routed into the fix cycle
+   automatically, in the same session, with no user gate other than the
+   merge authorization; non-blocking findings become blocking by default.
 4. The team protocol SHALL preserve the existing meaning of the
    non-blocking label as "the pull request may merge without this," and
    SHALL forbid silently deferring any finding to a follow-up ticket
@@ -53,14 +56,15 @@ Then  every finding is assigned into the fix cycle in the same session
       without asking the user, and the user is asked only at the merge gate
 ```
 
-**Scenario:** Fully interactive mode consults the user
+**Scenario:** Interactive modes consult the user on non-blocking findings
 
 ```text
-Given a ticket runs in the fully interactive mode and a reviewer posts
+Given a ticket runs in FULL or INTERMEDIATE mode and a reviewer posts
       blocking and non-blocking findings
 When  the team-lead processes the review verdict
-Then  every finding is presented to the user, who decides per finding
-      whether to fix, skip, or defer before the fix cycle proceeds
+Then  blocking findings are routed into the fix cycle automatically, every
+      non-blocking finding is presented to the user, and only the ones the
+      user accepts are routed; the rest are journalled and left unactioned
 ```
 
 **Scenario:** No finding is silently dropped

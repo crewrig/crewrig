@@ -5,7 +5,7 @@ generic declaration manifest, the render that produces each supported
 command-line tool's native form from it, the delivery paths that reach an
 adopter, and the neutral hook, context, and scaffolding material each
 sub-spec added (spec 0173, as amended by
-`specs/0173-extension-declaration-model.delta-01.md`). Unless a citation
+`specs/0173-extension-declaration-model.md`). Unless a citation
 below names a different spec, an unqualified `requirement N` or `R<N>` in
 this document refers to spec 0173 as amended. A single `extension.json` per
 extension is the extension's **only** hand-authored manifest: every
@@ -391,7 +391,7 @@ The render writes the provenance of each extension skill, agent, command and con
 
 Every agent file the `agents` subject discovers (default glob
 `agents/*/AGENT.md`) is packaged as a flat file `agents/<name>.md` into the
-plugin archive (spec 0201 delta-01, issue #1140), matching Claude Code's
+plugin archive (spec 0201, issue #1140), matching Claude Code's
 top-level plugin component loader — no per-extension override key survives
 (spec 0183 R7): the fixed default was already what every committed manifest
 resolved to.
@@ -509,7 +509,7 @@ compares the observed set against the declared one and fails, naming the
 offender, on either mismatch: a gap observed but not declared
 (`GAP-UNDECLARED`), or a gap declared but no longer observed (`GAP-STALE`).
 This is what keeps the gap inventory reviewable in a diff rather than
-ephemeral in a render's stderr, at the cost the delta spec names plainly: a
+ephemeral in a render's stderr, at the cost the spec names plainly: a
 legitimately unmappable declaration must be acknowledged twice — the render
 observes it, and a human records it — and `--check` stays red until the
 record lands.
@@ -537,7 +537,7 @@ tree through exactly one of three paths:
 1. **A versioned release artifact** carrying the rendered tree, for the
    in-place tool (Gemini CLI) alone — the default operating mode for that
    tool's install (spec 0183 requirements 17-24, as amended by
-   `specs/0183-extension-model-migration.delta-01.md`; maintainer
+   `specs/0183-extension-model-migration.md`; maintainer
    arbitration, 2026-08-25, issue #1008). `scripts/release-package-extension.ts`
    (the `.sh` name is a forwarding shim) is the ONE place the artifact's shape is decided: it asserts the current
    declaration shape, renders `--target gemini`, and archives

@@ -1,5 +1,5 @@
 // setup-golden-cases-pins-b.ts — the PIN cells of the golden matrix for the Copilot and Antigravity
-// shell setups (spec 0256 requirements 25-26 and the delta-01 deviations, plan v2 step A4b). Each
+// shell setups (spec 0256 requirements 25-26 and the amended deviations, plan v2 step A4b). Each
 // cell observes a property the retargeted static-read suites (PR D1, D2) used to verify by reading
 // the scripts' TEXT; the shell stays unchanged and every pin is guarded by the observable result.
 import type { GoldenCase } from "./setup-golden-types.ts";

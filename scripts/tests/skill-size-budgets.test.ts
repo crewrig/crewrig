@@ -2,7 +2,7 @@
 // references a skill reads unconditionally (before its first decision). References read at a
 // later named step or under a condition are not counted (R12).
 //
-// `harness-report` follows delta-01 (requirement 13a): SKILL.md alone is held to 5,120 B and
+// `harness-report` follows spec 0269 (requirement 13a): SKILL.md alone is held to 5,120 B and
 // SKILL.md plus the always-read references/identify-and-route.md to 7,168 B.
 
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ interface Budget {
   readonly max: number;
   /** References read unconditionally, relative to the skill directory. */
   readonly unconditional: readonly string[];
-  /** Delta-01 R13a: ceiling for SKILL.md plus its unconditional references. */
+  /** Spec 0269 R13a: ceiling for SKILL.md plus its unconditional references. */
   readonly combinedMax?: number;
 }
 

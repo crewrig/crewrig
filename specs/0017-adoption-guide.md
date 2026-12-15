@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 231
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Adoption Guide
@@ -51,10 +51,12 @@ adopt CrewRig without contributing upstream.
    - **Run the build pipeline** — execute `bash scripts/build-components.sh`
      and verify that the CLI output directories (`.claude/`, `.gemini/`,
      `.github/`) are populated.
-   - **Deploy to CLI rules directories** — copy or symlink the built outputs
-     to the user-home CLI rules directories for each active CLI: `~/.claude/rules/`
-     for Claude Code, `~/.gemini/rules/` for Gemini CLI, and the equivalent
-     path for GitHub Copilot CLI.
+   - **Deploy to CLI rules directories** — run the deploy scripts for each
+     active CLI: `bash scripts/setup-claude-interactive.sh` (deploys to
+     `~/.claude/rules/`), `bash scripts/setup-gemini-interactive.sh` (deploys
+     to `~/.gemini/` — Gemini has no `rules/` subdirectory; files land directly
+     in `~/.gemini/` with numeric prefixes), `bash scripts/setup-copilot-interactive.sh`
+     (deploys to `~/.copilot/instructions/`).
    - **Sync from upstream** — document how to run
      `bash scripts/sync-from-upstream.sh` to pull future upstream core-layer
      changes into the fork without touching overlay content.
@@ -80,10 +82,11 @@ adopt CrewRig without contributing upstream.
      in spec 0016).
 
 6. The guide SHALL cover all three CLIs — Claude Code (`~/.claude/rules/`),
-   Gemini CLI (`~/.gemini/rules/`), and GitHub Copilot CLI (its equivalent
-   instructions path) — treating them symmetrically. Where a CLI-specific
-   detail differs, the guide SHALL call it out explicitly rather than
-   defaulting silently to Claude Code behavior.
+   Gemini CLI (`~/.gemini/`), and GitHub Copilot CLI (`~/.copilot/instructions/`)
+   — treating them symmetrically. Where CLI-specific details differ (Gemini
+   deploys directly to `~/.gemini/` with no `rules/` subdirectory; Copilot
+   uses `*.instructions.md` file naming), the guide SHALL call them out
+   explicitly.
 
 7. `README.md` SHALL be updated to reference `docs/adoption-guide.md` as the
    primary starting point for adopting organizations, in the same implementation

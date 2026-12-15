@@ -1,5 +1,5 @@
 // trust-wrapper.ts — the argv prefix that a stdio MCP entry puts in front of the command it wraps
-// (spec 0256 requirements 25 and 28, delta-01 deviation (m)). The shell registers
+// (spec 0256 requirements 25 and 28, deviation (m)). The shell registers
 // `node <repo>/scripts/tls-exec.ts <command...>` unconditionally (the wrapper does nothing when
 // no TLS file exists); on Windows the entry names the TypeScript trust wrapper that the service
 // installer already ships to `<home>/.crewrig/tls-exec.ts`
