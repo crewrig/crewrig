@@ -5,7 +5,7 @@ status: approved
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1839
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Distribution model and release-branch regime (parent spec of epic 1822)
@@ -161,7 +161,7 @@ Then no sync pull request is opened and the no-op is recorded on the epic.
 
 Given WP2 has merged on the release branch, whose tree carries the prerelease workflow, `main` carries no such workflow, and WP2's verification record of R31 exists on #1822
 When a maintainer pushes the tag `crewrig-v1.0.0-next.1` on the head of `release/1822-distribution`
-Then the workflow of the tagged commit runs, all three guards pass, and a GitHub Release `crewrig-v1.0.0-next.1` is created, marked prerelease and not latest, carrying `crewrig-1.0.0.tgz` and its digest; no stable `crewrig-v1.0.0` tag exists.
+Then the workflow of the tagged commit runs, all three guards pass, and a GitHub Release `crewrig-v1.0.0-next.1` is created, marked prerelease and not latest, carrying `crewrig-1.0.0-next.1.tgz` and its digest; no stable `crewrig-v1.0.0` tag exists.
 
 **Scenario:** A prerelease tag on a commit outside the release branch is refused
 
