@@ -979,6 +979,8 @@ whose `command:` is absent or is not `task ci:<id>`:
 
 - `claude`: the `@claude` mention workflow, with no command.
 - `copilot`: the `@copilot-cli` mention workflow, with no command.
+- `integration-inertness`: the R39 check of spec 0288 (issue #2360), whose own `run:` step
+  posts on epic #1822 and gates itself, with no `task` command.
 - `pages-deploy`: the GitHub Pages deployment chain, with no command.
 - `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 R22), whose own `run:` step
   must not go through `ci-job` because a failure there runs `cancel-on-failure`.

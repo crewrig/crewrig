@@ -1,0 +1,69 @@
+name: Integration inertness (R39)
+
+# Spec 0288 R39 (issue #2360): an integration of release/1822-distribution into main
+# SHALL NOT add or change anything a fork-mode adopter runs. Runs on the integration PR
+# against the merge result (required check, R29 (e)) and again on main after it lands.
+# The job reports on epic #1822. Dormant outside crewrig/crewrig and for any other PR.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  inertness: # ci-capability: integration-inertness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gate
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          run=true
+          if [ "$REPO" != "crewrig/crewrig" ]; then run=false; fi
+          if [ "$EVENT" = "pull_request" ] && [ "$HEAD_REF" != "release/1822-distribution" ]; then run=false; fi
+          if [ "$EVENT" = "push" ] && ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then run=false; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: steps.gate.outputs.run == 'true'
+        run: npm ci
+      - name: Check inertness
+        if: steps.gate.outputs.run == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          git fetch origin release/1822-distribution
+          if [ "$EVENT" = "pull_request" ]; then
+            label="integration PR #${PR} (merge result $(git rev-parse --short HEAD), before merge)"
+            extra=()
+          else
+            label="main @ $(git rev-parse --short HEAD) (after landing)"
+            extra=(--only-integration origin/release/1822-distribution)
+          fi
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-integration-inertness.ts \
+            --label "$label" --report-file "$RUNNER_TEMP/r39.md" "${extra[@]}"
+          code=$?
+          if [ -s "$RUNNER_TEMP/r39.md" ]; then
+            gh issue comment 1822 --body-file "$RUNNER_TEMP/r39.md" || echo "::warning::could not comment on #1822"
+          fi
+          exit "$code"
