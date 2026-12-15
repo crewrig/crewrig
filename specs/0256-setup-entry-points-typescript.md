@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.0.0
+version: 1.3.0
 ---
 
 # Setup entry points in TypeScript
@@ -267,11 +267,11 @@ again.
     decline or a skip, `default` takes the first option, `abort` exits 130; the one-key `link-confirm` has no class and exits 1 as the
     shell does). The PLAN SHALL verify each row against the shell and the golden matrix of
     requirement 7 and MAY refine a condition, but SHALL NOT add, rename or drop an
-    id; a later change is a delta of this spec.
+    id; a later change is an amendment of this spec.
 
     | Id | Options | Setups | Asked when | Cancel |
     |---|---|---|---|---|
-    | `link-confirm` | `no`, `yes` | all four | `--link` is given | none: a one-key question (requirement 16), any answer but `y` and any cancel exit 1 |
+    | `link-confirm` | `no`, `yes` | Claude, Gemini, Antigravity | `--link` is given | none: a one-key question (requirement 16), any answer but `y` and any cancel exit 1 |
     | `rules-action` | `keep`, `refresh` | all four (Copilot: its instruction files) | context files already installed | abort |
     | `validation.backend` | `internal`, `plannotator` | all four | none of the four `VALIDATION_*` variables is set | default |
     | `validation.translate` | `off`, `on` | all four | as above | default |
@@ -283,12 +283,34 @@ again.
     | `legacy-mcp-removal` | `no`, `yes` | Claude | `~/.claude/mcp.json` exists | abort |
     | `install-settings` | `yes`, `no` | Claude | `~/.claude/settings.json` absent | abort |
     | `catalogue.team`, `catalogue.expertise`, `catalogue.level` | the catalogue entries, or the empty value for no selection | all four | rules not kept and the catalogue is not empty | decline (no selection) |
-    | `profile-method` | `keep-local`, `overwrite` | all four | the local profile differs | abort |
+    | `profile-method` | `keep-local`, `overwrite` | Claude, Gemini, Antigravity | the profile destination exists and differs from `config/PROFILE.md` after the rules-action step | abort |
     | `overlay.community`, `overlay.org` | `no`, `yes` | all four | the built tier directory exists | abort |
     | `transcripts` | `no`, `yes` | all four | always | decline (Claude, Gemini, Copilot); abort (Antigravity) |
     | `transcripts-confirm` | `yes`, `no` | all four | `transcripts` answered yes | as `transcripts` |
     | `usage-capture` | `no`, `yes` | all four (Antigravity: its statusline channel) | no capture registered | as `transcripts` |
     | `usage-capture-keep` | `keep`, `remove` | all four (Antigravity: its statusline action) | a capture registered | as `transcripts` |
+
+    The Copilot setup parses `--link` and asks no `link-confirm` question
+    (requirement 16). The id stays in the inventory, so `--answer link-confirm=...`
+    given to that setup is a known id whose question is not asked (requirement 13).
+
+    Observed reachability of `profile-method`, for the plan's inventory test: in the
+    three setups the question is asked only when the destination exists and differs
+    from `config/PROFILE.md` once the rules-action step has run. That step lists the
+    regular files and symbolic links that match the rules pattern, the profile
+    destination among them, and either keeps them, which skips the whole profile step
+    (`SKIP_RULES_CONFIG=1`), or deletes them; the profile step follows. A regular file
+    at the destination, in a rules directory that is a real directory, is therefore
+    either kept, with no profile step, or deleted, so the profile is placed as a new
+    file; the branch is reachable only when the destination survives that step, for
+    example a directory at that path, or when the rules directory is itself a symbolic
+    link (`find` without a trailing slash lists nothing in it, so `rules-action` is
+    not asked and a differing profile file reaches the profile question). The
+    TypeScript twin keeps the branch faithfully (requirement 6), and the inventory
+    test of the plan pins it. The Copilot setup has no such question: it places
+    `30-profile.instructions.md` with `install_file` among the other instruction files
+    and asks nothing about a differing profile, and no other question of the inventory
+    is asked by a different set of setups than its row says.
 
 13. **Pre-answers.** Each entry SHALL accept the repeatable flag `--answer
     <id>=<value>`, forwarded by the shims, that answers the question with that
@@ -330,13 +352,39 @@ again.
     `Setup cancelled at: <header>` on standard error. Ctrl-C keeps its default behaviour.
 
 16. **The `--link` warning and stdin ownership.** The `--link` mode SHALL print the
-    shell's warning and ask the one-key question of `scripts/lib/manage/confirm.ts`
-    reused unchanged (exit 1 with `Aborted. Run without --link for secure copy mode.`
-    unless the key is `y` or `Y`; the `--answer link-confirm=yes` pre-answer of
-    requirement 13 stands for the key, `no` for any other key); the line-mode prompter SHALL be created only after
-    that question, so the two readers never contend for standard input. A child
-    process the setup spawns (npm, the build, pipx, a CLI) SHALL NOT read the answer
-    queue: its standard input is ignored, or the queue is paused for the call.
+    warning of the setup scripts (`WARNING: You are using symlink mode for system
+    context files.` to `For production use, prefer copy mode (the default).`) and ask
+    the one-key question with the prompt `Continue with symlink mode? [y/N]`, both
+    verbatim; they are not those of `linkWarningLines` or of `CONTINUE_PROMPT` in
+    `scripts/lib/manage/confirm.ts`, which are the manage scripts' texts. The
+    question SHALL be asked by a new additive export of `scripts/lib/manage/confirm.ts`,
+    with `confirmContinue` and its behaviour untouched, that takes the prompt text and
+    returns the key AND the unread remainder of the stream, because `read -n 1` leaves
+    the rest of a pipe in place where `readKey` takes the first chunk and pauses
+    standard input. The rule is defined on the stream and not on a chunk, and applies
+    to input that is not a terminal (on a terminal the question returns on the first
+    keypress and nothing is discarded): when the key is not itself a line terminator,
+    the rest of its line, up to and including its terminator (LF or CRLF) or the end of
+    input, whichever comes first, is discarded wherever a chunk boundary falls, and
+    what follows is the remainder; when the key is a line terminator (a blank answer),
+    nothing further is discarded; the line queue of requirement 11 SHALL serve that
+    remainder first. The exit and the pre-answer are unchanged (exit 1 with `Aborted.
+    Run without --link for secure copy mode.` unless the key is `y` or `Y`; the
+    `--answer link-confirm=yes` pre-answer of requirement 13 stands for the key, `no`
+    for any other key); the line-mode prompter SHALL be created only after that
+    question, so the two readers never contend for standard input. The warning and the
+    question are those of the Claude, Gemini and Antigravity setups alone. The GitHub
+    Copilot setup parses `--link` and nothing else (it sets `INSTALL_MODE="link"`),
+    prints no warning, asks no question and cannot exit 1 for it; it places its files
+    through the link-or-copy module (requirement 22) as the shell's `install_file`
+    places a symbolic link under `INSTALL_MODE=link`, with the copy fallback of
+    deviation (i), and `--answer link-confirm=...` given to it is a known id whose
+    question is not asked (requirement 13), accepted and ignored with the warning that
+    requirement names. This asymmetry already exists in the shell and the twin keeps
+    it; an adopter who wants the warning on Copilot asks for it in an amendment of this
+    spec. A child process the setup spawns (npm, the build, pipx, a CLI) SHALL NOT read
+    the answer queue: its standard input is ignored, or the queue is paused for the
+    call.
 
 17. **Catalogue picker.** The team, expertise and level picks (and the overlay-tier
     picks) SHALL list the entries of the catalogue directory sorted ordinally, and
@@ -395,8 +443,11 @@ again.
     package (parent requirement 6), each entry SHALL run `npm ci --omit=dev
     --workspaces=false` at the repository root on every run, gated as today on the
     SHA-256 of `package-lock.json` recorded in `.crewrig-state/production-deps.sha256`
-    after the last successful run; a hit skips the install silently as the shell
-    does, a miss installs, and a failure prints the npm diagnostic and exits non-zero
+    after the last successful run; a hit skips the install as the shell does, and
+    prints the one line that the shell's `install_production_dependencies` prints for
+    it, byte for byte: `Production dependencies: skipped — package-lock.json unchanged
+    since the last successful install (sha256 <12 hex characters>). Delete
+    .crewrig-state/production-deps.sha256 to force a re-install.`, a miss installs, and a failure prints the npm diagnostic and exits non-zero
     with no further step and no partial install. Everything before this step SHALL
     use the Node.js standard library alone. The children inherit the CA variables of
     requirement 19. On Windows `npm` SHALL be launched through the platform lookup
@@ -447,18 +498,57 @@ again.
 
 25. **MemPalace flow.** Each setup SHALL keep the flow: detect the Python
     interpreter, offer the install when none, check the installed version against the
-    range (a version outside the range exits 1), install the Chroma daemon, and
-    register or converge the MemPalace MCP entry for the CLI. The registration
-    SHALL go through `mempalace-registration.ts`, wrapping the launch with
-    the trust wrapper when a TLS file exists.
+    range (a version outside the range, an empty version or an unparsable one exits 1
+    with the two `ERROR` lines of the shell), install the Chroma daemon, and register
+    or converge the MemPalace MCP entry for the CLI. The range check is evaluated by
+    the setup, not by `packaging` in the MemPalace environment (deviation (r)). A
+    failure of the Chroma daemon install exits 1 after the install's own `ERROR:`
+    lines, and no later step runs. On Windows the Chroma daemon is registered as a
+    scheduled task through `scripts/lib/service/*`, with the rollback `installDaemon`
+    provides, where the shell stops with `ERROR: unsupported OS` (deviation (n)). The
+    HTTP registration SHALL go through `registerAssistant` of
+    `scripts/lib/service/assistant-config.ts`, after a backup of the file and with the
+    `claude` remover launched through the platform lookup; the stdio registration is
+    written by the setup's own writer; `scripts/lib/mempalace-registration.ts`, which
+    writes nothing, classifies the result and supplies the warning text. The stdio
+    launch is wrapped with the trust wrapper unconditionally, as the shell does (the
+    wrapper does nothing when no TLS file exists): `bash <repo>/scripts/lib/tls-exec.sh`
+    on POSIX, and on win32 `node <home>/.crewrig/tls-exec.ts` followed by the wrapped
+    command, the program being installed (`installTrustWrapperProgram`,
+    `scripts/lib/service/program-install.ts`) before the entry is written (deviation
+    (m)). On Windows the messages that name the Chroma binary or the pipx installation
+    use the Windows forms (deviation (q)).
 
 26. **The daemon contract.** The result of `ensure_mempalace_http` (return code 0:
-    HTTP endpoint ready, keep; 1: converge to the stdio launch; 2: keep the existing
-    entry and warn) SHALL be preserved for each CLI, including the `LOCKOUT WARNING`
-    text the Gemini setup prints. How the contract maps onto the row-D service
-    modules is left to the PLAN (see Open questions); the mapping SHALL not change
-    what a run leaves on the machine, and SHALL be pinned by the unchanged
-    `test-setup-mempalace-rc-guard.sh` after its retarget (requirement 9).
+    HTTP endpoint ready, keep; 1: no usable serving daemon; 2: the daemon verified
+    serving but the registration could not be completed) SHALL be preserved for each
+    CLI as the arm the shell runs for it in `setup-claude-interactive.sh`,
+    `setup-gemini-interactive.sh`, `setup-copilot-interactive.sh` and
+    `setup-antigravity-interactive.sh`:
+
+    | Return code | Claude | Gemini, Copilot, Antigravity |
+    |---|---|---|
+    | 0 | the entry is kept and counted installed, nothing printed | prints `MemPalace reaches shared memory through the HTTP daemon.` |
+    | 1 | removes the user-scope entry, registers the stdio entry, prints `Converged mempalace to the stdio http-wrapper entry (no serving daemon available).` or, when even that fails, `ERROR: could not register even the stdio fallback for mempalace.` | prints `WARNING: mempalace stays on the stdio arrangement — no shared`, `daemon could be established. Sessions will contend for`, `the palace writer lock until the daemon is up.` |
+    | 2 | keeps an existing entry and prints `Existing mempalace registration kept (the daemon is verified serving).`, or prints `WARNING: no mempalace registration could be written although the daemon is verified serving.` when there is none | prints the four-line `LOCKOUT WARNING: the daemon is verified serving but registration` text of the shell |
+
+    Every message is printed with the indentation the shell prints: two leading
+    spaces, and the continuation lines of a multi-line warning aligned under the first
+    line's text. The prompt of the one-key question ends with one space.
+
+    For Gemini, Copilot and Antigravity the stdio entry is written BEFORE the daemon
+    is ensured, as `test-mcp-daemon.sh` pins, and return codes 1 and 2 write nothing
+    further; only Claude removes and re-registers. The bearer token of the probe is
+    never sent to a non-loopback host, as `scripts/lib/service/probe.ts` refuses (spec
+    0252): a run configured with `MEMPALACE_MCP_HOST` set to such a host takes return
+    code 1 (deviation (o)). The daemon is installed through the service layer of spec
+    0252 (`installMcpDaemon`), which supervises the TypeScript launcher: the mapping
+    SHALL leave on the machine everything the shell's daemon install leaves except
+    what deviation (s) of requirement 44 lists, and SHALL be pinned by the unchanged
+    `test-setup-mempalace-rc-guard.sh` after its retarget (requirement 9) and by the
+    golden cells `ensure-http-rc0`, `ensure-http-rc1` and `ensure-http-rc2`; only
+    `ensure-http-rc1`, the cell that installs the daemon, runs on the TypeScript leg
+    with tag (s), and the other two run without it.
 
 27. **MCP registration per CLI.** The Claude setup SHALL register servers through
     the `claude` CLI (`claude mcp list`, `add --scope user`, `remove`), skip an
@@ -470,13 +560,20 @@ again.
     `~/.gemini/config/mcp_config.json`, capturing the pre-existing servers before the
     overwrite and merging them back, replacing the `__CREWRIG_REPO_DIR__`
     placeholder. Every written JSON file SHALL be backed up first, written
-    atomically and, where the shell restricted it, mode 0600.
+    atomically and, where the shell restricted it, mode 0600; on win32 the mode is
+    not set, the profile ACL applying as in spec 0252 (`scripts/lib/service/assistant-config.ts`,
+    `scripts/lib/service/token.ts`; deviation (p)).
 
 28. **Organisation MCP and Sequential Thinking.** The organisation MCP declaration
     SHALL be folded into each CLI's configuration through `org-mcp.ts` (for Claude,
     through `claude mcp add`), and the Sequential Thinking opt-in SHALL register the
     server wrapped as `tls-exec.sh npx -y @modelcontextprotocol/server-sequential-thinking`
-    where the shell does.
+    where the shell does. On win32 a stdio command the setup registers SHALL name
+    `node <home>/.crewrig/tls-exec.ts` followed by the wrapped command in place of
+    `bash <repo>/scripts/lib/tls-exec.sh`, the setup installing that program before it
+    writes the first entry, and the `npx` of this entry is `npx.cmd`, resolved through
+    the platform lookup; on POSIX the entry is unchanged, and a carrier file still
+    holds one wrapper reference (deviation (m)).
 
 ### Hooks and usage capture
 
@@ -496,8 +593,10 @@ again.
     Antigravity transcript deployment. The usage-capture opt-in SHALL keep its
     states (keep, enable, remove, reinject, apply and the disclosure text), its
     deduplication and repointing of installed entries, its pruning, its path-safety
-    rejection of a path holding a quote, `$`, a backtick, a backslash or a newline,
-    and the grouped hook shape for Claude and Gemini and the flat shape for Copilot.
+    rejection of a path holding a quote, `$`, a backtick or a newline, and of a
+    backslash everywhere but on Windows, where the physical path of the capture
+    script is written with forward slashes as every hook command line of
+    `scripts/lib/hook-command.ts` is (deviation (t) of requirement 44), and the grouped hook shape for Claude and Gemini and the flat shape for Copilot.
     The unchanged `test-setup-usage-capture-optin.sh` is its oracle (requirement 8).
     The Antigravity usage channel (the statusline, with its marker state file under
     `$CREWRIG_USAGE_ROOT/state/`) SHALL stay a separate path from the
@@ -505,14 +604,18 @@ again.
 
 31. **Settings files.** Every settings and hook file a setup writes SHALL be
     byte-identical to the shell's output for the inputs it handles, mode 0600 where
-    the shell set it, backed up first (`<file>.bak` rule of `backup_file`), and
-    written atomically (requirement 44(j)); a file that is not valid JSON SHALL name
-    the file in a one-line error (requirement 44(j)).
+    the shell set it and the platform is not win32 (deviation (p)), backed up first
+    (the rule of `backup_file`, which names the copy
+    `<file>.bak.<YYYYMMDD-HHMMSS>[.NN]`), and written atomically (requirement 44(j));
+    a file that is not valid JSON SHALL name the file in a one-line error
+    (requirement 44(j)).
 
 32. **Session check.** After the hook steps each setup SHALL run the floor guard and
     register the session-check hooks for its CLI exactly as `session-check-hooks.ts
     register <cli>` does today, and print the closing summary of the shell (the rules
-    installed, the registered servers for the CLI, and the store-access guidance).
+    installed, the registered servers for the CLI and, for the Gemini and Copilot setups
+    only, the store-access guidance, `print_store_access_guidance` being called by
+    those two setups alone).
 
 ### The two library shims
 
@@ -588,7 +691,9 @@ again.
     install, and the service manager through `scripts/lib/service/*`, by name through
     the platform lookup with arguments as an array and never through a shell. They
     SHALL NOT spawn `fzf`, `jq`, `find`, `sed`, `awk`, `wc`, `diff`, `grep`, `ls`,
-    `cp`, `mv`, `rm`, `mktemp`, `curl` or `bash`. The two function shims and the
+    `cp`, `mv`, `rm`, `mktemp`, `curl` or `bash`, and on win32 no stdio command they
+    register SHALL name `bash` either, since the CLI that later spawns it has none
+    (requirement 28). The two function shims and the
     four shims are the shell, and are the only files exempt.
 
 40. **Ratchet, toolchain and CI.** No file outside the permitted languages SHALL be
@@ -660,9 +765,47 @@ again.
     path in a message is the platform's physical form where it differs from `pwd`'s
     (spec 0255 22(h)); (l) the build runs in-process and the production dependency
     step puts the CA variables into the setup's own environment instead of running
-    through `tls-exec.sh` (invisible on output). Letters (m) onward are reserved for
-    deviations the plan's differential test discovers and a `delta-01` of this spec
-    records.
+    through `tls-exec.sh` (invisible on output). (m) on Windows the stdio MCP entries (the MemPalace
+    entry and the Sequential Thinking entry) name the TypeScript trust wrapper
+    `node <home>/.crewrig/tls-exec.ts` where the shell names
+    `bash <repo>/scripts/lib/tls-exec.sh`, and `npx.cmd` for `npx`; (n) on Windows the
+    Chroma daemon is installed as a scheduled task where the shell stops with
+    `unsupported OS` (a failure of the Chroma install exits 1 on every platform, as
+    the shell's `set -e` does, so it is wording and not a deviation); (o) the
+    MemPalace daemon probe never sends the bearer token to a non-loopback host (spec
+    0252), so a run configured with such a host takes return code 1 where the shell
+    probed with authentication (return code 1 means that no usable serving daemon
+    could be verified, which is the truth here; on the Claude arm that replaces an
+    existing HTTP entry with the stdio entry, the outcome the shell avoided only by
+    sending the bearer to any host, and the `Converged mempalace to the stdio
+    http-wrapper entry` line the Claude arm already prints is the only notice of it);
+    (p) on win32 the mode of a written file is not set, and the `windows-setup-entries`
+    job of requirement 34 does not assert one; (q) on win32 the pipx guidance and the
+    Chroma binary path in messages are the Windows forms (`<venv>\Scripts\chroma.exe`,
+    `py -m pip`, `scoop install pipx`) where the shell names `python3`, `brew` and
+    `<py dir>/chroma`; (r) the supported-range check of the MemPalace version is
+    evaluated by the setup and no longer needs `packaging` in the MemPalace
+    environment, so the run that the shell stopped for lack of `packaging` now passes
+    when the version is in range, while an empty or unparsable version stays out of
+    range. The comparison follows the ordering of `packaging.version.Version` that the
+    shell used (`min <= version < max`, `mempalace_version_in_range` in
+    `scripts/lib/common.sh`): the release segment numerically, then the pre-release
+    (`a`, `b`, `rc`), development (`.dev`), post-release (`.post`) and local
+    (`+local`) suffixes as PEP 440 orders them, and the differential test pins the
+    vectors `3.6.0rc1` out, `3.6.0.dev0` out, `3.6.0` in, `3.6.0.post1` in,
+    `3.6.0+local` in, `3.6.99` in, `3.7.0.dev0` in, `3.7.0rc1` in, `3.7.0` out,
+    `3.7.0.post1` out and an unparsable string out; (s) the supervised MemPalace
+    daemon runs the TypeScript launcher installed by the service layer (spec 0252
+    requirements 11 and 12): the files that the daemon install leaves under
+    `~/.crewrig` (`mcp-daemon-launcher.*`, the `service-lib/` directory) and the
+    supervisor unit (`mempalace-mcp-server.service` or its launchd plist) differ from
+    the shell's, and the line `Installed launcher: ...` names the TypeScript launcher;
+    nothing else of a run differs, and the test honours the tag for the cells that
+    install the daemon and for no other; (t) on win32 the physical path of the
+    usage-capture script is written with forward slashes where the shell, which has no
+    Windows form, refuses a backslash; a quote, `$`, a backtick or a newline stay
+    refused. Letters (u) onward are reserved for deviations a later differential test
+    discovers and an amendment of this spec records.
 
 45. **Pull-request staging and branch prefix.** The PLAN fixes the real split; the
     principle is: oracle hardening (requirement 7, shell untouched) -> dark modules in
@@ -816,6 +959,160 @@ Then it runs in copy mode exactly as it does without the argument.
 Given the shims and the two function shims installed
 When the existing setup suites run on Linux and macOS
 Then every assertion passes unchanged.
+
+**Scenario:** A Windows stdio MCP entry names the TypeScript trust wrapper
+
+Given Windows with no `bash` on the path, a Claude, Copilot or Antigravity setup that
+registers the MemPalace stdio entry and the Sequential Thinking entry, and no
+`~/.crewrig/tls-exec.ts` yet
+When the setup runs
+Then `~/.crewrig/tls-exec.ts` is installed before the first entry is written, each
+stdio entry's command is `node` with `<home>/.crewrig/tls-exec.ts` as its first
+argument followed by the wrapped command (the Sequential Thinking entry wraps
+`npx.cmd`), no entry names `bash`, and the same run on Linux or macOS writes the
+entries with `bash` and `scripts/lib/tls-exec.sh` exactly as the shell does.
+
+**Scenario:** A failed Chroma daemon install stops the setup
+
+Given a MemPalace installation that is in range and a Chroma daemon install that
+returns failure after printing its `ERROR:` lines
+When any of the four setups reaches the Chroma step
+Then the exit status is 1, the `ERROR:` lines the install printed are the last output
+of the run, no MemPalace registration is written and no later step runs.
+
+**Scenario:** On Windows the Chroma daemon is a scheduled task
+
+Given Windows and a MemPalace installation that is in range
+When a setup reaches the Chroma step
+Then the Chroma daemon is registered as a scheduled task through
+`scripts/lib/service/*`, no `ERROR: unsupported OS` line is printed, and a failure of
+that registration is rolled back by `installDaemon` and ends the run as the scenario
+above does.
+
+**Scenario:** The probe never sends the bearer to a non-loopback host
+
+Given `MEMPALACE_MCP_HOST=0.0.0.0` and a local daemon
+When the daemon contract of requirement 26 probes the endpoint
+Then no request carries the `Authorization` header, the result is return code 1, and the
+arm of requirement 26 for return code 1 runs for that CLI.
+
+**Scenario:** The key `y` leaves the answers piped behind it unread
+
+Given `--link` and standard input `y\nkeep\n` piped to a setup that asks `rules-action`
+When the `link-confirm` question is asked
+Then the key is `y`, the warning and the prompt `Continue with symlink mode? [y/N]` (followed by one space)
+are the setup scripts' own, and the later `rules-action` question receives `keep` from
+the line queue without a second read of the pipe.
+
+**Scenario:** A Gemini, Copilot or Antigravity daemon failure writes nothing further
+
+Given the stdio MemPalace entry already written and `ensure_mempalace_http` returning 1
+or 2
+When the Gemini, Copilot or Antigravity setup handles the result
+Then the three-line `WARNING: mempalace stays on the stdio arrangement` (return code 1)
+or the four-line `LOCKOUT WARNING` (return code 2) is printed, the entry is neither
+removed nor rewritten, and only the Claude setup removes and re-registers it.
+
+**Scenario:** The version range is judged without `packaging`
+
+Given a MemPalace environment that holds no `packaging` module and an installed
+version inside the supported range
+When a setup checks the version
+Then the check passes, and an empty or unparsable version prints the same two `ERROR`
+lines as an out-of-range one and exits 1.
+
+**Scenario:** A Copilot `--link` run asks nothing and places symlinks
+
+Given the GitHub Copilot setup, the argument `--link`, one `--answer` for every
+question of the inventory whose condition holds, and standard input closed
+When the setup runs
+Then it prints neither the `WARNING: You are using symlink mode` text nor the prompt
+`Continue with symlink mode? [y/N]`, asks no `link-confirm` question, does not exit 1
+with `Aborted. Run without --link for secure copy mode.`, places every rules file
+and the system-context store as a symbolic link through the link-or-copy module
+(`Linked:` lines for the files and a `Linked dir:` line for the system-context store,
+`Install mode: link` in the summary), and exits 0; the same run
+of the Claude, Gemini or Antigravity setup, given no `--answer link-confirm=...`, prints
+that warning and asks the one-key question.
+
+**Scenario:** A `link-confirm` pre-answer given to the Copilot setup is ignored
+
+Given the GitHub Copilot setup and the arguments `--link --answer link-confirm=yes`
+When the setup runs
+Then the id is known and the value is one of its options, so there is no usage error,
+no `[answer] link-confirm=yes` line is echoed because no question is asked, the run
+places symbolic links as in the scenario above, and one warning on standard error names
+`link-confirm` after the run (requirement 13).
+
+**Scenario:** A `profile-method` pre-answer given to the Copilot setup is ignored
+
+Given the GitHub Copilot setup, a `~/.copilot/instructions/30-profile.instructions.md`
+that differs from `config/PROFILE.md`, and the arguments `--answer rules-action=refresh
+--answer profile-method=overwrite`
+When the setup runs
+Then there is no usage error, the line `Local profile differs from repository version.`
+is not printed, the destination holds the content of `config/PROFILE.md`, no
+`30-profile.instructions.md.ori` exists, and one warning on standard error names
+`profile-method` after the run.
+
+**Scenario:** The profile question is reachable only when the destination survives the rules-action step
+
+Given the Claude setup (and, for the same run on each, the Gemini and Antigravity
+setups with their own destination) and a differing regular file at the profile
+destination, so that the rules-action question is asked
+When the answer to `rules-action` is `keep`
+Then the profile step is skipped, no `profile-method` question is asked and the file
+is untouched; and when the answer is `refresh` the file is deleted with the other
+rules, the profile is placed as a new file, and no `profile-method` question is asked
+either.
+
+**Scenario:** A directory at the profile destination reaches the profile question
+
+Given the Claude setup, a directory at `~/.claude/rules/30-profile.md` (no regular
+file or symbolic link matching the rules pattern is in the rules directory, so the
+rules-action question is not asked: `*.md` in `~/.claude/rules` for Claude,
+`[0-9][0-9]_*.md` in `~/.gemini` and in the Antigravity home for the other two), and the argument `--answer profile-method=keep-local`
+When the setup reaches the profile step
+Then the line `Local profile differs from repository version.` is printed, the line
+`[answer] profile-method=keep-local` is echoed, `Keeping local profile.` is printed
+and the directory is left untouched; the Gemini and Antigravity setups behave the same
+at `~/.gemini/30_USER_PROFILE.md` and `<agy home>/30_USER_PROFILE.md`.
+
+**Scenario:** A dependency step hit prints the one line the shell prints
+
+Given a repository whose `package-lock.json` SHA-256 equals the one recorded in
+`.crewrig-state/production-deps.sha256`, and a `node_modules` directory
+When any of the four setups reaches the dependency step
+Then `npm` is not run and the single line
+`Production dependencies: skipped — package-lock.json unchanged since the last successful install (sha256 <12 hex characters>). Delete .crewrig-state/production-deps.sha256 to force a re-install.`
+is printed on standard output exactly as `install_production_dependencies` of
+`scripts/lib/common.sh` prints it, and the run continues.
+
+**Scenario:** The supervised MemPalace daemon runs the TypeScript launcher
+
+Given a Linux or macOS machine on which the first accept probe of requirement 26 finds
+no accepting MemPalace HTTP daemon, so that the setup of any CLI installs it
+When the daemon is installed
+Then the supervisor unit points at the TypeScript launcher that the service layer
+installs (spec 0252 requirements 11 and 12), `~/.crewrig/service-lib/` and
+`~/.crewrig/mcp-daemon-launcher.ts` are those of that launcher, the file
+`~/.crewrig/mcp-daemon-launcher.sh` is the endpoint record that the service layer
+writes at the legacy path and no longer the shell launcher, the line `Installed
+launcher: <home>/.crewrig/mcp-daemon-launcher.ts` is printed, and the daemon, once
+started, answers the authenticated accept probe of requirement 26; the shell setup
+installed its own launcher `mcp-daemon-launcher.sh` and its unit instead, and the
+daemon that either leaves behind serves the same endpoint with the same token.
+
+**Scenario:** A Windows checkout is wired into the usage-capture command
+
+Given the Windows setup of any CLI that keeps usage capture in a hooks file, a
+repository whose physical path holds backslashes (`C:\work\crewrig`) and no quote,
+`$`, backtick or newline, and the answer `yes` to the usage-capture question
+When the capture script path is resolved
+Then the path is written with forward slashes, as `scripts/lib/hook-command.ts` writes
+every other hook command line on Windows, the capture hook is wired, and no
+`the checkout path ... contains a character` error is printed; a path that holds a
+quote, `$`, a backtick or a newline is refused on every platform with that error.
 
 ## Out of scope
 
