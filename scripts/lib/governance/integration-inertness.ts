@@ -8,7 +8,8 @@
 //  - workflow:       a `.github/workflows/*` file that is not provably inert: only
 //                    `workflow_dispatch` and a push/PR trigger whose filter excludes `main`
 //                    (a tags-only push included) are inert; any other event counts;
-//  - sync:           any non-documentation file that `sync-from-upstream` copies into a fork
+//  - sync:           any file, but documentation, specs and test suites, that `sync-from-upstream` copies
+//                    into a fork (a workflow is judged by its triggers instead)
 //                    (governed per `.crewrig/core-paths.txt`, any policy but `excluded`);
 //  - adoption-guide: an executable-class file named by `docs/adoption-guide.md`.
 // Deletions count as changes. "Executable" is a path-class approximation, deliberately
