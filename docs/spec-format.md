@@ -207,6 +207,14 @@ cited by path and line. The evidence is quoted in the trace comment. When a
 delta's content has not shipped, the fold, and so the amendment, waits until it
 has.
 
+`task spec:derive-status -- --branch HEAD --scope approved-deltas` lists the
+evidence for every `approved` legacy delta: the related issue state and the
+implementing commit when one is found, with a `Verdict` of `flip-implemented`
+(issue closed as completed and an implementing change on the branch),
+`confirm-abandoned` (issue closed as not planned or as a duplicate) or `no-evidence`. The scope is
+report only; the flip stays a manual `flip-spec-status.ts` commit, and the
+ambiguous cases still need a human reading of the shipped artifact.
+
 If the evidence cannot be established, or the content was abandoned, the
 amendment is escalated to the user in every interaction mode. The user either
 confirms that the content is abandoned, in which case the fold drops it as a
