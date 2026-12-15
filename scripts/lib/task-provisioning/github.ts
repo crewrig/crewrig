@@ -39,7 +39,10 @@ export function checkGithubJobs(state: ParityState): string[] {
     const setups = rec.steps
       .map((s, i) => [s, i] as const)
       .filter(
-        ([s]) => s.uses === ACTION_USES || (s.uses === CI_JOB_USES && s.withTask !== "false"),
+        ([s]) =>
+          s.uses === ACTION_USES ||
+          // A run member of a grouped job never provisions Task; its mode: setup step does (spec 0049 R33).
+          (s.uses === CI_JOB_USES && s.withTask !== "false" && s.withMode !== "run"),
       );
     const checkout = rec.steps.findIndex((s) => s.uses.includes("/checkout@"));
     if (setups.length !== 1)
@@ -49,7 +52,8 @@ export function checkGithubJobs(state: ParityState): string[] {
     else if (checkout < 0 || (setups[0] as readonly [unknown, number])[1] < checkout)
       out.push(`${where}: '${ACTION_USES}' must come after the actions/checkout step (R6a)`);
   }
-  return out;
+  // A grouped job is reached once per member step: one finding per job and message.
+  return [...new Set(out)];
 }
 
 /** Checks (c): the composite action keeps checksum verification, version check, no fail-open. */

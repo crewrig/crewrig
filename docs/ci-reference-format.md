@@ -992,7 +992,8 @@ not exceptions.
 
 A migrated GitHub job is a checkout plus `uses: ./.github/actions/ci-job`. The job key is the
 capability id and the `id` input MUST equal it (spec 0049 R27a, checked by
-`scripts/check-ci-parity.ts`). Inputs: `id` (required), `node` (default 24), `install` (`ci`,
+`scripts/check-ci-parity.ts`). Inputs: `id` (required in mode `full` and `run`, not read in mode `setup`),
+`mode` (`full` by default, `setup` or `run`; see the grouped job below), `node` (default 24), `install` (`ci`,
 `install`, `omit-dev`, `none`; default `omit-dev`), `task` (default true), `cache` (default false),
 `yq` (default empty: none), `apt` (default empty: none), `python` (default empty: none) and `gate`
 (default true). `gate: false` skips the path gate and the production install that only feeds it, and
@@ -1044,6 +1045,63 @@ Template (the defaults carry the common case; set an input only when it differs,
         with:
           id: <capability-id>
 ```
+
+### The grouped job (spec 0049 R33, spec 0283 R5)
+
+Several capabilities may share one GitHub job, each as a named step, so the job takes one runner slot
+for its setup instead of one per capability (spec 0047 R1). The job key is a free name. Each member step
+carries `name: <capability id>`, and the harness attributes the member by that step `name` (spec 0049 R7).
+The shape is fixed: a checkout, then one `mode: setup` step, then one `mode: run` step per member, then one
+`cancel-on-failure` step at the end. A job without a `mode: setup` step is an ordinary job with its own
+rules. A `mode: run` step outside a grouped job fails the harness.
+
+- `mode: setup` provisions once for every member: `setup-node`, the production install the path gate
+  needs, `yq`, `apt`, `python`, `setup-task` and the Node floor guard. It runs no gate and no `task`.
+- `mode: run` runs the path gate for its own `id`, then the install it adds (`ci` runs the full `npm ci`;
+  `omit-dev` and `none` add nothing, since the setup step already made the production install), then its
+  cache and `task ci:<id>`. It never cancels the run, so a failing member does not hide a sibling step,
+  which is why each run step carries `if: ${{ !cancelled() }}`. The install levels of the members ascend
+  along the steps: `none`, then `omit-dev`, then `ci`.
+- The members share the setup exactly: the node major, `yq`, `python` and `apt` of the setup step equal
+  the requirements of every member, with no superset. Each member's requirements come from its `requires`
+  and `tools`, as for an ordinary job.
+- At most one member declares a cache. Environment is step-scoped: the job and the setup step set none, and
+  a member's `env:` applies to its own step only.
+- Each member keeps its own path gate: the `paths:` of its capability, or `gate: false` for a capability
+  with none. A grouped job whose members share no `paths:` is not an error.
+
+```yaml
+  <group-key>:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          mode: setup
+      - name: <capability-a>
+        id: <capability-a>
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: <capability-a>
+          install: none
+      - name: <capability-b>
+        id: <capability-b>
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: <capability-b>
+          install: omit-dev
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+```
+
+A grouped job is the one exception to the 15-line limit of the thin job; each of its steps still fits the
+template. `scripts/check-ci-parity.ts` checks each member step against its capability (spec 0049 R3, R4,
+R27) and the job-wide rules above (spec 0049 R33). The Task guard (spec 0282 R6) counts the `mode: setup`
+step as the one provisioning step of the job.
 
 Events: the gate filters `pull_request` and `push` only. Any other event (a `workflow_dispatch`) runs the job, so a
 manual dispatch runs every job. Concern 6 treats a `ci-job` job with no filter as shape A (id and glob checks only).

@@ -1085,6 +1085,7 @@ ci-parity:
         - ".github/actions/ci-job/action.yml"
         - "scripts/tests/ci-paths-gate.test.ts"
         - "scripts/tests/ci-parity-ci-job.test.ts"
+        - "scripts/tests/ci-parity-grouped.test.ts"
         - "scripts/tests/ci-job-yq.test.ts"
         - "scripts/tests/lib/ci-parity-fixture.ts"
         - "scripts/tests/lib/ci-parity-blocks.ts"

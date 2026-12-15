@@ -176,12 +176,21 @@ test("ci-job action: gate false leaves decide run=true and runs the production i
   const t = fs.readFileSync(".github/actions/ci-job/action.yml", "utf8");
   assert.match(t, /\n {2}gate:\n[\s\S]*?default: "true"\n/);
   assert.match(t, /\n {2}install:\n[\s\S]*?default: omit-dev\n/);
-  // The gate step is the only one that is skipped; decide always runs and reads inputs.gate.
-  assert.match(t, /- id: gate\n\s+if: inputs\.gate != 'false'\n/);
+  // The gate step is skipped only when the gate is off or the mode is setup (spec 0049 R33 modes); decide runs in
+  // modes full and run, and always reads inputs.gate. A mode-run member reaches decide after a failed sibling.
+  assert.match(
+    t,
+    /- id: gate\n\s+if: \$\{\{ !cancelled\(\) && \(inputs\.mode == 'run' \|\| success\(\)\) && inputs\.mode != 'setup' && inputs\.gate != 'false' \}\}\n/,
+  );
   const i = t.indexOf("- id: decide\n");
   assert.ok(i > 0, "decide step exists");
   const step = t.slice(i, t.indexOf("\n    - ", i));
-  assert.ok(!/\n\s+if:/.test(step), "decide has no condition");
+  assert.ok(
+    /\n\s+if: \$\{\{ !cancelled\(\) && \(inputs\.mode == 'run' \|\| success\(\)\) && inputs\.mode != 'setup' \}\}\n/.test(
+      step,
+    ),
+    "decide runs in modes full and run",
+  );
   // Execute its script for both settings.
   const run = /run: \|\n((?:\s{8}.*\n?)+)/.exec(step)?.[1] ?? "";
   assert.ok(run.includes("run=true"));
@@ -198,10 +207,10 @@ test("ci-job action: gate false leaves decide run=true and runs the production i
   assert.equal(exec("false", ""), "run=true");
   assert.equal(exec("true", "false"), "run=false");
   assert.equal(exec("true", "true"), "run=true");
-  // The single production install also covers the gate-off omit-dev job.
+  // The single production install also covers the gate-off omit-dev job, and mode setup always runs it.
   assert.match(
     t,
-    /- if: inputs\.gate != 'false' \|\| inputs\.install == 'omit-dev'\n\s+shell: bash\n\s+run: npm ci --omit=dev/,
+    /- if: inputs\.mode == 'setup' \|\| \(inputs\.mode == 'full' && \(inputs\.gate != 'false' \|\| inputs\.install == 'omit-dev'\)\)\n\s+shell: bash\n\s+run: npm ci --omit=dev/,
   );
 });
 
