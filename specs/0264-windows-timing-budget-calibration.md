@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1509
-version: 2.0.1
+version: 2.1.0
 ---
 
 # Windows timing-budget calibration
@@ -150,7 +150,15 @@ job time limit states what it guards against.
     composite-action step cannot carry one. The value SHALL be
     `max(10, ceil(3 x W / 60))` minutes, where W is the longest green duration
     (`started_at` to `completed_at`, in seconds) of that job over at least 20 green runs
-    of `build.yml`.
+    of `build.yml`. A grouped Windows job (spec 0047 R1, spec 0283 R5) has no run
+    history of its own when it is created, so its W is provisional: the sum of the
+    maxima of its member capabilities minus 30 seconds for each job it absorbed (the
+    runner start and checkout paid once instead of per member), and the value follows
+    the same formula, so `timeout-minutes` is `max(10, ceil(3 x W / 60))`. The workflow
+    SHALL carry a comment next to that `timeout-minutes` stating what the limit guards
+    against (a hung step in any member) and that W is provisional. The first
+    recalibration after 20 green runs of the grouped job replaces the provisional W by
+    the measured one under the rule above.
 16. **Recorded durations.** The implementation PR SHALL record in its description, for
     each `windows-latest` job of `build.yml`, the worst green duration (W of requirement
     15) and the limit.
