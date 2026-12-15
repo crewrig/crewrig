@@ -1,7 +1,7 @@
 ---
 id: "0143"
 slug: copilot-subagent-model-fallback
-status: approved
+status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1101
