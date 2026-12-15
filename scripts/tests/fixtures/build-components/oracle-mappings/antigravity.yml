@@ -58,7 +58,7 @@ offerings:
           Rank 1 is the lowest rank this mapping declares, so R23's
           lowest-rank pick selects this offering whenever the candidate set
           includes it and reasoning is omitted: at the declared `medium`
-          rung (spec 0197, issue #1134).
+          rung (spec 0197 delta-01, issue #1134).
       - declares: provides.intelligence
         assumption: >-
           Same ground as `gemini-3.8-flash-low` below: vendor family naming,
@@ -86,7 +86,7 @@ offerings:
           `gemini-3.8-flash-low` among its fourteen reported identifiers.
           Rank 2 is higher than `gemini-3.8-flash-medium` (rank 1), so this
           offering is reached when R21 narrows to encoded reasoning `low`
-          (spec 0197, issue #1134).
+          (spec 0197 delta-01, issue #1134).
       - declares: provides.intelligence
         assumption: >-
           The rung rests on the vendor's own family naming — pro above
@@ -114,7 +114,7 @@ offerings:
           RR -> Antigravity CLI -> Declaration surface: `agy models` lists
           `gemini-3.8-flash-high` among its fourteen reported identifiers.
           Rank 3 is reached when R21 narrows to encoded reasoning `high`
-          at the `medium` intelligence rung (spec 0197, issue #1134).
+          at the `medium` intelligence rung (spec 0197 delta-01, issue #1134).
       - declares: provides.intelligence
         assumption: >-
           Same ground as `gemini-3.8-flash-low` above: vendor family naming,
@@ -150,7 +150,7 @@ offerings:
           declares no higher rung (confirmed by hand, by
           `scripts/check-model-mappings.sh --print-selection` and by the
           golden per-rung table in `scripts/tests/test-check-model-mappings.sh`;
-          spec 0197, issue #1134).
+          spec 0197 delta-01, issue #1134).
       - declares: provides.intelligence
         assumption: >-
           The rung rests on the vendor's own family naming — pro above
@@ -181,7 +181,7 @@ offerings:
           lowest-rank pick never selects this offering from the intelligence
           axis alone — `gemini-3.1-pro-high` (rank 4) is selected instead, both
           at the declared `high` rung and under R17's ceiling clause for a
-          declared `xhigh`, `xxhigh` or `max` rung (spec 0197,
+          declared `xhigh`, `xxhigh` or `max` rung (spec 0197 delta-01,
           issue #1134). This offering is reached when R21 narrows to encoded
           reasoning `low` (or as nearest-lower fallback for `medium`).
       - declares: provides.intelligence
