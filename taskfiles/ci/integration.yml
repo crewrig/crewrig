@@ -42,7 +42,7 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/linux-only-notice.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/linux-only-notice.test.ts {{.REPO_DIR}}/scripts/tests/golden-regen-shards.test.ts
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/golden-regen-selftest.ts --shard setup
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/linux-only-notice.ts golden-regen-setup setup-golden
   golden-regen-skills:
