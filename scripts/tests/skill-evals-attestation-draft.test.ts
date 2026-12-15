@@ -1,4 +1,4 @@
-// skill-evals-attestation-draft.test.ts — a stale attestation warns until the PR is ready (spec 0290 R52, R37 as modified by delta-08).
+// skill-evals-attestation-draft.test.ts — a stale attestation warns until the PR is ready (spec 0290 R52, R37, as amended).
 //
 // Pre-push path: `ci:pre-push` hands CREWRIG_PR_DRAFT=true to the attestation task. CI path: the check
 // reads that variable; the GitHub job and the GitLab capability map the PR draft state onto it.

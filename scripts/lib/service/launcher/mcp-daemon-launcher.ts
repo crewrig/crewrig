@@ -12,7 +12,7 @@
 //   launcher-child.ts, launcher-token.ts, launcher-wait.ts       (scripts/lib/service/launcher/)
 //   mempalace-registration.ts, session-check-throttle.ts          (scripts/lib/)
 //   mempalace-http-wrapper.py, mempalace_pin.py, mempalace-pin.json (scripts/lib/;
-//     data files, spec 0252 delta-05 — the wrapper runs from here, never from
+//     data files, spec 0252 — the wrapper runs from here, never from
 //     CREWRIG_REPO_DIR, which stays baked for hint text only)
 // This repository copy imports by repository-relative path so it typechecks in
 // place; the installer rewrites each import specifier of THIS file to

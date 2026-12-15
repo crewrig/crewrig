@@ -1,5 +1,5 @@
 // tls-delegation.ts — the node entry of the function shims of scripts/lib/tls-delegation.sh
-// (spec 0256 requirement 33, as modified by delta-01).
+// (spec 0256 requirement 33, as amended).
 //
 // Usage: node scripts/tls-delegation.ts detect
 //        node scripts/tls-delegation.ts candidate

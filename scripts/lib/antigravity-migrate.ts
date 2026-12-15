@@ -55,7 +55,7 @@ export function frontmatterName(file: string): string {
   return "";
 }
 
-/** True iff the leading frontmatter has `metadata.provenance.canonical` (spec 0053 delta-01 R26). */
+/** True iff the leading frontmatter has `metadata.provenance.canonical` (spec 0053 R26). */
 export function hasProvenance(file: string): boolean {
   return isProvenanceCarrying(file);
 }

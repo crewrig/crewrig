@@ -1,5 +1,5 @@
 // mempalace-version.ts — the MemPalace supported-range check of the four setups
-// (spec 0256 requirement 44 deviation (r), delta-01).
+// (spec 0256 requirement 44 deviation (r)).
 //
 // The shell evaluated `min <= version < max` with `packaging.version.Version` in
 // the MemPalace environment (`mempalace_version_in_range`, retired scripts/lib/common.sh);

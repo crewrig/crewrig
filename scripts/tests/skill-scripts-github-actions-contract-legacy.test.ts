@@ -1,5 +1,5 @@
 // skill-scripts-github-actions-contract-legacy.test.ts — the five existing github-actions scripts
-// keep every exit code and message they had (spec 0300 R10 as amended by delta-01: additive
+// keep every exit code and message they had (spec 0300 R10, as amended: additive
 // changes only), with and without --json. The bulk of this is pinned by the 0258 oracle; this
 // file adds the paths the oracle cannot see (stubs on PATH, SIGINT and SIGTERM, the exit code
 // under --json). No test here expects exit 2 or 3 from an existing script for a bad target.

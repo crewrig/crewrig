@@ -188,7 +188,7 @@ export function assertNoRealState(env: NodeJS.ProcessEnv, calls = "", before?: R
   }
 }
 
-/** What `runApplyMain` is told to simulate (spec 0105 delta-03, issue #2174). */
+/** What `runApplyMain` is told to simulate (spec 0105, issue #2174). */
 export interface MainCfg {
   /** The forge list call: JSON items, a raised CalledProcessError, or non-JSON text. */
   readonly list:

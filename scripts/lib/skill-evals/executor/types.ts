@@ -49,7 +49,7 @@ export interface ExecOutcome {
   readonly usage: TokenUsage | null;
   readonly turns: number;
   readonly seconds: number;
-  /** Skill names observed as `Skill` tool_use calls in assistant messages, in order (delta-04 R48). */
+  /** Skill names observed as `Skill` tool_use calls in assistant messages, in order (spec 0290 R48). */
   readonly skillsLoaded: readonly string[];
   /** Set only for an executor failure (R24): did not start, or ended abnormally with no limit and no record. */
   readonly failure?: string;

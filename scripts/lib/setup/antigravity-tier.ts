@@ -2,7 +2,7 @@
 // scripts/setup-antigravity-interactive.ts (spec 0256 requirement 24, plan v2 step B2b.6). Twin of
 // the retired scripts/lib/common.sh `install_antigravity_tier_to_home` (the messages were
 // byte for byte). Skills are directory-shaped (`<name>/SKILL.md`); agents are flat regular files
-// (`<name>.md`, spec 0053 delta-01 R18); both land in `~/.gemini/config/{skills,agents}`; presence at the destination is asserted BEFORE the
+// (`<name>.md`, spec 0053 R18); both land in `~/.gemini/config/{skills,agents}`; presence at the destination is asserted BEFORE the
 // `Installed ...` line is printed (R5), a shortfall is named (R4), and a kind that staged
 // components and placed none fails the install (R6): the install returns 1 and the run
 // ends with `SetupExit(1)` (the shell's `|| exit 1`). The migration of components left at the
@@ -72,7 +72,7 @@ const isRegularFile = (p: string): boolean => {
 
 /**
  * Remove the retired `<destHome>/<name>/` of an agent just installed flat, only when it holds a
- * single provenance-carrying `AGENT.md` (spec 0053 delta-01 R19); otherwise warn and leave it.
+ * single provenance-carrying `AGENT.md` (spec 0053 R19); otherwise warn and leave it.
  */
 function migrateRetiredAgentDir(ctx: TierCtx, destHome: string, name: string): void {
   const dir = path.join(destHome, name);

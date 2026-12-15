@@ -15,7 +15,7 @@
 //    (the sorted union of journalRoot()/<cli>/<YYYY-MM> names), from
 //    month(lower) to month(upper) plus the later captured session-cumulative
 //    records of sessions touched in range. The period rollups of
-//    usage:query and usage:price read the same window (spec 0209 delta-01),
+//    usage:query and usage:price read the same window (spec 0209),
 //    so the dashboard and both commands share one lookahead.
 
 'use strict';

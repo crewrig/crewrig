@@ -2,7 +2,7 @@
 // step B3b.1, task T8b): PURE DATA, every wording copied verbatim from scripts/setup-copilot-
 // interactive.sh. The flow (flow.ts) and the step files read it; nothing here runs.
 //
-// What makes Copilot differ from the three other setups (delta-02):
+// What makes Copilot differ from the three other setups (spec 0256, as amended):
 // - no `link-confirm` question and no `ensure-home` step: `rules-existing` creates the instructions
 //   directory itself (`rules.mkdirInExisting`, shell line 116); `--link` is still parsed by the flow;
 // - the profile is a plain install inside `rules-shared` (`profile.mode: 'direct'`, no

@@ -1,4 +1,4 @@
-// check-path-ownership.ts — path-ownership check (spec 0147 delta-01 R11-R18, R20, R24).
+// check-path-ownership.ts — path-ownership check (spec 0147 R11-R18, R20, R24).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-path-ownership.ts
 //

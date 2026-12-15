@@ -1,4 +1,4 @@
-// Spec 0287 delta-02 R22: the pr-scope classifier. Offline: `classify` is pure, the CLI runs in a
+// Spec 0287 R22: the pr-scope classifier. Offline: `classify` is pure, the CLI runs in a
 // temporary git repository holding a merge commit (HEAD^1 is the base, HEAD the merge).
 
 import assert from "node:assert/strict";

@@ -1,5 +1,5 @@
 // program-install.ts — materialise the installed programs outside the
-// repository (spec 0252 requirement 10 with delta-01; plan v2 D9, v3 D9).
+// repository (spec 0252 requirement 10, as amended; plan v2 D9, v3 D9).
 //
 // Writes, under ~/.crewrig/ (or where the two path overrides point):
 //   - the launcher program at the record path with `.sh` replaced by `.ts`,
@@ -7,7 +7,7 @@
 //   - the trust wrapper at MEMPALACE_TLS_EXEC_PATH with `.sh` replaced by `.ts`,
 //   - a `service-lib/` beside each program holding exactly the bundle files that
 //     program imports, copied verbatim (launcher/bundle.ts); the launcher's
-//     `service-lib/` also holds the wrapper's three Python data files (delta-05).
+//     `service-lib/` also holds the wrapper's three Python data files (spec 0252, as amended).
 // Every file is staged under a random sibling name and renamed into place.
 // Uninstall follows the definitions: the launcher and its record go with the MCP
 // definition, the wrapper with the ChromaDB definition, and the bundle files of a

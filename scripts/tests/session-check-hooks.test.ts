@@ -1,5 +1,5 @@
 // session-check-hooks.test.ts — the session-check writer (spec 0246 R9, R11,
-// delta-01 R11 *Platform*; plan v4 steps 5 and 8, v3 step 9).
+// the *Platform* item of R11; plan v4 steps 5 and 8, v3 step 9).
 //
 // Black box: scripts/session-check-hooks.ts runs as a child process against a
 // scratch HOME (session-check-harness.ts). The coexistence cases drive the REAL

@@ -76,7 +76,7 @@ describe("G10 dedup list command per forge (all-states, spec 0105 delta-03 R5)",
   });
 });
 
-// Re-pointed from _match_existing (delta-03 R5/R11): same inputs, same match / no-match outcomes.
+// Re-pointed from _match_existing (spec 0105 R5/R11): same inputs, same match / no-match outcomes.
 describe("G10 _matching_issues", { skip }, () => {
   const own = "Friction cluster: k (2 reports)";
   const n = (items: string, key = "k"): number =>
@@ -217,7 +217,7 @@ describe("G11 _stamp_drawer write-back verification (issue #1272)", { skip }, ()
 });
 
 // ---------------------------------------------------------------------------------------------
-// G15 closed-issue dedup and opened_as repair (spec 0105 delta-03, issue #2174).
+// G15 closed-issue dedup and opened_as repair (spec 0105, issue #2174).
 // Contract the implementation must match (names fixed by the plan, step 3):
 //   _normalize_issue(item) -> {"title","url","number"(int|None),"open"(bool),"body"(str|None)}
 //   _matching_issues(items, key) -> [normalised issue, ...] (title match only, R5)

@@ -1,4 +1,4 @@
-// manage-confirm-remainder.test.ts — confirmKeyWithRemainder (spec 0256 delta-01 requirement 16):
+// manage-confirm-remainder.test.ts — confirmKeyWithRemainder (spec 0256 requirement 16):
 // the key, the rest of its line discarded by the stream rule wherever a chunk boundary falls, and
 // the remainder handed back; the terminal path returns on the first keypress.
 

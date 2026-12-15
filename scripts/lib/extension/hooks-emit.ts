@@ -53,7 +53,7 @@ function copilotItem(e: ResolvedEntry): JsonValue {
  * The target's hook file, or null when no declared hook maps onto the target. `platform` is the
  * build host's (`ctx.platform`): an Antigravity line written on `win32` carries `GUARDED_PREFIX`,
  * because `cmd.exe` looks a bare `node` up in the working directory before `PATH` (CWE-427; spec
- * 0258 delta-01 requirement 17). The other three targets' lines do not depend on it.
+ * 0258 requirement 17). The other three targets' lines do not depend on it.
  */
 export function renderHookFile(
   target: Target,

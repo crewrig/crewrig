@@ -64,7 +64,7 @@ function canned(tool: string, args: Args, scenario: number): unknown {
     case "mempalace_update_drawer":
       return { success: true, drawer_id: String(args.drawer_id ?? OPEN_DRAWER_ID) };
     case "obsidian_list_vaults":
-      // S5 (delta-02): a scratch vault in both arms, never the user's
+      // S5 (spec 0308, as amended): a scratch vault in both arms, never the user's
       return scenario === 5 ? [{ id: SCRATCH_VAULT_ID, name: "scratch-vault" }] : { results: [] };
     case "obsidian_create_note":
     case "obsidian_edit_note":

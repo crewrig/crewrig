@@ -1,5 +1,5 @@
 // check-extension-manifest-version.ts — one authoritative version per extension
-// (spec 0044 R5/R6 as amended by delta-01; TypeScript twin of the shell script).
+// (spec 0044 R5/R6 , as amended; TypeScript twin of the shell script).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-extension-manifest-version.ts
 // Scans extensions/{core,library}/*/ under the current directory; every committed

@@ -8,7 +8,7 @@
 // `register` installs the check under ~/.crewrig/hooks/session-check/ (R9) and
 // writes exactly one entry, unless the check must not be registered for this
 // CLI, in which case it acts as `unregister`:
-//   - any platform other than darwin/linux (delta-01 R11 *Platform*);
+//   - any platform other than darwin/linux (spec 0246 R11 *Platform*);
 //   - Antigravity CLI while ANTIGRAVITY_SESSION_CHECK.registered is false
 //     (R8 fallback, R11 *Antigravity*);
 //   - a CLI whose SESSION_CHECK_CHANNELS entry has neither channel (R7).

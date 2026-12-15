@@ -1,5 +1,5 @@
 // mempalace-session-check.ts — the MemPalace session-start check (spec 0246,
-// amended by delta-01; plan v4 step 4, issue #1410).
+// as amended; plan v4 step 4, issue #1410).
 //
 //   node --no-warnings mempalace-session-check.ts <cli> [--platform <p>]
 //

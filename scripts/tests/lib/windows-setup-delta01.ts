@@ -1,4 +1,4 @@
-// windows-setup-delta01.ts — the Windows cases of delta-01 to spec 0256 (deviations (m), (n), (q)): with no
+// windows-setup-delta01.ts — the Windows cases of spec 0256, as amended (deviations (m), (n), (q)): with no
 // `bash` on PATH the Claude, Gemini, Copilot and Antigravity entries name `node <home>/.crewrig/tls-exec.ts`
 // and the Sequential Thinking entry wraps `npx.cmd`; `tls-exec.ts` exists before the first entry is
 // registered (by call order, not by file time); no written entry names `bash`; the Chroma refusal text of

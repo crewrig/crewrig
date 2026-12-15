@@ -52,7 +52,7 @@ export interface MeasuredSurface {
   readonly plantedBinary?: PlantedBinaryResult;
   /** The caveats the bare measurement was made under (R31), carried beside the result. */
   readonly caveats?: readonly Caveat[];
-  /** The guarded-form result (R31, delta-03); absent is the delta-02 state, not malformed. */
+  /** The guarded-form result (R31, delta-03); absent is the state before the guarded form, not malformed. */
   readonly guardedForm?: GuardedFormResult;
   /** The caveats the guarded-form measurement was made under (R31, R33). */
   readonly guardedCaveats?: readonly Caveat[];
@@ -262,7 +262,7 @@ function contradicts(cli: Cli, surface: Surface, entry: MeasuredSurface): string
 /**
  * The single refusal diagnostic of a Windows Antigravity surface in a refusing
  * state (R32). The statusline (a), (b) and (c) texts and the hooks unmeasured
- * and recorded-shape texts are those delta-02 shipped, byte for byte (v1-F5).
+ * and recorded-shape texts are those spec 0243 shipped, byte for byte (v1-F5).
  */
 function agyRefusal(
   cli: Cli,

@@ -1,5 +1,5 @@
 // check-path-ownership.test.ts — tests for the path-ownership check
-// (spec 0147 delta-01, R11-R18 and R24, issue #1405).
+// (spec 0147 R11-R18 and R24, issue #1405).
 //
 // Two layers, both standard-library only so they run before `npm ci`:
 //   - the glob engine (scripts/lib/glob-engine.ts), table-driven: it decides

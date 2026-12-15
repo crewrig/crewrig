@@ -1,5 +1,5 @@
 // skill-evals-shared-references.test.ts — the snapshot carries the shared references the skill
-// cites (spec 0290 delta-07: R51, and the R32 / R35 additions; issue #1917).
+// cites (spec 0290: R51, and the R32 / R35 additions; issue #1917).
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

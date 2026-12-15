@@ -1,5 +1,5 @@
 // setup-mcp-agy-step.test.ts — the Antigravity `mcp-prepare` and `mcp` steps (spec 0256
-// requirements 25-28, delta-01) against fake seams in a temporary home and repository. The printed
+// requirements 25-28, as amended) against fake seams in a temporary home and repository. The printed
 // block is compared with the golden cells default-answers, operator-mcp-preserved,
 // org-mcp-declared, ensure-http-rc1/rc2 and chroma-install-failure of the Antigravity matrix.
 

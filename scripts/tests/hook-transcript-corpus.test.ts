@@ -1,5 +1,5 @@
 // hook-transcript-corpus.test.ts — recognition by content of the MemPalace
-// transcript command, in both twins (spec 0247 R24, delta-01; scenarios "The
+// transcript command, in both twins (spec 0247 R24, as amended; scenarios "The
 // transcript predicates agree, and guard ownership is unchanged", "A chained
 // operator command is never touched", "Other arguments are never a transcript
 // command").
@@ -52,7 +52,7 @@ const CLASSES: readonly TranscriptClass[] = [
 /**
  * Commands that chain, substitute or redirect around the hook script: the
  * operator's, `foreign-prefix` in both twins (owner ruling of 2026-10-07,
- * review i1-F5, spec 0247 delta-03) — left byte-identical, reported, nothing
+ * review i1-F5, spec 0247) — left byte-identical, reported, nothing
  * added to their event. Kept here, not in the corpus, because they test the
  * boundary rather than name a class setup wrote.
  */

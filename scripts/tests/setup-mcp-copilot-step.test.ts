@@ -1,4 +1,4 @@
-// setup-mcp-copilot-step.test.ts — the Copilot `mcp` step (spec 0256 requirements 25-28, delta-01)
+// setup-mcp-copilot-step.test.ts — the Copilot `mcp` step (spec 0256 requirements 25-28, as amended)
 // against fake seams in a temporary home and repository. The printed block and the sha256 of the
 // written file are compared with the golden cells default-answers, operator-mcp-preserved,
 // org-mcp-declared, ensure-http-rc0/1/2 and chroma-install-failure of the Copilot matrix.

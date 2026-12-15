@@ -38,6 +38,6 @@ export interface GoldenCase {
    * only, besides the always-on ones; a tag a cell did not list is never applied to it.
    */
   readonly deviations?: readonly string[];
-  /** Set when the cell is the shell baseline only: the reason (a deviation letter of requirement 44 or delta-01). */
+  /** Set when the cell is the shell baseline only: the reason (a deviation letter of requirement 44 of spec 0256). */
   readonly shellOnly?: string;
 }

@@ -19,7 +19,7 @@
 // Selectors compose (#1205): --session, --agent+--parent, --period,
 // --task-key, --asset, --cli and --fidelity are ANDed. A listing with
 // --period reads only that month's partitions; with --rollup, --period is a
-// placement bound instead (spec 0209 delta-01, docs/usage-pricing.md).
+// placement bound instead (spec 0209, docs/usage-pricing.md).
 // --pending honours --fidelity only; --undrained takes no filter.
 //
 // Spec 0253 R7: the shell predecessor stays as a forwarding shim; this entry runs

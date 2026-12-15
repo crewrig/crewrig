@@ -1,6 +1,6 @@
 // check-subagent-conventions-ci-wiring.test.ts — the subagent conventions check JOINS the existing
-// check-description-length capability, GitHub job, GitLab job and task (spec 0306 R19 as amended by
-// delta 01, R25 line budget): no capability, GitHub job or GitLab job of its own; the task runs the
+// check-description-length capability, GitHub job, GitLab job and task (spec 0306 R19 as amended,
+// R25 line budget): no capability, GitHub job or GitLab job of its own; the task runs the
 // script on the repository, on a conforming and on every breaching committed root, then the unit and
 // wiring tests; the path filter covers the script, its tests and fixtures, the fragment, the agent
 // sources and the four agent trees, and the build library; the GitLab `changes` list equals it.
@@ -44,7 +44,7 @@ const TESTS = [
   "scripts/tests/check-subagent-conventions-ci-wiring.test.ts",
 ];
 const BUILD_TEST = "scripts/tests/build-components-conventions-block.test.ts";
-// The entries delta 01 adds to the host capability (R25), and sample files the filter must select.
+// The entries spec 0306 adds to the host capability (R25), and sample files the filter must select.
 const ADDED = [
   SCRIPT,
   "scripts/tests/check-subagent-conventions*",

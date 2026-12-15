@@ -80,7 +80,7 @@ const prune = (m: Checkout, c: Case): string => {
 const priceDir = (c: Case): string => path.join(c.root, "prices", "claude-code", PERIOD);
 const ledgerDir = (c: Case): string => path.join(c.root, "ledger", PERIOD);
 
-// Case 14 — end-to-end prune reaches BOTH registered derived stores (R37, delta-01 R31/R33)
+// Case 14 — end-to-end prune reaches BOTH registered derived stores (R37, spec 0207 R31/R33)
 describe(
   "Case 14: end-to-end prune, two registered stores (R37 + delta-01 R31/R33)",
   {
@@ -151,7 +151,7 @@ describe(
   },
 );
 
-// Case 15 — no registered store holds anything: no store is named (delta-01 R32/R33)
+// Case 15 — no registered store holds anything: no store is named (spec 0207 R32/R33)
 describe(
   "Case 15: no registered store holds anything (delta-01 R32/R33)",
   { skip: SKIP_POSIX },

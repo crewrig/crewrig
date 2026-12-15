@@ -2,7 +2,7 @@
 // requirement 9, plan v2 step B3b.5).
 //
 // The helper a Bash suite runs to read a TypeScript declaration by evaluating it (the F2 pattern of
-// print-manage-declarations.ts, spec 0255 delta-01 (b)):
+// print-manage-declarations.ts, spec 0255 (b)):
 //
 //   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tests/lib/print-setup-declarations.ts \
 //     <claude|gemini|copilot|antigravity> [--format lines|json]

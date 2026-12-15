@@ -1,4 +1,4 @@
-// Replaces scripts/tests/test-check-ci-parity.sh (stray-scan wiring SC1-SC3, spec 0170 delta-01 R16).
+// Replaces scripts/tests/test-check-ci-parity.sh (stray-scan wiring SC1-SC3, spec 0170 R16).
 // The parity unwrap strips only the generated cache layer, never the `--stray-scan` wrapper.
 // Selectors (P3): `release-notes` / `monorepo-release-notes-real-engine` (bare, release-notes.yml)
 // and `chroma-mcp` / `chroma-wrapper-source` (layered, build.yml). No real job keeps the layered

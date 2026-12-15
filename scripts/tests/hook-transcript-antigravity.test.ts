@@ -1,6 +1,6 @@
 // hook-transcript-antigravity.test.ts — the `crewrig-mempalace-transcript`
 // named hook of Antigravity CLI's hooks.json (spec 0247 R23(c), R25, R26,
-// delta-01 R24 and scenario "Other arguments are never a transcript command";
+// R24 and scenario "Other arguments are never a transcript command";
 // seat finding v1-F2).
 //
 // Enable path, through both routes the setup can take: the whole

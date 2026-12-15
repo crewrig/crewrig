@@ -108,7 +108,7 @@ jobs:
         with:
           id: misc
 
-  # Spec 0147 delta-01 R21, R23: the exhaustive run lives in its own scheduled
+  # Spec 0147 R21, R23: the exhaustive run lives in its own scheduled
   # workflow (changeset-coverage.yml). Its script's regression test stays on the
   # pull-request path here, with no path filter, like `ratchet`.
   changeset-coverage-test:
@@ -140,7 +140,7 @@ jobs:
         if: failure()
         uses: ./.github/actions/cancel-on-failure
 
-  # Spec 0147 delta-01 R11-R18: static path-ownership check. No path filter and
+  # Spec 0147 R11-R18: static path-ownership check. No path filter and
   # no base ref: every tracked file is owned or exempted, on every change.
   path-ownership:
     runs-on: ubuntu-latest

@@ -1,6 +1,6 @@
 // Twin proof for scripts/lib/usage-headless.ts (spec 0261): the six R18 checks of group G15 of
 // test-usage-capture.sh section 10 are asserted on the TypeScript module directly (the shell
-// original is retired, spec 0261 requirement 17 and delta-01).
+// original is retired, spec 0261 requirement 17, as amended).
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

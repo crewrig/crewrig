@@ -1,4 +1,4 @@
-// Tests of scripts/lib/setup/chroma-unit.ts (spec 0256 requirement 25, delta-01 deviation (q)).
+// Tests of scripts/lib/setup/chroma-unit.ts (spec 0256 requirement 25, deviation (q)).
 
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";

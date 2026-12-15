@@ -133,7 +133,7 @@ capabilities:
       install: install
     env:
       BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
-      # Spec 0168 delta-01 R10: GitLab 17.10+ sets this to "true" when the merge request is a draft (docs.gitlab.com,
+      # Spec 0168 R10: GitLab 17.10+ sets this to "true" when the merge request is a draft (docs.gitlab.com,
       # predefined variables; the page documents only the "true" value). Any other value, including unset or empty, leaves
       # R1 enforced: the linter skips only on the exact "true".
       CREWRIG_PR_DRAFT: "$CI_MERGE_REQUEST_DRAFT"
@@ -217,7 +217,7 @@ capabilities:
     command:
       - task ci:check-rules-size
 
-  # Spec 0287 delta-02 R22-R26: classifies a pull request as spec-only so build.yml can skip the Windows group. It is a
+  # Spec 0287 R22-R26: classifies a pull request as spec-only so build.yml can skip the Windows group. It is a
   # top-level job of build.yml with its own `run:` step and NO ci-job: ci-job's failure path runs cancel-on-failure
   # (.github/actions/ci-job/action.yml, .github/actions/cancel-on-failure/action.yml), which would cancel the whole run,
   # Windows included. Accepted gap (R26): GitLab keeps no Windows group on a merge-request pipeline, so there is nothing to

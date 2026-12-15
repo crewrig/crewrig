@@ -1,7 +1,7 @@
 // service-snapshot-failure.test.ts — a failed task snapshot makes the answer
 // UNDETERMINED and the owner verdict UNVERIFIABLE, never USURPED, and leaves
 // install, rollback, ownership, uninstall and the mutations alone (spec 0252
-// requirement 16 as modified by delta-01; plan v3 D5 *State source* (3)).
+// requirement 16, as amended; plan v3 D5 *State source* (3)).
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

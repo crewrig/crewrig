@@ -1,5 +1,5 @@
 // usage-attribution-driver.ts — the child-process driver of the usage-attribution suites
-// (spec 0260, replaces the heredoc Node driver of test-usage-attribution.sh; delta-01 names it
+// (spec 0260, replaces the heredoc Node driver of test-usage-attribution.sh; spec 0260 names it
 // `.ts`). It loads the still-CommonJS usage libraries from `USAGE_TEST_REPO_DIR` (the checkout,
 // or a mutated temp copy) and runs ONE command per process, so no module memo leaks between
 // cases. Commands: resolve, submit, capture-throw, period, sha256-file, ledger-append,

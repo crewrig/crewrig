@@ -1,5 +1,5 @@
 // usage-pricing-driver.ts — child-process driver of the usage-pricing suites (spec
-// 0260, delta 01: a TypeScript driver, ported from the Bash suite's node heredoc).
+// 0260: a TypeScript driver, ported from the Bash suite's node heredoc).
 // It runs in its own `node` per call so the CommonJS require cache of the library
 // copy under test never leaks across cases. The checkout under test comes from
 // USAGE_TEST_REPO_DIR; every other input is an argument or an environment variable

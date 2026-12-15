@@ -1,4 +1,4 @@
-// Tests of scripts/lib/setup/chroma-install.ts (spec 0256 requirement 25, delta-01 deviation (n)):
+// Tests of scripts/lib/setup/chroma-install.ts (spec 0256 requirement 25, deviation (n)):
 // the launchd and systemd branches through the service seams, the health poll on a fake clock, the
 // pre-flight failures, the Windows dispatch. The Linux machines without a systemd user manager are in
 // setup-chroma-install-fallback.test.ts. No service manager is ever run: a recording Spawner stands in.

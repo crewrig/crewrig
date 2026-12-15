@@ -1,4 +1,4 @@
-// skill-evals-audit-attest.test.ts — traceability gap-fillers, second half (spec 0290 + delta-01).
+// skill-evals-audit-attest.test.ts — traceability gap-fillers, second half (spec 0290).
 //
 // The exec-bit stale scenario (R35, R37), the --changed / attestation selection equality (R34) and the
 // documentation contract (R19, R26, R38). No key, no network, no model call.
@@ -143,9 +143,9 @@ test("docs/skill-evals.md documents every declared setting, the provisional cali
     assert.match(doc, needle);
 });
 
-// ------------------------------------------------- delta-03 R44: residual risk and prerequisites
+// ------------------------------------------------- spec 0290 R44: residual risk and prerequisites
 
-/** The seven statements of delta-03 R44 (a)-(g), each a bullet with a plain bold topic lead-in. */
+/** The seven statements of spec 0290 R44 (a)-(g), each a bullet with a plain bold topic lead-in. */
 const R44_LEAD_INS = [
   "Prerequisite",
   "API key opt-in and credential exposure",

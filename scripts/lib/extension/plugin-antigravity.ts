@@ -1,7 +1,7 @@
 // plugin-antigravity.ts — the Antigravity CLI plugin renderer (spec 0254 R11, R17, R18).
 // Twin of scripts/build-antigravity-extension.ts :92-247 (everything after the shared start,
 // which lives in plugin-common.ts): manifest, MCP (the neutral `${extensionRoot}` stays
-// unresolved), raw context, skills, commands to skills, flattened agents (`agents/<name>.md`, spec 0254 delta-02 R31), hooks
+// unresolved), raw context, skills, commands to skills, flattened agents (`agents/<name>.md`, spec 0254 R31), hooks
 // directory and the two closing lines.
 
 import fs from "node:fs";

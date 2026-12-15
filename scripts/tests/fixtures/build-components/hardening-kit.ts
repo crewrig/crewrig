@@ -1,4 +1,4 @@
-// hardening-kit.ts — builders for the security-hardening suites of the build (spec 0250 delta 01,
+// hardening-kit.ts — builders for the security-hardening suites of the build (spec 0250,
 // requirements 34 and 35): hostile YAML and hostile component names, and a sandbox whose repository
 // root sits two directories below a directory the suite owns, so a write that leaves the output
 // root is visible and cannot reach a real location. Nothing here reimplements a module under test.

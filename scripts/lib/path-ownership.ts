@@ -1,5 +1,5 @@
 // path-ownership.ts — pure core of scripts/check-path-ownership.ts
-// (spec 0147 delta-01 R12-R18). No I/O, no git, no base ref: the entry point
+// (spec 0147 R12-R18). No I/O, no git, no base ref: the entry point
 // feeds it the tracked-file list, the parsed capability reference and the
 // exemption lists, and prints what formatReport returns.
 
@@ -48,7 +48,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
  * Ownership globs: the `paths:` of every `pull-request` trigger entry of every
  * capability, unique, in first-seen order, where a trigger with no `paths:` of its
  * own takes the capability-level `paths:` (spec 0283 R3). A `push`-only `paths:` and
- * a trigger with no effective `paths:` confer nothing (delta-01 vocabulary).
+ * a trigger with no effective `paths:` confer nothing (spec 0147, as amended).
  */
 export function ownershipGlobs(capabilities: unknown): string[] {
   if (!Array.isArray(capabilities)) throw new OwnershipInputError("'capabilities' is not a list");

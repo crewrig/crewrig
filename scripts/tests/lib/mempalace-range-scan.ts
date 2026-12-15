@@ -1,6 +1,6 @@
 // mempalace-range-scan.ts — the repo-wide MemPalace range-literal sweep behind
 // mempalace-version-range.test.ts (spec 0263, ported from scan_repo of
-// test-mempalace-version-range.sh, spec 0082 R5 delta-01).
+// test-mempalace-version-range.sh, spec 0082 R5, as amended).
 //
 // The sweep runs on `git grep` (tracked content only), never a filesystem walk.
 // Check (a): the superseded literal range must not survive anywhere.

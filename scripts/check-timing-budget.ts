@@ -1,5 +1,5 @@
 // check-timing-budget.ts — reusable timing-assertion harness (spec 0240 R13-R14,
-// spec 0264 delta-03 R22-R25).
+// spec 0264 R22-R25).
 //
 // Usage:
 //   node scripts/check-timing-budget.ts --runs <N> --budget-ms <M> [--expect-exit <code>]
@@ -34,7 +34,7 @@
 // --env-tmpdir <NAME> gives every run a fresh, empty temporary directory
 // exported to the child as $NAME and removed afterwards (spec 0243 R15: a hook
 // that writes a record must start from an empty usage root each time).
-// --case <label> names the measured case (spec 0247 R19, delta-01): every
+// --case <label> names the measured case (spec 0247 R19, as amended): every
 // report line then reads `timing-budget: <script> [case <label>] …`, so a
 // failure names the script, the case, the budget and the measured time.
 // Without it, every line is exactly as above.
@@ -42,7 +42,7 @@
 // The budget lives in each CI job's own command line, not in a manifest, so a
 // later sub-spec copies the job and states its own budget next to its script.
 // Standard library only (spec 0240 R16). Exit codes: 0 pass, 1 budget or exit
-// code violated, 2 usage error (`--tolerate` is one, spec 0264 delta-03 R24).
+// code violated, 2 usage error (`--tolerate` is one, spec 0264 R24).
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -197,7 +197,7 @@ function median(sorted: readonly number[]): number {
     : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 }
 
-/** Turn measured runs into report lines and a verdict (spec 0264 delta-03 R22-R25). */
+/** Turn measured runs into report lines and a verdict (spec 0264 R22-R25). */
 export function evaluate(
   opts: Options,
   results: readonly RunResult[],
