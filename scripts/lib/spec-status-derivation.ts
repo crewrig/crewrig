@@ -284,7 +284,9 @@ export function parseArgs(argv: readonly string[]): Options {
   if (o.worktree !== undefined && o.apply !== true)
     throw new WiringFault("--worktree is only meaningful with --apply");
   if (o.scope === "approved-deltas" && (o.apply === true || o.check === true))
-    throw new WiringFault("--scope approved-deltas is report only: --apply and --check are refused");
+    throw new WiringFault(
+      "--scope approved-deltas is report only: --apply and --check are refused",
+    );
   return o as Options;
 }
 
@@ -610,9 +612,7 @@ function renderApproved(
   return [
     `| ${head.join(" | ")} |`,
     `|${head.map(() => "---").join("|")}|`,
-    ...cells.map(
-      (c) => `| \`${c[0]}\` | ${c[1]} | ${c[2]} | ${c[3]} | \`${c[4]}\` | ${c[5]} |`,
-    ),
+    ...cells.map((c) => `| \`${c[0]}\` | ${c[1]} | ${c[2]} | ${c[3]} | \`${c[4]}\` | ${c[5]} |`),
   ];
 }
 

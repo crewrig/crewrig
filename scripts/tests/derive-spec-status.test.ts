@@ -361,7 +361,7 @@ describe("approved-deltas scope (issue #2330)", () => {
   a.pr("spec/0050-x-delta-06", { [D("0050", 6)]: spec(3006, "implemented") }); // implemented: out of scope
   a.pr("spec/0050-x-delta-07", { [D("0050", 7)]: spec(3007, "approved") }); // implementation precedes it
   a.commit("no related issue", {
-    [D("0050", 8)]: "---\nid: \"0050\"\nstatus: approved\n---\n\n# body\n",
+    [D("0050", 8)]: '---\nid: "0050"\nstatus: approved\n---\n\n# body\n',
   });
   const impl1 = a.pr("feat/3001-ship", { "src/a1": "1" });
   a.pr("feat/3002-ship", { "src/a2": "1" });
@@ -379,13 +379,10 @@ describe("approved-deltas scope (issue #2330)", () => {
 
   test("lists every approved delta and no other status", () => {
     assert.equal(res.code, 0, res.err.join("\n"));
-    assert.deepEqual(res.out.slice(1).map((l) => l.split("\t")[0]), [
-      D("0050", 1),
-      D("0050", 2),
-      D("0050", 3),
-      D("0050", 4),
-      D("0050", 7),
-    ]);
+    assert.deepEqual(
+      res.out.slice(1).map((l) => l.split("\t")[0]),
+      [D("0050", 1), D("0050", 2), D("0050", 3), D("0050", 4), D("0050", 7)],
+    );
   });
   test("an implemented delta whose issue closed as completed is flip-implemented", () => {
     const c = cols(D("0050", 1));
@@ -424,7 +421,10 @@ describe("approved-deltas scope (issue #2330)", () => {
     assert.match(c[5] ?? "", /ambiguous: #1 precedes or parallels the delta/);
   });
   test("a delta without a related-issue is skipped with a notice", () =>
-    assert.match(res.err.join("\n"), /\[SKIP\] specs\/0050-x\.delta-08\.md: no integer related-issue/));
+    assert.match(
+      res.err.join("\n"),
+      /\[SKIP\] specs\/0050-x\.delta-08\.md: no integer related-issue/,
+    ));
   test("the summary counts the three verdicts", () =>
     assert.match(
       res.err.join("\n"),
