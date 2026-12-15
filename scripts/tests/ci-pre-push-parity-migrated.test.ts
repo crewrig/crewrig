@@ -1,4 +1,4 @@
-// Spec 0279 delta-03 R22: the parity guard checks a migrated capability (`command:` exactly
+// Spec 0279 R22: the parity guard checks a migrated capability (`command:` exactly
 // `task ci:<id>`) by shape. Fixtures live in mkdtemp directories driven through `--root`.
 
 import assert from "node:assert/strict";

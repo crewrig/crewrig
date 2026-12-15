@@ -1,5 +1,5 @@
 // service-owner-check.test.ts — the owner verdict (spec 0158; spec 0252
-// requirement 16 and delta-01; PLAN v3 D8): VERIFIED, VERIFIED for a descendant,
+// requirement 16 as amended; PLAN v3 D8): VERIFIED, VERIFIED for a descendant,
 // USURPED, and UNVERIFIABLE on every undeterminable input, never USURPED.
 //
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-owner-check.test.ts

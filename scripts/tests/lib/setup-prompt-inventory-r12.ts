@@ -79,7 +79,7 @@ export const R12: readonly Row[] = [
     "decline",
     "rules not kept and the catalogue is not empty",
   ),
-  // Deviation from R12 ("all four", spec delta-02): the Copilot shell installs its profile unconditionally
+  // Deviation from R12 ("all four", spec 0256, as amended): the Copilot shell installs its profile unconditionally
   // (setup-copilot-interactive.ts:145), so it never asks.
   row(
     "profile-method",

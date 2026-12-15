@@ -1,4 +1,4 @@
-// Tests for the GIT_* scrub of the pre-push guard (spec 0279 delta-02, R21): .githooks/pre-push,
+// Tests for the GIT_* scrub of the pre-push guard (spec 0279 R21): .githooks/pre-push,
 // taskEnv/runTasks in scripts/lib/ci-pre-push/run.ts and scrubGitEnv in scripts/lib/git-env.ts.
 // A fake `task` in a mkdtemp bin directory records the GIT_* names it receives, then runs git in
 // its own mkdtemp directory with the environment it was given: if git's hook variables leaked, that

@@ -1,5 +1,5 @@
 // usage-capture-windows.test.ts — the `windows-usage-capture` job's functional
-// proof (spec 0243 R28, reworded at delta-03): both entries run from a
+// proof (spec 0243 R28, as reworded): both entries run from a
 // non-POSIX shell, and the command line hook-command.ts produces for each CLI
 // and surface launches through the invocation rows 37 and 37e/37f of
 // docs/cli-matrix.md record for it.

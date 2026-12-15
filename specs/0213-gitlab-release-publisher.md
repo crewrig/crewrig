@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1217
-version: 1.1.0
+version: 1.1.1
 ---
 
 # GitLab release publishing for extensions
@@ -58,7 +58,7 @@ packages everything and publishes nothing.
    byte-for-byte the archive the GitHub release path produces for the same
    extension and version. The GitLab release path MUST NOT package the
    extension any other way, and MUST NOT add archives for command-line tools
-   the release does not serve (spec 0183 delta-01: a release serves the
+   the release does not serve (spec 0183: a release serves the
    in-place-loading tool alone and carries exactly one asset).
 8. The GitLab release path SHALL store the archive in the GitLab project's
    own package registry and SHALL create a GitLab release, on the tag of
@@ -248,7 +248,7 @@ Then  it exits non-zero before any publication, naming the detected forge
 ## Out of scope
 
 - **A release serving any command-line tool other than the in-place-loading
-  one.** Spec 0183 delta-01 (Ruling A, 2026-08-25) fixes a release at one
+  one.** Spec 0183 (Ruling A, 2026-08-25) fixes a release at one
   asset for that tool; the issue's "tarballs for all 4 CLIs" reading is not
   adopted here. A multi-tool release remains its own spec question.
 - **A second, script-owned version, tag or changelog derivation** (the
@@ -271,7 +271,7 @@ Then  it exits non-zero before any publication, naming the detected forge
 
 - **Adopter-side install from a GitLab release.** The
   in-place-loading tool's install-from-release resolution was measured
-  against GitHub releases only (spec 0183 delta-01, Gemini CLI 0.46.0). It
+  against GitHub releases only (spec 0183, Gemini CLI 0.46.0). It
   is unverified whether that tool resolves a GitLab release asset, or falls
   back to cloning the repository. This spec obliges the release to exist
   and be correct; whether `gemini extensions install <gitlab-url>` consumes

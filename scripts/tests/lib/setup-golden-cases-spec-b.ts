@@ -1,5 +1,5 @@
 // setup-golden-cases-spec-b.ts — the R7 spec cells of the Copilot and Antigravity shell setups
-// (spec 0256 requirement 7 and delta-01, plan v2 step A4a). The Antigravity half and the shared
+// (spec 0256 requirement 7, as amended, plan v2 step A4a). The Antigravity half and the shared
 // seeds live in setup-golden-cases-spec-b2.ts.
 import type { GoldenCase } from "./setup-golden-types.ts";
 import type { SetupSandbox } from "./setup-sandbox.ts";

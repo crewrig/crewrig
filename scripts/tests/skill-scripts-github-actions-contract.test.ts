@@ -1,5 +1,5 @@
 // skill-scripts-github-actions-contract.test.ts — the additive `--help` and `--json` surface of the
-// five existing github-actions scripts (spec 0300 R10 as amended by delta-01, R21). `--json`
+// five existing github-actions scripts (spec 0300 R10, as amended, R21). `--json`
 // captures are stored under fixtures/github-actions-contract/ and re-recorded with
 // GHA_CONTRACT_REGEN=1. The legacy behaviour itself is pinned in the -contract-legacy file and by
 // the 0258 oracle. No actionlint, act or docker is on PATH unless a test installs a stub.

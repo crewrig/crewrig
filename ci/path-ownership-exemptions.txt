@@ -1,4 +1,4 @@
-# Path-ownership exemptions (spec 0147 delta-01, R14-R17, R24).
+# Path-ownership exemptions (spec 0147 R14-R17, R24).
 #
 # Format: one entry per line, `<glob><TAB><reason>` -- a real TAB character
 # separates the glob from the reason. Blank lines and lines starting with `#`

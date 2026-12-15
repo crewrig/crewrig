@@ -1,4 +1,4 @@
-// ci-pr-scope.ts — classifies a pull request as spec-only (spec 0287 delta-02 R22).
+// ci-pr-scope.ts — classifies a pull request as spec-only (spec 0287 R22).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
 // Reads GITHUB_EVENT_NAME and appends `spec-only=<true|false>` to $GITHUB_OUTPUT as its last act.

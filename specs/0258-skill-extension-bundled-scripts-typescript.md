@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1337
-version: 1.4.0
+version: 1.4.1
 ---
 
 # Skill- and extension-bundled scripts in TypeScript
@@ -14,15 +14,15 @@ version: 1.4.0
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent
 spec: `specs/0215-shell-to-typescript-migration.md` (requirements 9, 13, 14, 15, 17,
 19, 20 and 23, row H, step (d) of requirement 8), under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38): this
 spec-PR and its implementation pull requests target `release/1231-ts-migration`,
 "shipped" means merged there, not reached `main`, and the base ref wherever a protocol
 names `main` is `origin/release/1231-ts-migration` (requirement 34). Requirement 23 of
-the parent applies as narrowed by `specs/0215-shell-to-typescript-migration.delta-05.md`,
-and requirement 26 (delta-01) removes `lint-shell.sh` from this row. Depends on
+the parent applies as narrowed by `specs/0215-shell-to-typescript-migration.md`,
+and requirement 26 removes `lint-shell.sh` from this row. Depends on
 sub-specs A2 (`specs/0240-runtime-foundations-shared-ts-modules.md`: the entry form,
 `scripts/check-timing-budget.ts`, the `windows-latest` job conventions), C1
-(`specs/0243-usage-capture-hooks-typescript.md` and its deltas: the hook budget rule,
+(`specs/0243-usage-capture-hooks-typescript.md`: the hook budget rule,
 the cheap-guard and lazy-`import()` pattern, `docs/cli-matrix.md` rows 37-37f), D
 (`specs/0252-windows-service-management.md`: `scripts/lib/service/`), G1b
 (`specs/0254-extension-plugin-builders-typescript.md`: `scripts/build-extension.ts`,
@@ -293,7 +293,7 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     one source, the Antigravity line being the plugin-relative `node "hooks/<hook>.ts"` on every
     build host whose platform is not `win32`. On a `win32` build host the Antigravity line SHALL
     be `set NoDefaultCurrentDirectoryInExePath=1&& node "hooks/<hook>.ts"`, the guarded prefix
-    `GUARDED_PREFIX` of `scripts/lib/hook-command.ts` that spec 0243 delta-03 adopted after
+    `GUARDED_PREFIX` of `scripts/lib/hook-command.ts` that spec 0243 adopted after
     `docs/cli-matrix.md` row 37f measured it holding on the Antigravity hooks surface, in front
     of an unquoted absolute script path: under `cmd.exe` a bare `node` is looked up in the
     working directory before `PATH` (CWE-427). The working directory of an Antigravity plugin
@@ -305,7 +305,7 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     covers every path that can put an Antigravity `hooks.json` on a Windows machine, because the
     build host is always the machine that runs the builder: the release archive of spec 0257 is
     built on Linux CI with `--target gemini` and serves the Gemini CLI alone (option (a) of spec
-    0183 delta-01), so it can never carry an Antigravity `hooks.json`; the Antigravity plugin is
+    0183), so it can never carry an Antigravity `hooks.json`; the Antigravity plugin is
     built in place by `build-extension.ts --target antigravity` (the installer
     `scripts/lib/install/antigravity-plugin.ts` builds on the user's machine and `agy plugin
     install` copies the result); `dist-antigravity-plugin/` is git-ignored and is never
@@ -744,7 +744,7 @@ which drops a documented skill capability; (ii) bundling a linter as a dependenc
 puts `markdownlint` and a Python tool into the runtime closure that parent requirement 6
 limits to production dependencies; (iii) a delta of parent requirement 23 naming the
 tools, held back because the requirement forbids POSIX-only utilities and these are
-not; a reviewer who reads the requirement as a closed list, as delta-05 read it for
+not; a reviewer who reads the requirement as a closed list, as the narrowing of requirement 23 read it for
 `powershell`, can obtain that delta, which SHOULD name the class (a user-installed,
 cross-platform tool run only as an optional check, by argument array with no shell,
 whose absence degrades to a note and exit 0, and which is not a tool the requirement

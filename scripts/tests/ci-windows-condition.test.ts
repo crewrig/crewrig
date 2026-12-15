@@ -1,4 +1,4 @@
-// Spec 0287 delta-02 R24 (b): the truth table of the `windows` job condition. The condition text is
+// Spec 0287 R24 (b): the truth table of the `windows` job condition. The condition text is
 // read from `jobs.windows.if` of the committed build.yml (not a copy of it) and evaluated by the
 // one closed evaluator of the push check (scripts/lib/ci-push/gha-if.ts). Exactly one row skips:
 // pull_request, pr-scope success, output true. The row pull_request / failure / true runs (D4).

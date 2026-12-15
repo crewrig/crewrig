@@ -1,4 +1,4 @@
-// Spec 0283 R3/R4 and spec 0049 delta-02 R25: the effective path set, the paths-ignore rejection,
+// Spec 0283 R3/R4 and spec 0049 R25: the effective path set, the paths-ignore rejection,
 // the GitLab anchors and the alias-resolving readers. Pure in-memory fixtures, no filesystem.
 
 import assert from "node:assert/strict";

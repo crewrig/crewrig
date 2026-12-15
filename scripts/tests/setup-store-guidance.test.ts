@@ -1,4 +1,4 @@
-// Tests of scripts/lib/setup/store-guidance.ts (spec 0256 requirements 25 and 32, delta-01 G9).
+// Tests of scripts/lib/setup/store-guidance.ts (spec 0256 requirements 25 and 32, as amended, item G9).
 // The text is replayed against fixtures/setup-store-guidance/guidance.golden.json, recorded from the retired
 // shell `print_store_access_guidance` (spec 0266).
 

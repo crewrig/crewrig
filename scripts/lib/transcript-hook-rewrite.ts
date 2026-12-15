@@ -1,5 +1,5 @@
 // transcript-hook-rewrite.ts — the in-place rewrite of the MemPalace transcript
-// commands of one event (spec 0247 R23, R25, R26, delta-01), shared by the
+// commands of one event (spec 0247 R23, R25, R26, as amended), shared by the
 // three JSON-settings CLIs (through hook-rewrite.ts's `transcript` option) and
 // by Antigravity CLI (hook-antigravity-transcript.ts).
 //

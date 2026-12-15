@@ -1,6 +1,6 @@
 // production-dependencies.test.ts — verifies the closure property of the
 // production-dependency command `npm ci --omit=dev --workspaces=false`
-// (spec 0240 R4 as reworded by delta-01; parent 0215 R6 as reworded by delta-03).
+// (spec 0240 R4, as reworded; parent 0215 R6, as reworded).
 //
 // Needs the npm registry: every case is skipped, with a message, when
 // `npm ping` fails. Each case runs the real command in a throwaway directory,

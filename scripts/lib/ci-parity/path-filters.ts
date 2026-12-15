@@ -1,4 +1,4 @@
-// path-filters.ts — concern 6 (spec 0049 delta-01 R12-R20): the reference `paths` of each
+// path-filters.ts — concern 6 (spec 0049 R12-R20): the reference `paths` of each
 // portable capability's pull-request and push triggers against the GitHub-side filter.
 
 import fs from "node:fs";

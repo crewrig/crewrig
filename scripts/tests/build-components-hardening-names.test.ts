@@ -1,4 +1,4 @@
-// build-components-hardening-names.test.ts — requirement 35 of spec 0250 delta 01, as units: the
+// build-components-hardening-names.test.ts — requirement 35 of spec 0250, as units: the
 // refusal of a component name that holds a control character or a `..` segment (`componentName`,
 // tiers.ts), and the defence in depth behind it (`assertInsideRoot` and the three writers that call
 // it, write.ts and resources.ts). The runs through the entry are in

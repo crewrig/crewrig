@@ -1,5 +1,5 @@
 // service-program-install.test.ts — scripts/lib/service/program-install.ts
-// (spec 0252 requirement 10 with delta-01): what an install writes, the SHA
+// (spec 0252 requirement 10, as amended): what an install writes, the SHA
 // scope, the residual-placeholder refusal, the endpoint record, and the
 // uninstall rules in both orders.
 

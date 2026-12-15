@@ -1,5 +1,5 @@
 // ci-changeset-coverage.test.ts — black-box tests for scripts/ci-changeset-coverage.ts
-// as the EXHAUSTIVE RUN (spec 0147 delta-01 R21/R22/R23, issue #1405).
+// as the EXHAUSTIVE RUN (spec 0147 R21/R22/R23, issue #1405).
 //
 // The script used to be a pull-request fail-safe: it computed a diff against a
 // base ref and ran the full suite only when a changed file was unowned. After

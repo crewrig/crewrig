@@ -1,4 +1,4 @@
-// skill-evals-audit.test.ts — traceability gap-fillers of the skill eval runner (spec 0290 + delta-01).
+// skill-evals-audit.test.ts — traceability gap-fillers of the skill eval runner (spec 0290).
 //
 // An independent audit of the suites against R1-R40 found requirements with no test: the usage
 // declaration (R23), the documented settings and their defaults (R19, R23, R27-R29, R31), the R3

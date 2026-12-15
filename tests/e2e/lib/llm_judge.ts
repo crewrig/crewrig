@@ -320,7 +320,7 @@ export async function judgeEvidencePreflight(deps: JudgeDeps): Promise<EvidenceP
 }
 
 /**
- * Evidence-mode entry point (spec 0290 R13, R15 as modified by delta-04): ONE model call through
+ * Evidence-mode entry point (spec 0290 R13, R15, as amended): ONE model call through
  * the driver's `complete()`, returning the raw answer text. The `max_calls` cap (`judge.count`) is
  * checked before the call and the call is counted, mock calls included; a driver that retries
  * counts each retry itself. No quorum: the caller parses one answer holding every verdict.

@@ -1,5 +1,5 @@
 // mempalace-python.ts — find the Python interpreter that has MemPalace
-// (spec 0252 requirement 4, delta-01).
+// (spec 0252 requirement 4, as amended).
 //
 // The TypeScript counterpart of `detect_mempalace_python`,
 // `mempalace_python_candidates`, `mempalace_pipx_home`, `console_script_python`

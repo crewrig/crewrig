@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 993
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Efficient Test Strays Guard and Elimination of Full-Suite Redundant Execution
@@ -32,7 +32,7 @@ Changes to shared non-test scripts or libraries under `scripts/` (e.g. `scripts/
 12. The check SHALL NOT change what a suite observes: the shell's not-found message (the phrase `command not found`, written to the same stream), exit status 127 and the exit status of a clean run are preserved. It SHALL need no external binary beyond `bash`, `git` and `grep`, and SHALL leave no file in the checkout (suites assert a clean `git status --porcelain`).
 13. A carrier that can be silently inert (the hook) SHALL prove itself live in every job where at least one registered suite command ran, failing with a message distinct from a stray report; an inert check SHALL NOT read as zero strays. A job where no suite command ran (path filter false, all served from cache) SHALL pay nothing for the proof.
 14. The classes of stray the chosen carrier cannot see SHALL be documented, and a regression test SHALL pin each as undetected.
-15. A carrier that sees strays the suite hides (the hook) SHALL provide a per-invocation exemption, inert when the check is not engaged, recorded in an allowlist with a reason per entry (stale and reasonless entries fail, as in spec 0147 delta-01 requirement 16); a mark covering a whole suite entry is therefore reviewable and rejected. The change SHALL mark the known deliberate probes. A stray the implementation's own CI reveals that is not on the list SHALL be fixed or marked in that same change.
+15. A carrier that sees strays the suite hides (the hook) SHALL provide a per-invocation exemption, inert when the check is not engaged, recorded in an allowlist with a reason per entry (stale and reasonless entries fail, as in spec 0147 requirement 16); a mark covering a whole suite entry is therefore reviewable and rejected. The change SHALL mark the known deliberate probes. A stray the implementation's own CI reveals that is not on the list SHALL be fixed or marked in that same change.
 16. The check SHALL be declared once in `ci/ci-capabilities.yml`, derived into the GitLab pipeline by `scripts/build-ci.sh`, and present in the hand-authored GitHub Actions job of every workflow file that executes a suite; `scripts/check-ci-parity.sh` SHALL fail, naming capability and platform, when either engine does not exhibit it.
 17. A static check SHALL fail the build when (a) a capability whose commands execute a registered suite does not engage the check, or (b) a suite with an owning capability is matched by the pull-request `paths:` of none of its owners (unless an owner has no `paths:` filter). A suite with no owner and a reasoned entry in `ci/test-wiring-exemptions.txt` passes both.
 18. At the median over five comparable runs the check SHALL add at most 2 s to a job in which a suite command ran.

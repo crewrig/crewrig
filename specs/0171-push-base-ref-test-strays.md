@@ -5,14 +5,14 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 996
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Push Event Base Ref Resolution for Test Strays Guard
 
 ## Intent
 
-`scripts/check-test-strays.sh` needs no base ref. Push events (such as immediately after merging a pull request) and pull-request events behave identically: the script executes zero suites at runtime and performs only the static syntax pass (spec 0170 delta-01 R9).
+`scripts/check-test-strays.sh` needs no base ref. Push events (such as immediately after merging a pull request) and pull-request events behave identically: the script executes zero suites at runtime and performs only the static syntax pass (spec 0170 R9).
 It accepts and ignores the former base-ref, cache-directory and job-count options, so an invocation with or without a base ref behaves identically.
 
 ## Requirements

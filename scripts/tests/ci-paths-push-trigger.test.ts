@@ -3,7 +3,7 @@
 // and runs unfiltered on a push to main and release/**: the effective path set of its `push`
 // trigger is empty. The invariant that the two path sets are identical (0283 R6, the plan
 // amendment of #1780) is superseded for its `push` half, together with the push inheritance of
-// 0283 R3/R7 and 0049 delta-02 R25 (R1(d)): a push trigger inherits nothing. A capability with no
+// 0283 R3/R7 and 0049 R25 (R1(d)): a push trigger inherits nothing. A capability with no
 // push trigger at all must be listed as `no-push` in ci/push-main-exemptions.txt, which the
 // wiring test ci-push-unfiltered.test.ts checks in full.
 // Reads repository files only; nothing is written.

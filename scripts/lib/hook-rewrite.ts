@@ -47,7 +47,7 @@ export interface RewriteOptions {
   /** File existence test; default `fs.statSync(p).isFile()`. */
   readonly pathExists?: (p: string) => boolean;
   /**
-   * Spec 0247 R23, R25 (delta-01): the in-place rewrite of the MemPalace
+   * Spec 0247 R23, R25 (as amended): the in-place rewrite of the MemPalace
    * transcript commands, run before the session-recording question. When
    * present the class rule of transcript-hook-rewrite.ts replaces C1's rules;
    * when absent, every step below runs exactly as before.
@@ -203,7 +203,7 @@ function rewriteOne(
   if (ref.parse.ext === "ts") return left("already the direct form");
   // The direct form is `node "<abs>" <args>` and carries no environment: dropping
   // the prefix would silently redirect the records (security review finding 3,
-  // spec 0243 delta-01). The command stays recognised for keep/dedup/re-point/remove.
+  // spec 0243). The command stays recognised for keep/dedup/re-point/remove.
   const envNames = envPrefixNames(ref.parse.pre);
   if (envNames.length > 0) {
     const shown = envNames.map((name) => `${name}=...`).join(", ");

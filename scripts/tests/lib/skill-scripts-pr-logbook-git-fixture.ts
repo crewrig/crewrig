@@ -1,5 +1,5 @@
 // skill-scripts-pr-logbook-git-fixture.ts — a git fixture repository for check-references.ts
-// (spec 0292 R30, R32, delta-04, delta-05). Built in a temp dir outside the repository, with no
+// (spec 0292 R30, R32, as amended). Built in a temp dir outside the repository, with no
 // network: the remote-tracking refs are made with `git update-ref`.
 
 import { spawnSync } from "node:child_process";

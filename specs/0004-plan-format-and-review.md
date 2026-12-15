@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 169
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Plan format and plan-review protocol
@@ -89,11 +89,11 @@ giving findings a stable shape that the retroactive review loop can route.
 13. **R13 (spec-less tier source).** The issue body of a ticket with no spec
     SHALL carry a line `complexity: <tier>`, set by whoever sizes the ticket.
     This requirement owns that convention (who writes the line and where); spec
-    0277 delta-01 R2 owns how `scripts/check-plan-review.ts --issue <N>` parses
-    it, and 0277 delta-01 R15 owns the matching wording of `docs/plan-format.md`
+    0277 R2 owns how `scripts/check-plan-review.ts --issue <N>` parses
+    it, and 0277 R15 owns the matching wording of `docs/plan-format.md`
     → *Tier-conditioned mandatory set*. When the line is absent or its value is
     not a known tier, the tier SHALL be treated as unknown and the plan review
-    SHALL be required (fail closed, as spec 0277 delta-01 R2 decides).
+    SHALL be required (fail closed, as spec 0277 R2 decides).
 14. **R14 (docs).** `docs/plan-format.md` SHALL carry the spec-less forms:
     *Header conventions* has two rows (the spec-less initial plan and the
     spec-less revision, with the `<NNNN>` legend extended to say a ticket with no
@@ -103,7 +103,7 @@ giving findings a stable shape that the retroactive review loop can route.
     line); and the `trivial`-tier confirmation sentence in *Tier-conditioned
     mandatory set* that cites the *Initial plan* header accepts either initial
     form. The tier-source wording of *Tier-conditioned mandatory set* is left to
-    spec 0277 delta-01 R15. The review header rows are unchanged.
+    spec 0277 R15. The review header rows are unchanged.
 
 ## Scenarios
 
@@ -197,7 +197,7 @@ Then the tier is unknown and the plan review is required.
   headers keep those prefixes, so it classifies them unchanged. The architect
   eval fixture `artifacts/core/skills/architect/evals/files/plan-draft.md` is
   not touched either.
-- The `check-plan-review` command and its `--issue` form (spec 0277 delta-01).
+- The `check-plan-review` command and its `--issue` form (spec 0277).
 
 ## Open questions
 

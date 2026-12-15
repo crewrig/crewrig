@@ -1,4 +1,4 @@
-// usage-pricing-conversion-b.test.ts — mutants M19-1..M19-5 of the delta-02 conversion
+// usage-pricing-conversion-b.test.ts — mutants M19-1..M19-5 of the spec 0209 conversion
 // group (spec 0260, row J1a). Each mutant edits a TEMP COPY of one library; a missing
 // needle throws (a FAIL, never a skip). Every state is rebuilt per mutant (M19-3
 // rebuilds the 19e state rather than inheriting it). The Bash "X is restored after

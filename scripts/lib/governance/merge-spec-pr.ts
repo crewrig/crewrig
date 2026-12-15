@@ -29,7 +29,7 @@ function delegate(args: readonly string[]): number {
 /**
  * True only when `gh pr view` reports the PR as a draft (output exactly `true`).
  * Fail-open: any `gh` failure or other output returns false and the merge goes on,
- * since GitHub itself still refuses to merge a draft (spec 0168 delta-01 R15 is a
+ * since GitHub itself still refuses to merge a draft (spec 0168 R15 is a
  * clearer message, not a safety measure). The PR is `args[0]` when it is not a flag,
  * else the current branch's PR. `--repo`/`-R <repo>` (or `--repo=<repo>`) is forwarded;
  * other merge flags are not, and a PR given by flag-first argv is looked up by branch.

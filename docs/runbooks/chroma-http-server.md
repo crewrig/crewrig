@@ -127,7 +127,7 @@ approached far more slowly as concurrent sessions accumulate.
 The session-recording hook, `hooks/mempalace-transcript.ts` (spec 0247),
 opens no ChromaDB client of its own: it sends one HTTP request per firing
 to the shared MemPalace MCP daemon, whose process holds the client this
-ceiling bounds. Its earlier per-invocation clients (spec 0088 delta-01 R9)
+ceiling bounds. Its earlier per-invocation clients (spec 0088 R9)
 are gone, so the two variables above now only tune that process.
 
 ## Migrating from the legacy `PersistentClient` setup

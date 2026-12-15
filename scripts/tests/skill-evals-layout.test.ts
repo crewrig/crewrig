@@ -1,4 +1,4 @@
-// skill-evals-layout.test.ts — output layout and formats of a run (spec 0290 R10, R11, R12, R24, R25, R45 as modified by delta-04).
+// skill-evals-layout.test.ts — output layout and formats of a run (spec 0290 R10, R11, R12, R24, R25, R45, as amended).
 
 /* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-member-access, typescript/no-unsafe-call, typescript/no-unsafe-argument, typescript/no-unsafe-return -- the runner output files are read back as untyped JSON */
 
@@ -62,7 +62,7 @@ test("a mock run writes the R10 layout: eval-<id>/ and probe-<n>/, all marked mo
       passed: false,
       mock: true,
     });
-    // the removed machinery leaves no trace (R10 as modified by delta-04)
+    // the removed machinery leaves no trace (R10 as amended)
     assert.deepEqual(
       fs
         .readdirSync(skillOut)

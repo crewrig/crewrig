@@ -1,4 +1,4 @@
-// layout.ts — the output layout of a run (spec 0290 R10 as modified by delta-04).
+// layout.ts — the output layout of a run (spec 0290 R10, as amended).
 //
 //   <out>/<skill>/eval-<id>/{transcript.md, grading.json, metrics.json, outputs/}
 //   <out>/<skill>/probe-<n>/{transcript.md, metrics.json, probe.json}

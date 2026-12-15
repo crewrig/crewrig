@@ -1,5 +1,5 @@
 // extension-plugin-antigravity.test.ts — the Antigravity CLI plugin renderer (spec 0254 R11, R17,
-// R18, delta-02 R31-R33): the whole output tree and the printed lines over throwaway extension trees.
+// R18, R31-R33): the whole output tree and the printed lines over throwaway extension trees.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

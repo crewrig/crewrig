@@ -1,5 +1,5 @@
 // setup-lib-tls-entry-offer.test.ts — the `offer` subcommand of scripts/tls-delegation.ts (spec 0256
-// requirement 33 as modified by delta-01): the TLS_DELEGATION bypass, the prompt on standard input,
+// requirement 33, as amended): the TLS_DELEGATION bypass, the prompt on standard input,
 // `--answer`, the `--result` side channel and the silence on standard error, in a throwaway HOME.
 
 import assert from "node:assert/strict";

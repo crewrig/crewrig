@@ -908,7 +908,7 @@ function run() {
         // SHALL NOT pass CI if it carries `status: draft`.
         // It must carry `status: approved` (with `interaction-mode`) before merging to main.
         //
-        // Spec 0168 delta-01 R7/R8: when the CI engine reports the change as a
+        // Spec 0168 R7/R8: when the CI engine reports the change as a
         // Draft PR/MR through CREWRIG_PR_DRAFT (the exact string 'true' only;
         // fail-closed on TRUE, 1, empty or absent), this block alone is
         // skipped and a [NOTICE] names the tolerated files. Every other check

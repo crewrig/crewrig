@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1332
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Component build core in TypeScript
@@ -14,9 +14,9 @@ version: 2.0.0
 decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirement 24, row
-G, as reordered by `specs/0215-shell-to-typescript-migration.delta-01.md`),
+G, as reordered by `specs/0215-shell-to-typescript-migration.md`),
 under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27–38):
+`specs/0215-shell-to-typescript-migration.md` (requirements 27–38):
 this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`,
 and the base ref wherever a protocol names `main` is
@@ -28,7 +28,7 @@ to it. Depends on sub-spec C2, `specs/0248-worktree-git-guard-typescript.md`
 C3, `specs/0247-mempalace-transcript-hook-typescript.md` (the same conventions,
 as last applied), on sub-spec C1, `specs/0243-usage-capture-hooks-typescript.md`
 (the entry form of its requirement 5) and on sub-spec A2,
-`specs/0240-runtime-foundations-shared-ts-modules.md` with its `delta-01` (the
+`specs/0240-runtime-foundations-shared-ts-modules.md` (the
 shared modules, the missing-dependency primitive, the Node.js floor guard and the
 `windows-latest` template); C2 and C3 are `implemented` on the release branch.
 It inherits the behavioural contracts of `specs/0019` and
@@ -76,7 +76,7 @@ old is told so before anything is written.
    output routing and the check-versus-write decision; and skill resource
    propagation. The plan names the files.
 
-2. **Named dependency (parent requirement 8).** After delta-01 the build is step
+2. **Named dependency (parent requirement 8).** After the reorder the build is step
    (b) of the strangler order and setup, install and manage are step (c), so this
    row sits in its own step and invokes no ahead-of-step clause for the build
    itself. Two libraries the build sources do belong to later steps, and their
@@ -500,7 +500,7 @@ old is told so before anything is written.
     the collision pre-pass reports (requirement 17) and the command renderer
     (requirement 18) over their fixtures. The drift risk is named: two
     implementations of the resolution coexist until I2, so a change to either must
-    be made in both, and spec 0215 delta-04 requirement 31 already obliges a change
+    be made in both, and spec 0215 requirement 31 already obliges a change
     made on `main` to the shell original to be ported at sync time; the test turns
     that obligation into a failure instead of a recollection.
 
@@ -543,7 +543,7 @@ old is told so before anything is written.
     `loadDependency` after `--list-output-dirs`. Should it be missing, the build SHALL
     exit 1 with the diagnostic of spec 0240 requirement 7 naming `js-yaml` and the
     setup to re-run, having written nothing, and never an unhandled
-    module-resolution error. Spec 0215 delta-04 requirement 35 records that
+    module-resolution error. Spec 0215 requirement 35 records that
     `security-mcp.yml` does not run on the release branch, so the implementation PR
     SHALL run `npm audit --audit-level=critical` locally and record its result on its
     logbook comment. The ambient declaration `scripts/lib/js-yaml.d.ts` MAY be

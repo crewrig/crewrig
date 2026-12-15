@@ -95,7 +95,7 @@ export function collectGolden(dir: string): Map<string, Buffer> {
  * The suffix of a win32 overlay golden, `<name>.win32.golden` beside `<name>.golden`: the bytes the
  * builder writes for `<name>` on a Windows build host when they differ from the base golden. Only the
  * Antigravity plugin's `hooks.json` has one (its command line carries `GUARDED_PREFIX` on `win32`;
- * spec 0258 delta-01 requirement 17). `collectGolden` never returns an overlay as a file of its own.
+ * spec 0258 requirement 17). `collectGolden` never returns an overlay as a file of its own.
  */
 export const WIN32_OVERLAY = ".win32.golden";
 

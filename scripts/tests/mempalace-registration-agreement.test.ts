@@ -201,7 +201,7 @@ describe("R4 agreement over strict fixtures (delta-01)", () => {
   });
 });
 
-// --- not strict: check side only (delta-01 R4, R5, R16) ----------------------------
+// --- not strict: check side only (spec 0246 R4, R5; delta-01 R16) ----------------------------
 
 const MS = servers(json(httpEntry("url", E)));
 
@@ -231,14 +231,14 @@ const NON_STRICT: Array<[string, Buffer]> = [
   ["top-level true", Buffer.from("true")],
   ["top-level []", Buffer.from(`[{${MS}}]`)],
   ["top-level 5", Buffer.from("5")],
-  // delta-02 R4: an mcpServers that is neither an object nor null.
+  // spec 0246 R4: an mcpServers that is neither an object nor null.
   ['mcpServers "s"', Buffer.from('{"mcpServers":"s"}')],
   ["mcpServers []", Buffer.from('{"mcpServers":[]}')],
   ["mcpServers false", Buffer.from('{"mcpServers":false}')],
   ["mcpServers true", Buffer.from('{"mcpServers":true}')],
   ["mcpServers 0", Buffer.from('{"mcpServers":0}')],
   ["mcpServers 5", Buffer.from('{"mcpServers":5}')],
-  // delta-02 R4: a trailing comma, in any CLI's file.
+  // spec 0246 R4: a trailing comma, in any CLI's file.
   ["trailing comma", Buffer.from(`{${MS},}`)],
   ['top-level "s"', Buffer.from('"s"')],
   ["arrays nested to depth 65", Buffer.from(`{"deep":${nest(64, "[", "]")},${MS}}`)],
@@ -278,7 +278,7 @@ function assertNotStrictWarning(
   assert.ok(/rewrite it as one/i.test(w), `${label}: no rewrite instruction: ${w}`);
   assert.ok(w.includes(".bak"), `${label}: no .bak backups: ${w}`);
   assert.ok(w.includes("task mempalace:switch-http"), `${label}: ${w}`);
-  // delta-02 R5: the rewrite advice covers mcpServers, and comes before switch-http.
+  // spec 0246 R5: the rewrite advice covers mcpServers, and comes before switch-http.
   const advice = w.indexOf('by making "mcpServers" an object');
   assert.ok(advice >= 0, `${label}: no advice to make mcpServers an object: ${w}`);
   assert.ok(
@@ -292,7 +292,7 @@ describe("files that are not strict: unrecognised, with the not-strict warning (
   test("every kind is classified unrecognised/non-strict, on every CLI", () => {
     for (const [name, bytes] of NON_STRICT) {
       for (const cli of CLIS) {
-        // Comment removal is Gemini's alone (delta-02 R4): there the comment row is strict.
+        // Comment removal is Gemini's alone (spec 0246 R4): there the comment row is strict.
         if (cli === "gemini" && name === "a // comment") continue;
         const c = classifyFile({ kind: "ok", bytes }, E, cli);
         const shown = `~/${configRel(cli)}`;
@@ -400,7 +400,7 @@ function writeLauncherAt(home: string, port: number): void {
   fs.writeFileSync(file, `MCP_HOST="127.0.0.1"\nMCP_PORT="${port}"\n`);
 }
 
-// --- Gemini with comments: outside the agreement scope (delta-02 R4, R5) ------------
+// --- Gemini with comments: outside the agreement scope (spec 0246 R4, R5) ------------
 
 describe("a Gemini file with comments is classified on its content after comment removal (delta-02 R4)", () => {
   const WRAPS: Array<[string, (text: string) => string]> = [
@@ -506,7 +506,7 @@ describe("a Gemini file with comments is classified on its content after comment
   });
 });
 
-// --- content: strict file, unknown entry shape (delta-01 R5) ---------------------
+// --- content: strict file, unknown entry shape (spec 0246 R5) ---------------------
 
 describe("a strict file with an unknown entry shape points at the repair (delta-01 R5)", () => {
   test('entries "s", 0, [], true and {} warn with task mempalace:repair', () => {

@@ -1,11 +1,11 @@
 // owner-check.ts — the listener-owner verdict of the status report (spec 0158;
-// spec 0252 requirement 16 and delta-01; PLAN v3 D8). Messages are those of
+// spec 0252 requirement 16, as amended; PLAN v3 D8). Messages are those of
 // scripts/status-mcp-server.sh section 3.
 //
 //   VERIFIED      listener PID equals the supervised PID or descends from it
 //   USURPED       both PIDs determined and neither relation holds
 //   UNVERIFIABLE  the listener PID, the supervised PID or the parent table
-//                 could not be obtained (never USURPED: delta-01 requirement 16)
+//                 could not be obtained (never USURPED: spec 0252 requirement 16)
 //
 // Seam MEMPALACE_MCP_EXPECTED_PID: set-but-empty means undeterminable, unset
 // means look up. This file spawns nothing.

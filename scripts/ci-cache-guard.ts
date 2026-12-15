@@ -1,4 +1,4 @@
-// ci-cache-guard.ts — portable script-level cache guard (spec 0147 R6/R7, spec 0170 delta-01);
+// ci-cache-guard.ts — portable script-level cache guard (spec 0147 R6/R7, spec 0170);
 // TypeScript entry that replaced the retired ci-cache-guard.sh (spec 0262 req 10).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts

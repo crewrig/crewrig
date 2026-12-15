@@ -1,5 +1,5 @@
 // mempalace-pin.ts — read the MemPalace supported-range pin (spec 0252
-// requirement 4, delta-01).
+// requirement 4, as amended).
 //
 // The TypeScript counterpart of the pin reader in scripts/lib/mempalace_pin.py
 // (`read_pin`): the pin is the JSON object

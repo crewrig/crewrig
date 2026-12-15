@@ -1,5 +1,5 @@
 // mempalace-stdio.ts — the stdio MCP entries of the MemPalace http wrapper and of Sequential
-// Thinking, per CLI (spec 0256 requirements 25 and 28, delta-01 deviation (m)). Pure builders: the
+// Thinking, per CLI (spec 0256 requirements 25 and 28, deviation (m)). Pure builders: the
 // argv is `wrapStdioCommand` (trust-wrapper.ts) around the command the shell wraps, and the JSON
 // objects carry the keys, in the order, that each shell registration produces:
 //   - claude: `claude mcp add --scope user <name> -- <argv>` stores

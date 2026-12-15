@@ -1,5 +1,5 @@
 // chroma-types.ts — the shape shared by the POSIX and the Windows Chroma daemon installers (spec 0256
-// requirement 25 as replaced by delta-01, deviation (n)): `chroma-install.ts` dispatches by platform
+// requirement 25 as replaced, deviation (n)): `chroma-install.ts` dispatches by platform
 // and `chroma-install-win.ts` installs the scheduled task. A failed install returns `ok: false` after
 // the install's own `ERROR:` lines; the caller exits 1 and no later step runs.
 

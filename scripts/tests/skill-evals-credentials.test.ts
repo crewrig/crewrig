@@ -1,5 +1,5 @@
 // skill-evals-credentials.test.ts — local credentials and the judge configuration
-// (spec 0290 R33, R39, R25 and delta-03 R33, R41, R42, R43). No model call: a stub `claude` that
+// (spec 0290 R33, R39, R25 and R33, R41, R42, R43). No model call: a stub `claude` that
 // answers `auth status --json` with decoy account fields and fails any model call or plays the
 // executor and judge, a recording `fetch`.
 

@@ -68,7 +68,7 @@ const unsafeMessage = (dir: string): string =>
 /**
  * The path as a hook command line carries it: on win32 the physical path is written with forward slashes,
  * as `hookCommandLine` does (scripts/lib/hook-command.ts), so the backslashes of a Windows path are not
- * the unsafe character the shell rejected (deviation (t) of spec 0256 delta-03).
+ * the unsafe character the shell rejected (deviation (t) of spec 0256).
  */
 export const wirePath = (platform: NodeJS.Platform, p: string): string =>
   platform === "win32" ? p.replaceAll("\\", "/") : p;

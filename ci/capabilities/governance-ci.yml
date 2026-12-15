@@ -154,7 +154,7 @@ capabilities:
     command:
       - task ci:ci-pre-push-replay
 
-  # changeset-coverage-test keeps the exhaustive script's regression test on the pull-request path (spec 0147 delta-01
+  # changeset-coverage-test keeps the exhaustive script's regression test on the pull-request path (spec 0147
   # R23). It has never been path-filtered and is not changeset-gated.
   - id: changeset-coverage-test
     group: governance
@@ -174,7 +174,7 @@ capabilities:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/ci-changeset-coverage.test.ts
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/ci-changeset-coverage-tools.test.ts
 
-  # path-ownership is the static ownership check (spec 0147 delta-01 R11-R18): every tracked file is owned by the `paths:`
+  # path-ownership is the static ownership check (spec 0147 R11-R18): every tracked file is owned by the `paths:`
   # of a pull-request capability or exempted with a reason in ci/path-ownership-exemptions.txt (plus the optional adopter
   # overlay ci/org/path-ownership-exemptions.txt). It reads only the working tree and this reference, so it has no
   # `paths:` filter and cannot be skipped. `npm ci` provides `js-yaml`.
@@ -302,7 +302,7 @@ capabilities:
 
   # gitlab-ci-check is the generator's own drift gate (spec 0048 R6/R7), registered as a portable capability so the
   # verification surface is contract-described; it diffs the committed .gitlab-ci.yml against a fresh derivation and needs
-  # yq (delta-02 R12).
+  # yq (spec 0047 R12).
   - id: gitlab-ci-check
     group: governance
     name: "Verify the generated GitLab pipeline matches the contract"
@@ -321,8 +321,7 @@ capabilities:
 
   # check-ci-parity is the 3-way CI drift harness (spec 0049): it checks the reference against both engine pipelines on
   # the portable set; registered as a portable capability (spec 0049 R11), symmetric with gitlab-ci-check above. It shells
-  # `yq` and composes `build-ci.ts --check` (also needs yq) for the reference↔GitLab arm; hence `tools: [yq]` (delta-02
-  # R12).
+  # `yq` and composes `build-ci.ts --check` (also needs yq) for the reference↔GitLab arm; hence `tools: [yq]` (spec 0047 R12).
   - id: check-ci-parity
     group: governance
     name: "Verify the reference, GitHub Actions, and GitLab pipelines agree"

@@ -1,5 +1,5 @@
 // chroma-unit.ts — the unit materialisation of `install_chroma_daemon` (`_materialise_chroma_unit`,
-// `install_tls_exec_wrapper` of retired scripts/lib/common.sh; spec 0256 requirement 25, delta-01 deviation
+// `install_tls_exec_wrapper` of retired scripts/lib/common.sh; spec 0256 requirement 25, deviation
 // (q); spec 0266 slice 5b). It renders the shipped launchd plist or systemd unit with the interpreter,
 // the chroma binary and the palace path, refuses a rendering that keeps a `__X__` placeholder, and
 // installs the Node.js trust wrapper to `~/.crewrig/tls-exec.ts` (the program and bundle of spec 0252

@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 1231
-version: 4.3.0
+version: 4.3.1
 ---
 
 # Shell-to-TypeScript migration (parent spec)
@@ -95,13 +95,13 @@ library in-process and for shell-only assertions such as syntax checks.
    registry, for the dependency step of requirement 6, in addition to the
    network access the CLI and MemPalace installs already need. A POSIX shell
    SHALL NOT be a prerequisite on any operating system once the
-   setup/install/manage step (step (c) after delta-01's reorder of requirement
+   setup/install/manage step (step (c) after the reorder of requirement
    8) of the strangler order (requirement 8) has shipped, which under
-   delta-04 means has reached `main` through the final merge of requirement 37
+   the release-branch regime means has reached `main` through the final merge of requirement 37
    and not merely merged on the release branch.
 
-6. **Runtime and distribution (binding 1, narrowed at delta-02, closure
-   corrected at delta-03).** The first-install entry point SHALL use the
+6. **Runtime and distribution (binding 1, narrowed, closure
+   corrected).** The first-install entry point SHALL use the
    Node.js standard library alone up to and including the step where it
    installs the repository's lockfile-pinned production dependencies —
    `npm ci --omit=dev` or an equivalent npm command fixed by sub-spec A —
@@ -169,8 +169,8 @@ library in-process and for shell-only assertions such as syntax checks.
    together"; addressed at commit `de2a5b5`), which asked for a
    whole-migration invariant on how a pinned runtime dependency reaches
    the checkout, not for the "no `devDependencies`" wording specifically.
-   `0240.delta-01` requirement 4
-   (`specs/0240-runtime-foundations-shared-ts-modules.delta-01.md`)
+   `0240` requirement 4
+   (`specs/0240-runtime-foundations-shared-ts-modules.md`)
    already reworded the child sub-spec's own copy of this property, after
    PLAN review finding v1-F2 (issue #1324, comment
    <https://github.com/crewrig/crewrig/issues/1324#issuecomment-5866754935>)
@@ -187,11 +187,11 @@ library in-process and for shell-only assertions such as syntax checks.
    now names as a tolerated overlap, not a supported runtime dependency.
    PLAN review finding v2-F1 (issue #1324, comment
    <https://github.com/crewrig/crewrig/issues/1324#issuecomment-5870564394>)
-   found that `0240.delta-01` reworded only the child sub-spec's copy of
+   found that `0240` reworded only the child sub-spec's copy of
    the property and left this parent sentence saying "no
    `devDependencies`" verbatim, so the child's own requirement 4 already
    discharged a property the parent no longer stated identically; this
-   delta closes that gap by bringing the parent's wording to the same
+   correction closes that gap by bringing the parent's wording to the same
    shape as the child's.
 
 7. **Scope and strangler order (binding 2).** The migration scope SHALL be
@@ -206,7 +206,7 @@ library in-process and for shell-only assertions such as syntax checks.
    tracked shell script and no shipped command line that invokes `bash` or
    `sh`.
 
-8. **Scope and strangler order (binding 2, reordered at delta-01).** The
+8. **Scope and strangler order (binding 2, reordered).** The
    migration SHALL proceed incrementally, with shell and TypeScript
    coexisting, in this order: (a) hooks; (b) build scripts; (c) setup,
    install, manage and import entry points; (d) skill- and
@@ -273,7 +273,7 @@ library in-process and for shell-only assertions such as syntax checks.
     and SHALL pass against the TypeScript version on Linux CI; the test SHALL
     migrate only in a later pull request, after the TypeScript version has
     merged green — on the branch that pull request targets, which under
-    delta-04 is `release/1231-ts-migration` — on Linux CI and on its
+    the release-branch regime is `release/1231-ts-migration` — on Linux CI and on its
     `windows-latest` job (requirement 17).
     A script with no Bash test SHALL gain a black-box test before or with its
     migration, and that test SHALL then play the oracle role. A *sourced shell
@@ -388,7 +388,7 @@ library in-process and for shell-only assertions such as syntax checks.
     system generated it, with LF line endings. No migrated script SHALL depend
     on two paths that differ only by letter case.
 
-23. **Cross-cutting — External POSIX tools (narrowed at delta-05).** A migrated
+23. **Cross-cutting — External POSIX tools (narrowed).** A migrated
     script SHALL NOT spawn `jq`, `yq`, `awk`, `sed`, `grep`, `mktemp`, `curl`,
     `ln`, `lsof`, `ss` or any other POSIX-only utility, except as the next
     sentence but one allows. Spawning Git, npm, the forge CLIs (`gh`, `glab`,
@@ -401,7 +401,7 @@ library in-process and for shell-only assertions such as syntax checks.
     tools on exactly these operating systems: on macOS, `netstat` and `ps`; on Windows, `netstat` and
     `powershell`; on Linux, none (the `/proc` file system answers, and no process is
     spawned). The list is closed: a tool or an operating system not named here is
-    refused until a delta-spec of this spec names it. Every spawn of a tool of this
+    refused until this spec is amended in place, with a version bump and a trace, to name it. Every spawn of a tool of this
     list SHALL go through one module, `scripts/lib/service/os-inspect.ts`, which no
     script bypasses and which a script of another row imports instead of spawning
     the tool itself; the module resolves each tool at the operating system's own
@@ -419,15 +419,15 @@ library in-process and for shell-only assertions such as syntax checks.
 24. **Decomposition and termination.** This ticket SHALL be delivered through
     sub-specs, each a separate ticket with its own spec file, spec-PR and
     implementation PR, and each citing this spec as its parent. Normative
-    changes to this parent SHALL chain via delta-specs of `0215`. The proposed
+    changes to this parent SHALL be made by amending `0215` in place, with a version bump and a trace. The proposed
     decomposition below SHALL be confirmed or amended by the `architect`-led
     decomposition on the parent ticket before any `developer` is spawned; an
     amendment that reorders the strangler steps of requirement 8 or drops a
-    cross-cutting concern SHALL require a delta of this spec.
+    cross-cutting concern SHALL require an in-place amendment of this spec.
 
     | # | Proposed sub-spec | Covers | Depends on |
     |---|---|---|---|
-    | A | Foundations | Ratchet and allowlist (R10–R12); dependency step re-run gated on the lockfile content hash, its npm command and the missing-dependency diagnostic (R6, narrowed at delta-02); TypeScript conventions: type-check, erasable-syntax check, strict-typing check and non-blocking 300-line size warning, with their `devDependency`-only lint tooling (R2); Node floor check (R4); `windows-latest` CI scaffolding and timing harness (R15, R17); shared path, line-ending and temporary-file handling (R22) | — |
+    | A | Foundations | Ratchet and allowlist (R10–R12); dependency step re-run gated on the lockfile content hash, its npm command and the missing-dependency diagnostic (R6, as narrowed); TypeScript conventions: type-check, erasable-syntax check, strict-typing check and non-blocking 300-line size warning, with their `devDependency`-only lint tooling (R2); Node floor check (R4); `windows-latest` CI scaffolding and timing harness (R15, R17); shared path, line-ending and temporary-file handling (R22) | — |
     | B | Windows hook command lines | Measured `docs/cli-matrix.md` row for the four CLIs (R18) | A |
     | C | Hooks and CLI integration points | `usage-capture`, `worktree-git-guard`, `mempalace-transcript` (hook JSON) and `antigravity-statusline-shim` (statusline); command-line rewiring and installed-command rewrite; per-script budgets (R15) | A, B |
     | D | OS service management | Windows equivalent of LaunchAgents and user units (R20) | A |
@@ -454,7 +454,7 @@ library in-process and for shell-only assertions such as syntax checks.
     runner.
 
 26. **New requirement (R26) — Shell-only tooling exception (binding 2,
-    narrowed at delta-01).** A tracked script whose sole purpose is to
+    narrowed).** A tracked script whose sole purpose is to
     lint, check, or guard shell syntax or shell-specific portability
     checks a property that no longer exists once the last shell file is
     removed. Such a script SHALL NOT migrate to TypeScript. It SHALL
@@ -479,9 +479,9 @@ library in-process and for shell-only assertions such as syntax checks.
 
 27. **New requirement (R27) — Release branch and scoped derogation (release-branch regime).** All
     remaining work of epic #1231 SHALL land on the branch
-    `release/1231-ts-migration`, cut from `main` once this delta has merged, and
+    `release/1231-ts-migration`, cut from `main` once this amendment has merged, and
     on no other branch. "Remaining work" is every sub-ticket row of the epic
-    that has not merged on `main` when this delta merges — at authoring time
+    that has not merged on `main` when this amendment merges — at authoring time
     C1 #1326 through J4 #1344 — plus any row the epic adds later; rows A1
     #1321, A2 #1324 and B #1322 are already on `main` and are not concerned.
     For those tickets only, the ordering rule of `specs/0003-spec-pr-workflow.md`
@@ -504,7 +504,7 @@ library in-process and for shell-only assertions such as syntax checks.
     repository-administration act performed by the owner or the orchestrating
     session holding admin rights, never by a `spec-author`, `developer` or
     reviewer agent. No sub-ticket branch SHALL be cut and no pull request SHALL
-    be opened against the release branch until, in this order: this delta has
+    be opened against the release branch until, in this order: this amendment has
     merged; the branch exists; the ruleset is active; the epic body table of
     requirement 32 reads in the new form. When any of these does not hold, an
     agent SHALL stop and report the missing precondition to the owner instead
@@ -718,7 +718,7 @@ npm), Python and Claude Code installed, and neither Git Bash on the `PATH` nor
 WSL enabled
 When the user clones the repository and runs the Claude Code setup entry point
 from PowerShell after step (c) of the strangler order has shipped on
-`main` (delta-04, requirement 38)
+`main` (requirement 38)
 Then setup installs the lockfile-pinned production dependencies before any
 migrated script imports a third-party package, installs no `devDependencies`,
 completes with exit code zero, deploys the rules, skills and agents, wires every
@@ -758,7 +758,7 @@ and the pull request cannot merge.
 **Scenario:** A new shell script is rejected by the ratchet
 
 Given the ratchet check is active on the branch the pull request targets
-(`main`, or `release/1231-ts-migration` under delta-04)
+(`main`, or `release/1231-ts-migration` under the release-branch regime)
 When a pull request adds `scripts/check-new-thing.sh`, or adds an entry to the
 allowlist
 Then the ratchet check fails, naming the offending file or entry.
@@ -766,7 +766,7 @@ Then the ratchet check fails, naming the offending file or entry.
 **Scenario:** A new non-TypeScript source file is rejected
 
 Given the ratchet check is active on the branch the pull request targets
-(`main`, or `release/1231-ts-migration` under delta-04)
+(`main`, or `release/1231-ts-migration` under the release-branch regime)
 When a pull request adds a Python file that does not import `mempalace`, or a
 new `*.mjs` helper script that is neither the Node.js floor guard nor a
 tool-mandated configuration file
@@ -875,7 +875,7 @@ it is not merged on `main`.
 
 **Scenario:** The release ruleset is missing
 
-Given this delta has merged and the branch exists, but no ruleset targets
+Given this amendment has merged and the branch exists, but no ruleset targets
 `refs/heads/release/**`
 When an agent picks up C1
 Then it opens no pull request against the branch, reports the missing

@@ -1,5 +1,5 @@
 // glob-engine.ts — the path matcher behind scripts/check-path-ownership.ts
-// (spec 0147 delta-01 R13).
+// (spec 0147 R13).
 //
 // Standard library only, no I/O. It implements exactly these forms and fails
 // closed (UnsupportedGlobError) on everything else, so a future `{a,b}`,

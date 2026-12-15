@@ -1,5 +1,5 @@
 // skill-evals-evidence.test.ts — the evidence rule and the judge entry point
-// (spec 0290 R12, R13, R15, R25 as modified by delta-04). No model call: mock mode and a scripted `fetch`.
+// (spec 0290 R12, R13, R15, R25, as amended). No model call: mock mode and a scripted `fetch`.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

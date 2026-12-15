@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.3.0
+version: 1.3.1
 ---
 
 # Setup entry points in TypeScript
@@ -15,13 +15,13 @@ decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirements 4, 5, 6, 9,
 13, 14, 15, 17, 19, 21, 22 and 23, row F, as ordered by
-`specs/0215-shell-to-typescript-migration.delta-01.md`), under the release-branch
-regime of `specs/0215-shell-to-typescript-migration.delta-04.md` (requirements
+`specs/0215-shell-to-typescript-migration.md`), under the release-branch
+regime of `specs/0215-shell-to-typescript-migration.md` (requirements
 27-38): this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`, and
 the base ref wherever a protocol names `main` is `origin/release/1231-ts-migration`
 (requirement 34). Requirement 23 of the parent applies as narrowed by
-`specs/0215-shell-to-typescript-migration.delta-05.md`. Depends on sub-specs D
+`specs/0215-shell-to-typescript-migration.md`. Depends on sub-specs D
 (`specs/0252-windows-service-management.md`, implemented: `scripts/lib/service/*`),
 A2 (`specs/0240-runtime-foundations-shared-ts-modules.md`: `scripts/lib/paths.ts`,
 `line-endings.ts`, `tmp-file.ts`, `require-dependency.ts`, `node-floor-guard.js`

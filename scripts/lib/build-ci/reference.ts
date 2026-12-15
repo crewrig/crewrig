@@ -134,7 +134,7 @@ export class Capability {
     return this.orEmpty(["trigger", String(i), "tag-pattern"]);
   }
   /**
-   * The effective path set of trigger `i` (spec 0049 delta-02 R25): its own `paths` when the key
+   * The effective path set of trigger `i` (spec 0049 R25): its own `paths` when the key
    * is declared, else the capability-level `paths` for a pull-request trigger (a push trigger inherits nothing, spec 0309
    * delta-02 R6).
    */
@@ -152,7 +152,7 @@ export class Capability {
 }
 
 /** The portable capabilities (`.portability == "portable"`), in document order. */
-/** The parser message minus its multi-line source snippet: one `Error:` line (delta-02 g). */
+/** The parser message minus its multi-line source snippet: one `Error:` line (spec 0262, item (g)). */
 function firstLine(message: string): string {
   return message.split("\n")[0] ?? message;
 }
@@ -169,7 +169,7 @@ export function portableCapabilities(source: string): Capability[] {
   try {
     caps = get(doc, ["capabilities"]);
   } catch (e) {
-    // A bare scalar root: the shell exits 0 with a header-only file; delta-02 item (g) makes it
+    // A bare scalar root: the shell exits 0 with a header-only file; spec 0262 item (g) makes it
     // one Error line and exit 1.
     if (e instanceof Error) throw new BuildCiError(`Error: ${firstLine(e.message)}`);
     throw e;

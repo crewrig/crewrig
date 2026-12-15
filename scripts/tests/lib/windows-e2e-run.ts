@@ -16,7 +16,7 @@ import type { Interpreters, Run, Shell } from "./windows-proof-support.ts";
 export type Leg = "direct" | Shell;
 
 /**
- * The per-entry hang guard (spec 0264 R12, as amended by delta-02): an entry passes only when it
+ * The per-entry hang guard (spec 0264 R12, as amended): an entry passes only when it
  * returns in strictly less than 30 s. It is not a budget. The entry `scripts/e2e-capture-versions.ts`
  * waits on five sequential `docker image inspect` calls against the runner's Docker engine: run
  * 44184175477, attempt 1, took 10 019 ms on it, and the whole three-leg suite took 27.6 s, against

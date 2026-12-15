@@ -1,4 +1,4 @@
-// Tests of the S5 prompt (spec 0308 delta-03 MODIFIED): the prompt states a decision, names the
+// Tests of the S5 prompt (spec 0308 MODIFIED): the prompt states a decision, names the
 // Obsidian second brain, does not ask for a write and does not name the rule; orchestrator arms only.
 
 import assert from "node:assert/strict";

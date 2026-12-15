@@ -8,7 +8,7 @@
 // The mechanism is parameterised by a `HookDescriptor` (R25), so rows C2
 // (`worktree-git-guard`) and C3 (`mempalace-transcript`) register a descriptor
 // with `guardedPrefix` and change nothing here. Nothing wires this library into
-// a setup flow yet: that is C2/C3's work (delta-03 out-of-scope item).
+// a setup flow yet: that is C2/C3's work (spec 0243, out-of-scope item).
 //
 //   - On Windows a command is current only when it equals, byte for byte, the
 //     command hook-command.ts builds for it in the hooks entry's R32 state (as

@@ -315,7 +315,7 @@ This command removes:
 
 1. Every journal entry in the period (with its wing sidecar and attribution sidecar).
 2. Every mirrored drawer corresponding to a journal entry in the period.
-3. **Every ledger entry whose own timestamp falls within the period** (R17, spec 0207 delta-01 R28).
+3. **Every ledger entry whose own timestamp falls within the period** (R17, spec 0207 R28).
 
 The period is derived from each record's own `timing.requestInstant`, not `timing.captureInstant`. Ledger entries are keyed by their own `timestamp`'s `YYYY-MM` component. Both are pruned together, leaving neither behind on its own.
 

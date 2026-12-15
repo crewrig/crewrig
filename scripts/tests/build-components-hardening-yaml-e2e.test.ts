@@ -1,4 +1,4 @@
-// build-components-hardening-yaml-e2e.test.ts — the effects of requirement 34 of spec 0250 delta 01
+// build-components-hardening-yaml-e2e.test.ts — the effects of requirement 34 of spec 0250
 // through the entry, in a fixture tree: a refused organisation mapping reads as empty and silent
 // (the core mapping alone is in force, the build output is the build with no organisation mapping),
 // and a refused component frontmatter skips that one source with the missing-name warning while

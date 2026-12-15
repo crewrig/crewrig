@@ -1,5 +1,5 @@
 // prune.js — R18-R20's explicit, period-scoped removal (spec 0207 PLAN v3
-// step 8), plus delta-01 R28/R31/R33's registered-derived-store reach (spec
+// step 8), plus spec 0207 R28/R31/R33's registered-derived-store reach (spec
 // 0208 PLAN v3 step 9). Never automatic: no expiry code path exists
 // anywhere in this module tree.
 //
@@ -17,7 +17,7 @@
 // failing record's marker, sidecars and entry are kept, and the prune exits
 // non-zero (R19). (3) after every record, walk layout.derivedStores() and
 // remove each registered store's items for this period, reporting only a
-// store it actually reached (delta-01 R33's second clause).
+// store it actually reached (spec 0207 R33's second clause).
 
 'use strict';
 
@@ -153,7 +153,7 @@ async function prune(cli, per, opts) {
     removed += 1;
   }
 
-  // (3) registered derived stores (spec 0207 delta-01 R28/R31/R33).
+  // (3) registered derived stores (spec 0207 R28/R31/R33).
   const storeReports = [];
   for (const store of layout.derivedStores()) {
     if (store.scope === 'period' && periodHasAnyJournalEntries(per)) {

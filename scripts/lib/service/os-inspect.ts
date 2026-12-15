@@ -1,6 +1,6 @@
 // os-inspect.ts — the ONE module that spawns `netstat`, `ps` or `powershell` for
-// process and socket inspection (spec 0215 delta-05 requirement 23; spec 0252
-// requirement 16 as modified by delta-01; PLAN v3 D1, D5 *State source*, D8).
+// process and socket inspection (spec 0215 requirement 23; spec 0252
+// requirement 16, as amended; PLAN v3 D1, D5 *State source*, D8).
 //
 // Rules this module keeps for every caller:
 //   - each tool is resolved at the operating system's own absolute path, never
@@ -95,7 +95,7 @@ const INHERITED_ENV = [
   "TMP",
   "USERPROFILE",
   // Without PSModulePath, powershell.exe rebuilds its module path on every start: a state
-  // read took 18 s instead of 0.4 s on windows-latest (spec 0252 delta-02, probe job).
+  // read took 18 s instead of 0.4 s on windows-latest (spec 0252, probe job).
   "PSModulePath",
   "APPDATA",
   "LOCALAPPDATA",

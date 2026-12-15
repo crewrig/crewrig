@@ -16,7 +16,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `model-mappings/claude.org.yml` (`docs/org-model-mapping-override.md`), and the rollback is `guard.state: withheld`
   with `copilot-reader-fails-on-unserved-model` back to `holds: true`. Lifted by a probe on a bring-your-own-key
   provider.
-- [GAP-confirmation] Antigravity CLI agent `tools` allowlist (row 4c) — lifted by spec 0291 delta 03 (issue #2049): the
+- [GAP-confirmation] Antigravity CLI agent `tools` allowlist (row 4c) — lifted by spec 0291 (issue #2049): the
   build now writes a `tools` line for every Antigravity agent, mapped from `metadata.tools` or, when absent, the vendor's
   all-tools line. Residual risk: the names are pinned to `agy` 1.5.9 (probed 2026-11-15). A renamed tool fails loudly at
   agent start, but a name that becomes a silent no-op does not (`grep_search`, `find_by_name`, `list_dir` and
@@ -27,12 +27,12 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `edit`, `search`, `agent`, `web`, `todo`) nor in <https://docs.github.com/en/copilot/concepts/agents/about-agent-skills>
   (read 2026-11-14), which lists skill discovery paths and no allowlist name; no user-level, hook-level or
   alternative-path mechanism was found. The build omits both with one `tools-drop … no-equivalent-on-cli` per agent and
-  fails when nothing else remains (spec 0291 delta 01 R29). Lifted by a documented name or a probe on a named ticket;
+  fails when nothing else remains (spec 0291 R29). Lifted by a documented name or a probe on a named ticket;
   a name is not guessed.
 - [GAP-confirmation] Gemini CLI agent `tools` name for `message` (row 4c) — <https://geminicli.com/docs/reference/tools/>
   lists no tool that sends a message to a parent agent (`complete_task` returns the result and ends the mission, so it is
   not mapped) and <https://geminicli.com/docs/core/subagents/> (read 2026-11-14) states only that a subagent reports back
-  on completion. Omitted with one `tools-drop … no-equivalent-on-cli` per agent (spec 0291 delta 01 R29). Lifted by a
+  on completion. Omitted with one `tools-drop … no-equivalent-on-cli` per agent (spec 0291 R29). Lifted by a
   documented name or a probe on a named ticket.
 - [GAP] Antigravity CLI per-agent model frontmatter surface (row 33) — no per-agent `model:` field exists on this
   target; `model-mappings/antigravity.yml` states its declination on the guidance surface instead. Empirical
@@ -152,7 +152,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `~/.gemini/agents/`, listed twice while its unique-named siblings at the same two roots were each listed once (`agy` 1.1.11,
   2026-08-11, two runs; `docs/runbooks/antigravity-discovery-probe.md`). The live instance is `harness-curator`, which
   after spec 0123 exists at `~/.gemini/agents/harness-curator.md` from the Gemini setup and
-  `~/.gemini/config/agents/harness-curator.md` from the Antigravity setup (flat since spec 0053 delta-01). Both are the same crewrig component
+  `~/.gemini/config/agents/harness-curator.md` from the Antigravity setup (flat since spec 0053). Both are the same crewrig component
   rendered for two CLIs, so either resolution yields the same agent and the only effect is a doubled line in the
   listing. Recorded rather than worked around: renaming a shipped component to dodge a vendor listing artifact would
   cost more than the artifact does.
@@ -196,8 +196,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `agy --output-format=json --print=…` yields a print-mode `usage` object only, `--log-file` holds no `token`/`usage`
   field, the `conversations/*.db` protobuf blobs locate one of five known token counts, `OTEL_*` variables produce
   nothing. Revisit when #366 ships.
-- [GAP] Windows checkout paths the usage-capture command line cannot carry (rows 8c, 37–37f; spec 0243 R17–R18,
-  delta-03) — refused by `scripts/lib/hook-command.ts` with a diagnostic naming the character and the path, and no
+- [GAP] Windows checkout paths the usage-capture command line cannot carry (rows 8c, 37–37f; spec 0243 R17–R18, as amended) — refused by `scripts/lib/hook-command.ts` with a diagnostic naming the character and the path, and no
   write, never a command line that cannot launch or that would launch the wrong program. A Windows checkout path holding
   whitespace or one of `& | < > ^ % ( )` cannot be wired where the target interpreter is `cmd.exe` and the path must
   stay unquoted, because a double-quoted argument does not group there (row 37b): both Antigravity CLI surfaces,
@@ -211,7 +210,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   user can write that comes before the real `node` — still lets a planted `node` run, and the module never reads,
   rewrites or judges `PATH`. Recovery: for a refused path, move the checkout to a path without the refused character;
   for the residual, remove such an entry from `PATH`, which is machine configuration outside setup's writes.
-- [GAP] R12 missing-dependency diagnostic visibility (row 8c; spec 0243 R37–R38, delta-04) — the diagnostic line of
+- [GAP] R12 missing-dependency diagnostic visibility (row 8c; spec 0243 R37–R38) — the diagnostic line of
   spec 0243 R12 does not reach the user on every wired CLI. Copilot CLI shows no notice: the line reaches only
   `~/.copilot/logs/process-*.log`. Gemini CLI in interactive mode shows only a generic
   `Hook(s) [<name>] failed for event AfterModel` notice and hides the diagnostic text behind the F12 debug drawer, and
@@ -220,7 +219,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   gap is latent while spec 0243 R11 holds, because no entry point imports a third-party package and no firing takes the
   R12 path. The first change that adds such an import must close it or record per-CLI evidence under spec 0243 R38.
   Per-CLI detail: `docs/usage-capture.md` → *Exit status and blocking*.
-- [CLOSED] Usage mirror on Windows (row 8d; spec 0253 delta-04, closed by issue
+- [CLOSED] Usage mirror on Windows (row 8d; spec 0253, closed by issue
   [#1515](https://github.com/crewrig/crewrig/issues/1515)) — the detached spawn at the end of `onWrite` in
   `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/usage-mirror.ts --from-write` (no shell,
   no `bash`, `windowsHide: true`), with an `error` listener attached before `unref()` and a `try`/`catch` around the
@@ -228,7 +227,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `windows-latest` (job `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no
   `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
 - [GAP] Windows: a real MemPalace is unverified, every flow is verified against a fake package (rows 11, 16; spec 0253
-  R23 and R27 as modified by delta-03) — the four history importers
+  R23 and R27, as amended) — the four history importers
   (`scripts/import-{claude,gemini,copilot,antigravity}-history.ts`) and `scripts/prune-transcripts.ts` reach MemPalace
   through a Python interpreter with `mempalace` installed, and no Windows run installs the real package or touches a
   real palace. The `windows-history-import` job runs the TypeScript entries from PowerShell against the runner's real
@@ -333,7 +332,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   surface on any CLI, and illustration is silently ignored (R14). Recorded as a documented uniform limitation — like
   row 7g (MemPalace wake-up) — so it is not mistaken for a per-CLI parity gap.
 - [GAP] Gemini CLI detached plannotator gate (row 27) — the detached `plannotator annotate <file> --gate --json` gate is
-  not verified on Gemini CLI, so `user-validate` uses the `internal` backend from the start (spec 0134 delta-02 R5,
+  not verified on Gemini CLI, so `user-validate` uses the `internal` backend from the start (spec 0134 R5,
   spec 0080 R4). Evidence on `@google/gemini-cli-core` 0.28.2: `dist/src/tools/shell.js:257-258` answers a background
   command with `Output hidden. Press Ctrl+B to view.` (Ctrl+B is a user key, not a tool); no tool in `dist/src/tools/`
   reads a background command's output or waits on its exit; `config/config.js:410-411` sets a 300 s
@@ -342,7 +341,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   (poll by PID) in `tools/shellBackgroundTools.js` but still no exit notification, and is untested live. Upstream
   google-gemini/gemini-cli#14845 (closed as completed on 2026-04-02) is where that polling tool shipped; it adds no exit
   notification, so it does not lift this gap by itself. Lifted by a Gemini CLI release whose background-output and exit-wake primitive is
-  verified live by a probe on a named ticket (spec 0134 delta-02 R3).
+  verified live by a probe on a named ticket (spec 0134 R3).
 
 <!-- Solo-merge classifier gap (spec 0102) -->
 
@@ -421,11 +420,11 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   channel (`systemMessage`) and the millisecond timeout were verified live, but the probe account then fails with
   `IneligibleTierError … UNSUPPORTED_CLIENT` and no model turn is possible ([issue #1410](https://github.com/crewrig/crewrig/issues/1410#issuecomment-5950885519)).
   The field ships at its documented value, on the evidence of the hooks reference shipped in Gemini CLI 0.28.2 (spec
-  0246 delta-02 R7). The live confirmation is tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472): re-run
+  0246 R7). The live confirmation is tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472): re-run
   the probe with API-key or Vertex authentication; if the marker does not reach the model, set
   `SESSION_CHECK_CHANNELS.gemini.model` to `null` (R7 fallback) and turn this entry into a [GAP].
 - [GAP-confirmation] Session-check evidence on Antigravity CLI is documentation-only (row 8e) — no Antigravity account
-  was available, so no live `agy` probe ran. Under spec 0246 delta-02 R7 and R8 (owner ruling), the hooks documentation
+  was available, so no live `agy` probe ran. Under spec 0246 R7 and R8 (owner ruling), the hooks documentation
   embedded in `agy` 1.2.14 is the evidence for every Antigravity cell of row 8e: `conversationId` among the *Common
   Input Fields* of every payload (the throttle key), `injectSteps[].ephemeralMessage` as the `PreInvocation` output, and
   `timeout` in seconds. Only the suppressed-path cost was measured, outside `agy`. Earlier live evidence disagrees on
@@ -434,7 +433,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   the R8 bound. The live confirmation is tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472): it settles
   the payload key, the model channel, and whether a user channel exists.
 - [GAP] Session check on platforms other than macOS and Linux (rows 8e, 10) — setup registers no check there on any
-  CLI, and removes an entry an earlier run left (spec 0246 delta-01 R11 *Platform*). Evidence: on Windows, Gemini CLI
+  CLI, and removes an entry an earlier run left (spec 0246 R11 *Platform*). Evidence: on Windows, Gemini CLI
   and Copilot CLI run hook commands under PowerShell 5.1 and Antigravity CLI under `cmd.exe` (row 37, measured), so the
   POSIX hook command would fail at every session start, against R9; and no daemon supervisor is installed there, so the
   check would stay silent anyway (R6). Uniform across the four CLIs; R13 covers the agent side.
@@ -449,9 +448,9 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   in row 44. Not an asymmetry of the keep-one-call kind: it fails only when the subagent runs outside a ticket worktree
   or branch, which the Pre-Edit Guard forbids for edits.
 
-- **[GAP, intentional] Antigravity compiled agent shape (rows 4, 28, 30, 38, spec 0053 delta-01, issue #1847).** All four
+- **[GAP, intentional] Antigravity compiled agent shape (rows 4, 28, 30, 38, spec 0053, issue #1847).** All four
   CLIs now compile an agent as a flat `<name>.md`. The remaining Antigravity asymmetries are intentional: the
-  `tools` line comes from `metadata.tools` or the vendor's all-tools default (spec 0291 delta 03; it was first not emitted
+  `tools` line comes from `metadata.tools` or the vendor's all-tools default (spec 0291; it was first not emitted
   here, and no `claude.allowed-tools` name such as `Bash` is ever translated), no `model` field.
   The change is documentation-driven.
   Evidence: a live discovery probe of `agy` 1.5.5 on a case-sensitive file system discovered `AGENT.md`, `agent.md`,
@@ -466,15 +465,15 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   parameters of the model-facing `define_subagent` tool, which defines a new subagent at run time. `invoke_subagent`
   has no such parameter, so a parent cannot narrow the tools of a file-defined agent: invoked as a subagent, an agent
   with an explicit `tools` list wrote a file and ran a command. `define_subagent` also refuses a name a file-defined
-  agent already holds (`agent "<name>" already exists`), so it cannot shadow one. The spec 0053 delta-01 R27 risk is
+  agent already holds (`agent "<name>" already exists`), so it cannot shadow one. The spec 0053 R27 risk is
   moot. **Defaults verified live** (`agy` 1.5.9, signed in, issue #1867, row 4c): an omitted `subagent` or `mainAgent`
   leaves the agent usable as a subagent and
   through `agy --agent`, and `false` removes it from that route. An omitted `tools` is **not** the documented `[]`: it
   gives a 9-tool read-only default set with no `run_command` and no file edit or write tool, while an explicit
-  `tools: []` keeps only four always-present tools (MCP access and `manage_task`). Before spec 0291 delta 03 every
+  `tools: []` keeps only four always-present tools (MCP access and `manage_task`). Before spec 0291 every
   compiled Antigravity agent was therefore read-only, the committed `developer` agent included; that is closed: the
   compiled agent now carries a `tools` line (row 4c).
   **Plugin agent layout verified live** (`agy` 1.5.9, issue #1868): `agy plugin validate`, `install` and `agents`
   discover a flat `agents/<name>.md`, `AGENT.md` and `agent.md`; a nested install carried sibling files; the vendor
   plugin-migration guide in the binary prescribes `agents/<name>.md`; the plugin now emits `agents/<name>.md` (spec
-  0254 delta-02). Item (3) is closed.
+  0254). Item (3) is closed.

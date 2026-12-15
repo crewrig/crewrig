@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1206
-version: 1.0.0
+version: 1.0.1
 ---
 
 # MemPalace usage-record drawer inventory and purge
@@ -238,7 +238,7 @@ missing
 - Any change to the capture, journal-write, mirror, or prune code paths
   themselves (`scripts/lib/usage-store/{journal,mirror,prune,layout}.js`)
   beyond what this new command reads. Those write paths and their own
-  contracts (spec 0207, spec 0207 delta-01, spec 0208) are unchanged.
+  contracts (spec 0207, spec 0208) are unchanged.
 - Editing `docs/usage-organization.md`, `docs/usage-storage.md`, or any
   other documentation file. This specification is itself the single file
   its own SPECS stage produces; the doc edits requirements 10 and 11

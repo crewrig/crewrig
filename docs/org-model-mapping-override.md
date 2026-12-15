@@ -133,7 +133,7 @@ all for this target; only `internal-model-a` is a candidate.
 The core Claude Code mapping records its `copilot-shared-read` guard
 `directed`: every compiled `.claude/agents/<name>.md` carries a `model:` key
 and no `Run this agent on the <model> model.` or `Give its work <rung>
-reasoning effort.` sentence (spec 0291 and its delta-02). The
+reasoning effort.` sentence (spec 0291). The
 evidence behind that is a probe on a standard GitHub-hosted account; it does
 not cover a bring-your-own-key provider, where github/copilot-cli#4437 was
 reported. An adopter whose Copilot readers run on such a provider re-withholds

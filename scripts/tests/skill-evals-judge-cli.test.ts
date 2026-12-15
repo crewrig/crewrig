@@ -1,5 +1,4 @@
-// skill-evals-judge-cli.test.ts — the headless `claude -p` judge driver (spec 0290 R15, R33 and delta-03
-// R40, R41, R42). A stub `claude` records argv, environment and stdin and answers `auth status --json`
+// skill-evals-judge-cli.test.ts — the headless `claude -p` judge driver (spec 0290 R15, R33, R40, R41, R42). A stub `claude` records argv, environment and stdin and answers `auth status --json`
 // with decoy account fields; `fetch` throws. No model call.
 
 /* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-member-access, typescript/no-unsafe-call, typescript/no-unsafe-argument, typescript/no-unsafe-return -- the runner output files are read back as untyped JSON */

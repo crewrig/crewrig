@@ -9,7 +9,7 @@
 //   1. `build-extension --target all` of each golden subject equals the golden tree, byte for byte, and
 //      no written file holds a carriage return; on `win32` the Antigravity plugin's `hooks.json` is
 //      compared with its `hooks.json.win32.golden` overlay (the guarded command line, spec 0258
-//      delta-01 requirement 17) and on any other platform with the base golden, every other file
+//      requirement 17) and on any other platform with the base golden, every other file
 //      always with the base golden;
 //   2. `build-extension --check` over the subjects exits 0 with its closing line;
 //   3. each plugin entry's tree equals the golden tree of its target;

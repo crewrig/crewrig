@@ -1,6 +1,6 @@
 // setup-mempalace-version.test.ts — inRange / rangeErrorLines of
 // scripts/lib/setup/mempalace-version.ts (spec 0256 deviation (r)): the literal vectors of
-// delta-01, further PEP 440 vectors, and a differential against `packaging.version.Version`
+// spec 0256 as amended, further PEP 440 vectors, and a differential against `packaging.version.Version`
 // when python3 with `packaging` is available.
 
 import assert from "node:assert/strict";

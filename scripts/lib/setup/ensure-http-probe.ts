@@ -1,5 +1,5 @@
 // ensure-http-probe.ts — the types and the production seams of `ensureMempalaceHttp`
-// (scripts/lib/setup/ensure-http.ts; spec 0256 requirement 26, deviation (o) of delta-01). Every
+// (scripts/lib/setup/ensure-http.ts; spec 0256 requirement 26, deviation (o)). Every
 // seam of the flow is a member of `EnsureHttpDeps`, so the flow's tests run with fakes and no
 // process, no daemon and no home; this file wires each seam to the shipped service modules:
 //

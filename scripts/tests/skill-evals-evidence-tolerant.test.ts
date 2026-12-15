@@ -1,4 +1,4 @@
-// skill-evals-evidence-tolerant.test.ts — tolerant evidence matching (spec 0290 delta-05, R49).
+// skill-evals-evidence-tolerant.test.ts — tolerant evidence matching (spec 0290 R49).
 // Offline: the fixtures are the recorded judge answers and produced specs of the #1894 measurements
 // (scripts/tests/fixtures/skill-evals-judge-evidence/README.md). No model call, no network.
 
