@@ -24,7 +24,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-node-floor-guard`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-node-floor-guard` of job `windows-tooling`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -83,7 +83,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-chroma-trio`) because it
+        (.github/workflows/_ci-windows.yml, step `windows-chroma-trio` of job `windows-services`) because it
         drives the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as
         configured for this repository, exposes no Windows runner: every
         generated GitLab job derives its `image` from `requires.runtime`
@@ -111,7 +111,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-mcp-daemon`) because it
+        (.github/workflows/_ci-windows.yml, step `windows-mcp-daemon` of job `windows-services`) because it
         drives the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as
         configured for this repository, exposes no Windows runner: every
         generated GitLab job derives its `image` from `requires.runtime`
@@ -140,13 +140,41 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-doctor-repair`) because it
+        (.github/workflows/_ci-windows.yml, step `windows-doctor-repair` of job `windows-services`) because it
         drives the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as
         configured for this repository, exposes no Windows runner: every
         generated GitLab job derives its `image` from `requires.runtime`
         through `runtime_to_image` (scripts/build-ci.ts), which maps only to
         Linux Docker images, and .gitlab-ci.yml declares no runner `tags:` that
         could select a Windows executor. There is no faithful equivalent on the
+        other supported engines (spec 0240 R15).
+  # Issue #2321 (step 8a): the Task Scheduler residue check. Last member of each grouped job that runs a Task Scheduler
+  # suite (windows-service-task, windows-services). Lists \CrewRig\, deletes the throwaway leftovers and fails when a task
+  # remains (scripts/ci-windows-task-residue.ts). No timing budget: it only lists and deletes.
+  - id: windows-task-residue
+    group: windows
+    name: "Windows Task Scheduler residue: no task left under \\CrewRig\\ by the suites of the group"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:windows-task-residue
+    portability: specific
+    exception:
+      engine: github-actions
+      evidence: >
+        Runs on the GitHub-hosted `windows-latest` runner as the last step of the job `windows-service-task` and as
+        the last member of the grouped job `windows-services` (.github/workflows/_ci-windows.yml), because it reads
+        the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as configured for this repository, exposes no
+        Windows runner: every generated GitLab job derives its `image` from `requires.runtime` through
+        `runtime_to_image` (scripts/build-ci.ts), which maps only to Linux Docker images, and .gitlab-ci.yml
+        declares no runner `tags:` that could select a Windows executor. There is no faithful equivalent on the
         other supported engines (spec 0240 R15).
   # Spec 0243 R28 (as reworded): the usage-capture row's copy of the template above. Both TypeScript entries run
   # from pwsh, each CLI and surface through the invocation rows 37 and 37e/37f of docs/cli-matrix.md (Antigravity CLI
@@ -171,7 +199,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-usage-capture`). GitLab CI,
+        (.github/workflows/_ci-windows.yml, step `windows-usage-capture` of job `windows-tooling`). GitLab CI,
         as configured for this repository, exposes no Windows runner: every
         generated GitLab job derives its `image` from `requires.runtime`
         through `runtime_to_image` (scripts/build-ci.ts lines 70-81), which
@@ -202,7 +230,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-usage-wrappers`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-usage-wrappers` of job `windows-services`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -233,7 +261,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-worktree-git-guard`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-worktree-git-guard` of job `windows-governance`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -264,7 +292,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-mempalace-transcript`).
+        (.github/workflows/_ci-windows.yml, step `windows-mempalace-transcript` of job `windows-services`).
         GitLab CI, as configured for this repository, exposes no Windows
         runner: every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -297,7 +325,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-build-components`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-build-components` of job `windows-build`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -328,7 +356,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-sync-from-upstream`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-sync-from-upstream` of job `windows-governance`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`

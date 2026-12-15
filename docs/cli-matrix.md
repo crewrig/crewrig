@@ -235,7 +235,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   consume the same skill scripts: these three skills are `core`, and the committed built tree carries a skill's
   `scripts/` on all four surfaces. The overlay-tier install of non-`core` skills into a user
   directory (`scripts/lib/setup/tier-install.ts`) now places the whole skill directory for all four CLIs, Copilot CLI
-  included (issue #1850; it was `SKILL.md` only before). Windows proof: the `windows-skill-scripts` job runs each entry from PowerShell and
+  included (issue #1850; it was `SKILL.md` only before). Windows proof: the `windows-skill-scripts` step of the `windows-services` job runs each entry from PowerShell and
   `cmd.exe` with no `bash` on the child `PATH` (`scripts/tests/windows-skill-scripts.test.ts`)
 - **Source of truth:** `artifacts/core/skills/{github-actions,gitlab-ci,pr-reviewer}/scripts/*.ts`;
   `scripts/build-components.ts` `propagateSkillResources`
@@ -816,7 +816,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   Node.js downgraded after setup it fails with Node.js's own status (*Parity gaps*). Recording depends on the checkout
   staying at its path; re-running setup from a durable checkout repairs it, and setup warns when that checkout is a
   linked worktree (`warn_if_linked_worktree`, `docs/usage-capture.md` → *Checkout-location dependency*). CI:
-  `mempalace-transcript`, `mempalace-transcript-node-24-0` and `windows-mempalace-transcript`
+  `mempalace-transcript`, `mempalace-transcript-node-24-0` and `windows-mempalace-transcript` (a step of `windows-services`)
   (`ci/capabilities/`).
 - **Source of truth:** `hooks/mempalace-transcript.ts`, `scripts/lib/mempalace-transcript/`, `scripts/lib/tls-env.ts`,
   `scripts/lib/transcript-recognition.ts`, `scripts/lib/hook-transcript-cli.ts`,
@@ -933,7 +933,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/usage-attribute.ts`, `scripts/usage-query.ts --rollup`) are **repository-level** and **identical on all four
   CLIs** — invoked through `task` or `node` with no per-CLI wiring or integration point; the nine
   `scripts/usage-<name>.sh` forwarding shims of spec 0253 were removed in #1344, including `usage-mirror.sh`. Windows
-  evidence: the `windows-usage-wrappers` job (`.github/workflows/_ci-windows.yml`) runs the nine entries from pwsh, offline,
+  evidence: the `windows-usage-wrappers` step of the `windows-services` job (`.github/workflows/_ci-windows.yml`) runs the nine entries from pwsh, offline,
   with no Python and no `bash`, and records each command's wall time without gating on it (spec 0253 R24, R27). The
   usage mirror's detached spawn runs `process.execPath` on `scripts/usage-mirror.ts --from-write` with no `bash`, proved
   on Linux and `windows-latest` by `scripts/tests/usage-mirror-spawn.test.ts` (spec 0253, #1515; see *Parity
@@ -1036,7 +1036,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Interactive setup script — since spec 0256 (ticket #1335) the real implementation is the TypeScript
   entries `scripts/setup-<cli>-interactive.ts` (row 10b). Parity covers all four CLIs and macOS, Linux and Windows
-  (`windows-setup-entries` CI job); the deviations are (a)-(t) of spec 0256 requirement 44 (as amended)
+  (`windows-setup-entries` CI step of the `windows-build` job); the deviations are (a)-(t) of spec 0256 requirement 44 (as amended)
 - **Source of truth:** `scripts/` **Spec 0113:** each script makes the shared MemPalace MCP HTTP daemon the
   default outcome of setup (`ensure_mempalace_http`, no opt-in prompt): it probes the daemon with an authenticated
   accept probe (never `/healthz`), installs and starts it when it is not serving, and registers the HTTP entry —
@@ -1118,7 +1118,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   that the TLS step's operating-system CA bundle candidates are POSIX paths, so only an explicit `CREWRIG_TLS_CA`
   selects a bundle there (evidence `docs/runbooks/custom-ca-tls-trust.md:17`, Windows out of scope of spec 0084). Parity
   with the retired shell is carried by the golden fixtures recorded from it and by the tagged deviations (a)-(t). The
-  Windows job `windows-setup-entries` (PowerShell, no POSIX shell) is the evidence for the native Windows run.
+  Windows step `windows-setup-entries` of the `windows-build` job (PowerShell, no POSIX shell) is the evidence for the native Windows run.
 - **Source of truth:** `scripts/setup-*-interactive.ts`, `scripts/lib/setup/`,
   `scripts/tests/setup-differential*.test.ts`, `scripts/tests/lib/windows-setup-proof.ts`
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts`
@@ -1181,7 +1181,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   0255 the four `manage-<cli>-component` commands run as TypeScript: `scripts/manage-<cli>-component.ts` is the entry
   (the `.sh` shims were removed in #1344; modules `scripts/lib/manage/**` and the placement primitive
   `scripts/lib/link-or-copy*.ts`, run on Node.js 24 behind `scripts/lib/node-floor-guard.js`). macOS, Linux and Windows
-  parity (`windows-install-entries` CI job): in link mode, a Windows account without the symlink privilege gets a copy
+  parity (`windows-install-entries` CI step of the `windows-tooling` job): in link mode, a Windows account without the symlink privilege gets a copy
   through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs.
 - **Source of truth:** `scripts/`
 - **Claude Code:** ✅ `scripts/manage-claude-component.ts` — `claude-skills` → `~/.claude/skills`, basis
@@ -1227,7 +1227,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Gemini CLI:** ✅ `node scripts/build-extension.ts --target gemini` (the `scripts/build-extension.ts` shim forwards
   to it; modules `scripts/lib/extension/build-main.ts`, `render-extension.ts`, `gemini-render.ts`, `check-scan.ts`,
   `check-arms.ts`, `mcp-delivery.ts`, with `scripts/lib/org-mcp.ts` for the org-declared MCP servers; macOS, Linux and
-  Windows parity, `windows-extension-builders` CI job) — Gemini-side symmetric counterpart to `build-claude-plugin.ts`
+  Windows parity, `windows-extension-builders` CI step of the `windows-tooling` job) — Gemini-side symmetric counterpart to `build-claude-plugin.ts`
   (spec 0042, generalized by spec 0173). Renders the complete installable tree — the verbatim source plus
   `gemini-extension.json` and `commands/*.toml` — into `build/extensions/<name>/`; nothing is committed and nothing is
   installed by this script (that is row 14's `install-extension.ts`, a shim to `install-extension.ts`). The
@@ -1863,7 +1863,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   and command trees reach no mapping and stay `strict`.
 - **Source of truth:** `scripts/lib/model-resolve/merge-mapping.ts` (`mappingInForce`),
   `scripts/check-model-mappings.ts` (pass 3), `scripts/sync-from-upstream.ts` (entry; `scripts/sync-from-upstream.ts`,
-  with modules in `scripts/lib/sync-from-upstream/`; Windows evidence: CI job `windows-sync-from-upstream`, spec 0253
+  with modules in `scripts/lib/sync-from-upstream/`; Windows evidence: CI step `windows-sync-from-upstream` of the `windows-governance` job, spec 0253
   R27, which spawns only `git`), `scripts/check-core-paths.ts`, `docs/org-model-mapping-override.md`
 - **Claude Code:** ✅ `.claude/agents/` — `regenerable`
 - **Gemini CLI:** ✅ `.gemini/agents/` — `regenerable`
@@ -2003,7 +2003,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   (`agent_state`, `context_window`, `conversation_id`, `cwd`, `model`, `session_id`, `transcript_path`, `workspace`,
   …). **Planted-binary result:** a `node.cmd` placed in that working directory ran on every status-line draw and the
   real `node` ran on none. **Caveats** (spec 0243 R31), as the source states them: (1) measured on Windows 11
-  Pro 10.0.26200 **ARM64** in a virtual machine, whereas the `windows-usage-capture` CI job runs on x64 `windows-latest`
+  Pro 10.0.26200 **ARM64** in a virtual machine, whereas the `windows-usage-capture` CI step of the `windows-tooling` job runs on x64 `windows-latest`
   and only repeats the planted-binary case there; (2) Antigravity CLI **1.2.14**, whereas row 37b was measured on **1.2.13**,
   so the `conforming` verdict compares two versions; (3) `statusLine.command` was observed on the idle start-up screen
   of an interactive `agy` session because the scripted prompt did not reach `agy`: it ran on every draw of that screen
@@ -2167,16 +2167,16 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `artifacts/library/skills/harness-curator/scripts/schedule-curator.ts`, run with `node`.
 - **Source of truth:** `scripts/lib/service/` (service module, three backends), `config/launchd/`, `config/systemd/`,
   `config/windows/`. Entry points: `scripts/{start,stop,status}-chroma-server.ts` (migrated in PR C). The Windows start
-  path and the Windows PID-file stop path run in CI only through the `windows-chroma-trio` job's stand-in legs (a
+  path and the Windows PID-file stop path run in CI only through the stand-in legs of the `windows-chroma-trio` step of the `windows-services` job (a
   compiled `chroma.exe` stand-in and a process tree), not against a real ChromaDB; the POSIX paths run against the real
   binary in the Bash oracle. MCP daemon entry points (migrated in PR D): `scripts/{status,stop}-mcp-server.ts`,
   `scripts/switch-mempalace-http.ts`, `scripts/uninstall-mcp-daemon.ts`; `status` gains a `task:` line on Windows and
-  the `windows-mcp-daemon` job asserts the owner verdicts VERIFIED and USURPED, the `task:` line, the 5 s bound and the
+  the `windows-mcp-daemon` step of the `windows-services` job asserts the owner verdicts VERIFIED and USURPED, the `task:` line, the 5 s bound and the
   uninstall against the real Task Scheduler. PR E entry points (entries): `scripts/repair-mempalace-http.ts`,
   `scripts/doctor-mempalace.ts`; `doctor-mempalace` gains a fourth section, *4. Background service mechanism*, on
   Windows only (informational, never changes the exit status; `schtasks.exe` presence, the task-creation policy read
   without creating a task and reported UNDETERMINED when it cannot be read, and registered, running and last result for
-  the two CrewRig tasks), and the `windows-doctor-repair` job runs it against the real Task Scheduler and runs the
+  the two CrewRig tasks), and the `windows-doctor-repair` step of the `windows-services` job runs it against the real Task Scheduler and runs the
   repair verbs through `scripts/tests/repair-windows.test.ts` (`repair-verbs.test.ts` is POSIX only)
 - **Claude Code:** ✅ Shared daemon, identical on every OS above; no Claude Code-specific surface
 - **Gemini CLI:** ✅ Shared daemon, identical; no Gemini CLI-specific surface
@@ -2661,7 +2661,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/usage-mirror.ts --from-write` (no shell,
   no `bash`, `windowsHide: true`), with an `error` listener attached before `unref()` and a `try`/`catch` around the
   call, so a failed spawn never changes the write outcome; the pending marker is the recovery. Proved on Linux and on
-  `windows-latest` (job `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no
+  `windows-latest` (step `windows-usage-wrappers` of the `windows-services` job) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no
   `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
 - [GAP] Windows: a real MemPalace is unverified, every flow is verified against a fake package (rows 11, 16; spec 0253
   R23 and R27, as amended) — the four history importers
@@ -2697,7 +2697,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   (`scripts/lib/worktree-claim/launch-windows.ts`). Any other argument or path is refused with exit `1` and a diagnostic **before
   the claim is taken**, never passed to a shell that would read it as syntax and never routed through a POSIX shell. A
   wrapped `npm` or other `.cmd` shim given an argument outside the allowlist is therefore refused on Windows; macOS and
-  Linux are unaffected. Each Windows leg is proved by the `windows-worktree-git-guard` job, not by a developer host.
+  Linux are unaffected. Each Windows leg is proved by the `windows-worktree-git-guard` step of the `windows-governance` job, not by a developer host.
 - [GAP] The worktree guard has no shim to fall back on (row 29; spec 0248 R13, R38(g); the shim
   `hooks/worktree-git-guard.sh`, which failed open without Node.js 24, was retired in #1344) — an installation still
   wired to the retired `.sh` path has **no enforcement** until setup is re-run. `scripts/worktree-claim.ts` fails

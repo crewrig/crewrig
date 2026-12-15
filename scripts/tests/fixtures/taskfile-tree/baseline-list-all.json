@@ -572,6 +572,10 @@
     "desc": "Windows proof of sync from upstream (CI mirror of the windows-latest job)"
   },
   {
+    "name": "ci:windows-task-residue",
+    "desc": "Windows Task Scheduler residue check (no task left under \\CrewRig\\ by the suites of the group)"
+  },
+  {
     "name": "ci:windows-usage-capture",
     "desc": "Windows proof of usage capture (CI mirror of the windows-latest job)"
   },

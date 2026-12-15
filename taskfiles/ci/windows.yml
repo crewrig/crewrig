@@ -124,3 +124,10 @@ tasks:
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 750 --stdin-file "$TIMING_FAST_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 2000 --expect-exit 1 --stdin-file "$TIMING_REFUSED_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 2000 --stdin-file "$TIMING_ALLOWED_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
+  # Issue #2321 (step 8a): the Task Scheduler residue check, the last member of each grouped job that runs a
+  # Task Scheduler suite (windows-service-task and windows-services in _ci-windows.yml). It lists \CrewRig\,
+  # deletes throwaway leftovers and fails when a task remains. Pure decision: scripts/ci-windows-task-residue.ts.
+  windows-task-residue:
+    desc: Windows Task Scheduler residue check (no task left under \CrewRig\ by the suites of the group)
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-windows-task-residue.ts

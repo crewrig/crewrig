@@ -211,6 +211,7 @@ task: Available tasks for this project:
 * ci:windows-setup-units:                    Windows proof of setup units (CI mirror of the windows-latest job)
 * ci:windows-skill-scripts:                  Windows proof of skill scripts (CI mirror of the windows-latest job)
 * ci:windows-sync-from-upstream:             Windows proof of sync from upstream (CI mirror of the windows-latest job)
+* ci:windows-task-residue:                   Windows Task Scheduler residue check (no task left under \CrewRig\ by the suites of the group)
 * ci:windows-usage-capture:                  Windows proof of usage capture (CI mirror of the windows-latest job)
 * ci:windows-usage-wrappers:                 Windows proof of usage wrappers (CI mirror of the windows-latest job)
 * ci:windows-worktree-git-guard:             Windows proof of worktree git guard (CI mirror of the windows-latest job)

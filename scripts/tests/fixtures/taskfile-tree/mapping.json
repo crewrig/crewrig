@@ -142,6 +142,7 @@
   "ci:windows-setup-units": "taskfiles/ci/windows-b.yml",
   "ci:windows-skill-scripts": "taskfiles/ci/windows-b.yml",
   "ci:windows-sync-from-upstream": "taskfiles/ci/windows-b.yml",
+  "ci:windows-task-residue": "taskfiles/ci/windows.yml",
   "ci:windows-usage-capture": "taskfiles/ci/windows.yml",
   "ci:windows-usage-wrappers": "taskfiles/ci/windows.yml",
   "ci:windows-worktree-git-guard": "taskfiles/ci/windows.yml",

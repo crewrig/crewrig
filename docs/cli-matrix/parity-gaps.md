@@ -224,7 +224,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/usage-mirror.ts --from-write` (no shell,
   no `bash`, `windowsHide: true`), with an `error` listener attached before `unref()` and a `try`/`catch` around the
   call, so a failed spawn never changes the write outcome; the pending marker is the recovery. Proved on Linux and on
-  `windows-latest` (job `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no
+  `windows-latest` (step `windows-usage-wrappers` of the `windows-services` job) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no
   `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
 - [GAP] Windows: a real MemPalace is unverified, every flow is verified against a fake package (rows 11, 16; spec 0253
   R23 and R27, as amended) — the four history importers
@@ -260,7 +260,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   (`scripts/lib/worktree-claim/launch-windows.ts`). Any other argument or path is refused with exit `1` and a diagnostic **before
   the claim is taken**, never passed to a shell that would read it as syntax and never routed through a POSIX shell. A
   wrapped `npm` or other `.cmd` shim given an argument outside the allowlist is therefore refused on Windows; macOS and
-  Linux are unaffected. Each Windows leg is proved by the `windows-worktree-git-guard` job, not by a developer host.
+  Linux are unaffected. Each Windows leg is proved by the `windows-worktree-git-guard` step of the `windows-governance` job, not by a developer host.
 - [GAP] The worktree guard has no shim to fall back on (row 29; spec 0248 R13, R38(g); the shim
   `hooks/worktree-git-guard.sh`, which failed open without Node.js 24, was retired in #1344) — an installation still
   wired to the retired `.sh` path has **no enforcement** until setup is re-run. `scripts/worktree-claim.ts` fails

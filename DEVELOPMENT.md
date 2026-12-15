@@ -387,7 +387,7 @@ and `require-dependency.ts`.
 
 **Checks.** `task test-runtime-foundations` runs the CI suites.
 `task timing-budget -- --runs <N> --budget-ms <M> -- <script>` times a
-script the way the `windows-node-floor-guard` job does. From 5 runs up, the
+script the way the `windows-node-floor-guard` step does. From 5 runs up, the
 step fails when the median run exceeds the budget; below 5 runs, when any run
 does. It also fails when an exit status differs from `--expect-exit`. Runs over
 the budget print with the label `tolerated` when the step passes (spec 0264). Recalibrate a budget from at least 5 green `windows-latest` runs as
