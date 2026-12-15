@@ -211,7 +211,7 @@ has.
 evidence for every `approved` legacy delta: the related issue state and the
 implementing commit when one is found, with a `Verdict` of `flip-implemented`
 (issue closed as completed and an implementing change on the branch),
-`confirm-abandoned` (issue closed as not planned) or `no-evidence`. The scope is
+`confirm-abandoned` (issue closed as not planned or as a duplicate) or `no-evidence`. The scope is
 report only; the flip stays a manual `flip-spec-status.ts` commit, and the
 ambiguous cases still need a human reading of the shipped artifact.
 

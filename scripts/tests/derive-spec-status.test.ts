@@ -99,7 +99,11 @@ class Repo {
     }
     return { status: 1, stdout: "", stderr: `fake gh: unexpected ${args.join(" ")}` };
   };
-  derive(argv: string[], root = this.dir): { code: number; out: string[]; err: string[] } {
+  derive(
+    argv: string[],
+    root = this.dir,
+    format = "tsv",
+  ): { code: number; out: string[]; err: string[] } {
     const out: string[] = [];
     const err: string[] = [];
     const deps: DeriveDeps = {
@@ -121,7 +125,7 @@ class Repo {
       out: (l) => out.push(l),
       err: (l) => err.push(l),
     };
-    return { code: main([...argv, "--repo", "o/n", "--format", "tsv"], deps), out, err };
+    return { code: main([...argv, "--repo", "o/n", "--format", format], deps), out, err };
   }
 }
 
@@ -359,7 +363,8 @@ describe("approved-deltas scope (issue #2330)", () => {
   a.pr("spec/0050-x-delta-04", { [D("0050", 4)]: spec(3004, "approved") }); // nothing found, open
   a.pr("spec/0050-x-delta-05", { [D("0050", 5)]: spec(3005, "draft") }); // draft: out of scope
   a.pr("spec/0050-x-delta-06", { [D("0050", 6)]: spec(3006, "implemented") }); // implemented: out of scope
-  a.pr("spec/0050-x-delta-07", { [D("0050", 7)]: spec(3007, "approved") }); // implementation precedes it
+  a.pr("spec/0050-x-delta-07", { [D("0050", 7)]: spec(3007, "approved") }); // closed completed, no implementation
+  a.pr("spec/0050-x-delta-09", { [D("0050", 9)]: spec(3009, "approved") }); // closed as duplicate
   a.commit("no related issue", {
     [D("0050", 8)]: '---\nid: "0050"\nstatus: approved\n---\n\n# body\n',
   });
@@ -368,6 +373,7 @@ describe("approved-deltas scope (issue #2330)", () => {
   a.issues.set(3001, { state: "CLOSED", stateReason: "COMPLETED" });
   a.issues.set(3003, { state: "CLOSED", stateReason: "NOT_PLANNED" });
   a.issues.set(3007, { state: "CLOSED", stateReason: "COMPLETED" });
+  a.issues.set(3009, { state: "CLOSED", stateReason: "DUPLICATE" });
   const early = new Repo("approved-early");
   early.pr("feat/3007-early", { "src/e": "1" });
   early.pr("spec/0050-x-delta-07", { [D("0050", 7)]: spec(3007, "approved") });
@@ -381,7 +387,7 @@ describe("approved-deltas scope (issue #2330)", () => {
     assert.equal(res.code, 0, res.err.join("\n"));
     assert.deepEqual(
       res.out.slice(1).map((l) => l.split("\t")[0]),
-      [D("0050", 1), D("0050", 2), D("0050", 3), D("0050", 4), D("0050", 7)],
+      [D("0050", 1), D("0050", 2), D("0050", 3), D("0050", 4), D("0050", 7), D("0050", 9)],
     );
   });
   test("an implemented delta whose issue closed as completed is flip-implemented", () => {
@@ -401,6 +407,25 @@ describe("approved-deltas scope (issue #2330)", () => {
     assert.equal(c[2], "closed (not planned)");
     assert.equal(c[3], "");
     assert.equal(c[4], "confirm-abandoned");
+  });
+  test("closed as a duplicate also asks for the abandonment confirmation", () => {
+    const c = cols(D("0050", 9));
+    assert.equal(c[2], "closed (duplicate)");
+    assert.equal(c[4], "confirm-abandoned");
+  });
+  test("the md format renders a table with one row per approved delta", () => {
+    const md = a.derive(["--branch", "main", "--scope", "approved-deltas"], a.dir, "md");
+    assert.equal(md.code, 0, md.err.join("\n"));
+    assert.equal(
+      md.out[0],
+      "| File | related-issue | Issue | Implementing | Verdict | Ambiguity |",
+    );
+    assert.equal(md.out[1], "|---|---|---|---|---|---|");
+    assert.equal(md.out.length, 2 + 6);
+    assert.match(
+      md.out[2] ?? "",
+      /^\| `specs\/0050-x\.delta-01\.md` \| 3001 \| closed \(completed\) \| #\d+ [0-9a-f]{12} \(main\) \| `flip-implemented` \| *\|$/,
+    );
   });
   test("no implementation found is no-evidence", () => {
     const c = cols(D("0050", 4));
@@ -428,7 +453,7 @@ describe("approved-deltas scope (issue #2330)", () => {
   test("the summary counts the three verdicts", () =>
     assert.match(
       res.err.join("\n"),
-      /5 approved delta\(s\), 1 flip-implemented, 1 confirm-abandoned, 3 no-evidence/,
+      /6 approved delta\(s\), 1 flip-implemented, 2 confirm-abandoned, 3 no-evidence/,
     ));
   test("--apply and --check are refused", () => {
     assert.equal(a.derive(["--branch", "main", "--scope", "approved-deltas", "--apply"]).code, 2);

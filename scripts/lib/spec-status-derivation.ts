@@ -233,7 +233,8 @@ export const USAGE = `usage: derive-spec-status.ts --branch <ref> --scope draft-
               not reachable from --main-ref (R25)
               approved-deltas: every legacy delta-spec on B recorded 'approved',
               with its related issue state and the implementing commit when
-              one is found, so a fold can flip statuses on evidence (docs/spec-format.md,
+              one is found, and a verdict: flip-implemented, confirm-abandoned (issue
+              closed as not planned or duplicate) or no-evidence (docs/spec-format.md,
               Fold status rule). Report only: --apply and --check are refused.
   --apply     rewrite each candidate's 'status:' line in the work tree of
               --worktree (default: this repository's work tree). That work
@@ -303,8 +304,9 @@ export type FoldVerdict = "flip-implemented" | "confirm-abandoned" | "no-evidenc
 /**
  * The fold status rule (docs/spec-format.md): the related issue closed as
  * completed plus an implementing change on the branch allows the flip to
- * `implemented`. A closed-as-not-planned issue (determined `archived`) needs the
- * user to confirm the content is abandoned. Anything else lacks evidence.
+ * `implemented`. An issue closed as not planned or as a duplicate (determined
+ * `archived`) needs the user to confirm the content is abandoned. Anything else
+ * lacks evidence.
  */
 export function foldVerdict(r: Row): FoldVerdict {
   const closedCompleted =
