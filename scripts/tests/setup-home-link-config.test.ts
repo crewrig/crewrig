@@ -118,11 +118,11 @@ describe("Gemini settings, the mcp step: a CLI home that is a link", () => {
   it("control: with no link, a missing MemPalace keeps the install hint and its pin", async () => {
     const t = start({ cli: "gemini" });
     const pin = path.join(t.repo, "scripts", "lib", "mempalace-pin.json");
-    put(pin, '{"min": "3.6.0", "maxExclusive": "3.7"}\n');
+    put(pin, '{"min": "3.12.0", "maxExclusive": "3.13"}\n');
 
     const text = await summaryOf(t, geminiDescriptor.summary);
 
-    assert.ok(text.includes("pipx install 'mempalace>=3.6.0,<3.7'"), text);
+    assert.ok(text.includes("pipx install 'mempalace>=3.12.0,<3.13'"), text);
   });
 });
 
