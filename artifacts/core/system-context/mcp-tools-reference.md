@@ -7,8 +7,8 @@ provenance:
 
 # MCP Tools Reference
 
-MemPalace's MCP tool surface is pinned to the supported range `>=3.12.0,<3.13`
-(the single source of truth is `scripts/lib/mempalace-pin.json`). The tool inventory
+MemPalace's MCP tool surface is pinned to the supported range `>=3.12.0,<3.13`.
+The tool inventory
 below was checked against the installed **MemPalace 3.12.0** package's tool registry
 and argument schemas — issue #2344, diffed against the 3.6 registry it replaces.
 Tools used by the cross-tool handoff protocol are highlighted in **bold**.
@@ -65,7 +65,7 @@ not re-checked:
   `wing` on `mempalace_diary_read` restricts the read to that wing: a
   matching explicit `wing` finds the entry, a different explicit `wing`
   finds nothing (verified live during issue #416 and confirmed still
-  present on 3.6). The pin (`scripts/lib/mempalace-pin.json`) rests on the fact
+  present on 3.6). The pin rests on the fact
   that the `wing` parameter on the diary tools is one of the capabilities
   the framework relies on across the 3.3.x→3.6.x transition. What the tool
   falls back to when `wing` is **omitted** remains unresolved: the
