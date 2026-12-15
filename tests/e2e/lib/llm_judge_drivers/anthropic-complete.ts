@@ -3,7 +3,7 @@
 //
 // Same wire as anthropic.ts (Messages API, `x-api-key`), but returning the model's raw text so the
 // skill-evals judge can read an `EVIDENCE=` line. anthropic.ts itself is not modified (spec 0290
-// R15 bars changes to the existing drivers): this module reuses its preflight and its
+// spec 0290 R15 bars changes to the existing drivers): this module reuses its preflight and its
 // exported POST helper, and is resolved only by `evidenceDriverFor`, never by `driverFor`.
 
 import { dig, parseJson, str } from "../llm_judge.ts";

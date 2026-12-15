@@ -237,7 +237,7 @@ capabilities:
         A failure of this job must not cancel the run, so it cannot go through the ci-job thin job, whose failure path
         runs cancel-on-failure (.github/actions/ci-job/action.yml, .github/actions/cancel-on-failure/action.yml). Its
         only consumer is a job-level `if:` on the `windows` caller job of build.yml, a GitHub Actions construct; a GitLab
-        merge-request pipeline has no Windows group to skip (spec 0287 delta-02 R26).
+        merge-request pipeline has no Windows group to skip (spec 0287 R26).
     requires:
       runtime: node@24
     command:

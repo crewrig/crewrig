@@ -83,7 +83,7 @@ job time limit states what it guards against.
      replaced by requirements 22 to 25 and 4; "the rule that follows may only lower them" and the
      recalibration sentence `max(3 x the largest observed run, 300 ms)` rounded up to the
      next 50 ms "when that is lower than the initial value" are replaced by requirement 6;
-   - spec 0247 requirement 19 as reworded: \"A run that exceeds a budget SHALL
+   - spec 0247 requirement 19 as reworded: "A run that exceeds a budget SHALL
      fail its job" is replaced by requirements 22 to 25 and 4; "which the rule below may only lower"
      and the recalibration sentence "when that value is lower" are replaced by requirement 6;
    - spec 0248 requirement 33: "a run that exceeds it fails its job" is replaced by
