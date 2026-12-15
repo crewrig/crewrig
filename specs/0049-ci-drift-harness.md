@@ -448,6 +448,238 @@ Then it fails with a non-zero result naming the offending capability and the
      specific validity rule it violates
 ```
 
+Requirements 22 (a timing bound) and 23 (a documentation edit) have no scenario:
+neither is an observable behaviour of a run. The plan states how each is
+verified.
+
+**Scenario:** matching sets in both shapes pass
+
+```text
+Given a portable capability whose GitHub job has an in-job filter equal to
+      the reference path set of every comparable trigger of the capability
+And   a portable capability held by a dedicated workflow whose
+      `pull_request` and `push` filters equal the reference path sets of its
+      `pull-request` and `push` triggers
+When the harness runs
+Then it reports no path-filter divergence for either capability
+And  its exit status is unaffected by the comparison
+```
+
+**Scenario:** reordered, repeated or requoted entries still match
+
+```text
+Given a reference path set {A, B} and a GitHub-side filter listing B, A, B
+      with some entries quoted and others bare
+When the harness runs
+Then it reports no divergence, because the sets are equal
+```
+
+**Scenario:** a glob forgotten in an in-job filter is rejected
+
+```text
+Given a glob was added to the `paths` of a portable capability in the
+      reference and not to the in-job filter of its GitHub job
+When the harness runs
+Then it fails with a non-zero result naming the capability, the GitHub
+     platform and "in-job filter"
+And  the entry appears under the reference-only list and the GitHub-only
+     list is empty
+```
+
+**Scenario:** a glob forgotten in a dedicated workflow is rejected
+
+```text
+Given a glob was added to the `pull-request` trigger `paths` of a portable
+      capability in the reference and not to `on.pull_request.paths` of the
+      workflow that holds its job
+When the harness runs
+Then it fails with a non-zero result naming the capability, the GitHub
+     platform and the `pull_request` event
+And  the entry appears under the reference-only list
+```
+
+**Scenario:** an entry present only on the GitHub side is rejected
+
+```text
+Given a glob exists in a GitHub-side filter that the reference path set of
+      the capability does not list
+When the harness runs
+Then it fails with a non-zero result, and the entry appears under the
+     GitHub-only list
+```
+
+**Scenario:** a different spelling of an equivalent glob is rejected
+
+```text
+Given the reference lists `dir/**` and the GitHub-side filter lists
+      `dir/**/*` for the same capability
+When the harness runs
+Then it fails with a non-zero result, listing `dir/**` as reference-only and
+     `dir/**/*` as GitHub-only
+```
+
+**Scenario:** a negation on the GitHub side is rejected
+
+```text
+Given a GitHub-side filter that contains an entry with a leading `!`, or an
+      ignore list, for a portable capability
+When the harness runs
+Then it fails with a non-zero result naming the capability, the GitHub
+     platform and the negated or excluded entry
+And  it does not skip the capability
+```
+
+**Scenario:** an event-specific mismatch on a dedicated workflow is rejected
+
+```text
+Given a portable capability whose `pull-request` and `push` triggers declare
+      the same paths in the reference, held by a workflow whose
+      `on.push.paths` lacks one of them
+When the harness runs
+Then it fails with a non-zero result naming the capability, the GitHub
+     platform and the `push` event
+And  the `pull_request` event produces no divergence
+```
+
+**Scenario:** an in-job filter cannot match differing per-event sets
+
+```text
+Given a portable capability, filtered by an in-job filter, whose
+      `pull-request` and `push` triggers declare different path sets
+When the harness runs
+Then it fails with a non-zero result naming the capability and "in-job
+     filter", because a single event-agnostic list cannot equal both sets
+```
+
+**Scenario:** a filtered event facing an unfiltered one is rejected
+
+```text
+Given a portable capability whose reference trigger declares no `paths`
+      while its GitHub-side filter lists globs
+When the harness runs
+Then it fails with a non-zero result, and the globs appear under the
+     GitHub-only list
+And  the reverse case (reference lists globs, GitHub side has no filter)
+     fails with the globs under the reference-only list
+```
+
+**Scenario:** an event declared with paths on one side only is rejected
+
+```text
+Given a portable capability whose reference has no `push` trigger
+And   the workflow that holds its job declares `on.push.paths`
+When the harness runs
+Then it fails with a non-zero result naming the capability, the GitHub
+     platform and the `push` event
+And  the entries appear under the GitHub-only list, the reference-only list
+     being empty
+And  the reverse case (a reference `push` trigger with `paths`, a workflow
+     with no `push` event) fails with the entries under the reference-only
+     list
+```
+
+**Scenario:** an event declared without paths on one side only is not compared
+
+```text
+Given a portable capability whose reference has a `push` trigger without
+      `paths`
+And   the workflow that holds its job has no `push` event under `on:`
+When the harness runs
+Then the path-filter comparison reports no divergence for that capability,
+     because whether the event is declared at all is not a path comparison
+```
+
+**Scenario:** a capability with no filter on either side agrees by absence
+
+```text
+Given a portable capability whose comparable triggers declare no `paths`
+And   whose attributed GitHub job carries no filter of either shape
+When the harness runs
+Then the path-filter comparison reports no divergence for that capability
+     and prints nothing for it
+```
+
+**Scenario:** an undeterminable GitHub-side filter fails closed
+
+```text
+Given the job attributed to a portable capability carries two path-filter
+      steps
+When the harness runs
+Then it fails with a non-zero result naming the capability and the cause,
+     and does not treat the capability as unfiltered
+```
+
+**Scenario:** a path-filter step with several named filters fails closed
+
+```text
+Given the path-filter step of a portable capability's job defines two named
+      filters, or only a filter whose name is not the capability identifier
+When the harness runs
+Then it fails with a non-zero result naming the capability and the cause,
+     and does not pick a list on its own
+```
+
+**Scenario:** an unreadable filter list fails closed
+
+```text
+Given the path-filter list of a portable capability's job cannot be read
+      (for example it is not a list of strings)
+When the harness runs
+Then it fails with a non-zero result naming the capability and the cause,
+     and does not treat the capability as unfiltered
+```
+
+**Scenario:** an in-job filter combined with a workflow-level paths list fails closed
+
+```text
+Given the job of a portable capability has an in-job filter
+And   the workflow that holds it also declares `on.pull_request.paths`
+When the harness runs
+Then it fails with a non-zero result naming the capability and the cause,
+     because the effective filter is the conjunction of two lists
+```
+
+**Scenario:** the failure message names the capability, the platform and the event
+
+```text
+Given a mismatch on a portable capability, with one entry only in the
+      reference and two entries only on the GitHub side
+When the harness runs
+Then the message names the capability identifier, the GitHub platform and the
+     event (or "in-job filter" with the reference trigger kind compared)
+And  it shows a reference-only list with one entry and a GitHub-only list
+     with two entries, each clearly labelled
+```
+
+**Scenario:** branch and tag filters are not compared
+
+```text
+Given a capability whose `branches` or `tag-pattern` differ between the
+      reference and the GitHub workflow, and whose path sets are equal
+When the harness runs
+Then the path-filter comparison reports no divergence
+```
+
+**Scenario:** the tree that introduces the comparison passes it
+
+```text
+Given the comparison reveals a mismatch on the tree at implementation time
+When the implementation change is ready for review
+Then that change has corrected the reference `paths` or the GitHub-side
+     filter so the harness passes on its own tree, with no baseline file and
+     no allow-list
+```
+
+**Scenario:** an adopter repository has no GitHub workflow artifacts
+
+```text
+Given an adopter repository that holds the reference but no GitHub Actions
+      workflow files
+When the harness runs
+Then the path-filter comparison is skipped like every GitHub-arm check, and
+     no divergence is reported for its absence
+```
+
 **Scenario:** triggers inheriting a capability-level list match the unmigrated filter
 
 ```text
@@ -531,6 +763,8 @@ Then it fails closed naming the capability, the trigger kind and the entry,
   gated by a condition that consumes the filter's output. A filter whose
   output nothing consumes passes the comparison. If that wiring is wanted as
   a guarantee, it is a separate ticket.
+- The GitLab arm. It is composed from the generator's verification mode
+  (requirement 5) and the path-filter comparison leaves it unchanged.
 - Any change to the CI reference format, including a new field, and any
   change to `scripts/build-ci.sh`.
 - The comparison of the cache-key lists (`hashFiles(...)` and key-file
@@ -544,6 +778,8 @@ Then it fails closed naming the capability, the trigger kind and the entry,
   `scripts/check-ci-parity.sh` today and may be its TypeScript port (spec
   0215 sub-spec I2, issue #1339); the requirements bind whichever form is the
   harness at the time.
+- The edit of `docs/ci-reference-format.md`, which is part of the
+  implementation change (requirement 23), not of this spec-PR.
 
 ## Open questions
 
