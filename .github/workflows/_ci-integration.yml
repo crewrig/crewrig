@@ -16,14 +16,34 @@ jobs:
         with:
           id: setup-oracle
 
-  # Issue #2139 (PR 5): every enrolled golden regeneration exits 0 and writes nothing on a copy of the tree.
-  golden-regen:
+  # Issue #2139 (PR 5), split into three shards by #2321: every enrolled golden regeneration of a shard exits 0 and
+  # writes nothing on a copy of the tree. One classic job per capability. No timeout-minutes: spec 0264 R18 requires
+  # one on windows-latest jobs only, and these run on ubuntu-latest.
+  golden-regen-setup:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
-          id: golden-regen
+          id: golden-regen-setup
+          yq: "4.54.1"
+
+  golden-regen-skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: golden-regen-skills
+          yq: "4.54.1"
+
+  golden-regen-base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: golden-regen-base
           yq: "4.54.1"
 
   figure-labels:

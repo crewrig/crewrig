@@ -29,7 +29,7 @@
     { "part": "build", "ids": ["build", "component-drift*", "setup*", "core-paths"] },
     { "part": "other", "ids": ["*"] }
   ],
-  "integration": [{ "ids": ["*"] }],
+  "integration": [{ "part": "golden", "ids": ["golden-regen-*"] }, { "part": "other", "ids": ["*"] }],
   "windows": [
     {
       "part": "tooling",

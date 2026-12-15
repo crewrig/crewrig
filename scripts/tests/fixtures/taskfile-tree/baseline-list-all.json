@@ -268,8 +268,16 @@
     "desc": "Check .gitlab-ci.yml is fresh against the CI reference (pre-push mirror of the CI job)"
   },
   {
-    "name": "ci:golden-regen",
-    "desc": "Check that every enrolled golden regeneration exits 0 and writes nothing (Linux; prints the NOTICE elsewhere)"
+    "name": "ci:golden-regen-base",
+    "desc": "Check that the base golden regenerations exit 0 and write nothing (Linux; prints the NOTICE elsewhere)"
+  },
+  {
+    "name": "ci:golden-regen-setup",
+    "desc": "Check that the setup golden regeneration exits 0 and writes nothing (Linux; prints the NOTICE elsewhere)"
+  },
+  {
+    "name": "ci:golden-regen-skills",
+    "desc": "Check that the skills golden regenerations exit 0 and write nothing (Linux; prints the NOTICE elsewhere)"
   },
   {
     "name": "ci:governance-checks-ts",
