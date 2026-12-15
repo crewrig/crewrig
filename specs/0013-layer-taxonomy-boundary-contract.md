@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 227
-version: 1.0.0
+version: 1.4.0
 ---
 
 # Layer Taxonomy and Boundary Contract
@@ -39,35 +39,56 @@ the organization.
    illustrative, template-intended paths that adopting organizations may copy and
    adapt, but that are not part of the upstream contract and are not intended to
    be extended in place.
-6. `docs/layers.md` SHALL classify as `core`, at minimum, the paths enumerated
-   in spec 0012 R6 (as amended by delta-01): `AGENTS.md`, `CLAUDE.md`, `docs/`,
-   `scripts/`, `specs/`, the five harness skill directories under
-   `community-config/skills/` (`spec-author`, `harness-curator`, `harness-report`,
-   `pr-logbook`, `pr-reviewer`), and the five harness agent directories under
-   `community-config/agents/` (`spec-author`, `harness-curator`, `pr-logbook`,
-   `pr-reviewer`, `architect`).
+6. `docs/layers.md` SHALL classify as `core`, at minimum: `AGENTS.md`,
+   `CLAUDE.md`, `docs/`, `scripts/`, `specs/`, `artifacts/FORMAT.md`, the SDLC
+   lifecycle skill set under `artifacts/core/skills/` (`spec-author`,
+   `pr-logbook`, `pr-reviewer`), the SDLC lifecycle agent set under
+   `artifacts/core/agents/` (`spec-author`, `pr-logbook`, `pr-reviewer`,
+   `architect`), the operational role skills under `artifacts/core/skills/`
+   enumerated in spec 0012 R8 (as amended by delta-04): `architect`, `developer`,
+   `tester`, `astro`, `frontend`, `doc-writer`, `security`, `web-tester`,
+   `github-actions`, `copywriting`; the operational role agents under
+   `artifacts/core/agents/` enumerated in spec 0012 R8 (as amended by delta-04):
+   `accessibility-auditor`, `accessibility-tester`, `astro-developer`,
+   `ci-configurator`, `ci-debugger`, `copywriter`, `designer`, `developer`,
+   `doc-writer`, `frontend-developer`, `regression-sentinel`, `scenario-author`,
+   `security`, `seo-specialist`, `tester`, `visual-regression-tester`,
+   `web-conformity-checker`; and the harness skill set under
+   `artifacts/library/skills/` (`harness-report`, `harness-curator`) and the
+   harness agent set under `artifacts/library/agents/` (`harness-curator`).
 7. `docs/layers.md` SHALL classify as `overlay`, at minimum, paths covering the
-   categories named in spec 0012 R7: `crewrig.config.toml`, `config/SOUL.md`,
-   `config/PROFILE.md`, `config/ORGANIZATION.md`, `config/TOOLS.md`,
-   `config/teams/`, `config/expertise/`, `config/level/`, `config/claude/`,
-   `config/gemini/`, `config/copilot/`, `community-config/mcp-servers/`,
-   `community-config/hooks/`, `community-config/themes/`, and the designated
-   areas for organization-specific skills and agents.
-8. `docs/layers.md` SHALL classify as `examples`, at minimum, the illustrative
-   role skill directories under `community-config/skills/` that are not part of
-   the harness skill set (as enumerated in spec 0012 R8, amended by delta-01)
-   and the illustrative agent directories under `community-config/agents/` that
-   are not part of the harness agent set.
-9. For paths not yet present in the repository at authoring time — notably
-   `examples/`, planned by spec 0012 R11 — `docs/layers.md` SHALL note that the
-   path is forthcoming and reference the sub-specification that introduces it.
+   categories named in spec 0012 R7 (as amended by delta-02):
+   `crewrig.config.toml`, `config/ORGANIZATION.md`, `config/TOOLS.md`,
+   `config/claude/`, `config/gemini/`, `config/copilot/`, `extensions/`,
+   `artifacts/community/mcp-servers/`, `artifacts/community/hooks/`, and the two
+   organization-owned artifact tiers — `artifacts/community/` (sandbox for
+   experimentation and new development) and `artifacts/organisation/` (validated,
+   production-ready components) — each containing `skills/` and `agents/`
+   sub-directories owned exclusively by the adopting organization.
+8. `docs/layers.md` SHALL classify as `examples`, at minimum: the persona and
+   context starting-point directories `config/level/`, `config/expertise/`, and
+   `config/teams/`; and the identity template files `config/SOUL.md.template` and
+   `config/PROFILE.md.template`. The operational role skills and agents formerly
+   enumerated here are now classified as `core` under `artifacts/library/` per
+   spec 0012 R8 (as amended by delta-03) and SHALL be listed under the core layer
+   in `docs/layers.md`.
+9. For paths not yet present in the repository at authoring time — notably the
+   `artifacts/` directory and its four sub-directories `core/`, `library/`,
+   `community/`, and `organisation/`, defined by spec 0012 R11 (as amended by
+   delta-03) and introduced by the directory-restructuring sub-specification —
+   `docs/layers.md` SHALL note that these paths are forthcoming and reference
+   the sub-specification that introduces them.
 10. `docs/layers.md` SHALL provide a classification structure (table, enumerated
     list, or equivalent) that allows a reader to determine the layer of any given
     repository path without requiring prior knowledge of the adoption model beyond
     what the document itself states.
-11. Any path in the repository that `docs/layers.md` does not classify SHALL be
-    treated as a documentation gap, not as implicitly `core` or implicitly
-    `overlay` — the document SHALL be complete at the time it is introduced.
+11. Any committed path in the repository that `docs/layers.md` does not classify
+    SHALL be treated as a documentation gap, not as implicitly `core` or
+    implicitly `overlay` — the document SHALL be complete at the time it is
+    introduced. Gitignored, user-generated files that are derived from
+    examples-layer templates (e.g. `config/SOUL.md` generated from
+    `config/SOUL.md.template`) carry no layer classification and SHALL be noted
+    in the document's user-local section alongside runtime-ephemeral paths.
 
 ## Scenarios
 
