@@ -6,8 +6,7 @@ A GitLab-hosted fork publishes extension releases the same way the
 upstream GitHub-hosted repository does: one shared engine computes each
 changed extension's next version, tag, and release note, so a GitHub
 release and a GitLab release of the same history never disagree about
-what version an extension is at or what changed in it (spec 0213 +
-delta-01). No adopter-authored release automation is required — the two
+what version an extension is at or what changed in it (spec 0213). No adopter-authored release automation is required — the two
 generated pipeline jobs below are the whole surface.
 
 This page covers only the GitLab side. The underlying engine and the

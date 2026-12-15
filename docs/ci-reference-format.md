@@ -112,7 +112,7 @@ these keys:
 | `env` | optional | mapping | Optional dictionary of job-scoped environment variable keys and string values (spec 0131). |
 | `cache` | optional | mapping | The cache key-derivation **need**: `{files, env}` (see *Cache*). |
 | `cache-guard` | optional | boolean | Whether the job's hermetic `node … scripts/<tool>.ts` commands are wrapped in the coarse `scripts/ci-cache-guard.ts` (default `true`). Set `false` when a command manages its own fine-grained cache (see *Cache*). |
-| `changeset-gated` | optional | boolean | `true` marks a capability whose `command` list is executed by the exhaustive run (`changeset-coverage`, `scheduled` and `manual`; spec 0147 delta-01 R21), regardless of what changed. It no longer feeds a pull-request-time fail-safe: path ownership is decided by `scripts/check-path-ownership.ts` (see *Path ownership and the exemption lists*). |
+| `changeset-gated` | optional | boolean | `true` marks a capability whose `command` list is executed by the exhaustive run (`changeset-coverage`, `scheduled` and `manual`; spec 0147 R21), regardless of what changed. It no longer feeds a pull-request-time fail-safe: path ownership is decided by `scripts/check-path-ownership.ts` (see *Path ownership and the exemption lists*). |
 
 **Granularity — one capability is exactly one job (spec 0047 R1).** The steps
 *inside* a job are an implementation detail of that one capability, **not**
@@ -125,12 +125,12 @@ each with a `paths:` filter and a `changeset-gated: true` marker. Three
 capabilities with no `paths:` filter complete the decomposition: the
 `path-ownership` check, which runs on every change and fails when a tracked
 file is owned by none of the focused capabilities and exempted by no list
-(spec 0147 delta-01 R11); the `repository-scan` capability, which is not
+(spec 0147 R11); the `repository-scan` capability, which is not
 changeset-gated and runs the repository-wide scans on every pull request and
 every push to `main` and `release/**` (spec 0251, see *What a capability's
 filter must cover*); and the `changeset-coverage` exhaustive run, which
 executes the commands of every changeset-gated capability on a schedule and on
-demand, never on a pull request (spec 0147 delta-01 R21).
+demand, never on a pull request (spec 0147 R21).
 
 ## Neutral trigger vocabulary
 
@@ -209,7 +209,7 @@ fields carry the derivable content: `command` (the work) and `requires` (the
 environment that work needs). Both are mandatory on a `portable` capability
 and absent on a `specific` one.
 
-### `command` — the business invocation (spec 0047 delta-01 R10)
+### `command` — the business invocation (spec 0047 R10)
 
 `command` is the **list of business commands** that realize the job — the work
 the job performs, distinct from any engine-specific setup boilerplate
@@ -222,20 +222,20 @@ the list one-to-one onto the engine's step sequence (GitLab `script:`, a GHA
 job's `run:` steps). Spec 0147 splits that one capability into focused
 capabilities, each with a smaller `command:` list and a `paths:` filter.
 
-- A `portable` capability **SHALL** declare `command` (delta-01 R10). A
+- A `portable` capability **SHALL** declare `command` (spec 0047 R10). A
   `portable` capability with no `command` makes the reference **invalid** (see
   *Validity rules*, Scenario 5).
 - A `specific` capability **SHALL NOT** be required to declare `command`
-  (delta-01 R11); its body stays hand-authored under its evidence-backed
+  (spec 0047 R11); its body stays hand-authored under its evidence-backed
   exception.
 
-### `requires` — the engine-agnostic execution requirement (spec 0047 delta-02 R12)
+### `requires` — the engine-agnostic execution requirement (spec 0047 R12)
 
 `requires` declares **the need, not the mechanism**: the runtime and version,
 the additional tools, and the source-history depth the `command` needs to run.
 The engine-specific setup boilerplate that *satisfies* the requirement (a
 Docker `image`, a `before_script` tool install, a clone-depth flag) is produced
-by the derivation and is **never stored in the reference** (delta-02 R12).
+by the derivation and is **never stored in the reference** (spec 0047 R12).
 
 The requirement is a closed-vocabulary mapping mirroring R12's own enumeration:
 
@@ -258,7 +258,7 @@ or runtime it does not declare is rejected:
   (see *Validity rules*, Scenario 6). The execution requirement must be present
   before the capability is accepted as derivable (delta-02 Scenario 2).
 - A `specific` capability gains no `requires` (R12 scopes the obligation to
-  portable capabilities, consistent with delta-01 R11).
+  portable capabilities, consistent with spec 0047 R11).
 
 ### `env` — job-scoped environment variables (spec 0131)
 
@@ -418,7 +418,7 @@ hand-authored and are only *described* here.
 
 ## Path ownership and the exemption lists
 
-Spec 0147 delta-01 replaces the former pull-request-time fail-safe (a
+Spec 0147 replaces the former pull-request-time fail-safe (a
 roughly 40-minute full suite whenever a changed file fell outside every
 focused `paths:` set) with a static check that costs seconds, and keeps the
 full suite as an exhaustive run. This section is the normative description of
@@ -568,7 +568,7 @@ The exhaustive run scans strays too. It executes each reference command with
 (see *Stray scan of registered test suites*), so the daily run checks every
 suite for strays through the commands it already runs, with no extra code.
 `check-test-strays.ts` was not diff-scoped: it executed no suite and
-formerly only ran `bash -n` over the suites (spec 0170 delta-01 R9), so the exhaustive
+formerly only ran `bash -n` over the suites (spec 0170 R9), so the exhaustive
 run adds nothing for that command and needs nothing from it.
 
 | Engine | `scheduled` | `manual` |
@@ -632,7 +632,7 @@ The check reads ownership from the reference, but the GitHub trigger of each
 job is hand-written. `scripts/check-ci-parity.ts` therefore compares, for every
 portable capability that has an attributed GitHub job, the reference `paths` of
 its `pull-request` and `push` triggers with the path filter GitHub applies to
-that job (spec 0049 delta-01, R12 to R24; the `push` half is superseded by the unfiltered push form
+that job (spec 0049 R12 to R24; the `push` half is superseded by the unfiltered push form
 above, so a push trigger is compared as unfiltered). A glob added to the reference and
 forgotten in the workflow, or the reverse, is a failure of the harness, not a
 silent gap.
@@ -684,7 +684,7 @@ capability's `cache.files` mirrors them there.
 
 A *stray* is a command line of a test suite that does not exist and whose
 failure nothing consumed: the shell prints `<cmd>: command not found` and, unless
-`set -e` is active, the suite carries on and may exit 0. Spec 0170 delta-01
+`set -e` is active, the suite carries on and may exit 0. Spec 0170
 detects strays **once per suite, in the job that already runs it**, instead of
 running every changed suite a second time in `test-wiring`.
 
@@ -709,7 +709,7 @@ exclusive modes; combining `--stray-scan` with `--cache-dir`, `--key-files` or
 | Mode | Invocation | Effect |
 |---|---|---|
 | Cache (spec 0147) | `--cache-dir … --key-files … --key-env … -- <command>` | Skips the command on a cache hit, runs it on a miss and writes a marker only on success. |
-| Stray scan (spec 0170 delta-01) | `--stray-scan -- <command>` | Runs the command exactly once with its output passed through unchanged, and fails when the command's output contains `command not found`. The verdict window is that one command. |
+| Stray scan (spec 0170) | `--stray-scan -- <command>` | Runs the command exactly once with its output passed through unchanged, and fails when the command's output contains `command not found`. The verdict window is that one command. |
 
 The exit codes (70 stray, 71 detector inactive, the command's own status
 otherwise) and the classes of stray the scan cannot see are documented in the
@@ -920,12 +920,12 @@ checker implements against them.
 5. **Portable without command (delta-01 Scenario 2, invalid).** A capability
    marked `portability: portable` that declares no `command` makes the
    reference **invalid** — the invocation command is required before the
-   capability is accepted as portable (delta-01 R10).
+   capability is accepted as portable (spec 0047 R10).
 6. **Portable with an unmet execution requirement (delta-02 Scenario 2,
    invalid).** A capability marked `portability: portable` whose `command`
    needs a runtime or tool it does not declare under `requires` makes the
    reference **invalid** — the execution requirement must be present before the
-   capability is accepted as derivable (delta-02 R12). In practice the
+   capability is accepted as derivable (spec 0047 R12). In practice the
    derivation enforces this: `scripts/build-ci.ts` has exactly one
    GitLab install recipe per declarable tool, so a command invoking an
    undeclared tool produces no `before_script` line for it, and the generator
@@ -980,7 +980,7 @@ whose `command:` is absent or is not `task ci:<id>`:
 - `claude`: the `@claude` mention workflow, with no command.
 - `copilot`: the `@copilot-cli` mention workflow, with no command.
 - `pages-deploy`: the GitHub Pages deployment chain, with no command.
-- `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 delta-02 R22), whose own `run:` step
+- `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 R22), whose own `run:` step
   must not go through `ci-job` because a failure there runs `cancel-on-failure`.
 
 Other capabilities whose command is not `task ci:<id>` are `portable` and not yet migrated: they are
@@ -989,7 +989,7 @@ not exceptions.
 ## The `ci-job` thin job (spec 0283 R5, R6)
 
 A migrated GitHub job is a checkout plus `uses: ./.github/actions/ci-job`. The job key is the
-capability id and the `id` input MUST equal it (spec 0049 delta-02 R27a, checked by
+capability id and the `id` input MUST equal it (spec 0049 R27a, checked by
 `scripts/check-ci-parity.ts`). Inputs: `id` (required), `node` (default 24), `install` (`ci`,
 `install`, `omit-dev`, `none`; default `omit-dev`), `task` (default true), `cache` (default false),
 `yq` (default empty: none), `apt` (default empty: none), `python` (default empty: none) and `gate`

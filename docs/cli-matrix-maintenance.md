@@ -108,7 +108,7 @@ prior user authorization** captured in the PR or its linked logbook
 issue. Agent-initiated deferral of a symmetric script is prohibited.
 
 **Extension render symmetric pair (spec 0042, as amended by
-`specs/0042-extension-pivot-render.delta-01.md` and spec 0173).** Extension
+`specs/0042-extension-pivot-render.md` and spec 0173).** Extension
 components are rendered to their per-CLI consumed forms by a CLI-split pair
 that shares `scripts/lib/render-command.ts`, both dispatched from the single
 entry point `scripts/build-extension.ts` (run `node scripts/lib/node-floor-guard.js` first, then the

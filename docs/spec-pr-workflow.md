@@ -83,7 +83,7 @@ node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/reserve-spec-id.ts -
 for that id, in the same step it creates the sibling's branch or spawns the
 sibling session — **before** communicating the "reserved" claim. Asserting a
 computed or predicted id in a brief, without this command actually securing
-it, was exactly the friction issue #1265 (`specs/0112-spec-id-reservation.delta-02.md`)
+it, was exactly the friction issue #1265 (`specs/0112-spec-id-reservation.md`)
 exists to close: `git ls-remote` at the time showed no reservation for
 either claimed id.
 
@@ -91,7 +91,7 @@ Once secured this way, the sibling session's ordinary `spec-author`
 invocation — `reserve-spec-id.ts --issue <sibling-issue>`, with no `--id`,
 per its unchanged contract (`artifacts/core/skills/spec-author/SKILL.md` →
 *ID allocation*) — reuses that exact id instead of computing a new one, per
-spec 0112 delta-02 requirements 17-18. Nothing else has to change on the
+spec 0112 requirements 17-18. Nothing else has to change on the
 sibling's side: it does not need to know, or trust, that a reservation was
 pre-made — the tool tells it.
 
@@ -247,7 +247,7 @@ ADR-0029 stay in place until they are folded (*Legacy delta-specs* there).
 
 ## Draft-PR procedure
 
-Contract: `specs/0168-spec-status-transition-enforcement.delta-01.md`
+Contract: `specs/0168-spec-status-transition-enforcement.md`
 (R7-R16). A spec-PR is opened as a **Draft PR/MR** while the
 spec is `status: draft`, so the spec linter tolerates the draft status until
 approval. The procedure is identical on every CLI.

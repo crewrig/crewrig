@@ -35,7 +35,7 @@ scripts/build-extension.ts --check` fails the build if a generated file is
 ever committed, if a fresh render fails, or if the render's output diverges
 from the declared set.
 
-## Command rendering (spec 0042, as amended by `specs/0042-extension-pivot-render.delta-01.md` and spec 0173)
+## Command rendering (spec 0042, as amended: `specs/0042-extension-pivot-render.md`; and spec 0173)
 
 The command is authored **once** in the pivot source `commands/hello.md`
 (the same format used by `artifacts/` components). Its per-CLI consumed
@@ -53,7 +53,7 @@ forms are produced by how each tool loads an extension:
   `commands.convertToSkills` flag means *"render the pivot `.md` into a
   skill"* for whichever of those three targets is being built.
 
-## Delivery (spec 0173 delta-01 requirements 20/21)
+## Delivery (spec 0173 requirements 20/21)
 
 The rendered Gemini build tree reaches an adopter through one of three
 paths — a versioned release artifact (the default), `node

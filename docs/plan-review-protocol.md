@@ -47,7 +47,7 @@ by the plan author's judgement (spec 0277, option b of
   the protocol unchanged. An absent, unparsable or unknown tier yields
   `required`. With `--issue`, the tier is the first `complexity: <tier>` line
   of the issue body (spec 0277 R2; whoever sizes the ticket writes the line,
-  spec 0004 delta-01 R13).
+  spec 0004 R13).
 - **Skip condition.** At `standard`, `skipped` requires a component count N
   of at most 3 (the threshold is one named constant in
   `scripts/lib/governance/plan-review-gate.ts`) AND no shared-contract hit.

@@ -56,8 +56,7 @@
 > `cache:key:files` mechanism and `scripts/check-ci-parity.ts` asserts semantic
 > key agreement with the GitHub Actions `hashFiles(...)` inputs. A portable
 > `path-ownership` capability with no `paths:` filter runs
-> `scripts/check-path-ownership.ts` on every change on both engines (spec 0147
-> delta-01 R11-R20): it evaluates every tracked file, reads ownership from the
+> `scripts/check-path-ownership.ts` on every change on both engines (spec 0147 R11-R20): it evaluates every tracked file, reads ownership from the
 > `pull-request` `paths:` sets of `ci/capabilities/` at check time, and
 > fails closed when a file is neither owned nor listed in
 > `ci/path-ownership-exemptions.txt` (or the optional organization overlay
@@ -76,12 +75,11 @@
 > pipeline schedule itself an operational prerequisite kept outside the
 > pipeline file. Its regression test runs on every pull request through the
 > separate `changeset-coverage-test` capability. This
-> paragraph discharges the `ci/` CLI-matrix-update obligation for spec 0147
-> and its delta-01. The same change untracks `.claude/scheduled_tasks.lock`
+> paragraph discharges the `ci/` CLI-matrix-update obligation for spec 0147, as amended. The same change untracks `.claude/scheduled_tasks.lock`
 > (a Claude Code runtime lock, now git-ignored): no Claude Code integration
 > point is added or altered, so no matrix row changes for it.
 >
-> **test-wiring stray scan moved to the owning jobs (spec 0170 delta-01).**
+> **test-wiring stray scan moved to the owning jobs (spec 0170).**
 > The `test-wiring` capability no longer keeps a cache. It drops `cache:`,
 > `cache-guard: false` and `requires.history-depth: full` (and, on GitHub
 > Actions, `fetch-depth: 0` and the `actions/cache` step), because
@@ -97,7 +95,7 @@
 > suite command declared without the scan. Five cached capabilities gain
 > `scripts/ci-cache-guard.ts` in their `cache.files`, so a later edit of the
 > scan invalidates their markers. This paragraph discharges the `ci/`
-> CLI-matrix-update obligation for spec 0170 delta-01; it replaces the
+> CLI-matrix-update obligation for spec 0170; it replaces the
 > paragraph that spec 0157 added for the former per-suite verdict cache.
 >
 > **Usage tracking, end to end (spec 0212).** Rows 8, 8c, 8d, 11 and 11b

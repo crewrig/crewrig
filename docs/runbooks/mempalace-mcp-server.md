@@ -192,7 +192,7 @@ file, and the channels each CLI offers are in
 
 Some channels rest on the vendor documentation shipped with the CLI, because
 no live probe could run: Gemini CLI's model channel, and every Antigravity
-CLI channel (spec 0246 delta-02 R7).
+CLI channel (spec 0246 R7).
 [#1472](https://github.com/crewrig/crewrig/issues/1472) tracks their live
 confirmation. If a warning you expected never reached you or the model on
 one of those CLIs, report it there.
@@ -264,14 +264,14 @@ way. A backup can predate a token rotation and carry a stale bearer, so run
 `jq` reader that `task mempalace:status` uses. That reader accepts many such
 files and answers *Nothing to repair*. For the same reason, status may still
 print `http` for a file the check calls not strict. The two readers are
-required to agree on strict files only (spec 0246 delta-01 R4). An empty or
+required to agree on strict files only (spec 0246 R4). An empty or
 truncated file is the exception: status reports it `unknown`, so
 `task mempalace:repair -- --restore-backup` also works on it.
 
 ### A Gemini configuration with comments
 
 Gemini CLI accepts comments in `~/.gemini/settings.json`, and so does the
-check (spec 0246 delta-02). A commented file whose registration is `ok`
+check (spec 0246). A commented file whose registration is `ok`
 starts silently. When the registration is anything else, the warning names
 `scripts/setup-gemini-interactive.ts` instead of `switch-http` or `repair`.
 That setup rewrites the file as plain JSON and keeps the commented original
@@ -314,7 +314,7 @@ R11). To remove it until the next setup run, do one of the following.
 
 Setup registers the check on macOS and Linux only. On any other platform it
 registers nothing, and it removes an entry an earlier run left behind (spec
-0246 delta-01 R11). Gemini CLI and Copilot CLI run hook commands under
+0246 R11). Gemini CLI and Copilot CLI run hook commands under
 PowerShell 5.1 on Windows, and Antigravity CLI under `cmd.exe` (CLI matrix
 row 37), so a POSIX hook command would fail at every session start there.
 On those platforms only the agent-side rule applies.
@@ -435,7 +435,7 @@ new credential.
    honouring the stale credential.
 
    > [!WARNING]
-   > **Replacement-window residual risk (spec 0139 delta-01 R5):** During the
+   > **Replacement-window residual risk (spec 0139 R5):** During the
    > brief process replacement window in step 2 (between terminating the old
    > daemon and binding the new listener), the supervisor port is temporarily
    > released. On an untrusted multi-user system, another local process could
