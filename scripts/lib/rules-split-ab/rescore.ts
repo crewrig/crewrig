@@ -1,4 +1,4 @@
-// rescore.ts — offline re-score of existing run directories (spec 0308 delta-02 ADDED 5). Reads
+// rescore.ts — offline re-score of existing run directories (spec 0308 ADDED 5). Reads
 // `runs/s<N>-<arm><idx>-try<k>.transcript.jsonl` and its `.calls.jsonl`, scores the last try of each
 // cell with the current criteria and compares with the status recorded in `ledger.json`. No model call.
 
@@ -53,7 +53,7 @@ function scoreFile(runsDir: string, file: string, scenario: number): RunScore {
 
 /**
  * Arm A records seeded from the FIRST attempt of each arm A run of an earlier directory, re-scored
- * with the current criteria (delta-03 ADDED 2). They keep their run index, carry `seeded` so their
+ * with the current criteria (spec 0308, as amended). They keep their run index, carry `seeded` so their
  * paid cost is not charged again, and an `invalid` first attempt is dropped by the runner (rerun).
  */
 export function seedArmA(dir: string, scenario: number): RunRecord[] {

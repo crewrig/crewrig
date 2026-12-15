@@ -1,4 +1,4 @@
-// service-os-inspect.test.ts — the single inspection module (spec 0215 delta-05
+// service-os-inspect.test.ts — the single inspection module (spec 0215
 // requirement 23; spec 0252 requirement 16; PLAN v3 D1, D5, step 8): absolute
 // tool paths, argument arrays, one constant PowerShell text, the failure
 // mapping, and a scan that no other file of scripts/lib/service/ spawns the tools.

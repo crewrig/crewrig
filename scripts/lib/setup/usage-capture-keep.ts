@@ -13,6 +13,7 @@ import { writeJsonConfig, type JsonObject } from "../hook-config.ts";
 import { USAGE_CAPTURE } from "../hook-descriptor.ts";
 import { parseHandler } from "../hook-recognition.ts";
 import { backupFile } from "./backup.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { assertRewritable } from "./lossless.ts";
 import type { Cli } from "./context.ts";
 import { createSpawner } from "./spawner.ts";
@@ -133,6 +134,8 @@ export function usageCaptureKeep(options: KeepOptions): number {
     out(`  Usage capture kept unchanged in ${config}`);
     return 0;
   }
+  // Nothing is written under a link (home-link-guard.ts, issue #2347): the file is named and the keep is skipped.
+  if (skipLinkedConfig(ctx, config)) return 0;
   assertRewritable(ctx, config);
   backupFile(ctx, config);
   try {

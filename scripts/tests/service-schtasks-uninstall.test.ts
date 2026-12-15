@@ -1,5 +1,5 @@
 // service-schtasks-uninstall.test.ts — the uninstall order of the Windows backend
-// (spec 0252 requirement 5 and delta-02): disable, end and sweep, then delete; a failed
+// (spec 0252 requirement 5, as amended): disable, end and sweep, then delete; a failed
 // disable is reported. Driven through the fake schtasks behind the exec.ts seam, so it
 // runs on macOS and Linux. Split from service-schtasks.test.ts (300-line threshold).
 

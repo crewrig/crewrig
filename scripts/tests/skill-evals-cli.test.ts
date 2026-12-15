@@ -1,4 +1,4 @@
-// skill-evals-cli.test.ts — the entry points (spec 0290 R16, R20, R21, R22 as modified by delta-04, R25 and the
+// skill-evals-cli.test.ts — the entry points (spec 0290 R16, R20, R21, R22, as amended, R25 and the
 // invalid / no-evals scenarios). Mock mode or failing preconditions only: no model call.
 
 /* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-member-access, typescript/no-unsafe-call, typescript/no-unsafe-argument, typescript/no-unsafe-return -- the runner output files are read back as untyped JSON */
@@ -67,7 +67,7 @@ test("parseArgs: one skill or --changed, --out, --mock, --ticket, --base, --use-
     base: "origin/main",
     useApiKey: false,
   });
-  // delta-03 R33: the explicit opt-in is a boolean flag that takes no value
+  // spec 0290 R33: the explicit opt-in is a boolean flag that takes no value
   assert.deepEqual(parseArgs(["demo", "--use-api-key"]), {
     name: "demo",
     changed: false,

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1008
-version: 1.0.0
+version: 2.0.1
 ---
 
 # Extension model migration — clean break, scaffold rewrite, and release delivery
@@ -161,8 +161,16 @@ install-from-release (17-24), and co-maintenance (25).
 17. **(A published release carries an installable rendered tree)** A
     versioned release of an extension SHALL carry, as its artifact, the
     rendered tree the target tool installs — complete enough to install
-    with no further render. An artifact carrying only the extension's
-    committed source tree SHALL NOT be published as an extension release.
+    with no further render. The target tool SHALL be the command-line tool
+    that loads an extension in place, the one tool for which
+    `specs/0173-extension-declaration-model.md` requirement 20
+    enumerates a versioned release artifact as a delivery path; a release
+    SHALL carry no obligation toward any other supported command-line tool,
+    each of which reaches an adopter through its own local
+    render-and-install path, and a release serving the in-place tool alone
+    SHALL satisfy this requirement rather than be judged incomplete for the
+    others. An artifact carrying only the extension's committed source tree
+    SHALL NOT be published as an extension release.
     An extension that is never published SHALL carry no obligation under
     this requirement.
 18. **(Installing from a release equals installing from a fresh render)**
@@ -323,18 +331,6 @@ Then  publication fails, naming the rendered outputs the artifact lacks
 And    no release is created carrying it
 ```
 
-**Scenario:** Install-from-release performs the install-time resolution
-
-```text
-Given a target tool performs no rewriting at install and resolves no token
-      inside a plugin-scoped declaration
-When  an adopter installs the extension from its published release
-Then  the install path resolves the token after the tool's own install has
-      run, against the directory the tool itself reports
-And    the installed state equals the state a fresh local render and install
-      would produce
-```
-
 **Scenario:** A release-driver arm over an absent file is removed
 
 ```text
@@ -358,10 +354,10 @@ And    requirement 21 forbids that state: the arm is removed, and the driver
   correction of documents this change's own removals falsify; the new
   authoring home and the MCP-server development guide are S6's.
 - **Re-specifying the manifest-version guard's committed-manifest scope.**
-  Spec 0044 as amended by its first delta already fixes that scope to the
+  Spec 0044 already fixes that scope to the
   set of manifests an extension commits, and the arm over the de-committed
   tool manifest is already gone. Requirement 21 governs the release driver,
-  which that delta's own out-of-scope routed here; it does not restate the
+  which spec 0044's own out-of-scope routed here; it does not restate the
   guard.
 - **Compiling an extension's own server or command sources.** The
   publication path packages what the render and the extension's own build
@@ -373,6 +369,16 @@ And    requirement 21 forbids that state: the arm is removed, and the driver
   rewrites.
 - **Enforcement on third-party extension repositories.** They follow the
   same contract, enforced in their own continuous integration.
+- **A published release serving any command-line tool other than the
+  in-place one.** The three tools whose extension is installed as a rendered
+  plugin directory reach an adopter through the local render-and-install
+  paths their own specs already establish. This spec obliges no release
+  artifact on their behalf and no install-from-release path for them, and an
+  extension whose only published artifact serves the in-place tool is not
+  under-published. Should a release later be wanted for one of them, that is
+  a new spec question rather than a reading of requirement 17: serving a
+  second tool is a decision about the archive itself and not an addition
+  beside it.
 
 ## Open questions
 
@@ -451,14 +457,14 @@ And    requirement 21 forbids that state: the arm is removed, and the driver
   manifest and adds the surviving-placeholder assertion the report asks for,
   so issue #1010 is absorbed by this spec rather than fixed separately.
 - [SPEC-RELATION] No requirement line of spec 0044 is invalidated by this
-  spec. Its first delta already narrowed the divergence guard to the
-  committed manifest set, already removed the arm over the de-committed
-  tool manifest, and already routed the release driver's re-specification
+  spec. It already narrows the divergence guard to the
+  committed manifest set, already removes the arm over the de-committed
+  tool manifest, and already routes the release driver's re-specification
   here rather than to a further delta; the release-and-tagging mechanism
   sits in spec 0044's own out-of-scope. Requirements 21 and 22 therefore
   specify the driver in this spec, and no delta on spec 0044 ships in this
   wave. Should the implementation prove a spec 0044 line invalidated after
-  all, `specs/0044-extension-versioning-manifest.delta-02.md` ships at that
+  all, an in-place amendment of `specs/0044-extension-versioning-manifest.md` ships at that
   point as its own one-file spec-PR. No residual question.
 - [SPEC-RELATION] No requirement line of spec 0024 is invalidated by this
   spec. Its tier model, its strict-and-excluded sync policy, and its

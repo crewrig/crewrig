@@ -28,6 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { installDir, installFile, installStampedDir, installStampedFile } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import { notePath } from "./install-record.ts";
 import { isAbsentOverlayFile, isPersonalFile, overlayPath, sourceRoot } from "./org-roots.ts";
 import { markdownIn, preflight, stampBase, stampText } from "./rule-stamp.ts";
@@ -87,6 +88,7 @@ const rulesExisting: StepFn = async (env) => {
   const { ctx, descriptor, session, state } = env;
   const { rules, homes } = descriptor;
   const dir = path.join(ctx.home, homes.rulesDir);
+  if (skipLinkedDir(ctx, dir)) return;
   if (rules.mkdirInExisting === true) {
     failClosed(ctx.io, `cannot create ${dir}`, () => fs.mkdirSync(dir, { recursive: true }));
   }
@@ -147,7 +149,11 @@ function stampSources(env: StepEnv, entries: readonly RuleFile[]): StampSource[]
   return out;
 }
 
-function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: StampBase): void {
+/**
+ * Place one shared entry; `false` when it lies under a link (home-link-guard.ts), so nothing was placed. The store and
+ * the home directories sit under HOME, not in the CLI home, and are never skipped for a link there.
+ */
+function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: StampBase): boolean {
   const { ctx, descriptor } = env;
   // The overlay path is read at placement time, so an overlay link is judged again here (spec 0315 R16).
   const src = overlayPath(ctx, rule.src);
@@ -163,18 +169,21 @@ function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: Stam
       );
     } else {
       const dest = path.join(ctx.home, descriptor.homes.rulesDir, rule.dest);
+      if (skipLinkedDir(ctx, path.dirname(dest))) return false;
       installStampedFile(filesCtx(env), src, dest, rule.label, (text) =>
         stampText(text, rule.src, base),
       );
     }
-    return;
+    return true;
   }
   if (isStore) {
     installDir(filesCtx(env), src, path.join(ctx.home, rule.dest), rule.label);
-    return;
+    return true;
   }
   const dest = path.join(ctx.home, descriptor.homes.rulesDir, rule.dest);
+  if (skipLinkedDir(ctx, path.dirname(dest))) return false;
   installFile(filesCtx(env), src, dest, rule.label);
+  return true;
 }
 
 /**
@@ -214,9 +223,9 @@ const rulesShared: StepFn = async (env) => {
     const absentOk = rule.optional === true || (ctx.org !== undefined && isPersonalFile(rule.src));
     if (absentOk && !fs.existsSync(overlayPath(ctx, rule.src))) continue;
     const isStore = rule.src === rules.store.src;
-    placeShared(env, rule, isStore, base);
-    // The organization-rules file of R20 is the organization's placement (spec 0315 R25).
-    if (rule.overlay !== undefined) notePath(ctx, path.join(dir, rule.dest), rule.src);
+    const placed = placeShared(env, rule, isStore, base);
+    // The organization-rules file of R20 is the organization's placement (spec 0315 R25), when it was placed.
+    if (rule.overlay !== undefined && placed) notePath(ctx, path.join(dir, rule.dest), rule.src);
     storePlaced = storePlaced || isStore;
   }
   if (!storePlaced) placeShared(env, rules.store, true, base);

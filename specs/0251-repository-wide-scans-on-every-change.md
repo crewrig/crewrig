@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1508
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Run repository-wide scans on every change, not only when their own script changes
@@ -93,7 +93,7 @@ dependency installs: `model-resolution`, `agent-profile-migration`,
 `mempalace-session-check`, `derive-spec-status`, `usage-record-schema`,
 `release-notes`, `usage-capture`, `usage-attribution`, `usage-pricing`,
 `usage-dashboard`, `release-tests`. `pages-deploy` filters only its `push`
-trigger and runs a deployment, not a check. The structural cause: `path-ownership` (spec 0147 delta-01 R11-R17) proves that every
+trigger and runs a deployment, not a check. The structural cause: `path-ownership` (spec 0147 R11-R17) proves that every
 tracked file is owned by *some* filter, never that a check reacts to a change of
 the files it reads. The daily exhaustive run (`changeset-coverage`,
 `ci/ci-capabilities.yml:1063`) is a backstop on `main` only; it never runs on a
@@ -158,7 +158,7 @@ the files it reads. The daily exhaustive run (`changeset-coverage`,
     file that loses its last owning filter as a consequence of this spec SHALL
     be re-owned by the filter of a check that reads it whenever such a check
     exists, and SHALL otherwise carry an exemption whose reason names
-    `repository-scan` (spec 0147 delta-01 R17). In particular, a narrowing of
+    `repository-scan` (spec 0147 R17). In particular, a narrowing of
     the `markdown-links` filter (allowed under *Out of scope*) SHALL NOT turn
     into exemptions the generated Markdown whose only owner today is its
     `**/*.md` glob: the four `*/agents/**` trees are re-owned by

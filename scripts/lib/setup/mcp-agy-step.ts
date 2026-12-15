@@ -1,5 +1,4 @@
-// mcp-agy-step.ts — the two MCP steps of the Antigravity setup (spec 0256 requirements 25-28,
-// delta-01; plan v2 step B3b.1). Twins the blocks of scripts/setup-antigravity-interactive.ts:
+// mcp-agy-step.ts — the two MCP steps of the Antigravity setup (spec 0256 requirements 25-28, as amended; plan v2 step B3b.1). Twins the blocks of scripts/setup-antigravity-interactive.ts:
 //   - `prepare` (step `mcp-prepare`, lines 159-161): prints `Configuring <mcp_config.json>...` and
 //     creates the directory; it runs BEFORE `tls-offer` and `deps-install`;
 //   - `run` (step `mcp`, lines 168-290): the backup and capture of the operator's servers, the
@@ -16,6 +15,7 @@ import path from "node:path";
 
 import type { JsonValue } from "../extension/types.ts";
 import type { StepEnv } from "./descriptor.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import { backupAndCapture, writeAntigravityMcpConfig } from "./mcp-json-writers.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
@@ -43,6 +43,8 @@ function targetOf(env: StepEnv): string {
 export async function prepare(env: StepEnv): Promise<void> {
   const target = targetOf(env);
   env.ctx.io.out(`Configuring ${target}...`);
+  // The folder is not created under a link (home-link-guard.ts, issue #2347); `run` names the skip.
+  if (skipLinkedConfig(env.ctx, target)) return;
   failClosed(env.ctx.io, `cannot create ${path.dirname(target)}`, () =>
     fs.mkdirSync(path.dirname(target), { recursive: true }),
   );
@@ -52,11 +54,20 @@ export async function run(env: StepEnv): Promise<void> {
   const { ctx, state, session } = env;
   const target = targetOf(env);
 
+  // A config under a link is not written (home-link-guard.ts, issue #2347): no backup, capture, question, write or
+  // org fold. The MemPalace detection and the Chroma daemon still run, and MemPalace is then not registered.
+  const linked = skipLinkedConfig(ctx, target);
   // `backup_file` then the capture, BEFORE the file is rebuilt from the empty base.
-  const captured = backupAndCapture(ctx, target);
+  const captured = linked ? undefined : backupAndCapture(ctx, target);
 
   const python = await detectMempalace(env, { detected: "Detected MemPalace interpreter" });
   if (python !== undefined) await chromaStep(env);
+  if (captured === undefined) {
+    state.mempalaceInstalled = false;
+    if (linked) state.mcpSkippedFile = target;
+    ctx.io.out("");
+    return;
+  }
 
   // The question precedes the write, as in the shell (`install-seqthink`, abort on cancel).
   const answer = await session.choose({

@@ -1,5 +1,5 @@
 // skill-evals-credential-source.test.ts — the credential source of a real run, end to end
-// (spec 0290 delta-03 R33, R40, R41, R42, R43 and the F2, F4 and s3-F1 findings). The real executor and
+// (spec 0290 R33, R40, R41, R42, R43 and the F2, F4 and s3-F1 findings). The real executor and
 // judge driver run against a recording stub `claude` (see `stubRig`); a recording `fetch` stands in for
 // the Messages API. No model call, no network.
 

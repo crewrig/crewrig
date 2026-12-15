@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 481
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Copilot CLI plugin build & install
@@ -23,9 +23,12 @@ and the related parity-gap lines in the matrix summary are removed.
 ## Requirements
 
 R1. `extension.json` SHALL accept an optional top-level `copilot` object
-    with the following optional fields: `pluginName` (string override for
-    the installed plugin name; defaults to the manifest `name` field) and
-    `hooks` (object — Copilot hook schema).
+    with one optional field: `pluginName` (string override for the
+    installed plugin name; defaults to the manifest `name` field). A
+    `hooks` field SHALL NOT be admissible in that object: hooks are
+    declared once in the generic top-level hook section fixed by
+    `specs/0179-extension-neutral-hooks.md`, and a `hooks` key inside the
+    `copilot` object SHALL be rejected as a manifest validation error.
 
 R2. `extension-skeleton/base/extension.json` SHALL include a `copilot`
     section with a placeholder `pluginName` value, parallel to the
@@ -50,8 +53,10 @@ R3. A script `scripts/build-copilot-plugin.sh` SHALL accept an extension
       (i.e., each `agents/<name>/AGENT.md` source directory is flattened
       to `agents/<name>.agent.md` in the output) when
       `components.agents.enabled` is `true`.
-    - A `hooks.json` at the output root generated from `copilot.hooks`
-      when that field is non-empty.
+
+    The plugin directory SHALL carry no hook output produced from a
+    per-CLI manifest key; an extension's hooks reach the Copilot build
+    through the generic declaration, per R9.
 
 R4. The default output directory for `build-copilot-plugin.sh` SHALL be
     `dist-copilot-plugin/<name>/` relative to the repository root,
@@ -101,6 +106,33 @@ R7. `Taskfile.yml` SHALL gain two new Copilot tasks: `build-copilot-plugin`
 
 R8. `.gitignore` SHALL gain a `dist-copilot-plugin/` entry, mirroring the
     existing `dist-antigravity-*/` carve-out.
+
+R9. An extension that declares a hook SHALL continue to receive a Copilot
+    hook output in its build output, produced from the generic hook
+    declaration fixed by `specs/0179-extension-neutral-hooks.md` rather than
+    from a per-CLI manifest key, and produced in the same change that removes
+    the per-CLI hook output — so no interval exists in which an extension can
+    declare a hook and receive no Copilot output. An extension that declares
+    no hook SHALL receive no hook output, as before.
+
+R10. The generation step that produced a `hooks.json` from `copilot.hooks`
+    SHALL be removed in the same change that makes the `copilot.hooks` key
+    inadmissible, and SHALL NOT be retained in a form that reads an absent
+    per-CLI key, produces no file, and reports success. A retained step of
+    that shape SHALL be a violation of this spec, whether or not any
+    extension currently declares the key.
+
+R11. The row of the per-CLI key allowlist that admits `copilot.hooks` by
+    deferral SHALL be removed in the same change, so a re-introduced
+    `copilot.hooks` key is rejected as a manifest validation error rather
+    than admitted by a row whose deferral has expired.
+
+R12. The file the Copilot CLI reads for a plugin's hooks, and the shape it
+    expects there, SHALL be pinned with recorded evidence obtained from the
+    installed tool before any Copilot hook output is delivered, and SHALL NOT
+    be inherited from the former `hooks.json`-at-the-output-root assumption,
+    which no probe recorded in this repository establishes. Where the probe
+    contradicts that assumption, the probe governs.
 
 ## Scenarios
 
@@ -156,6 +188,15 @@ Then the script builds the plugin and calls
   CLI Matrix (rows 21–25).
 - Resolving the `[GAP-confirmation]` on row 4 (repo-level Copilot agent
   layout) — that follow-up remains open.
+- The neutral hook vocabulary itself — the event names, the matcher
+  abstraction, the per-target structural translation, the time-unit
+  conversion, the extension-root token, and the per-event gap policy —
+  belongs to `specs/0179-extension-neutral-hooks.md` (issue #1005). This spec
+  retires the per-CLI key and the output bound to it; it does not restate
+  what replaces them.
+- The `components.*` toggle references that survive in requirement 3 of this
+  spec. Their subject is the enablement model, re-specified by spec 0173 and
+  cleared by the migration sub-spec S5 (issue #1008).
 
 ## Open questions
 

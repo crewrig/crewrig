@@ -24,7 +24,7 @@ export interface StepRecord {
   nodeVersion: string;
   pythonVersion: string;
   key: string;
-  /** `with.id` and `with.task` of a `./.github/actions/ci-job` step (spec 0049 delta-02 R27). */
+  /** `with.id` and `with.task` of a `./.github/actions/ci-job` step (spec 0049 R27). */
   withId: string;
   withTask: string;
   withNode: string;

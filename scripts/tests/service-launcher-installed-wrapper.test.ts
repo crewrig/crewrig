@@ -1,4 +1,4 @@
-// service-launcher-installed-wrapper.test.ts — spec 0252 delta-05 (bug #1477):
+// service-launcher-installed-wrapper.test.ts — spec 0252 (bug #1477):
 // the MCP wrapper and its two data files are installed beside the launcher, hashed,
 // reported by status, and the installed launcher no longer needs the checkout.
 

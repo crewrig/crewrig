@@ -75,7 +75,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   directory: when a `TIER` install copies a skill there (`scripts/lib/setup/tier-install.ts`), the Copilot CLI installs the whole
   skill directory (`SKILL.md`, `scripts/`, `references/`, `assets/`, read and execute bits kept, group and other write bits dropped, a prior install replaced) into
   `~/.copilot/skills/<name>/` through `installDir`, like the other CLI targets
-  (issue #1850, spec 0258 delta 03).
+  (issue #1850, spec 0258).
   Relative Markdown link ascent depths are adjusted symmetrically across all targets (issue #872). **Build-system
   parity (spec 0250 R19):** the TypeScript build produces the 272 committed generated files identically on Linux and
   Windows (CI run 37940874726 on PR #1506, job `windows-build-proof`: 272 files identical on `linux` and `win32`) and on
@@ -108,14 +108,14 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   Antigravity cell of this row stays nested — its shipped customization documentation names no agent customization
   type at all, and requirement 3 of `specs/0053-antigravity-build-pipeline.md` normatively pins the nested Antigravity
   path; the Claude Code **plugin** packaging of extension agents (row 5c, row 13) is flattened to `agents/<name>.md`
-  (spec 0201 delta-01, issue #1140): live empirical evidence proved that Claude Code's plugin component discovery loader
+  (spec 0201, issue #1140): live empirical evidence proved that Claude Code's plugin component discovery loader
   does not scan subdirectories and only discovers flat `agents/*.md` regular files.
 - **Gemini CLI:** ✅ `.gemini/agents/<name>.md` (flat file)
 - **Copilot CLI:** ✅ `.github/agents/<name>.md` (flat file) **[GAP-confirmation]** — repo-level layout not in the
   public reference
-- **Antigravity CLI:** ✅ `.agents/agents/<name>.md` (flat file; spec 0053 delta-01, issue #1847). Frontmatter is
-  `name`, `description`, `tools` and the `metadata` provenance block, in that order (spec 0291 delta 03 R38); no
-  `enable_*`, `license` or `compatibility` key is emitted. The compiled agent was the directory `.agents/agents/<name>/AGENT.md` (spec 0053) before delta-01; the
+- **Antigravity CLI:** ✅ `.agents/agents/<name>.md` (flat file; spec 0053, issue #1847). Frontmatter is
+  `name`, `description`, `tools` and the `metadata` provenance block, in that order (spec 0291 R38); no
+  `enable_*`, `license` or `compatibility` key is emitted. The compiled agent was the directory `.agents/agents/<name>/AGENT.md` (spec 0053) before its amendment; the
   build removes that retired directory when it holds only a provenance-carrying `AGENT.md`, and `--check` reports it as
   drift. The flat file replaces the documented lowercase `<name>/agent.md` form because a case-only rename aliases on
   case-insensitive volumes. History: spec 0119 corrected this cell away from `.antigravity/agents/<name>.md`, and the
@@ -160,22 +160,22 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 ### 4c — Agent tool mapping / capabilities
 
 - **Feature:** Agent tool mapping / capabilities — maps the tool classes an agent source declares under
-  `metadata.tools` (`read`, `search`, `edit`, `execute`, `web`, `agent`, `skill`, `message`; spec 0291 and its delta 01) to each CLI's own tool allowlist in
-  the output agent definition. Opt-in on Claude Code, Copilot CLI and Gemini CLI: a source that declares nothing gets no `tools` key there. On Antigravity CLI every agent gets a `tools` line, the vendor's all-tools line when it declares nothing (spec 0291 delta 03 R40). An allowlist
+  `metadata.tools` (`read`, `search`, `edit`, `execute`, `web`, `agent`, `skill`, `message`; spec 0291) to each CLI's own tool allowlist in
+  the output agent definition. Opt-in on Claude Code, Copilot CLI and Gemini CLI: a source that declares nothing gets no `tools` key there. On Antigravity CLI every agent gets a `tools` line, the vendor's all-tools line when it declares nothing (spec 0291 R40). An allowlist
   withholds every tool it does not name (MCP tools, `SendMessage`, `Skill`, `ToolSearch` and `TodoWrite` on Claude Code), so
   an allowlist may be declared for any agent, and one that contains `edit` or `execute` must name `skill`, enforced by
   `scripts/check-component-metadata-keys.ts` on `artifacts/core/` and `artifacts/library/`; `message` is left to review
-  (spec 0291 R17 as amended by delta 01).
+  (spec 0291 R17, as amended).
 - **Source of truth:** `scripts/lib/build-components/agent-tools.ts`, `scripts/lib/build-components/emit-agents.ts`
   (`buildAgents`; shell origin `build_agents`), `scripts/lib/build-components/emit-agent-antigravity.ts`
 - **Claude Code:** ✅ Mapped: `tools: Read, Grep, Glob, …` (a comma-separated string, after `model:`), names per
-  <https://code.claude.com/docs/en/sub-agents> read 2026-11-11; delta 01 adds `skill` → `Skill` and `message` →
+  <https://code.claude.com/docs/en/sub-agents> read 2026-11-11; spec 0291, as amended, adds `skill` → `Skill` and `message` →
   `SendMessage`, both named by the background-subagent tool list of that page (read 2026-11-14). The old `claude.allowed-tools` of an agent source is read
   by no agent emitter (only skills and commands); the dead declaration was removed from `pr-reviewer` (spec 0291 R19)
 - **Gemini CLI:** ✅ Mapped: `tools: [read_file, read_many_files, list_directory, …]`, the native identifiers of
   <https://geminicli.com/docs/reference/tools/> read 2026-11-11, under the strict `tools` key of row 43 (Gemini CLI
   0.28.2). The `agent` class has no Gemini name (subagents cannot call other subagents): it is omitted with one
-  `tools-drop … no-equivalent-on-cli` record, and a declaration that leaves no tool stops the build. Delta 01 adds
+  `tools-drop … no-equivalent-on-cli` record, and a declaration that leaves no tool stops the build. Spec 0291, as amended, adds
   `skill` → `activate_skill` ("loads specialized procedural expertise from the `.gemini/skills` directory", read
   2026-11-14, no CLI version stated) and no name for `message`: `complete_task` returns the result to the parent agent
   and ends the mission, so it is not a message channel and is not mapped. `[GAP-confirmation]`
@@ -200,7 +200,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   model only. A first attempt with the real home failed: the user-level
   `preToolUse` hook of `~/.copilot/hooks/` errored in the Copilot session sandbox (`EPERM` on its script) and Copilot
   denied the `task` call (`Denied by preToolUse hook ... (hook errored)`), observed once, on this hook and this sandbox: a failing `preToolUse` hook can block delegation
-- **Antigravity CLI:** ✅ Emitted (spec 0291 delta 03 R37 to R41, issue #2049), pinned to `agy` 1.5.9, probed signed in
+- **Antigravity CLI:** ✅ Emitted (spec 0291 R37 to R41, issue #2049), pinned to `agy` 1.5.9, probed signed in
   on 2026-11-15; the `[GAP-confirmation]` of spec 0291 R14 is lifted, with a residual risk (below). The compiled agent
   always carries a `tools` line, after `description` and before `metadata`. Mapping, from the vendor migration guide
   embedded in `agy` and from the probe: `read` and `search` → `read_file`; `edit` → `edit_file`, `write_file`; `execute` →
@@ -222,7 +222,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `list_resources`, `read_resource` and `manage_task`. **Residual risk:** the names are pinned to `agy` 1.5.9. A renamed
   tool fails loudly at agent start (`unknown component: tool "<name>" not found in registry`), a name that becomes a
   silent no-op does not; re-probe the table on each Antigravity CLI bump (no automatic check). `mainAgent`, `subagent`
-  and `inheritCustomizations` stay unemitted (delta 03 R44).
+  and `inheritCustomizations` stay unemitted (spec 0291 R44).
 
 ### 4d — Skill bundled scripts
 
@@ -291,7 +291,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   spec 0044).
 - **Gemini CLI:** ✅ Ephemeral, build tree: `node scripts/build-extension.ts --target gemini` renders
   `commands/<name>.md` → `build/extensions/<ext>/commands/<name>.toml`, because Gemini loads an extension installed
-  from that build tree with no install-time render hook of its own (row 13, spec 0173 delta-01). No `.toml` may be
+  from that build tree with no install-time render hook of its own (row 13, spec 0173). No `.toml` may be
   committed in the source tree at all; `node scripts/build-extension.ts --check` fails the build the moment one is.
 - **Copilot CLI:** ✅ Ephemeral: `build-copilot-plugin.ts` renders pivot `commands/<name>.md` body into
   `dist-copilot-plugin/<ext>/skills/<name>/SKILL.md` when `convertToSkills` is `true` (same pattern as Claude and
@@ -322,7 +322,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   frontmatter and cannot see an extension; R5 (feedback==canonical) and the presence of `canonical`, `name` and the
   package `version` for an upstream tier live in `scripts/lib/extension/validate-provenance.ts`, run by
   `scripts/build-extension.ts --check` (CI capability `extension-render`). Agents are flattened to `agents/<name>.md` in
-  the Claude plugin archive (spec 0201 delta-01, issue #1140); the marker is stamped on the flattened copy
+  the Claude plugin archive (spec 0201, issue #1140); the marker is stamped on the flattened copy
 - **Source of truth:** `scripts/lib/provenance-marker.ts` (writer); `scripts/lib/extension/validate-provenance.ts`
   (routing and presence guard); `scripts/tests/extension-provenance-render.test.ts` (R10 test: every kind, every CLI,
   a stale carrier leaves no trace)
@@ -376,7 +376,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Source of truth:** `.claude/`, `.gemini/`, `.github/copilot/`
 - **Claude Code:** ✅ `.claude/settings.json`
-- **Gemini CLI:** ✅ `.gemini/settings.json` (spec 0191.delta-01) — single purpose: `skills.disabled` names exactly
+- **Gemini CLI:** ✅ `.gemini/settings.json` (spec 0191) — single purpose: `skills.disabled` names exactly
   `init-personal-profile` and `init-soul`, so Gemini CLI's `SkillCommandLoader` does not mint a competing skill-derived
   `/<name>` slash command for either, leaving the native `.gemini/commands/<name>.toml` workspace command the sole
   claimant of the bare name (row 5). Declares no other key and disables no other skill (R15). Distinct from
@@ -438,7 +438,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Antigravity CLI:** ✅ `~/.gemini/antigravity-cli/` — priority `[0-6][0-9]_*.md` files deployed by
   `setup-antigravity-interactive.ts` (`60_MEMORY.md` next to `60_TOOLS.md`); concatenated into `~/.gemini/config/AGENTS.md` (the single system context file
   Antigravity CLI reads) at the end of each setup run; any superseded `~/.gemini/GEMINI.md` context file is removed to
-  prevent duplicate/stale rule loading (spec 0054 / PR #443; spec 0061 delta-01 / issue #478; spec 0061 delta-02 / issue #1082).
+  prevent duplicate/stale rule loading (spec 0054 / PR #443; spec 0061 / issue #478; spec 0061 / issue #1082).
   **Fixed-context evidence** (`agy` 1.5.9, probes of 2026-11-15, issue #1995; method of ADR-0025's appendix, tokens read
   from the `gen_metadata` rows of each conversation file in `~/.gemini/antigravity-cli/conversations/`, prompt "Reply with
   the single word OK"): (1) CrewRig worktree: **18,864** first-call input tokens; the context holds `AGENTS.md` as the only
@@ -555,7 +555,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   diagnostic step upon receiving error `-32001` (`Peer MCP writer active`). **Token rotation (spec 0176):**
   `scripts/switch-mempalace-http.ts --rotate` (`task mempalace:rotate-token`) rotates the bearer token, replaces the
   daemon process (spec 0139), purges stale backup files holding the old token, and re-registers all present assistants
-  with the new credential. **Backup refusal (spec 0252 delta-04, requirement 34):** the switch aborts with
+  with the new credential. **Backup refusal (spec 0252 requirement 34):** the switch aborts with
   `No assistant has been changed.` and exit 1 when an assistant's configuration cannot be backed up, so
   `--restore-backup` always has a backup to restore; the shell script only warned.
 - **Mode B (organization repository, spec 0319):** the `task mempalace:*` operations named in this row are served from an organization directory as `node crewrig mempalace <doctor|status|switch-http|rotate-token|repair|stop|uninstall-daemon>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
@@ -604,7 +604,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   only way the org rules reach a Copilot session; `AGENTS.md` and `CLAUDE.md` load, `CLAUDE.md` without its `@` imports
 - **Antigravity CLI:** ✅ Fallback: `setup-antigravity-interactive.ts` deploys `AGENTS.org.md` →
   `~/.gemini/antigravity-cli/66_ORG_RULES.md` (priority 66); included in the `~/.gemini/config/AGENTS.md` concatenation
-  (spec 0061 delta-01). Same pattern as Gemini CLI (spec 0054). **Verified: the repository route is absent** (`agy` 1.5.9, prompt dump of a
+  (spec 0061). Same pattern as Gemini CLI (spec 0054). **Verified: the repository route is absent** (`agy` 1.5.9, prompt dump of a
   session in the CrewRig worktree, issue #1995): the only rule in the prompt is the repository's `AGENTS.md`; its
   `@AGENTS.org.md` import is not resolved (no text of `AGENTS.org.md` in the prompt) and `CLAUDE.md` is not loaded, so
   the deployed priority-66 copy is the only candidate route for the org rules, as on Copilot. **Not observed:** that copy
@@ -646,8 +646,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Feature:** MemPalace layered wake-up (L0–L3)
 - **Source of truth:** MemPalace `mempalace.layers` exposes `Layer0/1/2/3` +
   `MemoryStack.wake_up()/recall()/search()/status()`; the `mempalace` CLI exposes `wake-up`; the `mempalace.mcp_server`
-  tool registry exposes **none** of these. Installed **3.6.0** (pinned `>=3.6.0,<3.7`); issue #415 spike, re-verified
-  2026-07-20 against the live 36-tool MCP surface (issue #566, e2e sidecar image `docker/e2e/mempalace.Dockerfile`)
+  tool registry exposes **none** of these. Installed **3.12.0** (pinned `>=3.12.0,<3.13`); issue #415 spike, re-verified
+  on 3.12.0 against the 47-tool MCP registry (issue #2344; the earlier check was issue #566)
 - **Claude Code:** ❌ via MCP — uniform (same MCP surface, per row 7d); ✅ in CLI/library but forbidden as an ad-hoc
   agent action
 - **Gemini CLI:** ❌ via MCP — uniform (same MCP surface, per row 7d); ✅ in CLI/library but forbidden as an ad-hoc
@@ -661,7 +661,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Custom root-CA / native-TLS delegation (spec 0084) — opt-in setup offer writes only
   `~/.crewrig/tls-env.sh` (never the shell profile); MCP registrations, the launchd/systemd ChromaDB daemon, the
-  standalone `task install-mempalace` and the opt-in Playwright MCP registration (`task setup:playwright-mcp`, spec 0245)
+  standalone `task install-mempalace` and the opt-in Playwright MCP registration (`task setup:playwright-mcp`, spec 0245; a file under a symbolic link on its path is skipped, issue #2347)
   are routed through the shared `scripts/tls-exec.ts` wrapper so runtime network inherits the trust. The
   session-recording hook (row 8b, spec 0247 R16) **reads** `~/.crewrig/tls-env.sh` through `scripts/lib/tls-env.ts` and
   never executes or sources it: the reader accepts only the format the TypeScript offer writes
@@ -801,7 +801,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   manifest also carries the named hook `crewrig-worktree-git-guard` (`PreToolUse` grouped `run_command`, deployed to the
   repository path, not installed, as a direct `node` command line — spec 0116 delta-03 R27/R28; spec 0169; spec 0248,
   row 29), which answers `{"decision": "ask"}` on every allow outcome because `agy` reads an empty `PreToolUse`
-  stdout as a denial (spec 0248 delta-01, #1489); spec 0206 registers no usage-capture hook in this manifest — the only Antigravity usage channel is the
+  stdout as a denial (spec 0248, #1489); spec 0206 registers no usage-capture hook in this manifest — the only Antigravity usage channel is the
   statusline shim, wired into `statusLine.command` by `setup-antigravity-interactive.ts` (row 8c,
   `docs/usage-capture.md`). Measured on `agy` 1.0.16 (spec 0116 delta-02 R26 — the exercise, not just the counts). **Exercise
   A**, one `agy --print` turn issuing three shell commands: `PreInvocation` 4×, `PostInvocation` 4×, `PreToolUse` 3×,
@@ -962,7 +962,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   three ordered writes (marker, settings, marker) so a crash leaves a state setup still recognises as the framework's
   (spec 0243 R19). On Windows the shim is wired in the guarded form
   `set NoDefaultCurrentDirectoryInExePath=1&& node <abs>/hooks/antigravity-statusline-shim.ts`, path unquoted (rows 37e
-  and 37f, spec 0243 delta-03); a framework status line still in the bare `node` form is rewritten to it on the next
+  and 37f, spec 0243); a framework status line still in the bare `node` form is rewritten to it on the next
   setup run, and a non-empty prior command then runs with the current-directory lookup disabled (R35).
 
 ### 8d — Attribution declaration and ledger command surface
@@ -975,8 +975,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   evidence: the `windows-usage-wrappers` job (`.github/workflows/_ci-windows.yml`) runs the nine entries from pwsh, offline,
   with no Python and no `bash`, and records each command's wall time without gating on it (spec 0253 R24, R27). The
   usage mirror's detached spawn runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write` (spec 0253
-  delta-04 as amended for the target by spec 0319 delta-01 R12) with no `bash`, proved on Linux and `windows-latest`
-  by `scripts/tests/usage-mirror-spawn.test.ts` (spec 0253 delta-04, #1515; see *Parity gaps* → usage mirror on
+  as amended for the target by spec 0319 delta-01 R12) with no `bash`, proved on Linux and `windows-latest`
+  by `scripts/tests/usage-mirror-spawn.test.ts` (spec 0253, #1515; see *Parity gaps* → usage mirror on
   Windows, closed). Attribution is resolved once, at capture time (spec 0208 R1), from one of
   four ordered declaration channels (explicit human declaration, `CREWRIG_TASK` environment variable, worktree/branch
   derivation, session-start protocol). The attribution sidecar (`.attr.json`) and ledger (spec 0208 R13) are
@@ -993,7 +993,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 ### 8e — MemPalace session-start registration check
 
-- **Feature:** MemPalace session-start registration check (spec 0246, delta-01) — at session start, reads the expected
+- **Feature:** MemPalace session-start registration check (spec 0246) — at session start, reads the expected
   endpoint from the installed launcher (`MCP_HOST`/`MCP_PORT` in the installed launcher
   `~/.crewrig/mcp-daemon-launcher.sh`, never the session's environment), sends one unauthenticated loopback request to
   its `/mcp` (1 s bound), classifies the CLI's user-level `mempalace` registration (`ok`, `absent`, `stdio`,
@@ -1020,7 +1020,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `crewrig-mempalace-session-check`. This is the same file that holds the `mempalace` registration, so losing it loses
   both; R13 is the backstop (runbook). **User:** `systemMessage` — verified live (`Hook system message: <marker>` on
   the terminal). **Model:** `hookSpecificOutput.additionalContext` — **documented, no live probe ran** (spec 0246
-  delta-02 R7). Evidence: the hooks reference shipped in Gemini CLI 0.28.2
+  R7). Evidence: the hooks reference shipped in Gemini CLI 0.28.2
   (`@google/gemini-cli-core/dist/docs/hooks/reference.md` → *SessionStart*, also
   [online](https://geminicli.com/docs/hooks/reference/)): "`hookSpecificOutput.additionalContext`: (`string`) — **Interactive**:
   Injected as the first turn in history. **Non-interactive**: Prepended to the user's prompt." The probe account cannot
@@ -1052,7 +1052,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `agy` 1.2.14 installed (the measurement runs the registered command directly, not through `agy`). **Evidence:
   documentation only** — the hooks documentation embedded in `agy` 1.2.14 (*Input/Output Contract* → *Common Input
   Fields*, *`PreInvocation` Contract*, and the `timeout` field "Execution timeout in seconds"), accepted as evidence
-  under spec 0246 delta-02 R7 and R8 because no account was available; **no live probe ran**. Live confirmation is
+  under spec 0246 R7 and R8 because no account was available; **no live probe ran**. Live confirmation is
   tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472); see *Parity gaps*.
 
 ### 9 — Project-dir env var consumed by hooks
@@ -1077,7 +1077,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Interactive setup script — since spec 0256 (ticket #1335) the real implementation is the TypeScript
   entries `scripts/setup-<cli>-interactive.ts` (row 10b). Parity covers all four CLIs and macOS, Linux and Windows
-  (`windows-setup-entries` CI job); the deviations are (a)-(t) of spec 0256 requirement 44 (delta-01, delta-03)
+  (`windows-setup-entries` CI job); the deviations are (a)-(t) of spec 0256 requirement 44 (as amended)
 - **Source of truth:** `scripts/` **Spec 0113 delta-02:** each script makes the shared MemPalace MCP HTTP daemon the
   default outcome of setup (`ensure_mempalace_http`, no opt-in prompt): it probes the daemon with an authenticated
   accept probe (never `/healthz`), installs and starts it when it is not serving, and registers the HTTP entry —
@@ -1094,12 +1094,12 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   the entry to stdio. A single-CLI run switches that CLI only and reports which others it leaves behind; the
   machine-wide all-or-nothing obligation belongs to `task mempalace:switch-http`. See
   [`docs/runbooks/mempalace-mcp-server.md`](runbooks/mempalace-mcp-server.md) for the conversion command, daily
-  operations, and the token-replacement procedure (spec 0136). **Spec 0246 R11 (delta-01):** every run also registers
+  operations, and the token-replacement procedure (spec 0136). **Spec 0246 R11 (as amended):** every run also registers
   the MemPalace session-start check (row 8e) in that CLI's user-level hook file, without asking, after the
   session-recording and usage-capture steps and whatever their answers or the MemPalace step's outcome
   (`node scripts/session-check-hooks.ts register <cli>`). The write is idempotent, backup-first and `0600`, identifies
   the entry by content, and preserves every other hook entry and non-hook key. Two exceptions make `register` act as
-  `unregister`, removing any entry an earlier run left: a platform other than macOS and Linux (delta-01 R11 *Platform*
+  `unregister`, removing any entry an earlier run left: a platform other than macOS and Linux (spec 0246 R11 *Platform*
   — on Windows the CLIs run hook commands under PowerShell 5.1 or `cmd.exe`, row 37), and Antigravity CLI while
   `ANTIGRAVITY_SESSION_CHECK.registered` is false (R8 fallback). A registration that cannot run (no `node`, or one below
   the floor) prints `Session check registration FAILED — setup continues.` and does not stop setup. There is no
@@ -1121,9 +1121,13 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   auto-built via `node scripts/build-components.ts --target gemini` if missing, before the install step — spec 0107,
   issue #618)
 - **Copilot CLI:** ✅ `scripts/setup-copilot-interactive.ts` (same HTTP-by-default MemPalace registration; installs
-  skills from `dist/<tier>/.github/skills/` to `~/.copilot/skills` — `library` auto, `community`/`org` opt-in; agents
-  skipped, see row 4 **[GAP-confirmation]**; `dist/library/.github/skills` is auto-built via
-  `node scripts/build-components.ts --target copilot` if missing, before the install step — spec 0107, issue #618)
+  skills from `dist/<tier>/.github/skills/` to `~/.copilot/skills` and agents from `dist/<tier>/.github/agents/` to
+  `~/.copilot/agents/<name>.md` (the user-level layout verified by probe B, row 32; spec 0258 R42) — `library` auto,
+  `community`/`org` opt-in, and a tier that ships only agents installs too; `dist/library/.github/skills` is auto-built
+  via `node scripts/build-components.ts --target copilot` if missing, before the install step — spec 0107, issue #618.
+  The summary prints the MemPalace manual-registration route after a "no" answer, as for the other CLIs. In two-root
+  mode the statusline step prints `No statusline to wire for Copilot CLI (only Antigravity CLI has one).`; Claude Code
+  and Gemini CLI print the same line with their own label)
 - **Antigravity CLI:** ✅ `scripts/setup-antigravity-interactive.ts` (same HTTP-by-default MemPalace registration;
   installs from `dist/<tier>/.agents/` to `~/.gemini/config/skills`+`agents` — the machine-local customization root
   the vendor documents — `library` auto, `community`/`org` opt-in. **Spec 0123 moved both kinds here from
@@ -1149,7 +1153,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   retired in #1344). The deployment lives in a helper rather than inline, because the interactive scripts cannot run
   end-to-end in CI (`fzf`, the `agy` guard, the chroma daemon) and spec 0116 R17 requires hermetic coverage; the prompts
   are asserted structurally by `scripts/tests/setup-transcript-antigravity-manifest.test.ts`; spec 0054 / PR #443, spec
-  0061 delta-01 / issue #478; `dist/library/.agents` is auto-built via
+  0061 / issue #478; `dist/library/.agents` is auto-built via
   `node scripts/build-components.ts --target antigravity` if missing, before the install step — spec 0107, issue #618)
 
 ### 10b — Interactive setup entries in TypeScript
@@ -1157,7 +1161,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Feature:** Interactive setup entries in TypeScript (spec 0256, ticket #1335, PR C of the migration; parent epic #1231)
   — `scripts/setup-<cli>-interactive.ts` run the flow `scripts/lib/setup/flow.ts` over one descriptor per CLI
   (`scripts/lib/setup/cli-<cli>.ts`), with line-mode questions answerable by `--answer <id>=<value>` and a one-key
-  `--link` question (deviations (a)-(t) of spec 0256 requirement 44, recorded by delta-01 for (m)-(r) and delta-03 for
+  `--link` question (deviations (a)-(t) of spec 0256 requirement 44, recorded in its amendments for (m)-(r) and for
   (s)-(t)). Since the switch PR (spec 0256 requirement 33) the four `scripts/setup-<cli>-interactive.ts` run the floor
   guard `scripts/lib/node-floor-guard.js` as its own step, then the entry (the `.sh` shims were removed in #1344);
   `scripts/lib/tls-delegation.sh` and `scripts/lib/usage-capture-optin.sh` (forwarding function shims) were retired in #1344;
@@ -1170,13 +1174,26 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   Since spec 0315 the same descriptors also run in two-root mode from an organization config repository, through
   `node crewrig setup --cli <name>` (`scripts/crewrig-cli.ts`, `scripts/lib/crewrig-cli/setup.ts`): the framework
   content comes from the pinned version, the organization files from the repository, and no dependency install, git
-  check or Copilot workspace file runs.
+  check or Copilot workspace file runs. On all four CLIs a CLI home, skills, agents or rules directory that is a symbolic
+  link is never written through by a component placement (issue #2341, `scripts/lib/setup/home-link-guard.ts`): setup
+  names the link and its resolved target on standard error and places no skill, agent, command, hook, policy, rule,
+  instruction or context file under it (skills, agents, instructions, authored types, distribution skills, the
+  Antigravity context file), recording none. A configuration write (settings, MCP, hooks, statusline and their backups)
+  is not made when a directory on the way from HOME to the configuration file's folder, the folder included, is a
+  symbolic link (issue #2347): setup names the link once per run, lists each skipped file once on standard output as
+  `Skipped: <file>`, and skips that operation with exit 0 and no failure reported; an explicit `manage` JSON merge exits
+  1 (row 12). A configuration file that is itself a link is not
+  covered: setup replaces it and manage writes through it. A file directly in HOME, and HOME itself as a link, are never
+  covered. A link to HOME itself is accepted, and removal keeps refusing a symlinked parent. Known residual, out of scope
+  of setup and not guarded: the machine-wide switch and repair flows (`scripts/lib/service/assistant-config.ts`) and the
+  Antigravity plugin MCP config (`scripts/lib/install/antigravity-tokens.ts`) still write MCP configs through a linked
+  CLI home.
 - **Source of truth:** `scripts/setup-*-interactive.ts`, `scripts/lib/setup/`, `scripts/lib/crewrig-cli/`,
   `scripts/tests/setup-differential*.test.ts`, `scripts/tests/lib/windows-setup-proof.ts`
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts`
 - **Gemini CLI:** ✅ `scripts/setup-gemini-interactive.ts`
 - **Copilot CLI:** ✅ `scripts/setup-copilot-interactive.ts` (asks neither `link-confirm` nor `profile-method`, spec
-  0256 delta-02)
+  0256)
 - **Antigravity CLI:** ✅ `scripts/setup-antigravity-interactive.ts` (abort-class cancels exit 130 and print
   `Setup cancelled at: <header>`)
 
@@ -1235,7 +1252,13 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   (the `.sh` shims were removed in #1344; modules `scripts/lib/manage/**` and the placement primitive
   `scripts/lib/link-or-copy*.ts`, run on Node.js 24 behind `scripts/lib/node-floor-guard.js`). macOS, Linux and Windows
   parity (`windows-install-entries` CI job): in link mode, a Windows account without the symlink privilege gets a copy
-  through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs.
+  through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs. Since issue
+  #2341 a file component (skill, agent, command, hook or policy) placed into a CLI home that lies under a symbolic link
+  is refused on all four CLIs: the link and its resolved target are named on standard error, nothing is placed, and the
+  command exits 1 (`scripts/lib/setup/home-link-guard.ts`). The `mcp-servers` and `themes` types merge declarations into
+  configuration files: a JSON merge whose configuration folder lies under a link (issue #2347) is refused before any
+  write, the link is named on standard error, the file is listed once on standard output as `Skipped: <file>`, and the
+  command exits 1 (the rule is stated in row 10b).
 - **Source of truth:** `scripts/`
 - **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19, R26):** `node crewrig setup --cli
   <name>` compiles the tiers `community` and `org` of the organization directory (never the version root's
@@ -1247,7 +1270,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `dist/<tier>/.gemini/commands/<name>.toml` in `~/.gemini/commands`, where fork mode places the authored `.md`. Every
   placement is a copy, since the compile of the run is a temporary directory. A pair with no destination prints one
   line, `Not installed for <CLI>: <tier>/<type> (<count>) — <reason>.`, and the exit code is unaffected: **[GAP]**
-  Claude Code `themes`; **[GAP]** Copilot CLI `agents` (the refusal below, not widened), `policies` and `themes`;
+  Claude Code `themes`; **[GAP]** Copilot CLI `policies` and `themes`;
   **[GAP]** Antigravity CLI `themes`. Gemini CLI has a destination for every type. Before any write, the preflight of
   `build` and `setup` refuses, with code 1 naming the file: an entry of `mcp-servers/` or `themes/` that is not a
   `<name>.json` JSON object, a `<name>` outside `^[A-Za-z0-9][A-Za-z0-9_.-]*$` (the rule of `mcp-servers.org.json`, so
@@ -1277,9 +1300,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Copilot CLI:** ✅ `scripts/manage-copilot-component.ts` — `skills`/`commands` → `~/.copilot/skills` (was
   `.github/skills` in the committed tree, which spec 0119 R3 forbids for a non-`core` tier), basis
   `dist/{library,community,org}/.github/skills`; `mcp-servers` → `~/.copilot/mcp-config.json`, basis
-  `artifacts/{library,community,org}/mcp-servers`. **[GAP]** `agents` is refused with a non-zero status: R3 bars the
-  project tree for a non-`core` tier, R6 bars `core`, and R4 declines to oblige a landing zone where the assisted setup
-  installs none — see rows 4 and 10 for the underlying repo-level-layout gap.
+  `artifacts/{library,community,org}/mcp-servers`. `agents` → `~/.copilot/agents/<name>.md`, basis
+  `dist/{library,community,org}/.github/agents` (layout verified by probe B, row 32; spec 0258 R42). **[GAP]**
+  `policies` and `themes` have no destination.
 - **Antigravity CLI:** ✅ `scripts/manage-antigravity-component.ts` — `antigravity-skills` →
   `~/.gemini/config/skills` (spec 0123 R7: the same location a full setup run places it, row 10), basis
   `dist/{library,community,org}/.agents/skills`, followed by a per-name sweep of the superseded placement. Only the
@@ -1294,7 +1317,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Source of truth:** `scripts/`
 - **Claude Code:** ✅ `scripts/build-claude-plugin.ts` → `dist-claude-plugin/.claude-plugin/marketplace.json`; also
   renders extension command pivots `commands/*.md` → ephemeral plugin skills (row 5b); flattens agents from source
-  `agents/<name>/AGENT.md` (or flat `agents/<name>.md`) → `agents/<name>.md` at the plugin root (spec 0201 delta-01,
+  `agents/<name>/AGENT.md` (or flat `agents/<name>.md`) → `agents/<name>.md` at the plugin root (spec 0201,
   issue #1140); copies the extension's `hooks/` handler tree into the output when the generic `hooks` section is
   declared (spec 0179 R9/v2-F1 — the hook FILE, `hooks/hooks.json`, is emitted separately by `render_plugin`, AFTER
   this builder runs; this builder no longer reads a per-CLI `claude.hooks` key). **Spec 0180 (issue #1006):** generates
@@ -1329,7 +1352,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/release-package-extension.ts` and `scripts/monorepo-release.ts` (with `scripts/release-sync-manifests.ts` for
   the manifest rewrite; thin entries over modules under `scripts/lib/`, run on Node.js 24 behind
   `scripts/lib/node-floor-guard.js`); the shell library `scripts/lib/monorepo-release-lib.sh` no longer exists. **The
-  release archive serves the Gemini CLI alone (Ruling A, spec 0183 delta-01):** the Claude Code, GitHub Copilot CLI and
+  release archive serves the Gemini CLI alone (Ruling A, spec 0183):** the Claude Code, GitHub Copilot CLI and
   Antigravity CLI extension and plugin outputs keep their builders (spec 0254) and their local render-and-install paths,
   and are neither packaged nor changed by this row. Evidence: `docs/runbooks/extension-release-install-probe.md`.
 - **Copilot CLI:** ✅ `scripts/build-copilot-plugin.ts` — mirrors `build-antigravity-extension.ts`; resolves
@@ -1339,7 +1362,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   command pivots as skills when `convertToSkills` is `true`, copies the extension's `hooks/` handler tree into the
   output when the generic `hooks` section is declared (spec 0179 R9/v2-F1 — the hook FILE itself is emitted
   separately, by `render_plugin` in row 13's own `build-extension.ts`, AFTER this builder runs, via
-  `scripts/lib/extension/hooks-emit.ts`; this builder no longer reads `copilot.hooks`, retired by 0065 delta-01).
+  `scripts/lib/extension/hooks-emit.ts`; this builder no longer reads `copilot.hooks`, retired by 0065).
   Output: `dist-copilot-plugin/<name>/` (spec 0065). **Spec 0180 (issue #1006):** generates `.mcp.json` at the plugin
   root (`"source": "plugin"` in Copilot's own registry — probed empirically, 1.0.80) via `ext_mcp_native copilot`,
   rewriting the neutral token to `${COPILOT_PLUGIN_ROOT}` — confirmed by a live non-interactive session actually
@@ -1348,14 +1371,14 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Antigravity CLI:** ✅ `scripts/build-antigravity-extension.ts` — mirrors `build-claude-plugin.ts`; resolves
   extension name across tiers, reads `extension.json` (no `gemini-extension.json` fallback — retired, spec 0183 R14:
   an extension with no committed `extension.json` fails naming `scripts/migrate-extension.ts`), generates `plugin.json`
-  at output root, copies skills, flattens agents to `agents/<name>.md` like Claude (spec 0254 delta-02,
+  at output root, copies skills, flattens agents to `agents/<name>.md` like Claude (spec 0254,
   live-verified `agy` 1.5.9), renders command pivots as skills when `convertToSkills` is `true`, renders the
   context file via the shared resolver when a `context` source is declared (row 5d, spec 0181, issue #1007 — no longer
   a copy from a per-CLI `antigravity.contextFileName` key, retired), copies the extension's `hooks/` handler tree into
   the output when the generic `hooks` section is declared (spec 0179 R9/v2-F1 — the emitted command is
   working-directory-relative, so the handler MUST land at `hooks/<handler>`, not beside `hooks.json` itself; the hook
   FILE is emitted separately by `render_plugin`, AFTER this builder runs; this builder no longer reads
-  `antigravity.hooks`, retired by 0063 delta-01). Output: `dist-antigravity-plugin/<name>/` (spec 0063). **Spec 0180
+  `antigravity.hooks`, retired by 0063). Output: `dist-antigravity-plugin/<name>/` (spec 0063). **Spec 0180
   (issue #1006), superseding the prior "copies MCP artifacts" note:** generates `mcp_config.json` at the plugin root
   (`plugins.md`/`mcp_servers.md`'s own documented location) via `ext_mcp_native antigravity`, which LEAVES the neutral
   `${extensionRoot}` token UNRESOLVED — a live probe proved a relative `command`/`args` does NOT resolve against the
@@ -1377,7 +1400,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   multi-repo namespacing out of scope. The bare build path (row 13) still emits in-tree.
 - **Gemini CLI:** ✅ `scripts/install-extension.ts` — renders the extension
   (`node scripts/build-extension.ts --target gemini`), then copies or links the resulting **build directory** into
-  `$GEMINI_HOME/extensions/<name>` where Gemini CLI auto-discovers it (spec 0177, as amended by spec 0173 delta-01 R20).
+  `$GEMINI_HOME/extensions/<name>` where Gemini CLI auto-discovers it (spec 0177, as amended by spec 0173 R20).
   `link-gemini-extension-build` is a dedicated, documented debugging path pointed at the build directory, not an install
   path.
 - **Copilot CLI:** ✅ `scripts/install-copilot-plugin.ts` — resolves the extension name across tiers, builds into
@@ -1434,7 +1457,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `build-claude-plugin`, `install-claude-plugin`, `import-claude-history`, `build-components-claude`
 - **Gemini CLI:** ✅ `setup-gemini-interactive` (same two steps), `import-gemini-history`, `build-components-gemini`,
   `install-gemini-extension`, `install-gemini-extensions`, `link-gemini-extensions`, `link-gemini-extension-build`
-  (debugging path, spec 0173 delta-01 R20), `unlink-gemini-extensions`, `install-extension-all` (plus deprecated
+  (debugging path, spec 0173 R20), `unlink-gemini-extensions`, `install-extension-all` (plus deprecated
   `install-extension`, `install-extensions`, `link-extensions`, `unlink-extensions`) (spec 0177), `migrate-extension`
   (spec 0183, issue #1008 — converts an extension source tree off the retired `components.<subject>.enabled` shape;
   cross-CLI, listed here beside the other extension-lifecycle tasks)
@@ -1446,16 +1469,15 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 ### 17 — Per-CLI extension manifest
 
-- **Feature:** Per-CLI extension manifest. **Two committed manifests under version lockstep (spec 0044, as amended by
-  delta-01), one built and asserted separately.** An extension's `package.json` `version` is authoritative; the
+- **Feature:** Per-CLI extension manifest. **Two committed manifests under version lockstep (spec 0044, as amended), one built and asserted separately.** An extension's `package.json` `version` is authoritative; the
   committed `extension.json` of the SAME extension MUST declare that SAME version —
   `scripts/check-extension-manifest-version.ts` is a static CI guard that fails on a divergent `extension.json`, and
   `scripts/monorepo-release.ts` rewrites them to `nextRelease.version` at release time (the release commit stages the two manifests and the changelog only; no skill/agent carrier exists since spec 0316 R17) (spec 0257:
   `scripts/monorepo-release.ts` is a forwarding shim to that entry, with `scripts/release-sync-manifests.ts` for the
-  manifest rewrite). The release archive packages the Gemini CLI output alone (Ruling A, spec 0183 delta-01): the Claude
+  manifest rewrite). The release archive packages the Gemini CLI output alone (Ruling A, spec 0183): the Claude
   Code, GitHub Copilot CLI and Antigravity CLI manifests and outputs of this row are neither packaged nor changed by
   spec 0257 (row 13). `gemini-extension.json` is no longer a committed sibling: it is a BUILD output
-  (`node scripts/build-extension.ts --target gemini`, spec 0173 delta-01), and its version lockstep is asserted
+  (`node scripts/build-extension.ts --target gemini`, spec 0173), and its version lockstep is asserted
   separately, non-vacuously, by `node scripts/build-extension.ts --check`'s `VERSION-DRIFT` arm against the built
   manifest.
 - **Source of truth:** `extensions/<tier>/<name>/`
@@ -1465,17 +1487,17 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Gemini CLI:** ✅ `extension.json`'s generic sections and `gemini:` section render
   `build/extensions/<name>/gemini-extension.json` (+ `GEMINI.md`, RENDERED from `context.source`, spec 0181 — no
   longer a per-CLI `gemini.contextFileName` key nor a verbatim copy) — the built manifest's `version` MUST equal
-  authoritative `package.json` `version`, asserted by `--check` (row 13/14; spec 0173 delta-01 R11)
+  authoritative `package.json` `version`, asserted by `--check` (row 13/14; spec 0173 R11)
 - **Copilot CLI:** ✅ Copilot CLI plugin uses the same `extension.json` as Claude Code, with **no `copilot:` section at
   all** — `copilot.pluginName` was the section's only key and is retired, reducible from `.name` (spec 0183 R7/R8);
-  `build-copilot-plugin.ts` reads `.name` directly. `hooks` was never admissible there (0065 delta-01 R1); hooks are
+  `build-copilot-plugin.ts` reads `.name` directly. `hooks` was never admissible there (0065 R1); hooks are
   declared once in the generic top-level `hooks` section (spec 0179) and translated by
   `scripts/lib/extension/hooks-emit.ts`.
 - **Antigravity CLI:** ✅ Antigravity CLI uses the same `extension.json` as Claude Code, with **no `antigravity:`
   section at all** — `antigravity.pluginName` was the section's only surviving key (`contextFileName` already retired,
   spec 0181 R10) and is now itself retired, reducible from `.name` (spec 0183 R7/R8); `build-antigravity-extension.ts`
   reads `.name` directly (+ `rules/AGENTS.md`, RENDERED from `context.source` — spec 0181, row 5d). `hooks` was never
-  admissible there (0063 delta-01 R1); hooks are declared once in the generic top-level `hooks` section (spec 0179) and
+  admissible there (0063 R1); hooks are declared once in the generic top-level `hooks` section (spec 0179) and
   translated by `scripts/lib/extension/hooks-emit.ts`.
 
 ### 17b — Extension hook subject
@@ -1497,7 +1519,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   extension directory, envelope-grouped, matcher `run_shell_command`, root token `${extensionPath}`
 - **Copilot CLI:** ✅ `PreToolUse`/`UserPromptSubmit` → `preToolUse`/`userPromptSubmitted` in `hooks.json` at the
   plugin root, flat (inline matcher per handler), matcher `bash`, root token `${COPILOT_PLUGIN_ROOT}` — grounded live
-  (B1A), not by analogy (0065 delta-01 R12)
+  (B1A), not by analogy (0065 R12)
 - **Antigravity CLI:** ✅ `PreToolUse` only (`UserPromptSubmit` has no counterpart) → named-hook map in `hooks.json`
   at the plugin root, matcher `run_command`, no root token (working-directory-relative; handler MUST resolve to
   `hooks/<handler>`, v2-F1)
@@ -1652,7 +1674,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 ### 26 — `idea` skill
 
 - **Feature:** `idea` skill — IDEA lifecycle stage (spec 0066); v1.1.0 added the R15/R16 candidate-designation
-  mechanism (spec 0066 delta-01) — content-only change, no new integration point, build stays symmetric across all
+  mechanism (spec 0066) — content-only change, no new integration point, build stays symmetric across all
   four CLIs
 - **Source of truth:** `artifacts/core/skills/idea/SKILL.md`
 - **Claude Code:** ✅ `.claude/skills/idea/SKILL.md` (built by `scripts/build-components.ts --target claude`; row 3
@@ -1686,7 +1708,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   tier routing to `dist/<tier>/`), auto-installed to `~/.gemini/skills/user-validate/` by the interactive setup (row 10,
   `library` tier); same setup opt-in → `~/.crewrig/validation.conf`; `plannotator annotate <file> --gate --json`
   detached invocation **not verified** (probed on 0.28.2 — no tool reads a background command's output and nothing
-  signals its exit; `internal` used from the start, spec 0134 delta-02 R5 and spec 0080 R4; see the `[GAP]` in
+  signals its exit; `internal` used from the start, spec 0134 R5 and spec 0080 R4; see the `[GAP]` in
   `parity-gaps.md`); `internal` guaranteed floor
 - **Copilot CLI:** ✅ built to `dist/library/.github/skills/user-validate/SKILL.md` (`--target copilot`; row 3
   non-`core` tier routing to `dist/<tier>/`), auto-installed to `~/.copilot/skills/user-validate/` by the interactive
@@ -1706,7 +1728,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Feature:** Internal-backend interactive prompt (spec 0080 R5) — the `internal` backend realises the gate through a
   structured interactive prompt, never a prose question (preserves spec 0037)
 - **Source of truth:** `artifacts/library/skills/user-validate/SKILL.md` (`internal` backend),
-  `specs/0134-plannotator-detached-invocation-verified.delta-01.md` (R1, R2)
+  `specs/0134-plannotator-detached-invocation-verified.md` (R6, R7)
 - **Claude Code:** ✅ `AskUserQuestion` (confirmed, used across the repo)
 - **Gemini CLI:** ✅ `ask_user` (`type: choice`, 2-4 `options`). Evidence: v0.27.0-preview.0 release notes (upstream
   PRs google-gemini/gemini-cli#16988 and google-gemini/gemini-cli#17411) and installed 0.28.2 source
@@ -1719,7 +1741,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 ### 28 — Spec-id reservation
 
-- **Feature:** Spec-id reservation (spec 0112 + delta-01) — `scripts/reserve-spec-id.ts` secures an id before the spec
+- **Feature:** Spec-id reservation (spec 0112) — `scripts/reserve-spec-id.ts` secures an id before the spec
   file exists (parentless git object pushed under the namespace named by `.crewrig/spec-id-carrier`; the guarantee is
   the remote's create-only compare-and-swap via `--force-with-lease=<ref>:`), and `scripts/check-spec-id-reserved.ts` is
   the pull-request backstop. **CLI-agnostic by construction, so full parity is structural, not asserted:** both are
@@ -1731,12 +1753,12 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   genuine failure. **Enforcement is CI-side, not CLI-side:** the `check-spec-id-reserved` capability in
   `ci/capabilities/` (portable, `history-depth: full`, no `tools:` key — git is installed conditionally as
   `command[0]` so the GitLab `debian:stable-slim` job needs no generator change) becomes the GHA job of the same name
-  plus the generated `.gitlab-ci.yml` job. **Delta-02** (`specs/0112-spec-id-reservation.delta-02.md`, requirements
+  plus the generated `.gitlab-ci.yml` job. **Spec 0112, as amended** (`specs/0112-spec-id-reservation.md`, requirements
   17-21) adds that the `--issue`-only path now reuses an existing per-issue reservation instead of always computing a
   new one.
 - **Source of truth:** `scripts/reserve-spec-id.ts`, `scripts/check-spec-id-reserved.ts`, `.crewrig/spec-id-carrier`,
   `ci/capabilities/`, `docs/spec-pr-workflow.md` → *Reserving the spec id*,
-  `specs/0112-spec-id-reservation.delta-02.md`
+  `specs/0112-spec-id-reservation.md`
 - **Claude Code:** ✅ consumed by `.claude/skills/spec-author/SKILL.md` + `.claude/agents/spec-author.md` (built from
   `artifacts/core/`, row 3 core path)
 - **Gemini CLI:** ✅ same contract via `.gemini/skills/spec-author/SKILL.md` + `.gemini/agents/spec-author.md`
@@ -1762,7 +1784,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   fires**; a Node.js downgraded after setup makes the directly wired guard fail with Node.js's own non-zero status until
   setup is re-run (spec 0243 R30). Whether exit status `1` blocks the tool call on each CLI, and the working directory
   of the Antigravity CLI hooks surface, are open measurements recorded under *Parity gaps* (probe case `X2` of
-  `docs/runbooks/windows-hook-parsing-probe.md`). **Antigravity CLI allow answer (spec 0248 delta-01 R39-R42, #1489):** on every allow outcome for an Antigravity
+  `docs/runbooks/windows-hook-parsing-probe.md`). **Antigravity CLI allow answer (spec 0248 R39-R42, #1489):** on every allow outcome for an Antigravity
   payload (a `toolCall` object) the guard prints `{"decision": "ask"}` and exits `0`, because `agy` reads an empty
   `PreToolUse` stdout as a fail-closed denial and `ask` defers to its standard permission flow; every other CLI's allow
   stays silent, and a refusal prints nothing on stdout.
@@ -1853,7 +1875,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   the contradiction here. **Probe B run `20260902T154627Z-0d89`** (issue #1103, comment
   [5512320726](https://github.com/crewrig/crewrig/issues/1103#issuecomment-5512320726)): all three cells recorded
   `consumed` — `.claude/agents/` nested, `.claude/agents/` flat, and the documented `~/.copilot/agents/<n>.md`
-  surface. Consequence for spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
+  surface (the layout `setup` and `manage` install compiled Copilot agents to, rows 10 and 12). Consequence for
+  spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
   remove Copilot's consumption of the `.claude/agents/` surface under either per-file layout — the requirement 8
   shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md` remains necessary regardless.
   **Probe of 2026-11-10, Copilot CLI 1.0.109** (issue #1851, standard GitHub-hosted account, agents in
@@ -2065,7 +2088,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 ### 37e — Windows Antigravity CLI status line
 
 - **Feature:** Windows Antigravity CLI status line — `statusLine.command` (spec 0243 R18, #1389; guarded form: spec
-  0243 delta-03, #1392). Measured 2026-09-30 on Windows 11 Pro 10.0.26200 **ARM64** (Parallels VM; GitHub
+  0243, #1392). Measured 2026-09-30 on Windows 11 Pro 10.0.26200 **ARM64** (Parallels VM; GitHub
   `windows-latest` is x64), Node.js 24.21.0, **Antigravity CLI 1.2.14** (rows 37–37d measured 1.2.13), with the probe
   of row 37 (byte-identical at `6985e49` and at the branch tip). Each case:
   `install antigravity-statusline --only <id>`, `agy` started interactively in the console session (through a temporary
@@ -2095,10 +2118,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   this surface on Windows: it writes the guarded form below, and only in state (e) of spec 0243 R32, when this row and
   the constant's entry record a holding guarded-form result; in every other state it refuses with the single diagnostic
   R32 gives that state. The alternatives (an 8.3 short interpreter path, a generated `.cmd` shim, or the guarded form
-  with an 8.3 fallback) were rejected without measurement; spec 0243 delta-03 records why. stdin carries a JSON object
+  with an 8.3 fallback) were rejected without measurement; spec 0243 records why. stdin carries a JSON object
   (`agent_state`, `context_window`, `conversation_id`, `cwd`, `model`, `session_id`, `transcript_path`, `workspace`,
   …). **Planted-binary result:** a `node.cmd` placed in that working directory ran on every status-line draw and the
-  real `node` ran on none. **Caveats** (spec 0243 delta-02 R31), as the source states them: (1) measured on Windows 11
+  real `node` ran on none. **Caveats** (spec 0243 R31), as the source states them: (1) measured on Windows 11
   Pro 10.0.26200 **ARM64** in a virtual machine, whereas the `windows-usage-capture` CI job runs on x64 `windows-latest`
   and only repeats the planted-binary case there; (2) Antigravity CLI **1.2.14**, whereas row 37b was measured on **1.2.13**,
   so the `conforming` verdict compares two versions; (3) `statusLine.command` was observed on the idle start-up screen
@@ -2184,7 +2207,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   spec 0258; the measurement, run on the maintainer's Windows machine with `scripts/probe-windows-hook-parsing.ts`, is
   tracked by issue #1601 and replaces this row. Parity: the four CLIs consume the same hook source
   (`extensions/core/hello-world/hooks/*.ts`); the Copilot CLI user-scope install also places a skill's whole directory,
-  `scripts/` included (`scripts/lib/setup/tier-install.ts`, issue #1850, spec 0258 delta 03).
+  `scripts/` included (`scripts/lib/setup/tier-install.ts`, issue #1850, spec 0258).
 - **Source of truth:** `extensions/core/hello-world/hooks/prompt-logger.ts`,
   `extensions/core/hello-world/hooks/shell-logger.ts`, `extension-skeleton/hook/hooks/logger.ts`,
   `scripts/tests/extension-hooks-differential.test.ts`, `scripts/probe-windows-hook-parsing.ts`
@@ -2198,7 +2221,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Antigravity CLI:** ❓ **NOT MEASURED** — target form the plugin-relative `node "hooks/<hook>.ts"` (`cmd.exe`,
   rows 37 and 37e). On a `win32` build host (`ctx.platform`) the builder writes the guarded line
   `set NoDefaultCurrentDirectoryInExePath=1&& node "hooks/<hook>.ts"` (`GUARDED_PREFIX` of
-  `scripts/lib/hook-command.ts`; spec 0258 delta-01 R17), because `cmd.exe` looks a bare `node` up in the working
+  `scripts/lib/hook-command.ts`; spec 0258 R17), because `cmd.exe` looks a bare `node` up in the working
   directory before `PATH` (CWE-427); on every other platform the line stays the bare form. Row 37f measured that prefix
   holding in front of an **unquoted absolute** script path; the working directory of an Antigravity **plugin** hook and
   the behaviour of the **quoted plugin-relative** remainder `node "hooks/<hook>.ts"` under `cmd.exe` stay **NOT
@@ -2253,7 +2276,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   time trigger with `IgnoreNew` restarts it 25 to 58 s after its action process ends, so the restart floor on Windows is
   one minute (launchd and systemd restart in 3 to 10 s) and there is no finite restart count; reading a task's state
   through the COM interface takes 0.4 to 0.6 s once the PowerShell child keeps `PSModulePath` (18 s without it; 5 s
-  bound asserted, spec 0252 delta-02); `EnginePID` equals the launcher PID, so the owner verdict works; `/End` ends the
+  bound asserted, spec 0252); `EnginePID` equals the launcher PID, so the owner verdict works; `/End` ends the
   whole daemon tree. **Unverified:** launcher console window on a desktop session (hosted runner has none); token file
   protected by the user-profile ACL instead of mode 0600; survival of the daemon after an external kill of the launcher
   alone, on any of the three operating systems; the run of the lifecycle without administrator rights. The same layer
@@ -2460,8 +2483,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 > `cache:key:files` mechanism and `scripts/check-ci-parity.ts` asserts semantic
 > key agreement with the GitHub Actions `hashFiles(...)` inputs. A portable
 > `path-ownership` capability with no `paths:` filter runs
-> `scripts/check-path-ownership.ts` on every change on both engines (spec 0147
-> delta-01 R11-R20): it evaluates every tracked file, reads ownership from the
+> `scripts/check-path-ownership.ts` on every change on both engines (spec 0147 R11-R20): it evaluates every tracked file, reads ownership from the
 > `pull-request` `paths:` sets of `ci/capabilities/` at check time, and
 > fails closed when a file is neither owned nor listed in
 > `ci/path-ownership-exemptions.txt` (or the optional organization overlay
@@ -2480,12 +2502,11 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 > pipeline schedule itself an operational prerequisite kept outside the
 > pipeline file. Its regression test runs on every pull request through the
 > separate `changeset-coverage-test` capability. This
-> paragraph discharges the `ci/` CLI-matrix-update obligation for spec 0147
-> and its delta-01. The same change untracks `.claude/scheduled_tasks.lock`
+> paragraph discharges the `ci/` CLI-matrix-update obligation for spec 0147, as amended. The same change untracks `.claude/scheduled_tasks.lock`
 > (a Claude Code runtime lock, now git-ignored): no Claude Code integration
 > point is added or altered, so no matrix row changes for it.
 >
-> **test-wiring stray scan moved to the owning jobs (spec 0170 delta-01).**
+> **test-wiring stray scan moved to the owning jobs (spec 0170).**
 > The `test-wiring` capability no longer keeps a cache. It drops `cache:`,
 > `cache-guard: false` and `requires.history-depth: full` (and, on GitHub
 > Actions, `fetch-depth: 0` and the `actions/cache` step), because
@@ -2501,7 +2522,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 > suite command declared without the scan. Five cached capabilities gain
 > `scripts/ci-cache-guard.ts` in their `cache.files`, so a later edit of the
 > scan invalidates their markers. This paragraph discharges the `ci/`
-> CLI-matrix-update obligation for spec 0170 delta-01; it replaces the
+> CLI-matrix-update obligation for spec 0170; it replaces the
 > paragraph that spec 0157 added for the former per-suite verdict cache.
 >
 > **Usage tracking, end to end (spec 0212).** Rows 8, 8c, 8d, 11 and 11b
@@ -2552,7 +2573,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `model-mappings/claude.org.yml` (`docs/org-model-mapping-override.md`), and the rollback is `guard.state: withheld`
   with `copilot-reader-fails-on-unserved-model` back to `holds: true`. Lifted by a probe on a bring-your-own-key
   provider.
-- [GAP-confirmation] Antigravity CLI agent `tools` allowlist (row 4c) — lifted by spec 0291 delta 03 (issue #2049): the
+- [GAP-confirmation] Antigravity CLI agent `tools` allowlist (row 4c) — lifted by spec 0291 (issue #2049): the
   build now writes a `tools` line for every Antigravity agent, mapped from `metadata.tools` or, when absent, the vendor's
   all-tools line. Residual risk: the names are pinned to `agy` 1.5.9 (probed 2026-11-15). A renamed tool fails loudly at
   agent start, but a name that becomes a silent no-op does not (`grep_search`, `find_by_name`, `list_dir` and
@@ -2563,12 +2584,12 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `edit`, `search`, `agent`, `web`, `todo`) nor in <https://docs.github.com/en/copilot/concepts/agents/about-agent-skills>
   (read 2026-11-14), which lists skill discovery paths and no allowlist name; no user-level, hook-level or
   alternative-path mechanism was found. The build omits both with one `tools-drop … no-equivalent-on-cli` per agent and
-  fails when nothing else remains (spec 0291 delta 01 R29). Lifted by a documented name or a probe on a named ticket;
+  fails when nothing else remains (spec 0291 R29). Lifted by a documented name or a probe on a named ticket;
   a name is not guessed.
 - [GAP-confirmation] Gemini CLI agent `tools` name for `message` (row 4c) — <https://geminicli.com/docs/reference/tools/>
   lists no tool that sends a message to a parent agent (`complete_task` returns the result and ends the mission, so it is
   not mapped) and <https://geminicli.com/docs/core/subagents/> (read 2026-11-14) states only that a subagent reports back
-  on completion. Omitted with one `tools-drop … no-equivalent-on-cli` per agent (spec 0291 delta 01 R29). Lifted by a
+  on completion. Omitted with one `tools-drop … no-equivalent-on-cli` per agent (spec 0291 R29). Lifted by a
   documented name or a probe on a named ticket.
 - [GAP] Antigravity CLI per-agent model frontmatter surface (row 33) — no per-agent `model:` field exists on this
   target; `model-mappings/antigravity.yml` states its declination on the guidance surface instead. Empirical
@@ -2657,8 +2678,8 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   the requirement 8 shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md`; neither the Copilot
   emission nor that guard changes, and both remain necessary regardless of per-file layout.
 - [GAP] MemPalace layered wake-up (row 7g) — MemPalace's `MemoryStack.wake_up()` (`L0–L3`) is exposed by the Python
-  library and the `mempalace` CLI (`wake-up`) but is **absent from the agent-facing MCP tool surface** on the installed **3.6.0**
-  (pinned `>=3.6.0,<3.7`; re-verified 2026-07-20 against the live 36-tool surface, issue #566). Unlike the gaps above,
+  library and the `mempalace` CLI (`wake-up`) but is **absent from the agent-facing MCP tool surface** on the installed **3.12.0**
+  (pinned `>=3.12.0,<3.13`; re-verified on 3.12.0 against the 47-tool registry, issue #2344). Unlike the gaps above,
   this is **not** a cross-CLI asymmetry: all four CLIs share the one MCP surface (row 7d), so the gap is uniform across
   them. The **MCP-only access** guard in `artifacts/core/rules/60-memory.md` forbids reaching it ad-hoc, and the
   deterministic session-start sweep (that file's *Wake-up budget* stub; full figures in
@@ -2688,7 +2709,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `~/.gemini/agents/`, listed twice while its unique-named siblings at the same two roots were each listed once (`agy` 1.1.11,
   2026-08-11, two runs; `docs/runbooks/antigravity-discovery-probe.md`). The live instance is `harness-curator`, which
   after spec 0123 exists at `~/.gemini/agents/harness-curator.md` from the Gemini setup and
-  `~/.gemini/config/agents/harness-curator.md` from the Antigravity setup (flat since spec 0053 delta-01). Both are the same crewrig component
+  `~/.gemini/config/agents/harness-curator.md` from the Antigravity setup (flat since spec 0053). Both are the same crewrig component
   rendered for two CLIs, so either resolution yields the same agent and the only effect is a doubled line in the
   listing. Recorded rather than worked around: renaming a shipped component to dodge a vendor listing artifact would
   cost more than the artifact does.
@@ -2732,8 +2753,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `agy --output-format=json --print=…` yields a print-mode `usage` object only, `--log-file` holds no `token`/`usage`
   field, the `conversations/*.db` protobuf blobs locate one of five known token counts, `OTEL_*` variables produce
   nothing. Revisit when #366 ships.
-- [GAP] Windows checkout paths the usage-capture command line cannot carry (rows 8c, 37–37f; spec 0243 R17–R18,
-  delta-03) — refused by `scripts/lib/hook-command.ts` with a diagnostic naming the character and the path, and no
+- [GAP] Windows checkout paths the usage-capture command line cannot carry (rows 8c, 37–37f; spec 0243 R17–R18, as amended) — refused by `scripts/lib/hook-command.ts` with a diagnostic naming the character and the path, and no
   write, never a command line that cannot launch or that would launch the wrong program. A Windows checkout path holding
   whitespace or one of `& | < > ^ % ( )` cannot be wired where the target interpreter is `cmd.exe` and the path must
   stay unquoted, because a double-quoted argument does not group there (row 37b): both Antigravity CLI surfaces,
@@ -2747,7 +2767,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   user can write that comes before the real `node` — still lets a planted `node` run, and the module never reads,
   rewrites or judges `PATH`. Recovery: for a refused path, move the checkout to a path without the refused character;
   for the residual, remove such an entry from `PATH`, which is machine configuration outside setup's writes.
-- [GAP] R12 missing-dependency diagnostic visibility (row 8c; spec 0243 R37–R38, delta-04) — the diagnostic line of
+- [GAP] R12 missing-dependency diagnostic visibility (row 8c; spec 0243 R37–R38) — the diagnostic line of
   spec 0243 R12 does not reach the user on every wired CLI. Copilot CLI shows no notice: the line reaches only
   `~/.copilot/logs/process-*.log`. Gemini CLI in interactive mode shows only a generic
   `Hook(s) [<name>] failed for event AfterModel` notice and hides the diagnostic text behind the F12 debug drawer, and
@@ -2756,7 +2776,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   gap is latent while spec 0243 R11 holds, because no entry point imports a third-party package and no firing takes the
   R12 path. The first change that adds such an import must close it or record per-CLI evidence under spec 0243 R38.
   Per-CLI detail: `docs/usage-capture.md` → *Exit status and blocking*.
-- [CLOSED] Usage mirror on Windows (row 8d; spec 0253 delta-04, closed by issue
+- [CLOSED] Usage mirror on Windows (row 8d; spec 0253, closed by issue
   [#1515](https://github.com/crewrig/crewrig/issues/1515)) — the detached spawn at the end of `onWrite` in
   `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write`
   (spec 0253 delta-04 as amended for the target by spec 0319 delta-01 R12; no shell, no `bash`, `windowsHide: true`),
@@ -2764,7 +2784,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (job
   `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
 - [GAP] Windows: a real MemPalace is unverified, every flow is verified against a fake package (rows 11, 16; spec 0253
-  R23 and R27 as modified by delta-03) — the four history importers
+  R23 and R27, as amended) — the four history importers
   (`scripts/import-{claude,gemini,copilot,antigravity}-history.ts`) and `scripts/prune-transcripts.ts` reach MemPalace
   through a Python interpreter with `mempalace` installed, and no Windows run installs the real package or touches a
   real palace. The `windows-history-import` job runs the TypeScript entries from PowerShell against the runner's real
@@ -2869,7 +2889,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   surface on any CLI, and illustration is silently ignored (R14). Recorded as a documented uniform limitation — like
   row 7g (MemPalace wake-up) — so it is not mistaken for a per-CLI parity gap.
 - [GAP] Gemini CLI detached plannotator gate (row 27) — the detached `plannotator annotate <file> --gate --json` gate is
-  not verified on Gemini CLI, so `user-validate` uses the `internal` backend from the start (spec 0134 delta-02 R5,
+  not verified on Gemini CLI, so `user-validate` uses the `internal` backend from the start (spec 0134 R5,
   spec 0080 R4). Evidence on `@google/gemini-cli-core` 0.28.2: `dist/src/tools/shell.js:257-258` answers a background
   command with `Output hidden. Press Ctrl+B to view.` (Ctrl+B is a user key, not a tool); no tool in `dist/src/tools/`
   reads a background command's output or waits on its exit; `config/config.js:410-411` sets a 300 s
@@ -2878,7 +2898,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   (poll by PID) in `tools/shellBackgroundTools.js` but still no exit notification, and is untested live. Upstream
   google-gemini/gemini-cli#14845 (closed as completed on 2026-04-02) is where that polling tool shipped; it adds no exit
   notification, so it does not lift this gap by itself. Lifted by a Gemini CLI release whose background-output and exit-wake primitive is
-  verified live by a probe on a named ticket (spec 0134 delta-02 R3).
+  verified live by a probe on a named ticket (spec 0134 R3).
 
 <!-- Solo-merge classifier gap (spec 0102) -->
 
@@ -2957,11 +2977,11 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   channel (`systemMessage`) and the millisecond timeout were verified live, but the probe account then fails with
   `IneligibleTierError … UNSUPPORTED_CLIENT` and no model turn is possible ([issue #1410](https://github.com/crewrig/crewrig/issues/1410#issuecomment-5950885519)).
   The field ships at its documented value, on the evidence of the hooks reference shipped in Gemini CLI 0.28.2 (spec
-  0246 delta-02 R7). The live confirmation is tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472): re-run
+  0246 R7). The live confirmation is tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472): re-run
   the probe with API-key or Vertex authentication; if the marker does not reach the model, set
   `SESSION_CHECK_CHANNELS.gemini.model` to `null` (R7 fallback) and turn this entry into a [GAP].
 - [GAP-confirmation] Session-check evidence on Antigravity CLI is documentation-only (row 8e) — no Antigravity account
-  was available, so no live `agy` probe ran. Under spec 0246 delta-02 R7 and R8 (owner ruling), the hooks documentation
+  was available, so no live `agy` probe ran. Under spec 0246 R7 and R8 (owner ruling), the hooks documentation
   embedded in `agy` 1.2.14 is the evidence for every Antigravity cell of row 8e: `conversationId` among the *Common
   Input Fields* of every payload (the throttle key), `injectSteps[].ephemeralMessage` as the `PreInvocation` output, and
   `timeout` in seconds. Only the suppressed-path cost was measured, outside `agy`. Earlier live evidence disagrees on
@@ -2970,7 +2990,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   the R8 bound. The live confirmation is tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472): it settles
   the payload key, the model channel, and whether a user channel exists.
 - [GAP] Session check on platforms other than macOS and Linux (rows 8e, 10) — setup registers no check there on any
-  CLI, and removes an entry an earlier run left (spec 0246 delta-01 R11 *Platform*). Evidence: on Windows, Gemini CLI
+  CLI, and removes an entry an earlier run left (spec 0246 R11 *Platform*). Evidence: on Windows, Gemini CLI
   and Copilot CLI run hook commands under PowerShell 5.1 and Antigravity CLI under `cmd.exe` (row 37, measured), so the
   POSIX hook command would fail at every session start, against R9; and no daemon supervisor is installed there, so the
   check would stay silent anyway (R6). Uniform across the four CLIs; R13 covers the agent side.
@@ -2985,9 +3005,9 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   in row 44. Not an asymmetry of the keep-one-call kind: it fails only when the subagent runs outside a ticket worktree
   or branch, which the Pre-Edit Guard forbids for edits.
 
-- **[GAP, intentional] Antigravity compiled agent shape (rows 4, 28, 30, 38, spec 0053 delta-01, issue #1847).** All four
+- **[GAP, intentional] Antigravity compiled agent shape (rows 4, 28, 30, 38, spec 0053, issue #1847).** All four
   CLIs now compile an agent as a flat `<name>.md`. The remaining Antigravity asymmetries are intentional: the
-  `tools` line comes from `metadata.tools` or the vendor's all-tools default (spec 0291 delta 03; it was first not emitted
+  `tools` line comes from `metadata.tools` or the vendor's all-tools default (spec 0291; it was first not emitted
   here, and no `claude.allowed-tools` name such as `Bash` is ever translated), no `model` field.
   The change is documentation-driven.
   Evidence: a live discovery probe of `agy` 1.5.5 on a case-sensitive file system discovered `AGENT.md`, `agent.md`,
@@ -3002,18 +3022,18 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   parameters of the model-facing `define_subagent` tool, which defines a new subagent at run time. `invoke_subagent`
   has no such parameter, so a parent cannot narrow the tools of a file-defined agent: invoked as a subagent, an agent
   with an explicit `tools` list wrote a file and ran a command. `define_subagent` also refuses a name a file-defined
-  agent already holds (`agent "<name>" already exists`), so it cannot shadow one. The spec 0053 delta-01 R27 risk is
+  agent already holds (`agent "<name>" already exists`), so it cannot shadow one. The spec 0053 R27 risk is
   moot. **Defaults verified live** (`agy` 1.5.9, signed in, issue #1867, row 4c): an omitted `subagent` or `mainAgent`
   leaves the agent usable as a subagent and
   through `agy --agent`, and `false` removes it from that route. An omitted `tools` is **not** the documented `[]`: it
   gives a 9-tool read-only default set with no `run_command` and no file edit or write tool, while an explicit
-  `tools: []` keeps only four always-present tools (MCP access and `manage_task`). Before spec 0291 delta 03 every
+  `tools: []` keeps only four always-present tools (MCP access and `manage_task`). Before spec 0291 every
   compiled Antigravity agent was therefore read-only, the committed `developer` agent included; that is closed: the
   compiled agent now carries a `tools` line (row 4c).
   **Plugin agent layout verified live** (`agy` 1.5.9, issue #1868): `agy plugin validate`, `install` and `agents`
   discover a flat `agents/<name>.md`, `AGENT.md` and `agent.md`; a nested install carried sibling files; the vendor
   plugin-migration guide in the binary prescribes `agents/<name>.md`; the plugin now emits `agents/<name>.md` (spec
-  0254 delta-02). Item (3) is closed.
+  0254). Item (3) is closed.
 
 ## Adding a new CLI
 

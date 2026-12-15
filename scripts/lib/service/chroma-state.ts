@@ -10,14 +10,14 @@
 //
 // The heartbeat goes through probe.ts, never `curl`. `curl -sf` has no timeout of
 // its own and fails on an HTTP status of 400 or more; a redirect is not followed,
-// so a 3xx counts as an answer. The bound used here is the 5 seconds delta-02 fixes
+// so a 3xx counts as an answer. The bound used here is the 5 seconds spec 0252 fixes
 // for a state read, so a daemon that accepts the connection and never answers
 // cannot hang `status` or `stop`.
 //
 // Windows has no graceful end of a console process: `stop` ends the descendants
 // the process table lists, leaf first, then the process itself, by pid and
 // without spawning `taskkill` (it is not a permitted tool, parent requirement 23
-// as narrowed by 0215 delta-05).
+// as narrowed by 0215).
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
@@ -44,7 +44,7 @@ export interface ChromaPaths {
   readonly palaceDir: string;
 }
 
-/** The bound of one heartbeat in a state read, in milliseconds (delta-02). */
+/** The bound of one heartbeat in a state read, in milliseconds (spec 0252). */
 export const STATE_HEARTBEAT_TIMEOUT_MS = 5000;
 
 /** `MEMPALACE_CHROMA_HOST` / `MEMPALACE_CHROMA_PORT`, defaulting to 127.0.0.1 / 8001. */

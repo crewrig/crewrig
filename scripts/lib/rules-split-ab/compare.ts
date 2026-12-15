@@ -21,7 +21,7 @@ export interface RunRecord {
   /** The run and its single rerun were both truncated (non-success result subtype). */
   truncatedTwice: boolean;
   /**
-   * Re-scored from an earlier invocation's first attempt (`--seed-arm-a`, delta-03 ADDED 2): its cost
+   * Re-scored from an earlier invocation's first attempt (`--seed-arm-a`, spec 0308 as amended): its cost
    * was paid and is not charged to the ledger of this one.
    */
   seeded?: boolean;
@@ -80,7 +80,7 @@ export function scenarioVerdict(
   return { verdict: "no-regression", extend: false };
 }
 
-/** The S5 control gate (delta-03 ADDED 3): arm A passes at least 4 of 5 runs (a ratio of 0.8). */
+/** The S5 control gate (spec 0308, as amended): arm A passes at least 4 of 5 runs (a ratio of 0.8). */
 export const CONTROL_GATE_SCENARIO = 5;
 export function controlGate(a: Status[]): { holds: boolean; passes: number; runs: number } {
   const passes = a.filter((x) => x === "pass").length;

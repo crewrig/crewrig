@@ -14,9 +14,9 @@ import type { CliDescriptor, TypeDescriptor } from "../lib/manage/types.ts";
 import { CLIS } from "../lib/setup/context.ts";
 import type { Cli } from "../lib/setup/context.ts";
 import { SetupExit } from "../lib/setup/exit.ts";
+import { authoredRoute } from "../lib/setup/tier-authored-route.ts";
 import {
   AUTHORED_TYPES,
-  authoredRoute,
   installAuthoredTypes,
   tierDefinesComponent,
 } from "../lib/setup/tier-authored.ts";
@@ -60,13 +60,7 @@ function rig(withOrg = true, files: Record<string, string> = {}): Rig {
   return { ctx, out, err, org, home };
 }
 
-const GAPS = [
-  "claude/themes",
-  "copilot/agents",
-  "copilot/policies",
-  "copilot/themes",
-  "antigravity/themes",
-];
+const GAPS = ["claude/themes", "copilot/policies", "copilot/themes", "antigravity/themes"];
 
 describe("R19, R26: the route of each pair of type and CLI comes from fork mode", () => {
   test("the gap pairs are exactly those the CLI matrix records", () => {
@@ -142,12 +136,10 @@ describe("R19: installAuthoredTypes", () => {
       "artifacts/community/policies/p.md": "p",
     });
     installAuthoredTypes({ ctx: r.ctx, cli: "copilot", tier: "community" });
+    // The agent is compiled with the tier (spec 0318 R6): it is no gap, and it is placed by the tier install.
     assert.deepEqual(
       r.out.map((line) => line.split(" — ")[0]),
-      [
-        "  Not installed for Copilot CLI: community/agents (1)",
-        "  Not installed for Copilot CLI: community/policies (1)",
-      ],
+      ["  Not installed for Copilot CLI: community/policies (1)"],
     );
     assert.equal(fs.readdirSync(r.home).length, 0, "nothing is written");
   });

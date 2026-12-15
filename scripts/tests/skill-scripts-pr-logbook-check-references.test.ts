@@ -1,5 +1,5 @@
 // skill-scripts-pr-logbook-check-references.test.ts — black-box tests of check-references.ts
-// (spec 0292 R30, R32, R16; delta-04 and delta-05 scenarios). Every case runs against a git
+// (spec 0292 R30, R32, R16; scenarios added by its amendments). Every case runs against a git
 // fixture repository built in a temp dir outside the repository; no network.
 
 import assert from "node:assert/strict";

@@ -1,5 +1,5 @@
 // build-components-ci-wiring.test.ts — the CI reference (ci/capabilities/) wires the
-// TypeScript component build correctly (spec 0250 R27, delta-01: the build entry is now
+// TypeScript component build correctly (spec 0250 R27, as amended: the build entry is now
 // `node scripts/build-components.ts`; the `.sh` shim is deleted).
 //
 // The assertions live in functions over the PARSED reference, so the mutation tests below can

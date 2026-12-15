@@ -1,5 +1,5 @@
 // mempalace-session-check.test.ts — the session-start check, black box
-// (spec 0246 R1-R3, R5-R7, R9, R10, R16 as amended by delta-01; plan v4 steps
+// (spec 0246 R1-R3, R5-R7, R9, R10, R16, as amended; plan v4 steps
 // 4 and 8, seat finding v4-F7).
 //
 // Every case runs scripts/mempalace-session-check.ts through `sh -c` on the
@@ -113,7 +113,7 @@ function arrange(sb: Sandbox, cli: Cli, fixture: Fixture, expected: string): voi
   }
 }
 
-/** What each fixture's warning must say (R5, delta-01 R5). */
+/** What each fixture's warning must say (R5). */
 const MARKS: Record<Exclude<Fixture, "ok">, (cli: Cli) => string[]> = {
   "absent-no-file": (cli) => [SETUP_SCRIPT[cli]],
   "absent-no-entry": () => ["task mempalace:switch-http"],
@@ -495,12 +495,12 @@ describe("no secret, no side effect (R10)", () => {
   });
 });
 
-// --- delta-02: Gemini comments, non-object mcpServers, url/serverUrl ---------------
+// --- Gemini comments, non-object mcpServers, url/serverUrl ---------------
 
 /** A correct Gemini HTTP entry, as JSON text. */
 const geminiEntry = (url: string): string => JSON.stringify(httpEntry("gemini", url));
 
-/** Delta-02 R5: the Gemini setup text for a commented file that is not ok. */
+/** Spec 0246 R5: the Gemini setup text for a commented file that is not ok. */
 function assertGeminiSetupWarning(w: string | null, label: string): void {
   assert.ok(w !== null, `${label}: no warning`);
   assert.ok(

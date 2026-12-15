@@ -1,5 +1,5 @@
 // escape-control.ts: show a path or a name read from a source without acting on it
-// (spec 0250 R35 and its delta-01).
+// (spec 0250 R35, as amended).
 //
 // A name or a path that comes from a contributor can hold a control character; written
 // raw to a terminal or a CI log it can forge a line (a GitHub Actions workflow command

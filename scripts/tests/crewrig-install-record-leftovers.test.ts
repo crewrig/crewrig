@@ -108,7 +108,8 @@ const HELD =
   "left over by an earlier removal; its source is in the organization directory, so setup does not remove it";
 const SWEPT = "left over by an earlier removal that did not finish";
 const STILL = "left over by an earlier removal; it could not be removed this time either";
-const UNSAFE = "a link on its path or a framework entry, which setup never removes";
+const UNSAFE =
+  "a symlinked directory or another link on its path, or a framework entry, which setup never removes";
 function named(lines: string[], needle: string, verb: string, rel: string, tail: string): void {
   assert.deepEqual(
     lines.filter((l) => l.includes(needle)),

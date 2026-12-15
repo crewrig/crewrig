@@ -1,5 +1,5 @@
 // setup-prompt-integration.test.ts — the real pieces of the prompt graph wired together over
-// in-memory streams (spec 0256 requirements 11-17, delta-01): the one-key link question hands the
+// in-memory streams (spec 0256 requirements 11-17, as amended): the one-key link question hands the
 // unread rest of the pipe to the line queue, which feeds one session shared by every asker.
 
 import assert from "node:assert/strict";

@@ -1,5 +1,5 @@
 // model-ci-tooling-build-ci-input-gaps.test.ts — inputs the shared yq reader cannot represent
-// (spec 0262 delta-02 item (g)): the twin exits 1 with the reader's `FAILED:` block naming the
+// (spec 0262 item (g)): the twin exits 1 with the reader's `FAILED:` block naming the
 // reference file (spec 0309 R3), no stack trace and nothing on standard output; the shell exits 0
 // with accidental output, so these cases assert the twin directly and are not compared with it.
 

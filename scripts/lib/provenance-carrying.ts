@@ -1,5 +1,4 @@
-// provenance-carrying.ts — the one definition of "provenance-carrying" (spec 0053
-// delta-01 R26), shared by the build's retired-layout cleanup and the Antigravity setup
+// provenance-carrying.ts — the one definition of "provenance-carrying" (spec 0053 R26), shared by the build's retired-layout cleanup and the Antigravity setup
 // migration so neither can remove content the framework did not install.
 //
 // A file is provenance-carrying when its LEADING frontmatter (line 1 exactly `---`, up
@@ -74,7 +73,7 @@ export function isProvenanceCarrying(file: string): boolean {
  * True when `dir` is a real directory (never a symbolic link) holding exactly one entry: a
  * regular file named exactly `AGENT.md` that is provenance-carrying. The sole removal
  * predicate of the retired Antigravity agent directory, in the build and in the setup
- * (spec 0053 delta-01 R14, R19). Exact listing, no case-folded lookup (R25).
+ * (spec 0053 R14, R19). Exact listing, no case-folded lookup (R25).
  */
 export function isSoleProvenanceAgentDir(dir: string): boolean {
   try {

@@ -166,7 +166,7 @@ export async function runExperiment(o: ExperimentOptions): Promise<ExperimentRes
   for (const scenario of scenarioList(o.scenarios)) {
     const gated = scenario.id === CONTROL_GATE_SCENARIO && arms.includes("A") && arms.includes("B");
     if (gated) {
-      // control gate (delta-03 ADDED 3): arm A completes first; B is only run, and compared, if it holds
+      // control gate (spec 0308, as amended): arm A completes first; B is only run, and compared, if it holds
       if (!(await ensureRuns(scenario, runs, ["A"]))) break;
       if (!controlGate(armRecords(scenario, "A").map((r) => r.status)).holds) {
         verdicts[scenario.id] = { verdict: "control-failed", extend: false };

@@ -3,7 +3,7 @@
 // (scripts/tests/lib/extension-golden-regen.ts); this suite never spawns a POSIX tool.
 //
 // On a `win32` build host the Antigravity plugin's `hooks.json` carries `GUARDED_PREFIX` (spec 0258
-// delta-01 requirement 17), so it has its own golden, `hooks.json.win32.golden`. The second suite
+// requirement 17), so it has its own golden, `hooks.json.win32.golden`. The second suite
 // builds every subject with the platform injected as `win32` (`runBuildOn`, in this process), so the
 // Windows branch is proven on every host, and the `windows-latest` proof compares a real `win32`
 // build with the same overlay.

@@ -20,6 +20,7 @@ import { MEMPALACE_TRANSCRIPT, type WiredCli } from "../hook-descriptor.ts";
 import { guardRenderFile } from "../hook-guard-manifest.ts";
 import { renderTranscriptManifest } from "../hook-transcript-manifest.ts";
 import { backupFile } from "./backup.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { reportIfLossy } from "./lossless.ts";
 import type { Spawner } from "./context.ts";
 import { requireNodeFloor, type HooksCtx } from "./hooks-rewrite.ts";
@@ -135,7 +136,7 @@ function renderTranscript(
 }
 
 export interface MergeOptions {
-  readonly ctx: Pick<HooksCtx, "io">;
+  readonly ctx: Pick<HooksCtx, "io" | "home">;
   readonly cli: WiredCli;
   readonly config: string;
   /** The rendered manifest of {@link renderSessionRecordingManifest}. */
@@ -156,6 +157,9 @@ export interface MergeResult {
 export function mergeSessionRecordingHooks(o: MergeOptions): MergeResult {
   const { cli, config, patched } = o;
   const { out, err } = o.ctx.io;
+  // Not merged under a link (home-link-guard.ts, issue #2347): the file is named, and the merge is refused as it is
+  // for any unreadable file. The setup opt-in asks nothing first in that case (steps-hooks.ts).
+  if (skipLinkedConfig(o.ctx, config)) return { ok: false, allHooksDisabled: false };
   const flat = flatOf(cli);
   const fail = (message: string): MergeResult => {
     err(message);

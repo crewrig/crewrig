@@ -1,5 +1,5 @@
 // skill-evals-claude-child.test.ts — what every `claude` child of the runner shares
-// (spec 0290 delta-03 R32, R40, R41, R42): the isolation flags, the environment allowlist, the login
+// (spec 0290 R32, R40, R41, R42): the isolation flags, the environment allowlist, the login
 // probe and the temporary-directory guard. A stub `claude` answers `auth status --json` with decoy
 // account fields (an e-mail address and an organisation) and logs argv and environment; nothing here
 // reaches a real `claude`, a model or the network.

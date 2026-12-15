@@ -20,7 +20,7 @@ capabilities:
   # --- Portable: check-components decomposition (spec 0147) ----------------
   # The former monolithic `check-components` job is decomposed into focused, parallel, changeset-gated capabilities (spec
   # 0147 R1-R4) so the critical path stays under 2 minutes. Each adds a `paths:` filter and `changeset-gated: true`, so
-  # `changeset-coverage` (spec 0147 delta-01 R21) reads the gated commands from here. Every tracked file is owned by a
+  # `changeset-coverage` (spec 0147 R21) reads the gated commands from here. Every tracked file is owned by a
   # focused `paths:` set or carries a reasoned exemption (`ci/path-ownership-exemptions.txt`), checked statically by
   # `path-ownership`. `cache:` declares the key-derivation need (files + env vars); the engine cache syntax is never
   # written here (R6/R7).

@@ -64,7 +64,7 @@ export function runCoverage(entry: string, env: NodeJS.ProcessEnv): number {
       fatal(e.format().trimEnd());
       return 1;
     }
-    // Spec 0262 delta-02 (g): the shell exits 0 with accidental output on an unreadable reference.
+    // Spec 0262 (g): the shell exits 0 with accidental output on an unreadable reference.
     const msg = e instanceof Error ? e.message : String(e);
     fatal(`Error: ${reference}: ${msg.split("\n")[0]}`);
     return 1;

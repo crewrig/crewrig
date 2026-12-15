@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1333
-version: 1.0.0
+version: 3.0.1
 ---
 
 # Extension and plugin builders in TypeScript
@@ -14,9 +14,9 @@ version: 1.0.0
 decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirement 24, row
-G, as reordered by `specs/0215-shell-to-typescript-migration.delta-01.md`),
+G, as reordered by `specs/0215-shell-to-typescript-migration.md`),
 under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27–38):
+`specs/0215-shell-to-typescript-migration.md` (requirements 27–38):
 this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`,
 and the base ref wherever a protocol names `main` is
@@ -28,11 +28,11 @@ branch: the entry form, the shim, the YAML reader, the command renderer and the
 `windows-latest` job conventions this row reuses), and through it on sub-specs
 C1, C2, C3 and A2 (`specs/0243`, `0248`, `0247`, `0240`). It inherits the
 behavioural contracts of `specs/0042` (the command renderer), `specs/0063` and
-`specs/0065` with their `delta-01` (the Antigravity and Copilot plugin builds),
-`specs/0173` with its `delta-01` (the declaration model), `specs/0179` (hooks),
+`specs/0065` (the Antigravity and Copilot plugin builds),
+`specs/0173` (the declaration model), `specs/0179` (hooks),
 `specs/0180` with `specs/0185` (MCP servers), `specs/0181` (context),
-`specs/0183` with its `delta-01` (the retired declaration shape and the
-migration tool) and `specs/0201` `delta-01` (flat agents), and preserves them
+`specs/0183` (the retired declaration shape and the
+migration tool) and `specs/0201` (flat agents), and preserves them
 except for the deviations of requirement 28. Line references are to
 `release/1231-ts-migration` at `a81bca7`.*
 
@@ -85,7 +85,7 @@ how to restore it.
    `scripts/lib/tmp-file.ts`) and redefines none of their primitives; where one
    needs a new export, the export is added and its existing behaviour is untouched.
 
-2. **Named dependencies (parent requirement 8).** After delta-01 the builders are
+2. **Named dependencies (parent requirement 8).** After the reorder the builders are
    step (b) of the strangler order and setup, install and manage are step (c), so
    the five scripts invoke no ahead-of-step clause. Three shared pieces belong to
    later steps, and migrate in this row for one reason and no other: they are
@@ -199,10 +199,14 @@ how to restore it.
    `hooks`, `mcpServers`, `context`) is present when its key exists and its value
    is not null (the legacy `components.*.enabled` fallback stays gone). A
    subject's `location` and options are read with the defaults of the shell
-   accessors and used as written, concatenated to the extension directory with no
-   separator inserted, exactly as the plugin builders do, so a `location` without
-   a trailing slash matches nothing there (and `build-extension`, which strips
-   one trailing slash, still finds it): that asymmetry is preserved. A manifest
+   accessors. `build-extension` strips one trailing slash from a `location` and the
+   plugin builders read it as written followed by a slash when it has none, so a
+   `location` such as `commands` names the directory `commands/` in every script. The
+   shell's plugin builders concatenated the `location` to a glob instead
+   (`"$EXT_DIR/$LOC"*.md`), so a `location` without a trailing slash matched sibling
+   files named `commands*.md` and, for skills, matched the skills directory itself and
+   copied it into itself; the twins do not reproduce that (requirement 28(j)). A
+   `location` with a trailing slash behaves as the shell's. A manifest
    that carries the retired `components` object or any retired per-CLI key
    enumerated by `scripts/lib/extension-legacy-shape.json` SHALL fail with one
    `VALIDATION-ERROR: <manifest> — declares the retired '…'` line per form, naming
@@ -380,8 +384,9 @@ how to restore it.
     absent or null is named by its file's basename); the agents (`claude`: each
     nested `AGENT.md` or flat `*.md` as `agents/<name>.md`, a nested directory
     without `AGENT.md` skipped, sibling files never copied; `copilot`:
-    `agents/<name>.agent.md` from each nested `AGENT.md`; `antigravity`: each agent
-    directory copied whole); the extension's `hooks/` directory copied whole when
+    `agents/<name>.agent.md` from each nested `AGENT.md`; `antigravity`: each nested
+    `AGENT.md` or flat `*.md` as `agents/<name>.md`, a nested directory without `AGENT.md`
+    skipped, sibling files never copied (requirement 31)); the extension's `hooks/` directory copied whole when
     the manifest declares at least one hook and the directory exists; and for
     `claude` alone `settings.json` from `.claude.settings`, `.lsp.json` from
     `.claude.lsp` (each only when not empty) and `bin/` copied from the directory
@@ -543,9 +548,37 @@ how to restore it.
     punctuation, under any locale;
     (h) an absolute path printed in a message is the platform's physical form where
     the shell printed the logical form of `pwd`, when the two differ;
-    (i) a usage line has no script path and line prefix.
-    Letters (j) onward are reserved for the deviations the plan's differential test
-    discovers and a `delta-01` of this spec records.
+    (i) a usage line has no script path and line prefix;
+    (j) a `location` without a trailing slash is read as a directory by the plugin
+    builders (requirement 8);
+    (k) a `mcpServers` entry that is neither an object nor `null` is refused with
+    `Error: mcpServers.<name> is not an object`, where the shell's whole translation
+    failed silently with an empty output and status 0 (validation rejects such a manifest
+    first, so only a caller that skips validation reaches it); a `null` entry is an empty
+    stdio server in both;
+    (l) a `&` in a replacement text stays literal, where bash 5.2 and later and `awk`
+    `gsub` read it as the matched text: the extension name substituted for `${EXTENSION}`
+    and the `{ext}` and `{name}` of a descriptor template; no extension on `main` has such
+    a name;
+    (m) a manifest whose `claude` section is not an object reads as having no `claude`
+    key, where the shell's `jq` read aborted the script silently under `set -e`;
+    (n) a command body that is exactly one of the options of `echo` (`-n`, `-e`, `-E`) is
+    written verbatim, where the shell's `echo "$cmd_prompt"` consumed it;
+    (o) a legacy-shape enumeration file that is present but malformed fails with
+    `Error: legacy-shape enumeration at <path> is malformed (spec 0183 R12).` and exit 1,
+    where the shell died through `jq` with its own message and status 5; and a retired
+    `components` value that is not an object makes the migration tool treat every subject
+    as not enabled, where the shell aborted on the `enabled` lookup.
+    The list is closed. Three behaviours the twins keep from the shell are not deviations,
+    and are stated so that a reader does not take them for defects: (1) the
+    retired-`components` message of requirement 8 has an empty subjects clause, so its text
+    keeps a double space before the dash, because the shell's `jq` program that was meant to
+    list the subjects always failed with its standard error discarded; (2) a Copilot context
+    render that fails exits 1 after the diagnostics with no `Error:` line of its own (the
+    shell assigns the render through a command substitution under `set -e`), where the
+    Claude and Antigravity renderers add `Error: rendering context for target '<t>' failed`;
+    (3) a Copilot agent directory without an `AGENT.md` stops the renderer with status 1
+    after the output already written and prints nothing about it on standard output.
 
 29. **References (parent requirement 9).** In the pull request that installs the
     shims, every documentation page, `Taskfile.yml` task, workflow step and skill
@@ -574,6 +607,67 @@ how to restore it.
     committed allowlist (unmigrated shell, Bash tests, dated records, ADRs, `specs/`,
     `docs/research/`) still tells a reader to run `bash scripts/<one of the five>.sh`
     or names `render-context.sh`.
+
+30. **Release-driver staging (named, bounded exception).** After the shims of
+    requirement 24 are installed, `scripts/monorepo-release.sh` runs the packaging of an
+    extension inside a throwaway clone whose `node_modules` it staged as a symbolic link to
+    the checkout's (`release_make_mirror`). The TypeScript entries load `js-yaml` only
+    through the dependency loader of spec 0240 requirement 7, which accepts a package only
+    when its real path lies under the root's own `node_modules` and therefore refuses that
+    link; the Bash suite `scripts/tests/test-monorepo-release-engine.sh` then fails its
+    rehearsal steps. The file belongs to row G2 (#1336), which has no owner yet and migrates
+    it later. This row SHALL therefore make one bounded edit to it, in the pull request that
+    installs the shims and in no other: `release_make_mirror` SHALL stage the clone's
+    `node_modules` as a real directory that holds a real copy of the production closure of
+    `js-yaml` (`js-yaml` and `argparse`) and, for every other entry of the checkout's
+    `node_modules` (dotfiles included), a symbolic link, exactly as PR A of this ticket
+    staged the fixture of that suite. The edit SHALL change no other line of the file and no
+    other behaviour of the driver, SHALL NOT relax any assertion of
+    `scripts/tests/test-monorepo-release-engine.sh` (the suite SHALL pass unchanged), and
+    SHALL be noted by a comment on the issue of row G2 that names this requirement, without
+    assigning anyone. The edit SHALL be verified two ways: the description of the pull
+    request SHALL show that the diff of `scripts/monorepo-release.sh` lies entirely inside
+    `release_make_mirror`, and `scripts/tests/test-monorepo-release-engine.sh` SHALL run in
+    CI (the `Release Driver Tests` workflow) on that pull request and pass with no assertion
+    changed. The existence of this exception SHALL NOT be cited as precedent for any other
+    script of row G2 or of a later row.
+
+31. **Antigravity plugin agents follow the Claude clause.** The `antigravity` plugin
+    renderer (`scripts/lib/extension/plugin-antigravity.ts`, `copyAgents`) SHALL behave
+    exactly like the `claude` agents clause of requirement 18:
+
+    - each nested `AGENT.md` under the agents location is emitted as `agents/<name>.md`
+      at the plugin root, `<name>` being the directory name, and the renderer prints
+      `Copied agent (flattened): <name>` indented by two spaces;
+    - each flat `*.md` under the agents location is emitted as `agents/<name>.md`, and
+      the renderer prints `Copied agent: <name>` indented by two spaces;
+    - a nested directory without an `AGENT.md` SHALL be skipped, and sibling files of a
+      nested agent SHALL NOT be copied;
+    - the output SHALL contain no sub-directory under `agents/`;
+    - when the agents subject is not declared or its location is not a directory, no
+      `agents/` entry is written and no agent line is printed; when the location is a
+      directory, `agents/` is created before any agent is examined, so a location that
+      holds no agent yields an empty `agents/` directory (the `claude` behaviour).
+
+    The log lines SHALL mirror `scripts/lib/extension/plugin-claude.ts` exactly. The agent
+    file content is copied as it is, with no frontmatter rewriting.
+
+32. **Regression tests.** `scripts/tests/extension-plugin-antigravity.test.ts` SHALL cover
+    four cases: a nested agent flattened to `agents/<name>.md`; a flat agent copied under
+    its name; a directory without `AGENT.md` skipped; a sibling file of a nested agent not
+    copied (and no sub-directory under `agents/`). The existing assertions that encode the
+    retired clause (the expected output listing holding `agents/<name>/` and its sibling
+    files, and the test asserting that a flat agent file is skipped) SHALL be replaced, not
+    kept beside the new cases.
+
+33. **Documentation of the verified layout.** The Antigravity entry of
+    `docs/cli-matrix/rows/13.md` and the "[GAP, intentional] Antigravity compiled agent
+    shape" entry of `docs/cli-matrix/parity-gaps.md` SHALL record the verified layout: the
+    Antigravity plugin carries `agents/<name>.md`. In that entry, the phrase "the
+    extension-plugin packaging still copies agent directories whole" SHALL be removed or
+    corrected, and item (3), "the Antigravity plugin layout for agents", SHALL be marked
+    verified with the evidence above. `docs/cli-matrix.md` SHALL be rebuilt from the rows
+    with the repository's build command, and its output committed in the same change.
 
 ## Scenarios
 
@@ -663,6 +757,28 @@ Given the shims installed
 When the suites of requirement 26 run on Linux and macOS
 Then every assertion passes unchanged.
 
+**Scenario:** A nested Antigravity plugin agent is flattened
+
+Given an extension with `agents/reviewer/AGENT.md` and `agents/reviewer/notes.txt`
+When the `antigravity` plugin is built
+Then the plugin holds `agents/reviewer.md`, no `agents/reviewer/` directory and no
+`notes.txt`, and the log has the line `Copied agent (flattened): reviewer` indented by two
+spaces.
+
+**Scenario:** A flat Antigravity plugin agent is copied under its name
+
+Given `agents/helper.md`
+When the `antigravity` plugin is built
+Then `agents/helper.md` exists and the log has the line `Copied agent: helper` indented by
+two spaces.
+
+**Scenario:** An agent directory without `AGENT.md` is skipped
+
+Given `agents/stray/README.md` and no `AGENT.md`
+When the `antigravity` plugin is built
+Then nothing is emitted for `stray`, the build does not fail, no agent line is printed for
+it, and the plugin holds an empty `agents/` directory when `stray` is the only entry.
+
 ## Out of scope
 
 - The install and manage entry points that run the plugin builders
@@ -672,7 +788,8 @@ Then every assertion passes unchanged.
   `scripts/lib/extension-manifest.sh`: row I1; of `scripts/lib/extension-hooks.sh`:
   row J3 with its last consumer, `scripts/probe-extension-hooks.sh`.
 - Packaging and release (`scripts/package-extension*.sh`, `scripts/release-package-extension.sh`,
-  `scripts/monorepo-release.sh`): row G2. Scaffolding (`scripts/create-extension.sh`) and the
+  `scripts/monorepo-release.sh`): row G2, except the one bounded edit of
+  `scripts/monorepo-release.sh` that requirement 30 allows. Scaffolding (`scripts/create-extension.sh`) and the
   scripts bundled in `extension-skeleton/` and `extensions/`: row H.
 - Migrating any Bash test, including `scripts/tests/test-setup-org-mcp.sh`: step (e). The
   `node:test` cases of requirement 3 are added beside it.
@@ -684,6 +801,9 @@ Then every assertion passes unchanged.
   TypeScript scripts only), and a latency budget (a build is not a CLI integration point).
 - Reproducing the shell's locale-dependent file order (requirement 28(g)) and its
   `awk` truncation at U+0003 (requirement 28(e)).
+- Copilot `.agent.md` naming.
+- The compiled `.agents/agents/` layout (`specs/0053-antigravity-build-pipeline.md`).
+- Frontmatter rewriting of agents inside plugins.
 
 ## Open questions
 

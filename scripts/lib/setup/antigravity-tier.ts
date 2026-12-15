@@ -2,7 +2,7 @@
 // scripts/setup-antigravity-interactive.ts (spec 0256 requirement 24, plan v2 step B2b.6). Twin of
 // the retired scripts/lib/common.sh `install_antigravity_tier_to_home` (the messages were
 // byte for byte). Skills are directory-shaped (`<name>/SKILL.md`); agents are flat regular files
-// (`<name>.md`, spec 0053 delta-01 R18); both land in `~/.gemini/config/{skills,agents}`; presence at the destination is asserted BEFORE the
+// (`<name>.md`, spec 0053 R18); both land in `~/.gemini/config/{skills,agents}`; presence at the destination is asserted BEFORE the
 // `Installed ...` line is printed (R5), a shortfall is named (R4), and a kind that staged
 // components and placed none fails the install (R6): the install returns 1 and the run
 // ends with `SetupExit(1)` (the shell's `|| exit 1`). The migration of components left at the
@@ -15,6 +15,7 @@ import { migrateAntigravitySupersededComponents } from "../antigravity-migrate.t
 import { isSoleProvenanceAgentDir } from "../provenance-carrying.ts";
 import { SetupExit } from "./exit.ts";
 import { placeMasked } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { TierBuildDeps } from "./tier-build.ts";
@@ -43,7 +44,7 @@ function placeSkills(
   missing: string[],
 ): KindTally {
   const tally: KindTally = { staged: 0, placed: 0 };
-  if (!isDirectory(source)) return tally;
+  if (!isDirectory(source) || skipLinkedDir(ctx, destHome)) return tally;
   fs.mkdirSync(destHome, { recursive: true });
   for (const item of globNames(source)) {
     if (!isDirectory(path.join(source, item))) continue;
@@ -79,7 +80,7 @@ const isRegularFile = (p: string): boolean => {
 
 /**
  * Remove the retired `<destHome>/<name>/` of an agent just installed flat, only when it holds a
- * single provenance-carrying `AGENT.md` (spec 0053 delta-01 R19); otherwise warn and leave it.
+ * single provenance-carrying `AGENT.md` (spec 0053 R19); otherwise warn and leave it.
  */
 function migrateRetiredAgentDir(ctx: TierCtx, destHome: string, name: string): void {
   const dir = path.join(destHome, name);
@@ -110,7 +111,7 @@ function placeAgents(
   missing: string[],
 ): KindTally {
   const tally: KindTally = { staged: 0, placed: 0 };
-  if (!isDirectory(source)) return tally;
+  if (!isDirectory(source) || skipLinkedDir(ctx, destHome)) return tally;
   fs.mkdirSync(destHome, { recursive: true });
   for (const item of globNames(source)) {
     if (!item.endsWith(".md") || !isRegularFile(path.join(source, item))) continue;
@@ -225,6 +226,8 @@ export async function runAntigravityTiers(options: AntigravityTierOptions): Prom
 export function migrateSupersededPlacement(ctx: TierCtx): void {
   ctx.io.out("Migrating components left at the superseded placement...");
   const superseded = path.join(ctx.home, ".gemini", "antigravity-cli");
+  // The superseded placement is the Antigravity CLI home: a migration removes from inside it, never through a link.
+  if (skipLinkedDir(ctx, superseded)) return;
   const result = migrateAntigravitySupersededComponents(
     superseded,
     path.join(ctx.repoDir, "artifacts"),

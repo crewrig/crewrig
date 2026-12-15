@@ -66,7 +66,8 @@ const LINES: Readonly<Record<Removal, string>> = {
   removed: "Removed: {p} (its source {s} is no longer in the organization directory)",
   changed: "Left in place: {p} — it changed since setup wrote it, so setup does not remove it",
   gone: "Already gone: {p} — dropped from the install record",
-  unsafe: "Left in place: {p} — a link on its path or a framework entry, which setup never removes",
+  unsafe:
+    "Left in place: {p} — a symlinked directory or another link on its path, or a framework entry, which setup never removes",
   failed: "Left in place: {p} — it could not be removed",
   aside:
     "Left aside: {p} — it changed while it was being removed and setup could not put it back without replacing what may stand there; it is at {a}",

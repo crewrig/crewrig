@@ -23,16 +23,15 @@ const FIDELITIES = ['per-request', 'run-total', 'session-cumulative'];
 // than merely asserted. Sums each fidelity bucket; emits a combined total
 // only when opts.combined, carrying `mixed: [<every fidelity combined>]`
 // (R33). `uncaptured`, `unpriced` and `unconverted` are three separate
-// tallies, none contributing a zero to any total (R34 as modified by
-// delta-02): each captured record is counted by store.classifyPrice(), the
-// rule spec 0210's dashboard counts by (delta-02 R47), and an unconverted
+// tallies, none contributing a zero to any total (spec 0209 R34, as amended): each captured record is counted by store.classifyPrice(), the
+// rule spec 0210's dashboard counts by (spec 0209 R47), and an unconverted
 // record's amount — a USD amount under R51 — enters no sum (R53). A --period
 // P selector reads query.rollupInput()'s window and places after the
-// last-snapshot choice (spec 0209 delta-01 R43-R45), so a session-cumulative
+// last-snapshot choice (spec 0209 R43-R45), so a session-cumulative
 // session counts only in the month of its last snapshot over the whole
 // selection. Each bucket reports pricedCount = the records whose amount
 // entered its sum, and pricedCount + unpricedCount + unconvertedCount = count
-// (delta-02 R54). One fx memo is threaded through the whole pass (fx.js
+// (spec 0209 R54). One fx memo is threaded through the whole pass (fx.js
 // header, clause (f)).
 async function rollup(selector, opts) {
   opts = opts || {};

@@ -50,8 +50,8 @@ describe("detectMempalaceInterpreter", () => {
 
 describe("installedVersion", () => {
   it("runs the interpreter with the importlib.metadata program and strips the line break", () => {
-    const { spawn, calls } = fakeSpawn({ stdout: "3.6.2\n" });
-    assert.equal(installedVersion(spawn, "/venv/bin/python"), "3.6.2");
+    const { spawn, calls } = fakeSpawn({ stdout: "3.12.2\n" });
+    assert.equal(installedVersion(spawn, "/venv/bin/python"), "3.12.2");
     assert.deepEqual(calls, [
       { argv: ["/venv/bin/python", "-c", VERSION_PROGRAM], options: undefined },
     ]);
@@ -62,17 +62,17 @@ describe("installedVersion", () => {
   });
 
   it("strips a Windows CRLF", () => {
-    assert.equal(installedVersion(fakeSpawn({ stdout: "3.6.2\r\n" }).spawn, "python"), "3.6.2");
+    assert.equal(installedVersion(fakeSpawn({ stdout: "3.12.2\r\n" }).spawn, "python"), "3.12.2");
   });
 
   it("splits the py -3 launcher into command and leading argument", () => {
-    const { spawn, calls } = fakeSpawn({ stdout: "3.6.0\n" });
-    assert.equal(installedVersion(spawn, "py -3"), "3.6.0");
+    const { spawn, calls } = fakeSpawn({ stdout: "3.12.0\n" });
+    assert.equal(installedVersion(spawn, "py -3"), "3.12.0");
     assert.deepEqual(calls[0]?.argv, ["py", "-3", "-c", VERSION_PROGRAM]);
   });
 
   it("does not split an interpreter path that contains a space", () => {
-    const { spawn, calls } = fakeSpawn({ stdout: "3.6.0\n" });
+    const { spawn, calls } = fakeSpawn({ stdout: "3.12.0\n" });
     installedVersion(spawn, "/Users/a b/pipx/venvs/mempalace/bin/python");
     assert.deepEqual(calls[0]?.argv, [
       "/Users/a b/pipx/venvs/mempalace/bin/python",
@@ -89,13 +89,13 @@ describe("installedVersion", () => {
       undefined,
     );
     assert.equal(
-      installedVersion(fakeSpawn({ status: 127, stdout: "3.6.0\n" }).spawn, "python3"),
+      installedVersion(fakeSpawn({ status: 127, stdout: "3.12.0\n" }).spawn, "python3"),
       undefined,
     );
   });
 
   it("never reproduces stderr, whatever the status", () => {
-    const { spawn } = fakeSpawn({ stdout: "3.6.0\n", stderr: "warning: noisy" });
-    assert.equal(installedVersion(spawn, "python3"), "3.6.0");
+    const { spawn } = fakeSpawn({ stdout: "3.12.0\n", stderr: "warning: noisy" });
+    assert.equal(installedVersion(spawn, "python3"), "3.12.0");
   });
 });

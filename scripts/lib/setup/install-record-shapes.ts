@@ -21,7 +21,8 @@ import { copilotDescriptor } from "./cli-copilot.ts";
 import { geminiDescriptor } from "./cli-gemini.ts";
 import type { Cli } from "./context.ts";
 import type { SetupDescriptor } from "./descriptor.ts";
-import { AUTHORED_TYPES, authoredRoute } from "./tier-authored.ts";
+import { AUTHORED_TYPES } from "./tier-authored.ts";
+import { authoredRoute } from "./tier-authored-route.ts";
 import { frameworkRuleFiles } from "./tier-preflight.ts";
 
 const DESCRIPTORS: Readonly<Record<Cli, SetupDescriptor>> = {
@@ -70,7 +71,7 @@ function shapesOf(cli: Cli): Shapes {
   const descriptor = DESCRIPTORS[cli];
   const { homes, rules } = descriptor;
   const parents = new Set<string>([homes.skillsDir]);
-  if (homes.agentsDir !== undefined && cli !== "copilot") parents.add(homes.agentsDir);
+  if (homes.agentsDir !== undefined) parents.add(homes.agentsDir);
   const entries = new Set<string>([`${mcpManifestFile(cli, descriptor)}\0mcpServers`]);
   for (const type of AUTHORED_TYPES) {
     const route = authoredRoute(cli, type);

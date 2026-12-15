@@ -59,7 +59,7 @@ const repo = path.resolve(here, "..");
 const RULES_DIR = "artifacts/core/rules";
 const CAP = 12;
 const PER_RUN = 0.6;
-/** Observed mean cost per run (delta-02 ADDED 6): the projection before any run is charged. */
+/** Observed mean cost per run (spec 0308, as amended): the projection before any run is charged. */
 const SEED = 0.113;
 
 function usage(msg: string): never {

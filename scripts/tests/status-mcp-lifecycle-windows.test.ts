@@ -71,7 +71,7 @@ describe("status-mcp-server and uninstall-mcp-daemon against the installed MCP t
         const verified = await runEntry(entry0, "status-mcp-server", home, envFor(c));
         assert.match(verified.out, /owner:\s+VERIFIED/, verified.out);
         assert.match(verified.out, /^\s+task:\s+registered, /m, verified.out);
-        // The owner's 5 s bound is on a state READ (spec 0252 delta-02: the `status` call of
+        // The owner's 5 s bound is on a state READ (spec 0252: the `status` call of
         // the backend). The whole entry makes two or three such reads plus a listener
         // lookup, and the first, cold PowerShell start of a runner took 3.7 to 4.5 s, so the
         // entry total is printed and only guarded against a hang; the read itself is bounded

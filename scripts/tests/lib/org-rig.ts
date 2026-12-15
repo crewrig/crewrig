@@ -186,7 +186,12 @@ export interface World {
     args?: readonly string[],
     options?: RunOptions,
   ): Promise<RunResult>;
-  /** `run(dir, "setup", ["--cli", cli, ...SETUP_ANSWERS])`. */
+  /**
+   * `run(dir, "setup", ["--cli", cli, ...SETUP_ANSWERS, ...extraArgs])`. SETUP_ANSWERS is always prepended, so an
+   * override passed in `extraArgs` is a second value for the same id, which setup refuses (answers.ts: "given twice
+   * with different values"). To override an answer, call
+   * `world.run(dir, "setup", ["--cli", cli, ...answerArgs({ id: value })])`; answerArgs keeps every other default.
+   */
   setup(
     dir: string,
     cli: CliName,

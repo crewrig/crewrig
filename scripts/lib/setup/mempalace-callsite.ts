@@ -1,5 +1,5 @@
 // mempalace-callsite.ts — the MemPalace HTTP call site of the four setups (spec 0256 requirement
-// 26 as replaced by delta-01, plan v2 step B2a.4).
+// 26 as replaced, plan v2 step B2a.4).
 //
 // The shell ran `ensure_mempalace_http "$REPO_DIR" <cli> || _mempalace_rc=$?` then a `case` on the
 // return code: 0 HTTP endpoint ready, 1 no usable serving daemon, 2 the daemon verified serving

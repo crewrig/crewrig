@@ -1,5 +1,5 @@
 // link-key.ts — the `--link` warning and the one-key question of the setup scripts (spec 0256
-// requirement 16, delta-01). Twins `setup-{claude,gemini,antigravity}-interactive.sh` lines
+// requirement 16, as amended). Twins `setup-{claude,gemini,antigravity}-interactive.sh` lines
 // 28-45: the WARNING block on standard output, `read -p "Continue with symlink mode? [y/N] "
 // -n 1 -r`, `echo ""`, and the abort line on standard output with exit 1. Not the texts of
 // `linkWarningLines` / `CONTINUE_PROMPT` in manage/confirm.ts, which are the manage scripts'.

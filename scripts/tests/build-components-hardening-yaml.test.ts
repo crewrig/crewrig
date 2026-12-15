@@ -1,4 +1,4 @@
-// build-components-hardening-yaml.test.ts — requirement 34 of spec 0250 delta 01: a YAML document
+// build-components-hardening-yaml.test.ts — requirement 34 of spec 0250: a YAML document
 // whose expanded size exceeds 100,000 nodes is refused, like an unparseable one, by a traversal
 // that counts the expansion and never builds it.
 //

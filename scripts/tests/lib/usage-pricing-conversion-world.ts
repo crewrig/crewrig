@@ -1,4 +1,4 @@
-// usage-pricing-conversion-world.ts — fixtures and helpers of the delta-02 conversion
+// usage-pricing-conversion-world.ts — fixtures and helpers of the spec 0209 conversion
 // group (Case 19, spec 0260 row J1a), shared by usage-pricing-conversion.test.ts and
 // usage-pricing-conversion-b.test.ts. Imported only; it registers no test.
 

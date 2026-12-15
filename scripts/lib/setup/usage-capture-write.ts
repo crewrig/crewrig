@@ -10,6 +10,7 @@ import path from "node:path";
 import { writeJsonConfig, type JsonObject } from "../hook-config.ts";
 import type { WiredCli } from "../hook-descriptor.ts";
 import { backupFile } from "./backup.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { assertRewritable } from "./lossless.ts";
 import { add, allHandlers, flatOf, isCapture, isObj, stripBy } from "./session-recording-merge.ts";
 import type { Json, Located } from "./session-recording-merge.ts";
@@ -61,6 +62,8 @@ export function usageCaptureEnable(o: UcWriteOptions): number {
     err(unknownCliMessage(cli));
     return 1;
   }
+  // Nothing is written under a link (home-link-guard.ts, issue #2347): the file is named and the enable is skipped.
+  if (skipLinkedConfig(ctx, config)) return 0;
   const flat = flatOf(cli as WiredCli);
   const frag = usageCaptureFragment(ctx, cli, o.repoDir ?? ctx.repoDir, o.deps);
   if (frag === null) return 1;
@@ -115,6 +118,8 @@ export function usageCaptureRemove(o: Omit<UcWriteOptions, "repoDir" | "deps">):
     out(`  No usage-capture entry to remove (${config} does not exist).`);
     return 0;
   }
+  // Nothing is written under a link (home-link-guard.ts, issue #2347): the file is named and the removal is skipped.
+  if (skipLinkedConfig(ctx, config)) return 0;
   let current: JsonObject | null;
   try {
     current = readCaptureConfig(config);
@@ -161,6 +166,8 @@ export function usageCaptureReinject(
     err("  ERROR: invalid usage-capture footprint.");
     return 1;
   }
+  // Nothing is written under a link (home-link-guard.ts, issue #2347): the file is named and the re-inject is skipped.
+  if (skipLinkedConfig(ctx, config)) return 0;
   assertRewritable(ctx, config);
   try {
     writeJsonConfig(

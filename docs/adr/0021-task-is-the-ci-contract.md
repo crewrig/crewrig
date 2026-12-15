@@ -7,7 +7,7 @@
 [spec 0280](../../specs/0280-task-ci-contract.md). Amended 2026-10-25 by
 [spec 0287](../../specs/0287-staged-reusable-workflows.md) (issue #1828): see
 *Amendment: shared stage taxonomy*. Amended again by
-[spec 0287 delta-02](../../specs/0287-staged-reusable-workflows.delta-02.md)
+[spec 0287](../../specs/0287-staged-reusable-workflows.md)
 (issue #1933): see *Third amendment: the Windows group on spec-only pull
 requests*.
 
@@ -59,7 +59,7 @@ No big-bang rewrite. Five ordered slices (spec 0280): split checker self-tests f
 
 ## Consequences
 
-- Task becomes a hard dependency of every engine and every job. The floor is 3.54 (spec 0278 R8, raised by delta-01 R21); fail-open provisioning (`sh -c "$(curl ...)"` exits 0 when curl fails, issue #1770) must be replaced by a pinned, verified download plus `task --version` before any job is migrated.
+- Task becomes a hard dependency of every engine and every job. The floor is 3.54 (spec 0278 R8, raised by spec 0278 R21); fail-open provisioning (`sh -c "$(curl ...)"` exits 0 when curl fails, issue #1770) must be replaced by a pinned, verified download plus `task --version` before any job is migrated.
 - Per-step visibility in the engine UI drops, since one `run:` step replaces many. Mitigation: `output: group` in Task to fold step output.
 - Caching and path filtering remain engine-specific and are not deduplicated by this ADR; the capability reference keeps carrying them.
 - Windows jobs run Task, but every command in `taskfiles/ci.yml` must obey the Windows-command rule of spec 0266; this is the last family migrated.
@@ -108,7 +108,7 @@ The generator emits `stages:` in the taxonomy order, `stage: <group>` on every j
 
 ### Consequence on branch protection
 
-A called workflow's jobs report as `<caller job id> / <job>`. Hosting `ratchet` and `lint-typescript` in `_ci-gate.yml` would rename the required contexts of the `main-protected` and `release-protected` rulesets to `gate / ratchet` and `gate / lint-typescript`. Required status check names are a branch-protection contract that a workflow restructuring must not rename, so those two jobs are the one exception (spec 0287 delta-01 R21): they are top-level jobs with steps in `build.yml`, keep `group: gate` in the reference, and precede every Linux group through `needs: [gate, ratchet, lint-typescript]`. The contexts stay `ratchet` and `lint-typescript`; no ruleset changes (R5).
+A called workflow's jobs report as `<caller job id> / <job>`. Hosting `ratchet` and `lint-typescript` in `_ci-gate.yml` would rename the required contexts of the `main-protected` and `release-protected` rulesets to `gate / ratchet` and `gate / lint-typescript`. Required status check names are a branch-protection contract that a workflow restructuring must not rename, so those two jobs are the one exception (spec 0287 R21): they are top-level jobs with steps in `build.yml`, keep `group: gate` in the reference, and precede every Linux group through `needs: [gate, ratchet, lint-typescript]`. The contexts stay `ratchet` and `lint-typescript`; no ruleset changes (R5).
 
 Rejected alternative: host both jobs in `_ci-gate.yml` and update the rulesets to the `gate / ...` names. It is impossible without admin rights (the executing account holds the maintain role), the owner must not be needed, and it couples a merge to an out-of-band ruleset change.
 
@@ -230,7 +230,7 @@ This amendment and the header of `scripts/tests/ci-file-limit.test.ts` are the
 places outside the spec set that narrate the supersession of spec 0285 R1
 (the 8,880-line total, its ratchet and its report), spec 0285 R2 (the
 comment-line count of the reference) and spec 0287 R13 (the line ratchet,
-floor and hard cap, as amended by its delta-01). The wiring of the new
+floor and hard cap, as amended). The wiring of the new
 `ci-file-limit` capability follows spec 0309 delta-02 R12(a): its
 pull-request trigger carries the path filter and its push trigger carries
 none, from its first commit.
@@ -272,7 +272,7 @@ are a count from the generated file, not a measurement.
 
 ## Third amendment: the Windows group on spec-only pull requests
 
-Spec [0287 delta-02](../../specs/0287-staged-reusable-workflows.delta-02.md)
+Spec [0287](../../specs/0287-staged-reusable-workflows.md)
 (issue #1933, plan v2 approved in review) R22 to R27 and the modified R1 to R4,
 R9, R11, R13, R14 and R21. The earlier amendments keep their text; this one
 follows their shape.
@@ -382,7 +382,7 @@ requires one. Rulesets are unchanged (R5).
 
 ### Rejected alternatives (this amendment)
 
-The four alternatives that spec 0287 delta-02 R14 names for this record, as the
+The four alternatives that spec 0287 R14 names for this record, as the
 plan (step 10) requires:
 
 - **A `kind` field in the capability format.** Rejected: it changes specs 0047

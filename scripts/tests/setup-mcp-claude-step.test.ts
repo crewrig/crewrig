@@ -32,11 +32,11 @@ const HEAD = [
   "",
   "MemPalace MCP server (persistent agent memory):",
 ];
-const DETECTED = `  Detected interpreter: ${PYTHON} (mempalace 3.6.0)`;
+const DETECTED = `  Detected interpreter: ${PYTHON} (mempalace 3.12.0)`;
 /** The offer's output when `pipx` is not on the (empty) PATH of the test context. */
 const NO_PIPX = [
   "  pipx not found — install MemPalace manually:",
-  "    pipx install 'mempalace>=3.6.0,<3.7'",
+  "    pipx install 'mempalace>=3.12.0,<3.13'",
   "  Install pipx: brew install pipx (macOS) or python3 -m pip install --user pipx",
 ];
 const CHROMA = ["", CHROMA_HEADER, "  Installed: unit"];
@@ -52,7 +52,7 @@ describe("Claude mcp step", () => {
     const { state } = t.env;
     assert.equal(state.mempalaceInstalled, true);
     assert.equal(state.pythonBin, PYTHON);
-    assert.equal(state.mempalaceVersion, "3.6.0");
+    assert.equal(state.mempalaceVersion, "3.12.0");
     assert.equal(state.settingsTarget, path.join(t.home, ".claude", "settings.json"));
     assert.deepEqual([...t.servers.keys()], ["sequentialthinking"]);
     assert.ok(fs.existsSync(path.join(t.home, ".claude", "settings.json")));
@@ -142,11 +142,11 @@ describe("Claude mcp step", () => {
   });
 
   it("an out-of-range version prints the two ERROR lines and exits 1 before Chroma", async () => {
-    const t = start({ version: "3.7.0" });
+    const t = start({ version: "3.13.0" });
     await assert.rejects(run(t.env), exits(1));
     assert.deepEqual(t.out.slice(HEAD.length), [
-      "  ERROR: MemPalace 3.7.0 is outside the supported range >=3.6.0,<3.7.",
-      "         Install a supported version with: pipx install --force 'mempalace>=3.6.0,<3.7'",
+      "  ERROR: MemPalace 3.13.0 is outside the supported range >=3.12.0,<3.13.",
+      "         Install a supported version with: pipx install --force 'mempalace>=3.12.0,<3.13'",
     ]);
   });
 

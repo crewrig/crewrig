@@ -11,7 +11,7 @@ CLI session connects to it via `chromadb.HttpClient` through
 
 ## Prerequisites
 
-- **MemPalace** installed via `pipx` (`pipx install 'mempalace>=3.6.0,<3.7'`).
+- **MemPalace** installed via `pipx` (`pipx install 'mempalace>=3.12.0,<3.13'`).
   The interpreter at `<pipx-home>/venvs/mempalace/bin/python` ships the
   `chromadb` package the daemon needs. `<pipx-home>` is resolved the way pipx
   itself resolves it: `$PIPX_HOME` when set, else `~/.local/pipx` when that
@@ -127,7 +127,7 @@ approached far more slowly as concurrent sessions accumulate.
 The session-recording hook, `hooks/mempalace-transcript.ts` (spec 0247),
 opens no ChromaDB client of its own: it sends one HTTP request per firing
 to the shared MemPalace MCP daemon, whose process holds the client this
-ceiling bounds. Its earlier per-invocation clients (spec 0088 delta-01 R9)
+ceiling bounds. Its earlier per-invocation clients (spec 0088 R9)
 are gone, so the two variables above now only tune that process.
 
 ## Migrating from the legacy `PersistentClient` setup

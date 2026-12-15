@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 
 import { CLI_LABEL, MSG, main, type Outcome, type RunResult } from "../lib/playwright-mcp.ts";
 import type { Cli } from "../lib/playwright-mcp-shape.ts";
+import { assertSkipped, backupsUnder, linkUnder, treeOf } from "./setup-home-link-fixtures.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CLIS: readonly Cli[] = ["claude", "gemini", "copilot", "antigravity"];
@@ -714,6 +715,38 @@ describe("write guarantees", () => {
       assert.deepEqual(r.calls, []);
       assert.deepEqual(snapshot(w), before);
       for (const cli of CLIS) outcome(r, cli, "already up to date");
+    },
+  );
+});
+
+describe("a symbolic link on the way to a configuration folder (issue #2347)", () => {
+  test(
+    "an assistant whose folder is a link is skipped: nothing is written through it, the link is named once, exit 0",
+    { skip: !posix },
+    async () => {
+      const w = makeWorld(["gemini"]);
+      const { link, target } = linkUnder(w.home, tempDir("crewrig-pw-link-"), ".gemini");
+      const file = cfg(w, "gemini");
+      putJson(file, baseDoc("gemini"));
+      const before = treeOf(target);
+      const r = await runTask(w);
+      assert.equal(r.code, 0, r.err.join("\n"));
+      assert.deepEqual(treeOf(target), before);
+      assert.deepEqual(backupsUnder(target), []);
+      outcome(r, "gemini", "skipped");
+      assertSkipped({ out: r.out.join("\n"), err: r.err.join("\n") }, link, [file]);
+    },
+  );
+
+  test(
+    "control: under a regular folder the same assistant is registered",
+    { skip: !posix },
+    async () => {
+      const w = makeWorld(["gemini"]);
+      putJson(cfg(w, "gemini"), baseDoc("gemini"));
+      const r = await runTask(w);
+      assert.equal(r.code, 0, r.err.join("\n"));
+      outcome(r, "gemini", "registered");
     },
   );
 });

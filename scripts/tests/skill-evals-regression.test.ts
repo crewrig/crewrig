@@ -1,5 +1,5 @@
 // skill-evals-regression.test.ts — regression against the committed base results, knobs, results file
-// (spec 0290 R19-R21, R30, R36, R25 as modified by delta-04).
+// (spec 0290 R19-R21, R30, R36, R25, as amended).
 //
 // Real (non-mock) runs with an injected mock executor and a recording judge endpoint: under
 // `--use-api-key` the `anthropic` driver authenticates with ANTHROPIC_API_KEY against a stub `fetch`;

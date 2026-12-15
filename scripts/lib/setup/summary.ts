@@ -26,7 +26,7 @@
 //   mcpSource    `claude-mcp-list` runs `claude mcp list` through the Spawner (each line indented);
 //                `settings.json` reads `homes.settings`, `mcp-config.json` / `mcp_config.json` read
 //                `homes.mcpConfig`: the `.mcpServers` keys, one `  - <key>` line each.
-//   note         the FULL first line of the MemPalace-missing note, `Note: ` included (absent: Copilot);
+//   note         the FULL first line of the MemPalace-missing note, `Note: ` included (absent: none today);
 //                the two pin lines are added here from the pin of retired scripts/lib/common.sh.
 //   extraLines   lines printed verbatim after the MCP list and its blank (Copilot only; `""` is a blank).
 //   restartLine  the closing line (absent: Copilot).
@@ -36,6 +36,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { escapeControl } from "../escape-control.ts";
 import { installSpec, readMempalacePin } from "../mempalace-pin.ts";
 import type { SetupCtx, Spawner } from "./context.ts";
 import type { SetupDescriptor, StepFn, StepRegistry, SummarySpec } from "./descriptor.ts";
@@ -149,12 +150,21 @@ const summary: StepFn = async ({ ctx, descriptor, state, spawn }) => {
   io.out("");
 
   if (!state.mempalaceInstalled && spec.note !== undefined) {
-    const pin = failClosed(io, "cannot read the MemPalace pin", () =>
-      readMempalacePin(ctx.repoDir),
-    );
-    io.out(spec.note);
-    io.out("      Install MemPalace at the supported version, then re-run this script:");
-    io.out(`      pipx install '${installSpec(pin)}'`);
+    if (state.mcpSkippedFile === undefined) {
+      const pin = failClosed(io, "cannot read the MemPalace pin", () =>
+        readMempalacePin(ctx.repoDir),
+      );
+      io.out(spec.note);
+      io.out("      Install MemPalace at the supported version, then re-run this script:");
+      io.out(`      pipx install '${installSpec(pin)}'`);
+    } else {
+      // A link skipped the MCP step: an install hint would send the user to a step that cannot register it.
+      io.out(
+        "Note: MemPalace MCP server was not registered: " +
+          `${escapeControl(state.mcpSkippedFile)} is under a symbolic link and was skipped ` +
+          "(see the warning above).",
+      );
+    }
     io.out("");
   }
   for (const line of spec.extraLines) io.out(line);

@@ -287,7 +287,7 @@ def read_from_mempalace() -> List[Dict[str, Any]]:
     except ImportError as e:
         print(
             f"Error: failed to import mempalace ({e}). "
-            "Install via pipx: pipx install 'mempalace>=3.6.0,<3.7'",
+            "Install via pipx: pipx install 'mempalace>=3.12.0,<3.13'",
             file=sys.stderr,
         )
         sys.exit(2)

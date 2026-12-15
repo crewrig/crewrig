@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1005
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Neutral extension hook declaration and four-CLI translation
@@ -376,5 +376,5 @@ Then   the check fails and names the disagreeing cell
   unmappable-declaration policy for one subject; it does not restate it.
   The build directory, the observed gap set, the committed gap declaration, the
   generated-output class and the single continuous-integration capability are
-  the parent's, as amended by its first delta, and requirements 13 through 16
+  the parent's, in its current text, and requirements 13 through 16
   bind the hook subject into them rather than introducing a second mechanism.

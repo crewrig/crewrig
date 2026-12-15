@@ -7,7 +7,7 @@
 // source. A tool allowlist withholds every tool it does not name (artifacts/FORMAT.md), so a
 // name that is guessed is never written: a value outside the vocabulary stops the build.
 // An agent that declares nothing gets no `tools` key on Claude Code, Copilot CLI and Gemini CLI
-// (R12); on Antigravity CLI it gets the vendor's all-tools line (delta 03 R40).
+// (R12); on Antigravity CLI it gets the vendor's all-tools line (spec 0291 R40).
 
 import { escapeControl } from "./diagnostics.ts";
 import { METADATA, TOOLS } from "./field-inventory.ts";
@@ -60,7 +60,7 @@ const GEMINI: Readonly<Record<ToolClass, readonly string[]>> = {
 
 /**
  * Class to Copilot CLI names (https://docs.github.com/en/copilot/reference/custom-agents-configuration,
- * read 2026-11-14): `skill` and `message` have no name there (spec 0291 delta 01 R28, R29).
+ * read 2026-11-14): `skill` and `message` have no name there (spec 0291 R28, R29).
  */
 const COPILOT: Readonly<Record<ToolClass, readonly string[]>> = {
   read: ["read"],
@@ -74,7 +74,7 @@ const COPILOT: Readonly<Record<ToolClass, readonly string[]>> = {
 };
 
 /**
- * Class to Antigravity CLI names (spec 0291 delta 03 R37; vendor migration guide embedded in
+ * Class to Antigravity CLI names (spec 0291 R37; vendor migration guide embedded in
  * `agy` 1.5.9 and the probe of #2049, 2026-11-15). `search` has no dedicated name, and
  * `grep_search`, `find_by_name`, `list_dir` and `read_url_content` are accepted by the registry
  * but silent no-ops, so they are never written. `skill` has no name.

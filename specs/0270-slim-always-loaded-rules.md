@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1727
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Slim the always-loaded rules
@@ -30,8 +30,10 @@ on-demand store is `artifacts/core/system-context/`, installed to
 `~/.crewrig/system-context/`. Sizes are bytes as reported by `wc -c`.
 
 1. `artifacts/core/rules/60-tools.md` SHALL keep only instructions an agent
-   needs in every session, and SHALL measure at most 10,240 bytes after this
-   spec is implemented (baseline 32,922).
+   needs in every session, within the relocation set of requirements 2, 2a and
+   4, and SHALL measure at most 25,300 bytes after this spec is implemented
+   (baseline 32,922). The plan stage SHALL record the measured post-move size;
+   the CI budget of requirement 10 derives from it.
 2. The following text SHALL leave `60-tools.md` and SHALL be relocated to the
    system-context store or to a file under `docs/`, each with a stub in
    `60-tools.md` that names the new location: the MemPalace bundled-script
@@ -42,11 +44,36 @@ on-demand store is `artifacts/core/system-context/`, installed to
    not an agent action* paragraph; and the detailed friction-reporting
    failure-mode prose (the `-32001` and half-converted-machine discussion),
    which the `harness-report` skill already carries.
-3. Text that only concerns authors of bundled scripts or maintainers SHALL go to
-   `docs/`; text an agent may need during a session SHALL go to the store.
-   The plan stage SHALL record the destination of each relocated block and the
-   resulting store size, because the optional store mirror copies every store
-   file at session start.
+2a. Only the blocks enumerated in requirement 2 and the reviewer-seat exemption
+   of requirement 4 SHALL leave `60-tools.md`. The following sections SHALL stay
+   inline in `60-tools.md`, unchanged in text, and are out of scope for this spec:
+   *Memory Architecture — Three-Tier Model* (including the Tier 2 persistence
+   obligation and the Tier 3 rule that the agent MUST ask before writing),
+   *User-gate validation backend*, *Knowledge Graph Conventions*, *Sequential
+   Thinking — Working Memory Protocol*, *Memory Activation Summary*, *Scannable
+   Recap Format* and *Idiomatic French*. Slimming any of them is deferred to a later
+   work package that measures its behavioural effect first.
+2b. Every block relocated under requirement 2 SHALL go to a new page under
+   `docs/`, not to the system-context store. Each stub SHALL carry, inline, the
+   operative clause an agent needs without opening the page: for the wake-up
+   block, that the optional store-mirror step is shed first when the budget would
+   be exceeded and is never a core sweep step; for the friction failure-mode
+   prose, that on error `-32001` or a write-lock refusal the first diagnostic step
+   is `task mempalace:status`. Each new `docs/` page SHALL declare the
+   `crewrig-doc` metadata block, and `docs/index.json` SHALL be regenerated in the
+   same diff (`node scripts/build-docs-index.ts --check` passes).
+2c. The stub overhead SHALL be at most 1,600 B in total across the four stubs
+   (the bundled-script carve-out with the stdout hazard, the two *Why not*
+   rationales, the wake-up block, the friction failure-mode prose). The
+   reviewer-seat exemption leaves no stub: it stays stated in `AGENTS.md`
+   (*Session Bootstrap*) and `docs/reviewer-seat.md` per requirement 4.
+3. Destinations are fixed by requirement 2b: every relocated block goes to
+   `docs/`, with the operative clause an agent needs kept in its stub. The
+   system-context store therefore keeps its current files, and the optional
+   store mirror's per-session cost is unchanged. The *Wake-up budget* table,
+   which records the mirror cap and the total wake-up, moves verbatim to its
+   `docs/` page with those figures unchanged, so no cap changes meaning. The
+   plan stage SHALL re-verify the store total with `wc -c` before the move.
 4. The reviewer-seat exemption paragraph SHALL be removed from `60-tools.md`
    and SHALL remain stated in `AGENTS.md` (*Session Bootstrap*) and in
    `docs/reviewer-seat.md`, so a rule deployed to every adopter project no
@@ -103,7 +130,8 @@ on-demand store is `artifacts/core/system-context/`, installed to
 15. The logbook SHALL record, before and after, E1 measured as the sum of
     `AGENTS.md`, the files it imports, and every deployed rule on the Claude Code
     install, itemised per file, together with E2 and the quality indicators Q1
-    to Q4 of epic section 4.2.
+    to Q4 of epic section 4.2. E1 is reported, not gated: the epic target of
+    20 KB is not an acceptance criterion of this ticket.
 16. The implementation SHALL NOT ship in the same pull request as any other
     work package of epic #1724.
 
@@ -113,7 +141,19 @@ on-demand store is `artifacts/core/system-context/`, installed to
 
 Given the implementation is merged
 When  `wc -c artifacts/core/rules/60-tools.md` runs
-Then  the result is at most 10,240
+Then  the result is at most 25,300
+
+**Scenario:** Realistic cap holds after the stubs are added
+
+Given the named blocks are removed and the four stubs are added
+When  `wc -c artifacts/core/rules/60-tools.md` runs
+Then  the result is at most 25,300 and the recorded stub overhead is at most 1,600
+
+**Scenario:** Behavioural sections are not touched
+
+Given the implementation diff of `artifacts/core/rules/60-tools.md`
+When  the *Idiomatic French*, *Scannable Recap Format*, *Sequential Thinking* and *User-gate validation backend* sections are compared with `main`
+Then  their text is byte-identical
 
 **Scenario:** A relocated block stays reachable
 
@@ -156,13 +196,14 @@ Then  it still finds the exemption from steps 3 and 6, unchanged in meaning
 - Any change to what a rule says; only location, stubs and trimming that preserves meaning.
 - The memory-sweep changes of WP3 (orchestrator-only sweep, dropping `mempalace_status`), document splitting of WP4, ceremony changes of WP6, and the skill changes of WP1.
 - Editing the adopter-owned layered files deployed beside the tools rule (`00-soul`, `10-level`, `20-organization`, `30-profile`, `40-expertise`, `65-org-tools`) and the `AGENTS.org.md` import.
+- The behavioural sections of `60-tools.md` listed in requirement 2a, left to a later, measured work package.
 - Rewriting the `harness-report` skill; it is only cited as the existing home of the failure-mode procedure.
 - Changing how the optional store mirror works, beyond recording the store size it must carry.
 
 ## Open questions
 
-- [AUTO-PARKED] E1 of 20 KB is unreachable within this ticket's listed scope. Measured on 2026-10-20 on the Claude Code install of the maintainer: `AGENTS.md` 21,893; `AGENTS.org.md` 1,733 (imported); tools rule 32,922 in the repository (31,997 installed); the other six deployed rules 15,112 (`00-soul` 5,741, `10-level` 4,301, `20-organization` 1,428, `30-profile` 2,276, `40-expertise` 922, `65-org-tools` 444). E1 therefore is about 71,660 today. With the tools rule at 10,240 and the other six untouched at 15,112, the rules alone are about 25,350, above 20,000 before counting `AGENTS.md`. Even if `AGENTS.md` fell to 12,000 and `AGENTS.org.md` stays 1,733, E1 would be about 39,100. Reaching 20 KB would need the adopter-owned layered files (notably `00-soul` and `10-level`, about 10 KB together) to shrink, which the ticket does not list. Default: this spec fixes the hard, testable budgets (requirements 1, 9 and 10) and reports E1 as measured; the plan stage SHALL ask the epic owner whether to amend the E1 target (suggested interim target: 40 KB) or to open a work package for the layered files. Requirements 1 to 16 do not depend on the answer.
+- Decision (AUTO): E1 is reported in the logbook, not gated (requirement 15); this spec fixes the hard, testable budgets (requirements 1, 9 and 10). The epic owner's decision on the E1 target stays a matter for the epic.
 - [AUTO-PARKED] Numeric post-trim size of `AGENTS.md` is not fixed here. The candidates named in the ticket total roughly 108 of its 380 lines; the plan stage measures the result and sets requirement 9 from it (expected near 15,000 bytes, threshold near 16,500).
-- [AUTO-PARKED] Destination (store or `docs/`) for each relocated block is a plan-stage decision under requirement 3. A risk to check: moving more into the store raises the optional mirror's per-session cost, and the mirror table that records its cap is itself being relocated.
+- Decision (AUTO): every relocated block goes to `docs/` (requirement 2b), so the optional store mirror's per-session cost is unchanged.
 - [AUTO-PARKED] Existing tests or specs may assert the presence of the reviewer-seat exemption or other moved text inside `60-tools.md`; the plan stage greps for such assertions before the move and updates them in the same diff.
 - Decision (AUTO): the rules budget check counts only `artifacts/core/rules/*.md` (today a single file), as the ticket specifies; the E1 total across layers is a logbook measurement, not a CI gate.

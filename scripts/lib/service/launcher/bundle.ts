@@ -26,7 +26,7 @@ export const TRUST_WRAPPER_BUNDLE: readonly string[] = [
 ];
 
 /**
- * Python data files the launcher's wrapper needs beside it (spec 0252 delta-05,
+ * Python data files the launcher's wrapper needs beside it (spec 0252,
  * requirement 10). Repository paths relative to `scripts/lib/`, copied verbatim
  * into the same flat `service-lib/`. NOT TypeScript bundle members: no entry
  * imports them, so the import-closure test does not list them.

@@ -17,7 +17,7 @@
 // always recomputes, re-resolving the fixing through fx's own freshness
 // gate and stamping a fresh computedAt, regardless of cache validity (R28).
 // A stored price whose conversion status names a failure is never reused,
-// whatever currency is requested (spec 0209 delta-02 R52): only `ok` and
+// whatever currency is requested (spec 0209 R52): only `ok` and
 // `not-applicable` pass, so a failure — including a pre-delta entry whose USD
 // amount is labelled with the requested currency — is computed again and heals
 // once a fixing is available. readPrices() is not a pricing request and may
@@ -191,7 +191,7 @@ function uncapturedMarker(record, currency) {
 
 // classifyPrice(price) — the one partition of a contributing captured record's
 // price that both the period rollup and spec 0210's dashboard count by
-// (delta-02 R47, R53, R54): `unpriced`, `unconverted` (any conversion status
+// (spec 0209 R47, R53, R54): `unpriced`, `unconverted` (any conversion status
 // other than `ok`), or `priced`.
 function classifyPrice(price) {
   if (price.unpriced === true) return 'unpriced';

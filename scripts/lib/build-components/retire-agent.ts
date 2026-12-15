@@ -1,7 +1,6 @@
-// retire-agent.ts — retired Antigravity agent directory reconciliation (spec 0053
-// delta-01 R14, R16, R25, R26, R29).
+// retire-agent.ts — retired Antigravity agent directory reconciliation (spec 0053 R14, R16, R25, R26, R29).
 //
-// Before delta-01 the compiled Antigravity agent was `.agents/agents/<name>/AGENT.md`.
+// Before the spec 0053 amendment, the compiled Antigravity agent was `.agents/agents/<name>/AGENT.md`.
 // For each agent the build emits as `.agents/agents/<name>.md`, the retired directory
 // `.agents/agents/<name>/` is
 //   - in write mode (including `--check` on a tier that is not drift-compared): removed

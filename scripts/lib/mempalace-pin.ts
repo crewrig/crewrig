@@ -1,5 +1,5 @@
 // mempalace-pin.ts — read the MemPalace supported-range pin (spec 0252
-// requirement 4, delta-01).
+// requirement 4, as amended).
 //
 // The TypeScript counterpart of the pin reader in scripts/lib/mempalace_pin.py
 // (`read_pin`): the pin is the JSON object
@@ -59,8 +59,8 @@ function bound(doc: unknown, key: string, file: string): string {
 
 /**
  * The pip requirement for the pinned range, the text `offer_mempalace_install`
- * of the setup hands to `pipx install` (`mempalace>=3.6.0,<3.7` for a pin of
- * 3.6.0 and 3.7): the lower bound inclusive, the upper bound exclusive.
+ * of the setup hands to `pipx install` (`mempalace>=3.12.0,<3.13` for a pin of
+ * 3.12.0 and 3.13): the lower bound inclusive, the upper bound exclusive.
  */
 export function installSpec(pin: MempalacePin): string {
   return `mempalace>=${pin.min},<${pin.maxExclusive}`;

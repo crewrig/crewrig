@@ -12,7 +12,7 @@ import {
   resolveInterpreter,
 } from "./../lib/history-import/prune-interpreter.ts";
 
-const CTX = { script: "scripts/prune-transcripts.ts", installSpec: "mempalace>=3.6.0,<3.7" };
+const CTX = { script: "scripts/prune-transcripts.ts", installSpec: "mempalace>=3.12.0,<3.13" };
 const parse = (...argv: string[]) => parsePruneArgs(argv, CTX);
 
 function errorOf(...argv: string[]): string[] {
@@ -46,7 +46,7 @@ describe("parsePruneArgs", () => {
         r.lines[0],
         "Usage: scripts/prune-transcripts.ts [--days <days>] [--apply] [--project <name>]",
       );
-      assert.ok(r.lines.includes("    pipx install 'mempalace>=3.6.0,<3.7'"));
+      assert.ok(r.lines.includes("    pipx install 'mempalace>=3.12.0,<3.13'"));
       assert.ok(r.lines.some((l) => /^ {2}--days {5}/.test(l)));
     }
   });

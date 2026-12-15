@@ -312,7 +312,7 @@ and [`specs/0168-spec-status-transition-enforcement.md`](../specs/0168-spec-stat
   the refusal `scripts/merge-spec-pr.ts` applies locally, so a spec-PR merged
   by a direct `gh pr merge` is still caught before the merge.
   A **Draft PR/MR** is tolerated: when `CREWRIG_PR_DRAFT` is exactly `true`,
-  only this check is skipped, with a `[NOTICE]` (spec 0168 delta-01 R7-R8). The
+  only this check is skipped, with a `[NOTICE]` (spec 0168 R7-R8). The
   PR must then be marked ready and merged on a run created after that
   transition; see
   [`spec-pr-workflow.md`](spec-pr-workflow.md) → *Draft-PR procedure*.

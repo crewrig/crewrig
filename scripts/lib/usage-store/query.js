@@ -14,7 +14,7 @@
 // retained window).
 //
 // For a --period P --rollup the period is a placement bound instead, the
-// exception to R6 (spec 0209 delta-01, R43-R45): rollupInput() reads every
+// exception to R6 (spec 0209 R43-R45): rollupInput() reads every
 // month >= P through readWindow(), the one cross-period lookahead the
 // dashboard (scripts/lib/usage-dashboard/source.js) also reads through, so
 // each session-cumulative session's last snapshot is chosen over the whole

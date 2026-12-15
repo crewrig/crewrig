@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 914
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Refresh the MemPalace runbook's rotation section
@@ -17,7 +17,7 @@ of the bearer token rotation procedure matching shipped behaviour on `main`:
 `switch-mempalace-http.sh` replaces the daemon process directly and revokes the
 superseded token at step 2, eliminating obsolete references to the former
 defect from issue #880 and manual `task mempalace:stop` workarounds, disclosing
-the replacement-window residual risk per spec 0139 delta-01, and synchronizing
+the replacement-window residual risk per spec 0139, and synchronizing
 the procedure diagram and prompt sidecar with the four-step workflow.
 
 ## Requirements
@@ -35,7 +35,7 @@ the procedure diagram and prompt sidecar with the four-step workflow.
    SHALL NOT claim that the script fails to restart the daemon or instruct the
    operator to perform a separate manual `task mempalace:stop` step.
 3. The runbook rotation section SHALL disclose the replacement-window residual
-   risk in accordance with spec 0139 delta-01 (R5), noting that during the brief
+   risk in accordance with spec 0139 (R5), noting that during the brief
    process replacement window, another local process could theoretically bind the
    released port before the supervisor relaunches the daemon.
 4. `docs/assets/mempalace-mcp/rotate-token.prompt.md` and the generated figure

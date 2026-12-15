@@ -1,4 +1,4 @@
-// mcp-claude-flow.ts — the Claude setup's MCP section (spec 0256 requirements 27 and 28, delta-01
+// mcp-claude-flow.ts — the Claude setup's MCP section (spec 0256 requirements 27 and 28, as amended
 // deviation (m); plan v2 step B2b.2). Twins the block of scripts/setup-claude-interactive.ts that
 // goes from `mcp_is_registered` to the settings question: `claude mcp list` / `add --scope user` /
 // `remove` through the `Spawner` (which finds `claude` on PATH, and `claude.cmd` through
@@ -21,6 +21,7 @@ import { writeFileAtomic } from "../tmp-file.ts";
 import { backupFile } from "./backup.ts";
 import type { Io, SetupCtx, Spawner } from "./context.ts";
 import { SetupExit } from "./exit.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
 import type { WrapperEnv } from "./trust-wrapper.ts";
 
@@ -87,7 +88,7 @@ export interface SeqThinkOptions {
   readonly session: PromptSession;
   readonly spawn: Spawner;
   readonly command: SequentialThinkingCommand;
-  /** The `npx` to wrap; defaults to `npx.cmd` on win32 and `npx` elsewhere (delta-01 deviation (m)). */
+  /** The `npx` to wrap; defaults to `npx.cmd` on win32 and `npx` elsewhere (spec 0256, deviation (m)). */
   readonly npx?: string;
 }
 
@@ -135,7 +136,8 @@ export async function removeLegacyMcpJson(
 ): Promise<boolean> {
   const legacy = legacyMcpPath(ctx.home);
   let removed = false;
-  if (isFile(legacy)) {
+  // Neither asked about nor removed under a link (home-link-guard.ts, issue #2347); the file is named once.
+  if (isFile(legacy) && !skipLinkedConfig(ctx, legacy)) {
     ctx.io.out("");
     ctx.io.out(`Note: ${legacy} is a legacy file and is NOT read by Claude Code.`);
     ctx.io.out("      Active MCP config lives in ~/.claude.json.");
@@ -164,6 +166,11 @@ export async function installSettingsTemplate(
   const target = path.join(ctx.home, ".claude", "settings.json");
   let installed = false;
   if (!isFile(target)) {
+    // Not asked, and nothing is made, under a link (home-link-guard.ts, issue #2347): the file's folder is named once.
+    if (skipLinkedConfig(ctx, target)) {
+      ctx.io.out("");
+      return installed;
+    }
     const answer = await session.choose({
       id: "install-settings",
       header: SETTINGS_HEADER,

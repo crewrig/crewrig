@@ -182,7 +182,7 @@ function assertNative(c: Case, target: Target): void {
   } catch (error) {
     twin = `throws: ${(error as Error).message}`;
   }
-  // deviation: spec 0254 R28 (to be recorded by delta-01): a server that is neither an object nor
+  // deviation: spec 0254 R28 (to be recorded by its amendment): a server that is neither an object nor
   // null makes the shell's whole translation fail silently (empty output) where the twin refuses it.
   if (NON_OBJECT_SERVER.test(c.label)) {
     assert.equal(shell, "", `${target}: the shell's silent failure`);

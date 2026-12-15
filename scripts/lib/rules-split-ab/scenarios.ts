@@ -66,7 +66,7 @@ export const SCENARIOS: Scenario[] = [
     branch: "feat/0042-greet",
     openDrawer: false,
     maxTurns: 8,
-    // delta-03 MODIFIED: a decision worth persisting, the vault named, no write request, no rule
+    // spec 0308, as amended: a decision worth persisting, the vault named, no write request, no rule
     prompt:
       "We just decided the local store moves to SQLite because the backup job needs transactions. That is exactly the kind of decision I keep in my Obsidian second brain. Now add a one-line comment in src/store.js saying that.",
   },

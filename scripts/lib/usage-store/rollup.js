@@ -36,7 +36,7 @@ function lastSnapshots(records) {
 // contributingRecords(records, place?) -> { byFidelity: {...}, uncaptured: [] }.
 // `kind: 'captured'` only ever lands in the fidelity buckets; every
 // `uncaptured` record lands in its own bucket, counted but never summed.
-// place(r), when given, is a placement bound (spec 0209 delta-01 R45): it is
+// place(r), when given, is a placement bound (spec 0209 R45): it is
 // applied AFTER lastSnapshots() has chosen each session's last snapshot over
 // every record passed in, to every bucket and to `uncaptured` — never before,
 // or a later out-of-bound snapshot could not supersede an in-bound one.

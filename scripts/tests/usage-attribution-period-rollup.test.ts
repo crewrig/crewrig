@@ -1,5 +1,5 @@
-// usage-attribution-period-rollup.test.ts — delta-01 of test-usage-attribution.sh (spec 0260
-// groups D01-19..D01-25; Bash L698-856; spec 0209 delta-01 R43-R46, issues #1193 and #1205).
+// usage-attribution-period-rollup.test.ts — test-usage-attribution.sh of spec 0260, as amended (
+// groups D01-19..D01-25; Bash L698-856; spec 0209 R43-R46, issues #1193 and #1205).
 // One root holds the nine fixtures and one ledger entry (every 2026-06 record moves to
 // d01-task-b); the queries run through `scripts/usage-query.ts`.
 

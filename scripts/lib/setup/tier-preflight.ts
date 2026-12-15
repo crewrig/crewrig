@@ -28,7 +28,7 @@ import {
 } from "./org-mcp-claude-argv.ts";
 import { escapeBidi } from "./org-mcp-members.ts";
 import { ORGANIZATION_TIERS } from "./org-roots.ts";
-import { CLI_LABELS, authoredRoute } from "./tier-authored.ts";
+import { CLI_LABELS, authoredRoute } from "./tier-authored-route.ts";
 
 const SETUP_DESCRIPTORS: readonly SetupDescriptor[] = [
   claudeDescriptor,

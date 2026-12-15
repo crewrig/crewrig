@@ -1,5 +1,5 @@
 // skill-scripts-github-actions-validate-pipeline.test.ts — black-box test of
-// github-actions/scripts/validate-pipeline.ts (spec 0300 R11 as amended by delta-01, R21).
+// github-actions/scripts/validate-pipeline.ts (spec 0300 R11, as amended, R21).
 // The six checks run from the same directory; a skipped check is never reported as ran.
 
 import assert from "node:assert/strict";

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1344
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Final shell removal, empty allowlist and epic termination
@@ -13,16 +13,16 @@ version: 1.0.0
 _Sub-spec J4 of the `large`-tier ticket #1231, row J4 of the architect decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent spec:
 `specs/0215-shell-to-typescript-migration.md` (requirements 7, 9, 10, 13, 15, 23, 25, and 26 of
-`specs/0215-shell-to-typescript-migration.delta-01.md`), under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this spec-PR and its
+`specs/0215-shell-to-typescript-migration.md`), under the release-branch regime of
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38): this spec-PR and its
 implementation pull requests target `release/1231-ts-migration`, and the base ref wherever a protocol
 names `main` is `origin/release/1231-ts-migration` (requirement 34). Siblings that leave work to this
 row: J1a (`specs/0260-hook-ops-tests-typescript.md`, #1340), J1b
 (`specs/0263-setup-service-tests-typescript.md`, #1341), J2 (`specs/0265-build-checks-tests-typescript.md`, ticket
-1343), J3 (`specs/0261-e2e-harness-probes-typescript.md` and its deltas, #1342), H
+1343), J3 (`specs/0261-e2e-harness-probes-typescript.md`, #1342), H
 (`specs/0258-skill-extension-bundled-scripts-typescript.md`, #1337), G2
 (`specs/0257-packaging-release-typescript.md`, #1336) and I2
-(`specs/0262-model-ci-tooling-typescript.md` and its deltas, #1339). I2 and J2 are not merged at
+(`specs/0262-model-ci-tooling-typescript.md`, #1339). I2 and J2 are not merged at
 authoring time; requirement 24 is how this spec stays true while they land._
 
 ## Intent
@@ -189,7 +189,7 @@ wired into CI and the Taskfile in the pull request that introduces them (require
     `bash` or `sh` followed by a space, and for `.sh`, as an invocation SHALL find only occurrences classified in the audit report as
     historical prose (a removed path named in the migration table or a spec) and none as a live invocation.
 19. **Audit report.** A single report, committed under `docs/` and linked from #1344, SHALL contain: every
-    spec of epic #1231 (`0215` and its deltas, and every sub-spec named in the epic table of #1231) with its `status`; every follow-up issue
+    spec of epic #1231 (`0215`, and every sub-spec named in the epic table of #1231) with its `status`; every follow-up issue
     opened by a row with its state; every accepted gap with the owner who can act on it; the proof of
     requirement 18 as the output of the commands of the _Verification_ list; and the termination
     checklist of parent requirement 25 with one line per condition and the evidence. The report SHALL
@@ -254,7 +254,7 @@ wired into CI and the Taskfile in the pull request that introduces them (require
     6. _empty-allowlist-and-status_ — requirements 17 to 19, the first sync recovery rehearsal (12) and
        the status flip: the terminal act.
 
-    Two pull requests sit outside the six. The delta-spec `0215.delta-06` (Parent changes below) ships as its
+    Two pull requests sit outside the six. The amendment of spec `0215` (Parent changes below) ships as its
     own spec-PR, one file, merged before the final pull request is opened; its owner is this row and its
     ticket is #1344. The final release-to-main pull request (requirement 20) is prepared after slice 6 has
     merged and the last sync has landed, as parent requirement 37 orders, together with the second rehearsal
@@ -262,19 +262,19 @@ wired into CI and the Taskfile in the pull request that introduces them (require
 
 ### Parent changes
 
-- **Delta needed: `specs/0215-shell-to-typescript-migration.delta-06.md`** (not written here). Parent
+- **Amendment needed: `specs/0215-shell-to-typescript-migration.md`** (not written here). Parent
   requirement 37 leaves the merge method to the owner; the owner has decided it
   (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-6087488677>): merge commit only, because
   the recovery of requirement 12 depends on `cad08ac…` staying an ancestor of `main`. That modifies a
-  normative statement of delta-04, so it goes through delta-06 (MODIFIED R37: "merge commit, never
+  normative statement of the parent (requirement 37), so it goes through that amendment (modified R37: "merge commit, never
   squash or rebase"), merged before the final pull request is opened. Requirement 20 of this spec is the
-  statement the delta cites.
-- **No delta needed** for R9 (shims "removed no later than the final sub-spec": consistent), R25 (its
+  statement the amendment cites.
+- **No amendment needed** for R9 (shims "removed no later than the final sub-spec": consistent), R25 (its
   "no hook file ... invokes a shell script" holds once requirement 9 has rewritten installed lines and
   the tracked hook JSON files are already `node` commands), R15 and R26 (this spec applies them).
-  Deltas 01 to 05 were read; none changes these requirements except as above. The plan MAY find that
+  The parent's requirements as amended to date were read; none changes these requirements except as above. The plan MAY find that
   "setup SHALL rewrite" of R15 needs a statement for lines setup cannot recognise (operator-edited
-  lines); if so it is a second modification of delta-06, not of this spec.
+  lines); if so it is a second modification of that amendment, not of this spec.
 
 ### Decision record
 
@@ -381,7 +381,7 @@ Then it fails and logs to `~/.local/state/crewrig/harness-curator.log`; the rele
 
 ## Out of scope
 
-- Writing `specs/0215-shell-to-typescript-migration.delta-06.md`; this spec only names it.
+- Writing the amendment of `specs/0215-shell-to-typescript-migration.md`; this spec only names it.
 - Merging the final release-to-main pull request, deleting the release branch, removing its ruleset and
   reverting worktrees to `main` (parent requirement 37 gives these to the owner).
 - Work owned by I2 (#1339) and J2 (#1343) until they merge; requirement 24 only says what this row does

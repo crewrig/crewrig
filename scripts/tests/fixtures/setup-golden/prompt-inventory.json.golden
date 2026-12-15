@@ -261,10 +261,10 @@
   {
     "id": "mempalace-install",
     "header": {
-      "antigravity": "MemPalace not found — install via pipx now? (mempalace>=3.6.0,<3.7)",
-      "claude": "MemPalace not found — install via pipx now? (mempalace>=3.6.0,<3.7)",
-      "copilot": "MemPalace not found — install via pipx now? (mempalace>=3.6.0,<3.7)",
-      "gemini": "MemPalace not found — install via pipx now? (mempalace>=3.6.0,<3.7)"
+      "antigravity": "MemPalace not found — install via pipx now? (mempalace>=3.12.0,<3.13)",
+      "claude": "MemPalace not found — install via pipx now? (mempalace>=3.12.0,<3.13)",
+      "copilot": "MemPalace not found — install via pipx now? (mempalace>=3.12.0,<3.13)",
+      "gemini": "MemPalace not found — install via pipx now? (mempalace>=3.12.0,<3.13)"
     },
     "options": [
       "no",

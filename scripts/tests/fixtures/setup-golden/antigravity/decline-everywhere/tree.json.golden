@@ -38,7 +38,7 @@
   "bakCount": {},
   "fzf": [
     {"header":"Existing context files detected — keep them (skip selection) or refresh from scratch?","options":["keep","refresh"],"answer":"keep","unscripted":false,"cancelled":false},
-    {"header":"MemPalace not found — install via pipx now? (mempalace>=3.6.0,<3.7)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},
+    {"header":"MemPalace not found — install via pipx now? (mempalace>=3.12.0,<3.13)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Include SequentialThinking MCP server in mcp_config.json?","options":["yes","no"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Install 'community' components to ~/.gemini/config/skills? (opt-in)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Install 'org' components to ~/.gemini/config/skills? (opt-in)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},

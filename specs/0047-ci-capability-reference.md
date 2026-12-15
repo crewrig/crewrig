@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 371
-version: 1.0.0
+version: 1.2.0
 ---
 
 # CI capability reference contract
@@ -55,6 +55,22 @@ describing only its mapping.
 9. The reference and its format description SHALL ship as part of the
    framework's core layer delivered to adopting organisations.
 
+10. Each capability marked portable SHALL declare the business invocation
+    command that realizes the job — the work the job performs, distinct from
+    any engine-specific setup boilerplate (checkout, runtime setup) — such
+    that a supported engine's pipeline for that capability can be derived
+    from the reference alone, with no other source.
+11. A capability marked engine-specific SHALL NOT be required to declare an
+    invocation command; its body remains hand-authored under its
+    evidence-backed exception.
+12. Each capability marked portable SHALL declare its engine-agnostic
+    execution requirements — the runtime and version, the additional tools,
+    and the source-history depth needed to run its invocation command — such
+    that a supported engine's pipeline for that capability can be derived
+    from the reference alone. The execution requirements describe the need,
+    not the mechanism: the engine-specific setup boilerplate that satisfies
+    them is produced by the derivation, never stored in the reference.
+
 ## Scenarios
 
 **Scenario:** A portable capability is described and resolves
@@ -94,6 +110,47 @@ Given two capabilities share one identifier, or a capability has none
 When the reference is judged against its format description
 Then it is rejected, because the traceability identifier must be present
      and unique
+```
+
+**Scenario:** A portable capability yields an executable job
+
+```text
+Given a portable capability declares its invocation command
+When a supported engine's pipeline for that capability is derived from the
+     reference
+Then the derived job runs that command wrapped in the engine's setup
+     boilerplate, using no source other than the reference
+```
+
+**Scenario:** A portable capability missing its command is rejected
+
+```text
+Given a capability is marked portable but declares no invocation command
+When the reference is judged against its format description
+Then it is rejected, requiring the command before the capability is
+     accepted as portable
+```
+
+**Scenario:** A portable capability's execution need is satisfied per engine
+
+```text
+Given a portable capability declares an execution requirement (a runtime
+      version, a tool, a history depth)
+When a supported engine's pipeline for that capability is derived from the
+     reference
+Then the derived job sets up that engine's boilerplate satisfying the
+     declared requirement, with no execution need taken from any source
+     other than the reference
+```
+
+**Scenario:** A portable capability missing a needed execution requirement is rejected
+
+```text
+Given a portable capability whose invocation command needs a runtime or
+      tool that the capability does not declare as an execution requirement
+When the reference is judged against its format description
+Then it is rejected, requiring the execution requirement before the
+     capability is accepted as derivable
 ```
 
 ## Out of scope

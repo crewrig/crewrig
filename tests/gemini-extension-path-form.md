@@ -3,7 +3,7 @@
 Scope: pin the one path form Gemini CLI demonstrably resolves for an
 `mcpServers.<name>.args` entry, from the installed tool, against a rendered
 build tree installed from a local path — the state the render-at-publication
-model (`specs/0173-extension-declaration-model.delta-01.md`) actually ships,
+model (`specs/0173-extension-declaration-model.md`) actually ships,
 not a committed sibling loaded in place. Issue #1004. Date: 2026-08-23.
 
 ## Method
@@ -99,7 +99,7 @@ vs. resolved to an absolute path) is the evidence this file exists to record.
 
 ## Sibling evidence — R15 build-against-build conformance (one-time DEV proof)
 
-Requirement 15 as amended (`specs/0173-extension-declaration-model.delta-01.md`)
+Requirement 15 as amended (`specs/0173-extension-declaration-model.md`)
 asks for one one-time proof that the generalized pipeline's outputs are
 unchanged relative to the pre-change render, compared build against build
 since no committed command form survives to serve as the baseline. Method:

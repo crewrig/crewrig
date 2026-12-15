@@ -23,6 +23,7 @@ import { setArtifactRoots, setStagingRoots } from "../component-roots.ts";
 import { ExtError } from "../extension/types.ts";
 import type { Io } from "../extension/types.ts";
 import { MCP_RESERVED_NAMES, reservedOrgWarning } from "../org-mcp.ts";
+import { skipLinkedConfig, skipLinkedDir } from "../setup/home-link-guard.ts";
 import { mergeJsonEntry } from "./mcp-json.ts";
 import { registerClaudeMcp } from "./mcp-claude.ts";
 import type { ClaudeMcpCtx } from "./mcp-claude.ts";
@@ -59,14 +60,6 @@ export interface LoopDeps {
   /** Test seam: the staging rebuild child (default: a real `node` child). */
   readonly rebuild?: RebuildFn;
 }
-
-const AGENTS_REFUSAL = [
-  "Error: this command installs no Copilot agent.",
-  "       The repository-level Copilot agent layout is a documented",
-  "       parity gap (docs/cli-matrix.md rows 4 and 10), and spec 0119",
-  "       R3/R4/R6 leave this command no landing zone it may serve.",
-  "       Agents ship compiled in .github/agents/ via the build.",
-];
 
 /** The shell's `exit 1` inside an installer: stops the driver loop, not just one component. */
 class AbortLoop extends Error {
@@ -139,7 +132,7 @@ export function runOverlayLoop(req: LoopRequest, deps: LoopDeps): LoopResult {
   const { io } = deps;
 
   if (cli.refused.includes(req.type)) {
-    for (const line of AGENTS_REFUSAL) io.err(line);
+    io.err(`Error: this command installs no ${req.type} for ${cli.cli}.`);
     return done(1);
   }
   const type = cli.types.find((t) => t.name === req.type);
@@ -155,9 +148,20 @@ export function runOverlayLoop(req: LoopRequest, deps: LoopDeps): LoopResult {
       : setArtifactRoots(req.repoDir, type.rootArg);
   let install: ComponentInstaller;
   if (type.action === "mcp") {
+    // A JSON merge whose config folder lies under a link fails before any merge, as a placement does
+    // (home-link-guard.ts). The spawn handler writes through `claude mcp add`, so it is not checked.
+    const handler = cli.mcp;
+    if (
+      handler.kind === "json" &&
+      skipLinkedConfig({ home: req.home, io }, path.join(req.home, handler.file))
+    ) {
+      return done(1);
+    }
     install = declarationInstaller(req, type, deps);
   } else {
     const dest = path.join(req.home, type.dest ?? "");
+    // An explicit request that cannot be placed under a link fails, with nothing created or placed (home-link-guard.ts).
+    if (skipLinkedDir({ home: req.home, io }, dest)) return done(1);
     fs.mkdirSync(dest, { recursive: true });
     install = (src) => {
       placeComponent(src, dest, req.mode, deps.place);
@@ -184,6 +188,8 @@ export function runOverlayLoop(req: LoopRequest, deps: LoopDeps): LoopResult {
 
   // Narrow by design: only the names this invocation placed, and only when it placed any.
   if (type.migratesSuperseded === true && deps.place.placed.length > 0) {
+    // The superseded placement is the CLI home: nothing is removed from inside a link (home-link-guard.ts).
+    if (skipLinkedDir({ home: req.home, io }, path.join(req.home, cli.home))) return done(0);
     const migrated = migrateAntigravitySupersededComponents(
       path.join(req.home, cli.home),
       path.join(req.repoDir, "artifacts"),
