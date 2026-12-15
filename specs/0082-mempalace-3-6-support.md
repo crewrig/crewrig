@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 566
-version: 1.0.0
+version: 1.0.2
 ---
 
 # Support the MemPalace 3.6.x line
@@ -30,17 +30,23 @@ semantics of the MemPalace version adopters actually run.
    below the supported line (any version below `3.6.0`) and SHALL NOT register
    the memory server for that install.
 3. The interactive setup SHALL reject an installed MemPalace whose version is at
-   or above the supported ceiling (any version `3.7.0` or higher, including a
-   `3.7.x` prerelease).
+   or above the supported ceiling `3.7.0` — that is, `3.7.0` final and every
+   later release. A prerelease of the ceiling version itself (for example
+   `3.7.0rc1`), which Python packaging orders below `3.7.0` final and which
+   requires an explicit prerelease opt-in to install, is a documented accepted
+   edge that the framework does not special-case; it MAY be admitted.
 4. The supported version range SHALL be identical across all four interactive
    setup flows; no setup flow SHALL advertise or enforce a range that differs
    from the others.
 5. Every location in the repository that currently states the MemPalace
    supported range as the literal `>=3.3.3,<3.4` — including
    `scripts/prune-transcripts.sh` and `scripts/start-chroma-server.sh` — SHALL
-   state the new supported range, and no `>=3.3.3,<3.4` string (nor any range
-   string divergent from the four setup flows) SHALL remain anywhere in the
-   repository.
+   state the new supported range. No `>=3.3.3,<3.4` string (nor any range
+   string divergent from the four setup flows) SHALL remain in the repository,
+   EXCEPT within immutable historical records that quote it verbatim — namely
+   `docs/adr/**` (Architecture Decision Records) and `specs/**` (specification
+   files that cite the literal as the string being removed). Those two trees
+   are out of scope for both the sweep and its CI guard.
 6. The message shown when the installed MemPalace is outside the supported
    range SHALL NOT describe the remediation as an "upgrade"; it SHALL use
    neutral wording that stays accurate when the required action is a downgrade,
@@ -88,12 +94,12 @@ Then setup rejects the installed version, does not register the memory server,
 and prints a message that states how to install a supported 3.6.x version
 without describing that action as an "upgrade".
 
-**Scenario:** Above-ceiling prerelease is rejected
+**Scenario:** At-or-above-ceiling release is rejected
 
-Given an adopter has a MemPalace 3.7.x prerelease installed
+Given an adopter has MemPalace `3.7.0` (final) or any later release installed
 When they run the interactive setup for any of the four supported CLIs
-Then setup rejects the installed version as above the supported line and does
-not register the memory server.
+Then setup rejects the installed version as at or above the supported ceiling
+and does not register the memory server.
 
 **Scenario:** Reference material reflects the running MemPalace
 
