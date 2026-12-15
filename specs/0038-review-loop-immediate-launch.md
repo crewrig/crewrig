@@ -1,7 +1,7 @@
 ---
 id: "0038"
 slug: review-loop-immediate-launch
-status: approved
+status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 315
