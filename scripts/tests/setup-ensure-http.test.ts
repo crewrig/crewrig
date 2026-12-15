@@ -1,5 +1,5 @@
 // setup-ensure-http.test.ts — ensureMempalaceHttp (scripts/lib/setup/ensure-http.ts): the 0/1/2
-// table of `ensure_mempalace_http` (spec 0256 requirement 26, deviation (o) of delta-01). The flow
+// table of `ensure_mempalace_http` (spec 0256 requirement 26, deviation (o)). The flow
 // runs on fakes; the serving gate is exercised against a real loopback HTTP server.
 
 import assert from "node:assert/strict";

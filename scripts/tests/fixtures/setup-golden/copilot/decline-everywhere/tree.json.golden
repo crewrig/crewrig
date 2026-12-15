@@ -36,7 +36,7 @@
   "bakCount": {},
   "fzf": [
     {"header":"Existing instructions detected — keep them (skip selection) or refresh from scratch?","options":["keep","refresh"],"answer":"keep","unscripted":false,"cancelled":false},
-    {"header":"MemPalace not found — install via pipx now? (mempalace>=3.6.0,<3.7)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},
+    {"header":"MemPalace not found — install via pipx now? (mempalace>=3.12.0,<3.13)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Install 'community' skills to <HOME>/.copilot/skills? (opt-in)","options":["no","yes"],"answer":"no","unscripted":true,"cancelled":false},
     {"header":"Install 'org' skills to <HOME>/.copilot/skills? (opt-in)","options":["no","yes"],"answer":"no","unscripted":true,"cancelled":false},
     {"header":"Enable automatic session recording to MemPalace? (opt-in)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},

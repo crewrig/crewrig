@@ -10,7 +10,7 @@
 //   plus: every `- task:` call written in taskfiles/ci.yml or under taskfiles/ci/ is colon-anchored (R2), and no
 //   provisioning command (R5) is left in a ci task.
 //
-// Spec 0279 delta-03 R22: a capability whose `command:` is exactly the single entry `task ci:<id>`
+// Spec 0279 R22: a capability whose `command:` is exactly the single entry `task ci:<id>`
 // is *migrated* and checked by shape (its task must exist; nothing is compared); a `command:` that
 // is a single `task ci:<other>` fails unconditionally (mismatched-command); every other shape keeps
 // the R3/R4 comparison. Provisioning (R5) stays enforced on every ci task.

@@ -1,4 +1,4 @@
-// mcp-claude-flow.ts — the Claude setup's MCP section (spec 0256 requirements 27 and 28, delta-01
+// mcp-claude-flow.ts — the Claude setup's MCP section (spec 0256 requirements 27 and 28, as amended
 // deviation (m); plan v2 step B2b.2). Twins the block of scripts/setup-claude-interactive.ts that
 // goes from `mcp_is_registered` to the settings question: `claude mcp list` / `add --scope user` /
 // `remove` through the `Spawner` (which finds `claude` on PATH, and `claude.cmd` through
@@ -88,7 +88,7 @@ export interface SeqThinkOptions {
   readonly session: PromptSession;
   readonly spawn: Spawner;
   readonly command: SequentialThinkingCommand;
-  /** The `npx` to wrap; defaults to `npx.cmd` on win32 and `npx` elsewhere (delta-01 deviation (m)). */
+  /** The `npx` to wrap; defaults to `npx.cmd` on win32 and `npx` elsewhere (spec 0256, deviation (m)). */
   readonly npx?: string;
 }
 

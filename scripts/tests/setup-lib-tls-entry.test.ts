@@ -1,5 +1,5 @@
 // setup-lib-tls-entry.test.ts — scripts/tls-delegation.ts, the node entry the function shims of
-// scripts/lib/tls-delegation.sh call (spec 0256 requirement 33 as modified by delta-01): the entry form
+// scripts/lib/tls-delegation.sh call (spec 0256 requirement 33, as amended): the entry form
 // (spec 0255 R3), `detect` and `candidate` (exit codes and output) and the argument errors, each run as
 // a child process in a throwaway HOME. `offer` is in setup-lib-tls-entry-offer.test.ts.
 

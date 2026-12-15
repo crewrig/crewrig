@@ -29,7 +29,7 @@ const ADMITTED = new Set(["provenance", "model"]);
 /** Spec 0291 R9: `tools` is admitted on an agent source only (the allowlist of an agent). */
 const AGENT_ONLY = new Set(["tools"]);
 /**
- * Spec 0291 R17 as amended by delta 01: an allowlist that contains one of these classes must
+ * Spec 0291 R17 , as amended: an allowlist that contains one of these classes must
  * also name `skill`, which an allowlist would otherwise withhold.
  */
 const SKILL_REQUIRING_CLASSES = ["edit", "execute"];

@@ -28,42 +28,42 @@ function fixtureRoot(text: string): string {
   return root;
 }
 
-const DECLARED = '{\n  "min": "3.6.0",\n  "maxExclusive": "3.7"\n}\n';
+const DECLARED = '{\n  "min": "3.12.0",\n  "maxExclusive": "3.13"\n}\n';
 
 describe("readMempalacePin", () => {
   test("reads both bounds from a fixture", () => {
     assert.deepEqual(readMempalacePin(fixtureRoot(DECLARED)), {
-      min: "3.6.0",
-      maxExclusive: "3.7",
+      min: "3.12.0",
+      maxExclusive: "3.13",
     });
   });
 
   test("ignores keys it does not know", () => {
-    const text = '{"min": "3.6.0", "maxExclusive": "3.7", "note": {"min": "9.9"}}\n';
-    assert.deepEqual(readMempalacePin(fixtureRoot(text)), { min: "3.6.0", maxExclusive: "3.7" });
+    const text = '{"min": "3.12.0", "maxExclusive": "3.13", "note": {"min": "9.9"}}\n';
+    assert.deepEqual(readMempalacePin(fixtureRoot(text)), { min: "3.12.0", maxExclusive: "3.13" });
   });
 
   test("a missing key is refused, naming the key", () => {
     assert.throws(
-      () => readMempalacePin(fixtureRoot('{"min": "3.6.0"}\n')),
+      () => readMempalacePin(fixtureRoot('{"min": "3.12.0"}\n')),
       /"maxExclusive" must be declared as a non-empty string/,
     );
   });
 
   test("a non-string or empty bound is refused", () => {
     assert.throws(
-      () => readMempalacePin(fixtureRoot('{"min": 3.6, "maxExclusive": "3.7"}\n')),
+      () => readMempalacePin(fixtureRoot('{"min": 3.12, "maxExclusive": "3.13"}\n')),
       /"min" must be declared as a non-empty string/,
     );
     assert.throws(
-      () => readMempalacePin(fixtureRoot('{"min": "3.6.0", "maxExclusive": ""}\n')),
+      () => readMempalacePin(fixtureRoot('{"min": "3.12.0", "maxExclusive": ""}\n')),
       /"maxExclusive" must be declared as a non-empty string/,
     );
   });
 
   test("a file that is not a JSON object is refused", () => {
     assert.throws(() => readMempalacePin(fixtureRoot("[1, 2]\n")), /"min" must be declared/);
-    assert.throws(() => readMempalacePin(fixtureRoot("min=3.6.0\n")), /is not valid JSON/);
+    assert.throws(() => readMempalacePin(fixtureRoot("min=3.12.0\n")), /is not valid JSON/);
   });
 
   test("a CRLF file reads the same pin, as mempalace_pin.py does in text mode", () => {
@@ -110,7 +110,7 @@ describe("readMempalacePin", () => {
 
 describe("installSpec", () => {
   test("lower bound inclusive, upper bound exclusive", () => {
-    assert.equal(installSpec({ min: "3.6.0", maxExclusive: "3.7" }), "mempalace>=3.6.0,<3.7");
+    assert.equal(installSpec({ min: "3.12.0", maxExclusive: "3.13" }), "mempalace>=3.12.0,<3.13");
   });
 
   test("takes the pin as read", () => {

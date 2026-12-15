@@ -269,7 +269,7 @@ describe("statusline (R19, R20, D5)", () => {
     assert.equal(fs.existsSync(p.marker), false);
   });
 
-  // Spec 0243 delta-03, scenario "A measured guarded form wires the Windows statusline".
+  // Spec 0243, scenario "A measured guarded form wires the Windows statusline".
   test(
     "a Windows statusline install writes the guarded form after a 0600 backup; keep then writes nothing (R16c, R22, R34)",
     { skip: !posix },
@@ -300,7 +300,7 @@ describe("statusline (R19, R20, D5)", () => {
     },
   );
 
-  // Spec 0243 delta-03, scenario "A path with a space is refused by the path for the statusline".
+  // Spec 0243, scenario "A path with a space is refused by the path for the statusline".
   test(
     "a Windows install from a path with a space is refused by R17, writing nothing, with no backup",
     { skip: !posix },

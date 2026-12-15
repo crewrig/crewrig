@@ -113,7 +113,7 @@ export function checkGhaJob(
       else if (step.uses === "./.github/actions/setup-task") prov.tools.push("task");
       else if (step.uses === CI_JOB) {
         // The composite runs setup-node, setup-task (unless task: false), `task ci:<id>` and
-        // cancel-on-failure itself (spec 0283 R5, spec 0049 delta-02 R27).
+        // cancel-on-failure itself (spec 0283 R5, spec 0049 R27).
         prov.node = step.withNode === "" ? "24" : step.withNode;
         if (step.withTask !== "false") prov.tools.push("task");
         if (step.withYq !== "") prov.tools.push("yq");

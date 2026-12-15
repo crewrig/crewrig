@@ -140,7 +140,7 @@ export async function makeChain(
       python: process.execPath,
       palacePath: palace,
     });
-    // Spec 0252 delta-05: the launcher runs the wrapper installed beside it, so the
+    // Spec 0252: the launcher runs the wrapper installed beside it, so the
     // stand-in daemon replaces the installed copy (after the install wrote the real one).
     fs.writeFileSync(
       path.join(path.dirname(paths.launcher), "service-lib", "mempalace-http-wrapper.py"),

@@ -116,7 +116,7 @@ function drive(
   const pipxEnvs: NodeJS.ProcessEnv[] = [];
   const deps: PruneDeps = {
     ...fakeIo(options.exists === false ? [] : ["/fake/py", ...(options.paths ?? [])]),
-    installSpec: "mempalace>=3.6.0,<3.7",
+    installSpec: "mempalace>=3.12.0,<3.13",
     script: "scripts/prune-transcripts.ts",
     platform: "linux",
     pythonFile: "/repo/prune_drawers.py",
@@ -164,7 +164,7 @@ describe("runPrune", () => {
     assert.equal(call.env["PROJECT_FILTER"], "x");
     assert.equal(call.env["CUTOFF_DATE"], "2026-10-02");
     assert.equal(call.env["TRANSCRIPTS_WING"], "transcripts");
-    assert.equal(call.env["MEMPALACE_INSTALL_SPEC"], "mempalace>=3.6.0,<3.7");
+    assert.equal(call.env["MEMPALACE_INSTALL_SPEC"], "mempalace>=3.12.0,<3.13");
   });
   test("the banner prints a project with a line separator and a bidirectional control in escape form, on one line", () => {
     const r = drive(["--project", "a\u2028b\u202ec"], { home: "/nonexistent-home" });
@@ -203,7 +203,7 @@ describe("runPrune", () => {
     assert.equal(r.status, 1);
     assert.deepEqual(r.err, [
       "Error: /fake/py not found",
-      "Install MemPalace via pipx: pipx install 'mempalace>=3.6.0,<3.7'",
+      "Install MemPalace via pipx: pipx install 'mempalace>=3.12.0,<3.13'",
     ]);
     assert.deepEqual(r.out, []);
     assert.equal(r.spawned.length, 0);

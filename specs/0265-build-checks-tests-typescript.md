@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1343
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Bash tests of build, bundled scripts and checks in TypeScript
@@ -14,17 +14,17 @@ version: 1.0.0
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent
 spec: `specs/0215-shell-to-typescript-migration.md` (requirement 13, row J, step (e) of
 requirement 8), under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38): this
 spec-PR and its implementation pull requests target `release/1231-ts-migration`,
 "shipped" means merged there, not reached `main`, and the base ref wherever a protocol
 names `main` is `origin/release/1231-ts-migration` (requirement 34). Depends on the
 sub-specs whose scripts these suites exercise and which shipped green: G1a
-(`specs/0250-component-build-core-typescript.md` and delta-01), G1b
-(`specs/0254-extension-plugin-builders-typescript.md` and delta-01), G2
-(`specs/0257-packaging-release-typescript.md` and its deltas), H
-(`specs/0258-skill-extension-bundled-scripts-typescript.md` and its deltas), I1
-(`specs/0259-governance-checks-typescript.md` and delta-01) and, for the suites of
-requirement 22, I2 (`specs/0262-model-ci-tooling-typescript.md` and its deltas, ticket #1339), whose switch pull request is not merged at authoring time. The models are the sibling
+(`specs/0250-component-build-core-typescript.md`), G1b
+(`specs/0254-extension-plugin-builders-typescript.md`), G2
+(`specs/0257-packaging-release-typescript.md`), H
+(`specs/0258-skill-extension-bundled-scripts-typescript.md`), I1
+(`specs/0259-governance-checks-typescript.md`) and, for the suites of
+requirement 22, I2 (`specs/0262-model-ci-tooling-typescript.md`, ticket #1339), whose switch pull request is not merged at authoring time. The models are the sibling
 rows J1a (`specs/0260-hook-ops-tests-typescript.md`) and J1b
 (`specs/0263-setup-service-tests-typescript.md`). Siblings of the same wave: J1a (#1340),
 J1b (#1341), J3 (#1342, `specs/0261-e2e-harness-probes-typescript.md`) and the final removal
@@ -62,7 +62,7 @@ MemPalace or GitHub.
    | `test-setup-*`, `test-component-tier-resolution`, `test-install-*`, `test-antigravity-component-install`, `test-system-context-store`, `test-tls-delegation`, `test-mcp-daemon`, `test-chroma-*`, `test-repair-mempalace-http`, `test-rotate-mempalace-token`, `test-mempalace-*` | J1b (#1341) | Spec 0263 requirement 1. |
    | Suites of hooks, usage, worktree, sync and transcript | J1a (#1340) | Closed. |
    | `test-e2e-*`, `test-antigravity-discovery-probe`, `tests/e2e/**` | J3 (#1342) | End-to-end harness. |
-   | `test-check-bash32-portability.sh`, `test-check-pipefail-grep.sh` and the library they test | J4 (#1344) | Shell-only conventions deleted with the shell (parent delta-01). |
+   | `test-check-bash32-portability.sh`, `test-check-pipefail-grep.sh` and the library they test | J4 (#1344) | Shell-only conventions deleted with the shell (parent requirement 26). |
 
    An item of the J1b table that is still on the release branch while its pull request is open
    is not touched here; a suite of that table that J1b leaves behind is reported to the
@@ -184,8 +184,7 @@ MemPalace or GitHub.
     only after the I2 switch pull request is merged and #1339 is closed, in the last pull requests of the *Decision record*,
     and the coordinator SHALL be asked before they start. Every other suite MAY migrate before.
 23. **Pull requests.** The implementation SHALL ship as the pull requests of the *Decision record* into the release branch.
-    Every implementation branch but the last SHALL be named `test/1343-<slug>`, and the last SHALL flip this spec and its
-    deltas to `status: implemented`. Each pull request SHALL be rebased on the release tip, SHALL have green CI including
+    Every implementation branch but the last SHALL be named `test/1343-<slug>`, and the last SHALL flip this spec to `status: implemented`. Each pull request SHALL be rebased on the release tip, SHALL have green CI including
     `ratchet`, `lint-typescript` and the Windows jobs, and SHALL get an `APPROVE` verdict from a cold reviewer seat before a
     merge is asked. #1343 is closed by hand right after the last merge.
 
@@ -1025,7 +1024,7 @@ Common to the seven suites. Each check is now a forwarding shim `scripts/check-<
 |---|---|---|---|
 | Case 1 | `package.json`, `extension.json`, `gemini-extension.json` all `0.1.0`: exit 0 | cases::all three manifests agree (new; assert the  `OK   extensions/core/hello (version 0.1.0)` line) | exit 0 |
 | Case 2 | `extension.json` `0.2.0` vs `0.1.0`: exit 1; output names `extension.json` | existing `a diverging extension.json names the offender and both versions` | exit 1; `extension.json` |
-| Case 2b | divergent `gemini-extension.json`, agreeing `extension.json`: exit 0 (the arm is gone, 0044 delta-01 R8) | cases::divergent gemini-extension.json is no longer an arm (new; MUST keep the pairing note that `scripts/build-extension.sh --check` / its TypeScript twin is what catches it: VERIFY AT PLAN TIME that a test of that check asserts the same fixture red) | exit 0 |
+| Case 2b | divergent `gemini-extension.json`, agreeing `extension.json`: exit 0 (the arm is gone, 0044 R8) | cases::divergent gemini-extension.json is no longer an arm (new; MUST keep the pairing note that `scripts/build-extension.sh --check` / its TypeScript twin is what catches it: VERIFY AT PLAN TIME that a test of that check asserts the same fixture red) | exit 0 |
 | Case 3 | `extension.json` absent: exit 0 | existing `an absent extension.json is not a divergence; ...` | exit 0 |
 | Case 4 | `package.json` without `.version`: exit 1; output names `package.json` | existing `package.json without version fails and skips the sibling` | exit 1; `package.json` |
 
@@ -1342,7 +1341,7 @@ removal in an `after` hook).
 | t | real tree: exit 0, stdout matches `^OK: ([0-9]+) test suites ... none executed\.$` with N >= 1, elapsed under 5000 ms (sub-second clock) | cases::real tree passes within the bound (`performance.now()`, bound 5000 ms kept, comment explains why not 2 s) | exit 0 on the checkout; N >= 1; the bound; after the three suites are deleted N drops by three, so the test never hard-codes N |
 | r | 13 `resolve_remote_ref` unit lines against the CI topology, run from a directory that is not the repo | replaced by `governance-base-ref.test.ts` L81 (13 tests) | `rc 1 and empty stdout` lines map to `null`; the `<remote>`/`<repo-dir>` defaults line (VERIFY there is a test for `resolveRemoteRef("main")` run with cwd = repo; if not, add one there, ~10 lines) |
 
-- **Changed or dropped assertions.** Case r: the Bash function `resolve_remote_ref` in `scripts/lib/base-ref-resolve.sh` is no longer exercised by any test once the Bash suite goes (the TS twin is). That library is still sourced by other scripts until J4 (`scripts/tests/ci-changeset-coverage.test.ts` also mentions it); VERIFY AT PLAN TIME whether `bashLibs` differential coverage of the Bash function is wanted until J4 (`scripts/tests/lib/bash-libs.ts` exists) - the 0262 delta-03/I2 PR 8a decided no ("substitute" in the describe title), and this spec follows it. The `now_ms` helper with its four fallbacks is dropped (`performance.now()`). `pass_if` output scraping is dropped. `cksum` becomes a SHA-256 over the sorted file list. Nothing else dropped.
+- **Changed or dropped assertions.** Case r: the Bash function `resolve_remote_ref` in `scripts/lib/base-ref-resolve.sh` is no longer exercised by any test once the Bash suite goes (the TS twin is). That library is still sourced by other scripts until J4 (`scripts/tests/ci-changeset-coverage.test.ts` also mentions it); VERIFY AT PLAN TIME whether `bashLibs` differential coverage of the Bash function is wanted until J4 (`scripts/tests/lib/bash-libs.ts` exists) - the 0262/I2 PR 8a decided no ("substitute" in the describe title), and this spec follows it. The `now_ms` helper with its four fallbacks is dropped (`performance.now()`). `pass_if` output scraping is dropped. `cksum` becomes a SHA-256 over the sorted file list. Nothing else dropped.
 - **Mutation set.** Temp copies of `scripts/check-test-strays.ts` plus `scripts/lib/governance/test-strays.ts`, and of the shim for the Bash-oracle direction. (1) `test-strays.ts` L82: replace `spawnSync("bash", ["-n", suite])` by executing the suite (`["bash", suite]`) -> case n (sentinel appears), g, b (stray now reported). (2) same: skip the `-n` failure branch (L88-92) -> case g. (3) L75: `endsWith(".sh")` -> `endsWith(".bash")` -> case a (count 0) and t. (4) L96: change the OK text -> a, b, n, t. (5) L42: accept an option without a value -> u (each of the three options). (6) L48: ignore unknown arguments -> u positional. (7) L61: missing directory returns 0 -> u. (8) write `.ci-cache/` or print a `WARNING` for `--cache-dir` -> n warm and legacy rows. (9) read `GITHUB_BASE_REF` and call git -> n git rows (stderr or sentinel). (10) drop the `.sort()` at L76 -> existing ordering test (VERIFY it fails on a file system returning unsorted names; the in-order test uses names in non-alphabetical creation order). (11) shim twin `scripts/check-test-strays.sh`: `exec node ...` replaced by `exit 0` -> `governance-shims.test.ts` (VERIFY). Each mutant is paired with the test that must go red in the plan's mutation table.
 - **Platform.** `win32` is a SKIP in the entry (existing test `win32 prints one SKIP line`), so the new file is POSIX-only (`skip` on win32 for a, b, g, n, u, t; the git topology also needs `git`); Linux and macOS in CI. The `t` bound is checked on Linux and macOS.
 - **Static reads and wiring.** `.github/workflows/build.yml` L1589 (paths filter), L1591, L1616 (wiring step), L1622 (strays step); `.gitlab-ci.yml` L1881, L1883, L1888, L1890, L1909, L1911; `ci/ci-capabilities.yml` L2365, L2367, L2389, L2391, L2418, L2420 and the comments at L2372 and L2396 ("its unit case lives in test-check-test-strays.sh (case r)"), reworded to name `governance-base-ref.test.ts`; the capability still lists `scripts/lib/base-ref-resolve.sh` so a change to it reruns the capability; `ci/shell-allowlist.txt` L140; `specs/0262-model-ci-tooling-typescript.md` L179 (sourced-library exception, historical; the spec 0262 text says the Bash suite retires with case r, consistent), `specs/0170*`, `specs/0171*` (history, left as is); the header comments of `scripts/tests/governance-base-ref.test.ts` L2 and `governance-check-test-strays.test.ts` are reworded. **Keeping `check-test-strays` and `check-test-wiring` green on every PR.** `check-test-strays` runs `bash -n` over each remaining `test-*.sh`; deleting this suite lowers the count and the check's own new test never hard-codes it (case t reads N from stdout). The new `.test.ts` files are not `test-*.sh`, so neither check sees them; they are run by `node --test`. No fixture is committed (`test-probe.sh`, `test-syntax-err.sh` are written at run time into `mkdtemp`), so the `.sh` ratchet and the `.golden` suffix rule are untouched. `build-components-fixture-closure.test.ts` LITERALS: not listed (grep: no hit).
@@ -1714,7 +1713,7 @@ Ticket notes carried (not for these three suites, kept for the merger of fragmen
 
 ##### `scripts/tests/test-model-resolution.sh` (1433 lines)
 
-This section describes the migration to be done AFTER the I2 switch pull request (spec 0262 and deltas 01-04; the
+This section describes the migration to be done AFTER the I2 switch pull request (spec 0262; the
 switch is not merged at the time of writing): the Bash suite stays the oracle until then (parent R13 oracle rule),
 and `scripts/lib/model-resolve.sh` retires WITH this suite in the I2 library-retirement pull request (spec 0262
 requirement 17), not at row J4. Row J2 therefore owns the migration of the black-box groups; the sourced-library
@@ -1727,7 +1726,7 @@ groups are mapped to substitutes that 0262 already ships.
   channel O1-O12, M8, M11), S6 = L1423-1433 (`O0 (closing)`, the summary). It sources `scripts/lib/model-resolve.sh` in
   process (via `build-components.sh`'s `--resolve` neighbours and the explicit `. "$M7_LIB"` at L549) for every
   `resolve_agent` call; it spawns `bash scripts/build-components.sh` and `scripts/tests/test-check-model-mappings`'s
-  checker (`check-model-mappings.sh --print-selection`) as black boxes; it needs `yq` (the `yq` oracle pin of delta-04
+  checker (`check-model-mappings.sh --print-selection`) as black boxes; it needs `yq` (the `yq` oracle pin of spec 0262
   is `v4.54.1`, see Platform).
 - **Overlap check.** Done by grep over `scripts/tests/*.test.ts` and `scripts/tests/lib/`. Already ported by spec 0250
   (R19-R21) and 0262 and green on `main`: `model-resolve-select.test.ts` (199 lines: C1, C3, C4, C13(i), rule (b), R7
@@ -1859,7 +1858,7 @@ groups are mapped to substitutes that 0262 already ships.
   (they spawn `node scripts/build-components.ts` only; the Windows sandbox needs the REAL copy of `js-yaml` and
   `argparse`, since links are not followed by the sandbox copy). `model-resolve-rule-mutation.test.ts`: all
   platforms. The checker legs that spawn `check-model-mappings` take the TypeScript entry after the switch:
-  `VERIFY AT PLAN TIME` that none still spawns `bash` or `yq` (delta-04 pins `yq` `v4.54.1` for the shell oracles only,
+  `VERIFY AT PLAN TIME` that none still spawns `bash` or `yq` (spec 0262 pins `yq` `v4.54.1` for the shell oracles only,
   which retire at the switch). Child env for every spawn: `NODE_TEST_CONTEXT` unset, `CI` deleted, `LC_ALL=C`,
   `TMPDIR` and `MAPPING_MERGE_DIR` case-owned, stderr captured and compared (C11, C12, O1, R30). The about-a-minute
   real-tree build runs once per process and has a bounded wall clock (`lib/bounded-wall-clock.ts`, 10 minutes cap).
@@ -1927,7 +1926,7 @@ migration neither duplicates nor changes).
 | `scripts/tests/ci-parity-fail-closed.test.ts` (new) | S3-S7, S10a-S10e, R4d, R4t, R4r, S11, S12, C1 | ~230 |
 | `scripts/tests/ci-parity-stray-scan.test.ts` (new) | SC1, SC2, SC3 | ~110 |
 | `scripts/tests/ci-parity-path-filters.test.ts` (new) | one `before` running the matrix once, then FX1-FX17 | ~240 |
-| `scripts/tests/ci-parity-path-filters-undet.test.ts` (new) | UX1-UX9, PF1a-PF5, run-level count; runs the same matrix (shared via `ci-parity-matrix.ts`, a second harness run: R22 of spec 0049 delta-01 limits the self-test to 1.20x of baseline, *VERIFY AT PLAN TIME* that two runs fit; otherwise one file of ~290 lines) | ~170 |
+| `scripts/tests/ci-parity-path-filters-undet.test.ts` (new) | UX1-UX9, PF1a-PF5, run-level count; runs the same matrix (shared via `ci-parity-matrix.ts`, a second harness run: R22 of spec 0049 limits the self-test to 1.20x of baseline, *VERIFY AT PLAN TIME* that two runs fit; otherwise one file of ~290 lines) | ~170 |
 
 - **Assertion mapping.** Every `ok` of the Bash file is one `assert` of the listed test; labels are the Bash
   labels. Stream predicates (`expect_in err X`) become `assert.match`/`includes` on the captured stderr of
@@ -1965,7 +1964,7 @@ migration neither duplicates nor changes).
 | FX1-FX6 | matrix rows: reference-only entry (figure-labels, 2 blocks), reference vs filter lists (docs-index, 2 blocks), dedicated pull_request (usage-storage), dedicated push (usage-capture), spelling `docs/**` vs `docs/**/*` (markdown-links, 2 blocks; release-notes dedicated, 1 block); each with `need_block`, `expect_side` ref/gh, `expect_nblocks` | path-filters::FX1..FX6 (one `test` per row, shared run) | block header shape (R18), the two list labels, the per-row block counts |
 | FX7-FX10 | negated entry in-job (frontmatter) and dedicated (usage-attribution), `paths-ignore` dedicated (usage-dashboard) and in-job (ticket-pickup, reshaped); each reports the entry and has 0 set-divergence blocks | path-filters::FX7..FX10 | `negated entries`, `declares paths-ignore`, entry lines, zero set blocks |
 | FX11-FX17 | differing push only (check-model-mappings), unfiltered reference vs filtered job (mempalace, 2 blocks), filtered reference vs deleted filter step (chroma-mcp, 2 blocks), unfiltered reference vs filtered workflow (windows-hook-probe, 2 blocks), workflow push filter vs no reference push (grep-anti-patterns, text `no reference 'push' trigger`), reference push without workflow push (audit), no comparable reference trigger (extension-manifest, 1 block) | path-filters::FX11..FX17 | per-row block counts and sides; expected lists derived by `refPaths` from the REAL reference (not hard-coded) |
-| UX1-UX9 | 8 undeterminable filters through `undet` (setup 2 steps, check-agent-profiles 2 filters, check-metadata-keys wrong name, check-claude-agent-layout scalar, core-paths non-strings, extension-provenance not a mapping, usage-record-schema also `paths`, test-wiring invalid YAML) plus UX8 (e2e scalar reference `paths`, `(reference)` attribution); each: reported, cause text, 0 divergence blocks | undet::UX1..UX9 | cause fragments; UX9 text `filters text is not valid YAML` is a diagnostic of the twin, not of `yq` (0262 delta-03: the twin prints the `js-yaml` message in places: only the fragment is asserted) |
+| UX1-UX9 | 8 undeterminable filters through `undet` (setup 2 steps, check-agent-profiles 2 filters, check-metadata-keys wrong name, check-claude-agent-layout scalar, core-paths non-strings, extension-provenance not a mapping, usage-record-schema also `paths`, test-wiring invalid YAML) plus UX8 (e2e scalar reference `paths`, `(reference)` attribution); each: reported, cause text, 0 divergence blocks | undet::UX1..UX9 | cause fragments; UX9 text `filters text is not valid YAML` is a diagnostic of the twin, not of `yq` (0262: the twin prints the `js-yaml` message in places: only the fragment is asserted) |
 | PF1a-PF5 | stderr has no `capability '<id>'`  block for release, release-rehearsal, release-tests, extension-install, usage-pricing, ci-parity | undet::PF1a..PF5 | six absences |
 | PF matrix | exit 1; `FAILED: <n> CI parity violation(s)`; count of `^  DRIFT:`  lines equals `<n>` (`want_drift` accumulates per row); matrix stderr dumped on failure | undet::run-level count | n derived from rows, not hard-coded; both the FAILED line and the DRIFT line count |
 
@@ -2110,9 +2109,9 @@ migration neither duplicates nor changes).
 
 ##### `scripts/tests/test-reserve-spec-id.sh` (903 lines)
 
-Row I2 (#1339, spec 0262 and deltas 01-04) owns the tool; this suite is the oracle suite of spec 0262 requirement 26, which runs unchanged through the forwarding shim `scripts/reserve-spec-id.sh` after the I2 switch. Row J2 migrates it only after that switch, so the replacement drives the TypeScript entry `scripts/reserve-spec-id.ts` (pull request #1680 "Add the spec-id twins", not merged at authoring time: every name below that comes from it is *VERIFY AT PLAN TIME* against the merged tree). Behaviour is frozen: the replacement asserts the exit contract and message content of the Bash suite, nothing new.
+Row I2 (#1339, spec 0262) owns the tool; this suite is the oracle suite of spec 0262 requirement 26, which runs unchanged through the forwarding shim `scripts/reserve-spec-id.sh` after the I2 switch. Row J2 migrates it only after that switch, so the replacement drives the TypeScript entry `scripts/reserve-spec-id.ts` (pull request #1680 "Add the spec-id twins", not merged at authoring time: every name below that comes from it is *VERIFY AT PLAN TIME* against the merged tree). Behaviour is frozen: the replacement asserts the exit contract and message content of the Bash suite, nothing new.
 
-- **Replacement suite.** Groups in file order: GA = Cases 1-4 (L412-478, exit contract), GB = Cases 5-6 (L480-506, allocated set), GC = Cases 7-10 (L508-597, atomicity), GD = Cases 11-17 (L599-679, maintainer mode and the two corpora), GE = Cases 18-23 (L681-759, carrier setting), GR = Cases 24-27 (L761-814, requirement 12 refusals), GF = Cases 28-32 (L816-896, per-issue reuse, spec 0112 delta-02). Overlap check done (`ls scripts/tests`, grep `reserve-spec-id|spec-id-carrier`): no existing `scripts/tests/*.test.ts` on `main` mentions the tool. On the open PR #1680: `model-ci-tooling-reserve-spec-id.test.ts` (178 lines) is a RELATIVE differential (shell leg versus TypeScript leg on two identically seeded scratch remotes, equal stdout, stderr, status and ref object names; the shell leg is skipped on win32) with only three absolute assertions (`0013` for the union over primary carrier `0010`, tags carrier `0012`, org ref `0099`, org spec `0099`, delta spec; statuses `[0,0,1]`, `[3,3,3]`, `[1...]`); `model-ci-tooling-spec-id-suites.test.ts` (92 lines) runs THIS Bash suite through the differential wrapper (the oracle itself); `windows-model-ci-tooling-spec-id.test.ts` (153) is the Windows smoke; `model-ci-tooling-differential-safety.test.ts` (171) guards the helpers. After the switch the differential's shell leg is the shim, so it compares the TypeScript entry to itself and only its absolute assertions keep value; it disappears with the shim at J4. Not covered by anything: the exact stdout shape (line 1 id, line 2 `unsecured-id: true`) for Cases 2/3/21, the identifying stderr content (flag, value, ticket `#930`, file name), the hidden-namespace degrade (Case 21, `transfer.hideRefs`), the genuine concurrent races (Cases 7, 8, 32, sleeping `pre-receive` hook), the parentless-object property and its premise (Case 10), the `crewrig|origin|first remote` fallback arm (Case 23), reuse across carriers and per issue (Cases 28-31), and the `specs/org/` exclusion on its own (Case 6). Those are what the new files add; Cases 5-6 are ported although the differential's `0013` test is close to them, because that test leaves with J4.
+- **Replacement suite.** Groups in file order: GA = Cases 1-4 (L412-478, exit contract), GB = Cases 5-6 (L480-506, allocated set), GC = Cases 7-10 (L508-597, atomicity), GD = Cases 11-17 (L599-679, maintainer mode and the two corpora), GE = Cases 18-23 (L681-759, carrier setting), GR = Cases 24-27 (L761-814, requirement 12 refusals), GF = Cases 28-32 (L816-896, per-issue reuse, spec 0112). Overlap check done (`ls scripts/tests`, grep `reserve-spec-id|spec-id-carrier`): no existing `scripts/tests/*.test.ts` on `main` mentions the tool. On the open PR #1680: `model-ci-tooling-reserve-spec-id.test.ts` (178 lines) is a RELATIVE differential (shell leg versus TypeScript leg on two identically seeded scratch remotes, equal stdout, stderr, status and ref object names; the shell leg is skipped on win32) with only three absolute assertions (`0013` for the union over primary carrier `0010`, tags carrier `0012`, org ref `0099`, org spec `0099`, delta spec; statuses `[0,0,1]`, `[3,3,3]`, `[1...]`); `model-ci-tooling-spec-id-suites.test.ts` (92 lines) runs THIS Bash suite through the differential wrapper (the oracle itself); `windows-model-ci-tooling-spec-id.test.ts` (153) is the Windows smoke; `model-ci-tooling-differential-safety.test.ts` (171) guards the helpers. After the switch the differential's shell leg is the shim, so it compares the TypeScript entry to itself and only its absolute assertions keep value; it disappears with the shim at J4. Not covered by anything: the exact stdout shape (line 1 id, line 2 `unsecured-id: true`) for Cases 2/3/21, the identifying stderr content (flag, value, ticket `#930`, file name), the hidden-namespace degrade (Case 21, `transfer.hideRefs`), the genuine concurrent races (Cases 7, 8, 32, sleeping `pre-receive` hook), the parentless-object property and its premise (Case 10), the `crewrig|origin|first remote` fallback arm (Case 23), reuse across carriers and per issue (Cases 28-31), and the `specs/org/` exclusion on its own (Case 6). Those are what the new files add; Cases 5-6 are ported although the differential's `0013` test is close to them, because that test leaves with J4.
 
 | replacement file | what it holds | est. lines |
 |---|---|---|
@@ -2223,7 +2222,7 @@ after the coordinator agrees.
 | P6 | `test/1343-governance-guards-spec-linter` | `test-check-gemini-overlay-enrollment`, `-test-strays`, `-test-wiring`, `test-spec-linter` | about 2.9 k |
 | P7 | `test/1343-harness-curator` | `artifacts/library/skills/harness-curator/scripts/test.sh` | about 1.3 k |
 | P8 | `test/1343-model-ci-checks` | `test-build-ci`, `test-check-agent-profiles`, `test-check-model-mappings`, `test-model-resolution` (gated by requirement 22) | about 2.9 k |
-| P9 | `chore/1343-ci-parity-spec-id` | `test-check-ci-parity`, `test-check-spec-id-reserved`, `test-reserve-spec-id` (gated by requirement 22); flips this spec and its deltas to `implemented`; documentation sweep | about 2.8 k |
+| P9 | `chore/1343-ci-parity-spec-id` | `test-check-ci-parity`, `test-check-spec-id-reserved`, `test-reserve-spec-id` (gated by requirement 22); flips this spec to `implemented`; documentation sweep | about 2.8 k |
 
 `test-spec-linter.sh` has no migration row and a script that stays JavaScript, so it is not gated; it rides with P6
 because both are guard-like and P6 is the smallest pull request that can carry it.

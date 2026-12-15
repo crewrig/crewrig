@@ -4,7 +4,7 @@
 
 Spec 0179 (issue #1005) requires the neutral hook vocabulary's per-target
 correspondence to be evidence-backed (R4, R5) rather than written by analogy
-— 0065 delta-01 R12 forbids exactly that for the Copilot column, whose
+— 0065 R12 forbids exactly that for the Copilot column, whose
 plugin-level hook surface was ungrounded at spec-authoring time. This runbook
 is the re-runnable procedure that grounds it, and re-grounds the other three
 targets from the installed tool rather than trusted vendor prose.

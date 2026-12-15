@@ -27,8 +27,7 @@ removal, read the [organization note](usage-organization.md).
 3. **Storage.** Receives each record from capture and writes it once to the
    local journal, the source of truth, then mirrors it into MemPalace when
    MemPalace is present. Hands on journal entries through the read surface
-   that pricing and the dashboard use. Governed by spec 0207 and its
-   delta-01. Detail: [Usage storage](usage-storage.md#on-disk-layout).
+   that pricing and the dashboard use. Governed by spec 0207, as amended. Detail: [Usage storage](usage-storage.md#on-disk-layout).
 4. **Attribution.** Receives the record at the moment capture hands it to
    storage, together with the declared task, the environment, and the
    checkout. Hands on the task key or external reference the record carries
@@ -41,7 +40,7 @@ removal, read the [organization note](usage-organization.md).
 5. **Pricing.** Receives records read from storage, the pinned public price
    list, the organization's own price table, and cached exchange rates. Hands
    on one comparative price per record, stored beside the journal, and period
-   rollups. Governed by spec 0209 and its delta-01. Detail:
+   rollups. Governed by spec 0209. Detail:
    [Usage pricing](usage-pricing.md#primary-source).
 6. **Dashboard.** Receives records, with the ledger applied, and their
    prices. Hands on three forms of one view for people and programs: a static
@@ -132,11 +131,9 @@ version, and the section that governs it. An entry is listed only while
 
 - [Spec 0205 — usage record model](../specs/0205-usage-record-model.md)
 - [Spec 0206 — capture adapters](../specs/0206-capture-adapters.md)
-- [Spec 0207 — usage record storage](../specs/0207-usage-record-storage.md)
-  and its [delta-01](../specs/0207-usage-record-storage.delta-01.md)
+- [Spec 0207 — usage record storage](../specs/0207-usage-record-storage.md), as amended
 - [Spec 0208 — usage attribution](../specs/0208-usage-attribution.md)
-- [Spec 0209 — usage pricing](../specs/0209-usage-pricing.md) and its
-  [delta-01](../specs/0209-usage-pricing.delta-01.md)
+- [Spec 0209 — usage pricing](../specs/0209-usage-pricing.md), as amended
 - [Spec 0210 — usage dashboard](../specs/0210-usage-dashboard.md)
 - [Spec 0211 — usage-capture opt-in](../specs/0211-usage-capture-opt-in.md)
 - [Spec 0212 — usage documentation](../specs/0212-usage-documentation.md)

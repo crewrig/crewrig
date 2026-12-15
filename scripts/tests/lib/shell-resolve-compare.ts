@@ -55,7 +55,7 @@ export function oneCarrierOnly(shell: Outcome, twin: Outcome): string | null {
 
 const REASONING_SENTENCE = /Give its work \S+ reasoning effort\.\s*/;
 /**
- * Spec 0291 delta-02 R34 (reasoning item): under a directed guard with an in-domain rung the twin
+ * Spec 0291 R34 (reasoning item): under a directed guard with an in-domain rung the twin
  * carries reasoning on the frontmatter `effort:` alone, while the frozen shell writes both the
  * model and the reasoning sentences. Only `prose` differs, and the twin's prose is empty.
  */

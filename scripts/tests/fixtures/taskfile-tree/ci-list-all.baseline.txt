@@ -51,7 +51,7 @@ task: Available tasks for this project:
 * install-extensions:                        Deprecated: Install all extensions to Gemini CLI (use install-gemini-extensions)
 * install-gemini-extension:                  Install a single extension to Gemini CLI (task install-gemini-extension EXT=hello-world)
 * install-gemini-extensions:                 Install all extensions to Gemini CLI (copy mode)
-* install-mempalace:                         Install or upgrade MemPalace at the pinned version (>=3.6.0,<3.7)
+* install-mempalace:                         Install or upgrade MemPalace at the pinned version (>=3.12.0,<3.13)
 * install-workspace:                         Install all artifacts components (copy mode)
 * link-antigravity-component:                Link a single Antigravity CLI component (task link-antigravity-component TYPE=antigravity-skills NAME=my-skill)
 * link-claude-component:                     Link a single Claude Code component (task link-claude-component TYPE=claude-skills NAME=my-skill)

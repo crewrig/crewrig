@@ -1,4 +1,4 @@
-// build-components-hardening-names-e2e.test.ts — requirement 35 of spec 0250 delta 01 through the
+// build-components-hardening-names-e2e.test.ts — requirement 35 of spec 0250 through the
 // entry, in a fixture tree: a component named with a parent segment or a control character is
 // refused in every kind, tier and mode, before anything is written, compared or created for it, and
 // cannot forge a workflow command; an ordinary name is not touched. Every run has its repository

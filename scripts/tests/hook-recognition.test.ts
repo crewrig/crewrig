@@ -114,7 +114,7 @@ describe("another descriptor (R25)", () => {
   });
 });
 
-// Spec 0243 delta-03 R34, scenario "Only the framework's own guarded prefix is recognised".
+// Spec 0243 R34, scenario "Only the framework's own guarded prefix is recognised".
 describe("the guarded prefix (R34)", () => {
   const SHIM = "C:/repo/hooks/antigravity-statusline-shim.ts";
   const GUARDED = `set NoDefaultCurrentDirectoryInExePath=1&& node ${SHIM}`;

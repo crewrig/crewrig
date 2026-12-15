@@ -1,5 +1,5 @@
 // check-stray-scan-wiring.test.ts — tests for the stray-scan wiring check
-// (spec 0170 delta-01 R17, issue #1445).
+// (spec 0170 R17, issue #1445).
 //
 // Black-box tests of scripts/check-stray-scan-wiring.ts against throwaway
 // `git init` repositories through CREWRIG_REPO_DIR, modelled on

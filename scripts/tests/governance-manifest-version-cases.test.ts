@@ -37,7 +37,7 @@ describe("check-extension-manifest-version.ts cases", () => {
     assert.match(r.stdout + r.stderr, /extension\.json/);
   });
 
-  // The arm is gone (0044 delta-01 R8): a divergent gemini-extension.json is no longer this
+  // The arm is gone (0044 R8): a divergent gemini-extension.json is no longer this
   // guard's concern. The catching check is scripts/tests/extension-check.test.ts (VERSION-DRIFT
   // on the same fixture), which is what makes this exit-0 safe rather than silent.
   test("Case 2b — divergent gemini-extension.json no longer fails this guard", () => {

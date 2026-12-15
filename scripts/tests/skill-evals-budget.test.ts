@@ -1,5 +1,5 @@
 // skill-evals-budget.test.ts — caps, cost bound, concurrency, limits and measured cost
-// (spec 0290 R23, R27-R30, R25 as modified by delta-04).
+// (spec 0290 R23, R27-R30, R25, as amended).
 
 /* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-member-access, typescript/no-unsafe-call, typescript/no-unsafe-argument, typescript/no-unsafe-return -- the runner output files are read back as untyped JSON */
 

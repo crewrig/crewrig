@@ -193,7 +193,7 @@ describe("createResolveContext", () => {
     assert.equal(ctx.uid, process.platform === "win32" ? undefined : process.geteuid?.());
   });
 
-  // Spec 0250 delta 01, modified R20: the shell's `-O` tests the EFFECTIVE user, so the default
+  // Spec 0250, modified R20: the shell's `-O` tests the EFFECTIVE user, so the default
   // is `geteuid`. The real and effective ids are equal in a test process, so the effective one
   // is faked to tell the two apart.
   test(

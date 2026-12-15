@@ -1,5 +1,5 @@
 // service-launcher-record.test.ts — scripts/lib/service/launcher-record.ts
-// (spec 0252 requirement 10, delta-01): the record is read unchanged by
+// (spec 0252 requirement 10, as amended): the record is read unchanged by
 // parseLauncher and by the shell's mcp_installed_endpoint, and fails loudly
 // when executed.
 

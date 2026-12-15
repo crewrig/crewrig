@@ -111,7 +111,7 @@ export function harness(options: HarnessOptions): Harness {
         return found;
       },
     },
-    offer: { pin: () => ({ min: "3.6.0", maxExclusive: "3.7" }) },
+    offer: { pin: () => ({ min: "3.12.0", maxExclusive: "3.13" }) },
     installChroma: async (args: ChromaInstallArgs) => {
       args.ctx.io.out("");
       args.ctx.io.out(CHROMA_HEADER);
@@ -122,7 +122,7 @@ export function harness(options: HarnessOptions): Harness {
     now: () => new Date(Date.UTC(2026, 0, 2, 3, 4, 5)),
     ...options.seams,
   };
-  const spawn = fakeSpawner(servers, calls, options.version ?? "3.6.0", options.addFails ?? []);
+  const spawn = fakeSpawner(servers, calls, options.version ?? "3.12.0", options.addFails ?? []);
   const state: FlowState = {
     env: { HOME: home },
     skipRules: false,

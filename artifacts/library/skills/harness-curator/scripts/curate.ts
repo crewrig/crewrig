@@ -313,7 +313,7 @@ void (async () => {
       return fail(
         2,
         `Error: ${fromStdin ? "python3" : primary} not found`,
-        "Install MemPalace via pipx: pipx install 'mempalace>=3.6.0,<3.7'",
+        "Install MemPalace via pipx: pipx install 'mempalace>=3.12.0,<3.13'",
       );
     }
 

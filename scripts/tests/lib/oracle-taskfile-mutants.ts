@@ -1,5 +1,5 @@
 // oracle-taskfile-mutants.ts — the Taskfile mutants of the case-20 (R19) mutation property
-// for the `cmds:` form (spec 0255 delta-03). The entry `install-workspace` of a scratch
+// for the `cmds:` form (spec 0255). The entry `install-workspace` of a scratch
 // copy is first rewritten into the two-command form (floor guard, then the entry's own
 // command), then one mutant is applied on top. Idempotent: an entry already written as
 // `cmds:` keeps its last command as "the entry's own command".

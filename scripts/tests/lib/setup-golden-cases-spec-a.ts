@@ -1,5 +1,5 @@
 // setup-golden-cases-spec-a.ts — the R7 SPEC cells of the golden matrix for the CLAUDE and GEMINI
-// shell setups (spec 0256 requirement 7 and delta-01 scenarios, plan v2 step A4a). A cell is DATA;
+// shell setups (spec 0256 requirement 7 and its amended scenarios, plan v2 step A4a). A cell is DATA;
 // the `fzf` answer table overrides the defaults of setup-golden-common.ts IN PLACE (a key that is
 // not a default key lands after them, and the stub takes the FIRST substring match).
 import fs from "node:fs";

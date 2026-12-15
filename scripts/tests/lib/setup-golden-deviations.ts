@@ -1,7 +1,7 @@
 // setup-golden-deviations.ts — the ONE shared list of tagged deviations the TypeScript entry (run
 // on both legs of the golden matrix: `shell` is the forwarding shim, `ts` the entry itself) is
 // allowed to show against the fixtures recorded from the original shell (spec 0256 requirement 44 and
-// delta-01 requirements 44 (m)-(r); plan v2 step C4). Everything else must match byte for byte:
+// requirement 44 (m)-(r), as amended; plan v2 step C4). Everything else must match byte for byte:
 // `checkGolden` (setup-golden-regen.ts) applies `comparable` to the stored text and to the actual
 // text of a run, so an untagged difference still fails.
 //

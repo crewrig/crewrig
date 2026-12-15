@@ -1,5 +1,5 @@
 // launcher-record.ts — the endpoint record of the installed MCP launcher
-// (spec 0252 requirement 10 with delta-01; plan v2 D9).
+// (spec 0252 requirement 10, as amended; plan v2 D9).
 //
 // The record sits at the legacy launcher path and is not a program: it carries
 // the lines `MCP_HOST="…"`, `MCP_PORT="…"`, `LAUNCHER_SOURCE_SHA="…"` and
@@ -14,7 +14,7 @@ import type { Endpoint } from "../mempalace-registration.ts";
 export interface RecordFields {
   readonly host: string;
   readonly port: string;
-  /** SHA-256 hex digest of the launcher entry, trust wrapper and bundle (delta-01). */
+  /** SHA-256 hex digest of the launcher entry, trust wrapper and bundle (spec 0252, as amended). */
   readonly sourceSha: string;
   /** Absolute path of the installed TypeScript program. */
   readonly program: string;

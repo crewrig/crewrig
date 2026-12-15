@@ -32,7 +32,7 @@ setInterval(() => {}, 1000);
 `;
 
 /**
- * Stand-in for the interpreter (spec 0252 delta-05): the installed wrapper is
+ * Stand-in for the interpreter (spec 0252): the installed wrapper is
  * `service-lib/mempalace-http-wrapper.py`, which Node cannot execute under a
  * `type: module` tree, so the "python" is a POSIX shim that `exec`s Node on a
  * CommonJS stand-in file. Writes the stub wrapper too (existence is checked).

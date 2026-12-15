@@ -3,7 +3,7 @@
 // (scripts/tests/fixtures/yq-accessors/oracle.Dockerfile.golden, generator
 // scripts/tests/lib/yq-oracle-gen.ts). Each corpus file is one class. Classes whose
 // reader output differs from yq are listed in KNOWN_GAPS and trigger the plan's stop
-// rule (delta-spec 0262.delta-01); the test fails when the gap list changes.
+// rule (delta-spec 0262); the test fails when the gap list changes.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

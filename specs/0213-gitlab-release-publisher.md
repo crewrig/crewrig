@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1217
-version: 1.0.0
+version: 1.1.1
 ---
 
 # GitLab release publishing for extensions
@@ -37,7 +37,9 @@ packages everything and publishes nothing.
    NOT carry a second, independent derivation of any of the four.
 3. For the same repository history, the GitLab release path and the GitHub
    release path SHALL compute the same next version, the same tag name and
-   the same release-note content for every extension.
+   the same release-note content (requirement 19) for every extension; the
+   links inside each note follow requirement 20, and the notes are
+   therefore not required to be byte-identical.
 4. Tags SHALL follow the existing per-extension form `<extension>-v<version>`,
    and the previous-release baseline for an extension SHALL be its most
    recent such tag reachable from the released commit; an extension with no
@@ -56,15 +58,17 @@ packages everything and publishes nothing.
    byte-for-byte the archive the GitHub release path produces for the same
    extension and version. The GitLab release path MUST NOT package the
    extension any other way, and MUST NOT add archives for command-line tools
-   the release does not serve (spec 0183 delta-01: a release serves the
+   the release does not serve (spec 0183: a release serves the
    in-place-loading tool alone and carries exactly one asset).
 8. The GitLab release path SHALL store the archive in the GitLab project's
    own package registry and SHALL create a GitLab release, on the tag of
    requirement 4, whose description is the release note of requirement 5
    and which links that stored archive as its one asset.
-9. The post-release repository state SHALL be identical across forges: the
-   extension's manifests carry the released version and its changelog gains
-   the release note, committed back in a release commit that does not
+9. The post-release repository state SHALL be identical across forges except
+   for the link targets requirement 20 governs: the extension's manifests
+   carry the released version and its changelog gains the release note —
+   the note the release itself carries, with the same entries (requirement
+   19) on either forge — committed back in a release commit that does not
    re-trigger the pipeline — the same lockstep guarantee spec 0044 imposes on
    the GitHub path.
 10. A single release run SHALL publish to exactly one forge — the forge the
@@ -106,10 +110,40 @@ packages everything and publishes nothing.
     without contacting any live forge, covering at least version and note
     computation for a changed and an unchanged extension, the single
     stored-archive-plus-release request shape, the rehearsal mode's
-    no-publication guarantee, and the unsupported-forge refusal.
+    no-publication guarantee, and the unsupported-forge refusal. The
+    cross-forge agreement of requirement 3 SHALL be tested by comparing the
+    two notes' entries (requirement 19), not their raw bytes; the same tests
+    SHALL assert that every commit, compare and issue link of the GitLab note
+    targets the GitLab project's host and path — for a self-hosted host and a
+    group-nested project — and that the GitHub note for a fixed history and
+    date is byte-for-byte the note the unmodified GitHub path produces
+    (requirement 21).
 18. Adopter-facing documentation SHALL state how a GitLab-hosted organization
     enables the release path: the pipeline job to include, the variables and
     permissions it needs, how to run a rehearsal, and how to publish.
+19. Two release notes SHALL be said to have the same release-note content
+    when they carry the same **entries**: the same sections, in the same
+    order, each section listing the same commits in the same order, and
+    each commit shown with the same short SHA and the same subject text.
+    The note's heading line (its version title and its date) and the
+    target of every link inside the note are not part of the entries.
+20. Every link inside a release note — a commit link, the
+    previous-release-to-this-release compare link, and an issue reference
+    link — SHALL resolve to the project on the forge the release is
+    published on, at that forge's own host, including a self-hosted
+    GitLab instance at any host name and a project nested under one or
+    more GitLab groups. A GitLab release note SHALL NOT carry a link to
+    `github.com` for a commit, a comparison or an issue of the released
+    project, and SHALL NOT carry a link whose host is not the publishing
+    forge's, such as a protocol-relative link that a renderer resolves to
+    another host. A GitLab release note SHALL carry a compare link wherever
+    the GitHub release note of the same release carries one.
+21. For a given repository history and release date, the release note the
+    GitHub release path publishes, writes to the changelog and puts in the
+    release commit message SHALL be byte-for-byte the note it produces
+    before this spec is realised. Requirement 20 SHALL be met on the
+    GitLab leg alone and MUST NOT be met by changing the GitHub leg's note
+    template, partials or issue-link resolution.
 
 ## Scenarios
 
@@ -136,7 +170,38 @@ Given the same repository history pushed to a GitHub remote and a GitLab
       remote
 When  each forge's release path computes the next release for every
       extension in rehearsal mode
-Then  both report identical next versions, tag names and release notes
+Then  both report identical next versions and tag names
+And   both release notes carry the same entries: the same sections, commits,
+      order, short SHAs and subjects
+And   the GitHub note's links target github.com and the GitLab note's links
+      target the GitLab remote's host
+```
+
+**Scenario:** GitLab notes link to the self-hosted GitLab instance
+
+```text
+Given a fork hosted at https://gitlab.example.org/platform/tools/crewrig
+      whose extension "foo" has a tag foo-v1.2.0
+And   a non-merge commit abc1234 "✨ Add bar (#42)" touching foo since that
+      tag
+When  the release pipeline runs on the release branch
+Then  the GitLab release foo-v1.3.0 description links abc1234 to a commit
+      page of platform/tools/crewrig on gitlab.example.org
+And   its heading links a comparison of foo-v1.2.0 and foo-v1.3.0 on
+      gitlab.example.org
+And   its "#42" reference links an issue of platform/tools/crewrig on
+      gitlab.example.org
+And   no link in the description targets github.com or any host other
+      than gitlab.example.org
+```
+
+**Scenario:** The GitHub note is untouched by the GitLab leg
+
+```text
+Given a repository history and a fixed release date
+When  the GitHub release path computes the release note for extension "foo"
+      before and after this spec is realised
+Then  the two notes are byte-for-byte identical
 ```
 
 **Scenario:** Rehearsal on a feature branch publishes nothing
@@ -183,7 +248,7 @@ Then  it exits non-zero before any publication, naming the detected forge
 ## Out of scope
 
 - **A release serving any command-line tool other than the in-place-loading
-  one.** Spec 0183 delta-01 (Ruling A, 2026-08-25) fixes a release at one
+  one.** Spec 0183 (Ruling A, 2026-08-25) fixes a release at one
   asset for that tool; the issue's "tarballs for all 4 CLIs" reading is not
   adopted here. A multi-tool release remains its own spec question.
 - **A second, script-owned version, tag or changelog derivation** (the
@@ -206,7 +271,7 @@ Then  it exits non-zero before any publication, naming the detected forge
 
 - **Adopter-side install from a GitLab release.** The
   in-place-loading tool's install-from-release resolution was measured
-  against GitHub releases only (spec 0183 delta-01, Gemini CLI 0.46.0). It
+  against GitHub releases only (spec 0183, Gemini CLI 0.46.0). It
   is unverified whether that tool resolves a GitLab release asset, or falls
   back to cloning the repository. This spec obliges the release to exist
   and be correct; whether `gemini extensions install <gitlab-url>` consumes

@@ -1,5 +1,5 @@
 // ci-changeset-coverage-tools.test.ts — the coverage-tools guard of the exhaustive run (spec 0147
-// delta-02 R25, R28-R31, issue #1770; delta-03 R35-R37, issue #1825). Every tool required by a
+// R25, R28-R31, issue #1770; R35-R37, issue #1825). Every tool required by a
 // changeset-gated capability of ci/capabilities/ must be required by `changeset-coverage`, the
 // capability that runs them all, and every gated `requires.install` must rank no higher than the
 // install `changeset-coverage` performs (`none` < `omit-dev` < `install` = `ci`, unknown above all).
@@ -130,7 +130,7 @@ function withInstall(text: string, id: string, value: string): string {
   return `${text.slice(0, from)}${block}${text.slice(to)}`;
 }
 
-/** Copy (b): changeset-coverage's first command back to the production install (pre-delta-03). */
+/** Copy (b): changeset-coverage's first command back to the production install (before R35-R37 of spec 0147). */
 const COPY_B = withCoverageCommands(REAL, [OMIT_DEV, ...COVERAGE_TAIL]);
 
 /** The four gated capabilities that need dev dependencies, in reader order (delta-03, spec 0309 R13(0)). */

@@ -139,7 +139,7 @@ export function switchAssistants(token: string, o: SwitchOptions): number {
     const cfg = assistantConfigPath(cli, o.home);
     const bak = (o.backup ?? backupConfig)(cfg);
     if (bak === null) {
-      // Deviation m of spec 0252 (delta-04, requirement 34): the shell's `backup_file`
+      // Deviation m of spec 0252 (requirement 34, as amended): the shell's `backup_file`
       // warned and went on, which left `repair-mempalace-http --restore-backup` with
       // nothing to restore. Nothing is registered yet, so nothing needs rolling back;
       // backups already taken for earlier assistants stay.

@@ -1,5 +1,5 @@
 // ci-cache-guard-scan.test.ts — tests for the `--stray-scan` mode of
-// scripts/ci-cache-guard.ts (spec 0170 delta-01 R10-R14, issue #1445).
+// scripts/ci-cache-guard.ts (spec 0170 R10-R14, issue #1445).
 //
 // The mode runs one suite command, passes its stdout and stderr through on their
 // own streams, preserves its exit status, and fails the job when the shell's

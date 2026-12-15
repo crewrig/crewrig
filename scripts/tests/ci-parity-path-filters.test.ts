@@ -1,4 +1,4 @@
-// Replaces scripts/tests/test-check-ci-parity.sh (GitHub path filters FX1-FX17, spec 0049 delta-01
+// Replaces scripts/tests/test-check-ci-parity.sh (GitHub path filters FX1-FX17, spec 0049
 // R12-R18). One shared run of the mutated GHA-only matrix (lib/ci-parity-matrix.ts); expected lists
 // of FX12/FX13/FX14/FX17 are derived from the REAL reference, never hard-coded.
 

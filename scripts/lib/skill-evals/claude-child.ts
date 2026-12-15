@@ -1,5 +1,5 @@
 // claude-child.ts — what every `claude` child of the skill eval runner shares (spec 0290 R32, R40,
-// R41, R42 as modified by delta-03).
+// R41, R42, as amended).
 //
 // The executor of every run, the headless judge driver and the login probe all run `claude` with
 // the contributor's real HOME (and CLAUDE_CONFIG_DIR when set), isolated by flags instead of a

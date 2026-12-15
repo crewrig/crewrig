@@ -1,4 +1,4 @@
-// clone-modules.ts — the clone's `node_modules` (spec 0254 delta-01 R30, spec 0257 R17, Decision D4).
+// clone-modules.ts — the clone's `node_modules` (spec 0254 R30, spec 0257 R17, Decision D4).
 // The TypeScript builders that the packaging step reaches load js-yaml only from a REAL copy under
 // the root's own `node_modules` (spec 0240 R7 refuses a symbolic link), so the clone's directory is
 // real: real copies of the production closure of js-yaml, a link to every other entry. A refused

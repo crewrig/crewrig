@@ -130,7 +130,7 @@ export function plainEvals(name: string, n: number): string {
 
 /**
  * A recording Messages API endpoint. The judge is asked once per eval for one numbered line per
- * expectation (spec 0290 R13 as modified by delta-04): every line is a PASS quoting the fixed phrase
+ * expectation (spec 0290 R13, as amended): every line is a PASS quoting the fixed phrase
  * unless the message holds `failMarker`, in which case every line is a FAIL.
  */
 export function judgeFetch(failMarker = "BROKEN"): {

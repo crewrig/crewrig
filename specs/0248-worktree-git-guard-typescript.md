@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1328
-version: 1.0.0
+version: 1.1.1
 ---
 
 # Worktree git guard hook and worktree-claim in TypeScript
@@ -15,16 +15,15 @@ decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirement 24),
 under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27–38):
+`specs/0215-shell-to-typescript-migration.md` (requirements 27–38):
 this spec-PR and its implementation PR target `release/1231-ts-migration`, and
 "shipped" means merged there, not reached `main`. Discharges parent
 requirements 8 (as the named dependency of requirement 2 below), 9, 13, 14, 15
 and 17 for the two scripts below, and applies requirements 19, 22 and 23 to
-them. Depends on sub-spec C1, `specs/0243-usage-capture-hooks-typescript.md`
-with its `delta-01` to `delta-04` (the hook descriptor, the per-CLI command-line
+them. Depends on sub-spec C1, `specs/0243-usage-capture-hooks-typescript.md` (the hook descriptor, the per-CLI command-line
 module, the installed-command rewrite, the Antigravity CLI named-hook library
 and its guarded Windows form), on sub-spec A2,
-`specs/0240-runtime-foundations-shared-ts-modules.md` with its `delta-01`, and
+`specs/0240-runtime-foundations-shared-ts-modules.md`, and
 on sub-spec B, `specs/0237-windows-hook-cli-matrix.md`. It inherits the
 behavioural contracts of `specs/0114-shared-worktree-agent-isolation.md`,
 `specs/0126-claim-gate-tree-convergence.md`,
@@ -33,7 +32,7 @@ behavioural contracts of `specs/0114-shared-worktree-agent-isolation.md`,
 `specs/0116-antigravity-transcript-activation.delta-03.md` (requirements 27 to
 29) and preserves them except for the deviations listed in requirement 38. It
 reuses the C1 modules and registers a descriptor with them; it redefines none
-of their primitives (`specs/0243-usage-capture-hooks-typescript.delta-03.md`
+of their primitives (`specs/0243-usage-capture-hooks-typescript.md`
 requirements 25, 33 and 34).*
 
 ## Intent
@@ -161,8 +160,9 @@ honoured by the other for as long as both can run against one repository.
    the invocation hint of requirement 38(a).
 
 10. **Allow contract and silence.** Every other outcome SHALL exit with status
-    zero and write zero bytes to standard output and standard error, including
-    every warning Node.js itself prints while loading the entry and its lazily
+    zero and write zero bytes to standard output and standard error
+    (except an allow outcome for an Antigravity payload, which requirements 39
+    and 40 govern), including every warning Node.js itself prints while loading the entry and its lazily
     loaded modules, on every Node.js 24 release, with no Node.js flag and no
     environment variable on the command line. This includes every failure
     before a prohibited command in a ticket worktree has been identified: an
@@ -354,7 +354,7 @@ honoured by the other for as long as both can run against one repository.
     descriptor for the guard (basename `worktree-git-guard`, no per-CLI
     arguments, an arguments pattern that accepts none) with the descriptor type
     of spec 0243 requirement 25, and SHALL set `guardedPrefix` on it, which
-    spec 0243 delta-03 requirement 34 reserves for the Antigravity CLI hooks
+    spec 0243 requirement 34 reserves for the Antigravity CLI hooks
     descriptors of rows C2 and C3 and forbids on the usage-capture descriptor.
     The command lines, the refusals, the measured-surface constant, the
     recognition, the rewrite and the Antigravity named-hook keep and remove
@@ -381,7 +381,7 @@ honoured by the other for as long as both can run against one repository.
     Linux, `node "<abs>/hooks/worktree-git-guard.ts"`; Gemini CLI and Copilot
     CLI on Windows the same text with the absolute path spelled out, no token and
     no `NAME=value` prefix, for Copilot CLI under the `command` key; and
-    Antigravity CLI on Windows, in state (e) of spec 0243 delta-03 requirement 32,
+    Antigravity CLI on Windows, in state (e) of spec 0243 requirement 32,
     `set NoDefaultCurrentDirectoryInExePath=1&& node <abs>/hooks/worktree-git-guard.ts`
     with the path unquoted and in forward slashes. In any other state, and for a
     checkout path the target interpreter would read as syntax, the module
@@ -524,7 +524,10 @@ honoured by the other for as long as both can run against one repository.
     `node scripts/worktree-claim.ts …` where it was `bash
     scripts/worktree-claim.sh …`, because the second form is not available on
     Windows; the rest of the message is byte-identical; (b) the command lines each
-    CLI runs (requirements 28 to 30); (c) on a machine without `jq` the guard now
+    CLI runs (requirements 28 to 30), and the guard's allow outcome on
+    Antigravity CLI, which is `{"decision": "ask"}` where the shell guard printed
+    nothing, because the shell guard's silence is the defect of issue #1489
+    (requirements 39 to 42); (c) on a machine without `jq` the guard now
     parses the payload and enforces, where the shell guard parsed nothing and
     allowed everything; (d) the shell guard allowed a prohibited command when
     `scripts/worktree-claim.sh` was missing or not executable, a branch that has
@@ -539,6 +542,37 @@ honoured by the other for as long as both can run against one repository.
     chain counts as absent where the shell guard's `jq` selected nothing
     (requirement 5). On macOS and Linux no other byte of standard output, standard
     error or any file written differs.
+
+39. **Antigravity payload recognition.** The guard SHALL treat a payload as Antigravity
+    CLI's when the parsed payload is a JSON object whose `toolCall` member is itself a
+    JSON object (neither `null`, an array, nor a scalar), or, when the payload does not
+    parse, when its raw text contains the substring `"toolCall"`. Recognition SHALL be
+    settled from the bytes read before any other step, so that an internal error after
+    the read still answers per requirement 40. The test SHALL use the payload only,
+    never the process environment or the command line. **Accepted gap:** when standard
+    input is unreadable or empty, no payload is available, the guard cannot tell the
+    CLI, and the allow outcome stays silent as requirement 10 states.
+40. **Antigravity allow answer.** On every allow outcome for an Antigravity payload the
+    guard SHALL exit with status zero, write the single line `{"decision": "ask"}` and a
+    line feed to standard output, and write nothing to standard error. The documented
+    `PreToolUse` contract of `agy` requires a `decision`, and an empty standard output
+    from a `PreToolUse` handler is read by the engine as a fail-closed denial of the tool
+    call (issue #1489, verified live on 2026-09-02). `ask` defers to the CLI's standard
+    permission flow and steers nothing; `allow` SHALL NOT be used, because it
+    auto-approves the tool call and would widen the permission the user granted.
+41. **One allow path.** Every allow outcome of the guard SHALL leave through one function,
+    so that the answer of requirement 40 cannot be missed on a path added later. A test
+    SHALL cover the three early outcomes (working directory outside a ticket worktree,
+    empty ticket, command not prohibited), a prohibited command under a held claim, and
+    the failure outcomes before identification that leave a payload to recognise (an
+    unparsable payload carrying `"toolCall"`, an internal error after the read), each
+    with an Antigravity payload; the unreadable-input gap of requirement 39 is asserted
+    silent.
+42. **Other CLIs unchanged.** For a payload that is not Antigravity's (requirement 39),
+    every allow outcome SHALL remain exit status zero and zero bytes on both streams, as
+    requirement 10 states, and a refusal SHALL remain as requirements 8 and 9 state for
+    every payload shape: nothing on standard output. A test SHALL assert both payload
+    shapes against the same working directory and command.
 
 ## Scenarios
 
@@ -778,6 +812,30 @@ When the `windows-latest` timing step runs the fast-path budget
 Then the job fails, naming `hooks/worktree-git-guard.ts`, 750 ms and the
 measured time.
 
+**Scenario:** An Antigravity payload for a safe command is answered `ask`
+
+Given a ticket worktree and the payload `{"toolCall": {"name": "run_command", "args": {"CommandLine": "git status"}}}`
+When the guard runs
+Then it exits 0, standard output is `{"decision": "ask"}` and a line feed, and standard error is empty
+
+**Scenario:** The same command from another CLI stays silent
+
+Given the same working directory and the payload `{"tool_input": {"command": "git status"}}`
+When the guard runs
+Then it exits 0 and both streams are empty
+
+**Scenario:** An Antigravity payload outside a worktree is answered `ask`
+
+Given a working directory with no `/.worktrees/` segment and an Antigravity payload
+When the guard runs
+Then it exits 0 with the single `ask` line on standard output
+
+**Scenario:** A refused command on Antigravity prints no decision
+
+Given a prohibited command in an unclaimed ticket worktree and an Antigravity payload
+When the guard runs
+Then it exits 1, standard output is empty, and standard error is the refusal of requirement 9
+
 ## Out of scope
 
 - `hooks/mempalace-transcript.sh`, its entries in the four transcript manifests
@@ -813,8 +871,8 @@ measured time.
   fail-closed. Whether status 1 blocks a command on Claude Code `PreToolUse`,
   Gemini CLI `BeforeTool` and Antigravity CLI `PreToolUse` is unmeasured in the
   repository. This spec preserves status 1 (parent requirement 14, requirement 9)
-  and does not decide it. It needs a probe and, if status 1 does not block, a
-  delta of `specs/0153-tool-boundary-git-worktree-guard.md` and a separate
+  and does not decide it. It needs a probe and, if status 1 does not block, an
+  amendment of `specs/0153-tool-boundary-git-worktree-guard.md` and a separate
   ticket; the owner decides whether that blocks the implementation PR.
 - [GROUNDING] The guard reads the claim from the repository of the hook
   process's own current directory (requirement 8). The Antigravity CLI hooks
@@ -838,11 +896,11 @@ measured time.
   PR to say the guard command was rewritten.
 - Plan decision with a fallback: how the wrapped command is launched on Windows
   without a shell so that `.cmd` shims resolve (requirement 22). If no
-  mechanism satisfies it, the tool refuses such commands and a delta of this
+  mechanism satisfies it, the tool refuses such commands and an amendment of this
   spec records the gap in `docs/cli-matrix.md`.
-- Possible 0215 interpretation, no delta proposed: requirement 9's "a forwarding
+- Possible 0215 interpretation, no amendment proposed: requirement 9's "a forwarding
   shim that only invokes the TypeScript version" is read here to allow the shim
   of requirement 26 to run the floor guard first, and the guard shim of
   requirement 13 to exit zero below the floor. If the owner reads "only invokes"
-  more narrowly, a delta of `0215` requirement 9 is needed before the
+  more narrowly, an amendment of `0215` requirement 9 is needed before the
   implementation PR.

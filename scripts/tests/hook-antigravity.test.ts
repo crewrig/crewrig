@@ -1,6 +1,6 @@
 // hook-antigravity.test.ts — tests for scripts/lib/hook-antigravity.ts, the
 // descriptor-parameterised keep/remove over an Antigravity CLI `hooks.json`
-// (spec 0243 delta-03 R34, scenario "The guarded prefix is recognised on a
+// (spec 0243 R34, scenario "The guarded prefix is recognised on a
 // hooks descriptor").
 
 import assert from "node:assert/strict";

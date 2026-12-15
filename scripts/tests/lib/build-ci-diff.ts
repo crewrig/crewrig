@@ -86,7 +86,7 @@ function splitDrift(stderr: string): { outside: string; body: string } {
 }
 
 /**
- * Drift proof (spec 0262 delta-02 h): the shell and the TS entry agree on the `--check`
+ * Drift proof (spec 0262 h): the shell and the TS entry agree on the `--check`
  * verdict, status, stdout and every stderr line outside the diff body; the hunk layout
  * is not compared, but each printed body applied to the committed file must give the
  * generated file.

@@ -1,4 +1,4 @@
-// report.ts — the per-skill summary the runner prints (spec 0290 R22 as modified by delta-04).
+// report.ts — the per-skill summary the runner prints (spec 0290 R22, as amended).
 //
 // One block per skill: status, the eval pass rate with evals passed/total, the probe pass rate with
 // probes passed/total (n/a without probes), the threshold, the base eval pass rate and the

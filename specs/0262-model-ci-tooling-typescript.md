@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1339
-version: 1.0.0
+version: 1.7.1
 ---
 
 # Model, CI and spec-workflow tooling in TypeScript
@@ -14,11 +14,11 @@ version: 1.0.0
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent
 spec: `specs/0215-shell-to-typescript-migration.md` (requirements 12, 13, 14, 16
 (Python) and 17, row I2), under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38): this
 spec-PR and its implementation pull requests target `release/1231-ts-migration`,
 "shipped" means merged there, and the base ref wherever a protocol names `main` is
 `origin/release/1231-ts-migration` (requirement 34). Requirement 23 of the parent
-applies as narrowed by `specs/0215-shell-to-typescript-migration.delta-05.md`. Depends
+applies as narrowed by `specs/0215-shell-to-typescript-migration.md`. Depends
 on row I1 (`specs/0259-governance-checks-typescript.md`: `scripts/lib/governance/**`,
 including `base-ref.ts`, and its differential and Windows proof, whose shape this row
 reuses) and on the model and component resolvers already shipped as TypeScript
@@ -223,20 +223,24 @@ sweep engine no longer exist.
     nor any unchanged Bash suite the job runs still needs the tool (the suites build
     fixtures with `yq` until row J2).
 
-19. **`yq` and `jq` pin of the GitLab generator (decision of this spec).** The generator
-    SHALL pin both tools in `tool_install_lines` of `scripts/build-ci.sh`, in the first
-    pull request of the row so that the `skill-scripts-ts` oracle of row H runs against
-    the versions its goldens were made with:
-    - `yq`: Go `mikefarah/yq` `v4.44.3`, downloaded from the versioned release URL and
-      verified with `sha256sum -c` against the published checksum of the `linux_amd64`
-      asset (the value already used by the pinned steps of `.github/workflows/build.yml`);
+19. **`yq` and `jq` pin of the GitLab generator and of the workflows (decision of this spec).**
+    The generator SHALL pin both tools in `tool_install_lines` of `scripts/build-ci.sh`,
+    and the workflows SHALL install them from versioned URLs verified against a checksum:
+    - `yq` (general installers: the generator and every workflow step that installed `yq`
+      from `latest`): Go `mikefarah/yq` `v4.54.1`, verified with `sha256sum -c` against the
+      published checksum of the `linux_amd64` asset
+      (`8e34fc298390875de416e6a4afcb8cabeceb25d9aa8506c1a2f9353cf702ea5f`);
+    - `yq` (the steps named "Install yq v4.44.3", which serve the `skill-scripts-ts` oracle
+      of row H, the end-to-end harness job and the `model-ci-tooling-ts` oracle of this row):
+      `v4.44.3`, because the goldens of those suites were made with it;
     - `jq`: `1.7.1`, downloaded from the versioned release URL of the `jq-linux-amd64`
       asset and verified against the checksum published with that release, because the
-      distribution package is `1.6` on Debian-based images;
-    - the pinned `.github/workflows` steps that install `yq` from `latest` follow the
-      same pin, and `.gitlab-ci.yml` is regenerated. The decision and the rejected
-      alternative (keeping `latest` and `apt`, which let the oracle drift with the
-      upstream release) are recorded on #1339.
+      distribution package is `1.6` on Debian-based images.
+    A suite that uses `yq` as an oracle SHALL name the version it was built against in its
+    header, and a change of the general version SHALL be proved against those suites in an
+    Ubuntu 24.04 container before the pull request opens (their jobs are path filtered).
+    The rejected alternatives are recorded on #1339: `latest` (drifts with the upstream
+    release) and a single version `v4.44.3` for every job (breaks the oracles above).
 
 20. **No `build-ci` text drift.** Apart from requirement 19, the pull requests of the row
     SHALL leave `.gitlab-ci.yml` unchanged except for lines that follow from a
@@ -286,7 +290,70 @@ sweep engine no longer exist.
     stable `Error:` line and exit 1 (the shell rejects it with unstable text). (e) An
     offering id that starts with `-` is treated literally by `check-model-mappings`
     (the shell makes `grep -qxF` print its usage text and accepts the id with exit 0):
-    the entry accepts the id and prints no usage text. No other deviation is permitted.
+    the entry accepts the id and prints no usage text. (f) A YAML input that carries an
+    explicit tag that the failsafe schema of the reader does not know (`!custom x`,
+    `!!int 5`), which `yq` accepts and `js-yaml` rejects with an unknown-tag error (the
+    tags `!!str`, `!!map` and `!!seq` load and are supported): the entry SHALL print one
+    `Error: <path>: <reason>` line on standard error and exit 1, and such inputs are
+    excluded from the comparison with `yq` (a test asserts the `Error:` line and exit 1
+    of the entry directly, since `yq` itself exits 0 on them); no YAML file tracked in
+    this repository carries an explicit tag, and a test SHALL assert that on the tracked
+    files read by the scripts of this row (`ci/ci-capabilities.yml`,
+    `.github/workflows/*.yml`, `.gitlab-ci.yml`, `model-mappings/*.yml`, the front matter
+    of the agent and skill sources). (g) Where the shell exits 0 or prints an accidental
+    result (a case that item (c) does not cover, because the shell does not abort), a
+    YAML input that the shared reader of requirement 5 cannot represent: malformed YAML,
+    multi-document input outside `check-model-mappings` (for which (d) already applies),
+    and a mapping or sequence where the script expects a scalar (the shell prints the
+    block rendering of `yq -r` into its message or silently emits a header-only output).
+    The entry SHALL print one `Error: <path>: <reason>` line on standard error and exit
+    1; such inputs are excluded from the byte comparison and a test asserts that line and
+    that status directly. (h) The hunk layout of the normal-format diff that
+    `build-ci --check` prints after a drift: the entry SHALL print a normal-format diff
+    of the same two files, with the same `--check` verdict, exit status and first line as
+    the shell, and the differential proof SHALL NOT compare the hunk layout (the shell
+    runs plain `diff`, whose edit script is not guaranteed minimal and differs between
+    `diff` implementations); it SHALL instead assert that applying the printed hunks to
+    the committed file yields the generated file. (i) The `A0` finding of
+    `check-model-mappings`, which the shell prints on standard error as
+    `<label>: A0 does not parse as YAML: <message of yq>` (the label is the one of the
+    pass, for example `model-mappings/<t> (mapping in force)`): the entry SHALL print the
+    same `A0` finding, with the same label, with the same literal prefix
+    `does not parse as YAML:` and one space and the same exit status, followed by the
+    message of the YAML parser it uses (`js-yaml`), which MAY span several lines. Where
+    an input is malformed YAML that reaches `A0`, this item applies and item (g) does
+    not; item (g) keeps governing malformed YAML in every other script. The differential
+    proof masks only the text after that prefix, up to the end of the finding record, and
+    compares everything else byte for byte. (j) For `check-ci-parity`, a workflow file or
+    `.gitlab-ci.yml` that the shared reader of requirement 5 cannot represent and on which
+    the shell carries on instead of aborting: a file with several YAML documents (the
+    shell joins the per-document results), a workflow that fails to parse (the shell
+    skips it silently), a `.gitlab-ci.yml` that fails to parse (the shell prints the
+    message of `yq` and continues with no keys), a scalar `jobs` key in a workflow (the
+    shell prints the error of `yq keys` and skips the file), and an explicit `? key`
+    entry or a multi-line key among the job keys of a workflow or the top-level keys of
+    `.gitlab-ci.yml`, which are the keys whose trailing comment the entry reads. The
+    entry SHALL print one `Error: <path>: <reason>` line on standard error and exit 1;
+    such inputs are excluded from the byte comparison and a test asserts that line and
+    that status directly. For these inputs item (j) takes precedence over item (g),
+    including its multi-document clause. A multi-document REFERENCE
+    (`ci/ci-capabilities.yml`) that declares no capability is governed by neither (j) nor
+    (g): the shell prints a stable validity line and the entry SHALL reproduce it byte
+    for byte, with the same exit status. A multi-document reference that declares
+    capabilities falls under this item (j), because the shell then mixes per-call results
+    of `yq` with Bash diagnostics that carry script paths and line numbers: one
+    `Error: <path>: <reason>` line and exit 1. (k) Four edge differences of the CI
+    runners and the sweep, none of which a repository caller exercises: (1) the commands
+    that `ci-changeset-coverage` runs have a closed standard input, where the shell feeds
+    them the remaining output of `yq` (an accident of its `while read` loop); (2) a
+    `--key-env` name of `ci-cache-guard` that equals a variable the shell script uses
+    internally reads the process environment, where the shell reads its own variable; (3)
+    the `usage:` line of `sweep-en-us` names the path by which the entry was invoked,
+    where the shell prints `$0`, and the entry is the same file after the shim switch;
+    (4) an unreadable or non-UTF-8 file makes `sweep-en-us` print one
+    `sweep-en-us: <reason>` line and exit 1, where the Python engine printed a traceback
+    and exited 1 (the exit status is compared, the text is not). Each item is asserted
+    directly by a test of the twin. No other deviation is permitted.
 
 25. **Ratchet and quality gates.** Every tracked file counts for the ratchet, fixtures
     included (stored with a `.golden` suffix and no leading `#!`). All new TypeScript
@@ -297,14 +364,22 @@ sweep engine no longer exist.
     agent-profiles,ci-parity,spec-id-reserved}.sh`, `test-build-ci.sh` and
     `test-reserve-spec-id.sh` SHALL NOT migrate in this row (row J2, #1343) and SHALL
     pass, unchanged in their assertions, against the TypeScript entries through the
-    shims on Linux CI after the switch. A sandbox that mutates the shell implementation
-    SHALL also mutate its TypeScript twin.
+    shims on Linux CI after the switch, with two exceptions that form a closed list: (a)
+    the case `exit 2 — yq absent from PATH` of `test-check-model-mappings.sh` and the
+    case of the same name of `test-check-agent-profiles.sh`, each of which only probes
+    the absence of a tool the entry no longer needs, are removed in the switch pull
+    request (the absence of `yq` is asserted on the entries by
+    `scripts/tests/model-ci-tooling-model-mappings-d.test.ts`); (b) the set-up lines that
+    copy a script into a sandbox (`test-build-ci.sh`) or the retired `model-resolve.sh`
+    into a hermetic root (`test-check-model-mappings.sh`) change so that the sandbox
+    carries what the shim needs, which is not an assertion. A sandbox that mutates the
+    shell implementation SHALL also mutate its TypeScript twin.
 
 27. **Pull-request grouping.** The implementation SHALL ship as a bounded number of
     pull requests, each reviewable on its own and each carrying the entries, the
     differential proof and the Windows cases of its scripts; the plan SHALL fix the
     grouping and the merge order. Every pull request but the last SHALL use a branch
-    named `test/1339-<slug>`; the last flips the status of this spec and its deltas to
+    named `test/1339-<slug>`; the last flips the status of this spec to
     `implemented`.
 
 28. **No real external state.** No proof SHALL create a label, an issue, a scheduled job
@@ -320,6 +395,22 @@ sweep engine no longer exist.
     scope SHALL remain the executable the CI runs; the TypeScript entries are dark. The
     switch pull request makes the shims, regenerates the generated CI files, retargets
     the capabilities and deletes the libraries in the order of requirement 17.
+
+31. **Reader parity classes.** The shared reader of requirement 5 SHALL reproduce, byte for
+    byte against `yq` v4.44.3 on the corpus of the spike (twenty-five classes, kept as goldens
+    generated in a container and regenerated in a second image; the three classes that
+    requirement 24 (d) and (f) excludes, namely multi-document input and the two explicit-tag
+    classes, are not compared with `yq`: a test asserts the `Error:` line and exit 1 of the
+    entry directly), the following behaviours of the accessors the scripts use: the
+    plain-versus-quoted distinction of scalars (`false` and `"false"`, `~` and `"~"`),
+    number and date token text (`0x1F`, `1e3`, `1_000`, `0b1`), empty values (rendered as an
+    empty line by `yq -r`, absent keys as `null`), `tag`, `length` in bytes, the `// ""`
+    default, `keys` in DOCUMENT order (including integer-like keys, with hexadecimal and octal
+    integer keys printed in decimal), duplicate keys (both kept, `keys` repeats the name, a
+    lookup returns the last), anchors and aliases (an alias is not resolved by `yq -r`: it
+    prints `*name` and has an empty tag and length 0), and the merge key `<<` (an ordinary key
+    whose value is an alias). A scalar or empty document root makes `keys` fail with a
+    non-zero status, as `yq` does.
 
 ## Scenarios
 
@@ -359,6 +450,105 @@ Then  it prints the same verdict and exits with the same status as on Linux.
 Given a shell file that still sources `scripts/lib/model-resolve.sh`
 When  the retirement pull request is prepared
 Then  the library is not deleted until that consumer is retired or replaced.
+
+**Scenario:** A tag in a fixture
+
+Given a Bash-suite fixture whose YAML carries an explicit tag
+When  the entry reads it
+Then  it prints one `Error:` line on standard error and exits 1, and a test asserts exactly
+      that, without comparing the input with `yq`.
+
+**Scenario:** The tracked files carry no tag
+
+Given the tracked YAML files read by the scripts of this row
+When  the tag-absence test runs
+Then  it finds no explicit tag.
+
+**Scenario:** A malformed capability reference
+
+Given a `ci/ci-capabilities.yml` that is not valid YAML
+When  `build-ci` runs as the TypeScript entry
+Then  it prints one `Error:` line on standard error and exits 1, where the shell exits 0 with a
+      header-only file after `yq`'s own message.
+
+**Scenario:** A drift whose hunk layout depends on the `diff` implementation
+
+Given a committed `.gitlab-ci.yml` that differs from the generated file by two swapped
+      neighbouring lines
+When  `build-ci --check` runs as the TypeScript entry
+Then  it exits 1 and prints a normal-format diff whose hunks, applied to the committed file,
+      yield the generated file; the hunk layout is not compared with the system `diff`.
+
+**Scenario:** A mapping file that is not valid YAML
+
+Given a `model-mappings/claude.yml` with an unterminated flow collection
+When  `check-model-mappings` runs as the TypeScript entry
+Then  it prints the same `A0` finding line up to and including `does not parse as YAML:` and one space,
+      with the same label, and exits with the same status as the shell, and the text of the
+      parser message that follows may differ.
+
+**Scenario:** The yq oracles run on the version they were built against
+
+Given the `build-components-ts` job
+When  it installs `yq`
+Then  it installs `v4.54.1` verified against its published checksum, and the
+      yq-versus-reader suites pass.
+
+**Scenario:** The skill-scripts oracle keeps its own version
+
+Given the `skill-scripts-ts` job of row H or the `model-ci-tooling-ts` job of this row
+When  it installs `yq`
+Then  it installs `v4.44.3`, the version its goldens were made with.
+
+**Scenario:** A workflow file with several documents
+
+Given a `.github/workflows/<name>.yml` that holds two YAML documents
+When  `check-ci-parity` runs as the TypeScript entry
+Then  it prints one `Error: <path>: <reason>` line on standard error and exits 1, where the
+      shell joins the per-document results.
+
+**Scenario:** A scalar `jobs` key
+
+Given a workflow whose `jobs` key is a scalar
+When  `check-ci-parity` runs as the TypeScript entry
+Then  it prints one `Error: <path>: <reason>` line and exits 1, where the shell prints the
+      error of `yq keys` and skips the file.
+
+**Scenario:** A workflow that fails to parse
+
+Given a workflow file that is not valid YAML
+When  `check-ci-parity` runs as the TypeScript entry
+Then  it prints one `Error: <path>: <reason>` line and exits 1, where the shell skips the file
+      silently.
+
+**Scenario:** A multi-document reference
+
+Given a `ci/ci-capabilities.yml` that holds two YAML documents, none of which declares a
+      capability
+When  `check-ci-parity` runs as the TypeScript entry
+Then  it prints the stable validity line of the shell, byte for byte, with the same exit
+      status.
+
+**Scenario:** A wrapped command that reads standard input
+
+Given a capability command of a `changeset-gated` capability that reads standard input
+When  `ci-changeset-coverage` runs as the TypeScript entry
+Then  the command sees a closed standard input, where the shell fed it the remaining output of
+      `yq`.
+
+**Scenario:** A key environment name that is an internal variable
+
+Given `ci-cache-guard --key-env CACHE_DIR`
+When  it runs as the TypeScript entry
+Then  the key reads the process environment variable `CACHE_DIR`, where the shell read its own
+      internal variable of that name.
+
+**Scenario:** A suite case that probes a missing yq
+
+Given the case `exit 2 — yq absent from PATH` of `scripts/tests/test-check-model-mappings.sh`
+When  the checker is a shim over a TypeScript entry that reads YAML itself
+Then  the case has no counterpart and is removed in the switch pull request, and a TypeScript
+      test asserts that the entry runs with a `PATH` that holds no `yq`.
 
 ## Out of scope
 

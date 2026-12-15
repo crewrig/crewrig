@@ -1,4 +1,4 @@
-// Spec 0049 delta-02 R27-R29 and spec 0283 R5: concern 6 and the Task provisioning guard for a job
+// Spec 0049 R27-R29 and spec 0283 R5: concern 6 and the Task provisioning guard for a job
 // that uses ./.github/actions/ci-job. mkdtemp copies of the tracked ci/ and .github/ only.
 
 import assert from "node:assert/strict";
@@ -245,7 +245,7 @@ test("install: none with gate: false on a capability without paths: passes", () 
   assert.ok(!r.stderr.includes("job 'ratchet'"), r.stderr);
 });
 
-// Spec 0264 delta-01 R15, R18: every windows-latest job of build.yml bounds its runtime.
+// Spec 0264 R15, R18: every windows-latest job of build.yml bounds its runtime.
 const WINDOWS_FLOOR_MINUTES = 10;
 
 /** The windows-latest jobs of a workflow text that declare no timeout-minutes, or one under the floor. */
@@ -276,12 +276,12 @@ test("R18: a windows-latest job without a limit, or under the floor, is named", 
 
 const GROUP_NAMES = ["gate", "modules", "governance", "extensions", "integration", "windows"];
 const LINUX_MIDDLE = ["modules", "governance", "extensions"];
-// Delta-02 R22 adds `pr-scope`, a third top-level job of build.yml; only the two REQUIRED contexts
+// Spec 0287 R22 adds `pr-scope`, a third top-level job of build.yml; only the two REQUIRED contexts
 // gate the Linux groups.
 const REQUIRED = ["ratchet", "lint-typescript"];
 const TOP_LEVEL = ["pr-scope", ...REQUIRED];
 const LINUX_NEEDS = ["gate", ...REQUIRED];
-// Delta-02 R23 and D4: the one `if:` of build.yml, on `windows`; the result clause makes it fail open.
+// Spec 0287 R23 and D4: the one `if:` of build.yml, on `windows`; the result clause makes it fail open.
 const WINDOWS_IF =
   "${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') }}";
 const norm = (v: unknown): string => String(v).replace(/\s+/g, " ").trim();
@@ -336,7 +336,7 @@ function assertStagedLayout(root: string): void {
   for (const [k, v] of Object.entries(callerJobs)) {
     const j = asMap(v);
     if (TOP_LEVEL.includes(k)) {
-      // Spec 0287 delta-01 R21: the two required contexts are ordinary top-level jobs with steps.
+      // Spec 0287 R21: the two required contexts are ordinary top-level jobs with steps.
       assert.ok(Array.isArray(j["steps"]), `${k}: a top-level job has steps`);
       assert.ok(!("uses" in j), `${k}: a top-level job has no uses`);
       assert.equal(j["needs"], undefined, `${k}: no needs`);
@@ -445,7 +445,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     });
     assert.throws(() => assertStagedLayout(noGate), /modules: needs/);
 
-    // Delta-01 R21: moving a required job into _ci-gate.yml, or dropping it from a Linux group's needs.
+    // Spec 0287 R21: moving a required job into _ci-gate.yml, or dropping it from a Linux group's needs.
     for (const k of TOP_LEVEL) {
       const root = mutate("build.yml", (d) => {
         delete asMap(d["jobs"])[k];
@@ -464,7 +464,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       assert.throws(() => assertStagedLayout(dropped), /modules: needs/);
     }
 
-    // Delta-02 R22-R24: pr-scope in a Linux group's needs, and every edit of the windows `if:`.
+    // Spec 0287 R22-R24: pr-scope in a Linux group's needs, and every edit of the windows `if:`.
     const prNeeds = mutate("build.yml", (d) => {
       const m = asMap(asMap(d["jobs"])["modules"]);
       m["needs"] = [...(m["needs"] as string[]), "pr-scope"];
@@ -495,7 +495,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
   }
 });
 
-// ---- Spec 0283 R2 and delta-02 R22: the capabilities that keep their own command (D2) ----
+// ---- Spec 0283 R2 and spec 0287 R22: the capabilities that keep their own command (D2) ----
 
 /** `specific` capabilities whose `command:` is absent or is not `task ci:<id>`, read from the reference. */
 function ownCommandCapabilities(): string[] {

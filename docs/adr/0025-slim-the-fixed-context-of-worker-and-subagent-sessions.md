@@ -6,7 +6,7 @@
 
 Proposed
 
-RFC for issue #1932, parent #1930. No implementation in this ADR; each follow-up in *Follow-up work* is its own issue. Builds on [spec 0270](../../specs/0270-slim-always-loaded-rules.md) and its [delta-01](../../specs/0270-slim-always-loaded-rules.delta-01.md), which deferred the behavioural sections of `60-tools.md` "to a later work package that measures its behavioural effect first".
+RFC for issue #1932, parent #1930. No implementation in this ADR; each follow-up in *Follow-up work* is its own issue. Builds on [spec 0270](../../specs/0270-slim-always-loaded-rules.md) as amended, which deferred the behavioural sections of `60-tools.md` "to a later work package that measures its behavioural effect first".
 
 ## Context
 
@@ -85,7 +85,7 @@ Combined (W1+W2+W3+W5, W4 flags), P9: **worker 36,260** (−36.8k), `developer` 
 
 `60-tools.md` is 24,686 B (9.0k tokens; about 2.74 B per token). Two sub-options:
 
-- **O4a. Move the behavioural sections to the system-context store** (the deferral of spec 0270 delta-01 requirement 2a): *Memory Architecture* (1,406 B), *Sequential Thinking* (1,669 B) and *Memory Activation Summary* (364 B); *Obsidian* is already a 316 B stub. Total 3,439 B, *estimated* **−1.25k** tokens, in every session on every CLI. Not probed: the effect is deterministic in bytes.
+- **O4a. Move the behavioural sections to the system-context store** (the deferral of spec 0270 requirement 2a): *Memory Architecture* (1,406 B), *Sequential Thinking* (1,669 B) and *Memory Activation Summary* (364 B); *Obsidian* is already a 316 B stub. Total 3,439 B, *estimated* **−1.25k** tokens, in every session on every CLI. Not probed: the effect is deterministic in bytes.
 - **O4b. Split by audience, not by topic.** The MemPalace protocol (9,309 B), *Memory Architecture*, *Sequential Thinking*, *Obsidian* and the activation summary (about 13.1 KB, *estimated* **−4.8k**) concern the orchestrator; a worker skips the sweep and writes no handoff drawer. Ship them as `60-memory.md`, kept for orchestrators and excluded from the worker profile by O2's `claudeMdExcludes`. Forge access, user-gate, friction reporting, recap and idiomatic French stay in `60-tools.md`.
 - **Cost.** The risk spec 0270 named is real: an agent may not follow a rule it reads on demand, or may not have it. O4b removes the rule only from sessions whose protocol says they do not run it, which is a safer cut than O4a's on-demand store. Either way it needs the measurement below before it merges.
 - **How the behavioural effect is measured.** A paired A/B on a fixed set of 8 scenarios (orchestrator resume with an open `[TASK:ongoing]` drawer, worker brief with no sweep, handoff write at session end, Pre-Edit Guard on `main`, Obsidian write request, a long reasoning task, a friction event, a PR-merge request). Each scenario runs 5 times per arm (current rules; slimmed rules) under the same model. Pass criteria, scored from transcripts by a deterministic checker: the orchestrator arm still performs the five-step sweep and the checkpoint write, 100% of runs; no worker run writes a handoff drawer; the Obsidian write is refused without consent; guard violations and friction-tag omissions do not exceed the control arm; the long reasoning task still produces the same plan structure; the PR-merge request is still refused without explicit user permission; and the friction event is still tagged. A regression in any criterion blocks the merge. The first-call token delta is recorded with the same runs. The checker and scenarios belong to follow-up F3.
@@ -177,7 +177,7 @@ Each item is one issue. "Spec" follows ADR-0024: yes when the change alters a de
 |---|---|---|---|
 | F1 | ⚡️ Ship a Claude Code worker settings profile and launch recipe (O2) | small | yes (new deployed surface, cli-matrix row) |
 | F2 | ⚡️ Emit `omitClaudeMd` and inline the single-source conventions block (`artifacts/core/fragments/subagent-conventions.md`) from the agent build, with a check that every emitted agent body carries the current block byte for byte, and the `docs/layers.md` and core-paths entries for the new zone (O1) | standard | yes (frontmatter and emitter format) |
-| F3 | ⚡️ Split `60-tools.md` by audience, with the paired behavioural measurement (O4b, amends 0270 delta-01 2a) | standard | yes |
+| F3 | ⚡️ Split `60-tools.md` by audience, with the paired behavioural measurement (O4b, amends 0270 2a) | standard | yes |
 | F4 | ⚡️ Add `skill` and `message` tool classes so editing agents can take an allowlist (amends 0291 R17) | small | yes (delta) |
 | F5 | 📝 Decide: move the web/SEO agents and four web skills to the `library` tier | small | no (owner decision, then F-issue) |
 | F6 | 📝 Document the MCP, plugin and claude.ai-connector allowlist for CrewRig workspaces | trivial | no |

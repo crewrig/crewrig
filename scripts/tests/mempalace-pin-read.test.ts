@@ -57,10 +57,10 @@ const REFUSALS: ReadonlyArray<readonly [string, (text: string) => string]> = [
     "maxExclusive key deleted",
     (t) => t.replace(/^\s*"maxExclusive":.*\n/m, "").replace(/,(\s*})/, "$1"),
   ],
-  ["min is not a string", (t) => t.replace(MIN_LINE, '  "min": 3.6,')],
+  ["min is not a string", (t) => t.replace(MIN_LINE, '  "min": 3.12,')],
   ["min is empty", (t) => t.replace(MIN_LINE, '  "min": "",')],
-  ["not an object", () => '["3.6.0", "3.7"]\n'],
-  ["not JSON", () => "MEMPALACE_MIN_VERSION=3.6.0\n"],
+  ["not an object", () => '["3.12.0", "3.13"]\n'],
+  ["not JSON", () => "MEMPALACE_MIN_VERSION=3.12.0\n"],
 ];
 
 describe("G2 read_pin's declaration contract", () => {

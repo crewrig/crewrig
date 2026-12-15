@@ -1,5 +1,5 @@
 // trust-wrapper-install.ts — install the TypeScript trust wrapper before the first stdio entry is
-// written (spec 0256 requirements 25 and 28, delta-01 deviation (m)). On POSIX the entries name
+// written (spec 0256 requirements 25 and 28, deviation (m)). On POSIX the entries name
 // the shell wrapper that lives in the repository, so there is nothing to install; on win32 they
 // name `<home>/.crewrig/tls-exec.ts`, which the service installer ships
 // (`installTrustWrapperProgram`, scripts/lib/service/program-install.ts).

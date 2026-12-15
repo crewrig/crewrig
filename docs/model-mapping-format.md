@@ -246,7 +246,7 @@ surface: under a `withheld` guard, or when the resolved value is outside the
 frontmatter key's declared domain. Under a `directed` guard with a readable
 value the `model:` key alone carries it and the guidance sentence
 `Run this agent on the <model> model.` is not written. The `reasoning` item
-follows the same rule (spec 0291 delta-02 R34): the guidance sentence carries
+follows the same rule (spec 0291 R34): the guidance sentence carries
 it unless the guard is not `withheld`, the frontmatter surface carries it and
 its value is inside the key's `effort` domain. Under a `directed` guard the
 `effort:` key alone carries a reasoning rung, and the description no longer

@@ -1,4 +1,4 @@
-// credentials.ts — local credentials and the judge configuration (spec 0290 R33, R39, delta-03).
+// credentials.ts — local credentials and the judge configuration (spec 0290 R33, R39).
 //
 // The credential source is chosen in this order: `ANTHROPIC_API_KEY` only when the contributor
 // passes `--use-api-key` (an explicit opt-in); else `CLAUDE_CODE_OAUTH_TOKEN` when set; else the

@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 884
-version: 1.0.0
+version: 1.2.0
 ---
 
 # Tier-bounded plan artifacts and PLAN loops
@@ -28,8 +28,11 @@ exactly as they were.
    `### Steps` as defined in `docs/plan-format.md`; the sections
    `### Blast radius`, `### Alternatives considered and rejected`, and
    `### Rollback strategy` MAY be omitted at those tiers, and when present
-   SHALL keep the format that document defines. A plan omitting `### Approach`
-   or `### Steps` SHALL remain non-conformant at every tier. At `standard` and
+   SHALL keep the format that document defines. A structured plan comment
+   omitting `### Approach` or `### Steps` SHALL be non-conformant at every
+   tier; the sole exception is the `trivial`-tier one-line plan confirmation
+   admitted by Requirement 2, which is a sufficient PLAN artifact without
+   either section. At `standard` and
    `large` tiers, all five sections SHALL remain mandatory.
 2. At `trivial` tier, the one-line plan confirmation that ADR-0010 transition
    rule 3 already admits SHALL be a sufficient PLAN artifact, and ADR-0010
@@ -59,6 +62,11 @@ exactly as they were.
    bound the plan's size and the loop's length; they remove no item from the
    reviewer's checklist at any tier." No amendment under this spec SHALL
    remove or weaken any reviewer obligation.
+8. `specs/0004-plan-format-and-review.md` Requirement 2 and its scenarios
+   SHALL be updated to admit the tier-conditioned mandatory set of
+   Requirement 1 (sections `### Approach` and `### Steps` mandatory at
+   `trivial` and `small` tiers; all five sections at `standard` and `large`),
+   in the same implementation change that realizes Requirement 1.
 
 ## Scenarios
 
@@ -91,6 +99,12 @@ Then  the gate fires again on the full revised artifact
 Given a ticket whose spec declares `complexity: small`
 When  a plan comment omits the `### Steps` section
 Then  the cold review emits a format finding and DEV does not start
+
+**Scenario:** spec 0004 no longer contradicts the tier-conditioned set
+
+Given the implementation change for this spec has landed
+When  a reviewer checks a `small`-tier plan containing exactly `### Approach` and `### Steps` against `specs/0004-plan-format-and-review.md`
+Then  Requirement 2 of that spec admits the plan and no format finding arises
 
 ## Out of scope
 

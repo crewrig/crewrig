@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1848
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Define the skill authoring standard v2 and the linter that enforces it
@@ -28,8 +28,8 @@ Every CrewRig skill is written to one published standard, and a deterministic ch
    - (e) a script never stages, commits or pushes;
    - (f) a small helper that two scripts of one skill both need MAY be duplicated in each, because a script that imports nothing is the price of installing a skill as a plain directory; the duplication is deliberate and is not a defect.
 6. **R6 (a validating script rejects its own template).** The standard SHALL state, as guidance, that a script which validates a document built from a template reports a finding on the unmodified template, so that placeholder text cannot pass for content.
-7. **R7 (evals file).** A skill SHALL ship `evals/evals.json` valid under spec 0290 R1 to R6, which this standard refers to and does not redefine, with at least three evals and at least six trigger probes of which each of the positive and the negative kinds is at least 40 percent. The standard SHALL advise at least five evals, and negative probes that are near-misses sharing vocabulary with the skill's domain, because the pilot measured a pass rate with no margin over the threshold at five evals and probes that flipped between runs. `evals/` stays in the repository and is not shipped to any CLI target (spec 0290 R7).
-8. **R8 (prompt style).** The standard SHALL require that a rule in a skill body or reference explains its reason instead of resting on stacked emphasis (`MUST`, `NEVER`, `CRITICAL`, `ALWAYS`, `IMPORTANT` in capitals); that a runtime prompt carries no spec or issue citation (`spec 0080 R14`, `#1234`), because traceability belongs in specs and in commit history; and that a skill does not explain what the model already knows. The linter enforces the first by reporting a body that holds more than five such capitalised words, and the second by reporting a citation of the forms `spec <NNNN>`, `R<N>` and `#<N>` outside code spans and fences; the third is guidance.
+7. **R7 (evals file).** A skill SHALL ship `evals/evals.json` valid under spec 0290 R1 to R6, which this standard refers to and does not redefine, with at least three evals and at least five trigger probes of which each of the positive and the negative kinds is at least 40 percent. The standard SHALL advise at least five evals, and negative probes that are near-misses sharing vocabulary with the skill's domain, because the pilot measured a pass rate with no margin over the threshold at five evals and probes that flipped between runs. The minimum is five probes, not six, because the skill the pilot already protects ships five probes (three positive, two negative). `evals/` stays in the repository and is not shipped to any CLI target (spec 0290 R7).
+8. **R8 (prompt style).** The standard SHALL require that a rule in a skill body or reference explains its reason instead of resting on stacked emphasis (`MUST`, `NEVER`, `CRITICAL`, `ALWAYS`, `IMPORTANT` in capitals); that a runtime prompt carries no spec or issue citation (`spec 0080 R14`, `#1234`), because traceability belongs in specs and in commit history; and that a skill does not explain what the model already knows. The linter enforces the first by reporting a body that holds more than five such capitalised words, and the second by reporting a citation of the forms `spec <NNNN>` and `R<N>`, and a number sign followed by at least three digits (`#\d{3,}`), outside code spans and fences; the third is guidance. A bare `see #1234` is caught; a runtime example such as `Task #2` or the placeholder `#N` is not a citation, since repository issue numbers have four digits.
 9. **R9 (size and layout).** A `SKILL.md` SHALL have at most 500 lines. Every file a skill's body cites under `references/`, `scripts/` or `assets/` SHALL exist. A reference file SHALL NOT cite another reference file of the same skill (one level deep). A reference longer than 100 lines SHALL open, within its first 20 lines, with a table of contents under a heading named `Contents` or `Table of contents`. `compatibility` SHALL be present, non-empty and at most 500 characters. `name` SHALL be 1 to 64 characters of lowercase letters, digits and single hyphens, neither starting nor ending with a hyphen, and SHALL equal the skill's directory name.
 10. **R10 (bundled scripts answer `--help`).** Every file a skill bundles under `scripts/` SHALL, when run with `--help`, print a non-empty usage on standard output and exit 0 within ten seconds, which the linter verifies by running it.
 11. **R11 (shared boilerplate lives once).** The text that eight or more skills repeat (the shutdown protocol, the idle behaviour, the grounding discipline, the finding-class taxonomy and friction reporting) SHALL exist in one place in the repository, one file per topic, and SHALL no longer be copied by hand into a skill. A skill that needs a topic cites it from its body as `references/shared-<topic>.md`; the build SHALL place a byte-identical copy of that file in that skill's `references/` in every built output of every supported CLI, so that an installed skill stays a self-contained directory, and SHALL place nothing for a topic the skill does not cite. A shared reference SHALL NOT cite another reference. A check SHALL fail when a built copy differs from its source or when a cited shared topic has no source.
@@ -43,6 +43,7 @@ Every CrewRig skill is written to one published standard, and a deterministic ch
 19. **R19 (wiring).** The linter SHALL run, with no hook, as a task `check-skill-quality` runnable as `task check-skill-quality -- <skill>`, as a pre-push mirror and as a job of the governance group of the pull-request pipeline, in the same way as `check-description-length`, with every generated pipeline file regenerated in the same change and its tests wired so that the test-wiring check passes.
 20. **R20 (tests).** The linter SHALL have automated tests that run with no network and cover, for every rule it enforces, a passing case and a failing case, the warning versus error behaviour of R18, `--strict`, the `--json` shape, `--help`, exit 2 and exit 3. The description-cap tests SHALL cover 1,024 characters accepted and 1,025 refused.
 21. **R21 (the repository passes).** At the merge of the implementation, `pr-logbook` SHALL produce no error finding, every other skill SHALL produce at most warnings, and no skill or agent source SHALL need a `metadata.provenance.version` bump from this change; `pr-logbook`'s own sources, its evals and its `evals/results.json` SHALL stay byte-identical.
+22. **R22 (a conflict halts the implementation).** When the implementation finds that a skill named in R21 breaks a rule that R17 requires the linter to enforce, the implementation SHALL stop and report the conflict as a `spec`-class finding. It SHALL NOT change which rules are enforced, and it SHALL NOT downgrade a rule to guidance to make a skill pass; the change is made by an in-place amendment of this spec.
 
 ## Scenarios
 
@@ -108,6 +109,14 @@ Then  it reports both findings, each naming its file
 Given an unknown option, then an unknown skill name, then a missing js-yaml dependency
 When  the linter runs
 Then  the first two exit 2 and the third exits 3, and with `--json` each prints an object with `ok` false and no `data`
+```
+
+**Scenario:** a rule breaks a protected skill
+
+```text
+Given the linter enforces a rule that pr-logbook, a skill that ships evals, breaks
+When  the implementation runs the linter on the repository
+Then  the work stops, a spec-class finding names the rule and the skill, and no rule is downgraded
 ```
 
 ## Out of scope

@@ -1,4 +1,4 @@
-// setup-link-key.test.ts — askLinkConfirm (spec 0256 delta-01 requirement 16): per CLI the warning
+// setup-link-key.test.ts — askLinkConfirm (spec 0256 requirement 16): per CLI the warning
 // and prompt the setups print (pinned against literals and the golden cells of the link-mode runs),
 // y/Y proceed, anything else or end of input aborts with exit 1, the pre-answer, and the remainder.
 

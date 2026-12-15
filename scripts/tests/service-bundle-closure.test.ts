@@ -1,5 +1,5 @@
 // service-bundle-closure.test.ts — the import closure of the two installed
-// programs (spec 0252 requirement 10 with delta-01; plan v3 steps 12): every
+// programs (spec 0252 requirement 10, as amended; plan v3 steps 12): every
 // static import of both entries and of every bundled file resolves inside the
 // bundle, the bundle lists hold no file no entry imports, and both installed
 // programs run with the checkout gone.

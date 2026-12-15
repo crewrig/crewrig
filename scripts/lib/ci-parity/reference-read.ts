@@ -72,7 +72,7 @@ export function plist(node: YqNode): { tag: string; list: string[]; bad: boolean
 const INHERITING_KINDS = ["pull-request"];
 
 /**
- * The effective path set of a trigger (spec 0049 delta-02 R25): its own `paths` when it declares
+ * The effective path set of a trigger (spec 0049 R25): its own `paths` when it declares
  * the key, else the capability-level `paths` for a pull-request trigger, else none (push inherits nothing).
  */
 function readTriggers(c: YqNode, cap: ReturnType<typeof plist>, capHas: boolean): TriggerRecord[] {

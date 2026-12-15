@@ -106,7 +106,7 @@ export class ParityGap extends Error {
 }
 
 /**
- * Spec 0262 delta-05 item (j): an input whose shell behaviour the twin does not reproduce
+ * Spec 0262 item (j): an input whose shell behaviour the twin does not reproduce
  * (multi-document workflow or `.gitlab-ci.yml`, unparseable `.gitlab-ci.yml`, scalar `.jobs`,
  * explicit `? key` or multi-line key in the comment scanner) ends the run with exactly one
  * `Error: <path>: <reason>` line on stderr and exit 1 (entry.ts prints it).

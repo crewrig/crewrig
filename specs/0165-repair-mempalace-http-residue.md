@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 752
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Recover a machine whose MemPalace switch was interrupted
@@ -44,9 +44,12 @@ arrangement, instead of being handed a config path and left on their own.
    residue exists.
 5. **R5.** With `--restore-backup`, the repair command SHALL restore, for each
    affected assistant that has a timestamped backup whose content parses as
-   JSON, the most recent such backup. The restore SHALL preserve the file's
-   mode; a configuration that carries a bearer token SHALL remain `0600`. An
-   affected assistant without a usable backup SHALL be reported, not silently
+   JSON, the most recent such backup. The restore SHALL preserve the backup
+   file's mode, subject to two security overrides:
+   - a restored configuration that carries a bearer token SHALL be forced to `0600`;
+   - a restored mode that denies the owner read permission (the owner triad digit is not in the range 4–7) SHALL fall back to `0600` so the restored configuration remains readable by its owner and satisfies R7 convergence.
+
+   An affected assistant without a usable backup SHALL be reported, not silently
    skipped.
 6. **R6.** With `--reset-none`, the repair command SHALL remove the `mempalace`
    registration from each affected assistant whose configuration parses,
@@ -100,6 +103,14 @@ Then the assistant's configuration SHALL be restored to that backup's content
 And the file's mode SHALL be preserved, remaining `0600` when it carries a
   bearer token
 And the resulting arrangement SHALL be recognisable
+
+**Scenario:** A restored backup denies owner read access
+
+Given an affected assistant has a timestamped usable backup whose mode denies owner read permission (such as mode 0060, 0100, or 4060)
+When the repair command runs with `--restore-backup`
+Then the assistant's configuration SHALL be restored to that backup's content
+And the restored file's mode SHALL fall back to `0600`
+And the restored configuration SHALL be readable by its owner
 
 **Scenario:** No usable backup exists
 

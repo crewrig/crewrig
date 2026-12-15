@@ -1,5 +1,5 @@
 // skill-evals-executor.test.ts — the headless Claude Code executor against a stub `claude`
-// (spec 0290 R9, R27, R30, R32, R33, R25 and delta-03 R40, R42). The stub is a Node script: no model, no
+// (spec 0290 R9, R27, R30, R32, R33, R25 and R40, R42). The stub is a Node script: no model, no
 // network.
 
 /* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-member-access, typescript/no-unsafe-call, typescript/no-unsafe-argument, typescript/no-unsafe-return -- the runner output files are read back as untyped JSON */

@@ -1,5 +1,4 @@
-// tools.ts — the coverage-tools guard of the exhaustive run (spec 0147 delta-02 R25, R28-R30;
-// delta-03 R35, R36). Every tool required by a `changeset-gated: true` capability of
+// tools.ts — the coverage-tools guard of the exhaustive run (spec 0147 R25, R28-R30, R35, R36). Every tool required by a `changeset-gated: true` capability of
 // ci/capabilities/ must also be required by `changeset-coverage`, the capability that runs
 // them all; and every gated capability's `requires.install` must rank no higher than the install
 // `changeset-coverage` performs (`none` < `omit-dev` < `install` = `ci`; any other value ranks
@@ -35,7 +34,7 @@ const COVERAGE_ID = "changeset-coverage";
 /** A tool that any `python@*` runtime of `changeset-coverage` provides (as in gha-arm.ts). */
 const PYTHON_TOOL = "python3";
 
-/** The `requires.install` vocabulary and its ranks (delta-03 R33); a Map, so no inherited key ranks. */
+/** The `requires.install` vocabulary and its ranks (spec 0147 R33); a Map, so no inherited key ranks. */
 const INSTALL_RANK: ReadonlyMap<string, number> = new Map([
   ["none", 0],
   ["omit-dev", 1],

@@ -1,6 +1,6 @@
 // setup-retarget-rc-guard.test.ts — the MemPalace HTTP call site of the four setups, run through the
 // real flow runner with the `ensureMempalaceHttp` seam stubbed to return 0, 1 and 2 (spec 0256
-// requirement 9, PR D2; requirement 26 as replaced by delta-01). It replaces the behaviour half of
+// requirement 9, PR D2; requirement 26 as amended). It replaces the behaviour half of
 // test-setup-mempalace-rc-guard.sh, which extracted the `_mempalace_rc=0 ... esac` fragment from
 // the shell text and ran it under its own `set -e`.
 //

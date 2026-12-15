@@ -64,7 +64,7 @@ describe("T4 — R21: diagnostic stream of a plain build, 11-source throwaway ro
     const meta = (readFrontmatter(tree.read(f)).metadata ?? {}) as Record<string, unknown>;
     return Object.hasOwn(meta, "tools");
   });
-  // Spec 0291 R13, R29, delta 03 R42: one antigravity line per source declaring `skill`, one copilot line when it declares
+  // Spec 0291 R13, R29, R42: one antigravity line per source declaring `skill`, one copilot line when it declares
   // `skill` or `message`, one gemini line when it declares `agent` or `message`.
   // #1937: each source declaring a reasoning rung gets one gemini and one copilot reasoning drop,
   // and an antigravity substitution note when the rung is one Antigravity does not encode (#2040:

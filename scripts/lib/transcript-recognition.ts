@@ -1,5 +1,5 @@
 // transcript-recognition.ts — the class of a registered MemPalace transcript
-// command (spec 0247 R24, delta-01), decided from the command text alone.
+// command (spec 0247 R24, as amended), decided from the command text alone.
 //
 // The TypeScript twin of `sr_transcript_class` in
 // retired scripts/lib/usage-capture-optin.sh. The two SHALL return the same answer for
@@ -12,7 +12,7 @@
 // in `/mempalace-transcript.sh` or `.ts`, and one of the four argument forms
 // setup has ever written — (i) none, (ii) one event word, (iii) a CLI
 // identifier, (iv) `antigravity-cli <event>` — or the guarded prefix of spec
-// 0243 delta-03 R34 in place of that prefix. Its class:
+// 0243 R34 in place of that prefix. Its class:
 //   foreign-prefix   a prefix assignment to a name the framework does not own,
 //                    the direct shape (iii)/(iv) with any assignment, or a
 //                    command that fails the shell-safety rule (i1-F5);
@@ -75,7 +75,7 @@ export function isDirectShape(post: string): boolean {
 }
 
 // Shell syntax and the transcript class (security review S1; review i1-F5,
-// spec 0247 delta-03). The descriptor's shared signature is wider (it serves
+// spec 0247). The descriptor's shared signature is wider (it serves
 // C1 and C2 unchanged), so the transcript class narrows it here, in both twins
 // (`sr_tr_safety` in retired scripts/lib/usage-capture-optin.sh):
 //   - `chained`: a `;`, `$(`, a backquote or a line break anywhere, or shell
@@ -124,7 +124,7 @@ export function shellSafety(parse: HookCommandParse): ShellSafety {
 
 /** Classify an already-parsed transcript command. */
 export function classOfParse(parse: HookCommandParse): TranscriptClass {
-  // Owner rulings of 2026-10-07 (i1-F5, spec 0247 delta-03): a command that
+  // Owner rulings of 2026-10-07 (i1-F5, spec 0247): a command that
   // fails S1 — chained, substituted or with an unsafe prefix — is the
   // operator's: left byte-identical, reported, nothing added to its event.
   if (shellSafety(parse) !== "safe") return "foreign-prefix";

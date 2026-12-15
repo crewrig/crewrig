@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1127
-version: 1.0.0
+version: 2.0.1
 ---
 
 # Flat compiled layout for Claude Code agents
@@ -42,9 +42,11 @@ upstream lands on the new layout without being asked to do anything.
 
 Requirements 1 to 5 fix the layout and its emission, 6 to 9 add the guard that
 keeps it, 10 to 13 fix the deployment into the user home, 14 to 18 re-point the
-surfaces that name the path, 19 to 23 fix what deliberately does not change, 24
+surfaces that name the path, 19 to 22 fix what deliberately does not change, 23 fixes the Claude Code plugin
+packaging of extension agents, 24
 to 28 fix what the change set has to record, 29 orders this change against a
-merged spec, and 30 to 31 fix portability.
+merged spec, 30 to 31 fix portability, and 32 to 34 fix the flat packaging of
+extension agents in Claude Code plugins.
 
 1. The compiled Claude Code output for an agent SHALL be one regular file named
    `<agent-name>.md`, placed directly in the `.claude/agents/` directory of that
@@ -124,8 +126,14 @@ merged spec, and 30 to 31 fix portability.
     their existing cell keys, including the two that exercise the retired
     per-file layout, because those cells probe what a command line interface
     consumes and not what this repository ships.
-23. The Claude Code plugin packaging of extension agents SHALL be unchanged by
-    this specification.
+23. The Claude Code plugin packaging of extension agents SHALL package each
+    agent into the plugin archive as a flat file `agents/<agent-name>.md` at the
+    top level of the plugin's `agents/` directory. When an extension sources an
+    agent from a directory (such as `agents/<agent-name>/AGENT.md`), the build
+    script SHALL flatten it to `agents/<agent-name>.md`. When an extension
+    sources an agent from an already flat file `agents/<agent-name>.md`, it SHALL
+    copy it directly. The packaged plugin's `agents/` directory SHALL NOT
+    contain nested per-agent directories under `agents/`.
 
 24. Documentation SHALL record that the compiled Antigravity CLI agent layout is
     unchanged, and SHALL state the evidence: the Antigravity customization
@@ -138,9 +146,11 @@ merged spec, and 30 to 31 fix portability.
     [`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md)
     changes, and SHALL cite probe B's observation that Copilot CLI consumes both
     per-file layouts of the `.claude/agents/` surface.
-26. Documentation SHALL record that the Claude Code plugin packaging is
-    unchanged and SHALL name the follow-up that would change it, so that a reader
-    does not take this seam to have settled the plugin layout.
+26. Documentation SHALL record that the Claude Code plugin packaging flattens
+    extension agents to `agents/<agent-name>.md`, citing live empirical evidence
+    demonstrating that Claude Code's plugin component loader discovers only
+    top-level regular files `agents/*.md` and does not scan subdirectories
+    recursively.
 27. The adopter-facing migration note of `docs/agent-profile-migration.md` SHALL
     record that the move anticipated by requirement 34 of spec 0200 has happened,
     and SHALL tell an adopter who deployed the retired layout into their user
@@ -161,6 +171,21 @@ merged spec, and 30 to 31 fix portability.
 31. No assertion this change set adds SHALL have an exit status that depends on
     a writer surviving a closed pipe, so that the same assertion yields the same
     verdict on the macOS and Linux runners alike.
+
+32. **(Claude Code plugin agent packaging flattening).**
+    `scripts/build-claude-plugin.sh` SHALL package each extension agent into the
+    plugin output directory as a flat file `agents/<agent-name>.md`. Sibling files
+    located inside the source agent directory (such as `PROMPT.md`) SHALL NOT be
+    copied into the plugin output. The packaged plugin's `agents/` directory SHALL
+    contain no per-agent subdirectories and no file named `AGENT.md`.
+33. **(Plugin agent glob regression test assertion).**
+    `scripts/tests/test-build-claude-plugin-agents-glob.sh` SHALL assert that
+    building an extension with an agent in `agents/demo-agent/AGENT.md` outputs
+    `agents/demo-agent.md` as a regular file and does NOT create a directory
+    `agents/demo-agent/`.
+34. **(CLI matrix and documentation alignment).** `docs/cli-matrix.md` row 4,
+    row 5c, and row 13 SHALL be updated to document that Claude Code plugin
+    packaging outputs flat `agents/<agent-name>.md` files.
 
 ## Scenarios
 
@@ -241,6 +266,17 @@ When   `bash scripts/check-skill-versions.sh` runs against it
 Then   it exits zero without naming any source as owing a bump
 ```
 
+**Scenario:** packaged Claude Code plugin flattens extension agents
+
+```text
+Given an extension defining an agent under `agents/demo-agent/AGENT.md`
+And   a sibling file `agents/demo-agent/PROMPT.md`
+When  `scripts/build-claude-plugin.sh` builds the plugin
+Then  the output directory contains `agents/demo-agent.md`
+And   the output directory contains no subdirectory `agents/demo-agent/`
+And   the output directory contains no file `agents/demo-agent/PROMPT.md`
+```
+
 ## Out of scope
 
 - **The compiled Antigravity CLI agent layout.** It stays at
@@ -258,16 +294,8 @@ Then   it exits zero without naming any source as owing a bump
   `~/.gemini/antigravity-cli/brain/<session-id>/.agents/agents/<name>/agent.md`;
   it is a question about the Antigravity target's file *name*, not about this
   seam's layout, and it belongs to whichever ticket revisits the bullet above.
-- **The Claude Code plugin packaging of extension agents.** The plugin builder
-  copies extension **source** files matched by `agents/*/AGENT.md` and preserves
-  their relative path; that source shape is the same pivot-authoring shape as
-  `artifacts/*/agents/<name>/AGENT.md`, which this seam explicitly does not move.
-  The Claude Code documentation, moreover, lists a plugin's `agents/` directory
-  as a discovery location distinct from `.claude/agents/`, and scopes its
-  recursive-scan sentence to the two `.claude/agents/` scopes — so it settles
-  neither the safety nor the necessity of flattening the packaged copy. Deciding
-  that without evidence is exactly what this seam is chartered not to do. Named
-  follow-up per requirement 26.
+- **The Claude Code plugin packaging of extension agents.** Moved into scope
+  under issue #1140: requirements 23 and 32 to 34 govern it.
 - **Any change to compiled agent content, to model mappings, to capability
   profiles, or to the Gemini CLI and GitHub Copilot CLI layouts.** Probe C.
 - **Any edit to the normative text of a merged spec.** The contradictions are
@@ -423,13 +451,13 @@ non-conforming. Requirement 29 orders it before the implementation merges.
   **`specs/0166-stable-reviewer-seat.md`**: every `AGENT.md` they name is
   `artifacts/core/agents/pr-reviewer/AGENT.md` — an **authoring source** path,
   which this seam does not move. Not contradictions at all.
-- **`specs/0065-copilot-plugin-build.md`** and its **delta-01**: *"each
+- **`specs/0065-copilot-plugin-build.md`**: *"each
   `agents/<name>/AGENT.md` source directory is flattened to
   `agents/<name>.agent.md` in the output"* — the GitHub Copilot **plugin**
   output, from extension sources, not the compiled Claude Code tree. Untouched.
   Worth naming for a second reason: it is the repository's own precedent that a
   packager may flatten a nested source into a flat output, which is the shape the
-  Claude plugin follow-up of requirement 26 would take.
+  Claude plugin packaging of requirement 23 takes.
 - **`specs/0053-antigravity-build-pipeline.md`**, requirement 3: *"the build
   script SHALL emit compiled agent outputs to
   `<output-root>/.agents/agents/<name>/AGENT.md`."* Live and normative — and

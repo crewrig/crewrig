@@ -38,7 +38,7 @@ function byRecordId(a, b) {
 
 // D3's partition of a contributing captured record's price — spec 0209's own
 // store.classifyPrice(), the one rule its period rollup also counts by, so the
-// two surfaces agree by construction (spec 0209 delta-02 R47).
+// two surfaces agree by construction (spec 0209 R47).
 const classify = priceStore.classifyPrice;
 
 function passAndPlace(records, place) {
@@ -328,7 +328,7 @@ async function build(filters, opts) {
   if (pricing.available) {
     const org = priceStore.loadOrgTable();
     // One fx memo per build (so per request for form B), never module-level:
-    // a re-attempted failed conversion (spec 0209 delta-02 R52) costs one FX
+    // a re-attempted failed conversion (spec 0209 R52) costs one FX
     // resolution per computation date per view, and the next view sees a
     // fixing a later --refresh-fx wrote.
     const fxMemo = new Map();

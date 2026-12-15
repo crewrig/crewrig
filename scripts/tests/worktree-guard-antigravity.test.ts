@@ -1,5 +1,5 @@
 // worktree-guard-antigravity.test.ts — the guard's allow answer on Antigravity CLI
-// (spec 0248 delta-01 R39-R42; issue #1489). An empty stdout from an `agy`
+// (spec 0248 R39-R42; issue #1489). An empty stdout from an `agy`
 // PreToolUse handler is a fail-closed denial, so every allow outcome for an
 // Antigravity payload answers `{"decision": "ask"}`; every other payload stays
 // silent, and a refusal prints nothing on stdout for every shape.

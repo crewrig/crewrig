@@ -256,7 +256,7 @@ export function createBackend(options: SchtasksOptions = {}): ServiceBackend {
       if (own.kind === "foreign")
         return fail(`the task ${task} is not CrewRig's (${own.reason}); left in place`);
       // Disable first so that no trigger of the task can start a new instance while it is
-      // ended and swept (spec 0252 delta-02): the repeating keep-alive trigger would.
+      // ended and swept (spec 0252): the repeating keep-alive trigger would.
       const disable = mgr("/Change", "/TN", task, "/DISABLE");
       const disableFailed = disable.kind !== "ok";
       if (disableFailed) report(DISABLE_FAILED);

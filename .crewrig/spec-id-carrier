@@ -27,7 +27,7 @@
 # set here — `refs/spec-ids-org/` or `refs/tags/spec-id-org/`. Sibling, never a
 # child: an `ls-remote` pattern's `*` crosses `/`, so a nested `refs/spec-ids/org/`
 # would be returned by a read of `refs/spec-ids/*` and org reservations would
-# leak into the upstream allocated set that spec 0112 delta-01 excludes them from.
+# leak into the upstream allocated set that spec 0112 excludes them from.
 #
 # This entry is `excluded` in .crewrig/core-paths.txt: an adopter whose remote
 # refuses the default changes the value once and scripts/sync-from-upstream.ts

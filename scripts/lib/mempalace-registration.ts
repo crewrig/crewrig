@@ -1,6 +1,6 @@
 // mempalace-registration.ts — what the MemPalace session-start check expects,
 // what a CLI's user-level registration is, and what to tell the operator
-// (spec 0246 R1, R3, R4, R5, R7 as amended by delta-01; plan v4 step 2,
+// (spec 0246 R1, R3, R4, R5, R7, as amended; plan v4 step 2,
 // issue #1410).
 //
 // Pure: no I/O, standard library only, and no import outside the installed
@@ -174,7 +174,7 @@ export const NOT_A_STRING = "(not a string)";
 
 /**
  * `comments` is true when the class was reached in a Gemini CLI file that
- * held comments (delta-02 R4, R5).
+ * held comments (spec 0246 R4, R5).
  */
 export type Classification = (
   | { readonly class: "ok" }
@@ -217,7 +217,7 @@ function hexAt(text: string, i: number): number {
 }
 
 /**
- * Gemini CLI's comment removal (delta-02 R4; spec 0214 R12, reference
+ * Gemini CLI's comment removal (spec 0246 R4; spec 0214 R12, reference
  * behaviour `JSON.parse(stripJsonComments(...))`): `//` line comments and
  * `/* *\/` block comments outside string literals become whitespace (line
  * breaks kept), a never-closed block comment runs to the end, string
@@ -298,7 +298,7 @@ export function lexicallyBounded(text: string): boolean {
 }
 
 /**
- * Delta R4's strictness gate (delta-02 wording). On the stored bytes: no
+ * Spec 0246 R4's strictness gate (as amended). On the stored bytes: no
  * leading `EF BB BF`, valid UTF-8 under a fatal decoder that keeps a BOM.
  * Then, after comment removal when `jsonc` (Gemini CLI only): exactly one
  * RFC 8259 value that is an object whose `mcpServers`, when present, is an
@@ -414,7 +414,7 @@ function fit(build: (variable: string) => string, variable: string): string {
 }
 
 /**
- * Delta-02 R5: a Gemini CLI file that held comments and does not classify
+ * Spec 0246 R5: a Gemini CLI file that held comments and does not classify
  * `ok` names the Gemini setup, never a `task` command, since both read the
  * file with `jq`, which rejects comments.
  */
@@ -442,7 +442,7 @@ function geminiCommentsWarning(c: Classification, ctx: WarningContext): string {
 }
 
 /**
- * The R5 warning (delta-01 and delta-02 wording), or `null` when R6 requires
+ * The R5 warning (as amended), or `null` when R6 requires
  * silence. Every text names the CLI and fits in 600 bytes.
  */
 export function warningFor(cli: Cli, c: Classification, ctx: WarningContext): string | null {
@@ -508,7 +508,7 @@ export function warningFor(cli: Cli, c: Classification, ctx: WarningContext): st
         );
       }
       // Every not-strict file, a non-object `mcpServers` included: rewrite
-      // first, switch-http only after the rewrite (delta-02 R5).
+      // first, switch-http only after the rewrite (spec 0246 R5).
       return fit(
         (cfg) =>
           `MemPalace: the ${cli} config ${cfg} is not a single strict JSON document, so its "mempalace" ` +

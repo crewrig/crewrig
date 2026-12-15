@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1175
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Usage documentation — architecture overview, user guide, and organization note for token-consumption tracking
@@ -110,7 +110,7 @@ no-duplication rule, and 31 and 32 the CLI matrix and the website.
     for commands, filters, tallies, and empty-result banners.
 12. Wherever the user guide refers to the period in which a session-cumulative
     session is counted, it SHALL link to the per-seam section that states the
-    placement rule on `main` when the guide is written (spec 0209 delta-01
+    placement rule on `main` when the guide is written (spec 0209
     requirements 43 to 45 and 49) and SHALL NOT restate, paraphrase, or give
     an example of that rule; the one-sentence summary requirement 29 allows
     does not apply to it.
@@ -332,7 +332,7 @@ and links to the storage page's prune section
 
 Given the user guide links to the per-seam section that states the placement
 rule and restates nothing of it
-When the implementation of spec 0209 delta-01 (issue #1193) moves or amends
+When the implementation of spec 0209 (issue #1193) moves or amends
 the per-seam text that states the rule
 Then the user guide needs at most its link target updated, and none of its
 own prose
@@ -435,7 +435,7 @@ enable/disable section is written once against the decoupled installers
 rather than disclosing a coupling that is about to disappear. If DEV must go
 first, requirement 9's disclosure applies and #1174 removes it. The link to
 the placement rule (requirement 12) keeps this specification independent of
-issue #1193. Spec 0209 delta-01 merged before this specification did; its
+issue #1193. Spec 0209 merged before this specification did; its
 requirement 49 places the rule in the organization-facing pricing
 documentation and forbids describing a divergence the implementation does
 not exhibit, which requirement 12's no-restatement rule already honours.

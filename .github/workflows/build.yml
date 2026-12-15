@@ -3,7 +3,7 @@ name: Build & Validate
 on:
 
   pull_request:
-    # Spec 0168 delta-01 R11: the draft/ready transitions must re-run the
+    # Spec 0168 R11: the draft/ready transitions must re-run the
     # workflow so R1 is enforced in full after a spec-PR is marked ready.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, "release/**"]
@@ -24,7 +24,7 @@ permissions:
   actions: write
 
 jobs:
-  # Spec 0287 delta-02 R22-R24: classify the pull request as spec-only. A top-level job with its own
+  # Spec 0287 R22-R24: classify the pull request as spec-only. A top-level job with its own
   # `run:` step and no ci-job, so a failure never runs cancel-on-failure; no `needs`, no `if:`, no
   # `continue-on-error`. `windows` reads its output (fail open: a failed pr-scope runs Windows).
   pr-scope:
@@ -47,7 +47,7 @@ jobs:
   gate:
     uses: ./.github/workflows/_ci-gate.yml
 
-  # Spec 0287 delta-01 R21: required status contexts `ratchet` and `lint-typescript`
+  # Spec 0287 R21: required status contexts `ratchet` and `lint-typescript`
   # stay top-level jobs so branch protection keeps matching their names.
   # Spec 0238 R1-R3: shell / JavaScript / Python footprint ratchet. No path
   # filter: any change may add a shell file. Full history for the merge-base.
@@ -94,7 +94,7 @@ jobs:
     needs: [gate, ratchet, lint-typescript]
     uses: ./.github/workflows/_ci-integration.yml
 
-  # Delta-02 R23 and D4: skipped only for a pull request whose pr-scope succeeded with spec-only true.
+  # Spec 0287 R23 and D4: skipped only for a pull request whose pr-scope succeeded with spec-only true.
   windows:
     needs: [pr-scope]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') }}

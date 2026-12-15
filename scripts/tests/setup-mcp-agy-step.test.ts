@@ -1,5 +1,5 @@
 // setup-mcp-agy-step.test.ts — the Antigravity `mcp-prepare` and `mcp` steps (spec 0256
-// requirements 25-28, delta-01) against fake seams in a temporary home and repository. The printed
+// requirements 25-28, as amended) against fake seams in a temporary home and repository. The printed
 // block is compared with the golden cells default-answers, operator-mcp-preserved,
 // org-mcp-declared, ensure-http-rc1/rc2 and chroma-install-failure of the Antigravity matrix.
 
@@ -24,7 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const realRepo = path.resolve(here, "..", "..");
 const golden = path.join(here, "fixtures", "setup-golden", "antigravity");
 const posix = process.platform !== "win32";
-const PIN = { min: "3.6.0", maxExclusive: "3.7" };
+const PIN = { min: "3.12.0", maxExclusive: "3.13" };
 const OPERATOR = JSON.stringify(
   { mcpServers: { "operator-tool": { command: "node", args: ["__CREWRIG_REPO_DIR__/op.js"] } } },
   null,
@@ -77,7 +77,7 @@ function block(cell: string, until: string | undefined = "Select your team:"): s
 }
 
 const ok = (stdout = ""): SpawnResult => ({ status: 0, stdout, stderr: "" });
-const spawn: Spawner = (argv) => ok(argv.includes("-c") ? "3.6.0\n" : "");
+const spawn: Spawner = (argv) => ok(argv.includes("-c") ? "3.12.0\n" : "");
 
 interface Opts {
   readonly ensure?: Partial<EnsureHttpDeps>;

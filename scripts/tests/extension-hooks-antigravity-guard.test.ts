@@ -1,5 +1,5 @@
 // extension-hooks-antigravity-guard.test.ts — the Antigravity hook line is guarded on a Windows
-// build host (spec 0258 delta-01, requirement 17). `cmd.exe` looks a bare `node` up in the
+// build host (spec 0258 requirement 17). `cmd.exe` looks a bare `node` up in the
 // working directory before `PATH` (CWE-427), so on `win32` the line carries `GUARDED_PREFIX`;
 // on every other platform it is the bare plugin-relative `node "hooks/<hook>.ts"`, and the other
 // three targets never change. The platform is injected through `ctx.platform`, as the entries do.

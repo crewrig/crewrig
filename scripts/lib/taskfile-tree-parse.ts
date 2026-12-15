@@ -31,7 +31,7 @@ export interface IncludeRecord {
   optional: boolean;
   /** Include keys other than `taskfile`, `flatten` and `optional` (dir, excludes, aliases, ...). */
   extraKeys: string[];
-  /** The raw `dir:` value when the include declares one (spec 0278 delta-02 R32), else undefined. */
+  /** The raw `dir:` value when the include declares one (spec 0278 R32), else undefined. */
   dir?: unknown;
 }
 

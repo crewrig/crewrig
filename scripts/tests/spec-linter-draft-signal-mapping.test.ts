@@ -1,4 +1,4 @@
-// Spec 0168 delta-01 (R9, R10, R11, R17): the engine-to-linter mapping of the Draft-PR signal,
+// Spec 0168 (R9, R10, R11, R17): the engine-to-linter mapping of the Draft-PR signal,
 // asserted over the committed CI files. Read-only: nothing is created, written or removed.
 // GitHub: the workflow must re-run on the draft/ready transitions and map the PR draft flag onto
 // CREWRIG_PR_DRAFT in the `lint-specs` job env (the job runs the ci-job action). GitLab: the generated

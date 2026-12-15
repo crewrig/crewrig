@@ -75,7 +75,7 @@ describe("mcp common helpers", () => {
   it("detectMempalace prints the caller's text and records the interpreter", async () => {
     const t = start();
     assert.equal(await detectMempalace(t.env, { detected: "Detected X" }), PYTHON);
-    assert.deepEqual(t.out, [`  Detected X: ${PYTHON} (mempalace 3.6.0)`]);
+    assert.deepEqual(t.out, [`  Detected X: ${PYTHON} (mempalace 3.12.0)`]);
     assert.equal(t.env.state.pythonBin, PYTHON);
   });
 

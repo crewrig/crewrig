@@ -221,7 +221,7 @@ capabilities:
 
   # check-skill-versions compares the change against its base ref; the workflow gates it
   # on `if: github.event_name == 'pull_request'` (.github/workflows/build.yml lines 173, 186), so the trigger is
-  # pull-request only. It needs `history-depth: full` (GHA `fetch-depth: 0`) to resolve the base ref (delta-02 R12).
+  # pull-request only. It needs `history-depth: full` (GHA `fetch-depth: 0`) to resolve the base ref (spec 0047 R12).
   - id: check-skill-versions
     group: governance
     name: "Enforce version bump on changed skill/agent sources"

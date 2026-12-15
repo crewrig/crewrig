@@ -30,9 +30,8 @@ The plan of a ticket with no spec (the ADR-0024 no-spec kind) is posted the
 same way: as a comment on the logbook issue. The PLAN stage, the plan seat and
 the plan-review protocol all key on that comment. The PR body carries the plan
 again or links that comment; the PR-body copy never replaces it, and revisions
-are posted on the logbook issue, not edited into the PR body (spec 0004
-delta-01 R12). Such a ticket states its tier in its issue body with a line
-`complexity: <tier>`, set by whoever sizes the ticket (spec 0004 delta-01 R13).
+are posted on the logbook issue, not edited into the PR body (spec 0004 R12). Such a ticket states its tier in its issue body with a line
+`complexity: <tier>`, set by whoever sizes the ticket (spec 0004 R13).
 
 ## Header conventions
 
@@ -43,8 +42,8 @@ matching exactly one of the patterns below.
 |---|---|---|
 | Initial plan | `## PLAN — issue #<N> (spec <NNNN>)` | R1 |
 | Revision | `## PLAN v<N+1> — issue #<N> (spec <NNNN>) — revision after <trigger>` | R9 |
-| Initial plan, no spec | `## PLAN — issue #<N> (no spec, ADR-0024)` | 0004 delta-01 R1 |
-| Revision, no spec | `## PLAN v<N+1> — issue #<N> (no spec, ADR-0024) — revision after <trigger>` | 0004 delta-01 R9 |
+| Initial plan, no spec | `## PLAN — issue #<N> (no spec, ADR-0024)` | 0004 R1 |
+| Revision, no spec | `## PLAN v<N+1> — issue #<N> (no spec, ADR-0024) — revision after <trigger>` | 0004 R9 |
 | Review (pass 1) | `## PLAN review — issue #<N>` (or `## PLAN review of v1 — issue #<N>`) followed by `### Verdict: APPROVE` or `### Verdict: REQUEST CHANGES` on the next non-empty line | R6 |
 | Review (pass M ≥ 2) | `## PLAN review of v<M> — issue #<N>` followed by `### Verdict: APPROVE` or `### Verdict: REQUEST CHANGES` on the next non-empty line | R6 |
 
@@ -112,7 +111,7 @@ or deployed components.
 
 The complexity tier declared in the ticket's spec frontmatter, or for a
 ticket with no spec in the first `complexity: <tier>` line of its issue body
-(the line `check-plan-review.ts --issue <N>` reads; spec 0277 delta-01 R15),
+(the line `check-plan-review.ts --issue <N>` reads; spec 0277 R15),
 per [ADR-0010](adr/0010-spec-plan-review-lifecycle.md) → *Complexity tiers
 and team sizing*, determines which of the five sections above are
 mandatory:

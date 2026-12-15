@@ -1,4 +1,4 @@
-// install-oracle-mutation.test.ts — mutation proof for the install oracle (spec 0255 delta-01,
+// install-oracle-mutation.test.ts — mutation proof for the install oracle (spec 0255,
 // spec 0263 requirement 20): each mutant is applied to a FULL COPY of the repository, the
 // TypeScript suites that replaced the Bash tier-resolution and antigravity suites run there
 // with `node --test`, and the named tests must go red. A mutation target that no longer
@@ -155,7 +155,7 @@ describe("install oracle mutation", { skip: !hasBash }, () => {
     if (problems.length > 0) throw new Error(problems.join("\n"));
   });
 
-  // Spec 0255 delta-03: the R19 test reads a Taskfile entry written as `cmds:`. The entry
+  // Spec 0255: the R19 test reads a Taskfile entry written as `cmds:`. The entry
   // `install-workspace` of each copy is rewritten into the two-command form, then one mutant
   // is applied; go-task is hidden so the fallback runner (the CI condition) is what runs.
   test("the R19 test goes red for each Taskfile mutant of the cmds: form", async () => {

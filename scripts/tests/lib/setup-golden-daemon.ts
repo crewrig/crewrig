@@ -1,5 +1,5 @@
 // setup-golden-daemon.ts — a loopback MemPalace MCP daemon stand-in for the TYPESCRIPT leg of the
-// golden matrix (spec 0256 requirement 7, plan v2 step C4; delta-01 (o): the TypeScript setup
+// golden matrix (spec 0256 requirement 7, plan v2 step C4; deviation (o): the TypeScript setup
 // probes the daemon with real HTTP, in-process; a request record replaces the stub's `curl` one).
 //
 // The shell leg is driven by a PATH stub `curl` (setup-stubs.ts, header "PROBE DECISION"); this

@@ -7,14 +7,14 @@
 Accepted
 
 Amends the merge-authorization gate of `docs/interaction-modes.md`
-(spec 0101 delta-01, R10 and R13). Spec 0101 delta-02, issue #1984.
+(spec 0101 R10 and R13). Spec 0101, issue #1984.
 
 ## Context
 
 `AGENTS.md` forbids merging a pull request without the owner's permission
 just before the merge. On a multi-ticket run that costs one owner round trip
 per pull request, and the time and tokens of agent runs are what #1984 aims to
-cut. Delta-01 made the gate un-waived outside its one-file spec-PR carve-out,
+cut. Spec 0101, as amended, made the gate un-waived outside its one-file spec-PR carve-out,
 so an owner who has already approved a batch cannot say so without
 contradicting the written rule.
 
@@ -36,7 +36,7 @@ in every mode, `AUTO` included. The normative text lives in
 - Positive: an owner who approved a batch is asked nothing more per PR.
 - Negative: the gate now has two carve-outs to keep from drifting into a
   general waiver; nothing enforces the conditions in CI or a hook.
-- Neutral: the one-file spec-PR discharge (delta-01 R9) is unchanged.
+- Neutral: the one-file spec-PR discharge (spec 0101 R9) is unchanged.
 
 ## Alternatives rejected
 
