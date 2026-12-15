@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 347
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Extension pivot source and per-CLI render
@@ -36,9 +36,10 @@ outside the pivot format.
    Copilot CLI without a second hand-authored source.
 3. **(Consumed-form fidelity)** The rendered form of an extension component for a
    given command-line tool SHALL match how that tool loads extensions — a built
-   form for a tool that builds extensions, an in-place native form for a tool
-   that reads extensions directly — rather than a uniform output that a tool
-   does not load.
+   form for a tool that builds extensions, and for a tool that reads an extension
+   tree directly the native form that tool loads, produced into a build directory
+   and delivered from there rather than committed in the source tree — rather than
+   a uniform output that a tool does not load.
 4. **(Documented gap)** Where a supported command-line tool provides no
    extension surface for a component class, that gap SHALL be recorded with
    concrete evidence that the surface does not exist in that tool, consistent
@@ -57,6 +58,24 @@ outside the pivot format.
 7. **(Enforcement)** A continuous-integration guard SHALL fail the build when a
    skill, agent, or command under an upstream-owned extension tier is authored
    in a command-line-tool-native source instead of the pivot source format.
+8. **(The rendered in-place form is a build output)** The rendered form of an
+   extension component for a command-line tool that loads an extension in place
+   SHALL be produced into a build directory and SHALL NOT be committed in the
+   extension source tree, and it SHALL reach an adopter through the delivery
+   paths fixed by spec 0173 as amended rather than by being present on the
+   primary branch.
+9. **(The committed-sibling drift check is retired)** The check that compared a
+   committed rendered command form against its pivot source SHALL be retired,
+   because a de-committed form leaves it no subject; the property it protected —
+   that no rendered form diverges from its declaration, and that none is
+   committed — SHALL be carried by the single continuous-integration capability
+   of spec 0173 requirement 10 as amended, and SHALL NOT be left unchecked in
+   the interval.
+10. **(The committed sibling is removed by the spec 0173 change)** The committed
+    `extensions/core/hello-world/commands/hello.toml` SHALL be removed by the
+    implementation pull request that realizes spec 0173 on issue #1004, in the
+    same change that moves the render to a build directory, rather than by a
+    separate change that would leave the repository transiently inconsistent.
 
 ## Scenarios
 
@@ -67,7 +86,8 @@ Given an extension ships a skill and a command authored once in the pivot source
       format
 When  the extension is rendered
 Then  Claude Code receives the component in its built plugin form
-And    Gemini CLI receives it in the native in-place form Gemini loads directly
+And    Gemini CLI receives it in the native form it loads directly, from the
+      rendered tree it installs rather than from a committed sibling
 And    no component required a second hand-authored command-line-tool-native
       source
 ```
@@ -130,6 +150,11 @@ And    it is not presented as a silently missing output
   not constructed here.
 - The per-tier feedback-routing invariant and the early-binding `canonical`
   decision — inherited from spec 0041 and realized by sibling sub-spec 0041-B.
+- Where a rendered form is delivered from — a versioned release artifact, the
+  project's install script, or a debugging link pointed at the build directory —
+  is fixed by spec 0173 as amended (requirements 20 and 22) and by the migration
+  sub-spec S5 (issue #1008), not here. This spec owns only that the rendered
+  form is a build output and not a committed file.
 
 ## Open questions
 
