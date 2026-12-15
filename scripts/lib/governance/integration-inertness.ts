@@ -4,15 +4,16 @@
 //
 // Model. The integration is a merge commit `M` on `main` (the PR merge ref before the
 // merge, the landed merge commit after it). The changes are `M^1..M`. A changed path is a
-// FINDING when it is executable and reaches a fork mode adopter by one of three surfaces:
-//  - workflow:       a `.github/workflows/*` file whose triggers can fire on `main`, on a
-//                    pull request to `main`, on a schedule, or through a call/run chain;
-//  - sync:           an executable-class file that `sync-from-upstream` copies into a fork
+// FINDING when it reaches a fork mode adopter by one of three surfaces:
+//  - workflow:       a `.github/workflows/*` file that is not provably inert: only
+//                    `workflow_dispatch` and a push/PR trigger whose filter excludes `main`
+//                    (a tags-only push included) are inert; any other event counts;
+//  - sync:           any non-documentation file that `sync-from-upstream` copies into a fork
 //                    (governed per `.crewrig/core-paths.txt`, any policy but `excluded`);
 //  - adoption-guide: an executable-class file named by `docs/adoption-guide.md`.
 // Deletions count as changes. "Executable" is a path-class approximation, deliberately
 // conservative: no per-file reachability analysis (spec 0288 R39 leaves the mechanism
-// to the plan). Docs, specs, tests and prompt components are not executable classes.
+// to the plan). Documentation, specs and test suites are inert.
 //
 // Acceptance (R39: "the owner accepts it in a comment on #1822"): a finding is accepted
 // when `.crewrig/inertness-accepted.txt` at the head carries a line

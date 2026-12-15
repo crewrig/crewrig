@@ -56,3 +56,10 @@ finding.
 - "No further integration while a finding is open" rests on the post-merge run
   going red on `main`; no automation refuses to open the next integration pull
   request.
+- The acceptance file is validated by the shape of its #1822 comment URL only
+  and is read from the pull request head: nothing checks that the comment
+  exists or that the owner wrote it.
+- The workflow and the checker come from the merge result, so an integration
+  can edit the check that judges it; running them from `main` would avoid that.
+- Each `synchronize` of the integration pull request posts a new comment on
+  #1822 instead of updating one in place.
