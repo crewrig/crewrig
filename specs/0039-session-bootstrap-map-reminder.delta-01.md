@@ -2,7 +2,7 @@
 id: "0039"
 slug: session-bootstrap-map-reminder
 delta: "01"
-status: approved
+status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 316

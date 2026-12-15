@@ -1,7 +1,7 @@
 ---
 id: "0039"
 slug: session-bootstrap-map-reminder
-status: approved
+status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 316
