@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 424
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Antigravity CLI setup script
@@ -33,7 +33,9 @@ same way they already do for Gemini CLI and Claude Code.
    by writing to `~/.gemini/config/mcp_config.json`, which is Antigravity's
    MCP configuration file (distinct from `settings.json`).
 6. The script SHALL follow the tier-routed install pattern: the core tier
-   SHALL be deployed automatically; library, community, and org tiers SHALL
+   SHALL be deployed automatically; the library tier SHALL also be deployed
+   automatically (matching the behavior of `scripts/setup-gemini-interactive.sh`,
+   which auto-installs the library tier); the community and org tiers SHALL
    each require explicit opt-in from the user.
 7. The script SHALL be idempotent — re-running it on an environment that
    already has a configuration SHALL NOT corrupt or silently overwrite
@@ -81,7 +83,7 @@ Then `~/.gemini/config/mcp_config.json` SHALL NOT contain a mempalace entry,
 
 **Scenario:** Community tier opt-in
 
-Given a built `dist/community/.gemini/` staging tree is present
+Given a built `dist/community/.agents/` staging tree is present
 When the user runs the script and opts in to the community tier
 Then community-tier skills and agents are installed under
   `~/.gemini/antigravity-cli/skills/` and `~/.gemini/antigravity-cli/agents/`
