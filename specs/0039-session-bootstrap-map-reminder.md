@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 316
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Add session-bootstrap Memory Activation Protocol reminder to AGENTS.md
@@ -31,16 +31,14 @@ happens at every session start on this project.
    immediately after the *What is CrewRig?* section and before the
    *Lifecycle* section.
 
-2. The section SHALL mandate, as the **first action before any work**,
-   the deterministic three-step sweep defined in `60-tools.md`:
-
-   a. `mempalace_status` — enumerate wings; confirm the `crewrig` wing
-      exists.
-   b. `mempalace_search` scoped to `wing="crewrig"`,
-      `room="task-handoff"` with `query="[TASK:ongoing]"` — discover
-      any in-flight cross-tool task.
-   c. `mempalace_diary_read` with the agent's own name — recover recent
-      per-agent reasoning trace.
+2. The section SHALL mandate, as the **first action before any work**, the
+   complete deterministic session-start sweep defined in
+   `artifacts/core/rules/60-tools.md` → *Memory Activation Protocol →
+   Session Start* (all six steps, in order). The section SHALL NOT enumerate the
+   steps inline; it SHALL reference `60-tools.md` as the authoritative source so
+   that future revisions to the MAP propagate automatically. The section MAY name
+   the project-specific parameter (`wing="crewrig"`) as a concrete aide-mémoire
+   for step 3 without reproducing the full step list.
 
 3. The section SHALL state that skipping the sweep is a process
    violation equivalent to missing a lifecycle stage.
