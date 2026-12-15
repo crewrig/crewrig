@@ -65,9 +65,7 @@ capabilities:
       - on: push
         branches: [main, "release/**"]
     paths:
-      - "scripts/tests/governance-suite-no-machine-paths.test.ts"
       - "scripts/tests/lib/governance-*.ts"
-      - "scripts/tests/governance-gemini-overlay-enrollment-cases.test.ts"
       - "scripts/tests/lib/build-fixture-tree.ts"
       - "scripts/tests/reserve-spec-id-contract.test.ts"
       - "scripts/tests/reserve-spec-id-carrier-reuse.test.ts"

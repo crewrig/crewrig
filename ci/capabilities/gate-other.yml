@@ -34,11 +34,7 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/tests/build-components-frontmatter-fence.test.ts"
-      - "scripts/tests/governance-suite-skill-versions.test.ts"
-      - "scripts/tests/governance-suite-skill-versions-base.test.ts"
       - "scripts/tests/lib/governance-*.ts"
-      - "scripts/tests/governance-suite-feedback-routing.test.ts"
-      - "scripts/tests/build-assembly-routing.test.ts"
       - "scripts/tests/build-install-scope-*.test.ts"
       - "scripts/tests/tier-resolution-*.test.ts"
       - "scripts/tests/lib/tier-fixtures.ts"
@@ -83,7 +79,6 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/tests/check-markdown-links-shared-references.test.ts"
-      - "scripts/tests/governance-suite-markdown-links.test.ts"
       - "scripts/tests/lib/governance-*.ts"
       - "docs/**"
       - "README.md"

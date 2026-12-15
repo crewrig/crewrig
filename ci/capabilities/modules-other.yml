@@ -246,6 +246,11 @@ capabilities:
       - "docs/**"
       - "AGENTS.md"
       - "scripts/tests/fixtures/agent-team-protocol/**"
+      - "scripts/lib/git-env.ts"
+      - "scripts/tests/lib/build-fixture-tree.ts"
+      - "taskfiles/ci.yml"
+      - "taskfiles/ci/gate.yml"
+      - "artifacts/core/rules/60-tools.md"
     portability: portable
     requires:
       runtime: node@24

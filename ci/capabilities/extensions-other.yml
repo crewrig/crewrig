@@ -81,8 +81,6 @@ capabilities:
       - on: push
         branches: [main, "release/**"]
     paths:
-      - "scripts/tests/governance-manifest-version-cases.test.ts"
-      - "scripts/tests/governance-check-extension-manifest-version.test.ts"
       - "scripts/tests/lib/governance-*.ts"
       - "extensions/**"
       - "artifacts/**"

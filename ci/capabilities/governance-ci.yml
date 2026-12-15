@@ -83,6 +83,12 @@ capabilities:
       - ".github/workflows/*.yml"
       - ".github/workflows/*.yaml"
       - "ci/capabilities/**"
+      - "taskfiles/**"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/ci-parity/**"
+      - "scripts/lib/yq-accessors/**"
     portability: portable
     changeset-gated: true
     # node@24: the guard oracle below runs through the shim, which execs the TypeScript guard; on a Node.js below 24 the

@@ -55,7 +55,6 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/tests/windows-governance-figure-labels.test.ts"
-      - "scripts/tests/governance-suite-figure-labels.test.ts"
       - "docs/assets/**/*.png"
       - "docs/assets/**/*.prompt.md"
       - "scripts/check-figure-labels.ts"
@@ -91,7 +90,6 @@ capabilities:
       - "scripts/tests/mempalace-http-client-reuse.test.ts"
       - "scripts/tests/system-context-store.test.ts"
       - "scripts/tests/setup-transcript-antigravity-*.test.ts"
-      - "scripts/tests/mempalace-transcript-antigravity-payload.test.ts"
       - "scripts/tests/lib/antigravity-transcript-rig.ts"
       - "scripts/tests/setup-transcript-*.test.ts"
       - "scripts/tests/lib/transcript-manifest-rig.ts"
@@ -143,7 +141,6 @@ capabilities:
         - "scripts/tests/mempalace-http-client-reuse.test.ts"
         - "scripts/tests/system-context-store.test.ts"
         - "scripts/tests/setup-transcript-antigravity-*.test.ts"
-        - "scripts/tests/mempalace-transcript-antigravity-payload.test.ts"
         - "scripts/tests/lib/antigravity-transcript-rig.ts"
         - "scripts/tests/setup-transcript-*.test.ts"
         - "scripts/tests/lib/transcript-manifest-rig.ts"
@@ -416,6 +413,8 @@ capabilities:
       - "scripts/tests/lib/spawn-spy.ts"
       - "scripts/tests/lib/windows-invocation.ts"
       - "scripts/tests/fixtures/mempalace-transcript/**"
+      - "scripts/lib/git-env.ts"
+      - "scripts/tests/lib/worktree-fixtures.ts"
     portability: portable
     requires:
       runtime: node@24

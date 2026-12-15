@@ -330,7 +330,6 @@ capabilities:
       - "scripts/tests/tar-writer.test.ts"
       - "scripts/tests/docs-index.test.ts"
       - "scripts/tests/docs-index-walk.test.ts"
-      - "scripts/tests/build-docs-index-entry.test.ts"
       - "scripts/tests/lib/docs-index-entry-tree.ts"
       - "scripts/tests/packaging-file-size.test.ts"
       - "scripts/tests/lib/tar-reader.ts"

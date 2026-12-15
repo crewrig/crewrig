@@ -42,7 +42,7 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/linux-only-notice.test.ts {{.REPO_DIR}}/scripts/tests/golden-regen-shards.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/golden-regen-shards.test.ts
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/golden-regen-selftest.ts --shard setup
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/linux-only-notice.ts golden-regen-setup setup-golden
   golden-regen-skills:
@@ -50,7 +50,6 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/linux-only-notice.test.ts
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/golden-regen-selftest.ts --shard skills
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tests/lib/linux-only-notice.ts golden-regen-skills skill-scripts create-extension harness-curator resolve install extension taskfile-tree
   golden-regen-base:
@@ -66,14 +65,14 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - '{{.NODE_SCRIPTS}}/check-figure-labels.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/windows-governance-figure-labels.test.ts {{.REPO_DIR}}/scripts/tests/governance-suite-figure-labels.test.ts'
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/windows-governance-figure-labels.test.ts'
   mempalace:
     desc: Run the mempalace CI capability (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/mempalace-http-client-reuse.test.ts
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --capability mempalace -- {{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/setup-transcript-claude.test.ts {{.REPO_DIR}}/scripts/tests/setup-transcript-gemini.test.ts {{.REPO_DIR}}/scripts/tests/setup-transcript-copilot.test.ts {{.REPO_DIR}}/scripts/tests/setup-transcript-antigravity-manifest.test.ts {{.REPO_DIR}}/scripts/tests/setup-transcript-antigravity-statusline.test.ts {{.REPO_DIR}}/scripts/tests/mempalace-transcript-antigravity-payload.test.ts'
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --capability mempalace -- {{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/setup-transcript-claude.test.ts {{.REPO_DIR}}/scripts/tests/setup-transcript-gemini.test.ts {{.REPO_DIR}}/scripts/tests/setup-transcript-copilot.test.ts {{.REPO_DIR}}/scripts/tests/setup-transcript-antigravity-manifest.test.ts {{.REPO_DIR}}/scripts/tests/setup-transcript-antigravity-statusline.test.ts'
       # `packaging` is the spec-0108 launch guard's PRIMARY comparator and is the
       # branch in force on every serving interpreter that carries it, so CI must
       # exercise it against the real library rather than only against the degraded

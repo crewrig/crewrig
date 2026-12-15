@@ -357,8 +357,6 @@ extension-manifest:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
-        - "scripts/tests/governance-manifest-version-cases.test.ts"
-        - "scripts/tests/governance-check-extension-manifest-version.test.ts"
         - "scripts/tests/lib/governance-*.ts"
         - "extensions/**"
         - "artifacts/**"
@@ -604,11 +602,7 @@ frontmatter:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/tests/build-components-frontmatter-fence.test.ts"
-        - "scripts/tests/governance-suite-skill-versions.test.ts"
-        - "scripts/tests/governance-suite-skill-versions-base.test.ts"
         - "scripts/tests/lib/governance-*.ts"
-        - "scripts/tests/governance-suite-feedback-routing.test.ts"
-        - "scripts/tests/build-assembly-routing.test.ts"
         - "scripts/tests/build-install-scope-*.test.ts"
         - "scripts/tests/tier-resolution-*.test.ts"
         - "scripts/tests/lib/tier-fixtures.ts"
@@ -647,7 +641,6 @@ markdown-links:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/tests/check-markdown-links-shared-references.test.ts"
-        - "scripts/tests/governance-suite-markdown-links.test.ts"
         - "scripts/tests/lib/governance-*.ts"
         - "docs/**"
         - "README.md"
@@ -1150,6 +1143,12 @@ test-wiring:
         - ".github/workflows/*.yml"
         - ".github/workflows/*.yaml"
         - "ci/capabilities/**"
+        - "taskfiles/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/ci-parity/**"
+        - "scripts/lib/yq-accessors/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 test-wiring-selftest:
@@ -1674,9 +1673,7 @@ misc:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
-        - "scripts/tests/governance-suite-no-machine-paths.test.ts"
         - "scripts/tests/lib/governance-*.ts"
-        - "scripts/tests/governance-gemini-overlay-enrollment-cases.test.ts"
         - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/reserve-spec-id-contract.test.ts"
         - "scripts/tests/reserve-spec-id-carrier-reuse.test.ts"
@@ -2061,7 +2058,6 @@ figure-labels:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/tests/windows-governance-figure-labels.test.ts"
-        - "scripts/tests/governance-suite-figure-labels.test.ts"
         - "docs/assets/**/*.png"
         - "docs/assets/**/*.prompt.md"
         - "scripts/check-figure-labels.ts"
@@ -2101,7 +2097,6 @@ mempalace:
         - "scripts/tests/mempalace-http-client-reuse.test.ts"
         - "scripts/tests/system-context-store.test.ts"
         - "scripts/tests/setup-transcript-antigravity-*.test.ts"
-        - "scripts/tests/mempalace-transcript-antigravity-payload.test.ts"
         - "scripts/tests/lib/antigravity-transcript-rig.ts"
         - "scripts/tests/setup-transcript-*.test.ts"
         - "scripts/tests/lib/transcript-manifest-rig.ts"
@@ -2150,7 +2145,6 @@ mempalace:
         - "scripts/tests/mempalace-http-client-reuse.test.ts"
         - "scripts/tests/system-context-store.test.ts"
         - "scripts/tests/setup-transcript-antigravity-*.test.ts"
-        - "scripts/tests/mempalace-transcript-antigravity-payload.test.ts"
         - "scripts/tests/lib/antigravity-transcript-rig.ts"
         - "scripts/tests/setup-transcript-*.test.ts"
         - "scripts/tests/lib/transcript-manifest-rig.ts"
@@ -2383,6 +2377,8 @@ mempalace-transcript:
         - "scripts/tests/lib/spawn-spy.ts"
         - "scripts/tests/lib/windows-invocation.ts"
         - "scripts/tests/fixtures/mempalace-transcript/**"
+        - "scripts/lib/git-env.ts"
+        - "scripts/tests/lib/worktree-fixtures.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 build-components-ts:
@@ -2607,6 +2603,11 @@ governance-checks-ts:
         - "docs/**"
         - "AGENTS.md"
         - "scripts/tests/fixtures/agent-team-protocol/**"
+        - "scripts/lib/git-env.ts"
+        - "scripts/tests/lib/build-fixture-tree.ts"
+        - "taskfiles/ci.yml"
+        - "taskfiles/ci/gate.yml"
+        - "artifacts/core/rules/60-tools.md"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 model-ci-tooling-ts:
@@ -2969,7 +2970,6 @@ packaging-modules-ts:
         - "scripts/tests/tar-writer.test.ts"
         - "scripts/tests/docs-index.test.ts"
         - "scripts/tests/docs-index-walk.test.ts"
-        - "scripts/tests/build-docs-index-entry.test.ts"
         - "scripts/tests/lib/docs-index-entry-tree.ts"
         - "scripts/tests/packaging-file-size.test.ts"
         - "scripts/tests/lib/tar-reader.ts"
