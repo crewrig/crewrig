@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 880
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Token rotation revokes the old token
@@ -43,6 +43,15 @@ it still works.
    repository's behavioural-test conventions (isolated `HOME`, non-production
    port, clean skip when prerequisites are absent) and SHALL NOT mutate the
    machine's real supervisor state or live palace.
+5. The rotation path SHALL disclose, in its user-facing output at the point
+   the daemon process is replaced, the residual risk that another local
+   process may claim the released port during the replacement window and
+   receive the newly minted token from the first probe that reaches it. The
+   disclosure SHALL mirror the existing post-uninstall port-release warning. A
+   rotation that replaces the process silently, leaving the operator unaware
+   of the window, SHALL be non-conformant; a machine where the window is
+   eliminated altogether (the port never released across the replacement)
+   satisfies this requirement with no disclosure needed.
 
 ## Scenarios
 
@@ -64,6 +73,12 @@ Given the supervisor refuses or fails to replace the daemon process during a swi
 When  `scripts/switch-mempalace-http.sh` reaches its end
 Then  the script fails visibly and does not report a completed switch over the stale credential
 
+**Scenario:** the replacement window is disclosed during rotation
+
+Given an operator runs the rotation procedure on a machine with a running daemon
+When  the switch replaces the daemon process
+Then  the command output names the replacement-window risk and the fact that whoever holds the port receives the newly minted token
+
 ## Out of scope
 
 - A `--rotate` command-line flag or any new rotation tooling — tracked as
@@ -76,5 +91,9 @@ Then  the script fails visibly and does not report a completed switch over the s
 - The spec-0136 runbook prose that inherited the false claim — it cites the
   scripts, and the scripts becoming truthful is what this spec fixes; a
   runbook wording refresh, if needed, is a documentation follow-up.
+- Eliminating the replacement window itself — holding the socket across the
+  process replacement (supervisor socket-activation or equivalent) — is out of
+  scope and tracked as a security-hardening follow-up issue, together with
+  sweeping the remaining bearer-in-argv call sites.
 
 ## Open questions
