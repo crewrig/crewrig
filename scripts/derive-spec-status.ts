@@ -4,7 +4,7 @@
 // The rule lives in scripts/lib/spec-status-derivation.ts.
 //
 //   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/derive-spec-status.ts \
-//     --branch <ref> --scope draft-deltas|release-only [--main-ref crewrig/main] \
+//     --branch <ref> --scope draft-deltas|release-only|approved-deltas [--main-ref crewrig/main] \
 //     [--format md|tsv] [--apply [--worktree <dir>]] [--check]
 //   task spec:derive-status -- --branch HEAD --scope draft-deltas --check
 //
