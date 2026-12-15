@@ -409,6 +409,40 @@ test("--all --json: fail open in process, exit 0, on a broken git state, a missi
   }
 });
 
+// Spec 0287 R28: the remaining local fail-open paths of --all --json. Each ends in `all`, exit 0, a named reason.
+test("--all --json: fail open on a shallow clone, an all-zero push base, an unknown push base and an unset event", () => {
+  const origin = gitRepo();
+  commitChange(origin, ["docs/a.md"]);
+  const shallow = fs.mkdtempSync(path.join(os.tmpdir(), "plan-shallow-"));
+  git(shallow, ["clone", "-q", "--depth", "1", `file://${origin}`, "c"]);
+  const clone = path.join(shallow, "c");
+  const cases: [string, string, string[], boolean][] = [
+    ["shallow clone, no HEAD^1", clone, ["--event", "pull_request"], true],
+    ["all-zero base on push", origin, ["--event", "push", "--before", "0".repeat(40)], true],
+    ["unknown base on push", origin, ["--event", "push", "--before", "f".repeat(40)], true],
+    ["no event at all", origin, [], false],
+  ];
+  for (const [name, d, extra, reasoned] of cases) {
+    const r = cli("scripts/ci-paths-gate.ts", ["--all", "--json", ...extra], d);
+    assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+    const doc = allDoc(r);
+    assert.equal(doc.selected, "all", name);
+    assert.ok(!reasoned || (doc.failOpen ?? "") !== "", `${name} names its reason`);
+  }
+});
+
+test("--all --json: an unwritable GITHUB_OUTPUT still exits 0 with the document on stdout and a warning", () => {
+  const d = gitRepo();
+  commitChange(d, ["docs/a.md"]);
+  // A directory cannot be appended to: the write throws, the output stays unset and consumers read '' as all.
+  const r = cli("scripts/ci-paths-gate.ts", ["--all", "--json", "--event", "pull_request"], d, {
+    GITHUB_OUTPUT: path.join(d, "docs"),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(allDoc(r).selected, ",docs-only,always,");
+  assert.match(r.stderr, /::warning title=ci-paths-gate::cannot write selected/);
+});
+
 test("--capability keeps its own contract: a bad id is still exit 2", () => {
   const d = repo();
   assert.equal(
