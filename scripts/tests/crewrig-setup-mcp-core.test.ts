@@ -202,7 +202,7 @@ describe("R6 mcp-core: an interpreter that setup detects is held to the pin of t
     { skip: !POSIX },
     async () => {
       const archive = archiveOfVersion("1.0.0-test.pin", {
-        replace: { "scripts/lib/mempalace-pin.json": '{"min":"3.9.0","maxExclusive":"4.0"}\n' },
+        replace: { "scripts/lib/mempalace-pin.json": '{"min":"3.13.0","maxExclusive":"4.0"}\n' },
       });
       const world = await isolatedWorld(rigs, servers, archive);
       const state = path.join(world.rig.root, "mode-b-state");
@@ -215,7 +215,7 @@ describe("R6 mcp-core: an interpreter that setup detects is held to the pin of t
       assert.equal(run.code, 1, run.out);
       assert.match(
         run.stdout,
-        /MemPalace 3\.6\.0 is outside the supported range >=3\.9\.0,<4\.0\./,
+        /MemPalace 3\.12\.0 is outside the supported range >=3\.13\.0,<4\.0\./,
       );
       assert.equal("mempalace" in servers_of(world, "gemini"), false);
       assert.deepEqual(stubCalls(state, "chroma"), [], "the chroma stub never ran");
@@ -236,7 +236,7 @@ describe("R6 mcp-core: an interpreter that setup detects is held to the pin of t
       const run = await world.setup(dir, "gemini", [], { env: { PIPX_HOME: pipx } });
 
       assert.equal(run.code, 1, run.out);
-      assert.match(run.stdout, /Detected MemPalace interpreter: .*python \(mempalace 3\.6\.0\)/);
+      assert.match(run.stdout, /Detected MemPalace interpreter: .*python \(mempalace 3\.12\.0\)/);
       assert.match(
         run.stdout,
         /ERROR: chroma binary not found at .*chroma — run: pipx inject mempalace/,

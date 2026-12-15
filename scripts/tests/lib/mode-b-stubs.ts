@@ -29,7 +29,7 @@ fs.mkdirSync(state, { recursive: true });
 fs.appendFileSync(path.join(state, name + ".jsonl"), JSON.stringify({ argv: args }) + "\\n");
 if (name === "python") {
   const code = args[0] === "-c" ? String(args[1]) : "";
-  if (code.includes("importlib.metadata")) console.log("3.6.0");
+  if (code.includes("importlib.metadata")) console.log("3.12.0");
 }
 `;
 
