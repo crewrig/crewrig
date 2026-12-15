@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1340
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Bash tests of hooks, usage and operational commands in TypeScript
@@ -164,9 +164,17 @@ suite red too.
     Bash file, remove its line from `ci/shell-allowlist.txt` and keep `check-test-wiring`
     and `check-test-strays` green (parent requirements 10 and 12).
 16. **CI wiring.** Each CI job that ran a deleted suite SHALL run its replacement through
-    `node --test`, inside the stray-scan wrapper wherever the Bash invocation had it,
-    in the same file and under the same job id, and the path filters of the job SHALL name
-    the replacement files. The new suites SHALL join the existing TypeScript jobs, on
+    `node --test`, in the same file and under the same job id, in the same form as the Bash
+    step: a step that was wrapped by `bash scripts/ci-cache-guard.sh --stray-scan --` stays
+    wrapped; a step that ran inside a cache layer keeps the layer with the wrapper nested
+    inside it (the two options of the guard are mutually exclusive in one invocation); a
+    step that was neither stays plain. A replacement file whose name matches the glob of an
+    existing capability joins that capability's job, and is wired nowhere else. The path
+    filters, the cache key inputs and the `hashFiles` and `--key-files` lists of the job
+    SHALL name the replacement files in lockstep, and the job's declared command in
+    `ci/ci-capabilities.yml` SHALL equal its step once the cache layer is removed. A suite
+    that prints the phrase `command not found` SHALL NOT let it reach the output that the
+    scan reads. The new suites SHALL join the existing TypeScript jobs, on
     Linux and on `windows-latest` (parent requirement 17), and the generated files SHALL be
     regenerated from `ci/ci-capabilities.yml` rather than edited.
 17. **Windows.** The files of a suite that need no POSIX tool SHALL run on `windows-latest`
@@ -184,7 +192,11 @@ suite red too.
     request body SHALL say so and a note SHALL be left on #1343; (b) the comments of
     `scripts/lib/usage-capture/record.js`, `scripts/lib/usage-capture/sink.js`,
     `scripts/lib/usage-store/mcp.js` and `scripts/worktree-claim.sh` that name a deleted
-    suite MAY be edited, comment text only, with no change of behaviour.
+    suite MAY be edited, comment text only, with no change of behaviour. A comment in a
+    file of another row that names a deleted suite and that is not named in (b) SHALL be
+    left to its owning row and reported to the coordinator in the pull request body; this
+    row SHALL NOT edit that file. This applies to the comment in
+    `scripts/tests/test-mcp-daemon.sh` (row J1b).
 
 ### Delivery
 
@@ -535,7 +547,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | replacement file | what it holds | est. lines |
 |---|---|---|
 | `scripts/tests/lib/usage-storage-rig.ts` (shared, also used by the mirror suite where useful) | sandbox, env builder (set USAGE_ROOT, PALACE, MIRROR=0; delete the 5 unset vars), `makeRecord` (recordId = sha256(session + U+001F + idem)), `writeRecord` via driver child, path algebra (entry/sidecar/partition/pending/pruned/lock), `periodOf`, `countFiles`, `backdate`, `query`/`prune` via `node scripts/usage-{query,prune}.ts` | ~220 |
-| `scripts/tests/lib/usage-storage-driver.cjs` | committed CJS driver: write, resolve-wing, token-path, drain-and-sweep, repair-sidecar | ~70 |
+| `scripts/tests/lib/usage-storage-driver.ts` | committed TypeScript driver: write, resolve-wing, token-path, drain-and-sweep, repair-sidecar | ~70 |
 | `scripts/tests/lib/usage-mutants.ts` (shared by storage and attribution; coordinate) | `copyLibTree`, `applyMutation(file, marker, replacement)` that fails loudly if the marker is missing, CRLF to LF normalisation | ~90 |
 | `usage-storage-journal.test.ts` | (a),(b),(c),(d),(f),(n) | ~240 |
 | `usage-storage-query.test.ts` | (e),(e2), `--undrained` part of (k), MUT-3 | ~210 |
@@ -626,7 +638,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | replacement file | what it holds | est. lines |
 |---|---|---|
 | `scripts/tests/lib/usage-attribution-rig.ts` | `usageEnv`, `buildCheckout(dir, branch, remoteUrl?)` (hand-written `.git/HEAD` + `config`), `cli()` spawner, `rollupFig`, `listLines`, path helpers (`journal/<cli>/<period>/<rid>[.wing\|.attr].json`), `recordId`, `walkFiles` | ~190 |
-| `scripts/tests/lib/usage-attribution-driver.cjs` | committed driver: resolve, submit, capture-throw, period, sha256-file, ledger-append, declaration-write (JSON argv or `ATTR_*` env) | ~80 |
+| `scripts/tests/lib/usage-attribution-driver.ts` | committed driver: resolve, submit, capture-throw, period, sha256-file, ledger-append, declaration-write (JSON argv or `ATTR_*` env) | ~80 |
 | `scripts/tests/lib/usage-mutants.ts` | shared copy-tree helper | ~90 |
 | `usage-attribution-channels.test.ts` | R25 groups 1-13 | ~230 |
 | `usage-attribution-ledger-rollup.test.ts` | R26, R27, R27 failure-record, R28, R29 | ~230 |
@@ -764,7 +776,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | replacement file | what it holds | est. lines |
 |---|---|---|
 | `scripts/tests/lib/usage-pricing-rig.ts` | `makeCheckout()`, `mutate(co, rel, needle, repl)`, `caseRoot()` (env: OFFLINE=1, CAPTURE_TEST=1, MIRROR=0, palace path with no token file; unset WING/ALLOW_PRUNED/PRICE_ORG_FILE/PRICE_CURRENCY/PRICE_AS_OF_TODAY/FX_INJECT_SEED_FILE; env built from scratch plus PATH/SystemRoot/TEMP), `driver()`, `makeRecord()` (recordId = sha256(sessionId + U+001F + idempotencyKey)), `approx(a,b,1e-12)`, `entry()`, HOME marker snapshot | 190 |
-| `scripts/tests/lib/usage-pricing-driver.js` | the ported driver subcommands | 190 |
+| `scripts/tests/lib/usage-pricing-driver.ts` | the ported driver subcommands | 190 |
 | `usage-pricing-compute.test.ts` | Cases 1-5, ladder L, R38 | 240 |
 | `usage-pricing-fx.test.ts` | Cases 6-10 | 200 |
 | `usage-pricing-rollup.test.ts` | Cases 11/12, 13, 16, 17, 18, 19 task-key | 260 |
@@ -938,6 +950,26 @@ Given a replacement test that exposes a behaviour of a script that looks wrong
 When the developer reaches that test
 Then the behaviour is reported to the coordinator, the test asserts the current behaviour
 with a comment naming the report, and the script is unchanged.
+
+**Scenario:** A step inside a cache layer keeps its scan
+
+Given a Bash suite whose job step runs inside
+`bash scripts/ci-cache-guard.sh --cache-dir ... --key-files ... --key-env "" --` and
+inside the stray-scan wrapper
+When its replacement is wired
+Then the step keeps the cache layer and the wrapper nested inside it, around the
+`node --test` command, the declared command in `ci/ci-capabilities.yml` equals the step
+once the cache layer is removed, and the cache key inputs of the capability, the
+`hashFiles` list and every `--key-files` list of the job name the same files.
+
+**Scenario:** A replacement file named like an existing glob joins that job
+
+Given a replacement file whose name matches the `node --test` glob of an existing
+capability (for example `worktree-*.test.ts`)
+When the replacement is wired
+Then it runs in that capability's job on Linux and, where the job has one and subject to
+requirement 17, on `windows-latest`, it gets no second step, and the job that ran the
+deleted Bash suite loses its step.
 
 ## Out of scope
 

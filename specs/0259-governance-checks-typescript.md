@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1338
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Repository-governance checks in TypeScript
@@ -43,7 +43,7 @@ Python on the machine. The Python helper of these checks,
 
 ### Scope and entry points
 
-1. **Entry points.** Eighteen TypeScript entries SHALL replace the behaviour of
+1. **Entry points.** TypeScript entries SHALL replace the behaviour of
    `scripts/check-{skill-versions,extension-version-bump,extension-provenance,
    extension-manifest-version,extension-hook-map,extension-hook-tokens,extension-pivot,
    component-metadata-keys,core-paths,feedback-routing,gemini-overlay-enrollment,
@@ -161,7 +161,7 @@ Python on the machine. The Python helper of these checks,
     `check-claude-agent-layout` SHALL inspect the working tree (not Git) for symlinks
     below `.claude/agents` and SHALL print the absolute path in its absent-directory
     line as the shell does. `check-agents-size` SHALL count BYTES, not characters, with
-    the same 22000-byte threshold and optional path argument. It has no Bash test, so a
+    the same byte threshold as the shell and the same optional path argument. It has no Bash test, so a
     black-box test SHALL gain it before or with its entry (parent requirement 13); that
     test SHALL cover the pass, the fail and the boundary at the threshold, and SHALL
     play the oracle role.
@@ -184,7 +184,7 @@ Python on the machine. The Python helper of these checks,
     slashes (requirement 24 (b)). Line numbers SHALL be those of Python's universal
     newlines, and the Python text rules (the `strip()` whitespace set, `unquote` with
     replacement characters, `normpath`, `\w` as Unicode, invalid UTF-8 ignored) SHALL be
-    covered by edge fixtures, any residual difference going to a delta-spec and not to a
+    covered by edge fixtures, any residual difference going to an amendment of this spec and not to a
     silent deviation.
 
 17. **`check-figure-labels`.** It SHALL keep the `[SKIP]` note and exit 0 when
@@ -217,7 +217,7 @@ Python on the machine. The Python helper of these checks,
 
 ### Switch, retirement and wiring
 
-21. **Forwarding shims.** In the switch pull request each of the eighteen `.sh` files
+21. **Forwarding shims.** In the switch pull request each `.sh` file of requirement 1
     SHALL become a forwarding shim of the shape of `scripts/build-extension.sh` (the
     Node.js floor guard, then the TypeScript entry with every argument and its standard
     input, status passed through, fail closed when `node` is absent). The shims remain
@@ -272,9 +272,31 @@ Python on the machine. The Python helper of these checks,
     missing input file whose `set -e` failure prints a Bash diagnostic that carries the
     script path and a line number, as `check-agents-size` does for a missing path), the
     entry SHALL print one `Error: <path>: <reason>` line on standard error and exit 1
-    (the status of the shell's `set -e` abort); such inputs are excluded from the byte comparison of
-    requirement 26, which still compares their exit status. No other deviation is
-    permitted.
+    (the status of the shell's `set -e` abort); such inputs are excluded from the byte
+    comparison of requirement 26, which still compares their exit status. (e) A duplicated
+    mapping key in the front matter of a source read by `check-component-metadata-keys`
+    or `check-feedback-routing` is a failure of that source (`duplicated mapping key in
+    front matter`, exit 1): the YAML reader rejects it, and a false pass is the wrong
+    direction for a governance check. (f) The shell's `check-skill-versions` runs a
+    stray `git fetch` through an unescaped backtick substitution in its unresolvable-base
+    diagnostic; the entry prints the diagnostic text the shell prints and does not run
+    the fetch. (g) The traceback lines that the shell's `python3` prints on a failure
+    (`check-gemini-overlay-enrollment`) carry an interpreter path and are not reproduced;
+    they are excluded from the stderr comparison and the `Error:` lines are compared.
+    (h) `check-markdown-links` run outside a Git repository prints one
+    `Error: <directory>: not a git repository` line on standard error and exits 1 (the
+    Python printed a traceback). (i) An unparsable or non-object `package.json` or
+    `extension.json` read by `check-extension-manifest-version` prints one `Error:`
+    line and exits 2; the text of `jq` differs. (j) A failure while `check-figure-labels`
+    processes a figure (a non-integer geometry cell, tesseract output that is not valid
+    UTF-8) flushes the lines already produced, then prints one `Error: <png>: <reason>`
+    line on standard error and exits 1 (the Python printed a traceback). (k)
+    `check-figure-labels` does not traverse symlinked sidecars or symlinked directories
+    below `docs/assets`. (l) Its TSV integer parser accepts ASCII digits only. (m) A
+    path that the shell prints from a logical `pwd` (`check-extension-hook-map`, the
+    document path) is printed by the entry as the physical path; the two differ only
+    where the working directory crosses a symbolic link (a macOS temporary directory).
+    No other deviation is permitted.
 
 25. **The `yq` and `jq` pin of the GitLab generator.** This row SHALL NOT change
     `tool_install_lines` of `scripts/build-ci.sh`: the generator is shared by every
@@ -319,14 +341,14 @@ Python on the machine. The Python helper of these checks,
     requests, each reviewable on its own and each carrying the entries, the differential
     proof and the Windows cases of its checks; the plan SHALL fix the grouping. Every
     pull request but the last SHALL use a branch named `test/1338-<slug>`; the last
-    flips the status of this spec and its deltas to `implemented`.
+    flips the status of this spec to `implemented`.
 
 ## Scenarios
 
 **Scenario:** Same verdict on the repository
 
 Given the repository at the release tip
-When  each of the eighteen checks runs as the shell script under `LC_ALL=C` and as its
+When  each of the checks runs as the shell script under `LC_ALL=C` and as its
       TypeScript entry
 Then  standard output, standard error and exit status are equal for every check.
 
@@ -353,6 +375,21 @@ Then  it prints the `[SKIP]` note and exits 0.
 Given a shell file that still sources `scripts/lib/extension-manifest.sh`
 When  the retirement pull request is prepared
 Then  the library is not deleted until that consumer is retired or replaced.
+
+**Scenario:** A duplicated front matter key fails the source
+
+Given a component source whose `metadata` block declares the same key twice
+When  `check-component-metadata-keys` or `check-feedback-routing` reads it
+Then  the source is reported as a failure with `duplicated mapping key in front matter` and
+      the check exits 1 (the shell reported each duplicate through `yq`, or none outside
+      `metadata`).
+
+**Scenario:** A malformed tesseract output ends the figure check cleanly
+
+Given a `tesseract` whose output has a non-integer geometry cell
+When  `check-figure-labels` runs on two figures
+Then  the lines of the first figure are printed, then one `Error: <png>: <reason>` line goes to
+      standard error and the exit status is 1, with no stack trace.
 
 ## Out of scope
 

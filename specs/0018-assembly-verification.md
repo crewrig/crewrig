@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 232
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Integrated Assembly Verification
@@ -14,12 +14,10 @@ version: 1.0.0
 
 A test fixture containing a minimal overlay and an automated assertion suite
 (Bash or Bats) verify that `bash scripts/build-components.sh` produces outputs
-integrating both core-layer and overlay-layer components — and that deploying
-those outputs to an isolated test environment (Docker container or sandboxed
-home directory) correctly activates both kinds of components in the target CLI
-rules directories. This is the executable acceptance proof for spec 0012 R9:
-an adopting organization's installed CLI tools receive both framework-provided
-and organization-specific components. The test suite runs in CI and passes
+integrating both core-layer and overlay-layer components in the project-scoped
+output directories of every supported CLI. This is the executable acceptance
+proof for spec 0012 R9: an adopting organization's installed CLI tools receive
+both framework-provided and organization-specific components. The test suite runs in CI and passes
 before the implementation pull request is eligible for merge.
 
 ## Requirements
@@ -50,22 +48,12 @@ before the implementation pull request is eligible for merge.
    Currently supported CLIs and their output directories: Claude Code
    (`.claude/`), Gemini CLI (`.gemini/`), GitHub Copilot (`.github/`).
 
-4. The test suite SHALL additionally verify post-deployment integration: using
-   an isolated test environment — a Docker container using the existing
-   infrastructure in `docker/`, or a sandboxed temporary home directory — the
-   test SHALL run the deployment step that copies built outputs into each
-   supported CLI's rules directory and assert that both core-layer and
-   overlay-layer components are present in the deployed destination. Currently
-   supported CLI rules directories: `~/.claude/rules/` (Claude Code),
-   `~/.gemini/rules/` (Gemini CLI), and the equivalent path for GitHub Copilot
-   CLI. The isolated environment SHALL NOT modify the operator's actual home
-   directory.
+4. **R4 — removed** (see #232).
 
-5. When an expected component is absent from the build outputs or the deployed
-   destination, the test SHALL exit non-zero and print a human-readable list
-   of the missing components — identifying each by name and the directory where
-   it was expected — so that the operator can diagnose the failure without
-   manually inspecting the output directories.
+5. When an expected component is absent from the build outputs, the test SHALL exit non-zero and print a
+   human-readable list of the missing components — identifying each by name and
+   the directory where it was expected — so that the operator can diagnose the
+   failure without manually inspecting the output directories.
 
 6. The assertions SHALL cover every supported CLI and SHALL treat them
    symmetrically. Currently supported CLIs: Claude Code (`.claude/skills/`,
@@ -107,15 +95,6 @@ Then it exits non-zero and prints a list naming the missing component and the
 directory where it was expected, without requiring the operator to inspect the
 output directories manually.
 
-**Scenario:** Post-deployment isolation confirmed
-
-Given an isolated test environment (Docker or sandboxed home directory)
-When the test suite runs the deployment step and then asserts on the deployed
-CLI rules directories
-Then the assertions confirm both core-layer and overlay-layer components are
-active in the isolated environment, and the operator's actual home directory
-is unmodified.
-
 **Scenario:** Symmetric CLI coverage catches a missing output for one supported CLI
 
 Given a `scripts/build-components.sh` update that correctly populates
@@ -130,9 +109,8 @@ and its expected directory, surfacing the asymmetry before the PR is merged.
 
 - Verification that `scripts/sync-from-upstream.sh` functions correctly —
   covered by the tests mandated in spec 0016.
-- Testing deployment to the operator's real home directory (e.g.
-  `~/.claude/rules/`, `~/.gemini/rules/`) — the isolation requirement (R4)
-  explicitly prohibits modifying the actual home directory.
+- Testing deployment to the operator's real home directory — modifying the
+  operator's actual home directory is out of scope for this test suite.
 - Semantic quality verification of component content — the assertions check
   file presence, not correctness of the skill or agent definitions.
 - The adoption guide that narrates the process — covered by spec 0017.
