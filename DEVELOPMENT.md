@@ -564,7 +564,6 @@ tests/
 .github/workflows/                    # CI/CD pipelines
 ├── build.yml                         # Component build and drift check
 ├── release-monorepo.yml              # Monorepo release automation (also packages and publishes each extension's release artifact, spec 0183)
-├── scripting-conventions.yml         # Shell scripting lint
 └── security-mcp.yml                  # MCP security scan
 
 scripts/

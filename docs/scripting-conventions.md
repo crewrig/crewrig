@@ -236,10 +236,11 @@ discussed in the PR.
 
 ## CI grep check
 
-`.github/workflows/scripting-conventions.yml` runs a small `grep` pass on
-`scripts/` and `hooks/` to flag new occurrences of the chained-test pattern
-(Rule 3) and bare `except` (Rule 1). The same checks run on GitLab, from the
-shared capability declaration in `ci/capabilities/`.
+The job `grep-anti-patterns` of `.github/workflows/_ci-gate.yml` runs a small
+`grep` pass on `scripts/` and `hooks/` to flag new occurrences of the
+chained-test pattern (Rule 3) and bare `except` (Rule 1). It runs on pull
+requests only. The same checks run on GitLab, from the shared capability
+declaration in `ci/capabilities/`.
 
 All checks are intentionally lightweight; they do not try to be a full linter.
 False positives are handled with the `acknowledged-exception` tag.

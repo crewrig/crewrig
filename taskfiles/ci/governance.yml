@@ -168,3 +168,32 @@ tasks:
     cmds:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "const {execFileSync}=require('node:child_process');const o=execFileSync(process.execPath,['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON','{{.REPO_DIR}}/scripts/check-plan-review.ts',process.argv[1],process.argv[2]],{encoding:'utf8'}).split('\\n');process.exit(o.includes('plan-review:\\x20'+process.argv[3])?0:1)" {{.REPO_DIR}}/scripts/tests/fixtures/plan-review/skip-spec.md {{.REPO_DIR}}/scripts/tests/fixtures/plan-review/skip-plan.md skipped
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "const {execFileSync}=require('node:child_process');const o=execFileSync(process.execPath,['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON','{{.REPO_DIR}}/scripts/check-plan-review.ts',process.argv[1],process.argv[2]],{encoding:'utf8'}).split('\\n');process.exit(o.includes('plan-review:\\x20'+process.argv[3])?0:1)" {{.REPO_DIR}}/scripts/tests/fixtures/plan-review/skip-spec.md {{.REPO_DIR}}/scripts/tests/fixtures/plan-review/required-plan.md required
+  # Issue #2321 step 5b: the nine checks folded from standalone workflows into the grouped jobs `repo-checks` and
+  # `usage-checks` of _ci-governance.yml. Each task runs exactly the command list of its capability (spec 0283 R3).
+  derive-spec-status:
+    desc: Run the derive-spec-status CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/derive-spec-status.test.ts']
+  doctor-shell:
+    desc: Run the doctor-shell CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/doctor-shell.test.ts']
+  ticket-pickup:
+    desc: Run the ticket-pickup CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ticket-ownership.test.ts {{.REPO_DIR}}/scripts/tests/ticket-pickup.test.ts']
+  playwright-mcp:
+    desc: Run the playwright-mcp CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/playwright-mcp.test.ts {{.REPO_DIR}}/scripts/tests/jsonc.test.ts {{.REPO_DIR}}/scripts/tests/hook-config.test.ts']
+  windows-hook-probe:
+    desc: Run the windows-hook-probe CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/probe-windows-hook-parsing.test.ts']
+  mempalace-session-check:
+    desc: Run the mempalace-session-check CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/mempalace-registration-agreement.test.ts {{.REPO_DIR}}/scripts/tests/mempalace-registration.test.ts {{.REPO_DIR}}/scripts/tests/mempalace-session-check.test.ts {{.REPO_DIR}}/scripts/tests/session-check-throttle.test.ts {{.REPO_DIR}}/scripts/tests/session-check-hooks.test.ts']
+  usage-record-schema:
+    desc: Run the usage-record-schema CI capability (pre-push mirror of the CI job)
+    cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/usage-record-schema.test.ts']
+  usage-attribution:
+    desc: Run the usage-attribution CI capability (pre-push mirror of the CI job)
+    cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/usage-attribution-channels.test.ts {{.REPO_DIR}}/scripts/tests/usage-attribution-ledger-rollup.test.ts {{.REPO_DIR}}/scripts/tests/usage-attribution-period-rollup.test.ts {{.REPO_DIR}}/scripts/tests/usage-attribution-prune.test.ts {{.REPO_DIR}}/scripts/tests/usage-attribution-mutations.test.ts']
+  usage-dashboard:
+    desc: Run the usage-dashboard CI capability (pre-push mirror of the CI job)
+    cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/usage-dashboard-agreement.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-crosscheck.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-buckets.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-render.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-empty.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-page.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-static.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-home-marker.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-server.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-readonly.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-mutations.test.ts']

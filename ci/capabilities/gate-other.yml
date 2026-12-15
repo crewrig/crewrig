@@ -242,3 +242,23 @@ capabilities:
       runtime: node@24
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
+
+  # Issue #2321 step 5b: the scripting-conventions greps (docs/scripting-conventions.md, Rules 1 and 3), folded from the
+  # former scripting-conventions.yml. Pull-request only (no push trigger, see ci/push-main-exemptions.txt): a classic job
+  # of _ci-gate.yml with `if: github.event_name == 'pull_request'`. The greps read the whole scripts/ and hooks/ trees,
+  # so the paths filter stands for the files they read. POSIX grep only, so no runtime is declared.
+  - id: grep-anti-patterns
+    group: gate
+    name: "Flag scripting anti-patterns in scripts and hooks"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+        paths:
+          - "scripts/**"
+          - "hooks/**"
+          - ".github/workflows/_ci-gate.yml"
+    portability: portable
+    requires:
+      tools: [task]
+    command:
+      - task ci:grep-anti-patterns

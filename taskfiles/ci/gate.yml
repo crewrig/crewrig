@@ -112,3 +112,31 @@ tasks:
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-install-scope-build.test.ts {{.REPO_DIR}}/scripts/tests/build-install-scope-gate.test.ts'
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/tier-resolution-collision.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-declarations.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-install.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-landing.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-taskfile.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-three-tiers.test.ts'
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/pr-logbook-label-scope.test.ts'
+  # Issue #2321 step 5b: the scripting-conventions greps of the former scripting-conventions.yml, now a classic job of
+  # _ci-gate.yml. Logic inline (the shell-allowlist ratchet forbids a new shell file). Rule 3 and Rule 1 of
+  # docs/scripting-conventions.md.
+  grep-anti-patterns:
+    desc: Flag the chained-test exit pattern and bare or broad excepts in scripts/ and hooks/ (pre-push mirror of the CI job)
+    cmds:
+      - |
+        set -uo pipefail
+        hits=$(grep -rnE '\[\[?[^]]*\]\]?[[:space:]]+&&[[:space:]]+.*&&[[:space:]]+exit[[:space:]]+[0-9]+' \
+                scripts/ hooks/ \
+              | grep -v 'acknowledged-exception:' || true)
+        if [ -n "$hits" ]; then
+          echo "::error::Rule 3 violation — chained-test exit pattern (see docs/scripting-conventions.md)"
+          echo "$hits"
+          exit 1
+        fi
+        echo "Rule 3 clean."
+      - |
+        set -uo pipefail
+        hits=$(grep -rnE 'except[[:space:]]*:|except[[:space:]]+(Exception|BaseException)[[:space:]]*(as[[:space:]]+\w+)?[[:space:]]*:' \
+                scripts/ hooks/ \
+              | grep -v 'acknowledged-exception:' || true)
+        if [ -n "$hits" ]; then
+          echo "::error::Rule 1 violation — bare/broad except (see docs/scripting-conventions.md)"
+          echo "$hits"
+          exit 1
+        fi
+        echo "Rule 1 clean."

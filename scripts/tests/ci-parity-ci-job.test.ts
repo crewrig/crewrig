@@ -290,6 +290,16 @@ type Doc = Record<string, unknown>;
 const asMap = (v: unknown): Doc => (typeof v === "object" && v !== null ? (v as Doc) : {});
 const loadYaml = (f: string): Doc => asMap(yaml.load(fs.readFileSync(f, "utf8")));
 
+/** The capability ids one job of a callee runs: its `mode: run` step names when grouped (spec 0049 R33), else its key. */
+function capabilitiesOf(key: string, job: unknown): string[] {
+  const steps = Array.isArray(asMap(job)["steps"]) ? (asMap(job)["steps"] as unknown[]) : [];
+  const members = steps
+    .map((s) => asMap(s))
+    .filter((s) => asMap(s["with"])["mode"] === "run")
+    .map((s) => String(s["name"]));
+  return members.length > 0 ? members : [key];
+}
+
 /** Throws on the first violation of the seven-file layout under `root` (a repo-shaped directory). */
 function assertStagedLayout(root: string): void {
   const dir = path.join(root, ".github", "workflows");
@@ -367,12 +377,21 @@ function assertStagedLayout(root: string): void {
     assert.deepEqual(Object.keys(on), ["workflow_call"], `${f}: trigger`);
     assert.ok(!("concurrency" in doc), `${f}: no concurrency`);
     assert.ok(!JSON.stringify(doc).includes("secrets."), `${f}: no secrets`);
-    for (const key of Object.keys(asMap(doc["jobs"]))) {
+    const jobs = asMap(doc["jobs"]);
+    for (const key of Object.keys(jobs)) {
       assert.ok(!TOP_LEVEL.includes(key), `${f}: '${key}' must be a top-level job of build.yml`);
-      assert.ok(!seen.has(key), `job key '${key}' is in both ${seen.get(key)} and ${f}`);
-      seen.set(key, f);
-      assert.equal(groupOf.get(key), group, `job '${key}' in ${f} has group ${groupOf.get(key)}`);
-      counts[group] = (counts[group] ?? 0) + 1;
+      // Spec 0049 R33: a grouped job has a free key and runs its capabilities as `mode: run` steps named by id, so
+      // the capabilities of a callee are those steps (one job per capability otherwise). Each capability is counted once.
+      for (const id of capabilitiesOf(key, jobs[key])) {
+        assert.ok(!seen.has(id), `capability '${id}' is in both ${seen.get(id)} and ${f}`);
+        seen.set(id, f);
+        assert.equal(
+          groupOf.get(id),
+          group,
+          `capability '${id}' in ${f} has group ${groupOf.get(id)}`,
+        );
+        counts[group] = (counts[group] ?? 0) + 1;
+      }
     }
   }
   for (const k of TOP_LEVEL) {

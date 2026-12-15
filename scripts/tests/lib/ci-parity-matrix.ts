@@ -26,11 +26,9 @@ import {
 export const ROW_DRIFT: Readonly<Record<string, number>> = {
   FX3: 1,
   FX4: 1,
-  FX6: 1,
   FX8: 1,
   FX9: 1,
   FX13: 1,
-  FX14: 1,
   FX15: 1,
   FX16: 1,
   UX8: 1,
@@ -75,8 +73,6 @@ function reference(doc: YMap): void {
   expandInherited(doc);
   const cap = (id: string) => capOf(doc, id);
   addPaths(trigger(cap("usage-storage"), "pull-request"), "zz/d/**"); // FX3
-  // FX14: reference unfiltered
-  for (const t of triggers(cap("windows-hook-probe"))) delete t["paths"];
   list(cap("audit")["trigger"]).push({ on: "push", paths: ["zz/g/**"] }); // FX16
   trigger(cap("e2e"), "pull-request")["paths"] = "x"; // UX8: scalar reference paths
   for (const t of triggers(cap("usage-pricing"))) t["branches"] = ["zz-ref"]; // PF4 (R19)
@@ -126,14 +122,24 @@ function dedicated(wf: string): void {
   // Like `yq '.on.push.paths = ...'`: a missing event is created.
   const ev = (d: YMap, e: string) => map((on(d)[e] ??= {}), e);
   edit("usage-capture.yml", (d) => addPaths(ev(d, "push"), "zz/e/**")); // FX4
-  edit("release-notes.yml", (d) => {
-    // FX6: a different spelling of the same glob (R13)
-    const e = ev(d, "pull_request");
-    e["paths"] = list(e["paths"]).map((p) => (p === "scripts/lib/release-notes/**" ? `${p}/*` : p));
-  });
-  edit("usage-attribution.yml", (d) => addPaths(ev(d, "pull_request"), "!zz/neg/**")); // FX8
-  edit("usage-dashboard.yml", (d) => void (ev(d, "push")["paths-ignore"] = ["docs/**"])); // FX9
-  edit("scripting-conventions.yml", (d) => void (ev(d, "push")["paths"] = ["zz/f/**"])); // FX15
+  // Issue #2321 step 5b: usage-attribution.yml, usage-dashboard.yml and scripting-conventions.yml are folded into
+  // Build and deleted, and release-notes.yml into release-tests.yml. FX6 (a spelling variant of a dedicated
+  // workflow's glob) and FX14 (an unfiltered reference against a filtered dedicated workflow) have no free portable
+  // dedicated workflow left to host them, so their rows are retired. FX8 moves to the pull_request event of
+  // usage-capture.yml and FX9 to the push event of usage-storage.yml: a negation and a paths-ignore are reported by
+  // their own messages, not by the divergence block, so each host keeps its own divergence count. FX15 moves to
+  // changeset-coverage.yml, which has no push trigger.
+  edit("usage-capture.yml", (d) => addPaths(ev(d, "pull_request"), "!zz/neg/**")); // FX8
+  edit("usage-storage.yml", (d) => void (ev(d, "push")["paths-ignore"] = ["docs/**"])); // FX9
+  // FX15 is a text edit: a YAML round trip would drop the `# ci-capability:` annotation of the alert job.
+  const cc = path.join(wf, "changeset-coverage.yml");
+  const text = fs.readFileSync(cc, "utf8");
+  const anchor = "on:\n  schedule:";
+  if (!text.includes(anchor)) throw new Error(`FX15: no '${anchor}' in changeset-coverage.yml`);
+  fs.writeFileSync(
+    cc,
+    text.replace(anchor, 'on:\n  push:\n    paths:\n      - "zz/f/**"\n  schedule:'),
+  );
   edit("release-monorepo.yml", (d) => void delete on(d)["push"]); // PF1a
   edit("release-rehearsal.yml", (d) => {
     // PF1b: events declared without a filter

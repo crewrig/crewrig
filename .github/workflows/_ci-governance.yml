@@ -396,3 +396,103 @@ jobs:
       - uses: ./.github/actions/ci-job
         with:
           id: ci-push-unfiltered
+
+  # Issue #2321 step 5b (spec 0049 R33, spec 0283 R5): six single-job workflows of the repository checks, folded into one
+  # grouped job. Their members share the setup exactly: node 24, no yq, no python, no apt (jq is preinstalled on
+  # ubuntu-latest and needs no apt step), and every member is install none, so the single setup step is the whole
+  # provisioning. Each member keeps its own path gate (ci-paths-gate.ts --capability <id>) and runs `task ci:<id>`.
+  repo-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          mode: setup
+      - name: derive-spec-status
+        id: derive-spec-status
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: derive-spec-status
+          install: none
+      - name: doctor-shell
+        id: doctor-shell
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: doctor-shell
+          install: none
+      - name: ticket-pickup
+        id: ticket-pickup
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: ticket-pickup
+          install: none
+      - name: playwright-mcp
+        id: playwright-mcp
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: playwright-mcp
+          install: none
+      - name: windows-hook-probe
+        id: windows-hook-probe
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-hook-probe
+          install: none
+      - name: mempalace-session-check
+        id: mempalace-session-check
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: mempalace-session-check
+          install: none
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Issue #2321 step 5b (spec 0049 R33, spec 0283 R5): the three usage checks, folded into a second grouped job. They
+  # need the full dependency install (ajv and the TypeScript toolchain are development dependencies), so each member is
+  # install ci, the top of the install ladder; with one install per member the ladder ascends trivially. They sit in
+  # their own job, not in repo-checks, so that the nine checks do not form one group of about 275 s on the critical path.
+  usage-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          mode: setup
+      - name: usage-record-schema
+        id: usage-record-schema
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: usage-record-schema
+          install: ci
+      - name: usage-attribution
+        id: usage-attribution
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: usage-attribution
+          install: ci
+      - name: usage-dashboard
+        id: usage-dashboard
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: usage-dashboard
+          install: ci
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()

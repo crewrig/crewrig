@@ -23,6 +23,20 @@
         "alert-*"
       ]
     },
+    {
+      "part": "folded",
+      "ids": [
+        "windows-hook-probe",
+        "ticket-pickup",
+        "playwright-mcp",
+        "doctor-shell",
+        "mempalace-session-check",
+        "derive-spec-status",
+        "usage-record-schema",
+        "usage-attribution",
+        "usage-dashboard"
+      ]
+    },
     { "part": "other", "ids": ["*"] }
   ],
   "extensions": [

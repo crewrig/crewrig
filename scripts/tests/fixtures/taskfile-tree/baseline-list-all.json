@@ -228,12 +228,20 @@
     "desc": "Run the core-paths CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:derive-spec-status",
+    "desc": "Run the derive-spec-status CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:docs-index",
     "desc": "Check docs/index.json is fresh (cached by the ci-cache-guard capability key)"
   },
   {
     "name": "ci:docs-index-selftest",
     "desc": "Run the docs index entry test (cached by the ci-cache-guard capability key)"
+  },
+  {
+    "name": "ci:doctor-shell",
+    "desc": "Run the doctor-shell CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:e2e",
@@ -282,6 +290,10 @@
   {
     "name": "ci:governance-checks-ts",
     "desc": "Run the governance-checks-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:grep-anti-patterns",
+    "desc": "Flag the chained-test exit pattern and bare or broad excepts in scripts/ and hooks/ (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:hooks-install",
@@ -336,6 +348,10 @@
     "desc": "Run the mempalace CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:mempalace-session-check",
+    "desc": "Run the mempalace-session-check CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:mempalace-transcript",
     "desc": "Run the mempalace-transcript CI capability (pre-push mirror of the CI job)"
   },
@@ -366,6 +382,10 @@
   {
     "name": "ci:path-ownership-selftest",
     "desc": "Run the path-ownership and stray-scan wiring self-tests (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:playwright-mcp",
+    "desc": "Run the playwright-mcp CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:pre-push",
@@ -424,6 +444,22 @@
     "desc": "Run the test-wiring and test-strays guard self-tests (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:ticket-pickup",
+    "desc": "Run the ticket-pickup CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:usage-attribution",
+    "desc": "Run the usage-attribution CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:usage-dashboard",
+    "desc": "Run the usage-dashboard CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:usage-record-schema",
+    "desc": "Run the usage-record-schema CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:windows-build-components",
     "desc": "Windows proof of build components (CI mirror of the windows-latest job)"
   },
@@ -462,6 +498,10 @@
   {
     "name": "ci:windows-history-import",
     "desc": "Windows proof of history import (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-hook-probe",
+    "desc": "Run the windows-hook-probe CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:windows-install-entries",
