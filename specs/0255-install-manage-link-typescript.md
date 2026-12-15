@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1334
-version: 1.3.0
+version: 1.3.1
 ---
 
 # Install, manage and link scripts in TypeScript
@@ -14,9 +14,9 @@ version: 1.3.0
 decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirements 9, 13,
-14, 17, 19 and 21, row F, as ordered by `specs/0215-shell-to-typescript-migration.delta-01.md`),
+14, 17, 19 and 21, row F, as ordered by `specs/0215-shell-to-typescript-migration.md`),
 under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38):
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38):
 this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`,
 and the base ref wherever a protocol names `main` is

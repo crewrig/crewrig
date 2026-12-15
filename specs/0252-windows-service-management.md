@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1330
-version: 1.5.0
+version: 1.5.1
 ---
 
 # OS service management and the daemon lifecycle scripts in TypeScript
@@ -13,7 +13,7 @@ version: 1.5.0
 *Sub-spec D of the `large`-tier ticket #1231, row D of the architect decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md`, under the release-branch
-regime of `specs/0215-shell-to-typescript-migration.delta-04.md` (requirements
+regime of `specs/0215-shell-to-typescript-migration.md` (requirements
 27–38): this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`, and
 the base ref wherever a protocol names `main` is `origin/release/1231-ts-migration`
@@ -25,7 +25,7 @@ forwarding-shim shape and the `windows-latest` job conventions), on sub-spec C3,
 `scripts/lib/usage-store/mcp.js` and `scripts/lib/tls-env.ts` as it left them), on
 sub-spec C1, `specs/0243-usage-capture-hooks-typescript.md` (the entry form of its
 requirement 5), on sub-spec A2,
-`specs/0240-runtime-foundations-shared-ts-modules.md` with its `delta-01` (the
+`specs/0240-runtime-foundations-shared-ts-modules.md` (the
 shared modules, the Node.js floor guard and the `windows-latest` template), and on
 sub-spec G1a, `specs/0250-component-build-core-typescript.md` (the model for a
 shim over a coexisting shell library). It inherits the behavioural contracts of
@@ -201,8 +201,8 @@ Node.js is too old is told so before anything is written.
    the measurement of the plan's step 19 taken on a Windows desktop session (the
    hosted runner has none). Until that measurement exists the `docs/cli-matrix.md`
    row says *unverified*, not *gap*, because requirement 25 records no gap without
-   evidence; and a decision to hide the window by another action shape is a
-   delta-spec of this spec. The task
+   evidence; and a decision to hide the window by another action shape is an
+   in-place amendment of this spec. The task
    action SHALL be the absolute path of the Node.js executable running the
    installer (`process.execPath`), with the installed program of requirement 10 as its first argument. The
    definition SHALL carry no secret: the bearer token is read by the launcher
@@ -475,7 +475,7 @@ Node.js is too old is told so before anything is written.
     that the descendant test needs comes from `/proc/<pid>/stat` on Linux, from
     `ps -axo pid=,ppid=` on macOS and from the same `powershell` call on Windows.
     These spawns are the ones parent requirement 23, as narrowed by
-    `specs/0215-shell-to-typescript-migration.delta-05.md`, allows, and every one goes
+    `specs/0215-shell-to-typescript-migration.md`, allows, and every one goes
     through the single module `scripts/lib/service/os-inspect.ts`; no other file of
     this row spawns `netstat`, `ps` or `powershell` for inspection. `lsof` and `ss`
     stay forbidden. A failure of one of these calls (the tool absent, refused by a
@@ -492,7 +492,7 @@ Node.js is too old is told so before anything is written.
     lookup goes through the scheduler's own interface (the plan names the call).
     PR B SHALL measure on `windows-latest` that this interface returns the PID of the
     launcher process; if it does not, no weaker identification SHALL be adopted by the
-    plan: a delta-spec of this spec decides how the Windows owner verdict degrades,
+    plan: an in-place amendment of this spec decides how the Windows owner verdict degrades,
     and PR D does not ship before it.
     The test seams `MEMPALACE_MCP_LISTENER_PID` and `MEMPALACE_MCP_EXPECTED_PID`
     keep their *set-but-empty means undeterminable, unset means look up*
@@ -778,8 +778,8 @@ Node.js is too old is told so before anything is written.
     legacy path (requirement 10); (m) `switch-mempalace-http` exits 1 with `No
     assistant has been changed.` when the backup of an assistant's configuration
     cannot be created (requirement 34), where the shell's `backup_file` warned and the
-    switch went on. A further deviation found in PLAN or DEV is added by a
-    delta-spec of this spec, never silently.
+    switch went on. A further deviation found in PLAN or DEV is added by an
+    in-place amendment of this spec, never silently.
 
 32. **Pull-request split.** The work SHALL ship as: **PR A** (oracle hardening:
     requirement 21's black-box tests for the two untested scripts and the harness
@@ -815,8 +815,8 @@ Node.js is too old is told so before anything is written.
     measurement shows that a process of the daemon tree survives the end of its
     launcher when the task is ended by the Task Scheduler (an end requested through
     it, a logoff, a deletion of the task), requirement 11's guarantee does not hold on
-    Windows for that case: PRs C and D SHALL NOT ship the Windows `stop` until a
-    delta-spec of this spec decides the treatment, and the case SHALL NOT be recorded
+    Windows for that case: PRs C and D SHALL NOT ship the Windows `stop` until an
+    in-place amendment of this spec decides the treatment, and the case SHALL NOT be recorded
     as a parity gap in its place. This is the same rule requirement 16 applies to the
     supervised process identifier. An external kill of the launcher (or wrapper)
     process alone is not in this rule: it can leave the daemon running, in which case

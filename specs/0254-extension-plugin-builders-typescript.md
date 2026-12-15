@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1333
-version: 3.0.0
+version: 3.0.1
 ---
 
 # Extension and plugin builders in TypeScript
@@ -14,9 +14,9 @@ version: 3.0.0
 decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirement 24, row
-G, as reordered by `specs/0215-shell-to-typescript-migration.delta-01.md`),
+G, as reordered by `specs/0215-shell-to-typescript-migration.md`),
 under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27–38):
+`specs/0215-shell-to-typescript-migration.md` (requirements 27–38):
 this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`,
 and the base ref wherever a protocol names `main` is
@@ -28,11 +28,11 @@ branch: the entry form, the shim, the YAML reader, the command renderer and the
 `windows-latest` job conventions this row reuses), and through it on sub-specs
 C1, C2, C3 and A2 (`specs/0243`, `0248`, `0247`, `0240`). It inherits the
 behavioural contracts of `specs/0042` (the command renderer), `specs/0063` and
-`specs/0065` with their `delta-01` (the Antigravity and Copilot plugin builds),
-`specs/0173` with its `delta-01` (the declaration model), `specs/0179` (hooks),
+`specs/0065` (the Antigravity and Copilot plugin builds),
+`specs/0173` (the declaration model), `specs/0179` (hooks),
 `specs/0180` with `specs/0185` (MCP servers), `specs/0181` (context),
-`specs/0183` with its `delta-01` (the retired declaration shape and the
-migration tool) and `specs/0201` `delta-01` (flat agents), and preserves them
+`specs/0183` (the retired declaration shape and the
+migration tool) and `specs/0201` (flat agents), and preserves them
 except for the deviations of requirement 28. Line references are to
 `release/1231-ts-migration` at `a81bca7`.*
 
@@ -85,7 +85,7 @@ how to restore it.
    `scripts/lib/tmp-file.ts`) and redefines none of their primitives; where one
    needs a new export, the export is added and its existing behaviour is untouched.
 
-2. **Named dependencies (parent requirement 8).** After delta-01 the builders are
+2. **Named dependencies (parent requirement 8).** After the reorder the builders are
    step (b) of the strangler order and setup, install and manage are step (c), so
    the five scripts invoke no ahead-of-step clause. Three shared pieces belong to
    later steps, and migrate in this row for one reason and no other: they are
@@ -802,7 +802,7 @@ it, and the plugin holds an empty `agents/` directory when `stray` is the only e
 - Reproducing the shell's locale-dependent file order (requirement 28(g)) and its
   `awk` truncation at U+0003 (requirement 28(e)).
 - Copilot `.agent.md` naming.
-- The compiled `.agents/agents/` layout (`specs/0053-antigravity-build-pipeline.delta-01.md`).
+- The compiled `.agents/agents/` layout (`specs/0053-antigravity-build-pipeline.md`).
 - Frontmatter rewriting of agents inside plugins.
 
 ## Open questions

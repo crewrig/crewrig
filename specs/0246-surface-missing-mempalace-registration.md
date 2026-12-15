@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1410
-version: 3.0.0
+version: 3.0.1
 ---
 
 # A missing MemPalace registration is announced at session start, never silent
@@ -65,7 +65,7 @@ quietly skipping the memory protocol.
    serving, and actually authenticated*, in the header of
    `scripts/status-mcp-server.sh`, and in issue #880. No spec carries it:
    the `scripts/lib/common.sh` comment that attributes it to spec 0139
-   delta-01 is a mis-attribution. A refused connection, a timeout, or
+   is a mis-attribution. A refused connection, a timeout, or
    any other answer SHALL count as "not serving".
 
 3. **(Registration classes)** When the daemon is serving, the check SHALL
@@ -784,7 +784,7 @@ Then the check classifies the registration `ok`, because `url` is compared first
   from `mcp_daemon_url` (environment variables and defaults) to the
   installed launcher (requirement 4). It also corrects the
   `scripts/lib/common.sh` comment near `ensure_mempalace_http` that
-  attributes the `/healthz` reasoning to spec 0139 delta-01
+  attributes the `/healthz` reasoning to spec 0139
   (requirement 2).
 - [GROUNDING:] The same reader returns `absent` ("CLI not installed") for a
   missing Gemini, Copilot, or Antigravity configuration file, and also for

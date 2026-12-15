@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 913
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Daemon credential-path hardening
@@ -46,7 +46,7 @@ formally requested upstream instead of silently deferred.
    supervisor-held listening socket across process replacement), and the
    CrewRig context; the issue URL SHALL be recorded on issue #913 before it
    closes. Until upstream ships that capability, the R5 disclosure of spec
-   0139 delta-01 SHALL remain the in-force treatment; no local proxy component
+   0139 SHALL remain the in-force treatment; no local proxy component
    SHALL be introduced.
 6. When `mcp_daemon_replace_process` replaces the running daemon process, it
    SHALL verify that any process listening on `${host}:${port}` is the

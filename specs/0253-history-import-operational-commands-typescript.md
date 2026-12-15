@@ -5,14 +5,14 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1331
-version: 2.3.0
+version: 2.3.1
 ---
 
 # History import and operational commands in TypeScript
 
 *Sub-spec F3 of the `large`-tier ticket #1231. Parent spec:
-`specs/0215-shell-to-typescript-migration.md` with its deltas 01 to 04, under the
-release-branch regime of `specs/0215-shell-to-typescript-migration.delta-04.md`:
+`specs/0215-shell-to-typescript-migration.md`, under the
+release-branch regime of `specs/0215-shell-to-typescript-migration.md`:
 this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, and the base ref
 wherever a protocol names `main` is `origin/release/1231-ts-migration`. Discharges
@@ -490,7 +490,7 @@ prune,query,task}.sh`.
     `scripts/lib/mempalace-pin.ts`, merged first; PR D, `sync-from-upstream`. PR A merges before B, C and
     D. PR B and PR D do not depend on #1330. No pull request SHALL both migrate a
     script and change an assertion of its Bash test. Branch names follow the
-    unchanged convention (delta-04 requirement 29): `feat/0253-<slug>-oracle`,
+    unchanged convention (spec 0215 requirement 29): `feat/0253-<slug>-oracle`,
     `feat/0253-<slug>-usage`, `feat/0253-<slug>-import`, `feat/0253-<slug>-sync`,
     with `<slug>` the slug of this spec; the plan confirms them against
     `docs/spec-pr-workflow.md`.
@@ -500,7 +500,7 @@ prune,query,task}.sh`.
     `specs/README.md` are shared with sibling tickets (#1333 spec 0251, #1330 spec
     0252). Each pull request SHALL edit only the lines of its own scripts and SHALL
     be rebased on `origin/release/1231-ts-migration` and 0 commits behind it before
-    merge (delta-04 requirement 29). The ratchet SHALL stay green: no new `.sh`
+    merge (spec 0215 requirement 29). The ratchet SHALL stay green: no new `.sh`
     file, shims on the allowlist, every new TypeScript file within strict typing and
     erasable syntax.
 
@@ -720,7 +720,7 @@ Then both pass.
 - The usage JavaScript subsystem itself (`scripts/lib/usage-*`): untouched and
   ratchet-exempt.
 - Removal of the shims: the final sub-spec of the parent.
-- Any change to the normative text of spec 0215 or its deltas.
+- Any change to the normative text of spec 0215.
 - New flags, new MemPalace behaviour, or a `--yes` option for the import scripts.
 
 ## Open questions

@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 671
-version: 1.3.0
+version: 1.3.1
 ---
 
 # Forge-agnostic curator apply step
@@ -111,7 +111,7 @@ project's multi-forge policy already allows.
    as a self-hosted GitLab instance on this basis, and R1's remaining
    clauses (the `github.com`, `gitlab.com`, and `gitlab.`-prefix rules,
    then the `tea` default) decide the tool unchanged. This mirrors spec
-   0103 delta-01 R9's "a host the environment is already configured to
+   0103 R9's "a host the environment is already configured to
    treat as a self-hosted GitLab instance" and stays consistent with
    `AGENTS.md` → *Forge Access*. The concrete environment mechanism — the
    variable name and how it is parsed — is an implementation detail owned

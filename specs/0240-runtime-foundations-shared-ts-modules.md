@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1324
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Runtime foundations and shared TypeScript modules
@@ -19,10 +19,10 @@ Discharges parent requirements 1, 3, 4, 5, 6, 15 (the timing-harness half),
 `specs/0238-shell-ratchet-and-typescript-toolchain.md` (issue #1321): every
 TypeScript source this spec introduces is written to, and checked by, A1's
 already-approved ratchet and toolchain gates. This spec neither restates nor
-re-decides A1's tool choices. `0215.delta-01` (pull request #1357, merged)
+re-decides A1's tool choices. `0215` (pull request #1357, merged)
 reorders the strangler steps and retires shell-only tooling; this spec's
 requirements are unaffected by it either way — none of them assumes either
-change, and none would need to change had the delta gone the other way.*
+change, and none would need to change had that change gone the other way.*
 
 ## Intent
 
@@ -329,8 +329,8 @@ the reference already records it as engine-specific with evidence.
   (`scripts/check-bash32-portability.sh`, `scripts/check-pipefail-grep.sh`,
   `scripts/lib/bash32-array-guard.sh` and
   `artifacts/core/skills/pr-reviewer/scripts/lint-shell.sh`, per
-  requirement 26) that `0215.delta-01` (pull request #1357, merged)
-  enacted. This spec's requirements are unaffected by that delta and would
+  requirement 26) that `0215` (pull request #1357, merged)
+  enacted. This spec's requirements are unaffected by that change and would
   hold identically had it gone the other way.
 - Replacing the `js-yaml` library, or any other justified-replacement
   decision under parent requirement 23. Sub-spec H (issue #1337) owns that

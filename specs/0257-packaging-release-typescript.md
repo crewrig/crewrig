@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1336
-version: 1.2.0
+version: 1.2.1
 ---
 
 # Documentation index, extension packaging and monorepo release in TypeScript
@@ -15,26 +15,26 @@ decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirements 7, 9, 13,
 14, 17, 21, 22 and 23, row G, as ordered by
-`specs/0215-shell-to-typescript-migration.delta-01.md`), under the release-branch
-regime of `specs/0215-shell-to-typescript-migration.delta-04.md` (requirements
+`specs/0215-shell-to-typescript-migration.md`), under the release-branch
+regime of `specs/0215-shell-to-typescript-migration.md` (requirements
 27-38): this spec-PR and its implementation pull requests target
 `release/1231-ts-migration`, "shipped" means merged there, not reached `main`, and
 the base ref wherever a protocol names `main` is `origin/release/1231-ts-migration`
 (requirement 34). Requirement 23 of the parent applies as narrowed by
-`specs/0215-shell-to-typescript-migration.delta-05.md`. Depends on sub-specs A2
+`specs/0215-shell-to-typescript-migration.md`. Depends on sub-specs A2
 (`specs/0240-runtime-foundations-shared-ts-modules.md`: `scripts/lib/paths.ts`,
 `tmp-file.ts`, `line-endings.ts`, `require-dependency.ts`, `node-floor-guard.js`, the
 entry form and the `windows-latest` job conventions), G1a
 (`specs/0250-component-build-core-typescript.md`), G1b
-(`specs/0254-extension-plugin-builders-typescript.md` and its delta-01: the extension
+(`specs/0254-extension-plugin-builders-typescript.md`: the extension
 builder `scripts/build-extension.ts`, `scripts/lib/extension/*`, and requirement 30,
 the real-copy staging of `js-yaml` and `argparse` in the release clone), F2
 (`specs/0255-install-manage-link-typescript.md`: `scripts/lib/link-or-copy.ts`, the
 shim form of its requirement 25) and F1
 (`specs/0256-setup-entry-points-typescript.md`, which completes step (b)). It
-inherits the behavioural contracts of `specs/0183-extension-model-migration.md` and
-its delta-01 (Ruling A: the release archive serves the Gemini CLI alone),
-`specs/0213-gitlab-release-publisher.md` and its delta-01 (one release engine, both
+inherits the behavioural contracts of `specs/0183-extension-model-migration.md`
+(Ruling A: the release archive serves the Gemini CLI alone),
+`specs/0213-gitlab-release-publisher.md` (one release engine, both
 forges), `specs/0044-extension-version-lockstep.md`, `specs/0027-docs-publication-contract.md`
 and the release-PR flow of issue #1379 (`docs/github-release-pr.md`).*
 
@@ -223,8 +223,8 @@ chain keeps working when it next runs on `main`.
     `url.<mirror>.insteadOf`, spawning Git only. Pushes from the checkout SHALL use
     `--no-verify`. The clone's `node_modules` SHALL be a real directory holding real
     copies of `js-yaml` and its closure (`argparse`) and, for every other entry, a
-    link made by `scripts/lib/link-or-copy.ts` (requirement 30 of spec 0254's
-    delta-01, kept; Decision D4).
+    link made by `scripts/lib/link-or-copy.ts` (requirement 30 of spec 0254,
+    kept; Decision D4).
 
 18. **Credentials.** Every exported variable whose name matches the release core's
     masking rule (`token`, `password`, `credential`, `secret`, `private`, any case)
@@ -373,7 +373,7 @@ chain keeps working when it next runs on `main`.
     helpers of spec 0240; every input SHALL be accepted with LF or CRLF line endings;
     every committed generated file (`docs/index.json`) SHALL be byte-identical on
     every platform; no two paths SHALL differ only by letter case. The release
-    archive serves the Gemini CLI alone (Ruling A, spec 0183 delta-01): the Claude
+    archive serves the Gemini CLI alone (Ruling A, spec 0183): the Claude
     Code, GitHub Copilot CLI and Antigravity CLI extension and plugin outputs keep
     their builders (spec 0254) and local render-and-install paths and are neither
     packaged nor changed here, which `docs/cli-matrix.md` SHALL record in the same
@@ -466,7 +466,7 @@ entry order, times and modes still to be normalised by hand; it stays the fallba
 the writer outgrows 200 lines; (ii) spawning the host `tar` — GNU `tar` and `bsdtar`
 write different headers, the determinism flags exist in GNU `tar` only, Git for Windows
 can shadow `tar.exe` and reads `C:\...` as a remote host, and the closed list of
-parent requirement 23 as narrowed by its delta-05 does not name it; (iii) `git archive`
+parent requirement 23 as narrowed does not name it; (iii) `git archive`
 — it archives a committed tree, not the untracked render in `build/`, and
 `core.autocrlf` can rewrite content on Windows; (iv) `zip` — the installer resolves the
 generic asset by the `.tar.gz` name (Ruling A, the R20 probe runbook). The deterministic

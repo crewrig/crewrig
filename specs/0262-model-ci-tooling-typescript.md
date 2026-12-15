@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1339
-version: 1.7.0
+version: 1.7.1
 ---
 
 # Model, CI and spec-workflow tooling in TypeScript
@@ -14,11 +14,11 @@ version: 1.7.0
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent
 spec: `specs/0215-shell-to-typescript-migration.md` (requirements 12, 13, 14, 16
 (Python) and 17, row I2), under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38): this
 spec-PR and its implementation pull requests target `release/1231-ts-migration`,
 "shipped" means merged there, and the base ref wherever a protocol names `main` is
 `origin/release/1231-ts-migration` (requirement 34). Requirement 23 of the parent
-applies as narrowed by `specs/0215-shell-to-typescript-migration.delta-05.md`. Depends
+applies as narrowed by `specs/0215-shell-to-typescript-migration.md`. Depends
 on row I1 (`specs/0259-governance-checks-typescript.md`: `scripts/lib/governance/**`,
 including `base-ref.ts`, and its differential and Windows proof, whose shape this row
 reuses) and on the model and component resolvers already shipped as TypeScript

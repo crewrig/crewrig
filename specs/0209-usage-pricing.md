@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1172
-version: 1.2.0
+version: 1.2.1
 ---
 
 # Comparative pricing of usage — pinned public price list, model-id mapping, three timestamps, any currency
@@ -241,8 +241,8 @@ becomes part of the usage record or the journal entry it was computed from.
     from the snapshots present in the store at computation time; it SHALL
     change after the period has ended when a session straddling the
     period's end records a later snapshot, and when an explicit prune of a
-    later period (spec 0207 requirement 19 as reworded by spec 0207
-    delta-01, together with requirement 37 for that period's stored prices)
+    later period (spec 0207 requirement 19 as now worded,
+    together with requirement 37 for that period's stored prices)
     removes the snapshot that was that session's last, making its last
     *surviving* snapshot the one requirement 43 places; no rollup SHALL
     report an earlier figure retained for an ended period in place of the
@@ -737,8 +737,8 @@ Requirement 37 asks the explicit period-scoped prune to remove a period's
 stored prices, while spec 0207's requirements 18 through 20 name only
 journal entries and their mirrored drawers. The owner settled the
 reconciliation at the `user-validate` gate (approved without annotation):
-a **delta-spec of spec 0207** (`0207-delta-01`) extends the prune to the
+an **amendment of spec 0207** extends the prune to the
 derived stores that later seams declare; it is opened at the PLAN stage of
 this specification and merges before its implementation starts. The
 implementation realizing this specification does not extend spec 0207's
-prune behavior without that delta.
+prune behavior without that amendment.

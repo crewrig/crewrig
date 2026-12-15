@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1006
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Extension-scoped MCP server declaration
@@ -325,7 +325,7 @@ Then  validation fails, naming the inadmissible key
   output directory while generating `.mcp.json`, so the delivered declaration
   carries the absolute path of the machine that rendered it — harmless while
   the plugin was only ever built and installed on one machine, wrong the moment
-  a release artifact carries the tree elsewhere (spec 0173 delta-01
+  a release artifact carries the tree elsewhere (spec 0173
   requirements 20 and 22). Claude Code 2.1.241 resolves `${CLAUDE_PLUGIN_ROOT}`
   itself at load time from the installed plugin directory — evidenced by the
   official marketplace plugin `discord/.mcp.json` on disk and by four
@@ -353,6 +353,6 @@ Then  validation fails, naming the inadmissible key
   declaration and the artifacts it names invalidates no line of it. Both
   specs' CLI-matrix obligations are surfaces requirement 19 updates in the same
   diff. If DEV proves a line of either invalidated after all,
-  `specs/0063-antigravity-extension-formalism.delta-01.md` or
-  `specs/0065-copilot-plugin-build.delta-01.md` ships at that point as its own
+  an amendment of `specs/0063-antigravity-extension-formalism.md` or
+  `specs/0065-copilot-plugin-build.md` ships at that point as its own
   one-file spec-PR. No residual question.

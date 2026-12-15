@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1989
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Subagent conventions block inlined into every emitted agent
@@ -49,7 +49,7 @@ A CrewRig subagent running on Claude Code stops loading the project and user mem
 
 24. Before closing the ticket, the issue #1989 logbook SHALL record the measured first-API-call token count of a CrewRig developer subagent in a vanilla session (baseline 59,366) and in a session passing the ADR-0025 P9-style settings through `--settings`, using the probe method of the ADR appendix. This is a recorded verification step, not a CI gate; the ticket targets of 30,000 (subagent) are reported as measured, met or not.
 
-25. **R25 (line budget).** The hard cap on the total of the three CI surfaces set by spec 0287 R13 SHALL NOT be raised by this ticket. After the change, the total of the three CI surfaces (`ci/ci-capabilities.yml`, `.gitlab-ci.yml`, the workflow files) measured by `scripts/tests/ci-shrink-report.test.ts` SHALL be at or under `PIN` and `FLOOR` of that test, and both SHALL stay at or under that cap. The wiring of R19 is budgeted at no more than +10 lines in total across the three surfaces (four added path entries in `ci/ci-capabilities.yml` and the same four in `.gitlab-ci.yml`, and the rewording of the capability `name`, all of it within the +10; no new job, no new capability entry, no new workflow line; a comment line added to `ci/ci-capabilities.yml` counts too). If the measured total exceeds `PIN`, the implementation SHALL raise `PIN` and `FLOOR` to the measured total rounded up to the next ten, as the precedent of delta 01 of spec 0289 did, with their comments extended by one clause naming #1989, and SHALL NOT change the cap assertion. If the measured total would exceed the cap, the design SHALL be reduced further (fewer path entries) and the cap SHALL NOT be raised. The implementation pull request body SHALL state the before and after line count per surface.
+25. **R25 (line budget).** The hard cap on the total of the three CI surfaces set by spec 0287 R13 SHALL NOT be raised by this ticket. After the change, the total of the three CI surfaces (`ci/ci-capabilities.yml`, `.gitlab-ci.yml`, the workflow files) measured by `scripts/tests/ci-shrink-report.test.ts` SHALL be at or under `PIN` and `FLOOR` of that test, and both SHALL stay at or under that cap. The wiring of R19 is budgeted at no more than +10 lines in total across the three surfaces (four added path entries in `ci/ci-capabilities.yml` and the same four in `.gitlab-ci.yml`, and the rewording of the capability `name`, all of it within the +10; no new job, no new capability entry, no new workflow line; a comment line added to `ci/ci-capabilities.yml` counts too). If the measured total exceeds `PIN`, the implementation SHALL raise `PIN` and `FLOOR` to the measured total rounded up to the next ten, as the precedent of spec 0289 did, with their comments extended by one clause naming #1989, and SHALL NOT change the cap assertion. If the measured total would exceed the cap, the design SHALL be reduced further (fewer path entries) and the cap SHALL NOT be raised. The implementation pull request body SHALL state the before and after line count per surface.
 
 ## Scenarios
 

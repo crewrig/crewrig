@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1342
-version: 1.2.0
+version: 1.2.1
 ---
 
 # End-to-end harness and probes in TypeScript
@@ -14,11 +14,11 @@ version: 1.2.0
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent
 spec: `specs/0215-shell-to-typescript-migration.md` (requirements 9, 13, 14, 17, 19, 22 and
 23, row J3, step (e) of requirement 8), under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this spec-PR and
+`specs/0215-shell-to-typescript-migration.md` (requirements 27-38): this spec-PR and
 its implementation pull requests target `release/1231-ts-migration`, "shipped" means merged
 there, and the base ref wherever a protocol names `main` is
 `origin/release/1231-ts-migration` (requirement 34). Requirement 23 of the parent applies as
-narrowed by `specs/0215-shell-to-typescript-migration.delta-05.md`. Depends on row H
+narrowed by `specs/0215-shell-to-typescript-migration.md`. Depends on row H
 (`specs/0258-skill-extension-bundled-scripts-typescript.md`: the entry form, the
 `windows-latest` job conventions, the differential and golden conventions) and on the rows
 before it (`specs/0240-*`, `0243-*`, `0254-*`, `0257-*`). It inherits the behavioural contracts

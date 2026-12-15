@@ -5,14 +5,14 @@ status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1509
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Windows timing-budget calibration
 
 *Row W of the `large`-tier ticket #1231. It amends, by reference, the
 budget rule carried by `specs/0243-usage-capture-hooks-typescript.md` (requirement 15),
-`specs/0247-mempalace-transcript-hook-typescript.delta-01.md` (requirement 19),
+`specs/0247-mempalace-transcript-hook-typescript.md` (requirement 19),
 `specs/0248-worktree-git-guard-typescript.md` (requirement 33),
 `specs/0240-runtime-foundations-shared-ts-modules.md` (requirements 13-14),
 `specs/0258-skill-extension-bundled-scripts-typescript.md` (requirement 18) and
@@ -83,7 +83,7 @@ job time limit states what it guards against.
      replaced by requirements 22 to 25 and 4; "the rule that follows may only lower them" and the
      recalibration sentence `max(3 x the largest observed run, 300 ms)` rounded up to the
      next 50 ms "when that is lower than the initial value" are replaced by requirement 6;
-   - spec 0247 requirement 19 as reworded by delta-01: "A run that exceeds a budget SHALL
+   - spec 0247 requirement 19 as reworded: \"A run that exceeds a budget SHALL
      fail its job" is replaced by requirements 22 to 25 and 4; "which the rule below may only lower"
      and the recalibration sentence "when that value is lower" are replaced by requirement 6;
    - spec 0248 requirement 33: "a run that exceeds it fails its job" is replaced by

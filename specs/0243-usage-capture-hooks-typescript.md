@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1326
-version: 3.2.0
+version: 3.2.1
 ---
 
 # Usage-capture hook and Antigravity statusline in TypeScript
@@ -14,13 +14,12 @@ version: 3.2.0
 decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirement 24),
-under the release-branch regime of `specs/0215-shell-to-typescript-migration.delta-04.md`
+under the release-branch regime of `specs/0215-shell-to-typescript-migration.md`
 (requirements 27–38): this spec-PR and its implementation PR target
 `release/1231-ts-migration`, and "shipped" means merged there, not reached
 `main`. Discharges parent requirements 9, 14, 15, 17 and 19 for the two scripts
 below, and builds the installed-command rewrite that the other hook rows reuse.
-Depends on sub-spec A2, `specs/0240-runtime-foundations-shared-ts-modules.md`
-with its `delta-01` (the shared `scripts/lib/paths.ts`, `tmp-file.ts`,
+Depends on sub-spec A2, `specs/0240-runtime-foundations-shared-ts-modules.md` (the shared `scripts/lib/paths.ts`, `tmp-file.ts`,
 `require-dependency.ts`, the `windows-latest` job template and
 `scripts/check-timing-budget.ts`), and on sub-spec B,
 `specs/0237-windows-hook-cli-matrix.md` (rows 37–37d of `docs/cli-matrix.md`,
@@ -330,8 +329,8 @@ and the mechanism that does so is the one the other hook migrations reuse.
     A test, which does read the matrix, SHALL fail in each of these cases:
     the presence of row 37e and the presence of the entry disagree; the
     entry's recorded interpreter and quoting differ from row 37e's; or a
-    planted-binary result disagrees as requirement 31 provides. A delta of
-    this spec that changes the shape, or that resets it after a
+    planted-binary result disagrees as requirement 31 provides. An amendment of
+    this spec, made in place, that changes the shape, or that resets it after a
     `contradicting` row, SHALL land in one diff with the row and the entry, so
     no head shows them out of step. macOS and Linux are unaffected.
 
@@ -592,7 +591,7 @@ and the mechanism that does so is the one the other hook migrations reuse.
     as unmeasured — whatever its status, `contradicting` included, and whatever
     guarded-form result it carries — and refuse under requirement 32(a). The
     permitted path for a reader who needs a different Windows, architecture or
-    release coverage: a later delta that records its own measurement in a new
+    release coverage: a later in-place amendment that records its own measurement in a new
     row or a revised entry, in one diff, never a silent widening of this one.
 
 32. **States of the Windows Antigravity CLI entries.** For each Antigravity CLI
@@ -636,7 +635,7 @@ and the mechanism that does so is the one the other hook migrations reuse.
     - A `contradicting` entry refuses on both surfaces, even with a holding
       guarded-form result. The guarded form is the row 37b shape with a prefix,
       so an interpreter or quoting other than row 37b's leaves the template itself
-      unproven, and a delta must set the shape (requirement 18).
+      unproven, and an in-place amendment of this spec must set the shape (requirement 18).
     - The status line refuses in (a3) and (c), while the hooks surface yields the
       bare form there. This is not an exposure. No row writes the hooks surface
       on Windows unless its entry is in (e) (requirement 33), so in those states
@@ -691,7 +690,7 @@ and the mechanism that does so is the one the other hook migrations reuse.
     bare form of requirement 16(c) for that surface, and no row
     wires the surface on Windows. On macOS
     and Linux nothing changes. The permitted path for a later measurement that
-    contradicts this one: a delta of this spec that revises row 37f and the hooks
+    contradicts this one: an in-place amendment of this spec that revises row 37f and the hooks
     entry in one diff, never a silent change of either.
 
 34. **Recognition of the guarded form.** The guarded prefix is the
@@ -1024,8 +1023,8 @@ that recorded shape and the planted-binary result with the status
 `contradicting`
 When setup is asked for a Windows `statusLine.command`
 Then the module refuses with a diagnostic naming the recorded shape, no command
-line is written, and the guard test passes; no command line is written until a
-delta of this spec sets the shape, landing in one diff with the row and the
+line is written, and the guard test passes; no command line is written until an
+in-place amendment of this spec sets the shape, landing in one diff with the row and the
 entry.
 
 **Scenario:** A budget regression breaks the job

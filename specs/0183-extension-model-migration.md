@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1008
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Extension model migration — clean break, scaffold rewrite, and release delivery
@@ -163,7 +163,7 @@ install-from-release (17-24), and co-maintenance (25).
     rendered tree the target tool installs — complete enough to install
     with no further render. The target tool SHALL be the command-line tool
     that loads an extension in place, the one tool for which
-    `specs/0173-extension-declaration-model.delta-01.md` requirement 20
+    `specs/0173-extension-declaration-model.md` requirement 20
     enumerates a versioned release artifact as a delivery path; a release
     SHALL carry no obligation toward any other supported command-line tool,
     each of which reaches an adopter through its own local
@@ -354,10 +354,10 @@ And    requirement 21 forbids that state: the arm is removed, and the driver
   correction of documents this change's own removals falsify; the new
   authoring home and the MCP-server development guide are S6's.
 - **Re-specifying the manifest-version guard's committed-manifest scope.**
-  Spec 0044 as amended by its first delta already fixes that scope to the
+  Spec 0044 already fixes that scope to the
   set of manifests an extension commits, and the arm over the de-committed
   tool manifest is already gone. Requirement 21 governs the release driver,
-  which that delta's own out-of-scope routed here; it does not restate the
+  which spec 0044's own out-of-scope routed here; it does not restate the
   guard.
 - **Compiling an extension's own server or command sources.** The
   publication path packages what the render and the extension's own build
@@ -457,14 +457,14 @@ And    requirement 21 forbids that state: the arm is removed, and the driver
   manifest and adds the surviving-placeholder assertion the report asks for,
   so issue #1010 is absorbed by this spec rather than fixed separately.
 - [SPEC-RELATION] No requirement line of spec 0044 is invalidated by this
-  spec. Its first delta already narrowed the divergence guard to the
-  committed manifest set, already removed the arm over the de-committed
-  tool manifest, and already routed the release driver's re-specification
+  spec. It already narrows the divergence guard to the
+  committed manifest set, already removes the arm over the de-committed
+  tool manifest, and already routes the release driver's re-specification
   here rather than to a further delta; the release-and-tagging mechanism
   sits in spec 0044's own out-of-scope. Requirements 21 and 22 therefore
   specify the driver in this spec, and no delta on spec 0044 ships in this
   wave. Should the implementation prove a spec 0044 line invalidated after
-  all, `specs/0044-extension-versioning-manifest.delta-02.md` ships at that
+  all, an in-place amendment of `specs/0044-extension-versioning-manifest.md` ships at that
   point as its own one-file spec-PR. No residual question.
 - [SPEC-RELATION] No requirement line of spec 0024 is invalidated by this
   spec. Its tier model, its strict-and-excluded sync policy, and its

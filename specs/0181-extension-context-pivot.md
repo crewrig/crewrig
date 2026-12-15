@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1007
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Extension context pivot and per-CLI generation
@@ -65,7 +65,7 @@ and render pipeline that sub-spec S1 fixed.
    of every target tool SHALL be a member of the generated-output class, SHALL
    be produced into the extension's build directory, and SHALL NOT be committed
    on the primary branch; the single check capability SHALL charge a committed
-   instance. The file-level interim that spec 0173 delta-01 granted to
+   instance. The file-level interim that spec 0173 granted to
    hand-authored context files SHALL end when this spec lands, and those files
    SHALL reach an adopter only through the delivery paths that spec already
    fixes.
@@ -106,7 +106,7 @@ and render pipeline that sub-spec S1 fixed.
 12. **(An undelivered context is a recorded gap, never a stranded file)** A
     context output that would reach no location its target tool loads SHALL NOT
     be produced at all; the declaration SHALL instead be recorded as unmappable
-    on that target under the durable gap inventory spec 0173 delta-01 fixes, so
+    on that target under the durable gap inventory spec 0173 fixes, so
     an undelivered context is visible in a diff rather than sitting in a tree as
     a file nothing reads. An extension whose context maps on every target SHALL
     declare no gap.
@@ -245,7 +245,7 @@ And    no generated replacement is produced in its place
   build directory like every other output.
 - **Re-specification of the single check capability's own arms** beyond
   extending its declared output set to cover context. The capability's shape is
-  spec 0173 delta-01's; this spec plugs a subject into it.
+  spec 0173's; this spec plugs a subject into it.
 - **The editorial content of the reference extension's context prose** beyond
   requirement 7's preservation obligation. Rewriting what the extension says
   about itself is a separate concern from where and how it says it.

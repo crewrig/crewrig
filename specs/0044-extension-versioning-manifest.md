@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 351
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Extension versioning and manifest enforcement
@@ -64,14 +64,14 @@ discipline and an extension's manifests can silently diverge.
    version as the extension's single authoritative declaration — SHALL remain
    asserted with no interval in which nothing asserts it, carried on the built
    manifest by requirement 11 of
-   `specs/0173-extension-declaration-model.delta-01.md` and shipped in the same
+   `specs/0173-extension-declaration-model.md` and shipped in the same
    change that removes the arm. No change SHALL remove the arm without that
    assertion in place, and the arm's removal SHALL NOT be read as retiring the
    property.
 10. **(The `extension.json` arm stands)** The requirement 6 guard's arm over a
     committed `extension.json` SHALL keep its full force: that manifest remains a
     hand-authored, committed source manifest under the declaration model of
-    `specs/0173-extension-declaration-model.delta-01.md`, and a committed
+    `specs/0173-extension-declaration-model.md`, and a committed
     `extension.json` whose version diverges from its extension's authoritative
     `package.json` declaration SHALL fail the build. An extension that commits no
     `extension.json` SHALL NOT be failed on that arm, and its authoritative
@@ -120,8 +120,8 @@ When  the manifest-version guard runs
 Then  the guard asserts the committed extension.json against the authoritative
       package.json version
 And    the guard carries no arm for gemini-extension.json
-And    the built manifest's version is asserted by requirement 11 of the spec
-      0173 delta instead
+And    the built manifest's version is asserted by requirement 11 of spec
+      0173 instead
 ```
 
 **Scenario:** A divergent committed `extension.json` still fails
@@ -143,7 +143,7 @@ Then  the arm reports no failure because it finds no file to compare
 And    no check asserts the Gemini manifest's version lockstep, while the guard
       reports green overall
 And    requirement 8 forbids that state: the arm is removed, and requirement 11
-      of the spec 0173 delta asserts the property on the built manifest in the
+      of spec 0173 asserts the property on the built manifest in the
       same change
 ```
 
@@ -169,7 +169,7 @@ And    requirement 8 forbids that state: the arm is removed, and requirement 11
   re-specify which manifests the release driver writes.
 - Where the built `gemini-extension.json` gets its version, and the shape of the
   assertion made against it — requirement 11 of
-  `specs/0173-extension-declaration-model.delta-01.md`. Cited here as the
+  `specs/0173-extension-declaration-model.md`. Cited here as the
   property's carrier, not re-mandated here.
 
 ## Open questions

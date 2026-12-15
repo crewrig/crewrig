@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 372
-version: 1.0.0
+version: 1.0.1
 ---
 
 # CI pipeline generator
@@ -90,7 +90,7 @@ Then no generated job is emitted for it — it remains hand-authored — and no
   sub-spec D (`#374`).
 - The exact generator command name, extraction mechanics, and internal
   output shape — design choices for this sub-spec's PLAN stage.
-- Realizing spec 0047 delta-01 (adding each portable capability's
+- Realizing spec 0047 (adding each portable capability's
   invocation command to the contract and its format doc): this
   qualification is already merged; its implementation is absorbed by this
   sub-spec's implementation-PR per the delta-spec cumulative rule, as the

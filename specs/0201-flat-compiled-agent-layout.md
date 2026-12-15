@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1127
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Flat compiled layout for Claude Code agents
@@ -451,7 +451,7 @@ non-conforming. Requirement 29 orders it before the implementation merges.
   **`specs/0166-stable-reviewer-seat.md`**: every `AGENT.md` they name is
   `artifacts/core/agents/pr-reviewer/AGENT.md` — an **authoring source** path,
   which this seam does not move. Not contradictions at all.
-- **`specs/0065-copilot-plugin-build.md`** and its **delta-01**: *"each
+- **`specs/0065-copilot-plugin-build.md`**: *"each
   `agents/<name>/AGENT.md` source directory is flattened to
   `agents/<name>.agent.md` in the output"* — the GitHub Copilot **plugin**
   output, from extension sources, not the compiled Claude Code tree. Untouched.

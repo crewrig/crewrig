@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1004
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Extension declaration model and shared render and drift pipeline
@@ -134,7 +134,7 @@ per-subject vocabularies plug in behind it.
     against the tree the pre-change render produces from the same declarations —
     byte-identical for the in-place tool's command form, identical for the
     plugin-side renders. No committed command form serves as the baseline, since
-    the companion delta on spec 0042 de-commits it. Any command declaration a
+    the companion amendment of spec 0042 de-commits it. Any command declaration a
     target tool cannot express SHALL be recorded through the requirement 12 policy
     rather than silently omitted.
 16. **(Orphan manifest removed)** The skeleton's unconsumed Copilot manifest
@@ -315,7 +315,7 @@ And    the file stays outside the generated output class
   spec's implementation stops at a complete installable tree in the build
   directory, the install script that consumes it, and the debugging link task.
 - Re-specification of the release driver and the manifest-version guard for
-  the generated-manifest world — the spec 0044 delta, owned by S5. This spec
+  the generated-manifest world — the spec 0044 amendment, owned by S5. This spec
   constrains only that the generated manifest stays lockstep-clean
   (requirement 11) under the unchanged driver.
 - The extension-authoring documentation surface under `docs/` — S6.

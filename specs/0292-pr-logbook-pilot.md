@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1880
-version: 3.4.0
+version: 3.4.1
 ---
 
 # Pilot the pr-logbook modernization with frozen evals, bundled scripts and a measured delta
@@ -42,7 +42,7 @@ The `pr-logbook` skill and its agent are rewritten along the two principles of e
 20. **R20 (friction pointer).** The skill and the agent SHALL point to the `harness-report` skill in one sentence for friction reporting and SHALL NOT cite `config/TOOLS.md`, which does not ship to adopters.
 21. **R21 (agent).** `AGENT.md`'s `description` SHALL state when to delegate to the agent, with trigger terms. Its body SHALL keep the agent's role, its handoff boundaries and a pointer to the skill, and SHALL NOT restate rules the skill carries (the title rule, the body sections, the logbook entry layout, the grounding checks).
 22. **R22 (packaging).** `compatibility` SHALL name Node.js 24 alongside `git` and the forge CLI. Both sources SHALL bump `metadata.provenance.version` (at least MINOR) and the built components SHALL be regenerated in the same change; every built `pr-logbook` skill directory, the Copilot user-scope install included, SHALL contain `scripts/`, `references/` and `assets/` and SHALL NOT contain `evals/` (spec 0290 R7). The bundled-script citation check of spec 0289 R8 SHALL pass.
-23. **R23 (acceptance).** The pull request SHALL commit the `evals/results.json` of a non-mock run on its head. It SHALL be merged only when that run's status is `pass` under spec 0290 as amended by delta-04: the eval pass rate and, since the file carries probes, the probe pass rate each at least `pass-threshold` on `main`. Acceptance rests on the threshold alone, with no comparison against a base run.
+23. **R23 (acceptance).** The pull request SHALL commit the `evals/results.json` of a non-mock run on its head. It SHALL be merged only when that run's status is `pass` under spec 0290: the eval pass rate and, since the file carries probes, the probe pass rate each at least `pass-threshold` on `main`. Acceptance rests on the threshold alone, with no comparison against a base run.
 24. **R24 (regression path).** When a run on the pull request ends with a status other than `pass` (R23), the contributor SHALL revise the skill, the agent or the scripts, never the cases or fixtures, and measure again, within three measurement runs in total for the pull request. Every non-mock run on the pull request counts toward the three, whatever its cause. `evals.json` and the fixtures SHALL NOT change after the first non-mock run; a change to them restarts the count and needs the owner's approval of R28 again. If the third run still does not end with status `pass`, the pull request SHALL NOT be merged; the figures of the three runs SHALL be presented to the user, who decides between shipping the scripts with the original prose, abandoning the rewrite, or changing the pass threshold by a separate pull request that records the reason in `docs/skill-evals.md`, and the decision SHALL be recorded on the logbook of issue #1880.
 25. **R25 — removed** (see #1880).
 26. **R26 (report to the standard).** Whatever the outcome of R23 or R24, a comment on issue #1848 SHALL report: the eval pass rate and the probe pass rate of each non-mock run, how many evals ran with the skill loaded (`skill_loaded`), per run the executor runs, judge calls and `cost_usd`, which steps moved into scripts and which stayed in prose with the reason, and every point where the provisional contract of R9 proved awkward or insufficient.

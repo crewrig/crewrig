@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1329
-version: 2.0.0
+version: 2.0.1
 ---
 
 # MemPalace transcript hook in TypeScript
@@ -15,15 +15,15 @@ decomposition
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>).
 Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirement 24),
 under the release-branch regime of
-`specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27–38):
+`specs/0215-shell-to-typescript-migration.md` (requirements 27–38):
 this spec-PR and its implementation PR target `release/1231-ts-migration`, and
 "shipped" means merged there, not reached `main`. Discharges parent
 requirements 9, 14, 15, 17, 19 and 23 for `hooks/mempalace-transcript.sh` and
 the four `hooks/*-transcript-hooks.json` manifests. Depends on sub-spec C1,
-`specs/0243-usage-capture-hooks-typescript.md` and its deltas 01–04, whose
+`specs/0243-usage-capture-hooks-typescript.md`, whose
 per-CLI command-line module, hook descriptor and installed-command rewrite it
 reuses rather than rebuilds; on sub-spec A2,
-`specs/0240-runtime-foundations-shared-ts-modules.md` with its `delta-01`
+`specs/0240-runtime-foundations-shared-ts-modules.md`
 (module layout, `windows-latest` job template, timing harness,
 missing-dependency primitive); and on sub-spec B,
 `specs/0237-windows-hook-cli-matrix.md` (rows 37–37d of `docs/cli-matrix.md`).
@@ -322,7 +322,7 @@ touching any hook the user or another part of the framework owns.
     never status 2, and show no unhandled module-resolution error. While
     requirement 17 holds this path is unreachable. The change that makes it
     reachable SHALL carry, for every event this hook is wired to, the duties
-    spec 0243 delta-04 requirement 38 places on the change that makes the
+    spec 0243 requirement 38 places on the change that makes the
     usage-capture path reachable.
 
 19. **Budgets (parent requirement 15).** Each budget is
@@ -350,7 +350,7 @@ touching any hook the user or another part of the framework owns.
 20. **Per-CLI command line.** The command line each CLI receives SHALL come
     from the shared module of spec 0243 requirement 16
     (`scripts/lib/hook-command.ts`) through a hook descriptor registered for
-    this hook, in the forms that requirement and spec 0243 delta-03
+    this hook, in the forms that requirement and spec 0243
     requirements 32 to 34 fix: `node "<abs>/hooks/mempalace-transcript.ts"
     <cli-id>` for Claude Code on every platform and for every CLI on macOS and
     Linux; the same text with the absolute path spelled out, no
@@ -359,7 +359,7 @@ touching any hook the user or another part of the framework owns.
     surface on Windows, the guarded form
     `set NoDefaultCurrentDirectoryInExePath=1&& node <abs>/hooks/mempalace-transcript.ts antigravity-cli Stop`
     with the path unquoted, produced only while the hooks entry of the
-    measured-surface constant is in state (e) of spec 0243 delta-03
+    measured-surface constant is in state (e) of spec 0243
     requirement 32, as it is on the release branch
     (`scripts/lib/hook-command.ts:118-142`), and otherwise refused with that
     requirement's diagnostic and nothing written. A checkout path that spec
@@ -472,7 +472,7 @@ touching any hook the user or another part of the framework owns.
     `gemini-cli` or `copilot-cli`; (iv) `antigravity-cli` followed by exactly
     one word of ASCII letters. Throughout this grammar, whitespace includes
     the line feed and the carriage return. For the Antigravity CLI descriptor
-    only, the guarded prefix of spec 0243 delta-03 requirement 34 may stand
+    only, the guarded prefix of spec 0243 requirement 34 may stand
     in place of that prefix. In the classes below, "shape (a) or (b)" means
     forms (i) and (ii), and "shape (c)" means forms (iii) and (iv). This
     recognition grammar is narrower than the runtime acceptance of
@@ -507,7 +507,7 @@ touching any hook the user or another part of the framework owns.
     `$`, the backquote, the backslash, `"`, `'`, `*`, `?`, `[`, `]`, `{`,
     `}`, `#` and `~`. A command carrying the guarded prefix is exempt from (2)
     and (3). That prefix is a fixed string the framework writes, its `&&`
-    included. The path grammar of the guarded form, from spec 0243 delta-03
+    included. The path grammar of the guarded form, from spec 0243
     requirement 34, already excludes whitespace, quotes, the backslash, `&`,
     `|`, `<`, `>`, `^`, `%`, parentheses, `$` and the backquote. The
     arguments need no
@@ -618,7 +618,7 @@ touching any hook the user or another part of the framework owns.
     (`scripts/lib/common.sh:2369`). On every path (enable, decline or
     cancel), it SHALL leave a `foreign-prefix` command byte-identical and
     report it, so that an operator's own setting is never dropped silently
-    (as spec 0243 delta-01 does for capture commands). The report SHALL name
+    (as spec 0243 does for capture commands). The report SHALL name
     the event and the script path the command names, quotes removed, and
     SHALL give the reason. When the command's whole shape matches and its
     prefix carries assignments, the reason names those assignments by their
