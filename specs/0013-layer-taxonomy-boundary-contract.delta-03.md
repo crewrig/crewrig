@@ -1,7 +1,7 @@
 ---
 id: "0013"
 slug: layer-taxonomy-boundary-contract
-status: approved
+status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 227
