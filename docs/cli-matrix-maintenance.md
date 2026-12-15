@@ -30,8 +30,7 @@ themselves):
   `scripts/build-claude-plugin.ts`, `scripts/build-copilot-plugin.ts`,
   `scripts/build-antigravity-extension.ts`, `scripts/build-extension.ts`.
 - **CLI roots and settings**: `.claude/**`, `.gemini/**`, `config/claude/**`,
-  `config/gemini/**`, `config/copilot/**`, `extensions/**`,
-  `.github/workflows/claude.yml`, `.github/workflows/copilot.yml`.
+  `config/gemini/**`, `config/copilot/**`, `extensions/**`.
 - **Parity gap**: any addition, removal or change of a `Parity gaps` item.
 - **CLI-prefixed entry** of a `taskfiles/*.yml` domain file or `.gitignore`.
 

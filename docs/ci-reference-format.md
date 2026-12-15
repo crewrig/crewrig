@@ -186,8 +186,8 @@ capability with **no** `exception`, or with an empty `evidence`, makes the
 reference invalid (see *Validity rules*, Scenario 3).
 
 **Bot-mention rule (spec 0047 R5).** A bot-mention trigger — an issue comment
-or a pull-request review comment that dispatches an assistant (e.g. the
-`@claude` and `@copilot-cli` workflows) — **SHALL** be treated as
+or a pull-request review comment that dispatches an assistant (e.g. a
+workflow started by an `@`-mention in a comment) — **SHALL** be treated as
 engine-specific, **never** portable, regardless of how its `trigger` is
 modeled.
 
@@ -361,12 +361,12 @@ A capability entry MAY declare a capability-level `paths:` list, next to
   no `changes:`. Standalone workflows under `.github/workflows/` carry no `paths:` or
   `paths-ignore:` on `on.push` either, unless the file is exempted. At the time of this
   change, 124 of the 135 capabilities have a `push` trigger: one push to `main` starts 123
-  GitHub jobs (`pages-deploy` keeps its own push filter and is not counted) and 99 GitLab jobs.
+  GitHub jobs (`pages-deploy`, which kept its own push filter, was not counted; issue #2321 removed it) and 99 GitLab jobs.
 - **Exemption file `ci/push-main-exemptions.txt`.** One `kind<TAB>id<TAB>reason` line per
   entry, reasons non-empty, printed in full by the wiring test. `no-push` names a
   capability with no `push` trigger on those branches (pull-request-only, scheduled, tag- or
   release-only, engine-specific). `side-effect` names a deploy or publish capability that
-  must not run again on every push and keeps its push filter (today `pages-deploy`); it is
+  must not run again on every push and keeps its push filter (none today); it is
   rejected for a capability whose task closure reaches a test under `scripts/tests/` or a
   `check-*` script. A stale entry fails.
 - **Wiring test.** `scripts/tests/ci-push-unfiltered.test.ts`, run by the `ci-push-unfiltered`
@@ -820,8 +820,8 @@ $ yq '[ keys[] as $k | $k
 ### Reserved-name fallback annotation
 
 Where an engine **forces** a job key that cannot equal the capability id —
-GitLab reserves `pages`, and a descriptive id like `pages-deploy` deliberately
-differs from the GHA job key `deploy` — the job carries a **trailing
+GitLab reserves `pages`, and a descriptive id like `alert-scheduled-failure`
+deliberately differs from the GHA job key `alert` — the job carries a **trailing
 key-comment** binding it to its capability:
 
 ```yaml
@@ -873,18 +873,18 @@ $ yq '
 On GitHub Actions the harvest is the same primary ∪ fallback union, scoped
 under `.jobs`. Most job keys already equal their capability `id`, so the
 primary clause (`yq '.jobs | keys'`) attributes them directly. But where a
-descriptive `id` deliberately differs from the job key — the `pages-deploy`
-capability versus the `deploy` job in `.github/workflows/pages.yml` (see
+descriptive `id` deliberately differs from the job key — the `alert-scheduled-failure`
+capability versus the `alert` job in `.github/workflows/changeset-coverage.yml` (see
 *Reserved-name fallback annotation* above) — that job carries a
-`# ci-capability: pages-deploy` trailing key-comment, and the fallback clause
+`# ci-capability: alert-scheduled-failure` trailing key-comment, and the fallback clause
 resolves it:
 
 ```console
 $ yq '.jobs | (.[]
         | select(key | line_comment | test("^ci-capability: "))
         | key | line_comment | sub("^ci-capability: ", ""))' \
-    .github/workflows/pages.yml
-pages-deploy
+    .github/workflows/changeset-coverage.yml
+alert-scheduled-failure
 ```
 
 The fallback clause is therefore exercised on GitHub Actions **today**, not
@@ -977,11 +977,8 @@ evidence (spec 0283 R2). These capabilities keep their own command, or none; a t
 (`scripts/tests/ci-parity-ci-job.test.ts`) pins this list equal to the `specific` capabilities
 whose `command:` is absent or is not `task ci:<id>`:
 
-- `claude`: the `@claude` mention workflow, with no command.
-- `copilot`: the `@copilot-cli` mention workflow, with no command.
 - `integration-inertness`: the R39 check of spec 0288 (issue #2360), whose own `run:` step
   posts on epic #1822 and gates itself, with no `task` command.
-- `pages-deploy`: the GitHub Pages deployment chain, with no command.
 - `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 R22), whose own `run:` step
   must not go through `ci-job` because a failure there runs `cancel-on-failure`.
 

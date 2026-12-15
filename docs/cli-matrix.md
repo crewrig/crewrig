@@ -1468,10 +1468,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 ### 18 — CI workflow targeting the CLI
 
 - **Source of truth:** `.github/workflows/`
-- **Claude Code:** ✅ `claude.yml` (anthropics/claude-code-action on `@claude` mentions)
+- **Claude Code:** ❌ No `claude.yml` (the `@claude` mention workflow was removed by issue #2321)
 - **Gemini CLI:** ❌ No `gemini.yml` equivalent
-- **Copilot CLI:** ✅ `copilot.yml` (placeholder — native `@copilot` mention trigger is set at repo / org level, not
-  via this workflow)
+- **Copilot CLI:** ❌ No `copilot.yml` (a placeholder, removed by issue #2321; the native `@copilot` mention trigger is set
+  at repo / org level, not through a workflow)
 - **Antigravity CLI:** ❌ No `antigravity.yml` — **[GAP]**. `agy --print` is confirmed non-interactive (exit 0), but
   no published GitHub Action (analogous to `anthropics/claude-code-action`) exists for Antigravity CLI. Evidence:
   `gh api /repos/antigravity-labs/agy-code-action` → HTTP 404; `gh api /users/antigravity-labs` → HTTP 404 (org not
@@ -2476,7 +2476,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   reproduction: `agy --help`, `agy models`, `~/.gemini/antigravity-cli/settings.json`, and ten on-disk documentation
   files read in full, none naming a per-agent model field (spec 0197 Premise 1).
 
-- [GAP] CI workflow — present for Claude Code (`.github/workflows/claude.yml`), missing for Gemini CLI.
+- [GAP] CI workflow — missing for Gemini CLI, and for Claude Code since `.github/workflows/claude.yml` was removed by issue #2321.
 - [GAP, CLOSED — spec 0183, issue #1008] Plugin/extension build script — was present for Claude Code
   (`scripts/build-claude-plugin.ts`), missing for Gemini CLI. `node scripts/build-extension.ts --target gemini` (spec 0173)
   is the render-side symmetric counterpart (row 13); `scripts/release-package-extension.ts` (spec 0183;

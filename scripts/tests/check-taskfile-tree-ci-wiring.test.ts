@@ -93,8 +93,8 @@ function globToRegExp(glob: string): RegExp {
 
 function assertInstallBeforeLoaderTests(caps: Cap[], importers: string[]): void {
   assert.ok(
-    importers.includes("scripts/tests/spec-view.test.ts"),
-    "the importer scan finds spec-view",
+    importers.includes("scripts/tests/taskfile-tree.test.ts"),
+    "the importer scan finds the taskfile-tree suite",
   );
   let checked = 0;
   for (const c of caps) {
@@ -165,26 +165,13 @@ function assertCapabilities(text: string): void {
       (c.trigger ?? []).some((t) => (t.paths ?? []).includes(ROOT)),
   );
   // ci-push-unfiltered reads the Taskfile closure of every capability command (spec 0309 R6, R7).
-  assert.deepEqual(
-    listing.map((c) => c.id).sort(),
-    [...LISTING_JOBS, "spec-view", "ci-push-unfiltered"].sort(),
-  );
+  assert.deepEqual(listing.map((c) => c.id).sort(), [...LISTING_JOBS, "ci-push-unfiltered"].sort());
   assert.ok(listing.length >= 3, "the jobs that list the root Taskfile are found");
-  for (const c of listing.filter((l) => l.id !== "spec-view"))
+  for (const c of listing)
     for (const t of c.trigger ?? [])
       if ((t.paths ?? []).includes(ROOT))
         for (const p of COMPANIONS)
           assert.ok((t.paths ?? []).includes(p), `${c.id} ${t.on} paths has ${p}`);
-  // spec-view reads the whole tree through the loader: it reruns on the tree and the loader only.
-  const sv = listing.find((c) => c.id === "spec-view");
-  for (const t of (sv?.trigger ?? []).filter((x) => x.on === "pull-request"))
-    for (const p of [
-      ROOT,
-      "taskfiles/**",
-      "scripts/lib/taskfile-tree.ts",
-      "scripts/lib/taskfile-tree-parse.ts",
-    ])
-      assert.ok((t.paths ?? []).includes(p), `spec-view ${t.on} paths has ${p}`);
 }
 
 /** The guard and the suites run in the `ci:` tasks (spec 0283 R1), not in the pipeline text. */
@@ -251,19 +238,15 @@ describe("check-taskfile-tree CI wiring", () => {
     const caps = (yamlLib.load(readReferenceText(REPO)) as { capabilities: Cap[] }).capabilities;
     assertInstallBeforeLoaderTests(caps, loaderImporterTests());
   });
-  test("mutation: spec-view without its install command is rejected", () => {
+  test("mutation: a loader-importing job without an install step is rejected", () => {
     const caps = (yamlLib.load(readReferenceText(REPO)) as { capabilities: Cap[] }).capabilities;
-    const sv = caps.find((c) => c.id === "spec-view");
-    assert.ok(sv?.command);
-    sv.command = sv.command.filter((c) => !INSTALL.test(c));
-    assert.throws(() => assertInstallBeforeLoaderTests(caps, loaderImporterTests()), /spec-view/);
-  });
-  test("spec-view workflow installs dependencies and carries the tree filters", () => {
-    const wf = read(".github", "workflows", "spec-view.yml");
-    assert.ok(INSTALL.test(wf), "installs dependencies");
-    assert.equal(wf.split(`- "${ROOT}"`).length - 1, 1);
-    for (const p of COMPANIONS.slice(0, 3))
-      assert.equal(wf.split(`- "${p}"`).length - 1, 1, `the pull-request filter has ${p}`);
+    const self = caps.find((c) => c.id === `${ID}-selftest`);
+    assert.ok(self?.requires?.install, "the self-test declares its install");
+    delete self.requires.install;
+    assert.throws(
+      () => assertInstallBeforeLoaderTests(caps, loaderImporterTests()),
+      new RegExp(`${ID}-selftest runs`),
+    );
   });
 
   test("mutation: a job that does not run the guard is rejected", () => {

@@ -856,10 +856,6 @@
     "desc": "Lint spec files for format compliance (markdown + custom semantic rules)"
   },
   {
-    "name": "spec:view",
-    "desc": "Print a spec and its deltas as one read-only Markdown document (spec 0273)"
-  },
-  {
     "name": "taskfile-tree:regen",
     "desc": "Regenerate the taskfile-tree baseline fixtures from task --list-all (issue #2139); pass an output directory after --"
   },
@@ -894,10 +890,6 @@
   {
     "name": "test-skill-evals",
     "desc": "Run the skill eval runner suites in mock mode (no key, no network), as CI does (spec 0290)"
-  },
-  {
-    "name": "test-spec-view",
-    "desc": "Run the spec effective view suite, as CI does (spec 0273)"
   },
   {
     "name": "test-ticket-pickup",

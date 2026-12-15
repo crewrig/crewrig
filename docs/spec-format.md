@@ -583,9 +583,5 @@ Out of scope or Requirements line.
 An amendment is not a way to split: it adds to the size of the spec it amends.
 Split the spec into sub-specs, each with its own id, and amend them separately.
 
-To read a spec together with its legacy delta-specs as one document, run
-`task spec:view -- <id>` (the id may be given with or without zero padding).
-The view is read-only and never normative: it prints the base body, then each
-legacy delta verbatim in ascending order, and the later delta prevails. A legacy
-delta is folded into the base on the next content change to the spec
-(*Fold-on-touch*); the view is then no longer needed for that spec.
+A legacy delta is folded into the base on the next content change to the spec
+(*Fold-on-touch*).

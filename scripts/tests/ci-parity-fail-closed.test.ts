@@ -83,9 +83,9 @@ test("S6: untraceable job", () => {
 
 test("S7: specific capability with empty evidence", () => {
   const fx = refEdit((doc) => {
-    map(capOf(doc, "pages-deploy")["exception"])["evidence"] = "";
+    map(capOf(doc, "alert-scheduled-failure")["exception"])["evidence"] = "";
   });
-  fails(fx, "S7", ["pages-deploy", "evidence"]);
+  fails(fx, "S7", ["alert-scheduled-failure", "evidence"]);
 });
 
 test("S10a: unknown trigger kind (validity rule 2)", () => {

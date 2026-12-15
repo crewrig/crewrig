@@ -165,30 +165,6 @@ capabilities:
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/derive-spec-status.test.ts
 
-  # Spec 0273: the read-only effective view of a spec and its deltas.
-  - id: spec-view
-    name: "Spec effective view (spec 0273)"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/spec-view.ts"
-      - "scripts/lib/spec-view.ts"
-      - "scripts/lib/ts-scope.ts"
-      - "scripts/tests/spec-view.test.ts"
-      - "Taskfile.yml"
-      - "taskfiles/**"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/taskfile-tree-parse.ts"
-    portability: portable
-    requires:
-      runtime: node@24
-    command:
-      - npm ci --omit=dev --workspaces=false
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/spec-view.test.ts
-
   # --- Portable: standalone workflows -------------------------------------
 
   # scripting-conventions.yml gates on pull_request to [main, release/**] with a path filter
@@ -248,40 +224,6 @@ capabilities:
     command:
       - npm install
       - npm audit --audit-level=critical
-
-  # --- Engine-specific: bot-mention assistants ----------------------------
-  # A bot-mention trigger (an issue or review comment) is engine-specific, never portable (spec 0047 R5).
-
-  - id: claude
-    name: "Claude Code mention-triggered assistant"
-    trigger:
-      - on: manual
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Triggered by GitHub `issue_comment` / `pull_request_review_comment`
-        events gated on a literal `@claude` mention
-        (.github/workflows/claude.yml lines 3-13). GitLab CI exposes no
-        comment-event pipeline trigger, so there is no faithful equivalent on
-        the other supported engines. A bot-mention trigger is treated as
-        engine-specific, never portable (spec 0047 R5); the analogous non-GHA
-        surfaces are marked [GAP] in docs/cli-matrix.md.
-
-  - id: copilot
-    name: "GitHub Copilot CLI mention-triggered assistant"
-    trigger:
-      - on: manual
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Triggered by GitHub `issue_comment` / `pull_request_review_comment`
-        events gated on a literal `@copilot-cli` mention
-        (.github/workflows/copilot.yml lines 13-23); native `@copilot`
-        dispatch is configured at the repository/organization level, not
-        portable to GitLab CI. A bot-mention trigger is treated as
-        engine-specific, never portable (spec 0047 R5).
 
   # Spec 0284: the alert job of the exhaustive-run workflow (slice 4 of 0280).
   - id: alert-scheduled-failure

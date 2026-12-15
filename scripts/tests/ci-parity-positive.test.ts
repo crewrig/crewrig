@@ -20,12 +20,12 @@ import { editReference } from "./lib/ci-reference-fixtures.ts";
 
 const OK_LINE =
   "OK: reference, GitHub Actions, GitLab agree on the portable capability set; every pipeline job is traceable.";
-const ANNOTATION = "  deploy: # ci-capability: pages-deploy";
+const ANNOTATION = "  alert: # ci-capability: alert-scheduled-failure";
 
 const buildYml = (fx: string) => path.join(fx, ".github", "workflows", "build.yml");
 const gitlabYml = (fx: string) => path.join(fx, ".gitlab-ci.yml");
 
-test("P1 + P2a: conforming tree passes, names both engines, deploy fallback resolves", () => {
+test("P1 + P2a: conforming tree passes, names both engines, alert fallback resolves", () => {
   const fx = makeFixture();
   const r = runCheck(fx);
   assert.equal(r.status, 0, r.stderr);
@@ -34,21 +34,21 @@ test("P1 + P2a: conforming tree passes, names both engines, deploy fallback reso
   assert.ok(r.stdout.includes("GitLab"));
   // R18/R24: the path-filter comparison adds nothing to the success reporting.
   assert.equal(r.stdout.trimEnd(), OK_LINE);
-  // P2a: the load-bearing fallback guard (`deploy` resolves through its annotation).
-  assert.ok(!r.stderr.includes("untraceable job 'deploy'"), r.stderr);
+  // P2a: the load-bearing fallback guard (`alert` resolves through its annotation).
+  assert.ok(!r.stderr.includes("untraceable job 'alert'"), r.stderr);
 });
 
 test("P2b: stripped `# ci-capability:` annotation fails closed", () => {
   const fx = makeFixture();
-  const pages = path.join(fx, ".github", "workflows", "pages.yml");
+  const changeset = path.join(fx, ".github", "workflows", "changeset-coverage.yml");
   assert.ok(
-    fs.readFileSync(pages, "utf8").includes(ANNOTATION),
+    fs.readFileSync(changeset, "utf8").includes(ANNOTATION),
     "precondition: annotation present",
   );
-  replaceOnce(pages, ANNOTATION, "  deploy:");
+  replaceOnce(changeset, ANNOTATION, "  alert:");
   const r = runCheck(fx);
   assert.equal(r.status, 1);
-  assert.ok(r.stderr.includes("untraceable job 'deploy'"), r.stderr);
+  assert.ok(r.stderr.includes("untraceable job 'alert'"), r.stderr);
   assert.ok(r.stderr.includes("github-actions"), r.stderr);
 });
 

@@ -2904,24 +2904,6 @@ derive-spec-status:
         - "scripts/tests/derive-spec-status.test.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
-spec-view:
-  image: node:24
-  script:
-    - "npm ci --omit=dev --workspaces=false"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/spec-view.test.ts"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/spec-view.ts"
-        - "scripts/lib/spec-view.ts"
-        - "scripts/lib/ts-scope.ts"
-        - "scripts/tests/spec-view.test.ts"
-        - "Taskfile.yml"
-        - "taskfiles/**"
-        - "scripts/lib/taskfile-tree.ts"
-        - "scripts/lib/taskfile-tree-parse.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
 grep-anti-patterns:
   image: debian:stable-slim
   script:
