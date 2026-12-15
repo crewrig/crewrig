@@ -2,7 +2,7 @@
 
 <!-- crewrig-doc: section=reference nav_order=166 published=true title="Skill authoring standard" -->
 
-How every CrewRig skill is written, and which of these rules a command checks for you. Specification: [spec 0293](../specs/0293-skill-authoring-standard.md) and its [delta 01](../specs/0293-skill-authoring-standard.delta-01.md). The migration waves of the skill modernization epic apply this standard to each skill; the evaluation cases it requires are those of [Skill evals](skill-evals.md).
+How every CrewRig skill is written, and which of these rules a command checks for you. Specification: [spec 0293](../specs/0293-skill-authoring-standard.md). The migration waves of the skill modernization epic apply this standard to each skill; the evaluation cases it requires are those of [Skill evals](skill-evals.md).
 
 ## Contents
 
