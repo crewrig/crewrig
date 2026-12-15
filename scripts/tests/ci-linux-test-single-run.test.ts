@@ -29,7 +29,8 @@ export function reachedCmds(tree: TaskfileTree, name: string, depth = 0): string
   const entry = tree.byName.get(name);
   if (entry === undefined || depth > 8) return [];
   const def = entry.definition as { cmd?: unknown; cmds?: unknown } | undefined;
-  const items: unknown[] = [def?.cmd, ...(Array.isArray(def?.cmds) ? def.cmds : [])];
+  const cmds: unknown[] = Array.isArray(def?.cmds) ? (def.cmds as unknown[]) : [];
+  const items: unknown[] = [def?.cmd, ...cmds];
   const out: string[] = [];
   for (const item of items) {
     if (typeof item === "string") out.push(item);
