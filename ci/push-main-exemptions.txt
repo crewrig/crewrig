@@ -20,4 +20,3 @@ no-push	copilot	Engine-specific bot-mention workflow, triggered by an issue or p
 no-push	alert-scheduled-failure	Scheduled-failure alert, triggered by the failed scheduled run it reports, never by a push.
 no-push	release-rehearsal	Manual rehearsal of a release; it has no push trigger and never runs on a push.
 side-effect	pages-deploy	Publishes the communication site to the github-pages environment, outside the repository, so it keeps its communication/** push filter and must not redeploy on every push.
-side-effect	integration-inertness	Posts the R39 report on epic #1822; it self-skips unless the pushed head is a merge of release/1822-distribution.

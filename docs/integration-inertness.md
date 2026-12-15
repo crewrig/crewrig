@@ -1,5 +1,7 @@
 # Integration inertness check (spec 0288 R39)
 
+<!-- crewrig-doc: published=false -->
+
 Each integration of `release/1822-distribution` into `main` (R29) must add or
 change nothing a fork-mode adopter runs.
 `scripts/check-integration-inertness.ts` enforces it;
@@ -24,7 +26,7 @@ reaches a fork:
   `docs/adoption-guide.md`.
 
 Executable classes: `scripts/**` and `hooks/**` (except tests and Markdown),
-`taskfiles/**`, `Taskfile.yml`, `package.json`, lockfile, `*.sh`, workflows and
+`taskfiles/**`, the root taskfile, `package.json`, lockfile, `*.sh`, workflows and
 local actions. This is a conservative path-class approximation; there is no
 per-file reachability analysis, so a behaviour-neutral edit to a synced script
 is still a finding until accepted.

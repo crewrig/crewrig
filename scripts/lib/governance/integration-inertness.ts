@@ -56,7 +56,7 @@ export function isExecutableClass(p: string): boolean {
   if (p.startsWith("scripts/") || p.startsWith("hooks/") || p.startsWith("taskfiles/")) {
     return !p.endsWith(".md");
   }
-  if (p === "Taskfile.yml" || p === "package.json" || p === "package-lock.json") return true;
+  if (/^Taskfile\.ya?ml$/.test(p) || p === "package.json" || p === "package-lock.json") return true;
   return p.endsWith(".sh");
 }
 
@@ -109,7 +109,7 @@ export function adoptionGuideTokens(text: string): string[] {
   const out = new Set<string>();
   const code = text.match(/`[^`\n]+`|```[\s\S]*?```/g) ?? [];
   for (const chunk of code) {
-    for (const tok of chunk.match(/[\w.\-/]+\/[\w.\-/]+|Taskfile\.yml|package\.json/g) ?? []) {
+    for (const tok of chunk.match(/[\w.\-/]+\/[\w.\-/]+|Taskfile\.ya?ml|package\.json/g) ?? []) {
       out.add(tok.replace(/\/+$/, ""));
     }
   }

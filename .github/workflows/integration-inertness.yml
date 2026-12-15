@@ -21,19 +21,31 @@ permissions:
 
 jobs:
   inertness: # ci-capability: integration-inertness
-    if: >-
-      github.repository == 'crewrig/crewrig' &&
-      (github.event_name == 'push' || github.head_ref == 'release/1822-distribution')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - name: Gate
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          run=true
+          if [ "$REPO" != "crewrig/crewrig" ]; then run=false; fi
+          if [ "$EVENT" = "pull_request" ] && [ "$HEAD_REF" != "release/1822-distribution" ]; then run=false; fi
+          if [ "$EVENT" = "push" ] && ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then run=false; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci
+      - if: steps.gate.outputs.run == 'true'
+        run: npm ci
       - name: Check inertness
+        if: steps.gate.outputs.run == 'true'
         env:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
