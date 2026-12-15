@@ -132,8 +132,7 @@ version, and the section that governs it. An entry is listed only while
 
 - [Spec 0205 — usage record model](../specs/0205-usage-record-model.md)
 - [Spec 0206 — capture adapters](../specs/0206-capture-adapters.md)
-- [Spec 0207 — usage record storage](../specs/0207-usage-record-storage.md)
-  and its [delta-01](../specs/0207-usage-record-storage.delta-01.md)
+- [Spec 0207 — usage record storage](../specs/0207-usage-record-storage.md), as amended
 - [Spec 0208 — usage attribution](../specs/0208-usage-attribution.md)
 - [Spec 0209 — usage pricing](../specs/0209-usage-pricing.md) and its
   [delta-01](../specs/0209-usage-pricing.delta-01.md)

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1008
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Extension model migration — clean break, scaffold rewrite, and release delivery
@@ -161,8 +161,16 @@ install-from-release (17-24), and co-maintenance (25).
 17. **(A published release carries an installable rendered tree)** A
     versioned release of an extension SHALL carry, as its artifact, the
     rendered tree the target tool installs — complete enough to install
-    with no further render. An artifact carrying only the extension's
-    committed source tree SHALL NOT be published as an extension release.
+    with no further render. The target tool SHALL be the command-line tool
+    that loads an extension in place, the one tool for which
+    `specs/0173-extension-declaration-model.delta-01.md` requirement 20
+    enumerates a versioned release artifact as a delivery path; a release
+    SHALL carry no obligation toward any other supported command-line tool,
+    each of which reaches an adopter through its own local
+    render-and-install path, and a release serving the in-place tool alone
+    SHALL satisfy this requirement rather than be judged incomplete for the
+    others. An artifact carrying only the extension's committed source tree
+    SHALL NOT be published as an extension release.
     An extension that is never published SHALL carry no obligation under
     this requirement.
 18. **(Installing from a release equals installing from a fresh render)**
@@ -323,18 +331,6 @@ Then  publication fails, naming the rendered outputs the artifact lacks
 And    no release is created carrying it
 ```
 
-**Scenario:** Install-from-release performs the install-time resolution
-
-```text
-Given a target tool performs no rewriting at install and resolves no token
-      inside a plugin-scoped declaration
-When  an adopter installs the extension from its published release
-Then  the install path resolves the token after the tool's own install has
-      run, against the directory the tool itself reports
-And    the installed state equals the state a fresh local render and install
-      would produce
-```
-
 **Scenario:** A release-driver arm over an absent file is removed
 
 ```text
@@ -373,6 +369,16 @@ And    requirement 21 forbids that state: the arm is removed, and the driver
   rewrites.
 - **Enforcement on third-party extension repositories.** They follow the
   same contract, enforced in their own continuous integration.
+- **A published release serving any command-line tool other than the
+  in-place one.** The three tools whose extension is installed as a rendered
+  plugin directory reach an adopter through the local render-and-install
+  paths their own specs already establish. This spec obliges no release
+  artifact on their behalf and no install-from-release path for them, and an
+  extension whose only published artifact serves the in-place tool is not
+  under-published. Should a release later be wanted for one of them, that is
+  a new spec question rather than a reading of requirement 17: serving a
+  second tool is a decision about the archive itself and not an addition
+  beside it.
 
 ## Open questions
 

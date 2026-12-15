@@ -6,7 +6,7 @@
 
 Proposed
 
-RFC for issue #1932, parent #1930. No implementation in this ADR; each follow-up in *Follow-up work* is its own issue. Builds on [spec 0270](../../specs/0270-slim-always-loaded-rules.md) and its [delta-01](../../specs/0270-slim-always-loaded-rules.delta-01.md), which deferred the behavioural sections of `60-tools.md` "to a later work package that measures its behavioural effect first".
+RFC for issue #1932, parent #1930. No implementation in this ADR; each follow-up in *Follow-up work* is its own issue. Builds on [spec 0270](../../specs/0270-slim-always-loaded-rules.md) as amended, which deferred the behavioural sections of `60-tools.md` "to a later work package that measures its behavioural effect first".
 
 ## Context
 
