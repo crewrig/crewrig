@@ -100,11 +100,7 @@ test("FX14: unfiltered reference vs filtered workflow", () => {
     refPaths("windows-hook-probe", "pull-request"),
   );
   expectSide(pr, "ref", "FX14: pull_request block reference-only list is empty", []);
-  nb(
-    "windows-hook-probe",
-    1,
-    "FX14: one block, the unfiltered push agrees (spec 0309 R6)",
-  );
+  nb("windows-hook-probe", 1, "FX14: one block, the unfiltered push agrees (spec 0309 R6)");
 });
 
 test("FX15: workflow filters push, the reference has no push trigger", () => {
