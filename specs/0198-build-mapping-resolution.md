@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1116
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Build-time resolution of capability profiles against per-CLI model mappings
@@ -300,10 +300,7 @@ the continuous-integration guards.
     that rung; a rung the projection declares `unmapped` SHALL be dropped with
     the reason `out-of-range-for-target` and SHALL NOT be resolved to an
     adjacent rung — requirement 24 of spec 0197 and requirement 11 of spec 0195.
-14. A declared `reasoning` rung SHALL be dropped with the reason
-    `unsupported-on-model` where the selected offering declares
-    `supports-reasoning-surface: false`, and likewise where no offering is
-    selected — requirement 25 of spec 0197.
+14. Where the target declares a frontmatter surface expressing the `reasoning` item and the item was not directed by the candidate narrowing of requirement 11, a declared `reasoning` rung SHALL be dropped with the reason `unsupported-on-model` where the selected offering declares `supports-reasoning-surface: false`, and likewise where no offering is selected — requirement 25 of spec 0197.
 15. A declared tuning knob SHALL be directed onto the native key the target's
     frontmatter surface declares for it, and SHALL be dropped with the reason
     `out-of-range-for-target` where the declared value falls outside the domain
@@ -653,6 +650,12 @@ And   no rule of the resolution and no line of the emission is changed
   interactive model picker, or the behavior of its Auto router.
 - The execution of probe C itself, and any delta of spec 0197 its verdicts
   warrant. Issue #1113, per Decision 7.
+- Any change to the diagnostic drop vocabulary established in spec 0197
+  requirement 25 and spec 0195 requirement 21.
+- Any change to the resolution logic in `scripts/lib/model-resolve.sh` or the
+  test suite `scripts/tests/test-model-resolution.sh` (both already realize the
+  scoped rule).
+- Any change to committed model mappings under `model-mappings/*.yml`.
 
 ## Open questions
 
