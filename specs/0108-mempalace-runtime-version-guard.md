@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 623
-version: 1.0.0
+version: 1.0.2
 ---
 
 # Runtime version guard for the MemPalace memory server
@@ -29,15 +29,24 @@ machine, and be told when those disagree.
 2. The version determined per requirement 1 SHALL be the version resolvable
    from the interpreter that will actually serve the session, and SHALL be
    determined inside the very process that goes on to serve, before that
-   process begins serving. It SHALL NOT be taken from a package-manager
-   inventory, from a version reported by a `mempalace` executable found on the
-   operator's search path, or from a version recorded when the framework was
-   last set up.
+   process begins serving. It SHALL be obtained through that interpreter's own
+   in-process resolution — the same machinery an `import` in that process would
+   use — so that the value reflects what that interpreter will actually load.
+   It SHALL NOT be obtained by querying a package manager's inventory
+   out of process, by invoking a `mempalace` executable resolved from the
+   operator's search path, or by reusing a version recorded when the framework
+   was last set up. That an in-process resolution reads metadata a package
+   manager originally wrote does not place it under this prohibition: the
+   prohibition targets *asking an installer what it believes it installed*,
+   which is the class of source that cannot detect the resolution drift this
+   spec exists to catch.
 3. A refusal per requirement 1 SHALL emit a diagnostic that names the version
    found, the pinned supported range, the resolved interpreter, and the action
    that brings the install into range; and SHALL terminate unsuccessfully so
    that the launching CLI reports a failed memory server rather than a started
-   one.
+   one. When the pinned range itself is unreadable, or when the guard module is
+   unimportable, the diagnostic SHALL name the range as `not determined` rather
+   than omitting it.
 4. Every operator-facing output of the guard — the refusal diagnostic of
    requirement 3 and the diagnostic of requirement 7 — SHALL state that a
    memory-server session already running continues to serve the version it
@@ -55,18 +64,23 @@ machine, and be told when those disagree.
    for each MemPalace command that resolves on the operator's search path
    (`mempalace` and `mempalace-mcp`), the resolved path, the interpreter that
    would run it, and the MemPalace version that interpreter serves; and that
-   reports the interpreter and version the memory-server launch path would
-   itself select.
+   reports the interpreter and version a session actually launches (read from
+   the four memory-server registrations), as well as the interpreter and
+   version a fresh setup would select. If an interpreter resolves no MemPalace
+   version, the diagnostic SHALL report that no version is served.
 8. The diagnostic per requirement 7 SHALL report a non-successful outcome when
-   any two of the versions it reports differ, or when any version it reports
-   lies outside the pinned range, and SHALL name which resolved path carries
-   which version so the divergent install is identifiable without further
-   investigation.
+   any two of the versions it reports differ, when any version it reports lies
+   outside the pinned range, or when an interpreter resolves no MemPalace
+   version at all. It SHALL name which resolved path carries which version so
+   the divergent install is identifiable without further investigation.
 9. The diagnostic per requirement 7 SHALL derive every reported fact from the
    paths and interpreters that actually resolve at the moment it is invoked,
-   and SHALL NOT depend on an enumeration of known Python package managers. A
-   MemPalace installed by a mechanism the framework does not recognize SHALL
-   still be reported.
+   and SHALL NOT depend on an enumeration of known Python package managers to
+   discover those facts. This prohibition applies to the discovery of existing
+   installations; it does NOT forbid requirement 10 from reporting the
+   framework's own candidate paths (such as its pipx-specific default candidate)
+   as part of reporting existing framework behavior. A MemPalace installed by a
+   mechanism the framework does not recognize SHALL still be reported.
 10. When the framework's interpreter-resolution step selects a candidate other
     than its highest-priority one, the selection SHALL be reported together
     with the MemPalace version that candidate serves. A silent fallback to a
