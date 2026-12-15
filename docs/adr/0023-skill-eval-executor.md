@@ -2,7 +2,7 @@
 
 <!-- crewrig-doc: section=architecture-adr nav_order=230 published=true title="ADR 0023 — Skill eval executor, judge routing and attestation" -->
 
-**Status:** Accepted (issue #1849); amended by deltas 02 and 03 (issue #1874) and delta 04 (issue #1884). Decided by [spec 0290](../../specs/0290-skill-eval-runner.md), its [delta 01](../../specs/0290-skill-eval-runner.delta-01.md), its [delta 02](../../specs/0290-skill-eval-runner.delta-02.md), its [delta 03](../../specs/0290-skill-eval-runner.delta-03.md) and its [delta 04](../../specs/0290-skill-eval-runner.delta-04.md); delta 03 moves the executor from a throwaway home to isolation by flags on the logged-in session, delta 04 reduces the runner to one run and one judge call per eval. Operating guide: [`docs/skill-evals.md`](../skill-evals.md).
+**Status:** Accepted (issue #1849); amended by deltas 02 and 03 (issue #1874) and delta 04 (issue #1884). Decided by [spec 0290](../../specs/0290-skill-eval-runner.md), as amended by its former deltas 01 to 04 (since folded into it); delta 03 moves the executor from a throwaway home to isolation by flags on the logged-in session, delta 04 reduces the runner to one run and one judge call per eval. Operating guide: [`docs/skill-evals.md`](../skill-evals.md).
 
 ## Context
 
