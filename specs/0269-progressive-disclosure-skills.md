@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1726
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Progressive disclosure for skills and agents
@@ -91,12 +91,22 @@ relative to the skill's own directory in that layer.
     the current description.
 12. After this spec is implemented, the `SKILL.md` body sizes SHALL be at most
     12 KB for `spec-author`, 10 KB for `pr-reviewer`, 8 KB for `user-validate`
-    and 5 KB for `harness-report`, measured with `wc -c`. Any reference file
-    loaded unconditionally at activation, rather than at a later step or
-    under a condition, SHALL count toward its skill's budget.
+    and 5 KB (5,120 B) for `harness-report`, measured with `wc -c`. For
+    `spec-author`, `pr-reviewer` and `user-validate`, any reference file loaded
+    unconditionally at activation, rather than at a later step or under a
+    condition, SHALL count toward its skill's budget, unchanged. For
+    `harness-report`, the budget SHALL be measured on the `SKILL.md` body alone;
+    its reference `references/identify-and-route.md` is an explicitly documented
+    unconditionally loaded reference, read at step 1 of every activation, and is
+    bounded by the combined ceiling of requirement 13a instead.
 13. Text SHALL be moved verbatim from `SKILL.md` into its destination in one
     commit, and trimmed or reworded only in a later, separate commit, so a
     reviewer can diff the moved text against the original.
+13a. The combined size of `harness-report/SKILL.md` and its unconditionally
+    loaded reference `references/identify-and-route.md` SHALL be at most
+    7,168 B, measured with `wc -c`. The size-budget test
+    `scripts/tests/skill-size-budgets.test.ts` SHALL assert this ceiling and
+    fail when it is exceeded, so growth of the reference is bounded.
 14. Except for the exception stated in requirement 3, no rule, obligation, prohibition or condition in any touched skill or
     agent SHALL change meaning; every rule present before the change SHALL be
     reachable from the touched `SKILL.md` or `AGENT.md` through an explicit
@@ -154,6 +164,12 @@ Then  the Claude Code output drops the "read the skill once" instruction, the ot
 Given the trimmed `pr-reviewer/SKILL.md` measures 10,400 bytes
 When  the size check runs
 Then  the acceptance check fails and the implementation moves more detail to `references/` before merging
+
+**Scenario:** Always-loaded reference grows past the combined ceiling
+
+Given `harness-report/SKILL.md` and `references/identify-and-route.md` together measure more than 7,168 B
+When  `scripts/tests/skill-size-budgets.test.ts` runs
+Then  the test fails, and the reference is trimmed or split before merging
 
 **Scenario:** A moved rule changed meaning
 
