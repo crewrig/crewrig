@@ -14,11 +14,11 @@ version: 1.1.0
 (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-5857477069>). Parent
 spec: `specs/0215-shell-to-typescript-migration.md` (requirements 12, 13, 14, 16
 (Python) and 17, row I1, step (d) of requirement 8), under the release-branch regime
-of that spec (requirements 27-38): this
+of `specs/0215-shell-to-typescript-migration.delta-04.md` (requirements 27-38): this
 spec-PR and its implementation pull requests target `release/1231-ts-migration`,
 "shipped" means merged there, not reached `main`, and the base ref wherever a protocol
 names `main` is `origin/release/1231-ts-migration` (requirement 34). Requirement 23 of
-the parent applies as narrowed by that spec.
+the parent applies as narrowed by `specs/0215-shell-to-typescript-migration.delta-05.md`.
 Depends on row H (`specs/0258-skill-extension-bundled-scripts-typescript.md`) and on
 the shared modules of rows A2 (`specs/0240-runtime-foundations-shared-ts-modules.md`),
 G1a (`scripts/lib/build-components/*`), G1b (`specs/0254-extension-plugin-builders-typescript.md`:
