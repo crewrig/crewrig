@@ -1,7 +1,7 @@
 ---
 id: "0309"
 slug: split-ci-capabilities-filter-coverage
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2012
