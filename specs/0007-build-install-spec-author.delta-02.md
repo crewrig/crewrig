@@ -1,7 +1,7 @@
 ---
 id: "0007"
 slug: build-install-spec-author
-status: approved
+status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1127
