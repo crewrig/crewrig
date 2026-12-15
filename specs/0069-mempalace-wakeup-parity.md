@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 415
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Record the MemPalace layered-wake-up parity gap and bound the session sweep
@@ -35,8 +35,11 @@ limitation rather than silently assumed available.
    gap in `docs/cli-matrix.md`, and SHALL NOT be presented to agents as
    an available action.
 
-4. The corrected rule content SHALL be reflected in its build output
-   `config/TOOLS.md` within the same change.
+4. The change SHALL run the component build
+   (`bash scripts/build-components.sh`) and confirm zero drift in
+   committed build outputs; framework rule content SHALL NOT be
+   duplicated into the priority-65 organization overlay
+   `config/TOOLS.md`.
 
 5. No MemPalace capability reachable only outside the agent-facing MCP
    tool surface SHALL be introduced as an ad-hoc agent action.
