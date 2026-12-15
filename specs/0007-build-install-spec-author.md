@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 174
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Build and install verification for the spec-author skill
@@ -27,16 +27,30 @@ of three manual directory inspections.
    command-line-interface output paths: `.claude/skills/<NAME>/`,
    `.gemini/skills/<NAME>/`, and `.github/skills/<NAME>/`.
 2. The target SHALL also verify the matching slim agent file when it
-   exists, at the three paths `.claude/agents/<NAME>.md`,
-   `.gemini/agents/<NAME>.md`, and `.github/agents/<NAME>.md`. Absence
-   of an agent file is acceptable (some skills ship without a slim
-   agent); presence on one CLI but not the others SHALL be reported as
-   a failure.
+   exists, at the three paths:
+
+   - `.claude/agents/<NAME>.md` (flat layout, one regular file per agent
+     directly in the compiled Claude Code agent directory);
+   - `.gemini/agents/<NAME>.md` (flat layout);
+   - `.github/agents/<NAME>.md` (flat layout).
+
+   Absence of an agent file is acceptable (some skills ship without a slim
+   agent); presence on one CLI but not the others SHALL be reported as a
+   failure.
 3. For each found output file, the target SHALL verify:
    (a) the file exists and is non-empty,
-   (b) the YAML frontmatter parses as valid YAML, and
-   (c) the required fields `name`, `type`, and
-       `metadata.provenance.version` are present and non-empty.
+   (b) the YAML frontmatter parses as valid YAML,
+   (c) for all skill outputs (`.claude/skills/<NAME>/SKILL.md`,
+       `.gemini/skills/<NAME>/SKILL.md`, `.github/skills/<NAME>/SKILL.md`)
+       AND for Claude / GitHub-Copilot agent outputs
+       (`.claude/agents/<NAME>.md`, `.github/agents/<NAME>.md`): the field
+       `name` SHALL be present and non-empty in the YAML frontmatter, AND the
+       field `metadata.provenance.version` SHALL be present and non-empty in
+       the YAML frontmatter; and
+   (d) for the Gemini agent output (`.gemini/agents/<NAME>.md`) specifically:
+       the field `name` SHALL be present and non-empty in the YAML frontmatter,
+       AND a line of the form `<!-- crewrig-provenance: version="<semver>" ...
+       -->` SHALL be present immediately after the YAML frontmatter.
 4. On any verification failure the target SHALL exit with a non-zero
    status and print a single-line summary identifying which output
    path failed and which check failed.
