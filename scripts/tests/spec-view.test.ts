@@ -72,6 +72,9 @@ describe("spec view (spec 0273)", () => {
         r.stdout.indexOf("specs/0002-demo.delta-02.md"),
     );
     assert.ok(!r.stdout.includes("9.9.9"));
+    assert.match(r.stdout, /docs\/spec-format\.md, \*Legacy delta-specs\*/);
+    assert.match(r.stdout, /\*Fold-on-touch\*/);
+    assert.ok(!r.stdout.includes("cumulative rule"));
     assert.equal(tree(root), before);
   });
 

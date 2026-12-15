@@ -1,7 +1,8 @@
 // spec-view.ts — the read-only effective view of a spec (spec 0273): a header,
 // the base body byte-for-byte, then one verbatim `Delta NN` section per delta.
-// It parses no quote, marks nothing and resolves nothing: the delta-spec
-// cumulative rule alone decides what prevails, and the view is never normative.
+// It parses no quote, marks nothing and resolves nothing: the view is never
+// normative, and the later legacy delta prevails (docs/spec-format.md,
+// *Legacy delta-specs*).
 
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -75,7 +76,7 @@ export function renderView(root: string, idArg: string): ViewResult {
       : `- Deltas, in the order applied: ${deltas.map((d) => `specs/${d.name}`).join(", ")}`,
     `- Cumulative version: ${version}`,
     "",
-    "Read-only presentation, never normative: read the base body, then each delta section in order; the later delta prevails per the delta-spec cumulative rule.",
+    "Read-only presentation, never normative: read the base body, then each delta section in order; the later delta prevails (docs/spec-format.md, *Legacy delta-specs*); a legacy delta is folded into the base on the next content change (*Fold-on-touch*).",
     "",
     "---",
     "",
