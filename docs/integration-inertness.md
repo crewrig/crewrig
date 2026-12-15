@@ -16,19 +16,22 @@ deletions included, and reports a changed path when it is executable **and**
 reaches a fork:
 
 - **workflow** — a `.github/workflows/*` file that can fire on `main`, on a pull
-  request to `main`, on a schedule, or through `workflow_call` / `workflow_run`.
-  A tag-push-only or `workflow_dispatch`-only workflow (the R26 prerelease
-  workflow) is inert.
-- **sync** — an executable-class file under a path that
+  request to `main`, or on any other event (comments, releases, schedules,
+  `workflow_call`, ...). Only `workflow_dispatch` and branch-filtered or
+  tag-only `push` triggers are inert (the R26 prerelease workflow).
+- **sync** — any non-documentation file under a path that
   `.crewrig/core-paths.txt` governs (any policy but `excluded`), i.e. a file
   `sync-from-upstream` copies into a fork.
 - **adoption-guide** — an executable-class file named in
   `docs/adoption-guide.md`.
 
-Executable classes: `scripts/**` and `hooks/**` (except tests and Markdown),
-`taskfiles/**`, the root taskfile, `package.json`, lockfile, `*.sh`, workflows and
-local actions. This is a conservative path-class approximation; there is no
-per-file reachability analysis, so a behaviour-neutral edit to a synced script
+Executable classes: `scripts/**` and `hooks/**`, `taskfiles/**`, `.githooks/**`,
+`docker/**`, `extensions/**`, `extension-skeleton/**`, `.gitlab-ci.yml`, the
+root taskfile, `package.json`, lockfile, `*.sh`, workflows and local actions;
+documentation, specs and test suites are inert. Anything governed by
+`core-paths.txt` that is not inert counts for the sync surface. This is a
+conservative path-class approximation; there is no per-file reachability
+analysis, so a behaviour-neutral edit to a synced script
 is still a finding until accepted.
 
 ## Reporting and acceptance

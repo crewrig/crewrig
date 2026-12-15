@@ -57,11 +57,27 @@ export function isExecutableClass(p: string): boolean {
     return !p.endsWith(".md");
   }
   if (/^Taskfile\.ya?ml$/.test(p) || p === "package.json" || p === "package-lock.json") return true;
+  if (
+    /^(\.githooks|\.gitlab-ci\.yml|docker|extensions|extension-skeleton|config\/launchd)(\/|$)/.test(
+      p,
+    )
+  ) {
+    return true;
+  }
   return p.endsWith(".sh");
 }
 
+/** Paths a fork never executes: documentation, specs and test suites. */
+export function isInertPath(p: string): boolean {
+  return (
+    p.endsWith(".md") ||
+    p.startsWith("docs/") ||
+    p.startsWith("specs/") ||
+    p.startsWith("scripts/tests/")
+  );
+}
+
 const MAIN_TRIGGERS = ["push", "pull_request", "pull_request_target"];
-const ALWAYS_TRIGGERS = ["schedule", "workflow_call", "workflow_run", "merge_group"];
 
 function filterAdmitsMain(cfg: unknown): boolean {
   if (cfg === null || typeof cfg !== "object") return true;
@@ -98,8 +114,15 @@ export function workflowMainReach(text: string): string | null {
         ? Object.fromEntries((on as string[]).map((n) => [n, null]))
         : (on as Record<string, unknown>);
   for (const [name, cfg] of Object.entries(names)) {
-    if (MAIN_TRIGGERS.includes(name) && filterAdmitsMain(cfg)) return `triggers on ${name}`;
-    if (ALWAYS_TRIGGERS.includes(name)) return `triggers on ${name}`;
+    // Allow-list: only a manual dispatch and a branch-filtered push/PR trigger are inert.
+    // Any other event (issue_comment, release, schedule, workflow_call, ...) runs from the
+    // default branch of a fork that synced the file.
+    if (name === "workflow_dispatch") continue;
+    if (MAIN_TRIGGERS.includes(name)) {
+      if (filterAdmitsMain(cfg)) return `triggers on ${name}`;
+      continue;
+    }
+    return `triggers on ${name}`;
   }
   return null;
 }
@@ -182,7 +205,9 @@ export function evaluateInertness(opts: {
   const findings: Finding[] = [];
   const waived: Finding[] = [];
   for (const c of changes) {
-    if (c.path === ACCEPTED_FILE || !isExecutableClass(c.path)) continue;
+    if (c.path === ACCEPTED_FILE || isInertPath(c.path)) continue;
+    const syncs = !c.path.startsWith(".github/workflows/") && isGoverned(manifest, c.path);
+    if (!isExecutableClass(c.path) && !syncs) continue;
     const surfaces: Surface[] = [];
     const reasons: string[] = [];
     if (c.path.startsWith(".github/workflows/")) {
@@ -193,11 +218,11 @@ export function evaluateInertness(opts: {
         reasons.push(reach);
       }
     }
-    if (!c.path.startsWith(".github/workflows/") && isGoverned(manifest, c.path)) {
+    if (syncs) {
       surfaces.push("sync");
       reasons.push("copied into a fork by sync-from-upstream");
     }
-    if (named(c.path)) {
+    if (named(c.path) && isExecutableClass(c.path)) {
       surfaces.push("adoption-guide");
       reasons.push("named by the adoption guide");
     }

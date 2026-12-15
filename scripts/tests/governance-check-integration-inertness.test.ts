@@ -40,12 +40,12 @@ function put(dir: string, files: Record<string, string>): void {
 }
 let n = 0;
 /** main with a manifest + guide; a release branch with `files`; merged as an integration. */
-function integration(files: Record<string, string>): string {
+function integration(files: Record<string, string>, wide = false): string {
   const dir = path.join(tmp, `r${n++}`);
   mkdirSync(dir);
   git(dir, "init", "-q", "-b", "main");
   put(dir, {
-    ".crewrig/core-paths.txt": "scripts\tstrict\ndocs\tstrict\n.crewrig/core-paths.txt\tstrict\n",
+    ".crewrig/core-paths.txt": `scripts\tstrict\ndocs\tstrict\n.crewrig/core-paths.txt\tstrict\n${wide ? ".githooks\tstrict\nextensions\tstrict\n" : ""}`,
     "docs/adoption-guide.md": "Run `taskfiles/setup/go.yml` first.\n",
     "scripts/old.ts": "1\n",
   });
@@ -137,6 +137,26 @@ describe("R39 inertness check", () => {
     const body = spawnSync("cat", [f]).stdout.toString();
     assert.match(body, /FINDINGS\*\* — PR #9/);
     assert.match(body, /`scripts\/new\.ts`/);
+  });
+  it("flags default-branch events and a deleted synced script", () => {
+    assert.match(workflowMainReach("on:\n  issue_comment:\njobs: {}\n") ?? "", /issue_comment/);
+    assert.match(workflowMainReach("on: release\njobs: {}\n") ?? "", /release/);
+  });
+  it("flags .githooks and extensions paths reached by sync", () => {
+    const r = run(
+      integration({ ".githooks/pre-push": "#!/bin/sh\n", "extensions/x/a.json": "{}\n" }, true),
+    );
+    assert.equal(r.code, 1);
+    assert.match(r.out, /\.githooks\/pre-push \[sync\]/);
+    assert.match(r.out, /extensions\/x\/a\.json \[sync\]/);
+  });
+  it("flags a deletion of a synced script", () => {
+    const dir = integration({ "scripts/new.ts": "3\n" });
+    git(dir, "rm", "-q", "scripts/old.ts");
+    git(dir, "commit", "-qm", "rm");
+    const r = run(dir, "--base", "HEAD~1");
+    assert.equal(r.code, 1);
+    assert.match(r.out, /scripts\/old\.ts \[sync\]/);
   });
   it("reads workflow triggers", () => {
     assert.equal(workflowMainReach("on: workflow_dispatch\njobs: {}\n"), null);
