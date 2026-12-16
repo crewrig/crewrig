@@ -248,6 +248,10 @@
     "desc": "Run the crewrig-launcher-ts CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:crewrig-launcher-ts-b",
+    "desc": "Run the crewrig-launcher-ts-b CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:crewrig-module-type-node-24-0",
     "desc": "Run the crewrig-module-type-node-24-0 CI capability (pre-push mirror of the CI job)"
   },

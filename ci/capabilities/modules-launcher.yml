@@ -1,0 +1,70 @@
+# CI capabilities: group modules, part launcher (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Ticket #2156: the second shard of the organization launcher suites. The suites of `crewrig-launcher-ts`
+  # (ci/capabilities/modules-other.yml) run in two jobs of about the same test time; this capability runs the files that
+  # `task ci:crewrig-launcher-ts-b` names, and no file of the task `ci:crewrig-launcher-ts` (ci-launcher-shards.test.ts). The
+  # `paths:` and `requires` are those of the first shard, so a change that starts one starts both. A lane successor of
+  # node-24-0-floor (.github/workflows/_ci-modules.yml, spec 0287 R29, R30): it holds no slot of its own. It lives in a part
+  # file of its own because ci/capabilities/modules-other.yml is near the per-file limit (spec 0309 R1).
+  - id: crewrig-launcher-ts-b
+    group: modules
+    name: "Run the organization launcher, crewrig init, build, setup and update suites (second shard)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "templates/org-repo/**"
+      - "crewrig.entry.json"
+      - "scripts/crewrig-cli.ts"
+      - "scripts/lib/crewrig-cli/**"
+      - "scripts/lib/framework-release/**"
+      - "scripts/lib/packaging/**"
+      - "scripts/lib/build-components/config.ts"
+      - "scripts/lib/build-components/args.ts"
+      - "scripts/lib/build-components/conventions-block.ts"
+      - "scripts/lib/build-components/diagnostics.ts"
+      - "scripts/lib/build-components/types.ts"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "config/ORGANIZATION.md.template"
+      - "config/TOOLS.md.template"
+      - "config/expertise/**"
+      - "config/teams/**"
+      - "config/level/**"
+      - "scripts/tests/crewrig-*.test.ts"
+      - "scripts/tests/lib/launcher-rig.ts"
+      - "scripts/tests/lib/hostile-tar.ts"
+      - "scripts/tests/lib/fast-clock.ts"
+      - "scripts/tests/lib/init-scaffold.ts"
+      - "scripts/tests/lib/tar-reader.ts"
+      - "scripts/lib/**"
+      - "hooks/**"
+      - "config/**"
+      - "artifacts/core/**"
+      - "artifacts/library/**"
+      - "model-mappings/**"
+      - ".claude/skills/init-*/**"
+      - ".gemini/skills/init-*/**"
+      - ".gemini/commands/init-*"
+      - ".github/skills/init-*/**"
+      - ".agents/skills/init-*/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/tests/usage-archive-scopes.test.ts"
+      - "scripts/tests/lib/**"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:crewrig-launcher-ts-b

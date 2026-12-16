@@ -6,6 +6,7 @@
   "modules": [
     { "part": "setup", "ids": ["install-ts*", "setup-*", "release-*", "packaging-*"] },
     { "part": "extension", "ids": ["crewrig-extension-*"] },
+    { "part": "launcher", "ids": ["crewrig-launcher-ts-*"] },
     { "part": "other", "ids": ["*"] }
   ],
   "governance": [

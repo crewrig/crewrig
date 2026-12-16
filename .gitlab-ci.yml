@@ -1019,6 +1019,7 @@ ci-push-unfiltered:
         - "docs/cli-matrix/rows/39.md"
         - "scripts/tests/ci-paths-plan-condition.test.ts"
         - "scripts/tests/ci-concurrency-lanes.test.ts"
+        - "scripts/tests/ci-launcher-shards.test.ts"
         - "scripts/tests/fixtures/ci-windows-condition.json"
         - "scripts/lib/ci-push/**"
         - "ci/push-main-exemptions.txt"
@@ -2451,6 +2452,64 @@ crewrig-extension-ts:
         - ".agents/skills/init-*/**"
         - "package.json"
         - "package-lock.json"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+crewrig-launcher-ts-b:
+  stage: modules
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:crewrig-launcher-ts-b"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "templates/org-repo/**"
+        - "crewrig.entry.json"
+        - "scripts/crewrig-cli.ts"
+        - "scripts/lib/crewrig-cli/**"
+        - "scripts/lib/framework-release/**"
+        - "scripts/lib/packaging/**"
+        - "scripts/lib/build-components/config.ts"
+        - "scripts/lib/build-components/args.ts"
+        - "scripts/lib/build-components/conventions-block.ts"
+        - "scripts/lib/build-components/diagnostics.ts"
+        - "scripts/lib/build-components/types.ts"
+        - "scripts/lib/escape-control.ts"
+        - "scripts/lib/git-env.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/render-command.ts"
+        - "scripts/lib/tmp-file.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "config/ORGANIZATION.md.template"
+        - "config/TOOLS.md.template"
+        - "config/expertise/**"
+        - "config/teams/**"
+        - "config/level/**"
+        - "scripts/tests/crewrig-*.test.ts"
+        - "scripts/tests/lib/launcher-rig.ts"
+        - "scripts/tests/lib/hostile-tar.ts"
+        - "scripts/tests/lib/fast-clock.ts"
+        - "scripts/tests/lib/init-scaffold.ts"
+        - "scripts/tests/lib/tar-reader.ts"
+        - "scripts/lib/**"
+        - "hooks/**"
+        - "config/**"
+        - "artifacts/core/**"
+        - "artifacts/library/**"
+        - "model-mappings/**"
+        - ".claude/skills/init-*/**"
+        - ".gemini/skills/init-*/**"
+        - ".gemini/commands/init-*"
+        - ".github/skills/init-*/**"
+        - ".agents/skills/init-*/**"
+        - "package.json"
+        - "package-lock.json"
+        - "scripts/session-check-hooks.ts"
+        - "scripts/tls-exec.ts"
+        - "scripts/tests/usage-archive-scopes.test.ts"
+        - "scripts/tests/lib/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 build-components-ts:
