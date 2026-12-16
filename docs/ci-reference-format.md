@@ -1025,8 +1025,11 @@ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected 
 - A lane successor, a job with exactly one sibling `needs` (spec 0287 R29), runs on
   `if: ${{ !cancelled() && (<predicate>) }}`. The status function removes the implicit `success()`, so a skipped
   predecessor or a failed one whose cancel was refused does not hide the successor.
-- A job with a member that has no pull-request `paths:` is always selected, so it carries no `if:`. Such a job
-  keeps an `if:` it already had.
+- A lane head with a member that has no pull-request `paths:` is always selected, so it carries no `if:`. A lane
+  successor with such a member keeps the form above, because that member is listed in `selected` on a pull request.
+- A pull-request-only job (every member has only pull-request triggers) ends its lane, because a successor would run
+  after a job that a push skips. Its `if:` is `${{ !cancelled() && github.event_name == 'pull_request' }}`, with no
+  selection predicate, and no other job `needs` it (issue #2321 step 8c, spec 0287 R28).
 - `ratchet`, `lint-typescript` and the gate-stage jobs carry no selection predicate. The `windows` caller keeps its
   own condition (spec 0287 R23) and does not read `selected`.
 
@@ -1121,6 +1124,10 @@ rules. A `mode: run` step outside a grouped job fails the harness.
   a member's `env:` applies to its own step only.
 - Each member keeps its own path gate: the `paths:` of its capability, or `gate: false` for a capability
   with none. A grouped job whose members share no `paths:` is not an error.
+- A member's `with:` may be one flow mapping on a line, `with: {mode: run, id: <id>, install: none}`. The parser
+  reads both forms the same way, and the flow form keeps a callee within the 500-line limit of `ci-file-limit`.
+- A grouped job may set `timeout-minutes` as a hang guard, with its reason in a comment beside it. A hung member
+  otherwise holds its runner slot until the six-hour default.
 
 ```yaml
   <group-key>:

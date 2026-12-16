@@ -1,5 +1,10 @@
 # Reusable workflow: the `integration` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here verbatim.
+# Issue #2321 step 8c: 11 jobs in five lanes (spec 0287 R29, R30). Each lane is a chain in which a job `needs` the one
+# before it: I1 setup-oracle; I2 golden-regen-setup > chroma-mcp > skill-evals-attestation; I3 golden-regen-skills > e2e;
+# I4 integration-units > runtime-foundations; I5 figure-labels > golden-regen-base > mempalace. A lane head runs on S
+# (spec 0287 R28); a successor runs on `!cancelled() && (S)`; a pull-request-only job ends its lane (see
+# _ci-governance.yml, the header, for the rules).
 name: CI integration
 
 on:
@@ -9,7 +14,7 @@ on:
 
 jobs:
   # Spec 0256 R40 (ticket #1335), PR A: the setup entry-point oracle. Linux only: the golden suites
-  # skip elsewhere; `jq` and `git` come with the runner image.
+  # skip elsewhere; `jq` and `git` come with the runner image. Lane I1 alone: it is the floor of the stage.
   setup-oracle:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',setup-oracle,') }}
     runs-on: ubuntu-latest
@@ -20,8 +25,9 @@ jobs:
           id: setup-oracle
 
   # Issue #2139 (PR 5), split into three shards by #2321: every enrolled golden regeneration of a shard exits 0 and
-  # writes nothing on a copy of the tree. One classic job per capability. No timeout-minutes: spec 0264 R18 requires
-  # one on windows-latest jobs only, and these run on ubuntu-latest.
+  # writes nothing on a copy of the tree. One job per capability; golden-regen-setup heads lane I2 and golden-regen-skills
+  # heads lane I3. No timeout-minutes: spec 0264 R18 requires one on windows-latest jobs only, and these run on
+  # ubuntu-latest.
   golden-regen-setup:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',golden-regen-setup,') }}
     runs-on: ubuntu-latest
@@ -31,6 +37,37 @@ jobs:
         with:
           id: golden-regen-setup
           yq: "4.54.1"
+
+  # Lane I2 successor.
+  chroma-mcp:
+    needs: golden-regen-setup
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',chroma-mcp,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: chroma-mcp
+          yq: "4.54.1"
+          python: "3.12"
+          cache: true
+
+  # Lane I2 tail, pull-request only. Full history and the base ref, as before (spec 0287 R28: the event guard is kept).
+  skill-evals-attestation:
+    needs: chroma-mcp
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    env:
+      BASE_REF: origin/${{ github.event.pull_request.base.ref }}
+      CREWRIG_PR_DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'true' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-job
+        with:
+          id: skill-evals-attestation
+          install: none
 
   golden-regen-skills:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',golden-regen-skills,') }}
@@ -42,53 +79,10 @@ jobs:
           id: golden-regen-skills
           yq: "4.54.1"
 
-  golden-regen-base:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',golden-regen-base,') }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: golden-regen-base
-          yq: "4.54.1"
-
-  figure-labels:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',figure-labels,') }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: figure-labels
-          install: none
-          apt: tesseract-ocr
-
-  mempalace:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',mempalace,') }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: mempalace
-          yq: "4.54.1"
-          python: "3.12"
-          cache: true
-
-  chroma-mcp:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',chroma-mcp,') }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: chroma-mcp
-          yq: "4.54.1"
-          python: "3.12"
-          cache: true
-
+  # Lane I3 successor.
   e2e:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',e2e,') }}
+    needs: golden-regen-skills
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',e2e,')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -98,9 +92,45 @@ jobs:
           yq: "4.44.3"
           python: "3.12"
 
-  # Spec 0240 R4-R11, R13, R16: floor guard, production-dependency step and
-  # shared scripts/lib/ TypeScript modules. No path filter, like `ratchet`.
+  # Issue #2321 step 8c, lane I4 head. Spec 0049 R33, spec 0287 R29: the three members share node 24, no yq and no python.
+  # Install levels ascend (none, then omit-dev). Every member has paths:, so the head runs on S. timeout-minutes: 10 is a
+  # hang guard, since a hung member would hold the lane's slot for the six-hour default; the members' maxima sum to 144 s.
+  integration-units:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',worktree-guard,') || contains(inputs.selected, ',mempalace-transcript,') || contains(inputs.selected, ',skill-evals-tests,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      # Spec 0248 R36: black-box suites of the TypeScript worktree git guard and worktree claim tool; the Bash oracles
+      # run through the shims elsewhere (test-wiring, mempalace, chroma-mcp). `jq` is preinstalled on ubuntu-latest and
+      # serves the differential test of the payload chain (R5).
+      - name: worktree-guard
+        id: worktree-guard
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: worktree-guard, install: none}
+      # Spec 0247 R31, plan step 22(a): black-box suites of the TypeScript MemPalace transcript hook and of its wiring;
+      # the Bash oracle runs through the shim in the `mempalace` job.
+      - name: mempalace-transcript
+        id: mempalace-transcript
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: mempalace-transcript, install: none}
+      - name: skill-evals-tests
+        id: skill-evals-tests
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: skill-evals-tests, install: omit-dev}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Lane I4 successor. Spec 0240 R4-R11, R13, R16: floor guard, production-dependency step and shared scripts/lib/
+  # TypeScript modules. No path filter, like `ratchet`.
   runtime-foundations:
+    needs: integration-units
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',runtime-foundations,')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -155,58 +185,41 @@ jobs:
         if: failure()
         uses: ./.github/actions/cancel-on-failure
 
-  # Spec 0248 R36: black-box suites of the TypeScript worktree git guard and
-  # worktree claim tool; the Bash oracles run through the shims elsewhere
-  # (test-wiring, mempalace, chroma-mcp). `jq` is preinstalled on
-  # ubuntu-latest and serves the differential test of the payload chain (R5).
-  worktree-guard:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',worktree-guard,') }}
+  # Lane I5 head. Its apt step (tesseract-ocr) is the least predictable part of the stage (measured outliers up to 207 s
+  # against 29 s typical), so the job heads its lane and no other job runs before it.
+  figure-labels:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',figure-labels,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - uses: ./.github/actions/ci-job
         with:
-          id: worktree-guard
+          id: figure-labels
           install: none
+          apt: tesseract-ocr
 
-  skill-evals-attestation:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    env:
-      BASE_REF: origin/${{ github.event.pull_request.base.ref }}
-      CREWRIG_PR_DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'true' || '' }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/ci-job
-        with:
-          id: skill-evals-attestation
-          install: none
-
-  skill-evals-tests:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',skill-evals-tests,') }}
+  # Lane I5 successor.
+  golden-regen-base:
+    needs: figure-labels
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',golden-regen-base,')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
-          id: skill-evals-tests
-          install: omit-dev
+          id: golden-regen-base
+          yq: "4.54.1"
 
-  # Spec 0247 R31, plan step 22(a): black-box suites of the TypeScript
-  # MemPalace transcript hook and of its wiring; the Bash oracle runs through
-  # the shim in the `mempalace` job.
-  mempalace-transcript:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',mempalace-transcript,') }}
+  # Lane I5 tail.
+  mempalace:
+    needs: golden-regen-base
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',mempalace,')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - uses: ./.github/actions/ci-job
         with:
-          id: mempalace-transcript
-          install: none
+          id: mempalace
+          yq: "4.54.1"
+          python: "3.12"
+          cache: true

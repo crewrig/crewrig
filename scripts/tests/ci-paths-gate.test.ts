@@ -480,11 +480,17 @@ const readWorkflow = (root: string, file: string): WfFile =>
 test("every later-stage job carries the selection predicate of its members (spec 0287 R28)", () => {
   const root = path.resolve(import.meta.dirname, "..", "..");
   const pullRequestFiltered = new Map<string, boolean>();
-  for (const c of readCapabilities(parse(readReference(root).text)))
+  const pullRequestOnly = new Map<string, boolean>();
+  for (const c of readCapabilities(parse(readReference(root).text))) {
     pullRequestFiltered.set(
       c.id,
       (c.triggers.find((t) => t.kind === "pull-request")?.paths.length ?? 0) > 0,
     );
+    pullRequestOnly.set(
+      c.id,
+      c.triggers.length > 0 && c.triggers.every((t) => t.kind === "pull-request"),
+    );
+  }
   const build = readWorkflow(root, "build.yml");
   for (const group of ["modules", "governance", "extensions", "integration"]) {
     assert.equal(
@@ -508,6 +514,14 @@ test("every later-stage job carries the selection predicate of its members (spec
         assert.ok(pullRequestFiltered.has(id), `${group}/${key}: ${id} is a capability`);
       const ifText = job.if ?? "";
       const lane = job.needs !== undefined;
+      if (ids.every((id) => pullRequestOnly.get(id) === true)) {
+        // A pull-request-only job is a lane tail (spec 0287 R28): it keeps its event guard, not the selection.
+        const guard = lane
+          ? "!cancelled() && github.event_name == 'pull_request'"
+          : "github.event_name == 'pull_request'";
+        assert.equal(ifText, `\${{ ${guard} }}`, `${group}/${key} is pull-request only`);
+        continue;
+      }
       if (!lane && ids.some((id) => pullRequestFiltered.get(id) === false)) {
         assert.ok(!ifText.includes("inputs.selected"), `${group}/${key} is always selected`);
         continue;

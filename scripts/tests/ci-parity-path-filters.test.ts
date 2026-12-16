@@ -67,7 +67,7 @@ test("FX9: paths-ignore in a dedicated workflow is reported (R16)", () => {
 
 test("FX13: filtered reference vs deleted filter step", () => {
   const pr = block(
-    "check-description-length",
+    "lint-specs-selftest",
     "event 'pull_request'",
     "FX13: filtered reference vs unfiltered job (pull_request)",
   );
@@ -75,11 +75,11 @@ test("FX13: filtered reference vs deleted filter step", () => {
     pr,
     "ref",
     "FX13: pull_request block lists the reference paths",
-    refPaths("check-description-length", "pull-request"),
+    refPaths("lint-specs-selftest", "pull-request"),
   );
   expectSide(pr, "gh", "FX13: pull_request block GitHub-only list is empty", []);
   // A push is unfiltered on both sides (spec 0309 R6), so it has no block.
-  nb("check-description-length", 1, "FX13: one block, for the pull_request event only");
+  nb("lint-specs-selftest", 1, "FX13: one block, for the pull_request event only");
 });
 
 test("FX14: unfiltered reference vs filtered workflow", () => {

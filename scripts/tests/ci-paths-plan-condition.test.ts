@@ -44,6 +44,13 @@ function membersOf(key: string, job: Job): string[] {
     .map((s) => s.with?.id ?? "");
   return ids.length > 0 ? ids : [key];
 }
+/** The sibling job keys a job names in `needs` (a string or a list, as YAML allows). */
+const needsOf = (job: Job): string[] =>
+  typeof job.needs === "string"
+    ? [job.needs]
+    : Array.isArray(job.needs)
+      ? job.needs.map(String)
+      : [];
 /** The `if:` text of a job without its `${{ }}` wrapper; the wrapper is asserted where it matters. */
 const bare = (job: Job): string => {
   const m = /^\$\{\{\s*([\s\S]*?)\s*\}\}$/.exec(job.if ?? "");
@@ -66,14 +73,15 @@ const oracle = (event: string, selected: string, members: string[]): boolean =>
   selected === "all" ||
   members.some((m) => selected.includes(`,${m},`));
 
-// Real jobs: a one-member classic job, a 6-member and a 3-member grouped job.
+// Real jobs: a one-member classic job, a 6-member and a 3-member grouped job. All three are lane heads, so their
+// `if:` is the selection predicate itself (skill-scripts-ts stays a head in every layout of step 8c).
 const modulesJobs = load(calleeFile("modules")).jobs;
 const governanceJobs = load(calleeFile("governance")).jobs;
 const SAMPLES: [string, string, Job][] = [
   [
-    "modules/build-components-ts (one member)",
-    "build-components-ts",
-    must(modulesJobs, "build-components-ts"),
+    "modules/skill-scripts-ts (one member)",
+    "skill-scripts-ts",
+    must(modulesJobs, "skill-scripts-ts"),
   ],
   ["governance/repo-checks (six members)", "repo-checks", must(governanceJobs, "repo-checks")],
   ["governance/usage-checks (three members)", "usage-checks", must(governanceJobs, "usage-checks")],
@@ -88,8 +96,8 @@ describe("the real predicate: truth table over event x selected", () => {
   it("the grouped samples really have 6 and 3 members, and the classic one has 1", () => {
     assert.equal(membersOf("repo-checks", must(governanceJobs, "repo-checks")).length, 6);
     assert.equal(membersOf("usage-checks", must(governanceJobs, "usage-checks")).length, 3);
-    assert.deepEqual(membersOf("build-components-ts", must(modulesJobs, "build-components-ts")), [
-      "build-components-ts",
+    assert.deepEqual(membersOf("skill-scripts-ts", must(modulesJobs, "skill-scripts-ts")), [
+      "skill-scripts-ts",
     ]);
   });
   for (const [label, key, job] of SAMPLES) {
@@ -176,6 +184,14 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
       (c.triggers.find((t) => t.kind === "pull-request")?.paths.length ?? 0) > 0,
     ]),
   );
+  // A capability whose triggers are all pull-request (spec 0287 R28: such a job ends its lane).
+  const prOnlyCap = new Map(
+    reference.map((c) => [
+      c.id,
+      c.triggers.length > 0 && c.triggers.every((t) => t.kind === "pull-request"),
+    ]),
+  );
+  const PR_ONLY_TAIL = "${{ !cancelled() && github.event_name == 'pull_request' }}";
 
   it("every callee declares inputs.selected, a string defaulting to 'all'", () => {
     for (const g of CALLEES) {
@@ -184,31 +200,66 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
     }
   });
 
-  it("each job carries the predicate of its members, or has an always-selected member and none", () => {
-    let predicated = 0;
-    let always = 0;
-    for (const g of CALLEES)
-      for (const [key, job] of Object.entries(load(calleeFile(g)).jobs)) {
+  it("each job's if follows its place in its lane: head, successor or pull-request tail (spec 0287 R28, R29)", () => {
+    const shape = { heads: 0, always: 0, successors: 0, prTails: 0 };
+    for (const g of CALLEES) {
+      const jobs = load(calleeFile(g)).jobs;
+      const prOnlyKeys = new Set(
+        Object.keys(jobs).filter((k) =>
+          membersOf(k, jobs[k] as Job).every((m) => prOnlyCap.get(m) === true),
+        ),
+      );
+      for (const [key, job] of Object.entries(jobs)) {
         const members = membersOf(key, job);
         for (const m of members) assert.ok(prFiltered.has(m), `${g}/${key}: ${m} is a capability`);
-        if (members.some((m) => prFiltered.get(m) === false)) {
-          assert.ok(!(job.if ?? "").includes("inputs.selected"), `${g}/${key} is always selected`);
-          always++;
+        const siblings = needsOf(job).filter((n) => n in jobs);
+        assert.ok(siblings.length <= 1, `${g}/${key} needs at most one sibling (R29)`);
+        for (const n of siblings)
+          assert.ok(
+            !prOnlyKeys.has(n),
+            `${g}/${key} needs ${n}, a pull-request-only job, which must be a tail`,
+          );
+        if (prOnlyKeys.has(key)) {
+          shape.prTails++;
+          const want =
+            siblings.length === 0 ? "${{ github.event_name == 'pull_request' }}" : PR_ONLY_TAIL;
+          assert.equal(job.if, want, `${g}/${key} is pull-request only`);
+        } else if (siblings.length === 1) {
+          shape.successors++;
+          assert.equal(
+            job.if,
+            `\${{ ${laneCondition(members)} }}`,
+            `${g}/${key} is a lane successor`,
+          );
+        } else if (members.some((m) => prFiltered.get(m) === false)) {
+          shape.always++;
+          assert.ok(
+            !(job.if ?? "").includes("inputs.selected"),
+            `${g}/${key} has an always-selected member`,
+          );
         } else {
-          assert.equal(job.if, `\${{ ${selectionPredicate(members)} }}`, `${g}/${key}`);
-          predicated++;
+          shape.heads++;
+          assert.equal(
+            job.if,
+            `\${{ ${selectionPredicate(members)} }}`,
+            `${g}/${key} is a lane head`,
+          );
         }
       }
-    assert.ok(predicated > 30, `a real number of predicated jobs, got ${predicated}`);
-    assert.ok(always > 0, "at least one always-selected job exists, so that branch is not vacuous");
+    }
+    for (const [name, n] of Object.entries(shape))
+      assert.ok(
+        n > 0,
+        `the tree has at least one job of kind ${name}, so that branch is not vacuous`,
+      );
   });
 
-  it("an always-selected member of a grouped job leaves the job with no predicate and it always runs", () => {
-    const floor = must(modulesJobs, "node-24-0-floor");
-    const members = membersOf("node-24-0-floor", floor);
+  it("an always-selected member of a lane head leaves the job with no predicate and it always runs", () => {
+    const head = must(governanceJobs, "governance-installs");
+    const members = membersOf("governance-installs", head);
     assert.ok(members.some((m) => prFiltered.get(m) === false));
-    assert.equal(floor.if, undefined);
-    assert.equal(evalJobIf(floor.if, ctx(PR, ",not-a-member,")), true);
+    assert.equal(head.if, undefined);
+    assert.equal(evalJobIf(head.if, ctx(PR, ",not-a-member,")), true);
   });
 
   it("ratchet and lint-typescript carry no if:, and windows and the gate jobs do not read selected", () => {

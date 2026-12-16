@@ -110,16 +110,17 @@ function reference(doc: YMap): void {
 }
 
 function buildYml(doc: YMap): void {
-  // FX13: check-description-length is a `ci-job` job, where a job without a
-  // filter is the legitimate shape A, so the mutation also unrolls the `ci-job` step into its plain
-  // provisioning steps: a bare filterless GitHub job against a filtered reference, as FX13 always meant.
-  const bare = jobOf(doc, "check-description-length");
+  // FX13: lint-specs-selftest is a classic `ci-job` job with a path filter in the reference (a grouped member
+  // cannot be unrolled: parity then reads its group as malformed, spec 0049 R33). A job without a filter is the
+  // legitimate shape A, so the mutation unrolls the `ci-job` step into its plain provisioning steps: a bare
+  // filterless GitHub job against a filtered reference, as FX13 always meant.
+  const bare = jobOf(doc, "lint-specs-selftest");
   bare["steps"] = list(bare["steps"]).flatMap((s) =>
     String(map(s)["uses"] ?? "").endsWith("/ci-job")
       ? [
           { uses: "actions/setup-node@v4", with: { "node-version": 24 } },
           { uses: "./.github/actions/setup-task" },
-          { run: "task ci:check-description-length" },
+          { run: "task ci:lint-specs-selftest" },
         ]
       : [s],
   );
