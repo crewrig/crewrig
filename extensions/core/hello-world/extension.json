@@ -38,7 +38,7 @@
       "id": "prompt-logger",
       "event": "UserPromptSubmit",
       "command": "node \"${extensionRoot}/hooks/prompt-logger.ts\"",
-      "description": "Maps-partially example (spec 0179 R18): no counterpart on the Antigravity CLI (see extensions/core/hello-world/accepted-gaps.json)."
+      "description": "Maps-partially example (spec 0179 R18): no counterpart on the Antigravity CLI (see the accepted-gaps.json of this extension)."
     }
   ],
   "gemini": {
