@@ -234,13 +234,16 @@ discussed in the PR.
 
 ---
 
-## CI grep check
+## CI check
 
-The job `grep-anti-patterns` of `.github/workflows/_ci-gate.yml` runs a small
-`grep` pass on `scripts/` and `hooks/` to flag new occurrences of the
-chained-test pattern (Rule 3) and bare `except` (Rule 1). It runs on pull
-requests only. The same checks run on GitLab, from the shared capability
-declaration in `ci/capabilities/`.
+The job `grep-anti-patterns` of `.github/workflows/_ci-gate.yml` runs
+`scripts/check-scripting-conventions.ts` (task `ci:grep-anti-patterns`) over
+`scripts/` and `hooks/` to flag new occurrences of the chained-test pattern
+(Rule 3) and bare `except` (Rule 1). The script reads each text file line by
+line, and a line that carries `acknowledged-exception:` is not a hit. It runs on
+pull requests only, and its matching is unit-tested in
+`scripts/tests/check-scripting-conventions.test.ts`. The same checks run on
+GitLab, from the shared capability declaration in `ci/capabilities/`.
 
 All checks are intentionally lightweight; they do not try to be a full linter.
 False positives are handled with the `acknowledged-exception` tag.

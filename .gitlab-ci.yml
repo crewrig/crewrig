@@ -713,7 +713,7 @@ check-rules-size:
 
 grep-anti-patterns:
   stage: gate
-  image: debian:stable-slim
+  image: node:24
   before_script:
     - !reference [.task-install, script]
   script:
@@ -2593,6 +2593,7 @@ governance-checks-ts:
         - "scripts/tests/lib/governance-*"
         - "scripts/tests/check-agents-size.test.ts"
         - "scripts/tests/check-rules-size.test.ts"
+        - "scripts/tests/check-scripting-conventions.test.ts"
         - "scripts/tests/check-comment-size*"
         - "scripts/tests/check-seat-brief*"
         - "scripts/tests/check-plan-review*"

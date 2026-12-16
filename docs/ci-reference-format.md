@@ -249,7 +249,7 @@ The requirement is a closed-vocabulary mapping mirroring R12's own enumeration:
 | `install` | enum | The dependency provisioning the job input carries when `command:` is the single entry `task ci:<id>` (a migrated capability, spec 0283 R1): `ci` (`npm ci`), `install` (`npm install`), `omit-dev` (`npm ci --omit=dev --workspaces=false`) or `none`. Omitted means `none`. A not yet migrated capability keeps its provisioning lines as the first `command:` entries and omits the key. | `ci` |
 
 Every sub-key is optional **inside** `requires`: a capability whose
-command needs only POSIX shell (e.g. `grep-anti-patterns`) may omit `requires`
+command needs only POSIX shell may omit `requires`
 entirely. What is *not* optional is consistency — a command that invokes a tool
 or runtime it does not declare is rejected:
 

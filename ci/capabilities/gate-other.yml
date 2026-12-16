@@ -231,10 +231,10 @@ capabilities:
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-paths-gate.ts --all --json
 
-  # Issue #2321 step 5b: the scripting-conventions greps (docs/scripting-conventions.md, Rules 1 and 3), folded from the
+  # Issue #2321 step 5b: the scripting-conventions checks (docs/scripting-conventions.md, Rules 1 and 3), folded from the
   # former scripting-conventions.yml. Pull-request only (no push trigger, see ci/push-main-exemptions.txt): a classic job
-  # of _ci-gate.yml with `if: github.event_name == 'pull_request'`. The greps read the whole scripts/ and hooks/ trees,
-  # so the paths filter stands for the files they read. POSIX grep only, so no runtime is declared.
+  # of _ci-gate.yml with `if: github.event_name == 'pull_request'`. The check is scripts/check-scripting-conventions.ts,
+  # which reads the whole scripts/ and hooks/ trees, so the paths filter stands for the files it reads.
   - id: grep-anti-patterns
     group: gate
     name: "Flag scripting anti-patterns in scripts and hooks"
@@ -247,6 +247,7 @@ capabilities:
           - ".github/workflows/_ci-gate.yml"
     portability: portable
     requires:
+      runtime: node@24
       tools: [task]
     command:
       - task ci:grep-anti-patterns
