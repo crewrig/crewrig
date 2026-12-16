@@ -6,8 +6,9 @@
 # (spec 0321 step 9), plus the two other shards of the launcher suites, windows-crewrig-launcher-b and -c (ticket #2156: 11
 # jobs). Five lanes (issue #2321, step 8c, spec 0287 R29,
 # R30): windows-service-task runs after windows-history-import, windows-crewrig-launcher after windows-tooling,
-# windows-crewrig-launcher-b after windows-governance, windows-crewrig-launcher-c after windows-services and
-# windows-crewrig-author after windows-build; the five other jobs are lane heads. A grouped job (spec 0049 R33) runs `mode: setup` once, then one `mode: run` step per member capability,
+# windows-crewrig-launcher-b after windows-governance, windows-crewrig-launcher-c after windows-services,
+# windows-crewrig-extension after windows-service-task and windows-crewrig-author after windows-build; the five other jobs
+# are lane heads. A grouped job (spec 0049 R33) runs `mode: setup` once, then one `mode: run` step per member capability,
 # named by its capability id, and cancel-on-failure last. Each member step carries `if: ${{ !cancelled() }}`, so one failing member does not
 # hide its siblings. The members of a job share node, yq, python and apt exactly; install levels ascend.
 name: CI windows
@@ -371,11 +372,13 @@ jobs:
           id: windows-crewrig-author
 
   # Spec 0321 (ticket #2156), steps 9 and 11: the extension family suites on windows-latest (ci/capabilities/windows-extension.yml),
-  # with the full install that esbuild needs (`install: ci`). Lane successor of windows-crewrig-author (spec 0287 R29, R30): it
-  # holds no slot of its own, so the stage keeps its five. The condition is `!cancelled()` alone, like its predecessor. 40 minutes:
-  # a hang guard for one full install and five suites run one after another, not a measured maximum.
+  # with the full install that esbuild needs (`install: ci`). Lane successor of windows-service-task (spec 0287 R29, R30): it
+  # holds no slot of its own, so the stage keeps its five. The condition is `!cancelled()` alone, like its predecessor. It ends
+  # the short lane windows-history-import > windows-service-task (36 s, 126 s) instead of the lane windows-build >
+  # windows-crewrig-author (205 s, 365 s), so it does not extend the longer lane (run 3 durations of PR #2381; the job itself
+  # took 146 s). 40 minutes: a hang guard for one full install and five suites run one after another, not a measured maximum.
   windows-crewrig-extension:
-    needs: windows-crewrig-author
+    needs: windows-service-task
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 40
