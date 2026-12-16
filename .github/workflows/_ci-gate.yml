@@ -4,90 +4,216 @@ name: CI gate
 
 on:
   workflow_call:
+    # Spec 0287 R28: the path decision of every capability, read by the later-stage callers.
+    outputs:
+      selected:
+        description: "all, or a comma-delimited list framed by one leading and one trailing comma, ,<id>,<id>, (spec 0287 R28)."
+        value: ${{ jobs.paths-plan.outputs.selected }}
 
 jobs:
-  check-taskfile-commands:
+  # Spec 0287 R28: the leading job of the gate stage. It decides the path filters of every capability once and
+  # exports `selected`, which build.yml passes to the later-stage callees. It fails open: the script exits 0 and
+  # selects every capability on any error, and the callees read an empty value as `all`. No ci-job, so a failure
+  # never runs cancel-on-failure, which would cancel the run (the reason of pr-scope, spec 0287 R22). continue-on-error
+  # keeps a failed job from failing the gate caller, which would skip every later-stage caller (their needs default to
+  # success()): the failure stays visible as a red `gate / paths-plan`, and the empty output runs everything.
+  paths-plan:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: check-taskfile-commands
-
-  check-taskfile-commands-selftest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: check-taskfile-commands-selftest
-
-  check-taskfile-tree:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: check-taskfile-tree
-
-  check-taskfile-tree-selftest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: check-taskfile-tree-selftest
-
-  check-task-provisioning:
-    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    outputs:
+      selected: ${{ steps.plan.outputs.selected }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - uses: ./.github/actions/ci-job
+      - uses: actions/setup-node@v4
         with:
-          id: check-task-provisioning
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev --workspaces=false
+      - id: plan
+        env:
+          GATE_BEFORE: ${{ github.event.before }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-paths-gate.ts --all --json
 
-  check-task-provisioning-selftest:
+  # Issue #2321 step 8b (spec 0049 R33, spec 0287 R3): the gate capabilities of node 24 with no yq, python or apt,
+  # folded into four grouped jobs. Each group holds a capability without `paths:` (its anchor, named in the comment),
+  # so no runner of a group starts only to skip. The members share the setup exactly, their installs ascend none,
+  # omit-dev, ci, and each member keeps its own path gate (ci-paths-gate.ts --capability <id>), because the gate stage
+  # runs in parallel with paths-plan and cannot read its output.
+  taskfile-tree:
+    # Anchor: check-agents-size (no paths:).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - uses: ./.github/actions/ci-job
         with:
-          id: check-task-provisioning-selftest
-
-  # Spec 0251 R1-R4: the repository-wide scans. No path filter (a catch-all
-  # `**` would make path-ownership vacuous), not changeset-gated, no test
-  # suite: they run on every pull request and push to main and release/**.
-  repository-scan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+          mode: setup
+      - name: check-agents-size
+        id: check-agents-size
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          id: repository-scan
+          mode: run
+          id: check-agents-size
           install: none
+      - name: check-taskfile-tree-selftest
+        id: check-taskfile-tree-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-taskfile-tree-selftest
+          install: omit-dev
+      - name: check-taskfile-tree
+        id: check-taskfile-tree
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-taskfile-tree
+          install: omit-dev
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
 
-  frontmatter:
+  taskfile-commands:
+    # Anchor: check-rules-size (no paths:). lint-typescript-selftest is the one `ci` member: the group runs one full install.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
-          id: frontmatter
-          yq: "4.54.1"
+          mode: setup
+      - name: check-rules-size
+        id: check-rules-size
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-rules-size
+          install: none
+      - name: check-taskfile-commands-selftest
+        id: check-taskfile-commands-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-taskfile-commands-selftest
+          install: omit-dev
+      - name: check-taskfile-commands
+        id: check-taskfile-commands
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-taskfile-commands
+          install: omit-dev
+      - name: lint-typescript-selftest
+        id: lint-typescript-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: lint-typescript-selftest
+          install: ci
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
 
-  markdown-links:
+  docs-and-provisioning:
+    # Anchor: check-comment-size (no paths:).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: ./.github/actions/ci-job
         with:
+          mode: setup
+      - name: check-comment-size
+        id: check-comment-size
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-comment-size
+          install: none
+      - name: markdown-links
+        id: markdown-links
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
           id: markdown-links
           install: none
+      - name: check-task-provisioning-selftest
+        id: check-task-provisioning-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-task-provisioning-selftest
+          install: omit-dev
+      - name: check-task-provisioning
+        id: check-task-provisioning
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-task-provisioning
+          install: omit-dev
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
 
+  repo-and-specs:
+    # Anchors: repository-scan (no paths:) and lint-specs (no paths:). lint-specs is the `ci` member, and it needs full
+    # history (spec 0287 R4 history-depth: full), so this group's checkout fetches it; its environment is on its own step.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-job
+        with:
+          mode: setup
+      # Spec 0251 R1-R4: the repository-wide scans. No path filter (a catch-all `**` would make path-ownership vacuous).
+      - name: repository-scan
+        id: repository-scan
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: repository-scan
+          install: none
+      - name: ratchet-selftest
+        id: ratchet-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: ratchet-selftest
+          install: none
+      # The base-branch `status: draft` check (spec 0109 R2) compares against the PR's *target* branch. On a push there is
+      # no PR context, so the empty value hands the linter back to its own default derivation (first `crewrig|origin`
+      # remote + /main). CREWRIG_PR_DRAFT is 'true' only on a draft PR (spec 0168 R9-R11, spec 0290 R52).
+      - name: lint-specs
+        id: lint-specs
+        if: ${{ !cancelled() }}
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || '' }}
+          CREWRIG_PR_DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'true' || '' }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: lint-specs
+          install: ci
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Classic jobs. Each stays a job of its own because its setup or its trigger differs from every group (the exact
+  # setup rule of spec 0049 R33, or a job-level `if:`), so it cannot be a member without a compatibility change.
   lint-markdown:
     runs-on: ubuntu-latest
     steps:
@@ -98,76 +224,25 @@ jobs:
           install: ci
           node: 22
 
-  ratchet-selftest:
+  frontmatter:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
-          id: ratchet-selftest
-          install: none
+          id: frontmatter
+          yq: "4.54.1"
 
-  lint-typescript-selftest:
+  # Issue #2321 step 5b: the scripting-conventions greps, folded from the former scripting-conventions.yml (Rules 1 and 3
+  # of docs/scripting-conventions.md). Pull-request only, as before (ci/push-main-exemptions.txt, no-push): the job-level
+  # `if:` keeps it off a push, so it starts no runner there. A classic job, not a gate group member: a group cannot take a
+  # job-level `if:` without skipping its unfiltered members on a push, and a member step `if:` must be `!cancelled()`.
+  grep-anti-patterns:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
-          id: lint-typescript-selftest
-          install: ci
-
-  lint-specs:
-    runs-on: ubuntu-latest
-    env:
-      # The base-branch `status: draft` check (spec 0109 R2) compares against
-      # the PR's *target* branch. On a push there is no PR context, so the
-      # empty value hands the linter back to its own default derivation
-      # (first `crewrig|origin` remote + /main).
-      BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || '' }}
-      # CREWRIG_PR_DRAFT: 'true' only on a draft PR, else empty (spec 0168 R9-R11, spec 0290 R52).
-      CREWRIG_PR_DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'true' || '' }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/ci-job
-        with:
-          id: lint-specs
-          install: install
-
-  lint-specs-selftest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: lint-specs-selftest
-          install: install
-
-  check-agents-size:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: check-agents-size
-          install: none
-
-  check-rules-size:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: check-rules-size
-          install: none
-
-  # Spec 0275 R-E2: author-side size tool; CI only checks the script against committed fixtures, never forge content.
-  check-comment-size:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: check-comment-size
+          id: grep-anti-patterns
           install: none

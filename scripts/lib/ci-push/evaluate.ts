@@ -1,4 +1,4 @@
-// evaluate.ts — the R6 wiring checks (spec 0309 delta-02 R6, R7) over in-memory inputs, so a
+// evaluate.ts — the R6 wiring checks (spec 0309 R6, R7) over in-memory inputs, so a
 // fixture and the real tree go through the same code. Each check returns findings, one line each,
 // naming the capability or job, the file and the engine; an empty list means the check passes.
 //
@@ -18,6 +18,7 @@ import { closure } from "./closure.ts";
 import { checkExemptions, parseExemptions } from "./exemptions.ts";
 import type { Exemption } from "./exemptions.ts";
 import { evalJobIf, pushContext } from "./gha-if.ts";
+import { groupMembers } from "./grouped-steps.ts";
 import {
   jobNames,
   jobOnPush,
@@ -145,16 +146,22 @@ function ciJobId(job: Doc): string {
   return "";
 }
 
-/** Job to capability: the ci-job `id:` input, else a `# ci-capability:` annotation, else the job key when a capability has it. */
+/**
+ * Job to capability: the ci-job `id:` input, else a `# ci-capability:` annotation, else the job key when a capability has it.
+ * A grouped job (spec 0049 R33) yields one entry per member step, each named by the step's `name:`.
+ */
 function jobsOf(text: string, doc: Doc, caps: Set<string>): JobInfo[] {
   const jobs = rec(doc["jobs"]) ?? {};
-  return Object.entries(jobs).map(([key, raw]) => {
+  return Object.entries(jobs).flatMap(([key, raw]) => {
     const job = rec(raw) ?? {};
+    const members = groupMembers(job);
+    if (members !== null && members.length > 0)
+      return members.map((capability) => ({ key, job, capability }));
     const note = new RegExp(`^ {2}${key}:[ \\t]*#[ \\t]*ci-capability:[ \\t]*(\\S+)`, "m").exec(
       text,
     );
     const id = ciJobId(job) || (note?.[1] ?? "") || (caps.has(key) ? key : "");
-    return { key, job, capability: id };
+    return [{ key, job, capability: id }];
   });
 }
 

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1328
-version: 1.1.1
+version: 1.1.2
 ---
 
 # Worktree git guard hook and worktree-claim in TypeScript
@@ -29,7 +29,7 @@ behavioural contracts of `specs/0114-shared-worktree-agent-isolation.md`,
 `specs/0126-claim-gate-tree-convergence.md`,
 `specs/0153-tool-boundary-git-worktree-guard.md`,
 `specs/0169-multi-cli-worktree-git-guard-wiring.md` and
-`specs/0116-antigravity-transcript-activation.delta-03.md` (requirements 27 to
+`specs/0116-antigravity-transcript-activation.md` (requirements 27 to
 29) and preserves them except for the deviations listed in requirement 38. It
 reuses the C1 modules and registers a descriptor with them; it redefines none
 of their primitives (`specs/0243-usage-capture-hooks-typescript.md`

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 739
-version: 1.0.0
+version: 3.0.0
 ---
 
 # Concurrent sessions all write to shared memory
@@ -44,6 +44,47 @@ nothing at all: each one reads and writes as if it were alone.
    succeeds under today.
 10. An operator SHALL be able to determine, without reading source, whether
     shared memory is currently serving.
+11. Setup SHALL replace an assistant's previous shared-memory arrangement rather
+    than leave it alongside the new one, so that no assistant remains able to
+    reach shared memory the previous way after setup completes.
+12. Before applying any change, setup SHALL establish at least that each
+    supported assistant present on the machine has a configuration it can both
+    read and write. When setup establishes, before it has applied any change,
+    that a required change cannot be applied, it SHALL apply none.
+13. When a change fails after setup has begun applying changes, setup SHALL
+    restore every assistant it has already changed to the arrangement that
+    assistant had before the run started.
+14. When the restoration required by R13 does not itself succeed, setup SHALL
+    report which assistants are in which arrangement, and SHALL name the repair
+    the operator must perform. An assistant whose configuration is in neither
+    arrangement SHALL be reported the same way rather than treated as
+    convergeable — repetition cannot resolve a configuration it cannot
+    recognise.
+15. Setup SHALL be repeatable: an assistant already on the new arrangement SHALL
+    be treated as switchable, and a repeated run SHALL converge on the state a
+    single uninterrupted run would have produced. A repeated run SHALL re-enter
+    the obligations of R12, R13 and R14 rather than assume the previous run was
+    moving forward — a run killed during R13's restoration was moving backward,
+    and the repeat cannot tell the difference. When such a run finds assistants
+    in mixed arrangements, it SHALL report that it found and resolved a partial
+    state — a run that died before it could report leaves no other trace, so the
+    next run is the only place the operator can learn it happened.
+16. An operator SHALL be able to determine which arrangement each assistant on
+    the machine is currently configured for.
+17. Setup SHALL register the `mempalace` MCP entry in the HTTP arrangement by
+    default, without an interactive opt-in, when the shared daemon is serving.
+18. When the shared daemon is not serving, setup SHALL bring it up (install and
+    start the supervisor) before registering the HTTP arrangement.
+19. When the shared daemon cannot be brought up, setup SHALL register the
+    previous (stdio) arrangement and SHALL report that it did so, naming the
+    repair.
+20. A setup run SHALL NOT leave an assistant on the stdio arrangement when the
+    shared daemon is serving.
+
+**Definition.** *Every supported assistant present on the machine* means each
+assistant for which this repository ships a setup script and whose own
+command-line tool is detectable on that machine. An assistant whose tool is
+absent is not part of the obligation and its absence SHALL NOT block a run.
 
 ## Scenarios
 
@@ -90,6 +131,80 @@ Given an operator wants to know the state of shared memory
 When they consult it the documented way
 Then they SHALL receive a plain answer without reading source
 
+**Scenario:** A blocking condition is established before any change
+
+Given an assistant's configuration cannot be read or written
+When setup runs
+Then no assistant SHALL be changed
+And the operator SHALL be told which assistant blocked the run
+
+**Scenario:** A change fails partway through
+
+Given setup has already switched one assistant
+When switching a later assistant fails
+Then the already-switched assistant SHALL be restored to its previous
+  arrangement
+
+**Scenario:** Restoration itself fails
+
+Given setup has changed an assistant and a later change has failed
+When setup restores that assistant and the restoration does not succeed
+Then setup SHALL report each assistant's resulting arrangement
+And SHALL name the repair the operator must perform
+
+**Scenario:** An assistant is left in neither arrangement
+
+Given an assistant's configuration is in neither the previous nor the new
+  arrangement
+When setup runs
+Then that assistant SHALL be reported the way R14 requires
+And SHALL NOT be treated as one a repeated run can converge
+
+**Scenario:** Setup is re-run after an interrupted run
+
+Given a previous run was interrupted with some assistants switched
+When setup is run again
+Then it SHALL converge on the state an uninterrupted run would have produced
+And SHALL NOT refuse on the grounds that some assistants are already switched
+And SHALL report that it found and resolved a partial state
+
+**Scenario:** The previous arrangement is replaced, not duplicated
+
+Given an assistant is configured for the previous arrangement
+When setup switches it
+Then that assistant SHALL no longer be able to reach shared memory the previous
+  way
+
+**Scenario:** Operator inspects per-assistant configuration
+
+Given assistants are configured on the machine
+When the operator inspects their configuration the documented way
+Then each assistant's current arrangement SHALL be reported
+
+**Scenario:** Setup on a converted machine
+
+Given the shared daemon is serving
+And an assistant is already registered in the HTTP arrangement
+When setup runs for that assistant
+Then the assistant SHALL remain in the HTTP arrangement
+And setup SHALL NOT require an interactive confirmation to keep it there
+
+**Scenario:** Setup on an unconverted machine
+
+Given the shared daemon is not serving
+When setup runs for an assistant
+Then setup SHALL bring the daemon up
+And the assistant SHALL be registered in the HTTP arrangement
+
+**Scenario:** The daemon cannot be brought up
+
+Given the shared daemon is not serving
+And it cannot be brought up
+When setup runs for an assistant
+Then the assistant SHALL be registered in the previous (stdio) arrangement
+And setup SHALL report that it did so
+And setup SHALL name the repair the operator must perform
+
 ## Out of scope
 
 - **The transcript recording path.** Whether transcript entries continue to be
@@ -97,13 +212,19 @@ Then they SHALL receive a plain answer without reading source
   derived spec that ADR 0016 places after this one, gated on a latency
   measurement that cannot be taken until this spec has shipped. This spec only
   requires that transcript recording not regress (requirement 9).
-- **Migration of an already-configured machine**, and the operator diagnostics
-  that report which arrangement a machine is on. ADR 0016 derived spec 3.
+- **Repairing a machine that a further run of setup cannot correct.** Switching
+  an already-configured machine is in scope here, and so is converging a
+  machine left inconsistent by an interrupted run (R15). What remains excluded
+  is the residue that repetition cannot reach — the case R14 reports and hands
+  to the operator. ADR 0016 derived spec 3.
 - **Partitioning memory by sphere.** ADR 0016 alternative D, orthogonal and
   deferred to its own decision.
-- **Reference documentation and the CLI matrix rows** this change will
-  invalidate. ADR 0016 derived spec 5, which follows once the behaviour is
-  settled.
+- **Reference documentation** — runbook, README, ADR cross-references. ADR
+  0016 derived spec 5, which follows once the behaviour is settled. The CLI
+  matrix rows are NOT excluded: `AGENTS.md` → *CLI Matrix Maintenance* requires
+  any change touching the setup scripts to update `docs/cli-matrix.md` in the
+  same diff, and that rule exists to prevent exactly the silent asymmetry this
+  change could introduce.
 - **Changing the memory package itself.** The arrangement this spec adopts is
   one the package already supports.
 - **Remote or multi-machine memory.** Everything here is local to one machine.

@@ -16,6 +16,7 @@ import { globToRegExp } from "../lib/glob-engine.ts";
 import { loadTaskfileTree, taskCmds, type TaskfileTree } from "../lib/taskfile-tree.ts";
 import { REPO } from "./lib/build-fixture-tree.ts";
 import {
+  ciMemberStep,
   ciTaskCommands,
   ciTaskDelegatedCommands,
   effectivePaths,
@@ -137,8 +138,9 @@ function assertCapabilities(text: string, cmds: string[] = hostCmds()): void {
 
 function assertGithub(text: string): void {
   assert.ok(!new RegExp(`\\n  ${ID}:\\n`).test(text), `no GitHub job ${ID}`);
-  const job = jobBlock(text, new RegExp(`\\n  ${HOST}:\\n`));
-  assert.ok(job.includes(`id: ${HOST}`) && job.includes("./.github/actions/ci-job"), "host job");
+  assert.equal(ciMemberStep(text, ID), undefined, `no GitHub step ${ID} of its own`);
+  // The host is a named step of the grouped job governance-checks (spec 0287 R2).
+  assert.ok(ciMemberStep(text, HOST)?.call.includes("./.github/actions/ci-job"), "host step");
 }
 
 function gitlabChanges(job: string): string[] {

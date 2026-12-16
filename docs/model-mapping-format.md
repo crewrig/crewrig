@@ -90,7 +90,7 @@ survives into the merged node (R12, Decision 2).
 A top-level `remove:` list names addresses to take out of circulation. A
 node so named is absent from the mapping in force. `remove:` may not name
 `guard` or an address of the form `guard/terms/<id>`: that guard encodes a
-live upstream defect (spec 0143 delta-01), and deleting it would silently
+live upstream defect (spec 0143), and deleting it would silently
 re-enable the defect for the organization's own fork. An organization with
 evidence the defect no longer applies replaces `guard/state` instead, and
 meets the same evidence obligation the checker demands of a core mapping.
@@ -255,10 +255,10 @@ the `effort:` line and the sentence are both written. This supersedes, as a
 resolver rule, the word "additionally" of spec 0197 R31.
 
 **Superseded text.** Spec 0291 supersedes, without editing those specs:
-spec 0143 delta-01 R8 (its bring-your-own-key clause, narrowed to a standard
+spec 0143 R8 (its bring-your-own-key clause, narrowed to a standard
 account); spec 0197 R30 (the second term); the word "additionally" in spec
 0197 R31; spec 0197 R37 (recorded `withheld`) and its scenario "the
-shared-read guard is directed"; spec 0197 delta-02 ("stays withheld"); and
+shared-read guard is directed"; spec 0197 ("stays withheld"); and
 the statements in spec 0200 that the guard stays `withheld`. Spec 0197 R31's
 withheld clause, R32 and R35 stay in force: a `withheld` guard still writes
 no `model:` key, keeps both sentences, and emits one `guard-withheld` note per

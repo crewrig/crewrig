@@ -5,7 +5,7 @@ status: approved
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1131
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Documentation of the CLI-agnostic model declaration
@@ -158,8 +158,7 @@ downstream website ticket this specification places but does not perform.
     SHALL name every probe that fails rather than stopping at the first.
 19. Every sentence the change set adds to a published page SHALL be traceable
     to a requirement of spec 0195, 0197, 0198 and its delta-01, 0199, 0200 and
-    its delta-01, 0201, spec 0143 delta-01 requirement 8, or spec 0121
-    delta-01, or to a fact derived from the repository by the command of
+    its delta-01, 0201, spec 0143 requirement 8, or spec 0121, or to a fact derived from the repository by the command of
     requirement 2. The pull-request body SHALL carry that trace, one entry per
     added claim.
 
@@ -341,7 +340,7 @@ and not repaired here.
 5. **To be adjudicated by the consistency pass of requirement 12, not
    pre-judged here.** `docs/cli-matrix.md` row 34's Claude Code cell reads that
    the resolution "writes `effort:` (frontmatter)". No core agent source
-   declares the `reasoning` axis at `09765d3` — spec 0200 delta-01 records
+   declares the `reasoning` axis at `09765d3` — spec 0200 records
    that — so no compiled Claude Code agent output carries an `effort:` field
    today. Whether the cell states a capability of the resolution, in which case
    it holds, or a property of the compiled tree, in which case it does not, is

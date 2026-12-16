@@ -1,4 +1,4 @@
-// spec-status-derivation.ts — the spec 0109 delta-04 Requirement 23 rule: the
+// spec-status-derivation.ts — the spec 0109 Requirement 23 rule: the
 // status a merged spec or delta-spec truly carries on a branch B, determined
 // from evidence (commit-graph reachability plus the forge's merged-PR record).
 // CLI entry: scripts/derive-spec-status.ts. Every dependency (git, gh, the
@@ -31,7 +31,7 @@ export interface DeriveDeps {
 }
 
 export type Status = "draft" | "approved" | "implemented" | "archived" | "superseded";
-export type Scope = "draft-deltas" | "release-only";
+export type Scope = "draft-deltas" | "release-only" | "approved-deltas";
 
 export interface SpecFile {
   path: string;
@@ -221,7 +221,7 @@ export function rewriteStatus(text: string, to: string): string | null {
 
 export class WiringFault extends Error {}
 
-export const USAGE = `usage: derive-spec-status.ts --branch <ref> --scope draft-deltas|release-only
+export const USAGE = `usage: derive-spec-status.ts --branch <ref> --scope draft-deltas|release-only|approved-deltas
          [--main-ref <ref>] [--repo <owner/name>] [--format md|tsv]
          [--apply [--worktree <dir>]] [--check]
 
@@ -231,6 +231,11 @@ export const USAGE = `usage: derive-spec-status.ts --branch <ref> --scope draft-
               release-only: every spec or delta-spec on B recorded below its
               determined status, where the determination depends on a commit
               not reachable from --main-ref (R25)
+              approved-deltas: every legacy delta-spec on B recorded 'approved',
+              with its related issue state and the implementing commit when
+              one is found, and a verdict: flip-implemented, confirm-abandoned (issue
+              closed as not planned or duplicate) or no-evidence (docs/spec-format.md,
+              Fold status rule). Report only: --apply and --check are refused.
   --apply     rewrite each candidate's 'status:' line in the work tree of
               --worktree (default: this repository's work tree). That work
               tree's HEAD must be the commit --branch names, else exit 2.
@@ -266,7 +271,7 @@ export function parseArgs(argv: readonly string[]): Options {
     else if (a === "--check") o.check = true;
     else if (a === "--scope") {
       const v = val();
-      if (v !== "draft-deltas" && v !== "release-only")
+      if (v !== "draft-deltas" && v !== "release-only" && v !== "approved-deltas")
         throw new WiringFault(`unknown --scope '${v}'`);
       o.scope = v;
     } else if (a === "--format") {
@@ -279,12 +284,37 @@ export function parseArgs(argv: readonly string[]): Options {
   if (o.scope === undefined) throw new WiringFault("--scope is required");
   if (o.worktree !== undefined && o.apply !== true)
     throw new WiringFault("--worktree is only meaningful with --apply");
+  if (o.scope === "approved-deltas" && (o.apply === true || o.check === true))
+    throw new WiringFault(
+      "--scope approved-deltas is report only: --apply and --check are refused",
+    );
   return o as Options;
 }
 
 export interface Row {
   file: SpecFile;
   determined: Determination;
+  /** The related issue's state; read for the approved-deltas scope only. */
+  issue?: IssueState;
+}
+
+/** What the fold status rule can do with an approved delta, from its evidence. */
+export type FoldVerdict = "flip-implemented" | "confirm-abandoned" | "no-evidence";
+
+/**
+ * The fold status rule (docs/spec-format.md): the related issue closed as
+ * completed plus an implementing change on the branch allows the flip to
+ * `implemented`. An issue closed as not planned or as a duplicate (determined
+ * `archived`) needs the user to confirm the content is abandoned. Anything else
+ * lacks evidence.
+ */
+export function foldVerdict(r: Row): FoldVerdict {
+  const closedCompleted =
+    r.issue?.state.toUpperCase() === "CLOSED" &&
+    (r.issue.stateReason ?? "").toUpperCase() === "COMPLETED";
+  if (r.determined.status === "implemented" && closedCompleted) return "flip-implemented";
+  if (r.determined.status === "archived") return "confirm-abandoned";
+  return "no-evidence";
 }
 
 class Deriver {
@@ -498,6 +528,7 @@ class Deriver {
     for (const f of this.specsAt(this.branchSha)) {
       if (f.status === "superseded") continue;
       if (this.o.scope === "draft-deltas" && !(f.isDelta && f.status === "draft")) continue;
+      if (this.o.scope === "approved-deltas" && !(f.isDelta && f.status === "approved")) continue;
       if (f.relatedIssue === undefined) {
         this.d.err(`[SKIP] ${f.path}: no integer related-issue`);
         continue;
@@ -505,6 +536,10 @@ class Deriver {
       if (this.o.scope === "release-only" && !(f.status === "draft" || f.status === "approved"))
         continue;
       const det = determine(f.relatedIssue, this.introducedBy(f.path), ev);
+      if (this.o.scope === "approved-deltas") {
+        rows.push({ file: f, determined: det, issue: this.issue(f.relatedIssue) });
+        continue;
+      }
       if (!ranksBelow(f.status, det.status)) continue;
       if (this.o.scope === "release-only") {
         const onMainToo =
@@ -545,6 +580,42 @@ class Deriver {
     }
     for (const [abs, next] of writes) this.d.writeFile(abs, next);
   }
+}
+
+const issueCell = (i: IssueState | undefined): string => {
+  if (i === undefined) return "";
+  const reason = (i.stateReason ?? "").toLowerCase().replace("_", " ");
+  return reason === "" ? i.state.toLowerCase() : `${i.state.toLowerCase()} (${reason})`;
+};
+
+/** The approved-deltas report: one row per approved delta, with its evidence. */
+function renderApproved(
+  rows: readonly Row[],
+  prs: readonly PrRecord[],
+  format: "md" | "tsv",
+): string[] {
+  const implementing = (r: Row): string =>
+    r.determined.implementing
+      .map((p) => {
+        const base = prs.find((x) => x.number === p.number)?.baseRefName ?? p.baseRefName;
+        return `#${p.number} ${(p.mergeCommit ?? "").slice(0, 12)} (${base})`;
+      })
+      .join(", ");
+  const cells = rows.map((r) => [
+    r.file.path,
+    String(r.file.relatedIssue ?? ""),
+    issueCell(r.issue),
+    implementing(r),
+    foldVerdict(r),
+    r.determined.ambiguity === null ? "" : `ambiguous: ${r.determined.ambiguity}`,
+  ]);
+  const head = ["File", "related-issue", "Issue", "Implementing", "Verdict", "Ambiguity"];
+  if (format === "tsv") return [head, ...cells].map((c) => c.join("\t"));
+  return [
+    `| ${head.join(" | ")} |`,
+    `|${head.map(() => "---").join("|")}|`,
+    ...cells.map((c) => `| \`${c[0]}\` | ${c[1]} | ${c[2]} | ${c[3]} | \`${c[4]}\` | ${c[5]} |`),
+  ];
 }
 
 function render(rows: readonly Row[], prs: readonly PrRecord[], format: "md" | "tsv"): string[] {
@@ -591,6 +662,14 @@ export function main(argv: readonly string[], deps: DeriveDeps): number {
   try {
     const dv = new Deriver(deps, o);
     const rows = dv.run();
+    if (o.scope === "approved-deltas") {
+      for (const line of renderApproved(rows, dv.prs, o.format)) deps.out(line);
+      const count = (v: FoldVerdict): number => rows.filter((r) => foldVerdict(r) === v).length;
+      deps.err(
+        `derive-spec-status: ${o.scope} on ${o.branch} (${dv.branchSha.slice(0, 12)}): ${rows.length} approved delta(s), ${count("flip-implemented")} flip-implemented, ${count("confirm-abandoned")} confirm-abandoned, ${count("no-evidence")} no-evidence`,
+      );
+      return 0;
+    }
     for (const line of render(rows, dv.prs, o.format)) deps.out(line);
     const ambiguous = rows.filter((r) => r.determined.ambiguity !== null).length;
     deps.err(

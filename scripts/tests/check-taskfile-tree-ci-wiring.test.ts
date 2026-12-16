@@ -93,8 +93,8 @@ function globToRegExp(glob: string): RegExp {
 
 function assertInstallBeforeLoaderTests(caps: Cap[], importers: string[]): void {
   assert.ok(
-    importers.includes("scripts/tests/spec-view.test.ts"),
-    "the importer scan finds spec-view",
+    importers.includes("scripts/tests/taskfile-tree.test.ts"),
+    "the importer scan finds the taskfile-tree suite",
   );
   let checked = 0;
   for (const c of caps) {
@@ -124,6 +124,15 @@ function jobBlock(text: string, header: RegExp, gitlab = false): string {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
+/** The text of the named step of a grouped job (spec 0049 R33): from its `- name:` line to the next step or job. */
+function stepBlock(text: string, name: string): string {
+  const m = new RegExp(`\\n {6}- name: ${name}\\n`).exec(text);
+  assert.ok(m, `step ${name} present`);
+  const rest = text.slice(m.index + 1);
+  const next = rest.search(/\n {6}- |\n {2}[a-z0-9-]+:\n/);
+  return next < 0 ? rest : rest.slice(0, next);
+}
+
 type Cap = {
   id: string;
   command?: string[];
@@ -145,7 +154,7 @@ function assertCapabilities(text: string): void {
   assert.ok((cap.requires?.tools ?? []).includes("task"), "requires the task tool");
   assert.equal(cap["changeset-gated"], true);
   assert.deepEqual(cap.trigger?.map((t) => t.on).sort(), ["pull-request", "push"]);
-  // Spec 0309 delta-02 R6: only the pull-request trigger is filtered; push runs unfiltered.
+  // Spec 0309 R6: only the pull-request trigger is filtered; push runs unfiltered.
   for (const t of (cap.trigger ?? []).filter((x) => x.on === "pull-request"))
     for (const p of TREE_PATHS) assert.ok((t.paths ?? []).includes(p), `${t.on} paths has ${p}`);
   // Spec 0283 R1: the capability is the single `task ci:<id>` entry; the commands live in the task.
@@ -165,26 +174,13 @@ function assertCapabilities(text: string): void {
       (c.trigger ?? []).some((t) => (t.paths ?? []).includes(ROOT)),
   );
   // ci-push-unfiltered reads the Taskfile closure of every capability command (spec 0309 R6, R7).
-  assert.deepEqual(
-    listing.map((c) => c.id).sort(),
-    [...LISTING_JOBS, "spec-view", "ci-push-unfiltered"].sort(),
-  );
+  assert.deepEqual(listing.map((c) => c.id).sort(), [...LISTING_JOBS, "ci-push-unfiltered"].sort());
   assert.ok(listing.length >= 3, "the jobs that list the root Taskfile are found");
-  for (const c of listing.filter((l) => l.id !== "spec-view"))
+  for (const c of listing)
     for (const t of c.trigger ?? [])
       if ((t.paths ?? []).includes(ROOT))
         for (const p of COMPANIONS)
           assert.ok((t.paths ?? []).includes(p), `${c.id} ${t.on} paths has ${p}`);
-  // spec-view reads the whole tree through the loader: it reruns on the tree and the loader only.
-  const sv = listing.find((c) => c.id === "spec-view");
-  for (const t of (sv?.trigger ?? []).filter((x) => x.on === "pull-request"))
-    for (const p of [
-      ROOT,
-      "taskfiles/**",
-      "scripts/lib/taskfile-tree.ts",
-      "scripts/lib/taskfile-tree-parse.ts",
-    ])
-      assert.ok((t.paths ?? []).includes(p), `spec-view ${t.on} paths has ${p}`);
 }
 
 /** The guard and the suites run in the `ci:` tasks (spec 0283 R1), not in the pipeline text. */
@@ -205,15 +201,20 @@ function assertTasks(text: string): void {
 }
 
 function assertGithub(text: string): void {
-  const job = jobBlock(text, new RegExp(`\\n  ${ID}:\\n`));
-  assert.ok(job.includes("uses: ./.github/actions/ci-job"), "runs the thin ci-job");
-  assert.ok(job.includes(`id: ${ID}\n`), "ci-job id is the capability id");
-  const self = jobBlock(text, new RegExp(`\\n  ${ID}-selftest:\\n`));
-  assert.ok(self.includes(`id: ${ID}-selftest\n`), "self-test job passes its id");
+  // Issue #2321 step 8b: the check and its self-test are named steps of the grouped gate jobs (spec 0287 R2).
+  const step = stepBlock(text, ID);
+  assert.ok(step.includes("uses: ./.github/actions/ci-job"), "runs the thin ci-job");
+  assert.ok(step.includes(`id: ${ID}\n`), "ci-job id is the capability id");
+  const self = stepBlock(text, `${ID}-selftest`);
+  assert.ok(self.includes(`id: ${ID}-selftest\n`), "self-test step passes its id");
   for (const p of TREE_PATHS) assert.ok(gatePaths(ID).includes(p), `paths have ${p}`);
   // R17: every job that lists the root Taskfile also lists the companions.
   for (const id of LISTING_JOBS) {
-    const block = jobBlock(text, new RegExp(`\\n  ${id}:\\n`));
+    // A classic job, or a named step of a grouped job (spec 0287 R2).
+    assert.ok(
+      text.includes(`\n  ${id}:\n`) || text.includes(`\n      - name: ${id}\n`),
+      `${id} is a job or a grouped step`,
+    );
     assert.ok(gatePaths(id).includes(ROOT), `${id} paths list the root Taskfile`);
     for (const p of COMPANIONS) assert.ok(gatePaths(id).includes(p), `${id} paths have ${p}`);
   }
@@ -251,19 +252,15 @@ describe("check-taskfile-tree CI wiring", () => {
     const caps = (yamlLib.load(readReferenceText(REPO)) as { capabilities: Cap[] }).capabilities;
     assertInstallBeforeLoaderTests(caps, loaderImporterTests());
   });
-  test("mutation: spec-view without its install command is rejected", () => {
+  test("mutation: a loader-importing job without an install step is rejected", () => {
     const caps = (yamlLib.load(readReferenceText(REPO)) as { capabilities: Cap[] }).capabilities;
-    const sv = caps.find((c) => c.id === "spec-view");
-    assert.ok(sv?.command);
-    sv.command = sv.command.filter((c) => !INSTALL.test(c));
-    assert.throws(() => assertInstallBeforeLoaderTests(caps, loaderImporterTests()), /spec-view/);
-  });
-  test("spec-view workflow installs dependencies and carries the tree filters", () => {
-    const wf = read(".github", "workflows", "spec-view.yml");
-    assert.ok(INSTALL.test(wf), "installs dependencies");
-    assert.equal(wf.split(`- "${ROOT}"`).length - 1, 1);
-    for (const p of COMPANIONS.slice(0, 3))
-      assert.equal(wf.split(`- "${p}"`).length - 1, 1, `the pull-request filter has ${p}`);
+    const self = caps.find((c) => c.id === `${ID}-selftest`);
+    assert.ok(self?.requires?.install, "the self-test declares its install");
+    delete self.requires.install;
+    assert.throws(
+      () => assertInstallBeforeLoaderTests(caps, loaderImporterTests()),
+      new RegExp(`${ID}-selftest runs`),
+    );
   });
 
   test("mutation: a job that does not run the guard is rejected", () => {

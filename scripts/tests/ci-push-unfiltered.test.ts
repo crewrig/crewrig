@@ -1,4 +1,4 @@
-// The R6 wiring test (spec 0309 delta-02 R6 and R7; ADR-0021 amendments): every capability with a
+// The R6 wiring test (spec 0309 R6 and R7; ADR-0021 amendments): every capability with a
 // `push` trigger on main or release/** runs with no path filter on a push, on both engines, except
 // the capabilities of ci/push-main-exemptions.txt. The fixtures exercise each case (a) to (h) of the
 // spec on both engines and show the fixed fixture passing. The real tree is read offline from
@@ -184,7 +184,7 @@ describe("the closed evaluators", () => {
   it("fails closed outside the grammar", () => {
     for (const e of [
       "github.actor == 'x'",
-      "contains(github.ref, 'main')",
+      "startsWith(github.ref, 'main')",
       "needs.a.result == 'success'",
       "vars.X == '1'",
       "github.ref",
@@ -241,11 +241,10 @@ describe("the closed evaluator, D5 extension", () => {
       "github.event_name == 'push' && needs.x.result == 'success'",
       "github.event_name == 'pull_request' && needs.x.result == 'success'",
       "github.event_name == 'push' || needs.x.outputs.y",
-      "failure()",
       "needs.x",
       "steps.a.outputs.b == 'x'",
       "github.actor == 'x'",
-      "contains(github.ref, 'main')",
+      "startsWith(github.ref, 'main')",
       "vars.X == '1'",
       "github.ref",
     ])
@@ -254,6 +253,9 @@ describe("the closed evaluator, D5 extension", () => {
         /outside|string|non-string|unexpected|unsupported/,
         e,
       );
+    // Spec 0287 R28: failure() is evaluated, not merely recognised; nothing failed on a push.
+    assert.equal(evalJobIf("failure()", main), false);
+    assert.equal(evalJobIf("failure()", { ...main, failure: true }), true);
   });
   it("v2-F2: the implicit success() wraps the parsed result, not the source text", () => {
     const e = "github.event_name == 'x' || github.event_name == 'push'";
@@ -369,7 +371,7 @@ describe("R6 (c) job conditions and the gate", () => {
   });
   it("fails closed on a condition outside the closed grammar, naming the job", () => {
     const r = checkJobConditions(
-      wf("build.yml", BUILD(JOB("alpha", "alpha", "    if: contains(github.ref, 'x')\n"))),
+      wf("build.yml", BUILD(JOB("alpha", "alpha", "    if: startsWith(github.ref, 'x')\n"))),
     );
     assert.match(show(r[0]!), /job 'alpha': condition outside the closed grammar \(fail closed\)/);
   });
@@ -606,7 +608,7 @@ describe("R6 real tree", () => {
   it("prints the exemption list", () => {
     const lines = formatExemptions(parseExemptions(real.exemptions).entries);
     console.log(`push-main exemptions (${lines.length}):\n${lines.join("\n")}`);
-    assert.equal(lines.length, 13);
+    assert.equal(lines.length, 10);
   });
   it("(b) no workflow file keeps a push path filter unless an exemption names it", () => {
     assert.deepEqual(checkWorkflowFilters(real).map(show), []);

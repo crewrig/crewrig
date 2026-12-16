@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 224
-version: 1.0.0
+version: 1.4.0
 ---
 
 # Core Framework Separation
@@ -32,9 +32,7 @@ land cleanly on the core layer without touching their overlay.
 2. The repository SHALL distinguish a formal **overlay layer** — a documented,
    bounded set of paths reserved for adopting organizations' identity,
    integrations, and internal components.
-3. The repository SHALL provide a dedicated **examples directory** containing
-   illustrative role skills and configuration templates that currently reside
-   alongside core harness skills.
+3. **R3 — removed** (see #224).
 4. A synchronization mechanism SHALL allow an adopting organization's
    repository to receive upstream core-layer updates without modifying any
    overlay-layer path.
@@ -42,20 +40,43 @@ land cleanly on the core layer without touching their overlay.
    offending paths when any core-layer path has been locally modified in the
    adopting organization's repository, before applying any upstream change.
 6. The core layer SHALL include, at minimum: the lifecycle governance files
-   (`AGENTS.md`, `docs/`), the harness skill set (`spec-author`,
-   `harness-curator`, `harness-report`, `pr-logbook`, `pr-reviewer`), the
-   build and install scripts (`scripts/`), and the specification history
-   (`specs/`).
+   (`AGENTS.md`, `docs/`), the build and install scripts (`scripts/`), the
+   specification history (`specs/`), the format contract (`artifacts/FORMAT.md`),
+   the `artifacts/core/` directory containing the SDLC lifecycle skill set
+   (`artifacts/core/skills/spec-author/`, `artifacts/core/skills/pr-logbook/`,
+   `artifacts/core/skills/pr-reviewer/`), the SDLC lifecycle agent set
+   (`artifacts/core/agents/spec-author/`, `artifacts/core/agents/pr-logbook/`,
+   `artifacts/core/agents/pr-reviewer/`, `artifacts/core/agents/architect/`),
+   and the operational role skills and agents enumerated in R8; and the
+   `artifacts/library/` directory containing the harness skill set
+   (`artifacts/library/skills/harness-report/`,
+   `artifacts/library/skills/harness-curator/`) and the harness agent set
+   (`artifacts/library/agents/harness-curator/`).
 7. The overlay layer SHALL provide designated locations for: organization
-   identity, agent personality configuration, user profiles, team
-   configurations, MCP server declarations, and organization-specific skills
-   and agents.
-8. The examples directory SHALL include, at minimum: the illustrative role
-   skills currently in `community-config/skills/` that are not part of the
-   harness skill set (`architect`, `developer`, `tester`, `astro`, `frontend`,
-   `doc-writer`, `security`, `web-tester`, `github-actions`, `copywriting`)
-   and the illustrative agent definitions not belonging to the harness agent
-   set.
+   identity (`crewrig.config.toml`, `config/ORGANIZATION.md`, `config/TOOLS.md`),
+   CLI-specific overlay configuration (`config/claude/`, `config/gemini/`,
+   `config/copilot/`), MCP server declarations and lifecycle hooks
+   (`artifacts/community/mcp-servers/`, `artifacts/community/hooks/`), and two
+   tiers of organization-specific component areas:
+   `artifacts/community/` (sandbox — experimentation and new development) and
+   `artifacts/organisation/` (validated — production-ready components approved
+   for use across the organization). Both tiers follow the same internal
+   structure (`skills/`, `agents/`) and are owned exclusively by the adopting
+   organization.
+8. The `artifacts/core/` directory SHALL include, in addition to the SDLC
+   lifecycle components listed in R6, the operational role skill directories
+   `architect`, `developer`, `tester`, `astro`, `frontend`, `doc-writer`,
+   `security`, `web-tester`, `github-actions`, `copywriting`; and the
+   operational role agent directories `accessibility-auditor`,
+   `accessibility-tester`, `astro-developer`, `ci-configurator`, `ci-debugger`,
+   `copywriter`, `designer`, `developer`, `doc-writer`, `frontend-developer`,
+   `regression-sentinel`, `scenario-author`, `security`, `seo-specialist`,
+   `tester`, `visual-regression-tester`, `web-conformity-checker`. These
+   components are project-scoped, built into the per-repo CLI output
+   directories, and serve as reference implementations that adopting
+   organizations may copy into their `artifacts/community/` or
+   `artifacts/organisation/` tiers. `artifacts/library/` SHALL contain
+   exclusively the harness skill set and harness agent set enumerated in R6.
 9. The assembled deployed configuration SHALL integrate content from both the
    core layer and the overlay layer, such that an adopting organization's
    installed CLI tools receive both framework-provided and
@@ -63,8 +84,13 @@ land cleanly on the core layer without touching their overlay.
 10. An adoption guide SHALL describe how a new organization creates its own
     repository that consumes CrewRig's core layer and populates the overlay
     layer without modifying the core.
-11. The examples directory SHALL be named `examples/` and SHALL reside at the
-    root of the core layer.
+11. The `artifacts/` directory SHALL reside at the root of the repository and
+    SHALL contain exactly four subdirectories — `core/`, `library/`,
+    `community/`, and `organisation/` — plus a top-level `FORMAT.md` file. No
+    other top-level entries are permitted inside `artifacts/`. The
+    `community-config/` directory is deprecated and SHALL be removed once all
+    its contents have been migrated into the appropriate `artifacts/`
+    subdirectory.
 12. `crewrig.config.toml` SHALL be part of the overlay layer; the core layer
     SHALL provide a versioned template file from which adopting organizations
     initialize their own configuration.
@@ -85,9 +111,10 @@ paths are untouched, and the mechanism exits with a zero status code.
 Given a developer new to CrewRig browsing the repository to build a
 team-specific `developer` skill
 When they look for a starting point in the repository
-Then they find an illustrative `developer` skill in the examples directory,
-visually distinct from the core harness skills, with a notice indicating it
-is a template to adapt rather than a component to extend in place.
+Then they find an illustrative `developer` skill in `artifacts/core/skills/developer/`,
+visually distinct from the harness components in `artifacts/library/`, with a
+notice indicating it is a template to adapt rather than a component to extend
+in place.
 
 **Scenario:** Synchronization blocked on modified core file
 

@@ -1,4 +1,4 @@
-// closure.ts — the Taskfile closure of the R6 wiring test (spec 0309 delta-02 R6, R7): which tests
+// closure.ts — the Taskfile closure of the R6 wiring test (spec 0309 R6, R7): which tests
 // under scripts/tests/ and which check-*.ts scripts a command reaches, transitively over the
 // `{task: ...}` calls, `deps:` and `task <name>` shell words of the Taskfile tree
 // (scripts/lib/taskfile-tree.ts).

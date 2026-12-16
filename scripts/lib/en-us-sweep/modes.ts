@@ -43,7 +43,6 @@ const SRC_SPECS = [
   "artifacts/**/scripts/*.sh",
   "artifacts/**/scripts/*.py",
   "docs/research/**/*.sh",
-  ".github/workflows/copilot.yml",
 ];
 const EXCLUDED = [
   /^LICENSE$/,

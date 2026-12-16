@@ -37,7 +37,7 @@ describe("linuxOnlyNotice", () => {
   });
 
   it("says so when no suite is listed", () => {
-    const text = linuxOnlyNotice("golden-regen", [], "darwin");
+    const text = linuxOnlyNotice("golden-regen-setup", [], "darwin");
     assert.match(text ?? "", /Skipped suites: \(none listed\)/);
   });
 

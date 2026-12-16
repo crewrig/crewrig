@@ -213,7 +213,7 @@ by area and never by CLI so the four CLIs stay side by side:
 | `e2e.yml` | `e2e:*` Docker images, auth flow and runner |
 | `cli-matrix.yml` | `cli-matrix:*` build, check and row viewer |
 | `ci.yml` | `ci:pre-push` and `ci:hooks-*` (spec 0279), plus the includes of the `ci/` group files |
-| `ci/<group>.yml` | the `ci:<id>` tasks, one per CI capability, split by stage group: `gate`, `modules`, `governance`, `extensions`, `integration`, `windows`, `windows-b` (spec 0278) |
+| `ci/<group>.yml` | the `ci:<id>` tasks, one per CI capability, split by stage group: `gate`, `modules`, `governance`, `governance-b`, `extensions`, `integration`, `windows`, `windows-b` (spec 0278) |
 
 Prefixed groups (`mempalace:`, `usage:`, `e2e:`, `spec:`, `cli-matrix:`) are
 include namespaces; every other file is flattened, so its tasks keep their
@@ -387,7 +387,7 @@ and `require-dependency.ts`.
 
 **Checks.** `task test-runtime-foundations` runs the CI suites.
 `task timing-budget -- --runs <N> --budget-ms <M> -- <script>` times a
-script the way the `windows-node-floor-guard` job does. From 5 runs up, the
+script the way the `windows-node-floor-guard` step does. From 5 runs up, the
 step fails when the median run exceeds the budget; below 5 runs, when any run
 does. It also fails when an exit status differs from `--expect-exit`. Runs over
 the budget print with the label `tolerated` when the step passes (spec 0264). Recalibrate a budget from at least 5 green `windows-latest` runs as
@@ -425,7 +425,7 @@ supervised MCP HTTP daemon that every CLI registers against —
 `task mempalace:switch-http` — removes that contention between sibling
 sessions by construction. Every CrewRig setup run defaults a machine to this
 arrangement: setup probes the daemon, installs and starts it, and registers
-the HTTP entry without a prompt (spec 0113 delta-02); `task
+the HTTP entry without a prompt (spec 0113); `task
 mempalace:switch-http` remains the machine-wide all-or-nothing converger for
 machines set up before that change or where one CLI's setup failed. See
 [the runbook](docs/runbooks/mempalace-mcp-server.md) for the conversion
@@ -437,9 +437,11 @@ decision record.
 
 A golden fixture is a committed file that a test suite compares with what the code produces. Each
 family has a regeneration command that reconciles its goldens with the TypeScript entries, and on
-`main` the command must write nothing (an empty `git status`). The CI job `ci:golden-regen` runs every
-enrolled regeneration once on a copy of the tree and fails a family that exits non-zero (`dead`) or
-writes a file (`would change`). The restore and refusal behaviour is proved by each family's unit test.
+`main` the command must write nothing (an empty `git status`). The CI jobs `ci:golden-regen-setup`,
+`ci:golden-regen-skills` and `ci:golden-regen-base` run every enrolled regeneration once on a copy of the
+tree, one shard per job: the `SHARDS` table of `scripts/tests/lib/golden-regen-selftest.ts` places each
+family in exactly one shard. A family that exits non-zero (`dead`) or writes a file (`would change`) fails
+its job. The restore and refusal behaviour is proved by each family's unit test.
 
 | Family | Regeneration command | OS | Refuses | Unit test |
 |---|---|---|---|---|
@@ -456,8 +458,9 @@ writes a file (`would change`). The restore and refusal behaviour is proved by e
 `packaging-release` is not enrolled. Its stored goldens predate the provenance stamp (#2133), so a
 regeneration on Linux rewrites 39 files on `main`; it needs a regeneration pull request of its own (#2202).
 
-The check itself: `node scripts/tests/lib/golden-regen-selftest.ts [family ...]` (Linux; elsewhere it
-exits 0 after printing that nothing was run). Off Linux the `ci:` golden tasks print a `NOTICE:` block
+The check itself: `node scripts/tests/lib/golden-regen-selftest.ts [family ...]`, or `--shard <setup|skills|base>`
+for one CI job's families (Linux; elsewhere it exits 0 after printing that nothing was run; exit 2 on a
+usage error or a `SHARDS` table that is not a partition of the families). Off Linux the `ci:` golden tasks print a `NOTICE:` block
 instead of a silent pass.
 
 To regenerate one family on a Linux container, mount the tree read-only and copy it inside, so the
@@ -560,10 +563,7 @@ tests/
 
 .github/workflows/                    # CI/CD pipelines
 ├── build.yml                         # Component build and drift check
-├── claude.yml                        # Claude Code integration
-├── pages.yml                         # GitHub Pages deployment
 ├── release-monorepo.yml              # Monorepo release automation (also packages and publishes each extension's release artifact, spec 0183)
-├── scripting-conventions.yml         # Shell scripting lint
 └── security-mcp.yml                  # MCP security scan
 
 scripts/

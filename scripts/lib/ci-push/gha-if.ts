@@ -4,19 +4,20 @@
 // Usage: evalJobIf(expr, ctx) -> boolean; throws UnsupportedIfError for anything outside the
 // closed grammar (fail closed, the caller names the job).
 //
-// Grammar: no condition, `always()`, `success()`, `cancelled()`, a `==` or `!=` comparison of
-// `github.event_name`, `github.ref`, `github.ref_name`, `github.repository`, `needs.<job>.result` or
-// `needs.<job>.outputs.<name>` with a string literal, and `!`, `&&`, `||` and parentheses over those.
+// Grammar: no condition, `always()`, `success()`, `failure()`, `cancelled()`, a `==` or `!=` comparison of
+// `github.event_name`, `github.ref`, `github.ref_name`, `github.repository`, `needs.<job>.result`,
+// `needs.<job>.outputs.<name>` or `inputs.<name>` with a string literal, `contains(<string>, <string>)`
+// (case-insensitive substring, as GitHub), and `!`, `&&`, `||` and parentheses over those.
 // Comparisons ignore case, as GitHub does. A condition with no status function gets GitHub's
 // implicit `success() && (<whole expression>)`, applied to the parsed result.
 //
-// Three-valued logic (issue #1933, D5): on a push `cancelled()` is false and every `needs.*` value is
-// UNKNOWN (the context carries no `needs`). A comparison of an unknown string is an unknown boolean,
-// `!` of unknown is unknown, `&&` is false if either side is false, `||` is true if either side is
-// true. A lookup is an unknown STRING and `bool()` rejects every string, so `needs.x.outputs.y` as a
-// bare condition still throws. A condition that read a `needs.*` value under an unknown `needs` is
-// accepted only if it is TRUE whatever those values are; false or unknown throws. A condition with
-// no `needs.*` keeps the plain true/false result.
+// Three-valued logic (issue #1933, D5): on a push `cancelled()` and `failure()` are false and every
+// `needs.*` and `inputs.*` value is UNKNOWN (the context carries neither). A comparison of an unknown
+// string is an unknown boolean, `!` of unknown is unknown, `&&` is false if either side is false, `||`
+// is true if either side is true. A lookup is an unknown STRING and `bool()` rejects every string, so
+// `needs.x.outputs.y` as a bare condition still throws. A condition that read a `needs.*` or `inputs.*`
+// value under an unknown context is accepted only if it is TRUE whatever those values are; false or
+// unknown throws. A condition with neither keeps the plain true/false result.
 
 export class UnsupportedIfError extends Error {}
 
@@ -29,8 +30,12 @@ export interface IfContext {
   cancelled?: boolean;
   /** Whether every needed job succeeded; defaults to true. */
   success?: boolean;
+  /** Whether a needed job failed (`failure()`); defaults to false. */
+  failure?: boolean;
   /** Absent means every `needs.*` value is UNKNOWN (a push, where the check cannot know them). */
   needs?: Record<string, { result?: string; outputs?: Record<string, string> }>;
+  /** The `inputs.*` of a reusable workflow; absent means every `inputs.*` value is UNKNOWN (a push). */
+  inputs?: Record<string, string>;
 }
 
 /** The canonical repository: a `github.repository` guard is a fork guard, true here. */
@@ -81,7 +86,7 @@ function tokenize(src: string): Tok[] {
     ) {
       out.push({ t: "op", v: src.slice(i, i + 2) });
       i += 2;
-    } else if (ch === "!" || ch === "(" || ch === ")") {
+    } else if (ch === "!" || ch === "(" || ch === ")" || ch === ",") {
       out.push({ t: "op", v: ch });
       i++;
     } else {
@@ -107,6 +112,7 @@ export function evalJobIf(expr: unknown, ctx: IfContext): boolean {
   const toks = tokenize(src);
   let pos = 0;
   let readNeeds = false;
+  let readInputs = false;
   const peek = (v: string): boolean => toks[pos]?.t === "op" && toks[pos]?.v === v;
   const bool = (v: Val): boolean | null => {
     if (!("b" in v)) throw new UnsupportedIfError("a string used as a condition");
@@ -116,12 +122,33 @@ export function evalJobIf(expr: unknown, ctx: IfContext): boolean {
     const g = /^github\.(\w+)$/.exec(id);
     const name = IDENTS.find((n) => n === g?.[1]);
     if (name !== undefined) return { s: ctx[name] };
+    const i = /^inputs\.([\w-]+)$/.exec(id);
+    if (i !== null) {
+      readInputs = true;
+      if (ctx.inputs === undefined) return { s: null };
+      return { s: ctx.inputs[i[1] ?? ""] ?? "" };
+    }
     const n = /^needs\.([\w-]+)\.(?:result|outputs\.([\w-]+))$/.exec(id);
     if (n === null) return undefined;
     readNeeds = true;
     const job = ctx.needs?.[n[1] ?? ""];
     if (job === undefined) return { s: null };
     return { s: n[2] === undefined ? (job.result ?? "") : (job.outputs?.[n[2]] ?? "") };
+  };
+  // contains(search, item): a case-insensitive substring test over two strings (GitHub's semantics).
+  const contains = (): Val => {
+    if (!peek("(")) throw new UnsupportedIfError("contains() without its arguments");
+    pos++;
+    const search = cmp();
+    if (!peek(",")) throw new UnsupportedIfError("contains() needs two arguments");
+    pos++;
+    const item = cmp();
+    if (!peek(")")) throw new UnsupportedIfError("missing closing parenthesis");
+    pos++;
+    if (!("s" in search) || !("s" in item))
+      throw new UnsupportedIfError("contains() of a non-string operand");
+    if (search.s === null || item.s === null) return { b: null };
+    return { b: search.s.toLowerCase().includes(item.s.toLowerCase()) };
   };
   const primary = (): Val => {
     const tok = toks[pos++];
@@ -136,7 +163,9 @@ export function evalJobIf(expr: unknown, ctx: IfContext): boolean {
     if (tok.t === "id") {
       if (tok.v === "always()") return { b: true };
       if (tok.v === "success()") return { b: ctx.success ?? true };
+      if (tok.v === "failure()") return { b: ctx.failure ?? false };
       if (tok.v === "cancelled()") return { b: ctx.cancelled ?? false };
+      if (tok.v === "contains") return contains();
       const v = lookup(tok.v);
       if (v !== undefined) return v;
     }
@@ -187,6 +216,10 @@ export function evalJobIf(expr: unknown, ctx: IfContext): boolean {
   if (readNeeds && ctx.needs === undefined && result !== true)
     throw new UnsupportedIfError(
       "unsupported: a needs.* value is unknown on a push and the condition is not true without it",
+    );
+  if (readInputs && ctx.inputs === undefined && result !== true)
+    throw new UnsupportedIfError(
+      "unsupported: an inputs.* value is unknown on a push and the condition is not true without it",
     );
   if (result === null) throw new UnsupportedIfError("unsupported: the condition stays unknown");
   return result;

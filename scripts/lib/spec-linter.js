@@ -241,7 +241,7 @@ function baseBranchPaths(baseRef, relPaths) {
 
 // changedPaths(baseRef) — the repo-relative paths the change under test
 // modifies, as a Set, or `null` when that set cannot be derived. This is the
-// discriminator spec 0109 delta-02 adds on top of presence-on-base: a
+// discriminator spec 0109 adds on top of presence-on-base: a
 // base-branch violation fails the change that CAN cure it (R2 as replaced) and
 // is reported non-blocking to every change that cannot (R9).
 //
@@ -880,7 +880,7 @@ function run() {
             }
 
             if (blocking.length > 0) {
-                console.error(`\n[FAIL] Specs or delta-specs present on the base branch (${baseContext.ref}) carry 'status: draft' (spec 0109 delta-04):`);
+                console.error(`\n[FAIL] Specs or delta-specs present on the base branch (${baseContext.ref}) carry 'status: draft' (spec 0109):`);
                 for (const { file } of blocking) {
                     console.error(`  - ${file}`);
                 }
@@ -891,7 +891,7 @@ function run() {
             }
 
             if (bystanders.length > 0) {
-                console.error(`\n[WARN] Specs or delta-specs present on the base branch (${baseContext.ref}) carry 'status: draft' (spec 0109 delta-04):`);
+                console.error(`\n[WARN] Specs or delta-specs present on the base branch (${baseContext.ref}) carry 'status: draft' (spec 0109):`);
                 for (const { file } of bystanders) {
                     console.error(`  - ${file}`);
                 }
@@ -903,7 +903,7 @@ function run() {
         }
 
         // Spec 0168 Requirement 1 — Spec-PR status validation, extended to
-        // delta-specs by spec 0109 delta-04 R19:
+        // delta-specs by spec 0109 R19:
         // A pull request introducing a new specification or delta-spec file (or modifying one)
         // SHALL NOT pass CI if it carries `status: draft`.
         // It must carry `status: approved` (with `interaction-mode`) before merging to main.
@@ -929,7 +929,7 @@ function run() {
                     console.error(`  Mark the PR/MR ready only after 'status: approved' is set; the run after`);
                     console.error(`  the ready transition enforces spec 0168 R1 in full.`);
                 } else {
-                    console.error(`\n[FAIL] Specs or delta-specs added or modified by this change carry 'status: draft' (spec 0168 R1, spec 0109 delta-04 R19):`);
+                    console.error(`\n[FAIL] Specs or delta-specs added or modified by this change carry 'status: draft' (spec 0168 R1, spec 0109 R19):`);
                     for (const { file } of newDraftOffenders) {
                         console.error(`  - ${file}`);
                     }
@@ -942,7 +942,7 @@ function run() {
         }
 
         // Spec 0168 Requirement 2 — Implementation PR status validation, as
-        // widened by spec 0109 delta-04 R20-R22. On an implementation branch
+        // widened by spec 0109 R20-R22. On an implementation branch
         // ((feat|fix|refactor|perf|chore)/<NNNN>-*), <NNNN> resolves to a ticket T:
         // the related-issue of the non-delta spec whose id is <NNNN> when one
         // exists in the tree under test (a spec-id branch), else <NNNN> as an
@@ -970,11 +970,11 @@ function run() {
             }
             const pending = matched.filter(({ status }) => status === 'draft' || status === 'approved');
             if (matched.length === 0) {
-                console.error(`\n[NOTICE] Implementation branch '${currentBranch}' resolves to ticket ${ticket}; no spec or delta-spec has related-issue: ${ticket}, so none was checked for 'status: implemented' (spec 0109 delta-04 R22).`);
+                console.error(`\n[NOTICE] Implementation branch '${currentBranch}' resolves to ticket ${ticket}; no spec or delta-spec has related-issue: ${ticket}, so none was checked for 'status: implemented' (spec 0109 R22).`);
             } else if (pending.length > 0) {
                 const via = idSpec ? `spec ${nnnn}'s related-issue` : `its number`;
                 console.error(`\n[FAIL] Implementation branch '${currentBranch}' resolves to ticket ${ticket} (through ${via}), but these`);
-                console.error(`       specs or delta-specs of that ticket do not carry 'status: implemented' (spec 0168 R2, spec 0109 delta-04 R20):`);
+                console.error(`       specs or delta-specs of that ticket do not carry 'status: implemented' (spec 0168 R2, spec 0109 R20):`);
                 for (const { file, status } of pending) {
                     console.error(`  - ${file} (current status: '${status}')`);
                 }

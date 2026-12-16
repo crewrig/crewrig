@@ -1,0 +1,96 @@
+# CI capabilities: group integration, part golden (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Issue #2139 (PR 5), split by shard for #2321: the golden regenerations of one shard (the SHARDS table of
+  # scripts/tests/lib/golden-regen-selftest.ts) exit 0 and write nothing on a copy of the tree, so a dead
+  # regeneration fails here. The three capabilities hold every family once. The paths are broad on purpose: the
+  # regenerations run the TypeScript entries and read the build inputs (scripts, artifacts, extensions, hooks,
+  # config). Linux only; the task prints the NOTICE elsewhere.
+  - id: golden-regen-setup
+    group: integration
+    name: "Check that the setup golden regeneration exits 0 and writes nothing on main"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "artifacts/**"
+      - "extensions/**"
+      - "hooks/**"
+      - "config/**"
+      - "taskfiles/**"
+      - "mcp-servers.org.json"
+      - "AGENTS.org.md"
+      - "package.json"
+      - "package-lock.json"
+      - "crewrig.config.toml"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [jq, yq, task]
+      install: omit-dev
+      yq: "4.54.1"
+    command:
+      - task ci:golden-regen-setup
+
+  # Shard skills: skill-scripts, create-extension, harness-curator, resolve, install, extension, taskfile-tree.
+  - id: golden-regen-skills
+    group: integration
+    name: "Check that the skills golden regenerations exit 0 and write nothing on main"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "artifacts/**"
+      - "extensions/**"
+      - "hooks/**"
+      - "config/**"
+      - "taskfiles/**"
+      - "mcp-servers.org.json"
+      - "AGENTS.org.md"
+      - "package.json"
+      - "package-lock.json"
+      - "crewrig.config.toml"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [jq, yq, task]
+      install: omit-dev
+      yq: "4.54.1"
+    command:
+      - task ci:golden-regen-skills
+
+  # Shard base: skill-scripts-base, packaging-release.
+  - id: golden-regen-base
+    group: integration
+    name: "Check that the base golden regenerations exit 0 and write nothing on main"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "artifacts/**"
+      - "extensions/**"
+      - "hooks/**"
+      - "config/**"
+      - "taskfiles/**"
+      - "mcp-servers.org.json"
+      - "AGENTS.org.md"
+      - "package.json"
+      - "package-lock.json"
+      - "crewrig.config.toml"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [jq, yq, task]
+      install: omit-dev
+      yq: "4.54.1"
+    command:
+      - task ci:golden-regen-base

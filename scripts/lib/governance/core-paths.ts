@@ -145,7 +145,7 @@ export function runCorePaths(repoDir: string): CorePathsResult {
     err("");
     err("Every directory the component build writes component outputs into must be");
     err("governed by .crewrig/core-paths.txt with a strict, adopt-on-edit, or");
-    err("regenerable policy (spec 0121 R2, spec 0121 delta-01 R8). Add the entry, and");
+    err("regenerable policy (spec 0121 R2, spec 0121 R8). Add the entry, and");
     err("its docs/layers.md row in the same diff per the co-maintenance rule in");
     err("AGENTS.md.");
     return done(1);

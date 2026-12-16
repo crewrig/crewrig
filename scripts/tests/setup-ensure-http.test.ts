@@ -17,7 +17,7 @@ const TOKEN = "T".repeat(48);
 const PLACEHOLDER = "crewrig-setup-placeholder-not-a-credential";
 const HEAD = [
   "",
-  "Shared memory daemon (spec 0113 delta-02): defaulting gemini to HTTP.",
+  "Shared memory daemon (spec 0113): defaulting gemini to HTTP.",
   "  Without it, every session spawns its own memory server and only the",
   "  first one to write can write — the rest are refused for their whole life.",
 ];

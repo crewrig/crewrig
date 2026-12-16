@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1343
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Bash tests of build, bundled scripts and checks in TypeScript
@@ -1883,7 +1883,7 @@ groups are mapped to substitutes that 0262 already ships.
   (j) `docs/agent-profile-migration.md` L102 (table row 6 counts "37" cases for this suite) and L126 (the refreshed `C2(b)`
   literal note): update. (k) `scripts/tests/fixtures/model-resolve-accessor-hashes.txt` (the `O8` golden, L1180): delete with `O8`
   if dropped. (l) historical, left as is: `specs/0170-efficient-test-strays-guard.delta-01.md` (L27, L174, L234),
-  `specs/0198-build-mapping-resolution.delta-01.md` L122, `specs/0201-flat-compiled-agent-layout.md` L468,
+  `specs/0198-build-mapping-resolution.md` L122, `specs/0201-flat-compiled-agent-layout.md` L468,
   `specs/0250-component-build-core-typescript.md` (L472, L497, L507, L552, L587, L900), `specs/0262-model-ci-tooling-typescript.md` L100, L176,
   `specs/0263-setup-service-tests-typescript.md` L92. No hit in `Taskfile.yml`, `artifacts/` or `.crewrig/core-paths.txt`;
   `scripts/test-build-components.sh` is named in the key-file lists only (other row).

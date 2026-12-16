@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1509
-version: 2.0.1
+version: 2.1.1
 ---
 
 # Windows timing-budget calibration
@@ -145,21 +145,35 @@ job time limit states what it guards against.
 
 ### Job time limits
 
-15. **Rule.** EVERY job that runs on `windows-latest` in `.github/workflows/build.yml`
+15. **Rule.** EVERY job that runs on `windows-latest` in the workflow files (`.github/workflows/_ci-windows.yml` since spec 0287)
     SHALL declare `timeout-minutes`, because GitHub offers no shared default and a
     composite-action step cannot carry one. The value SHALL be
     `max(10, ceil(3 x W / 60))` minutes, where W is the longest green duration
     (`started_at` to `completed_at`, in seconds) of that job over at least 20 green runs
-    of `build.yml`.
+    of `build.yml`. A grouped Windows job (spec 0047 R1, spec 0283 R5) has no run
+    history of its own when it is created, so its W is provisional: the sum of the
+    maxima of its member capabilities minus 30 seconds for each job it absorbed (the
+    runner start and checkout paid once instead of per member, so a group of n members
+    absorbed n - 1 jobs: `windows-governance`, with 3 members, takes 528 s minus 60 s,
+    W = 468 s, and 24 minutes), and the value follows
+    the same formula, so `timeout-minutes` is `max(10, ceil(3 x W / 60))`. The workflow
+    SHALL carry a comment next to that `timeout-minutes` stating what the limit guards
+    against (a hung step in any member) and that W is provisional. The first
+    recalibration after 20 green runs of the grouped job replaces the provisional W by
+    the measured one under the rule above. A job that is not grouped keeps its calibrated
+    value until that recalibration: `windows-service-task` keeps 16 minutes, because its
+    restart legs now run concurrently and its maximum of 383 s was measured before that
+    change.
 16. **Recorded durations.** The implementation PR SHALL record in its description, for
-    each `windows-latest` job of `build.yml`, the worst green duration (W of requirement
-    15) and the limit.
+    each `windows-latest` job, the worst green duration (W of requirement
+    15) and the limit; the comment next to each `timeout-minutes` of `_ci-windows.yml`
+    carries the same figures.
 
 ### Proof
 
 17. **Windows proof.** The implementation PR SHALL show, on `windows-latest`, one green
     run of every job that runs `scripts/check-timing-budget.ts` with the new harness
-    (`windows-node-floor-guard`, `windows-usage-capture`, `windows-worktree-git-guard`,
+    (the capabilities `windows-node-floor-guard`, `windows-usage-capture`, `windows-worktree-git-guard`,
     `windows-mempalace-transcript`, `windows-extension-hooks`) and one green run of
     the test suites of requirement 12, each with the tolerated runs of the step visible
     in the log. Linux and macOS jobs stay green.
@@ -167,10 +181,12 @@ job time limit states what it guards against.
 ### Job-limit guard and CI surfaces
 
 18. **Timeout presence test.** A test SHALL fail when any job of
-    `.github/workflows/build.yml` that runs on `windows-latest` lacks `timeout-minutes`,
+    workflow file under `.github/workflows/` (`_ci-windows.yml` since spec 0287) that runs
+    on `windows-latest` lacks `timeout-minutes`,
     or sets a `timeout-minutes` below the floor of 10. The limit values are re-derived
     by requirement 15 at the next recalibration; the test checks presence and the floor,
-    not the derived value.
+    not the derived value; the formula of a grouped job is checked by
+    `scripts/tests/ci-windows-job-shape.test.ts` against the W its comment records.
 19. **CI line ratchet.** The implementation PR SHALL bump the pin of the CI line ratchet
     in `scripts/tests/ci-shrink-report.test.ts` (`PIN`) by exactly the number of lines
     the PR adds to the ratcheted CI surfaces, SHALL keep the total at or under the floor
@@ -252,7 +268,7 @@ Then the test fails on its lower bound, whatever the upper-bound attempts did
 
 **Scenario:** A job without a limit is caught
 
-Given a `windows-latest` job of `build.yml` with no `timeout-minutes`
+Given a `windows-latest` job of a workflow file with no `timeout-minutes`
 When the test of requirement 18 runs
 Then it fails and names the job
 

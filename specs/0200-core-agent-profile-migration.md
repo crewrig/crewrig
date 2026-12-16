@@ -1,11 +1,11 @@
 ---
 id: "0200"
 slug: core-agent-profile-migration
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1123
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Migration of the core agent sources to capability profiles
@@ -15,7 +15,7 @@ declaration for subagents). Seams (a) through (e) are on `main`: the
 capability-profile vocabulary
 ([`specs/0195-agent-capability-profile.md`](0195-agent-capability-profile.md)),
 the reconciliation of spec 0143
-([`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md)),
+([`specs/0143-copilot-subagent-model-fallback.md`](0143-copilot-subagent-model-fallback.md)),
 the four core default mappings
 ([`specs/0197-model-mapping.md`](0197-model-mapping.md)), the build's
 resolution of a profile against the mapping in force
@@ -107,12 +107,20 @@ target, and one
 line per migrated agent on the GitHub Copilot CLI target. No other drop and
 no other note, because no source declares any other axis.
 
-**The diff a migrated source produces.** For `architect` at
-`intelligence: xhigh`: one changed line in `.claude/agents/architect/AGENT.md`
-(the `description`), one changed line in `.agents/agents/architect/AGENT.md`
-(the `description`), one added line in `.gemini/agents/architect.md` (the
-`model:` field), and `.github/agents/architect.md` byte-identical. No
-compiled body changed on any target.
+**The diff a migrated source produces, before the version bump.**
+Measured on a throwaway build that applied the profile without the
+`metadata.provenance.version` bump requirement 22 obliges, so as to
+isolate the resolution's emissions. For `architect` at
+`intelligence: xhigh`: one changed line in
+`.claude/agents/architect/AGENT.md` (the `description`), one changed
+line in `.agents/agents/architect/AGENT.md` (the `description`), one
+added line in `.gemini/agents/architect.md` (the `model:` field), and
+`.github/agents/architect.md` byte-identical. No compiled body changed
+on any target. **With the bump applied**, each of the four outputs
+additionally carries the changed `metadata.provenance.version` — inside
+the `<!-- crewrig-provenance: … -->` line on Gemini CLI, inside the
+spliced `metadata:` block on the other three — and
+`.github/agents/architect.md` differs from `723ad8f` by that line alone.
 
 **Contradicted premises.** Three statements in merged repository artifacts
 disagree with what this spec requires or with what a reader would expect it
@@ -199,7 +207,7 @@ migration wrote would be invented rather than translated, in a change set
 whose warrant is equivalence. Second, on `high` and `xhigh` sources a
 declared rung is emitted as an `effort:` frontmatter field into
 `.claude/agents/` — the surface GitHub Copilot CLI also reads, whose
-shared-read hazard spec 0143 delta-01 R8 exists to police and whose prose
+shared-read hazard spec 0143 R8 exists to police and whose prose
 leg is exactly what probe C of issue #1113 has not yet tested. The merged
 specs permit that emission (spec 0197 R31 directs every item other than the
 model onto the frontmatter even under a `withheld` guard), so this is a
@@ -280,8 +288,10 @@ migrated sources and unchanged for the rest: the committed compiled agent
 outputs equal what a fresh build produces from the sources and the mappings
 in force, which `bash scripts/build-components.sh --target all --check`
 already decides; the compiled skill and command outputs stay byte-identical
-to `723ad8f`; the four GitHub Copilot CLI agent outputs stay byte-identical
-to `723ad8f`; and `harness-curator`'s four outputs stay byte-identical to
+to `723ad8f`; the 22 GitHub Copilot CLI agent outputs stay identical to `723ad8f`
+except for the `metadata.provenance.version` line that requirement 22
+obliges, and differ in no other byte; and `harness-curator`'s four outputs
+stay byte-identical to
 `723ad8f` on every target. The historical baseline survives everywhere it
 still has meaning.
 
@@ -383,15 +393,22 @@ integration guards.
     frontmatter field naming the offering its rung selects, and SHALL carry
     no guidance prose.
 17. Each migrated source's compiled GitHub Copilot CLI output SHALL be
-    byte-identical to its content at `723ad8f`.
+    identical to its content at `723ad8f` except for the
+    `metadata.provenance.version` line that requirement 22 obliges, and SHALL
+    differ in no other byte.
 18. Each migrated source's compiled Antigravity CLI output SHALL carry,
     appended to the `description` the source declares, the guidance prose
     naming the offering its rung selects, and SHALL carry no model
     frontmatter field.
 19. The compiled **body** of every agent output on every target SHALL be
-    byte-identical to its content at `723ad8f`, and every compiled skill
-    output and compiled command output SHALL likewise be byte-identical to
-    its content at `723ad8f`.
+    byte-identical to its content at `723ad8f`, the **provenance carrier**
+    being excluded from the body for this purpose — the
+    `metadata.provenance` block, which sits in the output frontmatter on the
+    Claude Code, GitHub Copilot CLI and Antigravity CLI targets, and the
+    `<!-- crewrig-provenance: … -->` line, which sits between the closing
+    frontmatter fence and the body on the Gemini CLI target. Every compiled
+    skill output and compiled command output SHALL likewise be
+    byte-identical to its content at `723ad8f`.
 20. The four compiled outputs of `artifacts/library/agents/harness-curator/AGENT.md`
     SHALL be byte-identical to their content at `723ad8f`, so that
     requirement 26 of spec 0198 keeps a witness in the committed tree.
@@ -497,8 +514,8 @@ And   .claude/agents/developer/AGENT.md carries the guidance prose naming
       the sonnet model appended to its description, and no model:
       frontmatter field
 And   .gemini/agents/developer.md carries model: gemini-3.1-pro-preview
-And   .github/agents/developer.md is byte-identical to its content at
-      723ad8f
+And   .github/agents/developer.md differs from its content at 723ad8f by
+      exactly the metadata.provenance.version line and by no other byte
 And   .agents/agents/developer/AGENT.md carries the guidance prose naming
       the gemini-3.1-pro-low model appended to its description
 ```
@@ -524,7 +541,8 @@ When  bash scripts/build-components.sh --target all --check runs
 Then  it reports zero drift
 And   every compiled skill output and compiled command output is
       byte-identical to its content at 723ad8f
-And   every compiled agent body is byte-identical to its content at 723ad8f
+And   every compiled agent body, the provenance carrier excluded, is
+      byte-identical to its content at 723ad8f
 ```
 
 **Scenario:** the diagnostic stream carries exactly the migration's drops
@@ -582,6 +600,20 @@ Then  its compiled outputs for its own sources are unaffected
 And   the adopter-facing migration note tells it that no action is required
 ```
 
+**Scenario:** a migrated source's Copilot CLI output changes only in its provenance version
+
+```text
+Given a migrated agent source whose metadata.provenance.version carries the
+      MINOR bump requirement 22 obliges
+When  the compiled outputs are regenerated with bash
+      scripts/build-components.sh --target all
+Then  its .github/agents/<name>.md differs from its content at 723ad8f by
+      exactly the metadata.provenance.version line
+And   it differs from that content in no other byte, carrying no model:
+      frontmatter field, no effort: frontmatter field, no guidance prose and
+      no changed description
+```
+
 ## Out of scope
 
 - **Re-tiering any agent.** This change set translates each source's
@@ -603,7 +635,7 @@ And   the adopter-facing migration note tells it that no action is required
   stays recorded `withheld`, and this change set carries no evidence that
   would move it.
 - **Any change to the normative text of specs 0195, 0197, 0198, 0199, or
-  spec 0143 delta-01.** Decision 5 exists so that requirement 38 of spec
+  spec 0143.** Decision 5 exists so that requirement 38 of spec
   0198 needs no delta; the byte-identity of requirement 26 of spec 0198 is
   not amended but ceases to bind the migrated sources by its own conditional
   antecedent.

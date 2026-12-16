@@ -1,6 +1,6 @@
 // worktree-guard-bash-port.test.ts — the TypeScript port of
 // scripts/tests/test-worktree-git-guard.sh (spec 0260, row J1a; spec 0153 R2,
-// spec 0116 delta-03 R29). The nine Bash cases run through the TypeScript entry
+// spec 0116 R29). The nine Bash cases run through the TypeScript entry
 // and through the `.sh` shim. The Bash suite got "no claim" by accident (the
 // process cwd was whatever checkout ran it); here the claim state is explicit:
 // the fixture worktree is unclaimed, and a non-repo process cwd gives the

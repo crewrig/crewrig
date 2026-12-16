@@ -13,6 +13,7 @@ import { describe, test } from "node:test";
 import { loadTaskfileTree, taskCmds, type TaskfileTree } from "../lib/taskfile-tree.ts";
 import { REPO } from "./lib/build-fixture-tree.ts";
 import {
+  ciMemberStep,
   ciTaskCommands,
   effectivePaths,
   resolveCapabilityCommands,
@@ -81,11 +82,14 @@ function assertGithub(
   govCmds: string[] = ciTaskCommands("governance-checks-ts"),
   cmds: string[] = ciTaskCommands(ID),
 ): void {
-  const job = jobBlock(text, new RegExp(`\\n  ${ID}:\\n`));
-  assert.ok(job.includes(`id: ${ID}`) && job.includes("./.github/actions/ci-job"), "calls ci-job");
+  // A named step of the grouped job governance-checks (spec 0287 R2), not a job of its own.
+  assert.ok(ciMemberStep(text, ID)?.call.includes("./.github/actions/ci-job"), "calls ci-job");
   assert.ok(cmds.includes(CONFORMING));
   assert.ok(cmds.includes(BREACHING));
-  const gov = jobBlock(text, /\n {2}governance-checks-ts:\n/);
+  assert.ok(
+    ciMemberStep(text, "governance-checks-ts"),
+    "the governance step runs the governance suites",
+  );
   for (const t of TESTS) assert.ok(govCmds.join(" ").includes(t), `governance-checks-ts runs ${t}`);
   for (const p of ["scripts/tests/fixtures/seat-brief/**", "scripts/tests/check-seat-brief*"])
     assert.ok(gatePaths("governance-checks-ts").includes(p), `paths have ${p}`);

@@ -24,7 +24,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-extension-builders`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-extension-builders` of job `windows-tooling`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -56,7 +56,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-install-entries`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-install-entries` of job `windows-tooling`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -86,7 +86,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-packaging-entries`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-packaging-entries` of job `windows-build`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -118,7 +118,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-extension-hooks`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-extension-hooks` of job `windows-tooling`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -148,7 +148,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-harness-curator`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-harness-curator` of job `windows-services`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -178,7 +178,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-create-extension`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-create-extension` of job `windows-build`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -208,7 +208,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-skill-scripts`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-skill-scripts` of job `windows-services`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -238,7 +238,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-e2e-harness`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-e2e-harness` of job `windows-services`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -268,7 +268,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-governance-checks`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-governance-checks` of job `windows-governance`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -298,7 +298,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-model-ci-tooling`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-model-ci-tooling` of job `windows-tooling`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -328,7 +328,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-setup-units`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-setup-units` of job `windows-services`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
@@ -359,7 +359,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-setup-entries`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-setup-entries` of job `windows-build`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`

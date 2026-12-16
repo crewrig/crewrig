@@ -1,11 +1,11 @@
 ---
 id: "0038"
 slug: review-loop-immediate-launch
-status: approved
+status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 315
-version: 1.0.0
+version: 1.1.0
 ---
 
 # REVIEW loop must launch immediately after PR creation without prompting the user
@@ -34,10 +34,13 @@ loop is autonomous. Adding an explicit launch-trigger rule to
 3. The section SHALL explicitly state that pausing after PR creation and
    waiting for user input before spawning the reviewer is a process violation
    in INTERMEDIATE, MINIMAL, and AUTO modes.
-4. The implementation PR number SHALL be recorded in the `iter:1` label on
-   the PR before spawning (per the existing iteration-counter rule in
-   `retroactive-loop.md`).
-5. No other section of `retroactive-loop.md` is modified by this spec.
+4. The `iter:1` label SHALL be applied to the implementation PR before spawning
+   the first reviewer.
+5. The implementation of spec 0038 SHALL also amend the `Initial label`
+   paragraph in `## Iteration counter — GitHub label` of
+   `docs/retroactive-loop.md` to align its timing description with the
+   launch-trigger rule (applying `iter:1` before spawning rather than at verdict
+   consumption time). No other section of `retroactive-loop.md` is modified.
 
 ## Scenarios
 

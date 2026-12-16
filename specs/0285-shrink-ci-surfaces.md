@@ -5,14 +5,14 @@ status: approved
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1782
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Shrink the CI surfaces
 
 ## Intent
 
-Slice 5 of `specs/0280-task-ci-contract.md` (R6, with the invariants of R9 and the measurement of R10) closes the work package: after the thin `task ci:<id>` contract and the removal of the `dorny/paths-filter` steps, the three engine-specific CI surfaces (`.github/workflows/build.yml`, `ci/ci-capabilities.yml`, `.gitlab-ci.yml`) and the two tools that read them are simplified to what that contract needs, the total of the three surfaces reaches the 8,880-line floor of R10 that is not lowered, and a committed report states each success measure of R10 as met or not met with its figure. A maintainer notices a smaller reference, a smaller generator and parity guard with no weaker guarantee, a GitLab python job that runs the version the reference names, and Windows jobs that no longer install dependencies twice, and skip the install entirely where their task needs none. Predecessors: `specs/0283-ci-jobs-run-task.md` (slice 3), whose last pull request removes the `dorny/paths-filter` steps (branch `test/1777-dorny-removal`, issue #1780), and `specs/0280-task-ci-contract.delta-01.md` (delta-01 of 0280, on branch `spec/0280-task-ci-contract-delta-01`), which relaxes the R7 ordering so that this spec and its plan may run before that last pull request merges while implementation waits for it. Parent issue #1777, epic #1761, logbook and slice issue #1782. Rationale: `docs/adr/0021-task-is-the-ci-contract.md`.
+Slice 5 of `specs/0280-task-ci-contract.md` (R6, with the invariants of R9 and the measurement of R10) closes the work package: after the thin `task ci:<id>` contract and the removal of the `dorny/paths-filter` steps, the three engine-specific CI surfaces (`.github/workflows/build.yml`, `ci/ci-capabilities.yml`, `.gitlab-ci.yml`) and the two tools that read them are simplified to what that contract needs, the total of the three surfaces reaches the 8,880-line floor of R10 that is not lowered, and a committed report states each success measure of R10 as met or not met with its figure. A maintainer notices a smaller reference, a smaller generator and parity guard with no weaker guarantee, a GitLab python job that runs the version the reference names, and Windows jobs that no longer install dependencies twice, and skip the install entirely where their task needs none. Predecessors: `specs/0283-ci-jobs-run-task.md` (slice 3), whose last pull request removes the `dorny/paths-filter` steps (branch `test/1777-dorny-removal`, issue #1780), and `specs/0280-task-ci-contract.md` (delta-01 of 0280, on branch `spec/0280-task-ci-contract-delta-01`), which relaxes the R7 ordering so that this spec and its plan may run before that last pull request merges while implementation waits for it. Parent issue #1777, epic #1761, logbook and slice issue #1782. Rationale: `docs/adr/0021-task-is-the-ci-contract.md`.
 
 ## Requirements
 

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 735
-version: 1.0.0
+version: 1.1.0
 ---
 
 # A forge artifact has a single writer at a time
@@ -44,7 +44,13 @@ instead of reading a success report indistinguishable from a clean write.
    governed here.
 3. Every forge artifact a team writes SHALL have exactly one writer at any
    instant. That writership SHALL be established when the artifact is
-   created and SHALL rest initially with the agent that created it.
+   created and SHALL rest initially with the **role** of the agent that
+   created it, scoped to the ticket the artifact belongs to, rather than with
+   the individual agent instance that performed the creation. An agent of
+   that role acting on that ticket SHALL be the artifact's writer whether or
+   not it is the instance that created the artifact, and the conclusion of
+   any one instance of that role SHALL NOT end the role's writership nor make
+   the artifact unwritable.
 4. An agent about to write a forge artifact SHALL be able to determine that
    artifact's current writer from a record that survives the writer's own
    session and that is readable without an exchange with the current writer.
@@ -53,7 +59,16 @@ instead of reading a success report indistinguishable from a clean write.
 5. An agent that is not a forge artifact's current writer SHALL NOT write
    that artifact. When such an agent judges the artifact needs a change, it
    SHALL either route the change through the current writer or SHALL first
-   receive writership per requirement 6.
+   receive writership per requirement 6. That remediation set SHALL remain
+   closed at those two branches, and the conclusion of the agent instance that
+   created the artifact SHALL NOT exhaust it: routing the change through the
+   current writer SHALL be satisfied by an agent of the writer role acting on
+   the ticket, whether or not it is the instance that created the artifact. A
+   concluded instance SHALL NOT be grounds for any agent to take writership of
+   the artifact, and no third remediation branch SHALL be read into this
+   requirement on the strength of a confirmed conclusion, of a landed
+   completion report, or of an observed side effect of the concluded
+   instance's work.
 6. Writership SHALL change hands only through an explicit handover, recorded
    where requirement 4's determination reads. Writership SHALL NOT transfer
    by assumption, by the time elapsed since the current writer's last write,
@@ -95,6 +110,28 @@ instead of reading a success report indistinguishable from a clean write.
     mechanically enforced — the same posture as
     [`specs/0095-orchestrator-deliverable-edit-fence.md`](0095-orchestrator-deliverable-edit-fence.md)
     requirement 6.
+13. Where an agent of the writer role is live on a ticket and the
+    orchestrator brings a further agent of that same role live on that ticket,
+    the orchestrator SHALL NOT direct more than one of them to write any given
+    forge artifact, so that requirement 3's one-writer-at-any-instant guarantee
+    is preserved across the writer role's own agents. That obligation SHALL
+    rest on the orchestrator rather than on those agents, because an agent of
+    the writer role resolves requirement 4's determination to its own role and
+    therefore cannot observe that a second agent of that role is live.
+    Requirements 7 and 8 SHALL nonetheless hold between two agents of the same
+    role exactly as they hold between agents of different roles, since each
+    binds a writing agent alone and requires no knowledge that the other
+    exists.
+14. A handover under requirement 6 SHALL be effective only when the party
+    handing writership over is the artifact's current writer. A nomination,
+    designation, assignment, or purported transfer of a forge artifact's
+    writership made by any agent that is not that artifact's current writer
+    SHALL confer no writership, SHALL NOT make its recipient the artifact's
+    writer, and SHALL NOT be treated by its recipient as a handover under
+    requirement 6 — however explicitly it is stated, and wherever it is
+    recorded. An agent offered writership SHALL determine the artifact's
+    current writer per requirement 4 before writing, and SHALL treat itself as
+    not being the writer unless that determination names its role.
 
 ## Scenarios
 
@@ -197,6 +234,53 @@ Then  the writership, handover, and assertion-freshness obligations hold
 And   no obligation depends on a capability only one forge offers
 ```
 
+**Scenario:** a concluded instance does not end the role's writership
+
+```text
+Given an agent of the pr-logbook role created a pull request on a ticket and
+      is therefore that pull request's body's writer
+And   that agent's session has since concluded
+And   the team-lead judges the body needs a change
+When  the team-lead determines the body's current writer
+Then  it finds the pr-logbook role on that ticket named as the writer, not a
+      particular concluded instance
+And   it does not take writership on the strength of that conclusion, of a
+      landed completion report, or of an observed side effect of the concluded
+      instance's work
+And   the change is made by an agent of that role acting on the ticket
+```
+
+**Scenario:** the orchestrator does not put two agents of the writer role on one artifact
+
+```text
+Given an agent of the role that holds a pull-request body's writership is
+      live on a ticket
+And   the orchestrator brings a further agent of that same role live on that
+      ticket after the first went unreachable
+When  the orchestrator directs work on that body
+Then  it directs at most one of the two agents to write it
+And   neither agent is expected to have observed that the other is live,
+      since each resolves the writer determination to its own role
+And   an agent that does write observes the body immediately before its write
+      and reports a change it finds between that observation and that write,
+      exactly as it would for a write by an agent of a different role
+```
+
+**Scenario:** a nomination from a non-writer confers nothing
+
+```text
+Given an agent is the current writer of a pull-request body
+And   a second agent, which is not that writer, states explicitly and on the
+      record — where a writer determination reads — that writership of that
+      body now belongs to a third agent
+When  the third agent is about to write the body
+Then  it determines the current writer per requirement 4 and finds the first
+      agent's role named
+And   it does not treat the second agent's statement as a handover under
+      requirement 6
+And   it does not write the body
+```
+
 ## Out of scope
 
 - Concurrent **file** edits by two agents sharing one worktree. That is a
@@ -230,6 +314,12 @@ And   no obligation depends on a capability only one forge offers
 - Retroactive repair of the occurrence that motivated this spec — the body
   of pull request #734, already reconciled by hand. This spec qualifies the
   go-forward protocol, not a one-time cleanup.
+- An instance-level writership record. Requirement 3 as replaced deliberately
+  requires no per-instance identifier, no instance register, and no record
+  distinguishing one agent of the writer role from another. Requirement 4's
+  determination names a role on a ticket, which is what survives the writer's
+  own session; a record naming an instance would expire with the session it
+  names, and requirement 13 governs the concurrent-instance case without one.
 
 ## Open questions
 

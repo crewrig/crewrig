@@ -1,0 +1,284 @@
+# CI capabilities: group governance, part folded (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Issue #2321 step 5b: the nine checks folded from standalone workflows into the grouped jobs repo-checks and
+  # usage-checks of .github/workflows/_ci-governance.yml. Each keeps its id, name, trigger and paths; the command is
+  # its `task ci:<id>` (spec 0283 R1), and install is the level the grouped job provides (spec 0049 R33).
+
+  # Spec 0237 (issue #1322): the Windows hook command-line parsing probe's install / restore contract, root resolution and
+  # wmic parser; the probe itself only runs on a real Windows host (docs/runbooks/windows-hook-parsing-probe.md). The test
+  # reads the four committed transcript manifests, hence their place in the paths filter. Deliberately NOT changeset-gated
+  # (node@22 rule, see `changeset-coverage`).
+  - id: windows-hook-probe
+    group: governance
+    name: "Windows hook command-line parsing probe (spec 0237)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/probe-windows-hook-parsing.ts"
+      - "scripts/tests/probe-windows-hook-parsing.test.ts"
+      - "hooks/*-transcript-hooks.json"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:windows-hook-probe
+
+  # Spec 0244 (issue #1387): the cross-contributor ticket-pickup check: the pure ownership model and the end-to-end tool
+  # against the in-process fake forge (GitHub, GitLab, Gitea wire shapes).
+  - id: ticket-pickup
+    group: governance
+    name: "Ticket-pickup ownership check (spec 0244)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/ticket-pickup.ts"
+      - "scripts/lib/ticket-*.ts"
+      - "scripts/lib/forge-*.ts"
+      - "scripts/lib/ts-scope.ts"
+      - "scripts/tests/ticket-*.test.ts"
+      - "scripts/tests/fixtures/ticket-pickup/**"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:ticket-pickup
+
+  # Spec 0245 (issue #1416): the opt-in Playwright MCP registration: the pure entry model, the JSONC scanner (byte parity
+  # with gs_strip_jsonc, so jq is required) and the hook-config.ts reader it extends.
+  - id: playwright-mcp
+    group: governance
+    name: "Playwright MCP registration through tls-exec (spec 0245)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/setup-playwright-mcp.ts"
+      - "scripts/lib/playwright-mcp*.ts"
+      - "scripts/lib/jsonc.ts"
+      - "scripts/lib/hook-config.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/paths.ts"
+      - "scripts/tests/playwright-mcp.test.ts"
+      - "scripts/tests/jsonc.test.ts"
+      - "scripts/tests/hook-config.test.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [jq, task]
+    command:
+      - task ci:playwright-mcp
+
+  # Issue #2138: the shell alias check of `task doctor-shell` (cp, mv and rm aliases that prompt, read from the
+  # user's shell). Hermetic tests: a stub `$SHELL` in a scratch directory; the probe runs only `-ic alias`.
+  - id: doctor-shell
+    group: governance
+    name: "Shell alias check for agent tool shells (issue #2138)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/doctor-shell.ts"
+      - "scripts/lib/doctor-shell.ts"
+      - "scripts/tests/doctor-shell.test.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:doctor-shell
+
+  # Spec 0246 (issue #1410): the MemPalace session-start check, its hook writer, and the status side's wrong-endpoint
+  # line. Hermetic tests: scratch HOME and CLAUDE_CONFIG_DIR, stub assistant CLIs, a fake endpoint on 127.0.0.1:0. jq is
+  # the shell reader's own parser.
+  - id: mempalace-session-check
+    group: governance
+    name: "MemPalace session-start check (spec 0246)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/lib/mempalace-registration.ts"
+      - "scripts/lib/session-check-throttle.ts"
+      - "scripts/lib/session-check-config.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/usage-capture-optin.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/lib/service/**"
+      - "scripts/setup-*-interactive.ts"
+      - "scripts/tests/mempalace-registration*.test.ts"
+      - "scripts/tests/mempalace-session-check.test.ts"
+      - "scripts/tests/session-check-*.test.ts"
+      - "scripts/tests/lib/session-check-harness.ts"
+      - "scripts/tests/fixtures/session-check/**"
+      - "hooks/*-transcript-hooks.json"
+      - "hooks/*-usage-capture-hooks.json"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [jq, task]
+    command:
+      - task ci:mempalace-session-check
+
+  # Spec 0109 R23 (issue #1441): the merged-spec status derivation, end to end against a throwaway git repository
+  # (a main and a release line) and an in-process fake gh.
+  - id: derive-spec-status
+    group: governance
+    name: "Merged-spec status derivation (spec 0109 R23)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/derive-spec-status.ts"
+      - "scripts/lib/spec-status-derivation.ts"
+      - "scripts/lib/ts-scope.ts"
+      - "scripts/tests/derive-spec-status.test.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:derive-spec-status
+
+  # usage-record-schema validates the usage record contract (spec 0205). Deliberately NOT changeset-gated (node@22 rule,
+  # see `changeset-coverage`): the fail-safe job (ci-changeset-coverage.ts) provisions python@3.12 + yq + node@24.
+  - id: usage-record-schema
+    group: governance
+    name: "Validate usage record schema and fixtures"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "schemas/**"
+      - "scripts/lib/usage-record-validator.js"
+      - "scripts/tests/usage-record-schema.test.ts"
+      - "scripts/tests/fixtures/usage-records/**"
+      - "package.json"
+      - "package-lock.json"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:usage-record-schema
+
+  # usage-attribution validates spec 0208's declaration channels, attribution ledger and per-fidelity rollups, and the
+  # registered-derived-store prune reach (spec 0207 R28/R33). NOT changeset-gated, as usage-storage above. The
+  # capture tree is in the paths filter because the resolution point is scripts/lib/usage-capture/index.js and the
+  # backfill's no-channel rule is backfill.js: without it, an edit dropping the resolveAttribution() call would leave
+  # usage-capture, usage-storage and the attribution suite all green or unrun.
+  - id: usage-attribution
+    group: governance
+    name: "Validate the usage-attribution declaration channels and ledger"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/usage-store/**"
+      - "scripts/lib/usage-inventory/**"
+      - "scripts/lib/usage-capture/**"
+      - "scripts/lib/usage-hook/**"
+      - "scripts/usage-task.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/tests/usage-attribution-channels.test.ts"
+      - "scripts/tests/usage-attribution-ledger-rollup.test.ts"
+      - "scripts/tests/usage-attribution-period-rollup.test.ts"
+      - "scripts/tests/usage-attribution-prune.test.ts"
+      - "scripts/tests/usage-attribution-mutations.test.ts"
+      - "scripts/tests/lib/usage-attribution-rig.ts"
+      - "scripts/tests/lib/usage-attribution-driver.ts"
+      - "scripts/tests/lib/usage-attribution-prune-rig.ts"
+      - "scripts/tests/lib/usage-mutants.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
+      - "scripts/tests/lib/capability.ts"
+      - "scripts/tests/fixtures/usage-attribution/**"
+      - "docs/usage-attribution.md"
+      - "schemas/**"
+      - "package.json"
+      - "package-lock.json"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:usage-attribution
+
+  # usage-dashboard is spec 0210's three-form agreement, injection and loopback-bind suite (PLAN v2 steps 13-15). Fully
+  # offline, reusing the usage-pricing fixture price list. NOT changeset-gated, as usage-pricing above. The usage-store
+  # and usage-price trees and model-prices.org.json are in the paths filter because the view model reads through both, so
+  # a change to either can shift a dashboard figure.
+  - id: usage-dashboard
+    group: governance
+    name: "Validate the usage dashboard's three delivery forms, injection safety, and loopback bind"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/usage-dashboard/**"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/tests/usage-dashboard-agreement.test.ts"
+      - "scripts/tests/usage-dashboard-crosscheck.test.ts"
+      - "scripts/tests/usage-dashboard-buckets.test.ts"
+      - "scripts/tests/usage-dashboard-render.test.ts"
+      - "scripts/tests/usage-dashboard-empty.test.ts"
+      - "scripts/tests/usage-dashboard-page.test.ts"
+      - "scripts/tests/usage-dashboard-static.test.ts"
+      - "scripts/tests/usage-dashboard-home-marker.test.ts"
+      - "scripts/tests/usage-dashboard-server.test.ts"
+      - "scripts/tests/usage-dashboard-readonly.test.ts"
+      - "scripts/tests/usage-dashboard-mutations.test.ts"
+      - "scripts/tests/lib/usage-dashboard-rig.ts"
+      - "scripts/tests/lib/usage-dashboard-serve.ts"
+      - "scripts/tests/lib/usage-dashboard-views.ts"
+      - "scripts/tests/lib/usage-dashboard-checks.ts"
+      - "scripts/tests/lib/usage-dashboard-cells.ts"
+      - "scripts/tests/lib/usage-dashboard-text.ts"
+      - "scripts/tests/lib/usage-dashboard-mutate.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
+      - "scripts/tests/lib/capability.ts"
+      - "scripts/tests/fixtures/usage-dashboard/**"
+      - "scripts/tests/fixtures/usage-pricing/**"
+      - "model-prices.org.json"
+      - "scripts/lib/usage-store/**"
+      - "scripts/lib/usage-inventory/**"
+      - "scripts/lib/usage-price/**"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-prune.ts"
+      - "schemas/usage-record/**"
+      - "package.json"
+      - "package-lock.json"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:usage-dashboard

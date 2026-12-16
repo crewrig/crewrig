@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { editReference } from "./ci-reference-fixtures.ts";
+import { yamlLib } from "./yaml-lib.ts";
 import {
   capOf,
   editYaml,
@@ -38,6 +39,32 @@ export const ROW_DRIFT: Readonly<Record<string, number>> = {
 };
 export const WANT_DRIFT: number = Object.values(ROW_DRIFT).reduce((a, b) => a + b, 0);
 
+/**
+ * The fixture-only dedicated hosts of FX6 and FX14. Each rule needs a portable capability whose
+ * pull_request block no other row divides: FX6 (a spelling variant of a dedicated pull_request glob,
+ * R13) and FX14 (an unfiltered reference against a filtered dedicated pull_request, spec 0309 R6).
+ * Every real portable pull_request block already carries a row's count (or must print nothing, PF2
+ * and PF4), so the temp fixture gets one capability and one workflow per rule. Only the temp copy
+ * is written; the real tree is untouched.
+ */
+export const FX6_HOST = "fx-spelling";
+export const FX6_PATHS: readonly string[] = ["scripts/lib/fx-spelling/**"];
+export const FX14_HOST = "fx-unfiltered";
+export const FX14_PATHS: readonly string[] = ["package-lock.json", "scripts/lib/fx-unfiltered/**"];
+
+/** A portable fixture capability: a pull_request trigger with `paths`, and an unfiltered push (spec 0309 R6). */
+const hostCap = (id: string, paths: readonly string[]): YMap => ({
+  id,
+  name: `Fixture host of ${id}`,
+  trigger: [
+    { on: "pull-request", branches: ["main"], paths: [...paths] },
+    { on: "push", branches: ["main"] },
+  ],
+  portability: "portable",
+  requires: { runtime: "node@22" },
+  command: ["npm audit --audit-level=critical"],
+});
+
 const triggers = (cap: YMap): YMap[] => list(cap["trigger"], "trigger").map((t) => map(t));
 const trigger = (cap: YMap, on: string): YMap => {
   const t = triggers(cap).find((x) => x["on"] === on);
@@ -54,7 +81,7 @@ const newStep = (id: string, filters: string): YMap => ({
 
 /**
  * Spec 0283 R3: the mutations below edit per-trigger lists, so expand the inherited capability list
- * first. A push trigger inherits nothing (spec 0309 delta-02 R6), so only pull-request triggers gain it.
+ * first. A push trigger inherits nothing (spec 0309 R6), so only pull-request triggers gain it.
  */
 function expandInherited(doc: YMap): void {
   for (const c of list(doc["capabilities"]).map((x) => map(x))) {
@@ -73,26 +100,27 @@ function expandInherited(doc: YMap): void {
 
 function reference(doc: YMap): void {
   expandInherited(doc);
+  list(doc["capabilities"]).push(hostCap(FX6_HOST, FX6_PATHS), hostCap(FX14_HOST, FX14_PATHS));
   const cap = (id: string) => capOf(doc, id);
   addPaths(trigger(cap("usage-storage"), "pull-request"), "zz/d/**"); // FX3
-  // FX14: reference unfiltered
-  for (const t of triggers(cap("windows-hook-probe"))) delete t["paths"];
   list(cap("audit")["trigger"]).push({ on: "push", paths: ["zz/g/**"] }); // FX16
+  for (const t of triggers(cap(FX14_HOST))) delete t["paths"]; // FX14: reference unfiltered
   trigger(cap("e2e"), "pull-request")["paths"] = "x"; // UX8: scalar reference paths
   for (const t of triggers(cap("usage-pricing"))) t["branches"] = ["zz-ref"]; // PF4 (R19)
 }
 
 function buildYml(doc: YMap): void {
-  // FX13: check-description-length is a `ci-job` job, where a job without a
-  // filter is the legitimate shape A, so the mutation also unrolls the `ci-job` step into its plain
-  // provisioning steps: a bare filterless GitHub job against a filtered reference, as FX13 always meant.
-  const bare = jobOf(doc, "check-description-length");
+  // FX13: lint-specs-selftest is a classic `ci-job` job with a path filter in the reference (a grouped member
+  // cannot be unrolled: parity then reads its group as malformed, spec 0049 R33). A job without a filter is the
+  // legitimate shape A, so the mutation unrolls the `ci-job` step into its plain provisioning steps: a bare
+  // filterless GitHub job against a filtered reference, as FX13 always meant.
+  const bare = jobOf(doc, "lint-specs-selftest");
   bare["steps"] = list(bare["steps"]).flatMap((s) =>
     String(map(s)["uses"] ?? "").endsWith("/ci-job")
       ? [
           { uses: "actions/setup-node@v4", with: { "node-version": 24 } },
           { uses: "./.github/actions/setup-task" },
-          { run: "task ci:check-description-length" },
+          { run: "task ci:lint-specs-selftest" },
         ]
       : [s],
   );
@@ -126,14 +154,27 @@ function dedicated(wf: string): void {
   // Like `yq '.on.push.paths = ...'`: a missing event is created.
   const ev = (d: YMap, e: string) => map((on(d)[e] ??= {}), e);
   edit("usage-capture.yml", (d) => addPaths(ev(d, "push"), "zz/e/**")); // FX4
-  edit("release-notes.yml", (d) => {
-    // FX6: a different spelling of the same glob (R13)
+  // FX6: a different spelling of the same glob (R13), in the pull_request paths of the FX6 host.
+  edit(`${FX6_HOST}.yml`, (d) => {
     const e = ev(d, "pull_request");
-    e["paths"] = list(e["paths"]).map((p) => (p === "scripts/lib/release-notes/**" ? `${p}/*` : p));
+    e["paths"] = list(e["paths"]).map((p) => (p === FX6_PATHS[0] ? `${p}/*` : p));
   });
-  edit("usage-attribution.yml", (d) => addPaths(ev(d, "pull_request"), "!zz/neg/**")); // FX8
-  edit("usage-dashboard.yml", (d) => void (ev(d, "push")["paths-ignore"] = ["docs/**"])); // FX9
-  edit("scripting-conventions.yml", (d) => void (ev(d, "push")["paths"] = ["zz/f/**"])); // FX15
+  // Issue #2321 step 5b: usage-attribution.yml, usage-dashboard.yml and scripting-conventions.yml are folded into
+  // Build and deleted, and release-notes.yml into release-tests.yml. FX8 moves to the pull_request event of
+  // usage-capture.yml and FX9 to the push event of usage-storage.yml: a negation and a paths-ignore are reported by
+  // their own messages, not by the divergence block, so each host keeps its own divergence count. FX15 moves to
+  // changeset-coverage.yml, which has no push trigger.
+  edit("usage-capture.yml", (d) => addPaths(ev(d, "pull_request"), "!zz/neg/**")); // FX8
+  edit("usage-storage.yml", (d) => void (ev(d, "push")["paths-ignore"] = ["docs/**"])); // FX9
+  // FX15 is a text edit: a YAML round trip would drop the `# ci-capability:` annotation of the alert job.
+  const cc = path.join(wf, "changeset-coverage.yml");
+  const text = fs.readFileSync(cc, "utf8");
+  const anchor = "on:\n  schedule:";
+  if (!text.includes(anchor)) throw new Error(`FX15: no '${anchor}' in changeset-coverage.yml`);
+  fs.writeFileSync(
+    cc,
+    text.replace(anchor, 'on:\n  push:\n    paths:\n      - "zz/f/**"\n  schedule:'),
+  );
   edit("release-monorepo.yml", (d) => void delete on(d)["push"]); // PF1a
   edit("release-rehearsal.yml", (d) => {
     // PF1b: events declared without a filter
@@ -150,6 +191,24 @@ function dedicated(wf: string): void {
   });
 }
 
+/** The fixture workflow of a host: a pull_request block with `paths`, an unfiltered push, one job named as the capability. */
+function hostWorkflow(wf: string, id: string, paths: readonly string[]): void {
+  const doc = {
+    name: `Fixture host of ${id}`,
+    on: { pull_request: { branches: ["main"], paths: [...paths] }, push: { branches: ["main"] } },
+    jobs: {
+      [id]: {
+        "runs-on": "ubuntu-latest",
+        steps: [
+          { uses: "actions/setup-node@v4", with: { "node-version": 22 } },
+          { run: "npm audit --audit-level=critical" },
+        ],
+      },
+    },
+  };
+  fs.writeFileSync(path.join(wf, `${id}.yml`), yamlLib.dump(doc));
+}
+
 let memo: CheckResult | undefined;
 /** Build the mutated GHA-only fixture and run the entry once per process. */
 export function matrixRun(): CheckResult {
@@ -159,6 +218,8 @@ export function matrixRun(): CheckResult {
   const wf = path.join(fx, ".github", "workflows");
   editReference(fx, reference as (doc: Record<string, unknown>) => void);
   editYaml(path.join(wf, "build.yml"), buildYml);
+  hostWorkflow(wf, FX6_HOST, FX6_PATHS);
+  hostWorkflow(wf, FX14_HOST, FX14_PATHS);
   dedicated(wf);
   memo = runCheck(fx);
   return memo;
