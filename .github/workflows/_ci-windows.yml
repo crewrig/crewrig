@@ -2,7 +2,8 @@
 # Called by .github/workflows/build.yml; job bodies live here.
 #
 # Six jobs hold the 24 Windows capabilities and the Task Scheduler residue check (issue #2321, step 8a), plus the two
-# release-only jobs windows-crewrig-launcher and windows-crewrig-author. Five lanes (issue #2321, step 8c, spec 0287 R29,
+# release-only jobs windows-crewrig-launcher and windows-crewrig-author and the lane successor windows-crewrig-extension
+# (spec 0321 step 9). Five lanes (issue #2321, step 8c, spec 0287 R29,
 # R30): windows-service-task runs after windows-history-import, windows-crewrig-launcher after windows-tooling and
 # windows-crewrig-author after windows-build; the five other jobs are lane heads. A grouped job (spec 0049 R33) runs `mode: setup` once, then one `mode: run` step per member capability,
 # named by its capability id, and cancel-on-failure last. Each member step carries `if: ${{ !cancelled() }}`, so one failing member does not
@@ -337,3 +338,20 @@ jobs:
       - uses: ./.github/actions/ci-job
         with:
           id: windows-crewrig-author
+
+  # Spec 0321 (ticket #2156), step 9: the staging and bundle suite on windows-latest, with the full install that esbuild needs
+  # (`install: ci`). The other extension suites are POSIX only and do not run here (ci/capabilities/windows-extension.yml).
+  # Lane successor of windows-crewrig-author (spec 0287 R29, R30): it holds no slot of its own, so the stage keeps its five.
+  # The condition is `!cancelled()` alone, like its predecessor. 20 minutes: a hang guard for one full install and one bundle
+  # run, not a measured maximum.
+  windows-crewrig-extension:
+    needs: windows-crewrig-author
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: windows-crewrig-extension
+          install: ci

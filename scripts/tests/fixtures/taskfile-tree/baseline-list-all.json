@@ -236,6 +236,10 @@
     "desc": "Run the core-paths CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:crewrig-extension-ts",
+    "desc": "Run the crewrig-extension-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:crewrig-launcher-floor",
     "desc": "Run the crewrig-launcher-floor CI capability on Node.js 22 (pre-push mirror; needs a Node.js 22 runtime)"
   },
@@ -518,6 +522,10 @@
   {
     "name": "ci:windows-crewrig-author",
     "desc": "Windows proof of the author tools (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-crewrig-extension",
+    "desc": "Windows proof of the extension staging and bundle suite (CI mirror of the windows-latest job)"
   },
   {
     "name": "ci:windows-crewrig-launcher",

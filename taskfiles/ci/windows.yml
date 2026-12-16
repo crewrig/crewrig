@@ -139,6 +139,13 @@ tasks:
     desc: Windows proof of the author tools (CI mirror of the windows-latest job)
     cmds:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-concurrency=1 scripts/tests/crewrig-author-check.test.ts scripts/tests/crewrig-author-evals.test.ts scripts/tests/crewrig-author-promote.test.ts
+  # Spec 0321 (ticket #2156), step 9: the platform-neutral extension suite on windows-latest, the only one of the extension
+  # suites that does not skip on win32 or build its environment with createHermeticEnv (POSIX only). It needs the
+  # devDependencies (`install: ci`), since it bundles with esbuild. Run sequentially (`--test-concurrency=1`), as the author suites.
+  windows-crewrig-extension:
+    desc: Windows proof of the extension staging and bundle suite (CI mirror of the windows-latest job)
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-concurrency=1 scripts/tests/framework-release-extensions-bundle.test.ts
   # Issue #2321 (step 8a): the Task Scheduler residue check, the last member of each grouped job that runs a
   # Task Scheduler suite (windows-service-task and windows-services in _ci-windows.yml). It lists \CrewRig\,
   # deletes throwaway leftovers and fails when a task remains. Pure decision: scripts/ci-windows-task-residue.ts.

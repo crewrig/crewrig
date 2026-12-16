@@ -2405,6 +2405,54 @@ mempalace-transcript:
         - "scripts/tests/lib/worktree-fixtures.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
+crewrig-extension-ts:
+  stage: modules
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci
+  script:
+    - "task ci:crewrig-extension-ts"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "extensions/**"
+        - "scripts/lib/extension/**"
+        - "scripts/lib/install/**"
+        - "scripts/lib/framework-release/**"
+        - "scripts/lib/crewrig-cli/**"
+        - "scripts/lib/extension-*.json"
+        - ".github/workflows/release-framework-prerelease.yml"
+        - ".github/workflows/release-framework-stable.yml"
+        - "scripts/lib/**"
+        - "scripts/crewrig-cli.ts"
+        - "crewrig.entry.json"
+        - "templates/org-repo/**"
+        - "scripts/tests/crewrig-extension-*.test.ts"
+        - "scripts/tests/install-extension-*.test.ts"
+        - "scripts/tests/framework-release-extensions-bundle.test.ts"
+        - "scripts/tests/fixtures/extension-list/**"
+        - "scripts/tests/lib/**"
+        - "scripts/session-check-hooks.ts"
+        - "scripts/tls-exec.ts"
+        - "scripts/mempalace-session-check.ts"
+        - "scripts/start-chroma-server.ts"
+        - "schemas/usage-record/**"
+        - "tests/e2e/lib/**"
+        - "hooks/**"
+        - "config/**"
+        - "artifacts/core/**"
+        - "artifacts/library/**"
+        - "model-mappings/**"
+        - ".claude/skills/init-*/**"
+        - ".gemini/skills/init-*/**"
+        - ".gemini/commands/init-*"
+        - ".github/skills/init-*/**"
+        - ".agents/skills/init-*/**"
+        - "package.json"
+        - "package-lock.json"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 build-components-ts:
   stage: modules
   image: node:24

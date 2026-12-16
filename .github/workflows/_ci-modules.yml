@@ -1,7 +1,7 @@
 # Reusable workflow: the `modules` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here verbatim.
 # Issue #2321 step 8c: 7 jobs in four lanes (spec 0287 R29, R30), plus the release-only successor crewrig-launcher-ts
-# (8 jobs, still four lanes). M1 skill-scripts-ts > crewrig-launcher-ts; M2 modules-units-a > node-24-0-floor; M3 modules-units-b > model-ci-tooling-ts; M4 extension-builders-ts > build-components-ts. A lane head
+# (8 jobs, still four lanes), plus the lane successor crewrig-extension-ts of spec 0321 step 9 (9 jobs, still four lanes). M1 skill-scripts-ts > crewrig-launcher-ts; M2 modules-units-a > node-24-0-floor; M3 modules-units-b > model-ci-tooling-ts; M4 extension-builders-ts > build-components-ts. A lane head
 # runs on S (spec 0287 R28); a successor runs on `!cancelled() && (S)`, so a skipped or failed predecessor does not hide it.
 name: CI modules
 
@@ -37,6 +37,19 @@ jobs:
       - uses: ./.github/actions/ci-job
         with:
           id: crewrig-launcher-ts
+
+  # Spec 0321 (ticket #2156), step 9: the extension family suites with the full install (devDependencies, esbuild for the
+  # bundle suite). Lane M1 successor of crewrig-launcher-ts (spec 0287 R29, R30): a successor holds no slot of its own.
+  crewrig-extension-ts:
+    needs: crewrig-launcher-ts
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-extension-ts,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: crewrig-extension-ts
+          install: ci
 
   # Issue #2321 step 8c, lane M2 head. Spec 0049 R33, spec 0287 R29: the two members share node 24 and no yq. Install
   # levels ascend (none, then omit-dev). Every member has paths:, so the head runs on S. timeout-minutes: 10 is a hang
