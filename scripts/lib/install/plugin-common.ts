@@ -33,6 +33,11 @@ export interface PluginInputs {
   readonly marketHome?: string;
   /** Claude Code: the marketplace name; default `<repo folder>-local`. */
   readonly marketName?: string;
+  /**
+   * Copilot CLI and Antigravity CLI: the render path may hold a space (a home such as `C:\Users\John Doe`) through a
+   * Windows `.cmd` shim. Default false, which keeps the fork mode's refusal (spec 0321 R11, bug #2380).
+   */
+  readonly allowSpaces?: boolean;
 }
 
 export interface PluginScript {

@@ -27,7 +27,9 @@ export async function installAntigravityExtension(
   const out = distDir(ctx, "dist-antigravity-plugin", prepared.name, inputs.renderRoot);
   const built = await buildPlugin(ctx, "antigravity", prepared.extDir, out);
   if (built !== 0) return built;
-  const status = runTool(ctx, ["agy", "plugin", "install", out]);
+  const status = runTool(ctx, ["agy", "plugin", "install", out], {
+    allowSpaces: inputs.allowSpaces === true,
+  });
   if (status !== 0) return status;
   if (!resolveTokens(out, ctx.home, ctx.io)) return 1;
   ctx.io.out("");
