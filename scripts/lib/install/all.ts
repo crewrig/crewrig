@@ -65,23 +65,33 @@ export function runNodeScript(
   });
 }
 
+/** Gemini CLI is present when `geminiHome` is a directory or the `gemini` binary is on the PATH of `env`. */
+export function geminiAvailable(env: Env, geminiHome: string): true | string {
+  return (
+    isDirectory(geminiHome) ||
+    findOnPath("gemini", env, undefined) !== undefined ||
+    `neither '${geminiHome}' directory nor 'gemini' CLI binary found`
+  );
+}
+
+/** A CLI is present when its binary is on the PATH of `env`. */
+export function binaryAvailable(name: string, env: Env): true | string {
+  return findOnPath(name, env, undefined) !== undefined || `'${name}' CLI binary not found in PATH`;
+}
+
 /** The four targets in report order, each installing through `node scripts/<script>.ts`. */
 export function childTargets(ctx: AllCtx, geminiHome: string): InstallTarget[] {
   const run = (script: string, args: string[]): Promise<number> =>
     runNodeScript(path.join(ctx.repoDir, "scripts", `${script}.ts`), args, ctx.env, "ignore");
   const binary = (name: string): ((env: Env) => true | string) => {
-    return (env) =>
-      findOnPath(name, env, undefined) !== undefined || `'${name}' CLI binary not found in PATH`;
+    return (env) => binaryAvailable(name, env);
   };
   return [
     {
       label: "Gemini CLI",
       installed: (name) => `Gemini CLI (${geminiHome}/extensions/${name})`,
       script: "install-extension.ts",
-      available: (env) =>
-        isDirectory(geminiHome) ||
-        findOnPath("gemini", env, undefined) !== undefined ||
-        `neither '${geminiHome}' directory nor 'gemini' CLI binary found`,
+      available: (env) => geminiAvailable(env, geminiHome),
       install: (name) => run("install-extension", ["install", name]),
     },
     {

@@ -97,12 +97,15 @@ export function contextSource(manifest: Manifest): string {
   return textOr(valueAt(manifest, "context", "source"), "");
 }
 
-/** `ext_build_dir`: `<repo>/build/extensions/<name>`, the one place the layout is decided. */
-export function extBuildDir(repoDir: string, name: string): string {
-  return `${repoDir}/build/extensions/${name}`;
+/**
+ * `ext_build_dir`: `<root>/build/extensions/<name>`, the one place the layout is decided. `root` is
+ * the repository in fork mode and `buildRoot` of the context when the install flow renders (spec 0321 R11).
+ */
+export function extBuildDir(root: string, name: string): string {
+  return `${root}/build/extensions/${name}`;
 }
 
-/** `ext_gap_dir`: `<repo>/build/gaps/<name>`, beside the build directory, outside it. */
-export function extGapDir(repoDir: string, name: string): string {
-  return `${repoDir}/build/gaps/${name}`;
+/** `ext_gap_dir`: `<root>/build/gaps/<name>`, beside the build directory, outside it. */
+export function extGapDir(root: string, name: string): string {
+  return `${root}/build/gaps/${name}`;
 }

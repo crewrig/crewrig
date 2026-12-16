@@ -3,19 +3,27 @@
 
 import type { EntryInput } from "../extension/entry-ctx.ts";
 import { buildPlugin, distDir, prepare } from "./plugin-common.ts";
+import type { PluginInputs } from "./plugin-common.ts";
 import { createPluginCtx } from "./plugin-ctx.ts";
 import { runTool } from "./spawn.ts";
 
 /** Run the installer and return its exit status; never exits the process. */
-export async function installCopilotPlugin(input: EntryInput): Promise<number> {
+export async function installCopilotPlugin(
+  input: EntryInput,
+  inputs: PluginInputs = {},
+): Promise<number> {
   const ctx = createPluginCtx(input);
-  const prepared = prepare(ctx, {
-    script: "install-copilot-plugin.ts",
-    binary: "copilot",
-    missing: "Error: 'copilot' CLI is required. Install GitHub Copilot CLI first.",
-  });
+  const prepared = prepare(
+    ctx,
+    {
+      script: "install-copilot-plugin.ts",
+      binary: "copilot",
+      missing: "Error: 'copilot' CLI is required. Install GitHub Copilot CLI first.",
+    },
+    inputs.treeDir,
+  );
   if (prepared === null) return 1;
-  const out = distDir(ctx, "dist-copilot-plugin", prepared.name);
+  const out = distDir(ctx, "dist-copilot-plugin", prepared.name, inputs.renderRoot);
   const built = await buildPlugin(ctx, "copilot", prepared.extDir, out);
   if (built !== 0) return built;
   const status = runTool(ctx, ["copilot", "plugin", "install", out]);

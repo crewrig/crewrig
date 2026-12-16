@@ -108,4 +108,6 @@ export interface ExtCtx {
   readonly renderCommand: RenderCommand;
   /** The YAML reader the renderer was built on. */
   readonly yaml: YamlText;
+  /** Root of the Gemini render's `build/` directory; the repository when absent (spec 0321 R11). */
+  readonly buildRoot?: string;
 }

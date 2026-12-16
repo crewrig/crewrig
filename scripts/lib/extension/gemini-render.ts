@@ -142,7 +142,7 @@ export function renderGemini(
   name: string,
   gaps: GapChannel,
 ): number {
-  const buildDir = extBuildDir(ctx.repoDir, name);
+  const buildDir = extBuildDir(ctx.buildRoot ?? ctx.repoDir, name);
   provenanceWarnings(ctx, extDir, manifest, "gemini");
   const fields = extensionFields(extDir, manifest);
   emptyDir(buildDir, ctx.repoDir);

@@ -21,6 +21,10 @@ export interface EntryInput {
   /** The entry's own file: `<repoDir>/scripts/<name>.ts`. */
   readonly entryFile: string;
   readonly io: Io;
+  /** The js-yaml namespace, used in place of `loadDependency("js-yaml")` when given (spec 0321 R11). */
+  readonly yaml?: unknown;
+  /** Root of the Gemini render's `build/` directory; the repository when absent (spec 0321 R11). */
+  readonly buildRoot?: string;
 }
 
 /** The physical grandparent of the entry file, as the shell's `cd "$(dirname "$0")/.."`. */
@@ -29,13 +33,15 @@ export function repoDirOf(entryFile: string): string {
 }
 
 export async function createCtx(input: EntryInput): Promise<ExtCtx | null> {
-  let namespace: unknown;
-  try {
-    namespace = await loadDependency("js-yaml");
-  } catch (error) {
-    if (!(error instanceof MissingDependencyError)) throw error;
-    input.io.err(error.message);
-    return null;
+  let namespace: unknown = input.yaml;
+  if (namespace === undefined) {
+    try {
+      namespace = await loadDependency("js-yaml");
+    } catch (error) {
+      if (!(error instanceof MissingDependencyError)) throw error;
+      input.io.err(error.message);
+      return null;
+    }
   }
   const repoDir = repoDirOf(input.entryFile);
   const libDir = path.join(repoDir, "scripts", "lib");
@@ -49,5 +55,6 @@ export async function createCtx(input: EntryInput): Promise<ExtCtx | null> {
     table: readTargetTable(libDir),
     renderCommand: createRenderCommand(yaml),
     yaml,
+    buildRoot: input.buildRoot,
   };
 }
