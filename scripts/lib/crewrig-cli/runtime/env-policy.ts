@@ -81,6 +81,8 @@ const PASSTHROUGH: Readonly<Record<FamilyName, ReadonlySet<string>>> = {
   history: MEMPALACE_ALLOWLIST,
   usage: USAGE_ALLOWLIST_NAMES,
   machine: new Set(),
+  // Spec 0321 R7: the flow passes no variable beyond the closed base (HOME, PATH and the certificate variables).
+  extension: new Set(),
 };
 
 /** Whether a family strips `name`: a name of the classes that the family does not keep (R6). */

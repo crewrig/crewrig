@@ -1,9 +1,9 @@
 // crewrig-cli.ts — the framework entry point that the organization launcher runs from a verified version
 // (spec 0314 R5, R6, R10, R14; spec 0315 R1 to R12, delta-11 R1 and R49). The launcher passes `<command> [arguments...]`
 // verbatim; this file dispatches `init`, `build`, `setup`, `update` and `catalog`, and the `mempalace`, `history`,
-// `machine` and `usage` families of spec 0319, and refuses any other command with exit 2, never with a launcher code
-// (10 to 14). The command modules live under scripts/lib/crewrig-cli/ and the setup and build modules they reuse under
-// scripts/lib/setup/ and scripts/lib/build-components/.
+// `machine` and `usage` families of spec 0319, the internal `extension` family of spec 0321, and refuses any other
+// command with exit 2, never with a launcher code (10 to 14). The command modules live under scripts/lib/crewrig-cli/
+// and the setup and build modules they reuse under scripts/lib/setup/ and scripts/lib/build-components/.
 //
 // The first import strips the CrewRig environment that the commands must not read (spec 0315 R12): it runs before
 // any other module of this file is evaluated.
@@ -26,7 +26,8 @@ import { runFamily } from "./lib/crewrig-cli/runtime/run.ts";
 /** The root of the pinned version: this file sits in its scripts/ directory. */
 const VERSION_ROOT = path.resolve(import.meta.dirname, "..");
 
-const COMMANDS = "init, build, setup, update, catalog, mempalace, history, machine, usage";
+const COMMANDS =
+  "init, build, setup, update, catalog, mempalace, history, machine, usage, extension";
 
 const io = {
   out: (line: string) => void process.stdout.write(`${line}\n`),

@@ -780,3 +780,62 @@ describe("R12: the archive built from the manifest alone carries what the usage 
     );
   });
 });
+
+describe("R12: the archive carries the extension family's modules, and no other file of its tree is new", () => {
+  const FAMILY_MODULES = [
+    "scripts/lib/crewrig-cli/runtime/extension.ts",
+    "scripts/lib/crewrig-cli/extension/index.ts",
+  ];
+
+  test("the two modules of the family are in the archive, and the archive's crewrig-cli tree is the checkout's, file for file", async () => {
+    const world = await cachedWorld();
+    const archive = filesUnder(world.versionRoot).filter((f) =>
+      f.startsWith("scripts/lib/crewrig-cli/"),
+    );
+    const checkout = filesUnder(path.join(REPO, "scripts", "lib", "crewrig-cli")).map(
+      (f) => `scripts/lib/crewrig-cli/${f}`,
+    );
+
+    for (const name of FAMILY_MODULES)
+      assert.ok(archive.includes(name), `${name} is not in the archive`);
+    assert.deepEqual(
+      archive,
+      checkout,
+      "the archive's crewrig-cli tree differs from the checkout's",
+    );
+  });
+
+  test("the stub flow runs from the archive with no warning and no missing file, and writes nothing beneath the version root", async () => {
+    const world = await cachedWorld();
+    const before = digestTree(world.versionRoot);
+    const worker = path.join(
+      world.versionRoot,
+      "scripts",
+      "lib",
+      "crewrig-cli",
+      "runtime",
+      "worker.ts",
+    );
+
+    for (const rest of [
+      ["list"],
+      ["install", "hello-world", "--cli", "claude"],
+      ["install", "all"],
+    ]) {
+      const run = spawnSync(process.execPath, [worker, "extension", ...rest], {
+        cwd: world.rig.root,
+        env: isolatedEnv(world.rig),
+        encoding: "utf8",
+      });
+
+      assert.equal(run.status, 0, `${rest.join(" ")}: ${run.stderr}`);
+      assert.doesNotMatch(run.stderr, FAILURE, `${rest.join(" ")}: a missing file`);
+      assert.doesNotMatch(run.stderr, WARNING, `${rest.join(" ")}: a warning on standard error`);
+    }
+    assert.equal(
+      digestTree(world.versionRoot),
+      before,
+      "the family wrote beneath the version root",
+    );
+  });
+});

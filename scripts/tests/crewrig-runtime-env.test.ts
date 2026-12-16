@@ -608,6 +608,61 @@ describe(
   },
 );
 
+describe("R6: the extension family (internal, spec 0321 R7) keeps no variable of the classes", () => {
+  const PLANTED = [
+    "MEMPALACE_MCP_HOST",
+    "MEMPALACE_MCP_PORT",
+    "MEMPALACE_PYTHON",
+    "CREWRIG_USAGE_ROOT",
+    "CREWRIG_SESSION_ID",
+    "CREWRIG_TASK",
+    "CREWRIG_TLS_CA",
+    ...SEAMS_AND_SECRETS,
+  ];
+
+  test("policy row: every variable of the classes is stripped; the launcher variable and the closed base are not", () => {
+    for (const name of PLANTED)
+      assert.equal(isStrippedForFamily("extension", name), true, `extension ${name}`);
+    assert.equal(
+      isStrippedForFamily("extension", LAUNCHER_VARIABLE),
+      false,
+      "the launcher variable",
+    );
+    for (const name of ["HOME", "PATH", "TMPDIR", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE"])
+      assert.equal(isStrippedForFamily("extension", name), false, `extension ${name}`);
+  });
+
+  test("the entry reads the family from its first argument: no planted variable reaches the flow, HOME and PATH do", async () => {
+    const world = await newRuntimeWorld(rigs, servers);
+    await world.cache();
+    const file = path.join(world.rig.root, "dump-extension.mjs");
+    const envModule = pathToFileURL(
+      path.join(world.versionRoot, "scripts", "lib", "crewrig-cli", "env.ts"),
+    ).href;
+    fs.writeFileSync(
+      file,
+      `import ${JSON.stringify(envModule)};\nprocess.stdout.write(JSON.stringify(Object.keys(process.env)));\n`,
+    );
+    const run = spawnSync(
+      process.execPath,
+      ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", file, "extension"],
+      {
+        env: isolatedEnv(
+          world.rig,
+          Object.fromEntries(PLANTED.map((name) => [name, path.join(world.rig.root, "x")])),
+        ),
+        encoding: "utf8",
+      },
+    );
+
+    assert.equal(run.status, 0, run.stderr);
+    const kept = JSON.parse(run.stdout) as string[];
+    for (const name of PLANTED) assert.equal(kept.includes(name), false, `extension ${name}`);
+    assert.equal(kept.includes("HOME"), true, "HOME");
+    assert.equal(kept.includes("PATH"), true, "PATH");
+  });
+});
+
 describe("R6: the history and machine families (closed table: history keeps the six, machine keeps none)", () => {
   const SIX = [
     "MEMPALACE_MCP_HOST",
@@ -689,7 +744,7 @@ describe("R6: the history and machine families (closed table: history keeps the 
       assert.equal(machine.includes(name), false, `machine ${name}`);
   });
 
-  test("drift check: every MEMPALACE_*, CREWRIG_* and MCP_DAEMON_* name that the history and machine code mentions is placed", () => {
+  test("drift check: every MEMPALACE_*, CREWRIG_* and MCP_DAEMON_* name that the history, machine and extension code mentions is placed", () => {
     const sources = [
       "scripts/lib/history-import",
       "scripts/lib/doctor-shell.ts",
@@ -699,6 +754,8 @@ describe("R6: the history and machine families (closed table: history keeps the 
       "scripts/lib/playwright-mcp-shape.ts",
       "scripts/lib/crewrig-cli/runtime/history.ts",
       "scripts/lib/crewrig-cli/runtime/machine.ts",
+      "scripts/lib/crewrig-cli/runtime/extension.ts",
+      "scripts/lib/crewrig-cli/extension",
     ];
     const names = new Set<string>();
     for (const rel of sources) {
@@ -721,9 +778,10 @@ describe("R6: the history and machine families (closed table: history keeps the 
     for (const name of [...names].sort()) {
       if (name.endsWith("_")) continue;
       const oracle = classifyEnvName(name);
-      for (const family of ["history", "machine"] as const) {
+      // The extension family keeps no variable, as machine does: the launcher variable is the only one it may hold.
+      for (const family of ["history", "machine", "extension"] as const) {
         const placed = isStrippedForFamily(family, name);
-        const expected = family === "machine" ? oracle !== "launcher" : oracle === "stripped";
+        const expected = family === "history" ? oracle === "stripped" : oracle !== "launcher";
         assert.equal(
           placed,
           expected,
