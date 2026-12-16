@@ -525,7 +525,7 @@
   },
   {
     "name": "ci:windows-crewrig-extension",
-    "desc": "Windows proof of the extension staging and bundle suite (CI mirror of the windows-latest job)"
+    "desc": "Windows proof of the extension family suites (CI mirror of the windows-latest job)"
   },
   {
     "name": "ci:windows-crewrig-launcher",

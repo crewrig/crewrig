@@ -339,16 +339,15 @@ jobs:
         with:
           id: windows-crewrig-author
 
-  # Spec 0321 (ticket #2156), step 9: the staging and bundle suite on windows-latest, with the full install that esbuild needs
-  # (`install: ci`). The other extension suites are POSIX only and do not run here (ci/capabilities/windows-extension.yml).
-  # Lane successor of windows-crewrig-author (spec 0287 R29, R30): it holds no slot of its own, so the stage keeps its five.
-  # The condition is `!cancelled()` alone, like its predecessor. 20 minutes: a hang guard for one full install and one bundle
-  # run, not a measured maximum.
+  # Spec 0321 (ticket #2156), steps 9 and 11: the extension family suites on windows-latest (ci/capabilities/windows-extension.yml),
+  # with the full install that esbuild needs (`install: ci`). Lane successor of windows-crewrig-author (spec 0287 R29, R30): it
+  # holds no slot of its own, so the stage keeps its five. The condition is `!cancelled()` alone, like its predecessor. 40 minutes:
+  # a hang guard for one full install and five suites run one after another, not a measured maximum.
   windows-crewrig-extension:
     needs: windows-crewrig-author
     if: ${{ !cancelled() }}
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
