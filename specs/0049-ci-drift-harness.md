@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 373
-version: 1.2.0
+version: 1.3.1
 ---
 
 # CI drift harness
@@ -64,6 +64,11 @@ guarantees is broken or an engine-specific exception lacks its evidence.
    traceability contract — the job key equal to a capability identifier, or
    the reserved-name fallback annotation — naming the untraceable job and its
    platform.
+   On GitHub, a step of a grouped job (requirement 33) is attributed by its
+   step `name`, which SHALL equal a capability identifier, and an unattributable
+   step SHALL fail closed naming the job, the step and the platform; every
+   rule of this harness that speaks of a job attributed to a capability applies
+   equally to a step so attributed.
 8. The harness SHALL treat a capability marked engine-specific as expected to
    be absent on the engines its evidence-backed exception does not name, SHALL
    NOT require a generated job for it, and SHALL NOT treat that absence as a
@@ -122,6 +127,9 @@ guarantees is broken or an engine-specific exception lacks its evidence.
   of `specs/0280-task-ci-contract.md`). It is never read from the `id` input of a
   `ci-job` step, so the `id` check of requirement 27(a) is a real cross-check
   between two independent facts.
+  In a grouped job (requirement 33) the attribution is by step: the step
+  `name` names the capability, and the `id` input of the `ci-job` run step is
+  the independent fact it is checked against.
 - **Job shapes.** Every GitHub job attributed to a capability has exactly one of
   three shapes. A filter is an in-job filter (a `dorny/paths-filter` step) or a
   dedicated-workflow filter (a `paths` list under a comparable event of the
@@ -263,11 +271,13 @@ guarantees is broken or an engine-specific exception lacks its evidence.
     trigger's effective set, so two triggers inheriting the same capability-level list
     agree with one in-job filter.
 27. **Shape A job: `id` and glob checks.** For a shape A job (a `ci-job` job that
-    carries no filter) there is no GitHub-side filter list, so requirements 12 to 18
+    carries no filter, or, for a grouped job, each `mode: run` step of requirement 33
+    taken as the unit in place of the job) there is no GitHub-side filter list, so requirements 12 to 18
     do not apply to it and the comparison of those requirements is replaced by two
     checks. The same two checks also apply to a shape C job, in addition to the
     comparison of its filter (requirement 29). They never apply to a shape B job.
-    - **(a) Id binding.** The job's `ci-job` step SHALL carry `with: id: <capability id>`
+    - **(a) Id binding.** The job's `ci-job` step (in a grouped job, each `mode: run`
+      step, evaluated per step against the capability its step `name` names) SHALL carry `with: id: <capability id>`
       where the capability is the one the job KEY names (the attribution of the
       Vocabulary, never the `id` input). Any other value, a missing `id`, or an
       expression that is not a literal, SHALL fail with a non-zero result naming the
@@ -338,6 +348,29 @@ guarantees is broken or an engine-specific exception lacks its evidence.
 32. **No regression on the repository.** The implementation SHALL pass the harness on
     its own tree with no baseline file and no allow-list at every intermediate merge of
     spec 0283's PR plan (requirement 24 extends to each of them).
+33. **Grouped GitHub job (arm 1).** A GitHub job MAY hold several capabilities as
+    steps (spec 0047 R1). The harness SHALL accept a job of this form only when it is
+    a checkout, then exactly one `ci-job` step with `mode: setup`, then one `ci-job`
+    step with `mode: run` per member capability carrying `name: <capability id>`,
+    `with: id: <capability id>` and `if: ${{ !cancelled() }}` (so a failing member never
+    hides a sibling), then one `cancel-on-failure` step at the end, and
+    SHALL fail closed naming the job and the cause otherwise. A member step MAY write its
+    `with:` as a flow mapping on one line; the harness reads both forms alike. For such a job it SHALL
+    check, per member step, requirements 3, 4, 7 and 27 against the capability the step
+    `name` names, and additionally: (a) the members SHALL share node, yq, python and
+    apt requirements exactly, and the single setup step SHALL equal those shared
+    requirements, with no superset that the GitLab job of a member would lack; (b) at
+    most one member SHALL declare a cache; (c) environment SHALL be scoped to the step
+    that needs it, never to the job; (d) the members' `install` values SHALL ascend in
+    the order `none`, `omit-dev`, `ci` along the steps; (e) requirement 27(a) SHALL be
+    evaluated for each run step. A job without a `mode: setup` step is not a grouped job
+    and keeps requirements 3, 4, 7 and 27 unchanged. A grouped job whose members share
+    no capability-level `paths` is not an error: each step carries its own gate. A grouped
+    job MAY carry a job-level `timeout-minutes` as a hang guard for the group; the harness
+    does not read it (the limit of a Windows job is the rule of spec 0264 R15 and R18, and a
+    Linux job has none required). The node of the setup step is compared with the runtime
+    `node@<version>` of each member by major version, so an exact version such as `24.0.0`
+    for the Node floor capabilities matches.
 
 <!-- markdownlint-enable MD029 -->
 
@@ -702,6 +735,33 @@ Then the `id` and glob checks of requirement 27 pass for that job
 Given the same job with `id: lint-markdown`
 When the harness runs
 Then it fails naming the job, `lint-markdown` and `lint-specs`
+```
+
+**Scenario:** a grouped job with equal member setup passes
+
+```text
+Given a job holding three capabilities as steps named by their ids, after one
+      `mode: setup` step whose node, yq, python and apt equal those of every member
+And   install values ordered `none`, `omit-dev`, `ci` and at most one cached member
+When the harness runs
+Then the checks of requirements 3, 4, 7 and 27 pass for each step
+```
+
+**Scenario:** a grouped job with a superset setup is rejected
+
+```text
+Given a grouped job whose setup step installs a python that one member does not need
+      and whose GitLab job would lack
+When the harness runs
+Then it fails naming the job and the member
+```
+
+**Scenario:** a grouped job step with the wrong name or id is rejected
+
+```text
+Given a grouped job whose step `name` is `lint-specs` and whose `id` is `lint-markdown`
+When the harness runs
+Then it fails naming the job, the step, `lint-markdown` and `lint-specs`
 ```
 
 **Scenario:** an unsupported glob is rejected at review time

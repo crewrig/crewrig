@@ -113,7 +113,7 @@ const ROWS: readonly Row[] = [
     name: "CI parity drift between build.yml and the capability file",
     id: "check-ci-parity",
     marker:
-      /DRIFT: capability 'check-agents-size' \(github-actions\): job 'check-agents-size' exhibits 0 of 1 declared business steps/,
+      /DRIFT: capability 'check-agents-size' \(github-actions\): job 'taskfile-tree' step 'check-agents-size' does not run 'task ci:check-agents-size' as its one business step/,
     mutate: (copy) => {
       const text = readReferenceText(copy);
       assert.ok(

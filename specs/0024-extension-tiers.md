@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 276
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Extension tiers — core, library, and org segmentation
@@ -79,8 +79,11 @@ Then  the sync halts on the dirty core path, directing the adopter to make an
   to the CLI's extension home location uniformly, and the per-tier install
   trigger (automatic vs on-demand) is a planning and implementation concern
   (HOW), not part of this WHAT.
-- Building extensions — extensions are installed (copied/linked), not compiled
-  by `scripts/build-components.sh`.
+- The per-command-line-tool rendering of extension components from their pivot
+  source is governed by spec 0041 (extension artifact lifecycle, issue #342),
+  not by this tier-segmentation spec. This spec asserts no position on whether
+  extension components are compiled; `scripts/build-components.sh` itself still
+  compiles `artifacts/` only.
 - Populating `extensions/library/` with actual extensions — the tier directory
   is introduced (and ships empty, with a placeholder) but no library extension
   is authored here.

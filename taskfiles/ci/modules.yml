@@ -11,7 +11,7 @@ tasks:
         msg: "Run: task lint-bootstrap"
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/antigravity-migrate.test.ts {{.REPO_DIR}}/scripts/tests/provenance-carrying.test.ts {{.REPO_DIR}}/scripts/tests/component-install.test.ts {{.REPO_DIR}}/scripts/tests/component-overlay.test.ts {{.REPO_DIR}}/scripts/tests/component-roots.test.ts {{.REPO_DIR}}/scripts/tests/component-twins-conformance-migrate.test.ts {{.REPO_DIR}}/scripts/tests/component-twins-conformance.test.ts {{.REPO_DIR}}/scripts/tests/install-oracle-mutation.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-classify.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-remove.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-private-stage.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-sweep-safety.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-swap.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy.test.ts {{.REPO_DIR}}/scripts/tests/manage-confirm.test.ts {{.REPO_DIR}}/scripts/tests/manage-descriptors.test.ts {{.REPO_DIR}}/scripts/tests/manage-main.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-claude.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-claude-members.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-claude-windows.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-json.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-json-members.test.ts {{.REPO_DIR}}/scripts/tests/manage-overlay-loop.test.ts {{.REPO_DIR}}/scripts/tests/manage-home-link.test.ts {{.REPO_DIR}}/scripts/tests/manage-place.test.ts {{.REPO_DIR}}/scripts/tests/print-manage-declarations.test.ts {{.REPO_DIR}}/scripts/tests/tree-copy-dereferenced.test.ts {{.REPO_DIR}}/scripts/tests/manage-entry.test.ts {{.REPO_DIR}}/scripts/tests/marketplace.test.ts {{.REPO_DIR}}/scripts/tests/antigravity-tokens.test.ts {{.REPO_DIR}}/scripts/tests/install-all.test.ts {{.REPO_DIR}}/scripts/tests/install-entry-form.test.ts {{.REPO_DIR}}/scripts/tests/install-file-size.test.ts {{.REPO_DIR}}/scripts/tests/install-extension-reentrancy.test.ts {{.REPO_DIR}}/scripts/tests/install-extension-masked.test.ts {{.REPO_DIR}}/scripts/tests/worktree-claim-launch.test.ts {{.REPO_DIR}}/scripts/tests/install-golden.test.ts {{.REPO_DIR}}/scripts/tests/install-references.test.ts {{.REPO_DIR}}/scripts/tests/install-write-mode.test.ts {{.REPO_DIR}}/scripts/tests/windows-install-entries.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-neutral.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/antigravity-migrate.test.ts {{.REPO_DIR}}/scripts/tests/provenance-carrying.test.ts {{.REPO_DIR}}/scripts/tests/component-install.test.ts {{.REPO_DIR}}/scripts/tests/component-overlay.test.ts {{.REPO_DIR}}/scripts/tests/component-roots.test.ts {{.REPO_DIR}}/scripts/tests/component-twins-conformance-migrate.test.ts {{.REPO_DIR}}/scripts/tests/component-twins-conformance.test.ts {{.REPO_DIR}}/scripts/tests/install-oracle-mutation.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-classify.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-remove.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-private-stage.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-sweep-safety.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy-swap.test.ts {{.REPO_DIR}}/scripts/tests/link-or-copy.test.ts {{.REPO_DIR}}/scripts/tests/manage-confirm.test.ts {{.REPO_DIR}}/scripts/tests/manage-descriptors.test.ts {{.REPO_DIR}}/scripts/tests/manage-main.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-claude.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-claude-members.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-claude-windows.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-json.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-json-members.test.ts {{.REPO_DIR}}/scripts/tests/manage-overlay-loop.test.ts {{.REPO_DIR}}/scripts/tests/manage-home-link.test.ts {{.REPO_DIR}}/scripts/tests/manage-place.test.ts {{.REPO_DIR}}/scripts/tests/print-manage-declarations.test.ts {{.REPO_DIR}}/scripts/tests/tree-copy-dereferenced.test.ts {{.REPO_DIR}}/scripts/tests/manage-entry.test.ts {{.REPO_DIR}}/scripts/tests/marketplace.test.ts {{.REPO_DIR}}/scripts/tests/antigravity-tokens.test.ts {{.REPO_DIR}}/scripts/tests/install-all.test.ts {{.REPO_DIR}}/scripts/tests/install-entry-form.test.ts {{.REPO_DIR}}/scripts/tests/install-file-size.test.ts {{.REPO_DIR}}/scripts/tests/install-extension-reentrancy.test.ts {{.REPO_DIR}}/scripts/tests/install-extension-masked.test.ts {{.REPO_DIR}}/scripts/tests/install-golden.test.ts {{.REPO_DIR}}/scripts/tests/install-references.test.ts {{.REPO_DIR}}/scripts/tests/install-write-mode.test.ts {{.REPO_DIR}}/scripts/tests/windows-install-entries.test.ts {{.REPO_DIR}}/scripts/tests/manage-mcp-neutral.test.ts
   setup-modules-ts:
     desc: Run the setup-modules-ts CI capability (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
@@ -41,13 +41,13 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/tar-writer.test.ts {{.REPO_DIR}}/scripts/tests/docs-index.test.ts {{.REPO_DIR}}/scripts/tests/docs-index-walk.test.ts {{.REPO_DIR}}/scripts/tests/build-docs-index-entry.test.ts {{.REPO_DIR}}/scripts/tests/packaging-file-size.test.ts {{.REPO_DIR}}/scripts/tests/packaging-release-package.test.ts {{.REPO_DIR}}/scripts/tests/packaging-release-package-cli.test.ts {{.REPO_DIR}}/scripts/tests/packaging-spawn-tiers.test.ts {{.REPO_DIR}}/scripts/tests/packaging-entries.test.ts {{.REPO_DIR}}/scripts/tests/release-sync-manifests.test.ts {{.REPO_DIR}}/scripts/tests/release-sync-manifests-commit.test.ts {{.REPO_DIR}}/scripts/tests/packaging-release-golden-portable.test.ts {{.REPO_DIR}}/scripts/tests/packaging-release-differential.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/tar-writer.test.ts {{.REPO_DIR}}/scripts/tests/docs-index.test.ts {{.REPO_DIR}}/scripts/tests/docs-index-walk.test.ts {{.REPO_DIR}}/scripts/tests/packaging-file-size.test.ts {{.REPO_DIR}}/scripts/tests/packaging-release-package.test.ts {{.REPO_DIR}}/scripts/tests/packaging-release-package-cli.test.ts {{.REPO_DIR}}/scripts/tests/packaging-spawn-tiers.test.ts {{.REPO_DIR}}/scripts/tests/packaging-entries.test.ts {{.REPO_DIR}}/scripts/tests/release-sync-manifests.test.ts {{.REPO_DIR}}/scripts/tests/release-sync-manifests-commit.test.ts {{.REPO_DIR}}/scripts/tests/packaging-release-golden-portable.test.ts {{.REPO_DIR}}/scripts/tests/packaging-release-differential.test.ts
   governance-checks-ts:
     desc: Run the governance-checks-ts CI capability (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test '{{.REPO_DIR}}/scripts/tests/governance-*.test.ts' '{{.REPO_DIR}}/scripts/tests/rules-split-ab-*.test.ts' {{.REPO_DIR}}/scripts/tests/check-agents-size.test.ts {{.REPO_DIR}}/scripts/tests/check-rules-size.test.ts {{.REPO_DIR}}/scripts/tests/check-comment-size.test.ts {{.REPO_DIR}}/scripts/tests/check-comment-size-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/check-seat-brief.test.ts {{.REPO_DIR}}/scripts/tests/check-seat-brief-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/check-plan-review.test.ts {{.REPO_DIR}}/scripts/tests/check-plan-review-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/check-plan-review-gate.test.ts {{.REPO_DIR}}/scripts/tests/seat-ledger.test.ts {{.REPO_DIR}}/scripts/tests/economy-measure.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test '{{.REPO_DIR}}/scripts/tests/governance-*.test.ts' '{{.REPO_DIR}}/scripts/tests/rules-split-ab-*.test.ts' {{.REPO_DIR}}/scripts/tests/check-agents-size.test.ts {{.REPO_DIR}}/scripts/tests/check-rules-size.test.ts {{.REPO_DIR}}/scripts/tests/check-scripting-conventions.test.ts {{.REPO_DIR}}/scripts/tests/check-comment-size.test.ts {{.REPO_DIR}}/scripts/tests/check-comment-size-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/check-seat-brief.test.ts {{.REPO_DIR}}/scripts/tests/check-seat-brief-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/check-plan-review.test.ts {{.REPO_DIR}}/scripts/tests/check-plan-review-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/check-plan-review-gate.test.ts {{.REPO_DIR}}/scripts/tests/seat-ledger.test.ts {{.REPO_DIR}}/scripts/tests/economy-measure.test.ts
   build-components-ts:
     desc: Run the build-components-ts CI capability (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
@@ -76,3 +76,41 @@ tasks:
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test '{{.REPO_DIR}}/scripts/tests/model-ci-tooling-*.test.ts'
+  # The Node.js 24.0.0 floor capabilities (spec 0049 R33, the grouped job node-24-0-floor). Each command is the one its
+  # capability ran before the migration; the production install of the omit-dev ones is `requires.install`, not a task step.
+  install-ts-node-24-0:
+    desc: Run the install-ts-node-24-0 CI capability (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/install-entry-form.test.ts
+  build-components-ts-node-24-0:
+    desc: Run the build-components-ts-node-24-0 CI capability (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-components-entry-form.test.ts
+  extension-builders-ts-node-24-0:
+    desc: Run the extension-builders-ts-node-24-0 CI capability (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/extension-entry-form.test.ts
+  usage-capture-node-24-0:
+    desc: Run the usage-capture-node-24-0 CI capability (pre-push mirror of the CI job)
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/hook-entry-form.test.ts
+  worktree-guard-node-24-0:
+    desc: Run the worktree-guard-node-24-0 CI capability (pre-push mirror of the CI job)
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/worktree-entry-form.test.ts
+  mempalace-transcript-node-24-0:
+    desc: Run the mempalace-transcript-node-24-0 CI capability (pre-push mirror of the CI job)
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/mempalace-transcript-entry-form.test.ts
+  # Spec 0243 delta-05 R40, R41(c) and spec 0315 R11: member of the grouped job node-24-0-floor. EXPECT_NODE_VERSION makes
+  # the suite fail on a runtime that is not the release the capability names; the omit-dev install is `requires.install`.
+  crewrig-module-type-node-24-0:
+    desc: Run the crewrig-module-type-node-24-0 CI capability (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    env:
+      EXPECT_NODE_VERSION: "24.0.0"
+    cmds:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/crewrig-module-type.test.ts {{.REPO_DIR}}/scripts/tests/usage-archive-scopes.test.ts

@@ -7,6 +7,9 @@ import path from "node:path";
 
 import { isYqFalsy, parse, tag, YqMap, YqSeq, type YqNode } from "../yq-accessors/index.ts";
 import { fail } from "./findings.ts";
+import { CI_JOB } from "./gha-arm.ts";
+import { groupOf, validateGroup, type Group } from "./grouped.ts";
+import { jobNode, readJob, type JobRecord } from "./job-records.ts";
 import { CommentScanGap, keyComments } from "../yq-accessors/comments.ts";
 import { YqParseError } from "../yq-accessors/index.ts";
 import { inputGap, type ParityState } from "./state.ts";
@@ -118,6 +121,33 @@ export function groupChecks(state: ParityState): void {
   }
 }
 
+/** Spec 0049 R33 and R7: each member step of a grouped job is attributed by its `name`; the job-wide rules run once. */
+function harvestGroup(
+  state: ParityState,
+  wf: string,
+  jk: string,
+  rec: JobRecord,
+  group: Group | string,
+): void {
+  const base = path.basename(wf);
+  if (typeof group === "string") {
+    fail(state, `job '${jk}' in ${base} (github-actions) is a grouped job but ${group} (R33)`);
+    return;
+  }
+  validateGroup(state, base, jk, rec, group);
+  for (const m of group.members) {
+    if (!state.allIds.includes(m.name)) {
+      fail(
+        state,
+        `untraceable step '${m.name}' of job '${jk}' in ${base} (github-actions) — not a capability id (R7)`,
+      );
+      continue;
+    }
+    state.ghaJobs.push({ id: m.name, workflow: wf, jobKey: jk, step: m.name });
+    state.ghaExhibited.push(m.name);
+  }
+}
+
 function harvestGha(state: ParityState): void {
   for (const wf of workflowFiles(state.workflowsDir)) {
     let text: string;
@@ -140,6 +170,23 @@ function harvestGha(state: ParityState): void {
     for (const [jk, lc] of pairs(jobs, text, "jobs", wf)) {
       if (jk === "") continue;
       if (callers.has(jk)) continue; // a caller job (`uses:`, no `steps:`) is not a capability (spec 0287 R8)
+      const node = jobs instanceof YqMap ? jobNode(jobs, jk) : null;
+      if (node instanceof YqMap) {
+        const rec = readJob(node);
+        const group = groupOf(rec);
+        if (group !== null) {
+          harvestGroup(state, wf, jk, rec, group);
+          continue;
+        }
+        const stray = rec.steps.find(
+          (s) => s.uses === CI_JOB && (s.withMode === "run" || s.withMode === "setup"),
+        );
+        if (stray !== undefined)
+          fail(
+            state,
+            `job '${jk}' in ${path.basename(wf)} (github-actions) runs ci-job mode '${stray.withMode}' outside a grouped job (R33)`,
+          );
+      }
       const id = attribute(state, jk, lc);
       if (id === "") {
         fail(

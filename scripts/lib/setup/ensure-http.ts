@@ -101,7 +101,7 @@ export async function ensureMempalaceHttp(args: {
   };
 
   say("");
-  say(`Shared memory daemon (spec 0113 delta-02): defaulting ${cli} to HTTP.`);
+  say(`Shared memory daemon (spec 0113): defaulting ${cli} to HTTP.`);
   say("  Without it, every session spawns its own memory server and only the");
   say("  first one to write can write — the rest are refused for their whole life.");
 

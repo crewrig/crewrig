@@ -207,6 +207,14 @@ cited by path and line. The evidence is quoted in the trace comment. When a
 delta's content has not shipped, the fold, and so the amendment, waits until it
 has.
 
+`task spec:derive-status -- --branch HEAD --scope approved-deltas` lists the
+evidence for every `approved` legacy delta: the related issue state and the
+implementing commit when one is found, with a `Verdict` of `flip-implemented`
+(issue closed as completed and an implementing change on the branch),
+`confirm-abandoned` (issue closed as not planned or as a duplicate) or `no-evidence`. The scope is
+report only; the flip stays a manual `flip-spec-status.ts` commit, and the
+ambiguous cases still need a human reading of the shipped artifact.
+
 If the evidence cannot be established, or the content was abandoned, the
 amendment is escalated to the user in every interaction mode. The user either
 confirms that the content is abandoned, in which case the fold drops it as a
@@ -337,7 +345,7 @@ named spec's status on the base branch, and nothing in the change under test
 will make it go away. When the linter cannot determine which files the change
 modifies, it reports every named spec as blocking and says so — an
 indeterminate answer never becomes an exemption.
-[`specs/0109-spec-status-invariant-on-main.delta-02.md`](../specs/0109-spec-status-invariant-on-main.delta-02.md)
+[`specs/0109-spec-status-invariant-on-main.md`](../specs/0109-spec-status-invariant-on-main.md)
 is the contract.
 
 #### The implementation-PR check
@@ -381,7 +389,7 @@ still runs on a sync PR. A branch that does not match the implementation form
 at all — a spec branch, the base branch's own build, a release branch's
 final-merge head — does not run the check either.
 
-[`specs/0109-spec-status-invariant-on-main.delta-04.md`](../specs/0109-spec-status-invariant-on-main.delta-04.md)
+[`specs/0109-spec-status-invariant-on-main.md`](../specs/0109-spec-status-invariant-on-main.md)
 is the contract for delta-spec statuses and for this check.
 
 ### Recording a status transition
@@ -575,9 +583,5 @@ Out of scope or Requirements line.
 An amendment is not a way to split: it adds to the size of the spec it amends.
 Split the spec into sub-specs, each with its own id, and amend them separately.
 
-To read a spec together with its legacy delta-specs as one document, run
-`task spec:view -- <id>` (the id may be given with or without zero padding).
-The view is read-only and never normative: it prints the base body, then each
-legacy delta verbatim in ascending order, and the later delta prevails. A legacy
-delta is folded into the base on the next content change to the spec
-(*Fold-on-touch*); the view is then no longer needed for that spec.
+A legacy delta is folded into the base on the next content change to the spec
+(*Fold-on-touch*).

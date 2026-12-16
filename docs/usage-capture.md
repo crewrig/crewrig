@@ -444,7 +444,7 @@ These framework-owned launch sites have been adopted to emit one `run-total` rec
 **Excluded sites (with reasons):**
 
 - `mcp list` / `mcp get` / `--version` invocations across all probe scripts — no model call, therefore no usage envelope.
-- Vendor-action runs in `.github/workflows/claude.yml` and `.github/workflows/copilot.yml` — outside the framework's shell boundary; the two workflows that exist on commit `39a81c6`.
+- Vendor-action runs in `.github/workflows/claude.yml` and `.github/workflows/copilot.yml` — outside the framework's shell boundary; both workflows were removed by issue #2321 and existed at commit `39a81c6`.
 - e2e harness (`tests/e2e/lib/test-*.sh`, scenario runners) — all wrapped in `docker run --rm` against a container-internal `$HOME` that is deleted at exit. Mounting `~/.crewrig/usage` would break the harness's own isolation contract.
 
 ## Documented gaps

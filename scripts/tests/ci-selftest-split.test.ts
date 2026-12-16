@@ -9,6 +9,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { load } from "js-yaml";
 import { loadCapabilities, loadTier, selectFromChangeset } from "../lib/ci-pre-push/select.ts";
+import { groupMembers } from "../lib/ci-push/grouped-steps.ts";
 import { loadTaskfileTree } from "../lib/taskfile-tree.ts";
 import { ciTaskCommands } from "./lib/ci-task-commands.ts";
 import { makeSandbox, REPO, runEntry } from "./lib/governance-sandbox.ts";
@@ -154,8 +155,9 @@ describe("self-test split: selection (b)", () => {
 });
 
 describe("self-test split: workflow and parity (d, e)", () => {
-  it("every workflow job key equals a capability id", () => {
-    const jobs = Object.keys(readWorkflowUnion(REPO));
+  it("every workflow job key, or member step name of a grouped job (spec 0049 R33), equals a capability id", () => {
+    const union = readWorkflowUnion(REPO);
+    const jobs = Object.entries(union).flatMap(([key, job]) => groupMembers(job) ?? [key]);
     for (const st of SELFTESTS) assert.ok(jobs.includes(st.id), `workflows lack job ${st.id}`);
   });
 

@@ -223,19 +223,19 @@ exist, how org artifacts integrate) is defined in spec 0012 sub-spec E2.
 | Path | Description |
 |---|---|
 | `.claude/skills/` | Compiled Claude Code skill definitions. |
-| `.claude/agents/` | Compiled Claude Code agent definitions. Reclassified `regenerable`, replacing the manifest's implicit `strict` default (spec 0199 R43 / spec 0121 delta-01 R9). |
+| `.claude/agents/` | Compiled Claude Code agent definitions. Reclassified `regenerable`, replacing the manifest's implicit `strict` default (spec 0199 R43 / spec 0121 R9). |
 | `.gemini/skills/` | Compiled Gemini CLI skill definitions. |
-| `.gemini/agents/` | Compiled Gemini CLI agent definitions. Reclassified `regenerable` (spec 0199 R43 / spec 0121 delta-01 R9). |
+| `.gemini/agents/` | Compiled Gemini CLI agent definitions. Reclassified `regenerable` (spec 0199 R43 / spec 0121 R9). |
 | `.gemini/commands/` | Compiled Gemini CLI slash-command definitions (bootstrap helpers). |
 | `.github/skills/` | Compiled GitHub Copilot skill definitions. |
-| `.github/agents/` | Compiled GitHub Copilot agent definitions. Reclassified `regenerable` (spec 0199 R43 / spec 0121 delta-01 R9). |
+| `.github/agents/` | Compiled GitHub Copilot agent definitions. Reclassified `regenerable` (spec 0199 R43 / spec 0121 R9). |
 | `.github/copilot-instructions.md` | Copilot system prompt built from `AGENTS.md`. |
 | `.github/workflows/` | CI/CD pipeline definitions. |
 | `.github/actions/` | Composite actions the workflows call (`ci-job`, `setup-task`, `cancel-on-failure`). Core/`strict`, claimed whole like `.github/workflows/` so a synced workflow never drifts from the action it calls. Under a `strict` directory the spec 0064 orphan cleanup removes every tracked file that upstream lacks, so an adopter keeps its own composite actions outside this directory (`uses: ./<path>` accepts any path). |
 | `.github/copilot/` | GitHub Copilot workspace configuration. |
 | `.github/copilot/settings.json` | Committed workspace settings, `strict` by default as a member of `.github/copilot/` above — except its `hooks` key, which the transcript-hooks opt-in in `setup-copilot-interactive.ts` deliberately rewrites locally with an absolute path (ADR-0001 Discovery finding #8). Reclassified `excluded`, nested under the strict `.github/copilot/` parent (spec 0097 / issue #605), so that designed-in local mutation no longer aborts `scripts/sync-from-upstream.ts`; sibling members such as `extension.json` remain `strict` and still abort on a local diff. |
 | `.agents/skills/` | Compiled Antigravity CLI skill definitions. |
-| `.agents/agents/` | Compiled Antigravity CLI agent definitions. Reclassified `regenerable` (spec 0199 R43 / spec 0121 delta-01 R9). |
+| `.agents/agents/` | Compiled Antigravity CLI agent definitions. Reclassified `regenerable` (spec 0199 R43 / spec 0121 R9). |
 
 ### Extension distribution channel
 

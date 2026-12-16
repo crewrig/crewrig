@@ -1,5 +1,5 @@
 // Replaces scripts/tests/test-spec-linter.sh (Cases 35-40: attribution of a base-branch
-// `status: draft` violation, spec 0109 delta-02 R9-R11 and delta-03 R14-R16). Each test builds
+// `status: draft` violation, spec 0109 R9-R11 and delta-03 R14-R16). Each test builds
 // its own repository: the Bash suite shared two and reset the work tree between cases.
 import fs from "node:fs";
 import path from "node:path";
@@ -81,7 +81,7 @@ function nested(): Fixture {
   return fx;
 }
 
-describe("spec-linter working-directory independence (spec 0109 delta-03)", () => {
+describe("spec-linter working-directory independence (spec 0109)", () => {
   test("Case 39 — an offender is identified from a subdirectory (R14)", T, () => {
     const fx = nested();
     expectLint(lintMain(fx, path.join(fx.root, "sub")), 1, `+${BANNER}`);

@@ -19,6 +19,7 @@ includes:
   gate: { taskfile: ./ci/gate.yml, flatten: true, dir: .. }
   modules: { taskfile: ./ci/modules.yml, flatten: true, dir: .. }
   governance: { taskfile: ./ci/governance.yml, flatten: true, dir: .. }
+  governance-b: { taskfile: ./ci/governance-b.yml, flatten: true, dir: .. }
   extensions: { taskfile: ./ci/extensions.yml, flatten: true, dir: .. }
   integration: { taskfile: ./ci/integration.yml, flatten: true, dir: .. }
   windows: { taskfile: ./ci/windows.yml, flatten: true, dir: .. }

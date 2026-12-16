@@ -9,8 +9,8 @@
 // path reachable without a failure. Part 4 is a canary: without the listener removal the lazily
 // loaded graph warns, so the silence is the form's doing.
 //
-// Runs on Node.js 24.0.0 (the `build-components-ts-node-24-0` job, after the production
-// install): nothing here uses an API newer than 24.0.0 and no spawn passes `--disable-warning`.
+// Runs on Node.js 24.0.0 (the `build-components-ts-node-24-0` capability, a step of the
+// `node-24-0-floor` job, after the production install): nothing here uses an API newer than 24.0.0 and no spawn passes `--disable-warning`.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

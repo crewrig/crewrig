@@ -1,10 +1,10 @@
-// derive-spec-status.ts — CLI entry of the spec 0109 delta-04 Requirement 23
+// derive-spec-status.ts — CLI entry of the spec 0109 Requirement 23
 // derivation: the status each merged spec or delta-spec truly carries on a
 // branch, from commit-graph reachability and the forge's merged-PR record.
 // The rule lives in scripts/lib/spec-status-derivation.ts.
 //
 //   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/derive-spec-status.ts \
-//     --branch <ref> --scope draft-deltas|release-only [--main-ref crewrig/main] \
+//     --branch <ref> --scope draft-deltas|release-only|approved-deltas [--main-ref crewrig/main] \
 //     [--format md|tsv] [--apply [--worktree <dir>]] [--check]
 //   task spec:derive-status -- --branch HEAD --scope draft-deltas --check
 //

@@ -30,7 +30,7 @@ Installing shared ChromaDB HTTP daemon supervisor (issue #98)...
   Enabled and started: mempalace-chroma-server.service
   Merged: settings.json (existing content kept; mempalace registered with the detected Python + wrapper path)
 
-Shared memory daemon (spec 0113 delta-02): defaulting gemini to HTTP.
+Shared memory daemon (spec 0113): defaulting gemini to HTTP.
   Without it, every session spawns its own memory server and only the
   first one to write can write — the rest are refused for their whole life.
   gemini now reaches shared memory through the daemon.

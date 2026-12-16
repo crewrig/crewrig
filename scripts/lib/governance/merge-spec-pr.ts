@@ -53,11 +53,6 @@ function prIsDraft(args: readonly string[]): boolean {
   return res.stdout.toString("utf8").trim() === "true";
 }
 
-/** Map `spec/<slug>` to the spec file stem: `-delta-N` becomes `.delta-N`. */
-export function specSlug(branch: string): string {
-  return branch.slice("spec/".length).replace(/-delta-([0-9]+)$/, ".delta-$1");
-}
-
 /** The frontmatter `status:` value (awk `$2` of the first `status:` line), or "". */
 export function frontmatterStatus(text: string): string {
   let fences = 0;
@@ -88,7 +83,7 @@ export function runMergeSpecPr(args: readonly string[]): number {
     return delegate(args);
   }
 
-  const specFile = path.posix.join("specs", `${specSlug(branch)}.md`);
+  const specFile = path.posix.join("specs", `${branch.slice("spec/".length)}.md`);
   let isFile = false;
   try {
     isFile = statSync(specFile).isFile();

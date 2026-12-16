@@ -33,7 +33,7 @@ capabilities:
     command:
       - task ci:ci-file-limit
 
-  # Spec 0309 delta-02 R6, R7 and R12(a): the wiring test of the unfiltered push on main and release/**,
+  # Spec 0309 R6, R7 and R12(a): the wiring test of the unfiltered push on main and release/**,
   # with the #2009 regression. Its pull-request filter covers every file the test reads; the push
   # trigger carries none, from the first commit.
   - id: ci-push-unfiltered
@@ -45,6 +45,10 @@ capabilities:
         paths:
           - "scripts/tests/ci-push-unfiltered.test.ts"
           - "scripts/tests/ci-windows-condition.test.ts"
+          - "scripts/tests/ci-windows-job-shape.test.ts"
+          - "docs/cli-matrix/rows/39.md"
+          - "scripts/tests/ci-paths-plan-condition.test.ts"
+          - "scripts/tests/ci-concurrency-lanes.test.ts"
           - "scripts/tests/fixtures/ci-windows-condition.json"
           - "scripts/lib/ci-push/**"
           - "ci/push-main-exemptions.txt"

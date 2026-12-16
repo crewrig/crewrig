@@ -7,8 +7,9 @@
 // place; only directories created here by `mkdtemp` are removed, at process exit.
 //
 // YAML edits: `editYaml` is a load-modify-dump over the real `js-yaml` and DROPS
-// comments. The one workflow comment the entry reads (`# ci-capability:` on
-// `pages.yml`) is therefore edited with `replaceOnce`, which is text-surgical.
+// comments. The one workflow comment the entry reads (`# ci-capability:` on the
+// `alert` job of `changeset-coverage.yml`) is therefore edited with `replaceOnce`,
+// which is text-surgical.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -144,7 +145,7 @@ export function refPaths(id: string, kind: string): string[] {
   );
   if (trigger === undefined) throw new Error(`capability '${id}' has no '${kind}' trigger`);
   // Spec 0283 R3: a pull-request trigger without its own paths inherits the capability-level
-  // list; a push trigger inherits nothing (spec 0309 delta-02 R6).
+  // list; a push trigger inherits nothing (spec 0309 R6).
   const own = map(trigger)["paths"];
   if (own === undefined && kind === "push") return [];
   return list(own ?? capOf(doc, id)["paths"], `paths of ${id}/${kind}`).map(String);

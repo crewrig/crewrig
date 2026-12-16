@@ -26,7 +26,7 @@ Installing shared ChromaDB HTTP daemon supervisor (issue #98)...
   mempalace MCP server configured.
   sequentialthinking MCP server configured.
 
-Shared memory daemon (spec 0113 delta-02): defaulting antigravity to HTTP.
+Shared memory daemon (spec 0113): defaulting antigravity to HTTP.
   Without it, every session spawns its own memory server and only the
   first one to write can write — the rest are refused for their whole life.
   Daemon not accepting on 127.0.0.1:41893 — installing and starting it (R18)...

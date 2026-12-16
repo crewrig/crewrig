@@ -186,8 +186,8 @@ capability with **no** `exception`, or with an empty `evidence`, makes the
 reference invalid (see *Validity rules*, Scenario 3).
 
 **Bot-mention rule (spec 0047 R5).** A bot-mention trigger — an issue comment
-or a pull-request review comment that dispatches an assistant (e.g. the
-`@claude` and `@copilot-cli` workflows) — **SHALL** be treated as
+or a pull-request review comment that dispatches an assistant (e.g. a
+workflow started by an `@`-mention in a comment) — **SHALL** be treated as
 engine-specific, **never** portable, regardless of how its `trigger` is
 modeled.
 
@@ -249,7 +249,7 @@ The requirement is a closed-vocabulary mapping mirroring R12's own enumeration:
 | `install` | enum | The dependency provisioning the job input carries when `command:` is the single entry `task ci:<id>` (a migrated capability, spec 0283 R1): `ci` (`npm ci`), `install` (`npm install`), `omit-dev` (`npm ci --omit=dev --workspaces=false`) or `none`. Omitted means `none`. A not yet migrated capability keeps its provisioning lines as the first `command:` entries and omits the key. | `ci` |
 
 Every sub-key is optional **inside** `requires`: a capability whose
-command needs only POSIX shell (e.g. `grep-anti-patterns`) may omit `requires`
+command needs only POSIX shell may omit `requires`
 entirely. What is *not* optional is consistency — a command that invokes a tool
 or runtime it does not declare is rejected:
 
@@ -350,8 +350,8 @@ A capability entry MAY declare a capability-level `paths:` list, next to
   to the paths. The conversion was proven equivalent against a frozen snapshot, since deleted
   with the `dorny/paths-filter` removal. `scripts/tests/ci-paths-push-trigger.test.ts` holds
   the reverse invariant of the push form: the `push` path set of every `ci-job` job of
-  `build.yml` is empty (spec 0309 delta-02 R1(d), R6).
-- **Push form (spec 0309 delta-02 R6).** On a push to `main` or `release/**` every
+  `build.yml` is empty (spec 0309 R1(d), R6).
+- **Push form (spec 0309 R6).** On a push to `main` or `release/**` every
   capability with a `push` trigger runs with no path filter, on both engines, whatever
   the push changed. A `push` trigger therefore inherits no capability-level `paths:`: the
   capability-level list is the pull-request filter only, beside an unfiltered `push`
@@ -361,12 +361,12 @@ A capability entry MAY declare a capability-level `paths:` list, next to
   no `changes:`. Standalone workflows under `.github/workflows/` carry no `paths:` or
   `paths-ignore:` on `on.push` either, unless the file is exempted. At the time of this
   change, 124 of the 135 capabilities have a `push` trigger: one push to `main` starts 123
-  GitHub jobs (`pages-deploy` keeps its own push filter and is not counted) and 99 GitLab jobs.
+  GitHub jobs (`pages-deploy`, which kept its own push filter, was not counted; issue #2321 removed it) and 99 GitLab jobs.
 - **Exemption file `ci/push-main-exemptions.txt`.** One `kind<TAB>id<TAB>reason` line per
   entry, reasons non-empty, printed in full by the wiring test. `no-push` names a
   capability with no `push` trigger on those branches (pull-request-only, scheduled, tag- or
   release-only, engine-specific). `side-effect` names a deploy or publish capability that
-  must not run again on every push and keeps its push filter (today `pages-deploy`); it is
+  must not run again on every push and keeps its push filter (none today); it is
   rejected for a capability whose task closure reaches a test under `scripts/tests/` or a
   `check-*` script. A stale entry fails.
 - **Wiring test.** `scripts/tests/ci-push-unfiltered.test.ts`, run by the `ci-push-unfiltered`
@@ -820,8 +820,8 @@ $ yq '[ keys[] as $k | $k
 ### Reserved-name fallback annotation
 
 Where an engine **forces** a job key that cannot equal the capability id —
-GitLab reserves `pages`, and a descriptive id like `pages-deploy` deliberately
-differs from the GHA job key `deploy` — the job carries a **trailing
+GitLab reserves `pages`, and a descriptive id like `alert-scheduled-failure`
+deliberately differs from the GHA job key `alert` — the job carries a **trailing
 key-comment** binding it to its capability:
 
 ```yaml
@@ -873,18 +873,18 @@ $ yq '
 On GitHub Actions the harvest is the same primary ∪ fallback union, scoped
 under `.jobs`. Most job keys already equal their capability `id`, so the
 primary clause (`yq '.jobs | keys'`) attributes them directly. But where a
-descriptive `id` deliberately differs from the job key — the `pages-deploy`
-capability versus the `deploy` job in `.github/workflows/pages.yml` (see
+descriptive `id` deliberately differs from the job key — the `alert-scheduled-failure`
+capability versus the `alert` job in `.github/workflows/changeset-coverage.yml` (see
 *Reserved-name fallback annotation* above) — that job carries a
-`# ci-capability: pages-deploy` trailing key-comment, and the fallback clause
+`# ci-capability: alert-scheduled-failure` trailing key-comment, and the fallback clause
 resolves it:
 
 ```console
 $ yq '.jobs | (.[]
         | select(key | line_comment | test("^ci-capability: "))
         | key | line_comment | sub("^ci-capability: ", ""))' \
-    .github/workflows/pages.yml
-pages-deploy
+    .github/workflows/changeset-coverage.yml
+alert-scheduled-failure
 ```
 
 The fallback clause is therefore exercised on GitHub Actions **today**, not
@@ -948,8 +948,8 @@ To bump the pin by hand: pick the release, copy the `task_linux_amd64.tar.gz` an
 `task_checksums.txt`, download each archive and confirm the same value with `sha256sum`, edit
 `ci/task-pin.json` (the version must stay at or above the `version:` floor of the root
 `Taskfile.yml`), then run `node scripts/build-ci.ts` and commit the regenerated
-`.gitlab-ci.yml`. The `check-task-provisioning` job installs the pinned Task end to end on both
-engines for any pin or action change, so a wrong checksum fails there; no Renovate manager is
+`.gitlab-ci.yml`. The `check-task-provisioning` step (grouped job `docs-and-provisioning` of `_ci-gate.yml`) installs
+the pinned Task end to end on both engines for any pin or action change, so a wrong checksum fails there; no Renovate manager is
 configured because it cannot compute the checksum. `scripts/check-task-provisioning.ts` enforces
 all of this.
 
@@ -977,24 +977,84 @@ evidence (spec 0283 R2). These capabilities keep their own command, or none; a t
 (`scripts/tests/ci-parity-ci-job.test.ts`) pins this list equal to the `specific` capabilities
 whose `command:` is absent or is not `task ci:<id>`:
 
-- `claude`: the `@claude` mention workflow, with no command.
-- `copilot`: the `@copilot-cli` mention workflow, with no command.
-- `pages-deploy`: the GitHub Pages deployment chain, with no command.
+- `integration-inertness`: the R39 check of spec 0288 (issue #2360), whose own `run:` step
+  posts on epic #1822 and gates itself, with no `task` command.
+- `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 R22), whose own `run:` step
+  must not go through `ci-job` because a failure there runs `cancel-on-failure`.
+- `paths-plan`: the path decision of every capability, the leading job of `_ci-gate.yml` (spec 0287 R28),
+  whose own `run:` step must not go through `ci-job` for the same reason: a failure there would run
+  `cancel-on-failure` and cancel the run that the fail-open rule keeps alive.
 - `release-framework-prerelease`: the tag-triggered framework prerelease workflow (spec 0310 R6), with
   no command.
 - `release-framework-stable`: the manually dispatched framework stable release workflow (spec 0310 R7),
   with no command.
-- `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 R22), whose own `run:` step
-  must not go through `ci-job` because a failure there runs `cancel-on-failure`.
 
 Other capabilities whose command is not `task ci:<id>` are `portable` and not yet migrated: they are
 not exceptions.
+
+## The path decision of the gate stage (spec 0287 R28)
+
+`paths-plan` (group `gate`, GitHub only, `exception` engine `github-actions`) is the leading job of
+`_ci-gate.yml`. It runs `scripts/ci-paths-gate.ts --all --json` once for every capability. The script prints one
+JSON document (`selected`, `event`, `failOpen` when it failed open, `decisions`) and appends `selected=<value>` to
+`$GITHUB_OUTPUT`. The job exports the value through the `selected` output of `_ci-gate.yml`. `build.yml` passes it as
+`with: selected:` to the four later-stage callees (`modules`, `governance`, `extensions`, `integration`), and each of
+those declares `inputs.selected` with `default: 'all'`.
+
+The value is one of two shapes:
+
+- `all` when every capability runs. It is also the value of every fail-open: a git failure, an unreadable reference,
+  bad input, and a `push` or any other non-pull-request event.
+- otherwise a comma-delimited list `,<id>,<id>,`: one leading comma, then each selected capability id followed by a
+  comma, for example `,docs-only,always,`. With nothing selected the value is a lone `,`. Capability ids match
+  `[a-z0-9-]+` (the script refuses any other id, so a comma or a space can never appear inside an id), and
+  `contains(inputs.selected, ',<id>,')` matches a whole id only: `,check-a-selftest,` does not contain `,check-a,`.
+  Commas, not spaces, keep the value intact through every whitespace-trimming hop.
+
+The job checks out with `fetch-depth: 2`, the depth the path-gate jobs reach through the deepening of `ci-job`: a pull
+request needs `HEAD^1` only. The script fetches a push base outside that depth (`fetch --depth=1 origin <before>`), and
+an unfetchable base fails open. The `paths-plan` job has no `cancel-on-failure` step, so a failure of the job does not
+cancel the run. It also sets `continue-on-error: true`, so a failure does not fail the `gate` caller and skip every
+later-stage caller (their `needs` default to `success()`): the failure stays visible as a red `gate / paths-plan`, and
+the callees read the missing output as `all`. This is the one job of the gate stage with `continue-on-error`.
+
+The job-run predicate of a later-stage job, with one `contains` per member capability `<m>` of the job (a grouped job
+lists every member):
+
+```text
+github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',<m1>,') || ...
+```
+
+- A later-stage job with no sibling `needs` runs on `if: ${{ <predicate> }}`.
+- A lane successor, a job with exactly one sibling `needs` (spec 0287 R29), runs on
+  `if: ${{ !cancelled() && (<predicate>) }}`. The status function removes the implicit `success()`, so a skipped
+  predecessor or a failed one whose cancel was refused does not hide the successor.
+- A lane head with a member that has no pull-request `paths:` is always selected, so it carries no `if:`. A lane
+  successor with such a member keeps the form above, because that member is listed in `selected` on a pull request.
+- A pull-request-only job (every member has only pull-request triggers) ends its lane, because a successor would run
+  after a job that a push skips. Its `if:` is `${{ !cancelled() && github.event_name == 'pull_request' }}`, with no
+  selection predicate, and no other job `needs` it (issue #2321 step 8c, spec 0287 R28).
+- A Windows lane successor has no selection, because a Windows job carries no path predicate: it runs on
+  `if: ${{ !cancelled() }}`. `windows-service-task` is the one, after `windows-history-import` (issue #2321 step 8c).
+- `ratchet`, `lint-typescript` and the gate-stage jobs carry no selection predicate. The `windows` caller keeps its
+  own condition (spec 0287 R23) and does not read `selected`.
+
+On a `push` the first operand is true, so every job runs as before. The per-member gate of `ci-job`
+(`ci-paths-gate.ts --capability <id>`) stays as the second safety net: a member whose own gate says no still skips its
+own steps inside a job that runs.
+
+The `if:` lines are written by hand in each callee. `scripts/lib/ci-paths-gate/plan.ts` (`selectionPredicate`,
+`laneCondition`) gives the expected text, and the push checker (`scripts/lib/ci-push/gha-if.ts`) evaluates
+`inputs.<name>`, `contains()`, `cancelled()` and `failure()`, so a job condition outside that grammar still fails closed.
+
+GitLab generates no job for `paths-plan` (it is specific); the GitLab pipeline keeps its own `rules:changes`.
 
 ## The `ci-job` thin job (spec 0283 R5, R6)
 
 A migrated GitHub job is a checkout plus `uses: ./.github/actions/ci-job`. The job key is the
 capability id and the `id` input MUST equal it (spec 0049 R27a, checked by
-`scripts/check-ci-parity.ts`). Inputs: `id` (required), `node` (default 24), `install` (`ci`,
+`scripts/check-ci-parity.ts`). Inputs: `id` (required in mode `full` and `run`, not read in mode `setup`),
+`mode` (`full` by default, `setup` or `run`; see the grouped job below), `node` (default 24), `install` (`ci`,
 `install`, `omit-dev`, `none`; default `omit-dev`), `task` (default true), `cache` (default false),
 `yq` (default empty: none), `apt` (default empty: none), `python` (default empty: none) and `gate`
 (default true). `gate: false` skips the path gate and the production install that only feeds it, and
@@ -1046,6 +1106,67 @@ Template (the defaults carry the common case; set an input only when it differs,
         with:
           id: <capability-id>
 ```
+
+### The grouped job (spec 0049 R33, spec 0283 R5)
+
+Several capabilities may share one GitHub job, each as a named step, so the job takes one runner slot
+for its setup instead of one per capability (spec 0047 R1). The job key is a free name. Each member step
+carries `name: <capability id>`, and the harness attributes the member by that step `name` (spec 0049 R7).
+The shape is fixed: a checkout, then one `mode: setup` step, then one `mode: run` step per member, then one
+`cancel-on-failure` step at the end. A job without a `mode: setup` step is an ordinary job with its own
+rules. A `mode: run` step outside a grouped job fails the harness.
+
+- `mode: setup` provisions once for every member: `setup-node`, the production install the path gate
+  needs, `yq`, `apt`, `python`, `setup-task` and the Node floor guard. It runs no gate and no `task`.
+- `mode: run` runs the path gate for its own `id`, then the install it adds (`ci` runs the full `npm ci`;
+  `omit-dev` and `none` add nothing, since the setup step already made the production install), then its
+  cache and `task ci:<id>`. It never cancels the run, so a failing member does not hide a sibling step,
+  which is why each run step carries `if: ${{ !cancelled() }}`. The install levels of the members ascend
+  along the steps: `none`, then `omit-dev`, then `ci`.
+- The members share the setup exactly: the node major, `yq`, `python` and `apt` of the setup step equal
+  the requirements of every member, with no superset. Each member's requirements come from its `requires`
+  and `tools`, as for an ordinary job.
+- At most one member declares a cache. Environment is step-scoped: the job and the setup step set none, and
+  a member's `env:` applies to its own step only.
+- Each member keeps its own path gate: the `paths:` of its capability, or `gate: false` for a capability
+  with none. A grouped job whose members share no `paths:` is not an error.
+- A member's `with:` may be one flow mapping on a line, `with: {mode: run, id: <id>, install: none}`. The parser
+  reads both forms the same way, and the flow form keeps a callee within the 500-line limit of `ci-file-limit`.
+- A grouped job may set `timeout-minutes` as a hang guard, with its reason in a comment beside it. A hung member
+  otherwise holds its runner slot until the six-hour default.
+
+```yaml
+  <group-key>:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          mode: setup
+      - name: <capability-a>
+        id: <capability-a>
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: <capability-a>
+          install: none
+      - name: <capability-b>
+        id: <capability-b>
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: <capability-b>
+          install: omit-dev
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+```
+
+A grouped job is the one exception to the 15-line limit of the thin job; each of its steps still fits the
+template. `scripts/check-ci-parity.ts` checks each member step against its capability (spec 0049 R3, R4,
+R27) and the job-wide rules above (spec 0049 R33). The Task guard (spec 0282 R6) counts the `mode: setup`
+step as the one provisioning step of the job.
 
 Events: the gate filters `pull_request` and `push` only. Any other event (a `workflow_dispatch`) runs the job, so a
 manual dispatch runs every job. Concern 6 treats a `ci-job` job with no filter as shape A (id and glob checks only).

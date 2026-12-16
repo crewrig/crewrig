@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, test } from "node:test";
+import { after, describe, test } from "node:test";
 import { runManager, setExecutableOverride } from "../lib/service/exec.ts";
 import type { DaemonKind } from "../lib/service/names.ts";
 import {
@@ -73,23 +73,33 @@ async function restartLeg(kind: DaemonKind, how: "kill" | "exit0"): Promise<void
     );
     assert.notEqual(again.instance, first.instance);
   } finally {
-    assert.equal(backend.uninstall(c.names).ok, true);
-    await disposeChain(c);
+    try {
+      assert.equal(backend.uninstall(c.names).ok, true);
+    } finally {
+      await disposeChain(c);
+    }
   }
 }
 
-for (const kind of ["mcp", "chroma"] as const) {
-  test(
-    `${kind} chain: a killed child ends the program non-zero and the task restarts`,
-    { skip, timeout: 420_000 },
-    () => restartLeg(kind, "kill"),
-  );
-  test(
-    `${kind} chain: a child exiting 0 ends the program non-zero and the task restarts`,
-    { skip, timeout: 420_000 },
-    () => restartLeg(kind, "exit0"),
-  );
-}
+// The four restart legs run concurrently (node:test runs the children of a suite in parallel up to
+// `concurrency`). Each leg waits on its own keep-alive trigger (ADR 0019) and owns its chain (task,
+// dir, state file, token, ports), and its clock starts when its own restart is caused (restartLeg),
+// so the legs overlap instead of adding up. The GPO legs below stay top-level: they run after this
+// suite, because they set the process-global setExecutableOverride.
+describe("restart legs (concurrent)", { skip, concurrency: 4 }, () => {
+  for (const kind of ["mcp", "chroma"] as const) {
+    test(
+      `${kind} chain: a killed child ends the program non-zero and the task restarts`,
+      { skip, timeout: 420_000 },
+      () => restartLeg(kind, "kill"),
+    );
+    test(
+      `${kind} chain: a child exiting 0 ends the program non-zero and the task restarts`,
+      { skip, timeout: 420_000 },
+      () => restartLeg(kind, "exit0"),
+    );
+  }
+});
 
 function assertRefusal(reason: string, extra: string[]): void {
   for (const part of [...extra, GROUP_POLICY_SENTENCE, STDIO_ADVICE, DOCTOR_POINTER])

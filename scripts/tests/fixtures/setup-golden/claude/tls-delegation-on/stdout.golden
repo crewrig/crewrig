@@ -47,7 +47,7 @@ Installing shared ChromaDB HTTP daemon supervisor (issue #98)...
   Installed: <HOME>/.config/systemd/user/mempalace-chroma-server.service
   Enabled and started: mempalace-chroma-server.service
 
-Shared memory daemon (spec 0113 delta-02): defaulting claude to HTTP.
+Shared memory daemon (spec 0113): defaulting claude to HTTP.
   Without it, every session spawns its own memory server and only the
   first one to write can write — the rest are refused for their whole life.
   claude now reaches shared memory through the daemon.

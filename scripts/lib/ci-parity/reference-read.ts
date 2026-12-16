@@ -67,7 +67,7 @@ export function plist(node: YqNode): { tag: string; list: string[]; bad: boolean
 
 /**
  * The trigger kinds that inherit the capability-level `paths` (spec 0283 R3). A `push` trigger
- * inherits nothing: it runs unfiltered on the protected branches (spec 0309 delta-02 R6, R1(d)).
+ * inherits nothing: it runs unfiltered on the protected branches (spec 0309 R6, R1(d)).
  */
 const INHERITING_KINDS = ["pull-request"];
 

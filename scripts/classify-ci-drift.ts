@@ -56,9 +56,9 @@ const KINDS: Record<Exclude<Kind, "unclassified">, { definition: string; guidanc
   },
   "untraceable-job": {
     definition:
-      "A pipeline job on either engine is neither a capability id nor carries a valid '# ci-capability:' annotation, so the harness cannot attribute it.",
+      "A pipeline job on either engine, or a step of a grouped GitHub job, is neither a capability id nor carries a valid '# ci-capability:' annotation (a step is attributed by its name), so the harness cannot attribute it.",
     guidance:
-      "Propose renaming the job to its capability id, adding a valid '# ci-capability:' annotation, or adding the capability to the reference when the job is genuinely new. Judgement-bearing: do not apply it.",
+      "Propose renaming the job, or the step of a grouped job, to its capability id, adding a valid '# ci-capability:' annotation to a job, or adding the capability to the reference when it is genuinely new. Judgement-bearing: do not apply it.",
   },
 };
 const UNCLASSIFIED_GUIDANCE =
@@ -91,7 +91,7 @@ function classify(
       ? { kind: "evidence-less-exception", engine: "reference" }
       : { kind: "reference-drift", engine: "reference" };
   }
-  if (first.includes("untraceable job"))
+  if (/untraceable (job|step) /.test(first))
     return { kind: "untraceable-job", engine: engineOf(first) };
   if (
     /DRIFT: reference↔GitLab divergence \(gitlab\)/.test(first) &&

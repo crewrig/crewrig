@@ -7,7 +7,7 @@ Since spec 0313, the eleven web and SEO agents that spec 0307 had moved to `arti
 The core agent sources declare CLI-agnostic capability profiles
 (`metadata.model:`) instead of a Claude Code model alias
 (`metadata.claude.model`), per [spec 0200](../specs/0200-core-agent-profile-migration.md)
-and [its delta-01](../specs/0200-core-agent-profile-migration.delta-01.md).
+and [its delta-01](../specs/0200-core-agent-profile-migration.md).
 This is the HOW record of that change: the per-source translation table,
 the adopter-facing migration note, the corrected tiering audit, the
 narrowing this change set's own requirement 22 forces on two of the
@@ -91,7 +91,7 @@ spec 0200 already name and correct.
 | 2 | Mapping-file worked examples in documentation | `docs/model-mapping-format.md:312,347,381,401` (`:347` is `Haiku`, capitalized) and `docs/org-model-mapping-override.md:57,59,64,73,83,86` |
 | 3 | E2E LLM-judge backend model ids (versioned API ids, not agent tiers) | `docs/adr/0004-e2e-assertion-libs.md:230`, `docs/adr/0008-judge-oauth-auth-mode.md:130`, `tests/e2e/defaults.toml:119`, `tests/e2e/local.toml.example:57`, `tests/e2e/lib/llm_judge.ts`, `tests/e2e/lib/README.md:77` |
 | 4 | The deliberately model-bearing Copilot-routing probe fixture | `tests/e2e/scenarios/05-copilot-model-routing/agent-model-bearing.md.tmpl:4`, with `…/run.ts` and `tests/e2e/lib/probe_spawn_markers.ts` |
-| 5 | The Claude GitHub Action's own `model:` input | `.github/workflows/claude.yml:27` |
+| 5 | The Claude GitHub Action's own `model:` input | `.github/workflows/claude.yml:27` (file removed by issue #2321) |
 | 6 | Test suites and fixtures | `scripts/tests/test-model-resolution.sh` (retired in row I2 of spec 0215; it held 37, including the one this change set's own refreshed `C2(b)` literal adds — see the note below), `check-model-mappings-*.test.ts` (replaced `test-check-model-mappings.ts`, 21), `test-e2e-*.sh` (**7** — `test-e2e-probes.sh` 4, `test-e2e-llm-judge-lib.sh` 2, `test-e2e-judge-config.sh` 1), `fixtures/probe-a-transcripts/model-bearing.stdout` (3), `test-setup-antigravity-transcript.sh` (2), `check-agent-profiles-*.test.ts` (replaced `test-check-agent-profiles.ts`, 1), `test-check-component-metadata-keys.sh` (4, new — the mutation fixtures exercising the legacy-key rejection this change set adds) |
 | 7 | Specs and mapping files declaring the anchor table or their own offerings | `specs/0200-core-agent-profile-migration.md` (20), `specs/0197-model-mapping.md` (18), `specs/0195-agent-capability-profile.md` (11), `specs/0199-org-model-mapping-override.md` (4), `specs/0198-build-mapping-resolution.md` (3), `specs/0127-copilot-subagent-model-guard.md` (1), `specs/0143-copilot-subagent-model-fallback.md` (1), `model-mappings/claude.yml` (18), `model-mappings/antigravity.yml` (2) — 78 hits across 9 files |
 
@@ -143,7 +143,7 @@ missed them.
 
 ## The narrowing of requirements 17 and 19
 
-[Spec 0200 delta-01](../specs/0200-core-agent-profile-migration.delta-01.md)
+[Spec 0200](../specs/0200-core-agent-profile-migration.md)
 is the **normative** source for this narrowing — not a plan reading.
 Requirement 22 obliges every source this change set modifies to bump its
 `metadata.provenance.version` by a MINOR increment, and that bump reaches

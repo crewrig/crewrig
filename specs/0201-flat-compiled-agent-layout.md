@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1127
-version: 2.0.1
+version: 2.0.2
 ---
 
 # Flat compiled layout for Claude Code agents
@@ -143,7 +143,7 @@ extension agents in Claude Code plugins.
     normatively pins the nested Antigravity path.
 25. Documentation SHALL record that neither the GitHub Copilot CLI emission nor
     the shared-read guard of requirement 8 of
-    [`specs/0143-copilot-subagent-model-fallback.delta-01.md`](0143-copilot-subagent-model-fallback.delta-01.md)
+    [`specs/0143-copilot-subagent-model-fallback.md`](0143-copilot-subagent-model-fallback.md)
     changes, and SHALL cite probe B's observation that Copilot CLI consumes both
     per-file layouts of the `.claude/agents/` surface.
 26. Documentation SHALL record that the Claude Code plugin packaging flattens
@@ -376,7 +376,7 @@ No merged spec is edited.
 
 ### Live — a delta-spec is required
 
-**`specs/0007-build-install-spec-author.delta-01.md`** (cumulative `1.0.1`,
+**`specs/0007-build-install-spec-author.md`** (cumulative `1.0.1`,
 replacement text for requirements 2 and 3). Quoted:
 
 > Replacement: the three agent paths SHALL be:
@@ -391,7 +391,7 @@ and, in the replacement of requirement 3, clause (c):
 **Normative.** These bind the `skill:check` target of `Taskfile.yml`, which is
 the very mirror check requirement 15 changes, and the parenthesis "NOT a flat
 `<NAME>.md`" contradicts requirement 1 head-on. Proposed repair:
-`specs/0007-build-install-spec-author.delta-02.md`, correcting both path
+`specs/0007-build-install-spec-author.md`, correcting both path
 enumerations to `.claude/agents/<NAME>.md`, at cumulative version **`2.0.0`** —
 `MAJOR`, because an implementation conforming to the current text becomes
 non-conforming. Requirement 29 orders it before the implementation merges.
@@ -407,7 +407,7 @@ non-conforming. Requirement 29 orders it before the implementation merges.
   the expected sequel. Its Intent says the same: *"seam (g) later moves the same
   files, regenerating the same content at a different path."* This specification
   is what requirement 34 anticipated, not a contradiction of it.
-- **`specs/0200-core-agent-profile-migration.delta-01.md`**: *"one changed line
+- **`specs/0200-core-agent-profile-migration.md`**: *"one changed line
   in `.claude/agents/architect/AGENT.md` (the `description`)"*, inside a
   replacement paragraph describing a measured diff, and two scenario lines naming
   `.claude/agents/developer/AGENT.md`. A historical measurement of a past change
@@ -416,7 +416,7 @@ non-conforming. Requirement 29 orders it before the implementation merges.
   repository SHALL ship a guard script at
   `scripts/check-copilot-subagent-model.sh` that scans the built
   `.claude/agents/*/AGENT.md` files for a `model:` field."* Spent:
-  `specs/0127-copilot-subagent-model-guard.delta-01.md` **REMOVED** requirements
+  `specs/0127-copilot-subagent-model-guard.md` **REMOVED** requirements
   1 to 4 and voided all three scenarios naming that path, and the script is
   absent from the tree. Only retired text names the retired path.
 - **`specs/0143-copilot-subagent-model-fallback.md`**, requirements 1 and 3:
@@ -436,7 +436,7 @@ non-conforming. Requirement 29 orders it before the implementation merges.
   directory scope would be harmless, and is **not** recommended: delta-01 already
   made the generalization on purpose, and a second delta re-litigating it invites
   the reader to think the surface scope was in doubt.
-- **`specs/0143-copilot-subagent-model-fallback.delta-01.md`**, requirement 8:
+- **`specs/0143-copilot-subagent-model-fallback.md`**, requirement 8:
   quoted immediately above. Explicitly layout-agnostic. Untouched, and — per
   probe B — still necessary.
 - **`specs/0121-antigravity-outputs-in-core-paths.md`** and its **delta-01**:

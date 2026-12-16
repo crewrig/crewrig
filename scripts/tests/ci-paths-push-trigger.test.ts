@@ -1,4 +1,4 @@
-// Spec 0309 delta-02 R6 and R1(d): the reverse of the invariant spec 0283 R6 set. A job of
+// Spec 0309 R6 and R1(d): the reverse of the invariant spec 0283 R6 set. A job of
 // build.yml that the workflow runs on both `pull_request` and `push` is filtered on `pull_request`
 // and runs unfiltered on a push to main and release/**: the effective path set of its `push`
 // trigger is empty. The invariant that the two path sets are identical (0283 R6, the plan
@@ -22,21 +22,25 @@ import { readWorkflowUnionYaml } from "./lib/workflow-union.ts";
 
 const caps = new Map(readCapabilities(parse(readReference(".").text)).map((c) => [c.id, c]));
 
-/** The capability ids of the `ci-job` steps of build.yml, by job. */
-function ciJobIds(): Map<string, string> {
+/**
+ * The capability ids of the `ci-job` steps of the union of the workflows, as [job, id] pairs. A grouped job (spec
+ * 0049 R33) lists each of its members, since each member is a capability; its `mode: setup` step names none.
+ */
+function ciJobIds(): [string, string][] {
   const jobs = get(parse(readWorkflowUnionYaml(".")), ["jobs"]);
   assert.ok(jobs instanceof YqMap);
-  const ids = new Map<string, string>();
+  const pairs: [string, string][] = [];
   for (const [key, job] of jobs.entries) {
     const steps = get(job, ["steps"]);
     if (!(steps instanceof YqSeq)) continue;
     for (const s of steps.items) {
       const u = get(s, ["uses"]);
       if (tag(u) !== "!!str" || !String(u).endsWith("/actions/ci-job")) continue;
-      ids.set(key, String(get(get(s, ["with"]), ["id"])));
+      if (String(get(get(s, ["with"]), ["mode"])) === "setup") continue;
+      pairs.push([key, String(get(get(s, ["with"]), ["id"]))]);
     }
   }
-  return ids;
+  return pairs;
 }
 
 test("a build.yml job filtered on pull_request runs unfiltered on push", () => {
@@ -90,7 +94,7 @@ test("R7: the gate decision of a paths-filtered capability is unchanged by the s
   const now = eff["pull-request"] ?? [];
   assert.ok(now.includes(".github/workflows/build.yml"), "pull-request: build.yml stays");
   assert.ok(now.includes(callee), `pull-request: the callee file is a path of ${id}`);
-  assert.equal(eff["push"], undefined, "push: unfiltered (spec 0309 delta-02 R6)");
+  assert.equal(eff["push"], undefined, "push: unfiltered (spec 0309 R6)");
   const before = Object.fromEntries(
     Object.entries(eff).map(([k, v]) => [k, v.filter((p) => p !== callee)]),
   );

@@ -237,7 +237,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   consume the same skill scripts: these three skills are `core`, and the committed built tree carries a skill's
   `scripts/` on all four surfaces. The overlay-tier install of non-`core` skills into a user
   directory (`scripts/lib/setup/tier-install.ts`) now places the whole skill directory for all four CLIs, Copilot CLI
-  included (issue #1850; it was `SKILL.md` only before). Windows proof: the `windows-skill-scripts` job runs each entry from PowerShell and
+  included (issue #1850; it was `SKILL.md` only before). Windows proof: the `windows-skill-scripts` step of the `windows-services` job runs each entry from PowerShell and
   `cmd.exe` with no `bash` on the child `PATH` (`scripts/tests/windows-skill-scripts.test.ts`)
 - **Source of truth:** `artifacts/core/skills/{github-actions,gitlab-ci,pr-reviewer}/scripts/*.ts`;
   `scripts/build-components.ts` `propagateSkillResources`
@@ -276,7 +276,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Extension command render (spec 0042) — an extension's command pivot source `commands/<name>.md` is
   rendered per-CLI by how that CLI *loads* the extension (row 13), NOT by the component build
-  (`scripts/build-components.ts`, formerly `build_components`) (spec 0024 delta-01 forbids it from walking
+  (`scripts/build-components.ts`, formerly `build_components`) (spec 0024 forbids it from walking
   `extensions/`). Both paths share `scripts/lib/render-command.ts` (with `scripts/lib/yaml-text.ts`; the shell library
   `render-command.sh` was retired in #1344), so no `yq` is involved. **Carrier is format-specific (R5):** the
   command→TOML path carries provenance as a TOML `# crewrig-provenance: …` comment line (a bare HTML comment between
@@ -469,7 +469,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Feature:** MCP server configuration file — pre-existing **non-reserved** `mcpServers` declarations are preserved
   across a setup run on all four CLIs (spec 0089). The names `mempalace` / `sequentialthinking` are **framework-reserved**
   (`MCP_RESERVED_NAMES` in `scripts/lib/org-mcp.ts`; formerly `scripts/lib/common.sh`, retired in #1344): framework-wins
-  on selection (the reserved entry replaces any prior one), removed on decline (a decline that since spec 0113 delta-02
+  on selection (the reserved entry replaces any prior one), removed on decline (a decline that since spec 0113
   no longer exists for `mempalace` — setup registers it against the shared HTTP daemon by default, row 10;
   `sequentialthinking` keeps its decline), each with a non-silent warning + timestamped backup. The two overwrite-based
   setups (Copilot/Antigravity) get this by folding the captured pre-run config back over the framework write via the
@@ -799,18 +799,18 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   names spec 0056 shipped do not exist; spec 0116 supersedes 0056 R2/R4/R6. **`Stop` is the only event registered under
   the named transcript hook `crewrig-mempalace-transcript`, and it is the only one that fires once per turn.** The
   manifest also carries the named hook `crewrig-worktree-git-guard` (`PreToolUse` grouped `run_command`, deployed to the
-  repository path, not installed, as a direct `node` command line — spec 0116 delta-03 R27/R28; spec 0169; spec 0248,
+  repository path, not installed, as a direct `node` command line — spec 0116 R27/R28; spec 0169; spec 0248,
   row 29), which answers `{"decision": "ask"}` on every allow outcome because `agy` reads an empty `PreToolUse`
   stdout as a denial (spec 0248, #1489); spec 0206 registers no usage-capture hook in this manifest — the only Antigravity usage channel is the
   statusline shim, wired into `statusLine.command` by `setup-antigravity-interactive.ts` (row 8c,
-  `docs/usage-capture.md`). Measured on `agy` 1.0.16 (spec 0116 delta-02 R26 — the exercise, not just the counts). **Exercise
+  `docs/usage-capture.md`). Measured on `agy` 1.0.16 (spec 0116 R26 — the exercise, not just the counts). **Exercise
   A**, one `agy --print` turn issuing three shell commands: `PreInvocation` 4×, `PostInvocation` 4×, `PreToolUse` 3×,
   `Stop` 1× — the other four have roughly per-tool-round cardinality and the CLI runs hooks synchronously, blocking
   the agent loop. **Exercise B**, two turns in ONE conversation (`agy --print`, then `agy --continue --print`): `Stop`
   2×, same `conversationId`, `executionNum` **0 on both**. B is the one that clears R23's bar — A alone cannot
   separate once-per-turn from once-per-execution-process, since it contains one turn. B also shows `executionNum` does
   NOT accumulate, so `conversationId`+`executionNum` is not a unique key and per-turn idempotence is not buildable from
-  the payload at all (spec 0116 delta-01; the parent spec mislabelled `PreInvocation` as a start-of-turn event, on the
+  the payload at all (spec 0116; the parent spec mislabelled `PreInvocation` as a start-of-turn event, on the
   strength of a single-prompt probe in which one invocation equals one turn). **[GAP-content]** Antigravity entries are
   turn markers only — `[AGENT] Session turn completed (<terminationReason>)` — where Claude, Gemini and Copilot
   persist actual prompt and response text: no Antigravity hook payload carries either, so the content is unavailable
@@ -855,7 +855,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   Node.js downgraded after setup it fails with Node.js's own status (*Parity gaps*). Recording depends on the checkout
   staying at its path; re-running setup from a durable checkout repairs it, and setup warns when that checkout is a
   linked worktree (`warn_if_linked_worktree`, `docs/usage-capture.md` → *Checkout-location dependency*). CI:
-  `mempalace-transcript`, `mempalace-transcript-node-24-0` and `windows-mempalace-transcript`
+  `mempalace-transcript`, `mempalace-transcript-node-24-0` and `windows-mempalace-transcript` (a step of `windows-services`)
   (`ci/capabilities/`).
 - **Source of truth:** `hooks/mempalace-transcript.ts`, `scripts/lib/mempalace-transcript/`, `scripts/lib/tls-env.ts`,
   `scripts/lib/transcript-recognition.ts`, `scripts/lib/hook-transcript-cli.ts`,
@@ -972,7 +972,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/usage-attribute.ts`, `scripts/usage-query.ts --rollup`) are **repository-level** and **identical on all four
   CLIs** — invoked through `task` or `node` with no per-CLI wiring or integration point; the nine
   `scripts/usage-<name>.sh` forwarding shims of spec 0253 were removed in #1344, including `usage-mirror.sh`. Windows
-  evidence: the `windows-usage-wrappers` job (`.github/workflows/_ci-windows.yml`) runs the nine entries from pwsh, offline,
+  evidence: the `windows-usage-wrappers` step of the `windows-services` job (`.github/workflows/_ci-windows.yml`) runs the nine entries from pwsh, offline,
   with no Python and no `bash`, and records each command's wall time without gating on it (spec 0253 R24, R27). The
   usage mirror's detached spawn runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write` (spec 0253
   as amended for the target by spec 0319 delta-01 R12) with no `bash`, proved on Linux and `windows-latest`
@@ -1077,8 +1077,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Interactive setup script — since spec 0256 (ticket #1335) the real implementation is the TypeScript
   entries `scripts/setup-<cli>-interactive.ts` (row 10b). Parity covers all four CLIs and macOS, Linux and Windows
-  (`windows-setup-entries` CI job); the deviations are (a)-(t) of spec 0256 requirement 44 (as amended)
-- **Source of truth:** `scripts/` **Spec 0113 delta-02:** each script makes the shared MemPalace MCP HTTP daemon the
+  (`windows-setup-entries` CI step of the `windows-build` job); the deviations are (a)-(t) of spec 0256 requirement 44 (as amended)
+- **Source of truth:** `scripts/` **Spec 0113:** each script makes the shared MemPalace MCP HTTP daemon the
   default outcome of setup (`ensure_mempalace_http`, no opt-in prompt): it probes the daemon with an authenticated
   accept probe (never `/healthz`), installs and starts it when it is not serving, and registers the HTTP entry —
   falling back to the stdio arrangement only on a reported failure, naming the repair (`task mempalace:status` /
@@ -1170,7 +1170,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   that the TLS step's operating-system CA bundle candidates are POSIX paths, so only an explicit `CREWRIG_TLS_CA`
   selects a bundle there (evidence `docs/runbooks/custom-ca-tls-trust.md:17`, Windows out of scope of spec 0084). Parity
   with the retired shell is carried by the golden fixtures recorded from it and by the tagged deviations (a)-(t). The
-  Windows job `windows-setup-entries` (PowerShell, no POSIX shell) is the evidence for the native Windows run.
+  Windows step `windows-setup-entries` of the `windows-build` job (PowerShell, no POSIX shell) is the evidence for the native Windows run.
   Since spec 0315 the same descriptors also run in two-root mode from an organization config repository, through
   `node crewrig setup --cli <name>` (`scripts/crewrig-cli.ts`, `scripts/lib/crewrig-cli/setup.ts`): the framework
   content comes from the pinned version, the organization files from the repository, and no dependency install, git
@@ -1251,7 +1251,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   0255 the four `manage-<cli>-component` commands run as TypeScript: `scripts/manage-<cli>-component.ts` is the entry
   (the `.sh` shims were removed in #1344; modules `scripts/lib/manage/**` and the placement primitive
   `scripts/lib/link-or-copy*.ts`, run on Node.js 24 behind `scripts/lib/node-floor-guard.js`). macOS, Linux and Windows
-  parity (`windows-install-entries` CI job): in link mode, a Windows account without the symlink privilege gets a copy
+  parity (`windows-install-entries` CI step of the `windows-tooling` job): in link mode, a Windows account without the symlink privilege gets a copy
   through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs. Since issue
   #2341 a file component (skill, agent, command, hook or policy) placed into a CLI home that lies under a symbolic link
   is refused on all four CLIs: the link and its resolved target are named on standard error, nothing is placed, and the
@@ -1329,7 +1329,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Gemini CLI:** ✅ `node scripts/build-extension.ts --target gemini` (the `scripts/build-extension.ts` shim forwards
   to it; modules `scripts/lib/extension/build-main.ts`, `render-extension.ts`, `gemini-render.ts`, `check-scan.ts`,
   `check-arms.ts`, `mcp-delivery.ts`, with `scripts/lib/org-mcp.ts` for the org-declared MCP servers; macOS, Linux and
-  Windows parity, `windows-extension-builders` CI job) — Gemini-side symmetric counterpart to `build-claude-plugin.ts`
+  Windows parity, `windows-extension-builders` CI step of the `windows-tooling` job) — Gemini-side symmetric counterpart to `build-claude-plugin.ts`
   (spec 0042, generalized by spec 0173). Renders the complete installable tree — the verbatim source plus
   `gemini-extension.json` and `commands/*.toml` — into `build/extensions/<name>/`; nothing is committed and nothing is
   installed by this script (that is row 14's `install-extension.ts`, a shim to `install-extension.ts`). The
@@ -1571,10 +1571,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 ### 18 — CI workflow targeting the CLI
 
 - **Source of truth:** `.github/workflows/`
-- **Claude Code:** ✅ `claude.yml` (anthropics/claude-code-action on `@claude` mentions)
+- **Claude Code:** ❌ No `claude.yml` (the `@claude` mention workflow was removed by issue #2321)
 - **Gemini CLI:** ❌ No `gemini.yml` equivalent
-- **Copilot CLI:** ✅ `copilot.yml` (placeholder — native `@copilot` mention trigger is set at repo / org level, not
-  via this workflow)
+- **Copilot CLI:** ❌ No `copilot.yml` (a placeholder, removed by issue #2321; the native `@copilot` mention trigger is set
+  at repo / org level, not through a workflow)
 - **Antigravity CLI:** ❌ No `antigravity.yml` — **[GAP]**. `agy --print` is confirmed non-interactive (exit 0), but
   no published GitHub Action (analogous to `anthropics/claude-code-action`) exists for Antigravity CLI. Evidence:
   `gh api /repos/antigravity-labs/agy-code-action` → HTTP 404; `gh api /users/antigravity-labs` → HTTP 404 (org not
@@ -1800,7 +1800,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `command` key on Windows. **`preToolUse` is fail-closed**, so a guard that cannot start fails every tool call (see the
   setup guidance under *Parity gaps*)
 - **Antigravity CLI:** ✅ `hooks/antigravity-transcript-hooks.json` (`PreToolUse` grouped `run_command` guard — spec
-  0153 R4 / spec 0116 delta-03 R27; fires once per tool step, on `run_command` only; `timeout` 5). macOS and Linux
+  0153 R4 / spec 0116 R27; fires once per tool step, on `run_command` only; `timeout` 5). macOS and Linux
   `node <abs>/hooks/worktree-git-guard.ts`; on Windows the guarded form
   `set NoDefaultCurrentDirectoryInExePath=1&& node <abs>/hooks/worktree-git-guard.ts`, path unquoted and in forward
   slashes (row 37f), written only where the module finds that surface measured, never otherwise (parity gaps below)
@@ -1878,7 +1878,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   surface (the layout `setup` and `manage` install compiled Copilot agents to, rows 10 and 12). Consequence for
   spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
   remove Copilot's consumption of the `.claude/agents/` surface under either per-file layout — the requirement 8
-  shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md` remains necessary regardless.
+  shared-read guard of `specs/0143-copilot-subagent-model-fallback.md` remains necessary regardless.
   **Probe of 2026-11-10, Copilot CLI 1.0.109** (issue #1851, standard GitHub-hosted account, agents in
   `.claude/agents/`): Copilot **honors `tools:`** there. `tools: Read, Grep, Glob` exposed `glob`, `grep` and `view`
   (plus Copilot's default `skill` and `sql`) and refused file creation and shell, through the alias table (`Bash`,
@@ -1905,10 +1905,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   where `github/copilot-cli#4437` was reported (Copilot 1.0.79, Ollama), and an account on which Claude models are
   served. Rollback is one step: `guard.state` back to `withheld` and `copilot-reader-fails-on-unserved-model` back to
   `holds: true`, then rebuild; an organization re-withholds through its own mapping
-  (`docs/org-model-mapping-override.md`). **Superseded, without editing those specs:** spec 0143 delta-01 R8 (its
+  (`docs/org-model-mapping-override.md`). **Superseded, without editing those specs:** spec 0143 R8 (its
   BYOK clause, narrowed to a standard account), spec 0197 R30 (second term, now `copilot-reader-fails-on-unserved-model`),
-  the word "additionally" in R31, R37 (recorded `withheld`) and the scenario "the shared-read guard is directed", spec 0197
-  delta-02 ("stays withheld"), and the statements in spec 0200 that the guard stays `withheld`; R31's withheld clause, R32
+  the word "additionally" in R31, R37 (recorded `withheld`) and the scenario "the shared-read guard is directed", spec 0197 ("stays withheld"), and the statements in spec 0200 that the guard stays `withheld`; R31's withheld clause, R32
   and R35 stay in force
 - **Gemini CLI:** ✅ frontmatter `model`/`temperature`/`max_turns`; reasoning ⚠️ out-of-band in `settings.json`
   `modelConfigs.overrides` only, no guidance surface
@@ -1981,7 +1980,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/tests/crewrig-setup-org-mappings.test.ts`, run on Linux and `windows-latest`.
 - **Source of truth:** `scripts/lib/model-resolve/merge-mapping.ts` (`mappingInForce`),
   `scripts/check-model-mappings.ts` (pass 3), `scripts/sync-from-upstream.ts` (entry; `scripts/sync-from-upstream.ts`,
-  with modules in `scripts/lib/sync-from-upstream/`; Windows evidence: CI job `windows-sync-from-upstream`, spec 0253
+  with modules in `scripts/lib/sync-from-upstream/`; Windows evidence: CI step `windows-sync-from-upstream` of the `windows-governance` job, spec 0253
   R27, which spawns only `git`), `scripts/check-core-paths.ts`, `docs/org-model-mapping-override.md`; two-root run:
   `scripts/lib/crewrig-cli/compile.ts` (`recompileLibrary`), `scripts/lib/setup/library-provenance.ts`
 - **Claude Code:** ✅ `.claude/agents/` — `regenerable`
@@ -2122,7 +2121,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   (`agent_state`, `context_window`, `conversation_id`, `cwd`, `model`, `session_id`, `transcript_path`, `workspace`,
   …). **Planted-binary result:** a `node.cmd` placed in that working directory ran on every status-line draw and the
   real `node` ran on none. **Caveats** (spec 0243 R31), as the source states them: (1) measured on Windows 11
-  Pro 10.0.26200 **ARM64** in a virtual machine, whereas the `windows-usage-capture` CI job runs on x64 `windows-latest`
+  Pro 10.0.26200 **ARM64** in a virtual machine, whereas the `windows-usage-capture` CI step of the `windows-tooling` job runs on x64 `windows-latest`
   and only repeats the planted-binary case there; (2) Antigravity CLI **1.2.14**, whereas row 37b was measured on **1.2.13**,
   so the `conforming` verdict compares two versions; (3) `statusLine.command` was observed on the idle start-up screen
   of an interactive `agy` session because the scripted prompt did not reach `agy`: it ran on every draw of that screen
@@ -2286,16 +2285,16 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `artifacts/library/skills/harness-curator/scripts/schedule-curator.ts`, run with `node`.
 - **Source of truth:** `scripts/lib/service/` (service module, three backends), `config/launchd/`, `config/systemd/`,
   `config/windows/`. Entry points: `scripts/{start,stop,status}-chroma-server.ts` (migrated in PR C). The Windows start
-  path and the Windows PID-file stop path run in CI only through the `windows-chroma-trio` job's stand-in legs (a
+  path and the Windows PID-file stop path run in CI only through the stand-in legs of the `windows-chroma-trio` step of the `windows-services` job (a
   compiled `chroma.exe` stand-in and a process tree), not against a real ChromaDB; the POSIX paths run against the real
   binary in the Bash oracle. MCP daemon entry points (migrated in PR D): `scripts/{status,stop}-mcp-server.ts`,
   `scripts/switch-mempalace-http.ts`, `scripts/uninstall-mcp-daemon.ts`; `status` gains a `task:` line on Windows and
-  the `windows-mcp-daemon` job asserts the owner verdicts VERIFIED and USURPED, the `task:` line, the 5 s bound and the
+  the `windows-mcp-daemon` step of the `windows-services` job asserts the owner verdicts VERIFIED and USURPED, the `task:` line, the 5 s bound and the
   uninstall against the real Task Scheduler. PR E entry points (entries): `scripts/repair-mempalace-http.ts`,
   `scripts/doctor-mempalace.ts`; `doctor-mempalace` gains a fourth section, *4. Background service mechanism*, on
   Windows only (informational, never changes the exit status; `schtasks.exe` presence, the task-creation policy read
   without creating a task and reported UNDETERMINED when it cannot be read, and registered, running and last result for
-  the two CrewRig tasks), and the `windows-doctor-repair` job runs it against the real Task Scheduler and runs the
+  the two CrewRig tasks), and the `windows-doctor-repair` step of the `windows-services` job runs it against the real Task Scheduler and runs the
   repair verbs through `scripts/tests/repair-windows.test.ts` (`repair-verbs.test.ts` is POSIX only)
 - **Claude Code:** ✅ Shared daemon, identical on every OS above; no Claude Code-specific surface
 - **Gemini CLI:** ✅ Shared daemon, identical; no Gemini CLI-specific surface
@@ -2596,7 +2595,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   reproduction: `agy --help`, `agy models`, `~/.gemini/antigravity-cli/settings.json`, and ten on-disk documentation
   files read in full, none naming a per-agent model field (spec 0197 Premise 1).
 
-- [GAP] CI workflow — present for Claude Code (`.github/workflows/claude.yml`), missing for Gemini CLI.
+- [GAP] CI workflow — missing for Gemini CLI, and for Claude Code since `.github/workflows/claude.yml` was removed by issue #2321.
 - [GAP, CLOSED — spec 0183, issue #1008] Plugin/extension build script — was present for Claude Code
   (`scripts/build-claude-plugin.ts`), missing for Gemini CLI. `node scripts/build-extension.ts --target gemini` (spec 0173)
   is the render-side symmetric counterpart (row 13); `scripts/release-package-extension.ts` (spec 0183;
@@ -2675,7 +2674,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   recorded `consumed` for the `.claude/agents/` surface — nested, flat, and the documented `~/.copilot/agents/`
   surface — confirming the shared-read hazard this note tracks holds on **both** compiled per-file layouts. Flattening
   the compiled Claude Code output to `.claude/agents/<name>.md` (spec 0201) therefore does **not** retire this note or
-  the requirement 8 shared-read guard of `specs/0143-copilot-subagent-model-fallback.delta-01.md`; neither the Copilot
+  the requirement 8 shared-read guard of `specs/0143-copilot-subagent-model-fallback.md`; neither the Copilot
   emission nor that guard changes, and both remain necessary regardless of per-file layout.
 - [GAP] MemPalace layered wake-up (row 7g) — MemPalace's `MemoryStack.wake_up()` (`L0–L3`) is exposed by the Python
   library and the `mempalace` CLI (`wake-up`) but is **absent from the agent-facing MCP tool surface** on the installed **3.12.0**
@@ -2781,8 +2780,8 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write`
   (spec 0253 delta-04 as amended for the target by spec 0319 delta-01 R12; no shell, no `bash`, `windowsHide: true`),
   with an `error` listener attached before `unref()` and a `try`/`catch` around the call, so a failed spawn never
-  changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (job
-  `windows-usage-wrappers`) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
+  changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (step
+  `windows-usage-wrappers` of the `windows-services` job) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
 - [GAP] Windows: a real MemPalace is unverified, every flow is verified against a fake package (rows 11, 16; spec 0253
   R23 and R27, as amended) — the four history importers
   (`scripts/import-{claude,gemini,copilot,antigravity}-history.ts`) and `scripts/prune-transcripts.ts` reach MemPalace
@@ -2817,7 +2816,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   (`scripts/lib/worktree-claim/launch-windows.ts`). Any other argument or path is refused with exit `1` and a diagnostic **before
   the claim is taken**, never passed to a shell that would read it as syntax and never routed through a POSIX shell. A
   wrapped `npm` or other `.cmd` shim given an argument outside the allowlist is therefore refused on Windows; macOS and
-  Linux are unaffected. Each Windows leg is proved by the `windows-worktree-git-guard` job, not by a developer host.
+  Linux are unaffected. Each Windows leg is proved by the `windows-worktree-git-guard` step of the `windows-governance` job, not by a developer host.
 - [GAP] The worktree guard has no shim to fall back on (row 29; spec 0248 R13, R38(g); the shim
   `hooks/worktree-git-guard.sh`, which failed open without Node.js 24, was retired in #1344) — an installation still
   wired to the retired `.sh` path has **no enforcement** until setup is re-run. `scripts/worktree-claim.ts` fails
@@ -2985,7 +2984,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   embedded in `agy` 1.2.14 is the evidence for every Antigravity cell of row 8e: `conversationId` among the *Common
   Input Fields* of every payload (the throttle key), `injectSteps[].ephemeralMessage` as the `PreInvocation` output, and
   `timeout` in seconds. Only the suppressed-path cost was measured, outside `agy`. Earlier live evidence disagrees on
-  one point: on `agy` 1.0.16, `conversationId` was observed on `Stop` only (row 8, Exercise B; spec 0116 delta-03). If
+  one point: on `agy` 1.0.16, `conversationId` was observed on `Stop` only (row 8, Exercise B; spec 0116). If
   `PreInvocation` lacks it, the throttle falls back to the 30-minute window, whose measured p95 (85.6 ms) is also within
   the R8 bound. The live confirmation is tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472): it settles
   the payload key, the model channel, and whether a user channel exists.

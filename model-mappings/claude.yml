@@ -117,11 +117,11 @@ offerings:
           `claude-haiku-5-5` (Claude Haiku 5.5) as the model used, so the
           `haiku` alias resolves to a model that accepts `effort: xhigh`.
           The earlier verification on Claude Code 2.1.263 (alias resolving to
-          `claude-haiku-4-5-20251001`, `effort: medium`, spec 0197 delta-02
+          `claude-haiku-4-5-20251001`, `effort: medium`, spec 0197
           R36) is superseded by it.
       - declares: supports-reasoning-surface.behavior
         citation: >-
-          Spec 0197 delta-02 R36: with `supports-reasoning-surface: true`,
+          Spec 0197 R36: with `supports-reasoning-surface: true`,
           Claude Code directs a declared reasoning rung to `effort:` in
           frontmatter and to the guidance surface prose without dropping.
   - id: sonnet
@@ -199,7 +199,7 @@ guard:
         answered on the session model; every run succeeded. The probe does not
         cover a bring-your-own-key provider, where github/copilot-cli#4437 was
         reported (Copilot 1.0.79, Ollama), nor an account on which Claude
-        models are served. Spec 0143 delta-01 R8 asked for evidence on
+        models are served. Spec 0143 R8 asked for evidence on
         BYOK/Ollama providers; spec 0291 R4 narrows that clause to the standard
         account and accepts the bring-your-own-key case as an unverified
         residual risk (rollback: guard.state back to withheld and the second

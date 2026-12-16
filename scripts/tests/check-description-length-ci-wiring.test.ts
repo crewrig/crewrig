@@ -13,7 +13,7 @@ import { describe, test } from "node:test";
 import { globToRegExp } from "../lib/glob-engine.ts";
 import { REPO } from "./lib/build-fixture-tree.ts";
 import {
-  ciJobInputs,
+  ciMemberStep,
   ciTaskDelegatedCommands,
   effectivePaths,
   resolveCapabilityCommands,
@@ -88,20 +88,29 @@ function assertCapability(cap: Capability): void {
   }
 }
 
-function workflowJob(): string {
-  const text = readWorkflowUnionText(REPO);
-  const start = text.indexOf(`\n  ${ID}:\n`);
-  assert.ok(start >= 0, `workflows have a '${ID}' job`);
-  const next = text.slice(start + 1).search(/\n  [a-z0-9-]+:\n/);
-  return text.slice(start, next < 0 ? undefined : start + 1 + next);
-}
-
-function assertJob(job: string): void {
-  const inputs = ciJobInputs(job, ID);
-  assert.ok(inputs, "the job is the thin ci-job call for this capability");
-  assert.equal(inputs.node ?? "24", "24", "node 24 (the ci-job default)");
-  assert.equal(inputs.install ?? "omit-dev", "omit-dev", "production install before the check");
-  assert.equal(inputs.task ?? "true", "true", "runs task ci:<id> (the ci-job default)");
+/**
+ * The workflow text is the union of the `_ci-*.yml` files. The capability is a named step of the grouped job
+ * `governance-checks` (spec 0287 R2), so its node comes from that job's `mode: setup` step and its production
+ * install from the same step; the step's own `install` is its level.
+ */
+function assertJob(text: string): void {
+  const member = ciMemberStep(text, ID);
+  assert.ok(
+    member?.call.includes("./.github/actions/ci-job"),
+    "the thin ci-job call for this capability",
+  );
+  assert.equal(member?.node, "24", "node 24 (the grouped job's setup step)");
+  assert.equal(
+    member?.inputs.install ?? "omit-dev",
+    "omit-dev",
+    "the step's install level is production",
+  );
+  assert.equal(
+    member?.production,
+    "omit-dev",
+    "production install before the check (the setup step)",
+  );
+  assert.equal(member?.inputs.task ?? "true", "true", "runs task ci:<id> (the ci-job default)");
   for (const dir of [".claude", ".gemini", ".github", ".agents"]) {
     assert.ok(gatePaths(ID).includes(`${dir}/skills/**`), `${dir}/skills in the filter`);
     assert.ok(gatePaths(ID).includes(`${dir}/agents/**`), `${dir}/agents in the filter`);
@@ -111,7 +120,7 @@ function assertJob(job: string): void {
 
 describe("check-description-length CI wiring", () => {
   test("the capability is wired", () => assertCapability(loadCapability()));
-  test("the GitHub job is wired", () => assertJob(workflowJob()));
+  test("the GitHub job is wired", () => assertJob(readWorkflowUnionText(REPO)));
 
   test("the job also lints the skill sources (spec 0293 R19): the capability's task runs the linter", () => {
     const delegated = ciTaskDelegatedCommands(ID).join("\n");
@@ -134,10 +143,16 @@ describe("check-description-length CI wiring", () => {
     assert.throws(() => assertCapability(cap));
   });
 
-  test("mutation: a job without the production install is rejected", () => {
-    const job = workflowJob();
-    const id = `id: ${ID}\n`;
-    assert.ok(job.includes(id), "the mutation applies");
-    assert.throws(() => assertJob(job.replace(id, `${id}          install: none\n`)));
+  test("mutation: a step without the production install is rejected", () => {
+    const text = readWorkflowUnionText(REPO);
+    const flow = `with: {mode: run, id: ${ID}, install: omit-dev}`;
+    assert.equal(
+      text.split(flow).length,
+      2,
+      "the mutation applies to the one flow-style member call",
+    );
+    assert.throws(() =>
+      assertJob(text.replace(flow, flow.replace("install: omit-dev", "install: none"))),
+    );
   });
 });

@@ -72,3 +72,27 @@ core-layer path, registered in [`docs/layers.md`](../layers.md) and
   definition changes (R9).
 - `ci/` joining the core manifest means adopters receive the reference on sync
   and `check-core-paths.sh` guards it.
+
+## Addendum — 2026-12-16: C2 holds per engine, a GitHub capability may be a named step (issue #2321)
+
+The Decision above states the traceability contract (C2) as "the capability
+`id` IS the pipeline job's YAML key on every engine". That statement is
+narrowed for GitHub Actions; it is not revised for GitLab. To stay under the
+20-job concurrency cap of the account, issue #2321 groups several capabilities
+into one GitHub job. The capability remains the unit of the reference and of
+the GitLab job, so on GitLab the `id` is still the job key. On GitHub a
+capability is realized either as a job keyed by its `id`, as before, or as one
+named step of a grouped job, the step carrying `name: <id>` and `id: <id>`.
+The check name a reader sees for the capability therefore stays its `id`, and
+a failing capability is still identifiable from the step name.
+
+The normative text lives in the specs, amended in place under ADR-0029:
+[spec 0047](../../specs/0047-ci-capability-reference.md) R1 (a capability is a
+job or a named step), [spec 0049](../../specs/0049-ci-drift-harness.md) R33
+(the shape of a grouped job and how the drift check reads its steps) and
+[spec 0287](../../specs/0287-staged-reusable-workflows.md) R2 and R19 (grouping
+is not a matrix). The extraction expressions of
+[`docs/ci-reference-format.md`](../ci-reference-format.md) read the job key for
+a classic job and the step names for a grouped one. The consequence recorded in
+Consequences above, that a capability rename and a job rename are one act,
+still holds per classic job; for a grouped member the rename is a step rename.

@@ -1,6 +1,7 @@
 // Spec 0287 / 0278 R23: every `ci:<id>` task lives in the group file(s) named by the `group` of
 // capability `<id>` in ci/capabilities/. Control tasks of taskfiles/ci.yml are excepted, and
-// the `windows` group spans taskfiles/ci/windows.yml and taskfiles/ci/windows-b.yml.
+// the `windows` group spans taskfiles/ci/windows.yml and taskfiles/ci/windows-b.yml, and the `governance` group
+// taskfiles/ci/governance.yml and taskfiles/ci/governance-b.yml.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -17,6 +18,7 @@ import { copyReference } from "./lib/ci-reference-fixtures.ts";
 const CONTROL = new Set(["pre-push", "hooks-install", "hooks-uninstall", "hooks-status"]);
 const GROUP_FILES: Record<string, string[]> = {
   windows: ["taskfiles/ci/windows.yml", "taskfiles/ci/windows-b.yml"],
+  governance: ["taskfiles/ci/governance.yml", "taskfiles/ci/governance-b.yml"],
 };
 
 function misplaced(repo: string): string[] {

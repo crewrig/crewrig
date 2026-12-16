@@ -5,12 +5,12 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 752
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Recover a machine whose MemPalace switch was interrupted
 
-The last piece of scope that `specs/0113-shared-mempalace-mcp-daemon.delta-01.md`
+The last piece of scope that `specs/0113-shared-mempalace-mcp-daemon.md`
 deliberately kept out, named there rather than left implicit: the residue that
 repetition cannot reach. R14 reports it and hands it to the operator; this spec
 gives the operator a command that repairs it.
@@ -66,7 +66,7 @@ arrangement, instead of being handed a config path and left on their own.
    repair SHALL find no residue and exit 0.
 
 **Definition.** *Supported assistant present on the machine* has the same
-meaning as in spec 0113 delta-01: each assistant for which this repository
+meaning as in spec 0113: each assistant for which this repository
 ships a setup script and whose own command-line tool is detectable. An
 assistant whose tool is absent is not part of the obligation.
 
@@ -158,8 +158,7 @@ Then it SHALL find no residue and exit 0
 ## Out of scope
 
 - **Converging a machine in a recognisable-but-mixed arrangement** (`http` /
-  `stdio` / `none`). That is R15's job, already specified in spec 0113
-  delta-01; the repair command only restores recognisability, and a repeated
+  `stdio` / `none`). That is R15's job, already specified in spec 0113; the repair command only restores recognisability, and a repeated
   setup run does the converging.
 - **Switching an assistant to the shared daemon.** That is setup's job
   (spec 0113 R3/R4/R11). The repair command does not register anyone for
@@ -172,7 +171,7 @@ Then it SHALL find no residue and exit 0
 - **An `http` registration pointing at a wrong endpoint.** It is recognisably
   `http`; a repeated setup run re-registers it with the current endpoint.
 - **An assistant whose CLI is not installed** (`absent`). Not part of the
-  all-or-nothing obligation (spec 0113 delta-01 definition).
+  all-or-nothing obligation (spec 0113 definition).
 - **Rebuilding a corrupt configuration file from scratch.** The repair command
   restores from a backup or resets to `none`; it does not reconstruct arbitrary
   config content it cannot know.

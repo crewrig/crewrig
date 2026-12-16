@@ -204,7 +204,7 @@ describe("antigravity tier install failure", { skip }, () => {
 });
 
 describe("antigravity install call sites", { skip }, () => {
-  // Spec 0116 delta-01 R24: not only that the deployment is reached but what it is reached WITH.
+  // Spec 0116 R24: not only that the deployment is reached but what it is reached WITH.
   // Pin: goldens antigravity/antigravity-superseded-migration (library tier -> skills root, then the
   // migration with the superseded root and the artifacts root) and antigravity/overlay-yes (the
   // overlay call passes the overlay tier), run against the shell by the golden suite.

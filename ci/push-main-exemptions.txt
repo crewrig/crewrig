@@ -1,4 +1,4 @@
-# Exemptions of the unfiltered push on main and release/** (spec 0309 delta-02 R6).
+# Exemptions of the unfiltered push on main and release/** (spec 0309 R6).
 #
 # Format: one entry per line, `<kind><TAB><id><TAB><reason>`; blank lines and `#` lines are ignored.
 #   no-push      a capability with no `push` trigger on those branches (pull-request-only, scheduled,
@@ -13,12 +13,9 @@ no-push	check-skill-versions	Pull-request-only check: it diffs the pull request 
 no-push	check-spec-id-reserved	Pull-request-only check: it reads the spec ids a pull request adds against the reservations of its base.
 no-push	skill-evals-attestation	Pull-request-only check: it reads the attestation carried by the pull request description.
 no-push	changeset-coverage	Scheduled and manual capability: it audits the coverage of the changesets on a timer, not on a push.
-no-push	grep-anti-patterns	Pull-request-only GitHub workflow (scripting-conventions.yml): it greps the files a pull request changes.
+no-push	grep-anti-patterns	Pull-request-only job of _ci-gate.yml (folded from scripting-conventions.yml, issue #2321): its job-level `if:` keeps it off a push.
 no-push	audit	Pull-request-only GitHub workflow (security-mcp.yml): it audits the dependencies a pull request changes.
-no-push	claude	Engine-specific bot-mention workflow, triggered by an issue or pull-request comment, never by a push.
-no-push	copilot	Engine-specific bot-mention workflow, triggered by an issue or pull-request comment, never by a push.
 no-push	alert-scheduled-failure	Scheduled-failure alert, triggered by the failed scheduled run it reports, never by a push.
 no-push	release-rehearsal	Manual rehearsal of a release; it has no push trigger and never runs on a push.
 no-push	release-framework-prerelease	Tag-push workflow (release-framework-prerelease.yml): it runs on a crewrig-v*-next.* tag, never on a branch push.
 no-push	release-framework-stable	Manual dispatch of the stable framework release (release-framework-stable.yml); it has no push trigger.
-side-effect	pages-deploy	Publishes the communication site to the github-pages environment, outside the repository, so it keeps its communication/** push filter and must not redeploy on every push.

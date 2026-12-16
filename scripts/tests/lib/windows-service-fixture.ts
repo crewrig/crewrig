@@ -65,8 +65,14 @@ export interface StandInChain {
   readonly stub: http.Server | null;
 }
 
-/** A loopback port that is free right now (checked by binding it). */
-export function freePort(): Promise<number> {
+/**
+ * Ports this process has handed out. A handed-out port is reserved here only: the daemon that
+ * takes it binds it later, so the OS may issue it again in the meantime (legs run concurrently).
+ */
+const handedOut = new Set<number>();
+const PORT_TRIES = 100;
+
+function listenOnFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
     srv.once("error", reject);
@@ -75,6 +81,18 @@ export function freePort(): Promise<number> {
       srv.close(() => resolve(port));
     });
   });
+}
+
+/** A loopback port that is free right now (checked by binding it) and that this process has not handed out. */
+export async function freePort(): Promise<number> {
+  for (let i = 0; i < PORT_TRIES; i += 1) {
+    const port = await listenOnFreePort();
+    if (!handedOut.has(port)) {
+      handedOut.add(port);
+      return port;
+    }
+  }
+  throw new Error(`no loopback port this process has not handed out (${PORT_TRIES} tries)`);
 }
 
 function startStub(port: number): Promise<http.Server> {

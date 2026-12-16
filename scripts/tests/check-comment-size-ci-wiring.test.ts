@@ -11,7 +11,7 @@ import { describe, test } from "node:test";
 
 import { loadTaskfileTree, taskCmds, type TaskfileTree } from "../lib/taskfile-tree.ts";
 import { REPO } from "./lib/build-fixture-tree.ts";
-import { ciTaskCommands, resolveCapabilityCommands } from "./lib/ci-task-commands.ts";
+import { ciMemberStep, ciTaskCommands, resolveCapabilityCommands } from "./lib/ci-task-commands.ts";
 import { yamlLib } from "./lib/yaml-lib.ts";
 import { gatePaths } from "./lib/capability-path-scan.ts";
 import { readWorkflowUnionText } from "./lib/workflow-union.ts";
@@ -63,10 +63,16 @@ function assertGithub(
   text: string,
   govCmds: string[] = ciTaskCommands("governance-checks-ts"),
 ): void {
-  const job = jobBlock(text, new RegExp(`\\n  ${ID}:\\n`));
-  assert.ok(job.includes(`id: ${ID}`), "thin ci-job call");
+  // check-comment-size is a named step of the grouped job docs-and-provisioning (issue #2321 step 8b, spec 0287 R2).
+  const member = ciMemberStep(text, ID);
+  assert.equal(member?.shape, "step", `grouped step ${ID} present`);
+  assert.ok(member?.call.includes("./.github/actions/ci-job"), "thin ci-job call");
   assertTaskRunsFixtures();
-  const gov = jobBlock(text, /\n {2}governance-checks-ts:\n/);
+  // governance-checks-ts is a named step of the grouped job modules-units-b (spec 0259 R26).
+  assert.ok(
+    ciMemberStep(text, "governance-checks-ts"),
+    "the governance step runs the governance suites",
+  );
   for (const t of TESTS) assert.ok(govCmds.join(" ").includes(t), `governance-checks-ts runs ${t}`);
   for (const p of [
     "scripts/tests/fixtures/comment-size/**",

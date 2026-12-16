@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 2.2.0
+version: 2.3.1
 ---
 
 # CI execution speed
@@ -22,6 +22,10 @@ The CI pipeline for pull requests and pushes completes in under two minutes, and
 4. A focused job SHALL run only when the changeset touches a path that the job's checks exercise; a changeset that touches no such path SHALL NOT trigger the job.
 5. A tracked file whose mapping to a focused job cannot be determined SHALL NOT reach a mergeable state: the path-ownership check (requirements 11 to 18) SHALL fail the change with an actionable message. The pipeline SHALL NOT answer an undetermined mapping by running every focused check on the pull request. The fail-safe moves from run time to authoring time.
 6. Repeated runs of unchanged work SHALL be served from a cache whose key is derived from the content of the impacted files and the relevant environment variables.
+   A job that groups several capabilities as steps (spec 0047 R1) SHALL hold at most one
+   capability that declares a cache, so one job never restores two cache keys; a
+   capability that declares a cache and cannot share a job with another stays in a job of
+   its own.
 7. A cache hit SHALL NOT skip a check whose inputs changed.
 8. Heavy or non-blocking jobs SHALL be triggerable manually.
 9. The pipeline SHALL preserve the symmetry contract enforced by `check-ci-parity` (spec 0049): the GitHub Actions pipeline and the generated GitLab pipeline SHALL agree.
@@ -283,8 +287,8 @@ makes the answer reviewable.
   runs on the pull request when this file changes". A file is *owned* when it
   matches at least one glob of at least one such set, whether or not the
   capability carries `changeset-gated: true`. A `paths:` set on a `push`-only
-  trigger (for example `pages-deploy`, which deploys `communication/**` after
-  merge) confers no ownership. A capability with no `paths:` filter runs on
+  trigger (for example a capability that deploys after merge, as `pages-deploy`
+  did on `communication/**` until issue #2321 removed it) confers no ownership. A capability with no `paths:` filter runs on
   every change and declares ownership of nothing.
 - **Exemption.** An entry of the exemption list (requirement 14) that declares
   a tracked file as deliberately having no owner.
