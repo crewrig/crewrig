@@ -285,6 +285,10 @@ export function assertLauncherRunIsSafe(
     requireUsageFixtures(args, parsed.verb?.name, env, command);
     return;
   }
+  if (family === "extension") {
+    requireStubOnlyPath(env["PATH"], command);
+    return;
+  }
   if (!LAUNCHER_READ_ONLY_ALLOWLIST.includes(key) || parsed.args.length > 0) {
     throw new Error(
       `REFUSING TO RUN \`${command}\` through the launcher: it is not an allowlisted read-only run (${LAUNCHER_READ_ONLY_ALLOWLIST.join(", ")}, with no argument); ` +
@@ -297,6 +301,27 @@ export function assertLauncherRunIsSafe(
       `REFUSING TO RUN \`${command}\` through the launcher: it queries the real service manager of this machine. ` +
         "Pass allowRealServiceManagerReadOnly: true to say that a read-only query is intended.",
     );
+  }
+}
+
+/**
+ * The `extension` family drives the four assistants' own CLIs by name from the PATH (spec 0321). It is safe to run through
+ * the launcher only when every PATH entry is a directory under the temporary root (the recording stubs and `node`), so no
+ * real `claude`, `copilot`, `gemini` or `agy` of the account can be reached. Windows keeps its own PATH of system directories:
+ * these runs are POSIX only.
+ */
+function requireStubOnlyPath(value: string | undefined, command: string): void {
+  const refuse = (why: string): never => {
+    throw new Error(
+      `REFUSING TO RUN \`${command}\` through the launcher: ${why}. An extension run needs a PATH made only of directories under the temporary root (recording stubs and node).`,
+    );
+  };
+  if (value === undefined || value === "") refuse("PATH is not set");
+  for (const entry of (value as string).split(path.delimiter)) {
+    if (entry === "" || !path.isAbsolute(entry) || !isUnderTemporaryRoot(entry))
+      refuse(
+        `the PATH entry ${JSON.stringify(entry)} is not an absolute directory under the temporary root`,
+      );
   }
 }
 
@@ -393,10 +418,10 @@ function requireFixtureFile(value: string | undefined, name: string, command: st
 export function newRuntimeWorld(
   rigs: { make(): Rig },
   servers: { start(): Promise<TestServer> },
-  options: { stubTools?: readonly StubTool[] } = {},
+  options: { stubTools?: readonly StubTool[]; archive?: Archive } = {},
 ): Promise<RuntimeWorld> {
   const rig = rigs.make();
-  const archive = runtimeArchive();
+  const archive = options.archive ?? runtimeArchive();
   return servers.start().then((server) => {
     serveArchive(server, archive);
     const world = makeWorld(rig, server, archive);
@@ -444,7 +469,10 @@ export function newRuntimeWorld(
         };
         // No argument at all is the bare launcher, which gives the entry no command; an empty command is another one.
         if (args.length === 0)
-          return runLauncher(rig, org, [], { ...runOptions, env: world.env(runOptions.env) });
+          return runLauncher(rig, org, [], {
+            ...runOptions,
+            env: world.env(runOptions.env),
+          });
         const [command, ...rest] = args;
         // world.run adds its own environment under the options; the options carry the whole of ours.
         return world.run(org, command ?? "", rest, runOptions).then((result) => result);
@@ -583,7 +611,9 @@ export function snapshotOf(
   return {
     versionRoot: listingOf(world.versionRoot),
     org: listingOf(world.org, { excludeGit: true }),
-    home: listingOf(world.home, { skip: (rel) => isWindowsProfileEntry(rel, platform) }),
+    home: listingOf(world.home, {
+      skip: (rel) => isWindowsProfileEntry(rel, platform),
+    }),
   };
 }
 
@@ -1027,7 +1057,10 @@ export function writeConfig(home: string, cli: Cli, mempalace: unknown): string 
 }
 
 /** The registration of the stdio wrapper, as before a first switch to the daemon. */
-export const STDIO_ENTRY = { command: "python3", args: ["/nowhere/mempalace-http-wrapper.py"] };
+export const STDIO_ENTRY = {
+  command: "python3",
+  args: ["/nowhere/mempalace-http-wrapper.py"],
+};
 
 /** The four assistants, installed (their CLIs are stubs on the PATH) and registered for stdio. */
 export function writeAllAssistants(home: string): string[] {
@@ -1539,7 +1572,11 @@ process.on("SIGTERM", () => process.exit(0));
 export interface FakeMcp {
   readonly port: number;
   /** Every tool call, oldest first (the bearer is only said to be present, never recorded). */
-  calls(): Array<{ tool: string; args: Record<string, unknown>; hasBearer: boolean }>;
+  calls(): Array<{
+    tool: string;
+    args: Record<string, unknown>;
+    hasBearer: boolean;
+  }>;
   /** The drawer ids the fake still holds. */
   drawerIds(): string[];
   close(): Promise<void>;
@@ -1552,7 +1589,12 @@ export interface FakeMcp {
  */
 export async function startFakeMcp(
   rig: Rig,
-  drawers: ReadonlyArray<{ drawer_id: string; wing: string; room: string; content: string }>,
+  drawers: ReadonlyArray<{
+    drawer_id: string;
+    wing: string;
+    room: string;
+    content: string;
+  }>,
 ): Promise<FakeMcp> {
   const dir = rig.newDir("fake-mcp");
   const script = path.join(dir, "fake-mcp.cjs");
@@ -1585,12 +1627,18 @@ export async function startFakeMcp(
         .filter(Boolean)
         .map(
           (line) =>
-            JSON.parse(line) as { tool: string; args: Record<string, unknown>; hasBearer: boolean },
+            JSON.parse(line) as {
+              tool: string;
+              args: Record<string, unknown>;
+              hasBearer: boolean;
+            },
         );
     },
     drawerIds() {
       return (
-        JSON.parse(fs.readFileSync(state, "utf8")) as { drawers: Array<{ drawer_id: string }> }
+        JSON.parse(fs.readFileSync(state, "utf8")) as {
+          drawers: Array<{ drawer_id: string }>;
+        }
       ).drawers.map((d) => d.drawer_id);
     },
     close() {
@@ -1641,5 +1689,9 @@ export async function writeUsageRecordsWithMirror(
     CREWRIG_USAGE_OFFLINE: "1",
   });
   if (run.code !== 0) throw new Error(`writing with the mirror enabled failed: ${run.out}`);
-  return JSON.parse(run.stdout) as Array<{ status: string; pending: string; mirrored: string }>;
+  return JSON.parse(run.stdout) as Array<{
+    status: string;
+    pending: string;
+    mirrored: string;
+  }>;
 }

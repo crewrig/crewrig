@@ -1,0 +1,276 @@
+// crewrig-extension-e2e.test.ts — the `extension` family THROUGH THE REAL LAUNCHER (spec 0321 R1 to R7, the scenarios of the
+// flow), where the in-process suites (crewrig-extension-{install,list,trees}.test.ts) cannot reach: the launcher process,
+// the version root it resolves from the pin, its archive integrity check (code 13), the family's environment policy and
+// its exit-code mapping. The world: the template launcher unmodified in an organization clone, a pin, an archive served on
+// 127.0.0.1 that holds manifest.txt plus the extension trees staged by the release's own producer (extensionArchive), a
+// fresh HOME, and a PATH of recording stubs only (runtime-rig.ts) with no `task` and no checkout of the framework.
+// POSIX only: the stub PATH of the safety assertion (assertLauncherRunIsSafe) is made of directories under the temp root.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, test } from "node:test";
+
+import {
+  extensionArchive,
+  homeOutsideVersions,
+  pinOf,
+  snapshot,
+  trackRigs,
+  trackServers,
+} from "./lib/launcher-rig.ts";
+import type { ExtensionArchiveOptions } from "./lib/launcher-rig.ts";
+import { IGNORE_TEXT } from "./lib/org-rig.ts";
+import { assertLauncherRunIsSafe, newRuntimeWorld } from "./lib/runtime-rig.ts";
+import type { RuntimeWorld } from "./lib/runtime-rig.ts";
+
+const rigs = trackRigs();
+const servers = trackServers();
+const POSIX = {
+  skip: process.platform === "win32" && "the stub PATH is POSIX only",
+};
+
+/** A world over the archive with the extension trees (or a variant), its version cached and its server counted. */
+async function world(options: ExtensionArchiveOptions = {}, pinOptions?: ExtensionArchiveOptions) {
+  const served = await extensionArchive(options);
+  const w = await newRuntimeWorld(rigs, servers, { archive: served });
+  if (pinOptions !== undefined) {
+    // The pin names another archive's digest than the one the server holds (an altered tree).
+    const pinned = await extensionArchive(pinOptions);
+    fs.writeFileSync(
+      path.join(w.org, "crewrig.pin.json"),
+      `${JSON.stringify(pinOf(pinned), null, 2)}\n`,
+    );
+  } else await w.cache();
+  return w;
+}
+
+const extension = (w: RuntimeWorld, ...args: string[]) => w.run(["extension", ...args]);
+/** The home the user sees: everything but the launcher's own cache. */
+const userHome = (w: RuntimeWorld): string[] => homeOutsideVersions(w.rig);
+const claudeCalls = (w: RuntimeWorld): string[][] => w.world.tools.calls("claude");
+const copilotRecords = (w: RuntimeWorld) => w.stubs.calls().filter((r) => r.tool === "copilot");
+const noCall = (w: RuntimeWorld): void => {
+  assert.deepEqual(claudeCalls(w), [], "claude was called");
+  assert.deepEqual(w.stubs.calls(), [], "a stubbed program was called");
+};
+
+describe("install through the launcher (R1, R4, R5, R7)", POSIX, () => {
+  test("installs the core extension for Claude Code and Gemini CLI, exit 0, writes nothing beneath the version root, downloads nothing more", async () => {
+    const w = await world();
+    const versionRoot = snapshot(w.versionRoot);
+    const requests = w.world.server.requests.length;
+
+    const run = await extension(w, "install", "hello-world", "--cli", "claude", "--cli", "gemini");
+
+    assert.equal(run.code, 0, run.out);
+    assert.match(run.stdout, /\[INSTALLED\] gemini: hello-world/);
+    assert.match(run.stdout, /\[INSTALLED\] claude: hello-world/);
+    const placed = path.join(w.home, ".gemini", "extensions", "hello-world");
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(placed, "gemini-extension.json"), "utf8"),
+    ) as { mcpServers: Record<string, { args: string[] }> };
+    const entry = manifest.mcpServers["default"]?.args[0] ?? "";
+    assert.ok(entry.length > 0, "gemini-extension.json names an entry point");
+    const resolved = entry.replace(/\$\{(extensionPath|extensionRoot)\}/, placed);
+    assert.ok(fs.statSync(resolved).isFile(), `the entry point exists at ${resolved}`);
+    assert.ok(
+      claudeCalls(w).some((argv) => argv.join(" ").startsWith("plugin install hello-world@")),
+    );
+    assert.equal(
+      fs.existsSync(path.join(w.home, ".crewrig", "claude-marketplace", "hello-world")),
+      true,
+      "the Claude Code render sits outside the version root and persists",
+    );
+    assert.deepEqual(snapshot(w.versionRoot), versionRoot, "the version root is unchanged");
+    assert.equal(w.world.server.requests.length, requests, "the flow downloaded nothing");
+  });
+
+  test("run twice, the files it wrote are byte-identical and the exit is 0 both times", async () => {
+    const w = await world();
+    const args = [
+      "install",
+      "hello-world",
+      "--cli",
+      "claude",
+      "--cli",
+      "gemini",
+      "--cli",
+      "copilot",
+    ];
+
+    const first = await extension(w, ...args);
+    const afterFirst = userHome(w);
+    const second = await extension(w, ...args);
+
+    assert.equal(first.code, 0, first.out);
+    assert.equal(second.code, 0, second.out);
+    assert.deepEqual(userHome(w), afterFirst);
+  });
+
+  test("a name no tier holds exits 1, names it and the available ones, and writes and runs nothing", async () => {
+    const w = await world();
+    const before = userHome(w);
+
+    const run = await extension(w, "install", "hello-world", "no-such-extension");
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(
+      run.stderr,
+      /no extension named 'no-such-extension'.*available extensions: .*hello-world/,
+    );
+    assert.deepEqual(userHome(w), before);
+    noCall(w);
+  });
+
+  test("a launcher-run flow ends with 0, 1 or 2 and never a code of the launcher (10 to 14)", async () => {
+    const w = await world();
+
+    const codes = [
+      (await extension(w, "install", "hello-world", "--cli", "gemini")).code,
+      (await extension(w, "install", "nope")).code,
+      (await extension(w, "install")).code,
+      (await extension(w, "list")).code,
+    ];
+
+    assert.deepEqual(codes, [0, 1, 2, 0]);
+  });
+
+  test("`setup` installs no extension, even with the extension trees in the archive (R5)", async () => {
+    const w = await world();
+    const org = w.world.makeOrg({ gitignore: IGNORE_TEXT });
+
+    const run = await w.world.setup(org, "claude");
+
+    assert.equal(run.code, 0, run.out);
+    const created = userHome(w).filter((line) =>
+      /hello-world|claude-marketplace|\.crewrig\/extensions/.test(line),
+    );
+    assert.deepEqual(created, []);
+    assert.deepEqual(
+      claudeCalls(w).filter((argv) => argv[0] === "plugin"),
+      [],
+      "setup never asks Claude Code to install a plugin",
+    );
+  });
+});
+
+describe("the family's environment policy through the launcher (R7)", POSIX, () => {
+  test("a variable of the stripped classes never reaches the assistant's CLI the flow starts", async () => {
+    const w = await world();
+
+    const run = await w.run(["extension", "install", "hello-world", "--cli", "copilot"], {
+      env: {
+        MEMPALACE_MCP_PORT: "61005",
+        CREWRIG_TEST_MARKER: "planted",
+        MCP_DAEMON_REPLACE_DEADLINE: "5",
+        CREWRIG_RELEASE_BASE_URL: w.world.server.origin,
+      },
+    });
+
+    assert.equal(run.code, 0, run.out);
+    const [record] = copilotRecords(w);
+    assert.ok(record !== undefined, "copilot was started");
+    assert.deepEqual(record.argv.slice(0, 2), ["plugin", "install"]);
+    for (const name of ["MEMPALACE_MCP_PORT", "CREWRIG_TEST_MARKER", "MCP_DAEMON_REPLACE_DEADLINE"])
+      assert.equal(record.env[name], undefined, `${name} reached the child`);
+    assert.equal(record.env["HOME"], w.home);
+  });
+});
+
+describe("the archive and the tree it holds (R4)", POSIX, () => {
+  test("an altered extension tree is refused by the launcher's own code 13 before the flow runs, nothing is installed", async () => {
+    const w = await world(
+      {
+        replace: { "dist/extensions/core/hello-world/extension.json": "{}\n" },
+      },
+      {},
+    );
+    const before = userHome(w);
+
+    const run = await extension(w, "install", "hello-world", "--cli", "claude", "--cli", "gemini");
+
+    assert.equal(run.code, 13, run.out);
+    assert.doesNotMatch(run.out, /\[INSTALLED\]|no extension named/);
+    assert.deepEqual(userHome(w), before);
+    noCall(w);
+  });
+
+  test("an archive whose digest matches the pin but holds no dist/extensions: install and list exit 1 naming the tree, nothing written", async () => {
+    const w = await world({ withoutExtensions: true });
+    const before = userHome(w);
+
+    const install = await extension(w, "install", "hello-world");
+    const list = await extension(w, "list");
+
+    for (const run of [install, list]) {
+      assert.equal(run.code, 1, run.out);
+      assert.match(run.stderr, /dist\/extensions/);
+    }
+    assert.deepEqual(userHome(w), before);
+    noCall(w);
+  });
+});
+
+describe("usage errors (R9)", POSIX, () => {
+  const refusals: readonly (readonly string[])[] = [
+    [],
+    ["frob"],
+    ["list", "--nope"],
+    ["install"],
+    ["install", "hello-world", "--cli", "nope"],
+    ["install", "hello-world", "--cli", "claude", "--cli", "claude"],
+    ["install", "hello-world", "--bogus"],
+  ];
+  for (const args of refusals) {
+    test(`\`extension ${args.join(" ")}\` exits 2 with the accepted forms and writes nothing`, async () => {
+      const w = await world();
+      const before = userHome(w);
+
+      const run = await extension(w, ...args);
+
+      assert.equal(run.code, 2, run.out);
+      assert.equal(run.stdout, "");
+      assert.match(run.stderr, /install|list/);
+      assert.deepEqual(userHome(w), before);
+      noCall(w);
+    });
+  }
+});
+
+describe("list through the launcher (R3)", POSIX, () => {
+  test("is read-only: the whole home is identical before and after, the exit is 0, and the empty library is one line", async () => {
+    const w = await world();
+    await extension(w, "install", "hello-world", "--cli", "gemini");
+    const before = snapshot(w.home);
+
+    const run = await extension(w, "list");
+
+    assert.equal(run.code, 0, run.out);
+    assert.match(run.stdout, /core hello-world \d+\.\d+\.\d+/);
+    assert.match(run.stdout, /gemini: installed/);
+    assert.match(run.stdout, /library tier holds no extension/);
+    assert.deepEqual(snapshot(w.home), before);
+  });
+});
+
+describe(
+  "the launcher runner's safety assertion lets an extension run through only over a stub-only PATH",
+  POSIX,
+  () => {
+    test("refuses a missing PATH and a PATH entry outside the temporary root, allows the world's stub PATH", async () => {
+      const w = await world();
+      const args = ["extension", "install", "hello-world"];
+
+      assert.throws(() => assertLauncherRunIsSafe(args, false, {}), /PATH is not set/);
+      assert.throws(
+        () =>
+          assertLauncherRunIsSafe(args, false, {
+            PATH: `${w.stubs.dir}${path.delimiter}/usr/bin`,
+          }),
+        /not an absolute directory under the temporary root/,
+      );
+      assert.doesNotThrow(() => assertLauncherRunIsSafe(args, false, w.env()));
+    });
+  },
+);
