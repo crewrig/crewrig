@@ -9,6 +9,7 @@ import { afterEach, beforeEach } from "node:test";
 
 import type { ShippedFile } from "../../lib/framework-release/manifest.ts";
 import {
+  type Bundle,
   type CheckResult,
   type Exemption,
   findSelfContainedViolations,
@@ -58,8 +59,12 @@ export function demoSkill(extra: Record<string, string> = {}): ShippedFile[] {
   });
 }
 
-export function check(files: ShippedFile[], exemptions: readonly Exemption[] = []): CheckResult {
-  return findSelfContainedViolations(files, exemptions);
+export function check(
+  files: ShippedFile[],
+  exemptions: readonly Exemption[] = [],
+  bundles: readonly Bundle[] = [],
+): CheckResult {
+  return findSelfContainedViolations(files, exemptions, bundles);
 }
 
 export function tokensOf(result: CheckResult, archivePath: string): string[] {

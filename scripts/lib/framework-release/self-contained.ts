@@ -8,6 +8,8 @@
 // keeps this path.
 
 export type {
+  Bundle,
+  BundleInput,
   CheckoutForm,
   CheckResult,
   CountMismatch,

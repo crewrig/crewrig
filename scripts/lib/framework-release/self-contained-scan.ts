@@ -1,8 +1,9 @@
 // self-contained-scan.ts — the scan of the self-contained check (spec 0318 R3 and R5; spec 0310 delta-03 R20).
 // findSelfContainedViolations selects the shipped set by archive path, reads each selected file, finds the CrewRig
 // paths, the path runs of scripts, the repository files, the ADR references and the task forms in it, and returns
-// the findings that no exemption hides, with the exemptions that match no token or whose count differs. Nothing is
-// read outside the list it is given.
+// the findings that no exemption hides, with the exemptions that match no token or whose count differs. The bundles of
+// the extension staging (class bundled-entry) are exempt, and their first-party inputs are read as a second set. Nothing
+// is read outside the list and the bundle inputs it is given.
 
 import path from "node:path";
 
@@ -26,7 +27,14 @@ import {
   VAULT_ROOT_AGENTS,
   VERSION_CACHE,
 } from "./self-contained-patterns.ts";
-import { componentRoots, isShipped, readShipped, rootOf } from "./self-contained-shipped.ts";
+import {
+  bundledEntries,
+  componentRoots,
+  extensionTreeOf,
+  isShipped,
+  readShipped,
+  rootOf,
+} from "./self-contained-shipped.ts";
 import {
   byteCompare,
   codeRanges,
@@ -40,6 +48,7 @@ import {
   within,
 } from "./self-contained-text.ts";
 import type {
+  Bundle,
   CheckResult,
   Context,
   CountMismatch,
@@ -67,8 +76,18 @@ function resolvesIn(root: string, token: string, ctx: Context): boolean {
   );
 }
 
-/** The findings of one shipped text file, before exemptions (spec 0318 R3). */
-function scanText(file: string, text: string, root: string | undefined, ctx: Context): Hit[] {
+/**
+ * The findings of one text file, before exemptions (spec 0318 R3). `root` is the component root that resolves a
+ * bundled `scripts/` path; `importRoot` is the directory that a relative import must stay in (the component root, or
+ * the tree of an extension, or the extension directory of a bundle input).
+ */
+function scanText(
+  file: string,
+  text: string,
+  root: string | undefined,
+  importRoot: string | undefined,
+  ctx: Context,
+): Hit[] {
   const lines = text.split("\n");
   const fenced: boolean[] = [];
   let open = false;
@@ -180,41 +199,65 @@ function scanText(file: string, text: string, root: string | undefined, ctx: Con
       const at = template.index ?? 0;
       flagPath(template[1] ?? "", lineOf(starts, at) - 1, columnOf(starts, at));
     }
-    for (const hit of leavingSpecifiers(file, text, root)) hits.push(hit);
+    for (const hit of leavingSpecifiers(file, text, importRoot)) hits.push(hit);
   }
   return hits;
 }
 
-/** Reads the file and yields its hits, or one `unreadable` finding that no exemption can hide. */
+/**
+ * Reads the file at `abs` and yields its hits, labelled `label` (its archive path, or `<bundle> (source <input>)`),
+ * or one `unreadable` finding that no exemption can hide. `file` is the path the scan classifies the text by.
+ */
 function scanFile(
-  file: ShippedFile,
+  label: string,
+  file: string,
+  abs: string,
   root: string | undefined,
+  importRoot: string | undefined,
   ctx: Context,
 ): Array<Finding & { readonly column: number }> {
-  const read = readShipped(file.abs);
+  const read = readShipped(abs);
   if (!read.ok)
-    return [{ path: file.path, line: 0, column: 0, token: read.reason, rule: "unreadable" }];
-  return scanText(file.path, read.text, root, ctx).map((hit) => ({ path: file.path, ...hit }));
+    return [{ path: label, line: 0, column: 0, token: read.reason, rule: "unreadable" }];
+  return scanText(file, read.text, root, importRoot, ctx).map((hit) => ({ path: label, ...hit }));
 }
 
 /**
- * The self-contained check of spec 0318 R5 on the resolved shipped files. It selects the shipped set by
- * archive path, reads each selected file from its `abs`, and returns the findings that no exemption
- * hides, and the exemptions that match no token. Nothing is read outside `files`.
+ * The self-contained check of spec 0318 R5 on the resolved shipped files and the bundles that the extension
+ * staging reports. It selects the shipped set by archive path, reads each selected file from its `abs`, and
+ * returns the findings that no exemption hides, and the exemptions that match no token. A bundle (the class
+ * `bundled-entry`) is exempt from the text rules; its first-party `inputs` are read as a second set and labelled
+ * `<bundle> (source <input>)`. Nothing is read outside `files` and the `inputs` of `bundles`.
  */
 export function findSelfContainedViolations(
   files: readonly ShippedFile[],
   exemptions: readonly Exemption[] = INTERIM_EXEMPTIONS,
+  bundles: readonly Bundle[] = [],
 ): CheckResult {
   assertWellFormed(exemptions, "exemptions");
   const list = files.map((file) => file.path);
   const ctx: Context = { archive: new Set(list), list };
   const roots = componentRoots(list);
+  const bundled = bundledEntries(bundles);
   const raw: Array<Finding & { readonly column: number }> = [];
   for (const file of files) {
+    if (bundled.has(file.path)) continue;
     const root = rootOf(file.path, roots);
     if (!isShipped(file.path, root)) continue;
-    for (const finding of scanFile(file, root, ctx)) raw.push(finding);
+    // A file with no component root keeps its imports inside its extension tree (spec 0318 R3).
+    const importRoot = root ?? extensionTreeOf(file.path);
+    for (const finding of scanFile(file.path, file.path, file.abs, root, importRoot, ctx))
+      raw.push(finding);
+  }
+  // The second read set (spec 0318 R5): the first-party inputs of each bundle, checked where they end up. A bundle
+  // input has no component root, and its relative imports stay in the extension directory of the bundle.
+  for (const entry of bundles) {
+    const base = extensionTreeOf(entry.bundle) ?? path.posix.dirname(entry.bundle);
+    for (const input of entry.inputs) {
+      const label = `${entry.bundle} (source ${input.path})`;
+      const at = `${base}/${input.path}`;
+      for (const finding of scanFile(label, at, input.abs, undefined, base, ctx)) raw.push(finding);
+    }
   }
   // One occurrence is one (line, column, token): a token matched by two rules at one place is one hit,
   // the first rule of the scan (the path rule before the import rule) is kept.

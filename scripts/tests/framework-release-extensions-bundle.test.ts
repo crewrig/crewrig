@@ -15,6 +15,10 @@ import readline from "node:readline";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { stageExtensions } from "../lib/framework-release/extensions.ts";
+import {
+  findSelfContainedViolations,
+  formatReport,
+} from "../lib/framework-release/self-contained.ts";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..");
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -143,6 +147,20 @@ describe("spec 0321 R12: the core tree of hello-world, bundled with esbuild", ()
     const text = fs.readFileSync(path.join(out, "core", "hello-world", "dist", "index.js"), "utf8");
     assert.doesNotMatch(text, /extensions\//);
     assert.match(text, /^\/\/ src\/index\.ts$/m);
+  });
+
+  it("passes the self-contained check on the staged tree, its bundles and their first-party inputs (spec 0318 R5)", async () => {
+    const bundles = await stageExtensions(REPO, out);
+    const files = listFiles(out).map((rel) => ({
+      path: `dist/extensions/${rel}`,
+      abs: path.join(out, rel),
+      mode: 0o644,
+    }));
+    assert.ok(
+      files.some((file) => file.path === HELLO_BUNDLE),
+      "the hello-world bundle is staged",
+    );
+    assert.deepEqual(formatReport(findSelfContainedViolations(files, [], bundles)), []);
   });
 
   it(

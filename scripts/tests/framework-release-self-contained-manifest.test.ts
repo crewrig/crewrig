@@ -55,7 +55,11 @@ describe("self-contained check: the vault AGENTS.md mention is not a finding", (
 // ------------------------------------------------------------------------- the real manifest
 
 describe("self-contained check: the real manifest list", () => {
-  const files = resolveManifest(REPO, testManifestRecords());
+  // The staged extension trees (dist/extensions) are bundled by esbuild, a devDependency that this lane does not
+  // install: their bundles are checked with their first-party inputs by framework-release-extensions-bundle.test.ts.
+  const files = resolveManifest(REPO, testManifestRecords()).filter(
+    (file) => !file.path.startsWith("dist/extensions/"),
+  );
   // The built copies under dist/ exist only after `build-components`; a checkout without them cannot
   // match their entries (the release build runs on a built tree and does).
   const built = fs.existsSync(path.join(REPO, "dist", "library"));

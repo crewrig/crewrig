@@ -73,3 +73,18 @@ export interface Scope {
   readonly key: string;
   readonly text: string;
 }
+
+/** A first-party file that the bundler read: its path relative to the extension directory, and its absolute path. */
+export interface BundleInput {
+  readonly path: string;
+  readonly abs: string;
+}
+
+/**
+ * A bundled entry point that the extension staging reports, with the first-party files fed into it (spec 0318 R5).
+ * `bundle` is the archive path of the entry point; third-party files are absent from `inputs`.
+ */
+export interface Bundle {
+  readonly bundle: string;
+  readonly inputs: readonly BundleInput[];
+}

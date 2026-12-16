@@ -27,7 +27,13 @@ export const SHIPPED_DIRS = [
   "artifacts/core/claude-profiles/",
   "artifacts/core/fragments/",
   "artifacts/core/shared/references/",
+  "dist/extensions/",
 ];
+/**
+ * The tree of an extension beneath `dist/extensions/`: `dist/extensions/<tier>/<name>/` (spec 0321 R8). Group 1 is the
+ * tree. A file of a tree with no component root imports within its tree (spec 0318 R3).
+ */
+export const EXTENSION_TREE = /^(dist\/extensions\/[^/]+\/[^/]+)\//;
 export const INIT_SKILL = /^\.(?:claude|gemini|github|agents)\/skills\/init-[^/]+\//;
 export const INIT_COMMAND = /^\.gemini\/commands\/init-[^/]+\.toml$/;
 /** Directories of a component that hold data and tests, never read as instructions (spec 0318 R3). */

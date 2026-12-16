@@ -12,6 +12,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import type { Bundle } from "./self-contained-types.ts";
+
 export class ExtensionsError extends Error {}
 
 /** The directory of the staged trees, relative to the repository root (git-ignored output, `dist/`). */
@@ -38,17 +40,8 @@ export interface EntryPoint {
   readonly source: string;
 }
 
-/** A first-party file that the bundler read: its path relative to the extension directory, and its absolute path. */
-export interface BundleInput {
-  readonly path: string;
-  readonly abs: string;
-}
-
-/** A bundled entry point: its archive path, and the first-party inputs fed into it (spec 0318 R5). */
-export interface StagedBundle {
-  readonly bundle: string;
-  readonly inputs: readonly BundleInput[];
-}
+/** A bundled entry point and its first-party inputs, the shape the self-contained check reads (spec 0318 R5). */
+export type StagedBundle = Bundle;
 
 interface Plan {
   readonly tier: string;
