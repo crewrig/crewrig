@@ -22,11 +22,12 @@
 // (`spawnSync`), as the Chroma heartbeat does. It binds 127.0.0.1 only, on the cell's
 // `MEMPALACE_MCP_PORT` when given, else on a free port: the golden suites of the four CLIs run in
 // parallel, so the harness asks for port 0 and maps the real port back to the one the fixtures record.
-// API: startGoldenDaemon(options) -> { port, stop(), requests() }.
+// API: startGoldenDaemon(options, open?, colliding?) -> { port, stop(), requests() }.
 
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 
+import { collidingPorts, drawFreePort } from "./golden-port-guard.ts";
 import { PLACEHOLDER_BEARER } from "./setup-stubs.ts";
 
 /** The shell's default `MEMPALACE_MCP_PORT` (retired scripts/lib/common.sh), which the fixtures record. */
@@ -128,13 +129,11 @@ const outputOf = (child: ChildProcess): Promise<string> =>
     child.once("close", () => resolve(Buffer.concat(chunks).toString()));
   });
 
-/**
- * Start the stand-in for a cell. In probe 1 it listens too, only to record and drop. When the
- * wanted port is taken the server falls back to a free port and the caller must read `port` back.
- */
-export async function startGoldenDaemon(options: GoldenDaemonOptions = {}): Promise<GoldenDaemon> {
-  const probe = options.probe ?? 0;
-  const wanted = /^\d+$/.test(options.port ?? "") ? (options.port as string) : DEFAULT_MCP_PORT;
+/** Opens one stand-in for a probe mode and a wanted port (`"0"` asks the OS for a free one). */
+export type DaemonOpener = (probe: 0 | 1 | 2, wanted: string) => Promise<GoldenDaemon>;
+
+/** One stand-in in a child process: the default opener of `startGoldenDaemon`. */
+async function spawnGoldenDaemon(probe: 0 | 1 | 2, wanted: string): Promise<GoldenDaemon> {
   const child = spawn(process.execPath, ["-e", SERVER, wanted, String(probe), PLACEHOLDER_BEARER], {
     stdio: ["ignore", "pipe", "ignore"],
   });
@@ -151,4 +150,21 @@ export async function startGoldenDaemon(options: GoldenDaemonOptions = {}): Prom
       return parseRequests(await output);
     },
   };
+}
+
+/**
+ * Start the stand-in for a cell. In probe 1 it listens too, only to record and drop. When the
+ * wanted port is taken the server falls back to a free port and the caller must read `port` back.
+ * An OS-assigned port (`"0"`, the golden's request) is drawn again while it collides with a token
+ * of the sandbox (golden-port-guard.ts). An explicit port is the caller's own choice and is not drawn.
+ */
+export async function startGoldenDaemon(
+  options: GoldenDaemonOptions = {},
+  open: DaemonOpener = spawnGoldenDaemon,
+  colliding: ReadonlySet<string> = collidingPorts(),
+): Promise<GoldenDaemon> {
+  const probe = options.probe ?? 0;
+  const wanted = /^\d+$/.test(options.port ?? "") ? (options.port as string) : DEFAULT_MCP_PORT;
+  if (wanted !== "0") return open(probe, wanted);
+  return drawFreePort(() => open(probe, wanted), colliding);
 }
