@@ -1,7 +1,7 @@
 ---
 id: "0321"
 slug: launcher-extension-install-core-library
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2156
