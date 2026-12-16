@@ -10,7 +10,6 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 import {
-  AGY_COPY,
   callsOf,
   installRequest,
   makeRig,
@@ -27,7 +26,7 @@ function stubAll(rig: Rig, claudeStatus = 0): void {
   stubCli(rig, "claude", { status: claudeStatus });
   stubCli(rig, "copilot");
   stubCli(rig, "gemini");
-  stubCli(rig, "agy", { body: AGY_COPY });
+  stubCli(rig, "agy", { agyCopy: true });
 }
 
 const under = (rig: Rig, rel: string): string => path.join(rig.home, rel);
@@ -109,7 +108,48 @@ describe("install of one extension for each assistant (R1, R12)", () => {
       "utf8",
     );
     assert.equal(mcp.includes("${extensionRoot}"), false);
-    assert.ok(mcp.includes(under(rig, ".gemini/config/plugins/hello-world/dist/index.js")));
+    // The token is replaced by the placement's path, the rest of the value follows it as written; the JSON text escapes
+    // the separators of Windows, so the path is compared as the JSON text holds it.
+    const root = under(rig, ".gemini/config/plugins/hello-world");
+    assert.ok(mcp.includes(JSON.stringify(`${root}/dist/index.js`).slice(1, -1)));
+  });
+});
+
+describe("a home whose path holds a space (spec 0321 R11, R12)", () => {
+  it("installs for all four assistants under the space and exits 0, the renders at the stable paths", async () => {
+    const rig = makeRig([{ name: "hello-world" }], { homeName: "home with space" });
+    stubAll(rig);
+    const res = await runFlow(rig, installRequest(["hello-world"]));
+    assert.equal(res.status, 0, res.err.join("\n"));
+    assert.deepEqual(statusLines(res.out), [
+      "[INSTALLED] gemini: hello-world",
+      "[INSTALLED] claude: hello-world",
+      "[INSTALLED] copilot: hello-world",
+      "[INSTALLED] antigravity: hello-world",
+    ]);
+    assert.deepEqual(callsOf(rig, "copilot"), [
+      ["plugin", "install", under(rig, ".crewrig/extensions/copilot/hello-world")],
+    ]);
+    assert.deepEqual(callsOf(rig, "agy"), [
+      ["plugin", "install", under(rig, ".crewrig/extensions/antigravity/hello-world")],
+    ]);
+    assert.ok(fs.existsSync(under(rig, ".gemini/config/plugins/hello-world/mcp_config.json")));
+  });
+});
+
+describe("reinstalling for Gemini CLI, which copies on install (R12, R13)", () => {
+  it("replaces the placement with the pinned content, a file left in it does not survive, exit 0", async () => {
+    const rig = makeRig([{ name: "hello-world" }]);
+    stubAll(rig);
+    const first = await runFlow(rig, installRequest(["hello-world"], ["gemini"]));
+    assert.equal(first.status, 0, first.err.join("\n"));
+    const placement = under(rig, ".gemini/extensions/hello-world");
+    const pinned = snapshot(placement);
+    fs.writeFileSync(path.join(placement, "STALE"), "left in the placement by an earlier run\n");
+    const second = await runFlow(rig, installRequest(["hello-world"], ["gemini"]));
+    assert.equal(second.status, 0, second.err.join("\n"));
+    assert.deepEqual(snapshot(placement), pinned);
+    assert.deepEqual(callsOf(rig, "gemini"), [], "Gemini CLI is never called");
   });
 });
 

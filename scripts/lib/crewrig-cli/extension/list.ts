@@ -80,26 +80,33 @@ function reported(
   };
 }
 
+/** The file and arguments that run `argv` on a platform, with the planner's choice on Windows. */
+export interface Launch {
+  readonly file: string;
+  readonly args: readonly string[];
+  readonly verbatim: boolean;
+}
+
 /**
- * The file and arguments that run `argv` here: on Windows the `.cmd` shim of an assistant resolves through the planner the
- * installers use (scripts/lib/install/spawn.ts); undefined when the planner finds no runnable file.
+ * The file and arguments that run `argv` on `platform`: on Windows the `.cmd` shim of an assistant resolves through the
+ * planner the installers use (scripts/lib/install/spawn.ts); undefined when the planner finds no runnable file. Pure but
+ * for `isFile`, so the Windows branch is tested on any host (spec 0321 R3).
  */
-function launchOf(
+export function launchFor(
   argv: readonly string[],
-  run: ExtensionRun,
-):
-  | { readonly file: string; readonly args: readonly string[]; readonly verbatim: boolean }
-  | undefined {
-  if (process.platform !== "win32")
-    return { file: argv[0] ?? "", args: argv.slice(1), verbatim: false };
-  const plan = planWindowsLaunch(argv, {
-    platform: "win32",
-    env: run.env,
-    isFile: defaultIsFile,
-    toplevel: process.cwd(),
-  });
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform,
+  toplevel: string,
+  isFile: (candidate: string) => boolean,
+): Launch | undefined {
+  if (platform !== "win32") return { file: argv[0] ?? "", args: argv.slice(1), verbatim: false };
+  const plan = planWindowsLaunch(argv, { platform, env, isFile, toplevel });
   if (plan.kind === "missing" || plan.kind === "refused") return undefined;
   return { file: plan.file, args: plan.args, verbatim: plan.verbatim };
+}
+
+function launchOf(argv: readonly string[], run: ExtensionRun): Launch | undefined {
+  return launchFor(argv, run.env, process.platform, process.cwd(), defaultIsFile);
 }
 
 /** The JSON array of `<cli> plugin list --json`; undefined on a non-zero exit, a failed run or output that is no array. */

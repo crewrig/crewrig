@@ -4,7 +4,9 @@
 // its exit-code mapping. The world: the template launcher unmodified in an organization clone, a pin, an archive served on
 // 127.0.0.1 that holds manifest.txt plus the extension trees staged by the release's own producer (extensionArchive), a
 // fresh HOME, and a PATH of recording stubs only (runtime-rig.ts) with no `task` and no checkout of the framework.
-// POSIX only: the stub PATH of the safety assertion (assertLauncherRunIsSafe) is made of directories under the temp root.
+// On Windows the PATH of a run is the stub directory and the host directories of the toolchain (org-toolchain.ts): the
+// safety assertion (assertLauncherRunIsSafe, runtime-rig.ts) accepts no other directory and no host directory that holds
+// one of the five programs.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -26,10 +28,6 @@ import type { RuntimeWorld } from "./lib/runtime-rig.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
-const POSIX = {
-  skip: process.platform === "win32" && "the stub PATH is POSIX only",
-};
-
 /** A world over the archive with the extension trees (or a variant), its version cached and its server counted. */
 async function world(options: ExtensionArchiveOptions = {}, pinOptions?: ExtensionArchiveOptions) {
   const served = await extensionArchive(options);
@@ -55,7 +53,7 @@ const noCall = (w: RuntimeWorld): void => {
   assert.deepEqual(w.stubs.calls(), [], "a stubbed program was called");
 };
 
-describe("install through the launcher (R1, R4, R5, R7)", POSIX, () => {
+describe("install through the launcher (R1, R4, R5, R7)", () => {
   test("installs the core extension for Claude Code and Gemini CLI, exit 0, writes nothing beneath the version root, downloads nothing more", async () => {
     const w = await world();
     const versionRoot = snapshot(w.versionRoot);
@@ -144,7 +142,7 @@ describe("install through the launcher (R1, R4, R5, R7)", POSIX, () => {
 
     assert.equal(run.code, 0, run.out);
     const created = userHome(w).filter((line) =>
-      /hello-world|claude-marketplace|\.crewrig\/extensions/.test(line),
+      /hello-world|claude-marketplace|\.crewrig[\\/]extensions/.test(line),
     );
     assert.deepEqual(created, []);
     assert.deepEqual(
@@ -155,7 +153,7 @@ describe("install through the launcher (R1, R4, R5, R7)", POSIX, () => {
   });
 });
 
-describe("the family's environment policy through the launcher (R7)", POSIX, () => {
+describe("the family's environment policy through the launcher (R7)", () => {
   test("a variable of the stripped classes never reaches the assistant's CLI the flow starts", async () => {
     const w = await world();
 
@@ -178,7 +176,7 @@ describe("the family's environment policy through the launcher (R7)", POSIX, () 
   });
 });
 
-describe("the archive and the tree it holds (R4)", POSIX, () => {
+describe("the archive and the tree it holds (R4)", () => {
   test("an altered extension tree is refused by the launcher's own code 13 before the flow runs, nothing is installed", async () => {
     const w = await world(
       {
@@ -212,7 +210,7 @@ describe("the archive and the tree it holds (R4)", POSIX, () => {
   });
 });
 
-describe("usage errors (R9)", POSIX, () => {
+describe("usage errors (R9)", () => {
   const refusals: readonly (readonly string[])[] = [
     [],
     ["frob"],
@@ -238,7 +236,7 @@ describe("usage errors (R9)", POSIX, () => {
   }
 });
 
-describe("list through the launcher (R3)", POSIX, () => {
+describe("list through the launcher (R3)", () => {
   test("is read-only: the whole home is identical before and after, the exit is 0, and the empty library is one line", async () => {
     const w = await world();
     await extension(w, "install", "hello-world", "--cli", "gemini");
@@ -254,23 +252,36 @@ describe("list through the launcher (R3)", POSIX, () => {
   });
 });
 
-describe(
-  "the launcher runner's safety assertion lets an extension run through only over a stub-only PATH",
-  POSIX,
-  () => {
-    test("refuses a missing PATH and a PATH entry outside the temporary root, allows the world's stub PATH", async () => {
-      const w = await world();
-      const args = ["extension", "install", "hello-world"];
+describe("the launcher runner's safety assertion lets an extension run through only over a stub-only PATH", () => {
+  test("refuses a missing PATH and a PATH entry outside the temporary root, allows the world's stub PATH", async () => {
+    const w = await world();
+    const args = ["extension", "install", "hello-world"];
 
-      assert.throws(() => assertLauncherRunIsSafe(args, false, {}), /PATH is not set/);
-      assert.throws(
-        () =>
-          assertLauncherRunIsSafe(args, false, {
-            PATH: `${w.stubs.dir}${path.delimiter}/usr/bin`,
-          }),
-        /not an absolute directory under the temporary root/,
-      );
-      assert.doesNotThrow(() => assertLauncherRunIsSafe(args, false, w.env()));
-    });
-  },
-);
+    assert.throws(() => assertLauncherRunIsSafe(args, false, {}), /PATH is not set/);
+    assert.throws(
+      () =>
+        assertLauncherRunIsSafe(args, false, {
+          PATH: `${w.stubs.dir}${path.delimiter}/usr/bin`,
+        }),
+      /not an absolute directory under the temporary root/,
+    );
+    assert.doesNotThrow(() => assertLauncherRunIsSafe(args, false, w.env()));
+  });
+
+  test("on Windows the same rule refuses a directory outside the temporary root and the host directories (platform win32)", async () => {
+    const w = await world();
+    const args = ["extension", "install", "hello-world"];
+
+    assert.doesNotThrow(() => assertLauncherRunIsSafe(args, false, { PATH: w.stubs.dir }, "win32"));
+    assert.throws(
+      () =>
+        assertLauncherRunIsSafe(
+          args,
+          false,
+          { PATH: `${w.stubs.dir}${path.delimiter}C:\\Users\\Other\\bin` },
+          "win32",
+        ),
+      /not an absolute directory under the temporary root or a host directory/,
+    );
+  });
+});

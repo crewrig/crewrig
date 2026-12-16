@@ -147,7 +147,7 @@ describe("the checks run before the assistants are looked at (R5, R6)", () => {
       res.out.some((line) => line.startsWith("[SKIPPED]")),
       false,
     );
-    assert.ok(res.err.some((line) => line.includes("dist/index.js")));
+    assert.ok(res.err.some((line) => /dist[\\/]index\.js/.test(line)));
     assert.deepEqual(snapshot(rig.home), home);
   });
 
@@ -171,7 +171,7 @@ describe("the entry points, checked before the first write (R6)", () => {
     const res = await runFlow(rig, installRequest(["hello-world", "broken"]));
     assert.equal(res.status, 1);
     assert.ok(
-      res.err.some((line) => line.includes("'broken'") && line.includes("dist/index.js")),
+      res.err.some((line) => line.includes("'broken'") && /dist[\\/]index\.js/.test(line)),
       res.err.join("\n"),
     );
     untouched(rig, home, archive);

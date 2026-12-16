@@ -32,6 +32,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
 import { archiveOfVersion, gitIn, withUpstream } from "./org-rig.ts";
+import { windowsHostDirectories } from "./org-toolchain.ts";
 import { parseFamilyArguments } from "../../lib/crewrig-cli/runtime/args.ts";
 import {
   FIXTURE_LOCATIONS,
@@ -265,6 +266,7 @@ export function assertLauncherRunIsSafe(
   args: readonly string[],
   allowRead: boolean,
   env: Readonly<Record<string, string | undefined>> = {},
+  platform: NodeJS.Platform = process.platform,
 ): void {
   const family = familyNamed(args[0]);
   if (family === undefined) return;
@@ -286,7 +288,7 @@ export function assertLauncherRunIsSafe(
     return;
   }
   if (family === "extension") {
-    requireStubOnlyPath(env["PATH"], command);
+    requireStubOnlyPath(env["PATH"], command, platform);
     return;
   }
   if (!LAUNCHER_READ_ONLY_ALLOWLIST.includes(key) || parsed.args.length > 0) {
@@ -304,25 +306,75 @@ export function assertLauncherRunIsSafe(
   }
 }
 
+/** The five programs an extension run looks up by name: no PATH entry outside the stubs may hold one of them (spec 0321 R7). */
+const EXTENSION_PROGRAMS: readonly string[] = ["claude", "copilot", "gemini", "agy", "task"];
+
 /**
  * The `extension` family drives the four assistants' own CLIs by name from the PATH (spec 0321). It is safe to run through
  * the launcher only when every PATH entry is a directory under the temporary root (the recording stubs and `node`), so no
- * real `claude`, `copilot`, `gemini` or `agy` of the account can be reached. Windows keeps its own PATH of system directories:
- * these runs are POSIX only.
+ * real `claude`, `copilot`, `gemini` or `agy` of the account can be reached. On Windows the toolchain's own PATH also names
+ * the host directories of org-toolchain.ts (node's, git's and System32): such an entry is accepted only when it holds none
+ * of the five programs under any PATHEXT extension.
  */
-function requireStubOnlyPath(value: string | undefined, command: string): void {
+function requireStubOnlyPath(
+  value: string | undefined,
+  command: string,
+  platform: NodeJS.Platform,
+): void {
+  const windows = platform === "win32";
   const refuse = (why: string): never => {
     throw new Error(
-      `REFUSING TO RUN \`${command}\` through the launcher: ${why}. An extension run needs a PATH made only of directories under the temporary root (recording stubs and node).`,
+      `REFUSING TO RUN \`${command}\` through the launcher: ${why}. An extension run needs a PATH made only of directories under the temporary root (recording stubs and node)${windows ? " and the host directories of the Windows toolchain" : ""}.`,
     );
   };
   if (value === undefined || value === "") refuse("PATH is not set");
+  const hosts = windows ? windowsHostDirectories().map(windowsKey) : [];
   for (const entry of (value as string).split(path.delimiter)) {
-    if (entry === "" || !path.isAbsolute(entry) || !isUnderTemporaryRoot(entry))
-      refuse(
-        `the PATH entry ${JSON.stringify(entry)} is not an absolute directory under the temporary root`,
-      );
+    if (entry !== "" && path.isAbsolute(entry) && isUnderTemporaryRoot(entry)) continue;
+    if (
+      windows &&
+      entry !== "" &&
+      path.win32.isAbsolute(entry) &&
+      hosts.includes(windowsKey(entry))
+    ) {
+      if (holdsExtensionProgram(entry)) {
+        refuse(
+          `the host directory ${JSON.stringify(entry)} holds one of ${EXTENSION_PROGRAMS.join(", ")}`,
+        );
+      }
+      continue;
+    }
+    refuse(
+      `the PATH entry ${JSON.stringify(entry)} is not an absolute directory under the temporary root${windows ? " or a host directory of the toolchain" : ""}`,
+    );
   }
+}
+
+/** A directory spelling that Windows compares as equal: case-insensitive, without a trailing separator. */
+function windowsKey(dir: string): string {
+  return path.win32
+    .normalize(dir)
+    .replace(/[\\/]+$/, "")
+    .toLowerCase();
+}
+
+/** Whether `dir` holds one of the extension programs under its bare name or any PATHEXT extension. */
+function holdsExtensionProgram(dir: string): boolean {
+  const extensions = ["", ...(process.env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";")]
+    .map((extension) => extension.trim().toLowerCase())
+    .filter((extension) => extension === "" || extension.startsWith("."));
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return false;
+  }
+  return names.some((name) => {
+    const lower = name.toLowerCase();
+    return EXTENSION_PROGRAMS.some((program) =>
+      extensions.some((extension) => lower === `${program}${extension}`),
+    );
+  });
 }
 
 /** The options of `usage price` that reach the network. */

@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+import { launchFor } from "../lib/crewrig-cli/extension/list.ts";
 import { REPO } from "./lib/build-fixture-tree.ts";
 import {
   installRequest,
@@ -131,10 +132,47 @@ describe("the listing of the core and library tiers (R3)", () => {
   });
 });
 
+describe("the listing's launch on Windows, through the .cmd shim (R3)", () => {
+  const env = {
+    PATH: "C:\\stub",
+    PATHEXT: ".COM;.EXE;.BAT;.CMD",
+    ComSpec: "C:\\Windows\\System32\\cmd.exe",
+  };
+  const argv = ["claude", "plugin", "list", "--json"];
+  // Windows compares file names without case, and the planner spells the shim with the PATHEXT extension it matched.
+  const shim = (p: string): boolean => p.toLowerCase() === "c:\\stub\\claude.cmd";
+
+  it("runs the shim the planner finds on PATH, through cmd.exe, with the arguments of the list", () => {
+    assert.deepEqual(launchFor(argv, env, "win32", "C:\\work", shim), {
+      file: "C:\\Windows\\System32\\cmd.exe",
+      args: ["/d", "/s", "/c", '""C:\\stub\\claude.CMD" plugin list --json"'],
+      verbatim: true,
+    });
+  });
+
+  it("finds no runnable file when no shim is on PATH, so the assistant's state is unknown", () => {
+    assert.equal(
+      launchFor(argv, env, "win32", "C:\\work", () => false),
+      undefined,
+    );
+  });
+
+  it("starts the program by its name off Windows, with no shell", () => {
+    assert.deepEqual(
+      launchFor(argv, env, "linux", "/work", () => false),
+      {
+        file: "claude",
+        args: ["plugin", "list", "--json"],
+        verbatim: false,
+      },
+    );
+  });
+});
+
 describe("what the listing reads and writes (R3)", () => {
   it("writes nothing, and takes Claude Code and Copilot CLI from their own lists, not their private registries", async () => {
     const rig = makeRig([{ name: "alpha" }]);
-    const emptyList = path.join(rig.hermetic.root, "empty-list.json");
+    const emptyList = path.join(rig.root, "empty-list.json");
     fs.writeFileSync(emptyList, "[]\n");
     stubCli(rig, "claude", { stdoutFile: emptyList });
     stubCli(rig, "copilot", { stdoutFile: fixture("copilot.json") });
