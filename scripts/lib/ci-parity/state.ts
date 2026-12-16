@@ -50,7 +50,10 @@ export interface CapRecord {
 export interface GhaJob {
   id: string;
   workflow: string;
+  /** The job key; for a member of a grouped job (spec 0049 R33) the key of that grouped job. */
   jobKey: string;
+  /** The `name:` of the member step of a grouped job; undefined for a job attributed as a whole. */
+  step?: string;
 }
 
 export interface ParityState {

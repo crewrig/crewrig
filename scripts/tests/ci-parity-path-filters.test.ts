@@ -1,12 +1,13 @@
 // Replaces scripts/tests/test-check-ci-parity.sh (GitHub path filters FX1-FX17, spec 0049
 // R12-R18). One shared run of the mutated GHA-only matrix (lib/ci-parity-matrix.ts); expected lists
-// of FX12/FX13/FX14/FX17 are derived from the REAL reference, never hard-coded.
+// of FX12/FX13/FX17 are derived from the REAL reference, never hard-coded. FX6 and FX14 read the
+// fixture hosts' own lists (FX6_PATHS, FX14_PATHS), which the matrix writes into the temp copy.
 
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 
 import { expectNBlocks, expectSide, needBlock } from "./lib/ci-parity-blocks.ts";
-import { matrixRun } from "./lib/ci-parity-matrix.ts";
+import { FX14_HOST, FX14_PATHS, FX6_HOST, FX6_PATHS, matrixRun } from "./lib/ci-parity-matrix.ts";
 import { refPaths } from "./lib/ci-parity-fixture.ts";
 
 let err = "";
@@ -42,37 +43,31 @@ test("FX4: dedicated push gains an entry the reference lacks", () => {
 });
 
 test("FX6: a different spelling of the same glob (dedicated, R13)", () => {
-  const b = block(
-    "release-notes",
-    "event 'pull_request'",
-    "FX6: dedicated workflow, pull_request block",
-  );
-  expectSide(b, "ref", "FX6: reference-only spelling", ["scripts/lib/release-notes/**"]);
-  expectSide(b, "gh", "FX6: GitHub-only spelling", ["scripts/lib/release-notes/**/*"]);
-  nb("release-notes", 1, "FX6: push is unchanged, no block for it");
+  const b = block(FX6_HOST, "event 'pull_request'", "FX6: dedicated workflow, pull_request block");
+  expectSide(b, "ref", "FX6: reference-only spelling", [FX6_PATHS[0] ?? ""]);
+  expectSide(b, "gh", "FX6: GitHub-only spelling", [`${FX6_PATHS[0] ?? ""}/*`]);
+  nb(FX6_HOST, 1, "FX6: push is unchanged, no block for it");
 });
 
 test("FX8: negated entry in a dedicated workflow is reported (R16)", () => {
-  const b = block("usage-attribution", "negated entries", "FX8: dedicated negation reported");
+  const b = block("usage-capture", "negated entries", "FX8: dedicated negation reported");
   has(b, "event 'pull_request'", "FX8: names the event");
   has(b, "- !zz/neg/**", "FX8: names the negated entry");
-  nb(
-    "usage-attribution",
-    0,
-    "FX8: the rest of the event is still compared (equal, one defect = one message)",
-  );
+  // The negation is its own message; the only divergence block of usage-capture stays the push one (FX4).
+  nb("usage-capture", 1, "FX8: no set divergence on pull_request beside the negation");
 });
 
 test("FX9: paths-ignore in a dedicated workflow is reported (R16)", () => {
-  const b = block("usage-dashboard", "declares paths-ignore", "FX9: paths-ignore reported");
+  const b = block("usage-storage", "declares paths-ignore", "FX9: paths-ignore reported");
   has(b, "event 'push'", "FX9: names the event");
   has(b, "- docs/**", "FX9: names the ignored entry");
-  nb("usage-dashboard", 0, "FX9: no set divergence besides the exclusion");
+  // The exclusion is its own message; the only divergence block of usage-storage stays the pull_request one (FX3).
+  nb("usage-storage", 1, "FX9: no set divergence on push beside the exclusion");
 });
 
 test("FX13: filtered reference vs deleted filter step", () => {
   const pr = block(
-    "check-description-length",
+    "lint-specs-selftest",
     "event 'pull_request'",
     "FX13: filtered reference vs unfiltered job (pull_request)",
   );
@@ -80,39 +75,35 @@ test("FX13: filtered reference vs deleted filter step", () => {
     pr,
     "ref",
     "FX13: pull_request block lists the reference paths",
-    refPaths("check-description-length", "pull-request"),
+    refPaths("lint-specs-selftest", "pull-request"),
   );
   expectSide(pr, "gh", "FX13: pull_request block GitHub-only list is empty", []);
   // A push is unfiltered on both sides (spec 0309 R6), so it has no block.
-  nb("check-description-length", 1, "FX13: one block, for the pull_request event only");
+  nb("lint-specs-selftest", 1, "FX13: one block, for the pull_request event only");
 });
 
 test("FX14: unfiltered reference vs filtered workflow", () => {
   const pr = block(
-    "windows-hook-probe",
+    FX14_HOST,
     "event 'pull_request'",
     "FX14: unfiltered reference vs filtered workflow (pull_request)",
   );
-  expectSide(
-    pr,
-    "gh",
-    "FX14: pull_request block lists the workflow paths",
-    refPaths("windows-hook-probe", "pull-request"),
-  );
+  expectSide(pr, "gh", "FX14: pull_request block lists the workflow paths", [...FX14_PATHS]);
   expectSide(pr, "ref", "FX14: pull_request block reference-only list is empty", []);
-  nb("windows-hook-probe", 1, "FX14: one block, the unfiltered push agrees (spec 0309 R6)");
+  // The push of the host is unfiltered on both sides (spec 0309 R6), so it has no block.
+  nb(FX14_HOST, 1, "FX14: one block, the unfiltered push agrees (spec 0309 R6)");
 });
 
 test("FX15: workflow filters push, the reference has no push trigger", () => {
   const b = block(
-    "grep-anti-patterns",
+    "changeset-coverage",
     "event 'push'",
     "FX15: workflow filters push, reference has no push trigger",
   );
   has(b, "no reference 'push' trigger", "FX15: says the reference has no push trigger");
   expectSide(b, "gh", "FX15: GitHub-only entry", ["zz/f/**"]);
   expectSide(b, "ref", "FX15: reference-only list is empty", []);
-  nb("grep-anti-patterns", 1, "FX15: pull_request agrees");
+  nb("changeset-coverage", 1, "FX15: one divergence block, the push event only");
 });
 
 test("FX16: reference push trigger with paths, workflow without push", () => {

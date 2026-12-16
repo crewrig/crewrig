@@ -75,6 +75,5 @@ describe("spec linter size warning (spec 0273)", () => {
     const doc = fs.readFileSync(path.join(REPO, "docs/spec-format.md"), "utf8");
     assert.match(doc, /^## Splitting an oversized spec$/m);
     assert.match(doc, /40960 bytes draws a `\[WARN\]`/);
-    assert.match(doc, /task spec:view -- <id>/);
   });
 });

@@ -1,0 +1,290 @@
+// Spec 0287 R28-R30 (issue #2321, step 7): the job-run predicate of the later-stage callees, as committed.
+// The predicate text is read from the callee workflow YAMLs (not a copy of it) and evaluated by the one closed
+// evaluator of the push check (scripts/lib/ci-push/gha-if.ts), in the style of ci-windows-condition.test.ts.
+// The lane-successor form is the one `laneCondition` builds: `!cancelled() && (S)`.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+import { readCapabilities, readReference } from "../lib/ci-parity/reference-read.ts";
+import { laneCondition, selectionPredicate } from "../lib/ci-paths-gate/plan.ts";
+import { evalJobIf, pushContext, type IfContext } from "../lib/ci-push/gha-if.ts";
+import { parse } from "../lib/yq-accessors/index.ts";
+import { yamlLib as yaml } from "./lib/yaml-lib.ts";
+
+const REPO = path.resolve(import.meta.dirname, "..", "..");
+
+interface Step {
+  uses?: string;
+  with?: { id?: string; mode?: string };
+}
+interface Job {
+  if?: string;
+  needs?: unknown;
+  steps?: Step[];
+  with?: Record<string, string>;
+  "continue-on-error"?: boolean;
+}
+interface Workflow {
+  on: { workflow_call?: { inputs?: Record<string, { type?: string; default?: string }> } };
+  jobs: Record<string, Job>;
+}
+const load = (file: string): Workflow =>
+  yaml.load(fs.readFileSync(path.join(REPO, ".github", "workflows", file), "utf8")) as Workflow;
+
+const CALLEES = ["modules", "governance", "extensions", "integration"] as const;
+const calleeFile = (g: string): string => `_ci-${g}.yml`;
+
+/** The capability ids a job stands for: its `mode: run` ci-job step ids, else its own key (a classic job). */
+function membersOf(key: string, job: Job): string[] {
+  const ids = (job.steps ?? [])
+    .filter((s) => (s.uses ?? "").includes("ci-job") && s.with?.mode !== "setup")
+    .map((s) => s.with?.id ?? "");
+  return ids.length > 0 ? ids : [key];
+}
+/** The sibling job keys a job names in `needs` (a string or a list, as YAML allows). */
+const needsOf = (job: Job): string[] =>
+  typeof job.needs === "string"
+    ? [job.needs]
+    : Array.isArray(job.needs)
+      ? job.needs.map(String)
+      : [];
+/** The `if:` text of a job without its `${{ }}` wrapper; the wrapper is asserted where it matters. */
+const bare = (job: Job): string => {
+  const m = /^\$\{\{\s*([\s\S]*?)\s*\}\}$/.exec(job.if ?? "");
+  assert.ok(m !== null, `an if: written as \${{ ... }}, got ${JSON.stringify(job.if)}`);
+  return m[1] ?? "";
+};
+
+const ctx = (event: string, selected: string | undefined, extra: Partial<IfContext> = {}) => ({
+  ...pushContext("main"),
+  event_name: event,
+  ...(selected === undefined ? {} : { inputs: { selected } }),
+  ...extra,
+});
+const PR = "pull_request";
+
+/** The truth table of S, written out independently of selectionPredicate: the oracle of every row. */
+const oracle = (event: string, selected: string, members: string[]): boolean =>
+  event !== PR ||
+  selected === "" ||
+  selected === "all" ||
+  members.some((m) => selected.includes(`,${m},`));
+
+// Real jobs: a one-member classic job, a 6-member and a 3-member grouped job. All three are lane heads, so their
+// `if:` is the selection predicate itself (skill-scripts-ts stays a head in every layout of step 8c).
+const modulesJobs = load(calleeFile("modules")).jobs;
+const governanceJobs = load(calleeFile("governance")).jobs;
+const SAMPLES: [string, string, Job][] = [
+  [
+    "modules/skill-scripts-ts (one member)",
+    "skill-scripts-ts",
+    must(modulesJobs, "skill-scripts-ts"),
+  ],
+  ["governance/repo-checks (six members)", "repo-checks", must(governanceJobs, "repo-checks")],
+  ["governance/usage-checks (three members)", "usage-checks", must(governanceJobs, "usage-checks")],
+];
+function must(jobs: Record<string, Job>, key: string): Job {
+  const j = jobs[key];
+  assert.ok(j !== undefined, `job ${key} exists`);
+  return j;
+}
+
+describe("the real predicate: truth table over event x selected", () => {
+  it("the grouped samples really have 6 and 3 members, and the classic one has 1", () => {
+    assert.equal(membersOf("repo-checks", must(governanceJobs, "repo-checks")).length, 6);
+    assert.equal(membersOf("usage-checks", must(governanceJobs, "usage-checks")).length, 3);
+    assert.deepEqual(membersOf("skill-scripts-ts", must(modulesJobs, "skill-scripts-ts")), [
+      "skill-scripts-ts",
+    ]);
+  });
+  for (const [label, key, job] of SAMPLES) {
+    const members = membersOf(key, job);
+    const first = members[0] ?? "";
+    const last = members.at(-1) ?? "";
+    const rows: [string, string][] = [
+      ["empty (fail open, v1-F2)", ""],
+      ["all", "all"],
+      ["first member listed", `,${first},other,`],
+      ["last member listed", `,other,${last},`],
+      ["member not listed", ",not-a-member,another,"],
+      ["a lone comma", ","],
+      ["a member as a substring of a listed id", `,${first}-selftest,`],
+    ];
+    for (const event of ["push", PR])
+      for (const [name, selected] of rows)
+        it(`${label}: ${event} / ${name}`, () => {
+          const expected = oracle(event, selected, members);
+          assert.equal(evalJobIf(job.if, ctx(event, selected)), expected);
+        });
+    it(`${label}: every member alone, listed and unlisted, on a pull request`, () => {
+      for (const m of members) {
+        assert.equal(evalJobIf(job.if, ctx(PR, `,${m},`)), true, `${m} listed`);
+        assert.equal(evalJobIf(job.if, ctx(PR, `,x-${m},`)), false, `x-${m} is not ${m}`);
+      }
+    });
+    it(`${label}: a push runs without reading inputs (the context carries none)`, () => {
+      assert.equal(evalJobIf(job.if, ctx("push", undefined)), true);
+    });
+  }
+  it("the empty selected row runs and the lone comma row does not (the pair differs by the '' clause)", () => {
+    for (const [, , job] of SAMPLES) {
+      assert.equal(evalJobIf(job.if, ctx(PR, "")), true);
+      assert.equal(evalJobIf(job.if, ctx(PR, ",")), false);
+    }
+  });
+});
+
+describe("the lane-successor form: !cancelled() && (S)", () => {
+  for (const [label, key, job] of SAMPLES) {
+    const members = membersOf(key, job);
+    const first = members[0] ?? "";
+    const lane = `\${{ ${laneCondition(members)} }}`;
+    it(`${label}: the lane form wraps the committed predicate unchanged`, () => {
+      assert.equal(laneCondition(members), `!cancelled() && (${bare(job)})`);
+    });
+    it(`${label}: (a) predecessor skipped, successor selected -> runs`, () => {
+      // success() is false for a skipped predecessor; the status function removes the implicit success().
+      for (const selected of ["", "all", `,${first},`])
+        assert.equal(
+          evalJobIf(lane, ctx(PR, selected, { success: false, cancelled: false })),
+          true,
+          selected,
+        );
+    });
+    it(`${label}: (a') predecessor skipped, successor not selected -> does not run on a pull request`, () => {
+      assert.equal(evalJobIf(lane, ctx(PR, ",not-a-member,", { success: false })), false);
+      assert.equal(evalJobIf(lane, ctx(PR, ",", { success: false })), false);
+    });
+    it(`${label}: (b) predecessor failed with no cancel -> runs`, () => {
+      for (const selected of ["", "all", `,${first},`])
+        assert.equal(
+          evalJobIf(lane, ctx(PR, selected, { success: false, failure: true, cancelled: false })),
+          true,
+          selected,
+        );
+    });
+    it(`${label}: (c) cancelled() true -> does not run, whatever selected holds`, () => {
+      for (const selected of ["", "all", `,${first},`, ","])
+        assert.equal(evalJobIf(lane, ctx(PR, selected, { cancelled: true })), false, selected);
+    });
+    it(`${label}: a push lane runs when not cancelled and the context carries no inputs`, () => {
+      assert.equal(evalJobIf(lane, ctx("push", undefined)), true);
+    });
+  }
+});
+
+describe("workflow shape of the path decision (spec 0287 R28)", () => {
+  const reference = readCapabilities(parse(readReference(REPO).text));
+  const prFiltered = new Map(
+    reference.map((c) => [
+      c.id,
+      (c.triggers.find((t) => t.kind === "pull-request")?.paths.length ?? 0) > 0,
+    ]),
+  );
+  // A capability whose triggers are all pull-request (spec 0287 R28: such a job ends its lane).
+  const prOnlyCap = new Map(
+    reference.map((c) => [
+      c.id,
+      c.triggers.length > 0 && c.triggers.every((t) => t.kind === "pull-request"),
+    ]),
+  );
+  const PR_ONLY_TAIL = "${{ !cancelled() && github.event_name == 'pull_request' }}";
+
+  it("every callee declares inputs.selected, a string defaulting to 'all'", () => {
+    for (const g of CALLEES) {
+      const input = load(calleeFile(g)).on.workflow_call?.inputs?.["selected"];
+      assert.deepEqual([input?.type, input?.default], ["string", "all"], g);
+    }
+  });
+
+  it("each job's if follows its place in its lane: head, successor or pull-request tail (spec 0287 R28, R29)", () => {
+    const shape = { heads: 0, always: 0, successors: 0, prTails: 0 };
+    for (const g of CALLEES) {
+      const jobs = load(calleeFile(g)).jobs;
+      const prOnlyKeys = new Set(
+        Object.keys(jobs).filter((k) =>
+          membersOf(k, jobs[k] as Job).every((m) => prOnlyCap.get(m) === true),
+        ),
+      );
+      for (const [key, job] of Object.entries(jobs)) {
+        const members = membersOf(key, job);
+        for (const m of members) assert.ok(prFiltered.has(m), `${g}/${key}: ${m} is a capability`);
+        const siblings = needsOf(job).filter((n) => n in jobs);
+        assert.ok(siblings.length <= 1, `${g}/${key} needs at most one sibling (R29)`);
+        for (const n of siblings)
+          assert.ok(
+            !prOnlyKeys.has(n),
+            `${g}/${key} needs ${n}, a pull-request-only job, which must be a tail`,
+          );
+        if (prOnlyKeys.has(key)) {
+          shape.prTails++;
+          const want =
+            siblings.length === 0 ? "${{ github.event_name == 'pull_request' }}" : PR_ONLY_TAIL;
+          assert.equal(job.if, want, `${g}/${key} is pull-request only`);
+        } else if (siblings.length === 1) {
+          shape.successors++;
+          assert.equal(
+            job.if,
+            `\${{ ${laneCondition(members)} }}`,
+            `${g}/${key} is a lane successor`,
+          );
+        } else if (members.some((m) => prFiltered.get(m) === false)) {
+          shape.always++;
+          assert.ok(
+            !(job.if ?? "").includes("inputs.selected"),
+            `${g}/${key} has an always-selected member`,
+          );
+        } else {
+          shape.heads++;
+          assert.equal(
+            job.if,
+            `\${{ ${selectionPredicate(members)} }}`,
+            `${g}/${key} is a lane head`,
+          );
+        }
+      }
+    }
+    for (const [name, n] of Object.entries(shape))
+      assert.ok(
+        n > 0,
+        `the tree has at least one job of kind ${name}, so that branch is not vacuous`,
+      );
+  });
+
+  it("an always-selected member of a lane head leaves the job with no predicate and it always runs", () => {
+    const head = must(governanceJobs, "governance-installs");
+    const members = membersOf("governance-installs", head);
+    assert.ok(members.some((m) => prFiltered.get(m) === false));
+    assert.equal(head.if, undefined);
+    assert.equal(evalJobIf(head.if, ctx(PR, ",not-a-member,")), true);
+  });
+
+  it("ratchet and lint-typescript carry no if:, and windows and the gate jobs do not read selected", () => {
+    const build = load("build.yml").jobs;
+    for (const k of ["ratchet", "lint-typescript"]) assert.equal(must(build, k).if, undefined, k);
+    assert.ok(!/selected|paths-plan/.test(must(build, "windows").if ?? ""));
+    assert.equal(must(build, "windows").with, undefined, "windows takes no with: selected");
+    for (const [k, job] of Object.entries(load("_ci-gate.yml").jobs))
+      assert.ok(!/inputs\.selected|paths-plan/.test(job.if ?? ""), `gate/${k}`);
+    assert.equal(must(load("_ci-gate.yml").jobs, "paths-plan").if, undefined);
+  });
+
+  it("only the four later-stage callers pass selected, from the gate output, and windows does not", () => {
+    const build = load("build.yml").jobs;
+    const passing = Object.entries(build)
+      .filter(([, j]) => j.with !== undefined && "selected" in j.with)
+      .map(([k]) => k)
+      .sort();
+    assert.deepEqual(passing, [...CALLEES].sort());
+    for (const g of CALLEES)
+      assert.equal(must(build, g).with?.["selected"], "${{ needs.gate.outputs.selected }}", g);
+    assert.ok(!(passing as string[]).includes("windows"));
+  });
+
+  it("paths-plan is continue-on-error, so a failed plan does not skip the later-stage callers", () => {
+    assert.equal(must(load("_ci-gate.yml").jobs, "paths-plan")["continue-on-error"], true);
+  });
+});

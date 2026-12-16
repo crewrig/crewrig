@@ -1,4 +1,4 @@
-# CI capabilities: group integration (format: docs/ci-reference-format.md, spec 0309).
+# CI capabilities: group integration, part other (format: docs/ci-reference-format.md, spec 0309).
 capabilities:
 
   # Spec 0256 R40 (ticket #1335), PR A: the oracle of the four setup entry points: the shell setup scripts run in a sandbox
@@ -45,38 +45,6 @@ capabilities:
     command:
       - task ci:setup-oracle
 
-  # Issue #2139 (PR 5): every enrolled golden regeneration exits 0 and writes nothing on a copy of the tree, so a dead
-  # regeneration fails here. The paths are broad on purpose: the regenerations run the TypeScript entries and read the
-  # build inputs (scripts, artifacts, extensions, hooks, config). Linux only; the task prints the NOTICE elsewhere.
-  - id: golden-regen
-    group: integration
-    name: "Check that every enrolled golden regeneration exits 0 and writes nothing on main"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/**"
-      - "artifacts/**"
-      - "extensions/**"
-      - "hooks/**"
-      - "config/**"
-      - "taskfiles/**"
-      - "mcp-servers.org.json"
-      - "AGENTS.org.md"
-      - "package.json"
-      - "package-lock.json"
-      - "crewrig.config.toml"
-    portability: portable
-    requires:
-      runtime: node@24
-      tools: [jq, yq, task]
-      install: omit-dev
-      yq: "4.54.1"
-    command:
-      - task ci:golden-regen
-
   - id: figure-labels
     group: integration
     name: "Check figure labels with OCR"
@@ -87,7 +55,6 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/tests/windows-governance-figure-labels.test.ts"
-      - "scripts/tests/governance-suite-figure-labels.test.ts"
       - "docs/assets/**/*.png"
       - "docs/assets/**/*.prompt.md"
       - "scripts/check-figure-labels.ts"
@@ -123,7 +90,6 @@ capabilities:
       - "scripts/tests/mempalace-http-client-reuse.test.ts"
       - "scripts/tests/system-context-store.test.ts"
       - "scripts/tests/setup-transcript-antigravity-*.test.ts"
-      - "scripts/tests/mempalace-transcript-antigravity-payload.test.ts"
       - "scripts/tests/lib/antigravity-transcript-rig.ts"
       - "scripts/tests/setup-transcript-*.test.ts"
       - "scripts/tests/lib/transcript-manifest-rig.ts"
@@ -175,7 +141,6 @@ capabilities:
         - "scripts/tests/mempalace-http-client-reuse.test.ts"
         - "scripts/tests/system-context-store.test.ts"
         - "scripts/tests/setup-transcript-antigravity-*.test.ts"
-        - "scripts/tests/mempalace-transcript-antigravity-payload.test.ts"
         - "scripts/tests/lib/antigravity-transcript-rig.ts"
         - "scripts/tests/setup-transcript-*.test.ts"
         - "scripts/tests/lib/transcript-manifest-rig.ts"
@@ -448,6 +413,8 @@ capabilities:
       - "scripts/tests/lib/spawn-spy.ts"
       - "scripts/tests/lib/windows-invocation.ts"
       - "scripts/tests/fixtures/mempalace-transcript/**"
+      - "scripts/lib/git-env.ts"
+      - "scripts/tests/lib/worktree-fixtures.ts"
     portability: portable
     requires:
       runtime: node@24

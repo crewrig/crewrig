@@ -30,11 +30,11 @@ import os from "node:os";
 import path from "node:path";
 
 import { installedPaths, installLauncherProgram } from "../../lib/service/program-install.ts";
+import { PROD_PORTS } from "./production-ports.ts";
 import { cleanEnv, realTmp, REPO, which } from "./worktree-fixtures.ts";
 
 export const PROD_LABEL = "com.mempalace.mcp-server";
 export const PROD_UNIT = "mempalace-mcp-server";
-export const PROD_PORTS: readonly string[] = ["8021", "41893"];
 
 export interface FakeMcp {
   readonly port: number;

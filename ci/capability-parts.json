@@ -23,13 +23,27 @@
         "alert-*"
       ]
     },
+    {
+      "part": "folded",
+      "ids": [
+        "windows-hook-probe",
+        "ticket-pickup",
+        "playwright-mcp",
+        "doctor-shell",
+        "mempalace-session-check",
+        "derive-spec-status",
+        "usage-record-schema",
+        "usage-attribution",
+        "usage-dashboard"
+      ]
+    },
     { "part": "other", "ids": ["*"] }
   ],
   "extensions": [
     { "part": "build", "ids": ["build", "component-drift*", "setup*", "core-paths"] },
     { "part": "other", "ids": ["*"] }
   ],
-  "integration": [{ "ids": ["*"] }],
+  "integration": [{ "part": "golden", "ids": ["golden-regen-*"] }, { "part": "other", "ids": ["*"] }],
   "windows": [
     {
       "part": "tooling",

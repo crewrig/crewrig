@@ -43,11 +43,6 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - task: :spec:lint
-  lint-specs-selftest:
-    desc: Run the spec-linter self-tests (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/spec-linter-*.test.ts'
   lint-markdown:
     desc: Lint every Markdown file (pre-push mirror of the CI job)
     preconditions:
@@ -58,7 +53,7 @@ tasks:
   markdown-links:
     desc: Run the Markdown link suite tests (pre-push mirror of the CI job)
     cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/governance-suite-markdown-links.test.ts {{.REPO_DIR}}/scripts/tests/check-markdown-links-shared-references.test.ts'
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-markdown-links-shared-references.test.ts'
   repository-scan:
     desc: Scan the repository for machine paths, broken Markdown links and core-path drift (pre-push mirror of the CI job)
     cmds:
@@ -106,9 +101,18 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-components-frontmatter-fence.test.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/governance-suite-skill-versions.test.ts {{.REPO_DIR}}/scripts/tests/governance-suite-skill-versions-base.test.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/governance-suite-feedback-routing.test.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-assembly-routing.test.ts'
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-install-scope-build.test.ts {{.REPO_DIR}}/scripts/tests/build-install-scope-gate.test.ts'
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/tier-resolution-collision.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-declarations.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-install.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-landing.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-taskfile.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-three-tiers.test.ts'
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/pr-logbook-label-scope.test.ts'
+  # Issue #2321 step 5b: the scripting-conventions checks of the former scripting-conventions.yml, now a classic job of
+  # _ci-gate.yml. The check is a TypeScript script: the taskfile command guard forbids an inline grep. Rule 3 and
+  # Rule 1 of docs/scripting-conventions.md.
+  grep-anti-patterns:
+    desc: Flag the chained-test exit pattern and bare or broad excepts in scripts/ and hooks/ (pre-push mirror of the CI job)
+    cmds:
+      - '{{.NODE_SCRIPTS}}/check-scripting-conventions.ts'
+  paths-plan:
+    desc: Decide the path filters of every capability once, the leading job of the gate stage (spec 0287 R28; fails open)
+    preconditions: *needs-js-yaml
+    cmds:
+      - '{{.NODE_SCRIPTS}}/ci-paths-gate.ts --all --json'

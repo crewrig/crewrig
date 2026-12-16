@@ -1,7 +1,7 @@
 // Replaces scripts/tests/test-check-ci-parity.sh (stray-scan wiring SC1-SC3, spec 0170 R16).
 // The parity unwrap strips only the generated cache layer, never the `--stray-scan` wrapper.
-// Selectors (P3): `release-notes` / `monorepo-release-notes-real-engine` (bare, release-notes.yml)
-// and `chroma-mcp` / `chroma-wrapper-source` (layered, build.yml). No real job keeps the layered
+// Selectors (P3): `release-tests` / `monorepo-release-notes-real-engine` (bare, release-tests.yml: the release-notes
+// step folded there by issue #2321 step 5b) and `chroma-mcp` / `chroma-wrapper-source` (layered, build.yml). No real job keeps the layered
 // inline shape since the `task ci:<id>` migration, so `inlineChroma` rebuilds it from the real
 // task body inside the mkdtemp fixture copy (the real tree is never touched).
 
@@ -28,7 +28,7 @@ import { editReference } from "./lib/ci-reference-fixtures.ts";
 const SCAN_PREFIX =
   "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- ";
 const NODE_TEST = "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test";
-const NOTES_YML = (fx: string) => path.join(fx, ".github", "workflows", "release-notes.yml");
+const NOTES_YML = (fx: string) => path.join(fx, ".github", "workflows", "release-tests.yml");
 const BUILD_YML = (fx: string) => path.join(fx, ".github", "workflows", "build.yml");
 
 function lastCommand(fx: string, id: string): string {
@@ -97,13 +97,13 @@ function inlineChroma(fx: string): void {
   });
 }
 
-test("SC1: scanned steps, bare (release-notes) and inside a cache layer (chroma-mcp), pass", () => {
+test("SC1: scanned steps, bare (release-tests) and inside a cache layer (chroma-mcp), pass", () => {
   const fx = makeFixture();
   inlineChroma(fx);
-  const wantBare = lastCommand(fx, "release-notes");
+  const wantBare = lastCommand(fx, "release-tests");
   const wantLayered = lastCommand(fx, "chroma-mcp");
   const gotBare = String(
-    stepOf(load(NOTES_YML(fx)), "release-notes", /monorepo-release-notes-real-engine/)["run"],
+    stepOf(load(NOTES_YML(fx)), "release-tests", /monorepo-release-notes-real-engine/)["run"],
   );
   const gotLayered = String(
     stepOf({ jobs: readWorkflowUnion(fx) }, "chroma-mcp", /chroma-wrapper-source/)["run"],
@@ -111,13 +111,17 @@ test("SC1: scanned steps, bare (release-notes) and inside a cache layer (chroma-
   // Preconditions: the reference declares the scanned form.
   assert.ok(
     wantBare.startsWith(SCAN_PREFIX),
-    `release-notes command is not scanned: '${wantBare}'`,
+    `release-tests command is not scanned: '${wantBare}'`,
   );
   assert.ok(
     wantLayered.startsWith(SCAN_PREFIX),
     `chroma-mcp command is not scanned: '${wantLayered}'`,
   );
-  assert.equal(gotBare, wantBare, "the release-notes step is the declared scanned command, bare");
+  assert.equal(
+    gotBare,
+    wantBare,
+    "the release-notes step of release-tests is the declared scanned command, bare",
+  );
   assert.ok(
     gotLayered.startsWith(
       "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --cache-dir ",
@@ -126,7 +130,7 @@ test("SC1: scanned steps, bare (release-notes) and inside a cache layer (chroma-
   );
   const r = runCheck(fx);
   assert.equal(r.status, 0, r.stderr);
-  assert.ok(!r.stderr.includes("capability 'release-notes' (github-actions)"), r.stderr);
+  assert.ok(!r.stderr.includes("capability 'release-tests' (github-actions)"), r.stderr);
   assert.ok(!r.stderr.includes("capability 'chroma-mcp' (github-actions)"), r.stderr);
 });
 
@@ -134,11 +138,11 @@ test("SC2: a bare step missing the scan fails closed", () => {
   const fx = makeFixture();
   const bare = `${NODE_TEST} scripts/tests/monorepo-release-notes-real-engine.test.ts`;
   editYaml(NOTES_YML(fx), (doc) => {
-    stepOf(doc, "release-notes", /stray-scan/)["run"] = bare;
+    stepOf(doc, "release-tests", /monorepo-release-notes-real-engine/)["run"] = bare;
   });
   const r = runCheck(fx);
   assert.equal(r.status, 1, r.stderr);
-  assert.ok(r.stderr.includes("capability 'release-notes' (github-actions)"), r.stderr);
+  assert.ok(r.stderr.includes("capability 'release-tests' (github-actions)"), r.stderr);
   assert.ok(r.stderr.includes(`unexpected step: '${bare}'`), r.stderr);
 });
 

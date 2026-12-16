@@ -1,26 +1,167 @@
 # Reusable workflow: the `modules` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here verbatim.
+# Issue #2321 step 8c: 7 jobs in four lanes (spec 0287 R29, R30). M1 skill-scripts-ts; M2 modules-units-a >
+# node-24-0-floor; M3 modules-units-b > model-ci-tooling-ts; M4 extension-builders-ts > build-components-ts. A lane head
+# runs on S (spec 0287 R28); a successor runs on `!cancelled() && (S)`, so a skipped or failed predecessor does not hide it.
 name: CI modules
 
 on:
   workflow_call:
+    # Spec 0287 R28: `selected` is paths-plan's decision (docs/ci-reference-format.md, the path decision section).
+    inputs: {selected: {type: string, default: 'all'}}
 
 jobs:
-  # Spec 0250 R27: production install (spec 0240 R4), floor guard, `--check` on the
-  # real tree, the Linux run of the Windows proof script, then the named suites
-  # (the dev-toolchain suite runs in `lint-typescript`). Needs yq for the parity suites.
-  build-components-ts:
+  # Spec 0258 R27-R29 (ticket #1337), PR A: the skill-script oracle and its YAML leg. Linux only: the
+  # goldens are Linux bytes. `jq` and `git` come with the runner image; `yq` is pinned to v4.44.3 (the
+  # version the goldens were generated with) and its sha256 is checked. Lane M1 on its own: a floor (181 s).
+  skill-scripts-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',skill-scripts-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
-          id: build-components-ts
-          yq: "4.54.1"
+          id: skill-scripts-ts
+          yq: "4.44.3"
 
-  # Spec 0254 R22, R27: the TypeScript extension and plugin builder suites, the golden proof and
-  # the real-tree check.
+  # Issue #2321 step 8c, lane M2 head. Spec 0049 R33, spec 0287 R29: the two members share node 24 and no yq. Install
+  # levels ascend (none, then omit-dev). Every member has paths:, so the head runs on S. timeout-minutes: 10 is a hang
+  # guard, since a hung member would hold the lane's slot for the six-hour default; the members' maxima sum to 183 s.
+  modules-units-a:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',install-ts,') || contains(inputs.selected, ',release-driver-modules-ts,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      # Spec 0255 (row F2), PR B: the dark link-or-copy, component twin and manage module suites.
+      # Linux only: the conformance suites spawn `bash` and `jq`.
+      - name: install-ts
+        id: install-ts
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: install-ts, install: omit-dev}
+      # Spec 0257 (row of epic #1231, ticket #1336), PR 4a: the TypeScript monorepo release driver modules (refusals, forge,
+      # mode, branch, identity, credentials, classification, engine-log parsing, the release configuration and the prepare
+      # commands) and their unit suites. Linux only.
+      - name: release-driver-modules-ts
+        id: release-driver-modules-ts
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: release-driver-modules-ts, install: omit-dev}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Issue #2321 step 6 (spec 0049 R33, spec 0283 R5, spec 0287 R19): the six Node.js 24.0.0 floor checks as one grouped
+  # job with six named steps. Each member runs the entry-form suite of its capability on the oldest Node.js 24 release
+  # (spec 0255 R3, 0250 R3, 0254 R4, 0243 R5, 0248 R10, 0247 R1). No member has a `paths:` filter, so each step runs with
+  # `gate: false`. The members share the setup exactly: node 24.0.0, no yq, python or apt. The setup step provisions Task
+  # and the production install that the omit-dev members need; the install-none members run after it, as repo-checks does.
+  # Install levels ascend: none, then omit-dev (spec 0049 R33 d).
+  # timeout-minutes: Linux jobs have no calibrated limit (spec 0264 R15 covers windows-latest jobs only). This limit
+  # guards against a hung entry suite in any member holding one of the 20 concurrency slots until the six-hour default.
+  # The former six jobs ran 12 to 21 s each on the runner (last eight green build runs, 2026-12-15), so 10 minutes is a
+  # hang guard for the whole group; it is not the sum of member limits, since the former jobs had none.
+  # Lane M2 successor (issue #2321 step 8c). Every member is always selected, so the condition lists all six.
+  node-24-0-floor:
+    needs: modules-units-a
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',usage-capture-node-24-0,') || contains(inputs.selected, ',worktree-guard-node-24-0,') || contains(inputs.selected, ',mempalace-transcript-node-24-0,') || contains(inputs.selected, ',install-ts-node-24-0,') || contains(inputs.selected, ',build-components-ts-node-24-0,') || contains(inputs.selected, ',extension-builders-ts-node-24-0,')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup, node: "24.0.0"}
+      - name: usage-capture-node-24-0
+        id: usage-capture-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: usage-capture-node-24-0, install: none, gate: false}
+      - name: worktree-guard-node-24-0
+        id: worktree-guard-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: worktree-guard-node-24-0, install: none, gate: false}
+      - name: mempalace-transcript-node-24-0
+        id: mempalace-transcript-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: mempalace-transcript-node-24-0, install: none, gate: false}
+      - name: install-ts-node-24-0
+        id: install-ts-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: install-ts-node-24-0, install: omit-dev, gate: false}
+      - name: build-components-ts-node-24-0
+        id: build-components-ts-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: build-components-ts-node-24-0, install: omit-dev, gate: false}
+      - name: extension-builders-ts-node-24-0
+        id: extension-builders-ts-node-24-0
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: extension-builders-ts-node-24-0, install: omit-dev, gate: false}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Issue #2321 step 8c, lane M3 head. Spec 0049 R33, spec 0287 R29: the three members share node 24 and no yq. Install
+  # levels ascend (none, then omit-dev, then ci). Every member has paths:, so the head runs on S. timeout-minutes: 10 is a
+  # hang guard (see modules-units-a); the members' maxima sum to 166 s.
+  modules-units-b:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',governance-checks-ts,') || contains(inputs.selected, ',setup-modules-ts,') || contains(inputs.selected, ',packaging-modules-ts,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      # Spec 0259 R26-R28 (ticket #1338), PR P0: the governance-check suites. Linux only. The shell oracle legs retired
+      # with the switch PR, so no jq or yq is installed.
+      - name: governance-checks-ts
+        id: governance-checks-ts
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: governance-checks-ts, install: omit-dev}
+      # Spec 0256 R40 (ticket #1335), PR B1: the portable unit suites of the TypeScript setup modules, the TLS environment
+      # quoting and writer, and the confirm remainder. The POSIX-only suites skip themselves off Linux; the Windows
+      # exercise is `windows-setup-units`.
+      - name: setup-modules-ts
+        id: setup-modules-ts
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: setup-modules-ts, install: omit-dev}
+      # Spec 0257 (ticket #1336), PRs 2 and 3: the deterministic tar.gz archive writer, the documentation index and the
+      # release packaging modules. The release differential suite spawns `bash`, `jq` and `tar`, the archive suite
+      # cross-checks with `tar` and `gzip`; all exist on the runner.
+      - name: packaging-modules-ts
+        id: packaging-modules-ts
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: packaging-modules-ts, install: ci}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Spec 0262 R21-R23 (ticket #1339): the model-CI-tooling suites and their shell differential legs.
+  # Linux only. `jq` comes with the runner image; `yq` is pinned to v4.44.3 and its sha256 is checked.
+  # Glob discovery: later PRs add scripts/tests/model-ci-tooling-*.test.ts files without editing this job.
+  # Lane M3 successor.
+  model-ci-tooling-ts:
+    needs: modules-units-b
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',model-ci-tooling-ts,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: model-ci-tooling-ts
+          yq: "4.44.3"
+
+  # Spec 0254 R22, R27: the TypeScript extension and plugin builder suites, the golden proof and the real-tree check.
+  # Lane M4 head. A classic job: `install: install` is outside the install ladder of spec 0049 R33 (none, omit-dev, ci).
   extension-builders-ts:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-builders-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,185 +171,16 @@ jobs:
           install: install
           yq: "4.54.1"
 
-  # Spec 0258 R27-R29 (ticket #1337), PR A: the skill-script oracle and its YAML leg. Linux only: the
-  # goldens are Linux bytes. `jq` and `git` come with the runner image; `yq` is pinned to v4.44.3 (the
-  # version the goldens were generated with) and its sha256 is checked.
-  skill-scripts-ts:
+  # Spec 0250 R27: production install (spec 0240 R4), floor guard, `--check` on the real tree, the Linux run of the
+  # Windows proof script, then the named suites (the dev-toolchain suite runs in `lint-typescript`). Needs yq for the
+  # parity suites. Lane M4 successor.
+  build-components-ts:
+    needs: extension-builders-ts
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',build-components-ts,')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
-          id: skill-scripts-ts
-          yq: "4.44.3"
-
-  # Spec 0259 R26-R28 (ticket #1338), PR P0: the governance-check suites.
-  # Linux only. The shell oracle legs retired with the switch PR, so no jq or yq is installed.
-  governance-checks-ts:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: governance-checks-ts
-
-  # Spec 0262 R21-R23 (ticket #1339): the model-CI-tooling suites and their shell differential legs.
-  # Linux only. `jq` comes with the runner image; `yq` is pinned to v4.44.3 and its sha256 is checked.
-  # Glob discovery: later PRs add scripts/tests/model-ci-tooling-*.test.ts files without editing this job.
-  model-ci-tooling-ts:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: model-ci-tooling-ts
-          yq: "4.44.3"
-
-  # Spec 0255 (row F2), PR B: the dark link-or-copy, component twin and manage module suites.
-  # Linux only: the conformance suites spawn `bash` and `jq`.
-  install-ts:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: install-ts
-
-  # Spec 0255 R3: the install, manage and link entries print nothing on the oldest Node.js 24 release.
-  # No path filter, like `extension-builders-ts-node-24-0`.
-  install-ts-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.0.0
-      - name: Install production dependencies
-        run: npm ci --omit=dev --workspaces=false
-      - name: Test the install entries
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/install-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0256 R40 (ticket #1335), PR B1: the portable unit suites of the TypeScript setup modules,
-  # the TLS environment quoting and writer, and the confirm remainder. The POSIX-only suites skip
-  # themselves off Linux; the Windows exercise is `windows-setup-units`.
-  setup-modules-ts:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: setup-modules-ts
-
-  # Spec 0257 (row of epic #1231, ticket #1336), PR 4a: the TypeScript monorepo release driver
-  # modules (refusals, forge, mode, branch, identity, credentials, classification, engine-log
-  # parsing, the release configuration and the prepare commands) and their unit suites. Linux only.
-  release-driver-modules-ts:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: release-driver-modules-ts
-
-  # Spec 0257 (ticket #1336), PRs 2 and 3: the deterministic tar.gz archive writer, the
-  # documentation index and the release packaging modules. The release differential suite spawns
-  # `bash`, `jq` and `tar`, the archive suite cross-checks with `tar` and `gzip`; all exist on the runner.
-  packaging-modules-ts:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: packaging-modules-ts
-          install: ci
-
-  # Spec 0250 R3, R27: the build entry prints nothing on the oldest Node.js 24
-  # release. No path filter, like `mempalace-transcript-node-24-0`.
-  build-components-ts-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.0.0
-
-      - name: Install production dependencies
-        run: npm ci --omit=dev --workspaces=false
-
-      - name: Entry form and silence runs on Node.js 24.0.0
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/build-components-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0254 R4: the extension entries print nothing on the oldest Node.js 24 release. No path
-  # filter, like `build-components-ts-node-24-0`.
-  extension-builders-ts-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.0.0
-      - name: Install production dependencies
-        run: npm ci --omit=dev --workspaces=false
-      - name: Test the extension entries
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/extension-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0243 R5: the usage-capture hook entries print nothing on the oldest
-  # Node.js 24 release, where type stripping still emits an ExperimentalWarning.
-  usage-capture-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.0.0
-
-      - name: Entry form and unstubbed silence runs on Node.js 24.0.0
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/hook-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0248 R10: the guard and claim entries print nothing on the oldest
-  # Node.js 24 release, where type stripping still emits an ExperimentalWarning.
-  worktree-guard-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.0.0
-
-      - name: Entry form and unstubbed silence runs on Node.js 24.0.0
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/worktree-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
-
-  # Spec 0247 R1: the transcript hook entry prints nothing on the oldest
-  # Node.js 24 release, where type stripping still emits an ExperimentalWarning.
-  mempalace-transcript-node-24-0:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.0.0
-
-      - name: Entry form and silence runs on Node.js 24.0.0
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/mempalace-transcript-entry-form.test.ts
-      - name: Cancel workflow on job failure
-        if: failure()
-        uses: ./.github/actions/cancel-on-failure
+          id: build-components-ts
+          yq: "4.54.1"

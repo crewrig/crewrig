@@ -2,12 +2,13 @@
 // plan v2 step A4): the real tools to expose on the sandbox PATH, the default fzf answers per CLI
 // (every question the shell asks, answered with its FIRST option, which is the shell default) and
 // the stub options that let a run complete. Types come from setup-golden-types.ts only.
-// API: commonTools, defaultAnswers(cli), baseStubs(cli), exposeTools(sb, tools).
+// API: commonTools, defaultAnswers(cli), baseStubs(cli), exposeTools(sb, tools), startChromaHeartbeat(open?, colliding?).
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { collidingPorts, drawFreePort } from "./golden-port-guard.ts";
 import type { Cli } from "./setup-golden-types.ts";
 import type { SetupSandbox } from "./setup-sandbox.ts";
 import type { StubOptions } from "./setup-stubs.ts";
@@ -111,12 +112,14 @@ export function seedMempalaceVenv(sb: SetupSandbox): void {
   fs.writeFileSync(path.join(venvBin, "chroma"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
 }
 
-/**
- * `install_chroma_daemon` polls `GET /api/v2/heartbeat` over real HTTP (status-chroma-server.ts), which
- * a PATH stub cannot answer, so a loopback server runs in a child process (the sandbox run is
- * synchronous). Pass `{ MEMPALACE_CHROMA_PORT: String(port) }` as the run environment.
- */
-export async function startChromaHeartbeat(): Promise<{ port: number; stop(): void }> {
+/** A loopback heartbeat: the port it listens on and how to stop it. */
+export interface Beat {
+  readonly port: number;
+  stop(): void;
+}
+
+/** One heartbeat in a child process on an OS-assigned port (the default opener). */
+async function spawnHeartbeat(): Promise<Beat> {
   const script =
     "const s=require('node:http').createServer((q,r)=>{r.statusCode=q.url==='/api/v2/heartbeat'?200:404;r.end('{}')});" +
     "s.listen(0,'127.0.0.1',()=>console.log(s.address().port))";
@@ -126,4 +129,20 @@ export async function startChromaHeartbeat(): Promise<{ port: number; stop(): vo
     child.stdout.once("data", (chunk: Buffer) => resolve(Number(chunk.toString().trim())));
   });
   return { port, stop: () => void child.kill() };
+}
+
+/**
+ * `install_chroma_daemon` polls `GET /api/v2/heartbeat` over real HTTP (status-chroma-server.ts), which
+ * a PATH stub cannot answer, so a loopback server runs in a child process (the sandbox run is
+ * synchronous). Pass `{ MEMPALACE_CHROMA_PORT: String(port) }` as the run environment.
+ *
+ * The port is OS-assigned and the golden normalises it to `<CHROMA_PORT>` in the after-tree only, so
+ * a port that is a standalone token of a sandbox file would flag that file as changed. A colliding
+ * draw is stopped and redrawn (golden-port-guard.ts). `open` is the draw; the default spawns the child.
+ */
+export async function startChromaHeartbeat(
+  open: () => Promise<Beat> = spawnHeartbeat,
+  colliding: ReadonlySet<string> = collidingPorts(),
+): Promise<Beat> {
+  return drawFreePort(open, colliding);
 }

@@ -116,6 +116,10 @@
     "desc": "Run the build-components-ts CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:build-components-ts-node-24-0",
+    "desc": "Run the build-components-ts-node-24-0 CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:check-agent-profiles",
     "desc": "Run the check-agent-profiles CI capability (pre-push mirror of the CI job)"
   },
@@ -228,6 +232,10 @@
     "desc": "Run the core-paths CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:derive-spec-status",
+    "desc": "Run the derive-spec-status CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:docs-index",
     "desc": "Check docs/index.json is fresh (cached by the ci-cache-guard capability key)"
   },
@@ -236,12 +244,20 @@
     "desc": "Run the docs index entry test (cached by the ci-cache-guard capability key)"
   },
   {
+    "name": "ci:doctor-shell",
+    "desc": "Run the doctor-shell CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:e2e",
     "desc": "Run the e2e CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:extension-builders-ts",
     "desc": "Run the extension-builders-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:extension-builders-ts-node-24-0",
+    "desc": "Run the extension-builders-ts-node-24-0 CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:extension-install",
@@ -268,12 +284,24 @@
     "desc": "Check .gitlab-ci.yml is fresh against the CI reference (pre-push mirror of the CI job)"
   },
   {
-    "name": "ci:golden-regen",
-    "desc": "Check that every enrolled golden regeneration exits 0 and writes nothing (Linux; prints the NOTICE elsewhere)"
+    "name": "ci:golden-regen-base",
+    "desc": "Check that the base golden regenerations exit 0 and write nothing (Linux; prints the NOTICE elsewhere)"
+  },
+  {
+    "name": "ci:golden-regen-setup",
+    "desc": "Check that the setup golden regeneration exits 0 and writes nothing (Linux; prints the NOTICE elsewhere)"
+  },
+  {
+    "name": "ci:golden-regen-skills",
+    "desc": "Check that the skills golden regenerations exit 0 and write nothing (Linux; prints the NOTICE elsewhere)"
   },
   {
     "name": "ci:governance-checks-ts",
     "desc": "Run the governance-checks-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:grep-anti-patterns",
+    "desc": "Flag the chained-test exit pattern and bare or broad excepts in scripts/ and hooks/ (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:hooks-install",
@@ -298,6 +326,10 @@
   {
     "name": "ci:install-ts",
     "desc": "Run the install-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:install-ts-node-24-0",
+    "desc": "Run the install-ts-node-24-0 CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:lint-markdown",
@@ -328,8 +360,16 @@
     "desc": "Run the mempalace CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:mempalace-session-check",
+    "desc": "Run the mempalace-session-check CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:mempalace-transcript",
     "desc": "Run the mempalace-transcript CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:mempalace-transcript-node-24-0",
+    "desc": "Run the mempalace-transcript-node-24-0 CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:misc",
@@ -358,6 +398,14 @@
   {
     "name": "ci:path-ownership-selftest",
     "desc": "Run the path-ownership and stray-scan wiring self-tests (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:paths-plan",
+    "desc": "Decide the path filters of every capability once, the leading job of the gate stage (spec 0287 R28; fails open)"
+  },
+  {
+    "name": "ci:playwright-mcp",
+    "desc": "Run the playwright-mcp CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:pre-push",
@@ -416,6 +464,26 @@
     "desc": "Run the test-wiring and test-strays guard self-tests (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:ticket-pickup",
+    "desc": "Run the ticket-pickup CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:usage-attribution",
+    "desc": "Run the usage-attribution CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:usage-capture-node-24-0",
+    "desc": "Run the usage-capture-node-24-0 CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:usage-dashboard",
+    "desc": "Run the usage-dashboard CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:usage-record-schema",
+    "desc": "Run the usage-record-schema CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:windows-build-components",
     "desc": "Windows proof of build components (CI mirror of the windows-latest job)"
   },
@@ -454,6 +522,10 @@
   {
     "name": "ci:windows-history-import",
     "desc": "Windows proof of history import (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-hook-probe",
+    "desc": "Run the windows-hook-probe CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:windows-install-entries",
@@ -500,6 +572,10 @@
     "desc": "Windows proof of sync from upstream (CI mirror of the windows-latest job)"
   },
   {
+    "name": "ci:windows-task-residue",
+    "desc": "Windows Task Scheduler residue check (no task left under \\CrewRig\\ by the suites of the group)"
+  },
+  {
     "name": "ci:windows-usage-capture",
     "desc": "Windows proof of usage capture (CI mirror of the windows-latest job)"
   },
@@ -514,6 +590,10 @@
   {
     "name": "ci:worktree-guard",
     "desc": "Run the worktree-guard CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:worktree-guard-node-24-0",
+    "desc": "Run the worktree-guard-node-24-0 CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "cli-matrix:build",
@@ -848,10 +928,6 @@
     "desc": "Lint spec files for format compliance (markdown + custom semantic rules)"
   },
   {
-    "name": "spec:view",
-    "desc": "Print a spec and its deltas as one read-only Markdown document (spec 0273)"
-  },
-  {
     "name": "taskfile-tree:regen",
     "desc": "Regenerate the taskfile-tree baseline fixtures from task --list-all (issue #2139); pass an output directory after --"
   },
@@ -886,10 +962,6 @@
   {
     "name": "test-skill-evals",
     "desc": "Run the skill eval runner suites in mock mode (no key, no network), as CI does (spec 0290)"
-  },
-  {
-    "name": "test-spec-view",
-    "desc": "Run the spec effective view suite, as CI does (spec 0273)"
   },
   {
     "name": "test-ticket-pickup",

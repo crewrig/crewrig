@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 371
-version: 1.2.0
+version: 1.3.0
 ---
 
 # CI capability reference contract
@@ -28,7 +28,10 @@ describing only its mapping.
 
 1. The reference SHALL enumerate each continuous-integration capability of
    the project as a single unit at the granularity of one job, identified
-   by a stable identifier that is unique across the reference.
+   by a stable identifier that is unique across the reference. A capability
+   remains the unit of the reference and of the GitLab job; on GitHub it SHALL
+   be realized either as one job or as one named step of a grouped job, the
+   step carrying `name: <capability id>`.
 2. Each capability SHALL declare its triggering conditions drawn from a
    fixed neutral vocabulary comprising: push, pull-or-merge request, tag,
    scheduled, and manual.

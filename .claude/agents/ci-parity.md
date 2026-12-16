@@ -9,7 +9,7 @@ omitClaudeMd: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.4.0"
+    version: "1.5.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -79,7 +79,8 @@ classifying first stops you from reaching for the nearest fix.
 - `evidence-less-exception`: an engine-specific capability lacks its
   `exception.engine` or `exception.evidence`.
 - `untraceable-job`: a job is neither a capability `id` nor carries a valid
-  `# ci-capability:` annotation.
+  `# ci-capability:` annotation, or a step of a grouped job (a `mode: setup`
+  job, spec 0049 R33) is not named by a capability id.
 
 The classifier's `guidance` line gives the reconciliation of the kind; every kind
 except a stale derived pipeline is judgment-bearing.

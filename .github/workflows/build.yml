@@ -81,18 +81,26 @@ jobs:
   modules:
     needs: [gate, ratchet, lint-typescript]
     uses: ./.github/workflows/_ci-modules.yml
+    with:
+      selected: ${{ needs.gate.outputs.selected }}
 
   governance:
     needs: [gate, ratchet, lint-typescript]
     uses: ./.github/workflows/_ci-governance.yml
+    with:
+      selected: ${{ needs.gate.outputs.selected }}
 
   extensions:
     needs: [gate, ratchet, lint-typescript]
     uses: ./.github/workflows/_ci-extensions.yml
+    with:
+      selected: ${{ needs.gate.outputs.selected }}
 
   integration:
     needs: [gate, ratchet, lint-typescript]
     uses: ./.github/workflows/_ci-integration.yml
+    with:
+      selected: ${{ needs.gate.outputs.selected }}
 
   # Spec 0287 R23 and D4: skipped only for a pull request whose pr-scope succeeded with spec-only true.
   windows:

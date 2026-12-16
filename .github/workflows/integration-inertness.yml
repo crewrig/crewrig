@@ -2,8 +2,9 @@ name: Integration inertness (R39)
 
 # Spec 0288 R39 (issue #2360): an integration of release/1822-distribution into main
 # SHALL NOT add or change anything a fork-mode adopter runs. Runs on the integration PR
-# against the merge result (required check, R29 (e)) and again on main after it lands.
-# The job reports on epic #1822. Dormant outside crewrig/crewrig and for any other PR.
+# against the merge result and again on main after it lands. A standing check enforced by
+# review: no ruleset requires it, and making it required is a ruleset decision outside this
+# file (spec 0287 R5). Reports on epic #1822. Dormant outside crewrig/crewrig and for other PRs.
 
 on:
   pull_request:

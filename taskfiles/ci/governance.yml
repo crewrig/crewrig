@@ -68,9 +68,7 @@ tasks:
   test-wiring-selftest:
     desc: Run the test-wiring and test-strays guard self-tests (pre-push mirror of the CI job)
     cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/governance-check-test-wiring-cases.test.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/governance-check-test-strays-cases.test.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-components-provenance-strip.test.ts {{.REPO_DIR}}/scripts/tests/check-description-length-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/check-description-length.test.ts {{.REPO_DIR}}/scripts/tests/extension-references.test.ts {{.REPO_DIR}}/scripts/tests/model-ci-shims-wiring.test.ts {{.REPO_DIR}}/scripts/tests/mutation-copy.test.ts {{.REPO_DIR}}/scripts/tests/normal-diff-apply.test.ts {{.REPO_DIR}}/scripts/tests/setup-hooks-stale-migration.test.ts {{.REPO_DIR}}/scripts/tests/skill-size-budgets.test.ts {{.REPO_DIR}}/scripts/tests/tls-exec-legacy-rewrite.test.ts {{.REPO_DIR}}/scripts/tests/tls-exec.test.ts'
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-components-provenance-strip.test.ts {{.REPO_DIR}}/scripts/tests/check-description-length-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/check-description-length.test.ts {{.REPO_DIR}}/scripts/tests/ci-linux-test-single-run.test.ts {{.REPO_DIR}}/scripts/tests/extension-references.test.ts {{.REPO_DIR}}/scripts/tests/model-ci-shims-wiring.test.ts {{.REPO_DIR}}/scripts/tests/mutation-copy.test.ts {{.REPO_DIR}}/scripts/tests/normal-diff-apply.test.ts {{.REPO_DIR}}/scripts/tests/setup-hooks-stale-migration.test.ts {{.REPO_DIR}}/scripts/tests/skill-size-budgets.test.ts {{.REPO_DIR}}/scripts/tests/tls-exec-legacy-rewrite.test.ts {{.REPO_DIR}}/scripts/tests/tls-exec.test.ts'
   alert-scheduled-failure:
     desc: Open or comment on the issue for a red scheduled run (pass -- --result <value> [--dry-run])
     cmds:
@@ -107,7 +105,6 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - '{{.NODE_SCRIPTS}}/check-claude-agent-layout.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/governance-agent-layout-cases.test.ts {{.REPO_DIR}}/scripts/tests/governance-check-claude-agent-layout.test.ts'
   ci-pre-push-replay:
     desc: Run the ci-pre-push-replay CI capability (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
@@ -117,9 +114,7 @@ tasks:
     desc: Run the misc CI capability (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
     cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/governance-suite-no-machine-paths.test.ts'
       - '{{.NODE_SCRIPTS}}/check-gemini-overlay-enrollment.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/governance-gemini-overlay-enrollment-cases.test.ts'
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/reserve-spec-id-contract.test.ts {{.REPO_DIR}}/scripts/tests/reserve-spec-id-carrier-reuse.test.ts {{.REPO_DIR}}/scripts/tests/reserve-spec-id-races.test.ts'
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-spec-id-reserved-blocking.test.ts {{.REPO_DIR}}/scripts/tests/check-spec-id-reserved-mark.test.ts {{.REPO_DIR}}/scripts/tests/check-spec-id-reserved-origin.test.ts {{.REPO_DIR}}/scripts/tests/check-spec-id-reserved-degraded.test.ts {{.REPO_DIR}}/scripts/tests/check-spec-id-reserved-base-ref.test.ts'
   check-seat-brief:
@@ -151,7 +146,7 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --capability ci-parity -- {{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-parity-positive.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-fail-closed.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-stray-scan.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-path-filters.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-path-filters-undet.test.ts {{.REPO_DIR}}/scripts/tests/ci-effective-paths.test.ts {{.REPO_DIR}}/scripts/tests/ci-paths-push-trigger.test.ts {{.REPO_DIR}}/scripts/tests/ci-paths-gate.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-ci-job.test.ts {{.REPO_DIR}}/scripts/tests/ci-pr-scope.test.ts {{.REPO_DIR}}/scripts/tests/ci-job-yq.test.ts {{.REPO_DIR}}/scripts/tests/classify-ci-drift.test.ts {{.REPO_DIR}}/scripts/tests/classify-ci-drift-guard.test.ts {{.REPO_DIR}}/scripts/tests/ci-reference-validity-block.test.ts'
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --capability ci-parity -- {{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-parity-positive.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-fail-closed.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-stray-scan.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-path-filters.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-path-filters-undet.test.ts {{.REPO_DIR}}/scripts/tests/ci-effective-paths.test.ts {{.REPO_DIR}}/scripts/tests/ci-paths-push-trigger.test.ts {{.REPO_DIR}}/scripts/tests/ci-paths-gate.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-ci-job.test.ts {{.REPO_DIR}}/scripts/tests/ci-parity-grouped.test.ts {{.REPO_DIR}}/scripts/tests/ci-pr-scope.test.ts {{.REPO_DIR}}/scripts/tests/ci-job-yq.test.ts {{.REPO_DIR}}/scripts/tests/classify-ci-drift.test.ts {{.REPO_DIR}}/scripts/tests/classify-ci-drift-guard.test.ts {{.REPO_DIR}}/scripts/tests/ci-reference-validity-block.test.ts'
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --capability ci-parity -- {{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-ci-real-tree.test.ts {{.REPO_DIR}}/scripts/tests/build-ci-synthetic.test.ts {{.REPO_DIR}}/scripts/tests/build-ci-synthetic-write.test.ts'
   ci-file-limit:
     desc: Check the per-file limit of the CI files and the reference split proof (pre-push mirror of the CI job)
@@ -162,9 +157,43 @@ tasks:
     desc: Check that every verifying capability runs unfiltered on a push to main (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
     cmds:
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-push-unfiltered.test.ts {{.REPO_DIR}}/scripts/tests/ci-windows-condition.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-push-unfiltered.test.ts {{.REPO_DIR}}/scripts/tests/ci-windows-condition.test.ts {{.REPO_DIR}}/scripts/tests/ci-windows-job-shape.test.ts {{.REPO_DIR}}/scripts/tests/ci-paths-plan-condition.test.ts {{.REPO_DIR}}/scripts/tests/ci-concurrency-lanes.test.ts
   check-plan-review:
     desc: Check the plan review gate against its fixtures (pre-push mirror of the CI job)
     cmds:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "const {execFileSync}=require('node:child_process');const o=execFileSync(process.execPath,['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON','{{.REPO_DIR}}/scripts/check-plan-review.ts',process.argv[1],process.argv[2]],{encoding:'utf8'}).split('\\n');process.exit(o.includes('plan-review:\\x20'+process.argv[3])?0:1)" {{.REPO_DIR}}/scripts/tests/fixtures/plan-review/skip-spec.md {{.REPO_DIR}}/scripts/tests/fixtures/plan-review/skip-plan.md skipped
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "const {execFileSync}=require('node:child_process');const o=execFileSync(process.execPath,['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON','{{.REPO_DIR}}/scripts/check-plan-review.ts',process.argv[1],process.argv[2]],{encoding:'utf8'}).split('\\n');process.exit(o.includes('plan-review:\\x20'+process.argv[3])?0:1)" {{.REPO_DIR}}/scripts/tests/fixtures/plan-review/skip-spec.md {{.REPO_DIR}}/scripts/tests/fixtures/plan-review/required-plan.md required
+  # Issue #2321 step 5b: the nine checks folded from standalone workflows into the grouped jobs `repo-checks` and
+  # `usage-checks` of _ci-governance.yml. Each task runs exactly the command list of its capability (spec 0283 R3).
+  derive-spec-status:
+    desc: Run the derive-spec-status CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/derive-spec-status.test.ts']
+  doctor-shell:
+    desc: Run the doctor-shell CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/doctor-shell.test.ts']
+  ticket-pickup:
+    desc: Run the ticket-pickup CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ticket-ownership.test.ts {{.REPO_DIR}}/scripts/tests/ticket-pickup.test.ts']
+  playwright-mcp:
+    desc: Run the playwright-mcp CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/playwright-mcp.test.ts {{.REPO_DIR}}/scripts/tests/jsonc.test.ts {{.REPO_DIR}}/scripts/tests/hook-config.test.ts']
+  windows-hook-probe:
+    desc: Run the windows-hook-probe CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/probe-windows-hook-parsing.test.ts']
+  mempalace-session-check:
+    desc: Run the mempalace-session-check CI capability (pre-push mirror of the CI job)
+    cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/mempalace-registration-agreement.test.ts {{.REPO_DIR}}/scripts/tests/mempalace-registration.test.ts {{.REPO_DIR}}/scripts/tests/mempalace-session-check.test.ts {{.REPO_DIR}}/scripts/tests/session-check-throttle.test.ts {{.REPO_DIR}}/scripts/tests/session-check-hooks.test.ts']
+  # Issue #2321 step 8b: moved from taskfiles/ci/gate.yml with its capability (spec 0278 R23, spec 0287 R3).
+  lint-specs-selftest:
+    desc: Run the spec-linter self-tests (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/spec-linter-*.test.ts']
+  usage-record-schema:
+    desc: Run the usage-record-schema CI capability (pre-push mirror of the CI job)
+    cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/usage-record-schema.test.ts']
+  usage-attribution:
+    desc: Run the usage-attribution CI capability (pre-push mirror of the CI job)
+    cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/usage-attribution-channels.test.ts {{.REPO_DIR}}/scripts/tests/usage-attribution-ledger-rollup.test.ts {{.REPO_DIR}}/scripts/tests/usage-attribution-period-rollup.test.ts {{.REPO_DIR}}/scripts/tests/usage-attribution-prune.test.ts {{.REPO_DIR}}/scripts/tests/usage-attribution-mutations.test.ts']
+  usage-dashboard:
+    desc: Run the usage-dashboard CI capability (pre-push mirror of the CI job)
+    cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/usage-dashboard-agreement.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-crosscheck.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-buckets.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-render.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-empty.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-page.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-static.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-home-marker.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-server.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-readonly.test.ts {{.REPO_DIR}}/scripts/tests/usage-dashboard-mutations.test.ts']

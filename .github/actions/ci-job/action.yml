@@ -5,10 +5,17 @@ description: >-
   cancel-on-failure. Call it after a plain `actions/checkout` (the default depth is deepened here).
   A job whose files do not match skips every step after the gate and reports success, so required checks stay
   satisfiable. Logic is inline: the shell-allowlist ratchet forbids a new shell file.
+  A grouped job (spec 0049 R33) runs `mode: setup` once, then `mode: run` once per member capability.
 inputs:
   id:
-    description: Capability id in ci/capabilities/.
-    required: true
+    description: Capability id in ci/capabilities/. Required in mode full and run, not read in mode setup.
+    default: ""
+  mode:
+    description: >-
+      full runs the whole sequence; setup provisions only (node, yq, python, apt, Task and the production
+      install the path gate needs); run runs only the path gate for `id` and `task ci:<id>`, with the install
+      named by `install` when it adds a level, and never cancels the run.
+    default: full
   node:
     description: Node.js major version.
     default: "24"
@@ -45,25 +52,47 @@ inputs:
 runs:
   using: composite
   steps:
+    # Spec 0049 R33 and 0283 R5: `id` is required by full and run; `mode` must name one of the three.
+    - if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        CI_MODE: ${{ inputs.mode }}
+        JOB_ID: ${{ inputs.id }}
+      run: |
+        case "${CI_MODE}" in
+          setup) ;;
+          full | run)
+            if [ -z "${JOB_ID}" ]; then
+              echo "::error title=ci-job::input 'id' is required in mode '${CI_MODE}'" >&2
+              exit 1
+            fi ;;
+          *)
+            echo "::error title=ci-job::invalid mode '${CI_MODE}' (full, setup or run)" >&2
+            exit 1 ;;
+        esac
     # The path gate diffs HEAD^1..HEAD (pull_request merge commit) or <before>..HEAD (push), so the
     # shallow default checkout is deepened to two commits. A full clone (fetch-depth: 0) is left alone.
-    - shell: bash
+    # Mode run relies on the setup step of its grouped job for this, as it does for node and the install.
+    - if: inputs.mode != 'run'
+      shell: bash
       run: |
         if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
           git fetch --no-tags --depth=2 origin "$(git rev-parse HEAD)"
         fi
-    - uses: actions/setup-node@v4
+    - if: inputs.mode != 'run'
+      uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node }}
         cache: ${{ inputs.install != 'none' && 'npm' || '' }}
     # The gate needs js-yaml, so this production install precedes it. It is the only production
     # install: `omit-dev` jobs need nothing more, `ci`/`install` jobs add the full one. With the gate
-    # off it runs only as the job's own `omit-dev` install.
-    - if: inputs.gate != 'false' || inputs.install == 'omit-dev'
+    # off it runs only as the job's own `omit-dev` install. Mode setup always runs it, because the
+    # run members of its grouped job each need the gate.
+    - if: inputs.mode == 'setup' || (inputs.mode == 'full' && (inputs.gate != 'false' || inputs.install == 'omit-dev'))
       shell: bash
       run: npm ci --omit=dev --workspaces=false
     - id: gate
-      if: inputs.gate != 'false'
+      if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' && inputs.gate != 'false' }}
       shell: bash
       env:
         GATE_BEFORE: ${{ github.event.before }}
@@ -71,6 +100,7 @@ runs:
       run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-paths-gate.ts --capability "${JOB_ID}"
     # Every later step reads `steps.decide.outputs.run`: forced true when the gate is off.
     - id: decide
+      if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' }}
       shell: bash
       env:
         GATE_ENABLED: ${{ inputs.gate }}
@@ -81,7 +111,9 @@ runs:
         else
           echo "run=${GATE_CHANGED}" >> "${GITHUB_OUTPUT}"
         fi
-    - if: steps.decide.outputs.run == 'true' && inputs.yq != ''
+    # Provisioning (node, yq, apt, python, Task, the floor guard) runs in mode setup, and in mode full when the
+    # gate says run; a run member never provisions, its grouped setup step did.
+    - if: (inputs.mode == 'setup' || (inputs.mode == 'full' && steps.decide.outputs.run == 'true')) && inputs.yq != ''
       shell: bash
       env:
         YQ_VERSION: ${{ inputs.yq }}
@@ -106,7 +138,7 @@ runs:
         fi
         sudo install -m 0755 "${work}/yq" /usr/local/bin/yq
         yq --version
-    - if: steps.decide.outputs.run == 'true' && inputs.apt != ''
+    - if: (inputs.mode == 'setup' || (inputs.mode == 'full' && steps.decide.outputs.run == 'true')) && inputs.apt != ''
       shell: bash
       env:
         APT_PACKAGES: ${{ inputs.apt }}
@@ -119,7 +151,7 @@ runs:
         read -r -a packages <<< "${APT_PACKAGES}"
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends "${packages[@]}"
-    - if: steps.decide.outputs.run == 'true' && inputs.python != ''
+    - if: (inputs.mode == 'setup' || (inputs.mode == 'full' && steps.decide.outputs.run == 'true')) && inputs.python != ''
       shell: bash
       env:
         PYTHON_VERSION: ${{ inputs.python }}
@@ -129,43 +161,47 @@ runs:
           echo "::error title=ci-job-python::invalid python version '${PYTHON_VERSION}'" >&2
           exit 1
         fi
-    - if: steps.decide.outputs.run == 'true' && inputs.python != ''
+    - if: (inputs.mode == 'setup' || (inputs.mode == 'full' && steps.decide.outputs.run == 'true')) && inputs.python != ''
       uses: actions/setup-python@v5
       with:
         python-version: ${{ inputs.python }}
-    - if: steps.decide.outputs.run == 'true' && inputs.task == 'true'
+    - if: (inputs.mode == 'setup' || (inputs.mode == 'full' && steps.decide.outputs.run == 'true')) && inputs.task == 'true'
       uses: ./.github/actions/setup-task
-    - if: steps.decide.outputs.run == 'true' && inputs.install == 'ci'
+    # The installs, the cache and `task ci:<id>` run in mode full when the gate says run, and in mode run
+    # when the member's own gate says run. Each run member adds its install level in the grouped order
+    # none, omit-dev, ci; the production level already came with the setup step.
+    - if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' && steps.decide.outputs.run == 'true' && inputs.install == 'ci' }}
       shell: bash
       run: npm ci
-    - if: steps.decide.outputs.run == 'true' && inputs.install == 'install'
+    - if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' && steps.decide.outputs.run == 'true' && inputs.install == 'install' }}
       shell: bash
       run: npm install
-    - if: steps.decide.outputs.run == 'true' && inputs.node == '24'
+    - if: (inputs.mode == 'setup' || (inputs.mode == 'full' && steps.decide.outputs.run == 'true')) && inputs.node == '24'
       shell: bash
       run: node scripts/lib/node-floor-guard.js
     - id: cachekey
-      if: steps.decide.outputs.run == 'true' && inputs.cache == 'true'
+      if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' && steps.decide.outputs.run == 'true' && inputs.cache == 'true' }}
       shell: bash
       env:
         JOB_ID: ${{ inputs.id }}
       run: echo "key=$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --capability "${JOB_ID}" --print-key)" >> "${GITHUB_OUTPUT}"
-    - if: steps.decide.outputs.run == 'true' && inputs.cache == 'true'
+    - if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' && steps.decide.outputs.run == 'true' && inputs.cache == 'true' }}
       uses: actions/cache@v4
       with:
         path: .ci-cache
         key: ci-${{ inputs.id }}-${{ steps.cachekey.outputs.key }}
-    - if: steps.decide.outputs.run == 'true' && inputs.task == 'true' && runner.os != 'Windows'
+    - if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' && steps.decide.outputs.run == 'true' && inputs.task == 'true' && runner.os != 'Windows' }}
       shell: bash
       env:
         JOB_ID: ${{ inputs.id }}
       run: task "ci:${JOB_ID}"
     # Windows: the task runs from pwsh, the runner's native environment (Git Bash would put its own
     # PATH and HOME in front of the proofs, which test that no POSIX layer is needed).
-    - if: steps.decide.outputs.run == 'true' && inputs.task == 'true' && runner.os == 'Windows'
+    - if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' && steps.decide.outputs.run == 'true' && inputs.task == 'true' && runner.os == 'Windows' }}
       shell: pwsh
       env:
         JOB_ID: ${{ inputs.id }}
       run: task "ci:$env:JOB_ID"
-    - if: steps.decide.outputs.run == 'true' && failure()
+    # A grouped job ends with its own cancel-on-failure step (spec 0049 R33), so mode run never cancels.
+    - if: inputs.mode == 'full' && steps.decide.outputs.run == 'true' && failure()
       uses: ./.github/actions/cancel-on-failure

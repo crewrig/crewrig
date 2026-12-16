@@ -1,22 +1,32 @@
 # Reusable workflow: the `windows` stage of Build & Validate (spec 0287).
-# Called by .github/workflows/build.yml; job bodies live here verbatim.
+# Called by .github/workflows/build.yml; job bodies live here.
+#
+# Six jobs hold the 24 Windows capabilities and the Task Scheduler residue check (issue #2321, step 8a). Five lanes
+# (issue #2321, step 8c, spec 0287 R29, R30): windows-service-task runs after windows-history-import, and the other four
+# jobs are lane heads. A grouped job (spec 0049 R33) runs `mode: setup` once, then one `mode: run` step per member capability,
+# named by its capability id, and cancel-on-failure last. Each member step carries `if: ${{ !cancelled() }}`, so one failing member does not
+# hide its siblings. The members of a job share node, yq, python and apt exactly; install levels ascend.
 name: CI windows
 
 on:
   workflow_call:
 
 jobs:
-  windows-node-floor-guard:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-node-floor-guard
-          gate: false
-
+  # Issue #2321, step 8c, lane W successor (spec 0287 R29, R30): this job needs windows-history-import, so the Windows
+  # stage holds five slots at the stage boundary, not six. The 15 Linux lanes of the later stage plus these 5 make 20,
+  # the concurrency cap. The condition is `!cancelled()` alone, because Windows jobs carry no path predicate: a job with
+  # `needs` and no status function is skipped when its predecessor fails, and a failed import must not hide this suite.
+  # Spec 0252 R24: the real Task Scheduler suite keeps a job of its own (the critical path of the stage). Its last
+  # capability step is the Task Scheduler residue check: it fails the job when a task remains under \CrewRig\ (issue
+  # #2321, step 8a). The check is a plain step, not a grouped member: the staged-layout test (spec 0287) counts each
+  # capability in one job. A closing cancel-on-failure step follows it, as in the grouped jobs (issue #2321, finding i1-F3),
+  # so a failed residue check cancels the run as a failed suite does.
+  # timeout-minutes: 16 is kept from the calibration of spec 0264 and #1776, since the job still runs alone. It guards
+  # against a hung step in the suite or the residue listing. The restart legs now run concurrently (step 4), so the
+  # first recalibration after 20 green runs replaces the 383 s maximum measured before that change.
   windows-service-task:
+    needs: windows-history-import
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 16
     steps:
@@ -25,88 +35,16 @@ jobs:
         with:
           id: windows-service-task
           gate: false
+      - name: windows-task-residue
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: task ci:windows-task-residue
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
 
-  windows-chroma-trio:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-chroma-trio
-          gate: false
-
-  windows-mcp-daemon:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-mcp-daemon
-          gate: false
-
-  windows-doctor-repair:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-doctor-repair
-          gate: false
-
-  windows-usage-capture:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-usage-capture
-          gate: false
-          install: ci
-
-  windows-usage-wrappers:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-usage-wrappers
-          gate: false
-
-  windows-worktree-git-guard:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-worktree-git-guard
-          gate: false
-
-  windows-mempalace-transcript:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-mempalace-transcript
-          gate: false
-
-  windows-sync-from-upstream:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-sync-from-upstream
-          gate: false
-
+  # windows-history-import is the only capability that requires Python 3.12. Members of a grouped job share the setup
+  # exactly (spec 0049 R33 a), so no other member may join it: it stays a single job with the 10-minute floor (spec 0264 R15).
+  # Lane W head (issue #2321 step 8c): windows-service-task runs after it, see that job.
   windows-history-import:
     runs-on: windows-latest
     timeout-minutes: 10
@@ -118,132 +56,252 @@ jobs:
           gate: false
           python: "3.12"
 
-  windows-build-components:
+  # The three Task Scheduler suites (doctor-repair, mcp-daemon, chroma-trio) and the members that bring the job to about
+  # 170 s: the usage wrappers and the MemPalace transcript hook, the skill scripts, the end-to-end harness, the
+  # harness-curator entries and the setup module unit suites. doctor-repair runs first: it reads the Task Scheduler in the
+  # absent state. The residue member is last, so it runs after every Task Scheduler suite of the job.
+  # timeout-minutes: 21 guards against a hung step in any member (a Task Scheduler suite that never returns). W = 418 s,
+  # provisional: the sum of the member maxima (688 s: 592 s for the nine members before, the residue counted at an assumed
+  # 30 s, plus 96 s for windows-setup-units) minus 30 s for each of the 9 absorbed jobs. Replaced by the measured W after
+  # 20 green runs of this job (spec 0264 R15).
+  windows-services:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 21
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
-          id: windows-build-components
+          mode: setup
+      - name: windows-doctor-repair
+        id: windows-doctor-repair
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-doctor-repair
           gate: false
-
-  windows-extension-builders:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+      - name: windows-mcp-daemon
+        id: windows-mcp-daemon
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          id: windows-extension-builders
+          mode: run
+          id: windows-mcp-daemon
           gate: false
-
-  windows-install-entries:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+      - name: windows-chroma-trio
+        id: windows-chroma-trio
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          id: windows-install-entries
+          mode: run
+          id: windows-chroma-trio
           gate: false
-
-  windows-packaging-entries:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+      - name: windows-usage-wrappers
+        id: windows-usage-wrappers
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          id: windows-packaging-entries
+          mode: run
+          id: windows-usage-wrappers
           gate: false
-
-  windows-extension-hooks:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+      - name: windows-mempalace-transcript
+        id: windows-mempalace-transcript
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          id: windows-extension-hooks
+          mode: run
+          id: windows-mempalace-transcript
           gate: false
-
-  windows-harness-curator:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+      - name: windows-skill-scripts
+        id: windows-skill-scripts
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          id: windows-harness-curator
-          gate: false
-
-  windows-create-extension:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: windows-create-extension
-          gate: false
-
-  windows-skill-scripts:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
+          mode: run
           id: windows-skill-scripts
           gate: false
-
-  windows-e2e-harness:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+      - name: windows-e2e-harness
+        id: windows-e2e-harness
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
+          mode: run
           id: windows-e2e-harness
           gate: false
-
-  windows-governance-checks:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+      - name: windows-harness-curator
+        id: windows-harness-curator
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          id: windows-governance-checks
+          mode: run
+          id: windows-harness-curator
           gate: false
-
-  windows-model-ci-tooling:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
+      - name: windows-setup-units
+        id: windows-setup-units
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
         with:
-          id: windows-model-ci-tooling
-          gate: false
-
-  windows-setup-units:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
+          mode: run
           id: windows-setup-units
           gate: false
+      - name: windows-task-residue
+        id: windows-task-residue
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-task-residue
+          gate: false
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
 
-  windows-setup-entries:
+  # The production build, packaging and setup proofs (spec 0250 R28, 0257 R27, 0256 R40). Balanced at about 180 s.
+  # timeout-minutes: 17 guards against a hung step in any member. W = 326 s, from the member maxima (416 s) minus 30 s
+  # for each of the 3 absorbed jobs. Provisional until 20 green runs of this job are measured (spec 0264 R15).
+  windows-build:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 17
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
+          mode: setup
+      - name: windows-build-components
+        id: windows-build-components
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-build-components
+          gate: false
+      - name: windows-packaging-entries
+        id: windows-packaging-entries
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-packaging-entries
+          gate: false
+      - name: windows-setup-entries
+        id: windows-setup-entries
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
           id: windows-setup-entries
           gate: false
+      - name: windows-create-extension
+        id: windows-create-extension
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-create-extension
+          gate: false
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # The repository-state checks: the governance checks, the upstream sync and the worktree git guard. The guard has one
+  # green run of 283 s in 15 (median 73 s); that maximum makes this the grouped job with the largest limit.
+  # timeout-minutes: 24 guards against a hung step in any member. W = 468 s, from the member maxima (528 s) minus 30 s
+  # for each of the 2 absorbed jobs. Provisional until 20 green runs of this job are measured (spec 0264 R15).
+  windows-governance:
+    runs-on: windows-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          mode: setup
+      - name: windows-governance-checks
+        id: windows-governance-checks
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-governance-checks
+          gate: false
+      - name: windows-sync-from-upstream
+        id: windows-sync-from-upstream
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-sync-from-upstream
+          gate: false
+      - name: windows-worktree-git-guard
+        id: windows-worktree-git-guard
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-worktree-git-guard
+          gate: false
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # The extension, install, hook and model-CI-tooling proofs, the node floor guard, and the usage capture. The members with
+  # `install: omit-dev` run first; usage-capture needs the full dependency install (`ci`), so it runs last, which keeps
+  # the install levels ascending. Balanced at about 180 s.
+  # timeout-minutes: 18 guards against a hung step in any member. W = 353 s, from the member maxima (503 s: 599 s for the
+  # seven members before, less 96 s for windows-setup-units, which moved out) minus 30 s for each of the 5 absorbed jobs.
+  # Provisional until 20 green runs of this job are measured (spec 0264 R15).
+  windows-tooling:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          mode: setup
+      - name: windows-extension-builders
+        id: windows-extension-builders
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-extension-builders
+          gate: false
+      - name: windows-install-entries
+        id: windows-install-entries
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-install-entries
+          gate: false
+      - name: windows-extension-hooks
+        id: windows-extension-hooks
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-extension-hooks
+          gate: false
+      - name: windows-node-floor-guard
+        id: windows-node-floor-guard
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-node-floor-guard
+          gate: false
+      - name: windows-model-ci-tooling
+        id: windows-model-ci-tooling
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-model-ci-tooling
+          gate: false
+      - name: windows-usage-capture
+        id: windows-usage-capture
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-usage-capture
+          install: ci
+          gate: false
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()

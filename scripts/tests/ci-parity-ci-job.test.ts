@@ -34,8 +34,10 @@ import {
 const WF = ".github/workflows/build.yml";
 const DORNY =
   "      - uses: dorny/paths-filter@v3\n        id: filter\n        with:\n          filters: |\n            figure-labels:\n";
-const CHECKOUT =
-  "  figure-labels:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n";
+// Spec 0287 R28: figure-labels carries its selection predicate (one member) between its key and runs-on.
+const FIGURE_IF =
+  "    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',figure-labels,') }}\n";
+const CHECKOUT = `  figure-labels:\n${FIGURE_IF}    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n`;
 /** The dorny filter left build.yml (spec 0283 R9): re-create the one figure-labels carried, from the reference. */
 function addFilter(root: string): void {
   const globs = refPaths("figure-labels", "pull-request")
@@ -49,11 +51,7 @@ const wf = (root: string) => path.join(root, WF);
 
 /** Insert a ci-job step right after the checkout of the figure-labels job. */
 function addCiJob(root: string, id: string): void {
-  replaceOnce(
-    wf(root),
-    "  figure-labels:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n",
-    `  figure-labels:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n${ciStep(id)}`,
-  );
+  replaceOnce(wf(root), CHECKOUT, `${CHECKOUT}${ciStep(id)}`);
 }
 const figureBlocks = (err: string) => err.split("\n").filter((l) => l.includes("figure-labels"));
 
@@ -102,13 +100,15 @@ test("provisioning guard: ci-job provides Task unless task is false", () => {
   const root = makeFixture();
   for (const f of ROOT_FILES)
     fs.cpSync(path.join(REPO, f), path.join(root, f), { recursive: true });
-  const ci = "          id: lint-specs\n          install: install\n";
+  // lint-markdown is a classic job (issue #2321 step 8b): a grouped member's `task: false` is provisioned by its group's
+  // setup step, so the classic job is the one where the provisioning rule bites.
+  const ci = "          id: lint-markdown\n          install: ci\n          node: 22\n";
   const good = checkTaskProvisioning(root);
-  assert.ok(!good.findings.some((f) => f.includes("lint-specs")), good.findings.join("\n"));
-  replaceOnce(wf(root), ci, `${ci}          task: false\n      - run: task lint-specs\n`);
+  assert.ok(!good.findings.some((f) => f.includes("lint-markdown")), good.findings.join("\n"));
+  replaceOnce(wf(root), ci, `${ci}          task: false\n      - run: task lint-markdown\n`);
   const bad = checkTaskProvisioning(root);
   assert.ok(
-    bad.findings.some((f) => f.includes("lint-specs") && f.includes("R6a")),
+    bad.findings.some((f) => f.includes("lint-markdown") && f.includes("R6a")),
     "BAD:" + bad.findings.join("\n"),
   );
 });
@@ -290,6 +290,16 @@ type Doc = Record<string, unknown>;
 const asMap = (v: unknown): Doc => (typeof v === "object" && v !== null ? (v as Doc) : {});
 const loadYaml = (f: string): Doc => asMap(yaml.load(fs.readFileSync(f, "utf8")));
 
+/** The capability ids one job of a callee runs: its `mode: run` step names when grouped (spec 0049 R33), else its key. */
+function capabilitiesOf(key: string, job: unknown): string[] {
+  const steps = Array.isArray(asMap(job)["steps"]) ? (asMap(job)["steps"] as unknown[]) : [];
+  const members = steps
+    .map((s) => asMap(s))
+    .filter((s) => asMap(s["with"])["mode"] === "run")
+    .map((s) => String(s["name"]));
+  return members.length > 0 ? members : [key];
+}
+
 /** Throws on the first violation of the seven-file layout under `root` (a repo-shaped directory). */
 function assertStagedLayout(root: string): void {
   const dir = path.join(root, ".github", "workflows");
@@ -367,12 +377,21 @@ function assertStagedLayout(root: string): void {
     assert.deepEqual(Object.keys(on), ["workflow_call"], `${f}: trigger`);
     assert.ok(!("concurrency" in doc), `${f}: no concurrency`);
     assert.ok(!JSON.stringify(doc).includes("secrets."), `${f}: no secrets`);
-    for (const key of Object.keys(asMap(doc["jobs"]))) {
+    const jobs = asMap(doc["jobs"]);
+    for (const key of Object.keys(jobs)) {
       assert.ok(!TOP_LEVEL.includes(key), `${f}: '${key}' must be a top-level job of build.yml`);
-      assert.ok(!seen.has(key), `job key '${key}' is in both ${seen.get(key)} and ${f}`);
-      seen.set(key, f);
-      assert.equal(groupOf.get(key), group, `job '${key}' in ${f} has group ${groupOf.get(key)}`);
-      counts[group] = (counts[group] ?? 0) + 1;
+      // Spec 0049 R33: a grouped job has a free key and runs its capabilities as `mode: run` steps named by id, so
+      // the capabilities of a callee are those steps (one job per capability otherwise). Each capability is counted once.
+      for (const id of capabilitiesOf(key, jobs[key])) {
+        assert.ok(!seen.has(id), `capability '${id}' is in both ${seen.get(id)} and ${f}`);
+        seen.set(id, f);
+        assert.equal(
+          groupOf.get(id),
+          group,
+          `capability '${id}' in ${f} has group ${groupOf.get(id)}`,
+        );
+        counts[group] = (counts[group] ?? 0) + 1;
+      }
     }
   }
   for (const k of TOP_LEVEL) {
@@ -387,11 +406,13 @@ function assertStagedLayout(root: string): void {
     "keys equal capability ids",
   );
 
-  const gateJobs = Object.keys(asMap(loadYaml(path.join(dir, "_ci-gate.yml"))["jobs"]));
+  // The gate file holds its capabilities as classic jobs or as the named steps of its grouped jobs (spec 0287 R2).
+  const gateJobs = asMap(loadYaml(path.join(dir, "_ci-gate.yml"))["jobs"]);
+  const gateCaps = Object.keys(gateJobs).flatMap((k) => capabilitiesOf(k, gateJobs[k]));
   assert.equal(
-    gateJobs.length,
+    gateCaps.length,
     (expected["gate"] ?? 0) - TOP_LEVEL.length,
-    "_ci-gate.yml holds the reference gate jobs other than the top-level ones",
+    "_ci-gate.yml holds the reference gate capabilities other than the top-level ones",
   );
   for (const k of TOP_LEVEL) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
 }
@@ -518,12 +539,6 @@ test("docs/ci-reference-format.md lists exactly the own-command capabilities (D2
     /^## Capabilities that keep their own command[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(doc);
   assert.ok(m, "the section exists");
   const listed = [...(m[1] ?? "").matchAll(/^- `([a-z0-9-]+)`/gm)].map((x) => x[1] ?? "").sort();
-  assert.deepEqual(listed, [
-    "claude",
-    "copilot",
-    "integration-inertness",
-    "pages-deploy",
-    "pr-scope",
-  ]);
+  assert.deepEqual(listed, ["integration-inertness", "paths-plan", "pr-scope"]);
   assert.deepEqual(ownCommandCapabilities(), listed);
 });

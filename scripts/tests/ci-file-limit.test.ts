@@ -4,7 +4,7 @@
 // Hand-authored files: build.yml, every `_ci-*.yml` and every file of ci/capabilities/. Generated
 // files are excluded by their marker, never by name; `.gitlab-ci.yml` is generated, so it fails
 // when the marker is absent. LIMIT: the largest file after the split is ci/capabilities/
-// integration.yml at 424 lines; 424 x 1.10 = 466.4, rounded up to the next multiple of 50 is 500.
+// integration-other.yml at 424 lines; 424 x 1.10 = 466.4, rounded up to the next multiple of 50 is 500.
 // Raising it is a deliberate edit of this constant, with the reason in the pull request body.
 
 import assert from "node:assert/strict";

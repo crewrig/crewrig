@@ -20,6 +20,12 @@ import { ParityGap } from "./state.ts";
 export interface StepRecord {
   uses: string;
   run: string;
+  /** The step `name:`: the capability id of a member step of a grouped job (spec 0049 R33). */
+  name: string;
+  /** The step `if:` text as written (spec 0283 R5: a member carries `${{ !cancelled() }}`). */
+  ifExpr: string;
+  /** The names of the variables of the step `env:` (spec 0049 R33 c: step-scoped environment). */
+  envKeys: string[];
   fetchDepth: string;
   nodeVersion: string;
   pythonVersion: string;
@@ -29,6 +35,8 @@ export interface StepRecord {
   withTask: string;
   withNode: string;
   withCache: string;
+  /** `with.mode` of a ci-job step: full (the default, empty here), setup or run (spec 0283 R5). */
+  withMode: string;
   withInstall: string;
   /** `with.gate` of a ci-job step: "false" skips the runtime path gate; "" is the default (gated). */
   withGate: string;
@@ -82,6 +90,9 @@ function readStep(step: YqNode): StepRecord {
   return {
     uses: text(at(step, ["uses"]), "uses"),
     run: text(at(step, ["run"]), "run"),
+    name: text(at(step, ["name"]), "name"),
+    ifExpr: text(at(step, ["if"]), "if"),
+    envKeys: envKeys(at(step, ["env"])),
     fetchDepth: text(at(withNode, ["fetch-depth"]), "with.fetch-depth"),
     nodeVersion: text(at(withNode, ["node-version"]), "with.node-version"),
     pythonVersion: text(at(withNode, ["python-version"]), "with.python-version"),
@@ -90,6 +101,7 @@ function readStep(step: YqNode): StepRecord {
     withTask: rawText(at(withNode, ["task"]), "with.task"),
     withNode: text(at(withNode, ["node"]), "with.node"),
     withCache: text(at(withNode, ["cache"]), "with.cache"),
+    withMode: text(at(withNode, ["mode"]), "with.mode"),
     withInstall: text(at(withNode, ["install"]), "with.install"),
     withGate: rawText(at(withNode, ["gate"]), "with.gate"),
     withYq: text(at(withNode, ["yq"]), "with.yq"),

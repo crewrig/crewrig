@@ -64,8 +64,11 @@ function dornySteps(jobs: YqNode, key: string): number {
   }).length;
 }
 
-/** The `with.id` of the first `ci-job` step of the job: null when the job does not use it. */
-function ciJobId(jobs: YqNode, key: string): string | null {
+/**
+ * The `with.id` of the first `ci-job` step of the job (of the step named `step` when given, spec 0049 R33):
+ * null when the job, or that step, does not use it.
+ */
+function ciJobId(jobs: YqNode, key: string, step?: string): string | null {
   const job = jobs instanceof YqMap ? (jobs.entries.find(([k]) => k === key)?.[1] ?? null) : null;
   const steps = job === null || job instanceof YqSeq ? null : get(job, ["steps"]);
   if (!(steps instanceof YqSeq)) return null;
@@ -73,19 +76,32 @@ function ciJobId(jobs: YqNode, key: string): string | null {
     if (s instanceof YqSeq || s === null) continue;
     const u = get(s, ["uses"]);
     if (tag(u) !== "!!str" || String(u) !== CI_JOB) continue;
+    if (step !== undefined) {
+      const name = get(s, ["name"]);
+      if (tag(name) !== "!!str" || String(name) !== step) continue;
+    }
     const id = get(get(s, ["with"]), ["id"]);
     return id !== null && tag(id) === "!!str" ? String(id) : "";
   }
   return null;
 }
 
-/** R27(a) and (b): the id binding and the supported globs, for a job that uses `ci-job`. */
-function ciJobChecks(s: ParityState, c: CapRecord, jobKey: string, declared: string): void {
-  if (declared !== c.id || declared.includes("${{"))
+/** R27(a) and (b): the id binding and the supported globs, for a job (or a member step of one) that uses `ci-job`. */
+function ciJobChecks(
+  s: ParityState,
+  c: CapRecord,
+  jobKey: string,
+  declared: string,
+  step?: string,
+): void {
+  if (declared !== c.id || declared.includes("${{")) {
+    const where = step === undefined ? `job '${jobKey}'` : `job '${jobKey}' step '${step}'`;
+    const named = step === undefined ? "its key" : "its step name";
     fail(
       s,
-      `capability '${c.id}' (github-actions): job '${jobKey}' passes ci-job id '${declared || "(missing)"}' but its key names capability '${c.id}' (R27a)`,
+      `capability '${c.id}' (github-actions): ${where} passes ci-job id '${declared || "(missing)"}' but ${named} names capability '${c.id}' (R27a)`,
     );
+  }
   for (const t of c.triggers)
     for (const g of t.paths)
       try {
@@ -99,9 +115,9 @@ function ciJobChecks(s: ParityState, c: CapRecord, jobKey: string, declared: str
       }
 }
 
-function loadWf(file: string, jobKey: string): WfDoc & { ciId: string | null } {
+function loadWf(file: string, jobKey: string, step?: string): WfDoc & { ciId: string | null } {
   const doc = parse(fs.readFileSync(file, "utf8"));
-  const ciId = ciJobId(get(doc, ["jobs"]), jobKey);
+  const ciId = ciJobId(get(doc, ["jobs"]), jobKey, step);
   const on = readOn(get(doc, ["on"]));
   return { ...on, nFilters: dornySteps(get(doc, ["jobs"]), jobKey), ciId };
 }
@@ -181,12 +197,13 @@ function dedicated(s: ParityState, c: CapRecord, d: WfDoc): void {
   }
 }
 
-/** R12-R18 for one portable capability with an attributed GitHub job. */
+/** R12-R18 for one portable capability with an attributed GitHub job (or its member step, spec 0049 R33). */
 export function checkGhaPaths(
   state: ParityState,
   c: CapRecord,
   workflow: string,
   jobKey: string,
+  step?: string,
 ): void {
   for (const t of c.triggers) {
     if (t.kind !== "pull-request" && t.kind !== "push") continue;
@@ -201,8 +218,8 @@ export function checkGhaPaths(
         `capability '${c.id}' (reference): trigger '${t.kind}' declares a paths entry that is not a string (R17)`,
       );
   }
-  const d = loadWf(workflow, jobKey);
-  if (d.ciId !== null) ciJobChecks(state, c, jobKey, d.ciId);
+  const d = loadWf(workflow, jobKey, step);
+  if (d.ciId !== null) ciJobChecks(state, c, jobKey, d.ciId, step);
   const wfPaths = d.events.some((e) => !["", "!!null"].includes(e.paths.tag));
   if (d.nFilters > 0)
     return fail(

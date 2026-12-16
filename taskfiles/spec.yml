@@ -16,11 +16,3 @@ tasks:
     cmds:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/derive-spec-status.ts {{.CLI_ARGS}}
-
-  # Spec 0273: read-only effective view of a spec and its deltas, e.g.
-  #   task spec:view -- 273
-  view:
-    desc: "Print a spec and its deltas as one read-only Markdown document (spec 0273)"
-    cmds:
-      - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/spec-view.ts {{.CLI_ARGS}}

@@ -1,12 +1,145 @@
 # Reusable workflow: the `extensions` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here verbatim.
+# Issue #2321 step 8c: 6 jobs in two lanes (spec 0287 R29, R30). E1 extensions-yq > docs-index > docs-index-selftest;
+# E2 extensions-checks > component-drift-selftest > build. A lane head runs on S (spec 0287 R28); a successor runs on
+# `!cancelled() && (S)`, so a skipped or failed predecessor does not hide it.
 name: CI extensions
 
 on:
   workflow_call:
+    # Spec 0287 R28: `selected` is paths-plan's decision (docs/ci-reference-format.md, the path decision section).
+    inputs: {selected: {type: string, default: 'all'}}
 
 jobs:
+  # Issue #2321 step 8c, lane E1 head. Spec 0049 R33, spec 0287 R29: the four members share node 24 and yq 4.54.1.
+  # Install levels ascend (none, then omit-dev). Every member has paths:, so the head runs on S. timeout-minutes: 10 is a
+  # hang guard, since a hung member would hold the lane's slot for the six-hour default; the members' maxima sum to 172 s.
+  extensions-yq:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',core-paths,') || contains(inputs.selected, ',extension-install,') || contains(inputs.selected, ',extension-render,') || contains(inputs.selected, ',setup,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup, yq: "4.54.1"}
+      - name: core-paths
+        id: core-paths
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: core-paths, install: none}
+      - name: extension-install
+        id: extension-install
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: extension-install, install: omit-dev}
+      - name: extension-render
+        id: extension-render
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: extension-render, install: omit-dev}
+      # The v1-F2 floor guard (spec 0243 R24) refuses to write the direct form on a Node.js below 24, and
+      # ubuntu-latest defaults to 22 (#1391 CI).
+      - name: setup
+        id: setup
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: setup, install: omit-dev}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Lane E1 successor. A classic job with its own cache, as before the change.
+  docs-index:
+    needs: extensions-yq
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',docs-index,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: docs-index
+          cache: true
+
+  # Lane E1 tail.
+  docs-index-selftest:
+    needs: docs-index
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',docs-index-selftest,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: docs-index-selftest
+          cache: true
+
+  # Issue #2321 step 8c, lane E2 head. Spec 0049 R33, spec 0287 R29: the seven members share node 24 and no yq. Install
+  # levels ascend (none, then omit-dev), and component-drift is the one member with a cache (R33 b). org-workspaces has no
+  # paths:, so the head carries no `if:` and runs on every event (spec 0287 R28). timeout-minutes: 10 is a hang guard
+  # (see extensions-yq); the members' maxima sum to 137 s.
+  extensions-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      - name: extension-manifest
+        id: extension-manifest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: extension-manifest, install: none}
+      - name: cli-matrix-fresh
+        id: cli-matrix-fresh
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: cli-matrix-fresh, install: none}
+      - name: cli-matrix-fresh-selftest
+        id: cli-matrix-fresh-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: cli-matrix-fresh-selftest, install: none}
+      # gate: false because the capability declares no paths:, so the member always runs.
+      - name: org-workspaces
+        id: org-workspaces
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: org-workspaces, install: none, gate: false}
+      - name: org-workspaces-selftest
+        id: org-workspaces-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: org-workspaces-selftest, install: none}
+      # Spec 0256 requirement 10 (ticket #1335), PR C: the shell-against-TypeScript parity proof, one shard file per CLI,
+      # and the twin differential suites. Linux only; retired with the shell setups.
+      - name: setup-differential
+        id: setup-differential
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: setup-differential, install: omit-dev}
+      - name: component-drift
+        id: component-drift
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with: {mode: run, id: component-drift, install: omit-dev, cache: true}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Lane E2 successor. A classic job with its own cache, as before the change.
+  component-drift-selftest:
+    needs: extensions-checks
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',component-drift-selftest,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: component-drift-selftest
+          cache: true
+
+  # Lane E2 tail. The inline build runs no ci-job and has no path filter, so it is always selected; its condition lists
+  # it in the same form as a path-filtered member (spec 0287 R28: an always-selected member appears in `selected`).
   build:
+    needs: component-drift-selftest
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',build,')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,146 +157,3 @@ jobs:
       - name: Cancel workflow on job failure
         if: failure()
         uses: ./.github/actions/cancel-on-failure
-
-  component-drift:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: component-drift
-          cache: true
-
-  component-drift-selftest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: component-drift-selftest
-          cache: true
-
-  # Spec 0256 requirement 10 (ticket #1335), PR C: the shell-against-TypeScript parity proof, one shard
-  # file per CLI, and the twin differential suites. Linux only; retired with the shell setups.
-  setup-differential:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - uses: ./.github/actions/ci-job
-        with:
-          id: setup-differential
-
-  extension-render:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - uses: ./.github/actions/ci-job
-        with:
-          id: extension-render
-          yq: "4.54.1"
-
-  extension-manifest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - uses: ./.github/actions/ci-job
-        with:
-          id: extension-manifest
-          install: none
-
-  extension-install:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - uses: ./.github/actions/ci-job
-        with:
-          id: extension-install
-          yq: "4.54.1"
-
-  core-paths:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - uses: ./.github/actions/ci-job
-        with:
-          id: core-paths
-          install: none
-          yq: "4.54.1"
-
-  docs-index:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: docs-index
-          cache: true
-
-  docs-index-selftest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: docs-index-selftest
-          cache: true
-
-  setup:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      # The v1-F2 floor guard (spec 0243 R24) refuses to write the direct form on
-      # a Node.js below 24, and ubuntu-latest defaults to 22 (#1391 CI).
-      - uses: ./.github/actions/ci-job
-        with:
-          id: setup
-          yq: "4.54.1"
-
-  cli-matrix-fresh:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: cli-matrix-fresh
-          install: none
-
-  cli-matrix-fresh-selftest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: cli-matrix-fresh-selftest
-          install: none
-
-  org-workspaces:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: org-workspaces
-          gate: false
-          install: none
-
-  org-workspaces-selftest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: org-workspaces-selftest
-          install: none

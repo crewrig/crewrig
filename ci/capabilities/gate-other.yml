@@ -34,11 +34,7 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/tests/build-components-frontmatter-fence.test.ts"
-      - "scripts/tests/governance-suite-skill-versions.test.ts"
-      - "scripts/tests/governance-suite-skill-versions-base.test.ts"
       - "scripts/tests/lib/governance-*.ts"
-      - "scripts/tests/governance-suite-feedback-routing.test.ts"
-      - "scripts/tests/build-assembly-routing.test.ts"
       - "scripts/tests/build-install-scope-*.test.ts"
       - "scripts/tests/tier-resolution-*.test.ts"
       - "scripts/tests/lib/tier-fixtures.ts"
@@ -83,7 +79,6 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/tests/check-markdown-links-shared-references.test.ts"
-      - "scripts/tests/governance-suite-markdown-links.test.ts"
       - "scripts/tests/lib/governance-*.ts"
       - "docs/**"
       - "README.md"
@@ -130,7 +125,7 @@ capabilities:
       runtime: node@24
       tools: [task]
       history-depth: full
-      install: install
+      install: ci
     env:
       BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
       # Spec 0168 R10: GitLab 17.10+ sets this to "true" when the merge request is a draft (docs.gitlab.com,
@@ -139,38 +134,6 @@ capabilities:
       CREWRIG_PR_DRAFT: "$CI_MERGE_REQUEST_DRAFT"
     command:
       - task ci:lint-specs
-
-  - id: lint-specs-selftest
-    group: gate
-    name: "Self-test the spec linter"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/lib/spec-linter.js"
-      - "scripts/tests/spec-linter-*.test.ts"
-      - "scripts/tests/lib/spec-linter-fixtures.ts"
-      - "scripts/tests/lib/spec-linter-lifecycle.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
-      - "docs/spec-format.md"
-      - ".crewrig/core-paths.txt"
-      - ".markdownlintrc"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/lib/ci-cache-guard/**"
-      - "taskfiles/**"
-      - ".github/workflows/build.yml"
-      - ".github/workflows/_ci-gate.yml"
-      - "ci/capabilities/**"
-    portability: portable
-    changeset-gated: true
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: install
-    command:
-      - task ci:lint-specs-selftest
 
   - id: check-agents-size
     group: gate
@@ -242,3 +205,49 @@ capabilities:
       runtime: node@24
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
+
+  # Spec 0287 R28: the path decision of every capability, computed once before the jobs start. It is the leading job of
+  # _ci-gate.yml, exported as the `selected` output that the later-stage callees read in their job `if:`. Its own
+  # command, like pr-scope, for the same reason: a failure must not run cancel-on-failure (it would cancel the run that
+  # the fail-open rule keeps alive). Accepted gap (R26): GitLab has no pull-request path decision of this shape, so the
+  # GitLab generates no job for this capability (it is specific, GitHub only).
+  - id: paths-plan
+    group: gate
+    name: "Decide the path filters of every capability before the jobs start"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: specific
+    exception:
+      engine: github-actions
+      evidence: >
+        The decision feeds the job-level `if:` of the later-stage callees of build.yml, a GitHub Actions construct. A
+        failure of this job must not run cancel-on-failure, which would cancel the whole run, so it cannot go through the
+        ci-job thin job (.github/actions/ci-job/action.yml). GitLab has no equivalent job-run predicate (spec 0287 R28).
+    requires:
+      runtime: node@24
+    command:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-paths-gate.ts --all --json
+
+  # Issue #2321 step 5b: the scripting-conventions checks (docs/scripting-conventions.md, Rules 1 and 3), folded from the
+  # former scripting-conventions.yml. Pull-request only (no push trigger, see ci/push-main-exemptions.txt): a classic job
+  # of _ci-gate.yml with `if: github.event_name == 'pull_request'`. The check is scripts/check-scripting-conventions.ts,
+  # which reads the whole scripts/ and hooks/ trees, so the paths filter stands for the files it reads.
+  - id: grep-anti-patterns
+    group: gate
+    name: "Flag scripting anti-patterns in scripts and hooks"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+        paths:
+          - "scripts/**"
+          - "hooks/**"
+          - ".github/workflows/_ci-gate.yml"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:grep-anti-patterns

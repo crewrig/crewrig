@@ -1,64 +1,6 @@
 # CI capabilities: standalone, part release (format: docs/ci-reference-format.md, spec 0309).
 capabilities:
 
-  # release-notes renders an extension release note through the real scripts/monorepo-release.ts configuration against a
-  # hermetic fixture repository (issue #1225). NOT changeset-gated, as usage-record-schema above. Runs on node@24: the
-  # shim's floor guard (spec 0257) refuses an older Node.js.
-  - id: release-notes
-    name: "Render extension release notes through the monorepo release config"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/monorepo-release.ts"
-      - "scripts/release-sync-manifests.ts"
-      - "scripts/release-package-extension.ts"
-      - "scripts/lib/monorepo-release/**"
-      - "scripts/lib/packaging/**"
-      - "scripts/lib/release-notes/**"
-      - "scripts/tests/monorepo-release-notes-real-engine.test.ts"
-      - "scripts/tests/lib/release-*.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/lib/release-rehearse.mjs"
-      - "scripts/lib/release-pr.ts"
-      - "scripts/release-pr.ts"
-      - "scripts/tests/fixtures/release/forge-stub.mjs"
-      - "package.json"
-      - "package-lock.json"
-    portability: portable
-    requires:
-      runtime: node@24
-    command:
-      - npm ci
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/monorepo-release-notes-real-engine.test.ts
-
-  # --- Engine-specific: GitHub-native delivery surfaces --------------------
-
-  # pages.yml deploys the `communication/` site to GitHub Pages on push to main and via workflow_dispatch
-  # (.github/workflows/pages.yml lines 3-8). GitLab Pages is a distinct surface, so the capability is engine-specific and
-  # hand-authored.
-  - id: pages-deploy
-    name: "Deploy the communication site to GitHub Pages"
-    trigger:
-      - on: push
-        branches: [main]
-        paths:
-          - "communication/**"
-      - on: manual
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Uses the GitHub-Pages-specific action chain
-        `actions/configure-pages` → `actions/upload-pages-artifact` →
-        `actions/deploy-pages` against the `github-pages` deployment
-        environment (.github/workflows/pages.yml lines 26-38). GitHub Pages is
-        a GitHub-hosted product with no faithful equivalent on GitLab CI
-        (GitLab Pages is a distinct surface with its own job contract), so the
-        deploy capability is hand-authored per engine, not generated.
-
   # release-extension.yml (.github/workflows/release-extension.yml) is REMOVED (spec 0183 R23, issue #1008): it packaged
   # the committed source tree via `npm pack`, a non-conforming release artifact under R17. The primary driver
   # (scripts/monorepo-release.ts, the `release` capability below) already creates the release and uploads its own
@@ -117,7 +59,9 @@ capabilities:
 
   # release-tests exercises the release driver (spec 0213 R17): the hermetic driver test, the real-engine test against a
   # local forge stub, the lint-safe changelog facade test (issue #1364) and the GitHub release-PR sync test (issue #1379).
-  # NOT changeset-gated, as usage-storage above.
+  # Issue #2321 step 5b: the extension release-notes render test (issue #1225, formerly the release-notes capability and
+  # workflow) runs here as the last command, scanned by the stray-scan wrapper as it was there. NOT changeset-gated, as
+  # usage-storage above.
   - id: release-tests
     name: "Test the forge-aware monorepo release driver"
     trigger:
@@ -171,3 +115,4 @@ capabilities:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/monorepo-release-blackbox-config.test.ts
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/monorepo-release-blackbox-flows.test.ts
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/monorepo-release-blackbox-flows2.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/monorepo-release-notes-real-engine.test.ts

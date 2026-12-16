@@ -93,6 +93,10 @@ jobs:
       - name: Test the release driver black box, flows part 2 (spec 0257)
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/monorepo-release-blackbox-flows2.test.ts
 
+      # Issue #2321 step 5b: folded from the former release-notes.yml, same command and stray-scan wrapper (issue #1225).
+      - name: Render extension release notes through the monorepo release config
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/monorepo-release-notes-real-engine.test.ts
+
       - name: Cancel workflow on job failure
         if: failure()
         uses: ./.github/actions/cancel-on-failure

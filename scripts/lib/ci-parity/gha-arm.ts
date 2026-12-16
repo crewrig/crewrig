@@ -37,7 +37,7 @@ export function extractHashFiles(expr: string): string[] {
   return out;
 }
 
-function checkRuntimes(
+export function checkRuntimes(
   state: ParityState,
   c: CapRecord,
   prov: { node: string; python: string; fetch: string; tools: string[] },
@@ -77,7 +77,11 @@ function checkRuntimes(
 }
 
 function checkEnv(state: ParityState, c: CapRecord, job: JobRecord): void {
-  const all = sortedUnique([...job.env, ...job.stepEnv]);
+  checkEnvKeys(state, c, sortedUnique([...job.env, ...job.stepEnv]));
+}
+
+/** The environment variable names a job (or one of its steps, spec 0049 R33 c) exhibits, against the reference. */
+export function checkEnvKeys(state: ParityState, c: CapRecord, all: string[]): void {
   for (const ek of c.envKeys) {
     if (ek !== "" && !all.includes(ek))
       fail(

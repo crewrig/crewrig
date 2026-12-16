@@ -33,11 +33,6 @@ tasks:
     desc: "Run the merged-spec status derivation suite, as CI does (spec 0109)"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/derive-spec-status.test.ts
 
-  # Spec 0273: the exact CI command of the `spec-view` capability.
-  test-spec-view:
-    desc: "Run the spec effective view suite, as CI does (spec 0273)"
-    cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/spec-view.test.ts
-
   # Spec 0290 R16: run the evals of one skill (`task skill-evals -- <skill-name>`) or of every changed skill
   # (`task skill-evals -- --changed`) on this machine. Needs Claude Code installed and logged in unless --mock is
   # given (CLAUDE_CODE_OAUTH_TOKEN optional; ANTHROPIC_API_KEY only with --use-api-key); see docs/skill-evals.md.

@@ -216,3 +216,7 @@ project-relative hook paths" decision stands — the empty hook set is now
 Discovery finding #8 and the 2026-07-23 Addendum originally recorded that `setup-copilot-interactive.sh` merged transcript hooks into `.github/copilot/settings.json`. That workspace-level mutation embedded machine-specific absolute paths into a tracked file, causing `scripts/check-no-machine-paths.sh` (spec 0081) to fail and leaving working trees permanently dirty.
 
 Spec 0163 supersedes that design: Copilot transcript hooks are now deployed exclusively to the user-level configuration `~/.copilot/hooks/copilot-transcript-hooks.json`, which Copilot CLI loads globally across all workspaces. The repository file `.github/copilot/settings.json` remains clean and immutable with `"hooks": {}`, establishing full parity with Claude and Gemini setup scripts.
+
+## Addendum — 2026-12-15: The placeholder `copilot.yml` is removed (issue #2321)
+
+Discovery row 18 and Mapping decisions item 7 chose a minimal `.github/workflows/copilot.yml` for parity with `claude.yml`, and the Consequences list adds it. The file only printed `echo` lines, and its one job was gated on an `@copilot-cli` mention that nobody used. Issue #2321 deletes the file, with its `copilot` capability and its push exemption. The decision above is not revised: the `@copilot` mention trigger stays native, set at the repository or organization level, and the CLI integration (setup, hooks, component build, usage capture) never depended on the workflow. Row 18 of the CLI matrix now records the Copilot CLI as having no CI workflow.
