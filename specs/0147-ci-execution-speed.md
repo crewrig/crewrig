@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 2.3.0
+version: 2.3.1
 ---
 
 # CI execution speed
@@ -287,8 +287,8 @@ makes the answer reviewable.
   runs on the pull request when this file changes". A file is *owned* when it
   matches at least one glob of at least one such set, whether or not the
   capability carries `changeset-gated: true`. A `paths:` set on a `push`-only
-  trigger (for example `pages-deploy`, which deploys `communication/**` after
-  merge) confers no ownership. A capability with no `paths:` filter runs on
+  trigger (for example a capability that deploys after merge, as `pages-deploy`
+  did on `communication/**` until issue #2321 removed it) confers no ownership. A capability with no `paths:` filter runs on
   every change and declares ownership of nothing.
 - **Exemption.** An entry of the exemption list (requirement 14) that declares
   a tracked file as deliberately having no owner.

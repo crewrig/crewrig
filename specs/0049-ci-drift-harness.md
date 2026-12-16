@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 373
-version: 1.3.0
+version: 1.3.1
 ---
 
 # CI drift harness
@@ -351,9 +351,11 @@ guarantees is broken or an engine-specific exception lacks its evidence.
 33. **Grouped GitHub job (arm 1).** A GitHub job MAY hold several capabilities as
     steps (spec 0047 R1). The harness SHALL accept a job of this form only when it is
     a checkout, then exactly one `ci-job` step with `mode: setup`, then one `ci-job`
-    step with `mode: run` per member capability carrying `name: <capability id>` and
-    `with: id: <capability id>`, then one `cancel-on-failure` step at the end, and
-    SHALL fail closed naming the job and the cause otherwise. For such a job it SHALL
+    step with `mode: run` per member capability carrying `name: <capability id>`,
+    `with: id: <capability id>` and `if: ${{ !cancelled() }}` (so a failing member never
+    hides a sibling), then one `cancel-on-failure` step at the end, and
+    SHALL fail closed naming the job and the cause otherwise. A member step MAY write its
+    `with:` as a flow mapping on one line; the harness reads both forms alike. For such a job it SHALL
     check, per member step, requirements 3, 4, 7 and 27 against the capability the step
     `name` names, and additionally: (a) the members SHALL share node, yq, python and
     apt requirements exactly, and the single setup step SHALL equal those shared
@@ -363,7 +365,12 @@ guarantees is broken or an engine-specific exception lacks its evidence.
     the order `none`, `omit-dev`, `ci` along the steps; (e) requirement 27(a) SHALL be
     evaluated for each run step. A job without a `mode: setup` step is not a grouped job
     and keeps requirements 3, 4, 7 and 27 unchanged. A grouped job whose members share
-    no capability-level `paths` is not an error: each step carries its own gate.
+    no capability-level `paths` is not an error: each step carries its own gate. A grouped
+    job MAY carry a job-level `timeout-minutes` as a hang guard for the group; the harness
+    does not read it (the limit of a Windows job is the rule of spec 0264 R15 and R18, and a
+    Linux job has none required). The node of the setup step is compared with the runtime
+    `node@<version>` of each member by major version, so an exact version such as `24.0.0`
+    for the Node floor capabilities matches.
 
 <!-- markdownlint-enable MD029 -->
 
