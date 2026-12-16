@@ -1,0 +1,5 @@
+Built-in plugins:
+  • computer-use (v0.1.102)
+
+Installed plugins:
+  • hello-world (v2.1.1)

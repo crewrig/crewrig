@@ -1,9 +1,13 @@
-// index.ts — the flow of the internal `extension` family (spec 0321 R1 to R9). THIS FILE IS A STUB: the plumbing of the family
-// (runtime/families.ts, runtime/args.ts, runtime/env-policy.ts, runtime/extension.ts, run.ts, worker.ts) parses the
-// request and calls runExtension; the flow that installs and lists the extensions replaces the body below and keeps the
-// signature. The codes are 0, 1 and 2 only (0321 R7; 10 to 14 belong to the launcher).
+// index.ts — the flow of the internal `extension` family (spec 0321 R1 to R9). The family's plumbing (runtime/families.ts,
+// runtime/args.ts, runtime/env-policy.ts, runtime/extension.ts, run.ts, worker.ts) parses the request and calls
+// runExtension. The flow reads the extensions of the running version, checks them, and then either installs them for the
+// assistants present (install.ts) or lists them (list.ts). The codes are 0, 1 and 2 only (0321 R7; 10 to 14 belong to the
+// launcher). A request that reaches this point has been accepted, so 2 is never returned here.
 
+import { installFlow } from "./install.ts";
+import { listFlow } from "./list.ts";
 import type { ExtensionCli } from "../runtime/families.ts";
+import { readTrees } from "./trees.ts";
 
 /**
  * A request the parser has accepted. `names` is one or more extension names, or the single word `all` (spec 0321 R9).
@@ -30,9 +34,17 @@ export interface ExtensionRun {
   };
 }
 
-/** Run one accepted request; resolves to 0 (success), 1 (failure) or 2 (usage error). The stub does nothing and succeeds. */
-export function runExtension(request: ExtensionRequest, run: ExtensionRun): Promise<0 | 1 | 2> {
-  void request;
-  void run;
-  return Promise.resolve(0);
+/** Run one accepted request; resolves to 0 (success), 1 (failure) or 2 (usage error, never reached here). */
+export async function runExtension(
+  request: ExtensionRequest,
+  run: ExtensionRun,
+): Promise<0 | 1 | 2> {
+  const read = readTrees(run.versionRoot);
+  if (!read.ok) {
+    run.io.err(read.message);
+    return 1;
+  }
+  for (const line of read.trees.notices) run.io.out(line);
+  if (request.subcommand === "list") return listFlow(read.trees, run);
+  return installFlow(request, read.trees, run);
 }

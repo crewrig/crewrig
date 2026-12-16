@@ -53,8 +53,9 @@ async function render(ctx: InstallCtx, arg: string, inputs: ExtensionInputs): Pr
       argv: ["--target", "gemini", arg],
       env: ctx.env,
       platform: ctx.platform,
-      // Only its parent is used: the sandbox root is derived from it, as the entry does.
-      entryFile: path.join(ctx.repoDir, "scripts", "build-extension.ts"),
+      // Only its parent is used: the sandbox root is derived from it, as the entry does. The launcher's entry file stands for
+      // the script: the archive ships it, and a reference to a script it does not ship fails the closure check (spec 0315 R10).
+      entryFile: path.join(ctx.repoDir, "scripts", "crewrig-cli.ts"),
       io: { out: ctx.io.err, err: ctx.io.err, errRaw: ctx.io.errRaw },
       yaml: inputs.yaml,
       buildRoot: inputs.buildRoot,
