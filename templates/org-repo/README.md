@@ -71,6 +71,50 @@ diverged, local changes are in the way or the remote is unreachable, `update` ex
 code 1 and does not run `setup`. `node crewrig setup --cli <name>` still installs the version
 that is already pinned.
 
+### Install an extension
+
+An extension adds commands, skills, agents or an MCP server to your assistants. CrewRig
+ships the core extension `hello-world`; its library tier ships none today. `setup` never
+installs an extension: you ask for each one.
+
+```sh
+node crewrig extension list
+node crewrig extension install hello-world
+node crewrig extension install all --cli claude --cli gemini
+```
+
+- `extension list` prints, for each extension, its tier, name and version, and for each
+  assistant one of `installed`, `not installed`, `not present` (the assistant is not on
+  this machine) or `unknown` (the assistant's own `plugin list` gave nothing readable).
+  It changes nothing and exits with 0.
+- `extension install <name>...` takes one or more extension names, or the single word
+  `all`. `--cli <claude|gemini|copilot|antigravity>` may repeat; without it every assistant
+  present on the machine is used. It prints `[INSTALLED]`, `[SKIPPED]` (the assistant is
+  not present) or `[FAILED]` per assistant. Running it twice is harmless. It exits with 0
+  (success, also when no assistant is present or the library is empty), 1 (failure, for
+  example an unknown extension, which installs nothing) or 2 (usage error).
+- It needs Node.js and the CLI of each assistant only: no `task`, no clone of CrewRig and
+  no network access beyond the pinned download. The extensions come from the pinned
+  version.
+
+This command family is internal and unstable: it may change without a SemVer promise,
+and it is not one of the commands in the Reference below. In a clone of the CrewRig
+framework itself (fork mode) the way to install an extension is still
+`task install-extension-all`.
+
+Where it installs matters if you also use fork mode on the same machine:
+
+- Claude Code and Copilot CLI get an entry of their own, apart from the one fork mode
+  makes (for Claude Code a marketplace named `crewrig-launcher` under
+  `~/.crewrig/claude-marketplace`; for Copilot CLI a direct install from
+  `~/.crewrig/extensions/copilot`). Using both modes gives two entries. Pick one mode per
+  machine. What Claude Code does with two copies that declare the same MCP server name
+  is untested.
+- Gemini CLI (`~/.gemini/extensions/<name>`) and Antigravity
+  (`~/.gemini/config/plugins/<name>`) use the same place as fork mode. For Gemini CLI the
+  last install wins. For Antigravity the flow runs `agy plugin install`, then resolves the
+  tokens of its `mcp_config.json`.
+
 ### Propose a skill or an agent
 
 A skill is a folder `artifacts/org/skills/<name>/` holding a `SKILL.md`. An agent is a
@@ -200,7 +244,8 @@ the pin.
 
 `node crewrig <command> [arguments...]` runs the pinned CrewRig version in your working
 directory with your arguments unchanged and returns its exit code. The commands are
-`init`, `build`, `setup` and `update`; any other command exits with code 2.
+`init`, `build`, `setup` and `update`; any other command exits with code 2, except
+the internal `extension` family described in "Install an extension".
 
 | Command | Options |
 | --- | --- |

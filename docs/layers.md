@@ -246,6 +246,35 @@ exist, how org artifacts integrate) is defined in spec 0012 sub-spec E2.
 | `extensions/core/` | Upstream-shipped core extensions (e.g. the `hello-world` demo). Synced from upstream under the **strict** policy — a local modification halts the sync, consistent with `artifacts/core/`. |
 | `extensions/library/` | Upstream harness and shared extensions. Synced from upstream under the **strict** policy. Ships empty (populated upstream). |
 
+#### Installing an extension
+
+An organization user installs an extension from the organization directory with the
+launcher, with no checkout of the framework and no `task`:
+
+```sh
+node crewrig extension list
+node crewrig extension install <name>... [--cli <claude|gemini|copilot|antigravity>]...
+node crewrig extension install all
+```
+
+The extensions come from the `dist/extensions/<tier>/<name>/` trees of the pinned
+framework archive (spec 0321). Installing needs Node.js and the assistants' own CLIs
+only; `setup` installs no extension, so each one is opt-in. This `extension` family is
+internal: it is absent from the *Public surfaces* table of
+[ADR-0022](adr/0022-distribution-model.md), is unstable and may change without a SemVer
+promise. A clone of the framework (fork mode) installs through the task form,
+`task install-extension-all` and the per-assistant `install-*-extension` targets, which
+are unchanged.
+
+Both modes can run on one machine. Claude Code and Copilot CLI get a separate entry from
+each mode (the launcher uses its own marketplace `crewrig-launcher` and its own render
+paths, all under `~/.crewrig`), so use one mode per machine, or accept two entries; how
+Claude Code behaves with two copies that declare the same MCP server name is untested.
+Gemini CLI (`~/.gemini/extensions/<name>`) and Antigravity
+(`~/.gemini/config/plugins/<name>`) share their placement with fork mode: for Gemini CLI
+the last install wins; for Antigravity the launcher runs `agy plugin install` and then
+resolves the tokens of the installed `mcp_config.json`.
+
 ### Infrastructure service definitions
 
 Service management files for CrewRig's own infrastructure dependencies
@@ -449,6 +478,7 @@ committed to the repository.
 | `.claude/settings.local.json` | Local-only Claude Code overrides. |
 | `.claude/worktrees/` | Claude Code worktree metadata. |
 | `.worktrees/` | Git worktrees created during agent team sessions. |
+| `dist/extensions/` | Gitignored staging tree of the framework release build (spec 0321 R12): each `core` and `library` extension as a ready-to-run tree `dist/extensions/<tier>/<name>/`, shipped in the archive and read by `node crewrig extension`. Never committed. |
 | `dist/<tier>/` | Gitignored staging tree for non-`core` build outputs (ADR-0011, spec 0019). `scripts/build-components.ts` writes each non-`core` tier here (`library`, `community`, `org`); the interactive setup scripts install from it to the user home. Never committed. |
 | `build/extensions/<name>/` | The render-at-publication build tree for an extension (spec 0173, as amended by `specs/0173-extension-declaration-model.md`). `node scripts/build-extension.ts --target gemini` produces the complete installable tree Gemini CLI loads — every generated extension output (`gemini-extension.json`, `commands/*.toml`, `hooks/hooks.json` when the generic `hooks` section maps on Gemini — spec 0179, issue #1005, via `scripts/lib/extension/hooks-emit.ts` —, `GEMINI.md` when a `context` source is declared — spec 0181, issue #1007, via `scripts/lib/extension/context-render.ts` — …) is produced INTO this build directory and committed nowhere; `scripts/install-extension.ts` and `task link-gemini-extension-build` are what consume it for a local install; `scripts/release-package-extension.ts` (spec 0183, issue #1008) is the third consumer, archiving this tree's contents at the archive root (no wrapper directory — pinned live against the installed tool, `docs/runbooks/extension-release-install-probe.md`) as the published release artifact. |
 | `build/gaps/<name>/` | The observed, unmappable-declaration gap set the render actually saw for one extension (`observed-gaps.json`), a build output compared by `node scripts/build-extension.ts --check` against the extension's hand-authored, committed `accepted-gaps.json`. Kept outside `build/extensions/<name>/` so the installable tree stays free of build metadata. Each entry carries `subject` and `target`; a `hooks`-subject entry (spec 0179 R14) additionally carries `hook`, `event` and `part` (`"event"` or `"matcher"`), so two hooks differing only in their neutral event produce distinguishable entries rather than colliding on one `subject`+`target` pair. |

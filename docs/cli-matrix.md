@@ -1407,6 +1407,25 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `dist-copilot-plugin/<name>/`, and invokes `copilot plugin install <output-dir>` (spec 0065)
 - **Antigravity CLI:** ✅ `scripts/install-antigravity-extension.ts` — resolves the extension name across tiers,
   builds into `dist-antigravity-plugin/<name>/`, and invokes `agy plugin install <output-dir>` (spec 0063)
+- **Mode B (organization directory, spec 0321):** `node crewrig extension install <name>...|all [--cli <name>]...` and
+  `node crewrig extension list` install and list the extensions of the pinned archive (`<version root>/dist/extensions`)
+  through the same installer modules as the scripts above, with inputs of their own (an internal, unstable family, no
+  SemVer promise). Nothing is written under the version root; the renders sit under `<home>/.crewrig`, at one stable path
+  per extension and assistant, and a render directory left by a crashed run is not reused.
+  - **Claude Code:** a marketplace of the flow, home `<home>/.crewrig/claude-marketplace` (not `CLAUDE_CONFIG_DIR`), name
+    `crewrig-launcher`, beside the shared `local-marketplace` / `<folder>-local` of the task form, which the flow never
+    replaces, renames or unregisters. The home is persistent (Claude Code reads the plugin from it) and is never removed.
+  - **Gemini CLI:** render at `<home>/.crewrig/extensions/gemini/<name>/build`, then the flow's own copy step puts it at
+    `<home>/.gemini/extensions/<name>` (never `GEMINI_HOME`): the same placement as the task form, shared, last install wins.
+  - **Copilot CLI:** render at `<home>/.crewrig/extensions/copilot`, installed with `copilot plugin install` from that path:
+    a second entry beside the one the task form makes from `dist-copilot-plugin/<name>` (Copilot CLI keys an entry by its
+    source path).
+  - **Antigravity CLI:** render at `<home>/.crewrig/extensions/antigravity`, `agy plugin install` from that path, then the
+    flow resolves the tokens of `mcp_config.json` at `<home>/.gemini/config/plugins/<plugin name>`: the same placement as
+    the task form, shared (`agy` replaces an existing installation).
+  - Listing: Claude Code and Copilot CLI through their own `plugin list --json`, Gemini CLI and Antigravity CLI through the
+    shared placement; the states are `installed`, `not installed`, `not present` and `unknown`. See `parity-gaps.md` for
+    the differences between the assistants.
 
 ### 15 — Build-components target and tier flags
 
@@ -1452,6 +1471,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `node scripts/create-extension.ts` behind the floor-guard step with no `fzf` precondition, spec 0258)
 - **Source of truth:** `taskfiles/*.yml` (`setup.yml`, `extensions.yml`, `components.yml`, `usage.yml`, `e2e.yml`, ...), included by the thin root `Taskfile.yml`
 - **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <cli>`, `node crewrig history prune` and `node crewrig usage <subcommand>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
+- **Mode B, extensions (spec 0321):** the extension install targets (`install-extension-all` and the `install-*-extension` targets of `extensions.yml`) are served from an organization directory as `node crewrig extension install <name>...|all [--cli <name>]...` and `node crewrig extension list` (internal, unstable family); the fork-mode `task` targets are unchanged, and installing is never a side effect of `setup`.
 - **Claude Code:** ✅ `setup-claude-interactive` (floor guard, then the TypeScript entry, two steps; spec 0256),
   `install-claude-workspace`, `link-claude-workspace`, `install-claude-component`, `link-claude-component`,
   `build-claude-plugin`, `install-claude-plugin`, `import-claude-history`, `build-components-claude`
@@ -3033,6 +3053,31 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   discover a flat `agents/<name>.md`, `AGENT.md` and `agent.md`; a nested install carried sibling files; the vendor
   plugin-migration guide in the binary prescribes `agents/<name>.md`; the plugin now emits `agents/<name>.md` (spec
   0254). Item (3) is closed.
+
+- **[GAP, intentional] Extension install through the launcher: two entries for Claude Code and Copilot CLI, a shared
+  placement for Gemini CLI and Antigravity CLI (row 14, spec 0321 R1, R12, R13, issue #2156).** In an organization
+  directory `node crewrig extension install` gives Claude Code its own marketplace (`crewrig-launcher`, home
+  `<home>/.crewrig/claude-marketplace`) and Copilot CLI a direct install from `<home>/.crewrig/extensions/copilot`, beside
+  the entries the task form makes (`local-marketplace` and `<folder>-local`; `<repo>/dist-copilot-plugin/<name>`), so a
+  machine that uses both modes holds two entries per extension for those two assistants. Gemini CLI
+  (`<home>/.gemini/extensions/<name>`) and Antigravity CLI (`<home>/.gemini/config/plugins/<name>`) have one placement
+  both modes write: for Gemini CLI the last install wins, for Antigravity `agy plugin install` replaces the existing
+  installation. Why: Claude Code and Copilot CLI key an installed entry on where the render sits, and the flow's render
+  sits under `<home>/.crewrig`, not under a checkout; Gemini CLI and Antigravity CLI key by name. Evidence: the live
+  probes of 2026-12-16 in https://github.com/crewrig/crewrig/issues/2156#issuecomment-7771854638,
+  https://github.com/crewrig/crewrig/issues/2156#issuecomment-7772028228 (Claude Code and Copilot CLI) and
+  https://github.com/crewrig/crewrig/issues/2156#issuecomment-7776189659 (Antigravity CLI 1.5.31, the second
+  `agy plugin install` replaced the first). Advice to users: one mode per machine for Claude Code and Copilot CLI; what
+  Claude Code does with two copies that declare the same MCP server name is untested. Copilot CLI 1.0.127 announces that
+  installs from a local directory will be dropped in favour of `plugin@marketplace` installs; moving Copilot CLI to a
+  marketplace install is ticket #2379 (it also affects fork mode).
+- **[GAP] Windows coverage of the extension install flow (row 14, spec 0321 R10, issue #2156).** The `windows-latest`
+  lane (`windows-crewrig-extension`) runs only `scripts/tests/framework-release-extensions-bundle.test.ts`; the flow
+  suites (`crewrig-extension-{install,list,trees,e2e}.test.ts`) are POSIX only, because the hermetic environment of their
+  rig refuses `win32`, so the flow itself, and in particular the `.cmd` launch path of `plugin list` in
+  `scripts/lib/crewrig-cli/extension/list.ts` (the Windows planner shared with the installers), is not exercised on
+  Windows. This is a gap in evidence, not a known defect: no Windows behaviour difference is claimed. Lifted by a
+  Windows-capable rig for those suites.
 
 ## Adding a new CLI
 
