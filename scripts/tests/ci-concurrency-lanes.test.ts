@@ -1,0 +1,391 @@
+// ci-concurrency-lanes.test.ts: the lanes of the Linux and Windows callees and the slots they hold at each stage
+// boundary (issue #2321, step 8c; spec 0287 R9, R28, R29, R30). The test reads the committed workflow files with the
+// YAML loader of the other suites; its fixtures are copies of those files in mkdtemp directories.
+//
+// Asserted here: in each callee a job names at most one sibling in `needs`, no job is named by two siblings and no chain
+// loops (R29); the lanes of each callee (a lane is a chain, so it is a job with no sibling `needs`); the slots at the
+// stage start and at the later boundary are at most CONCURRENCY_CAP (R30); every lane successor starts its condition with
+// `!cancelled() &&` (R28); every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3).
+// Asserted elsewhere, so not repeated here: the head and successor predicates and the pull-request tails
+// (ci-paths-plan-condition.test.ts, ci-paths-gate.test.ts), `default: 'all'` on the callee inputs (ci-paths-gate.test.ts),
+// and the Windows condition and job shape (ci-windows-condition.test.ts, ci-windows-job-shape.test.ts).
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+import { readCapabilities, readReference } from "../lib/ci-parity/reference-read.ts";
+import { parse } from "../lib/yq-accessors/index.ts";
+import { yamlLib as yaml } from "./lib/yaml-lib.ts";
+
+const REPO = path.resolve(import.meta.dirname, "..", "..");
+
+/** The concurrency cap of the account: the jobs that can run at once (spec 0287 R30). */
+const CONCURRENCY_CAP = 20;
+/** Standalone-workflow jobs at the stage start: at most 3 (PLAN v2 of issue #2321, comment 7748647650). */
+const STANDALONE_T0 = 3;
+/** Standalone-workflow jobs at the later boundary: 0, decision D4 of the step 8c lane allocation (issue #2321). */
+const STANDALONE_LATER = 0;
+/** The lanes each callee holds on the final tree (the step 8c lane allocation). Changing one is an explicit edit. */
+const EXPECTED_LANES: Record<string, number> = {
+  gate: 8,
+  windows: 5,
+  modules: 4,
+  governance: 4,
+  extensions: 2,
+  integration: 5,
+};
+/** The callees of the later stage: build.yml starts them once gate, ratchet and lint-typescript have succeeded. */
+const LATER = ["modules", "governance", "extensions", "integration"];
+
+interface Step {
+  uses?: string;
+  with?: { id?: string; mode?: string };
+}
+interface Job {
+  needs?: unknown;
+  if?: string;
+  uses?: string;
+  steps?: Step[];
+}
+type Jobs = Record<string, Job>;
+interface Boundary {
+  parts: [string, number][];
+  total: number;
+}
+interface Analysis {
+  /** The lanes of each callee, by callee key (`gate`, `windows`, and the four later callees). */
+  lanes: Record<string, number>;
+  /** Every way a callee's `needs` breaks R29. Empty on a conforming tree. */
+  defects: string[];
+  /** Lane successors whose `if:` does not start with `!cancelled()` (R28). */
+  successors: string[];
+  /** Grouped jobs of _ci-gate.yml with no capability that lacks pull-request paths (R3). */
+  gateGroups: string[];
+  /** The facts R30 counts on: the callers that need gate, and what windows needs. Empty on a conforming tree. */
+  stage: string[];
+  t0: Boundary;
+  later: Boundary;
+}
+
+const needsOf = (job: Job): string[] =>
+  typeof job.needs === "string"
+    ? [job.needs]
+    : Array.isArray(job.needs)
+      ? job.needs.map(String)
+      : [];
+
+/** The callee file a caller job calls, by its key (`modules` for `_ci-modules.yml`); undefined for a non-caller. */
+const calleeOf = (job: Job): string | undefined => /\/_ci-([a-z]+)\.yml$/.exec(job.uses ?? "")?.[1];
+
+/** A grouped job (spec 0049 R33) runs `mode: setup` once and then one `mode: run` step per member. */
+const isGrouped = (job: Job): boolean =>
+  (job.steps ?? []).some((s) => (s.uses ?? "").includes("ci-job") && s.with?.mode === "setup");
+
+/** The capability ids a job runs: the `mode: run` ci-job steps of a grouped job, else its own key (a classic job). */
+function memberIds(key: string, job: Job): string[] {
+  const ids = (job.steps ?? [])
+    .filter((s) => (s.uses ?? "").includes("ci-job") && s.with?.mode !== "setup")
+    .map((s) => s.with?.id ?? "");
+  return ids.length > 0 ? ids : [key];
+}
+
+/** The R29 shape of one callee file: its lane count and every defect of its `needs` graph. */
+function laneShape(
+  file: string,
+  jobs: Jobs,
+): {
+  lanes: number;
+  defects: string[];
+  siblings: Map<string, string[]>;
+} {
+  const defects: string[] = [];
+  const siblings = new Map<string, string[]>();
+  for (const [key, job] of Object.entries(jobs)) {
+    const named = needsOf(job);
+    for (const n of named)
+      if (!(n in jobs)) defects.push(`${file}: ${key} needs ${n}, which is not a job of this file`);
+    const local = named.filter((n) => n in jobs);
+    siblings.set(key, local);
+    if (local.length > 1)
+      defects.push(`${file}: ${key} needs ${local.length} siblings (${local.join(", ")}) (R29)`);
+  }
+  const neededBy = new Map<string, string[]>();
+  for (const [key, local] of siblings)
+    for (const n of local) neededBy.set(n, [...(neededBy.get(n) ?? []), key]);
+  for (const [n, users] of neededBy)
+    if (users.length > 1)
+      defects.push(`${file}: ${n} is needed by ${users.join(" and ")} (fan-out, R29)`);
+  for (const key of Object.keys(jobs)) {
+    const seen = new Set<string>();
+    let at: string | undefined = key;
+    while (at !== undefined) {
+      if (seen.has(at)) {
+        defects.push(`${file}: the needs of ${key} loop back to ${at} (R29)`);
+        break;
+      }
+      seen.add(at);
+      at = siblings.get(at)?.[0];
+    }
+  }
+  const lanes = [...siblings.values()].filter((local) => local.length === 0).length;
+  return { lanes, defects, siblings };
+}
+
+const formatBoundary = (b: Boundary): string =>
+  `${b.parts.map(([name, n]) => `${name} ${n}`).join(" + ")} = ${b.total} (cap ${CONCURRENCY_CAP})`;
+
+const boundary = (parts: [string, number][]): Boundary => ({
+  parts,
+  total: parts.reduce((sum, [, n]) => sum + n, 0),
+});
+
+/** Every fact the lanes rules check, read from the workflow files and the reference under `root`. */
+function analyse(root: string): Analysis {
+  const read = (file: string): Jobs => {
+    const doc = yaml.load(fs.readFileSync(path.join(root, ".github", "workflows", file), "utf8"));
+    return ((doc as { jobs?: Jobs } | null)?.jobs ?? {}) as Jobs;
+  };
+  const build = read("build.yml");
+  const callees: Record<string, Jobs> = { gate: read("_ci-gate.yml") };
+  for (const k of [...LATER, "windows"]) callees[k] = read(`_ci-${k}.yml`);
+
+  const shapes = Object.fromEntries(
+    Object.entries(callees).map(([k, jobs]) => [k, laneShape(`_ci-${k}.yml`, jobs)]),
+  );
+  const lanes = Object.fromEntries(Object.entries(shapes).map(([k, s]) => [k, s.lanes]));
+  const defects = Object.values(shapes).flatMap((s) => s.defects);
+
+  const successors: string[] = [];
+  for (const [k, jobs] of Object.entries(callees))
+    for (const [key, job] of Object.entries(jobs)) {
+      if ((shapes[k]?.siblings.get(key) ?? []).length === 0) continue;
+      const expr = /^\$\{\{\s*([\s\S]*?)\s*\}\}$/.exec(job.if ?? "")?.[1] ?? "";
+      const prefixed = /^!cancelled\(\)( && |$)/.test(expr);
+      const selects = !expr.includes("inputs.selected") || expr.startsWith("!cancelled() && (");
+      if (!prefixed || !selects)
+        successors.push(`${k}/${key}: if ${JSON.stringify(job.if ?? null)}`);
+    }
+
+  const reference = readCapabilities(parse(readReference(root).text));
+  const prPaths = new Map(
+    reference.map((c) => [
+      c.id,
+      (c.triggers.find((t) => t.kind === "pull-request")?.paths.length ?? 0) > 0,
+    ]),
+  );
+  const gateGroups: string[] = [];
+  for (const [key, job] of Object.entries(callees.gate ?? {})) {
+    // A classic job of the gate stage is one capability, not a group (spec 0287 R3 reads "group" as a grouped job).
+    if (!isGrouped(job)) continue;
+    const members = memberIds(key, job);
+    if (!members.some((m) => prPaths.get(m) === false))
+      gateGroups.push(`${key} (${members.join(", ")})`);
+  }
+
+  const stage: string[] = [];
+  const laterCallers = Object.entries(build)
+    .filter(([, j]) => needsOf(j).includes("gate"))
+    .map(([k, j]) => calleeOf(j) ?? k)
+    .sort();
+  if (laterCallers.join() !== [...LATER].sort().join())
+    stage.push(
+      `the callers that need gate are ${laterCallers.join(", ")}, not ${LATER.join(", ")}`,
+    );
+  const windows = build["windows"];
+  if (
+    windows === undefined ||
+    needsOf(windows).join() !== "pr-scope" ||
+    calleeOf(windows) !== "windows"
+  )
+    stage.push("the windows caller must call _ci-windows.yml and need only pr-scope");
+
+  // Stage start: the top-level runner jobs with no `needs` (a caller is not a runner slot), the gate lanes, the
+  // Windows lanes (windows needs only pr-scope, so it runs at the start too), and the standalone jobs of the plan.
+  const topLevel = Object.entries(build).filter(
+    ([, j]) => needsOf(j).length === 0 && j.uses === undefined,
+  );
+  const t0 = boundary([
+    ["top-level", topLevel.length],
+    ["gate lanes", lanes["gate"] ?? 0],
+    ["windows lanes", lanes["windows"] ?? 0],
+    ["standalone", STANDALONE_T0],
+  ]);
+  // Later boundary: the four later callees, the Windows lanes (still running), and the standalone jobs of the plan.
+  const later = boundary([
+    ...LATER.map((k): [string, number] => [`${k} lanes`, lanes[k] ?? 0]),
+    ["windows lanes", lanes["windows"] ?? 0],
+    ["standalone", STANDALONE_LATER],
+  ]);
+
+  return { lanes, defects, successors, gateGroups, stage, t0, later };
+}
+
+const real = analyse(REPO);
+const lanesText = Object.entries(real.lanes)
+  .map(([k, n]) => `${k} ${n}`)
+  .join(", ");
+
+/** Analyse a copy of the tree in which each `from` anchor of a workflow file is replaced by its `to` text. */
+function analyseMutant(edits: [file: string, from: string, to: string][]): Analysis {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ci-concurrency-lanes-"));
+  try {
+    fs.cpSync(path.join(REPO, ".github", "workflows"), path.join(root, ".github", "workflows"), {
+      recursive: true,
+    });
+    fs.cpSync(path.join(REPO, "ci"), path.join(root, "ci"), { recursive: true });
+    for (const [file, from, to] of edits) {
+      const target = path.join(root, ".github", "workflows", file);
+      const body = fs.readFileSync(target, "utf8");
+      assert.ok(body.includes(from), `${file}: the anchor of the mutation is present`);
+      fs.writeFileSync(target, body.replace(from, to));
+    }
+    return analyse(root);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+describe("lane shape of the real tree (spec 0287 R29)", () => {
+  it("in each callee a job names at most one sibling, no job is named by two, and no chain loops", () => {
+    assert.deepEqual(real.defects, []);
+  });
+
+  it("the stage facts R30 counts on hold: the later callers need gate, and windows needs pr-scope alone", () => {
+    assert.deepEqual(real.stage, []);
+  });
+
+  it(`each callee holds the lanes of the step 8c allocation (lanes per callee: ${lanesText})`, () => {
+    assert.deepEqual(real.lanes, EXPECTED_LANES);
+  });
+});
+
+describe("slot count at each stage boundary of the real tree (spec 0287 R30)", () => {
+  it(`the slots at the stage start hold at most ${CONCURRENCY_CAP}: ${formatBoundary(real.t0)}`, () => {
+    assert.ok(real.t0.total <= CONCURRENCY_CAP, `stage start: ${formatBoundary(real.t0)}`);
+  });
+
+  it(`the slots at the later boundary hold at most ${CONCURRENCY_CAP}: ${formatBoundary(real.later)}`, () => {
+    assert.ok(real.later.total <= CONCURRENCY_CAP, `later boundary: ${formatBoundary(real.later)}`);
+  });
+});
+
+describe("successor and gate-group rules of the real tree (spec 0287 R28, R3)", () => {
+  it("every lane successor starts its condition with !cancelled() (R28)", () => {
+    assert.deepEqual(real.successors, []);
+  });
+
+  it("every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3)", () => {
+    assert.deepEqual(real.gateGroups, []);
+  });
+});
+
+describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287 R9)", () => {
+  it("a job with two sibling needs fails R29", () => {
+    const m = analyseMutant([
+      [
+        "_ci-extensions.yml",
+        "  component-drift-selftest:\n    needs: extensions-checks\n",
+        "  component-drift-selftest:\n    needs: [extensions-checks, docs-index]\n",
+      ],
+    ]);
+    assert.ok(
+      m.defects.some((d) => d.includes("2 siblings")),
+      m.defects.join("; "),
+    );
+  });
+
+  it("two jobs that need the same sibling fail R29 (fan-out)", () => {
+    const m = analyseMutant([
+      [
+        "_ci-extensions.yml",
+        "    needs: component-drift-selftest\n",
+        "    needs: extensions-checks\n",
+      ],
+    ]);
+    assert.ok(
+      m.defects.some((d) => d.includes("fan-out")),
+      m.defects.join("; "),
+    );
+  });
+
+  it("a sibling cycle fails R29", () => {
+    const m = analyseMutant([
+      [
+        "_ci-extensions.yml",
+        "  extensions-yq:\n    if:",
+        "  extensions-yq:\n    needs: docs-index-selftest\n    if:",
+      ],
+    ]);
+    assert.ok(
+      m.defects.some((d) => d.includes("loop back")),
+      m.defects.join("; "),
+    );
+  });
+
+  it("a lane successor without !cancelled() && fails R28", () => {
+    const m = analyseMutant([
+      [
+        "_ci-modules.yml",
+        "    needs: modules-units-b\n    if: ${{ !cancelled() && (",
+        "    needs: modules-units-b\n    if: ${{ (",
+      ],
+    ]);
+    assert.ok(
+      m.successors.some((s) => s.startsWith("modules/model-ci-tooling-ts")),
+      m.successors.join("; "),
+    );
+  });
+
+  it("the Windows successor without !cancelled() fails R28", () => {
+    const m = analyseMutant([
+      [
+        "_ci-windows.yml",
+        "    needs: windows-history-import\n    if: ${{ !cancelled() }}",
+        "    needs: windows-history-import\n    if: ${{ success() }}",
+      ],
+    ]);
+    assert.ok(
+      m.successors.some((s) => s.startsWith("windows/windows-service-task")),
+      m.successors.join("; "),
+    );
+  });
+
+  it("one head more on the later boundary (21 slots) fails R30", () => {
+    const m = analyseMutant([
+      [
+        "_ci-extensions.yml",
+        "        uses: ./.github/actions/cancel-on-failure\n",
+        "        uses: ./.github/actions/cancel-on-failure\n\n  fixture-head:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo fixture\n",
+      ],
+    ]);
+    assert.ok(m.later.total > CONCURRENCY_CAP, formatBoundary(m.later));
+  });
+
+  it("two heads more at the stage start (21 slots) fail R30", () => {
+    const m = analyseMutant([
+      [
+        "_ci-gate.yml",
+        "  grep-anti-patterns:\n",
+        "  fixture-a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo a\n  fixture-b:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo b\n  grep-anti-patterns:\n",
+      ],
+    ]);
+    assert.ok(m.t0.total > CONCURRENCY_CAP, formatBoundary(m.t0));
+  });
+
+  it("a grouped gate job of path-filtered members alone fails R3", () => {
+    const m = analyseMutant([
+      [
+        "_ci-gate.yml",
+        "  grep-anti-patterns:\n",
+        "  fixture-group:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/ci-job\n        with: {mode: setup}\n      - uses: ./.github/actions/ci-job\n        with: {mode: run, id: grep-anti-patterns, install: none}\n  grep-anti-patterns:\n",
+      ],
+    ]);
+    assert.ok(
+      m.gateGroups.some((g) => g.startsWith("fixture-group")),
+      m.gateGroups.join("; "),
+    );
+  });
+});
