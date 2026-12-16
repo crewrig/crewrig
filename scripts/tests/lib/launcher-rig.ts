@@ -13,7 +13,7 @@
 // The one dependency on the launcher's cache layout is DIGEST_MARKER, the file that records the digest an
 // entry was verified against; tests use it only to forge a "same version, other digest" entry.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -63,6 +63,22 @@ export function testManifestRecords(): ManifestEntry[] {
   return parseManifestEntries(fs.readFileSync(MANIFEST_FILE, "utf8")).filter(
     (entry) => !(entry.source.startsWith("dist/") && !fs.existsSync(path.join(REPO, entry.source))),
   );
+}
+
+/**
+ * `setup` refuses a version root without its built library tier (`dist/library`), the git-ignored output of
+ * `node scripts/build-components.ts`, and `testManifestRecords` leaves an unbuilt `dist/` entry out of an archive
+ * without a word. A fresh checkout (the CI jobs run none of the build) has none, so every archive builder whose
+ * archive may run `setup` runs the build once first, which takes under a second.
+ */
+export function ensureBuiltTier(): void {
+  if (fs.existsSync(path.join(REPO, "dist", "library", ".claude"))) return;
+  const run = spawnSync(
+    process.execPath,
+    [NO_TYPELESS_WARNING, path.join(REPO, "scripts", "build-components.ts")],
+    { cwd: REPO, encoding: "utf8" },
+  );
+  if (run.status !== 0) throw new Error(`build-components.ts failed: ${run.stdout}${run.stderr}`);
 }
 
 // ---------------------------------------------------------------- temporary roots and environment
@@ -455,6 +471,7 @@ export async function extensionArchive(options: ExtensionArchiveOptions = {}): P
   process.once("exit", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
+  ensureBuiltTier();
   stageJsYaml(REPO);
   const files: ShippedFile[] = resolveManifest(REPO, testManifestRecords()).filter(
     (f) => f.path !== EXTENSIONS_DIR && !f.path.startsWith(`${EXTENSIONS_DIR}/`),

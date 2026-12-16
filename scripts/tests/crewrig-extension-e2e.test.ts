@@ -20,6 +20,7 @@ import {
   snapshot,
   trackRigs,
   trackServers,
+  treeList,
 } from "./lib/launcher-rig.ts";
 import type { ExtensionArchiveOptions } from "./lib/launcher-rig.ts";
 import { IGNORE_TEXT } from "./lib/org-rig.ts";
@@ -47,6 +48,11 @@ const extension = (w: RuntimeWorld, ...args: string[]) => w.run(["extension", ..
 /** The home the user sees: everything but the launcher's own cache. */
 const userHome = (w: RuntimeWorld): string[] => homeOutsideVersions(w.rig);
 const claudeCalls = (w: RuntimeWorld): string[][] => w.world.tools.calls("claude");
+/** What an installed extension leaves in the user's home, and what asks Claude Code to install a plugin (R5 observers). */
+const extensionTraces = (w: RuntimeWorld): string[] =>
+  userHome(w).filter((l) => /hello-world|claude-marketplace|\.crewrig[\\/]extensions/.test(l));
+const pluginCalls = (w: RuntimeWorld): string[][] =>
+  claudeCalls(w).filter((argv) => argv[0] === "plugin");
 const copilotRecords = (w: RuntimeWorld) => w.stubs.calls().filter((r) => r.tool === "copilot");
 const noCall = (w: RuntimeWorld): void => {
   assert.deepEqual(claudeCalls(w), [], "claude was called");
@@ -137,19 +143,25 @@ describe("install through the launcher (R1, R4, R5, R7)", () => {
   test("`setup` installs no extension, even with the extension trees in the archive (R5)", async () => {
     const w = await world();
     const org = w.world.makeOrg({ gitignore: IGNORE_TEXT });
+    assert.ok(
+      treeList(w.versionRoot).includes("dist/extensions/core/hello-world/"),
+      "the version root holds the extension trees setup could install",
+    );
 
     const run = await w.world.setup(org, "claude");
 
     assert.equal(run.code, 0, run.out);
-    const created = userHome(w).filter((line) =>
-      /hello-world|claude-marketplace|\.crewrig[\\/]extensions/.test(line),
-    );
-    assert.deepEqual(created, []);
-    assert.deepEqual(
-      claudeCalls(w).filter((argv) => argv[0] === "plugin"),
-      [],
-      "setup never asks Claude Code to install a plugin",
-    );
+    assert.deepEqual(extensionTraces(w), []);
+    assert.deepEqual(pluginCalls(w), [], "setup never asks Claude Code to install a plugin");
+  });
+
+  test("the observers of the `setup` test above see an extension that is installed (negative control, R5)", async () => {
+    const w = await world();
+    const run = await extension(w, "install", "hello-world", "--cli", "claude");
+
+    assert.equal(run.code, 0, run.out);
+    assert.notDeepEqual(extensionTraces(w), []);
+    assert.notDeepEqual(pluginCalls(w), []);
   });
 });
 
