@@ -6,7 +6,8 @@
 // flagged the 7 files of the flaky run, and the copied tree holds 13 other such numbers.
 // collidingPorts() is that set, read from a sandbox built by the golden's own copy routine
 // (createSetupSandbox, once per process, so it cannot drift from what is copied) plus the production
-// ports. drawFreePort() redraws a stand-in whose port is in the set, a bounded number of times.
+// ports (on win32 the production ports alone: the sandbox needs the POSIX-only hermetic env).
+// drawFreePort() redraws a stand-in whose port is in the set, a bounded number of times.
 // API: collidingPorts() -> ReadonlySet<string>; tokensUnder(dirs) -> Set<string>;
 //      drawFreePort(open, colliding?) -> T; PORT_DRAWS.
 
@@ -53,20 +54,28 @@ export function tokensUnder(dirs: readonly string[]): Set<string> {
 
 let memo: ReadonlySet<string> | undefined;
 
-/**
- * The ports a stand-in must not take: every standalone token of the files a setup sandbox holds
- * (built once per process by createSetupSandbox, the golden's own copy routine) and the production
- * ports. Memoised: the first call builds the sandbox, later calls return the same set.
- */
-export function collidingPorts(): ReadonlySet<string> {
-  if (memo === undefined) {
-    const sb = createSetupSandbox();
-    try {
-      memo = new Set([...PROD_PORTS, ...tokensUnder([sb.repo, sb.home])]);
-    } finally {
-      sb.dispose();
-    }
+/** The standalone tokens of a fresh setup sandbox, built by the golden's own copy routine. */
+function sandboxTokens(): Set<string> {
+  const sb = createSetupSandbox();
+  try {
+    return tokensUnder([sb.repo, sb.home]);
+  } finally {
+    sb.dispose();
   }
+}
+
+/**
+ * The ports a stand-in must not take: the production ports and, on POSIX, every standalone token of
+ * the files a setup sandbox holds (built once per process, memoised). On win32 the sandbox is never
+ * built: createHermeticEnv is POSIX-only, and the golden comparison runs on Linux only, so the
+ * production ports are the whole set there. `platform` and `tokens` are seams for the unit test.
+ */
+export function collidingPorts(
+  platform: NodeJS.Platform = process.platform,
+  tokens: () => Set<string> = sandboxTokens,
+): ReadonlySet<string> {
+  if (platform === "win32") return new Set(PROD_PORTS);
+  if (memo === undefined) memo = new Set([...PROD_PORTS, ...tokens()]);
   return memo;
 }
 

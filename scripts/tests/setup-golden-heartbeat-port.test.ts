@@ -15,6 +15,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 import { PORT_DRAWS, collidingPorts, tokensUnder } from "./lib/golden-port-guard.ts";
+import { PROD_PORTS } from "./lib/production-ports.ts";
 import { startChromaHeartbeat } from "./lib/setup-golden-common.ts";
 import type { Beat } from "./lib/setup-golden-common.ts";
 import { startGoldenDaemon } from "./lib/setup-golden-daemon.ts";
@@ -238,6 +239,13 @@ describe("the colliding set is derived from the copied tree (issue #2321)", () =
     } finally {
       sb.dispose();
     }
+  });
+
+  it("win32 returns exactly the production ports and builds no sandbox (issue #2321, Windows job)", () => {
+    const set = collidingPorts("win32", () => {
+      throw new Error("a sandbox was built on win32");
+    });
+    assert.deepEqual([...set].sort(), [...PROD_PORTS].sort());
   });
 
   it("a number that a copied file gains is read by the scan: nothing is listed by hand", () => {
