@@ -64,6 +64,7 @@
     },
     { "part": "author", "ids": ["windows-crewrig-author"] },
     { "part": "extension", "ids": ["windows-crewrig-extension"] },
+    { "part": "launcher", "ids": ["windows-crewrig-launcher-*"] },
     { "part": "other", "ids": ["*"] }
   ],
   "standalone": [

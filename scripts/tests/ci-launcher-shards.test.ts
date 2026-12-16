@@ -1,9 +1,11 @@
 // ci-launcher-shards.test.ts — the launcher suites run in shards (ticket #2156): two Linux tasks (`crewrig-launcher-ts` and
-// `crewrig-launcher-ts-b`, taskfiles/ci/modules.yml). Asserted here: each task runs one test command with no flag, so a
-// shard keeps the flags of the single task it came from; no file is named twice, and no file is in two shards; the
-// capabilities of the shards share their `paths:` and `requires`, so a change that starts one starts both. Read-only: the
-// Taskfile and the reference. The "at most one Linux capability runs a test file" rule is ci-linux-test-single-run.test.ts;
-// "every test file is wired" is the test-wiring check; this file adds the shape of the shards.
+// `crewrig-launcher-ts-b`, taskfiles/ci/modules.yml) and three Windows tasks (`windows-crewrig-launcher`, `-b` and `-c`,
+// taskfiles/ci/windows.yml). Asserted here: each task runs one test command with no flag, so a shard keeps the flags of the
+// single task it came from; no file is named twice, and no file is in two shards of a platform; the Windows shards hold
+// the Linux files but the floor case and the author suites; the capabilities of the shards of a platform share their
+// `paths:` and `requires`, so a change that starts one starts all. Read-only: the Taskfiles and the reference.
+// The "at most one Linux capability runs a test file" rule is ci-linux-test-single-run.test.ts; "every test file is wired"
+// is the test-wiring check; this file adds the Windows side and the shape of the shards.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -22,6 +24,17 @@ const LINUX = {
   taskfile: "taskfiles/ci/modules.yml",
   ids: ["crewrig-launcher-ts", "crewrig-launcher-ts-b"],
 };
+const WINDOWS = {
+  taskfile: "taskfiles/ci/windows.yml",
+  ids: ["windows-crewrig-launcher", "windows-crewrig-launcher-b", "windows-crewrig-launcher-c"],
+};
+/** The Linux files that no Windows shard runs: the floor case (Node.js 22) and the author suites (windows-crewrig-author). */
+const LINUX_ONLY = [
+  "crewrig-launcher-floor.test.ts",
+  "crewrig-author-check.test.ts",
+  "crewrig-author-evals.test.ts",
+  "crewrig-author-promote.test.ts",
+];
 
 /** The files, relative to scripts/tests, that the one test command of a task names. */
 function shardFiles(taskfile: string, id: string): string[] {
@@ -72,6 +85,23 @@ describe("the Linux launcher shards", () => {
   checkShards(LINUX);
 });
 
+describe("the Windows launcher shards", () => {
+  const windows = checkShards(WINDOWS);
+
+  it("hold the files of the Linux shards, but the floor case and the author suites", () => {
+    const linux = LINUX.ids.flatMap((id) => shardFiles(LINUX.taskfile, id));
+    assert.deepEqual(
+      LINUX_ONLY.filter((file) => !linux.includes(file)),
+      [],
+      "the Linux shards run the floor case and the author suites",
+    );
+    assert.deepEqual(
+      [...windows.values()].flat().sort(),
+      linux.filter((file) => !LINUX_ONLY.includes(file)).sort(),
+    );
+  });
+});
+
 describe("the capabilities of the shards", () => {
   const capabilities = readCapabilities(docOf(readReference(REPO)));
   const shape = (id: string): string => {
@@ -88,8 +118,9 @@ describe("the capabilities of the shards", () => {
       cap.install,
     ]);
   };
-  it(`${LINUX.ids.join(", ")} share their triggers, paths and requires`, () => {
-    const [first, ...others] = LINUX.ids as [string, ...string[]];
-    for (const id of others) assert.equal(shape(id), shape(first), `${id} differs from ${first}`);
-  });
+  for (const platform of [LINUX, WINDOWS])
+    it(`${platform.ids.join(", ")} share their triggers, paths and requires`, () => {
+      const [first, ...others] = platform.ids as [string, ...string[]];
+      for (const id of others) assert.equal(shape(id), shape(first), `${id} differs from ${first}`);
+    });
 });

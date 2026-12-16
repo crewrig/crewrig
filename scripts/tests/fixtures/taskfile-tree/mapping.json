@@ -133,6 +133,8 @@
   "ci:windows-crewrig-author": "taskfiles/ci/windows.yml",
   "ci:windows-crewrig-extension": "taskfiles/ci/windows.yml",
   "ci:windows-crewrig-launcher": "taskfiles/ci/windows.yml",
+  "ci:windows-crewrig-launcher-b": "taskfiles/ci/windows.yml",
+  "ci:windows-crewrig-launcher-c": "taskfiles/ci/windows.yml",
   "ci:windows-doctor-repair": "taskfiles/ci/windows.yml",
   "ci:windows-e2e-harness": "taskfiles/ci/windows-b.yml",
   "ci:windows-extension-builders": "taskfiles/ci/windows-b.yml",
