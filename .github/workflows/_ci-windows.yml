@@ -16,9 +16,11 @@ jobs:
   # stage holds five slots at the stage boundary, not six. The 15 Linux lanes of the later stage plus these 5 make 20,
   # the concurrency cap. The condition is `!cancelled()` alone, because Windows jobs carry no path predicate: a job with
   # `needs` and no status function is skipped when its predecessor fails, and a failed import must not hide this suite.
-  # Spec 0252 R24: the real Task Scheduler suite keeps a job of its own (the critical path of the stage). Its last step
-  # is the Task Scheduler residue check: it fails the job when a task remains under \CrewRig\ (issue #2321, step 8a).
-  # The check is a plain step, not a grouped member: the staged-layout test (spec 0287) counts each capability in one job.
+  # Spec 0252 R24: the real Task Scheduler suite keeps a job of its own (the critical path of the stage). Its last
+  # capability step is the Task Scheduler residue check: it fails the job when a task remains under \CrewRig\ (issue
+  # #2321, step 8a). The check is a plain step, not a grouped member: the staged-layout test (spec 0287) counts each
+  # capability in one job. A closing cancel-on-failure step follows it, as in the grouped jobs (issue #2321, finding i1-F3),
+  # so a failed residue check cancels the run as a failed suite does.
   # timeout-minutes: 16 is kept from the calibration of spec 0264 and #1776, since the job still runs alone. It guards
   # against a hung step in the suite or the residue listing. The restart legs now run concurrently (step 4), so the
   # first recalibration after 20 green runs replaces the 383 s maximum measured before that change.
@@ -37,6 +39,8 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: task ci:windows-task-residue
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
 
   # windows-history-import is the only capability that requires Python 3.12. Members of a grouped job share the setup
   # exactly (spec 0049 R33 a), so no other member may join it: it stays a single job with the 10-minute floor (spec 0264 R15).
@@ -53,15 +57,16 @@ jobs:
           python: "3.12"
 
   # The three Task Scheduler suites (doctor-repair, mcp-daemon, chroma-trio) and the members that bring the job to about
-  # 150 s: the usage wrappers and the MemPalace transcript hook, the skill scripts, the end-to-end harness and the
-  # harness-curator entries. doctor-repair runs first: it reads the Task Scheduler in the absent state. The residue
-  # member is last, so it runs after every Task Scheduler suite of the job.
-  # timeout-minutes: 18 guards against a hung step in any member (a Task Scheduler suite that never returns). W = 352 s,
-  # provisional: the sum of the member maxima (592 s, the residue counted at an assumed 30 s) minus 30 s for each of the
-  # 8 absorbed jobs. Replaced by the measured W after 20 green runs of this job (spec 0264 R15).
+  # 170 s: the usage wrappers and the MemPalace transcript hook, the skill scripts, the end-to-end harness, the
+  # harness-curator entries and the setup module unit suites. doctor-repair runs first: it reads the Task Scheduler in the
+  # absent state. The residue member is last, so it runs after every Task Scheduler suite of the job.
+  # timeout-minutes: 21 guards against a hung step in any member (a Task Scheduler suite that never returns). W = 418 s,
+  # provisional: the sum of the member maxima (688 s: 592 s for the nine members before, the residue counted at an assumed
+  # 30 s, plus 96 s for windows-setup-units) minus 30 s for each of the 9 absorbed jobs. Replaced by the measured W after
+  # 20 green runs of this job (spec 0264 R15).
   windows-services:
     runs-on: windows-latest
-    timeout-minutes: 18
+    timeout-minutes: 21
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
@@ -130,6 +135,14 @@ jobs:
         with:
           mode: run
           id: windows-harness-curator
+          gate: false
+      - name: windows-setup-units
+        id: windows-setup-units
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: windows-setup-units
           gate: false
       - name: windows-task-residue
         id: windows-task-residue
@@ -227,14 +240,15 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # The extension, install, setup and model-CI-tooling proofs, node floor guard, and the usage capture. The members with
+  # The extension, install, hook and model-CI-tooling proofs, the node floor guard, and the usage capture. The members with
   # `install: omit-dev` run first; usage-capture needs the full dependency install (`ci`), so it runs last, which keeps
-  # the install levels ascending. Balanced at about 190 s.
-  # timeout-minutes: 21 guards against a hung step in any member. W = 419 s, from the member maxima (599 s) minus 30 s
-  # for each of the 6 absorbed jobs. Provisional until 20 green runs of this job are measured (spec 0264 R15).
+  # the install levels ascending. Balanced at about 180 s.
+  # timeout-minutes: 18 guards against a hung step in any member. W = 353 s, from the member maxima (503 s: 599 s for the
+  # seven members before, less 96 s for windows-setup-units, which moved out) minus 30 s for each of the 5 absorbed jobs.
+  # Provisional until 20 green runs of this job are measured (spec 0264 R15).
   windows-tooling:
     runs-on: windows-latest
-    timeout-minutes: 21
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
@@ -271,14 +285,6 @@ jobs:
         with:
           mode: run
           id: windows-node-floor-guard
-          gate: false
-      - name: windows-setup-units
-        id: windows-setup-units
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with:
-          mode: run
-          id: windows-setup-units
           gate: false
       - name: windows-model-ci-tooling
         id: windows-model-ci-tooling

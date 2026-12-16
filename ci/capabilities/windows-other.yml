@@ -169,7 +169,7 @@ capabilities:
     exception:
       engine: github-actions
       evidence: >
-        Runs on the GitHub-hosted `windows-latest` runner as the last step of the job `windows-service-task` and as
+        Runs on the GitHub-hosted `windows-latest` runner as the last capability step of the job `windows-service-task` and as
         the last member of the grouped job `windows-services` (.github/workflows/_ci-windows.yml), because it reads
         the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as configured for this repository, exposes no
         Windows runner: every generated GitLab job derives its `image` from `requires.runtime` through

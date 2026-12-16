@@ -25,6 +25,7 @@ const MAX_JOBS = 6;
 const FLOOR_MINUTES = 10;
 const ABSORBED_SECONDS = 30;
 const RESIDUE = "windows-task-residue";
+const CANCEL = "./.github/actions/cancel-on-failure";
 
 const WINDOWS: CapRecord[] = readCapabilities(docOf(readReference(REPO))).filter(
   (c) => c.group === "windows",
@@ -143,9 +144,28 @@ describe("_ci-windows.yml job shape (issue #2321)", () => {
     assert.deepEqual(job.ids, ["windows-service-task"]);
   });
 
-  it("runs the Task Scheduler residue check last in windows-service-task and after every suite in a group", () => {
+  // Issue #2321, finding i1-F3: a failure of the last step of a Windows job must cancel the run, so that a plain step
+  // after the last suite (the residue check) cannot fail silently. A grouped job and windows-service-task end with the
+  // closing cancel-on-failure step gated on failure(), as windows-services does. A single-capability job whose last step
+  // is its full-mode ci-job step cancels inside that step (the composite action runs cancel-on-failure on failure), so it
+  // needs no second cancel: a closing step there would only repeat the cancel and warn that it could not cancel again.
+  it("makes the last step of every Windows job cancel the run on failure (issue #2321, finding i1-F3)", () => {
+    for (const j of JOBS) {
+      const last = j.rec.steps[j.rec.steps.length - 1];
+      const closing = last?.uses === CANCEL && last.ifExpr === "failure()";
+      const ownCancel = last?.uses === "./.github/actions/ci-job" && last.withMode === "";
+      assert.ok(closing || ownCancel, `${j.key}: its last step does not cancel the run on failure`);
+    }
+  });
+
+  it("runs the Task Scheduler residue check last among the suites of windows-service-task and after every suite in a group", () => {
     const single = JOBS.find((j) => j.key === "windows-service-task");
-    assert.equal(single?.rec.steps[single.rec.steps.length - 1]?.name, RESIDUE);
+    const steps = single?.rec.steps ?? [];
+    assert.equal(
+      steps[steps.length - 2]?.name,
+      RESIDUE,
+      "the residue check precedes the closing step",
+    );
     for (const j of groupedJobs.filter((x) => x.ids.includes(RESIDUE)))
       assert.equal(j.ids[j.ids.length - 1], RESIDUE, `${j.key}: the residue member is last`);
   });

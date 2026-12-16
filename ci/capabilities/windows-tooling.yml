@@ -328,7 +328,7 @@ capabilities:
       engine: github-actions
       evidence: >
         Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, step `windows-setup-units` of job `windows-tooling`). GitLab
+        (.github/workflows/_ci-windows.yml, step `windows-setup-units` of job `windows-services`). GitLab
         CI, as configured for this repository, exposes no Windows runner:
         every generated GitLab job derives its `image` from
         `requires.runtime` through `runtime_to_image`
