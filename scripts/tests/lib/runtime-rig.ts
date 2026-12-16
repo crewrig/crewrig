@@ -31,7 +31,7 @@ import http from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
-import { archiveOfVersion, gitIn, withUpstream } from "./org-rig.ts";
+import { archiveOfVersion, gitIn, withUpstream, type ArchiveVariant } from "./org-rig.ts";
 import { windowsHostDirectories } from "./org-toolchain.ts";
 import { parseFamilyArguments } from "../../lib/crewrig-cli/runtime/args.ts";
 import {
@@ -148,12 +148,15 @@ function makeStubs(rig: Rig, tools: readonly StubTool[]): Stubs {
 
 // ------------------------------------------------------------------------------------------ archive
 
-/** The archive of the manifest, built once per process; a Windows EPERM from a concurrent build is retried. */
-export function runtimeArchive(): Archive {
+/**
+ * The archive of the manifest, built once per process and variant; a Windows EPERM from a concurrent build is retried.
+ * `variant` adds or replaces archive paths (the default: none).
+ */
+export function runtimeArchive(variant: ArchiveVariant = {}): Archive {
   let last: unknown;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
-      return archiveOfVersion("1.0.0-test.1");
+      return archiveOfVersion("1.0.0-test.1", variant);
     } catch (error) {
       last = error;
       const code = (error as NodeJS.ErrnoException).code;

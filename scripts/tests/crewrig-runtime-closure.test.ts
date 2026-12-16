@@ -1,6 +1,7 @@
 // crewrig-runtime-closure.test.ts — the archive closure of the family commands (spec 0319 R3, R12; R14, row "each run on
-// the extracted archive and a fixture home"). The archive is built from scripts/lib/framework-release/manifest.txt ALONE,
-// cached by the launcher as the version root under a fresh HOME, and every served subcommand runs from it through the
+// the extracted archive and a fixture home"). The archive is built from scripts/lib/framework-release/manifest.txt plus
+// one fake extension tree (HELLO_WORLD_TREE: this lane builds no dist/extensions), cached by the launcher as the version
+// root under a fresh HOME, and every served subcommand runs from it through the
 // launcher with the stub PATH: no missing file, no module-type warning on standard error (0315 R11), no `task`, no
 // Taskfile.yml, no node_modules, no write beneath the version root (a digest before and after).
 //
@@ -31,6 +32,7 @@ import {
   requireIsolation,
   runLifecycleFromVersionRoot,
   runSwitchFromVersionRoot,
+  runtimeArchive,
   startDaemon,
   writeAllAssistants,
   type RuntimeWorld,
@@ -55,14 +57,34 @@ const TASK_ENTRIES = [
   "scripts/uninstall-mcp-daemon.ts",
 ];
 
-/** A cached version root holding what the manifest ships, and nothing of the checkout. */
+/**
+ * The one extension tree of the archive: `dist/extensions/core/hello-world`, an extension.json with no MCP server, so no
+ * bundle entry point is due. A checkout holds no dist/extensions unless the framework release build staged one, and this
+ * lane runs without esbuild. The flow reads the tree (spec 0321 R4); with no assistant present, `install` exits 0 before
+ * it reads the vendored YAML. This file proves the closure of the modules, not the bundle.
+ */
+const HELLO_WORLD_TREE = {
+  "dist/extensions/core/hello-world/extension.json": `${JSON.stringify(
+    {
+      name: "hello-world",
+      version: "1.0.0",
+      description: "Fixture extension of the archive closure test.",
+    },
+    null,
+    2,
+  )}\n`,
+};
+
+/** A cached version root holding what the manifest ships and HELLO_WORLD_TREE, and nothing of the checkout. */
 async function cachedWorld(): Promise<RuntimeWorld> {
-  const world = await newRuntimeWorld(rigs, servers);
+  const world = await newRuntimeWorld(rigs, servers, {
+    archive: runtimeArchive({ replace: HELLO_WORLD_TREE }),
+  });
   await world.cache();
   return world;
 }
 
-describe("R12: the archive built from the manifest alone carries what the family loads, and nothing of the task form", () => {
+describe("R12: the archive built from the manifest carries what the family loads, and nothing of the task form", () => {
   test("the shared message function and every file of the runtime layer are in the version root", async () => {
     const world = await cachedWorld();
     const files = new Set(filesUnder(world.versionRoot));
