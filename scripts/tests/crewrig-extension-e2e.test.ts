@@ -223,14 +223,14 @@ describe("the archive and the tree it holds (R4)", () => {
 });
 
 describe("usage errors (R9)", () => {
+  // Two rows only: the bare family and a value the --cli option refuses. Every other refusal of the table (an unknown
+  // subcommand, an unknown option or an argument on `list` and on `install`, a missing name, a repeated --cli) is asserted
+  // through the launcher by the REFUSED table of crewrig-runtime-dispatch.test.ts ("R1, R2, R9: the extension family"), with
+  // the same exit code, message and no-write checks, on both platforms. These two keep the checks of this file: no recorded
+  // call of any assistant.
   const refusals: readonly (readonly string[])[] = [
     [],
-    ["frob"],
-    ["list", "--nope"],
-    ["install"],
     ["install", "hello-world", "--cli", "nope"],
-    ["install", "hello-world", "--cli", "claude", "--cli", "claude"],
-    ["install", "hello-world", "--bogus"],
   ];
   for (const args of refusals) {
     test(`\`extension ${args.join(" ")}\` exits 2 with the accepted forms and writes nothing`, async () => {
