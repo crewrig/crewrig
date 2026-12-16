@@ -100,13 +100,15 @@ test("provisioning guard: ci-job provides Task unless task is false", () => {
   const root = makeFixture();
   for (const f of ROOT_FILES)
     fs.cpSync(path.join(REPO, f), path.join(root, f), { recursive: true });
-  const ci = "          id: lint-specs\n          install: install\n";
+  // lint-markdown is a classic job (issue #2321 step 8b): a grouped member's `task: false` is provisioned by its group's
+  // setup step, so the classic job is the one where the provisioning rule bites.
+  const ci = "          id: lint-markdown\n          install: ci\n          node: 22\n";
   const good = checkTaskProvisioning(root);
-  assert.ok(!good.findings.some((f) => f.includes("lint-specs")), good.findings.join("\n"));
-  replaceOnce(wf(root), ci, `${ci}          task: false\n      - run: task lint-specs\n`);
+  assert.ok(!good.findings.some((f) => f.includes("lint-markdown")), good.findings.join("\n"));
+  replaceOnce(wf(root), ci, `${ci}          task: false\n      - run: task lint-markdown\n`);
   const bad = checkTaskProvisioning(root);
   assert.ok(
-    bad.findings.some((f) => f.includes("lint-specs") && f.includes("R6a")),
+    bad.findings.some((f) => f.includes("lint-markdown") && f.includes("R6a")),
     "BAD:" + bad.findings.join("\n"),
   );
 });
@@ -404,11 +406,13 @@ function assertStagedLayout(root: string): void {
     "keys equal capability ids",
   );
 
-  const gateJobs = Object.keys(asMap(loadYaml(path.join(dir, "_ci-gate.yml"))["jobs"]));
+  // The gate file holds its capabilities as classic jobs or as the named steps of its grouped jobs (spec 0287 R2).
+  const gateJobs = asMap(loadYaml(path.join(dir, "_ci-gate.yml"))["jobs"]);
+  const gateCaps = Object.keys(gateJobs).flatMap((k) => capabilitiesOf(k, gateJobs[k]));
   assert.equal(
-    gateJobs.length,
+    gateCaps.length,
     (expected["gate"] ?? 0) - TOP_LEVEL.length,
-    "_ci-gate.yml holds the reference gate jobs other than the top-level ones",
+    "_ci-gate.yml holds the reference gate capabilities other than the top-level ones",
   );
   for (const k of TOP_LEVEL) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
 }

@@ -125,7 +125,7 @@ capabilities:
       runtime: node@24
       tools: [task]
       history-depth: full
-      install: install
+      install: ci
     env:
       BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
       # Spec 0168 R10: GitLab 17.10+ sets this to "true" when the merge request is a draft (docs.gitlab.com,
@@ -134,38 +134,6 @@ capabilities:
       CREWRIG_PR_DRAFT: "$CI_MERGE_REQUEST_DRAFT"
     command:
       - task ci:lint-specs
-
-  - id: lint-specs-selftest
-    group: gate
-    name: "Self-test the spec linter"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/lib/spec-linter.js"
-      - "scripts/tests/spec-linter-*.test.ts"
-      - "scripts/tests/lib/spec-linter-fixtures.ts"
-      - "scripts/tests/lib/spec-linter-lifecycle.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
-      - "docs/spec-format.md"
-      - ".crewrig/core-paths.txt"
-      - ".markdownlintrc"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/lib/ci-cache-guard/**"
-      - "taskfiles/**"
-      - ".github/workflows/build.yml"
-      - ".github/workflows/_ci-gate.yml"
-      - "ci/capabilities/**"
-    portability: portable
-    changeset-gated: true
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: install
-    command:
-      - task ci:lint-specs-selftest
 
   - id: check-agents-size
     group: gate

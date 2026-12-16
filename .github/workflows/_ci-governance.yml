@@ -519,3 +519,13 @@ jobs:
           install: ci
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
+
+  lint-specs-selftest:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',lint-specs-selftest,') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: lint-specs-selftest
+          install: install

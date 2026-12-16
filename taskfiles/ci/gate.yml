@@ -43,11 +43,6 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - task: :spec:lint
-  lint-specs-selftest:
-    desc: Run the spec-linter self-tests (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/spec-linter-*.test.ts'
   lint-markdown:
     desc: Lint every Markdown file (pre-push mirror of the CI job)
     preconditions:

@@ -124,6 +124,15 @@ function jobBlock(text: string, header: RegExp, gitlab = false): string {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
+/** The text of the named step of a grouped job (spec 0049 R33): from its `- name:` line to the next step or job. */
+function stepBlock(text: string, name: string): string {
+  const m = new RegExp(`\\n {6}- name: ${name}\\n`).exec(text);
+  assert.ok(m, `step ${name} present`);
+  const rest = text.slice(m.index + 1);
+  const next = rest.search(/\n {6}- |\n {2}[a-z0-9-]+:\n/);
+  return next < 0 ? rest : rest.slice(0, next);
+}
+
 type Cap = {
   id: string;
   command?: string[];
@@ -192,15 +201,20 @@ function assertTasks(text: string): void {
 }
 
 function assertGithub(text: string): void {
-  const job = jobBlock(text, new RegExp(`\\n  ${ID}:\\n`));
-  assert.ok(job.includes("uses: ./.github/actions/ci-job"), "runs the thin ci-job");
-  assert.ok(job.includes(`id: ${ID}\n`), "ci-job id is the capability id");
-  const self = jobBlock(text, new RegExp(`\\n  ${ID}-selftest:\\n`));
-  assert.ok(self.includes(`id: ${ID}-selftest\n`), "self-test job passes its id");
+  // Issue #2321 step 8b: the check and its self-test are named steps of the grouped gate jobs (spec 0287 R2).
+  const step = stepBlock(text, ID);
+  assert.ok(step.includes("uses: ./.github/actions/ci-job"), "runs the thin ci-job");
+  assert.ok(step.includes(`id: ${ID}\n`), "ci-job id is the capability id");
+  const self = stepBlock(text, `${ID}-selftest`);
+  assert.ok(self.includes(`id: ${ID}-selftest\n`), "self-test step passes its id");
   for (const p of TREE_PATHS) assert.ok(gatePaths(ID).includes(p), `paths have ${p}`);
   // R17: every job that lists the root Taskfile also lists the companions.
   for (const id of LISTING_JOBS) {
-    const block = jobBlock(text, new RegExp(`\\n  ${id}:\\n`));
+    // A classic job, or a named step of a grouped job (spec 0287 R2).
+    assert.ok(
+      text.includes(`\n  ${id}:\n`) || text.includes(`\n      - name: ${id}\n`),
+      `${id} is a job or a grouped step`,
+    );
     assert.ok(gatePaths(id).includes(ROOT), `${id} paths list the root Taskfile`);
     for (const p of COMPANIONS) assert.ok(gatePaths(id).includes(p), `${id} paths have ${p}`);
   }

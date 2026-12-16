@@ -84,7 +84,7 @@
   "ci:install-ts-node-24-0": "taskfiles/ci/modules.yml",
   "ci:lint-markdown": "taskfiles/ci/gate.yml",
   "ci:lint-specs": "taskfiles/ci/gate.yml",
-  "ci:lint-specs-selftest": "taskfiles/ci/gate.yml",
+  "ci:lint-specs-selftest": "taskfiles/ci/governance.yml",
   "ci:lint-typescript": "taskfiles/ci/gate.yml",
   "ci:lint-typescript-selftest": "taskfiles/ci/gate.yml",
   "ci:markdown-links": "taskfiles/ci/gate.yml",

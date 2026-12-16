@@ -63,8 +63,11 @@ function assertGithub(
   text: string,
   govCmds: string[] = ciTaskCommands("governance-checks-ts"),
 ): void {
-  const job = jobBlock(text, new RegExp(`\\n  ${ID}:\\n`));
-  assert.ok(job.includes(`id: ${ID}`), "thin ci-job call");
+  // check-comment-size is a named step of the grouped job docs-and-provisioning (issue #2321 step 8b, spec 0287 R2).
+  const job = new RegExp(`\\n {6}- name: ${ID}\\n`).exec(text);
+  assert.ok(job, `grouped step ${ID} present`);
+  const step = text.slice(job.index, text.indexOf("\n      - ", job.index + 1));
+  assert.ok(step.includes(`id: ${ID}\n`), "thin ci-job call");
   assertTaskRunsFixtures();
   const gov = jobBlock(text, /\n {2}governance-checks-ts:\n/);
   for (const t of TESTS) assert.ok(govCmds.join(" ").includes(t), `governance-checks-ts runs ${t}`);

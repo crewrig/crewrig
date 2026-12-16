@@ -671,38 +671,11 @@ lint-specs:
     CREWRIG_PR_DRAFT: "$CI_MERGE_REQUEST_DRAFT"
   before_script:
     - !reference [.task-install, script]
-    - npm install
+    - npm ci
   script:
     - "task ci:lint-specs"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-lint-specs-selftest:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm install
-  script:
-    - "task ci:lint-specs-selftest"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/lib/spec-linter.js"
-        - "scripts/tests/spec-linter-*.test.ts"
-        - "scripts/tests/lib/spec-linter-fixtures.ts"
-        - "scripts/tests/lib/spec-linter-lifecycle.ts"
-        - "scripts/tests/lib/yaml-lib.ts"
-        - "docs/spec-format.md"
-        - ".crewrig/core-paths.txt"
-        - ".markdownlintrc"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/lib/ci-cache-guard/**"
-        - "taskfiles/**"
-        - ".github/workflows/build.yml"
-        - ".github/workflows/_ci-gate.yml"
-        - "ci/capabilities/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 check-agents-size:
@@ -1910,6 +1883,33 @@ check-feedback-routing:
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-feedback-routing.ts"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+lint-specs-selftest:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm install
+  script:
+    - "task ci:lint-specs-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/lib/spec-linter.js"
+        - "scripts/tests/spec-linter-*.test.ts"
+        - "scripts/tests/lib/spec-linter-fixtures.ts"
+        - "scripts/tests/lib/spec-linter-lifecycle.ts"
+        - "scripts/tests/lib/yaml-lib.ts"
+        - "docs/spec-format.md"
+        - ".crewrig/core-paths.txt"
+        - ".markdownlintrc"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/ci-cache-guard/**"
+        - "taskfiles/**"
+        - ".github/workflows/build.yml"
+        - ".github/workflows/_ci-governance.yml"
+        - "ci/capabilities/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 golden-regen-setup:

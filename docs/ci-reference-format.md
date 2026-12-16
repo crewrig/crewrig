@@ -948,8 +948,8 @@ To bump the pin by hand: pick the release, copy the `task_linux_amd64.tar.gz` an
 `task_checksums.txt`, download each archive and confirm the same value with `sha256sum`, edit
 `ci/task-pin.json` (the version must stay at or above the `version:` floor of the root
 `Taskfile.yml`), then run `node scripts/build-ci.ts` and commit the regenerated
-`.gitlab-ci.yml`. The `check-task-provisioning` job installs the pinned Task end to end on both
-engines for any pin or action change, so a wrong checksum fails there; no Renovate manager is
+`.gitlab-ci.yml`. The `check-task-provisioning` step (grouped job `docs-and-provisioning` of `_ci-gate.yml`) installs
+the pinned Task end to end on both engines for any pin or action change, so a wrong checksum fails there; no Renovate manager is
 configured because it cannot compute the checksum. `scripts/check-task-provisioning.ts` enforces
 all of this.
 

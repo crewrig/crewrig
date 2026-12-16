@@ -133,13 +133,16 @@ function withInstall(text: string, id: string, value: string): string {
 /** Copy (b): changeset-coverage's first command back to the production install (before R35-R37 of spec 0147). */
 const COPY_B = withCoverageCommands(REAL, [OMIT_DEV, ...COVERAGE_TAIL]);
 
-/** The four gated capabilities that need dev dependencies, in reader order (delta-03, spec 0309 R13(0)). */
+/**
+ * The four gated capabilities that need dev dependencies, in reader order (delta-03, spec 0309 R13(0)): the reference
+ * order of the capability files, so lint-specs-selftest comes last since issue #2321 step 8b moved it to governance-other.yml.
+ */
 function theFour(performed: string): string[] {
   return [
-    inst("lint-specs-selftest", "install", performed),
     inst("lint-typescript-selftest", "ci", performed),
     inst("path-ownership-selftest", "ci", performed),
     inst("host-safety-selftest", "ci", performed),
+    inst("lint-specs-selftest", "install", performed),
   ];
 }
 
@@ -324,9 +327,14 @@ describe("ci-changeset-coverage-tools: the install half (delta-03 R35-R37)", () 
 
   test("a gated capability raising omit-dev to ci is named at its reference position", () => {
     const text = withInstall(COPY_B, "check-plan-review", "ci");
+    // check-plan-review sits in governance-other.yml before lint-specs-selftest (issue #2321 step 8b).
+    const [typescript, ownership, safety, specs] = theFour("omit-dev");
     assert.deepEqual(toolsFindings(text).findings, [
-      ...theFour("omit-dev"),
+      typescript,
+      ownership,
+      safety,
       inst("check-plan-review", "ci", "omit-dev"),
+      specs,
     ]);
   });
 

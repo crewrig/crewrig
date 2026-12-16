@@ -183,6 +183,11 @@ tasks:
   mempalace-session-check:
     desc: Run the mempalace-session-check CI capability (pre-push mirror of the CI job)
     cmds: ['node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/mempalace-registration-agreement.test.ts {{.REPO_DIR}}/scripts/tests/mempalace-registration.test.ts {{.REPO_DIR}}/scripts/tests/mempalace-session-check.test.ts {{.REPO_DIR}}/scripts/tests/session-check-throttle.test.ts {{.REPO_DIR}}/scripts/tests/session-check-hooks.test.ts']
+  # Issue #2321 step 8b: moved from taskfiles/ci/gate.yml with its capability (spec 0278 R23, spec 0287 R3).
+  lint-specs-selftest:
+    desc: Run the spec-linter self-tests (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/spec-linter-*.test.ts']
   usage-record-schema:
     desc: Run the usage-record-schema CI capability (pre-push mirror of the CI job)
     cmds: ['{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/usage-record-schema.test.ts']

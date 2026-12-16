@@ -1,8 +1,8 @@
 // Spec 0049 R33 (with R7, R27a) and spec 0283 R5: a grouped GitHub job (checkout, one `mode: setup`
 // step, N named `mode: run` member steps, a final cancel-on-failure) through scripts/check-ci-parity.ts
 // over a hermetic fixture (scripts/tests/lib/ci-parity-fixture.ts), plus the push checker reading the
-// same shape (scripts/lib/ci-push/grouped-steps.ts, evaluate.ts). The members used are real capabilities of
-// _ci-gate.yml: check-agents-size (install none), check-taskfile-tree (omit-dev), lint-typescript-selftest (ci).
+// same shape (scripts/lib/ci-push/grouped-steps.ts, evaluate.ts). The members used are the seven capabilities of the two
+// grouped jobs taskfile-tree and taskfile-commands of _ci-gate.yml (issue #2321 step 8b): install none, omit-dev, ci.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -21,7 +21,22 @@ const CANCEL = "      - uses: ./.github/actions/cancel-on-failure\n        if: f
 const NONE = { id: "check-agents-size", install: "none" };
 const OMIT = { id: "check-taskfile-tree", install: "" };
 const CI = { id: "lint-typescript-selftest", install: "ci" };
-const REAL = [NONE, OMIT, CI];
+/** The members of the two gate groups this fixture replaces, in ascending install order. */
+const REAL = [
+  NONE,
+  { id: "check-rules-size", install: "none" },
+  { id: "check-taskfile-tree-selftest", install: "" },
+  OMIT,
+  { id: "check-taskfile-commands-selftest", install: "" },
+  { id: "check-taskfile-commands", install: "" },
+  CI,
+];
+/** The gate jobs that hold REAL; the fixture drops them and appends one grouped job in their place. */
+const REAL_JOBS = ["taskfile-tree", "taskfile-commands"];
+/** A classic job for one capability, the way a capability outside the grouped job is written. */
+const classicJob = (m: Member): string =>
+  `  ${m.id}:\n    runs-on: ubuntu-latest\n    steps:\n${CHECKOUT}      - uses: ./.github/actions/ci-job\n        with:\n          id: ${m.id}\n` +
+  (m.install === "" ? "" : `          install: ${m.install}\n`);
 
 interface Member {
   id: string;
@@ -61,7 +76,7 @@ const group = (o: Shape = {}): string =>
       (o.cancel ?? CANCEL));
 
 /** Drops the job blocks of `keys` from the workflow text and appends `jobs` (text surgery keeps the comments). */
-function fixtureWith(jobs: string, drop: string[] = REAL.map((m) => m.id)): string {
+function fixtureWith(jobs: string, drop: string[] = REAL_JOBS): string {
   const root = makeFixture();
   const file = path.join(root, GATE);
   let text = fs.readFileSync(file, "utf8");
@@ -90,8 +105,11 @@ describe("grouped job: accepted shape (R33)", () => {
     assert.match(r.stdout, /OK:/);
   });
   it("passes for a single member at each install level", () => {
-    for (const m of REAL) {
-      const r = run(group({ members: [m] }), [m.id]);
+    for (const m of [NONE, OMIT, CI]) {
+      const others = REAL.filter((x) => x.id !== m.id)
+        .map(classicJob)
+        .join("");
+      const r = run(group({ members: [m] }) + others);
       assert.equal(r.status, 0, `${m.id}: ${r.out}`);
     }
   });
@@ -182,7 +200,6 @@ describe("grouped job: installs ascend, at most one cache (R33 b, d)", () => {
     rejected(
       group({ members: [NONE, { id: "lint-specs-selftest", install: "install" }] }),
       /member step 'lint-specs-selftest' passes install 'install', not one of none, omit-dev, ci \(R33 d\)/,
-      ["check-agents-size", "lint-specs-selftest"],
     );
   });
   it("rejects two members that declare a cache", () => {
@@ -229,7 +246,6 @@ describe("grouped job: shape (R33, spec 0283 R5)", () => {
     rejected(
       group({ steps }),
       /job 'grouped-gate' in _ci-gate\.yml .* runs ci-job mode 'run' outside a grouped job \(R33\)/,
-      [NONE.id],
     );
   });
   it("rejects a mode: setup step that does not follow the checkout", () => {
@@ -237,7 +253,6 @@ describe("grouped job: shape (R33, spec 0283 R5)", () => {
     rejected(
       group({ steps }),
       /grouped job but has its mode: setup step somewhere other than after the checkout \(R33\)/,
-      [NONE.id],
     );
   });
 });
