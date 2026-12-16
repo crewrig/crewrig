@@ -21,6 +21,10 @@ artifacts/core/claude-profiles
 # Compiled skills and agents of the `library` tier, built for the four CLIs.
 dist/library
 
+# The built trees of the `core` and `library` extensions (spec 0321 R8, R12): the files their installers read, and a bundle
+# of each MCP entry point with its runtime dependencies, staged by the build (scripts/lib/framework-release/extensions.ts).
+dist/extensions
+
 # The organization format reference, generated from artifacts/FORMAT.md by the framework compile (spec 0320 R4).
 dist/reference/organization-format.md
 

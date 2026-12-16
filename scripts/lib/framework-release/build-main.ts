@@ -6,6 +6,7 @@ import path from "node:path";
 import { writeFrameworkArchive } from "./archive.ts";
 import { parseFlags, required, UsageError } from "./cli.ts";
 import type { Io } from "./cli.ts";
+import { EXTENSIONS_DIR, stageExtensions } from "./extensions.ts";
 import { MANIFEST_FILE, parseManifestEntries, resolveManifest } from "./manifest.ts";
 import { findSelfContainedViolations, formatReport, INTERIM_EXEMPTIONS } from "./self-contained.ts";
 import { stageJsYaml } from "./vendor.ts";
@@ -23,11 +24,11 @@ const OPTIONS = {
   manifest: { type: "string" },
 } as const;
 
-export function main(
+export async function main(
   argv: readonly string[],
   io: Io,
   env: NodeJS.ProcessEnv = process.env,
-): number {
+): Promise<number> {
   try {
     const flags = parseFlags(argv, OPTIONS);
     const kind = required(flags, "kind");
@@ -47,6 +48,8 @@ export function main(
 
     // js-yaml for `build` and `setup` (spec 0315 step 6): staged before the manifest is resolved.
     stageJsYaml(root);
+    // The extension trees of `core` and `library`, bundled at release (spec 0321 R8, R12): staged before the manifest too.
+    await stageExtensions(root, path.join(root, EXTENSIONS_DIR));
     // Resolve first: nothing is written when an entry is absent.
     const files = resolveManifest(root, parseManifestEntries(fs.readFileSync(manifest, "utf8")));
     // The self-contained check (spec 0318 R5, spec 0310 delta-03 R20) runs before any output is written. A manifest

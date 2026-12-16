@@ -15,7 +15,7 @@ process.removeAllListeners("warning");
 void (async () => {
   try {
     const { main } = await import("./lib/framework-release/build-main.ts");
-    process.exitCode = main(process.argv.slice(2), {
+    process.exitCode = await main(process.argv.slice(2), {
       out: (line: string) => void process.stdout.write(`${line}\n`),
       err: (line: string) => void process.stderr.write(`${line}\n`),
     });
