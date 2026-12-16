@@ -1,12 +1,14 @@
 // extension.ts — the `extension` family (spec 0321 R9, internal; spec 0319 R3, R4). The parent side starts a subcommand's
 // worker through child.ts, as the other families do. The worker side parses the arguments again (the worker is a process
 // of its own) and turns them into the request that the flow of scripts/lib/crewrig-cli/extension/index.ts runs. The
-// family never emits a code of 10 to 14: child.ts reports any other code of a child as 1.
+// family never emits a code of 10 to 14: child.ts reports any other code of a child as 1. The flow is imported inside
+// the worker, as worker.ts imports each family: the parent side, and every launcher entry, loads this module for its
+// parent half only and must not pull the install graph of the flow into its process.
 
 import { parseFamilyArguments } from "./args.ts";
 import { type FamilyChild, runChild, type WorkerRun } from "./child.ts";
 import { EXTENSION_CLIS, type ExtensionCli, type SubcommandSpec } from "./families.ts";
-import { type ExtensionRequest, runExtension } from "../extension/index.ts";
+import type { ExtensionRequest } from "../extension/index.ts";
 
 /** Parent side: run one subcommand in its worker and resolve to the launcher code of the step (0319 R3, R4). */
 export function runExtensionChild(
@@ -40,7 +42,7 @@ export async function runExtensionModule(
     run.io.err("crewrig extension: the arguments are not a request the family takes.");
     return 2;
   }
-  return runExtension(request, run);
+  return (await import("../extension/index.ts")).runExtension(request, run);
 }
 
 /**

@@ -860,4 +860,25 @@ describe("R12: the archive carries the extension family's modules, and no other 
       "the family wrote beneath the version root",
     );
   });
+
+  test("the family's launcher module loads the flow inside the worker only: a type import and one dynamic import, no value import", () => {
+    // Every launcher entry process loads runtime/extension.ts for its parent half (run.ts); a value import of the flow
+    // would load the whole install graph there on each spawn. The dynamic specifier stays in the closure rules: the
+    // archive test above holds extension/index.ts, and the scan reads `import("...")` as it reads a static one.
+    const source = fs
+      .readFileSync(
+        path.join(REPO, "scripts", "lib", "crewrig-cli", "runtime", "extension.ts"),
+        "utf8",
+      )
+      .replace(/^\s*(?:\/\/|\/?\*).*$/gm, "");
+    const valueImport = /\b(?:import|export)\s+(?!type\b)[^;'"]*?\bfrom\s*["']\.\.\/extension\//;
+
+    assert.doesNotMatch(
+      source,
+      valueImport,
+      "runtime/extension.ts has a value import of ../extension/",
+    );
+    assert.match(source, /\bimport\s+type\b[^;]*\bfrom\s*"\.\.\/extension\/index\.ts"/);
+    assert.equal(source.match(/\bimport\("\.\.\/extension\/index\.ts"\)/g)?.length, 1);
+  });
 });
