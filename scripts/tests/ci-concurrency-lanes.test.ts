@@ -5,7 +5,11 @@
 // Asserted here: in each callee a job names at most one sibling in `needs`, no job is named by two siblings and no chain
 // loops (R29); the lanes of each callee (a lane is a chain, so it is a job with no sibling `needs`); the slots at the
 // stage start and at the later boundary are at most CONCURRENCY_CAP (R30); every lane successor starts its condition with
-// `!cancelled() &&` (R28); every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3).
+// `!cancelled() &&` (R28); every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3); the
+// caller graph R30 counts on (the later callers need gate, ratchet and lint-typescript; the three top-level jobs have no
+// `needs`; windows needs pr-scope alone); every capability of the six groups runs in exactly one job (R2), so no
+// capability sits in two Linux jobs; the job total of the workflow stays under JOB_CEILING (issue #2321: a future change
+// cannot re-inflate the job count unnoticed).
 // Asserted elsewhere, so not repeated here: the head and successor predicates and the pull-request tails
 // (ci-paths-plan-condition.test.ts, ci-paths-gate.test.ts), `default: 'all'` on the callee inputs (ci-paths-gate.test.ts),
 // and the Windows condition and job shape (ci-windows-condition.test.ts, ci-windows-job-shape.test.ts).
@@ -37,6 +41,21 @@ const EXPECTED_LANES: Record<string, number> = {
   extensions: 2,
   integration: 5,
 };
+/** The jobs of a full run: 8 gate + 7 modules + 16 governance + 6 extensions + 11 integration + 6 windows + 3 top-level. */
+const JOB_CEILING = 57;
+/** The jobs of build.yml that have steps, so that `needs` on any of them would shrink the stage-start count. */
+const TOP_LEVEL = ["lint-typescript", "pr-scope", "ratchet"];
+/** The `needs` of each later caller (spec 0287 R4, R21). */
+const LATER_NEEDS = ["gate", "lint-typescript", "ratchet"];
+/** The groups of the capabilities that build.yml and its six callees run (the empty group is standalone workflows). */
+const BUILD_GROUPS = new Set([
+  "gate",
+  "modules",
+  "governance",
+  "extensions",
+  "integration",
+  "windows",
+]);
 /** The callees of the later stage: build.yml starts them once gate, ratchet and lint-typescript have succeeded. */
 const LATER = ["modules", "governance", "extensions", "integration"];
 
@@ -64,6 +83,13 @@ interface Analysis {
   successors: string[];
   /** Grouped jobs of _ci-gate.yml with no capability that lacks pull-request paths (R3). */
   gateGroups: string[];
+  /** How many grouped jobs of _ci-gate.yml the R3 rule read, and how many lane successors the R28 rule read. */
+  gateGroupCount: number;
+  successorCount: number;
+  /** Every capability of the six groups that runs in no job, in two jobs, or that the reference does not know (R2). */
+  coverage: string[];
+  /** Jobs of build.yml (the three top-level ones) and of the six callees: the count JOB_CEILING bounds. */
+  jobTotal: number;
   /** The facts R30 counts on: the callers that need gate, and what windows needs. Empty on a conforming tree. */
   stage: string[];
   t0: Boundary;
@@ -159,9 +185,11 @@ function analyse(root: string): Analysis {
   const defects = Object.values(shapes).flatMap((s) => s.defects);
 
   const successors: string[] = [];
+  let successorCount = 0;
   for (const [k, jobs] of Object.entries(callees))
     for (const [key, job] of Object.entries(jobs)) {
       if ((shapes[k]?.siblings.get(key) ?? []).length === 0) continue;
+      successorCount++;
       const expr = /^\$\{\{\s*([\s\S]*?)\s*\}\}$/.exec(job.if ?? "")?.[1] ?? "";
       const prefixed = /^!cancelled\(\)( && |$)/.test(expr);
       const selects = !expr.includes("inputs.selected") || expr.startsWith("!cancelled() && (");
@@ -177,15 +205,50 @@ function analyse(root: string): Analysis {
     ]),
   );
   const gateGroups: string[] = [];
+  let gateGroupCount = 0;
   for (const [key, job] of Object.entries(callees.gate ?? {})) {
     // A classic job of the gate stage is one capability, not a group (spec 0287 R3 reads "group" as a grouped job).
     if (!isGrouped(job)) continue;
+    gateGroupCount++;
     const members = memberIds(key, job);
     if (!members.some((m) => prPaths.get(m) === false))
       gateGroups.push(`${key} (${members.join(", ")})`);
   }
 
+  // R2: each capability of the six groups runs in one job. A grouped job runs its `mode: run` step ids; any other job
+  // stands for its own key. A caller job (`uses:`) runs nothing itself.
+  const runners = new Map<string, string[]>();
+  for (const [file, jobs] of [["build.yml", build], ...Object.entries(callees)] as [string, Jobs][])
+    for (const [key, job] of Object.entries(jobs)) {
+      if (job.uses !== undefined) continue;
+      for (const id of isGrouped(job) ? memberIds(key, job) : [key])
+        runners.set(id, [...(runners.get(id) ?? []), `${file}/${key}`]);
+    }
+  const wanted = new Set(reference.filter((c) => BUILD_GROUPS.has(c.group)).map((c) => c.id));
+  const coverage: string[] = [];
+  for (const id of wanted) if (!runners.has(id)) coverage.push(`${id} runs in no job`);
+  for (const [id, where] of runners) {
+    if (!wanted.has(id))
+      coverage.push(`${id} (${where.join(", ")}) is no capability of the six groups`);
+    if (where.length > 1) coverage.push(`${id} runs in ${where.length} jobs (${where.join(", ")})`);
+  }
+
   const stage: string[] = [];
+  const topLevelKeys = Object.entries(build)
+    .filter(([, j]) => j.uses === undefined)
+    .map(([k]) => k)
+    .sort();
+  if (topLevelKeys.join() !== TOP_LEVEL.join())
+    stage.push(
+      `the top-level jobs of build.yml are ${topLevelKeys.join(", ")}, not ${TOP_LEVEL.join(", ")}`,
+    );
+  for (const k of TOP_LEVEL)
+    if (needsOf(build[k] ?? {}).length > 0)
+      stage.push(`${k} has a needs, so it is not a stage-start slot`);
+  if (needsOf(build["gate"] ?? {}).length > 0) stage.push("the gate caller has a needs");
+  for (const [k, j] of Object.entries(build))
+    if (LATER.includes(calleeOf(j) ?? "") && [...needsOf(j)].sort().join() !== LATER_NEEDS.join())
+      stage.push(`${k} needs ${needsOf(j).join(", ")}, not ${LATER_NEEDS.join(", ")} (R4)`);
   const laterCallers = Object.entries(build)
     .filter(([, j]) => needsOf(j).includes("gate"))
     .map(([k, j]) => calleeOf(j) ?? k)
@@ -220,7 +283,22 @@ function analyse(root: string): Analysis {
     ["standalone", STANDALONE_LATER],
   ]);
 
-  return { lanes, defects, successors, gateGroups, stage, t0, later };
+  const jobTotal =
+    Object.values(callees).reduce((sum, jobs) => sum + Object.keys(jobs).length, 0) +
+    topLevelKeys.length;
+  return {
+    lanes,
+    defects,
+    successors,
+    gateGroups,
+    gateGroupCount,
+    successorCount,
+    coverage,
+    jobTotal,
+    stage,
+    t0,
+    later,
+  };
 }
 
 const real = analyse(REPO);
@@ -262,6 +340,16 @@ describe("lane shape of the real tree (spec 0287 R29)", () => {
   });
 });
 
+describe("capability coverage and job total of the real tree (spec 0287 R2, issue #2321)", () => {
+  it("every capability of the six groups runs in exactly one job, so none sits in two Linux jobs (R2)", () => {
+    assert.deepEqual(real.coverage, []);
+  });
+
+  it(`the workflow holds at most ${JOB_CEILING} jobs (${real.jobTotal} now): raise JOB_CEILING only on purpose`, () => {
+    assert.ok(real.jobTotal <= JOB_CEILING, `${real.jobTotal} jobs, ceiling ${JOB_CEILING}`);
+  });
+});
+
 describe("slot count at each stage boundary of the real tree (spec 0287 R30)", () => {
   it(`the slots at the stage start hold at most ${CONCURRENCY_CAP}: ${formatBoundary(real.t0)}`, () => {
     assert.ok(real.t0.total <= CONCURRENCY_CAP, `stage start: ${formatBoundary(real.t0)}`);
@@ -275,10 +363,12 @@ describe("slot count at each stage boundary of the real tree (spec 0287 R30)", (
 describe("successor and gate-group rules of the real tree (spec 0287 R28, R3)", () => {
   it("every lane successor starts its condition with !cancelled() (R28)", () => {
     assert.deepEqual(real.successors, []);
+    assert.ok(real.successorCount >= 20, `only ${real.successorCount} lane successors were read`);
   });
 
   it("every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3)", () => {
     assert.deepEqual(real.gateGroups, []);
+    assert.ok(real.gateGroupCount >= 4, `only ${real.gateGroupCount} grouped gate jobs were read`);
   });
 });
 
@@ -373,6 +463,70 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
       ],
     ]);
     assert.ok(m.t0.total > CONCURRENCY_CAP, formatBoundary(m.t0));
+  });
+
+  it("a later caller that drops ratchet from its needs fails the stage facts (R4)", () => {
+    const m = analyseMutant([
+      [
+        "build.yml",
+        "  modules:\n    needs: [gate, ratchet, lint-typescript]",
+        "  modules:\n    needs: [gate, lint-typescript]",
+      ],
+    ]);
+    assert.ok(
+      m.stage.some((s) => s.startsWith("modules needs")),
+      m.stage.join("; "),
+    );
+  });
+
+  it("a needs on ratchet removes a stage-start slot and fails the stage facts", () => {
+    const m = analyseMutant([
+      [
+        "build.yml",
+        "  ratchet:\n    runs-on: ubuntu-latest\n",
+        "  ratchet:\n    needs: pr-scope\n    runs-on: ubuntu-latest\n",
+      ],
+    ]);
+    assert.ok(
+      m.stage.some((s) => s.startsWith("ratchet has a needs")),
+      m.stage.join("; "),
+    );
+  });
+
+  it("a member step removed from a grouped job fails R2 (the capability runs in no job)", () => {
+    const m = analyseMutant([
+      [
+        "_ci-extensions.yml",
+        "      - name: extension-manifest\n        id: extension-manifest\n        if: ${{ !cancelled() }}\n        uses: ./.github/actions/ci-job\n        with: {mode: run, id: extension-manifest, install: none}\n",
+        "",
+      ],
+    ]);
+    assert.ok(m.coverage.includes("extension-manifest runs in no job"), m.coverage.join("; "));
+  });
+
+  it("a capability run by two jobs fails R2", () => {
+    const m = analyseMutant([
+      [
+        "_ci-extensions.yml",
+        "  build:\n    needs: component-drift-selftest\n",
+        "  docs-index-copy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/ci-job\n        with: {mode: setup}\n      - name: docs-index\n        uses: ./.github/actions/ci-job\n        with: {mode: run, id: docs-index}\n  build:\n    needs: component-drift-selftest\n",
+      ],
+    ]);
+    assert.ok(
+      m.coverage.some((c) => c.startsWith("docs-index runs in 2 jobs")),
+      m.coverage.join("; "),
+    );
+  });
+
+  it("one job more than the ceiling fails the job total", () => {
+    const m = analyseMutant([
+      [
+        "_ci-extensions.yml",
+        "        if: failure()\n\n  # Lane E1 successor.",
+        "        if: failure()\n\n  fixture-successor:\n    needs: extensions-yq\n    if: ${{ !cancelled() }}\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo fixture\n\n  # Lane E1 successor.",
+      ],
+    ]);
+    assert.ok(m.jobTotal > JOB_CEILING, `${m.jobTotal} jobs, ceiling ${JOB_CEILING}`);
   });
 
   it("a grouped gate job of path-filtered members alone fails R3", () => {
