@@ -3071,13 +3071,6 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   Claude Code does with two copies that declare the same MCP server name is untested. Copilot CLI 1.0.127 announces that
   installs from a local directory will be dropped in favour of `plugin@marketplace` installs; moving Copilot CLI to a
   marketplace install is ticket #2379 (it also affects fork mode).
-- **[GAP] Windows coverage of the extension install flow (row 14, spec 0321 R10, issue #2156).** The `windows-latest`
-  lane (`windows-crewrig-extension`) runs only `scripts/tests/framework-release-extensions-bundle.test.ts`; the flow
-  suites (`crewrig-extension-{install,list,trees,e2e}.test.ts`) are POSIX only, because the hermetic environment of their
-  rig refuses `win32`, so the flow itself, and in particular the `.cmd` launch path of `plugin list` in
-  `scripts/lib/crewrig-cli/extension/list.ts` (the Windows planner shared with the installers), is not exercised on
-  Windows. This is a gap in evidence, not a known defect: no Windows behaviour difference is claimed. Lifted by a
-  Windows-capable rig for those suites.
 
 ## Adding a new CLI
 
