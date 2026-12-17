@@ -1,5 +1,5 @@
-// crewrig-launcher-download.test.ts — the download of the organization launcher (spec 0314 R8, as
-// amended by delta-01; spec 0288 R27): the first run, a digest mismatch, redirects, the size cap, a
+// crewrig-launcher-download.test.ts — the download of the organization launcher (spec 0314 R8;
+// spec 0288 R27): the first run, a digest mismatch, redirects, the size cap, a
 // stalled and a never-ending server, an unreachable host, and what a message may print.
 //
 // The launcher file runs unmodified against local servers. The 30 s inactivity limit and the 300 s total

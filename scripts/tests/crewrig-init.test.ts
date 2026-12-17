@@ -1,5 +1,5 @@
 // crewrig-init.test.ts — `crewrig init` and the exit wrapper of the framework entry point
-// (spec 0314 R10, R14-R17 and R20, as amended by delta-01; spec 0288 R27).
+// (spec 0314 R10, R14-R17 and R20; spec 0288 R27).
 //
 // The entry point scripts/crewrig-cli.ts runs from the checkout, which is what the launcher runs from a
 // verified version: its templates and catalogs are read from the root above it. The launcher is not

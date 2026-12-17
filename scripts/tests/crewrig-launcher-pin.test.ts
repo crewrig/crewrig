@@ -1,5 +1,5 @@
 // crewrig-launcher-pin.test.ts — the pin file and the base URL of the organization launcher
-// (spec 0314 R1-R3, R7, R8 and R11, as amended by delta-01; spec 0288 R27).
+// (spec 0314 R1-R3, R7, R8 and R11; spec 0288 R27).
 //
 // The launcher file templates/org-repo/crewrig runs unmodified, as a black box, against a local server
 // that counts requests and a temporary HOME. A defective pin is code 11 with no request, whether or not

@@ -1,5 +1,4 @@
-// init-scaffold.ts — what `crewrig init` must create, and how the init tests run it (spec 0314 R14-R17
-// as amended by delta-01). Shared by crewrig-init.test.ts, crewrig-init-e2e.test.ts and
+// init-scaffold.ts — what `crewrig init` must create, and how the init tests run it (spec 0314 R14-R17). Shared by crewrig-init.test.ts, crewrig-init-e2e.test.ts and
 // crewrig-manifest-closure.test.ts, so the three agree on one definition of "exactly the scaffold".
 //
 // The expected listing is derived from the checkout, not from the implementation: the catalogs are the
@@ -62,7 +61,7 @@ export interface ConfigFile {
   feedback: string;
 }
 
-/** crewrig.config.toml of `dir`, read as bytes and as the build reads it (spec 0314 R16, delta-01). */
+/** crewrig.config.toml of `dir`, read as bytes and as the build reads it (spec 0314 R16). */
 export function readConfig(dir: string): ConfigFile {
   const text = fs.readFileSync(path.join(dir, "crewrig.config.toml"), "utf8");
   const io = { out: () => {}, err: () => {}, errRaw: () => {} };

@@ -1,5 +1,5 @@
 // field-inventory.ts — the source fields `build` reads or validates, with their paths and the types the
-// organization format reference documents (spec 0320 R6, R22 (e); delta-01 R22 (e)).
+// organization format reference documents (spec 0320 R6, R22 (e)).
 //
 // The readers take their field paths from these constants: tiers.ts, provenance.ts, agent-tools.ts,
 // resolve-arm.ts, emit-skills.ts, emit-commands.ts, emit-agents.ts and model-resolve/profile.ts (which

@@ -1,5 +1,5 @@
 // check-format-reference.ts — fails when the organization format reference disagrees with the fields
-// `build` reads or validates (spec 0320 R6, R22 (e); delta-01 R22 (e), R23): it compares the field
+// `build` reads or validates (spec 0320 R6, R22 (e), R23): it compares the field
 // tables of the reference with FIELD_INVENTORY (build-components/field-inventory.ts).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-format-reference.ts [<reference.md>]

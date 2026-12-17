@@ -1787,7 +1787,7 @@ describe("R18: the closure of the archive", () => {
   }
 });
 
-// ------------------------------------------------------------------------------------ spec 0320 delta-04 (R26)
+// ------------------------------------------------------------------------------------ spec 0320 (R26)
 
 describe("R26: next step 3 is a command that setup accepts", () => {
   for (const type of TYPES) {
