@@ -111,13 +111,18 @@ describe("delta-01 R12: exactly the six allowlisted values and the launcher vari
   });
 
   test("spec 0315 R52: setup and update keep CREWRIG_TLS_CA, build and every other command strip it, and no other variable is released", () => {
-    const names = ["CREWRIG_TLS_CA", "crewrig_tls_ca"];
+    const names = ["CREWRIG_TLS_CA"];
     for (const command of ["setup", "update"]) {
       for (const name of names)
         assert.equal(isStrippedVariable(name, command), false, `${command} ${name}`);
       assert.equal(isStrippedVariable("CREWRIG_USAGE_ROOT", command), true, command);
       assert.equal(isStrippedVariable("CREWRIG_TEST_X", command), true, command);
       assert.equal(isStrippedVariable("MEMPALACE_MCP_EVICT_CMD", command), true, command);
+    }
+    // Another spelling is not the variable that the TLS step reads: it stays stripped everywhere.
+    for (const command of ["setup", "update"]) {
+      assert.equal(isStrippedVariable("crewrig_tls_ca", command), true, command);
+      assert.equal(isStrippedVariable("Crewrig_Tls_Ca", command), true, command);
     }
     for (const command of [undefined, "build", "catalog", "init", "deploy", "Setup", "setup "]) {
       for (const name of names)

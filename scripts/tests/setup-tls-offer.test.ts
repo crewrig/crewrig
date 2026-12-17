@@ -308,4 +308,32 @@ describe("CREWRIG_TLS_CA (spec 0319 R10, spec 0315 R52)", () => {
     await offer({ CREWRIG_TLS_CA: ca }, "yes", [ca]);
     assert.ok(out.every((line) => !line.includes("BEGIN CERTIFICATE")));
   });
+
+  it("a relative value is ignored with one warning and never written", async () => {
+    const result = await offerTlsDelegation({
+      ctx: ctx({ CREWRIG_TLS_CA: "certs/ca.pem", TLS_DELEGATION: "on" }),
+      session: session(undefined),
+      deps: { fs: { isFile: (p) => p === "certs/ca.pem", readdir: () => undefined } },
+    });
+    assert.equal(errs.length, 1);
+    assert.match(
+      errs[0] ?? "",
+      /CREWRIG_TLS_CA ignored.*not an absolute local path.*certs\/ca\.pem/,
+    );
+    assert.equal(result.wrote, false, "no other candidate: nothing is written");
+    assert.equal(fs.existsSync(envFile()), false);
+  });
+
+  it("the delegated bundle named in the report is escaped, whichever variable gave it", async () => {
+    const odd = `/tmp/ca${String.fromCodePoint(0x1b)}[2J${String.fromCodePoint(0x202e)}.pem`;
+    await offerTlsDelegation({
+      ctx: ctx({ SSL_CERT_FILE: odd }),
+      session: session("yes"),
+      deps: { fs: fakeFs([odd], true) },
+    });
+    const line = out.find((l) => l.startsWith("  Delegated to CA bundle: ")) ?? "";
+    assert.ok(line.includes("\\x1b[2J\\u202e.pem"), line);
+    // eslint-disable-next-line no-control-regex
+    assert.doesNotMatch(line, /[\u0000-\u001f\u202e]/);
+  });
 });

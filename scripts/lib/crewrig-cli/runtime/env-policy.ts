@@ -66,11 +66,12 @@ export const TLS_CA_VARIABLE = "CREWRIG_TLS_CA";
 /** The commands whose TLS step reads `CREWRIG_TLS_CA`; every other command and every family strips it. */
 export const TLS_COMMANDS: ReadonlySet<string> = new Set(["setup", "update"]);
 
-/** Whether `command` (the first argument of the entry) keeps `name` for the TLS step: only `CREWRIG_TLS_CA`, only these. */
+/**
+ * Whether `command` (the first argument of the entry) keeps `name` for the TLS step: only the exact name
+ * `CREWRIG_TLS_CA`, only for these commands. Another spelling is not a variable that the step reads, so it stays stripped.
+ */
 export function keepsForTls(command: string | undefined, name: string): boolean {
-  return (
-    command !== undefined && TLS_COMMANDS.has(command) && name.toUpperCase() === TLS_CA_VARIABLE
-  );
+  return command !== undefined && TLS_COMMANDS.has(command) && name === TLS_CA_VARIABLE;
 }
 
 /** The one CREWRIG_* variable of delta-01 R12 that only the launcher reads; it is outside the classes. */
