@@ -10,8 +10,16 @@ const REFUSAL_HEAD =
 const HINT =
   " Take an exclusive claim via 'node scripts/worktree-claim.ts take --agent <name>' or use 'run' before attempting whole-tree git operations.";
 
-/** The refusal of R9 for a ticket: one line, the hint naming the TypeScript tool (R38(a)). */
-export const refusal = (ticket: string): string => `${REFUSAL_HEAD.replace("%s", ticket)}${HINT}\n`;
+/** The hint of a refusal from an archive, which holds no claim tool to name (spec 0319 R11, issue #2236). */
+const ARCHIVE_HINT =
+  " A whole-tree git operation in a shared worktree needs an exclusive claim on it, which this installation cannot take.";
+
+/**
+ * The refusal of R9 for a ticket: one line. From a checkout the hint names the TypeScript tool (R38(a)); from an archive,
+ * which holds no `scripts/worktree-claim.ts`, it states the rule and names no script.
+ */
+export const refusal = (ticket: string, mode: "checkout" | "archive" = "checkout"): string =>
+  `${REFUSAL_HEAD.replace("%s", ticket)}${mode === "checkout" ? HINT : ARCHIVE_HINT}\n`;
 
 /** A Claude Code `PreToolUse` payload. */
 export const payload = (command: string, cwd: string): string =>

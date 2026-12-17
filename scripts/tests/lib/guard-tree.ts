@@ -60,6 +60,8 @@ export function makeGuardTree(options: { claimState?: string | null } = {}): Gua
     path.join(root, "package.json"),
     JSON.stringify({ name: "fixture", private: true }),
   );
+  // A throwaway checkout holds a Taskfile.yml, which is what the guard reads to name the claim tool in its refusal.
+  fs.writeFileSync(path.join(root, "Taskfile.yml"), "version: '3'\n");
   fs.mkdirSync(path.join(root, "hooks"));
   fs.copyFileSync(
     path.join(REPO, "hooks", "worktree-git-guard.ts"),

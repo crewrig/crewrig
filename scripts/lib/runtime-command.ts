@@ -3,11 +3,9 @@
 // names the launcher form, the only form that exists there. The archive root is `type: module`, so this file is
 // ESM like every other shipped module.
 
-import { existsSync } from "node:fs";
-import path from "node:path";
+import { RUNNING_VERSION_ROOT, isCheckout } from "./version-root.ts";
 
-/** The version root of the running framework: this file sits in scripts/lib, two directories below the root. */
-export const RUNNING_VERSION_ROOT: string = path.resolve(import.meta.dirname, "..", "..");
+export { RUNNING_VERSION_ROOT, isCheckout };
 
 /**
  * The R2 table of spec 0319, task form to launcher form. A key is a spelling that a message names: a `task` target,
@@ -66,15 +64,6 @@ export const FORMS: ReadonlyMap<string, string> = new Map([
   ["node scripts/usage-backfill.ts", "node crewrig usage backfill"],
   ["node scripts/lib/usage-store/prune.js", "node crewrig usage prune"],
 ]);
-
-/**
- * Whether `versionRoot` is a checkout of the framework (it holds a Taskfile.yml) rather than an archive. A checkout
- * keeps every message as it was; an archive has no task form, so a message names its launcher form or drops a path that
- * the archive does not ship (spec 0319 R11).
- */
-export function isCheckout(versionRoot: string = RUNNING_VERSION_ROOT): boolean {
-  return existsSync(path.join(versionRoot, "Taskfile.yml"));
-}
 
 /**
  * The spelling to print for `task`: itself when `versionRoot` holds a Taskfile.yml, else the launcher form from the

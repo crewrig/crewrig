@@ -12,11 +12,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { before, describe, test } from "node:test";
+import { spawnSync } from "node:child_process";
+import { after, before, describe, test } from "node:test";
 
 import { INTERIM_EXEMPTIONS } from "../lib/framework-release/self-contained-exemptions.ts";
 import { commandForm, commandLine } from "../lib/runtime-command.ts";
 import { PATTERNS, findDeadInstructions } from "./lib/dead-instruction-scan.ts";
+import { makeCell } from "./lib/archive-hooks.ts";
+import { payload, refusal } from "./lib/guard-asserts.ts";
 import { check, listOf, tokensOf } from "./lib/framework-release-self-contained-rig.ts";
 import { REPO, ensureBuiltTier, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
@@ -25,6 +28,7 @@ import {
   requireIsolation,
   runtimeArchive,
 } from "./lib/runtime-rig.ts";
+import { GUARD_TS, cleanEnv, cleanupAll, makeFixture } from "./lib/worktree-fixtures.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
@@ -222,6 +226,39 @@ describe("R11 and 0318 R3: the self-contained check reads the launcher form as a
 
     assert.deepEqual(tokensOf(check(alone, []), F), ["task usage:task"]);
     assert.deepEqual(tokensOf(check(other, []), F), ["task build"]);
+  });
+});
+
+describe("R11: the refusal of the worktree guard names a script only where the script exists", () => {
+  after(cleanupAll);
+
+  function refusalFrom(script: string, cwd: string): string {
+    const run = spawnSync(process.execPath, [script, "claude"], {
+      cwd,
+      env: cleanEnv(),
+      input: payload("git reset --hard", cwd),
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 1, run.stderr);
+    assert.equal(run.stdout, "");
+    return run.stderr;
+  }
+
+  test("from a checkout the hint names `node scripts/worktree-claim.ts take`", () => {
+    const fixture = makeFixture({ ticket: "T-2" });
+    const stderr = refusalFrom(GUARD_TS, fixture.wt);
+
+    assert.equal(stderr, refusal("T-2", "checkout"));
+    assert.match(stderr, /node scripts\/worktree-claim\.ts take --agent <name>/);
+  });
+
+  test("from an extracted archive the refusal states the rule and names no script", () => {
+    const fixture = makeFixture({ ticket: "T-3" });
+    const cell = makeCell(rigs.make(), runtimeArchive(), "absent");
+    const stderr = refusalFrom(path.join(cell.root, "hooks", "worktree-git-guard.ts"), fixture.wt);
+
+    assert.equal(stderr, refusal("T-3", "archive"));
+    assert.doesNotMatch(stderr, /worktree-claim|scripts\/|\brun\b/);
   });
 });
 

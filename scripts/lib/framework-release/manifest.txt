@@ -45,6 +45,7 @@ scripts/lib/crewrig-cli
 # The form of a command that a message names, task form or launcher form (spec 0319 R11 b; spec 0315 delta-12 R51):
 # the shared message function that the modules of the service and setup trees import.
 scripts/lib/runtime-command.ts
+scripts/lib/version-root.ts
 
 # The modules that the `history` and `machine` families load at run time (spec 0319 R12): the importers, the prune and
 # its Python helper (the whole tree), the doctor of the shell and the Playwright MCP registration (the four files of
