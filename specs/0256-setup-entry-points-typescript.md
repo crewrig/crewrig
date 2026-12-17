@@ -253,7 +253,8 @@ again.
     offer the options in the order the shell listed them, so that a blank answer on
     an interactive terminal selects the first option, as pressing Enter did on
     `fzf` (yes/no questions that list `yes` first default to yes; the opt-ins that
-    list `no` first default to no). It SHALL read from one line queue shared by every
+    list `no` first default to no, except `overlay.org` in a two-root run, which lists `yes`
+    first: see requirement 12 and spec 0315 R6). It SHALL read from one line queue shared by every
     question of the run (the pattern of `scripts/lib/history-import/prompt.ts`,
     which is not edited here).
 

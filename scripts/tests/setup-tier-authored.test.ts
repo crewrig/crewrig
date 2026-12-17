@@ -20,7 +20,7 @@ import {
   installAuthoredTypes,
   tierDefinesComponent,
 } from "../lib/setup/tier-authored.ts";
-import { notBuiltLine, offersTier } from "../lib/setup/tier-install.ts";
+import { notBuiltLine, offersTier, overlayHeader } from "../lib/setup/tier-install.ts";
 import type { TierCtx } from "../lib/setup/tier-install.ts";
 
 const scratches: string[] = [];
@@ -180,5 +180,31 @@ describe("R18, R19: a tier of authored types alone is offered in a two-root run"
   test("the line of an uncompiled tier names no framework path in a two-root run", () => {
     assert.doesNotMatch(notBuiltLine(rig(true).ctx, "org", "/x", "copilot"), /scripts\//);
     assert.match(notBuiltLine(rig(false).ctx, "org", "/x", "copilot"), /scripts\/build-components/);
+  });
+
+  test("the organization question is headed by the organization's skills and agents on every CLI (issue #2392)", () => {
+    const dest = {
+      claude: "~/.claude/skills",
+      gemini: "~/.gemini/skills",
+      antigravity: "~/.gemini/config/skills",
+    };
+    const two = rig(true).ctx;
+    const fork = rig(false).ctx;
+    for (const cli of CLIS) {
+      const at = (c: TierCtx): string =>
+        cli === "copilot" ? path.join(c.home, ".copilot", "skills") : dest[cli];
+      assert.equal(
+        overlayHeader(two, cli, "org"),
+        `Install your organization's skills and agents to ${at(two)}?`,
+      );
+      assert.equal(
+        overlayHeader(two, cli, "community"),
+        `Install 'community' components to ${at(two)}? (opt-in)`,
+      );
+      assert.equal(
+        overlayHeader(fork, cli, "org"),
+        `Install 'org' components to ${at(fork)}? (opt-in)`,
+      );
+    }
   });
 });
