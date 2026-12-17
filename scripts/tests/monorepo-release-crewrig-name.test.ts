@@ -1,4 +1,4 @@
-// Spec 0310 R2 as amended by delta-02: an extension directory whose name starts with `crewrig` is refused
+// Spec 0310 R2: an extension directory whose name starts with `crewrig` is refused
 // (exit 2, nothing written); a name that merely contains `crewrig` is not, and without one the driver behaves as before.
 
 import assert from "node:assert/strict";

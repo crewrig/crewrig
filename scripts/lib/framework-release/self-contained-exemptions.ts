@@ -1,5 +1,5 @@
 // self-contained-exemptions.ts — the interim exemptions of the self-contained check (spec 0318 R3 and R5; spec 0310
-// delta-03 R20). The list is concatenated from three modules, in this order, so its entries keep the order of the
+// R20). The list is concatenated from three modules, in this order, so its entries keep the order of the
 // single list they came from: self-contained-exemptions-sources.ts, self-contained-exemptions-dist.ts and
 // self-contained-exemptions-user-validate.ts. The first entries name artifacts/core/rules/60-memory.md and
 // 60-tools.md, whose stubs spec 0318 R10 governs. The list is checked when this module loads (assertWellFormed):

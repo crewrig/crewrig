@@ -48,7 +48,7 @@ export function firstArchive(dir: string): string | undefined {
 }
 
 /**
- * Spec 0310 R2 as amended by delta-02: an extension whose directory name starts with `crewrig` (`crewrig`
+ * Spec 0310 R2: an extension whose directory name starts with `crewrig` (`crewrig`
  * itself included) would tag `<name>-v<version>`, which the `crewrig-v*` framework rulesets match; refuse
  * before anything is written so `<ext>-v*` and `crewrig-v*` stay disjoint. The match is case-sensitive and
  * on the basename only, so a name that merely contains `crewrig` (`my-crewrig`) is not refused.

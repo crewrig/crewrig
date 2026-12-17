@@ -39,7 +39,7 @@ const COMMUNITY = {
   "artifacts/org/policies/acme-org-policy.md": "# Acme org policy\n",
 };
 
-/** The role and lifecycle skills and agents that spec 0288 delta-04 R34 keeps out of every tier an archive serves. */
+/** The role and lifecycle skills and agents that spec 0288 R34 keeps out of every tier an archive serves. */
 const EXCLUDED = [
   "architect",
   "ci-configurator",

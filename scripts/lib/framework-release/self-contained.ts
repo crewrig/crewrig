@@ -1,6 +1,6 @@
 // self-contained.ts — the self-contained check of a shipped component (spec 0318 R3 and R5; spec 0310
-// delta-03 R20). Release tooling: it is not an organization surface and is not in the manifest (spec 0310
-// delta-03 R19). It reads only the files of the list it is given, by their `abs`: each file is lstat-ed,
+// R20). Release tooling: it is not an organization surface and is not in the manifest (spec 0310
+// R19). It reads only the files of the list it is given, by their `abs`: each file is lstat-ed,
 // opened without following a link, and read up to a size cap. It needs no network and no environment.
 //
 // The check is split by concern into the self-contained-*.ts modules beside this file. This barrel holds no logic:

@@ -1,4 +1,4 @@
-// Spec 0318 R3 and R5, spec 0310 delta-03 R20: the self-contained check of the shipped set, and the
+// Spec 0318 R3 and R5, spec 0310 R20: the self-contained check of the shipped set, and the
 // release build that refuses an archive which fails it. Real files in per-test temporary directories,
 // no mock. The unit cases pass an explicit exemption list (`[]`) so the interim list never colours them.
 

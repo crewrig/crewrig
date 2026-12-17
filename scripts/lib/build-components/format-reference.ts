@@ -1,5 +1,5 @@
 // format-reference.ts — publishes the organization format reference of a framework compile (spec
-// 0320 R4; spec 0310 delta-01 R16): `dist/reference/organization-format.md`, generated from
+// 0320 R4; spec 0310 R16): `dist/reference/organization-format.md`, generated from
 // artifacts/FORMAT.md by scripts/lib/format-reference/generate.ts.
 //
 // main.ts calls it for a normal framework compile only: not `--check`, not `--list-output-dirs`,

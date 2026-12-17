@@ -1,4 +1,4 @@
-// self-contained-types.ts — the types of the self-contained check (spec 0318 R3 and R5; spec 0310 delta-03
+// self-contained-types.ts — the types of the self-contained check (spec 0318 R3 and R5; spec 0310
 // R20): the findings and the exemptions it reports, and the checkout form of spec 0319 R2 and R11. The barrel
 // self-contained.ts re-exports the public ones. Context, Hit and Scope are the shapes of the scan, internal to
 // the self-contained-*.ts modules.

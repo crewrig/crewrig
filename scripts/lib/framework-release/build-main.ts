@@ -52,7 +52,7 @@ export async function main(
     const bundles = await stageExtensions(root, path.join(root, EXTENSIONS_DIR));
     // Resolve first: nothing is written when an entry is absent.
     const files = resolveManifest(root, parseManifestEntries(fs.readFileSync(manifest, "utf8")));
-    // The self-contained check (spec 0318 R5, spec 0310 delta-03 R20) runs before any output is written. It takes the
+    // The self-contained check (spec 0318 R5, spec 0310 R20) runs before any output is written. It takes the
     // bundles that the staging reports, so their first-party inputs are checked. A manifest given with --manifest (a
     // fixture or another set of files) takes only the interim entries of the files it lists, so no entry is judged
     // stale against a file that the build does not hold.
