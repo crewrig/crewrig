@@ -13,7 +13,7 @@
 // The one dependency on the launcher's cache layout is DIGEST_MARKER, the file that records the digest an
 // entry was verified against; tests use it only to forge a "same version, other digest" entry.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -23,12 +23,14 @@ import path from "node:path";
 import { after } from "node:test";
 import { pathToFileURL } from "node:url";
 import { writeFrameworkArchive } from "../../lib/framework-release/archive.ts";
+import { EXTENSIONS_DIR, stageExtensions } from "../../lib/framework-release/extensions.ts";
 import {
   MANIFEST_FILE,
   parseManifest,
   parseManifestEntries,
   resolveManifest,
   type ManifestEntry,
+  type ShippedFile,
 } from "../../lib/framework-release/manifest.ts";
 import { stageJsYaml } from "../../lib/framework-release/vendor.ts";
 import { buildTar, file, writeTgz } from "./hostile-tar.ts";
@@ -61,6 +63,22 @@ export function testManifestRecords(): ManifestEntry[] {
   return parseManifestEntries(fs.readFileSync(MANIFEST_FILE, "utf8")).filter(
     (entry) => !(entry.source.startsWith("dist/") && !fs.existsSync(path.join(REPO, entry.source))),
   );
+}
+
+/**
+ * `setup` refuses a version root without its built library tier (`dist/library`), the git-ignored output of
+ * `node scripts/build-components.ts`, and `testManifestRecords` leaves an unbuilt `dist/` entry out of an archive
+ * without a word. A fresh checkout (the CI jobs run none of the build) has none, so every archive builder whose
+ * archive may run `setup` runs the build once first, which takes under a second.
+ */
+export function ensureBuiltTier(): void {
+  if (fs.existsSync(path.join(REPO, "dist", "library", ".claude"))) return;
+  const run = spawnSync(
+    process.execPath,
+    [NO_TYPELESS_WARNING, path.join(REPO, "scripts", "build-components.ts")],
+    { cwd: REPO, encoding: "utf8" },
+  );
+  if (run.status !== 0) throw new Error(`build-components.ts failed: ${run.stdout}${run.stderr}`);
 }
 
 // ---------------------------------------------------------------- temporary roots and environment
@@ -150,7 +168,12 @@ function makeRig(): Rig {
       return buildRigEnvironment(process.env, { home, root }, extra);
     },
     dispose() {
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      fs.rmSync(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100,
+      });
     },
   };
 }
@@ -266,7 +289,10 @@ export function assetPath(version: string): string {
 export const serveBytes =
   (bytes: Buffer, headers: Record<string, string> = {}): Handler =>
   (_req, res) => {
-    res.writeHead(200, { "content-type": "application/octet-stream", ...headers });
+    res.writeHead(200, {
+      "content-type": "application/octet-stream",
+      ...headers,
+    });
     res.end(bytes);
   };
 
@@ -353,7 +379,10 @@ export const TINY_DESCRIPTOR = `${JSON.stringify({ entry: "scripts/entry.js", no
 export function tinyArchive(
   dir: string,
   version: string,
-  options: { entrySource?: string; extra?: Parameters<typeof buildTar>[0] } = {},
+  options: {
+    entrySource?: string;
+    extra?: Parameters<typeof buildTar>[0];
+  } = {},
 ): Archive {
   const tar = buildTar([
     file("crewrig.entry.json", TINY_DESCRIPTOR),
@@ -389,8 +418,93 @@ export function manifestArchive(version = "1.0.0-test.1"): Archive {
   const target = path.join(dir, `crewrig-${version}.tgz`);
   stageJsYaml(REPO);
   const files = resolveManifest(REPO, testManifestRecords());
-  cachedArchive = { file: target, version, sha256: writeFrameworkArchive(files, target) };
+  cachedArchive = {
+    file: target,
+    version,
+    sha256: writeFrameworkArchive(files, target),
+  };
   return cachedArchive;
+}
+
+let stagedExtensions: Promise<string> | undefined;
+
+/** The staged `dist/extensions` of the checkout's sources, built once per process in its own temporary root. */
+function stagedExtensionsRoot(): Promise<string> {
+  stagedExtensions ??= (async () => {
+    // Never the checkout's dist/: a concurrent suite that stages it on Windows races with this one (EPERM).
+    const root = fs.realpathSync(
+      fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-extensions-")),
+    );
+    process.once("exit", () => {
+      fs.rmSync(root, { recursive: true, force: true });
+    });
+    await stageExtensions(REPO, path.join(root, EXTENSIONS_DIR));
+    return root;
+  })();
+  return stagedExtensions;
+}
+
+export interface ExtensionArchiveOptions {
+  /** Version label (default `1.0.0-test.2`). */
+  version?: string;
+  /** True: the archive holds no `dist/extensions` at all, whatever the checkout's dist/ holds. */
+  withoutExtensions?: boolean;
+  /** Archive path to new bytes: that staged file is replaced (an altered tree). */
+  replace?: Readonly<Record<string, string>>;
+}
+
+const extensionArchives = new Map<string, Archive>();
+
+/**
+ * The archive of the files of manifest.txt plus the extension trees of `dist/extensions`, staged by the producer of the
+ * release into a temporary root (never the checkout's dist/). The descriptors and the vendored js-yaml that the
+ * install flow needs are manifest entries already. Built once per process and option set.
+ */
+export async function extensionArchive(options: ExtensionArchiveOptions = {}): Promise<Archive> {
+  const version = options.version ?? "1.0.0-test.2";
+  const key = JSON.stringify([version, options.withoutExtensions ?? false, options.replace ?? {}]);
+  const known = extensionArchives.get(key);
+  if (known !== undefined) return known;
+  const dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-ext-archive-")),
+  );
+  process.once("exit", () => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  ensureBuiltTier();
+  stageJsYaml(REPO);
+  const files: ShippedFile[] = resolveManifest(REPO, testManifestRecords()).filter(
+    (f) => f.path !== EXTENSIONS_DIR && !f.path.startsWith(`${EXTENSIONS_DIR}/`),
+  );
+  if (options.withoutExtensions !== true) {
+    const root = await stagedExtensionsRoot();
+    const walk = (rel: string): void => {
+      for (const entry of fs.readdirSync(path.join(root, rel), {
+        withFileTypes: true,
+      })) {
+        const child = `${rel}/${entry.name}`;
+        if (entry.isDirectory()) walk(child);
+        else files.push({ path: child, abs: path.join(root, child), mode: 0o644 });
+      }
+    };
+    walk(EXTENSIONS_DIR);
+  }
+  for (const [rel, content] of Object.entries(options.replace ?? {})) {
+    const at = files.findIndex((f) => f.path === rel);
+    if (at < 0) throw new Error(`extensionArchive: no staged file ${rel} to replace`);
+    const abs = path.join(dir, `replacement-${at}`);
+    fs.writeFileSync(abs, content);
+    files[at] = { path: rel, abs, mode: 0o644 };
+  }
+  files.sort((x, y) => (x.path < y.path ? -1 : 1));
+  const target = path.join(dir, `crewrig-${version}.tgz`);
+  const archive = {
+    file: target,
+    version,
+    sha256: writeFrameworkArchive(files, target),
+  };
+  extensionArchives.set(key, archive);
+  return archive;
 }
 
 /** Where `manifestArchive` keeps its file (for tests that build variants beside it). */
@@ -509,7 +623,10 @@ export function runLauncher(
   args: readonly string[] = [],
   options: RunOptions = {},
 ): Promise<RunResult> {
-  return runNode(rig, path.join(dir, "crewrig"), args, { cwd: dir, ...options });
+  return runNode(rig, path.join(dir, "crewrig"), args, {
+    cwd: dir,
+    ...options,
+  });
 }
 
 // ----------------------------------------------------------------------------- tree inspection

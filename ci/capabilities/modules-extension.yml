@@ -1,0 +1,63 @@
+# CI capabilities: group modules, part extension (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Spec 0321 (ticket #2156), step 9: the extension family suites (the install, list, trees and end-to-end suites, the input
+  # injection suites and the staging and bundle suite). A lane successor of crewrig-launcher-ts (.github/workflows/_ci-modules.yml):
+  # it holds no slot of its own (spec 0287 R29, R30). `install: ci`, not the `omit-dev` of its predecessor: the bundle suite
+  # runs esbuild, a devDependency of the build host (spec 0321 R12). The install is plain `npm ci` (ci-job action, line 175):
+  # the action has no `--ignore-scripts` option, and the release workflows install with that flag (spec 0310 R16). So the
+  # esbuild platform package resolved under `--ignore-scripts` is proven by the first prerelease run, not by this lane
+  # (spec 0321 Risks). The `paths:` follow crewrig-launcher-ts: the install and archive rigs import the archive builder and the
+  # setup modules, which span scripts/lib/, and the archive stages the manifest entries of the checkout. The extension trees
+  # and the two release workflows that stage them are listed on top.
+  - id: crewrig-extension-ts
+    group: modules
+    name: "Run the extension family suites: install, list, trees, end to end, input injection and the staging and bundle suite"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "extensions/**"
+      - "scripts/lib/extension/**"
+      - "scripts/lib/install/**"
+      - "scripts/lib/framework-release/**"
+      - "scripts/lib/crewrig-cli/**"
+      - "scripts/lib/extension-*.json"
+      - ".github/workflows/release-framework-prerelease.yml"
+      - ".github/workflows/release-framework-stable.yml"
+      - "scripts/lib/**"
+      - "scripts/crewrig-cli.ts"
+      - "crewrig.entry.json"
+      - "templates/org-repo/**"
+      - "scripts/tests/crewrig-extension-*.test.ts"
+      - "scripts/tests/install-extension-*.test.ts"
+      - "scripts/tests/framework-release-extensions-bundle.test.ts"
+      - "scripts/tests/fixtures/extension-list/**"
+      - "scripts/tests/lib/**"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/start-chroma-server.ts"
+      - "schemas/usage-record/**"
+      - "tests/e2e/lib/**"
+      - "hooks/**"
+      - "config/**"
+      - "artifacts/core/**"
+      - "artifacts/library/**"
+      - "model-mappings/**"
+      - ".claude/skills/init-*/**"
+      - ".gemini/skills/init-*/**"
+      - ".gemini/commands/init-*"
+      - ".github/skills/init-*/**"
+      - ".agents/skills/init-*/**"
+      - "package.json"
+      - "package-lock.json"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:crewrig-extension-ts

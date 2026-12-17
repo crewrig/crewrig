@@ -5,6 +5,8 @@
   ],
   "modules": [
     { "part": "setup", "ids": ["install-ts*", "setup-*", "release-*", "packaging-*"] },
+    { "part": "extension", "ids": ["crewrig-extension-*"] },
+    { "part": "launcher", "ids": ["crewrig-launcher-ts-*"] },
     { "part": "other", "ids": ["*"] }
   ],
   "governance": [
@@ -61,6 +63,8 @@
       ]
     },
     { "part": "author", "ids": ["windows-crewrig-author"] },
+    { "part": "extension", "ids": ["windows-crewrig-extension"] },
+    { "part": "launcher", "ids": ["windows-crewrig-launcher-*"] },
     { "part": "other", "ids": ["*"] }
   ],
   "standalone": [

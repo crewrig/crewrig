@@ -1,7 +1,8 @@
 // ci-windows-job-shape.test.ts — the shape of the real .github/workflows/_ci-windows.yml after the consolidation
-// (issue #2321, step 8a; specs 0264 R15, R18 and 0049 R33): at most eight jobs (the six of `main` and the two release-only
-// lane successors windows-crewrig-launcher and windows-crewrig-author), every `windows` capability run exactly
-// once, a calibrated `timeout-minutes` with its stated reason on each grouped job, `windows-service-task` kept under
+// (issue #2321, step 8a; specs 0264 R15, R18 and 0049 R33): at most eleven jobs (the six of `main`, the two release-only
+// lane successors windows-crewrig-launcher and windows-crewrig-author, the lane successor windows-crewrig-extension of spec
+// 0321 step 9, and the two shards windows-crewrig-launcher-b and -c of the launcher suites, ticket #2156), every `windows`
+// capability run exactly once, a calibrated `timeout-minutes` with its stated reason on each grouped job, `windows-service-task` kept under
 // its own name, and the CLI matrix row 39 citing only jobs that exist. The per-member parity rules (R3, R4, install,
 // gate, env, cache) are checked by scripts/check-ci-parity.ts and its suites; this file reuses the grouped-job readers
 // of scripts/lib/ci-parity/grouped.ts for the rules it states on the whole job. Portable: it reads the tree only.
@@ -22,7 +23,7 @@ const FILE = ".github/workflows/_ci-windows.yml";
 const SOURCE = fs.readFileSync(path.join(REPO, FILE), "utf8");
 const LINES = SOURCE.split(/\r?\n/);
 
-const MAX_JOBS = 8;
+const MAX_JOBS = 11;
 const FLOOR_MINUTES = 10;
 const ABSORBED_SECONDS = 30;
 const RESIDUE = "windows-task-residue";
@@ -101,13 +102,13 @@ const JOBS: Job[] = JOB_KEYS.map((key) => {
 const groupedJobs = JOBS.filter((j) => j.grouped);
 
 describe("_ci-windows.yml job shape (issue #2321)", () => {
-  it("holds at most eight jobs", () => {
+  it("holds at most eleven jobs", () => {
     assert.ok(JOB_KEYS.length >= 1);
     assert.ok(JOB_KEYS.length <= MAX_JOBS, `${JOB_KEYS.length} jobs: ${JOB_KEYS.join(", ")}`);
   });
 
-  it("covers every capability of the windows group, which holds 27 (the 24 suites, the residue check and the two release-only jobs)", () => {
-    assert.equal(WINDOWS_IDS.length, 27);
+  it("covers every capability of the windows group, which holds 30 (the 24 suites, the residue check and the five lane successors)", () => {
+    assert.equal(WINDOWS_IDS.length, 30);
     assert.ok(WINDOWS_IDS.includes(RESIDUE));
   });
 

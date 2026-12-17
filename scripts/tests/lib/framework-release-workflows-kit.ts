@@ -65,10 +65,10 @@ export function splitDefects(doc: Doc, build: string, publish: string): string[]
     }
   }
   const buildRuns = (b?.steps ?? []).map((s) => s.run ?? "").join("\n");
-  if (
-    !/npm ci --omit=dev --ignore-scripts/.test(buildRuns) ||
-    !/build-components\.ts/.test(buildRuns)
-  ) {
+  if (/npm ci --omit=dev/.test(buildRuns)) {
+    out.push("build job omits the development dependencies (spec 0310 R16)");
+  }
+  if (!/npm ci --ignore-scripts/.test(buildRuns) || !/build-components\.ts/.test(buildRuns)) {
     out.push("build job does not compile");
   }
   const pubRuns = (p?.steps ?? []).map((s) => s.run ?? "").join("\n");
@@ -184,6 +184,14 @@ export const COMMON = (build: string, pub: string): Mutant[] => [
       "    permissions:\n      contents: read\n      id-token: write\n    env:",
     ),
     "build job is not read-only",
+  ],
+  [
+    "build job omits the development dependencies",
+    replace(
+      "          npm ci --ignore-scripts\n",
+      "          npm ci --omit=dev --ignore-scripts\n",
+    ),
+    "build job omits the development dependencies",
   ],
   [
     "npm ci in the publish job",

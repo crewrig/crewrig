@@ -222,7 +222,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
 - [CLOSED] Usage mirror on Windows (row 8d; spec 0253, closed by issue
   [#1515](https://github.com/crewrig/crewrig/issues/1515)) — the detached spawn at the end of `onWrite` in
   `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write`
-  (spec 0253 delta-04 as amended for the target by spec 0319 delta-01 R12; no shell, no `bash`, `windowsHide: true`),
+  (spec 0253 delta-04 as amended for the target by spec 0319 R12; no shell, no `bash`, `windowsHide: true`),
   with an `error` listener attached before `unref()` and a `try`/`catch` around the call, so a failed spawn never
   changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (step
   `windows-usage-wrappers` of the `windows-services` job) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
@@ -477,3 +477,21 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   discover a flat `agents/<name>.md`, `AGENT.md` and `agent.md`; a nested install carried sibling files; the vendor
   plugin-migration guide in the binary prescribes `agents/<name>.md`; the plugin now emits `agents/<name>.md` (spec
   0254). Item (3) is closed.
+
+- **[GAP, intentional] Extension install through the launcher: two entries for Claude Code and Copilot CLI, a shared
+  placement for Gemini CLI and Antigravity CLI (row 14, spec 0321 R1, R12, R13, issue #2156).** In an organization
+  directory `node crewrig extension install` gives Claude Code its own marketplace (`crewrig-launcher`, home
+  `<home>/.crewrig/claude-marketplace`) and Copilot CLI a direct install from `<home>/.crewrig/extensions/copilot`, beside
+  the entries the task form makes (`local-marketplace` and `<folder>-local`; `<repo>/dist-copilot-plugin/<name>`), so a
+  machine that uses both modes holds two entries per extension for those two assistants. Gemini CLI
+  (`<home>/.gemini/extensions/<name>`) and Antigravity CLI (`<home>/.gemini/config/plugins/<name>`) have one placement
+  both modes write: for Gemini CLI the last install wins, for Antigravity `agy plugin install` replaces the existing
+  installation. Why: Claude Code and Copilot CLI key an installed entry on where the render sits, and the flow's render
+  sits under `<home>/.crewrig`, not under a checkout; Gemini CLI and Antigravity CLI key by name. Evidence: the live
+  probes of 2026-12-16 in https://github.com/crewrig/crewrig/issues/2156#issuecomment-7771854638,
+  https://github.com/crewrig/crewrig/issues/2156#issuecomment-7772028228 (Claude Code and Copilot CLI) and
+  https://github.com/crewrig/crewrig/issues/2156#issuecomment-7776189659 (Antigravity CLI 1.5.31, the second
+  `agy plugin install` replaced the first). Advice to users: one mode per machine for Claude Code and Copilot CLI; what
+  Claude Code does with two copies that declare the same MCP server name is untested. Copilot CLI 1.0.127 announces that
+  installs from a local directory will be dropped in favour of `plugin@marketplace` installs; moving Copilot CLI to a
+  marketplace install is ticket #2379 (it also affects fork mode).

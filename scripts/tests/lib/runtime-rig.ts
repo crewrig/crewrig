@@ -31,7 +31,8 @@ import http from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
-import { archiveOfVersion, gitIn, withUpstream } from "./org-rig.ts";
+import { archiveOfVersion, gitIn, withUpstream, type ArchiveVariant } from "./org-rig.ts";
+import { windowsHostDirectories } from "./org-toolchain.ts";
 import { parseFamilyArguments } from "../../lib/crewrig-cli/runtime/args.ts";
 import {
   FIXTURE_LOCATIONS,
@@ -147,12 +148,15 @@ function makeStubs(rig: Rig, tools: readonly StubTool[]): Stubs {
 
 // ------------------------------------------------------------------------------------------ archive
 
-/** The archive of the manifest, built once per process; a Windows EPERM from a concurrent build is retried. */
-export function runtimeArchive(): Archive {
+/**
+ * The archive of the manifest, built once per process and variant; a Windows EPERM from a concurrent build is retried.
+ * `variant` adds or replaces archive paths (the default: none).
+ */
+export function runtimeArchive(variant: ArchiveVariant = {}): Archive {
   let last: unknown;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
-      return archiveOfVersion("1.0.0-test.1");
+      return archiveOfVersion("1.0.0-test.1", variant);
     } catch (error) {
       last = error;
       const code = (error as NodeJS.ErrnoException).code;
@@ -265,6 +269,7 @@ export function assertLauncherRunIsSafe(
   args: readonly string[],
   allowRead: boolean,
   env: Readonly<Record<string, string | undefined>> = {},
+  platform: NodeJS.Platform = process.platform,
 ): void {
   const family = familyNamed(args[0]);
   if (family === undefined) return;
@@ -285,6 +290,10 @@ export function assertLauncherRunIsSafe(
     requireUsageFixtures(args, parsed.verb?.name, env, command);
     return;
   }
+  if (family === "extension") {
+    requireStubOnlyPath(env["PATH"], command, platform);
+    return;
+  }
   if (!LAUNCHER_READ_ONLY_ALLOWLIST.includes(key) || parsed.args.length > 0) {
     throw new Error(
       `REFUSING TO RUN \`${command}\` through the launcher: it is not an allowlisted read-only run (${LAUNCHER_READ_ONLY_ALLOWLIST.join(", ")}, with no argument); ` +
@@ -298,6 +307,77 @@ export function assertLauncherRunIsSafe(
         "Pass allowRealServiceManagerReadOnly: true to say that a read-only query is intended.",
     );
   }
+}
+
+/** The five programs an extension run looks up by name: no PATH entry outside the stubs may hold one of them (spec 0321 R7). */
+const EXTENSION_PROGRAMS: readonly string[] = ["claude", "copilot", "gemini", "agy", "task"];
+
+/**
+ * The `extension` family drives the four assistants' own CLIs by name from the PATH (spec 0321). It is safe to run through
+ * the launcher only when every PATH entry is a directory under the temporary root (the recording stubs and `node`), so no
+ * real `claude`, `copilot`, `gemini` or `agy` of the account can be reached. On Windows the toolchain's own PATH also names
+ * the host directories of org-toolchain.ts (node's, git's and System32): such an entry is accepted only when it holds none
+ * of the five programs under any PATHEXT extension.
+ */
+function requireStubOnlyPath(
+  value: string | undefined,
+  command: string,
+  platform: NodeJS.Platform,
+): void {
+  const windows = platform === "win32";
+  const refuse = (why: string): never => {
+    throw new Error(
+      `REFUSING TO RUN \`${command}\` through the launcher: ${why}. An extension run needs a PATH made only of directories under the temporary root (recording stubs and node)${windows ? " and the host directories of the Windows toolchain" : ""}.`,
+    );
+  };
+  if (value === undefined || value === "") refuse("PATH is not set");
+  const hosts = windows ? windowsHostDirectories().map(windowsKey) : [];
+  for (const entry of (value as string).split(path.delimiter)) {
+    if (entry !== "" && path.isAbsolute(entry) && isUnderTemporaryRoot(entry)) continue;
+    if (
+      windows &&
+      entry !== "" &&
+      path.win32.isAbsolute(entry) &&
+      hosts.includes(windowsKey(entry))
+    ) {
+      if (holdsExtensionProgram(entry)) {
+        refuse(
+          `the host directory ${JSON.stringify(entry)} holds one of ${EXTENSION_PROGRAMS.join(", ")}`,
+        );
+      }
+      continue;
+    }
+    refuse(
+      `the PATH entry ${JSON.stringify(entry)} is not an absolute directory under the temporary root${windows ? " or a host directory of the toolchain" : ""}`,
+    );
+  }
+}
+
+/** A directory spelling that Windows compares as equal: case-insensitive, without a trailing separator. */
+function windowsKey(dir: string): string {
+  return path.win32
+    .normalize(dir)
+    .replace(/[\\/]+$/, "")
+    .toLowerCase();
+}
+
+/** Whether `dir` holds one of the extension programs under its bare name or any PATHEXT extension. */
+function holdsExtensionProgram(dir: string): boolean {
+  const extensions = ["", ...(process.env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";")]
+    .map((extension) => extension.trim().toLowerCase())
+    .filter((extension) => extension === "" || extension.startsWith("."));
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return false;
+  }
+  return names.some((name) => {
+    const lower = name.toLowerCase();
+    return EXTENSION_PROGRAMS.some((program) =>
+      extensions.some((extension) => lower === `${program}${extension}`),
+    );
+  });
 }
 
 /** The options of `usage price` that reach the network. */
@@ -393,10 +473,10 @@ function requireFixtureFile(value: string | undefined, name: string, command: st
 export function newRuntimeWorld(
   rigs: { make(): Rig },
   servers: { start(): Promise<TestServer> },
-  options: { stubTools?: readonly StubTool[] } = {},
+  options: { stubTools?: readonly StubTool[]; archive?: Archive } = {},
 ): Promise<RuntimeWorld> {
   const rig = rigs.make();
-  const archive = runtimeArchive();
+  const archive = options.archive ?? runtimeArchive();
   return servers.start().then((server) => {
     serveArchive(server, archive);
     const world = makeWorld(rig, server, archive);
@@ -444,7 +524,10 @@ export function newRuntimeWorld(
         };
         // No argument at all is the bare launcher, which gives the entry no command; an empty command is another one.
         if (args.length === 0)
-          return runLauncher(rig, org, [], { ...runOptions, env: world.env(runOptions.env) });
+          return runLauncher(rig, org, [], {
+            ...runOptions,
+            env: world.env(runOptions.env),
+          });
         const [command, ...rest] = args;
         // world.run adds its own environment under the options; the options carry the whole of ours.
         return world.run(org, command ?? "", rest, runOptions).then((result) => result);
@@ -583,7 +666,9 @@ export function snapshotOf(
   return {
     versionRoot: listingOf(world.versionRoot),
     org: listingOf(world.org, { excludeGit: true }),
-    home: listingOf(world.home, { skip: (rel) => isWindowsProfileEntry(rel, platform) }),
+    home: listingOf(world.home, {
+      skip: (rel) => isWindowsProfileEntry(rel, platform),
+    }),
   };
 }
 
@@ -1027,7 +1112,10 @@ export function writeConfig(home: string, cli: Cli, mempalace: unknown): string 
 }
 
 /** The registration of the stdio wrapper, as before a first switch to the daemon. */
-export const STDIO_ENTRY = { command: "python3", args: ["/nowhere/mempalace-http-wrapper.py"] };
+export const STDIO_ENTRY = {
+  command: "python3",
+  args: ["/nowhere/mempalace-http-wrapper.py"],
+};
 
 /** The four assistants, installed (their CLIs are stubs on the PATH) and registered for stdio. */
 export function writeAllAssistants(home: string): string[] {
@@ -1539,7 +1627,11 @@ process.on("SIGTERM", () => process.exit(0));
 export interface FakeMcp {
   readonly port: number;
   /** Every tool call, oldest first (the bearer is only said to be present, never recorded). */
-  calls(): Array<{ tool: string; args: Record<string, unknown>; hasBearer: boolean }>;
+  calls(): Array<{
+    tool: string;
+    args: Record<string, unknown>;
+    hasBearer: boolean;
+  }>;
   /** The drawer ids the fake still holds. */
   drawerIds(): string[];
   close(): Promise<void>;
@@ -1552,7 +1644,12 @@ export interface FakeMcp {
  */
 export async function startFakeMcp(
   rig: Rig,
-  drawers: ReadonlyArray<{ drawer_id: string; wing: string; room: string; content: string }>,
+  drawers: ReadonlyArray<{
+    drawer_id: string;
+    wing: string;
+    room: string;
+    content: string;
+  }>,
 ): Promise<FakeMcp> {
   const dir = rig.newDir("fake-mcp");
   const script = path.join(dir, "fake-mcp.cjs");
@@ -1585,12 +1682,18 @@ export async function startFakeMcp(
         .filter(Boolean)
         .map(
           (line) =>
-            JSON.parse(line) as { tool: string; args: Record<string, unknown>; hasBearer: boolean },
+            JSON.parse(line) as {
+              tool: string;
+              args: Record<string, unknown>;
+              hasBearer: boolean;
+            },
         );
     },
     drawerIds() {
       return (
-        JSON.parse(fs.readFileSync(state, "utf8")) as { drawers: Array<{ drawer_id: string }> }
+        JSON.parse(fs.readFileSync(state, "utf8")) as {
+          drawers: Array<{ drawer_id: string }>;
+        }
       ).drawers.map((d) => d.drawer_id);
     },
     close() {
@@ -1641,5 +1744,9 @@ export async function writeUsageRecordsWithMirror(
     CREWRIG_USAGE_OFFLINE: "1",
   });
   if (run.code !== 0) throw new Error(`writing with the mirror enabled failed: ${run.out}`);
-  return JSON.parse(run.stdout) as Array<{ status: string; pending: string; mirrored: string }>;
+  return JSON.parse(run.stdout) as Array<{
+    status: string;
+    pending: string;
+    mirrored: string;
+  }>;
 }

@@ -51,7 +51,10 @@ export async function renderExtension(
   }
 
   if (TARGETS.every((target) => targets.includes(target))) {
-    writeGapFile(path.join(extGapDir(ctx.repoDir, name), "observed-gaps.json"), gaps.gaps);
+    writeGapFile(
+      path.join(extGapDir(ctx.buildRoot ?? ctx.repoDir, name), "observed-gaps.json"),
+      gaps.gaps,
+    );
   }
   return rc;
 }

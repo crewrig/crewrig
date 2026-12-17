@@ -81,6 +81,9 @@ const PASSTHROUGH: Readonly<Record<FamilyName, ReadonlySet<string>>> = {
   history: MEMPALACE_ALLOWLIST,
   usage: USAGE_ALLOWLIST_NAMES,
   machine: new Set(),
+  // Spec 0321 R7: the family keeps none of the classes, so it strips every CREWRIG_* (but the launcher's base URL), every
+  // MEMPALACE_* and MCP_DAEMON_REPLACE_DEADLINE. Names outside the classes are not stripped by this table.
+  extension: new Set(),
 };
 
 /** Whether a family strips `name`: a name of the classes that the family does not keep (R6). */

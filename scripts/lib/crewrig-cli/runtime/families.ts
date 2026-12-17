@@ -11,7 +11,11 @@
 import { escapeLine, LINE_AND_ORDER_CONTROL } from "./writer.ts";
 import { USAGE_SUBCOMMANDS } from "./usage-table.ts";
 
-export type FamilyName = "mempalace" | "history" | "machine" | "usage";
+export type FamilyName = "mempalace" | "history" | "machine" | "usage" | "extension";
+
+/** The assistants of `extension install --cli` (spec 0321 R9): the names of `setup --cli`. */
+export const EXTENSION_CLIS = ["claude", "gemini", "copilot", "antigravity"] as const;
+export type ExtensionCli = (typeof EXTENSION_CLIS)[number];
 
 export interface OptionSpec {
   /** The exact option token, for example `--restore-backup`. */
@@ -20,6 +24,10 @@ export interface OptionSpec {
   readonly takesValue: boolean;
   /** For an option that takes a value: the problem with it, or undefined when it is accepted (checked before a module runs). */
   readonly check?: (value: string) => string | undefined;
+  /** For an option that takes a value: the closed values it accepts, listed by the message; any other value is refused. */
+  readonly values?: readonly string[];
+  /** Whether the option may be given again, each time with another value; an identical repeat is refused (`--cli`). */
+  readonly repeatable?: boolean;
 }
 
 /** A positional argument, given before the options (`history import <cli>`, `usage prune <cli> <YYYY-MM>`). */
@@ -30,6 +38,13 @@ export interface PositionalSpec {
   readonly values?: readonly string[];
   /** The problem with the value, or undefined when it is accepted (checked before a module runs). */
   readonly check?: (value: string) => string | undefined;
+  /**
+   * Whether it takes one or more operands, every token up to the first option (`extension install <name>...`). Absent,
+   * it takes exactly one.
+   */
+  readonly variadic?: boolean;
+  /** A value that stands alone: when given, no other operand of this positional may be given (`install all`). */
+  readonly alone?: string;
 }
 
 /** What a subcommand or a verb takes: its positional arguments and its options. */
@@ -148,6 +163,22 @@ export const FAMILIES: readonly FamilySpec[] = [
   {
     name: "usage",
     subcommands: USAGE_SUBCOMMANDS,
+  },
+  // Internal (spec 0321 R9, spec 0319 R1): not in the ADR-0022 table, no SemVer promise. `install` takes one or more
+  // extension names or the word all, then any number of `--cli` values; `list` takes nothing.
+  {
+    name: "extension",
+    subcommands: [
+      {
+        name: "install",
+        maxOptions: EXTENSION_CLIS.length,
+        options: [{ name: "--cli", takesValue: true, values: EXTENSION_CLIS, repeatable: true }],
+        positionals: [{ label: "<name>", variadic: true, alone: "all" }],
+        stdin: false,
+        stdoutJson: false,
+      },
+      bare("list"),
+    ],
   },
 ];
 

@@ -56,13 +56,26 @@ export interface Toolchain {
   calls(name: "claude" | "agy"): string[][];
 }
 
-/** The path of `git`, resolved on the PATH of the test process. */
+let gitPath: string | undefined;
+
+/** The path of `git`, resolved on the PATH of the test process (once per process). */
 function findGit(): string {
+  if (gitPath !== undefined) return gitPath;
   const finder = process.platform === "win32" ? "where" : "which";
   const found = spawnSync(finder, ["git"], { encoding: "utf8" });
   const first = found.stdout.split(/\r?\n/).find((line) => line.trim() !== "");
   if (found.status !== 0 || first === undefined) throw new Error("git is not on the PATH");
-  return first.trim();
+  gitPath = first.trim();
+  return gitPath;
+}
+
+/**
+ * The host directories a Windows toolchain PATH holds after its stubs: node's, git's and System32. A run's PATH may name
+ * these and no other directory outside the temporary root (runtime-rig.ts, spec 0321 R7).
+ */
+export function windowsHostDirectories(): string[] {
+  const root = process.env["SystemRoot"] ?? "C:\\Windows";
+  return [path.dirname(process.execPath), path.dirname(findGit()), path.join(root, "System32")];
 }
 
 /** A PATH with `node`, `git` and stub `claude`/`agy` only (v3-F1: this, not an answer, keeps setup off the host). */
@@ -86,9 +99,7 @@ export function makeToolchain(rig: Rig): Toolchain {
     }
   }
   if (process.platform === "win32") {
-    entries.push(path.dirname(process.execPath), path.dirname(git));
-    const root = process.env["SystemRoot"] ?? "C:\\Windows";
-    entries.push(path.join(root, "System32"));
+    entries.push(...windowsHostDirectories());
   } else {
     for (const [name, target] of [
       ["node", process.execPath],

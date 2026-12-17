@@ -1,6 +1,7 @@
 // crewrig-runtime-closure.test.ts — the archive closure of the family commands (spec 0319 R3, R12; R14, row "each run on
-// the extracted archive and a fixture home"). The archive is built from scripts/lib/framework-release/manifest.txt ALONE,
-// cached by the launcher as the version root under a fresh HOME, and every served subcommand runs from it through the
+// the extracted archive and a fixture home"). The archive is built from scripts/lib/framework-release/manifest.txt plus
+// one fake extension tree (HELLO_WORLD_TREE: this lane builds no dist/extensions), cached by the launcher as the version
+// root under a fresh HOME, and every served subcommand runs from it through the
 // launcher with the stub PATH: no missing file, no module-type warning on standard error (0315 R11), no `task`, no
 // Taskfile.yml, no node_modules, no write beneath the version root (a digest before and after).
 //
@@ -31,6 +32,7 @@ import {
   requireIsolation,
   runLifecycleFromVersionRoot,
   runSwitchFromVersionRoot,
+  runtimeArchive,
   startDaemon,
   writeAllAssistants,
   type RuntimeWorld,
@@ -55,14 +57,34 @@ const TASK_ENTRIES = [
   "scripts/uninstall-mcp-daemon.ts",
 ];
 
-/** A cached version root holding what the manifest ships, and nothing of the checkout. */
+/**
+ * The one extension tree of the archive: `dist/extensions/core/hello-world`, an extension.json with no MCP server, so no
+ * bundle entry point is due. A checkout holds no dist/extensions unless the framework release build staged one, and this
+ * lane runs without esbuild. The flow reads the tree (spec 0321 R4); with no assistant present, `install` exits 0 before
+ * it reads the vendored YAML. This file proves the closure of the modules, not the bundle.
+ */
+const HELLO_WORLD_TREE = {
+  "dist/extensions/core/hello-world/extension.json": `${JSON.stringify(
+    {
+      name: "hello-world",
+      version: "1.0.0",
+      description: "Fixture extension of the archive closure test.",
+    },
+    null,
+    2,
+  )}\n`,
+};
+
+/** A cached version root holding what the manifest ships and HELLO_WORLD_TREE, and nothing of the checkout. */
 async function cachedWorld(): Promise<RuntimeWorld> {
-  const world = await newRuntimeWorld(rigs, servers);
+  const world = await newRuntimeWorld(rigs, servers, {
+    archive: runtimeArchive({ replace: HELLO_WORLD_TREE }),
+  });
   await world.cache();
   return world;
 }
 
-describe("R12: the archive built from the manifest alone carries what the family loads, and nothing of the task form", () => {
+describe("R12: the archive built from the manifest carries what the family loads, and nothing of the task form", () => {
   test("the shared message function and every file of the runtime layer are in the version root", async () => {
     const world = await cachedWorld();
     const files = new Set(filesUnder(world.versionRoot));
@@ -778,5 +800,85 @@ describe("R12: the archive built from the manifest alone carries what the usage 
       before,
       "a subcommand wrote beneath the version root",
     );
+  });
+});
+
+describe("R12: the archive carries the extension family's modules, and no other file of its tree is new", () => {
+  const FAMILY_MODULES = [
+    "scripts/lib/crewrig-cli/runtime/extension.ts",
+    "scripts/lib/crewrig-cli/extension/index.ts",
+  ];
+
+  test("the two modules of the family are in the archive, and the archive's crewrig-cli tree is the checkout's, file for file", async () => {
+    const world = await cachedWorld();
+    const archive = filesUnder(world.versionRoot).filter((f) =>
+      f.startsWith("scripts/lib/crewrig-cli/"),
+    );
+    const checkout = filesUnder(path.join(REPO, "scripts", "lib", "crewrig-cli")).map(
+      (f) => `scripts/lib/crewrig-cli/${f}`,
+    );
+
+    for (const name of FAMILY_MODULES)
+      assert.ok(archive.includes(name), `${name} is not in the archive`);
+    assert.deepEqual(
+      archive,
+      checkout,
+      "the archive's crewrig-cli tree differs from the checkout's",
+    );
+  });
+
+  test("the stub flow runs from the archive with no warning and no missing file, and writes nothing beneath the version root", async () => {
+    const world = await cachedWorld();
+    const before = digestTree(world.versionRoot);
+    const worker = path.join(
+      world.versionRoot,
+      "scripts",
+      "lib",
+      "crewrig-cli",
+      "runtime",
+      "worker.ts",
+    );
+
+    for (const rest of [
+      ["list"],
+      ["install", "hello-world", "--cli", "claude"],
+      ["install", "all"],
+    ]) {
+      const run = spawnSync(process.execPath, [worker, "extension", ...rest], {
+        cwd: world.rig.root,
+        env: isolatedEnv(world.rig),
+        encoding: "utf8",
+      });
+
+      assert.equal(run.status, 0, `${rest.join(" ")}: ${run.stderr}`);
+      assert.doesNotMatch(run.stderr, FAILURE, `${rest.join(" ")}: a missing file`);
+      assert.doesNotMatch(run.stderr, WARNING, `${rest.join(" ")}: a warning on standard error`);
+    }
+    assert.equal(
+      digestTree(world.versionRoot),
+      before,
+      "the family wrote beneath the version root",
+    );
+  });
+
+  test("the family's launcher module loads the flow inside the worker only: a type import and one dynamic import, no value import", () => {
+    // Every launcher entry process loads runtime/extension.ts for its parent half (run.ts); a value import of the flow
+    // would load the whole install graph there on each spawn. The dynamic specifier stays in the closure rules: the
+    // archive test above holds extension/index.ts, and the scan reads `import("...")` as it reads a static one.
+    const source = fs
+      .readFileSync(
+        path.join(REPO, "scripts", "lib", "crewrig-cli", "runtime", "extension.ts"),
+        "utf8",
+      )
+      .replace(/^\s*(?:\/\/|\/?\*).*$/gm, "");
+    const valueImport = /\b(?:import|export)\s+(?!type\b)[^;'"]*?\bfrom\s*["']\.\.\/extension\//;
+
+    assert.doesNotMatch(
+      source,
+      valueImport,
+      "runtime/extension.ts has a value import of ../extension/",
+    );
+    assert.match(source, /\bimport\s+type\b[^;]*\bfrom\s*"\.\.\/extension\/index\.ts"/);
+    assert.equal(source.match(/\bimport\("\.\.\/extension\/index\.ts"\)/g)?.length, 1);
   });
 });

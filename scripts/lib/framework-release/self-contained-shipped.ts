@@ -7,12 +7,24 @@ import path from "node:path";
 
 import {
   EXCLUDED_DIRS,
+  EXTENSION_TREE,
   INIT_COMMAND,
   INIT_SKILL,
   MAX_BYTES,
   SHIPPED_DIRS,
   TEXT_EXTENSIONS,
 } from "./self-contained-patterns.ts";
+import type { Bundle } from "./self-contained-types.ts";
+
+/** The class `bundled-entry` (spec 0318 R5): the archive paths of exactly the bundles that the staging reports. */
+export function bundledEntries(bundles: readonly Bundle[]): ReadonlySet<string> {
+  return new Set(bundles.map((entry) => entry.bundle));
+}
+
+/** The tree `dist/extensions/<tier>/<name>` of an archive path beneath `dist/extensions/`, or undefined. */
+export function extensionTreeOf(file: string): string | undefined {
+  return EXTENSION_TREE.exec(file)?.[1];
+}
 
 /** The directories that hold a component: an archive directory with SKILL.md or AGENT.md among the list. */
 export function componentRoots(archive: readonly string[]): Set<string> {

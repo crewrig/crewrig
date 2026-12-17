@@ -71,10 +71,11 @@ jobs:
           node scripts/framework-release-guard.ts --kind stable --version "$VERSION" --ref "$REF"
           --commit "$COMMIT" --releases-json releases.json
 
-      # js-yaml only (the one production dependency), no lifecycle script: the compiled skill and agent trees.
+      # The development dependencies too, for the bundler of the extension entry points (spec 0310 R16); no lifecycle
+      # script runs. The compiled skill and agent trees follow.
       - name: Compile the skill and agent trees
         run: |
-          npm ci --omit=dev --ignore-scripts
+          npm ci --ignore-scripts
           node scripts/build-components.ts
 
       - name: Build the archive and the notes

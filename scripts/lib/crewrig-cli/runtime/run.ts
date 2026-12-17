@@ -3,6 +3,7 @@
 
 import { isJsonStdout, parseFamilyArguments } from "./args.ts";
 import type { FamilyName } from "./families.ts";
+import { runExtensionChild } from "./extension.ts";
 import { runHistoryChild } from "./history.ts";
 import { runMachineChild } from "./machine.ts";
 import { runMempalaceChild } from "./mempalace.ts";
@@ -41,5 +42,7 @@ export async function runFamily(
       return runMachineChild(parsed.subcommand, parsed.args, child);
     case "usage":
       return runUsageChild(parsed.subcommand, parsed.args, child);
+    case "extension":
+      return runExtensionChild(parsed.subcommand, parsed.args, child);
   }
 }

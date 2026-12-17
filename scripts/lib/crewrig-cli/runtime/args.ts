@@ -7,6 +7,7 @@ import {
   FAMILIES,
   type ArgumentShape,
   type FamilyName,
+  type OptionSpec,
   type OutputShape,
   type SubcommandSpec,
   type VerbSpec,
@@ -42,18 +43,22 @@ export function isJsonStdout(shape: OutputShape, given: readonly string[]): bool
   return shape.stdoutJson || (shape.jsonFlag !== undefined && given.includes(shape.jsonFlag));
 }
 
+/** An option as the message names it: its token, and the values it takes when they are closed. */
+function optionLabel(option: OptionSpec): string {
+  return option.values === undefined ? option.name : `${option.name} (${option.values.join(", ")})`;
+}
+
 /** The positional arguments and the options a shape accepts, as the message states them. */
 function acceptedOf(shape: ArgumentShape): string {
   const parts: string[] = [];
   for (const positional of shape.positionals ?? []) {
-    parts.push(
-      positional.values === undefined
-        ? positional.label
-        : `${positional.label} (${positional.values.join(", ")})`,
-    );
+    const label = positional.variadic === true ? `${positional.label}...` : positional.label;
+    const values =
+      positional.values === undefined ? label : `${label} (${positional.values.join(", ")})`;
+    parts.push(positional.alone === undefined ? values : `${values} or ${positional.alone}`);
   }
   if (shape.options.length > 0) {
-    const names = shape.options.map((option) => option.name).join(", ");
+    const names = shape.options.map(optionLabel).join(", ");
     parts.push(
       shape.maxOptions < shape.options.length ? `${names} (at most ${shape.maxOptions})` : names,
     );
@@ -69,18 +74,35 @@ function checkShape(where: string, shape: ArgumentShape, rest: readonly string[]
   const accepted = acceptedOf(shape);
   let index = 0;
   for (const positional of shape.positionals ?? []) {
-    const token = rest[index];
-    if (token === undefined || token.startsWith("-")) {
+    // The operands of a positional: one token, or every token up to the first option when it is variadic.
+    const operands: string[] = [];
+    let token = rest[index];
+    while (token !== undefined && !token.startsWith("-")) {
+      if (positional.values !== undefined && !positional.values.includes(token)) {
+        return problem(`${where}: ${positional.label} not accepted. Accepted: ${accepted}.`);
+      }
+      const reason = positional.check?.(token);
+      if (reason !== undefined) return problem(`${where}: ${reason}`);
+      operands.push(token);
+      index += 1;
+      if (positional.variadic !== true) break;
+      token = rest[index];
+    }
+    if (operands.length === 0) {
       return problem(`${where}: ${positional.label} is required. Accepted: ${accepted}.`);
     }
-    if (positional.values !== undefined && !positional.values.includes(token)) {
-      return problem(`${where}: ${positional.label} not accepted. Accepted: ${accepted}.`);
+    if (
+      positional.alone !== undefined &&
+      operands.length > 1 &&
+      operands.includes(positional.alone)
+    ) {
+      return problem(
+        `${where}: ${positional.alone} stands alone and takes no other ${positional.label}. Accepted: ${accepted}.`,
+      );
     }
-    const reason = positional.check?.(token);
-    if (reason !== undefined) return problem(`${where}: ${reason}`);
-    index += 1;
   }
   const given: string[] = [];
+  const valuePairs = new Set<string>();
   for (; index < rest.length; index += 1) {
     const arg = rest[index] ?? "";
     const option = shape.options.find((candidate) => candidate.name === arg);
@@ -88,7 +110,7 @@ function checkShape(where: string, shape: ArgumentShape, rest: readonly string[]
       const kind = arg.startsWith("-") ? "option" : "argument";
       return problem(`${where}: ${kind} not accepted. Accepted: ${accepted}.`);
     }
-    if (given.includes(arg)) {
+    if (option.repeatable !== true && given.includes(arg)) {
       return problem(`${where}: ${arg} is given twice. Accepted: ${accepted}.`);
     }
     if (given.length >= shape.maxOptions) {
@@ -103,8 +125,21 @@ function checkShape(where: string, shape: ArgumentShape, rest: readonly string[]
       if (value === undefined || value.startsWith("--")) {
         return problem(`${where}: ${arg} needs a value.`);
       }
+      if (option.values !== undefined && !option.values.includes(value)) {
+        return problem(
+          `${where}: ${arg} value not accepted. Accepted: ${option.values.join(", ")}.`,
+        );
+      }
       const reason = option.check?.(value);
       if (reason !== undefined) return problem(`${where}: ${reason}`);
+      // A repeatable option may come again with another value; the same pair twice is a mistake, not a choice.
+      const pair = JSON.stringify([arg, value]);
+      if (valuePairs.has(pair)) {
+        return problem(
+          `${where}: ${arg} is given twice with the same value. Accepted: ${accepted}.`,
+        );
+      }
+      valuePairs.add(pair);
       index += 1;
     }
   }

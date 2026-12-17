@@ -37,12 +37,12 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     fs.writeFileSync(path.join(fx.work, "package-lock.json"), JSON.stringify(lock));
   }
 
-  function build(entries: string[]) {
+  async function build(entries: string[]) {
     fs.writeFileSync(manifestFile, `${entries.join("\n")}\n`);
     const out: string[] = [];
     const err: string[] = [];
     const outDir = path.join(fx.root, "out");
-    const code = main(
+    const code = await main(
       [
         "--kind",
         "prerelease",
@@ -117,17 +117,17 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     return [...Object.keys(CLEAN_SKILL), ...seedInterim()];
   }
 
-  it("builds a list with no finding and no stale exemption", () => {
+  it("builds a list with no finding and no stale exemption", async () => {
     const entries = seedClean();
 
-    const res = build(entries);
+    const res = await build(entries);
 
     assert.equal(res.code, 0, res.err.join("\n"));
     for (const name of ["notes.md", "sha256.txt", "crewrig-1.0.0-next.1.tgz"])
       assert.ok(fs.existsSync(path.join(res.outDir, name)), name);
   });
 
-  it("fails with every finding listed and writes no archive, notes or digest", () => {
+  it("fails with every finding listed and writes no archive, notes or digest", async () => {
     const entries = seedClean();
     const tree: Record<string, string> = {};
     for (const c of FINDING_CLASSES) tree[c.file] = c.content;
@@ -138,7 +138,7 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
       "Run `scripts/setup-<cli>-interactive.ts`.\n";
     fx.commit(tree);
 
-    const res = build([...entries, ...Object.keys(tree)]);
+    const res = await build([...entries, ...Object.keys(tree)]);
 
     assert.notEqual(res.code, 0);
     assertNothingWritten(res.outDir);
@@ -150,14 +150,14 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     assert.match(err, /ok\/references\/p\.md:1: .*scripts\/setup-/);
   });
 
-  it("fails on a stale exemption, with its message, and writes no archive", () => {
+  it("fails on a stale exemption, with its message, and writes no archive", async () => {
     vendorYaml();
     fx.commit({ ...CLEAN_SKILL });
     const target = INTERIM_EXEMPTIONS.find((e) => fs.existsSync(path.join(REPO, e.file)));
     assert.ok(target, "an interim entry whose file exists in this checkout");
     const seeded = seedInterim(target);
 
-    const res = build([...Object.keys(CLEAN_SKILL), ...seeded]);
+    const res = await build([...Object.keys(CLEAN_SKILL), ...seeded]);
 
     assert.notEqual(res.code, 0);
     assertNothingWritten(res.outDir);
@@ -171,26 +171,26 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     );
   });
 
-  it("takes only the interim entries of the files a --manifest lists: unlisted ones are not stale", () => {
+  it("takes only the interim entries of the files a --manifest lists: unlisted ones are not stale", async () => {
     vendorYaml();
     fx.commit({ ...CLEAN_SKILL });
     // none of the interim entries' files is listed, so none of them can be reported stale
     assert.ok(INTERIM_EXEMPTIONS.length > 0);
 
-    const res = build(Object.keys(CLEAN_SKILL));
+    const res = await build(Object.keys(CLEAN_SKILL));
 
     assert.equal(res.code, 0, res.err.join("\n"));
     assert.doesNotMatch(res.err.join("\n"), /stale exemption/);
   });
 
-  it("still reports stale an interim entry whose file the --manifest lists with the token absent", () => {
+  it("still reports stale an interim entry whose file the --manifest lists with the token absent", async () => {
     vendorYaml();
     fx.commit({ ...CLEAN_SKILL });
     const target = INTERIM_EXEMPTIONS.find((e) => fs.existsSync(path.join(REPO, e.file)));
     assert.ok(target, "an interim entry whose file exists in this checkout");
     fx.commit({ [target.file]: "# clean\n" });
 
-    const res = build([...Object.keys(CLEAN_SKILL), target.file]);
+    const res = await build([...Object.keys(CLEAN_SKILL), target.file]);
 
     assert.notEqual(res.code, 0);
     assert.ok(
@@ -199,12 +199,16 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     );
   });
 
-  it("fails an absent manifest entry at the R3 message with no line from the check", () => {
+  it("fails an absent manifest entry at the R3 message with no line from the check", async () => {
     const entries = seedClean();
     const flagged = "artifacts/library/skills/ok/references/bad.md";
     fx.commit({ [flagged]: "See `docs/guide.md`.\n" });
 
-    const absent = build([...entries, flagged, "artifacts/library/skills/ok/references/none.md"]);
+    const absent = await build([
+      ...entries,
+      flagged,
+      "artifacts/library/skills/ok/references/none.md",
+    ]);
 
     assert.equal(absent.code, 1);
     const err = absent.err.join("\n");
@@ -217,7 +221,7 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     assert.ok(!absent.out.join("\n").includes(flagged));
     assert.equal(fs.existsSync(absent.outDir), false);
 
-    const present = build([...entries, flagged]);
+    const present = await build([...entries, flagged]);
 
     assert.notEqual(present.code, 0);
     const presentErr = present.err.join("\n");

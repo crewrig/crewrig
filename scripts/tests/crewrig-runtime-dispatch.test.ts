@@ -50,6 +50,7 @@ const SERVED = [
   "history",
   "machine",
   "usage",
+  "extension",
 ];
 const COMMANDS = SERVED.join(", ");
 
@@ -139,7 +140,7 @@ describe("R1: an unknown command, and no command, are refused by the entry with 
     (/\(commands: ([^)]*)\)/.exec(message)?.[1] ?? "").split(", ");
 
   test("an unknown family: exit 2, every command that the entry serves is listed, no launcher code", async () => {
-    const message = await refused(["extension", "install"], /unknown command "extension"/);
+    const message = await refused(["frobnicate", "install"], /unknown command "frobnicate"/);
 
     assert.deepEqual(listedBy(message), SERVED);
     assert.ok(message.includes(`(commands: ${COMMANDS})`), message);
@@ -659,11 +660,127 @@ describe("R1, R2: the history and machine families refuse what their tables do n
     await refused(["machine", "doctor-shell", "--strict", "extra"], /argument not accepted/);
   });
 
-  test("the entry's own message lists history and machine among the commands, and the families are no unknown command", async () => {
-    const message = await refused(["extension", "install"], /unknown command "extension"/);
+  test("the entry's own message lists history, machine and extension among the commands, and the families are no unknown command", async () => {
+    const message = await refused(["frobnicate", "install"], /unknown command "frobnicate"/);
 
     assert.ok(message.includes("history, machine"), message);
+    assert.ok(message.includes("usage, extension)"), message);
     assert.ok(message.includes(`(commands: ${COMMANDS})`), message);
+  });
+});
+
+describe("R1, R2, R9: the extension family (internal) refuses what its table does not hold, and writes nothing", () => {
+  const INSTALL_ACCEPTED =
+    "Accepted: <name>\\.\\.\\. or all; --cli \\(claude, gemini, copilot, antigravity\\)\\.";
+
+  /** The refusals of the table: each argument list, and the message it must print. Every row exits 2 and writes nothing. */
+  const REFUSED: ReadonlyArray<readonly [readonly string[], RegExp]> = [
+    [["extension"], /crewrig extension: a subcommand is required\. Accepted: install, list\./],
+    [["extension", "nope"], /unknown subcommand\. Accepted: install, list\./],
+    [["extension", "list", "--org-dir", "."], /--org-dir is not accepted/],
+    [["extension", "install", "hello-world", "--org-dir=."], /--org-dir is not accepted/],
+    [["extension", "install"], new RegExp(`<name> is required\\. ${INSTALL_ACCEPTED}`)],
+    [
+      ["extension", "install", "--cli", "claude"],
+      new RegExp(`<name> is required\\. ${INSTALL_ACCEPTED}`),
+    ],
+    [
+      ["extension", "install", "all", "hello-world"],
+      /all stands alone and takes no other <name>\./,
+    ],
+    [
+      ["extension", "install", "hello-world", "all"],
+      /all stands alone and takes no other <name>\./,
+    ],
+    [["extension", "install", "all", "all"], /all stands alone and takes no other <name>\./],
+    [
+      ["extension", "install", "hello-world", "--yes"],
+      new RegExp(`option not accepted\\. ${INSTALL_ACCEPTED}`),
+    ],
+    [["extension", "install", "hello-world", "--force", "--cli", "claude"], /option not accepted/],
+    // The names come first: an option before the first name leaves no name, so the name is the missing operand.
+    [
+      ["extension", "install", "--cli", "claude", "hello-world"],
+      new RegExp(`<name> is required\\. ${INSTALL_ACCEPTED}`),
+    ],
+    [["extension", "install", "hello-world", "--cli", "claude", "extra"], /argument not accepted/],
+    [["extension", "install", "hello-world", "--cli"], /--cli needs a value\./],
+    [["extension", "install", "hello-world", "--cli", "--cli", "claude"], /--cli needs a value\./],
+    [
+      ["extension", "install", "hello-world", "--cli", "codex"],
+      /--cli value not accepted\. Accepted: claude, gemini, copilot, antigravity\./,
+    ],
+    [["extension", "install", "hello-world", "--cli", "Claude"], /--cli value not accepted/],
+    [["extension", "install", "hello-world", "--cli", "all"], /--cli value not accepted/],
+    [["extension", "install", "hello-world", "--cli", ""], /--cli value not accepted/],
+    [
+      ["extension", "install", "hello-world", "--cli", "claude", "--cli", "claude"],
+      /--cli is given twice with the same value\./,
+    ],
+    [["extension", "list", "hello-world"], /argument not accepted\. Accepted: none\./],
+    [["extension", "list", "--cli", "claude"], /option not accepted\. Accepted: none\./],
+    [["frobnicate", "install", "hello-world"], /unknown command "frobnicate"/],
+  ];
+
+  test("each refusal of the table exits 2 with its message, prints nothing on standard output and writes nothing", async () => {
+    for (const [args, message] of REFUSED) await refused(args, message);
+  });
+
+  test("the accepted forms parse: one or more names or all, then distinct --cli values, and list alone", () => {
+    const ACCEPTED: ReadonlyArray<
+      readonly [readonly string[], readonly string[], readonly string[]]
+    > = [
+      [["install", "hello-world"], ["hello-world"], []],
+      [["install", "a", "b", "c"], ["a", "b", "c"], []],
+      [["install", "all"], ["all"], []],
+      [
+        ["install", "hello-world", "--cli", "claude"],
+        ["hello-world", "--cli", "claude"],
+        ["--cli"],
+      ],
+      [
+        ["install", "a", "--cli", "gemini", "--cli", "copilot"],
+        ["a", "--cli", "gemini", "--cli", "copilot"],
+        ["--cli", "--cli"],
+      ],
+      [
+        [
+          "install",
+          "all",
+          "--cli",
+          "claude",
+          "--cli",
+          "gemini",
+          "--cli",
+          "copilot",
+          "--cli",
+          "antigravity",
+        ],
+        ["all", "--cli", "claude", "--cli", "gemini", "--cli", "copilot", "--cli", "antigravity"],
+        ["--cli", "--cli", "--cli", "--cli"],
+      ],
+      [["list"], [], []],
+    ];
+    for (const [argv, args, given] of ACCEPTED) {
+      const parsed = parseFamilyArguments("extension", argv);
+      if (!parsed.ok) throw new Error(`${argv.join(" ")} is refused: ${parsed.message}`);
+      assert.deepEqual(parsed.args, args, argv.join(" "));
+      assert.deepEqual(parsed.given, given, argv.join(" "));
+    }
+  });
+
+  test("the table holds exactly install (one or more names or all, --cli repeatable) and list (bare)", () => {
+    const family = FAMILIES.find((candidate) => candidate.name === "extension");
+    assert.ok(family !== undefined);
+    assert.deepEqual(
+      family.subcommands.map((sub) => sub.name),
+      ["install", "list"],
+    );
+    assert.deepEqual(family.subcommands[0]?.positionals?.[0]?.alone, "all");
+    assert.deepEqual(
+      family.subcommands[0]?.options.map((option) => option.name),
+      ["--cli"],
+    );
   });
 });
 

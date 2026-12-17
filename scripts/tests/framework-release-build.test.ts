@@ -26,12 +26,12 @@ beforeEach(() => {
 });
 afterEach(() => fx.dispose());
 
-function build(lines: string, kind = "prerelease", tag = "crewrig-v1.0.0-next.1") {
+async function build(lines: string, kind = "prerelease", tag = "crewrig-v1.0.0-next.1") {
   fs.writeFileSync(manifest, lines);
   const out: string[] = [];
   const err: string[] = [];
   const outDir = path.join(fx.root, "out");
-  const code = main(
+  const code = await main(
     [
       "--kind",
       kind,
@@ -77,17 +77,17 @@ function seed(): void {
 }
 
 describe("framework release build", () => {
-  it("ships exactly the listed files under flat repository-relative paths", () => {
+  it("ships exactly the listed files under flat repository-relative paths", async () => {
     seed();
-    const res = build("rules\nhooks/run.ts\n");
+    const res = await build("rules\nhooks/run.ts\n");
     assert.equal(res.code, 0, res.err.join("\n"));
     const names = readTarGz(path.join(res.outDir, "crewrig-1.0.0-next.1.tgz")).map((r) => r.path);
     assert.deepEqual(names, ["hooks/run.ts", "rules/a.md", "rules/sub/b.md"]);
   });
 
-  it("fails and writes nothing when an entry is absent from the build output", () => {
+  it("fails and writes nothing when an entry is absent from the build output", async () => {
     seed();
-    const res = build("rules\nrules/missing.md\n");
+    const res = await build("rules\nrules/missing.md\n");
     assert.equal(res.code, 1);
     assert.match(
       res.err.join("\n"),
@@ -96,32 +96,32 @@ describe("framework release build", () => {
     assert.equal(fs.existsSync(res.outDir), false);
   });
 
-  it("does not ship an untracked file, even under a listed directory", () => {
+  it("does not ship an untracked file, even under a listed directory", async () => {
     seed();
     fs.writeFileSync(path.join(fx.work, "rules", "untracked.md"), "u");
-    const res = build("rules\n");
+    const res = await build("rules\n");
     const names = readTarGz(path.join(res.outDir, "crewrig-1.0.0-next.1.tgz")).map((r) => r.path);
     assert.ok(!names.includes("rules/untracked.md"));
     assert.deepEqual(names, ["rules/a.md", "rules/sub/b.md"]);
   });
 
-  it("ships git-ignored build output beneath dist/ only", () => {
+  it("ships git-ignored build output beneath dist/ only", async () => {
     seed();
     fx.commit({ ".gitignore": "dist/\nignored/\n" });
     fs.mkdirSync(path.join(fx.work, "dist", "library"), { recursive: true });
     fs.writeFileSync(path.join(fx.work, "dist", "library", "s.md"), "s");
     fs.mkdirSync(path.join(fx.work, "ignored"));
     fs.writeFileSync(path.join(fx.work, "ignored", "i.md"), "i");
-    const ok = build("dist/library\n");
+    const ok = await build("dist/library\n");
     assert.equal(ok.code, 0, ok.err.join("\n"));
-    const none = build("ignored\n");
+    const none = await build("ignored\n");
     assert.equal(none.code, 1);
     assert.match(none.err.join("\n"), /holds no file to ship/);
   });
 
-  it("names the asset with the full version and the digest of the archive bytes", () => {
+  it("names the asset with the full version and the digest of the archive bytes", async () => {
     seed();
-    const res = build("rules\n");
+    const res = await build("rules\n");
     const archive = path.join(res.outDir, "crewrig-1.0.0-next.1.tgz");
     const digest = sha256File(archive);
     assert.match(digest, /^[0-9a-f]{64}$/);
@@ -144,11 +144,11 @@ describe("framework release build", () => {
     assert.match(notes, /--signer-workflow o\/r\/\.github\/workflows\/w\.yml/);
   });
 
-  it("is deterministic and names the stable asset without a suffix", () => {
+  it("is deterministic and names the stable asset without a suffix", async () => {
     seed();
-    const a = build("rules\n", "stable", "crewrig-v1.0.0");
+    const a = await build("rules\n", "stable", "crewrig-v1.0.0");
     const first = sha256File(path.join(a.outDir, "crewrig-1.0.0.tgz"));
-    const b = build("rules\n", "stable", "crewrig-v1.0.0");
+    const b = await build("rules\n", "stable", "crewrig-v1.0.0");
     assert.equal(sha256File(path.join(b.outDir, "crewrig-1.0.0.tgz")), first);
     assert.match(
       fs.readFileSync(path.join(a.outDir, "notes.md"), "utf8"),
@@ -156,9 +156,9 @@ describe("framework release build", () => {
     );
   });
 
-  it("refuses a tag of the other kind", () => {
+  it("refuses a tag of the other kind", async () => {
     seed();
-    assert.equal(build("rules\n", "stable", "crewrig-v1.0.0-next.1").code, 1);
+    assert.equal((await build("rules\n", "stable", "crewrig-v1.0.0-next.1")).code, 1);
   });
 
   it("rejects unclean manifest lines", () => {
@@ -197,10 +197,10 @@ function namesOf(outDir: string): string[] {
 }
 
 describe("spec 0315 R11: a mapped manifest entry ships a tracked file under another archive path", () => {
-  it("ships the content of the source at the archive path, and the source path itself only when it is listed", () => {
+  it("ships the content of the source at the archive path, and the source path itself only when it is listed", async () => {
     seed();
     fx.commit({ "meta/archive-package.json": ARCHIVE_PACKAGE });
-    const res = build("package.json <- meta/archive-package.json\nrules\n");
+    const res = await build("package.json <- meta/archive-package.json\nrules\n");
     assert.equal(res.code, 0, res.err.join("\n"));
     const records = readTarGz(path.join(res.outDir, "crewrig-1.0.0-next.1.tgz"));
     const shipped = records.find((r) => r.path === "package.json");
@@ -209,40 +209,40 @@ describe("spec 0315 R11: a mapped manifest entry ships a tracked file under anot
     assert.ok(!records.some((r) => r.path === "meta/archive-package.json"));
   });
 
-  it("refuses a source that exists but is not tracked by git, and ships nothing", () => {
+  it("refuses a source that exists but is not tracked by git, and ships nothing", async () => {
     seed();
     fs.mkdirSync(path.join(fx.work, "meta"));
     fs.writeFileSync(path.join(fx.work, "meta", "archive-package.json"), ARCHIVE_PACKAGE);
-    const res = build("package.json <- meta/archive-package.json\n");
+    const res = await build("package.json <- meta/archive-package.json\n");
     assert.equal(res.code, 1);
     assert.match(res.err.join("\n"), /must map a file that git tracks/);
     assert.equal(fs.existsSync(res.outDir), false);
   });
 
-  it("has no dist/ exemption: a git-ignored source under dist/ is refused", () => {
+  it("has no dist/ exemption: a git-ignored source under dist/ is refused", async () => {
     seed();
     fx.commit({ ".gitignore": "dist/\n" });
     fs.mkdirSync(path.join(fx.work, "dist"));
     fs.writeFileSync(path.join(fx.work, "dist", "pkg.json"), ARCHIVE_PACKAGE);
-    const res = build("package.json <- dist/pkg.json\n");
+    const res = await build("package.json <- dist/pkg.json\n");
     assert.equal(res.code, 1);
     assert.match(res.err.join("\n"), /must map a file that git tracks/);
   });
 
-  it("refuses a source that is absent, and a source that is a directory", () => {
+  it("refuses a source that is absent, and a source that is a directory", async () => {
     seed();
-    const absent = build("package.json <- meta/none.json\n");
+    const absent = await build("package.json <- meta/none.json\n");
     assert.equal(absent.code, 1);
     assert.match(absent.err.join("\n"), /absent from the build output/);
-    const directory = build("package.json <- rules\n");
+    const directory = await build("package.json <- rules\n");
     assert.equal(directory.code, 1);
     assert.match(directory.err.join("\n"), /must map a file that git tracks/);
   });
 
-  it("fails on a collision: two sources for one archive path, from a mapping and from a directory entry", () => {
+  it("fails on a collision: two sources for one archive path, from a mapping and from a directory entry", async () => {
     seed();
     fx.commit({ "meta/other.md": "other" });
-    const res = build("rules\nrules/a.md <- meta/other.md\n");
+    const res = await build("rules\nrules/a.md <- meta/other.md\n");
     assert.equal(res.code, 1);
     assert.match(
       res.err.join("\n"),
