@@ -2,8 +2,9 @@
 // `crewrig-launcher-ts-b`, taskfiles/ci/modules.yml) and three Windows tasks (`windows-crewrig-launcher`, `-b` and `-c`,
 // taskfiles/ci/windows.yml). Asserted here: each task runs one test command with no flag, so a shard keeps the flags of the
 // single task it came from; no file is named twice, and no file is in two shards of a platform; the Windows shards hold
-// the Linux files but the floor case and the author suites; the capabilities of the shards of a platform share their
-// `paths:` and `requires`, so a change that starts one starts all. Read-only: the Taskfiles and the reference.
+// the Linux files but the floor case, the author suites and the POSIX-only suites; the capabilities of the shards of a
+// platform share their `paths:` and `requires`, so a change that starts one starts all. Read-only: the Taskfiles and the
+// reference.
 // The "at most one Linux capability runs a test file" rule is ci-linux-test-single-run.test.ts; "every test file is wired"
 // is the test-wiring check; this file adds the Windows side and the shape of the shards.
 
@@ -28,12 +29,16 @@ const WINDOWS = {
   taskfile: "taskfiles/ci/windows.yml",
   ids: ["windows-crewrig-launcher", "windows-crewrig-launcher-b", "windows-crewrig-launcher-c"],
 };
-/** The Linux files that no Windows shard runs: the floor case (Node.js 22) and the author suites (windows-crewrig-author). */
+/**
+ * The Linux files that no Windows shard runs: the floor case (Node.js 22), the author suites (windows-crewrig-author) and the
+ * POSIX-only suite of the feedback route (a `python3` shim on a sh PATH, spec 0323 R5).
+ */
 const LINUX_ONLY = [
   "crewrig-launcher-floor.test.ts",
   "crewrig-author-check.test.ts",
   "crewrig-author-evals.test.ts",
   "crewrig-author-promote.test.ts",
+  "crewrig-feedback-routing.test.ts",
 ];
 
 /** The files, relative to scripts/tests, that the one test command of a task names. */
@@ -88,12 +93,12 @@ describe("the Linux launcher shards", () => {
 describe("the Windows launcher shards", () => {
   const windows = checkShards(WINDOWS);
 
-  it("hold the files of the Linux shards, but the floor case and the author suites", () => {
+  it("hold the files of the Linux shards, but the floor case, the author suites and the POSIX-only suites", () => {
     const linux = LINUX.ids.flatMap((id) => shardFiles(LINUX.taskfile, id));
     assert.deepEqual(
       LINUX_ONLY.filter((file) => !linux.includes(file)),
       [],
-      "the Linux shards run the floor case and the author suites",
+      "the Linux shards run the floor case, the author suites and the POSIX-only suites",
     );
     assert.deepEqual(
       [...windows.values()].flat().sort(),
