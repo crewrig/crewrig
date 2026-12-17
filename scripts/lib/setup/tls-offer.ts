@@ -11,7 +11,14 @@ import type { Env, Io } from "../extension/types.ts";
 import { readTlsEnv, writeTlsEnv, type TlsEnvResult } from "../tls-env.ts";
 import { SetupExit } from "./exit.ts";
 import type { PromptSession } from "./prompt.ts";
-import { candidateCa, defaultTlsFs, detectCustomTlsContext, type TlsFs } from "./tls-detect.ts";
+import {
+  candidateCa,
+  defaultTlsFs,
+  detectCustomTlsContext,
+  escapeForMessage,
+  withValidTlsCa,
+  type TlsFs,
+} from "./tls-detect.ts";
 
 /** The part of the setup context the offer uses. */
 export interface TlsOfferCtx {
@@ -40,7 +47,11 @@ export const TLS_QUESTION_HEADER =
 
 const NOTHING: TlsOfferResult = { wrote: false, vars: {} };
 
-const defaultDeps: TlsOfferDeps = { fs: defaultTlsFs, write: writeTlsEnv, read: readTlsEnv };
+const defaultDeps: TlsOfferDeps = {
+  fs: defaultTlsFs,
+  write: writeTlsEnv,
+  read: readTlsEnv,
+};
 
 /** Ask (or bypass) and, on consent, delegate trust to the resolved bundle. */
 export async function offerTlsDelegation(args: {
@@ -56,15 +67,19 @@ export async function offerTlsDelegation(args: {
   const bypass = ctx.env["TLS_DELEGATION"];
   let choice: string | undefined;
 
+  if (bypass === "off") return NOTHING;
+  // A `CREWRIG_TLS_CA` that is not a readable regular file named by a plain value is ignored with one warning
+  // (spec 0319 R10, spec 0315 R52); every later read of the step sees the environment without it.
+  const env = withValidTlsCa(ctx.env, deps.fs, (line) => io.err(line));
+
   if (typeof bypass === "string" && bypass !== "") {
-    if (bypass === "off") return NOTHING;
     if (bypass !== "on") {
       io.out(`  ERROR: invalid TLS_DELEGATION '${bypass}' (want: on|off)`);
       throw new SetupExit(1);
     }
     choice = "yes";
   } else {
-    if (!detectCustomTlsContext(ctx.env, deps.fs.readdir)) return NOTHING;
+    if (!detectCustomTlsContext(env, deps.fs.readdir)) return NOTHING;
     if (args.forwarded !== true) {
       io.out("");
       io.out("Custom certificate trust (spec 0084):");
@@ -84,7 +99,7 @@ export async function offerTlsDelegation(args: {
     return NOTHING;
   }
 
-  const bundle = candidateCa(ctx.env, deps.fs.isFile);
+  const bundle = candidateCa(env, deps.fs.isFile);
   if (bundle === undefined) {
     io.out("  Could not locate a certificate bundle to delegate trust to.");
     io.out("  Trust was NOT configured, and no verification-disabling setting was");
@@ -103,7 +118,7 @@ export async function offerTlsDelegation(args: {
   }
 
   io.out(`  Custom CA trust configured -> ${written.path}`);
-  io.out(`  Delegated to CA bundle: ${bundle}`);
+  io.out(`  Delegated to CA bundle: ${escapeForMessage(bundle)}`);
   io.out("  Applied for this setup run and, via scripts/tls-exec.ts, for the");
   io.out("  framework's runtime paths (MCP servers, the ChromaDB daemon).");
   io.out("  Your shell profile was NOT modified. Remove with: rm " + written.path);

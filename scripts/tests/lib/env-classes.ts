@@ -16,7 +16,10 @@ export const ALLOWLIST: readonly string[] = [
 /** The one CREWRIG_* variable the commands keep (only the launcher reads it). */
 export const LAUNCHER_VARIABLE = "CREWRIG_RELEASE_BASE_URL";
 
-/** The names the spec's table and prose give as stripped, one of each kind at least. */
+/**
+ * The names the spec's table and prose give as stripped, one of each kind at least. CREWRIG_TLS_CA is stripped for
+ * `build` and the families; `setup` and `update` release it for their TLS step (spec 0315 R52).
+ */
 export const STRIPPED_NAMES: readonly string[] = [
   "CREWRIG_TLS_CA",
   "CREWRIG_USAGE_ROOT",

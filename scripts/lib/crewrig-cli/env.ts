@@ -8,10 +8,17 @@
 //   (b) every MEMPALACE_* except the six documented settings of MEMPALACE_ALLOWLIST (runtime/env-policy.ts, which
 //       defines the classes for these commands and for the families alike);
 //   (c) MCP_DAEMON_REPLACE_DEADLINE.
+// `setup` and `update` keep CREWRIG_TLS_CA, which their TLS step reads as a path (spec 0319 R10, spec 0315 R52); `build`,
+// every family and any other command strip it like the rest of class (a).
 // Nothing else is removed: HOME, PATH, TMPDIR, NODE_EXTRA_CA_CERTS and SSL_CERT_FILE keep their meaning.
 // This file must keep no top-level read of `process.env`; the closure test checks it.
 
-import { inStrippedClasses, MEMPALACE_ALLOWLIST, stripForFamily } from "./runtime/env-policy.ts";
+import {
+  inStrippedClasses,
+  keepsForTls,
+  MEMPALACE_ALLOWLIST,
+  stripForFamily,
+} from "./runtime/env-policy.ts";
 import { familyNamed } from "./runtime/families.ts";
 
 export { MEMPALACE_ALLOWLIST };
@@ -20,15 +27,19 @@ export { MEMPALACE_ALLOWLIST };
  * Whether a variable name belongs to a stripped class of delta-01 R12 and is not one of the six settings that the
  * commands pass through. The classes are defined once, in runtime/env-policy.ts.
  */
-export function isStrippedVariable(name: string): boolean {
+export function isStrippedVariable(name: string, command?: string): boolean {
+  if (keepsForTls(command, name)) return false;
   return inStrippedClasses(name) && !MEMPALACE_ALLOWLIST.has(name.toUpperCase());
 }
 
-/** Remove every stripped variable from `env` (`process.env` by default); returns the removed names. */
-export function stripEnvironment(env: NodeJS.ProcessEnv = process.env): string[] {
+/**
+ * Remove every stripped variable from `env` (`process.env` by default); returns the removed names. `command` is the
+ * first argument of the entry: `setup` and `update` keep `CREWRIG_TLS_CA`, no other command does.
+ */
+export function stripEnvironment(env: NodeJS.ProcessEnv = process.env, command?: string): string[] {
   const removed: string[] = [];
   for (const name of Object.keys(env)) {
-    if (!isStrippedVariable(name)) continue;
+    if (!isStrippedVariable(name, command)) continue;
     delete env[name];
     removed.push(name);
   }
@@ -37,5 +48,6 @@ export function stripEnvironment(env: NodeJS.ProcessEnv = process.env): string[]
 
 // A family command keeps the list of its own family (spec 0319 R6); every other command strips as before.
 const family = familyNamed(process.argv[2]);
-if (family === undefined) stripEnvironment();
+// The environment is the default argument (`process.env`): this file keeps no top-level read of it.
+if (family === undefined) stripEnvironment(undefined, process.argv[2]);
 else stripForFamily(family);

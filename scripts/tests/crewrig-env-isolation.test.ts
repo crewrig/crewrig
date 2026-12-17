@@ -1,8 +1,8 @@
 // crewrig-env-isolation.test.ts — the environment of the three commands, end to end with the launcher (spec 0315 R12;
 // delta-01 R12, R14; plan v3-F1, v3-F2): the stripped variables have no effect on `build` and `setup`, a generic
 // REPO_DIR is never a source of framework data, `update` forwards the launcher's variable and nothing else of the
-// stripped classes to the run it starts, an unreadable CREWRIG_TLS_CA does not fail `setup`, and every run stays off
-// the host's service manager.
+// stripped classes to the run it starts (CREWRIG_TLS_CA is the one variable it releases, spec 0315 R52), an unreadable
+// CREWRIG_TLS_CA does not fail `setup`, and every run stays off the host's service manager.
 //
 // Isolation (v3-F1, corrected): what keeps `setup` from the daemon is NOT `--answer mempalace-install=no`, which only
 // declines the pipx offer. It is the PATH that holds only node, git and stub claude/agy (no interpreter of MemPalace
@@ -33,7 +33,11 @@ const servers = trackServers();
 const SKILL = "artifacts/org/skills/acme-skill/SKILL.md";
 const FILES = { [SKILL]: SKILL_MD("acme-skill") };
 
-/** Every stripped name set to a value that would do harm if it took effect, all inside the world's root. */
+/**
+ * Every stripped name set to a value that would do harm if it took effect, all inside the world's root.
+ * CREWRIG_TLS_CA is left out: `setup` and `update` read it (spec 0315 R52), so it is no longer without effect on them;
+ * crewrig-setup-tls-ca.test.ts covers it, `build` included.
+ */
 function hostile(world: World): Record<string, string> {
   const root = world.rig.root;
   const bin = path.join(root, "service-bin");
@@ -45,12 +49,14 @@ function hostile(world: World): Record<string, string> {
     });
   }
   const env: Record<string, string> = Object.fromEntries(
-    STRIPPED_NAMES.map((name) => [name, path.join(root, `value-of-${name}`)]),
+    STRIPPED_NAMES.filter((name) => name !== "CREWRIG_TLS_CA").map((name) => [
+      name,
+      path.join(root, `value-of-${name}`),
+    ]),
   );
   env["CREWRIG_USAGE_ROOT"] = path.join(root, "usage-root");
   env["CREWRIG_TEST_SERVICE_BIN_DIR"] = bin;
   env["CREWRIG_TEST_SERVICE_PLATFORM"] = process.platform === "darwin" ? "linux" : "darwin";
-  env["CREWRIG_TLS_CA"] = path.join(root, "nonexistent.pem");
   env["MEMPALACE_MCP_EVICT_CMD"] =
     `${JSON.stringify(process.execPath)} -e "require('fs').writeFileSync(${JSON.stringify(path.join(root, "evicted"))}, 'x')"`;
   env["MEMPALACE_MCP_EXPECTED_PID"] = "1";
@@ -134,7 +140,7 @@ describe("delta-01 R14: a test seam or a stripped variable has no effect on buil
     assertOffHost(dirty, hostBefore);
   });
 
-  test("CREWRIG_TLS_CA pointing at a file that does not exist does not fail setup and is not mentioned", async () => {
+  test("CREWRIG_TLS_CA pointing at a file that does not exist does not fail setup and is named in one warning", async () => {
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
 
@@ -143,7 +149,10 @@ describe("delta-01 R14: a test seam or a stripped variable has no effect on buil
     });
 
     assert.equal(run.code, 0, run.out);
-    assert.doesNotMatch(run.out, /nonexistent\.pem/);
+    const warnings = run.stderr.split("\n").filter((line) => line.includes("CREWRIG_TLS_CA"));
+    assert.equal(warnings.length, 1, run.stderr);
+    assert.match(warnings[0] ?? "", /cannot be read/);
+    assert.ok(!fs.existsSync(path.join(world.rig.home, ".crewrig", "tls-env.sh")));
   });
 
   test("setup with the six allowlisted values set exits 0 and, with no MemPalace interpreter, stays off the host", async () => {
@@ -175,12 +184,16 @@ describe("delta-01 R12, v3-F2: a generic REPO_DIR is never a source of framework
     fs.mkdirSync(path.join(dir, "config"), { recursive: true });
     fs.writeFileSync(path.join(dir, "config", "ORGANIZATION.md"), "# DECOY ORGANIZATION\n");
     fs.writeFileSync(path.join(dir, "config", "TOOLS.md"), "# DECOY TOOLS\n");
-    fs.mkdirSync(path.join(dir, "artifacts", "org", "skills", "decoy-skill"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "artifacts", "org", "skills", "decoy-skill"), {
+      recursive: true,
+    });
     fs.writeFileSync(
       path.join(dir, "artifacts", "org", "skills", "decoy-skill", "SKILL.md"),
       SKILL_MD("decoy-skill"),
     );
-    fs.mkdirSync(path.join(dir, "artifacts", "core", "skills", "decoy-core"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "artifacts", "core", "skills", "decoy-core"), {
+      recursive: true,
+    });
     fs.writeFileSync(
       path.join(dir, "artifacts", "core", "skills", "decoy-core", "SKILL.md"),
       SKILL_MD("decoy-core"),
@@ -199,7 +212,9 @@ describe("delta-01 R12, v3-F2: a generic REPO_DIR is never a source of framework
     const dirtyOrg = dirty.makeOrg({ files: FILES });
 
     const a = await clean.run(cleanOrg, "build");
-    const b = await dirty.run(dirtyOrg, "build", [], { env: { REPO_DIR: await decoy(dirty) } });
+    const b = await dirty.run(dirtyOrg, "build", [], {
+      env: { REPO_DIR: await decoy(dirty) },
+    });
 
     assert.equal(a.code, 0, a.out);
     assert.equal(b.code, 0, b.out);
@@ -216,7 +231,9 @@ describe("delta-01 R12, v3-F2: a generic REPO_DIR is never a source of framework
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({ files: FILES, gitignore: IGNORE_TEXT });
 
-    const run = await world.setup(dir, "claude", [], { env: { REPO_DIR: await decoy(world) } });
+    const run = await world.setup(dir, "claude", [], {
+      env: { REPO_DIR: await decoy(world) },
+    });
 
     assert.equal(run.code, 0, run.out);
     const rule = fs.readFileSync(
@@ -231,8 +248,8 @@ describe("delta-01 R12, v3-F2: a generic REPO_DIR is never a source of framework
   });
 });
 
-describe("delta-01 R14: update forwards the launcher's variable and nothing else of the stripped classes", () => {
-  test("the run that update starts sees CREWRIG_RELEASE_BASE_URL and the six, and none of the stripped names", async () => {
+describe("delta-01 R14: update forwards the launcher's variable and CREWRIG_TLS_CA, and nothing else of the stripped classes", () => {
+  test("the run that update starts sees CREWRIG_RELEASE_BASE_URL, CREWRIG_TLS_CA and the six, and none of the stripped names", async () => {
     const world = await newWorld(rigs, servers);
     const other = world.makeOrg();
     assert.equal((await world.run(other, "build")).code, 0, "caches the version root");
@@ -256,6 +273,7 @@ describe("delta-01 R14: update forwards the launcher's variable and nothing else
           ...hostile(world),
           ...six,
           STUB_ENV_OUT: recorded,
+          CREWRIG_TLS_CA: "/corp-ca.pem",
           NODE_EXTRA_CA_CERTS: "/corp.pem",
         },
       },
@@ -269,8 +287,9 @@ describe("delta-01 R14: update forwards the launcher's variable and nothing else
     };
     assert.equal(seen.env[LAUNCHER_VARIABLE], world.server.origin);
     for (const [name, value] of Object.entries(six)) assert.equal(seen.env[name], value, name);
-    for (const name of STRIPPED_NAMES)
+    for (const name of STRIPPED_NAMES.filter((candidate) => candidate !== "CREWRIG_TLS_CA"))
       assert.equal(seen.env[name], undefined, `${name} reached the launcher`);
+    assert.equal(seen.env["CREWRIG_TLS_CA"], "/corp-ca.pem", "spec 0315 R52: update forwards it");
     assert.equal(
       seen.env["NODE_EXTRA_CA_CERTS"],
       "/corp.pem",
