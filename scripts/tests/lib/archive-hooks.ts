@@ -245,7 +245,14 @@ export function observeGuard(cell: Cell): Observation {
     const unclaimed = run();
     checks.stream(unclaimed.stderr);
     checks.check(unclaimed.status === 1, `unclaimed exit ${String(unclaimed.status)}`);
-    checks.check(unclaimed.stderr === refusal("T-1"), "unclaimed: not the refusal line");
+    checks.check(
+      unclaimed.stderr ===
+        refusal(
+          "T-1",
+          fs.existsSync(path.join(cell.root, "Taskfile.yml")) ? "checkout" : "archive",
+        ),
+      "unclaimed: not the refusal line",
+    );
     writeClaim(fixture, { holder: "alice" });
     const claimed = run();
     checks.check(

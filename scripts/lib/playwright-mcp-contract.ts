@@ -1,4 +1,5 @@
 // playwright-mcp-contract.ts — the public contract of `task setup:playwright-mcp`
+// (`node crewrig machine playwright-mcp` in an organization repository)
 // (spec 0245): dependency shapes, outcomes, labels and every message the task
 // prints. Shared by scripts/lib/playwright-mcp.ts and its Claude Code adapter
 // (scripts/lib/playwright-mcp-claude.ts), and re-exported by the former.

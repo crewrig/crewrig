@@ -1,4 +1,5 @@
 // playwright-mcp-claude.ts — the Claude Code adapter of `task setup:playwright-mcp`
+// (`node crewrig machine playwright-mcp` in an organization repository)
 // (spec 0245 R10): Claude Code is changed only through its own CLI, at user
 // scope. The replaced registration is printed in full before any change, a
 // failed `add` triggers an `add-json` restore of it, and a re-read of

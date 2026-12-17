@@ -1,4 +1,5 @@
-// doctor-shell.ts — the logic of `task doctor-shell` (issue #2138). It reads the aliases of
+// doctor-shell.ts — the logic of `task doctor-shell`, or `node crewrig machine doctor-shell` in an
+// organization repository (issue #2138). It reads the aliases of
 // the user's shell the way an agent's tool shell inherits them and flags each cp, mv or rm
 // alias whose expansion adds an interactive flag (-i, -I, --interactive): such an alias
 // prompts, and an agent cannot answer the prompt. The probe runs `$SHELL -ic alias` with stdin

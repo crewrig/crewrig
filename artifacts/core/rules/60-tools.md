@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.1"
+  version: "1.0.2"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -204,7 +204,7 @@ The fire-and-forget tag has one documented failure mode: the MemPalace write
 path may be unavailable (MCP error `-32001`, write-lock refusal, or a
 disconnected server). Whenever an agent or operator encounters `-32001` or a
 write-lock refusal, the first diagnostic step SHALL be running
-`task mempalace:status`. The
+`task mempalace:status` in a checkout or `node crewrig mempalace status` in an organization repository. The
 `harness-report` procedure carries the fallback. Details: the page
 *Friction tagging failure mode*.
 

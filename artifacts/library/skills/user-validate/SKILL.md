@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.2.1"
+    version: "2.2.2"
 claude:
   allowed-tools:
     - Read
@@ -62,10 +62,9 @@ It reads `~/.crewrig/validation.conf` and prints the effective `backend`, `trans
 value gives the default, so the gate never fails for a configuration reason: `internal` is the floor on
 every CLI. Exit `0` always carries usable settings (warnings name an ignored key or value); exit `2` is a
 usage error.
-<!-- crewrig-repo-only:start -->
-CrewRig repository only: the file is written by `node scripts/setup-<cli>-interactive.ts`, run after
-`node scripts/lib/node-floor-guard.js` as a separate step.
-<!-- crewrig-repo-only:end -->
+The file is written by the interactive setup of the assistant you run: `node crewrig setup --cli <name>`
+in an organization repository (the launcher enforces the Node.js floor itself), or the `setup-<cli>-interactive`
+script of the framework in a checkout of it.
 
 ## Step 2: realise the gate on the backend
 

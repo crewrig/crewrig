@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.2"
+  version: "1.0.3"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -91,7 +91,7 @@ host CLI's deferred-tool search — or if the sweep's first MemPalace call
 fails because the server cannot be reached, tell the user explicitly, before
 any task work, that shared memory is unavailable for this session and that
 the handoff lookup, the checkpoint, and the final flush will not happen, and
-point at `task mempalace:status`. Never skip silently or act as if it had run.
+point at `task mempalace:status` in a checkout or `node crewrig mempalace status` in an organization repository. Never skip silently or act as if it had run.
 A deferred tool counts as available: load it and run the sweep. Once you have
 signalled, continue unless the user says otherwise. This binds the orchestrator only and mirrors the *Explicit signal — never silent* step of *Retrieving the
 system-context store*.
@@ -140,10 +140,10 @@ system-context store*.
    of the recovery itself, not as a chore to do "after the work".
 
    **Also record the session's usage declaration** before any task work
-   begins (spec 0208 R3): run the floor guard `node scripts/lib/node-floor-guard.js`,
-   then `node scripts/usage-task.ts set --task-key <handoff_key> --channel
-   protocol`;
-   `handoff_key` is the bare decimal ticket number, identical across every CLI.
+   begins (spec 0208 R3), `handoff_key` being the bare decimal ticket number,
+   identical across every CLI:
+
+   - In a checkout run `task usage:task -- set --task-key <handoff_key> --channel protocol`, in an organization repository run `node crewrig usage task set --task-key <handoff_key> --channel protocol` (the launcher enforces the floor itself).
 
 **Why not an unscoped search or a diary read for resume?** Rationale:
 the page *MemPalace sweep rationale*. The steps above are normative.

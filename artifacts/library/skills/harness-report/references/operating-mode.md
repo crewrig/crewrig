@@ -16,7 +16,7 @@ offender's repository, so the signal is not lost.
 - **The server is unreachable.** Every MemPalace tool is unavailable, so there is nothing to retry against: file
   directly at once.
 
-The first diagnostic step for `-32001` or a write-lock refusal is `task mempalace:status`.
+The first diagnostic step for `-32001` or a write-lock refusal is `task mempalace:status` in a checkout of the framework or `node crewrig mempalace status` in an organization repository.
 
 ## Filing directly on the forge
 

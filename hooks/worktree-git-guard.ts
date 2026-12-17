@@ -1,6 +1,6 @@
 /*
 provenance:
-  version: "1.0.0"
+  version: "1.0.1"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 */
@@ -47,6 +47,7 @@ void (async () => {
   let identified = false;
   let allowed = true;
   let antigravity = false;
+  let inCheckout = false;
   // The single allow exit (R41).
   const allow = (): void => {
     if (antigravity) process.stdout.write('{"decision": "ask"}\n');
@@ -149,6 +150,15 @@ void (async () => {
     if (!prohibited) return allow();
 
     identified = true;
+    // The refusal names the claim tool only where the tool exists: a checkout of the framework holds
+    // scripts/worktree-claim.ts, an archive does not (spec 0319 R11, issue #2236). An undetermined mode reads as an
+    // archive, the wording that names no script.
+    try {
+      const { isCheckout } = await import("../scripts/lib/version-root.ts");
+      inCheckout = isCheckout();
+    } catch {
+      inCheckout = false;
+    }
     const { readClaimState } = await import("../scripts/lib/worktree-claim/claim-state.ts");
     const claim = readClaimState({ env: process.env, cwd: process.cwd(), ticket });
     allowed = claim.state === "claimed";
@@ -157,9 +167,11 @@ void (async () => {
     allowed = !identified;
   }
   if (!allowed) {
-    process.stderr.write(
-      `mempalace-git-guard: prohibited whole-tree operation in shared worktree '.worktrees/${ticket}' refused (Spec 0114 R2 / Spec 0153 R2). Take an exclusive claim via 'node scripts/worktree-claim.ts take --agent <name>' or use 'run' before attempting whole-tree git operations.\n`,
-    );
+    const head = `mempalace-git-guard: prohibited whole-tree operation in shared worktree '.worktrees/${ticket}' refused (Spec 0114 R2 / Spec 0153 R2).`;
+    const hint = inCheckout
+      ? " Take an exclusive claim via 'node scripts/worktree-claim.ts take --agent <name>' or use 'run' before attempting whole-tree git operations."
+      : " A whole-tree git operation in a shared worktree needs an exclusive claim on it, which this installation cannot take.";
+    process.stderr.write(`${head}${hint}\n`);
     process.exitCode = 1;
     return;
   }
