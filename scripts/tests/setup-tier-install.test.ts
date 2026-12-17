@@ -203,6 +203,28 @@ describe("runOverlayTiers", () => {
     assert.equal(fs.existsSync(path.join(home, ".claude/skills/o")), false);
   });
 
+  it("a two-root run offers org yes first, so the default installs it; fork mode keeps no first", async () => {
+    const staging = path.join(base, "staging");
+    put(path.join(staging, "dist/community/.claude/skills/c/SKILL.md"));
+    put(path.join(staging, "dist/org/.claude/skills/o/SKILL.md"));
+    const twoRoot: TierCtx = { ...ctxOf(), org: { dir: path.join(base, "org"), staging } };
+    const asked: Question[] = [];
+    const accept = sessionOf({ "overlay.org": "yes" }, asked); // yes is the first option: the default
+    await runOverlayTiers({ ctx: twoRoot, session: accept, cli: "claude" });
+    const [community, org] = asked;
+    assert.deepEqual(community?.options, ["no", "yes"]);
+    assert.deepEqual(org?.options, ["yes", "no"]);
+    assert.equal(community?.header, "Install 'community' components to ~/.claude/skills? (opt-in)");
+    assert.equal(org?.header, "Install your organization's skills and agents to ~/.claude/skills?");
+    assert.equal(fs.existsSync(path.join(home, ".claude/skills/o/SKILL.md")), true);
+    // Fork mode (no organization root) is unchanged: org asks no first, with the opt-in header.
+    stage("org", ".claude", { "skills/o/SKILL.md": "o\n" });
+    const forkAsked: Question[] = [];
+    await runOverlayTiers({ ctx: ctxOf(), session: sessionOf({}, forkAsked), cli: "claude" });
+    assert.deepEqual(forkAsked[0]?.options, ["no", "yes"]);
+    assert.equal(forkAsked[0]?.header, "Install 'org' components to ~/.claude/skills? (opt-in)");
+  });
+
   it("asks nothing and prints nothing when no overlay tier is built", async () => {
     const asked: Question[] = [];
     await runOverlayTiers({ ctx: ctxOf(), session: sessionOf({}, asked), cli: "gemini" });

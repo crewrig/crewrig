@@ -28,7 +28,8 @@ everybody in the organization uses the same version. Its address is
 3. Answer the questions. `setup` is interactive and needs a terminal. It installs
    CrewRig and the organization's skills and agents for that AI CLI in your home
    directory and the CLI's configuration. It writes nothing into the clone, and you can
-   run it again at any time.
+   run it again at any time. Setup asks whether to install the organization's skills and
+   agents; `yes` is the default, and a run without a terminal passes `--answer overlay.org=yes`.
 4. Restart any running session of the AI CLI so that it picks up what `setup`
    installed.
 
