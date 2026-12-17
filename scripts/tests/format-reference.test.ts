@@ -1,4 +1,4 @@
-// format-reference.test.ts — the organization format reference (spec 0320 R3 to R6, R20, R22; delta-01).
+// format-reference.test.ts — the organization format reference (spec 0320 R3 to R6, R20, R22).
 //
 // The reference is generated from artifacts/FORMAT.md by scripts/lib/format-reference/generate.ts, written by a
 // framework compile to dist/reference/organization-format.md, and compared with the field inventory of `build`

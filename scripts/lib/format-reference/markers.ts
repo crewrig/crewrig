@@ -1,5 +1,5 @@
 // markers.ts — the `org-format:` markers of artifacts/FORMAT.md, read for the organization format
-// reference (spec 0320 R3, R22; delta-01 R20, R22).
+// reference (spec 0320 R3, R20, R22).
 //
 // Every marker is an HTML comment, so the source renders as it did before. The generator
 // (generate.ts) is the only reader:

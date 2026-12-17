@@ -1,5 +1,5 @@
 // divergence.ts — the divergence check of the organization format reference against the field
-// inventory of `build` (spec 0320 R6, R22 (e); delta-01 R22 (e), R23).
+// inventory of `build` (spec 0320 R6, R22 (e), R23).
 //
 // Pure: the generated reference text and the inventory in, the findings out. It reads no file. Every
 // table whose header begins `Field` or `Key`, then `Type`, is a field table: its first three columns

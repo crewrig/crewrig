@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2114
-version: 1.14.1
+version: 1.14.2
 ---
 
 # The `build`, `setup` and `update` commands of the organization config repository (WP4 of epic 1822)
@@ -18,7 +18,7 @@ Beyond the three commands, the same organization directory carries optional over
 
 ## Requirements
 
-Parent specs: `specs/0288-distribution-model.md` and `specs/0314-org-template-launcher-pin-init.md` (with its delta-01 and delta-02). This spec adds to them and changes none of their requirements: wherever it is silent, 0314 R1 to R11 govern the launcher and 0288 R2 to R9 and R27 apply unchanged. It supplies what 0314 R10, R17, R18 and the *Out of scope* list of 0314 leave to WP4. Pointers read at `origin/release/1822-distribution @ 914caad2` on 2026-11-22. This spec, like every WP4 pull request, lands on `release/1822-distribution` only (0288 R16, R18).
+Parent specs: `specs/0288-distribution-model.md` and `specs/0314-org-template-launcher-pin-init.md`. This spec adds to them and changes none of their requirements: wherever it is silent, 0314 R1 to R11 govern the launcher and 0288 R2 to R9 and R27 apply unchanged. It supplies what 0314 R10, R17, R18 and the *Out of scope* list of 0314 leave to WP4. Pointers read at `origin/release/1822-distribution @ 914caad2` on 2026-11-22. This spec, like every WP4 pull request, lands on `release/1822-distribution` only (0288 R16, R18).
 
 Shared definitions. The **organization directory** is the directory that holds `crewrig.config.toml`; it is the working directory of the command unless `--org-dir` names another. The **version root** is the verified directory of the pinned version under `~/.crewrig/versions/`, the root of the archive. An **organization file** is a path of the organization directory that 0314 R15 creates or that R7 and R8 below name; **framework data** is every other file a command reads, and it comes from the version root only.
 

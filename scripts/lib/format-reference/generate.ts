@@ -1,5 +1,5 @@
 // generate.ts — the organization format reference, generated from artifacts/FORMAT.md (spec 0320
-// R3, R4, R22; delta-01 R20, R22).
+// R3, R4, R20, R22).
 //
 // Pure: the source text in, the reference text out. It reads no file, no clock and no environment,
 // and it prints no absolute path; the output has LF line endings, so the same source gives the same
