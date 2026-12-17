@@ -14,9 +14,11 @@ import {
   detectCustomTlsContext,
   escapeForMessage,
   tlsCaDefect,
+  TLS_CA_VARIABLE,
   tlsCaWarning,
   withValidTlsCa,
 } from "../lib/setup/tls-detect.ts";
+import { TLS_CA_VARIABLE as ENTRY_VARIABLE } from "../lib/crewrig-cli/runtime/env-policy.ts";
 
 const filesOf =
   (...files: string[]) =>
@@ -272,5 +274,12 @@ describe("withValidTlsCa", () => {
     assert.equal(env.CREWRIG_TLS_CA, "/gone.pem");
     assert.equal(warnings.length, 1);
     assert.equal(candidateCa(seen, filesOf("/s.pem", "/gone.pem")), "/s.pem");
+  });
+});
+
+describe("the variable the entry keeps and the variable the step reads", () => {
+  it("are the same name, and it is the last of the bundle variables", () => {
+    assert.equal(TLS_CA_VARIABLE, ENTRY_VARIABLE);
+    assert.equal(BUNDLE_VARIABLES.at(-1), TLS_CA_VARIABLE);
   });
 });
