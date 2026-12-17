@@ -69,6 +69,8 @@ export const PROMPT_INVENTORY: readonly PromptRow[] = Object.freeze([
   row("catalogue.level", [], CLIS, "decline", "config/level"),
   row("profile-method", ["keep-local", "overwrite"], CG, "abort"),
   row("overlay.community", YES_NO, CLIS, "abort"),
+  // The order is the fork-mode one the shell recorded. A two-root run offers `yes` first for this id (yesFirst,
+  // tier-install.ts, issue #2392); the option set, and so `--answer overlay.org=`, is the same in both modes.
   row("overlay.org", YES_NO, CLIS, "abort"),
   row("transcripts", YES_NO, CLIS, AG_ABORT),
   row("transcripts-confirm", ["yes", "no"], CLIS, AG_ABORT),

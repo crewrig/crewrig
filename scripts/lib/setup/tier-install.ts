@@ -189,20 +189,26 @@ export function installTierToHome(options: InstallTierOptions): void {
 }
 
 /**
+ * Whether the overlay question of `tier` takes `yes` first: the organization's tier of a two-root run (spec 0315 R6,
+ * issue #2392). The header and the options both read it, so they cannot disagree.
+ */
+function yesFirst(ctx: Pick<TierCtx, "org">, tier: string): boolean {
+  return ctx.org !== undefined && tier === "org";
+}
+
+/**
  * The question header of an overlay tier, verbatim from each script. Copilot says `components` as Claude and Gemini
  * do: its tier installs agents to ~/.copilot/agents under the same opt-in as its skills.
  */
-export function overlayHeader(ctx: Pick<TierCtx, "home">, cli: Cli, tier: string): string {
-  switch (cli) {
-    case "claude":
-      return `Install '${tier}' components to ~/.claude/skills? (opt-in)`;
-    case "gemini":
-      return `Install '${tier}' components to ~/.gemini/skills? (opt-in)`;
-    case "copilot":
-      return `Install '${tier}' components to ${path.join(ctx.home, ".copilot", "skills")}? (opt-in)`;
-    case "antigravity":
-      return `Install '${tier}' components to ~/.gemini/config/skills? (opt-in)`;
-  }
+export function overlayHeader(ctx: Pick<TierCtx, "home" | "org">, cli: Cli, tier: string): string {
+  const dest = {
+    claude: "~/.claude/skills",
+    gemini: "~/.gemini/skills",
+    copilot: path.join(ctx.home, ".copilot", "skills"),
+    antigravity: "~/.gemini/config/skills",
+  }[cli];
+  if (yesFirst(ctx, tier)) return `Install your organization's skills and agents to ${dest}?`;
+  return `Install '${tier}' components to ${dest}? (opt-in)`;
 }
 
 /** The line printed when an overlay tier is declined. */
@@ -230,8 +236,9 @@ export function offersTier(ctx: TierCtx, cli: Cli, tier: string): boolean {
 
 /**
  * The overlay loop: for `community` then `org`, only when `offersTier` holds, ask `overlay.<tier>`
- * (`no`, `yes`; a cancel aborts) and install on `yes`, else print the skip line; a blank line follows
- * each asked tier. In a two-root run the install of a tier also places its authored types (R19).
+ * (`no` then `yes`, or `yes` then `no` where `yesFirst` holds; a cancel aborts) and install on `yes`, else print
+ * the skip line; a blank line follows each asked tier. In a two-root run the install of a tier also places its
+ * authored types (R19).
  */
 export async function runOverlayTiers(options: OverlayOptions): Promise<void> {
   const { ctx, session, cli } = options;
@@ -248,7 +255,7 @@ export async function runOverlayTiers(options: OverlayOptions): Promise<void> {
     const answer = await session.choose({
       id: `overlay.${tier}`,
       header: overlayHeader(ctx, cli, tier),
-      options: ["no", "yes"],
+      options: yesFirst(ctx, tier) ? ["yes", "no"] : ["no", "yes"],
       cancel: "abort",
     });
     if (answer === "yes") {

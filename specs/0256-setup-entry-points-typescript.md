@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.3.1
+version: 1.4.0
 ---
 
 # Setup entry points in TypeScript
@@ -284,7 +284,8 @@ again.
     | `install-settings` | `yes`, `no` | Claude | `~/.claude/settings.json` absent | abort |
     | `catalogue.team`, `catalogue.expertise`, `catalogue.level` | the catalogue entries, or the empty value for no selection | all four | rules not kept and the catalogue is not empty | decline (no selection) |
     | `profile-method` | `keep-local`, `overwrite` | Claude, Gemini, Antigravity | the profile destination exists and differs from `config/PROFILE.md` after the rules-action step | abort |
-    | `overlay.community`, `overlay.org` | `no`, `yes` | all four | the built tier directory exists | abort |
+    | `overlay.community` | `no`, `yes` | all four | the built tier directory exists | abort |
+    | `overlay.org` | `no`, `yes` in fork mode; `yes`, `no` in a two-root run (spec 0315) | all four | the built tier directory exists | abort |
     | `transcripts` | `no`, `yes` | all four | always | decline (Claude, Gemini, Copilot); abort (Antigravity) |
     | `transcripts-confirm` | `yes`, `no` | all four | `transcripts` answered yes | as `transcripts` |
     | `usage-capture` | `no`, `yes` | all four (Antigravity: its statusline channel) | no capture registered | as `transcripts` |
@@ -293,6 +294,13 @@ again.
     The Copilot setup parses `--link` and asks no `link-confirm` question
     (requirement 16). The id stays in the inventory, so `--answer link-confirm=...`
     given to that setup is a known id whose question is not asked (requirement 13).
+
+    In a two-root run (spec 0315), the `overlay.org` question lists `yes` first, so that
+    a blank answer installs the organization's tier, and its header names the
+    organization's skills and agents (for example `Install your organization's skills and
+    agents to ~/.claude/skills?`) instead of the fork-mode header `Install 'org' components
+    to ~/.claude/skills? (opt-in)`. Fork mode and `overlay.community` keep `no` first, and
+    the id inventory is unchanged: no id is added, renamed or dropped.
 
     Observed reachability of `profile-method`, for the plan's inventory test: in the
     three setups the question is asked only when the destination exists and differs
