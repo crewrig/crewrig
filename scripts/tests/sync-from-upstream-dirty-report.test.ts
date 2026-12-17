@@ -6,10 +6,14 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import {
+  commitFiles,
   createSyncRoot,
   dirtyReport,
+  git,
+  initRepo,
   makeAdopter,
   makeUpstream,
+  read,
   runSync,
   why,
   writeFile,
@@ -84,6 +88,26 @@ function dirtyAdopter(row: Pick<Row, "manifest" | "files" | "edits">): string {
   return adopter;
 }
 
+const FILE = "tools/alpha.sh";
+const FORK = "fork content";
+const RELEASE = "release content";
+
+/**
+ * Upstream whose HEAD merges the `fork` branch with its result equal to the release side (`-s ours`).
+ * FORK survives only on the second parent, the side default history simplification prunes.
+ */
+function mergeUpstream(): string {
+  const dir = sr.fresh("upstream");
+  initRepo(sr, dir);
+  commitFiles(sr, dir, "upstream base", { [FILE]: "base content" });
+  git(sr, dir, "checkout", "-q", "-b", "fork");
+  commitFiles(sr, dir, "fork side", { [FILE]: FORK });
+  git(sr, dir, "checkout", "-q", "-");
+  commitFiles(sr, dir, "upstream release", { [FILE]: RELEASE });
+  git(sr, dir, "merge", "-q", "--no-ff", "-s", "ours", "-m", "merge fork", "fork");
+  return dir;
+}
+
 describe("dirty report", () => {
   for (const row of rows) {
     test(row.label, () => {
@@ -116,5 +140,22 @@ describe("dirty report", () => {
     assert.equal(out.status, 1, why(out));
     assert.ok(out.stderr.includes("Never restore the containing directory"), why(out));
     assert.ok(out.stderr.includes("Restore ONLY the files listed above"), why(out));
+  });
+
+  test("a fork blob that only the pruned side of an upstream merge carries is not dirty", () => {
+    const upstream = mergeUpstream();
+    const forkTip = git(sr, upstream, "rev-parse", "fork").trim();
+    const commitsTouching = (...flags: string[]): string[] =>
+      git(sr, upstream, "log", "--format=%H", ...flags, "HEAD", "--", FILE)
+        .trim()
+        .split("\n");
+    // Fixture guard: the regression is only exercised while default history prunes the fork side.
+    assert.ok(!commitsTouching().includes(forkTip), "default history must prune the fork side");
+    assert.ok(commitsTouching("--full-history").includes(forkTip), "--full-history keeps it");
+
+    const adopter = makeAdopter(sr, { upstream, manifest: [FILE], files: { [FILE]: FORK } });
+    const out = runSync(sr, adopter);
+    assert.equal(out.status, 0, why(out));
+    assert.equal(read(adopter, FILE), RELEASE);
   });
 });
