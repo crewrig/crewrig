@@ -270,8 +270,11 @@ describe("R6: the entry reads the family from its first argument, before any mod
       "Machine",
     ]) {
       const kept = await survivors(world, first, env);
+      // `setup` and `update` alone release CREWRIG_TLS_CA, for their TLS step (spec 0315 R52).
+      const released = first === "setup" || first === "update" ? ["CREWRIG_TLS_CA"] : [];
 
-      for (const name of names) assert.equal(kept.includes(name), false, `${first}: ${name}`);
+      for (const name of names)
+        assert.equal(kept.includes(name), released.includes(name), `${first}: ${name}`);
     }
 
     // catalog is an organization command: it keeps exactly what build keeps (the three-command policy, not a family's).
@@ -379,7 +382,10 @@ describe("R6: the lists of the family are closed (drift check)", () => {
 });
 
 describe("R6: one predicate defines the classes, for the three commands and for the family alike", () => {
-  /** [name, in a class of delta-01 R12, stripped for build/setup/update, stripped for the mempalace family]. */
+  /**
+   * [name, in a class of delta-01 R12, stripped for build and any command named in no argument, stripped for the
+   * mempalace family]. `setup` and `update` alone release CREWRIG_TLS_CA (spec 0315 R52, crewrig-env.test.ts).
+   */
   const TABLE: ReadonlyArray<readonly [string, boolean, boolean, boolean]> = [
     ["CREWRIG_RELEASE_BASE_URL", false, false, false],
     ["crewrig_release_base_url", false, false, false],
@@ -412,7 +418,11 @@ describe("R6: one predicate defines the classes, for the three commands and for 
 
     for (const [name, inClass, commands, family] of TABLE) {
       assert.equal(inStrippedClasses(name), inClass, `${name}: class`);
-      assert.equal(isStrippedVariable(name), commands, `${name}: build, setup, update`);
+      assert.equal(
+        isStrippedVariable(name),
+        commands,
+        `${name}: build and the commands that release nothing`,
+      );
       assert.equal(isStrippedForFamily("mempalace", name), family, `${name}: mempalace family`);
     }
   });
@@ -437,7 +447,11 @@ describe(
   { skip: NO_PROBE },
   () => {
     /** A stand-in for the account's pipx: a venv whose python writes a marker if it is ever run. */
-    function realLookingPipx(root: string): { home: string; marker: string; pythons: string[] } {
+    function realLookingPipx(root: string): {
+      home: string;
+      marker: string;
+      pythons: string[];
+    } {
       const home = fs.mkdtempSync(path.join(fs.realpathSync(root), "real-looking-pipx-"));
       const marker = path.join(home, "WAS-RUN");
       const pythons: string[] = [];
@@ -493,7 +507,9 @@ describe(
 
     test(
       "every other spelling of a location variable that this process holds is removed from the child's environment",
-      { skip: process.platform === "win32" && "a Windows process holds one spelling of a name" },
+      {
+        skip: process.platform === "win32" && "a Windows process holds one spelling of a name",
+      },
       () => {
         const rig = rigs.make();
         const spellings = ["LocalAppData", "Pipx_Home", "xdg_data_home", "Temp", "tmpdir"];

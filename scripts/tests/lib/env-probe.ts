@@ -69,12 +69,13 @@ function run<T>(
   name: string,
   source: string,
   env: Record<string, string | undefined>,
+  args: readonly string[] = [],
 ): ProbeOutput<T> {
   const file = path.join(rig.newDir("probe"), `${name}.mjs`);
   fs.writeFileSync(file, source);
   const child = spawnSync(
     process.execPath,
-    ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", file],
+    ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", file, ...args],
     { env: rig.env(env), encoding: "utf8" },
   );
   let data: T | undefined;
@@ -86,12 +87,16 @@ function run<T>(
   return { status: child.status, stderr: child.stderr, data };
 }
 
-/** The environment of a process that has imported env.ts, given the environment `env` it started with. */
+/**
+ * The environment of a process that has imported env.ts, given the environment `env` it started with. `command` is
+ * the first argument of the process, as the entry reads it (`setup` and `update` keep CREWRIG_TLS_CA).
+ */
 export function dumpEnv(
   rig: Rig,
   env: Record<string, string | undefined>,
+  command?: string,
 ): ProbeOutput<Record<string, string>> {
-  return run(rig, "dump-env", DUMP, env);
+  return run(rig, "dump-env", DUMP, env, command === undefined ? [] : [command]);
 }
 
 export interface InstallReport {

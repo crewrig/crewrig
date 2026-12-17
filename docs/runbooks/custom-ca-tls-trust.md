@@ -92,7 +92,7 @@ re-run setup:
 export CREWRIG_TLS_CA=/path/to/corporate-ca.pem
 ```
 
-Under `node crewrig setup` of an organization config repository, set `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` instead, not `CREWRIG_TLS_CA`, because the three organization commands strip the latter (spec 0315 R12).
+`CREWRIG_TLS_CA` is honoured under `node crewrig setup`, `update` and the other commands of the launcher, as in a checkout of the framework, and the launcher's own download of the archive, before any of them runs, reads `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` only, so set one of them for that step (spec 0315 R53).
 
 ## How trust reaches the framework's runtime (inheritance model)
 

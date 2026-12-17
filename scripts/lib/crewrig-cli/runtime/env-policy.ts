@@ -60,6 +60,19 @@ export const USAGE_STRIPPED_NAMES: readonly string[] = [
 /** The prefixes of the usage family's stripped list. */
 export const USAGE_STRIPPED_PREFIXES: readonly string[] = ["CREWRIG_TEST_"];
 
+/** The variable that names a custom certificate authority bundle (spec 0319 R10, spec 0315 R52). */
+export const TLS_CA_VARIABLE = "CREWRIG_TLS_CA";
+
+/** The commands whose TLS step reads `CREWRIG_TLS_CA`; every other command and every family strips it. */
+export const TLS_COMMANDS: ReadonlySet<string> = new Set(["setup", "update"]);
+
+/** Whether `command` (the first argument of the entry) keeps `name` for the TLS step: only `CREWRIG_TLS_CA`, only these. */
+export function keepsForTls(command: string | undefined, name: string): boolean {
+  return (
+    command !== undefined && TLS_COMMANDS.has(command) && name.toUpperCase() === TLS_CA_VARIABLE
+  );
+}
+
 /** The one CREWRIG_* variable of delta-01 R12 that only the launcher reads; it is outside the classes. */
 export const LAUNCHER_VARIABLE = "CREWRIG_RELEASE_BASE_URL";
 

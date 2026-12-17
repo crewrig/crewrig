@@ -110,6 +110,56 @@ describe("delta-01 R12: exactly the six allowlisted values and the launcher vari
     assert.deepEqual(Object.keys(env).sort(), [...ALLOWLIST, "KEEP"].sort());
   });
 
+  test("spec 0315 R52: setup and update keep CREWRIG_TLS_CA, build and every other command strip it, and no other variable is released", () => {
+    const names = ["CREWRIG_TLS_CA", "crewrig_tls_ca"];
+    for (const command of ["setup", "update"]) {
+      for (const name of names)
+        assert.equal(isStrippedVariable(name, command), false, `${command} ${name}`);
+      assert.equal(isStrippedVariable("CREWRIG_USAGE_ROOT", command), true, command);
+      assert.equal(isStrippedVariable("CREWRIG_TEST_X", command), true, command);
+      assert.equal(isStrippedVariable("MEMPALACE_MCP_EVICT_CMD", command), true, command);
+    }
+    for (const command of [undefined, "build", "catalog", "init", "deploy", "Setup", "setup "]) {
+      for (const name of names)
+        assert.equal(isStrippedVariable(name, command), true, `${String(command)} ${name}`);
+    }
+
+    const env: NodeJS.ProcessEnv = {
+      CREWRIG_TLS_CA: "/ca.pem",
+      CREWRIG_USAGE_ROOT: "/u",
+      KEEP: "yes",
+    };
+    assert.deepEqual(stripEnvironment(env, "setup"), ["CREWRIG_USAGE_ROOT"]);
+    assert.deepEqual(Object.keys(env).sort(), ["CREWRIG_TLS_CA", "KEEP"]);
+  });
+
+  test("spec 0315 R52: a process started for setup or update holds CREWRIG_TLS_CA, one started for build or a family does not", () => {
+    const rig = rigs.make();
+    const ca = path.join(rig.root, "ca.pem");
+    for (const command of ["setup", "update"]) {
+      const probe = dumpEnv(rig, { ...stripped(rig.root), CREWRIG_TLS_CA: ca }, command);
+      assert.equal(probe.status, 0, probe.stderr);
+      assert.equal(valueNamed(probe.data ?? {}, "CREWRIG_TLS_CA"), ca, command);
+      const left = Object.keys(probe.data ?? {}).filter(
+        (name) => /^crewrig_/i.test(name) && name !== LAUNCHER_VARIABLE,
+      );
+      assert.deepEqual(left, ["CREWRIG_TLS_CA"], `${command}: nothing else of the class survives`);
+    }
+    for (const command of [
+      "build",
+      "catalog",
+      "mempalace",
+      "history",
+      "usage",
+      "machine",
+      "deploy",
+    ]) {
+      const probe = dumpEnv(rig, { CREWRIG_TLS_CA: ca }, command);
+      assert.equal(probe.status, 0, probe.stderr);
+      assert.equal(valueNamed(probe.data ?? {}, "CREWRIG_TLS_CA"), undefined, `${command} kept it`);
+    }
+  });
+
   test("an unset or empty allowlisted variable leaves the default behaviour", () => {
     const rig = rigs.make();
 
@@ -125,7 +175,10 @@ describe("delta-01 R12: exactly the six allowlisted values and the launcher vari
     assert.equal(probe.status, 0, probe.stderr);
     const report = probe.data;
     assert.equal(report?.ok, true, report?.lines.join("\n"));
-    assert.deepEqual(report?.hookEndpoint, { host: "127.0.0.1", port: "41893" });
+    assert.deepEqual(report?.hookEndpoint, {
+      host: "127.0.0.1",
+      port: "41893",
+    });
     assert.deepEqual(report?.chroma, { host: "127.0.0.1", port: "8001" });
     assert.match(report?.launcherText ?? "", /const MCP_HOST: string = "127\.0\.0\.1";/);
     assert.match(report?.launcherText ?? "", /const CHROMA_PORT: string = "8001";/);
@@ -155,7 +208,9 @@ describe("delta-01 R14: an allowlisted setting reaches what setup writes, and th
     // The endpoint a hook resolves (the shared client reads the environment itself) equals the one recorded.
     assert.deepEqual(report?.hookEndpoint, { host: "127.0.0.2", port: "8765" });
     assert.deepEqual(report?.chroma, { host: "127.0.0.3", port: "8011" });
-    const defaults = installProbe(rig, { MEMPALACE_PYTHON: "/stub/python" }).data;
+    const defaults = installProbe(rig, {
+      MEMPALACE_PYTHON: "/stub/python",
+    }).data;
     assert.notEqual(
       report?.tokenPath,
       defaults?.tokenPath,
@@ -192,7 +247,10 @@ describe("delta-01 R14: an allowlisted setting reaches what setup writes, and th
 
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(JSON.parse(run.stdout), probe.data?.chroma);
-    assert.deepEqual(JSON.parse(run.stdout), { host: "127.0.0.3", port: "8011" });
+    assert.deepEqual(JSON.parse(run.stdout), {
+      host: "127.0.0.3",
+      port: "8011",
+    });
   });
 });
 

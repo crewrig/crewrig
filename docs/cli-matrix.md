@@ -679,6 +679,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   (`install-mempalace`, `setup:playwright-mcp`), `scripts/setup-playwright-mcp.ts`, `scripts/lib/playwright-mcp.ts`,
   `docs/runbooks/custom-ca-tls-trust.md`
 - **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig machine playwright-mcp`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
+- **Mode B, custom CA (spec 0319 R10, spec 0315 R52, parity row `tls-ca`):** `CREWRIG_TLS_CA` is read by `node crewrig setup` and `update` (not by `build` or a family), as the TLS step of a checkout reads it: the offer, the bundle path written to `~/.crewrig/tls-env.sh`. The value is used only as a path; one that holds a control or bidirectional character, or names a file that is not a readable regular file, is ignored with one warning on standard error and the file's content is never printed. The launcher's own download of the archive reads `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` only (accepted limit, spec 0319 open question 2). The four CLIs share this step.
 - **Claude Code:** ✅ offer in `setup-claude-interactive.ts`; MCP via
   `claude mcp add … -- node <repo>/scripts/tls-exec.ts …`; Playwright via `task setup:playwright-mcp`
 - **Gemini CLI:** ✅ offer in `setup-gemini-interactive.ts`; `mcpServers.*` in `~/.gemini/settings.json` routed through
@@ -1171,6 +1172,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   selects a bundle there (evidence `docs/runbooks/custom-ca-tls-trust.md:17`, Windows out of scope of spec 0084). Parity
   with the retired shell is carried by the golden fixtures recorded from it and by the tagged deviations (a)-(t). The
   Windows step `windows-setup-entries` of the `windows-build` job (PowerShell, no POSIX shell) is the evidence for the native Windows run.
+  The TLS step reads `CREWRIG_TLS_CA` as a path only and ignores a defective value with one warning on standard error
+  (spec 0319 R10), in a checkout and in two-root mode alike.
   Since spec 0315 the same descriptors also run in two-root mode from an organization config repository, through
   `node crewrig setup --cli <name>` (`scripts/crewrig-cli.ts`, `scripts/lib/crewrig-cli/setup.ts`): the framework
   content comes from the pinned version, the organization files from the repository, and no dependency install, git

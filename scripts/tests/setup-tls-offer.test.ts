@@ -13,11 +13,13 @@ import { readTlsEnv, tlsEnvPath } from "../lib/tls-env.ts";
 
 let home: string;
 let out: string[];
+let errs: string[];
 let asked: Question[];
 
 beforeEach(() => {
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "setup-tls-offer-")));
   out = [];
+  errs = [];
   asked = [];
 });
 afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -28,7 +30,11 @@ const session = (answer: string | undefined): PromptSession => ({
   close: () => undefined,
 });
 const ctx = (env: Record<string, string | undefined>) => ({
-  io: { out: (l: string) => out.push(l), err: () => undefined, errRaw: () => undefined },
+  io: {
+    out: (l: string) => out.push(l),
+    err: (l: string) => errs.push(l),
+    errRaw: () => undefined,
+  },
   env,
   home,
 });
@@ -74,7 +80,10 @@ describe("TLS_DELEGATION bypass", () => {
       ctx: ctx({ TLS_DELEGATION: "on", TLS_DELEGATION_CA: bundle }),
       session: session(undefined),
       deps: {
-        fs: { isFile: (p) => p === bundle, readdir: () => assert.fail("detection must not run") },
+        fs: {
+          isFile: (p) => p === bundle,
+          readdir: () => assert.fail("detection must not run"),
+        },
       },
     });
     assert.equal(result.wrote, true);
@@ -202,7 +211,11 @@ describe("consent", () => {
   it("TLS_DELEGATION_CA and CREWRIG_TLS_CA pin the bundle (the former first)", async () => {
     const files = ["/a.pem", "/b.pem"];
     const result = await offer(
-      { TLS_DELEGATION: "on", CREWRIG_TLS_CA: "/b.pem", TLS_DELEGATION_CA: "/a.pem" },
+      {
+        TLS_DELEGATION: "on",
+        CREWRIG_TLS_CA: "/b.pem",
+        TLS_DELEGATION_CA: "/a.pem",
+      },
       "yes",
       files,
     );
@@ -242,5 +255,57 @@ describe("consent", () => {
       out.some((l) => l.includes("Custom CA trust configured")),
       false,
     );
+  });
+});
+
+describe("CREWRIG_TLS_CA (spec 0319 R10, spec 0315 R52)", () => {
+  const ca = "/corp/ca.pem";
+
+  it("a usable value is a context, a candidate and gives no warning", async () => {
+    const result = await offer({ CREWRIG_TLS_CA: ca }, "yes", [ca]);
+    assert.equal(result.wrote, true);
+    assert.equal(result.vars["SSL_CERT_FILE"], ca);
+    assert.deepEqual(errs, []);
+  });
+
+  it("a missing file is ignored with one warning, offers nothing and writes nothing", async () => {
+    const result = await offerTlsDelegation({
+      ctx: ctx({ CREWRIG_TLS_CA: ca }),
+      session: session("yes"),
+      deps: { fs: fakeFs([], false) },
+    });
+    assert.deepEqual(result, { wrote: false, vars: {} });
+    assert.equal(errs.length, 1);
+    assert.match(errs[0] ?? "", /CREWRIG_TLS_CA ignored.*cannot be read.*\/corp\/ca\.pem/);
+    assert.deepEqual(asked, []);
+    assert.equal(fs.existsSync(envFile()), false);
+  });
+
+  it("a value with a control character never becomes the bundle, even under TLS_DELEGATION=on", async () => {
+    const bad = `${ca}\nexport PWN=1`;
+    const result = await offerTlsDelegation({
+      ctx: ctx({ CREWRIG_TLS_CA: bad, TLS_DELEGATION: "on" }),
+      session: session(undefined),
+      deps: {
+        fs: {
+          isFile: (p) => p === bad || p === "/etc/ssl/cert.pem",
+          readdir: () => undefined,
+        },
+      },
+    });
+    assert.equal(errs.length, 1);
+    assert.ok(!errs[0]?.includes("\n"));
+    assert.equal(result.vars["SSL_CERT_FILE"], "/etc/ssl/cert.pem", "the next candidate is used");
+    assert.ok(!fs.readFileSync(envFile(), "utf8").includes("PWN"));
+  });
+
+  it("TLS_DELEGATION=off returns before the variable is read: no warning", async () => {
+    await offer({ CREWRIG_TLS_CA: "/missing.pem", TLS_DELEGATION: "off" });
+    assert.deepEqual(errs, []);
+  });
+
+  it("the file's content is never read: the file system fake offers no way to read it", async () => {
+    await offer({ CREWRIG_TLS_CA: ca }, "yes", [ca]);
+    assert.ok(out.every((line) => !line.includes("BEGIN CERTIFICATE")));
   });
 });
