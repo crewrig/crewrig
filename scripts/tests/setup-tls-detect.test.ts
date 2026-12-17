@@ -2,7 +2,6 @@
 // against fake file systems: the twin of `_tls_candidate_ca` and `detect_custom_tls_context`.
 
 import assert from "node:assert/strict";
-import path from "node:path";
 import { describe, it } from "node:test";
 
 import {
@@ -161,42 +160,9 @@ const fakeFs = (files: string[], unreadable: string[] = []) => ({
 });
 
 describe("tlsCaDefect (spec 0319 R10)", () => {
-  it("accepts an absolute path that names a readable regular file", () => {
-    const posix = "/etc/corp/ca.pem";
-    const windows = "C:\\corp\\ca.pem";
-    const value = process.platform === "win32" ? windows : posix;
-    assert.equal(tlsCaDefect(value, fakeFs([value])), undefined);
-  });
-
-  it("refuses a relative path, `~` and a working-directory form before any file test", () => {
-    const probe = {
-      isFile: () => assert.fail("a refused form never reaches the file system"),
-      readdir: noDirs,
-    };
-    for (const value of [
-      "ca.pem",
-      "./ca.pem",
-      "../ca.pem",
-      "certs/ca.pem",
-      "~/ca.pem",
-      "$HOME/ca.pem",
-    ]) {
-      assert.equal(tlsCaDefect(value, probe), "relative", value);
-    }
-  });
-
-  it("refuses a UNC or device path on Windows", (t) => {
-    if (process.platform !== "win32") {
-      t.skip("Windows only");
-      return;
-    }
-    for (const value of [
-      "\\\\server\\share\\ca.pem",
-      "\\\\.\\pipe\\x",
-      "\\\\?\\C:\\ca.pem",
-      "//server/share/ca.pem",
-    ]) {
-      assert.equal(tlsCaDefect(value, fakeFs([value])), "relative", value);
+  it("accepts a path that names a readable regular file, relative or not, as fork mode does", () => {
+    for (const value of ["/etc/corp/ca.pem", "ca.pem", "./certs/ca.pem", "C:\\corp\\ca.pem"]) {
+      assert.equal(tlsCaDefect(value, fakeFs([value])), undefined, value);
     }
   });
 
@@ -226,7 +192,7 @@ describe("tlsCaDefect (spec 0319 R10)", () => {
   }
 
   it("keeps a space, a dollar sign, a quote and a non-ASCII letter legal", () => {
-    const value = path.resolve("/tmp/corp ca/$bundle'é.pem");
+    const value = "/tmp/corp ca/$bundle'é.pem";
     assert.equal(tlsCaDefect(value, fakeFs([value])), undefined);
   });
 });

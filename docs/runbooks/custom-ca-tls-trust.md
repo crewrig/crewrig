@@ -92,7 +92,7 @@ re-run setup:
 export CREWRIG_TLS_CA=/path/to/corporate-ca.pem
 ```
 
-`CREWRIG_TLS_CA` is honoured under `node crewrig setup`, `update` and the other commands of the launcher, as in a checkout of the framework, and the launcher's own download of the archive, before any of them runs, reads `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` only, so set one of them for that step; the value of `CREWRIG_TLS_CA` must be an absolute path to a readable file, or it is ignored with a warning (spec 0315 R53).
+`CREWRIG_TLS_CA` is honoured under `node crewrig setup`, `update` and the other commands of the launcher, as in a checkout of the framework, and the launcher's own download of the archive, before any of them runs, reads `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` only, so set one of them for that step; a value that is not a readable file is ignored with a warning (spec 0315 R53).
 
 ## How trust reaches the framework's runtime (inheritance model)
 

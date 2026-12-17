@@ -5,7 +5,6 @@
 // `node:fs`. Nothing here reads `process.env`: the environment is an argument.
 
 import fs from "node:fs";
-import path from "node:path";
 
 import type { Env } from "../extension/types.ts";
 import { escapeControl } from "../escape-control.ts";
@@ -143,27 +142,15 @@ export function escapeForMessage(text: string): string {
 }
 
 /** What is wrong with the value of `CREWRIG_TLS_CA`, or `undefined` when it may be used as a path. */
-export type TlsCaDefect = "form" | "relative" | "unreadable";
-
-/**
- * Whether `value` is not an absolute local path: a relative one (`ca.pem`, `./ca.pem`, `~/ca.pem`), or on Windows a UNC or
- * device prefix (`\\server\share`, `\\.\pipe\x`, `\\?\C:\x`), which a check would open a connection to. The path is
- * written as it is to `~/.crewrig/tls-env.sh` and read later from other working directories (`update` runs the TLS step
- * from the organization directory), so a relative value would name a different file, or a planted one, there.
- */
-function notAbsoluteLocal(value: string): boolean {
-  if (!path.isAbsolute(value)) return true;
-  return process.platform === "win32" && /^[\\/]{2}/.test(value);
-}
+export type TlsCaDefect = "form" | "unreadable";
 
 /**
  * Validate the value of `CREWRIG_TLS_CA` (spec 0319 R10, spec 0315 R52): a non-empty string with no control or
- * bidirectional character that is an absolute path to a regular file the user can read. The value is only ever
+ * bidirectional character that names a regular file the user can read. The value is only ever
  * treated as a path: the file is checked by `stat` and `access`, never opened or read. An empty value counts as unset.
  */
 export function tlsCaDefect(value: string, tlsFs: TlsFs): TlsCaDefect | undefined {
   if (Array.from(value).some(isForbidden)) return "form";
-  if (notAbsoluteLocal(value)) return "relative";
   if (!tlsFs.isFile(value)) return "unreadable";
   if (tlsFs.isReadable !== undefined && !tlsFs.isReadable(value)) return "unreadable";
   return undefined;
@@ -174,7 +161,6 @@ export function tlsCaWarning(value: string, defect: TlsCaDefect): string {
   const shown = escapeForMessage(value);
   const reason = {
     form: "the value holds a control or bidirectional character",
-    relative: "the value is not an absolute local path",
     unreadable: "the file cannot be read, it is missing, not a regular file or not readable",
   }[defect];
   return `warning: ${TLS_CA_VARIABLE} ignored: ${reason} (value: ${shown})`;

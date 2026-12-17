@@ -194,28 +194,6 @@ describe("spec 0319 R10: a bad CREWRIG_TLS_CA is ignored with one warning and ne
     });
   }
 
-  test("a relative value (named from the working directory) is ignored with one warning: it is not an absolute path", async () => {
-    const world = await newWorld(rigs, servers);
-    const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
-    fs.writeFileSync(path.join(dir, "planted-ca.pem"), PEM);
-
-    const run = await world.run(
-      dir,
-      "setup",
-      ["--cli", "claude", ...answerArgs({ "tls-delegation": "yes" })],
-      { env: { ...NO_BUNDLE, CREWRIG_TLS_CA: "planted-ca.pem" } },
-    );
-
-    assert.equal(run.code, 0, run.out);
-    assert.equal(warningsOf(run).length, 1, run.stderr);
-    assert.match(warningsOf(run)[0] ?? "", /not an absolute local path/);
-    assert.ok(
-      !fs.existsSync(tlsEnvFile(world)) ||
-        !fs.readFileSync(tlsEnvFile(world), "utf8").includes("planted-ca.pem"),
-      "a path relative to the organization directory never reaches tls-env.sh",
-    );
-  });
-
   test("an empty CREWRIG_TLS_CA counts as unset: no warning", async () => {
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
