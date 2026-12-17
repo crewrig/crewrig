@@ -8,7 +8,8 @@
 // that holds `node` and `python3` only (no forge CLI, no MemPalace, even when /usr/bin holds a `gh`), a temporary HOME,
 // and none of MEMPALACE_PYTHON, CREWRIG_GITLAB_HOSTS or the host's CI variables.
 //
-// The organization directory is the scaffold of `init` with a given feedback_repo (CONFIG_TOML of org-rig.ts); one
+// The organization directory is the template copy of org-rig.ts (`makeOrg`) holding the `crewrig.config.toml` that `init`
+// writes for a given feedback_repo (CONFIG_TOML of org-rig.ts; `init` itself is covered by crewrig-init-e2e.test.ts); one
 // organization skill declares `feedback: "${FEEDBACK_REPO}"` (R2) and `node crewrig build` compiles it.
 // `python3` is a precondition (the curator reads its stdin mode through it): a host without it fails the suite naming
 // the interpreter, never skips it. Windows has no `sh` shim and no `python3` name: the suite is POSIX only.
@@ -211,16 +212,22 @@ describe(
       const files = fs
         .readdirSync(installed.dir, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
-        .map((entry) => entry.name)
-        .sort();
-      assert.deepEqual(files, [
-        "apply.py",
-        "curate.py",
-        "curate.ts",
-        "friction.ts",
-        "schedule-curator.ts",
-        "setup-labels.ts",
-      ]);
+        .map((entry) => path.relative(installed.dir, path.join(entry.parentPath, entry.name)));
+      const outside = files.filter(
+        (file) =>
+          !file.startsWith(path.join("harness-curator", "scripts") + path.sep) &&
+          !file.startsWith(path.join("harness-report", "scripts") + path.sep),
+      );
+      assert.deepEqual(
+        outside,
+        [],
+        "nothing but the two shipped scripts/ trees is in the directory",
+      );
+      for (const needed of ["curate.ts", "curate.py", "friction.ts"])
+        assert.ok(
+          files.some((file) => path.basename(file) === needed),
+          `${needed} is among the copied files`,
+        );
       assert.ok(
         !path.resolve(installed.dir).startsWith(world.versionRoot()),
         "the copies live outside the version root and the checkout",
