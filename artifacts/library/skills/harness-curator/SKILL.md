@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.4.1"
+    version: "2.5.0"
 claude:
   allowed-tools:
     - Read
@@ -26,15 +26,16 @@ lands later as a human-authored change that closes it.
 
 ## When to run it
 
-Only on an explicit request: the user runs `/harness-curate`, asks what frictions the crew has accumulated,
+Only on an explicit request: the user runs `/harness-curator`, asks what frictions the crew has accumulated,
 asks for a deep sweep, or a schedule triggers it. During unrelated work, reaching for this skill means you are
 off task.
 
 ## The script
 
 Reading the wing through MCP would take thousands of calls, so a bundled script reads it with the MemPalace
-Python library, parses every `FRICTION:` payload and clusters them. Run it from the skill directory (or
-`task harness-curate -- <options>`); `node scripts/curate.ts --help` lists every option.
+Python library, parses every `FRICTION:` payload and clusters them. Run it from the installed skill directory as
+`node <skill-dir>/scripts/curate.ts <options>` (the examples below write `node scripts/curate.ts`, run from that
+directory); `node <skill-dir>/scripts/curate.ts --help` lists every option. It needs no CrewRig checkout.
 
 Exit codes of `curate.ts`: `0` ok, `1` a usage error or an unhealthy `--check`, `2` python or MemPalace not
 found (or the backend failed), `3` `--apply` without an authenticated forge CLI. A usage error prints
@@ -93,6 +94,16 @@ independent triage.
   each cited drawer that lacks it, using the oldest citing issue, so a plain `--apply --dedup` run backfills existing
   drawers. Closing duplicate issues stays a manual step.
 
+### Organization repositories
+
+In an organization repository (distribution mode), a friction on an organization component carries the
+organization's `feedback_repo` as its `feedback`, because the build wrote it into the component's marker. The target
+rule above then sends the issue to `feedback_repo`, and a friction on a shipped library component, whose
+`feedback` is the upstream repository, still goes upstream. The direct filing of `harness-report`
+(`friction.ts forge`, when MemPalace is unreachable) follows the same rule. For a GitHub target the path is the `gh`
+CLI. A GitLab `feedback_repo` is only partly covered (a known gap of the framework, tier 1.1): give `init` an
+explicit `--feedback-repo` URL and create the labels by hand, since `setup-labels.ts` uses `gh` only.
+
 ### Labels must exist first
 
 `--label` fails on a label the target repository does not have. Create the nine labels once per receiving
@@ -116,7 +127,7 @@ excludes `--apply`. To promote a candidate, tag it with the `harness-report` ski
 
 ## Scheduled mode
 
-`node scripts/schedule-curator.ts` installs a weekly Monday 09:00 run of
+`node scripts/schedule-curator.ts` (it still needs a CrewRig checkout) installs a weekly Monday 09:00 run of
 `node scripts/curate.ts --apply --dedup --max-issues 5` (launchd on macOS, cron on Linux; re-running replaces
 the entry; `--dry-run` previews, `--uninstall` removes it). It runs on the maintainer's machine, never in CI,
 because the MemPalace state is local. Run the same command by hand right after filing a `severity: high`
