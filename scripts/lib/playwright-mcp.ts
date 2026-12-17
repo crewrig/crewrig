@@ -1,4 +1,5 @@
-// playwright-mcp.ts — `task setup:playwright-mcp` (spec 0245): register the
+// playwright-mcp.ts — `task setup:playwright-mcp`, or `node crewrig machine playwright-mcp` in an
+// organization repository (spec 0245): register the
 // opt-in Playwright MCP server on every supported assistant, routed through
 // the spec 0084 trust wrapper of the checkout the task runs from.
 //

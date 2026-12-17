@@ -35,7 +35,9 @@
 // macro task. This is the one case R9's cross-CLI textual identity does not
 // reach by construction; the documented recourse is an explicit
 // declaration (`node scripts/usage-task.ts set --task-key <key> --channel
-// explicit`), which resolves at channel 1 and never reaches this
+// explicit` in a checkout, `node crewrig usage task set --task-key <key>
+// --channel explicit` in an organization repository), which resolves at
+// channel 1 and never reaches this
 // derivation. See docs/usage-attribution.md (doc-writer, issue #1171) for
 // the adopter-facing explanation.
 

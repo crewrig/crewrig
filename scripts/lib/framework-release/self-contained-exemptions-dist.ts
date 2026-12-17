@@ -1,5 +1,5 @@
-// self-contained-exemptions-dist.ts — entries 13 to 36 of the interim exemptions (spec 0318 R3 and R5): the
-// compiled copies of the harness-curator skill (owner #2155) and of the harness-report reference (owner #2236)
+// self-contained-exemptions-dist.ts — the last entries of the interim exemptions (spec 0318 R3 and R5): the
+// compiled copies of the harness-curator skill (owner #2155)
 // under the four dist/library trees, one per CLI: .agents, .claude, .gemini and .github. dist/ is the git-ignored
 // output of build-components, so these entries can only match in a built checkout.
 
@@ -42,13 +42,6 @@ export const DIST_EXEMPTIONS: readonly Exemption[] = [
     count: 3,
   },
   {
-    file: "dist/library/.agents/skills/harness-report/references/operating-mode.md",
-    token: "task mempalace:status",
-    ticket: "#2236",
-    note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
-    count: 1,
-  },
-  {
     file: "dist/library/.claude/skills/harness-curator/SKILL.md",
     token: "task harness-curate",
     ticket: "#2155",
@@ -82,13 +75,6 @@ export const DIST_EXEMPTIONS: readonly Exemption[] = [
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
     count: 3,
-  },
-  {
-    file: "dist/library/.claude/skills/harness-report/references/operating-mode.md",
-    token: "task mempalace:status",
-    ticket: "#2236",
-    note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
-    count: 1,
   },
   {
     file: "dist/library/.gemini/skills/harness-curator/SKILL.md",
@@ -126,13 +112,6 @@ export const DIST_EXEMPTIONS: readonly Exemption[] = [
     count: 3,
   },
   {
-    file: "dist/library/.gemini/skills/harness-report/references/operating-mode.md",
-    token: "task mempalace:status",
-    ticket: "#2236",
-    note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
-    count: 1,
-  },
-  {
     file: "dist/library/.github/skills/harness-curator/SKILL.md",
     token: "task harness-curate",
     ticket: "#2155",
@@ -166,12 +145,5 @@ export const DIST_EXEMPTIONS: readonly Exemption[] = [
     ticket: "#2155",
     note: "schedule-curator needs a CrewRig checkout (spec 0318 open question, approved 2026-12-11): WP9 (#2155) removes this entry when the script runs from an installed skill.",
     count: 3,
-  },
-  {
-    file: "dist/library/.github/skills/harness-report/references/operating-mode.md",
-    token: "task mempalace:status",
-    ticket: "#2236",
-    note: "Spec 0319 R2 checkout form, paired with its launcher form by WP14 (#2236), which removes this entry in the same diff that gives the instruction that form (R4 (c)).",
-    count: 1,
   },
 ];

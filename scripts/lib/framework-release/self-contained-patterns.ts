@@ -98,7 +98,7 @@ export const REPO_FILE =
   /(?<![A-Za-z0-9_.-])(AGENTS\.md|AGENTS\.org\.md|Taskfile\.yml)(?![A-Za-z0-9_-]|\.[A-Za-z0-9])/g;
 export const ADR = /(?<![A-Za-z0-9_])ADR-\d{4}(?!\d)/g;
 export const TASK =
-  /(?<![A-Za-z0-9_./-])task[ \t]+([a-z][a-z0-9]*(?:[:-][a-z0-9]+)*)(?![A-Za-z0-9_])/g;
+  /(?<![A-Za-z0-9_./-])(?<!\busage[ \t]+)task[ \t]+([a-z][a-z0-9]*(?:[:-][a-z0-9]+)*)(?![A-Za-z0-9_])/g;
 export const CODE_SPAN = /`([^`]+)`/g;
 export const FENCE = /^\s*(?:```|~~~)/;
 export const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;

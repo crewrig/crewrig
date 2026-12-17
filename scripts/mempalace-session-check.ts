@@ -163,7 +163,8 @@ function probeOnce(
  * R10 reading: "the single loopback request" is one logical probe of the one
  * expected loopback endpoint. When `localhost` resolves to both `::1` and
  * `127.0.0.1`, trying each is that same probe, as curl in
- * `task mempalace:status` does. It stays bounded: at most one HTTP request
+ * `task mempalace:status` (`node crewrig mempalace status` in an organization
+ * repository) does. It stays bounded: at most one HTTP request
  * per address, at most two addresses, and every connection on a literal
  * loopback IP.
  */

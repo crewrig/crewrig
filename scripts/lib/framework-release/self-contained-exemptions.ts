@@ -1,25 +1,20 @@
 // self-contained-exemptions.ts — the interim exemptions of the self-contained check (spec 0318 R3 and R5; spec 0310
-// R20). The list is concatenated from three modules, in this order, so its entries keep the order of the
-// single list they came from: self-contained-exemptions-sources.ts, self-contained-exemptions-dist.ts and
-// self-contained-exemptions-user-validate.ts. The first entries name artifacts/core/rules/60-memory.md and
-// 60-tools.md, whose stubs spec 0318 R10 governs. The list is checked when this module loads (assertWellFormed):
-// a malformed entry stops the import.
+// R20). The list is concatenated from two modules, in this order: self-contained-exemptions-sources.ts and
+// self-contained-exemptions-dist.ts. Every entry that remains is owned by #2155 (the harness-curator skill and its
+// compiled copies); the entries owned by #2236 were removed by its dead-instructions package (spec 0319 R11, row
+// `dead-instructions`). The list is checked when this module loads (assertWellFormed): a malformed entry stops the
+// import.
 
 import type { Exemption } from "./self-contained-types.ts";
 import { SOURCE_EXEMPTIONS } from "./self-contained-exemptions-sources.ts";
 import { DIST_EXEMPTIONS } from "./self-contained-exemptions-dist.ts";
-import { USER_VALIDATE_EXEMPTIONS } from "./self-contained-exemptions-user-validate.ts";
 
 /**
  * Exemptions of the build, each for one exact (archive path, token) pair. Every entry names the owner
  * ticket whose diff removes it, in the same diff that gives the instruction its launcher form; the check
  * fails on a stale entry, so a removal cannot be forgotten. No glob is allowed.
  */
-export const INTERIM_EXEMPTIONS: readonly Exemption[] = [
-  ...SOURCE_EXEMPTIONS,
-  ...DIST_EXEMPTIONS,
-  ...USER_VALIDATE_EXEMPTIONS,
-];
+export const INTERIM_EXEMPTIONS: readonly Exemption[] = [...SOURCE_EXEMPTIONS, ...DIST_EXEMPTIONS];
 
 const TICKET = /^#\d+$/;
 
