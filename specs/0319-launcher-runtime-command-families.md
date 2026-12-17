@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2236
-version: 2.1.0
+version: 2.1.1
 ---
 
 # Launcher command families for the runtime operations of fork mode (P-commands, WP14 of epic 1822)
@@ -16,7 +16,7 @@ A colleague of an organization repository, who has the launcher, the pinned fram
 
 ## Requirements
 
-Parent specs: `specs/0288-distribution-model.md` (with its deltas up to delta-05: R32 packages, R33 matrix, R34 exclusions, R35 design constraints, R36 mode-B verification), `specs/0314-org-template-launcher-pin-init.md` and `specs/0315-org-build-setup-update-commands.md` (with its deltas up to delta-10; delta-12 amends it for this spec). Wherever this spec is silent, 0314 R1 to R11 govern the launcher and 0315 R1 to R4, R10 to R12 apply unchanged. Pointers read at `origin/release/1822-distribution` @ `e8e7bf29` on 2026-12-11. This spec, like every parity spec, lands on `release/1822-distribution` only (0288 R16, R32).
+Parent specs: `specs/0288-distribution-model.md` (R32 packages, R33 matrix, R34 exclusions, R35 design constraints, R36 mode-B verification), `specs/0314-org-template-launcher-pin-init.md` and `specs/0315-org-build-setup-update-commands.md` (with its deltas up to delta-10; delta-12 amends it for this spec). Wherever this spec is silent, 0314 R1 to R11 govern the launcher and 0315 R1 to R4, R10 to R12 apply unchanged. Pointers read at `origin/release/1822-distribution` @ `e8e7bf29` on 2026-12-11. This spec, like every parity spec, lands on `release/1822-distribution` only (0288 R16, R32).
 
 Shared definitions. The **launcher form** of a command is `node crewrig <family> <subcommand> [arguments...]`, run from the organization directory, where the launcher file sits (0315 R9). The **task form** is the `task <target>` or `node scripts/<name>.ts` of a checkout of the framework (the fork mode of the matrix). The **version root** is as in 0315. A **module** is the code under the version root that a subcommand runs; the modules already exist and already serve the task form, so this spec adds a dispatch, an environment policy, an output rule and a shipped-content rule around them and changes none of their behaviour except where a requirement below says so.
 

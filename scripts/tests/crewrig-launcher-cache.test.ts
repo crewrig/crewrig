@@ -1,5 +1,5 @@
 // crewrig-launcher-cache.test.ts — the cache of the organization launcher (spec 0314 R7 and R9, with
-// spec 0288 R7 and its delta-02): an offline run, the replacement of an entry that records another digest,
+// spec 0288 R7): an offline run, the replacement of an entry that records another digest,
 // the old entry kept when the download fails, two first runs that race, and the guarded delete.
 //
 // The launcher writes only beneath ~/.crewrig/versions/ and deletes only the aside copy of an entry that

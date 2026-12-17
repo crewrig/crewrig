@@ -1,4 +1,4 @@
-// self-contained-scan.ts — the scan of the self-contained check (spec 0318 R3 and R5; spec 0310 delta-03 R20).
+// self-contained-scan.ts — the scan of the self-contained check (spec 0318 R3 and R5; spec 0310 R20).
 // findSelfContainedViolations selects the shipped set by archive path, reads each selected file, finds the CrewRig
 // paths, the path runs of scripts, the repository files, the ADR references and the task forms in it, and returns
 // the findings that no exemption hides, with the exemptions that match no token or whose count differs. The bundles of

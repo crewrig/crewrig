@@ -1,4 +1,4 @@
-// self-contained-report.ts — the report of the self-contained check (spec 0318 R5; spec 0310 delta-03 R20): one
+// self-contained-report.ts — the report of the self-contained check (spec 0318 R5; spec 0310 R20): one
 // line per finding, per stale exemption and per count mismatch, every value printed escaped. The release build
 // (build-main.ts) prints it and refuses the archive when it is not empty.
 

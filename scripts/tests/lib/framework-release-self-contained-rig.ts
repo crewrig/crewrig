@@ -1,5 +1,5 @@
 // Shared fixtures and helpers of the self-contained check tests (spec 0318 R3 and R5, spec 0310
-// delta-03 R20). Real files in per-test temporary directories, no mock. Importing this module
+// R20). Real files in per-test temporary directories, no mock. Importing this module
 // registers the per-test temporary directory hooks of the importing test file.
 
 import fs from "node:fs";
