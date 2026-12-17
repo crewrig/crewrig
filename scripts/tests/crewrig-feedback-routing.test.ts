@@ -27,7 +27,9 @@ const rigs = trackRigs();
 const servers = trackServers();
 
 const SKIP_WIN32 =
-  process.platform === "win32" ? "POSIX only: the child PATH is a directory of sh shims" : undefined;
+  process.platform === "win32"
+    ? "POSIX only: the child PATH is a directory of sh shims"
+    : undefined;
 
 const FEEDBACK = "https://github.com/acme/crewrig-config";
 const ORG_SKILL = "artifacts/org/skills/acme-skill/SKILL.md";
@@ -163,109 +165,129 @@ function forge(installed: { friction: string; dir: string }, payload: string): F
   return (JSON.parse(out.stdout) as { data: Forge }).data;
 }
 
-describe("spec 0323 R5: an organization friction reaches feedback_repo", { skip: SKIP_WIN32 }, () => {
-  before(async () => {
-    const python = findTool("python3");
-    assert.ok(
-      python !== undefined,
-      "python3 not found: the curator reads its stdin mode through it, so this suite needs the interpreter",
-    );
-    scratch = fs.realpathSync(fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-fr-")));
-    home = path.join(scratch, "home");
-    fs.mkdirSync(home);
-    shim = makeShims(python);
-    world = await newWorld(rigs, servers);
-    orgDir = world.makeOrg({ files: { [ORG_SKILL]: SKILL_MD("acme-skill") } });
-    const built = await world.run(orgDir, "build");
-    assert.equal(built.code, 0, built.out);
-  });
-
-  after(() => {
-    if (scratch !== undefined) fs.rmSync(scratch, { recursive: true, force: true });
-  });
-
-  const builtSkill = (root: string): string =>
-    path.join(orgDir, "dist", "org", root, "skills", "acme-skill", "SKILL.md");
-
-  test("R2: the built organization skill carries feedback_repo and no ${...} text", () => {
-    for (const root of CLI_ROOTS) {
-      const text = fs.readFileSync(builtSkill(root), "utf8");
-      assert.ok(text.includes(`feedback: "${FEEDBACK}"`), `${root}: the marker names feedback_repo`);
-      assert.ok(!text.includes("${"), `${root}: no placeholder is left`);
-    }
-  });
-
-  test("the child environment reaches no forge CLI, no MemPalace and no CrewRig file", () => {
-    assert.deepEqual(fs.readdirSync(shim).sort(), ["node", "python3"]);
-    const installed = installScripts(".claude");
-    const files = fs
-      .readdirSync(installed.dir, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.name)
-      .sort();
-    assert.deepEqual(files, ["apply.py", "curate.py", "curate.ts", "friction.ts", "schedule-curator.ts", "setup-labels.ts"]);
-    assert.ok(
-      !path.resolve(installed.dir).startsWith(world.versionRoot()),
-      "the copies live outside the version root and the checkout",
-    );
-    const gh = spawnSync("gh", ["--version"], { env: { PATH: shim }, encoding: "utf8" });
-    assert.notEqual(gh.status, 0, "gh is not on the child PATH");
-  });
-
-  for (const root of CLI_ROOTS) {
-    describe(`shipped under dist/library/${root}`, () => {
-      test("R1, R3: an organization friction is routed to feedback_repo by the curator and by direct filing", () => {
-        const installed = installScripts(root);
-        const { payload, fields } = payloadOf(installed, builtSkill(root));
-        assert.equal(fields.feedback, FEEDBACK, "resolve reads the marker the build wrote");
-
-        const report = curate(installed, payload);
-        assert.equal(report.clusters.length, 1);
-        assert.equal(report.clusters[0]?.target_repo, FEEDBACK);
-        assert.ok(report.clusters[0]?.labels.includes("harness-feedback"));
-        assert.deepEqual(report.routing_failures, []);
-
-        const filing = forge(installed, payload);
-        assert.equal(filing.forge, "gh");
-        assert.deepEqual(filing.argv.slice(0, 7), [
-          "gh",
-          "issue",
-          "create",
-          "--repo",
-          "acme/crewrig-config",
-          "--label",
-          "harness-feedback",
-        ]);
-      });
-
-      test("a friction on a shipped library skill stays routed upstream, never to feedback_repo", () => {
-        const installed = installScripts(root);
-        const library = path.join(shippedSkills(root), "harness-curator", "SKILL.md");
-        const { payload, fields } = payloadOf(installed, library);
-        assert.match(fields.feedback, /^https:\/\/\S+$/);
-        assert.equal(fields.feedback, fields.canonical, "a library component feeds back to its canonical");
-        assert.notEqual(fields.feedback, FEEDBACK);
-
-        const report = curate(installed, payload);
-        assert.equal(report.clusters.length, 1);
-        assert.equal(report.clusters[0]?.target_repo, fields.feedback);
-        assert.notEqual(report.clusters[0]?.target_repo, FEEDBACK);
-
-        const filing = forge(installed, payload);
-        const repo = filing.argv[filing.argv.indexOf("--repo") + 1];
-        assert.equal(repo, new URL(fields.feedback).pathname.slice(1));
-        assert.notEqual(repo, "acme/crewrig-config");
-      });
-
-      test("a friction that names neither feedback nor canonical is parked as a routing failure", () => {
-        const installed = installScripts(root);
-        const payload =
-          "FRICTION: unattributed\n\nwriter_agent: feedback-routing-test\nseverity: high\nevidence:\n  - abc1234:SKILL.md:1\n";
-        const report = curate(installed, payload);
-        assert.deepEqual(report.clusters, []);
-        assert.equal(report.routing_failures.length, 1);
-        assert.equal(report.routing_failures[0]?.reason, "missing_canonical");
-      });
+describe(
+  "spec 0323 R5: an organization friction reaches feedback_repo",
+  { skip: SKIP_WIN32 },
+  () => {
+    before(async () => {
+      const python = findTool("python3");
+      assert.ok(
+        python !== undefined,
+        "python3 not found: the curator reads its stdin mode through it, so this suite needs the interpreter",
+      );
+      scratch = fs.realpathSync(
+        fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-fr-")),
+      );
+      home = path.join(scratch, "home");
+      fs.mkdirSync(home);
+      shim = makeShims(python);
+      world = await newWorld(rigs, servers);
+      orgDir = world.makeOrg({ files: { [ORG_SKILL]: SKILL_MD("acme-skill") } });
+      const built = await world.run(orgDir, "build");
+      assert.equal(built.code, 0, built.out);
     });
-  }
-});
+
+    after(() => {
+      if (scratch !== undefined) fs.rmSync(scratch, { recursive: true, force: true });
+    });
+
+    const builtSkill = (root: string): string =>
+      path.join(orgDir, "dist", "org", root, "skills", "acme-skill", "SKILL.md");
+
+    test("R2: the built organization skill carries feedback_repo and no ${...} text", () => {
+      for (const root of CLI_ROOTS) {
+        const text = fs.readFileSync(builtSkill(root), "utf8");
+        assert.ok(
+          text.includes(`feedback: "${FEEDBACK}"`),
+          `${root}: the marker names feedback_repo`,
+        );
+        assert.ok(!text.includes("${"), `${root}: no placeholder is left`);
+      }
+    });
+
+    test("the child environment reaches no forge CLI, no MemPalace and no CrewRig file", () => {
+      assert.deepEqual(fs.readdirSync(shim).sort(), ["node", "python3"]);
+      const installed = installScripts(".claude");
+      const files = fs
+        .readdirSync(installed.dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => entry.name)
+        .sort();
+      assert.deepEqual(files, [
+        "apply.py",
+        "curate.py",
+        "curate.ts",
+        "friction.ts",
+        "schedule-curator.ts",
+        "setup-labels.ts",
+      ]);
+      assert.ok(
+        !path.resolve(installed.dir).startsWith(world.versionRoot()),
+        "the copies live outside the version root and the checkout",
+      );
+      const gh = spawnSync("gh", ["--version"], { env: { PATH: shim }, encoding: "utf8" });
+      assert.notEqual(gh.status, 0, "gh is not on the child PATH");
+    });
+
+    for (const root of CLI_ROOTS) {
+      describe(`shipped under dist/library/${root}`, () => {
+        test("R1, R3: an organization friction is routed to feedback_repo by the curator and by direct filing", () => {
+          const installed = installScripts(root);
+          const { payload, fields } = payloadOf(installed, builtSkill(root));
+          assert.equal(fields.feedback, FEEDBACK, "resolve reads the marker the build wrote");
+
+          const report = curate(installed, payload);
+          assert.equal(report.clusters.length, 1);
+          assert.equal(report.clusters[0]?.target_repo, FEEDBACK);
+          assert.ok(report.clusters[0]?.labels.includes("harness-feedback"));
+          assert.deepEqual(report.routing_failures, []);
+
+          const filing = forge(installed, payload);
+          assert.equal(filing.forge, "gh");
+          assert.deepEqual(filing.argv.slice(0, 7), [
+            "gh",
+            "issue",
+            "create",
+            "--repo",
+            "acme/crewrig-config",
+            "--label",
+            "harness-feedback",
+          ]);
+        });
+
+        test("a friction on a shipped library skill stays routed upstream, never to feedback_repo", () => {
+          const installed = installScripts(root);
+          const library = path.join(shippedSkills(root), "harness-curator", "SKILL.md");
+          const { payload, fields } = payloadOf(installed, library);
+          assert.match(fields.feedback, /^https:\/\/\S+$/);
+          assert.equal(
+            fields.feedback,
+            fields.canonical,
+            "a library component feeds back to its canonical",
+          );
+          assert.notEqual(fields.feedback, FEEDBACK);
+
+          const report = curate(installed, payload);
+          assert.equal(report.clusters.length, 1);
+          assert.equal(report.clusters[0]?.target_repo, fields.feedback);
+          assert.notEqual(report.clusters[0]?.target_repo, FEEDBACK);
+
+          const filing = forge(installed, payload);
+          const repo = filing.argv[filing.argv.indexOf("--repo") + 1];
+          assert.equal(repo, new URL(fields.feedback).pathname.slice(1));
+          assert.notEqual(repo, "acme/crewrig-config");
+        });
+
+        test("a friction that names neither feedback nor canonical is parked as a routing failure", () => {
+          const installed = installScripts(root);
+          const payload =
+            "FRICTION: unattributed\n\nwriter_agent: feedback-routing-test\nseverity: high\nevidence:\n  - abc1234:SKILL.md:1\n";
+          const report = curate(installed, payload);
+          assert.deepEqual(report.clusters, []);
+          assert.equal(report.routing_failures.length, 1);
+          assert.equal(report.routing_failures[0]?.reason, "missing_canonical");
+        });
+      });
+    }
+  },
+);
