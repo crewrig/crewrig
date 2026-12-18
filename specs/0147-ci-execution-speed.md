@@ -374,7 +374,13 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     request; when a refresh pull request is already open, it SHALL update that one
     instead of opening another. The refresh pull request is reviewed like any other
     change; the budget check of requirement 43 runs on it, so a refresh that pushes
-    a tier over budget fails there and is resolved by requirement 41.
+    a tier over budget fails there and is resolved by requirement 41. When the
+    refresh pull request cannot be opened or updated (for example because the forge
+    refuses a pull request created with the workflow token), the scheduled run
+    SHALL fail, after printing the branch and the compare URL, so that the
+    scheduled-failure alert reports it; it SHALL NOT end green with the refresh
+    silently undelivered. The weekly refresh is monitored by that scheduled-failure
+    alert, the same alert the exhaustive run uses (spec 0284).
 
 ### Rationale: path ownership (requirements 5, 10 and 11 to 24)
 
@@ -892,6 +898,14 @@ Given no job drifted and the oldest `measured_at` in the file is 24 days old
 When the weekly refresh runs
 Then it opens one pull request that re-measures every job of `ci/ci-durations.json`
 And the budget check never reaches the 30 day warning on a stable job
+
+**Scenario:** the refresh pull request cannot be opened
+
+Given a drift that calls for a refresh and a forge that refuses the pull request created with the workflow token
+When the weekly refresh runs
+Then it prints the branch and the compare URL
+And the scheduled run fails, so that the scheduled-failure alert reports it
+And the run does not end green with the refresh undelivered
 
 **Scenario:** nothing drifts
 
