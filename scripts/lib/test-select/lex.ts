@@ -6,6 +6,7 @@
 // Every string literal is also returned in `strings`, keyed by the offset of its opening quote, with its
 // unescaped value; a template literal's `${...}` substitution counts as `*` in its value (R2(b)). The line
 // comments in code position are returned in `lineComments`: the only text a declaration marker is read from.
+// The block comments are returned in `blockComments`; scan.ts reads the specifiers in both (R2, over-approximate).
 //
 // Division against a regex literal is decided by the previous significant token, the usual heuristic. A
 // misread can only blank too little or too much of one line for a regex (a regex cannot span lines); a
@@ -31,6 +32,8 @@ export interface Lexed {
   strings: Map<number, StrLit>;
   /** Every line comment in code position (not in a string, template, regex or block comment): offset and text. */
   lineComments: { at: number; text: string }[];
+  /** Every block comment in code position, the delimiters included: offset and text. */
+  blockComments: { at: number; text: string }[];
 }
 
 /** Keywords after which a `/` starts a regex literal rather than a division. */
@@ -66,6 +69,7 @@ export function lex(text: string): Lexed {
   const code: string[] = text.split("");
   const strings = new Map<number, StrLit>();
   const lineComments: { at: number; text: string }[] = [];
+  const blockComments: { at: number; text: string }[] = [];
   let i = 0;
   /** The previous significant token: a word, one punctuation character, or "" at the start. */
   let last = "";
@@ -169,6 +173,7 @@ export function lex(text: string): Lexed {
       } else if (c === "/" && d === "*") {
         const e = text.indexOf("*/", i + 2);
         const end = e < 0 ? n : e + 2;
+        blockComments.push({ at: i, text: text.slice(i, end) });
         blank(i, end, " ");
         i = end;
       } else if (c === "'" || c === '"') {
@@ -198,5 +203,5 @@ export function lex(text: string): Lexed {
   };
 
   scanCode(false);
-  return { code: code.join(""), strings, lineComments };
+  return { code: code.join(""), strings, lineComments, blockComments };
 }

@@ -14,8 +14,9 @@
 // sites: that is an over-approximation of the edges, not a site. scanRaw(text) for a shell or Python file:
 // the path-like tokens (R2(b) only). findOpaqueSites(text) is the list the step-6 guard reports.
 //
-// Over-approximation is the safe direction: a specifier in a comment is not seen (comments are blanked),
-// a specifier in a string that looks like a file is a literal edge, and nothing here reads the file system.
+// Over-approximation is the safe direction: a relative specifier in a comment, line or block, is an edge (its
+// quoted paths are not read, and a comment is never an opaque site); a specifier in a string that looks like a
+// file is a literal edge; and nothing here reads the file system.
 
 import { lex, type StrLit } from "./lex.ts";
 
@@ -182,8 +183,8 @@ interface InnerFacts {
  * quote parity (a stray apostrophe in prose cannot hide a specifier). Over-approximates: it reads no opaque
  * site, since an `import(name)` inside a literal is text of another program, not a call of this one.
  */
-function innerFacts(value: string, depth: number, out: InnerFacts): void {
-  for (const m of value.matchAll(QUOTED)) out.literals.push(m[2] ?? "");
+function innerFacts(value: string, depth: number, out: InnerFacts, literals: boolean): void {
+  if (literals) for (const m of value.matchAll(QUOTED)) out.literals.push(m[2] ?? "");
   for (const m of value.matchAll(TEXT_IMPORT)) {
     const kind: ImportKind = m[1] === "require" ? "require" : "static";
     out.specs.push({ spec: m[3] ?? "", kind });
@@ -191,17 +192,17 @@ function innerFacts(value: string, depth: number, out: InnerFacts): void {
   if (depth >= INNER_DEPTH) return;
   const { code, strings } = lex(value);
   for (const s of strings.values()) {
-    if (candidateValue(s.value)) out.literals.push(s.value);
+    if (literals && candidateValue(s.value)) out.literals.push(s.value);
     const kind = importKind(code, s);
     if (kind !== undefined && !s.subst && /^\.\.?\//.test(s.value))
       out.specs.push({ spec: s.value, kind });
-    innerFacts(s.value, depth + 1, out);
+    innerFacts(s.value, depth + 1, out, literals);
   }
 }
 
 /** The facts of one JS or TS source file (R2(a), R2(b), R3, R4). Throws on an empty declaration. */
 export function scanSource(text: string): Scan {
-  const { code, strings, lineComments } = lex(text);
+  const { code, strings, lineComments, blockComments } = lex(text);
   const lineOf = lineIndex(text);
   const lines = text.split("\n");
   const specs: SpecEdge[] = [];
@@ -213,7 +214,24 @@ export function scanSource(text: string): Scan {
     if (kind !== undefined && !s.subst && /^\.\.?\//.test(s.value))
       specs.push({ spec: s.value, kind, line });
     const inner: InnerFacts = { literals: [], specs: [] };
-    innerFacts(s.value, 0, inner);
+    innerFacts(s.value, 0, inner, true);
+    for (const l of inner.literals) if (candidateValue(l)) literals.push({ value: l, line });
+    for (const sp of inner.specs) specs.push({ ...sp, line, inner: true });
+  }
+  // A comment adds the edges of its relative specifiers (R2(a), over-approximate). Its quoted paths are not read:
+  // in prose they name no reference, and a glob written in a comment would match every file of its shape. It is
+  // never an opaque site, and a marker in it is read by its own rule below.
+  const bodies = [
+    ...lineComments.map((c) => ({ at: c.at, body: c.text.slice(2) })),
+    ...blockComments.map((c) => ({
+      at: c.at,
+      body: c.text.slice(2, c.text.endsWith("*/") ? -2 : undefined),
+    })),
+  ];
+  for (const c of bodies) {
+    const line = lineOf(c.at);
+    const inner: InnerFacts = { literals: [], specs: [] };
+    innerFacts(c.body, 0, inner, false);
     for (const l of inner.literals) if (candidateValue(l)) literals.push({ value: l, line });
     for (const sp of inner.specs) specs.push({ ...sp, line, inner: true });
   }
