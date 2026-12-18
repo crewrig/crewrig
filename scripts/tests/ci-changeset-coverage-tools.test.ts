@@ -327,7 +327,7 @@ describe("ci-changeset-coverage-tools: the install half (delta-03 R35-R37)", () 
 
   test("a gated capability raising omit-dev to ci is named at its reference position", () => {
     const text = withInstall(COPY_B, "check-plan-review", "ci");
-    // check-plan-review sits in governance-other.yml before lint-specs-selftest (issue #2321 step 8b).
+    // check-plan-review sits in governance-guards.yml, before lint-specs-selftest in governance-other.yml (issue #2321 step 8b; #2431 moved the check-* capabilities to the guards part).
     const [typescript, ownership, safety, specs] = theFour("omit-dev");
     assert.deepEqual(toolsFindings(text).findings, [
       typescript,
