@@ -97,9 +97,7 @@ describe("a render path with a space, through a .cmd shim (bug #2380)", { skip: 
     });
     assert.equal(status, 0, r.err.join("\n"));
     assert.deepEqual(r.err, []);
-    assert.deepEqual(r.calls("copilot"), [
-      `plugin install "${path.join(r.renderRoot, NAME)}"`,
-    ]);
+    assert.deepEqual(r.calls("copilot"), [`plugin install "${path.join(r.renderRoot, NAME)}"`]);
   });
 
   it("antigravity: the fork mode's call (no input about spaces) installs instead of being refused", async () => {
