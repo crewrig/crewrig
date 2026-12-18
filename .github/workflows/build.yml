@@ -13,6 +13,10 @@ on:
     tags-ignore:
       - "**"
 
+  # Spec 0287 R32: the merge queue runs every capability as on a push to main (spec 0309 R6).
+  merge_group:
+    types: [checks_requested]
+
   workflow_dispatch:
 
 concurrency:
@@ -107,3 +111,36 @@ jobs:
     needs: [pr-scope]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') }}
     uses: ./.github/workflows/_ci-windows.yml
+
+  # Spec 0287 R32 (issue #2420): the aggregate required check. It runs after every other job (`always()`), and
+  # scripts/ci-result.ts fails on any needed result that is neither success nor a skip its SKIP_RULES permit, since
+  # GitHub counts a skipped required check as passing. Its own `run:` steps, no `ci-job` and no `cancel-on-failure`,
+  # for the reason of pr-scope (R22): a failed needed job must not cancel the run before this verdict reads it. The
+  # last step runs only when the run was cancelled, and fails the check whatever the other results say.
+  ci-result:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: ${{ always() }}
+    needs: [gate, ratchet, lint-typescript, pr-scope, modules, governance, extensions, integration, windows]
+    permissions:
+      contents: read
+    env:
+      NEEDS_JSON: ${{ toJSON(needs) }}
+      SELECTED: ${{ needs.gate.outputs.selected }}
+    steps:
+      - if: ${{ always() }}
+        uses: actions/checkout@v4
+      - if: ${{ always() }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # The reader of the capability reference loads js-yaml (scripts/lib/yq-accessors/load.ts), as in paths-plan.
+      - if: ${{ always() }}
+        run: npm ci --omit=dev --workspaces=false
+      - if: ${{ always() }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
+      - if: ${{ cancelled() }}
+        run: |
+          echo "ci-result: run cancelled" >&2
+          exit 1

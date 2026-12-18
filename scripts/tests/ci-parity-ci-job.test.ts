@@ -280,10 +280,20 @@ const LINUX_MIDDLE = ["modules", "governance", "extensions"];
 // gate the Linux groups.
 const REQUIRED = ["ratchet", "lint-typescript"];
 const TOP_LEVEL = ["pr-scope", ...REQUIRED];
+// Spec 0287 R32: the aggregate `ci-result` is the fourth top-level job, but it is no leaf: it needs every other job.
+const AGGREGATE = ["ci-result"];
+const ALL_TOP = [...TOP_LEVEL, ...AGGREGATE];
 const LINUX_NEEDS = ["gate", ...REQUIRED];
 // Spec 0287 R23 and D4: the one `if:` of build.yml, on `windows`; the result clause makes it fail open.
 const WINDOWS_IF =
   "${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') }}";
+const AGGREGATE_STEP_ORDER = [
+  "actions/checkout@v4",
+  "actions/setup-node@v4",
+  "npm ci --omit=dev --workspaces=false",
+  "scripts/ci-result.ts",
+  "ci-result: run cancelled",
+];
 const norm = (v: unknown): string => String(v).replace(/\s+/g, " ").trim();
 
 type Doc = Record<string, unknown>;
@@ -298,6 +308,54 @@ function capabilitiesOf(key: string, job: unknown): string[] {
     .filter((s) => asMap(s["with"])["mode"] === "run")
     .map((s) => String(s["name"]));
   return members.length > 0 ? members : [key];
+}
+
+/** Spec 0287 R32: the wiring of the aggregate job `ci-result` and of the `merge_group` trigger. Throws on a violation. */
+function assertAggregate(callerDoc: Doc, callerJobs: Doc): void {
+  const on = asMap(callerDoc["on"]);
+  assert.deepEqual(asMap(on["merge_group"])["types"], ["checks_requested"], "merge_group trigger");
+  const j = asMap(callerJobs["ci-result"]);
+  assert.ok(!("uses" in j), "ci-result: no uses");
+  assert.ok(!("name" in j), "ci-result: no name");
+  assert.ok(!("continue-on-error" in j), "ci-result: no continue-on-error");
+  assert.equal(norm(j["if"]), "${{ always() }}", "ci-result: if");
+  assert.deepEqual(
+    [...(j["needs"] as string[])].sort(),
+    Object.keys(callerJobs)
+      .filter((k) => k !== "ci-result")
+      .sort(),
+    "ci-result: needs every other job",
+  );
+  assert.deepEqual(j["permissions"], { contents: "read" }, "ci-result: permissions");
+  // The contract "read selected, never recompute": both inputs come from the workflow context, never a literal.
+  assert.deepEqual(
+    j["env"],
+    {
+      NEEDS_JSON: "${{ toJSON(needs) }}",
+      SELECTED: "${{ needs.gate.outputs.selected }}",
+    },
+    "ci-result: env",
+  );
+  assert.equal(j["timeout-minutes"], 5, "ci-result: timeout-minutes");
+  const steps = (Array.isArray(j["steps"]) ? j["steps"] : []).map(asMap);
+  assert.equal(steps.length, AGGREGATE_STEP_ORDER.length, "ci-result: step count");
+  steps.forEach((s, i) => {
+    const text = `${String(s["uses"] ?? "")} ${String(s["run"] ?? "")}`;
+    assert.ok(
+      text.includes(AGGREGATE_STEP_ORDER[i] ?? "?"),
+      `ci-result: step ${i} is ${AGGREGATE_STEP_ORDER[i]}`,
+    );
+    assert.equal(
+      norm(s["if"]),
+      i === steps.length - 1 ? "${{ cancelled() }}" : "${{ always() }}",
+      `ci-result: step ${i} if`,
+    );
+    assert.ok(!("continue-on-error" in s), `ci-result: step ${i} no continue-on-error`);
+    assert.ok(
+      !text.includes("ci-job") && !text.includes("cancel-on-failure"),
+      "ci-result: no ci-job",
+    );
+  });
 }
 
 /** Throws on the first violation of the seven-file layout under `root` (a repo-shaped directory). */
@@ -327,24 +385,26 @@ function assertStagedLayout(root: string): void {
   const callerJobs = asMap(callerDoc["jobs"]);
   assert.deepEqual(
     Object.keys(callerJobs).sort(),
-    [...GROUP_NAMES, ...TOP_LEVEL].sort(),
+    [...GROUP_NAMES, ...ALL_TOP].sort(),
     "caller jobs",
   );
   assert.equal(
     Object.keys(callerJobs).length,
-    GROUP_NAMES.length + TOP_LEVEL.length,
+    GROUP_NAMES.length + ALL_TOP.length,
     "build.yml has one job per group plus the top-level jobs",
   );
   assert.deepEqual(
     Object.entries(callerJobs)
-      .filter(([, v]) => "if" in asMap(v))
+      .filter(([, v]) => "uses" in asMap(v) && "if" in asMap(v))
       .map(([k]) => k),
     ["windows"],
     "only windows has an if",
   );
+  assertAggregate(callerDoc, callerJobs);
   assert.equal(norm(asMap(callerJobs["windows"])["if"]), WINDOWS_IF, "windows if");
   for (const [k, v] of Object.entries(callerJobs)) {
     const j = asMap(v);
+    if (AGGREGATE.includes(k)) continue; // asserted by assertAggregate (spec 0287 R32)
     if (TOP_LEVEL.includes(k)) {
       // Spec 0287 R21: the two required contexts are ordinary top-level jobs with steps.
       assert.ok(Array.isArray(j["steps"]), `${k}: a top-level job has steps`);
@@ -379,7 +439,7 @@ function assertStagedLayout(root: string): void {
     assert.ok(!JSON.stringify(doc).includes("secrets."), `${f}: no secrets`);
     const jobs = asMap(doc["jobs"]);
     for (const key of Object.keys(jobs)) {
-      assert.ok(!TOP_LEVEL.includes(key), `${f}: '${key}' must be a top-level job of build.yml`);
+      assert.ok(!ALL_TOP.includes(key), `${f}: '${key}' must be a top-level job of build.yml`);
       // Spec 0049 R33: a grouped job has a free key and runs its capabilities as `mode: run` steps named by id, so
       // the capabilities of a callee are those steps (one job per capability otherwise). Each capability is counted once.
       for (const id of capabilitiesOf(key, jobs[key])) {
@@ -394,7 +454,7 @@ function assertStagedLayout(root: string): void {
       }
     }
   }
-  for (const k of TOP_LEVEL) {
+  for (const k of ALL_TOP) {
     seen.set(k, "build.yml");
     const g = groupOf.get(k) ?? "";
     counts[g] = (counts[g] ?? 0) + 1;
@@ -411,10 +471,10 @@ function assertStagedLayout(root: string): void {
   const gateCaps = Object.keys(gateJobs).flatMap((k) => capabilitiesOf(k, gateJobs[k]));
   assert.equal(
     gateCaps.length,
-    (expected["gate"] ?? 0) - TOP_LEVEL.length,
+    (expected["gate"] ?? 0) - ALL_TOP.length,
     "_ci-gate.yml holds the reference gate capabilities other than the top-level ones",
   );
-  for (const k of TOP_LEVEL) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
+  for (const k of ALL_TOP) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
 }
 
 test("the committed layout is the seven-file staged layout of spec 0287 (R1-R4, R9)", () => {
@@ -467,7 +527,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     assert.throws(() => assertStagedLayout(noGate), /modules: needs/);
 
     // Spec 0287 R21: moving a required job into _ci-gate.yml, or dropping it from a Linux group's needs.
-    for (const k of TOP_LEVEL) {
+    for (const k of ALL_TOP) {
       const root = mutate("build.yml", (d) => {
         delete asMap(d["jobs"])[k];
       });
@@ -510,6 +570,131 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       asMap(asMap(d["jobs"])["integration"])["if"] = "${{ always() }}";
     });
     assert.throws(() => assertStagedLayout(onIntegration), /only windows has an if/);
+
+    // Spec 0287 R32: each edit of the aggregate or of the merge_group trigger fails the wiring assertion.
+    const ciResult = (edit: (j: Doc) => void) =>
+      mutate("build.yml", (d) => edit(asMap(asMap(d["jobs"])["ci-result"])));
+    const aggEdits: [string, string, (j: Doc) => void][] = [
+      [
+        "a dropped needs entry",
+        "needs every other job",
+        (j) => {
+          j["needs"] = (j["needs"] as string[]).filter((n) => n !== "integration");
+        },
+      ],
+      [
+        "!cancelled() instead of always()",
+        "ci-result: if",
+        (j) => {
+          j["if"] = "${{ !cancelled() }}";
+        },
+      ],
+      [
+        "an extra permission",
+        "permissions",
+        (j) => {
+          j["permissions"] = { contents: "read", actions: "read" };
+        },
+      ],
+      [
+        "no permissions",
+        "permissions",
+        (j) => {
+          delete j["permissions"];
+        },
+      ],
+      [
+        "a literal SELECTED",
+        "ci-result: env",
+        (j) => {
+          asMap(j["env"])["SELECTED"] = "true";
+        },
+      ],
+      [
+        "an empty NEEDS_JSON",
+        "ci-result: env",
+        (j) => {
+          asMap(j["env"])["NEEDS_JSON"] = "{}";
+        },
+      ],
+      [
+        "the timeout dropped",
+        "timeout-minutes",
+        (j) => {
+          delete j["timeout-minutes"];
+        },
+      ],
+      [
+        "a name",
+        "no name",
+        (j) => {
+          j["name"] = "ci-result";
+        },
+      ],
+      [
+        "a uses",
+        "no uses|only windows has an if",
+        (j) => {
+          j["uses"] = "./.github/workflows/_ci-gate.yml";
+        },
+      ],
+      [
+        "a continue-on-error",
+        "no continue-on-error",
+        (j) => {
+          j["continue-on-error"] = true;
+        },
+      ],
+      [
+        "the guard under always()",
+        "step 4 if",
+        (j) => {
+          asMap((j["steps"] as unknown[])[4])["if"] = "${{ always() }}";
+        },
+      ],
+      [
+        "the verdict step without always()",
+        "step 3 if",
+        (j) => {
+          delete asMap((j["steps"] as unknown[])[3])["if"];
+        },
+      ],
+      [
+        "the install step dropped",
+        "step count",
+        (j) => {
+          (j["steps"] as unknown[]).splice(2, 1);
+        },
+      ],
+      [
+        "the steps reordered",
+        "step 0",
+        (j) => {
+          (j["steps"] as unknown[]).reverse();
+        },
+      ],
+      [
+        "a ci-job step",
+        "no ci-job",
+        (j) => {
+          asMap((j["steps"] as unknown[])[3])["run"] = "echo ci-job scripts/ci-result.ts";
+        },
+      ],
+    ];
+    for (const [name, pattern, edit] of aggEdits)
+      assert.throws(() => assertStagedLayout(ciResult(edit)), new RegExp(pattern), name);
+    const noQueue = mutate("build.yml", (d) => {
+      delete asMap(d["on"])["merge_group"];
+    });
+    assert.throws(() => assertStagedLayout(noQueue), /merge_group trigger/);
+    const queueTypes = mutate("build.yml", (d) => {
+      asMap(asMap(d["on"])["merge_group"])["types"] = ["checks_requested", "other"];
+    });
+    assert.throws(() => assertStagedLayout(queueTypes), /merge_group trigger/);
+    const callerIf = mutate("build.yml", (d) => {
+      asMap(asMap(d["jobs"])["gate"])["if"] = "${{ always() }}";
+    });
+    assert.throws(() => assertStagedLayout(callerIf), /only windows has an if/);
   } finally {
     // Only directories created by mkdtemp above.
     for (const r of roots) fs.rmSync(r, { recursive: true, force: true });
@@ -540,6 +725,7 @@ test("docs/ci-reference-format.md lists exactly the own-command capabilities (D2
   assert.ok(m, "the section exists");
   const listed = [...(m[1] ?? "").matchAll(/^- `([a-z0-9-]+)`/gm)].map((x) => x[1] ?? "").sort();
   assert.deepEqual(listed, [
+    "ci-result",
     "integration-inertness",
     "paths-plan",
     "pr-scope",

@@ -81,10 +81,10 @@ function callerJobs(jobs: YqNode): Set<string> {
 }
 
 /**
- * Spec 0287 R21 and R22: the two required contexts and `pr-scope` are hosted by
- * build.yml, not by the gate callee.
+ * Spec 0287 R21, R22 and R32: the two required contexts, `pr-scope` and the aggregate `ci-result` are
+ * hosted by build.yml, not by a callee.
  */
-export const TOP_LEVEL_JOBS = ["pr-scope", "ratchet", "lint-typescript"];
+export const TOP_LEVEL_JOBS = ["pr-scope", "ratchet", "lint-typescript", "ci-result"];
 
 export const GROUPS = ["gate", "modules", "governance", "extensions", "integration", "windows"];
 

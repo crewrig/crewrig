@@ -984,6 +984,9 @@ whose `command:` is absent or is not `task ci:<id>`:
 - `paths-plan`: the path decision of every capability, the leading job of `_ci-gate.yml` (spec 0287 R28),
   whose own `run:` step must not go through `ci-job` for the same reason: a failure there would run
   `cancel-on-failure` and cancel the run that the fail-open rule keeps alive.
+- `ci-result`: the aggregate required check of `build.yml` (spec 0287 R32), which runs after every other job and
+  whose own `run:` steps must not go through `ci-job`, for the reason of `pr-scope`: a failed needed job must not run
+  `cancel-on-failure` before the verdict reads it.
 - `release-framework-prerelease`: the tag-triggered framework prerelease workflow (spec 0310 R6), with
   no command.
 - `release-framework-stable`: the manually dispatched framework stable release workflow (spec 0310 R7),
@@ -1168,5 +1171,5 @@ template. `scripts/check-ci-parity.ts` checks each member step against its capab
 R27) and the job-wide rules above (spec 0049 R33). The Task guard (spec 0282 R6) counts the `mode: setup`
 step as the one provisioning step of the job.
 
-Events: the gate filters `pull_request` and `push` only. Any other event (a `workflow_dispatch`) runs the job, so a
+Events: the gate filters `pull_request` and `push` only. Any other event (a `workflow_dispatch` or a `merge_group`) runs the job, so a
 manual dispatch runs every job. Concern 6 treats a `ci-job` job with no filter as shape A (id and glob checks only).

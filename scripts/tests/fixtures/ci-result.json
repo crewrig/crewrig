@@ -1,0 +1,460 @@
+{
+  "groups": {
+    "modules": ["skill-scripts-ts", "docs-index"],
+    "governance": ["repo-checks"],
+    "extensions": ["extension-manifest"],
+    "integration": ["integration-inertness"]
+  },
+  "rows": [
+    {
+      "name": "pull_request, every job success",
+      "event": "pull_request",
+      "selected": "all",
+      "offenders": []
+    },
+    {
+      "name": "merge_group, every job success",
+      "event": "merge_group",
+      "selected": "all",
+      "offenders": []
+    },
+    {
+      "name": "push, every job success",
+      "event": "push",
+      "selected": "all",
+      "offenders": []
+    },
+    {
+      "name": "failure of ratchet",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "ratchet": "failure"
+      },
+      "offenders": ["ratchet"]
+    },
+    {
+      "name": "failure of windows on merge_group",
+      "event": "merge_group",
+      "selected": "all",
+      "results": {
+        "windows": "failure"
+      },
+      "offenders": ["windows"]
+    },
+    {
+      "name": "cancelled integration",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "integration": "cancelled"
+      },
+      "offenders": ["integration"]
+    },
+    {
+      "name": "cancelled gate on push",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "cancelled"
+      },
+      "offenders": ["gate"]
+    },
+    {
+      "name": "unknown result in governance",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "governance": "weird"
+      },
+      "offenders": ["governance"]
+    },
+    {
+      "name": "empty result string in lint-typescript",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "lint-typescript": ""
+      },
+      "offenders": ["lint-typescript"]
+    },
+    {
+      "name": "missing job extensions",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "extensions": "missing"
+      },
+      "offenders": ["extensions"]
+    },
+    {
+      "name": "missing pr-scope",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "pr-scope": "missing"
+      },
+      "offenders": ["pr-scope"]
+    },
+    {
+      "name": "job without a rule: ratchet skipped",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "ratchet": "skipped"
+      },
+      "offenders": ["ratchet"]
+    },
+    {
+      "name": "job without a rule: lint-typescript skipped",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "lint-typescript": "skipped"
+      },
+      "offenders": ["lint-typescript"]
+    },
+    {
+      "name": "job without a rule: pr-scope skipped",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "pr-scope": "skipped"
+      },
+      "offenders": ["pr-scope"]
+    },
+    {
+      "name": "job without a rule: gate skipped",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "gate": "skipped"
+      },
+      "offenders": ["gate"]
+    },
+    {
+      "name": "a needed job the script does not know, skipped",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "push-dedupe": "skipped"
+      },
+      "offenders": ["push-dedupe"]
+    },
+    {
+      "name": "a needed job the script does not know, success",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "push-dedupe": "success"
+      },
+      "offenders": []
+    },
+    {
+      "name": "windows skipped on the R23 row (pull_request, pr-scope success, spec-only true)",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "true",
+      "offenders": []
+    },
+    {
+      "name": "windows skipped, spec-only false",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped, spec-only absent",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped, pr-scope failure with spec-only true",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped",
+        "pr-scope": "failure"
+      },
+      "specOnly": "true",
+      "offenders": ["pr-scope", "windows"]
+    },
+    {
+      "name": "windows skipped, pr-scope cancelled with spec-only true",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped",
+        "pr-scope": "cancelled"
+      },
+      "specOnly": "true",
+      "offenders": ["pr-scope", "windows"]
+    },
+    {
+      "name": "windows skipped on merge_group with spec-only true",
+      "event": "merge_group",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "true",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped on push with spec-only true",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "true",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped on push",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "offenders": ["windows"]
+    },
+    {
+      "name": "modules skipped, selected names none of its group",
+      "event": "pull_request",
+      "selected": ",docs-only,always,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": []
+    },
+    {
+      "name": "all four Linux callers skipped, selected names none of them",
+      "event": "pull_request",
+      "selected": ",docs-only,always,",
+      "results": {
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped"
+      },
+      "offenders": []
+    },
+    {
+      "name": "modules skipped, selected lists one id of its group (skipped-but-selected)",
+      "event": "pull_request",
+      "selected": ",always,skill-scripts-ts,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected lists the other id of its group",
+      "event": "pull_request",
+      "selected": ",docs-index,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "integration skipped, selected lists an id of governance only",
+      "event": "pull_request",
+      "selected": ",repo-checks,",
+      "results": {
+        "integration": "skipped"
+      },
+      "offenders": []
+    },
+    {
+      "name": "governance skipped and selected, integration skipped and not",
+      "event": "pull_request",
+      "selected": ",repo-checks,",
+      "results": {
+        "governance": "skipped",
+        "integration": "skipped"
+      },
+      "offenders": ["governance"]
+    },
+    {
+      "name": "modules skipped, selected lists an id that has the group id as a prefix",
+      "event": "pull_request",
+      "selected": ",skill-scripts-ts-selftest,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": []
+    },
+    {
+      "name": "modules skipped, selected is empty",
+      "event": "pull_request",
+      "selected": "",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected is all",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected malformed (no framing commas)",
+      "event": "pull_request",
+      "selected": "docs-only",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected malformed (no leading comma)",
+      "event": "pull_request",
+      "selected": "docs-only,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected malformed (no trailing comma)",
+      "event": "pull_request",
+      "selected": ",docs-only",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected malformed (an empty entry)",
+      "event": "pull_request",
+      "selected": ",a,,b,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected malformed (an uppercase id)",
+      "event": "pull_request",
+      "selected": ",Docs-Only,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected malformed (a space)",
+      "event": "pull_request",
+      "selected": ", a,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, selected is a lone comma (a list that names nothing)",
+      "event": "pull_request",
+      "selected": ",",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": []
+    },
+    {
+      "name": "modules skipped on merge_group, selected names none",
+      "event": "merge_group",
+      "selected": ",docs-only,always,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped on push, selected names none",
+      "event": "push",
+      "selected": ",docs-only,always,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped on workflow_dispatch, selected names none",
+      "event": "workflow_dispatch",
+      "selected": ",docs-only,always,",
+      "results": {
+        "modules": "skipped"
+      },
+      "offenders": ["modules"]
+    },
+    {
+      "name": "modules skipped, gate failure",
+      "event": "pull_request",
+      "selected": ",docs-only,always,",
+      "results": {
+        "modules": "skipped",
+        "gate": "failure"
+      },
+      "offenders": ["gate", "modules"]
+    },
+    {
+      "name": "modules skipped, gate cancelled",
+      "event": "pull_request",
+      "selected": ",docs-only,always,",
+      "results": {
+        "modules": "skipped",
+        "gate": "cancelled"
+      },
+      "offenders": ["gate", "modules"]
+    },
+    {
+      "name": "modules skipped, gate skipped",
+      "event": "pull_request",
+      "selected": ",docs-only,always,",
+      "results": {
+        "modules": "skipped",
+        "gate": "skipped"
+      },
+      "offenders": ["gate", "modules"]
+    },
+    {
+      "name": "windows and modules both skipped, each permitted",
+      "event": "pull_request",
+      "selected": ",docs-only,always,",
+      "results": {
+        "windows": "skipped",
+        "modules": "skipped"
+      },
+      "specOnly": "true",
+      "offenders": []
+    },
+    {
+      "name": "two offenders are both named",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "ratchet": "failure",
+        "windows": "cancelled"
+      },
+      "offenders": ["ratchet", "windows"]
+    }
+  ]
+}

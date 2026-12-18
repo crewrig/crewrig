@@ -10,7 +10,8 @@ each release in a **release PR**, and publishes it once that PR is merged
 ## Why
 
 The `main-protected` ruleset requires the `ratchet` and `lint-typescript`
-checks on every commit that reaches `main`. A version commit made inside the
+checks (and `ci-result` once the owner adds it, issue #2419) on every commit
+that reaches `main`. A version commit made inside the
 release runner carries no check, so the push is rejected (`GH013`), and the
 GitHub Actions integration cannot be a ruleset bypass actor. A release PR is
 checked and merged like any other PR: no bypass, no deploy key, no extra
@@ -45,7 +46,9 @@ extension from the release engine's dry run on the pushed commit:
    branch push and the PR it opens get no check on their own. The driver
    dispatches `build.yml` (`workflow_dispatch`) on `release-pr/main`; its
    `ratchet` and `lint-typescript` checks (top-level jobs of `build.yml`, so
-   their names do not change) are the ruleset's required contexts.
+   their names do not change) are the ruleset's required contexts; so is
+   `ci-result`, the top-level aggregate job of the same dispatched run, once
+   issue #2419 requires it.
 
 Merging the release PR (squash, merge or rebase) pushes to `main`, which
 runs step 1 for its extensions. They are no longer pending, so no new

@@ -47,8 +47,10 @@ const mismatches = (cond: string): Row[] =>
   ROWS.filter((r) => runs(cond, r) !== (r.expected === "run"));
 
 describe("windows condition truth table", () => {
-  it("has 18 rows and exactly one skipping row", () => {
-    assert.equal(ROWS.length, 18);
+  it("has 24 rows (6 of them merge_group) and exactly one skipping row", () => {
+    assert.equal(ROWS.length, 24);
+    assert.equal(ROWS.filter((r) => r.event === "merge_group").length, 6);
+    assert.ok(ROWS.filter((r) => r.event === "merge_group").every((r) => r.expected === "run"));
     const skips = ROWS.filter((r) => r.expected === "skip");
     assert.deepEqual(skips, [
       { event: "pull_request", result: "success", output: "true", expected: "skip" },
