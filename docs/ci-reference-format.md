@@ -1060,7 +1060,9 @@ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected 
   after a job that a push skips. Its `if:` is `${{ !cancelled() && github.event_name == 'pull_request' }}`, with no
   selection predicate, and no other job `needs` it (issue #2321 step 8c, spec 0287 R28).
 - A Windows lane successor has no selection, because a Windows job carries no path predicate: it runs on
-  `if: ${{ !cancelled() }}`. `windows-service-task` is the one, after `windows-history-import` (issue #2321 step 8c).
+  `if: ${{ !cancelled() }}`. The six successors of `_ci-windows.yml` (spec 0287 R33) are `windows-service-task`,
+  chained after `windows-history-import`, and the five queue-only jobs; none carries a selection predicate
+  (issue #2321 step 8c).
 - `ratchet`, `lint-typescript` and the gate-stage jobs carry no selection predicate. The `windows` caller keeps its
   own condition (spec 0287 R23) and does not read `selected`.
 

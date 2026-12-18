@@ -65,7 +65,7 @@ export function parseSelected(s: string): "all" | "empty" | "malformed" | Set<st
 /**
  * The windows condition of build.yml (R23): `!cancelled() && (event != 'pull_request' ||
  * pr-scope != 'success' || spec-only != 'true')` is false. The `cancelled()` term is not read here: a
- * cancelled run is refused by the final guard step of ci-result.
+ * cancelled run is refused by the `cancelled` or `skipped` results of the other needed jobs.
  */
 function windowsSkipPermitted(input: VerdictInput): boolean {
   const scope = own(input.needs, "pr-scope");
