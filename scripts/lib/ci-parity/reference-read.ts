@@ -21,6 +21,7 @@ import {
   type YqNode,
 } from "../yq-accessors/index.ts";
 import { ParityGap, type CapRecord, type TriggerRecord } from "./state.ts";
+import { selectProblems } from "./select-field.ts";
 
 const gap = (what: string): ParityGap =>
   new ParityGap(`${what} is not supported by the TypeScript reader`);
@@ -240,7 +241,7 @@ const asText = (n: YqNode): string => (n === null || isColl(n) ? "" : render(n))
 /** Capabilities of one directory file, or a message when the file is not valid reference content. */
 function readDirFile(
   text: string,
-): { body: string; ids: { id: string; group: string }[] } | string {
+): { body: string; ids: { id: string; group: string; select: string[] }[] } | string {
   let doc: YqNode;
   try {
     doc = parse(text);
@@ -262,8 +263,12 @@ function readDirFile(
   const ids = caps.items.map((raw) => {
     const e = resolve(raw);
     return e instanceof YqMap
-      ? { id: asText(resolve(get(e, ["id"]))), group: asText(resolve(get(e, ["group"]))) }
-      : { id: "", group: "" };
+      ? {
+          id: asText(resolve(get(e, ["id"]))),
+          group: asText(resolve(get(e, ["group"]))),
+          select: selectProblems(e),
+        }
+      : { id: "", group: "", select: [] as string[] };
   });
   return { body: body.endsWith("\n") ? body : `${body}\n`, ids };
 }
@@ -315,7 +320,7 @@ export function readReference(
       continue;
     }
     const want = m[1] === "standalone" ? "" : (m[1] as string);
-    for (const { id, group } of read.ids) {
+    for (const { id, group, select } of read.ids) {
       if (group !== want)
         bad.push({
           file: rel,
@@ -323,6 +328,8 @@ export function readReference(
             `capability '${id}' has ${group === "" ? "no group" : `group '${group}'`}, ` +
             `but this file holds ${want === "" ? "ungrouped capabilities" : `group '${want}'`}`,
         });
+      for (const message of select)
+        bad.push({ file: rel, message: `capability '${id}': ${message}` });
       const prior = fileOf.get(id);
       if (id !== "" && prior !== undefined && prior !== rel)
         bad.push({ file: rel, message: `capability '${id}' is also defined in ${prior}` });
