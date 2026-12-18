@@ -36,6 +36,8 @@ describe("classify", () => {
   it("is false for any other event, before the cap is applied", () => {
     assert.equal(classify("push", ["specs/a.md"]), "false");
     assert.equal(classify("workflow_dispatch", ["specs/a.md"]), "false");
+    assert.equal(classify("merge_group", ["specs/a.md"]), "false");
+    assert.equal(classify("merge_group", many(3000)), "false");
     assert.equal(classify("push", many(3000)), "false");
   });
 });
@@ -134,6 +136,13 @@ describe("the CLI", () => {
     assert.notEqual(r.status, 0);
     assert.equal(r.out, "");
     assert.match(r.stderr, /git/i);
+  });
+  it("on merge_group writes false and exits 0 with no git call, even with no HEAD^1 (spec 0287 R32)", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pr-scope-"));
+    sh(dir, "init", "-q", "-b", "main");
+    const r = runCli(dir, "merge_group");
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.out, "spec-only=false\n");
   });
   it("on push writes false and exits 0 with no git call, even with no HEAD^1", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pr-scope-"));

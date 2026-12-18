@@ -1,0 +1,530 @@
+// Spec 0287 R32 (issue #2420): the aggregate `ci-result`. The truth table of verdict() over the rows of
+// fixtures/ci-result.json, the mutants that each break one rule, the equality of the windows skip permission with
+// the committed `jobs.windows.if` on every row of ci-windows-condition.json (spec R24), the group map read from the
+// REAL capability reference, and the exit codes of the script (0 pass, 1 offender, 2 bad input or unreadable
+// reference). The reference reader is loaded lazily: the spawn tests pin that it is read only when a Linux caller
+// is skipped on a pull_request.
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+import { readCapabilities, readReference } from "../lib/ci-parity/reference-read.ts";
+import { evalJobIf, pushContext } from "../lib/ci-push/gha-if.ts";
+import {
+  parseSelected,
+  REQUIRED_JOBS,
+  SKIP_RULES,
+  verdict,
+  type NeedResult,
+  type VerdictInput,
+} from "../ci-result.ts";
+import { yamlLib as yaml } from "./lib/yaml-lib.ts";
+
+const REPO = path.resolve(import.meta.dirname, "..", "..");
+const SCRIPT = path.join(REPO, "scripts", "ci-result.ts");
+const FIXTURES = path.join(import.meta.dirname, "fixtures");
+const LINUX = ["modules", "governance", "extensions", "integration"];
+
+interface Row {
+  name: string;
+  event: string;
+  selected: string;
+  /** Overrides of the all-success base; `missing` removes the job. */
+  results?: Record<string, string>;
+  specOnly?: string;
+  offenders: string[];
+}
+const TABLE = JSON.parse(fs.readFileSync(path.join(FIXTURES, "ci-result.json"), "utf8")) as {
+  groups: Record<string, string[]>;
+  rows: Row[];
+};
+const GROUPS = TABLE.groups;
+
+/** `toJSON(needs)` of a run: every required job succeeded, `row.results` overrides, pr-scope carries spec-only. */
+function needsOf(row: Row): Record<string, NeedResult> {
+  const needs: Record<string, NeedResult> = {};
+  for (const job of REQUIRED_JOBS) needs[job] = { result: "success" };
+  for (const [job, result] of Object.entries(row.results ?? {})) {
+    if (result === "missing") delete needs[job];
+    else needs[job] = { result };
+  }
+  const scope = needs["pr-scope"];
+  if (scope !== undefined && row.specOnly !== undefined)
+    needs["pr-scope"] = { ...scope, outputs: { "spec-only": row.specOnly } };
+  return needs;
+}
+const inputOf = (row: Row): VerdictInput => ({
+  event: row.event,
+  needs: needsOf(row),
+  selected: row.selected,
+  groupIds: GROUPS,
+});
+const offendersOf = (input: VerdictInput): string[] =>
+  verdict(input)
+    .map((o) => o.job)
+    .sort();
+const wrong = (run: (i: VerdictInput) => string[]): string[] =>
+  TABLE.rows
+    .filter((r) => run(inputOf(r)).join() !== [...r.offenders].sort().join())
+    .map((r) => r.name);
+
+describe("verdict(): the truth table of the fixture", () => {
+  it("holds the rows the contract names", () => {
+    assert.ok(TABLE.rows.length >= 40);
+    for (const g of LINUX) assert.ok((GROUPS[g] ?? []).length > 0, `${g} has ids`);
+    const names = TABLE.rows.map((r) => r.name);
+    assert.equal(new Set(names).size, names.length, "row names are unique");
+    for (const e of ["pull_request", "merge_group", "push"])
+      assert.ok(
+        TABLE.rows.some((r) => r.event === e && r.offenders.length === 0),
+        `${e} passes`,
+      );
+  });
+  for (const row of TABLE.rows)
+    it(row.name, () => {
+      assert.deepEqual(offendersOf(inputOf(row)), [...row.offenders].sort());
+    });
+  it("every job x {failure, cancelled, unknown, missing} x event is red, naming exactly that job", () => {
+    for (const job of REQUIRED_JOBS)
+      for (const event of ["pull_request", "merge_group", "push"])
+        for (const result of ["failure", "cancelled", "bogus", "missing"]) {
+          const row: Row = {
+            name: "",
+            event,
+            selected: "all",
+            results: { [job]: result },
+            offenders: [],
+          };
+          assert.deepEqual(offendersOf(inputOf(row)), [job], `${job} ${result} ${event}`);
+        }
+  });
+  it("an offender carries the job, its result and a reason", () => {
+    const [o] = verdict(
+      inputOf({
+        name: "",
+        event: "push",
+        selected: "all",
+        results: { ratchet: "failure" },
+        offenders: [],
+      }),
+    );
+    assert.equal(o?.job, "ratchet");
+    assert.equal(o?.result, "failure");
+    assert.ok((o?.reason ?? "").length > 0);
+  });
+  it("an inherited property name is not a job result (own-property lookups)", () => {
+    const needs = needsOf(TABLE.rows[0] as Row);
+    const offenders = verdict({ event: "push", needs, selected: "all", groupIds: {} });
+    assert.deepEqual(offenders, []);
+    const odd = { ...needs, constructor: { result: "skipped" } };
+    assert.deepEqual(offendersOf({ event: "push", needs: odd, selected: "all", groupIds: {} }), [
+      "constructor",
+    ]);
+  });
+});
+
+describe("parseSelected(): the R28 grammar", () => {
+  it("separates all, empty, malformed and a list", () => {
+    assert.equal(parseSelected("all"), "all");
+    assert.equal(parseSelected(""), "empty");
+    for (const bad of ["x", "x,", ",x", ",a,,b,", ",A,", ", a,", "all,", ",all", ",a b,"])
+      assert.equal(parseSelected(bad), "malformed", bad);
+    assert.deepEqual([...(parseSelected(",a-1,b,") as Set<string>)].sort(), ["a-1", "b"]);
+    assert.deepEqual([...(parseSelected(",") as Set<string>)], []);
+  });
+  it("a listed id named all is a list entry, not the all value", () => {
+    assert.deepEqual([...(parseSelected(",all,") as Set<string>)], ["all"]);
+  });
+});
+
+// ---- mutants: each one breaks one rule and must turn at least one row of the table red ----
+
+type Rule = (input: VerdictInput) => boolean;
+const original = { ...SKIP_RULES };
+/** Runs `body` with `SKIP_RULES` replaced by `rules`, then restores it. */
+function withRules<T>(rules: Record<string, Rule>, body: () => T): T {
+  for (const k of Object.keys(SKIP_RULES)) delete SKIP_RULES[k];
+  Object.assign(SKIP_RULES, rules);
+  try {
+    return body();
+  } finally {
+    for (const k of Object.keys(SKIP_RULES)) delete SKIP_RULES[k];
+    Object.assign(SKIP_RULES, original);
+  }
+}
+const prGateOk = (i: VerdictInput): boolean =>
+  i.event === "pull_request" && i.needs["gate"]?.result === "success";
+/** A Linux rule rebuilt from parts, so each mutant changes exactly one of them. */
+function linuxRule(
+  job: string,
+  selectedOf: (s: string) => Set<string> | null,
+  hit: (list: string, set: Set<string>, id: string) => boolean,
+): Rule {
+  return (i) => {
+    if (!prGateOk(i)) return false;
+    const set = selectedOf(i.selected);
+    if (set === null) return false;
+    return (i.groupIds[job] ?? []).every((id) => !hit(i.selected, set, id));
+  };
+}
+const strictSet = (s: string): Set<string> | null => {
+  const p = parseSelected(s);
+  return p instanceof Set ? p : null;
+};
+const exact = (_l: string, set: Set<string>, id: string): boolean => set.has(id);
+const mutate = (make: (job: string) => Rule): Record<string, Rule> => ({
+  ...original,
+  ...Object.fromEntries(LINUX.map((j) => [j, make(j)])),
+});
+
+describe("mutants of the verdict are caught by the table", () => {
+  it("the unmutated rebuilt rule agrees with the table (the mutants differ by one part only)", () => {
+    const rules = mutate((j) => linuxRule(j, strictSet, exact));
+    assert.deepEqual(
+      withRules(rules, () => wrong(offendersOf)),
+      [],
+    );
+  });
+  const mutants: [string, () => Record<string, Rule>][] = [
+    ["ignore `selected`", () => mutate(() => prGateOk)],
+    [
+      "treat `all` as a list (and empty as no list)",
+      () => mutate((j) => linuxRule(j, (s) => new Set(s.split(",")), exact)),
+    ],
+    [
+      "match an id by substring instead of `,id,`",
+      () => mutate((j) => linuxRule(j, strictSet, (l, _s, id) => l.includes(id))),
+    ],
+    [
+      "drop the windows rule",
+      () => {
+        const { windows: _w, ...rest } = original;
+        return rest;
+      },
+    ],
+    ["accept every skip", () => Object.fromEntries([...REQUIRED_JOBS].map((j) => [j, () => true]))],
+    [
+      "ignore the event on the Linux rule",
+      () => mutate((j) => (i) => linuxRule(j, strictSet, exact)({ ...i, event: "pull_request" })),
+    ],
+    [
+      "ignore the gate result on the Linux rule",
+      () =>
+        mutate(
+          (j) => (i) =>
+            linuxRule(
+              j,
+              strictSet,
+              exact,
+            )({ ...i, needs: { ...i.needs, gate: { result: "success" } } }),
+        ),
+    ],
+    [
+      "windows skipped whatever the event",
+      () => ({
+        ...original,
+        windows: (i) => original["windows"]?.({ ...i, event: "pull_request" }) ?? false,
+      }),
+    ],
+    [
+      "windows skipped whatever pr-scope result",
+      () => ({
+        ...original,
+        windows: (i) =>
+          original["windows"]?.({
+            ...i,
+            needs: {
+              ...i.needs,
+              "pr-scope": { ...(i.needs["pr-scope"] as NeedResult), result: "success" },
+            },
+          }) ?? false,
+      }),
+    ],
+  ];
+  for (const [name, rules] of mutants)
+    it(`mutant: ${name}`, () => {
+      assert.ok(withRules(rules(), () => wrong(offendersOf)).length > 0);
+    });
+  const resultMutants: [string, string][] = [
+    ["ignore cancelled", "cancelled"],
+    ["ignore failure", "failure"],
+    ["accept an unknown result", "bogus"],
+  ];
+  for (const [name, bad] of resultMutants)
+    it(`mutant: ${name}`, () => {
+      const run = (i: VerdictInput): string[] =>
+        offendersOf({
+          ...i,
+          needs: Object.fromEntries(
+            Object.entries(i.needs).map(([k, v]) => [
+              k,
+              v.result === bad || (bad === "bogus" && v.result === "weird")
+                ? { ...v, result: "success" }
+                : v,
+            ]),
+          ),
+        });
+      assert.ok(wrong(run).length > 0);
+    });
+  it("mutant: a missing job passes", () => {
+    const run = (i: VerdictInput): string[] =>
+      offendersOf({
+        ...i,
+        needs: {
+          ...Object.fromEntries(REQUIRED_JOBS.map((j) => [j, { result: "success" }])),
+          ...i.needs,
+        },
+      });
+    assert.ok(wrong(run).length > 0);
+  });
+});
+
+// ---- equality with the committed windows condition (spec R24) ----
+
+interface WinRow {
+  event: string;
+  result: "success" | "failure";
+  output: string | null;
+  expected: "run" | "skip";
+}
+const WIN_ROWS = JSON.parse(
+  fs.readFileSync(path.join(FIXTURES, "ci-windows-condition.json"), "utf8"),
+) as WinRow[];
+const buildDoc = yaml.load(
+  fs.readFileSync(path.join(REPO, ".github", "workflows", "build.yml"), "utf8"),
+) as {
+  jobs: Record<string, Record<string, unknown>>;
+};
+const WIN_IF = String(buildDoc.jobs["windows"]?.["if"]);
+
+describe("the windows skip permission equals the committed `jobs.windows.if` (spec 0287 R23, R24)", () => {
+  const permitted = (row: WinRow): boolean =>
+    SKIP_RULES["windows"]?.({
+      event: row.event,
+      needs: {
+        "pr-scope": {
+          result: row.result,
+          outputs: row.output === null ? {} : { "spec-only": row.output },
+        },
+      },
+      selected: "all",
+      groupIds: GROUPS,
+    }) ?? false;
+  const jobRuns = (row: WinRow): boolean =>
+    evalJobIf(WIN_IF, {
+      ...pushContext("main"),
+      event_name: row.event,
+      success: row.result === "success",
+      cancelled: false,
+      needs: { "pr-scope": { result: row.result, outputs: { "spec-only": row.output ?? "" } } },
+    });
+  it("agrees on every row of ci-windows-condition.json, merge_group rows included", () => {
+    assert.ok(WIN_ROWS.length >= 24);
+    for (const row of WIN_ROWS) assert.equal(permitted(row), !jobRuns(row), JSON.stringify(row));
+  });
+  it("verdict() reports windows exactly when the committed condition runs it", () => {
+    for (const row of WIN_ROWS) {
+      const needs: Record<string, NeedResult> = Object.fromEntries(
+        REQUIRED_JOBS.map((j) => [j, { result: "success" }]),
+      );
+      needs["pr-scope"] = {
+        result: row.result,
+        outputs: row.output === null ? {} : { "spec-only": row.output },
+      };
+      needs["windows"] = { result: "skipped" };
+      const red = verdict({ event: row.event, needs, selected: "all", groupIds: GROUPS }).some(
+        (o) => o.job === "windows",
+      );
+      assert.equal(red, jobRuns(row), JSON.stringify(row));
+    }
+  });
+});
+
+// ---- the group map of the REAL reference, and the script's exit codes ----
+
+const real = readCapabilities(readReference(REPO).doc);
+const realGroups = (g: string): string[] => real.filter((c) => c.group === g).map((c) => c.id);
+
+function run(env: Record<string, string | undefined>, repoDir?: string) {
+  const base: Record<string, string | undefined> = { ...process.env };
+  for (const k of Object.keys(base))
+    if (/^(GITHUB_|NEEDS_|SELECTED$|REPO_DIR$)/.test(k)) delete base[k];
+  const merged = { ...base, ...env, ...(repoDir === undefined ? {} : { REPO_DIR: repoDir }) };
+  const r = spawnSync(
+    process.execPath,
+    ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT],
+    {
+      encoding: "utf8",
+      env: Object.fromEntries(
+        Object.entries(merged).filter(([, v]) => v !== undefined),
+      ) as NodeJS.ProcessEnv,
+    },
+  );
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+const needsJson = (results: Record<string, string> = {}, specOnly?: string): string =>
+  JSON.stringify(
+    Object.fromEntries(
+      REQUIRED_JOBS.map((j) => [
+        j,
+        {
+          result: results[j] ?? "success",
+          outputs: j === "pr-scope" && specOnly !== undefined ? { "spec-only": specOnly } : {},
+        },
+      ]),
+    ),
+  );
+const envOf = (
+  event: string,
+  selected: string,
+  results: Record<string, string> = {},
+  specOnly?: string,
+) => ({
+  NEEDS_JSON: needsJson(results, specOnly),
+  GITHUB_EVENT_NAME: event,
+  SELECTED: selected,
+});
+const withTmp = <T>(body: (dir: string) => T): T => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-result-"));
+  try {
+    return body(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+describe("the group map comes from the real capability reference", () => {
+  it("modules, governance, extensions and integration are non-empty; ci-result and pr-scope are in none", () => {
+    for (const g of LINUX) assert.ok(realGroups(g).length > 0, `${g} is non-empty`);
+    for (const id of ["ci-result", "pr-scope"])
+      for (const g of LINUX) assert.ok(!realGroups(g).includes(id), `${id} is not in ${g}`);
+    assert.ok(real.some((c) => c.id === "ci-result" && c.group === "gate"));
+  });
+  for (const g of LINUX)
+    it(`${g}: a skip is red when selected lists one of its ids, green when it lists only ids of other groups`, () => {
+      const id = realGroups(g)[0] ?? "";
+      const skipped = { [g]: "skipped" };
+      const red = run(envOf("pull_request", `,${id},`, skipped));
+      assert.equal(red.code, 1, red.err);
+      assert.match(red.err, new RegExp(`ci-result: ${g} skipped`));
+      assert.match(red.out, /reader: loaded/);
+      const others = LINUX.filter((o) => o !== g).flatMap(realGroups);
+      const green = run(
+        envOf("pull_request", `,${[...others, "ci-result", "pr-scope"].join(",")},`, skipped),
+      );
+      assert.equal(green.code, 0, green.err);
+      assert.match(green.out, /reader: loaded/);
+    });
+  it("a selected list naming only ci-result and pr-scope permits every Linux caller to be skipped", () => {
+    const all = Object.fromEntries(LINUX.map((g) => [g, "skipped"]));
+    const r = run(envOf("pull_request", ",ci-result,pr-scope,", all));
+    assert.equal(r.code, 0, r.err);
+  });
+});
+
+describe("exit codes and lazy reference read of scripts/ci-result.ts", () => {
+  it("0: every job succeeded, the reader is not loaded, every `job result` line is printed", () => {
+    const r = run(envOf("pull_request", "all"));
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /reader: not loaded/);
+    for (const j of REQUIRED_JOBS) assert.match(r.out, new RegExp(`^${j} success$`, "m"));
+    assert.match(r.out, /ci-result: pass/);
+  });
+  it("1: one offender, named on stderr, nothing named for the passing jobs", () => {
+    const r = run(envOf("merge_group", "all", { ratchet: "failure" }));
+    assert.equal(r.code, 1);
+    assert.match(r.err, /ci-result: ratchet failure/);
+    assert.ok(!/ci-result: gate/.test(r.err));
+  });
+  it("1: every offender is listed", () => {
+    const r = run(envOf("push", "all", { ratchet: "failure", windows: "cancelled" }));
+    assert.equal(r.code, 1);
+    assert.match(r.err, /ratchet failure/);
+    assert.match(r.err, /windows cancelled/);
+  });
+  it("0: windows skipped on the R23 row passes without reading the reference", () => {
+    const r = run(
+      envOf("pull_request", "all", { windows: "skipped" }, "true"),
+      path.join(os.tmpdir(), "no-such-repo-ci-result"),
+    );
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /reader: not loaded/);
+  });
+  for (const [name, raw] of [
+    ["unset", undefined],
+    ["blank", "  "],
+    ["invalid JSON", "{nope"],
+    ["an array", "[]"],
+    ["a null", "null"],
+    ["an entry with no result", '{"gate":{}}'],
+    ["a non-string result", '{"gate":{"result":1}}'],
+    ["a scalar entry", '{"gate":"success"}'],
+    ["a non-object outputs", '{"gate":{"result":"success","outputs":[]}}'],
+    ["a non-string output value", '{"gate":{"result":"success","outputs":{"a":true}}}'],
+  ] as [string, string | undefined][])
+    it(`2: NEEDS_JSON ${name}`, () => {
+      const r = run({ NEEDS_JSON: raw, GITHUB_EVENT_NAME: "push", SELECTED: "all" });
+      assert.equal(r.code, 2);
+      assert.match(r.err, /^ci-result: NEEDS_JSON/m);
+    });
+  it("2: the reference is unreadable (REPO_DIR holds no ci/capabilities) when a Linux caller is skipped on a pull_request", () =>
+    withTmp((dir) => {
+      const r = run(envOf("pull_request", ",docs-only,", { modules: "skipped" }), dir);
+      assert.equal(r.code, 2);
+      assert.match(r.err, /ci-result: reference unreadable/);
+    }));
+  it("2: an empty ci/capabilities directory is an unreadable reference too", () =>
+    withTmp((dir) => {
+      fs.mkdirSync(path.join(dir, "ci", "capabilities"), { recursive: true });
+      const r = run(envOf("pull_request", ",docs-only,", { integration: "skipped" }), dir);
+      assert.equal(r.code, 2, r.err);
+    }));
+  // The reader is loaded only for a skipped Linux caller on a pull_request: with an unreadable reference, every
+  // other row keeps its verdict (0 or 1) and reports `reader: not loaded`.
+  const lazy: [string, string, string, Record<string, string>, number][] = [
+    ["a pull_request where nothing is skipped", "pull_request", ",docs-only,", {}, 0],
+    ["a pull_request where gate failed", "pull_request", "all", { gate: "failure" }, 1],
+    [
+      "a merge_group where a Linux caller is skipped",
+      "merge_group",
+      ",docs-only,",
+      { modules: "skipped" },
+      1,
+    ],
+    ["a push where a Linux caller is skipped", "push", ",docs-only,", { governance: "skipped" }, 1],
+    [
+      "a pull_request where only ratchet is skipped",
+      "pull_request",
+      ",docs-only,",
+      { ratchet: "skipped" },
+      1,
+    ],
+  ];
+  for (const [name, event, selected, results, code] of lazy)
+    it(`the reader is not loaded on ${name}`, () =>
+      withTmp((dir) => {
+        const r = run(envOf(event, selected, results), dir);
+        assert.equal(r.code, code, r.err);
+        assert.match(r.out, /reader: not loaded/);
+      }));
+  it("the reader is loaded on a pull_request where a Linux caller is skipped, and a bad reference is then fatal", () =>
+    withTmp((dir) => {
+      for (const g of LINUX) {
+        const r = run(envOf("pull_request", ",docs-only,", { [g]: "skipped" }), dir);
+        assert.equal(r.code, 2, `${g}: ${r.err}`);
+      }
+    }));
+  it("an unset GITHUB_EVENT_NAME is no pull_request: a skipped Linux caller is red without reading the reference", () =>
+    withTmp((dir) => {
+      const { GITHUB_EVENT_NAME: _e, ...env } = envOf("push", ",docs-only,", {
+        modules: "skipped",
+      });
+      const r = run(env, dir);
+      assert.equal(r.code, 1, r.err);
+      assert.match(r.out, /reader: not loaded/);
+    }));
+});

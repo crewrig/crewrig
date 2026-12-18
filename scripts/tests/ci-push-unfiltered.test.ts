@@ -224,6 +224,20 @@ describe("the closed evaluator, D5 extension", () => {
     assert.equal(evalJobIf(windowsIf(), main), true);
     assert.equal(evalJobIf(windowsIf(), rel), true);
   });
+  it("(a2) the ci-result condition of build.yml (spec 0287 R32) is true on a push, a release push and a merge_group", () => {
+    const jobs = buildJson()["jobs"] as Record<string, Record<string, unknown>>;
+    const cond = String(jobs["ci-result"]?.["if"]);
+    assert.match(cond, /always\(\)/);
+    assert.equal(evalJobIf(cond, main), true);
+    assert.equal(evalJobIf(cond, rel), true);
+    assert.equal(evalJobIf(cond, { ...main, event_name: "merge_group", needs: {} }), true);
+    assert.equal(
+      evalJobIf("${{ always() }}", { ...main, cancelled: true }),
+      true,
+      "always() also holds on a cancelled run, where !cancelled() would not",
+    );
+    assert.equal(evalJobIf("!cancelled()", { ...main, cancelled: true }), false);
+  });
   it("(b) needs.x.outputs.y == 'true' alone stays unknown and throws", () => {
     assert.throws(
       () => evalJobIf("needs.x.outputs.y == 'true'", main),
