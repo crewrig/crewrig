@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 
@@ -47,6 +48,34 @@ const calls = (log: string): string[] =>
 const run = (s: InstallSandbox, args: string[], env: Record<string, string> = {}) =>
   runEntry(s, "install-extension-all", args, { leg: "node", env });
 
+// What the retired shell printed when it needed jq (spec 0255 R22(a)).
+const JQ_REQUIRED_ERROR = "Error: jq is required";
+const JQ_MISSING_SKIP = "('jq' dependency not found in PATH)";
+
+/** Gemini is the only CLI present: the other three are skipped, no jq is needed. Returns the run. */
+function assertGeminiOnlyScenario(): ReturnType<typeof run> {
+  const { sandbox, log } = makeSandbox(["gemini"]);
+  const res = run(sandbox, ["hello-world"]);
+  const output = res.stdout + res.stderr;
+  assert.equal(res.status, 0, res.stderr);
+  assert.ok(
+    res.stdout.includes("  [SKIPPED]   Claude Code ('claude' CLI binary not found in PATH)\n"),
+  );
+  assert.ok(
+    res.stdout.includes(
+      "  [SKIPPED]   GitHub Copilot CLI ('copilot' CLI binary not found in PATH)\n",
+    ),
+  );
+  assert.ok(
+    res.stdout.includes("  [SKIPPED]   Antigravity CLI ('agy' CLI binary not found in PATH)\n"),
+  );
+  assert.equal(output.includes(JQ_REQUIRED_ERROR), false, `needs jq:\n${output}`);
+  assert.equal(output.includes(JQ_MISSING_SKIP), false, `needs jq:\n${output}`);
+  assert.ok(res.stdout.endsWith("(3 skipped).\n"));
+  assert.deepEqual(calls(log), ["install-extension install hello-world"]);
+  return res;
+}
+
 describe("install-extension-all (TypeScript leg)", () => {
   it("installs on every CLI present, silencing the children", () => {
     const { sandbox, log } = makeSandbox(["claude", "copilot", "agy", "gemini"]);
@@ -70,23 +99,26 @@ describe("install-extension-all (TypeScript leg)", () => {
   });
 
   it("skips a CLI whose binary is absent, with no jq needed", () => {
-    const { sandbox, log } = makeSandbox(["gemini"]);
-    const res = run(sandbox, ["hello-world"]);
-    assert.equal(res.status, 0, res.stderr);
-    assert.ok(
-      res.stdout.includes("  [SKIPPED]   Claude Code ('claude' CLI binary not found in PATH)\n"),
-    );
-    assert.ok(
-      res.stdout.includes(
-        "  [SKIPPED]   GitHub Copilot CLI ('copilot' CLI binary not found in PATH)\n",
-      ),
-    );
-    assert.ok(
-      res.stdout.includes("  [SKIPPED]   Antigravity CLI ('agy' CLI binary not found in PATH)\n"),
-    );
-    assert.equal(res.stdout.includes("jq"), false);
-    assert.ok(res.stdout.endsWith("(3 skipped).\n"));
-    assert.deepEqual(calls(log), ["install-extension install hello-world"]);
+    assertGeminiOnlyScenario();
+  });
+
+  // The installer prints the sandbox path on a Gemini install; a temporary directory whose name
+  // contains "jq" must not be mistaken for a jq requirement (run 50375689775: a random mkdtemp suffix).
+  it('a sandbox path that contains "jq" is not a jq requirement', () => {
+    const previous = process.env.TMPDIR;
+    const jqTmp = fs.mkdtempSync(path.join(os.tmpdir(), "x-jq-"));
+    process.env.TMPDIR = jqTmp;
+    try {
+      const res = assertGeminiOnlyScenario();
+      assert.ok(
+        res.stdout.includes("jq"),
+        `the printed Gemini path should carry the jq directory name:\n${res.stdout}`,
+      );
+    } finally {
+      if (previous === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = previous;
+      fs.rmSync(jqTmp, { recursive: true, force: true });
+    }
   });
 
   it("uses a GEMINI_HOME directory in place of the gemini binary", () => {

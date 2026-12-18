@@ -57,12 +57,43 @@ function installedDir(root: string): string {
   return dir;
 }
 
-/** Write `bytes` to `target` through a temporary file unique to this process, then rename it. */
+/**
+ * True when a rename failed because Windows refused to replace a file that a peer process has open or is
+ * replacing (EPERM, EACCES or EBUSY). POSIX never refuses that replace, so this is always false there.
+ */
+export function isTransientReplaceError(
+  error: unknown,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (platform !== "win32") return false;
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return code === "EPERM" || code === "EACCES" || code === "EBUSY";
+}
+
+/** True when `target` is readable and holds exactly `bytes`; a read failure counts as no. */
+function holdsBytes(target: string, bytes: Buffer): boolean {
+  try {
+    return fs.readFileSync(target).equals(bytes);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Write `bytes` to `target` through a temporary file unique to this process, then rename it over the target.
+ * Windows refuses that replace while a peer has the target open or is replacing it. Every publisher writes the
+ * same locked bytes, so a peer's identical copy satisfies the contract; any other error, or a target that
+ * does not hold `bytes`, still throws.
+ */
 function publish(target: string, bytes: Buffer): void {
   const temp = `${target}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   try {
     fs.writeFileSync(temp, bytes, { flag: "wx" });
-    fs.renameSync(temp, target);
+    try {
+      fs.renameSync(temp, target);
+    } catch (error) {
+      if (!isTransientReplaceError(error) || !holdsBytes(target, bytes)) throw error;
+    }
   } finally {
     fs.rmSync(temp, { force: true });
   }
