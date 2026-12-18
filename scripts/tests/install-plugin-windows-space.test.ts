@@ -27,6 +27,8 @@ after(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: tr
 
 interface Rig {
   readonly entry: EntryInput;
+  /** Everything the installer printed, on both streams, for the assertion messages. */
+  readonly printed: string[];
   readonly err: string[];
   /** `<root>\with space\render`: the render root, a path with a space in it. */
   readonly renderRoot: string;
@@ -53,17 +55,20 @@ function rig(): Rig {
   const home = path.join(root, "home");
   fs.mkdirSync(home);
   const err: string[] = [];
+  const printed: string[] = [];
   const io: Io = {
-    out: () => {},
-    err: (line) => void err.push(line),
-    errRaw: (text) => void err.push(text),
+    out: (line) => void printed.push(line),
+    err: (line) => void (err.push(line), printed.push(line)),
+    errRaw: (text) => void (err.push(text), printed.push(text)),
   };
-  const env = {
-    ...process.env,
-    PATH: `${bin};${process.env["SystemRoot"] ?? "C:\\Windows"}\\System32`,
-    HOME: home,
-    USERPROFILE: home,
-  };
+  // Windows spells the variable `Path`: a second `PATH` key would lose to it in the planner's lookup.
+  const env: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.toLowerCase() !== "path") env[key] = value;
+  }
+  env["PATH"] = `${bin};${process.env["SystemRoot"] ?? "C:\\Windows"}\\System32`;
+  env["HOME"] = home;
+  env["USERPROFILE"] = home;
   return {
     entry: {
       argv: [NAME],
@@ -73,6 +78,7 @@ function rig(): Rig {
       io,
     },
     err,
+    printed,
     renderRoot: path.join(root, "with space", "render"),
     treeDir,
     calls: (cli) => {
@@ -95,7 +101,7 @@ describe("a render path with a space, through a .cmd shim (bug #2380)", { skip: 
       treeDir: r.treeDir,
       renderRoot: r.renderRoot,
     });
-    assert.equal(status, 0, r.err.join("\n"));
+    assert.equal(status, 0, r.printed.join("\n"));
     assert.deepEqual(r.err, []);
     assert.deepEqual(r.calls("copilot"), [`plugin install "${path.join(r.renderRoot, NAME)}"`]);
   });
@@ -106,7 +112,7 @@ describe("a render path with a space, through a .cmd shim (bug #2380)", { skip: 
       treeDir: r.treeDir,
       renderRoot: r.renderRoot,
     });
-    assert.equal(status, 0, r.err.join("\n"));
+    assert.equal(status, 0, r.printed.join("\n"));
     assert.deepEqual(r.err, []);
     assert.deepEqual(r.calls("agy"), [`plugin install "${path.join(r.renderRoot, NAME)}"`]);
   });
