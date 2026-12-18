@@ -45,6 +45,10 @@ capabilities:
       - "ci/task-pin.json"
       - ".gitlab-ci.yml"
       - "Taskfile.yml"
+      - "taskfiles/**"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml", "Taskfile.yml"]}
     requires:
@@ -253,6 +257,8 @@ capabilities:
       - "scripts/lib/worktree-claim/run.ts"
       - "Taskfile.yml"
       - "docs/**"
+      - "taskfiles/**"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     changeset-gated: true
     select: {mode: shadow, reads: ["tests/e2e/**", "Taskfile.yml", "docs/**"]}

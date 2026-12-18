@@ -34,6 +34,9 @@ capabilities:
       - "ci/task-pin.json"
       - "ci/yq-pin.json"
       - ".gitlab-ci.yml"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:
@@ -70,6 +73,9 @@ capabilities:
       - "docs/**"
       - "Taskfile.yml"
       - ".gitlab-ci.yml"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:
@@ -106,6 +112,9 @@ capabilities:
       - "docs/**"
       - "Taskfile.yml"
       - ".gitlab-ci.yml"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:

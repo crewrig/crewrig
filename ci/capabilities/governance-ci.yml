@@ -66,6 +66,8 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-governance.yml"
       - "docs/ci-reference-format.md"
+      - "scripts/*.ts"
+      - "hooks/*.ts"
       - "scripts/lib/*.ts"
     portability: portable
     changeset-gated: true

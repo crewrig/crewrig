@@ -997,6 +997,9 @@ check-test-select:
         - "taskfiles/**"
         - "docs/test-selection.md"
         - "docs/test-selection/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 check-test-select-selftest:
@@ -1541,6 +1544,8 @@ ci-parity:
         - ".github/workflows/build.yml"
         - ".github/workflows/_ci-governance.yml"
         - "docs/ci-reference-format.md"
+        - "scripts/*.ts"
+        - "hooks/*.ts"
         - "scripts/lib/*.ts"
     paths:
       - .ci-cache/
@@ -2717,6 +2722,9 @@ golden-regen-setup:
         - "ci/task-pin.json"
         - "ci/yq-pin.json"
         - ".gitlab-ci.yml"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 golden-regen-skills:
@@ -2754,6 +2762,9 @@ golden-regen-skills:
         - "docs/**"
         - "Taskfile.yml"
         - ".gitlab-ci.yml"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 golden-regen-base:
@@ -2791,6 +2802,9 @@ golden-regen-base:
         - "docs/**"
         - "Taskfile.yml"
         - ".gitlab-ci.yml"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 mempalace:
@@ -3046,6 +3060,10 @@ setup-oracle:
         - "ci/task-pin.json"
         - ".gitlab-ci.yml"
         - "Taskfile.yml"
+        - "taskfiles/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 figure-labels:
@@ -3253,6 +3271,8 @@ e2e:
         - "scripts/lib/worktree-claim/run.ts"
         - "Taskfile.yml"
         - "docs/**"
+        - "taskfiles/**"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
     - when: manual
 
@@ -3482,6 +3502,9 @@ build-components-ts:
         - "ci/capabilities/**"
         - "ci/task-pin.json"
         - "scripts/tests/**/*.ts"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 build-components-ts-node-24-0:
@@ -3745,7 +3768,6 @@ crewrig-launcher-ts-b:
         - "scripts/build-copilot-plugin.ts"
         - "scripts/doctor-mempalace.ts"
         - "scripts/doctor-shell.ts"
-        - "scripts/import-claude-history.ts"
         - "scripts/install-antigravity-extension.ts"
         - "scripts/install-claude-plugin.ts"
         - "scripts/install-copilot-plugin.ts"
@@ -3758,7 +3780,6 @@ crewrig-launcher-ts-b:
         - "scripts/prune-transcripts.ts"
         - "scripts/repair-mempalace-http.ts"
         - "scripts/setup-gemini-interactive.ts"
-        - "scripts/setup-playwright-mcp.ts"
         - "scripts/start-chroma-server.ts"
         - "scripts/status-mcp-server.ts"
         - "scripts/stop-mcp-server.ts"
@@ -3775,11 +3796,16 @@ crewrig-launcher-ts-b:
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
         - "scripts/worktree-claim.ts"
+        - "scripts/import-claude-history.ts"
+        - "scripts/setup-playwright-mcp.ts"
         - "artifacts/community/**"
         - "artifacts/org/**"
         - "docs/**"
         - "taskfiles/**"
         - "Taskfile.yml"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 skill-scripts-ts:
@@ -4090,11 +4116,16 @@ crewrig-launcher-ts:
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
         - "scripts/worktree-claim.ts"
+        - "scripts/import-claude-history.ts"
+        - "scripts/setup-playwright-mcp.ts"
         - "artifacts/community/**"
         - "artifacts/org/**"
         - "docs/**"
         - "taskfiles/**"
         - "Taskfile.yml"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 release-driver-modules-ts:
@@ -4181,6 +4212,17 @@ release-framework-modules-ts:
         - "scripts/tests/framework-release-*.test.ts"
         - "scripts/tests/lib/framework-release-*.ts"
         - "scripts/tests/lib/tar-reader.ts"
+        - "artifacts/library/**"
+        - "artifacts/core/rules/**"
+        - "artifacts/core/system-context/**"
+        - "artifacts/core/claude-profiles/**"
+        - "artifacts/core/fragments/**"
+        - "artifacts/core/shared/references/**"
+        - ".claude/skills/init-*/**"
+        - ".gemini/skills/init-*/**"
+        - ".gemini/commands/init-*"
+        - ".github/skills/init-*/**"
+        - ".agents/skills/init-*/**"
         - "scripts/lib/build-components/**"
         - "scripts/lib/model-resolve/**"
         - "scripts/lib/skill-citations/**"
@@ -4227,17 +4269,6 @@ release-framework-modules-ts:
         - "scripts/tests/lib/fast-clock.ts"
         - "scripts/tests/lib/hostile-tar.ts"
         - "scripts/tests/lib/launcher-rig.ts"
-        - "artifacts/library/**"
-        - "artifacts/core/rules/**"
-        - "artifacts/core/system-context/**"
-        - "artifacts/core/claude-profiles/**"
-        - "artifacts/core/fragments/**"
-        - "artifacts/core/shared/references/**"
-        - ".claude/skills/init-*/**"
-        - ".gemini/skills/init-*/**"
-        - ".gemini/commands/init-*"
-        - ".github/skills/init-*/**"
-        - ".agents/skills/init-*/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 packaging-modules-ts:
@@ -4425,6 +4456,10 @@ install-ts:
         - "Taskfile.yml"
         - "scripts/*.ts"
         - "scripts/tests/*.test.ts"
+        - "taskfiles/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 install-ts-node-24-0:
@@ -4606,6 +4641,10 @@ setup-modules-ts:
         - "ci/task-pin.json"
         - ".gitlab-ci.yml"
         - "Taskfile.yml"
+        - "taskfiles/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 changeset-coverage:
