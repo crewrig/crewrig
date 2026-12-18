@@ -134,13 +134,11 @@ function placeOne(cli: ExtensionCli, extension: Extension, scope: Scope): Promis
       return installCopilotPlugin(entryInputOf(run, [name], yaml), {
         treeDir: trees.dist,
         renderRoot: renderRootOf("copilot", home),
-        allowSpaces: true,
       }).then(normalise);
     case "antigravity":
       return installAntigravityExtension(entryInputOf(run, [name], yaml), {
         treeDir: trees.dist,
         renderRoot: renderRootOf("antigravity", home),
-        allowSpaces: true,
       }).then(normalise);
   }
 }
