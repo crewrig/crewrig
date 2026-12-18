@@ -292,7 +292,6 @@ const AGGREGATE_STEP_ORDER = [
   "actions/setup-node@v4",
   "npm ci --omit=dev --workspaces=false",
   "scripts/ci-result.ts",
-  "ci-result: run cancelled",
 ];
 const norm = (v: unknown): string => String(v).replace(/\s+/g, " ").trim();
 
@@ -345,11 +344,7 @@ function assertAggregate(callerDoc: Doc, callerJobs: Doc): void {
       text.includes(AGGREGATE_STEP_ORDER[i] ?? "?"),
       `ci-result: step ${i} is ${AGGREGATE_STEP_ORDER[i]}`,
     );
-    assert.equal(
-      norm(s["if"]),
-      i === steps.length - 1 ? "${{ cancelled() }}" : "${{ always() }}",
-      `ci-result: step ${i} if`,
-    );
+    assert.equal(norm(s["if"]), "${{ always() }}", `ci-result: step ${i} if`);
     assert.ok(!("continue-on-error" in s), `ci-result: step ${i} no continue-on-error`);
     assert.ok(
       !text.includes("ci-job") && !text.includes("cancel-on-failure"),
@@ -643,13 +638,6 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
         "no continue-on-error",
         (j) => {
           j["continue-on-error"] = true;
-        },
-      ],
-      [
-        "the guard under always()",
-        "step 4 if",
-        (j) => {
-          asMap((j["steps"] as unknown[])[4])["if"] = "${{ always() }}";
         },
       ],
       [

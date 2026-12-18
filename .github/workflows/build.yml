@@ -115,8 +115,9 @@ jobs:
   # Spec 0287 R32 (issue #2420): the aggregate required check. It runs after every other job (`always()`), and
   # scripts/ci-result.ts fails on any needed result that is neither success nor a skip its SKIP_RULES permit, since
   # GitHub counts a skipped required check as passing. Its own `run:` steps, no `ci-job` and no `cancel-on-failure`,
-  # for the reason of pr-scope (R22): a failed needed job must not cancel the run before this verdict reads it. The
-  # last step runs only when the run was cancelled, and fails the check whatever the other results say.
+  # for the reason of pr-scope (R22): a failed needed job must not cancel the run before this verdict reads it. A
+  # cancelled run turns the check red through the `cancelled` or `skipped` results of the needed jobs, read by
+  # scripts/ci-result.ts.
   ci-result:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -140,7 +141,3 @@ jobs:
         run: npm ci --omit=dev --workspaces=false
       - if: ${{ always() }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
-      - if: ${{ cancelled() }}
-        run: |
-          echo "ci-result: run cancelled" >&2
-          exit 1
