@@ -27,8 +27,15 @@ const script: string = deepen.run;
 
 test("the deepening step is bounded, retried and ends in a clear error", () => {
   assert.equal(deepen.if, "inputs.mode != 'run'");
-  assert.match(script, /http\.lowSpeedLimit=\d+ -c http\.lowSpeedTime=\d+ fetch --no-tags --depth=2 origin/);
-  assert.match(script, /sleep "\$\{limit\}"; kill "\$\{fetch_pid\}"/, "a watchdog ends a stalled attempt");
+  assert.match(
+    script,
+    /http\.lowSpeedLimit=\d+ -c http\.lowSpeedTime=\d+ fetch --no-tags --depth=2 origin/,
+  );
+  assert.match(
+    script,
+    /sleep "\$\{limit\}"; kill "\$\{fetch_pid\}"/,
+    "a watchdog ends a stalled attempt",
+  );
   assert.match(script, /::warning title=ci-job::deepening fetch attempt/);
   assert.match(script, /::error title=ci-job::deepening fetch of .* failed after/);
   assert.match(script, /CI_FETCH_ATTEMPTS:-3/);
@@ -44,7 +51,10 @@ test("the deepening step is bounded, retried and ends in a clear error", () => {
 test("no other step of the action runs a bare git fetch", () => {
   for (const s of steps) {
     if (s === deepen) continue;
-    assert.ok(!/\bgit\b[^\n]*\bfetch\b/.test(s.run ?? ""), `unexpected fetch in step ${s.if ?? s.run?.slice(0, 40)}`);
+    assert.ok(
+      !/\bgit\b[^\n]*\bfetch\b/.test(s.run ?? ""),
+      `unexpected fetch in step ${s.if ?? s.run?.slice(0, 40)}`,
+    );
   }
 });
 
@@ -94,7 +104,10 @@ test("a stalled fetch is killed, retried three times, then fails with a clear er
   assert.equal(r.status, 1);
   assert.equal(sb.calls(), 3);
   assert.equal(r.out.match(/::warning title=ci-job::/g)?.length, 2);
-  assert.match(r.out, /::error title=ci-job::deepening fetch of 0123456789abcdef\S+ failed after 3 attempts \(last exit 143\)/);
+  assert.match(
+    r.out,
+    /::error title=ci-job::deepening fetch of 0123456789abcdef\S+ failed after 3 attempts \(last exit 143\)/,
+  );
   assert.ok(r.ms < 15_000, `ended in ${r.ms} ms, not the stalled 30 s of one attempt`);
 });
 

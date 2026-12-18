@@ -1183,6 +1183,7 @@ ci-parity:
         - "scripts/tests/ci-parity-ci-job.test.ts"
         - "scripts/tests/ci-parity-grouped.test.ts"
         - "scripts/tests/ci-job-yq.test.ts"
+        - "scripts/tests/ci-job-fetch.test.ts"
         - "scripts/tests/lib/ci-parity-fixture.ts"
         - "scripts/tests/lib/ci-parity-blocks.ts"
         - "scripts/tests/lib/ci-parity-matrix.ts"
