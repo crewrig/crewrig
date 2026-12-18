@@ -161,7 +161,13 @@ const fakeFs = (files: string[], unreadable: string[] = []) => ({
 
 describe("tlsCaDefect (spec 0319 R10)", () => {
   it("accepts an absolute path, in POSIX or Windows syntax, that names a readable regular file", () => {
-    for (const value of ["/etc/corp/ca.pem", "C:\\corp\\ca.pem", "\\\\host\\share\\ca.pem"]) {
+    // A rooted path with no drive (`\corp\ca.pem`) is accepted: it resolves on the current drive from any directory.
+    for (const value of [
+      "/etc/corp/ca.pem",
+      "C:\\corp\\ca.pem",
+      "\\\\host\\share\\ca.pem",
+      "\\corp\\ca.pem",
+    ]) {
       assert.equal(tlsCaDefect(value, fakeFs([value])), undefined, value);
     }
   });
