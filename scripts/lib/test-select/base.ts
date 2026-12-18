@@ -72,6 +72,7 @@ function entriesById(text: string | null | undefined): Map<string, string> {
 export function closureText(tree: TaskfileTree, id: string): string {
   const reached = closure(tree, [`task ci:${id}`]).tasks;
   const defs = reached.map((name) => [name, tree.byName.get(name)?.definition ?? null]);
+  // Every node's vars are in the structure, the root's included: a root var change marks every capability (accepted, fail-safe).
   const structure = tree.nodes.map((n) => [n.file, n.namespace, n.doc["vars"] ?? null, n.includes]);
   return JSON.stringify({ defs, structure });
 }

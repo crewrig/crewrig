@@ -2,8 +2,10 @@
 //
 // computeShadow(input) reads the head reference (readReference) and Taskfile tree, lists the tracked files,
 // builds the graph (graph.ts), decides every capability (decide.ts), attributes the definition changes (base.ts)
-// and lists the gaps (gaps.ts). Loaded as a Worker with workerData.testSelectShadow, it posts { ok, result } or
+// and counts the gaps (gaps.ts). Loaded as a Worker with workerData.testSelectShadow, it posts { ok, result } or
 // { ok, error } once and ends. The main thread (lib/ci-paths-gate/shadow.ts) terminates it at the timeout.
+// The result is the stdout size budget of the shadow block (under 200 KB on a typical pull request): `files`
+// only for the selected capabilities, `gaps` as a count; the full gap listing is gaps.ts gapListing.
 //
 // A failure of a base read is not an error: the decision of every capability is `all` (R6). A changed file
 // that is in the fail-safe set is the same. Any other throw is an error the caller reports as shadow.error.
@@ -19,8 +21,8 @@ import { loadTaskfileTree } from "../taskfile-tree.ts";
 import { definitionChanged } from "./base.ts";
 import { decideShadow, type CapSpec, type Reason } from "./decide.ts";
 import { entriesOf } from "./entries.ts";
-import { gapsOf } from "./gaps.ts";
-import { buildGraph, closureOf } from "./graph.ts";
+import { gapListing } from "./gaps.ts";
+import { buildGraph } from "./graph.ts";
 import { isFailSafePath } from "./machinery.ts";
 
 /** The changed files of the pull request, or the reason they cannot be computed. */
@@ -34,10 +36,14 @@ export interface ShadowInput {
 
 /** The shadow block of ci-paths-gate.ts, minus its error. */
 export interface ShadowResult {
+  /** The decision of every capability. */
   decisions: Record<string, boolean>;
-  files: Record<string, string[]>;
+  /** The entries to run, for each selected capability only: the list, or "all" when it is every entry. */
+  files: Record<string, string[] | "all">;
+  /** The reasons of every capability (decide.ts). */
   reasons: Record<string, Reason[]>;
-  gaps: Record<string, string[]>;
+  /** The number of closure files its `paths:` miss, for each capability that has some. */
+  gaps: Record<string, number>;
 }
 
 /** The tracked files of the repository, POSIX and repository-relative. */
@@ -95,15 +101,16 @@ export function computeShadow(input: ShadowInput): ShadowResult {
     }
   }
   const decided = decideShadow({ graph, caps: specs, changed: files, failSafe, definition });
+  const listing = gapListing(graph, specs);
   const out: ShadowResult = { decisions: {}, files: {}, reasons: {}, gaps: {} };
   for (const s of specs) {
     const d = decided[s.id];
     if (d === undefined) continue;
     out.decisions[s.id] = d.selected;
-    out.files[s.id] = d.files;
     out.reasons[s.id] = d.reasons;
-    const gaps = gapsOf(closureOf(graph, s.entries), s.paths);
-    if (gaps.length > 0) out.gaps[s.id] = gaps;
+    if (d.selected) out.files[s.id] = d.files.length === s.entries.length ? "all" : d.files;
+    const gaps = listing[s.id]?.length ?? 0;
+    if (gaps > 0) out.gaps[s.id] = gaps;
   }
   return out;
 }

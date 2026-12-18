@@ -17,9 +17,10 @@
 //   --all: always 0; any error, bad input included, selects every capability (fail open in process).
 // --all on pull_request adds `shadow: {decisions, files, reasons, gaps, error?}` (spec 0325 R1, R5): the
 //   closure decision of every capability, beside `selected`, which is written to $GITHUB_OUTPUT first and is
-//   not changed by the shadow. The shadow runs in a worker thread (lib/test-select/worker.ts) and is cut at
-//   TEST_SELECT_TIMEOUT_MS (default 10000) with `shadow.error: "timeout"`; a throw sets `shadow.error`. Any
-//   other event has no shadow block.
+//   not changed by the shadow. `files` is kept for the selected capabilities only ("all" when every entry),
+//   `gaps` is a count per capability (the full listing is gaps.ts gapListing, for the replay script). The
+//   shadow runs in a worker thread (lib/test-select/worker.ts) and is cut at TEST_SELECT_TIMEOUT_MS (default
+//   10000) with `shadow.error: "timeout"`; a throw sets `shadow.error`. Any other event has no shadow block.
 // Any event other than pull_request and push runs the job. Annotation format (countable):
 //   ::notice title=ci-paths-gate::<id>: failing open, <reason>
 

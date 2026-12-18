@@ -2,8 +2,10 @@
 //
 // shadowBlock(opts) runs the shadow computation (lib/test-select/worker.ts) on a worker thread and returns its
 // block: {decisions, files, reasons, gaps} or, on a timeout, a worker error or a throw, the same empty block
-// with `error` set. The main thread arms the timer, so a synchronous hang in the worker is bounded too. The
-// caller writes `selected` before it calls this: nothing here can change it.
+// with `error` set. `files` holds the selected capabilities only (its value is "all" when it is every entry),
+// and `gaps` holds a count per capability; the full gap listing is not on stdout (gaps.ts gapListing). The
+// main thread arms the timer, so a synchronous hang in the worker is bounded too. The caller writes `selected`
+// before it calls this: nothing here can change it.
 //
 // The timeout is TEST_SELECT_TIMEOUT_MS (milliseconds, a positive integer; default 10000, about 3 times the
 // slowest measured run of the scan). A value that is not a positive integer falls back to the default.
