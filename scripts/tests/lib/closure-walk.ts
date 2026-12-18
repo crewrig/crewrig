@@ -65,6 +65,27 @@ export function referencesOf(file: string, text: string): string[][] {
   return [...out.values()];
 }
 
+/**
+ * `referencesOf` of a file of the archive, memoized per bytes object and per path: the references depend on nothing
+ * else, and the removal loop of the closure test walks the same bytes once per removed file. The walk only reads the
+ * bytes, so a caller that changes a file passes a new Buffer; the WeakMap lives as long as the bytes do.
+ */
+const referencesCache = new WeakMap<Buffer, Map<string, string[][]>>();
+
+function referencesOfBytes(file: string, bytes: Buffer): string[][] {
+  let byPath = referencesCache.get(bytes);
+  if (byPath === undefined) {
+    byPath = new Map();
+    referencesCache.set(bytes, byPath);
+  }
+  let refs = byPath.get(file);
+  if (refs === undefined) {
+    refs = referencesOf(file, bytes.toString("utf8"));
+    byPath.set(file, refs);
+  }
+  return refs;
+}
+
 export interface Walk {
   /** Every archive path reached, entries included, in discovery order. */
   readonly reached: string[];
@@ -98,7 +119,7 @@ export function walkClosure(
     }
     reached.push(file);
     if (!CODE.test(file) || file.endsWith(".py")) continue;
-    for (const alternatives of referencesOf(file, bytes.toString("utf8"))) {
+    for (const alternatives of referencesOfBytes(file, bytes)) {
       const present = alternatives.find((ref) => files.has(ref));
       if (present !== undefined) queue.push(present);
       else {

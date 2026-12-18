@@ -30,23 +30,33 @@ import {
   type Archive,
   type Rig,
 } from "./lib/launcher-rig.ts";
-import { readTarGz } from "./lib/tar-reader.ts";
+import { readTarGz, type TarRecord } from "./lib/tar-reader.ts";
 
 const rigs = trackRigs();
 const FEEDBACK = "https://github.com/acme/crewrig-config";
 
 let archive: Archive;
+let archiveRecordsOnce: TarRecord[] | undefined;
 
 before(() => {
   archive = manifestArchive();
 });
+
+/**
+ * The records of the archive, read once per process: the cases below extract or walk the same bytes many times, and
+ * the walk memoizes by the identity of these Buffers. Nothing writes to a record's data.
+ */
+function archiveRecords(): TarRecord[] {
+  archiveRecordsOnce ??= readTarGz(archive.file);
+  return archiveRecordsOnce;
+}
 
 /** Extract the archive into a fresh directory (or `into`); returns the root and the archive's paths. */
 function extract(rig: Rig, into?: string): { root: string; paths: string[] } {
   const root = into ?? rig.newDir("version");
   if (into !== undefined) fs.mkdirSync(root, { recursive: true });
   const paths: string[] = [];
-  for (const record of readTarGz(archive.file)) {
+  for (const record of archiveRecords()) {
     paths.push(record.path);
     if (record.type !== "file") continue;
     const target = path.join(root, ...record.path.split("/"));
@@ -203,7 +213,7 @@ describe("R18: init run from an archive built from the manifest alone", () => {
 /** The archive as a map of path to bytes, read with the independent reader of the tests. */
 function archiveFiles(): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
-  for (const record of readTarGz(archive.file)) {
+  for (const record of archiveRecords()) {
     if (record.type === "file") files.set(record.path, record.data);
   }
   return files;
