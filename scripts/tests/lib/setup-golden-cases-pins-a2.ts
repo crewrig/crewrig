@@ -191,7 +191,7 @@ function cellsFor(p: Params): GoldenCase[] {
       "tls-delegation-on",
       "TLS_DELEGATION=on with a bundle writes ~/.crewrig/tls-env.sh (spec 0084; D1 row tls); the bundle is a repo file, a path that exists in every sandbox.",
       {
-        env: { TLS_DELEGATION: "on", CREWRIG_TLS_CA: "package.json" },
+        env: { TLS_DELEGATION: "on", CREWRIG_TLS_CA: "<REPO>/package.json" },
       },
     ),
     cell(

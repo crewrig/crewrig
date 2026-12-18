@@ -15,7 +15,7 @@ User-gate validation backend (spec 0080):
     -> <HOME>/.crewrig/validation.conf
 
   Custom CA trust configured -> <HOME>/.crewrig/tls-env.sh
-  Delegated to CA bundle: package.json
+  Delegated to CA bundle: <REPO>/package.json
   Applied for this setup run and, via scripts/tls-exec.ts, for the
   framework's runtime paths (MCP servers, the ChromaDB daemon).
   Your shell profile was NOT modified. Remove with: rm <HOME>/.crewrig/tls-env.sh
@@ -24,12 +24,12 @@ User-gate validation backend (spec 0080):
     # crewrig custom root-CA / native-TLS delegation (spec 0084)
     # Per-user, machine-local. Written only on your explicit consent.
     # Remove in one action:  rm <HOME>/.crewrig/tls-env.sh
-    export NODE_EXTRA_CA_CERTS=package.json
-    export SSL_CERT_FILE=package.json
-    export REQUESTS_CA_BUNDLE=package.json
-    export PIP_CERT=package.json
-    export GIT_SSL_CAINFO=package.json
-    export CURL_CA_BUNDLE=package.json
+    export NODE_EXTRA_CA_CERTS=<REPO>/package.json
+    export SSL_CERT_FILE=<REPO>/package.json
+    export REQUESTS_CA_BUNDLE=<REPO>/package.json
+    export PIP_CERT=<REPO>/package.json
+    export GIT_SSL_CAINFO=<REPO>/package.json
+    export CURL_CA_BUNDLE=<REPO>/package.json
     export UV_SYSTEM_CERTS=true
 
 Production dependencies: running 'npm ci --omit=dev --workspaces=false'...

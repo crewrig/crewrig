@@ -160,10 +160,26 @@ const fakeFs = (files: string[], unreadable: string[] = []) => ({
 });
 
 describe("tlsCaDefect (spec 0319 R10)", () => {
-  it("accepts a path that names a readable regular file, relative or not, as fork mode does", () => {
-    for (const value of ["/etc/corp/ca.pem", "ca.pem", "./certs/ca.pem", "C:\\corp\\ca.pem"]) {
+  it("accepts an absolute path, in POSIX or Windows syntax, that names a readable regular file", () => {
+    // A rooted path with no drive (`\corp\ca.pem`) is accepted: it resolves on the current drive from any directory.
+    for (const value of [
+      "/etc/corp/ca.pem",
+      "C:\\corp\\ca.pem",
+      "\\\\host\\share\\ca.pem",
+      "\\corp\\ca.pem",
+    ]) {
       assert.equal(tlsCaDefect(value, fakeFs([value])), undefined, value);
     }
+  });
+
+  it("refuses a relative path as relative, even when the file exists from the current directory", () => {
+    for (const value of ["ca.pem", "./certs/ca.pem", "../ca.pem", "~/ca.pem", "C:ca.pem"]) {
+      assert.equal(tlsCaDefect(value, fakeFs([value])), "relative", value);
+    }
+  });
+
+  it("reports the form defect before the relative one", () => {
+    assert.equal(tlsCaDefect("ca\n.pem", fakeFs([])), "form");
   });
 
   it("calls a missing file, a directory and an unreadable file unreadable", () => {
@@ -211,6 +227,10 @@ describe("escapeForMessage and tlsCaWarning", () => {
     assert.match(
       tlsCaWarning("/gone.pem", "unreadable"),
       /CREWRIG_TLS_CA.*cannot be read.*\/gone\.pem/,
+    );
+    assert.match(
+      tlsCaWarning("ca.pem", "relative"),
+      /^warning: CREWRIG_TLS_CA ignored: .*relative path.*use an absolute path \(value: ca\.pem\)$/,
     );
   });
 });

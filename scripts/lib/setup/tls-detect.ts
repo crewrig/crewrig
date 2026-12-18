@@ -5,6 +5,7 @@
 // `node:fs`. Nothing here reads `process.env`: the environment is an argument.
 
 import fs from "node:fs";
+import path from "node:path";
 
 import type { Env } from "../extension/types.ts";
 import { escapeControl } from "../escape-control.ts";
@@ -141,16 +142,24 @@ export function escapeForMessage(text: string): string {
   return out;
 }
 
+/** Whether `value` is absolute in either path syntax, so the verdict does not depend on the host platform. */
+function isAbsolutePath(value: string): boolean {
+  return path.posix.isAbsolute(value) || path.win32.isAbsolute(value);
+}
+
 /** What is wrong with the value of `CREWRIG_TLS_CA`, or `undefined` when it may be used as a path. */
-export type TlsCaDefect = "form" | "unreadable";
+export type TlsCaDefect = "form" | "relative" | "unreadable";
 
 /**
  * Validate the value of `CREWRIG_TLS_CA` (spec 0319 R10, spec 0315 R52): a non-empty string with no control or
- * bidirectional character that names a regular file the user can read. The value is only ever
- * treated as a path: the file is checked by `stat` and `access`, never opened or read. An empty value counts as unset.
+ * bidirectional character, written as an absolute path, that names a regular file the user can read. A relative path
+ * is refused because the trust file is sourced later from another working directory, where it no longer names the
+ * file. The value is only ever treated as a path: the file is checked by `stat` and `access`, never opened or read.
+ * An empty value counts as unset.
  */
 export function tlsCaDefect(value: string, tlsFs: TlsFs): TlsCaDefect | undefined {
   if (Array.from(value).some(isForbidden)) return "form";
+  if (!isAbsolutePath(value)) return "relative";
   if (!tlsFs.isFile(value)) return "unreadable";
   if (tlsFs.isReadable !== undefined && !tlsFs.isReadable(value)) return "unreadable";
   return undefined;
@@ -161,6 +170,8 @@ export function tlsCaWarning(value: string, defect: TlsCaDefect): string {
   const shown = escapeForMessage(value);
   const reason = {
     form: "the value holds a control or bidirectional character",
+    relative:
+      "the value is a relative path, which would not resolve once the trust file is read from another directory; use an absolute path",
     unreadable: "the file cannot be read, it is missing, not a regular file or not readable",
   }[defect];
   return `warning: ${TLS_CA_VARIABLE} ignored: ${reason} (value: ${shown})`;

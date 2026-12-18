@@ -142,6 +142,13 @@ describe("spec 0319 R10: a bad CREWRIG_TLS_CA is ignored with one warning and ne
   const CASES: ReadonlyArray<readonly [string, (world: World) => string, RegExp]> = [
     ["a missing file", (world) => path.join(world.rig.root, "no-such-ca.pem"), /cannot be read/],
     ["a directory", (world) => world.rig.root, /cannot be read/],
+    ["a relative path", () => "ca.pem", /relative path.*use an absolute path/],
+    // Relative by construction: `path.relative` returns an absolute path across Windows drives.
+    [
+      "a relative path that climbs out of the working directory",
+      () => path.join("..", "..", "ca.pem"),
+      /relative path.*use an absolute path/,
+    ],
     [
       "a value that holds a line feed",
       (world) => `${bundle(world)}\nexport X=1`,

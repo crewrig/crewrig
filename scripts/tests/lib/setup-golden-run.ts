@@ -127,6 +127,21 @@ export interface McpPortMap {
   readonly shown: string;
 }
 
+/**
+ * The case environment with `<REPO>` in a value replaced by the sandbox repository: a case names a file of the
+ * sandbox by an absolute path (`CREWRIG_TLS_CA` refuses a relative one, spec 0319 R10), and the golden
+ * normalisation writes that path back as `<REPO>`, so the stored fixtures do not depend on the sandbox location.
+ */
+function inSandbox(
+  env: GoldenCase["env"],
+  repo: string,
+): Record<string, string | undefined> | undefined {
+  if (env === undefined) return undefined;
+  return Object.fromEntries(
+    Object.entries(env).map(([name, value]) => [name, value?.split("<REPO>").join(repo)]),
+  );
+}
+
 /** Build a sandbox for the case, run its setup on `leg` with `extra` appended to its args. */
 function runOnce(
   c: GoldenCase,
@@ -146,7 +161,7 @@ function runOnce(
       ...(c.stdin === undefined ? {} : { stdin: c.stdin }),
       // The TypeScript service layer runs `/usr/bin/systemctl` (not the PATH stub) unless this test seam names
       // the stub directory: a runner with a real systemd would otherwise be driven for real.
-      env: { ...c.env, CREWRIG_TEST_SERVICE_BIN_DIR: sb.bin },
+      env: { ...inSandbox(c.env, sb.repo), CREWRIG_TEST_SERVICE_BIN_DIR: sb.bin },
     });
     const roots: Roots = {
       root: sb.root,
