@@ -1,12 +1,16 @@
-// replay.ts — the R11(b) replay of spec 0325: every failing heavy step of the sample is one row, and each ends in
-// one of four outcomes. Pure: the rows, a port of the git reads and the verdicts go in; the base, the combined
-// verdicts and the table come out. The git reads are in replay-git.ts, the tree decisions in replay-decide.ts.
+// replay.ts — the R11(b) replay of spec 0325: every failing heavy step of the sample is one row, and each ends in one of
+// four outcomes. Pure: the rows and a port of the git reads go in; the bases and the verdicts come out. The git reads are
+// in replay-git.ts, the tree decisions in replay-decide.ts, the table in replay-table.ts.
 //
-// The base (v3-F1, extended): a pull_request row tests merge(head, base branch) at its creation time, so its base is
-// the merge base of the head with the first-parent tip of the PR's base branch at that time, never the squash
-// commit's parent. The base branch is main for most rows; a PR stacked on a release branch (release/1822-distribution)
-// is diffed against that branch, so its base is taken there (main would give a diff of ~570 files, not the PR's ~90).
-// A push row's base is the first parent of its head.
+// The base (v3-F1, generalised to the PR's base branch): a pull_request row tests merge(head, base branch) at its
+// creation time, so its base is the merge base of the head with the first-parent tip of the PR's own base branch at that
+// time, never the squash commit's parent. For a PR into main that branch is main; a PR stacked on a release branch is
+// diffed against that branch (main would give a diff of about 570 files, not the PR's ~90). The main tip is recorded for
+// every PR row. A push row's base is the first parent of its head.
+//
+// The outcome: the first that holds, in this order, is the row's outcome: selected, fixed by declaration, not
+// attributable, not reproducible. A committed manual outcome is evidence for a row the shadow does not select; on a row
+// the shadow selects it is a note in the evidence, never a contradiction.
 
 export const OUTCOMES = [
   "selected",
@@ -17,6 +21,11 @@ export const OUTCOMES = [
 export type Outcome = (typeof OUTCOMES)[number];
 /** A row's classification; `unclassified` is the one the replay refuses (R11(b)). */
 export type Verdict = { outcome: Outcome | "unclassified"; evidence: string };
+/** The strict diagnostic: the shadow without the literal edges of a wildcard; `miss` when no stage selects. */
+export interface StrictVerdict {
+  outcome: Outcome | "miss";
+  evidence: string;
+}
 
 export interface ReplayRow {
   run: string;
@@ -34,7 +43,7 @@ export interface ReplayRow {
   /** The PR's base branch (`main`, `release/1822-distribution`); `-` for a push. */
   baseRef: string;
   failingJobs: string;
-  /** The committed manual outcome of a row no decision classifies: `not-attributable`, `not-reproducible` or empty. */
+  /** The committed manual outcome: `not-attributable`, `not-reproducible` or empty. */
   manual: "" | "not-attributable" | "not-reproducible";
   /** `fail=<run>;pass=<run>` for not-reproducible, `repro=<run>` for not-attributable. */
   manualRuns: string;
@@ -134,7 +143,7 @@ export function parseRows(text: string): ReplayRow[] {
   });
 }
 
-/** The git reads the base needs, as a port so that a fixture can move main. */
+/** The git reads the base needs, as a port so that a fixture can move a branch. */
 export interface BaseGit {
   /** The first parent of a commit. */
   firstParent(head: string): string;
@@ -153,7 +162,7 @@ export interface Base {
   mainTip?: string;
 }
 
-/** The base of a row (v3-F1, see the header). Pure given the port: a fixture moves a branch between two runs. */
+/** The base of a row (v3-F1, see the header). Pure given the port. */
 export function baseOf(
   row: Pick<ReplayRow, "event" | "head" | "createdAt" | "baseRef">,
   git: BaseGit,
@@ -175,6 +184,19 @@ export function familyVerdict(caps: readonly { id: string; verdict: Verdict }[])
   return { outcome: "unclassified", evidence: named(caps) };
 }
 
+/** The verdict of a strict family: selected when any capability is, else fixed when any is, else a miss. */
+export function familyStrict(
+  caps: readonly { id: string; verdict: StrictVerdict }[],
+): StrictVerdict {
+  const named = (list: readonly { id: string; verdict: StrictVerdict }[]): string =>
+    list.map((c) => `${c.id}: ${c.verdict.evidence}`).join("; ");
+  for (const o of ["selected", "fixed by declaration"] as const) {
+    const hit = caps.filter((c) => c.verdict.outcome === o);
+    if (hit.length > 0) return { outcome: o, evidence: named(hit) };
+  }
+  return { outcome: "miss", evidence: "" };
+}
+
 /** The runs a manual row names: `fail=<run>;pass=<run>` or `repro=<run>`. */
 export function manualRunsOf(text: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -185,26 +207,9 @@ export function manualRunsOf(text: string): Map<string, string> {
   return out;
 }
 
-/**
- * The verdict of a row after its committed manual outcome (R11(b)). A computed outcome stands alone: a manual outcome
- * on a row the decision classifies contradicts it. A row with neither is unclassified.
- */
-export function resolveManual(
-  computed: Verdict,
-  row: ReplayRow,
-  byRun: ReadonlyMap<string, ReplayRow>,
-): Verdict {
-  if (computed.outcome !== "unclassified") {
-    if (row.manual !== "") {
-      return {
-        outcome: "unclassified",
-        evidence: `a manual outcome (${row.manual}) contradicts the computed one (${computed.outcome}: ${computed.evidence}); remove the manual outcome or the computed one is wrong`,
-      };
-    }
-    return computed;
-  }
-  if (row.manual === "")
-    return { outcome: "unclassified", evidence: `no outcome: ${computed.evidence}` };
+/** The outcome a committed manual outcome names, or unclassified when the runs it names do not hold it. */
+export function manualOutcome(row: ReplayRow, byRun: ReadonlyMap<string, ReplayRow>): Verdict {
+  if (row.manual === "") return { outcome: "unclassified", evidence: "no manual outcome" };
   const runs = manualRunsOf(row.manualRuns);
   if (row.manual === "not-attributable") {
     const repro = runs.get("repro");
@@ -233,36 +238,52 @@ export function resolveManual(
   };
 }
 
+/**
+ * The verdict of a row after its committed manual outcome (R11(b)). The computed outcome holds first: a manual outcome
+ * on a row the shadow decides is a note in its evidence. A row the shadow does not decide takes its manual outcome, and
+ * a row with neither is unclassified.
+ */
+export function resolveManual(
+  computed: Verdict,
+  row: ReplayRow,
+  byRun: ReadonlyMap<string, ReplayRow>,
+): Verdict {
+  if (computed.outcome !== "unclassified") {
+    if (row.manual === "") return computed;
+    const m = manualOutcome(row, byRun);
+    const note =
+      m.outcome === "unclassified"
+        ? `a manual outcome (${row.manual}) that does not hold: ${m.evidence}`
+        : `manual evidence, ${m.outcome}: ${m.evidence}`;
+    return { outcome: computed.outcome, evidence: `${computed.evidence}; note: ${note}` };
+  }
+  if (row.manual === "")
+    return { outcome: "unclassified", evidence: `no outcome: ${computed.evidence}` };
+  return manualOutcome(row, byRun);
+}
+
+/** The strict verdict of one capability: an unclassified capability is a miss, with no evidence. */
+export function strictOf(v: Verdict): StrictVerdict {
+  return v.outcome === "unclassified"
+    ? { outcome: "miss", evidence: "" }
+    : { outcome: v.outcome, evidence: v.evidence };
+}
+
+/** The strict verdict of a row: a miss names its manual evidence when there is one. */
+export function strictResolved(
+  strict: StrictVerdict,
+  row: ReplayRow,
+  byRun: ReadonlyMap<string, ReplayRow>,
+): StrictVerdict {
+  if (strict.outcome !== "miss" || row.manual === "") return strict;
+  const m = manualOutcome(row, byRun);
+  return {
+    outcome: "miss",
+    evidence:
+      m.outcome === "unclassified"
+        ? `manual evidence does not hold: ${m.evidence}`
+        : `manual evidence, ${m.outcome}: ${m.evidence}`,
+  };
+}
+
 export const short = (sha: string): string => sha.slice(0, 9);
-
-/** One failing row of the table, after its base and its verdict. */
-export interface RowResult {
-  row: ReplayRow;
-  base: Base;
-  capability: string;
-  verdict: Verdict;
-}
-
-const cell = (s: string): string => s.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
-
-/** The Markdown table of the failing rows (run, event, head, base, main tip, capability, outcome, evidence). */
-export function renderTable(results: readonly RowResult[]): string {
-  const head =
-    "| Run | Event | Head | Base | Main tip | Capability | Outcome | Reason and evidence |";
-  const rule = "| --- | --- | --- | --- | --- | --- | --- | --- |";
-  const body = results.map((r) => {
-    const event =
-      r.row.pr === undefined ? "push" : `pull_request #${r.row.pr} into ${r.row.baseRef}`;
-    const main = r.base.mainTip === undefined ? "-" : short(r.base.mainTip);
-    return `| ${r.row.run} | ${event} | ${short(r.row.head)} | ${short(r.base.base)} | ${main} | ${cell(r.capability)} | ${r.verdict.outcome} | ${cell(r.verdict.evidence)} |`;
-  });
-  return [head, rule, ...body].join("\n");
-}
-
-/** The count of each outcome, the unclassified rows last. */
-export function countOutcomes(results: readonly RowResult[]): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const o of [...OUTCOMES, "unclassified"]) out.set(o, 0);
-  for (const r of results) out.set(r.verdict.outcome, (out.get(r.verdict.outcome) ?? 0) + 1);
-  return out;
-}

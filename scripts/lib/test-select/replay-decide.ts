@@ -4,25 +4,25 @@
 // the head tree with the current library, opaque sites ignored; the first that selects a capability classifies it:
 //   B0: no declaration at all. A selection by a non-declaration reason (fail-safe, definition, closure, unresolvable
 //       import, no-entry glob) is `selected`: the delivered shadow selects it without any declaration.
-//   B1: + the `reads` globs and `select.reads` of the current branch. A selection is `fixed by declaration`: a reads
-//       glob or a select entry catches the failing step.
-//   B2: + the `loads` edges of the current branch. A selection is `fixed by declaration`: a loads edge catches it.
-// Nothing selects it: the caller needs a committed manual outcome.
+//   B1: + the `reads` globs and `select.reads` of the current branch. A selection is `fixed by declaration`.
+//   B2: + the `loads` edges of the current branch. A selection is `fixed by declaration`.
+// Nothing selects it: the row takes its manual outcome (replay.ts resolveManual), or fails --check. Each stage runs on
+// the full graph (the spec outcome) and on the strict graph (the diagnostic column; replay-graph.ts).
 
-import fs from "node:fs";
-import path from "node:path";
-
-import { globToRegExp } from "../glob-engine.ts";
 import { readCapabilities, readReference } from "../ci-parity/reference-read.ts";
 import { readSelectFields } from "../ci-parity/select-field.ts";
+import { globToRegExp } from "../glob-engine.ts";
 import { loadTaskfileTree } from "../taskfile-tree.ts";
 import { definitionChanged } from "./base.ts";
 import { decideShadow, type CapSpec, type Decision, type Reason } from "./decide.ts";
 import { entriesOf } from "./entries.ts";
-import { buildGraph, type FileFacts, type Graph } from "./graph.ts";
+import type { Graph } from "./graph.ts";
 import { isFailSafePath } from "./machinery.ts";
-import type { Verdict } from "./replay.ts";
-import { scanSource } from "./scan.ts";
+import { overlayGraph, readTextIn, type CurrentDecls } from "./replay-decl.ts";
+import { replayGraphs } from "./replay-graph.ts";
+import { strictOf, type StrictVerdict, type Verdict } from "./replay.ts";
+
+export { currentDecls, type CurrentDecls } from "./replay-decl.ts";
 
 /** The reasons that select without a declaration (B0). */
 const NON_DECLARATION: ReadonlySet<Reason> = new Set<Reason>([
@@ -38,100 +38,7 @@ export const SPLIT_FAMILY: Readonly<Record<string, readonly string[]>> = {
   "golden-regen": ["golden-regen-base", "golden-regen-setup", "golden-regen-skills"],
 };
 
-const SOURCE = /\.(?:ts|mts|cts|js|mjs|cjs)$/;
-
-/** What the current branch declares: its file-level `reads` and `loads`, and the `select.reads` of each capability. */
-export interface CurrentDecls {
-  files: readonly string[];
-  reads: ReadonlyMap<string, readonly string[]>;
-  loads: ReadonlyMap<string, readonly string[]>;
-  /** The `select.reads` of each capability of the current branch; undefined when it carries no `select`. */
-  select: ReadonlyMap<string, readonly string[] | undefined>;
-}
-
-const readText = (dir: string, file: string): string | undefined => {
-  try {
-    return fs.readFileSync(path.join(dir, file), "utf8");
-  } catch {
-    return undefined;
-  }
-};
-
-/** The declarations of the current branch, read from its tree through the scanner of the shadow decision. */
-export function currentDecls(
-  files: readonly string[],
-  read: (file: string) => string | undefined,
-  select: ReadonlyMap<string, { reads: string[] } | undefined>,
-): CurrentDecls {
-  const reads = new Map<string, string[]>();
-  const loads = new Map<string, string[]>();
-  for (const f of files) {
-    if (!SOURCE.test(f)) continue;
-    const text = read(f);
-    if (text === undefined) continue;
-    try {
-      const s = scanSource(text);
-      if (s.reads.length > 0) reads.set(f, s.reads);
-      if (s.loads.length > 0) loads.set(f, s.loads);
-    } catch {
-      // A malformed declaration is the guard's finding (check-test-select), not an overlay.
-    }
-  }
-  const sel = new Map<string, readonly string[] | undefined>();
-  for (const [id, rec] of select) sel.set(id, rec?.reads);
-  return { files, reads, loads, select: sel };
-}
-
-/**
- * The graph with the current branch's declarations added: its file-level `reads` when `withReads`, its `loads` edges
- * when `withLoads`. Opaque sites are ignored in every stage (the delivered tree declares them all, R3).
- */
-export function overlayGraph(
-  raw: Graph,
-  decl: CurrentDecls,
-  opts: { withReads: boolean; withLoads: boolean },
-): Graph {
-  const memo = new Map<string, FileFacts>();
-  const closures = new Map<string, ReadonlySet<string>>();
-  const expand = (glob: string): string[] => {
-    const re = globToRegExp(glob);
-    return raw.files.filter((f) => re.test(f));
-  };
-  const facts = (file: string): FileFacts => {
-    const hit = memo.get(file);
-    if (hit !== undefined) return hit;
-    const base = raw.facts(file);
-    const edges = new Set(base.edges);
-    if (opts.withLoads)
-      for (const g of decl.loads.get(file) ?? []) for (const t of expand(g)) edges.add(t);
-    const out: FileFacts = {
-      edges,
-      undeclared: [],
-      unresolved: base.unresolved,
-      reads: opts.withReads ? [...(decl.reads.get(file) ?? [])] : [],
-    };
-    memo.set(file, out);
-    return out;
-  };
-  const closure = (entry: string): ReadonlySet<string> => {
-    const hit = closures.get(entry);
-    if (hit !== undefined) return hit;
-    const seen = new Set<string>([entry]);
-    const queue = [entry];
-    for (let f = queue.pop(); f !== undefined; f = queue.pop()) {
-      for (const g of facts(f).edges) {
-        if (!seen.has(g)) {
-          seen.add(g);
-          queue.push(g);
-        }
-      }
-    }
-    closures.set(entry, seen);
-    return seen;
-  };
-  return { index: raw.index, files: raw.files, facts, closure };
-}
-
+/** The inputs of one failing row's family on its head tree. */
 export interface FamilyInput {
   /** The repository, for the base reads of definitionChanged (the main checkout). */
   repo: string;
@@ -147,21 +54,41 @@ export interface FamilyInput {
   decl: CurrentDecls;
 }
 
-/** The capability ids a family stands for on a head tree, and the verdict of each. */
+/** The verdict of each capability of a failing family: the spec outcome, and the strict diagnostic. */
 export interface FamilyVerdicts {
   ids: string[];
   verdicts: Map<string, Verdict>;
+  strict: Map<string, StrictVerdict>;
+}
+
+type Tree = ReturnType<typeof loadTaskfileTree>;
+type Stage = { graph: Graph; decisions: Record<string, Decision> };
+interface Common {
+  changed: string[];
+  failSafe: boolean;
+  definition: Set<string>;
+}
+interface Ctx {
+  changed: readonly string[];
+  decl: CurrentDecls;
+  definition: ReadonlySet<string>;
+}
+interface Plan {
+  ids: string[];
+  family: CapSpec[];
+  withCurrent: CapSpec[];
+  common: Common;
+  ctx: Ctx;
 }
 
 /** The verdict of each capability of a failing family on the head tree of a row. */
 export function familyDecisions(input: FamilyInput): FamilyVerdicts {
-  const read = (f: string): string | undefined => readText(input.headDir, f);
-  const raw = buildGraph(input.headFiles, read);
+  const read = (f: string): string | undefined => readTextIn(input.headDir, f);
+  const graphs = replayGraphs(input.headFiles, read);
   const doc = readReference(input.headDir).doc;
   const selects = readSelectFields(doc);
   const tree = loadTaskfileTree(input.headDir);
-  const caps = readCapabilities(doc);
-  const specs: CapSpec[] = caps.map((c) => {
+  const specs: CapSpec[] = readCapabilities(doc).map((c) => {
     const pr = c.triggers
       .filter((t) => t.paths.length > 0)
       .findLast((t) => t.kind === "pull-request");
@@ -172,24 +99,46 @@ export function familyDecisions(input: FamilyInput): FamilyVerdicts {
       reads: selects.get(c.id)?.reads,
     };
   });
-  // A family that is one capability on this head tree; otherwise its split members. The current select of a single
-  // capability is the union of the members' selects.
+  // A family is one capability of this head tree, or its split members. The current select of a single capability
+  // whose family was split later is the union of the members' selects; any other capability takes its own.
+  const members = SPLIT_FAMILY[input.family] ?? [];
   const single = specs.some((s) => s.id === input.family);
   const ids: string[] = single
     ? [input.family]
-    : [...(SPLIT_FAMILY[input.family] ?? [input.family])];
+    : [...(members.length > 0 ? members : [input.family])];
   const family = specs.filter((s) => ids.includes(s.id));
   const currentReads = (id: string): readonly string[] | undefined => {
-    if (!single) return input.decl.select.get(id);
-    const members = SPLIT_FAMILY[input.family] ?? [];
-    const union = members.flatMap((m) => input.decl.select.get(m) ?? []);
-    return union.length > 0 ? union : undefined;
+    if (single && members.length > 0) {
+      const union = members.flatMap((m) => input.decl.select.get(m) ?? []);
+      return union.length > 0 ? union : undefined;
+    }
+    return input.decl.select.get(id);
   };
   const withCurrent: CapSpec[] = family.map((s) => ({
     ...s,
     reads: currentReads(s.id) ?? s.reads,
   }));
+  const common = commonOf(input, specs, tree, read);
+  const plan: Plan = {
+    ids,
+    family,
+    withCurrent,
+    common,
+    ctx: { changed: input.changed, decl: input.decl, definition: common.definition },
+  };
+  const verdicts = classifyAll(graphs.all, plan);
+  const strict = new Map<string, StrictVerdict>();
+  for (const [id, v] of classifyAll(graphs.strict, plan)) strict.set(id, strictOf(v));
+  return { ids, verdicts, strict };
+}
 
+/** The changed-file facts of a row: the fail-safe and the definition of each capability (a failing base reads as one). */
+function commonOf(
+  input: FamilyInput,
+  specs: CapSpec[],
+  tree: Tree,
+  read: (file: string) => string | undefined,
+): Common {
   let failSafe = input.changed.some(isFailSafePath);
   let definition = new Set<string>();
   if (!failSafe) {
@@ -206,57 +155,69 @@ export function familyDecisions(input: FamilyInput): FamilyVerdicts {
       failSafe = true;
     }
   }
-  const common = { changed: [...input.changed], failSafe, definition };
-  const g0 = overlayGraph(raw, input.decl, { withReads: false, withLoads: false });
-  const g1 = overlayGraph(raw, input.decl, { withReads: true, withLoads: false });
-  const g2 = overlayGraph(raw, input.decl, { withReads: true, withLoads: true });
+  return { changed: [...input.changed], failSafe, definition };
+}
+
+/** The verdict of each capability of the plan on one graph: the three stages, the first that selects classifies it. */
+function classifyAll(raw: Graph, plan: Plan): Map<string, Verdict> {
+  const decl = plan.ctx.decl;
+  const g0 = overlayGraph(raw, decl, { withReads: false, withLoads: false });
+  const g1 = overlayGraph(raw, decl, { withReads: true, withLoads: false });
+  const g2 = overlayGraph(raw, decl, { withReads: true, withLoads: true });
   const stages = {
-    b0: { graph: g0, decisions: decideShadow({ ...common, graph: g0, caps: family }) },
-    b1: { graph: g1, decisions: decideShadow({ ...common, graph: g1, caps: withCurrent }) },
-    b2: { graph: g2, decisions: decideShadow({ ...common, graph: g2, caps: withCurrent }) },
+    b0: { graph: g0, decisions: decideShadow({ ...plan.common, graph: g0, caps: plan.family }) },
+    b1: {
+      graph: g1,
+      decisions: decideShadow({ ...plan.common, graph: g1, caps: plan.withCurrent }),
+    },
+    b2: {
+      graph: g2,
+      decisions: decideShadow({ ...plan.common, graph: g2, caps: plan.withCurrent }),
+    },
   };
-  const ctx: Ctx = { changed: input.changed, decl: input.decl, definition };
-  const verdicts = new Map<string, Verdict>();
-  for (const id of ids) {
-    const cap = family.find((s) => s.id === id);
-    verdicts.set(
+  const out = new Map<string, Verdict>();
+  for (const id of plan.ids) {
+    const headCap = plan.family.find((s) => s.id === id);
+    const curCap = plan.withCurrent.find((s) => s.id === id);
+    out.set(
       id,
-      cap === undefined
+      headCap === undefined || curCap === undefined
         ? { outcome: "unclassified", evidence: `${id} is not a capability of the head tree` }
-        : classify(cap, stages, ctx),
+        : classify(headCap, curCap, stages, plan.ctx),
     );
   }
-  return { ids, verdicts };
+  return out;
 }
 
-interface Ctx {
-  changed: readonly string[];
-  decl: CurrentDecls;
-  definition: ReadonlySet<string>;
-}
-
-type Stage = { graph: Graph; decisions: Record<string, Decision> };
-
-function classify(cap: CapSpec, stages: { b0: Stage; b1: Stage; b2: Stage }, ctx: Ctx): Verdict {
-  const b0 = stages.b0.decisions[cap.id];
-  const b1 = stages.b1.decisions[cap.id];
-  const b2 = stages.b2.decisions[cap.id];
+/**
+ * The verdict of one capability. B0 decided on the head tree's capability; B1 and B2 on the current one, whose `reads`
+ * carry the select of the current branch, so their evidence names the glob that caught the file.
+ */
+function classify(
+  head: CapSpec,
+  cur: CapSpec,
+  stages: { b0: Stage; b1: Stage; b2: Stage },
+  ctx: Ctx,
+): Verdict {
+  const b0 = stages.b0.decisions[head.id];
+  const b1 = stages.b1.decisions[head.id];
+  const b2 = stages.b2.decisions[head.id];
   if (b0?.selected === true && b0.reasons.some((r) => NON_DECLARATION.has(r))) {
-    return { outcome: "selected", evidence: evidence(b0, cap, stages.b0.graph, ctx) };
+    return { outcome: "selected", evidence: evidence(b0, head, stages.b0.graph, ctx) };
   }
   if (b1?.selected === true) {
     return {
       outcome: "fixed by declaration",
-      evidence: `declared reads or select: ${evidence(b1, cap, stages.b1.graph, ctx)}`,
+      evidence: `declared reads or select: ${evidence(b1, cur, stages.b1.graph, ctx)}`,
     };
   }
   if (b2?.selected === true) {
     return {
       outcome: "fixed by declaration",
-      evidence: `declared loads: ${loadsEvidence(cap, stages.b2.graph, ctx)}`,
+      evidence: `declared loads: ${loadsEvidence(cur, stages.b2.graph, ctx)}`,
     };
   }
-  return { outcome: "unclassified", evidence: `no decision selects ${cap.id}` };
+  return { outcome: "unclassified", evidence: `no decision selects ${head.id}` };
 }
 
 /** The closure of each entry of a capability, with the entry. */

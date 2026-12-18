@@ -1,17 +1,17 @@
-// test-select-replay.ts — the R11(b) replay of spec 0325 (step 10 of the PLAN of #2415): every failing heavy step of
-// the sample, replayed on its head tree, ends in one of four outcomes (selected, fixed by declaration, not
-// attributable, not reproducible). The rows are committed (docs/test-selection/replay-rows.tsv, captured once with gh);
-// the rest is git on the local history and the trees of the head commits.
+// test-select-replay.ts — the R11(b) replay of spec 0325 (step 10 of the PLAN of #2415): every failing heavy step of the
+// sample, replayed on its head tree, ends in one of four outcomes (selected, fixed by declaration, not attributable, not
+// reproducible); a step none of them holds is unclassified. The rows are committed (docs/test-selection/replay-rows.tsv,
+// captured once with gh); the rest is git on the local history and the trees of the head commits.
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-select-replay.ts [--check] [--write] [--gaps]
 //   --rows <file>  the input table (default docs/test-selection/replay-rows.tsv)
-//   --check        exit 1 when a failing row has no outcome: an unclassified failing step is not accepted (R11(b))
-//   --write        write the table into the R11(b) section of docs/test-selection.md, and the R14 gap listing into
-//                  docs/test-selection/r14-gaps.txt
-//   --gaps         print the R14 gap listing
-// REPO_DIR overrides the repository root. The history must hold origin/main at least as new as the newest row, and
-// the base branches of the pull_request rows (git fetch origin first): the base tip of a pull_request row is read
-// from its base branch at the run's creation time.
+//   --check        exit 1 when a failing row has no outcome (R11(b))
+//   --write        write the table into the R11(b) section of docs/test-selection.md, and the R14 acceptance proof into
+//                  docs/test-selection/r14-proof.txt
+//   --gaps         print the R14 gap listing of the four capabilities (gaps.ts gapListing, for #2431); not written
+// REPO_DIR overrides the repository root. Run `git fetch origin` first: the history must hold origin/main at least as
+// new as the newest row, and the base branches of the pull_request rows; the base tip of a pull_request row is read from
+// its base branch at the run's creation time.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -19,39 +19,48 @@ import path from "node:path";
 import { readCapabilities, readReference } from "./lib/ci-parity/reference-read.ts";
 import { readSelectFields } from "./lib/ci-parity/select-field.ts";
 import { entriesOf } from "./lib/test-select/entries.ts";
-import { buildGraph } from "./lib/test-select/graph.ts";
+import { gapListing } from "./lib/test-select/gaps.ts";
+import { buildGraph, type Graph } from "./lib/test-select/graph.ts";
 import {
-  changedFiles,
   archiveTree,
   blobAt,
+  changedFiles,
+  git,
   gitBasePort,
   isAncestor,
   originMainTime,
-  git,
   treeFiles,
 } from "./lib/test-select/replay-git.ts";
-import { currentDecls, familyDecisions } from "./lib/test-select/replay-decide.ts";
-import { gapReport, R14_CAPS, type CapFacts } from "./lib/test-select/replay-gaps.ts";
+import { familyDecisions } from "./lib/test-select/replay-decide.ts";
+import { currentDecls, overlayGraph, type CurrentDecls } from "./lib/test-select/replay-decl.ts";
+import { replayGraphs } from "./lib/test-select/replay-graph.ts";
+import { R14_CAPS, r14Proof, type CapFacts } from "./lib/test-select/replay-gaps.ts";
 import {
   baseOf,
-  countOutcomes,
+  familyStrict,
   familyVerdict,
   manualRunsOf,
-  OUTCOMES,
   parseRows,
-  renderTable,
   resolveManual,
   short,
+  strictResolved,
   type Base,
   type ReplayRow,
-  type RowResult,
+  type StrictVerdict,
   type Verdict,
 } from "./lib/test-select/replay.ts";
+import {
+  countOutcomes,
+  countStrict,
+  renderTable,
+  tally,
+  type RowResult,
+} from "./lib/test-select/replay-table.ts";
 import { loadTaskfileTree } from "./lib/taskfile-tree.ts";
 
 const repo = process.env["REPO_DIR"] || path.resolve(import.meta.dirname, "..");
 const DOC = "docs/test-selection.md";
-const GAPS = "docs/test-selection/r14-gaps.txt";
+const PROOF = "docs/test-selection/r14-proof.txt";
 const HEADING = "## R11(b) replay evidence";
 
 const readIn = (dir: string, f: string): string | undefined => {
@@ -70,121 +79,37 @@ const prPaths = (c: { triggers: { kind: string; paths: readonly string[] }[] }):
   return [...(pr?.paths ?? [])];
 };
 
-const METHOD = `The base of a \`pull_request\` row is the merge base of its head with the first-parent tip of the PR's base branch (\`origin/main\`, or \`origin/release/1822-distribution\` for a PR stacked on it) at the run's creation time, never the squash commit's parent (v3-F1); a \`push\` row's base is the first parent of its head. For each failing row the head tree is read with the current library, and the diff base..head is decided for the failing capability in three stages, with opaque sites ignored (the delivered tree declares them all, R3). Stage 1 has no declaration: a selection by a fail-safe, definition, closure, unresolvable import or no-entry glob is **selected**. Stage 2 adds the \`reads\` and \`select\` declarations of this branch, stage 3 its \`loads\` edges: a selection that needs one of them is **fixed by declaration**. A row that no stage selects needs a committed manual outcome, **not attributable** (a reproduction on the base) or **not reproducible** (a failing and a passing run on a tree that still holds the diff), or it fails \`--check\`. A \`golden-regen\` row is the historical \`golden-regen\` capability, or the three \`golden-regen-*\` capabilities of the head tree where those exist; its job ran them as one.`;
+const BASE_SENTENCE =
+  "The base of each pull_request row is the merge base with the tip of the PR's own base branch at run creation (v3-F1, generalised to the PR's base branch); the main tip is kept in its own column.";
 
-function section(
-  results: readonly RowResult[],
-  passes: readonly string[],
-  gapsNote: string,
-): string {
-  const counts = countOutcomes(results);
-  const summary = [...OUTCOMES, "unclassified"].map((o) => `${o} ${counts.get(o) ?? 0}`).join(", ");
+const METHOD = `For each failing row the head tree is read with the current library, and the diff base..head is decided for the failing capability in three stages, with opaque sites ignored (the delivered tree declares them all, R3). Stage 1 has no declaration: a selection by a fail-safe, definition, closure, unresolvable import or no-entry glob is selected. Stage 2 adds the reads and select declarations of this branch, stage 3 its loads edges: a selection that needs one of them is fixed by declaration. A row that no stage selects takes its committed manual outcome, not attributable (a reproduction on the base) or not reproducible (a failing and a passing run on a tree that still holds the diff), or it fails --check; a manual outcome on a row the shadow selects is a note. The strict column reruns the three stages without the literal edges of a value that holds `*` (a template substitution, its basename fallback included): miss when no stage selects. A golden-regen row is the historical golden-regen capability, or the three golden-regen-* capabilities of the head tree where those exist; its job ran them as one.`;
+
+function section(results: readonly RowResult[], passes: readonly string[]): string {
   return [
     HEADING,
     "",
     `Generated by \`scripts/test-select-replay.ts --write\` from \`docs/test-selection/replay-rows.tsv\`; rerun it after a change to the rows or to a declaration. ${METHOD}`,
     "",
-    `Outcomes of the ${results.length} failing steps: ${summary}.`,
+    `Outcomes of the ${results.length} failing steps, spec outcome (first column): ${tally(countOutcomes(results))}. Strict, wildcard literal edges excluded (diagnostic, #2432): ${tally(countStrict(results))}.`,
+    "",
+    BASE_SENTENCE,
     "",
     renderTable(results),
     "",
-    "### Not-reproducible rows: the failing and passing runs",
+    "### Manual evidence: the failing and passing runs",
     "",
     ...passes,
     "",
-    gapsNote,
+    `The R14 acceptance proof is committed in \`${PROOF}\` (\`--write\`).`,
     "",
   ].join("\n");
-}
-
-function main(): number {
-  const args = process.argv.slice(2);
-  const check = args.includes("--check");
-  const write = args.includes("--write");
-  const printGaps = args.includes("--gaps") || write;
-  const rowsArg = args.indexOf("--rows");
-  const rowsPath =
-    rowsArg >= 0
-      ? (args[rowsArg + 1] ?? "")
-      : path.join(repo, "docs/test-selection/replay-rows.tsv");
-  const rows = parseRows(fs.readFileSync(rowsPath, "utf8"));
-  const byRun = new Map(rows.map((r) => [r.run, r]));
-  const newest = Math.max(...rows.map((r) => Date.parse(r.createdAt) / 1000));
-  if (originMainTime(repo) < newest) {
-    process.stderr.write(
-      "test-select-replay: origin/main is older than the newest row; run git fetch origin main\n",
-    );
-    return 2;
-  }
-  const port = gitBasePort(repo);
-  const cur = archiveTree(repo, "HEAD");
-  try {
-    const curFiles = treeFiles(repo, "HEAD");
-    const curRef = readReference(cur.dir);
-    const decl = currentDecls(curFiles, (f) => readIn(cur.dir, f), readSelectFields(curRef.doc));
-    const results: RowResult[] = [];
-    const bases = new Map<string, Base>();
-    for (const row of rows) {
-      const b = baseOf(row, port);
-      bases.set(row.run, b);
-      if (row.role !== "fail") continue;
-      const changed = changedFiles(repo, b.base, row.head);
-      const head = archiveTree(repo, row.head);
-      try {
-        const { ids, verdicts } = familyDecisions({
-          repo,
-          base: b.base,
-          changed,
-          headDir: head.dir,
-          headFiles: treeFiles(repo, row.head),
-          family: row.family,
-          decl,
-        });
-        const fam = familyVerdict(
-          ids.map((id) => ({ id, verdict: verdicts.get(id) ?? unclassified(id) })),
-        );
-        const verdict = resolveManual(fam, row, byRun);
-        results.push({ row, base: b, capability: ids.join(", "), verdict });
-        process.stderr.write(`test-select-replay: ${row.run} ${verdict.outcome}\n`);
-      } finally {
-        head.cleanup();
-      }
-    }
-
-    const passLines = rows
-      .filter((r) => r.manual === "not-reproducible")
-      .map((r) => passLine(r, byRun, bases));
-    const gapsNote = `The R14 glob gap listing of the four repaired capabilities is committed in \`${GAPS}\` (\`--write\`).`;
-    const md = section(results, passLines, gapsNote);
-    process.stdout.write(`${md}\n`);
-
-    if (printGaps || write) {
-      const gapText = r14Gaps(repo, cur.dir, curFiles, curRef.doc);
-      if (printGaps && !write) process.stdout.write(`\n${gapText}`);
-      if (write) {
-        fs.writeFileSync(path.join(repo, GAPS), gapText);
-        writeSection(md);
-      }
-    }
-    const bad = results.filter((r) => r.verdict.outcome === "unclassified");
-    for (const r of bad)
-      process.stderr.write(
-        `test-select-replay: unclassified ${r.row.run}: ${r.verdict.evidence}\n`,
-      );
-    process.stderr.write(
-      `test-select-replay: rows=${rows.length} failing=${results.length} unclassified=${bad.length}\n`,
-    );
-    return check && bad.length > 0 ? 1 : 0;
-  } finally {
-    cur.cleanup();
-  }
 }
 
 function unclassified(id: string): Verdict {
   return { outcome: "unclassified", evidence: `${id} has no verdict` };
 }
 
-/** One line per not-reproducible row: the failing and the passing run, their heads, bases and main tips, and the diff. */
+/** One line per row with a committed manual outcome: the failing and the passing run, their heads, bases and main tips. */
 function passLine(
   row: ReplayRow,
   byRun: ReadonlyMap<string, ReplayRow>,
@@ -205,22 +130,25 @@ function passLine(
   return `- Failing ${row.run} (head ${short(row.head)}, base ${short(fb.base)}, main tip ${fm}) and passing ${pass} (${p.event}, head ${short(p.head)}, base ${short(pb.base)}, main tip ${pm}): the failing head is an ancestor of the passing head: ${anc ? "yes" : "no"}; failing diff files ${changed.length}, identical in the passing tree ${same.length}${differ.length > 0 ? `, differing ${differ.join(", ")}` : ""}. ${row.note}`;
 }
 
-/** The R14 gap listing of the four repaired capabilities, against the merge base with origin/main. */
-function r14Gaps(
-  repoDir: string,
-  curDir: string,
+/** The R14 acceptance proof of the four repaired capabilities, on the current tree with its loads declarations. */
+type CapDoc = ReturnType<typeof readReference>["doc"];
+
+function r14Text(
+  decl: CurrentDecls,
   curFiles: readonly string[],
-  curDoc: ReturnType<typeof readReference>["doc"],
+  curDir: string,
+  curDoc: CapDoc,
 ): string {
-  const graph = buildGraph(curFiles, (f) => readIn(curDir, f));
+  const graphs = replayGraphs(curFiles, (f) => readIn(curDir, f));
+  const withLoads = (g: Graph): Graph =>
+    overlayGraph(g, decl, { withReads: false, withLoads: true });
   const tree = loadTaskfileTree(curDir);
-  const formerRev = git(repoDir, ["merge-base", "HEAD", "origin/main"]).trim();
-  const former = archiveTree(repoDir, formerRev);
+  const former = archiveTree(repo, "origin/main");
   try {
     const formerCaps = new Map(
       readCapabilities(readReference(former.dir).doc).map((c) => [c.id, prPaths(c)]),
     );
-    const facts: CapFacts[] = readCapabilities(curDoc)
+    const caps: CapFacts[] = readCapabilities(curDoc)
       .filter((c) => R14_CAPS.includes(c.id))
       .map((c) => ({
         id: c.id,
@@ -228,15 +156,31 @@ function r14Gaps(
         paths: prPaths(c),
         former: formerCaps.get(c.id) ?? [],
       }));
-    return gapReport(
-      graph,
-      facts,
-      `${git(repoDir, ["rev-parse", "--short", "HEAD"]).trim()}`,
-      formerRev.slice(0, 9),
+    const head = git(repo, ["rev-parse", "--short", "HEAD"]).trim();
+    const formerRev = git(repo, ["rev-parse", "--short", "origin/main"]).trim();
+    return r14Proof(
+      { strict: withLoads(graphs.strict), all: withLoads(graphs.all) },
+      caps,
+      head,
+      formerRev,
     );
   } finally {
     former.cleanup();
   }
+}
+
+/** The R14 gap listing of the four capabilities against the closure of the delivered graph (for #2431). */
+function gapText(curFiles: readonly string[], curDir: string, curDoc: CapDoc): string {
+  const graph = buildGraph(curFiles, (f) => readIn(curDir, f));
+  const tree = loadTaskfileTree(curDir);
+  const caps = readCapabilities(curDoc)
+    .filter((c) => R14_CAPS.includes(c.id))
+    .map((c) => ({ id: c.id, entries: entriesOf(tree, c.id, curFiles), paths: prPaths(c) }));
+  return Object.entries(gapListing(graph, caps))
+    .map(([id, files]) =>
+      [`## ${id}: ${files.length} remaining gaps`, ...files.map((f) => `  ${f}`), ""].join("\n"),
+    )
+    .join("\n");
 }
 
 /** Replaces the R11(b) section of the page (its heading to the end) with the generated text. */
@@ -246,6 +190,97 @@ function writeSection(md: string): void {
   const at = text.indexOf(`\n${HEADING}`);
   if (at < 0) throw new Error(`${DOC}: no "${HEADING}" section`);
   fs.writeFileSync(file, `${text.slice(0, at + 1)}${md}`);
+}
+
+function main(): number {
+  const args = process.argv.slice(2);
+  const check = args.includes("--check");
+  const write = args.includes("--write");
+  const gaps = args.includes("--gaps");
+  const rowsArg = args.indexOf("--rows");
+  const rowsPath =
+    rowsArg >= 0
+      ? (args[rowsArg + 1] ?? "")
+      : path.join(repo, "docs/test-selection/replay-rows.tsv");
+  const rows = parseRows(fs.readFileSync(rowsPath, "utf8"));
+  const byRun = new Map(rows.map((r) => [r.run, r]));
+  const newest = Math.max(...rows.map((r) => Date.parse(r.createdAt) / 1000));
+  if (originMainTime(repo) < newest) {
+    process.stderr.write(
+      "test-select-replay: origin/main is older than the newest row; run git fetch origin first\n",
+    );
+    return 2;
+  }
+  const port = gitBasePort(repo);
+  const cur = archiveTree(repo, "HEAD");
+  try {
+    const curFiles = treeFiles(repo, "HEAD");
+    const curRef = readReference(cur.dir);
+    const decl = currentDecls(curFiles, (f) => readIn(cur.dir, f), readSelectFields(curRef.doc));
+    const results: RowResult[] = [];
+    const bases = new Map<string, Base>();
+    for (const row of rows) {
+      const b = baseOf(row, port);
+      bases.set(row.run, b);
+      if (row.role !== "fail") continue;
+      const changed = changedFiles(repo, b.base, row.head);
+      const head = archiveTree(repo, row.head);
+      try {
+        const { ids, verdicts, strict } = familyDecisions({
+          repo,
+          base: b.base,
+          changed,
+          headDir: head.dir,
+          headFiles: treeFiles(repo, row.head),
+          family: row.family,
+          decl,
+        });
+        const fam = familyVerdict(
+          ids.map((id) => ({ id, verdict: verdicts.get(id) ?? unclassified(id) })),
+        );
+        const famStrict = familyStrict(
+          ids.map((id): { id: string; verdict: StrictVerdict } => ({
+            id,
+            verdict: strict.get(id) ?? { outcome: "miss", evidence: "" },
+          })),
+        );
+        const verdict = resolveManual(fam, row, byRun);
+        results.push({
+          row,
+          base: b,
+          capability: ids.join(", "),
+          verdict,
+          strict: strictResolved(famStrict, row, byRun),
+        });
+        process.stderr.write(`test-select-replay: ${row.run} ${verdict.outcome}\n`);
+      } finally {
+        head.cleanup();
+      }
+    }
+
+    const passLines = rows
+      .filter((r) => r.manual === "not-reproducible")
+      .map((r) => passLine(r, byRun, bases));
+    const md = section(results, passLines);
+    process.stdout.write(`${md}\n`);
+    if (write) {
+      fs.writeFileSync(path.join(repo, PROOF), r14Text(decl, curFiles, cur.dir, curRef.doc));
+      writeSection(md);
+    }
+    if (gaps) process.stdout.write(`\n${gapText(curFiles, cur.dir, curRef.doc)}`);
+
+    const bad = results.filter((r) => r.verdict.outcome === "unclassified");
+    for (const r of bad)
+      process.stderr.write(
+        `test-select-replay: unclassified ${r.row.run}: ${r.verdict.evidence}\n`,
+      );
+    process.stderr.write(
+      `test-select-replay: rows=${rows.length} failing=${results.length} unclassified=${bad.length}\n`,
+    );
+    return check && bad.length > 0 ? 1 : 0;
+  } finally {
+    cur.cleanup();
+  }
 }
 
 process.exitCode = main();
