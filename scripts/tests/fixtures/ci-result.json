@@ -137,16 +137,16 @@
       "event": "pull_request",
       "selected": "all",
       "results": {
-        "push-dedupe": "skipped"
+        "made-up-job": "skipped"
       },
-      "offenders": ["push-dedupe"]
+      "offenders": ["made-up-job"]
     },
     {
       "name": "a needed job the script does not know, success",
       "event": "pull_request",
       "selected": "all",
       "results": {
-        "push-dedupe": "success"
+        "made-up-job": "success"
       },
       "offenders": []
     },
@@ -455,6 +455,450 @@
         "windows": "cancelled"
       },
       "offenders": ["ratchet", "windows"]
+    },
+    {
+      "name": "push deduplicated, gate skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push deduplicated, modules skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "modules": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push deduplicated, governance skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "governance": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push deduplicated, extensions skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "extensions": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push deduplicated, integration skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "integration": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push deduplicated, windows skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push deduplicated, the six callers skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "windows": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push-dedupe skipped on pull_request",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "push-dedupe": "skipped"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push-dedupe skipped on merge_group",
+      "event": "merge_group",
+      "selected": "all",
+      "results": {
+        "push-dedupe": "skipped"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push-dedupe skipped on workflow_dispatch",
+      "event": "workflow_dispatch",
+      "selected": "all",
+      "results": {
+        "push-dedupe": "skipped"
+      },
+      "offenders": []
+    },
+    {
+      "name": "push-dedupe skipped on push",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "push-dedupe": "skipped"
+      },
+      "offenders": ["push-dedupe"]
+    },
+    {
+      "name": "push not deduplicated (deduped false), the six callers skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "windows": "skipped"
+      },
+      "dedupe": {
+        "deduped": "false",
+        "run-id": ""
+      },
+      "offenders": ["gate", "modules", "governance", "extensions", "integration", "windows"]
+    },
+    {
+      "name": "push not deduplicated (deduped false), gate skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped"
+      },
+      "dedupe": {
+        "deduped": "false",
+        "run-id": "50360663356"
+      },
+      "offenders": ["gate"]
+    },
+    {
+      "name": "push deduped true with an empty run-id, the six callers skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "windows": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": ""
+      },
+      "offenders": ["gate", "modules", "governance", "extensions", "integration", "windows"]
+    },
+    {
+      "name": "push deduped true with no run-id output, the six callers skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "windows": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true"
+      },
+      "offenders": ["gate", "modules", "governance", "extensions", "integration", "windows"]
+    },
+    {
+      "name": "push deduped true with no deduped output, gate skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped"
+      },
+      "dedupe": {
+        "run-id": "50360663356"
+      },
+      "offenders": ["gate"]
+    },
+    {
+      "name": "push-dedupe failure with deduped true, the six callers skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "windows": "skipped",
+        "push-dedupe": "failure"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": [
+        "push-dedupe",
+        "gate",
+        "modules",
+        "governance",
+        "extensions",
+        "integration",
+        "windows"
+      ]
+    },
+    {
+      "name": "push-dedupe cancelled with deduped true, gate skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "push-dedupe": "cancelled"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["push-dedupe", "gate"]
+    },
+    {
+      "name": "push-dedupe skipped on a push with deduped true, the six callers skipped",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "windows": "skipped",
+        "push-dedupe": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": [
+        "push-dedupe",
+        "gate",
+        "modules",
+        "governance",
+        "extensions",
+        "integration",
+        "windows"
+      ]
+    },
+    {
+      "name": "ratchet skipped on a deduplicated push",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "ratchet": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["ratchet"]
+    },
+    {
+      "name": "lint-typescript skipped on a deduplicated push",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "lint-typescript": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["lint-typescript"]
+    },
+    {
+      "name": "pr-scope skipped on a deduplicated push",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "pr-scope": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["pr-scope"]
+    },
+    {
+      "name": "the six callers and ratchet skipped on a deduplicated push",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "windows": "skipped",
+        "ratchet": "skipped"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["ratchet"]
+    },
+    {
+      "name": "dedupe outputs on a pull_request, gate skipped",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "push-dedupe": "success"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["gate"]
+    },
+    {
+      "name": "dedupe outputs on a pull_request, windows skipped, spec-only false",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped",
+        "push-dedupe": "success"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "specOnly": "false",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "dedupe outputs on a pull_request, windows skipped, spec-only true (the old rule governs)",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped",
+        "push-dedupe": "success"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "specOnly": "true",
+      "offenders": []
+    },
+    {
+      "name": "dedupe outputs on a pull_request, the four Linux callers skipped, selected all",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "push-dedupe": "success"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["modules", "governance", "extensions", "integration"]
+    },
+    {
+      "name": "dedupe outputs on a merge_group, gate skipped",
+      "event": "merge_group",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "push-dedupe": "success"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["gate"]
+    },
+    {
+      "name": "dedupe outputs on a merge_group, the six callers skipped",
+      "event": "merge_group",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "modules": "skipped",
+        "governance": "skipped",
+        "extensions": "skipped",
+        "integration": "skipped",
+        "windows": "skipped",
+        "push-dedupe": "success"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["gate", "modules", "governance", "extensions", "integration", "windows"]
+    },
+    {
+      "name": "dedupe outputs on a workflow_dispatch, gate skipped",
+      "event": "workflow_dispatch",
+      "selected": "all",
+      "results": {
+        "gate": "skipped",
+        "push-dedupe": "success"
+      },
+      "dedupe": {
+        "deduped": "true",
+        "run-id": "50360663356"
+      },
+      "offenders": ["gate"]
     }
   ]
 }

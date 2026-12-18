@@ -26,7 +26,10 @@ import {
   type DurationSource,
 } from "../lib/ci-budget/graph.ts";
 import { drifted, percentile, stale } from "../lib/ci-budget/stats.ts";
+import * as tiers from "../lib/ci-budget/tiers.ts";
 import { checkedContexts, QUEUE_CONTEXT, TIER_PLANS, tierGuard } from "../lib/ci-budget/tiers.ts";
+import { evalJobIf, type IfContext } from "../lib/ci-push/gha-if.ts";
+import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 import {
   branchOff,
   commit,
@@ -38,6 +41,7 @@ import {
   write,
 } from "./fixtures/ci-budget/support.ts";
 
+const REPO = path.resolve(import.meta.dirname, "..", "..");
 const DAY = 86_400_000;
 const NOW = "2026-12-18T00:00:00Z";
 const PR_CONTEXT = {
@@ -674,5 +678,105 @@ describe("ci-budget-check CLI", () => {
       assert.equal(res.status, 2);
       assert.match(res.stderr, /not inside a git work tree/);
     });
+  });
+});
+
+// Spec 0287 R34 (issue #2424): the push dedupe reads needs.push-dedupe.* in the `if:` of gate and windows. The budget
+// projects the queue run (merge_group), where push-dedupe is skipped, and never a deduplicated push.
+describe("the real build.yml under every context of the budget (spec 0287 R34, spec 0147 R43)", () => {
+  const realRead = (rel: string): string | null => {
+    const file = path.join(REPO, rel);
+    return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+  };
+  const realGraph = loadGraph(realRead);
+  const realDurations = parseDurations(realRead("ci/ci-durations.json") ?? "").jobs;
+  const isContext = (v: unknown): v is IfContext =>
+    typeof v === "object" &&
+    v !== null &&
+    typeof (v as Obj).event_name === "string" &&
+    typeof (v as Obj).ref === "string";
+  /** Every context tiers.ts exports or uses: its exports, the contexts of its plans, and checkedContexts(). */
+  const contexts = (): Map<string, IfContext> => {
+    const found = new Map<string, IfContext>();
+    for (const [name, value] of Object.entries(tiers)) if (isContext(value)) found.set(name, value);
+    for (const plan of TIER_PLANS) if (plan.checked) found.set(`plan ${plan.tier}`, plan.context);
+    checkedContexts().forEach((c, i) => found.set(`checked #${i}`, c));
+    return found;
+  };
+  const buildJobs = (
+    yaml.load(fs.readFileSync(path.join(REPO, ".github/workflows/build.yml"), "utf8")) as {
+      jobs: Record<string, Record<string, unknown>>;
+    }
+  ).jobs;
+
+  it("finds the contexts of tiers.ts (queue at least), not a hard-coded list", () => {
+    assert.ok(contexts().size >= 1);
+    assert.ok([...contexts().values()].includes(QUEUE_CONTEXT));
+  });
+
+  it("the real graph projects under every context, and the gate and windows conditions evaluate without throwing", () => {
+    for (const [name, ctx] of contexts()) {
+      assert.doesNotThrow(() => runningIds(realGraph, ctx), `${name}: runningIds`);
+      assert.doesNotThrow(() => project(realGraph, ctx, realDurations), `${name}: project`);
+      for (const job of ["gate", "windows"])
+        assert.doesNotThrow(
+          () => evalJobIf(buildJobs[job]?.["if"], ctx),
+          `${name}: ${job} needs.push-dedupe in the context (a future tier must carry it)`,
+        );
+    }
+  });
+
+  it("a context that forgets push-dedupe throws on gate and windows (the check is not vacuous)", () => {
+    const { needs: _needs, ...bare } = QUEUE_CONTEXT;
+    assert.throws(() => evalJobIf(buildJobs["gate"]?.["if"], bare), /unsupported|unknown/);
+    assert.throws(() => evalJobIf(buildJobs["windows"]?.["if"], bare), /unsupported|unknown/);
+    assert.throws(() => runningIds(realGraph, bare), GraphError);
+  });
+
+  it("no tier models a deduplicated push: push-dedupe is never success with deduped true", () => {
+    for (const [name, ctx] of contexts()) {
+      const dedupe = ctx.needs?.["push-dedupe"];
+      assert.notEqual(dedupe?.outputs?.["deduped"], "true", `${name}: deduped`);
+      assert.ok(
+        !(dedupe?.result === "success" && dedupe.outputs?.["deduped"] === "true"),
+        `${name}: a deduplicated push is not a budgeted run`,
+      );
+    }
+  });
+
+  it("the queue projection ignores push-dedupe: the same critical path and runner-minutes as a context where it is skipped", () => {
+    const skipped: IfContext = {
+      ...QUEUE_CONTEXT,
+      needs: { ...QUEUE_CONTEXT.needs, "push-dedupe": { result: "skipped" } },
+    };
+    const queue = project(realGraph, QUEUE_CONTEXT, realDurations);
+    const base = project(realGraph, skipped, realDurations);
+    assert.equal(queue.criticalPathS, base.criticalPathS);
+    assert.equal(queue.runnerMinutes, base.runnerMinutes);
+    assert.deepEqual(runningIds(realGraph, QUEUE_CONTEXT), runningIds(realGraph, skipped));
+    assert.ok(!runningIds(realGraph, QUEUE_CONTEXT).includes("push-dedupe"));
+    assert.ok(queue.criticalPathS > 0);
+  });
+
+  it("a deduplicated push would look cheaper to the projection, which is why the budget never models one", () => {
+    const deduped: IfContext = {
+      ...QUEUE_CONTEXT,
+      event_name: "push",
+      needs: {
+        ...QUEUE_CONTEXT.needs,
+        "push-dedupe": { result: "success", outputs: { deduped: "true", "run-id": "1" } },
+      },
+    };
+    const queue = project(realGraph, QUEUE_CONTEXT, realDurations);
+    const cheap = project(realGraph, deduped, realDurations);
+    assert.ok(
+      cheap.runnerMinutes < queue.runnerMinutes,
+      `${cheap.runnerMinutes} < ${queue.runnerMinutes}`,
+    );
+    assert.ok(
+      ![...contexts().values()].some(
+        (c) => c.needs?.["push-dedupe"]?.outputs?.["deduped"] === "true",
+      ),
+    );
   });
 });
