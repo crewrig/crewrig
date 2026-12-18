@@ -20,6 +20,7 @@ interface Store {
   resolveWing(root?: string): { wing: string; wingDerivation: string };
   tokenPath(): string;
   drainAndSweep(): void;
+  isLockContention(err: { code: string }, platform: string): boolean;
   readOrRepairSidecar(
     cli: string,
     per: string,
@@ -63,6 +64,12 @@ switch (cmd) {
     console.log(`DERIVATION=${info.wingDerivation}`);
     break;
   }
+  case "lock-contention":
+    // args: errno code, platform
+    console.log(
+      `CONTENTION=${load("journal.js").isLockContention({ code: String(a) }, String(b))}`,
+    );
+    break;
   case "state-dir":
     console.log(load("layout.js").stateDir());
     break;
