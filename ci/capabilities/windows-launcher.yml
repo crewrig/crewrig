@@ -5,7 +5,7 @@ capabilities:
   # (ci/capabilities/windows-other.yml) run in three jobs of about the same test time; this capability runs the files that
   # `task ci:windows-crewrig-launcher-b` names, and none of the other two shards (ci-launcher-shards.test.ts). The `paths:`,
   # `requires` and exception are those of the first shard, so a change that starts one starts all three. A lane successor of
-  # windows-governance (.github/workflows/_ci-windows.yml, spec 0287 R29, R30): it holds no slot of its own. It lives in a part
+  # windows-service-task (.github/workflows/_ci-windows.yml, spec 0287 R29, R30, R33): it holds no slot of its own. It lives in a part
   # file of its own because ci/capabilities/windows-other.yml is near the per-file limit (spec 0309 R1).
   - id: windows-crewrig-launcher-b
     group: windows

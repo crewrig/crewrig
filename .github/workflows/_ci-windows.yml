@@ -1,14 +1,18 @@
 # Reusable workflow: the `windows` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here.
 #
-# Six jobs hold the 24 Windows capabilities and the Task Scheduler residue check (issue #2321, step 8a), plus the two
-# release-only jobs windows-crewrig-launcher and windows-crewrig-author and the lane successor windows-crewrig-extension
-# (spec 0321 step 9), plus the two other shards of the launcher suites, windows-crewrig-launcher-b and -c (ticket #2156: 11
-# jobs). Five lanes (issue #2321, step 8c, spec 0287 R29,
-# R30): windows-service-task runs after windows-history-import, windows-crewrig-launcher after windows-tooling,
-# windows-crewrig-launcher-b after windows-governance, windows-crewrig-launcher-c after windows-services,
-# windows-crewrig-extension after windows-service-task and windows-crewrig-author after windows-build; the five other jobs
-# are lane heads. A grouped job (spec 0049 R33) runs `mode: setup` once, then one `mode: run` step per member capability,
+# Eleven jobs. Six hold the 24 Windows capabilities and the Task Scheduler residue check (issue #2321, step 8a):
+# windows-history-import, windows-service-task, windows-services, windows-build, windows-governance and windows-tooling.
+# Five are queue-only lane successors: windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c,
+# windows-crewrig-author and windows-crewrig-extension (spec 0321 step 9, ticket #2156, spec 0320).
+# Five lanes (spec 0287 R29, R30, R33), chained as:
+#   windows-history-import > windows-service-task > windows-crewrig-launcher-b
+#   windows-services > windows-crewrig-launcher-c
+#   windows-build > windows-crewrig-extension
+#   windows-governance > windows-crewrig-launcher
+#   windows-tooling > windows-crewrig-author
+# The five lane heads and windows-service-task form the ready set of ADR-0030 decision 1; the five successors are not in it.
+# A grouped job (spec 0049 R33) runs `mode: setup` once, then one `mode: run` step per member capability,
 # named by its capability id, and cancel-on-failure last. Each member step carries `if: ${{ !cancelled() }}`, so one failing member does not
 # hide its siblings. The members of a job share node, yq, python and apt exactly; install levels ascend.
 name: CI windows
@@ -17,7 +21,7 @@ on:
   workflow_call:
 
 jobs:
-  # Issue #2321, step 8c, lane W successor (spec 0287 R29, R30): this job needs windows-history-import, so the Windows
+  # Issue #2321, step 8c, lane W successor (spec 0287 R29, R30, R33): this job needs windows-history-import, so the Windows
   # stage holds five slots at the stage boundary, not six. The 15 Linux lanes of the later stage plus these 5 make 20,
   # the concurrency cap. The condition is `!cancelled()` alone, because Windows jobs carry no path predicate: a job with
   # `needs` and no status function is skipped when its predecessor fails, and a failed import must not hide this suite.
@@ -49,7 +53,7 @@ jobs:
 
   # windows-history-import is the only capability that requires Python 3.12. Members of a grouped job share the setup
   # exactly (spec 0049 R33 a), so no other member may join it: it stays a single job with the 10-minute floor (spec 0264 R15).
-  # Lane W head (issue #2321 step 8c): windows-service-task runs after it, see that job.
+  # Lane head of the ready set (spec 0287 R33; issue #2321 step 8c): windows-service-task runs after it, see that job.
   windows-history-import:
     runs-on: windows-latest
     timeout-minutes: 10
@@ -314,12 +318,12 @@ jobs:
   # Spec 0314 (ticket #2101) and spec 0315 (ticket #2114): the organization launcher, `crewrig init`, `build`, `setup` and
   # `update` suites (45 minutes: each runs a launcher, a setup and a git clone). Path-gated like the Linux leg
   # (ci/capabilities/windows-other.yml, `windows-crewrig-launcher`), so the gate input stays at its default. Lane successor
-  # of windows-tooling (spec 0287 R29, R30): a successor holds no slot of its own, so the stage keeps its five slots. The
+  # of windows-governance (spec 0287 R29, R30, R33): a successor holds no slot of its own, so the stage keeps its five slots. The
   # condition is `!cancelled()` alone, like windows-service-task: a failed predecessor must not hide this suite. Ticket #2156:
   # the suites run in three shards of about the same test time, on three lanes, this job being the first (windows-crewrig-launcher-b
   # and -c run the other files); the 45 minutes stay a hang guard for each shard, since the shards run the same kind of suites.
   windows-crewrig-launcher:
-    needs: windows-tooling
+    needs: windows-governance
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 45
@@ -330,10 +334,10 @@ jobs:
           id: windows-crewrig-launcher
 
   # Ticket #2156: the second shard of the launcher suites (ci/capabilities/windows-launcher.yml), a lane successor of
-  # windows-governance (spec 0287 R29, R30): it holds no slot of its own, so the stage keeps its five. The condition is
+  # windows-service-task (spec 0287 R29, R30, R33): it holds no slot of its own, so the stage keeps its five. The condition is
   # `!cancelled()` alone, like windows-crewrig-launcher. 45 minutes: a hang guard, as for the first shard.
   windows-crewrig-launcher-b:
-    needs: windows-governance
+    needs: windows-service-task
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 45
@@ -343,7 +347,7 @@ jobs:
         with:
           id: windows-crewrig-launcher-b
 
-  # Ticket #2156: the third shard of the launcher suites, a lane successor of windows-services (spec 0287 R29, R30): it holds
+  # Ticket #2156: the third shard of the launcher suites, a lane successor of windows-services (spec 0287 R29, R30, R33): it holds
   # no slot of its own. Same condition and timeout as the second shard.
   windows-crewrig-launcher-c:
     needs: windows-services
@@ -358,10 +362,10 @@ jobs:
 
   # Spec 0320 (ticket #2237): the author check, evals and promote suites, moved out of `windows-crewrig-launcher`
   # (ci/capabilities/windows-author.yml, `windows-crewrig-author`). Path-gated like the Linux leg, so the gate input stays
-  # at its default. 30 minutes: the three suites run one after another. Lane successor of windows-build (spec 0287 R29,
-  # R30), with the same `!cancelled()` condition as windows-crewrig-launcher.
+  # at its default. 30 minutes: the three suites run one after another. Lane successor of windows-tooling (spec 0287 R29,
+  # R30, R33), with the same `!cancelled()` condition as windows-crewrig-launcher.
   windows-crewrig-author:
-    needs: windows-build
+    needs: windows-tooling
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 30
@@ -372,13 +376,13 @@ jobs:
           id: windows-crewrig-author
 
   # Spec 0321 (ticket #2156), steps 9 and 11: the extension family suites on windows-latest (ci/capabilities/windows-extension.yml),
-  # with the full install that esbuild needs (`install: ci`). Lane successor of windows-service-task (spec 0287 R29, R30): it
-  # holds no slot of its own, so the stage keeps its five. The condition is `!cancelled()` alone, like its predecessor. It ends
-  # the short lane windows-history-import > windows-service-task (36 s, 126 s) instead of the lane windows-build >
-  # windows-crewrig-author (205 s, 365 s), so it does not extend the longer lane (run 3 durations of PR #2381; the job itself
-  # took 146 s). 40 minutes: a hang guard for one full install and five suites run one after another, not a measured maximum.
+  # with the full install that esbuild needs (`install: ci`). Lane successor of windows-build (spec 0287 R29, R30, R33): it
+  # holds no slot of its own, so the stage keeps its five. The condition is `!cancelled()` alone, like the other lane
+  # successors. Its lane, windows-build > windows-crewrig-extension, is the shortest of the five (308 s p50, 358 s p90
+  # replayed on 46 green runs, issue #2427). 40 minutes: a hang guard for one full install and five suites run one after
+  # another, not a measured maximum.
   windows-crewrig-extension:
-    needs: windows-service-task
+    needs: windows-build
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 40
