@@ -97,7 +97,7 @@ test("the action validates the yq version with an anchored regular expression", 
 });
 
 test("the action deepens a shallow checkout itself and keeps the common-case defaults", () => {
-  assert.match(action, /is-shallow-repository[\s\S]*git fetch --no-tags --depth=2 origin/);
+  assert.match(action, /is-shallow-repository[\s\S]*fetch --no-tags --depth=2 origin/);
   assert.match(action, /\n {2}node:\n {4}description:.*\n {4}default: "24"/);
   assert.match(action, /\n {2}install:\n {4}description:.*\n {4}default: omit-dev\n/);
   assert.match(action, /\n {2}task:\n {4}description:.*\n {4}default: "true"\n/);

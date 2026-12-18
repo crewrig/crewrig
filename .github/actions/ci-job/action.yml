@@ -73,11 +73,43 @@ runs:
     # The path gate diffs HEAD^1..HEAD (pull_request merge commit) or <before>..HEAD (push), so the
     # shallow default checkout is deepened to two commits. A full clone (fetch-depth: 0) is left alone.
     # Mode run relies on the setup step of its grouped job for this, as it does for node and the install.
+    # The fetch is bounded and retried (#2455): git has no connect timeout, so a stalled github.com waits
+    # 300 s and fails with exit 128, and cancel-on-failure then ends the whole run. Each attempt is killed
+    # by a watchdog after CI_FETCH_TIMEOUT seconds (45; plain bash, no `timeout` binary, not exercised on Windows),
+    # and ends sooner on a stalled transfer (http.lowSpeed*); up to CI_FETCH_ATTEMPTS attempts (3) with a
+    # back-off of CI_FETCH_BACKOFF seconds times the attempt number (5). The worst case is about 2.5 minutes.
+    # The three variables are unset in the workflows; scripts/tests/ci-job-fetch.test.ts sets them to simulate.
     - if: inputs.mode != 'run'
       shell: bash
       run: |
         if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-          git fetch --no-tags --depth=2 origin "$(git rev-parse HEAD)"
+          sha="$(git rev-parse HEAD)"
+          limit="${CI_FETCH_TIMEOUT:-45}"
+          max="${CI_FETCH_ATTEMPTS:-3}"
+          pause="${CI_FETCH_BACKOFF:-5}"
+          attempt=1
+          while :; do
+            git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 fetch --no-tags --depth=2 origin "${sha}" &
+            fetch_pid=$!
+            { sleep "${limit}"; kill "${fetch_pid}"; } >/dev/null 2>&1 &
+            guard_pid=$!
+            status=0
+            wait "${fetch_pid}" || status=$?
+            # Stopping the watchdog is best effort: it may already have fired and exited.
+            if kill "${guard_pid}" 2>/dev/null; then
+              :
+            fi
+            if [ "${status}" -eq 0 ]; then
+              break
+            fi
+            if [ "${attempt}" -ge "${max}" ]; then
+              echo "::error title=ci-job::deepening fetch of ${sha} failed after ${max} attempts (last exit ${status})" >&2
+              exit 1
+            fi
+            echo "::warning title=ci-job::deepening fetch attempt ${attempt}/${max} failed (exit ${status}); retrying in $((attempt * pause))s" >&2
+            sleep "$((attempt * pause))"
+            attempt=$((attempt + 1))
+          done
         fi
     - if: inputs.mode != 'run'
       uses: actions/setup-node@v4
