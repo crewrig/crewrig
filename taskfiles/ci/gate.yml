@@ -91,6 +91,10 @@ tasks:
     desc: Fail when the rules size budget is exceeded (pre-push mirror of the CI job)
     cmds:
       - '{{.NODE_SCRIPTS}}/check-rules-size.ts'
+  check-setup-file-size:
+    desc: Fail when a setup module, entry or test file passes 300 lines (pre-push mirror of the CI job)
+    cmds:
+      - '{{.NODE_SCRIPTS}}/check-setup-file-size.ts'
   check-comment-size:
     desc: Check the comment-size guard on its under and over fixtures (pre-push mirror of the CI job)
     cmds:

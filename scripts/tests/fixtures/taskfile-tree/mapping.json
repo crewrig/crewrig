@@ -41,6 +41,7 @@
   "ci:check-plan-review": "taskfiles/ci/governance.yml",
   "ci:check-rules-size": "taskfiles/ci/gate.yml",
   "ci:check-seat-brief": "taskfiles/ci/governance.yml",
+  "ci:check-setup-file-size": "taskfiles/ci/gate.yml",
   "ci:check-skill-versions": "taskfiles/ci/governance.yml",
   "ci:check-task-provisioning": "taskfiles/ci/gate.yml",
   "ci:check-task-provisioning-selftest": "taskfiles/ci/gate.yml",

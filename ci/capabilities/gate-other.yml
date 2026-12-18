@@ -180,6 +180,21 @@ capabilities:
     command:
       - task ci:check-rules-size
 
+  - id: check-setup-file-size
+    group: gate
+    name: "Check the setup modules, entries and tests stay within 300 lines"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:check-setup-file-size
+
   # Spec 0287 R22-R26: classifies a pull request as spec-only so build.yml can skip the Windows group. It is a
   # top-level job of build.yml with its own `run:` step and NO ci-job: ci-job's failure path runs cancel-on-failure
   # (.github/actions/ci-job/action.yml, .github/actions/cancel-on-failure/action.yml), which would cancel the whole run,

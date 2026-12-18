@@ -95,6 +95,14 @@ jobs:
           mode: run
           id: check-rules-size
           install: none
+      - name: check-setup-file-size
+        id: check-setup-file-size
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-setup-file-size
+          install: none
       - name: check-taskfile-commands-selftest
         id: check-taskfile-commands-selftest
         if: ${{ !cancelled() }}

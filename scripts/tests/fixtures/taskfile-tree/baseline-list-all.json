@@ -168,6 +168,10 @@
     "desc": "Run the check-seat-brief CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:check-setup-file-size",
+    "desc": "Fail when a setup module, entry or test file passes 300 lines (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:check-skill-versions",
     "desc": "Enforce the provenance version bump on changed skill and agent sources (pre-push mirror of the CI job)"
   },

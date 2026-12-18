@@ -1,7 +1,7 @@
 // Spec 0049 R33 (with R7, R27a) and spec 0283 R5: a grouped GitHub job (checkout, one `mode: setup`
 // step, N named `mode: run` member steps, a final cancel-on-failure) through scripts/check-ci-parity.ts
 // over a hermetic fixture (scripts/tests/lib/ci-parity-fixture.ts), plus the push checker reading the
-// same shape (scripts/lib/ci-push/grouped-steps.ts, evaluate.ts). The members used are the seven capabilities of the two
+// same shape (scripts/lib/ci-push/grouped-steps.ts, evaluate.ts). The members used are the eight capabilities of the two
 // grouped jobs taskfile-tree and taskfile-commands of _ci-gate.yml (issue #2321 step 8b): install none, omit-dev, ci.
 
 import assert from "node:assert/strict";
@@ -25,6 +25,7 @@ const CI = { id: "lint-typescript-selftest", install: "ci" };
 const REAL = [
   NONE,
   { id: "check-rules-size", install: "none" },
+  { id: "check-setup-file-size", install: "none" },
   { id: "check-taskfile-tree-selftest", install: "" },
   OMIT,
   { id: "check-taskfile-commands-selftest", install: "" },
