@@ -32,7 +32,16 @@ export function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" },
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_SYSTEM: "/dev/null",
+      // A runner has no identity: every git call of these tests, `commit-tree` included, needs one.
+      GIT_AUTHOR_NAME: "ci-budget-test",
+      GIT_AUTHOR_EMAIL: "ci-budget-test@example.invalid",
+      GIT_COMMITTER_NAME: "ci-budget-test",
+      GIT_COMMITTER_EMAIL: "ci-budget-test@example.invalid",
+    },
   }).trim();
 }
 
