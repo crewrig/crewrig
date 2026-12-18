@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1330
-version: 1.5.1
+version: 1.6.0
 ---
 
 # OS service management and the daemon lifecycle scripts in TypeScript
@@ -709,8 +709,13 @@ Node.js is too old is told so before anything is written.
     and 2) and is guarded against a hang at 30 seconds. A plan step or test that
     phrases the 5 seconds on the entry is read as this text. The child environment of
     the PowerShell call SHALL keep `PSModulePath` (without it a read took 18 s, with
-    it 0.43 s). The read stays the COM interface of the Task Scheduler through the
-    single `os-inspect` module, not `schtasks /Query /V /FO CSV`: the CSV is as fast
+    it 0.43 s) and `PSModuleAnalysisCachePath`, the module analysis cache location
+    (without it PowerShell rebuilds that cache on every start: a constant 19.4 s per
+    probe instead of 0.42 s on `windows-latest`, run 50325092389, profile in
+    <https://github.com/crewrig/crewrig/issues/2428#issuecomment-7844756644>; the
+    hosted image sets it to `C:\PSModuleAnalysisCachePath\ModuleAnalysisCache`). The
+    read stays the COM interface of the Task Scheduler through the single `os-inspect`
+    module, not `schtasks /Query /V /FO CSV`: the CSV is as fast
     (25 to 45 ms) but it carries the state as localized text (a status word in the
     user's language), cannot give the process identifier of the task's process that
     requirement 16 needs, and requirement 15 reads numeric results only.
