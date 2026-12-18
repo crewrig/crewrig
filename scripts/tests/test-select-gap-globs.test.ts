@@ -296,3 +296,43 @@ test("R17 companions: a list that names the root Taskfile gets the companions it
     "no companion is added twice or without the root",
   );
 });
+
+test("class S: a suite's pattern scans are added unless the paths name the glob literally, each with its suite and run", () => {
+  const files = [
+    "scripts/tests/e.test.ts",
+    "scripts/lib/framework-release/x.ts",
+    "scripts/tests/monorepo-release-a.test.ts",
+  ];
+  const ctx = createEdgeContext(files, () => "", []);
+  const cap: CapInput = {
+    id: "release-driver-modules-ts",
+    paths: ["scripts/tests/e.test.ts", "scripts/lib/monorepo-release/**"],
+    reads: [],
+    entries: ["scripts/tests/e.test.ts"],
+  };
+
+  const [plan] = planGapGlobs({ files, ctx, caps: [cap] }).caps;
+  const scans = (plan?.added ?? []).filter((a) => a.cls === "S");
+
+  assert.deepEqual(
+    scans.map((a) => a.glob),
+    [
+      "scripts/lib/framework-release/**",
+      "scripts/monorepo-release.ts",
+      "scripts/framework-release-*.ts",
+      "scripts/tests/framework-release-*.test.ts",
+      "scripts/tests/lib/framework-release-*.ts",
+      "scripts/tests/monorepo-release-*.test.ts",
+      "scripts/tests/lib/release-*.ts",
+    ],
+    "the monorepo directory is named literally by the paths, so it is skipped",
+  );
+  assert.match(
+    scans[0]?.provenance ?? "",
+    /^class S, suite scan: scripts\/tests\/monorepo-release-file-size\.test\.ts scans tracked files by pattern \(merge_group run 50385136465, PR #2452\)$/,
+  );
+  assert.equal(
+    (plan?.added ?? []).filter((a) => a.glob === "scripts/lib/monorepo-release/**").length,
+    0,
+  );
+});

@@ -5,7 +5,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createEdgeContext } from "../lib/test-select/gap-classes.ts";
-import { classifyWildcard, planGapGlobs, type CapInput } from "../lib/test-select/gap-globs.ts";
+import {
+  classifyWildcard,
+  PLANNER_VERSION,
+  planGapGlobs,
+  type CapInput,
+} from "../lib/test-select/gap-globs.ts";
 import { freezeDecisions, parseProof } from "../lib/test-select/gap-record.ts";
 import { renderProof } from "../lib/test-select/gap-render.ts";
 
@@ -59,7 +64,7 @@ test("the over-declared reads of golden-regen-base and golden-regen-skills are l
   assert.deepEqual(added, [["docs/**"], ["docs/**"], ["ci/task-pin.json", "docs/**"]]);
 });
 
-test("a rooted wildcard literal of a closure file becomes a class W glob, with its source file and line", () => {
+test("a rooted wildcard literal of a closure file becomes a class W glob, with its source file and literal count", () => {
   const text = {
     [ENTRY]: "export {};\n",
     "scripts/tests/w.ts": 'const a = 1;\nconst g = "hooks/*.ts";\n',
@@ -76,7 +81,7 @@ test("a rooted wildcard literal of a closure file becomes a class W glob, with i
     added.map((a) => [a.cls, a.glob]),
     [["W", "hooks/*.ts"]],
   );
-  assert.match(added[0]?.provenance ?? "", /^pattern read, scripts\/tests\/w\.ts:2$/);
+  assert.match(added[0]?.provenance ?? "", /^pattern read, scripts\/tests\/w\.ts; 1 literal\(s\)$/);
   assert.deepEqual(p.dropped, []);
 });
 
@@ -171,6 +176,61 @@ test("a class B record stands too: an unrelated file that moves a directory acro
   assert.equal(renderProof(freezeDecisions(after, record)), renderProof(before));
 });
 
+test("the record keeps no line number: a comment inserted above the literals changes neither the fingerprint, the dropped section nor the W provenance", () => {
+  const body = 'const g = "hooks/*.ts";\nconst d = "lib/*.ts";\nconst e = "hooks/*.ts";\n';
+  const text = {
+    [ENTRY]: `import "../lib/x.ts";\n${body}`,
+    "scripts/lib/x.ts": "export {};\n",
+    ...TREE,
+  };
+  const input = { paths: [ENTRY], reads: [] };
+
+  const before = renderProof(plan(text, input));
+  const shifted = renderProof(
+    plan({ ...text, [ENTRY]: `// a comment above the literals\n${text[ENTRY]}` }, input),
+  );
+
+  assert.equal(shifted, before, "moving the literals down a line changes no record line");
+  assert.match(
+    before,
+    /^W hooks\/\*\.ts \| pattern read, scripts\/tests\/e\.test\.ts; 2 literal\(s\)$/m,
+  );
+  assert.match(
+    before,
+    /^scripts\/tests\/e\.test\.ts \| lib\/\*\.ts \| unrooted: no repository directory at the root \| sites 1$/m,
+  );
+  assert.doesNotMatch(before, /e\.test\.ts:\d/, "no line number in the record");
+});
+
+test("changing a wildcard literal of a closure file turns the fingerprint, and so the record, stale", () => {
+  const text = { [ENTRY]: 'const g = "hooks/*.ts";\n', ...TREE };
+  const input = { paths: [ENTRY], reads: [] };
+  const before = renderProof(plan(text, input));
+
+  const changed = renderProof(plan({ ...text, [ENTRY]: 'const g = "hooks/*.js";\n' }, input));
+
+  assert.notEqual(changed, before);
+});
+
+test("a different planner version turns the record stale: the fingerprints include the planning rules", () => {
+  const text: Record<string, string> = { [ENTRY]: "", ...TREE };
+  const files = Object.keys(text);
+  const ctx = createEdgeContext(files, (f) => text[f], []);
+  const caps: CapInput[] = [{ id: "cap", paths: [ENTRY], reads: [], entries: [ENTRY] }];
+  const now = renderProof(planGapGlobs({ files, ctx, caps }));
+  const record = parseProof(now);
+
+  const same = renderProof(freezeDecisions(planGapGlobs({ files, ctx, caps }), record));
+  const bumped = planGapGlobs({ files, ctx, caps, plannerVersion: PLANNER_VERSION + 1 });
+
+  assert.equal(same, now, "the same version keeps the record");
+  assert.notEqual(
+    renderProof(freezeDecisions(bumped, record)),
+    now,
+    "a bumped version re-plans the unit",
+  );
+});
+
 test("unrooted, prose, `${` and repository-dir-template wildcard values are dropped with their ledger reason and add no path", () => {
   const src = [
     'const a = "lib/*.ts";',
@@ -184,12 +244,12 @@ test("unrooted, prose, `${` and repository-dir-template wildcard values are drop
 
   assert.deepEqual(p.caps[0]?.added, []);
   assert.deepEqual(
-    p.dropped.map((d) => [d.line, d.value, d.reason]),
+    p.dropped.map((d) => [d.value, d.reason, d.count]),
     [
-      [1, "lib/*.ts", "unrooted: no repository directory at the root"],
-      [2, "scripts/a b/*.ts", "prose: the value holds a space"],
-      [3, "scripts/${x}/*.ts", "unsupported glob syntax (glob-engine.ts)"],
-      [4, "*/scripts/x.ts", "repository-dir template, target in closure / not read"],
+      ["*/scripts/x.ts", "repository-dir template, target in closure / not read", 1],
+      ["lib/*.ts", "unrooted: no repository directory at the root", 1],
+      ["scripts/${x}/*.ts", "unsupported glob syntax (glob-engine.ts)", 1],
+      ["scripts/a b/*.ts", "prose: the value holds a space", 1],
     ],
   );
 });
@@ -228,10 +288,10 @@ test("the proof gives every added path a provenance line of its class and lists 
     ),
   );
   assert.ok(lines.some((l) => l.startsWith("R config/** | declared read, audit row cap")));
-  assert.ok(lines.some((l) => l.startsWith("W hooks/*.ts | pattern read, scripts/tests/w.ts:1")));
+  assert.ok(lines.includes("W hooks/*.ts | pattern read, scripts/tests/w.ts; 1 literal(s)"));
   assert.ok(
     lines.includes(
-      "scripts/tests/e.test.ts:2 | lib/*.ts | unrooted: no repository directory at the root",
+      "scripts/tests/e.test.ts | lib/*.ts | unrooted: no repository directory at the root | sites 1",
     ),
   );
 });

@@ -8,14 +8,17 @@
 //   R  declared read: a select.reads glob that matches a tracked file the paths do not match (file coverage, not glob
 //      text), minus OVER_DECLARED. Provenance: the audit row of the capability in docs/test-selection.md.
 //   W  pattern read: a rooted wildcard literal of a closure file (gap-wild.ts), added as the glob itself, when it matches a
-//      tracked file the paths do not match. Provenance: the source file and line of the literal.
+//      tracked file the paths do not match. Provenance: the source file and the number of literals.
 //   H  input of a check: CHECK_INPUTS, the paths the check reads and must cover.
+//   S  pattern scan: PATTERN_SCANS, the directories and patterns a suite scans through `git ls-files`.
 //   T  own test: OWN_TEST_WIRING, the tests of the gap listing that the PR wires into a job.
 //   C  R17 companion: the companions of the root Taskfile, when the list names it (gap-units.ts).
-// A shard group (gap-units.ts) is one unit: each member gets the union of the members' A, R, W, H and T paths, and class B
-// holds for every member when one of them is class B or the union is above A_MAX_LINES. Each capability carries the
-// fingerprint of its unit (`digest`, gap-digest.ts): the closure, the declarations, the wildcard literals and the paths
-// without the recorded globs. gap-record.ts keeps a recorded decision while its fingerprint holds.
+// The units (gap-unit.ts) decide the classes of a shard group and carry each capability's fingerprint (`digest`). The
+// planning rules are versioned (PLANNER_VERSION, gap-decls.ts): a rule change bumps it.
+//
+// The record keeps no line number and no count of tracked files, so a comment inserted above a literal, or an unrelated
+// tracked file, changes nothing in it. The closure does not depend on the lines of a file except through the call window of
+// the edge rule (gap-classes.ts): an edit that moves a call across the window of a literal changes the closure.
 
 import { globToRegExp } from "../glob-engine.ts";
 import { closureOfEntries, type EdgeContext } from "./gap-classes.ts";
@@ -24,14 +27,17 @@ import {
   A_MAX_LINES,
   B_FRACTION,
   CHECK_INPUTS,
-  DECLARATIONS,
   OVER_DECLARED,
   OWN_TEST_WIRING,
+  PATTERN_SCANS,
+  PLANNER_VERSION,
+  S_RUN,
   T_NOTE,
+  declarationsOf,
 } from "./gap-decls.ts";
 import { digestOf } from "./gap-digest.ts";
-import { classifyWildcard, ROOT_RE } from "./gap-wild.ts";
-import { R17_NOTE, companionsFor, shardGroupOf, uniqueBy } from "./gap-units.ts";
+import { type Draft, unitPlan } from "./gap-unit.ts";
+import { classifyWildcard, ROOT_RE, wildSitesOf } from "./gap-wild.ts";
 
 export {
   A_MAX_LINES,
@@ -40,6 +46,8 @@ export {
   classifyWildcard,
   OVER_DECLARED,
   OWN_TEST_WIRING,
+  PATTERN_SCANS,
+  PLANNER_VERSION,
   ROOT_RE,
   T_NOTE,
 };
@@ -58,7 +66,7 @@ export interface CapInput {
 /** One path the plan adds, with its class and the provenance text the proof file prints. */
 export interface AddedGlob {
   glob: string;
-  cls: "A" | "R" | "W" | "H" | "T" | "C";
+  cls: "A" | "R" | "W" | "H" | "S" | "T" | "C";
   provenance: string;
 }
 
@@ -83,22 +91,22 @@ export interface CapPlan {
   digest: string;
   /** Class B only: the globs of the collapse at B_FRACTION, with the gap files each covers. */
   pending: PendingGlob[];
-  /** The paths to add: class A, then R, W, H, T and C, each glob once. */
+  /** The paths to add: class A, then R, W, H, S, T and C, each glob once. */
   added: AddedGlob[];
 }
 
-/** A wildcard value the plan does not keep: where it sits and why. */
+/** A wildcard value the plan does not keep: where it sits, why, and how many such literals the file holds. */
 export interface Dropped {
   source: string;
-  line: number;
   value: string;
   reason: string;
+  count: number;
 }
 
 export interface GapPlan {
   /** The capabilities with `paths:`, in the order given. */
   caps: CapPlan[];
-  /** The dropped wildcard values of the closures of those capabilities, sorted by source and line. */
+  /** The dropped wildcard values of the closures of those capabilities, sorted by source and value. */
   dropped: Dropped[];
 }
 
@@ -107,7 +115,11 @@ export interface PlanInput {
   files: readonly string[];
   ctx: EdgeContext;
   caps: readonly CapInput[];
+  /** The planning rules' version (PLANNER_VERSION when omitted); a test plans with another to see the record go stale. */
+  plannerVersion?: number;
 }
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The provenance of a class A glob: its representative gap file, the entry and the shortest chain to it. */
 function codeEdgeNote(
@@ -120,33 +132,11 @@ function codeEdgeNote(
   return `code edge: entry ${via.entry}, chain ${via.chain.join(" -> ")}; ${g.gapFiles.length} gap file(s)`;
 }
 
-/** A capability before the unit step: its own gaps, its lossless collapse and its R, W, H and T paths. */
-interface Draft {
-  id: string;
-  /** The number of paths the capability has without the recorded globs and the own tests (the baseline). */
-  paths: number;
-  /** The paths that cover the closure: the baseline and the own tests. */
-  cover: readonly string[];
-  /** The fingerprint of the capability's own inputs (before the unit step). */
-  fp: string;
-  gaps: number;
-  gapFiles: readonly string[];
-  matched: ReadonlySet<string>;
-  /** The lossless collapse of the gaps, as class A paths with their provenance (empty without gaps). */
-  a: AddedGlob[];
-  /** The lines of the lossless collapse, before the class A decision. */
-  lossless: number;
-  /** R, W, H and T paths, each glob once, in that order. */
-  rest: AddedGlob[];
-}
-
-/** The rank of a class in the order the proof lists the added paths. */
-const RANK: Readonly<Record<AddedGlob["cls"], number>> = { A: 0, R: 1, W: 2, H: 3, T: 4, C: 5 };
-
 /** The glob plan of every capability with `paths:`, and the dropped wildcard values of their closures. */
 export function planGapGlobs(input: PlanInput): GapPlan {
   const tracked = trackedIndex(input.files);
   const listed = tracked.files;
+  const decl = declarationsOf(input.plannerVersion ?? PLANNER_VERSION);
   const dropped = new Map<string, Dropped>();
   const drafts: Draft[] = [];
   for (const c of input.caps) {
@@ -159,7 +149,7 @@ export function planGapGlobs(input: PlanInput): GapPlan {
     const ll = gaps.length > 0 ? collapseGaps(gaps, matched, tracked, 1) : [];
     const rest: AddedGlob[] = [];
     const seen = new Set<string>();
-    const add = (glob: string, cls: "R" | "W" | "H" | "T", provenance: string): void => {
+    const add = (glob: string, cls: "R" | "W" | "H" | "S" | "T", provenance: string): void => {
       if (seen.has(glob)) return;
       seen.add(glob);
       rest.push({ glob, cls, provenance });
@@ -175,39 +165,38 @@ export function planGapGlobs(input: PlanInput): GapPlan {
           `declared read, audit row ${c.id} (docs/test-selection.md, Per-capability audit)`,
         );
     }
-    const wild = new Map<string, { source: string; line: number; n: number }>();
-    for (const f of cl.files)
-      for (const w of input.ctx.edgesOf(f).wild) {
-        const r = classifyWildcard(w.value);
-        if (!("glob" in r) || w.kind === "shell") {
-          const reason = "glob" in r ? "shell token: not a literal of a source file" : r.reason;
-          dropped.set(`${f}\u0000${w.line}\u0000${w.value}`, {
-            source: f,
-            line: w.line,
-            value: w.value,
-            reason,
-          });
-          continue;
-        }
-        const hit = wild.get(r.glob);
-        if (hit === undefined) wild.set(r.glob, { source: f, line: w.line, n: 1 });
-        else hit.n += 1;
+    const sites = wildSitesOf(cl.files, (f) => input.ctx.edgesOf(f).wild);
+    const wild = new Map<string, { source: string; n: number }>();
+    for (const s of sites) {
+      const r = classifyWildcard(s.value);
+      if (!("glob" in r) || s.kind === "shell") {
+        const reason = "glob" in r ? "shell token: not a literal of a source file" : r.reason;
+        dropped.set(`${s.file}\u0000${s.value}`, {
+          source: s.file,
+          value: s.value,
+          reason,
+          count: s.count,
+        });
+        continue;
       }
+      const hit = wild.get(r.glob);
+      if (hit === undefined) wild.set(r.glob, { source: s.file, n: s.count });
+      else hit.n += s.count;
+    }
     for (const [glob, info] of wild) {
       const re = globToRegExp(glob);
       const outside = listed.filter((f) => re.test(f) && !matched.has(f));
-      if (outside.length > 0)
-        add(
-          glob,
-          "W",
-          `pattern read, ${info.source}:${info.line}${info.n > 1 ? ` (+${info.n - 1} more)` : ""}`,
-        );
+      if (outside.length > 0) add(glob, "W", `pattern read, ${info.source}; ${info.n} literal(s)`);
     }
     for (const h of CHECK_INPUTS[c.id] ?? []) add(h.glob, "H", `input of ${c.id}: ${h.why}`);
+    for (const p of PATTERN_SCANS[c.id] ?? [])
+      if (!c.paths.includes(p.glob))
+        add(
+          p.glob,
+          "S",
+          `class S, suite scan: ${p.suite} scans tracked files by pattern (${S_RUN})`,
+        );
     for (const g of OWN_TEST_WIRING[c.id] ?? []) add(g, "T", T_NOTE);
-    const sites = cl.files.flatMap((f) =>
-      input.ctx.edgesOf(f).wild.map((w) => [f, w.line, w.kind, w.value]),
-    );
     drafts.push({
       id: c.id,
       paths: c.paths.length,
@@ -232,57 +221,9 @@ export function planGapGlobs(input: PlanInput): GapPlan {
       rest,
     });
   }
-  const caps = drafts.map((d) => unitPlan(d, drafts, tracked));
+  const caps = drafts.map((d) => unitPlan(d, drafts, tracked, decl));
   const list = [...dropped.values()].sort(
-    (a, b) => a.source.localeCompare(b.source) || a.line - b.line || a.value.localeCompare(b.value),
+    (a, b) => cmp(a.source, b.source) || cmp(a.value, b.value),
   );
   return { caps, dropped: list };
-}
-
-/** The plan of one capability, as the member of its unit (its shard group, or itself). */
-function unitPlan(
-  d: Draft,
-  drafts: readonly Draft[],
-  tracked: ReturnType<typeof trackedIndex>,
-): CapPlan {
-  const group = shardGroupOf(d.id);
-  const members =
-    group === undefined
-      ? [d]
-      : group
-          .map((id) => drafts.find((x) => x.id === id))
-          .filter((x): x is Draft => x !== undefined);
-  const label = members.length > 1 ? `shard group (${members.map((m) => m.id).join(", ")}): ` : "";
-  const aAll = uniqueBy(
-    members.flatMap((m) => m.a),
-    (g) => g.glob,
-  );
-  const lossy = members.some((m) => m.lossless > A_MAX_LINES) || aAll.length > A_MAX_LINES;
-  const aList = lossy ? [] : aAll;
-  const rest = uniqueBy(
-    members.flatMap((m) => m.rest).sort((x, y) => RANK[x.cls] - RANK[y.cls]),
-    (r) => r.glob,
-  );
-  const base = [...aList, ...rest].map((g) => ({ ...g, provenance: label + g.provenance }));
-  const comp: AddedGlob[] = companionsFor(
-    base.map((g) => g.glob),
-    d.cover,
-  ).map((glob) => ({ glob, cls: "C", provenance: R17_NOTE }));
-  const cls: CapPlan["cls"] = aList.length > 0 ? "A" : lossy && d.gaps > 0 ? "B" : "none";
-  return {
-    id: d.id,
-    paths: d.paths,
-    gaps: d.gaps,
-    cls,
-    lossless: d.lossless,
-    digest: digestOf({ members: members.map((m) => [m.id, m.fp]), declarations: DECLARATIONS }),
-    pending:
-      cls === "B"
-        ? collapseGaps(d.gapFiles, d.matched, tracked, B_FRACTION).map((g) => ({
-            glob: g.glob,
-            gapFiles: g.gapFiles.length,
-          }))
-        : [],
-    added: [...base, ...comp],
-  };
 }

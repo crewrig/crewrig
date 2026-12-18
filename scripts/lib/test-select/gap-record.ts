@@ -22,7 +22,7 @@ export interface RecordedCap {
 const SECTION_RE = /^## (\S+)$/;
 const HEAD_RE =
   /^closure (\S+); paths (\d+) -> (\d+); gap files (\d+); lossless (\d+); class (A|B|none)$/;
-const ADD_RE = /^([ARWHTC]) (.+?) \| (.*)$/;
+const ADD_RE = /^([ARWHSTC]) (.+?) \| (.*)$/;
 const PENDING_SECTION_RE = /^### (\S+)$/;
 const PENDING_COUNT_RE = /^pending (\d+) lines$/;
 const PENDING_RE = /^(.+) \| gap files (\d+)$/;

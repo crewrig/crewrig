@@ -253,6 +253,27 @@ test("--check fails when the closure of a capability changes: its fingerprint mo
   assert.match(r.err, /glob-gap-proof\.txt is stale/);
 });
 
+test("--check ignores a comment inserted above a wildcard literal, and goes stale when the literal changes", () => {
+  const repo = fixture();
+  const body = 'import "../lib/a.ts";\nconst g = "hooks/*.ts";\n';
+  fs.mkdirSync(path.join(repo, "hooks"));
+  write(repo, "hooks/h.ts", "export {};\n");
+  write(repo, "scripts/tests/a.test.ts", body);
+  assert.equal(run(repo, "--write").status, 0);
+  assert.match(
+    read(repo, PROOF),
+    /^W hooks\/\*\.ts \| pattern read, scripts\/tests\/a\.test\.ts; 1 literal\(s\)$/m,
+  );
+
+  write(repo, "scripts/tests/a.test.ts", `// a comment above the literal\n${body}`);
+  assert.equal(run(repo, "--check").status, 0, "a line shift alone changes no record line");
+
+  write(repo, "scripts/tests/a.test.ts", body.replace("hooks/*.ts", "hooks/*.js"));
+  const r = run(repo, "--check");
+  assert.equal(r.status, 1, r.err);
+  assert.match(r.err, /glob-gap-proof\.txt is stale/);
+});
+
 test("--check fails, and names the capability, when a path is added outside the record", () => {
   const repo = fixture();
   assert.equal(run(repo, "--write").status, 0);
