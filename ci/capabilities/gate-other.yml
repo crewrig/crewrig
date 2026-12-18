@@ -275,7 +275,7 @@ capabilities:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
 
   # Spec 0287 R32 (issue #2420): the aggregate required check, the top-level job `ci-result` of build.yml. It runs after
-  # every other job (`if: always()`, `needs` on all nine) and fails when one of them is neither success nor a skip that
+  # every other job (`if: always()`, `needs` on all ten) and fails when one of them is neither success nor a skip that
   # scripts/ci-result.ts permits. Its own `run:` steps, no `ci-job` and no `cancel-on-failure`, for the reason of pr-scope
   # (R22). The trigger carries no merge_group kind: the reference has none, and build.yml runs on merge_group by its own
   # `on:` block. GitLab has no aggregate job of this shape, so the GitLab output generates none (R26).
@@ -298,6 +298,31 @@ capabilities:
       runtime: node@24
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
+
+  # Spec 0287 R34 (issue #2424): the push dedupe, the top-level job `push-dedupe` of build.yml. On a push to main it
+  # looks for a green merge_group run of the same tree and writes `deduped` and `run-id`, which the `if:` of gate and
+  # windows read. Its own `run:` step, no `ci-job` and no `cancel-on-failure`, for the reason of pr-scope (R22). It
+  # fails open: every error is deduped=false, so every job runs. GitLab has no merge queue run to reuse (R26, R34).
+  - id: push-dedupe
+    group: gate
+    name: "Skip the push jobs whose tree a green merge queue run already ran"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: specific
+    exception:
+      engine: github-actions
+      evidence: >
+        The job writes the `deduped` output that the job-level `if:` of the gate and windows caller jobs of build.yml read,
+        a GitHub Actions construct. It must fail open, so it cannot go through the ci-job thin job, whose failure path runs
+        cancel-on-failure (.github/actions/ci-job/action.yml). GitLab has no merge queue run whose tree a push can reuse
+        (spec 0287 R26, R34).
+    requires:
+      runtime: node@24
+    command:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-push-dedupe.ts
 
   # Spec 0287 R28: the path decision of every capability, computed once before the jobs start. It is the leading job of
   # _ci-gate.yml, exported as the `selected` output that the later-stage callees read in their job `if:`. Its own

@@ -142,5 +142,45 @@
     "result": "failure",
     "output": null,
     "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "dedupe": {
+      "result": "success",
+      "deduped": "true"
+    },
+    "expected": "skip"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "dedupe": {
+      "result": "failure",
+      "deduped": "true"
+    },
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "dedupe": {
+      "result": "skipped",
+      "deduped": "true"
+    },
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "dedupe": {
+      "result": "success",
+      "deduped": null
+    },
+    "expected": "run"
   }
 ]
