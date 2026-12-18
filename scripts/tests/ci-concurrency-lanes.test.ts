@@ -79,8 +79,9 @@ const WINDOWS_OLD_CHAINS: string[][] = [
 
 /**
  * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 3 top-level.
- * The release branch adds four lane successors to the 57 of `main` (crewrig-launcher-ts, crewrig-launcher-floor,
- * windows-crewrig-launcher, windows-crewrig-author); none adds a lane, so the slot counts below are unchanged.
+ * Before `release/1822-distribution` was integrated into `main` (#2402), `main` ran 57; the release branch added four
+ * lane successors to that (crewrig-launcher-ts, crewrig-launcher-floor, windows-crewrig-launcher,
+ * windows-crewrig-author); none adds a lane, so the slot counts below are unchanged.
  * Spec 0321 step 9 adds two more lane successors, crewrig-extension-ts (modules) and windows-crewrig-extension (windows), so
  * the total is 63; again no lane is added. Ticket #2156 shards the launcher suites to shorten the run: crewrig-launcher-ts-b
  * is a lane successor of node-24-0-floor (modules), so the total is 64 and no lane is added. It shards the Windows launcher
