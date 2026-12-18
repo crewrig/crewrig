@@ -186,7 +186,8 @@ job time limit states what it guards against.
     or sets a `timeout-minutes` below the floor of 10. The limit values are re-derived
     by requirement 15 at the next recalibration; the test checks presence and the floor,
     not the derived value; the formula of a grouped job is checked by
-    `scripts/tests/ci-windows-job-shape.test.ts` against the W its comment records.
+    `scripts/tests/ci-windows-job-shape.test.ts` against the W its comment records, and
+    the same test checks the derived value of the five lane successors (requirement 26).
 19. **CI line ratchet.** The implementation PR SHALL bump the pin of the CI line ratchet
     in `scripts/tests/ci-shrink-report.test.ts` (`PIN`) by exactly the number of lines
     the PR adds to the ratcheted CI surfaces, SHALL keep the total at or under the floor
@@ -238,7 +239,7 @@ job time limit states what it guards against.
     measured on 2026-12-18). The three launcher shards run the same kind of suites and SHALL share one value,
     computed from the largest of their W. The factor 3 of requirement 15 does not apply to these jobs: it would
     reach or pass the 30-minute status-check timeout of the merge queue, and a limit at or above that timeout
-    guards nothing, since the entry is ejected before the limit fires. The comment next to each limit SHALL
+    guards nothing against a hang of a job that starts with the group, since the entry is ejected before the limit fires. The limit bounds a hung step on a healthy runner; the queue timeout runs from the start of the group, and a successor starts after its lane predecessor. The comment next to each limit SHALL
     record W, its window and the 300 s, and a test SHALL check the formula and that the limit stays under 30
     minutes.
 
@@ -288,11 +289,11 @@ Given a `windows-latest` job with `timeout-minutes: 5`
 When the test of requirement 18 runs
 Then it fails and names the job
 
-**Scenario:** A hung lane successor is stopped before the merge queue gives up
+**Scenario:** A hung lane successor is stopped at its limit
 
 Given `windows-crewrig-launcher-b` with `timeout-minutes: 16`, and a step of its job that never returns
 When the job runs past 16 minutes
-Then the job fails at 16 minutes, before the merge queue's 30-minute status-check timeout
+Then the job fails at 16 minutes, not at the 45 minutes of the former limit, and its limit is under the merge queue's 30-minute status-check timeout
 
 **Scenario:** An entry slower than the old bound passes
 
