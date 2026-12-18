@@ -33,3 +33,7 @@ Wave 3 of #1856 produced 10 spec-PRs (specs 0300-0304, 6 deltas) for 5 implement
 - **Keep the two-PR rule with a light lane for component changes.** Still pays a spec-PR CI run, review seat and serialized merge for text that restates the issue.
 - **Put the spec inside the implementation PR.** Removes the serialized merge but keeps the artifact and its review pass, and mixes WHAT and HOW in one diff, which the one-file rule exists to prevent.
 - **Keep zero-finding termination with a lower cap.** Caps cost but still forces fixes of non-blocking findings or an arbitrary halt.
+
+## Addendum — 2026-12-19: "CI green on the reviewed head" is the tier run of that head (issue #2423)
+
+Decision 2 requires CI to be green on the reviewed head. Since [ADR-0030](0030-tier-the-pull-request-ci-by-lifecycle-behind-a.md) (decisions 1, 6 and 7), that green is the tier run of the head: the draft run while the head is a draft, which is where REVIEW passes and their fix pushes run, and the ready run once the head is ready for review. The queue run is not part of the review: GitHub enforces it at the enqueue, on the merge result. The Decision text above is unchanged.
