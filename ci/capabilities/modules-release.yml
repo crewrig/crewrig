@@ -124,6 +124,7 @@ capabilities:
       - "scripts/lib/tmp-file.ts"
       - "scripts/lib/yaml-text.ts"
       - "scripts/lib/build-cli-matrix/run.ts"
+      - "scripts/lib/ci-budget/data.ts"
       - "scripts/lib/ci-pre-push/run.ts"
       - "scripts/lib/crewrig-cli/build.ts"
       - "scripts/lib/crewrig-cli/extension/index.ts"

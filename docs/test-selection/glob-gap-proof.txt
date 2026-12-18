@@ -4,7 +4,7 @@
 # (the source file and line of the literal). H: an input the check itself reads (its own paths). C: R17 companion of the
 # root Taskfile (a capability that lists it lists the tree and its companions). Class B is pending (PR 2): it is listed
 # below and never added here. A shard group takes the union of its members' paths, each member carrying the same lines.
-# Gap files 3782 over 69 capabilities. Added: A 1209 lines over 58 capabilities; R 106 lines over 20 capabilities; W 15 lines over 11 capabilities; H 4 lines over 1 capabilities; C 44 lines over 14 capabilities.
+# Gap files 3800 over 70 capabilities. Added: A 1223 lines over 59 capabilities; R 106 lines over 20 capabilities; W 15 lines over 11 capabilities; H 4 lines over 1 capabilities; C 44 lines over 14 capabilities.
 
 ## component-drift
 paths 24 -> 25; gap files 1; class A
@@ -142,7 +142,7 @@ A scripts/lib/yaml-text.ts | code edge: entry scripts/check-extension-manifest-v
 
 ## extension-install
 paths 41 -> 42; gap files 108; class B
-W scripts/*.ts | pattern read, scripts/tests/lib/install-sandbox.ts:116; 140 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
+W scripts/*.ts | pattern read, scripts/tests/lib/install-sandbox.ts:116; 142 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
 
 ## docs-index
 paths 8 -> 25; gap files 21; class A
@@ -245,6 +245,22 @@ A scripts/lib/yq-accessors/index.ts | code edge: entry scripts/ci-cache-guard.ts
 A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts; 1 gap file(s)
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts; 1 gap file(s)
 
+## ci-budget-selftest
+paths 11 -> 24; gap files 17; class A
+A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts; 5 gap file(s)
+A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json; 1 gap file(s)
+A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts; 1 gap file(s)
+A scripts/lib/glob-engine.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts -> scripts/lib/glob-engine.ts; 1 gap file(s)
+A scripts/lib/ci-parity/reference-read.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts; 1 gap file(s)
+A scripts/lib/ci-parity/select-field.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts; 1 gap file(s)
+A scripts/lib/ci-parity/state.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/state.ts; 1 gap file(s)
+A scripts/lib/ci-paths-gate/reference.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts; 1 gap file(s)
+A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts; 1 gap file(s)
+A scripts/lib/governance/report.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/governance/report.ts; 1 gap file(s)
+A scripts/lib/yq-accessors/index.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts; 1 gap file(s)
+A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts; 1 gap file(s)
+A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts; 1 gap file(s)
+
 ## check-test-select
 paths 6 -> 14; gap files 1; class A
 A package-lock.json | code edge: entry scripts/test-select-replay.ts, chain scripts/test-select-replay.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json; 1 gap file(s)
@@ -312,7 +328,7 @@ A package-lock.json | code edge: entry scripts/check-ci-pre-push-parity.ts, chai
 
 ## check-taskfile-tree-selftest
 paths 29 -> 30; gap files 107; class B
-W scripts/*.ts | pattern read, scripts/tests/taskfile-tree-anchors.test.ts:91; 149 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
+W scripts/*.ts | pattern read, scripts/tests/taskfile-tree-anchors.test.ts:91; 151 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
 
 ## check-task-provisioning
 paths 14 -> 19; gap files 8; class A
@@ -399,7 +415,7 @@ A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/tests/ci-sp
 A scripts/lib/yq-accessors/index.ts | code edge: entry scripts/tests/ci-split-proof.test.ts, chain scripts/tests/ci-split-proof.test.ts -> scripts/lib/ci-split/blocks.ts -> scripts/lib/yq-accessors/index.ts; 1 gap file(s)
 A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/tests/ci-split-proof.test.ts, chain scripts/tests/ci-split-proof.test.ts -> scripts/lib/ci-split/blocks.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts; 1 gap file(s)
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-split-proof.test.ts, chain scripts/tests/ci-split-proof.test.ts -> scripts/lib/ci-split/blocks.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts; 1 gap file(s)
-W scripts/*.ts | pattern read, scripts/tests/ci-split-proof.test.ts:26; 152 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
+W scripts/*.ts | pattern read, scripts/tests/ci-split-proof.test.ts:26; 154 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
 
 ## ci-push-unfiltered
 paths 28 -> 37; gap files 9; class A
@@ -415,7 +431,7 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-concurrency-
 
 ## ci-parity
 paths 55 -> 58; gap files 134; class B
-W scripts/*.ts | pattern read, scripts/tests/test-select-gap-classes.test.ts:111 (+1 more); 146 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
+W scripts/*.ts | pattern read, scripts/tests/test-select-gap-classes.test.ts:111 (+1 more); 148 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
 W hooks/*.ts | pattern read, scripts/tests/test-select-gap-reads.test.ts:64 (+4 more); 4 tracked file(s) outside paths, e.g. hooks/antigravity-statusline-shim.ts
 W scripts/lib/*.ts | pattern read, scripts/tests/test-select-gap-reads.test.ts:109 (+2 more); 82 tracked file(s) outside paths, e.g. scripts/lib/antigravity-migrate.ts
 
@@ -472,7 +488,7 @@ A scripts/lib/rules-split-ab/scratch.ts | code edge: entry scripts/tests/check-h
 A scripts/tests/lib/differential-guard.ts | code edge: entry scripts/tests/check-host-safety.test.ts, chain scripts/tests/check-host-safety.test.ts -> scripts/tests/lib/host-safety-fixtures.ts -> scripts/tests/lib/differential-guard.ts; 1 gap file(s)
 
 ## alert-scheduled-failure-selftest
-paths 11 -> 28; gap files 21; class A
+paths 12 -> 29; gap files 21; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts; 5 gap file(s)
 A package-lock.json | code edge: entry scripts/tests/ci-alert-scheduled-failure.test.ts, chain scripts/tests/ci-alert-scheduled-failure.test.ts -> scripts/check-alert-scheduled-failure.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json; 1 gap file(s)
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts; 1 gap file(s)
@@ -492,7 +508,7 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-alert-s
 A scripts/tests/lib/fast-clock.ts | code edge: entry scripts/tests/ci-run-outcomes.test.ts, chain scripts/tests/ci-run-outcomes.test.ts -> scripts/tests/lib/fast-clock.ts; 1 gap file(s)
 
 ## alert-scheduled-failure-check
-paths 8 -> 16; gap files 8; class A
+paths 9 -> 17; gap files 8; class A
 A package-lock.json | code edge: entry scripts/check-alert-scheduled-failure.ts, chain scripts/check-alert-scheduled-failure.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json; 1 gap file(s)
 A scripts/lib/node-floor-guard.js | code edge: entry scripts/check-alert-scheduled-failure.ts, chain scripts/check-alert-scheduled-failure.ts -> scripts/lib/node-floor-guard.js; 1 gap file(s)
 A scripts/lib/taskfile-tree-parse.ts | code edge: entry scripts/check-alert-scheduled-failure.ts, chain scripts/check-alert-scheduled-failure.ts -> scripts/lib/taskfile-tree.ts -> scripts/lib/taskfile-tree-parse.ts; 1 gap file(s)
@@ -719,7 +735,7 @@ A scripts/tests/lib/ci-task-commands.ts | code edge: entry scripts/tests/check-s
 A scripts/tests/lib/governance-sandbox.ts | code edge: entry scripts/tests/check-subagent-conventions-ci-wiring.test.ts, chain scripts/tests/check-subagent-conventions-ci-wiring.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/governance-sandbox.ts; 1 gap file(s)
 A scripts/tests/lib/workflow-union.ts | code edge: entry scripts/tests/check-subagent-conventions-ci-wiring.test.ts, chain scripts/tests/check-subagent-conventions-ci-wiring.test.ts -> scripts/tests/lib/workflow-union.ts; 1 gap file(s)
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-subagent-conventions-ci-wiring.test.ts, chain scripts/tests/check-subagent-conventions-ci-wiring.test.ts -> scripts/tests/lib/yaml-lib.ts; 1 gap file(s)
-W scripts/*.ts | pattern read, scripts/tests/check-skill-quality-grammar.test.ts:27; 149 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
+W scripts/*.ts | pattern read, scripts/tests/check-skill-quality-grammar.test.ts:27; 151 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
 
 ## check-plan-review
 paths 6 -> 7; gap files 1; class A
@@ -837,7 +853,7 @@ R config/** | declared read, audit row mempalace (docs/test-selection.md, Per-ca
 R model-mappings/** | declared read, audit row mempalace (docs/test-selection.md, Per-capability audit); 8 tracked file(s) outside paths, e.g. model-mappings/antigravity.org.yml
 R hooks/** | declared read, audit row mempalace (docs/test-selection.md, Per-capability audit); 9 tracked file(s) outside paths, e.g. hooks/antigravity-statusline-shim.ts
 R ci/capabilities/** | declared read, audit row mempalace (docs/test-selection.md, Per-capability audit); 26 tracked file(s) outside paths, e.g. ci/capabilities/extensions-build.yml
-W scripts/*.ts | pattern read, scripts/tests/lib/install-sandbox.ts:116; 147 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
+W scripts/*.ts | pattern read, scripts/tests/lib/install-sandbox.ts:116; 149 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
 
 ## mempalace-transcript
 paths 20 -> 44; gap files 24; class A
@@ -1057,7 +1073,7 @@ R taskfiles/** | declared read, audit row build-components-ts (docs/test-selecti
 R Taskfile.yml | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit); 1 tracked file(s) outside paths, e.g. Taskfile.yml
 R ci/capabilities/** | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit); 26 tracked file(s) outside paths, e.g. ci/capabilities/extensions-build.yml
 R ci/task-pin.json | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit); 1 tracked file(s) outside paths, e.g. ci/task-pin.json
-W scripts/tests/**/*.ts | pattern read, scripts/tests/build-components-fixture-closure.test.ts:82; 1358 tracked file(s) outside paths, e.g. scripts/tests/agent-profile-baseline-doc.test.ts
+W scripts/tests/**/*.ts | pattern read, scripts/tests/build-components-fixture-closure.test.ts:82; 1361 tracked file(s) outside paths, e.g. scripts/tests/agent-profile-baseline-doc.test.ts
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -1094,7 +1110,7 @@ R docs/** | declared read, audit row extension-builders-ts (docs/test-selection.
 R templates/org-repo/** | declared read, audit row extension-builders-ts (docs/test-selection.md, Per-capability audit); 3 tracked file(s) outside paths, e.g. templates/org-repo/README.md
 R ci/*.txt | declared read, audit row extension-builders-ts (docs/test-selection.md, Per-capability audit); 7 tracked file(s) outside paths, e.g. ci/host-safety-allowlist.txt
 W hooks/*.ts | pattern read, scripts/tests/extension-hook-static-reads.test.ts:85 (+2 more); 4 tracked file(s) outside paths, e.g. hooks/antigravity-statusline-shim.ts
-W scripts/*.ts | pattern read, scripts/tests/lib/extension-run.ts:32; 148 tracked file(s) outside paths, e.g. scripts/build-ci.ts
+W scripts/*.ts | pattern read, scripts/tests/lib/extension-run.ts:32; 150 tracked file(s) outside paths, e.g. scripts/build-ci.ts
 
 ## crewrig-extension-ts
 paths 35 -> 67; gap files 31; class A
@@ -1302,7 +1318,7 @@ A scripts/lib/rules-split-ab/scratch.ts | code edge: entry scripts/tests/monorep
 A scripts/lib/usage-capture/index.js | code edge: entry scripts/tests/monorepo-release-clone-modules.test.ts, chain scripts/tests/monorepo-release-clone-modules.test.ts -> scripts/lib/usage-capture/index.js; 1 gap file(s)
 
 ## release-framework-modules-ts
-paths 21 -> 67; gap files 82; class A
+paths 21 -> 68; gap files 83; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts; 25 gap file(s)
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts; 13 gap file(s)
 A scripts/lib/skill-citations/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-skills.ts -> scripts/lib/build-components/shared-references.ts -> scripts/lib/skill-citations/grammar.ts; 1 gap file(s)
@@ -1322,6 +1338,7 @@ A scripts/lib/require-dependency.ts | code edge: entry scripts/tests/framework-r
 A scripts/lib/tmp-file.ts | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/merge-mapping.ts -> scripts/lib/tmp-file.ts; 1 gap file(s)
 A scripts/lib/yaml-text.ts | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/render-command.ts -> scripts/lib/yaml-text.ts; 1 gap file(s)
 A scripts/lib/build-cli-matrix/run.ts | code edge: entry scripts/tests/framework-release-build.test.ts, chain scripts/tests/framework-release-build.test.ts -> scripts/lib/build-cli-matrix/run.ts; 1 gap file(s)
+A scripts/lib/ci-budget/data.ts | code edge: entry scripts/tests/framework-release-self-contained-classes.test.ts, chain scripts/tests/framework-release-self-contained-classes.test.ts -> scripts/lib/ci-budget/data.ts; 1 gap file(s)
 A scripts/lib/ci-pre-push/run.ts | code edge: entry scripts/tests/framework-release-build.test.ts, chain scripts/tests/framework-release-build.test.ts -> scripts/lib/ci-pre-push/run.ts; 1 gap file(s)
 A scripts/lib/crewrig-cli/build.ts | code edge: entry scripts/tests/framework-release-self-contained-bounds.test.ts, chain scripts/tests/framework-release-self-contained-bounds.test.ts -> scripts/tests/lib/framework-release-self-contained-rig.ts -> scripts/lib/crewrig-cli/build.ts; 1 gap file(s)
 A scripts/lib/crewrig-cli/extension/index.ts | code edge: entry scripts/tests/framework-release-extensions.test.ts, chain scripts/tests/framework-release-extensions.test.ts -> scripts/lib/crewrig-cli/extension/index.ts; 1 gap file(s)
@@ -1380,8 +1397,8 @@ R model-mappings/** | declared read, audit row install-ts (docs/test-selection.m
 R hooks/** | declared read, audit row install-ts (docs/test-selection.md, Per-capability audit); 11 tracked file(s) outside paths, e.g. hooks/antigravity-statusline-shim.ts
 R ci/capabilities/** | declared read, audit row install-ts (docs/test-selection.md, Per-capability audit); 26 tracked file(s) outside paths, e.g. ci/capabilities/extensions-build.yml
 R Taskfile.yml | declared read, audit row install-ts (docs/test-selection.md, Per-capability audit); 1 tracked file(s) outside paths, e.g. Taskfile.yml
-W scripts/*.ts | pattern read, scripts/tests/install-all.test.ts:27 (+4 more); 141 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
-W scripts/tests/*.test.ts | pattern read, scripts/tests/install-oracle-mutation.test.ts:31; 1033 tracked file(s) outside paths, e.g. scripts/tests/agent-profile-baseline-doc.test.ts
+W scripts/*.ts | pattern read, scripts/tests/install-all.test.ts:27 (+4 more); 143 tracked file(s) outside paths, e.g. scripts/build-antigravity-extension.ts
+W scripts/tests/*.test.ts | pattern read, scripts/tests/install-oracle-mutation.test.ts:31; 1035 tracked file(s) outside paths, e.g. scripts/tests/agent-profile-baseline-doc.test.ts
 C taskfiles/** | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -1814,8 +1831,8 @@ scripts/tests/lib/normal-diff-apply.ts | cover 100% (1/1); gap files 1; beyond t
 scripts/tests/lib/workflow-union.ts | cover 100% (1/1); gap files 1; beyond the closure 0
 
 ### test-wiring-selftest
-gap files 289; lossless 247 lines; 75% cover 4 lines; files beyond the closure 644
-scripts/** | cover 91% (6709/7353); gap files 286; beyond the closure 644
+gap files 289; lossless 247 lines; 75% cover 4 lines; files beyond the closure 651
+scripts/** | cover 91% (6717/7368); gap files 286; beyond the closure 651
   scripts/build-antigravity-extension.ts
   scripts/build-claude-plugin.ts
   scripts/build-cli-matrix.ts
@@ -1869,7 +1886,9 @@ scripts/** | cover 91% (6709/7353); gap files 286; beyond the closure 644
   scripts/check-tool-binaries.ts
   scripts/check-typescript.ts
   scripts/ci-alert-scheduled-failure.ts
+  scripts/ci-budget-check.ts
   scripts/ci-changeset-coverage.ts
+  scripts/ci-durations-refresh.ts
   scripts/ci-paths-gate.ts
   scripts/ci-pr-scope.ts
   scripts/ci-pre-push.ts
@@ -1922,6 +1941,11 @@ scripts/** | cover 91% (6709/7353); gap files 286; beyond the closure 644
   scripts/lib/build-cli-matrix/manifest.ts
   scripts/lib/build-cli-matrix/run.ts
   scripts/lib/build-cli-matrix/transform.ts
+  scripts/lib/ci-budget/data.ts
+  scripts/lib/ci-budget/graph.ts
+  scripts/lib/ci-budget/refresh.ts
+  scripts/lib/ci-budget/stats.ts
+  scripts/lib/ci-budget/tiers.ts
   scripts/lib/ci-changeset-coverage/entry.ts
   scripts/lib/ci-changeset-coverage/reference.ts
   scripts/lib/ci-changeset-coverage/tools.ts

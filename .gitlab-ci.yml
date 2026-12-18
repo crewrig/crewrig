@@ -915,6 +915,19 @@ ci-budget-selftest:
         - "scripts/lib/release-pr.ts"
         - "scripts/lib/ci-push/gha-if.ts"
         - "scripts/lib/ci-run-outcomes/**"
+        - "scripts/lib/ci-cache-guard/**"
+        - "package-lock.json"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/ci-parity/reference-read.ts"
+        - "scripts/lib/ci-parity/select-field.ts"
+        - "scripts/lib/ci-parity/state.ts"
+        - "scripts/lib/ci-paths-gate/reference.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+        - "scripts/lib/governance/report.ts"
+        - "scripts/lib/yq-accessors/index.ts"
+        - "scripts/lib/yq-accessors/load.ts"
+        - "scripts/lib/yq-accessors/render.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 check-agents-size:
@@ -4242,6 +4255,7 @@ release-framework-modules-ts:
         - "scripts/lib/tmp-file.ts"
         - "scripts/lib/yaml-text.ts"
         - "scripts/lib/build-cli-matrix/run.ts"
+        - "scripts/lib/ci-budget/data.ts"
         - "scripts/lib/ci-pre-push/run.ts"
         - "scripts/lib/crewrig-cli/build.ts"
         - "scripts/lib/crewrig-cli/extension/index.ts"
