@@ -125,10 +125,9 @@ export async function openRig(rig: Rig): Promise<Rig> {
   open.port = await freePort();
   if (open.port === 41893) throw new Error("refusing the real daemon's port");
   process.env.MEMPALACE_MCP_PORT = String(open.port);
-  const tokenPath = (
-    // test-select: loads scripts/lib/usage-store/mcp.js
-    require(path.join(REPO, "scripts/lib/usage-store/mcp.js")) as { tokenPath(): string }
-  ).tokenPath();
+  // test-select: loads scripts/lib/usage-store/mcp.js
+  const mcp = require(path.join(REPO, "scripts/lib/usage-store/mcp.js")) as { tokenPath(): string };
+  const tokenPath = mcp.tokenPath();
   if (!tokenPath.startsWith(rig.home))
     throw new Error(`token path ${tokenPath} escapes the scratch home`);
   fs.mkdirSync(path.dirname(tokenPath), { recursive: true });
