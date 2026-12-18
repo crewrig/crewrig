@@ -19,7 +19,7 @@ export interface FileFacts {
   edges: Set<string>;
   /** Opaque sites with no `loads` declaration (R3): the guard fails on them, the shadow selects on them. */
   undeclared: OpaqueSite[];
-  /** Relative specifiers that name no tracked file, with their line (R2). */
+  /** Relative specifiers that name no tracked file, with their line (R2); not the specifiers inside a literal's text. */
   unresolved: { spec: string; line: number }[];
   /** The globs of the `reads` declarations of this file (R4). */
   reads: string[];
@@ -64,8 +64,9 @@ export function buildGraph(
       for (const e of s.specs) {
         const target =
           e.kind === "require" ? resolveCjs(index, file, e.spec) : resolveEsm(index, file, e.spec);
-        if (target === undefined) facts.unresolved.push({ spec: e.spec, line: e.line });
-        else facts.edges.add(target);
+        // A specifier in the text of a literal that names no file is prose or a child's own error, not unresolved.
+        if (target !== undefined) facts.edges.add(target);
+        else if (e.inner !== true) facts.unresolved.push({ spec: e.spec, line: e.line });
       }
       for (const l of s.literals)
         for (const f of resolveLiteral(index, file, l.value)) facts.edges.add(f);

@@ -4,11 +4,15 @@
 // scanSource(text) for a JS or TS file: the relative specifiers of its static, side-effect, `import()`
 // and `require()` statements (a single string literal argument), the candidate file literals, the opaque
 // sites (an `import()` or `require()` whose argument is not a single string literal, in executable
-// position), and the globs of its `test-select:` declarations. A declaration is a line comment that
-// reads `test-select: loads <glob>[, <glob>]` (the globs are edges of the file; a loads line on the
-// opaque site's own line or the line before declares the site) or `test-select: reads <glob>[, <glob>]`
-// (file-level data reads). scanRaw(text) for a shell or Python file: the path-like tokens (R2(b) only).
-// findOpaqueSites(text) is the list the step-6 guard reports.
+// position), and the declarations of its `test-select:` markers. A marker is read only from a line comment
+// of the code (lex.ts lineComments), so a marker in a string, a template, a block comment or a doc line that
+// quotes the syntax is not one. A declaration is `test-select: loads <glob>[, <glob>]`, whose globs are edges
+// of the file only when the marker sits on an opaque site's line or the line before it (R3), or
+// `test-select: reads <glob>[, <glob>]`, file-level data reads (R4). A glob list with a placeholder (`<`, `>`)
+// or a space is documentation, not a declaration. The text inside a string or template literal (the source
+// of a child process, for one) is scanned for relative specifiers and candidate literals, never for opaque
+// sites: that is an over-approximation of the edges, not a site. scanRaw(text) for a shell or Python file:
+// the path-like tokens (R2(b) only). findOpaqueSites(text) is the list the step-6 guard reports.
 //
 // Over-approximation is the safe direction: a specifier in a comment is not seen (comments are blanked),
 // a specifier in a string that looks like a file is a literal edge, and nothing here reads the file system.
@@ -23,6 +27,8 @@ export interface SpecEdge {
   kind: ImportKind;
   /** 1-based line. */
   line: number;
+  /** True when the specifier is in the text of a string or template literal: an edge when it resolves, never unresolved. */
+  inner?: boolean;
 }
 
 export interface OpaqueSite {
@@ -47,9 +53,16 @@ export interface Scan {
   reads: string[];
 }
 
-const DECL = /\/\/\s*test-select:\s*(loads|reads)\b(.*)$/;
+/** A declaration marker, tested on the text of one line comment (the slashes included). */
+const DECL = /^\/\/\s*test-select:\s*(loads|reads)\b(.*)$/;
 const CANDIDATE = /\.(?:ts|js|mjs|cjs|sh|py)$/;
 const CALL = /(?<![\w$.])(import|require)\s*\(/g;
+/** A quoted candidate inside the text of a literal: the quote kind does not have to pair with the outer one. */
+const QUOTED = /(["'`])([^"'`\n]*?\.(?:ts|js|mjs|cjs|sh|py))\1/g;
+/** A relative specifier of an import, a require or a `from` clause inside the text of a literal. */
+const TEXT_IMPORT = /(?<![\w$.])(import|require|from)\s*\(?\s*(["'`])(\.\.?\/[^"'`\n$]*)\2/g;
+/** How deep the code inside a literal is re-lexed (a template inside a template inside a child script). */
+const INNER_DEPTH = 4;
 const RAW_TOKEN = /(?:[\w.\-/]|\$\{[^}\n]*\})+\.(?:ts|js|mjs|cjs|sh|py)(?!\w)/g;
 const WORD = /[\w$]/;
 
@@ -123,35 +136,86 @@ function importKind(code: string, s: StrLit): ImportKind | undefined {
   return undefined;
 }
 
-/** Declarations of one kind found on the raw lines, as their globs with the 1-based line. */
-function declarations(
-  lines: string[],
-  kind: "loads" | "reads",
-): { globs: string[]; line: number }[] {
-  const out: { globs: string[]; line: number }[] = [];
-  lines.forEach((text, k) => {
-    const m = DECL.exec(text);
-    if (m === null || m[1] !== kind) return;
-    const globs = parseGlobList(m[2] ?? "");
-    if (globs.length === 0) throw new Error(`test-select: ${kind} at line ${k + 1} names no glob`);
-    out.push({ globs, line: k + 1 });
-  });
+/** A declaration of either kind: its globs and the 1-based line of its marker. */
+interface Decl {
+  kind: "loads" | "reads";
+  globs: string[];
+  line: number;
+}
+
+/**
+ * The declarations of the line comments of the code. A marker with nothing after the keyword is a malformed
+ * declaration and throws. A glob list with a placeholder (`<glob>`) or a space is documentation that quotes
+ * the syntax, and is not a declaration: it has no edge and no site.
+ */
+function declarationsOf(
+  comments: readonly { at: number; text: string }[],
+  lineOf: (offset: number) => number,
+): Decl[] {
+  const out: Decl[] = [];
+  for (const c of comments) {
+    const m = DECL.exec(c.text);
+    if (m === null) continue;
+    const kind = m[1] as "loads" | "reads";
+    const rest = (m[2] ?? "").trim();
+    const line = lineOf(c.at);
+    if (rest === "") throw new Error(`test-select: ${kind} at line ${line} names no glob`);
+    const globs = parseGlobList(rest);
+    if (globs.some((g) => /[<>\s]/.test(g))) continue;
+    out.push({ kind, globs, line });
+  }
   return out;
+}
+
+/** A literal value that can name a file (R2(b)): one line, at most 300 characters, a candidate extension. */
+const candidateValue = (v: string): boolean =>
+  !v.includes("\n") && v.length <= 300 && CANDIDATE.test(v);
+
+/** The candidate literals and the relative specifiers of the code inside a string or template literal. */
+interface InnerFacts {
+  literals: string[];
+  specs: { spec: string; kind: ImportKind }[];
+}
+
+/**
+ * The code inside one literal, found by a re-lex of its text and by two patterns that do not depend on the
+ * quote parity (a stray apostrophe in prose cannot hide a specifier). Over-approximates: it reads no opaque
+ * site, since an `import(name)` inside a literal is text of another program, not a call of this one.
+ */
+function innerFacts(value: string, depth: number, out: InnerFacts): void {
+  for (const m of value.matchAll(QUOTED)) out.literals.push(m[2] ?? "");
+  for (const m of value.matchAll(TEXT_IMPORT)) {
+    const kind: ImportKind = m[1] === "require" ? "require" : "static";
+    out.specs.push({ spec: m[3] ?? "", kind });
+  }
+  if (depth >= INNER_DEPTH) return;
+  const { code, strings } = lex(value);
+  for (const s of strings.values()) {
+    if (candidateValue(s.value)) out.literals.push(s.value);
+    const kind = importKind(code, s);
+    if (kind !== undefined && !s.subst && /^\.\.?\//.test(s.value))
+      out.specs.push({ spec: s.value, kind });
+    innerFacts(s.value, depth + 1, out);
+  }
 }
 
 /** The facts of one JS or TS source file (R2(a), R2(b), R3, R4). Throws on an empty declaration. */
 export function scanSource(text: string): Scan {
-  const { code, strings } = lex(text);
+  const { code, strings, lineComments } = lex(text);
   const lineOf = lineIndex(text);
   const lines = text.split("\n");
   const specs: SpecEdge[] = [];
   const literals: { value: string; line: number }[] = [];
   for (const s of strings.values()) {
-    if (!s.value.includes("\n") && s.value.length <= 300 && CANDIDATE.test(s.value))
-      literals.push({ value: s.value, line: lineOf(s.at) });
+    const line = lineOf(s.at);
+    if (candidateValue(s.value)) literals.push({ value: s.value, line });
     const kind = importKind(code, s);
     if (kind !== undefined && !s.subst && /^\.\.?\//.test(s.value))
-      specs.push({ spec: s.value, kind, line: lineOf(s.at) });
+      specs.push({ spec: s.value, kind, line });
+    const inner: InnerFacts = { literals: [], specs: [] };
+    innerFacts(s.value, 0, inner);
+    for (const l of inner.literals) if (candidateValue(l)) literals.push({ value: l, line });
+    for (const sp of inner.specs) specs.push({ ...sp, line, inner: true });
   }
   const opaque: OpaqueSite[] = [];
   for (const m of code.matchAll(CALL)) {
@@ -164,18 +228,21 @@ export function scanSource(text: string): Scan {
     const w = wordEndingAt(code, prevNonSpace(code, (m.index ?? 0) - 1));
     if (w?.word === "typeof") continue;
     const line = lineOf(m.index ?? 0);
-    const declared = [line - 1, line - 2].some((k) => {
-      const d = k >= 0 ? DECL.exec(lines[k] ?? "") : null;
-      return d !== null && d[1] === "loads";
-    });
-    opaque.push({ line, text: (lines[line - 1] ?? "").trim(), declared });
+    opaque.push({ line, text: (lines[line - 1] ?? "").trim(), declared: false });
   }
+  const decls = declarationsOf(lineComments, lineOf);
+  const loadLines = new Set(decls.filter((d) => d.kind === "loads").map((d) => d.line));
+  for (const site of opaque)
+    site.declared = loadLines.has(site.line) || loadLines.has(site.line - 1);
+  // A loads marker is an edge of the file only on an opaque site's line or the line before it (R3).
+  const siteLines = new Set(opaque.map((o) => o.line));
+  const attached = (d: Decl): boolean => siteLines.has(d.line) || siteLines.has(d.line + 1);
   return {
     specs,
     literals,
     opaque,
-    loads: declarations(lines, "loads").flatMap((d) => d.globs),
-    reads: declarations(lines, "reads").flatMap((d) => d.globs),
+    loads: decls.filter((d) => d.kind === "loads" && attached(d)).flatMap((d) => d.globs),
+    reads: decls.filter((d) => d.kind === "reads").flatMap((d) => d.globs),
   };
 }
 

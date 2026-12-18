@@ -4,7 +4,8 @@
 // literals blanked, so that a later regex over `code` can only match executable text: an
 // `import(name)` in a comment or a string is not code. Offsets are preserved (code.length === text.length).
 // Every string literal is also returned in `strings`, keyed by the offset of its opening quote, with its
-// unescaped value; a template literal's `${...}` substitution counts as `*` in its value (R2(b)).
+// unescaped value; a template literal's `${...}` substitution counts as `*` in its value (R2(b)). The line
+// comments in code position are returned in `lineComments`: the only text a declaration marker is read from.
 //
 // Division against a regex literal is decided by the previous significant token, the usual heuristic. A
 // misread can only blank too little or too much of one line for a regex (a regex cannot span lines); a
@@ -28,6 +29,8 @@ export interface Lexed {
   code: string;
   /** Every string, template and quoted literal, keyed by the offset of its opening quote. */
   strings: Map<number, StrLit>;
+  /** Every line comment in code position (not in a string, template, regex or block comment): offset and text. */
+  lineComments: { at: number; text: string }[];
 }
 
 /** Keywords after which a `/` starts a regex literal rather than a division. */
@@ -62,6 +65,7 @@ export function lex(text: string): Lexed {
   const n = text.length;
   const code: string[] = text.split("");
   const strings = new Map<number, StrLit>();
+  const lineComments: { at: number; text: string }[] = [];
   let i = 0;
   /** The previous significant token: a word, one punctuation character, or "" at the start. */
   let last = "";
@@ -159,6 +163,7 @@ export function lex(text: string): Lexed {
       } else if (c === "/" && d === "/") {
         const e = text.indexOf("\n", i);
         const end = e < 0 ? n : e;
+        lineComments.push({ at: i, text: text.slice(i, end).replace(/\r$/, "") });
         blank(i, end, " ");
         i = end;
       } else if (c === "/" && d === "*") {
@@ -193,5 +198,5 @@ export function lex(text: string): Lexed {
   };
 
   scanCode(false);
-  return { code: code.join(""), strings };
+  return { code: code.join(""), strings, lineComments };
 }
