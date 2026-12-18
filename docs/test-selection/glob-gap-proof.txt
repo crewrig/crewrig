@@ -410,7 +410,7 @@ A scripts/tests/crewrig-launcher-floor.test.ts | code edge: entry scripts/tests/
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts; 1 gap file(s)
 
 ## ci-parity
-paths 51 -> 52; gap files 132; class B
+paths 55 -> 56; gap files 132; class B
 W scripts/lib/*.ts | pattern read, scripts/tests/test-select-graph.test.ts:134; 82 tracked file(s) outside paths, e.g. scripts/lib/antigravity-migrate.ts
 
 ## test-wiring
