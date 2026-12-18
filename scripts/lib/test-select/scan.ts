@@ -61,7 +61,7 @@ const CALL = /(?<![\w$.])(import|require)\s*\(/g;
 /** A quoted candidate inside the text of a literal: the quote kind does not have to pair with the outer one. */
 const QUOTED = /(["'`])([^"'`\n]*?\.(?:ts|js|mjs|cjs|sh|py))\1/g;
 /** A relative specifier of an import, a require or a `from` clause inside the text of a literal. */
-const TEXT_IMPORT = /(?<![\w$.])(import|require|from)\s*\(?\s*(["'`])(\.\.?\/[^"'`\n$]*)\2/g;
+const TEXT_IMPORT = /(?<![\w$.])(import|require|from)(\s*\()?\s*(["'`])(\.\.?\/[^"'`\n$]*)\3/g;
 /** How deep the code inside a literal is re-lexed (a template inside a template inside a child script). */
 const INNER_DEPTH = 4;
 const RAW_TOKEN = /(?:[\w.\-/]|\$\{[^}\n]*\})+\.(?:ts|js|mjs|cjs|sh|py)(?!\w)/g;
@@ -186,8 +186,13 @@ interface InnerFacts {
 function innerFacts(value: string, depth: number, out: InnerFacts, literals: boolean): void {
   if (literals) for (const m of value.matchAll(QUOTED)) out.literals.push(m[2] ?? "");
   for (const m of value.matchAll(TEXT_IMPORT)) {
-    const kind: ImportKind = m[1] === "require" ? "require" : "static";
-    out.specs.push({ spec: m[3] ?? "", kind });
+    const kind: ImportKind =
+      m[1] === "require"
+        ? "require"
+        : m[1] === "import" && m[2] !== undefined
+          ? "dynamic"
+          : "static";
+    out.specs.push({ spec: m[4] ?? "", kind });
   }
   if (depth >= INNER_DEPTH) return;
   const { code, strings } = lex(value);
@@ -198,6 +203,17 @@ function innerFacts(value: string, depth: number, out: InnerFacts, literals: boo
       out.specs.push({ spec: s.value, kind });
     innerFacts(s.value, depth + 1, out, literals);
   }
+}
+
+/** The first item of each key, in order: an edge is one fact, however many patterns or re-lexes found it. */
+function once<T>(items: readonly T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const k = key(item);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 /** The facts of one JS or TS source file (R2(a), R2(b), R3, R4). Throws on an empty declaration. */
@@ -255,9 +271,11 @@ export function scanSource(text: string): Scan {
   // A loads marker is an edge of the file only on an opaque site's line or the line before it (R3).
   const siteLines = new Set(opaque.map((o) => o.line));
   const attached = (d: Decl): boolean => siteLines.has(d.line) || siteLines.has(d.line + 1);
+  // The text of a comment or literal is read by two patterns, and both can find the same specifier: each edge is
+  // kept once, keyed by line, kind, inner flag and value (the kind picks the resolver, so it is part of the key).
   return {
-    specs,
-    literals,
+    specs: once(specs, (s) => JSON.stringify([s.line, s.kind, s.inner === true, s.spec])),
+    literals: once(literals, (l) => JSON.stringify([l.line, l.value])),
     opaque,
     loads: decls.filter((d) => d.kind === "loads" && attached(d)).flatMap((d) => d.globs),
     reads: decls.filter((d) => d.kind === "reads").flatMap((d) => d.globs),
