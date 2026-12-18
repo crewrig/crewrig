@@ -10,9 +10,9 @@
 //   whose `dest` is relative to `ctx.home` (`.crewrig/system-context`).
 // - `rules.shared` lists EVERY shared entry in the shell's order, the store (an entry whose `src`
 //   equals `rules.store.src`, placed with `installDir`) and, for Copilot (`profile.mode ===
-//   'direct'`), the profile at its own position included. An entry with `optional` is skipped when
-//   its `src` is missing (the `66` org rules). A store absent from `shared` is placed after the
-//   last entry. The validation backend and its blank line always follow the list.
+//   'direct'`), the profile at its own position included. An entry with `overlay` (the `66` org
+//   rules) is read through the overlay table and skipped when absent (`overlaySkipped`). A store
+//   absent from `shared` is placed after the last entry. The validation backend and its blank line always follow the list.
 // - `rules.sharedHeader` is the line printed first; the token `{dir}` stands for the absolute
 //   rules directory (Copilot: `Installing shared layered context to {dir} ...`).
 // - `rules.selections[kind]`: `src` is the catalogue DIRECTORY (`config/teams`), `dest` the file in
@@ -28,6 +28,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { installDir, installFile, installStampedDir, installStampedFile } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
+import { notePath } from "./install-record.ts";
+import { isAbsentOverlayFile, isPersonalFile, overlayPath, sourceRoot } from "./org-roots.ts";
 import { markdownIn, preflight, stampBase, stampText } from "./rule-stamp.ts";
 import type { StampBase, StampSource } from "./rule-stamp.ts";
 import type { RuleFile, StepEnv, StepFn, StepRegistry } from "./descriptor.ts";
@@ -85,6 +88,7 @@ const rulesExisting: StepFn = async (env) => {
   const { ctx, descriptor, session, state } = env;
   const { rules, homes } = descriptor;
   const dir = path.join(ctx.home, homes.rulesDir);
+  if (skipLinkedDir(ctx, dir)) return;
   if (rules.mkdirInExisting === true) {
     failClosed(ctx.io, `cannot create ${dir}`, () => fs.mkdirSync(dir, { recursive: true }));
   }
@@ -145,9 +149,14 @@ function stampSources(env: StepEnv, entries: readonly RuleFile[]): StampSource[]
   return out;
 }
 
-function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: StampBase): void {
+/**
+ * Place one shared entry; `false` when it lies under a link (home-link-guard.ts), so nothing was placed. The store and
+ * the home directories sit under HOME, not in the CLI home, and are never skipped for a link there.
+ */
+function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: StampBase): boolean {
   const { ctx, descriptor } = env;
-  const src = path.join(ctx.repoDir, rule.src);
+  // The overlay path is read at placement time, so an overlay link is judged again here (spec 0315 R16).
+  const src = overlayPath(ctx, rule.src);
   if (isStamped(env, rule)) {
     if (base === undefined) throw new Error(`${rule.src}: a stamped source needs the stamp base`);
     if (rule.src === descriptor.rules.store.src) {
@@ -160,18 +169,34 @@ function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: Stam
       );
     } else {
       const dest = path.join(ctx.home, descriptor.homes.rulesDir, rule.dest);
+      if (skipLinkedDir(ctx, path.dirname(dest))) return false;
       installStampedFile(filesCtx(env), src, dest, rule.label, (text) =>
         stampText(text, rule.src, base),
       );
     }
-    return;
+    return true;
   }
   if (isStore) {
     installDir(filesCtx(env), src, path.join(ctx.home, rule.dest), rule.label);
-    return;
+    return true;
   }
   const dest = path.join(ctx.home, descriptor.homes.rulesDir, rule.dest);
+  if (skipLinkedDir(ctx, path.dirname(dest))) return false;
   installFile(filesCtx(env), src, dest, rule.label);
+  return true;
+}
+
+/**
+ * Whether an overlay rule is left out of this run (spec 0315 R17, R20). A checkout skips it when its source does not
+ * exist, and a `two-root` rule always. A two-root run skips it when it is absent under R17 (the preflight has named
+ * it); its path comes from the overlay table, which refuses a link out of the organization directory.
+ */
+function overlaySkipped(env: StepEnv, rule: RuleFile): boolean {
+  const { ctx } = env;
+  if (rule.overlay === undefined) return false;
+  if (ctx.org === undefined)
+    return rule.overlay === "two-root" || !fs.existsSync(overlayPath(ctx, rule.src));
+  return isAbsentOverlayFile(overlayPath(ctx, rule.src));
 }
 
 const rulesShared: StepFn = async (env) => {
@@ -181,15 +206,26 @@ const rulesShared: StepFn = async (env) => {
   const dir = path.join(ctx.home, homes.rulesDir);
   ctx.io.out(rules.sharedHeader.replaceAll("{dir}", dir));
   const base = failClosed(ctx.io, "cannot stamp the rules", () => {
-    const stamp = stampBase({ repoDir: ctx.repoDir, platform: ctx.platform });
+    // A two-root run resolves the placeholders from the organization's configuration, never from the
+    // version root's (spec 0315 delta-03 R6); the package name still comes from the version root.
+    const stamp = stampBase({
+      repoDir: ctx.repoDir,
+      configDir: ctx.org?.dir ?? ctx.repoDir,
+      platform: ctx.platform,
+    });
     preflight(stampSources(env, [...rules.shared, rules.store]), stamp);
     return stamp;
   });
   let storePlaced = false;
   for (const rule of rules.shared) {
-    if (rule.optional === true && !fs.existsSync(path.join(ctx.repoDir, rule.src))) continue;
+    if (overlaySkipped(env, rule)) continue;
+    // A two-root run may lack the personal files: their absence is skipped, not a failure (spec 0315 R6).
+    const absentOk = rule.optional === true || (ctx.org !== undefined && isPersonalFile(rule.src));
+    if (absentOk && !fs.existsSync(overlayPath(ctx, rule.src))) continue;
     const isStore = rule.src === rules.store.src;
-    placeShared(env, rule, isStore, base);
+    const placed = placeShared(env, rule, isStore, base);
+    // The organization-rules file of R20 is the organization's placement (spec 0315 R25), when it was placed.
+    if (rule.overlay !== undefined && placed) notePath(ctx, path.join(dir, rule.dest), rule.src);
     storePlaced = storePlaced || isStore;
   }
   if (!storePlaced) placeShared(env, rules.store, true, base);
@@ -202,7 +238,8 @@ const homeDirs: StepFn = async (env) => {
   const { ctx, descriptor } = env;
   let placed = 0;
   for (const dir of descriptor.rules.homeDirs ?? []) {
-    if (dir.optional === true && !fs.existsSync(path.join(ctx.repoDir, dir.src))) continue;
+    if (dir.optional === true && !fs.existsSync(path.join(sourceRoot(ctx, dir.src), dir.src)))
+      continue;
     placeShared(env, dir, true);
     placed += 1;
   }

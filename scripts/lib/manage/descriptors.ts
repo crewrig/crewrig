@@ -56,15 +56,17 @@ export const COPILOT: CliDescriptor = {
   script: "manage-copilot-component.ts",
   home: ".copilot",
   defaultMode: "install",
-  typesLine: "skills, commands, mcp-servers",
+  typesLine: "skills, commands, agents, mcp-servers",
   aliases: { skill: "skills", agent: "agents", command: "commands", "mcp-server": "mcp-servers" },
-  // Commands compile as skills for Copilot: one landing zone and one staging root for both.
+  // Commands compile as skills for Copilot: one landing zone and one staging root for both. Agents are the compiled
+  // `<name>.md` files of .github/agents, placed flat under ~/.copilot/agents (spec 0318 R6, issue #2235).
   types: [
     staged("skills", ".github/skills", ".copilot/skills", "copilot"),
     staged("commands", ".github/skills", ".copilot/skills", "copilot"),
+    staged("agents", ".github/agents", ".copilot/agents", "copilot"),
     mcp("mcp-servers", "mcpServers"),
   ],
-  refused: ["agents"],
+  refused: [],
   linkWarning: [
     "         For skills the link target is the regenerable staging tree",
     "         dist/<tier>/, which a rebuild replaces wholesale: an edit to",
@@ -79,7 +81,8 @@ export const COPILOT: CliDescriptor = {
 export const ANTIGRAVITY: CliDescriptor = {
   cli: "antigravity",
   script: "manage-antigravity-component.ts",
-  // ANTIGRAVITY_HOME serves policies (rules/) and the MCP settings; spec 0123 moved only skills.
+  // ANTIGRAVITY_HOME serves policies (rules/); MCP servers go to mcp_config.json under the customization root (spec
+  // 0255 delta-06); spec 0123 moved only skills.
   home: ".gemini/antigravity-cli",
   customizationRoot: ".gemini/config",
   defaultMode: "install",
@@ -106,7 +109,7 @@ export const ANTIGRAVITY: CliDescriptor = {
   ],
   linkPrompt: true,
   unknownType: { label: "type", listsTypes: true },
-  mcp: { kind: "json", file: ".gemini/antigravity-cli/settings.json", initial: INITIAL_MCP_CONFIG },
+  mcp: { kind: "json", file: ".gemini/config/mcp_config.json", initial: INITIAL_MCP_CONFIG },
 };
 
 /** The Gemini CLI command: manage-workspace-component.ts. It prints the warning and never prompts. */

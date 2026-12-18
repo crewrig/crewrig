@@ -18,6 +18,15 @@ import type { CliDescriptor } from "../lib/manage/types.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const all = [CLAUDE, GEMINI, COPILOT, ANTIGRAVITY];
 
+// The shell facts are the historical script, which refused Copilot agents. Spec 0318 R6 (issue #2235) makes the Copilot
+// command install them, so its types line and its staging roots carry the agents on top of the shell's. Deliberate drift.
+const SHELL_TYPES_LINE: Readonly<Partial<Record<string, string>>> = {
+  copilot: "skills, commands, mcp-servers",
+};
+const DRIFT_STAGING_ROOTS: Readonly<Partial<Record<string, readonly string[]>>> = {
+  copilot: [".github/agents"],
+};
+
 /** The golden of a descriptor's script: `key: value` lines, `#` lines are comments. */
 class Facts {
   readonly rows: [string, string][] = [];
@@ -56,7 +65,7 @@ describe("descriptors against the shell-fact goldens", () => {
       test("the types line is the one printed by the usage and the unknown-type error", () => {
         const lines = f.all("types-echo");
         assert.ok(lines.length >= 1, "no Types: line found");
-        for (const l of lines) assert.equal(l, d.typesLine);
+        for (const l of lines) assert.equal(l, SHELL_TYPES_LINE[d.cli] ?? d.typesLine);
         assert.equal(lines.length, d.unknownType.listsTypes ? 2 : 1);
       });
 
@@ -75,8 +84,9 @@ describe("descriptors against the shell-fact goldens", () => {
       test("the staging and artifact roots are the arguments of the shell calls", () => {
         const staged = d.types.filter((t) => t.root === "staging");
         // Copilot declares one root for two types, so compare the set of distinct arguments.
+        const shellRoots = [...f.all("staging-root"), ...(DRIFT_STAGING_ROOTS[d.cli] ?? [])];
         assert.deepEqual(
-          [...new Set(f.all("staging-root"))].sort(),
+          [...new Set(shellRoots)].sort(),
           [...new Set(staged.map((t) => t.rootArg))].sort(),
         );
         const authored = d.types.filter((t) => t.root === "artifact" && d.cli !== "gemini");
@@ -116,7 +126,7 @@ describe("destinations", () => {
     );
   });
 
-  test("copilot: skills and commands share one landing zone and one staging root", () => {
+  test("copilot: skills and commands share one landing zone; agents land flat in their own", () => {
     marker(facts(COPILOT), 'DEST="$COPILOT_HOME/skills"');
     marker(facts(COPILOT), "skills|commands)");
     assert.deepEqual(
@@ -124,10 +134,12 @@ describe("destinations", () => {
       [
         ["skills", ".copilot/skills", ".github/skills"],
         ["commands", ".copilot/skills", ".github/skills"],
+        ["agents", ".copilot/agents", ".github/agents"],
         ["mcp-servers", null, "mcp-servers"],
       ],
     );
-    assert.deepEqual(COPILOT.refused, ["agents"]);
+    assert.equal(COPILOT.typesLine, "skills, commands, agents, mcp-servers");
+    assert.deepEqual(COPILOT.refused, []);
     marker(facts(COPILOT), "agents)");
     marker(facts(COPILOT), 'config_file="$COPILOT_HOME/mcp-config.json"');
     assert.deepEqual(COPILOT.mcp, {
@@ -155,7 +167,7 @@ describe("destinations", () => {
     );
     assert.deepEqual(ANTIGRAVITY.mcp, {
       kind: "json",
-      file: ".gemini/antigravity-cli/settings.json",
+      file: ".gemini/config/mcp_config.json",
       initial: '{"mcpServers":{}}\n',
     });
   });

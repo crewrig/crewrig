@@ -20,6 +20,7 @@ import fs from "node:fs";
 import { resolveAgent } from "../model-resolve.ts";
 import type { ResolveContext } from "../model-resolve.ts";
 import { emitDiagLine, escapeControl, escapeControlKeepTab } from "./diagnostics.ts";
+import { NAME } from "./field-inventory.ts";
 import type { BaseCtx, SourceDoc } from "./types.ts";
 
 /** Run the arm and return the exit status (0, or 2 on an unreadable source). */
@@ -37,7 +38,7 @@ export function runResolveArm(ctx: BaseCtx, model: ResolveContext): number {
     io.err(`Error: cannot read --resolve source: ${escapeControl(reason)}`);
     return 2;
   }
-  const result = resolveAgent(model, doc.field("name"), resolve.source, resolve.target);
+  const result = resolveAgent(model, doc.field(NAME.path), resolve.source, resolve.target);
   if (result.offeringId !== "") io.out(`offering: ${escapeControlKeepTab(result.offeringId)}`);
   if (result.nativeValue !== "") io.out(`native: ${escapeControlKeepTab(result.nativeValue)}`);
   for (const line of result.fmLines) io.out(`fm: ${escapeControlKeepTab(line)}`);

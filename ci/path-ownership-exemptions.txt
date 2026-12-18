@@ -31,7 +31,6 @@ LICENSE	Licence text; no check reads it.
 renovate.json	Configuration of the external Renovate service, consumed outside CI.
 crewrig.config.toml.template	Adopter copy-to-activate template (`docs/adoption-guide.md`); no script or test reads it.
 config/.env.example	Reference listing of environment variables; no script or test reads it.
-config/*.md.template	Seed templates for the user-local overlay files, read interactively by the `init-soul` / `init-personal-profile` commands; no CI check reads them.
 config/claude/settings.json.template	Copied at install time by `scripts/setup-claude-interactive.ts` behind an interactive prompt; no test reads it.
 config/release-monorepo.json	Documented as monorepo release configuration (`docs/layers.md`), but no script, test or workflow in the tree references the file name; candidate for a separate removal ticket.
 .oxfmtrc.json	Read by capability `lint-typescript` (no `paths:` filter): Oxfmt runs on every change through `scripts/check-typescript.ts`.
@@ -45,3 +44,4 @@ docker/e2e/*.Dockerfile	Built only locally (`task e2e:build`); the image-contrac
 docker/e2e/.dockerignore	Consumed only by the local e2e image build; no CI check reads it.
 .github/actions/cancel-on-failure/action.yml	Composite action run only from a failing job's `if: failure()` step; no check exercises it.
 ci/path-ownership-exemptions.txt	Input of capability `path-ownership` (no `paths:` filter), which reads it on every change.
+.crewrig/inertness-accepted.txt	read by the integration-inertness capability (spec 0288 R39), which has no paths: filter and runs on every pull request into main

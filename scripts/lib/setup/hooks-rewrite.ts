@@ -22,14 +22,18 @@ import {
 import { WORKTREE_GIT_GUARD } from "../hook-descriptor.ts";
 import { rewriteConfig } from "../hook-rewrite.ts";
 import { transcriptCommand } from "../hook-transcript-cli.ts";
-import type { Cli, InstallCtx, Spawner } from "./context.ts";
+import type { Cli, InstallCtx, OrgRoots, Spawner } from "./context.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { reportIfLossy } from "./lossless.ts";
 import { createSpawner } from "./spawner.ts";
 import { usageCaptureRewrite } from "./usage-capture.ts";
 import { usageCaptureKeep } from "./usage-capture-keep.ts";
 
 /** What the hook steps read from the setup context. */
-export type HooksCtx = Pick<InstallCtx, "io" | "env" | "platform" | "home" | "repoDir">;
+export type HooksCtx = Pick<InstallCtx, "io" | "env" | "platform" | "home" | "repoDir"> & {
+  /** Set for a two-root run (spec 0315 R6): the organization directory the run was started from. */
+  readonly org?: OrgRoots;
+};
 
 /** The floor guard of the checkout this module sits in (the shell's `_CREWRIG_COMMON_ROOT`). */
 const FLOOR_GUARD = fileURLToPath(new URL("../node-floor-guard.js", import.meta.url));
@@ -187,6 +191,7 @@ export function rewriteInstalledGuard(options: RewriteStepOptions): number {
   const { ctx, cli, settingsPath } = options;
   if (!fs.existsSync(settingsPath) || !fs.statSync(settingsPath).isFile()) return 0;
   if (!fs.readFileSync(settingsPath, "latin1").includes("worktree-git-guard")) return 0;
+  if (skipLinkedConfig(ctx, settingsPath)) return 0; // a link on the path: not rewritten (#2347)
   const spawn = options.spawn ?? createSpawner(ctx);
   if (!requireNodeFloor(ctx, spawn, options.floorGuard)) {
     ctx.io.err("  Installed worktree git guard command left as it is.");
@@ -206,6 +211,7 @@ export function rewriteInstalledTranscript(options: RewriteStepOptions): number 
   const { ctx, cli, settingsPath } = options;
   if (!fs.existsSync(settingsPath) || !fs.statSync(settingsPath).isFile()) return 0;
   if (!fs.readFileSync(settingsPath, "latin1").includes("mempalace-transcript")) return 0;
+  if (skipLinkedConfig(ctx, settingsPath)) return 0; // a link on the path: not rewritten (#2347)
   const spawn = options.spawn ?? createSpawner(ctx);
   if (!requireNodeFloor(ctx, spawn, options.floorGuard)) {
     ctx.io.err("  Installed session-recording commands left as they are.");
@@ -236,6 +242,7 @@ export function rewriteInstalledUsageCapture(options: RewriteStepOptions): numbe
   if (cli === "antigravity") return 0;
   if (!fs.existsSync(settingsPath) || !fs.statSync(settingsPath).isFile()) return 0;
   if (!fs.readFileSync(settingsPath, "latin1").includes("usage-capture")) return 0;
+  if (skipLinkedConfig(ctx, settingsPath)) return 0; // a link on the path: not rewritten (#2347)
   const spawn = options.spawn ?? createSpawner(ctx);
   const deps = {
     spawn,

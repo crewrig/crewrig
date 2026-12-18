@@ -32,6 +32,7 @@ import {
 import type { Stats } from "node:fs";
 import path from "node:path";
 import { writeFileAtomic } from "../tmp-file.ts";
+import { findOnPath } from "../mempalace-python.ts";
 import { assistantConfigPath } from "./assistant-arrangement.ts";
 import type { Cli } from "./assistant-arrangement.ts";
 
@@ -92,7 +93,11 @@ function writeEntry(file: string, entry: Registration): void {
 export type ClaudeRemover = () => void;
 
 export const defaultClaudeRemover: ClaudeRemover = () => {
-  spawnSync("claude", ["mcp", "remove", "--scope", "user", "mempalace"], {
+  // The program is found on PATH as an absolute path, never by a bare name (the current directory is not searched).
+  // Not installed: nothing runs, as the failed spawn ran nothing either (spec 0319 R3).
+  const claude = findOnPath("claude", process.env, undefined);
+  if (claude === undefined) return;
+  spawnSync(claude, ["mcp", "remove", "--scope", "user", "mempalace"], {
     stdio: "ignore",
     timeout: 30_000,
   });

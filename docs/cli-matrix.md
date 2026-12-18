@@ -73,7 +73,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `github-actions`, `gitlab-ci` and `pr-reviewer` skills (spec 0258) are also TypeScript entries, their `.sh` retired
   outright, so the curator is not the first skill to ship entries; the built tree carries the skill `scripts/` for all four CLIs, and so does a user
   directory: when a `TIER` install copies a skill there (`scripts/lib/setup/tier-install.ts`), the Copilot CLI installs the whole
-  skill directory (`SKILL.md`, `scripts/`, `references/`, `assets/`, mode bits kept, a prior install replaced) into
+  skill directory (`SKILL.md`, `scripts/`, `references/`, `assets/`, read and execute bits kept, group and other write bits dropped, a prior install replaced) into
   `~/.copilot/skills/<name>/` through `installDir`, like the other CLI targets
   (issue #1850, spec 0258).
   Relative Markdown link ascent depths are adjusted symmetrically across all targets (issue #872). **Build-system
@@ -84,6 +84,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   Shared reference files a skill body cites as `references/shared-<topic>.md` are copied byte for byte from
   `artifacts/core/shared/references/<topic>.md` into `references/` of the built skill of every CLI column by
   `scripts/lib/build-components/shared-references.ts` (spec 0293 R11); the copy is symmetric and opens no parity gap.
+  The two-root `setup` of spec 0315 installs the compiled `init-expertise` with `init-team`, `init-soul` and
+  `init-personal-profile` (delta-11 R48): as a skill for each CLI, Gemini CLI included, and never in the install record.
 - **Source of truth:** `scripts/build-components.ts` `buildSkills` + `outputRootForTier`
 - **Claude Code:** ✅ `core`: `.claude/skills/<name>/SKILL.md` · non-`core`:
   `dist/<tier>/.claude/skills/<name>/SKILL.md`
@@ -493,6 +495,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   single-CLI run stays legitimate and sits outside that obligation. The arrangement classifier reports a configuration
   that does not parse as JSON as `unknown` (neither arrangement), not `none` — a non-parseable file is residue, not a
   convergeable no-registration (spec 0165 R3).
+- **Mode B (organization repository, spec 0319):** the `task mempalace:*` operations named in this row are served from an organization directory as `node crewrig mempalace <doctor|status|switch-http|rotate-token|repair|stop|uninstall-daemon>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ User-managed via `claude mcp add` / `~/.claude/mcp.json` (no repo template — managed per-user
   by the CLI). **Reference behavior for spec 0089 R5** — the idempotent server-add already preserves operator
   declarations
@@ -555,6 +558,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   with the new credential. **Backup refusal (spec 0252 requirement 34):** the switch aborts with
   `No assistant has been changed.` and exit 1 when an assistant's configuration cannot be backed up, so
   `--restore-backup` always has a backup to restore; the shell script only warned.
+- **Mode B (organization repository, spec 0319):** the `task mempalace:*` operations named in this row are served from an organization directory as `node crewrig mempalace <doctor|status|switch-http|rotate-token|repair|stop|uninstall-daemon>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ MCP entry →
   `node <repo>/scripts/tls-exec.ts <mempalace-python> <repo>/scripts/lib/mempalace-http-wrapper.py` →
   `HttpClient → chroma run` (registered by `setup-claude-interactive.ts` via `claude mcp add`; the `tls-exec.ts`
@@ -573,11 +577,21 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 ### 7e — Org-rules extension delivery
 
-- **Feature:** Org-rules extension delivery (`AGENTS.org.md`) (spec 0020)
+- **Feature:** Org-rules extension delivery (`AGENTS.org.md`) (spec 0020). In a two-root run from an organization
+  config repository (`node crewrig setup --cli <name>`, spec 0315 delta-04 R20 and R26), every CLI receives the file
+  from the organization directory, read through the overlay table of `scripts/lib/setup/org-roots.ts`
+  (`overlayPath`), never the version root's placeholder; the descriptors mark it an `overlay` rule instead of an
+  `optional` one. An absent file (missing, or only whitespace) deploys nothing and is named by the line of the preflight
+  (R17); a file that is not a regular file, or a link out of the organization directory, ends the run with code 1. No
+  CLI has a gap. Evidence: `scripts/tests/crewrig-setup-org-rules.test.ts` (the four CLIs, Linux and `windows-latest`)
+  and `scripts/tests/setup-steps-rules-org.test.ts`
 - **Source of truth:** `AGENTS.org.md`, `AGENTS.md` (`@` import),
-  `scripts/setup-{gemini,copilot,antigravity}-interactive.ts`
+  `scripts/setup-{gemini,copilot,antigravity}-interactive.ts`, `scripts/lib/setup/cli-*.ts` (the `overlay` rule of
+  each descriptor), `scripts/lib/setup/steps-rules.ts`, `scripts/lib/setup/org-roots.ts`
 - **Claude Code:** ✅ Native recursive `@AGENTS.org.md` import (`CLAUDE.md` → `@AGENTS.md` → `@AGENTS.org.md`); no
-  setup deployment needed
+  setup deployment needed in a checkout. A two-root run deploys it as `~/.claude/rules/66-org-rules.md` (priority 66,
+  after the 65 org-tools; spec 0315 R20), because that import exists only for a user working inside the organization
+  directory; the copy is taken at setup time and refreshed by `update`
 - **Gemini CLI:** ✅ Fallback: `setup-gemini-interactive.ts` deploys `AGENTS.org.md` → `~/.gemini/66_ORG_RULES.md`
   (priority 66, after 65 org-tools). Gemini resolves `@file` imports only in `GEMINI.md` (absent at repo root), so the
   directive does not resolve — setup copy is the equivalent, enrolled in `context.fileName` alongside the other
@@ -647,7 +661,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Custom root-CA / native-TLS delegation (spec 0084) — opt-in setup offer writes only
   `~/.crewrig/tls-env.sh` (never the shell profile); MCP registrations, the launchd/systemd ChromaDB daemon, the
-  standalone `task install-mempalace` and the opt-in Playwright MCP registration (`task setup:playwright-mcp`, spec 0245)
+  standalone `task install-mempalace` and the opt-in Playwright MCP registration (`task setup:playwright-mcp`, spec 0245; a file under a symbolic link on its path is skipped, issue #2347)
   are routed through the shared `scripts/tls-exec.ts` wrapper so runtime network inherits the trust. The
   session-recording hook (row 8b, spec 0247 R16) **reads** `~/.crewrig/tls-env.sh` through `scripts/lib/tls-env.ts` and
   never executes or sources it: the reader accepts only the format the TypeScript offer writes
@@ -664,6 +678,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/tls-exec.ts`, `scripts/lib/tls-env.ts`, `scripts/setup-*-interactive.ts`, `taskfiles/setup.yml`
   (`install-mempalace`, `setup:playwright-mcp`), `scripts/setup-playwright-mcp.ts`, `scripts/lib/playwright-mcp.ts`,
   `docs/runbooks/custom-ca-tls-trust.md`
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig machine playwright-mcp`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
+- **Mode B, custom CA (spec 0319 R10, spec 0315 R52, parity row `tls-ca`):** `CREWRIG_TLS_CA` is read by `node crewrig setup` and `update` (not by `build` or a family), as the TLS step of a checkout reads it: the offer, the bundle path written to `~/.crewrig/tls-env.sh`. The value is used only as a path; one that holds a control or bidirectional character or names a file that is not a readable regular file, is ignored with one warning on standard error and the file's content is never printed. The launcher's own download of the archive reads `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` only (accepted limit, spec 0319 open question 2). The four CLIs share this step.
 - **Claude Code:** ✅ offer in `setup-claude-interactive.ts`; MCP via
   `claude mcp add … -- node <repo>/scripts/tls-exec.ts …`; Playwright via `task setup:playwright-mcp`
 - **Gemini CLI:** ✅ offer in `setup-gemini-interactive.ts`; `mcpServers.*` in `~/.gemini/settings.json` routed through
@@ -688,12 +704,36 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   shape, NOT a silent parity gap** (mirrors how spec 0089 made Claude its R5 reference rather than an end-to-end test;
   the imperative `claude mcp add` path is undrivable hermetically without the `claude` binary + a live
   `~/.claude.json`).
+  **Two-root run (spec 0315 delta-04 R21, R17):** from an organization config repository (`node crewrig setup --cli
+  <name>`) the manifest is read in the organization directory through `overlayPath` (`scripts/lib/setup/org-roots.ts`),
+  never the version root's placeholder, and folded into all four CLIs with the same precedence and the R10 and R11
+  warnings. The degrade to a warning and an empty fold does not apply there: a manifest that is not valid JSON, whose
+  root or `mcpServers` is not an object, or one of whose servers the translator or the Claude Code `claude mcp add` argv
+  refuses, or that has no endpoint (R35 of spec 0315 delta-07), is refused by the shared preflight of `build` and `setup` (code 1 before any write); an absent or
+  whitespace-only manifest folds nothing and is named by the preflight's line. No CLI has a gap. Evidence:
+  `scripts/tests/crewrig-setup-org-mcp.test.ts` (the four CLIs, Linux and `windows-latest`) and
+  `scripts/tests/setup-org-mcp-two-root.test.ts`.
+  **Drop and warn, endpoint refusal, tier declarations (spec 0315 delta-07 R33 to R37):** a member outside the neutral
+  vocabulary of the transport (`transport`, `command`, `args`, `env`, `cwd`, `timeout` for stdio; `transport`, `url`,
+  `headers`, `timeout` for http and sse) is written to no CLI and is named, never valued, in one `WARNING:` line on
+  standard output, once per server and per run, in the manifest and in each tier declaration. A stdio server with no
+  non-empty `command`, or a remote server with no non-empty `url`, is refused: fork mode prints one `Error:` line and
+  exits 1 with its siblings installed; a two-root run ends with code 1 before any write. A native remote key (`httpUrl`,
+  `serverUrl`, `type` `http` or `sse`, or `url` without `transport`) is refused with its neutral replacement named. A member of the wrong type (`cwd`, `timeout`, `args`, `env`, `headers`), a
+  control character in a `headers` or `env` value, and a key outside its rule (an RFC 7230 token for `headers`,
+  `[A-Za-z_][A-Za-z0-9_]*` for `env`) are refused the same way, for the four CLIs alike (spec 0315 delta-09 R39 to R41). The
+  tier declarations `artifacts/<tier>/mcp-servers/<name>.json` are translated by the same functions and reach the four
+  CLIs as the manifest does; Claude Code registers a remote one with `claude mcp add --transport`. The type `themes`
+  stays verbatim. Evidence: `scripts/tests/manage-mcp-neutral.test.ts`, `scripts/tests/setup-org-mcp-shape.test.ts`,
+  `scripts/tests/setup-org-mcp-shape-steps.test.ts`, `scripts/tests/setup-org-mcp-channel-parity.test.ts` (the parity of
+  the two channels for the four CLIs, Linux and `windows-latest`) and `scripts/tests/crewrig-org-mcp-neutral.test.ts`.
 - **Source of truth:** `mcp-servers.org.json`, `scripts/lib/org-mcp.ts`, `scripts/lib/setup/org-mcp-fold.ts`,
+  `scripts/lib/setup/org-preflight.ts`,
   `scripts/lib/setup/mcp-claude-step.ts` (twins of the `common.sh` functions `read_org_mcp_manifest`,
   `org_mcp_to_native`, `apply_org_mcp_servers`, `register_org_mcp_claude`, retired in #1344),
   `scripts/setup-*-interactive.ts`, `docs/org-mcp-declaration.md`
 - **Claude Code:** ✅ imperative: `register_org_mcp_claude` iterates the manifest and issues
-  `claude mcp add --scope user` per entry (stdio `[-e K=V]… <name> -- cmd args`; http/sse
+  `claude mcp add --scope user` per entry (stdio `<name> [-e K=V]… -- cmd args`; http/sse
   `--transport <t> <name> <url> [--header …]` — grounded against `claude mcp add --help`). R11 remove-then-add is **guarded**
   — the prior entry is captured from `~/.claude.json` and restored if the re-add fails, so a partial run never drops
   the operator's server
@@ -935,15 +975,17 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `scripts/usage-<name>.sh` forwarding shims of spec 0253 were removed in #1344, including `usage-mirror.sh`. Windows
   evidence: the `windows-usage-wrappers` step of the `windows-services` job (`.github/workflows/_ci-windows.yml`) runs the nine entries from pwsh, offline,
   with no Python and no `bash`, and records each command's wall time without gating on it (spec 0253 R24, R27). The
-  usage mirror's detached spawn runs `process.execPath` on `scripts/usage-mirror.ts --from-write` with no `bash`, proved
-  on Linux and `windows-latest` by `scripts/tests/usage-mirror-spawn.test.ts` (spec 0253, #1515; see *Parity
-  gaps* → usage mirror on Windows, closed). Attribution is resolved once, at capture time (spec 0208 R1), from one of
+  usage mirror's detached spawn runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write` (spec 0253
+  as amended for the target by spec 0319 R12) with no `bash`, proved on Linux and `windows-latest`
+  by `scripts/tests/usage-mirror-spawn.test.ts` (spec 0253, #1515; see *Parity gaps* → usage mirror on
+  Windows, closed). Attribution is resolved once, at capture time (spec 0208 R1), from one of
   four ordered declaration channels (explicit human declaration, `CREWRIG_TASK` environment variable, worktree/branch
   derivation, session-start protocol). The attribution sidecar (`.attr.json`) and ledger (spec 0208 R13) are
   storage-contract artifacts (spec 0207), not capture-step features; a record's attribution resolves at hand-over to
   storage, never before or after.
 - **Source of truth:** `scripts/usage-task.ts`, `scripts/usage-attribute.ts`, `scripts/lib/usage-wrapper.ts`,
   `scripts/lib/usage-store/{declaration,ledger,query,attribution}.js`, `docs/usage-attribution.md`
+- **Mode B (organization repository, spec 0319):** the `task usage:*` and `node scripts/usage-*.ts` forms named in this row are served from an organization directory as `node crewrig usage <subcommand>` (for example `node crewrig usage task set --channel protocol`), run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ All CLIs share the same TypeScript entries and Node module tree; no CLI-specific registration,
   environment substitution, or hook wiring
 - **Gemini CLI:** ✅ same
@@ -1063,6 +1105,13 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `ANTIGRAVITY_SESSION_CHECK.registered` is false (R8 fallback). A registration that cannot run (no `node`, or one below
   the floor) prints `Session check registration FAILED — setup continues.` and does not stop setup. There is no
   setup-level opt-out; manual removal is in the runbook, and the next run restores the entry.
+- **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19):** the overlay tiers a run offers are
+  the organization's `community` and `org`, compiled from its directory (the version root's `dist/community` is never
+  read). Each is asked through `overlay.<tier>` when it holds a compiled component or an authored one, so a tier of
+  policies alone is offered too. A tier that compiled no skill or agent for the CLI prints
+  `Tier '<tier>' compiled no skill or agent for this CLI.`, naming no build command, and the authored types of an
+  accepted tier go to the destinations of row 12, with the gap lines listed there, on all four CLIs.
+- **Mode B (organization repository, spec 0319):** the `task mempalace:*` operations named in this row are served from an organization directory as `node crewrig mempalace <doctor|status|switch-http|rotate-token|repair|stop|uninstall-daemon>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts` (offers MemPalace auto-install via pipx; MemPalace itself
   now defaults to the shared HTTP daemon — see the delta-02 clause; installs built artifacts from `dist/<tier>/` to
   `~/.claude/skills`+`agents` — `library` automatically, `community`/`org` per opt-in prompt — ADR-0011, spec 0019;
@@ -1073,9 +1122,13 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   auto-built via `node scripts/build-components.ts --target gemini` if missing, before the install step — spec 0107,
   issue #618)
 - **Copilot CLI:** ✅ `scripts/setup-copilot-interactive.ts` (same HTTP-by-default MemPalace registration; installs
-  skills from `dist/<tier>/.github/skills/` to `~/.copilot/skills` — `library` auto, `community`/`org` opt-in; agents
-  skipped, see row 4 **[GAP-confirmation]**; `dist/library/.github/skills` is auto-built via
-  `node scripts/build-components.ts --target copilot` if missing, before the install step — spec 0107, issue #618)
+  skills from `dist/<tier>/.github/skills/` to `~/.copilot/skills` and agents from `dist/<tier>/.github/agents/` to
+  `~/.copilot/agents/<name>.md` (the user-level layout verified by probe B, row 32; spec 0258 R42) — `library` auto,
+  `community`/`org` opt-in, and a tier that ships only agents installs too; `dist/library/.github/skills` is auto-built
+  via `node scripts/build-components.ts --target copilot` if missing, before the install step — spec 0107, issue #618.
+  The summary prints the MemPalace manual-registration route after a "no" answer, as for the other CLIs. In two-root
+  mode the statusline step prints `No statusline to wire for Copilot CLI (only Antigravity CLI has one).`; Claude Code
+  and Gemini CLI print the same line with their own label)
 - **Antigravity CLI:** ✅ `scripts/setup-antigravity-interactive.ts` (same HTTP-by-default MemPalace registration;
   installs from `dist/<tier>/.agents/` to `~/.gemini/config/skills`+`agents` — the machine-local customization root
   the vendor documents — `library` auto, `community`/`org` opt-in. **Spec 0123 moved both kinds here from
@@ -1119,7 +1172,26 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   selects a bundle there (evidence `docs/runbooks/custom-ca-tls-trust.md:17`, Windows out of scope of spec 0084). Parity
   with the retired shell is carried by the golden fixtures recorded from it and by the tagged deviations (a)-(t). The
   Windows step `windows-setup-entries` of the `windows-build` job (PowerShell, no POSIX shell) is the evidence for the native Windows run.
-- **Source of truth:** `scripts/setup-*-interactive.ts`, `scripts/lib/setup/`,
+  The TLS step reads `CREWRIG_TLS_CA` as a path only and ignores a defective value with one warning on standard error
+  (spec 0319 R10), in a checkout and in two-root mode alike.
+  Since spec 0315 the same descriptors also run in two-root mode from an organization config repository, through
+  `node crewrig setup --cli <name>` (`scripts/crewrig-cli.ts`, `scripts/lib/crewrig-cli/setup.ts`): the framework
+  content comes from the pinned version, the organization files from the repository, and no dependency install, git
+  check or Copilot workspace file runs. On all four CLIs a CLI home, skills, agents or rules directory that is a symbolic
+  link is never written through by a component placement (issue #2341, `scripts/lib/setup/home-link-guard.ts`): setup
+  names the link and its resolved target on standard error and places no skill, agent, command, hook, policy, rule,
+  instruction or context file under it (skills, agents, instructions, authored types, distribution skills, the
+  Antigravity context file), recording none. A configuration write (settings, MCP, hooks, statusline and their backups)
+  is not made when a directory on the way from HOME to the configuration file's folder, the folder included, is a
+  symbolic link (issue #2347): setup names the link once per run, lists each skipped file once on standard output as
+  `Skipped: <file>`, and skips that operation with exit 0 and no failure reported; an explicit `manage` JSON merge exits
+  1 (row 12). A configuration file that is itself a link is not
+  covered: setup replaces it and manage writes through it. A file directly in HOME, and HOME itself as a link, are never
+  covered. A link to HOME itself is accepted, and removal keeps refusing a symlinked parent. Known residual, out of scope
+  of setup and not guarded: the machine-wide switch and repair flows (`scripts/lib/service/assistant-config.ts`) and the
+  Antigravity plugin MCP config (`scripts/lib/install/antigravity-tokens.ts`) still write MCP configs through a linked
+  CLI home.
+- **Source of truth:** `scripts/setup-*-interactive.ts`, `scripts/lib/setup/`, `scripts/lib/crewrig-cli/`,
   `scripts/tests/setup-differential*.test.ts`, `scripts/tests/lib/windows-setup-proof.ts`
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts`
 - **Gemini CLI:** ✅ `scripts/setup-gemini-interactive.ts`
@@ -1135,6 +1207,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `fzf`, their two yes/no questions read standard input, `yes` or `y` meaning yes and anything else, an empty line or
   end of input meaning no)
 - **Source of truth:** `scripts/`
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <claude|gemini|copilot|antigravity>`, `node crewrig history prune` and, for the usage backfill, `node crewrig usage backfill`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ Transcript: `scripts/import-claude-history.ts`(reads `~/.claude/projects`); Usage:
   `scripts/usage-backfill.ts` (reads `~/.claude/projects` and emits `run-total` records per spec 0206 R19, row 11b)
 - **Gemini CLI:** ✅ Transcript: `scripts/import-gemini-history.ts`(reads `~/.gemini/tmp`); Usage:
@@ -1182,8 +1255,39 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   (the `.sh` shims were removed in #1344; modules `scripts/lib/manage/**` and the placement primitive
   `scripts/lib/link-or-copy*.ts`, run on Node.js 24 behind `scripts/lib/node-floor-guard.js`). macOS, Linux and Windows
   parity (`windows-install-entries` CI step of the `windows-tooling` job): in link mode, a Windows account without the symlink privilege gets a copy
-  through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs.
+  through the link-or-copy fallback (one notice on standard error) instead of a failure, on all four CLIs. Since issue
+  #2341 a file component (skill, agent, command, hook or policy) placed into a CLI home that lies under a symbolic link
+  is refused on all four CLIs: the link and its resolved target are named on standard error, nothing is placed, and the
+  command exits 1 (`scripts/lib/setup/home-link-guard.ts`). The `mcp-servers` and `themes` types merge declarations into
+  configuration files: a JSON merge whose configuration folder lies under a link (issue #2347) is refused before any
+  write, the link is named on standard error, the file is listed once on standard output as `Skipped: <file>`, and the
+  command exits 1 (the rule is stated in row 10b).
 - **Source of truth:** `scripts/`
+- **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19, R26):** `node crewrig setup --cli
+  <name>` compiles the tiers `community` and `org` of the organization directory (never the version root's
+  `artifacts/community/`, which the archive does not ship) and, for each tier the user opts into, installs its skills
+  and agents as row 10 says and its authored types `commands`, `policies`, `mcp-servers` and `themes` from
+  `artifacts/<tier>/<type>/` of the organization directory to the destinations of this row, read from the same
+  descriptors (`scripts/lib/setup/tier-authored.ts` reads `scripts/lib/manage/descriptors.ts`). A command compiles as a
+  skill for Claude Code, Copilot CLI and Antigravity CLI and lands with the skills; Gemini CLI receives the compiled
+  `dist/<tier>/.gemini/commands/<name>.toml` in `~/.gemini/commands`, where fork mode places the authored `.md`. Every
+  placement is a copy, since the compile of the run is a temporary directory. A pair with no destination prints one
+  line, `Not installed for <CLI>: <tier>/<type> (<count>) — <reason>.`, and the exit code is unaffected: **[GAP]**
+  Claude Code `themes`; **[GAP]** Copilot CLI `policies` and `themes`;
+  **[GAP]** Antigravity CLI `themes`. Gemini CLI has a destination for every type. Before any write, the preflight of
+  `build` and `setup` refuses, with code 1 naming the file: an entry of `mcp-servers/` or `themes/` that is not a
+  `<name>.json` JSON object, a `<name>` outside `^[A-Za-z0-9][A-Za-z0-9_.-]*$` (the rule of `mcp-servers.org.json`, so
+  that `claude mcp add` never reads a name as an option), a framework-reserved server name (`mempalace`,
+  `sequentialthinking`), and a policy that would replace a rule file the framework deploys (`00-soul.md` ...). Since
+  PR #2261, `manage-claude-component` also skips such a name before any spawn, prints every organization name escaped,
+  and its `FAILED` line names the declaration file instead of the command and its arguments. An `mcp-servers/<name>.json`
+  declaration is one neutral server for every CLI, Claude Code included, with the translation of the org manifest (spec
+  0315 delta-07 R33): a member outside the neutral vocabulary is dropped with one `WARNING:` line on standard output,
+  and a declaration with no endpoint is refused with code 1 before any write (R34, R35). A checkout run applies the
+  same screen to `mcp-servers.org.json` (row 7h). Covered
+  by `scripts/tests/crewrig-setup-community.test.ts` (four CLIs, Linux and `windows-latest`) and
+  `scripts/tests/setup-tier-authored.test.ts` (the routes pinned against the descriptors) and
+  `scripts/tests/setup-tier-authored-security.test.ts` (the refusals).
 - **Claude Code:** ✅ `scripts/manage-claude-component.ts` — `claude-skills` → `~/.claude/skills`, basis
   `dist/{library,community,org}/.claude/skills`; `policies` → `~/.claude/rules`, basis
   `artifacts/{library,community,org}/policies`; `mcp-servers` → `~/.claude.json` via `claude mcp add`, basis
@@ -1199,16 +1303,17 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Copilot CLI:** ✅ `scripts/manage-copilot-component.ts` — `skills`/`commands` → `~/.copilot/skills` (was
   `.github/skills` in the committed tree, which spec 0119 R3 forbids for a non-`core` tier), basis
   `dist/{library,community,org}/.github/skills`; `mcp-servers` → `~/.copilot/mcp-config.json`, basis
-  `artifacts/{library,community,org}/mcp-servers`. **[GAP]** `agents` is refused with a non-zero status: R3 bars the
-  project tree for a non-`core` tier, R6 bars `core`, and R4 declines to oblige a landing zone where the assisted setup
-  installs none — see rows 4 and 10 for the underlying repo-level-layout gap.
+  `artifacts/{library,community,org}/mcp-servers`. `agents` → `~/.copilot/agents/<name>.md`, basis
+  `dist/{library,community,org}/.github/agents` (layout verified by probe B, row 32; spec 0258 R42). **[GAP]**
+  `policies` and `themes` have no destination.
 - **Antigravity CLI:** ✅ `scripts/manage-antigravity-component.ts` — `antigravity-skills` →
   `~/.gemini/config/skills` (spec 0123 R7: the same location a full setup run places it, row 10), basis
   `dist/{library,community,org}/.agents/skills`, followed by a per-name sweep of the superseded placement. Only the
   skills `DEST` moved: `ANTIGRAVITY_HOME` also resolves `policies` and `mcp-servers` below, both excluded by spec 0123
   for want of a probe, so the obvious one-line edit to that constant would have relocated two kinds silently; `policies`
-  → `~/.gemini/antigravity-cli/rules` and `mcp-servers` → `~/.gemini/antigravity-cli/settings.json`, basis
-  `artifacts/{library,community,org}/<type>` (both were hardcoded to `community` alone before spec 0119); spec 0058
+  → `~/.gemini/antigravity-cli/rules` and `mcp-servers` → `~/.gemini/config/mcp_config.json` (spec 0255 delta-06 and
+  spec 0315 delta-10; issue #2284: on `agy` 1.5.29 only that file is listed by `agy mcp list` and spawned at start-up),
+  basis `artifacts/{library,community,org}/<type>` (both were hardcoded to `community` alone before spec 0119); spec 0058
 
 ### 13 — Plugin / extension build script
 
@@ -1305,6 +1410,25 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `dist-copilot-plugin/<name>/`, and invokes `copilot plugin install <output-dir>` (spec 0065)
 - **Antigravity CLI:** ✅ `scripts/install-antigravity-extension.ts` — resolves the extension name across tiers,
   builds into `dist-antigravity-plugin/<name>/`, and invokes `agy plugin install <output-dir>` (spec 0063)
+- **Mode B (organization directory, spec 0321):** `node crewrig extension install <name>...|all [--cli <name>]...` and
+  `node crewrig extension list` install and list the extensions of the pinned archive (`<version root>/dist/extensions`)
+  through the same installer modules as the scripts above, with inputs of their own (an internal, unstable family, no
+  SemVer promise). Nothing is written under the version root; the renders sit under `<home>/.crewrig`, at one stable path
+  per extension and assistant, and a render directory left by a crashed run is not reused.
+  - **Claude Code:** a marketplace of the flow, home `<home>/.crewrig/claude-marketplace` (not `CLAUDE_CONFIG_DIR`), name
+    `crewrig-launcher`, beside the shared `local-marketplace` / `<folder>-local` of the task form, which the flow never
+    replaces, renames or unregisters. The home is persistent (Claude Code reads the plugin from it) and is never removed.
+  - **Gemini CLI:** render at `<home>/.crewrig/extensions/gemini/<name>/build`, then the flow's own copy step puts it at
+    `<home>/.gemini/extensions/<name>` (never `GEMINI_HOME`): the same placement as the task form, shared, last install wins.
+  - **Copilot CLI:** render at `<home>/.crewrig/extensions/copilot`, installed with `copilot plugin install` from that path:
+    a second entry beside the one the task form makes from `dist-copilot-plugin/<name>` (Copilot CLI keys an entry by its
+    source path).
+  - **Antigravity CLI:** render at `<home>/.crewrig/extensions/antigravity`, `agy plugin install` from that path, then the
+    flow resolves the tokens of `mcp_config.json` at `<home>/.gemini/config/plugins/<plugin name>`: the same placement as
+    the task form, shared (`agy` replaces an existing installation).
+  - Listing: Claude Code and Copilot CLI through their own `plugin list --json`, Gemini CLI and Antigravity CLI through the
+    shared placement; the states are `installed`, `not installed`, `not present` and `unknown`. See `parity-gaps.md` for
+    the differences between the assistants.
 
 ### 15 — Build-components target and tier flags
 
@@ -1349,6 +1473,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   with the `.sh` kept as forwarding shim and no `fzf` precondition, spec 0253; the `create-extension` task runs
   `node scripts/create-extension.ts` behind the floor-guard step with no `fzf` precondition, spec 0258)
 - **Source of truth:** `taskfiles/*.yml` (`setup.yml`, `extensions.yml`, `components.yml`, `usage.yml`, `e2e.yml`, ...), included by the thin root `Taskfile.yml`
+- **Mode B (organization repository, spec 0319):** the `task` forms named in this row are served from an organization directory as `node crewrig history import <cli>`, `node crewrig history prune` and `node crewrig usage <subcommand>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
+- **Mode B, extensions (spec 0321):** the extension install targets (`install-extension-all` and the `install-*-extension` targets of `extensions.yml`) are served from an organization directory as `node crewrig extension install <name>...|all [--cli <name>]...` and `node crewrig extension list` (internal, unstable family); the fork-mode `task` targets are unchanged, and installing is never a side effect of `setup`.
 - **Claude Code:** ✅ `setup-claude-interactive` (floor guard, then the TypeScript entry, two steps; spec 0256),
   `install-claude-workspace`, `link-claude-workspace`, `install-claude-component`, `link-claude-component`,
   `build-claude-plugin`, `install-claude-plugin`, `import-claude-history`, `build-components-claude`
@@ -1772,7 +1898,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   the contradiction here. **Probe B run `20260902T154627Z-0d89`** (issue #1103, comment
   [5512320726](https://github.com/crewrig/crewrig/issues/1103#issuecomment-5512320726)): all three cells recorded
   `consumed` — `.claude/agents/` nested, `.claude/agents/` flat, and the documented `~/.copilot/agents/<n>.md`
-  surface. Consequence for spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
+  surface (the layout `setup` and `manage` install compiled Copilot agents to, rows 10 and 12). Consequence for
+  spec 0201 (epic #1100 seam (g)): flattening the compiled Claude Code output does **not**
   remove Copilot's consumption of the `.claude/agents/` surface under either per-file layout — the requirement 8
   shared-read guard of `specs/0143-copilot-subagent-model-fallback.md` remains necessary regardless.
   **Probe of 2026-11-10, Copilot CLI 1.0.109** (issue #1851, standard GitHub-hosted account, agents in
@@ -1861,10 +1988,24 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   agent output contains, the four compiled agent output trees carry the sync policy `regenerable` (not `strict`) — an
   upstream synchronization restores and reports a diverged agent output rather than aborting on it; the compiled skill
   and command trees reach no mapping and stay `strict`.
+  **Two-root run (spec 0315 delta-04 R22, R16):** from an organization config repository, `node crewrig build` and
+  `node crewrig setup --cli <name>` read `model-mappings/<target>.org.yml` of the organization directory through the
+  overlay table (`overlayPath` of `scripts/lib/setup/org-roots.ts`, injected into `mappingInForce`), never the version
+  root's silent placeholder, and merge it over the version root's `model-mappings/<target>.yml` with the merge of spec
+  0199 unchanged (its degrade included) for every component they compile from the organization directory. When the
+  mapping of the selected CLI declares something (spec 0199 R9), `setup` also recompiles the `library` tier from the
+  shipped `artifacts/library/` sources with that mapping, its provenance values recovered from the shipped
+  `dist/library` (`scripts/lib/setup/library-provenance.ts`, fail closed before any install), and installs that compile
+  instead of the precompiled tier; otherwise the precompiled `dist/library` is installed as it ships. The preflight
+  validates the file first (spec 0315 delta-05 R30), and also refuses what the build could not use safely
+  (`scripts/lib/setup/org-mapping-safety.ts`): a duplicate key, a frontmatter item whose key differs from the
+  framework mapping's, and a key or value the build would write that is not one plain YAML scalar on one line. Same effect on all four CLIs, no gap (R26); evidence
+  `scripts/tests/crewrig-setup-org-mappings.test.ts`, run on Linux and `windows-latest`.
 - **Source of truth:** `scripts/lib/model-resolve/merge-mapping.ts` (`mappingInForce`),
   `scripts/check-model-mappings.ts` (pass 3), `scripts/sync-from-upstream.ts` (entry; `scripts/sync-from-upstream.ts`,
   with modules in `scripts/lib/sync-from-upstream/`; Windows evidence: CI step `windows-sync-from-upstream` of the `windows-governance` job, spec 0253
-  R27, which spawns only `git`), `scripts/check-core-paths.ts`, `docs/org-model-mapping-override.md`
+  R27, which spawns only `git`), `scripts/check-core-paths.ts`, `docs/org-model-mapping-override.md`; two-root run:
+  `scripts/lib/crewrig-cli/compile.ts` (`recompileLibrary`), `scripts/lib/setup/library-provenance.ts`
 - **Claude Code:** ✅ `.claude/agents/` — `regenerable`
 - **Gemini CLI:** ✅ `.gemini/agents/` — `regenerable`
 - **Copilot CLI:** ✅ `.github/agents/` — `regenerable` (`.github/skills/` stays `strict`, no mapping reaches it)
@@ -2260,6 +2401,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Source of truth:** `scripts/lib/usage-capture/adapters/{claude-code,gemini-cli,copilot-cli,antigravity}.js`,
   `scripts/lib/usage-capture/attribution.js`, `scripts/tests/usage-attribution-channels.test.ts`,
   `docs/usage-attribution.md`
+- **Mode B (organization repository, spec 0319):** the `task usage:*` and `node scripts/usage-*.ts` forms named in this row are served from an organization directory as `node crewrig usage <subcommand>` (for example `node crewrig usage task set --channel protocol`), run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ parent session declaration covers the subagent (same `sessionId`, proven by test)
 - **Gemini CLI:** ⚠️ worktree/branch channel only (own session id, `projectRoot` unknown)
 - **Copilot CLI:** ✅ parent session declaration covers the sub-agent row (same `session_id`)
@@ -2658,11 +2800,11 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   Per-CLI detail: `docs/usage-capture.md` → *Exit status and blocking*.
 - [CLOSED] Usage mirror on Windows (row 8d; spec 0253, closed by issue
   [#1515](https://github.com/crewrig/crewrig/issues/1515)) — the detached spawn at the end of `onWrite` in
-  `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/usage-mirror.ts --from-write` (no shell,
-  no `bash`, `windowsHide: true`), with an `error` listener attached before `unref()` and a `try`/`catch` around the
-  call, so a failed spawn never changes the write outcome; the pending marker is the recovery. Proved on Linux and on
-  `windows-latest` (step `windows-usage-wrappers` of the `windows-services` job) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no
-  `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
+  `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write`
+  (spec 0253 delta-04 as amended for the target by spec 0319 R12; no shell, no `bash`, `windowsHide: true`),
+  with an `error` listener attached before `unref()` and a `try`/`catch` around the call, so a failed spawn never
+  changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (step
+  `windows-usage-wrappers` of the `windows-services` job) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.
 - [GAP] Windows: a real MemPalace is unverified, every flow is verified against a fake package (rows 11, 16; spec 0253
   R23 and R27, as amended) — the four history importers
   (`scripts/import-{claude,gemini,copilot,antigravity}-history.ts`) and `scripts/prune-transcripts.ts` reach MemPalace
@@ -2914,6 +3056,32 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   discover a flat `agents/<name>.md`, `AGENT.md` and `agent.md`; a nested install carried sibling files; the vendor
   plugin-migration guide in the binary prescribes `agents/<name>.md`; the plugin now emits `agents/<name>.md` (spec
   0254). Item (3) is closed.
+
+- **[GAP, intentional] Extension install through the launcher: two entries for Claude Code and Copilot CLI, a shared
+  placement for Gemini CLI and Antigravity CLI (row 14, spec 0321 R1, R12, R13, issue #2156).** In an organization
+  directory `node crewrig extension install` gives Claude Code its own marketplace (`crewrig-launcher`, home
+  `<home>/.crewrig/claude-marketplace`) and Copilot CLI a direct install from `<home>/.crewrig/extensions/copilot`, beside
+  the entries the task form makes (`local-marketplace` and `<folder>-local`; `<repo>/dist-copilot-plugin/<name>`), so a
+  machine that uses both modes holds two entries per extension for those two assistants. Gemini CLI
+  (`<home>/.gemini/extensions/<name>`) and Antigravity CLI (`<home>/.gemini/config/plugins/<name>`) have one placement
+  both modes write: for Gemini CLI the last install wins, for Antigravity `agy plugin install` replaces the existing
+  installation. Why: Claude Code and Copilot CLI key an installed entry on where the render sits, and the flow's render
+  sits under `<home>/.crewrig`, not under a checkout; Gemini CLI and Antigravity CLI key by name. Evidence: the live
+  probes of 2026-12-16 in https://github.com/crewrig/crewrig/issues/2156#issuecomment-7771854638,
+  https://github.com/crewrig/crewrig/issues/2156#issuecomment-7772028228 (Claude Code and Copilot CLI) and
+  https://github.com/crewrig/crewrig/issues/2156#issuecomment-7776189659 (Antigravity CLI 1.5.31, the second
+  `agy plugin install` replaced the first). Advice to users: one mode per machine for Claude Code and Copilot CLI; what
+  Claude Code does with two copies that declare the same MCP server name is untested. Copilot CLI 1.0.127 announces that
+  installs from a local directory will be dropped in favour of `plugin@marketplace` installs; moving Copilot CLI to a
+  marketplace install is ticket #2379 (it also affects fork mode).
+- [GAP] GitLab `feedback_repo` in an organization repository (row `feedback-gitlab` of `docs/distribution-parity-matrix.md`,
+  tier 1.1, owner #2155; spec 0323 R7) — the friction route of mode B (row `feedback-routing`, spec 0323 R1 to R5) is
+  proven for a GitHub `feedback_repo` only. What holds: `node crewrig init` accepts a GitLab `feedback_repo` given as
+  `--feedback-repo https://<host>/<owner>/<repo>` (spec 0314 R14). What does not: `init` refuses a GitLab `origin` in the
+  scp style (`git@gitlab.com:<org>/<repo>`) as a fallback and exits 2 asking for `--feedback-repo`; the curator's `--apply`
+  and `friction.ts forge` choose `glab` for a `gitlab.com`, `gitlab.*` or `CREWRIG_GITLAB_HOSTS` host, but no mode-B test
+  covers that path; and `setup-labels.ts` creates the labels through `gh` only. Permitted path meanwhile: pass the explicit
+  `--feedback-repo` URL to `init` and create the labels by hand on the GitLab project. Lifted by a spec for tier 1.1.
 
 ## Adding a new CLI
 

@@ -31,11 +31,15 @@ function capabilityGroups(): Map<string, string | undefined> {
   return groups;
 }
 
-/** The file of a group, taskfiles/ci/<group>.yml; the `windows` group spans windows.yml and windows-b.yml. */
+/**
+ * The file of a group, taskfiles/ci/<group>.yml; the `windows` group spans windows.yml and windows-b.yml, and the
+ * `governance` group governance.yml and governance-b.yml.
+ */
 function groupFiles(group: string): string[] {
-  return group === "windows"
-    ? ["taskfiles/ci/windows.yml", "taskfiles/ci/windows-b.yml"]
-    : [`taskfiles/ci/${group}.yml`];
+  if (group === "windows") return ["taskfiles/ci/windows.yml", "taskfiles/ci/windows-b.yml"];
+  if (group === "governance")
+    return ["taskfiles/ci/governance.yml", "taskfiles/ci/governance-b.yml"];
+  return [`taskfiles/ci/${group}.yml`];
 }
 
 /** The defining file(s) of `ci:<id>`: taskfiles/ci.yml for the control tasks, else its capability's group. */

@@ -2,6 +2,7 @@
 //
 // Before any model call the runner declares its usage through the existing usage subsystem:
 //   node scripts/usage-task.ts set --channel explicit --asset forge-issue:<owner>/<repo>#<number>
+// (in an organization repository: `node crewrig usage task set` with the same arguments)
 // `<number>` is the ticket number: `--ticket`, else the number of the branch name
 // `<prefix>/<NNNN>-<slug>`. No new asset kind is introduced (docs/usage-record-format.md).
 //

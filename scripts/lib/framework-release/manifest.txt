@@ -1,0 +1,261 @@
+# manifest.txt — the contents of the framework release archive (spec 0310 R3; spec 0288 R8).
+#
+# One repository-relative path per line, forward slashes, no leading slash, no `..`, no trailing slash.
+# An entry names a FILE, or a DIRECTORY that stands for every file beneath it. The archive carries
+# those files under the same flat repository-relative paths and nothing else. The build fails when an
+# entry is absent from the build output. A file is shipped only when git tracks it, except beneath
+# `dist/`, the git-ignored output of `node scripts/build-components.ts`.
+#
+# A mapped line `<archive-path> <- <source>` ships one git-tracked file (no `dist/` exemption) under another
+# archive path; two entries that give one archive path from different sources fail the build (spec 0315 R11).
+#
+# What `setup` reads and the hooks it wires (spec 0256, spec 0288 R8). The commands of the organization config
+# repository, `init` (WP3) and `build`, `setup` and `update` (WP4, spec 0315), are served by the entry point and
+# the modules of its closure, listed below.
+
+# Rules (artifacts/core/rules, the store of system-context and the Claude profiles `setup` installs).
+artifacts/core/rules
+artifacts/core/system-context
+artifacts/core/claude-profiles
+
+# Compiled skills and agents of the `library` tier, built for the four CLIs.
+dist/library
+
+# The built trees of the `core` and `library` extensions (spec 0321 R8, R12): the files their installers read, and a bundle
+# of each MCP entry point with its runtime dependencies, staged by the build (scripts/lib/framework-release/extensions.ts).
+dist/extensions
+
+# The organization format reference, generated from artifacts/FORMAT.md by the framework compile (spec 0320 R4).
+dist/reference/organization-format.md
+
+# The sources of the `library` tier (spec 0315 delta-04 R22, R27): a two-root `setup` recompiles the tier from them
+# with the organization mapping when that mapping declares something. They hold none of the role and lifecycle skills
+# and agents that spec 0288 R34 excludes.
+artifacts/library
+
+# Hook scripts and the hook wiring templates, run as `node <script>.ts` from the extracted version.
+hooks
+
+# The organization launcher's entry point (spec 0314 R5, R6, R18): the descriptor names the entry point,
+# which loads only the modules beneath scripts/lib/crewrig-cli.
+crewrig.entry.json
+scripts/crewrig-cli.ts
+scripts/lib/crewrig-cli
+
+# The form of a command that a message names, task form or launcher form (spec 0319 R11 b; spec 0315 delta-12 R51):
+# the shared message function that the modules of the service and setup trees import.
+scripts/lib/runtime-command.ts
+scripts/lib/version-root.ts
+
+# The modules that the `history` and `machine` families load at run time (spec 0319 R12): the importers, the prune and
+# its Python helper (the whole tree), the doctor of the shell and the Playwright MCP registration (the four files of
+# the module and its contract, shape and Claude Code adapter). The task-form entry scripts stay out of the archive.
+scripts/lib/history-import
+scripts/lib/doctor-shell.ts
+scripts/lib/playwright-mcp.ts
+scripts/lib/playwright-mcp-claude.ts
+scripts/lib/playwright-mcp-contract.ts
+scripts/lib/playwright-mcp-shape.ts
+
+# The organization scaffold of `crewrig init` (spec 0314 R15, R18): the two templates it copies and the
+# catalogs it copies into the organization config repository.
+config/ORGANIZATION.md.template
+config/TOOLS.md.template
+config/expertise
+config/teams
+config/level
+
+# The archive-root package.json (spec 0315 R11, delta-03): a mapped file, `<archive-path> <- <source>`, that ships
+# the tracked `{"name": "crewrig", "type": "module"}` under the archive's own package.json. It is not the
+# repository's package.json.
+package.json <- scripts/lib/framework-release/archive-package.json
+
+# The organization commands (spec 0315 R10): the templates they read from the version root, the settings
+# templates and memory-server service files that setup installs, and the framework's own catalogs of text.
+config/SOUL.md.template
+config/PROFILE.md.template
+config/claude
+config/gemini
+config/copilot
+config/launchd
+config/systemd
+config/windows
+artifacts/core/fragments
+artifacts/core/shared/references
+model-mappings
+
+# The YAML library that build and setup load from the version root (framework-release vendor step).
+dist/vendor
+
+# The checker of spec 0199 that the preflight of `build` and `setup` runs on each organization mapping file (spec
+# 0315 delta-05 R29): the closure of `checkFile`, file by file. Its js-yaml is the vendored build above
+# (scripts/lib/yq-accessors/load.ts). The other files of these two directories are not loaded and are not shipped.
+scripts/lib/model-mappings/check-file.ts
+scripts/lib/model-mappings/nodes.ts
+scripts/lib/model-mappings/pass-grounds.ts
+scripts/lib/model-mappings/pass-guard.ts
+scripts/lib/model-mappings/pass-offerings.ts
+scripts/lib/model-mappings/pass-org.ts
+scripts/lib/model-mappings/pass-projection.ts
+scripts/lib/model-mappings/pass-shape.ts
+scripts/lib/model-mappings/pass-surfaces.ts
+scripts/lib/model-mappings/pass-totality.ts
+scripts/lib/model-mappings/select.ts
+scripts/lib/model-mappings/surface-find.ts
+scripts/lib/model-mappings/types.ts
+scripts/lib/model-mappings/vocab.ts
+scripts/lib/yq-accessors/index.ts
+scripts/lib/yq-accessors/load.ts
+scripts/lib/yq-accessors/render.ts
+
+# The distribution-only skills that setup installs for each CLI with the commands of R8 (init-team, init-soul,
+# init-personal-profile) and with the skill of spec 0315 delta-11 R48 (init-expertise), as compiled for the four CLIs.
+.claude/skills/init-team
+.claude/skills/init-soul
+.claude/skills/init-personal-profile
+.claude/skills/init-expertise
+.gemini/skills/init-team
+.gemini/skills/init-expertise
+.gemini/commands/init-soul.toml
+.gemini/commands/init-personal-profile.toml
+.github/skills/init-team
+.github/skills/init-soul
+.github/skills/init-personal-profile
+.github/skills/init-expertise
+.agents/skills/init-team
+.agents/skills/init-soul
+.agents/skills/init-personal-profile
+.agents/skills/init-expertise
+
+# Entry scripts and modules that the commands and the hooks load at run time (spec 0315 R10): the closure of
+# the walk from scripts/crewrig-cli.ts, the four hooks, session-check-hooks.ts and tls-exec.ts, with the
+# whole of each module tree that the closure enters and the scope files of spec 0243 R41.
+scripts/tls-exec.ts
+scripts/mempalace-session-check.ts
+scripts/session-check-hooks.ts
+scripts/start-chroma-server.ts
+scripts/lib/node-floor-guard.js
+scripts/lib/mempalace-http-wrapper.py
+scripts/lib/service
+scripts/lib/setup
+scripts/lib/build-components
+# The generator of the organization format reference and its self-containment check (spec 0320 R4, R5), loaded
+# by the build. The divergence check (format-reference/divergence.ts) and the check script read the generated
+# file in CI and are not shipped.
+scripts/lib/format-reference/generate.ts
+scripts/lib/format-reference/markers.ts
+scripts/lib/format-reference/self-contained.ts
+scripts/lib/model-resolve
+scripts/lib/model-resolve.ts
+scripts/lib/usage-capture
+scripts/lib/usage-store
+scripts/lib/usage-hook
+scripts/lib/usage-inventory
+# The modules that the `usage` family loads at run time (spec 0319 R12): the dashboard (form A, B and C) and the price
+# computation, both CommonJS by their own package.json; the task-form entry scripts stay out of the archive.
+scripts/lib/usage-dashboard
+scripts/lib/usage-price
+# The usage-record schema that `usage inventory` reads at run time (scripts/lib/usage-inventory/inventory.ts,
+# loadRecognizedSchemas, which reads every *.schema.json of schemas/usage-record). Only the schema the reader loads is
+# listed, not the directory, which also holds sample records; a sibling schema added to the repository is listed here too.
+schemas/usage-record/v1.schema.json
+scripts/lib/manage
+scripts/lib/extension
+scripts/lib/install
+scripts/lib/mempalace-transcript
+scripts/lib/worktree-claim
+scripts/lib/tls-exec
+scripts/lib/skill-citations
+scripts/lib/antigravity-migrate.ts
+scripts/lib/component-install.ts
+scripts/lib/component-overlay.ts
+scripts/lib/component-resolve.ts
+scripts/lib/component-roots.ts
+scripts/lib/escape-control.ts
+scripts/lib/extension-targets.json
+scripts/lib/git-env.ts
+scripts/lib/hook-antigravity-transcript.ts
+scripts/lib/hook-antigravity-write.ts
+scripts/lib/hook-antigravity.ts
+scripts/lib/hook-command.ts
+scripts/lib/hook-config.ts
+scripts/lib/hook-descriptor.ts
+scripts/lib/hook-guard-manifest.ts
+scripts/lib/hook-recognition.ts
+scripts/lib/hook-rewrite.ts
+scripts/lib/hook-statusline.ts
+scripts/lib/hook-transcript-cli.ts
+scripts/lib/hook-transcript-manifest.ts
+scripts/lib/jsonc.ts
+scripts/lib/line-endings.ts
+scripts/lib/link-or-copy-classify.ts
+scripts/lib/link-or-copy-swap.ts
+scripts/lib/link-or-copy-types.ts
+scripts/lib/link-or-copy.ts
+scripts/lib/mempalace-pin.ts
+scripts/lib/mempalace-python.ts
+scripts/lib/mempalace-registration.ts
+scripts/lib/org-mcp.ts
+scripts/lib/mempalace-pin.json
+scripts/lib/mempalace_pin.py
+scripts/lib/extension-generated-class.json
+scripts/lib/extension-legacy-shape.json
+scripts/lib/extension-percli-keys.json
+scripts/lib/paths.ts
+scripts/lib/provenance-authored.ts
+scripts/lib/provenance-carrying.ts
+scripts/lib/provenance-marker.ts
+scripts/lib/render-command.ts
+scripts/lib/require-dependency.ts
+scripts/lib/session-check-config.ts
+scripts/lib/session-check-throttle.ts
+scripts/lib/tls-env-quote.ts
+scripts/lib/tls-env.ts
+scripts/lib/tmp-file.ts
+scripts/lib/transcript-hook-rewrite.ts
+scripts/lib/transcript-recognition.ts
+scripts/lib/yaml-text.ts
+
+# The skill eval runner that `author evals` calls (spec 0320 R13): the modules of the runner's closure, file by file.
+# attest-cli.ts (the CI attestation gate) is not shipped. The judge library lives beneath tests/e2e/lib, which the
+# runner imports at run time, so it is shipped file by file too; no other file of the test tree is.
+scripts/lib/governance/git-run.ts
+scripts/lib/skill-evals/attest.ts
+scripts/lib/skill-evals/budget.ts
+scripts/lib/skill-evals/checks.ts
+scripts/lib/skill-evals/claude-child.ts
+scripts/lib/skill-evals/cli.ts
+scripts/lib/skill-evals/credentials.ts
+scripts/lib/skill-evals/evidence.ts
+scripts/lib/skill-evals/executor/claude-code.ts
+scripts/lib/skill-evals/executor/mock.ts
+scripts/lib/skill-evals/executor/types.ts
+scripts/lib/skill-evals/grade.ts
+scripts/lib/skill-evals/hash.ts
+scripts/lib/skill-evals/judge.ts
+scripts/lib/skill-evals/layout.ts
+scripts/lib/skill-evals/report.ts
+scripts/lib/skill-evals/results.ts
+scripts/lib/skill-evals/run.ts
+scripts/lib/skill-evals/select.ts
+scripts/lib/skill-evals/settings.ts
+scripts/lib/skill-evals/usage.ts
+tests/e2e/lib/llm_judge.ts
+tests/e2e/lib/llm_judge_drivers/anthropic.ts
+tests/e2e/lib/llm_judge_drivers/anthropic-complete.ts
+tests/e2e/lib/llm_judge_drivers/claude-cli.ts
+tests/e2e/lib/llm_judge_drivers/claude-code.ts
+tests/e2e/lib/llm_judge_drivers/gemini.ts
+tests/e2e/lib/llm_judge_drivers/ollama-cloud.ts
+
+# The checks of `author check` (spec 0320 R11, R12) beyond the modules listed above: the skill-quality lint of fork mode
+# (its whole directory), the evals schema that its evals rule validates with, the description cap, the agent profile
+# checker of spec 0195 with its two helpers, and first-line.ts. The author commands are under scripts/lib/crewrig-cli,
+# listed above; the mapping checker, the YAML library and the organization helpers are listed above too.
+scripts/lib/skill-quality
+scripts/lib/skill-evals/schema.ts
+scripts/lib/governance/description-length.ts
+scripts/lib/governance/agent-profiles.ts
+scripts/lib/governance/agent-profiles-tuning.ts
+scripts/lib/governance/agent-profiles-yq.ts
+scripts/lib/first-line.ts

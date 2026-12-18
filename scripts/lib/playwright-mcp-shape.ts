@@ -1,5 +1,6 @@
 // playwright-mcp-shape.ts — the pure model of the `playwright` MCP entry
-// written by `task setup:playwright-mcp` (spec 0245).
+// written by `task setup:playwright-mcp` (`node crewrig machine playwright-mcp` in an organization
+// repository; spec 0245).
 //
 // No I/O: the classifier takes the stored entry as data and an optional
 // same-path predicate, so every class is decided by a total function the tests

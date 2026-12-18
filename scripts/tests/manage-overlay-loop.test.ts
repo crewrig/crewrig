@@ -140,15 +140,16 @@ describe("mcp types", () => {
     const cfg: unknown = JSON.parse(
       fs.readFileSync(path.join(b.home, ".copilot/mcp-config.json"), "utf8"),
     );
-    assert.deepEqual(cfg, { mcpServers: { pw: { command: "npx" } } });
+    // Copilot CLI gains "type": "stdio" (spec 0315 delta-07 R33): the declaration goes through the neutral translator.
+    assert.deepEqual(cfg, { mcpServers: { pw: { command: "npx", type: "stdio" } } });
     assert.ok(fs.existsSync(path.join(b.home, ".copilot/mcp-config.json.bak")));
   });
 
-  test("antigravity: merges into its own settings.json", () => {
+  test("antigravity: merges into mcp_config.json under its customization root", () => {
     const b = newBox();
     write(path.join(b.repo, "artifacts/org/mcp-servers/s.json"), '{"command":"x"}');
     assert.equal(b.run(ANTIGRAVITY, "mcp-servers").status, 0);
-    assert.ok(fs.existsSync(path.join(b.home, ".gemini/antigravity-cli/settings.json")));
+    assert.ok(fs.existsSync(path.join(b.home, ".gemini/config/mcp_config.json")));
   });
 
   test("gemini: themes merge under the themes key, mcp-servers under mcpServers", () => {
@@ -170,7 +171,7 @@ describe("mcp types", () => {
   test("a non-.json declaration is refused per component, the rest still install", () => {
     const b = newBox();
     write(path.join(b.repo, "artifacts/library/mcp-servers/a.txt"), "x");
-    write(path.join(b.repo, "artifacts/library/mcp-servers/b.json"), "{}");
+    write(path.join(b.repo, "artifacts/library/mcp-servers/b.json"), '{"command":"b"}');
     assert.deepEqual(b.run(COPILOT, "mcp-servers"), { status: 1, abort: true });
     assert.equal(b.err.length, 1);
     assert.match(b.err[0] ?? "", /^Error: '.*a\.txt' is not a JSON MCP declaration\.$/);
@@ -243,11 +244,19 @@ describe("mcp types", () => {
 });
 
 describe("refused and unknown types", () => {
-  test("copilot agents is refused with the five-line error on standard error", () => {
+  test("copilot agents install flat under ~/.copilot/agents (spec 0318 R6)", () => {
     const b = newBox();
-    assert.deepEqual(b.run(COPILOT, "agents", "x"), { status: 1, abort: true });
-    assert.equal(b.err.length, 5);
-    assert.equal(b.err[0], "Error: this command installs no Copilot agent.");
+    write(path.join(b.repo, "dist/library/.github/agents/x.md"), "# x\n");
+    assert.deepEqual(b.run(COPILOT, "agents", "x"), { status: 0, abort: false });
+    assert.deepEqual(b.out, ["  Copied: x.md"]);
+    assert.equal(fs.readFileSync(path.join(b.home, ".copilot/agents/x.md"), "utf8"), "# x\n");
+  });
+
+  test("a refused type prints one error line on standard error and places nothing", () => {
+    const b = newBox();
+    const refusing: CliDescriptor = { ...COPILOT, refused: ["agents"] };
+    assert.deepEqual(b.run(refusing, "agents", "x"), { status: 1, abort: true });
+    assert.deepEqual(b.err, ["Error: this command installs no agents for copilot."]);
     assert.deepEqual(b.out, []);
     assert.ok(!fs.existsSync(path.join(b.home, ".copilot")));
   });

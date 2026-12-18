@@ -14,6 +14,7 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/lib/link-or-copy*.ts"
+      - "scripts/lib/setup/home-link-guard.ts"
       - "scripts/lib/component-roots.ts"
       - "scripts/lib/component-overlay.ts"
       - "scripts/lib/component-install.ts"
@@ -55,8 +56,11 @@ capabilities:
       - "scripts/tests/manage-descriptors.test.ts"
       - "scripts/tests/manage-main.test.ts"
       - "scripts/tests/manage-mcp-claude.test.ts"
+      - "scripts/tests/manage-mcp-claude-members.test.ts"
       - "scripts/tests/manage-mcp-json.test.ts"
+      - "scripts/tests/manage-mcp-json-members.test.ts"
       - "scripts/tests/manage-overlay-loop.test.ts"
+      - "scripts/tests/manage-home-link.test.ts"
       - "scripts/tests/manage-place.test.ts"
       - "scripts/tests/print-manage-declarations.test.ts"
       - "scripts/tests/tree-copy-dereferenced.test.ts"
@@ -158,7 +162,13 @@ capabilities:
       - "scripts/tests/claude-profiles.test.ts"
       - "scripts/tests/setup-cli-copilot-antigravity.test.ts"
       - "scripts/tests/setup-declarations.test.ts"
+      - "scripts/tests/setup-copy-mode-mask.test.ts"
+      - "scripts/tests/setup-writer-mode-mask-stamped.test.ts"
+      - "scripts/tests/setup-writer-mode-mask-tier.test.ts"
+      - "scripts/tests/setup-writer-stage-seam.test.ts"
+      - "scripts/tests/setup-writer-stage-writers.test.ts"
       - "scripts/tests/setup-deps.test.ts"
+      - "scripts/tests/setup-deps-spawner-windows.test.ts"
       - "scripts/tests/setup-ensure-http.test.ts"
       - "scripts/tests/setup-ensure-http-probes.test.ts"
       - "scripts/tests/setup-ensure-http-wiring.test.ts"
@@ -171,6 +181,16 @@ capabilities:
       - "scripts/tests/setup-gemini-settings-write.test.ts"
       - "scripts/tests/setup-golden-evidence.test.ts"
       - "scripts/tests/setup-hint-strings.test.ts"
+      - "scripts/tests/setup-home-link-config-antigravity.test.ts"
+      - "scripts/tests/setup-home-link-config-callsites.test.ts"
+      - "scripts/tests/setup-home-link-config-hooks.test.ts"
+      - "scripts/tests/setup-home-link-config-records.test.ts"
+      - "scripts/tests/setup-home-link-config-usage.test.ts"
+      - "scripts/tests/setup-home-link-config.test.ts"
+      - "scripts/tests/setup-home-link-guard.test.ts"
+      - "scripts/tests/setup-home-link-rules.test.ts"
+      - "scripts/tests/setup-home-link-steps.test.ts"
+      - "scripts/tests/setup-home-link-tiers.test.ts"
       - "scripts/tests/setup-hooks-rewrite.test.ts"
       - "scripts/tests/setup-json-secure.test.ts"
       - "scripts/tests/setup-json-secure-failure.test.ts"
@@ -195,6 +215,11 @@ capabilities:
       - "scripts/tests/setup-mempalace-stdio.test.ts"
       - "scripts/tests/setup-mempalace-version.test.ts"
       - "scripts/tests/setup-misc-paths.test.ts"
+      - "scripts/tests/setup-mcp-env-argv.test.ts"
+      - "scripts/tests/setup-org-mcp-bidi.test.ts"
+      - "scripts/tests/setup-org-mcp-key-leak.test.ts"
+      - "scripts/tests/setup-org-mcp-bidi-paths.test.ts"
+      - "scripts/tests/setup-org-mcp-container.test.ts"
       - "scripts/tests/setup-no-posix-tool.test.ts"
       - "scripts/tests/setup-org-mcp-claude-argv.test.ts"
       - "scripts/tests/setup-org-mcp-fold.test.ts"
@@ -215,6 +240,7 @@ capabilities:
       - "scripts/tests/setup-steps-mcp.test.ts"
       - "scripts/tests/setup-steps-rules.test.ts"
       - "scripts/tests/setup-steps-rules-edge.test.ts"
+      - "scripts/tests/setup-steps-rules-org.test.ts"
       - "scripts/tests/setup-steps-rules-stamp.test.ts"
       - "scripts/tests/setup-steps-tiers.test.ts"
       - "scripts/tests/setup-steps-usage.test.ts"
@@ -222,6 +248,10 @@ capabilities:
       - "scripts/tests/setup-summary.test.ts"
       - "scripts/tests/setup-tier-build.test.ts"
       - "scripts/tests/setup-tier-install.test.ts"
+      - "scripts/tests/setup-tier-install-copilot-agents.test.ts"
+      - "scripts/tests/setup-tier-authored.test.ts"
+      - "scripts/tests/setup-tier-authored-security.test.ts"
+      - "scripts/tests/setup-tier-mcp-operator-override.test.ts"
       - "scripts/tests/setup-tls-detect.test.ts"
       - "scripts/tests/setup-tls-offer.test.ts"
       - "scripts/tests/setup-trust-wrapper.test.ts"
@@ -298,6 +328,7 @@ capabilities:
       - "scripts/tests/monorepo-release-main-flow.test.ts"
       - "scripts/tests/monorepo-release-file-size.test.ts"
       - "scripts/tests/monorepo-release-extension-dirs.test.ts"
+      - "scripts/tests/monorepo-release-crewrig-name.test.ts"
       - "scripts/tests/lib/release-flow-ctx.ts"
       - "scripts/tests/lib/release-github-fixture.ts"
       - "scripts/tests/lib/release-main-fixture.ts"
@@ -310,6 +341,36 @@ capabilities:
       install: omit-dev
     command:
       - task ci:release-driver-modules-ts
+
+  # Spec 0310 (ticket #2062, WP2 of epic #1822): the framework release unit. The guard, build and publish scripts, their
+  # modules and their offline suites (a temporary git repository with a bare origin, a localhost stub of the GitHub REST
+  # API), plus the pins on the two release workflows. Linux only; no network.
+  - id: release-framework-modules-ts
+    group: modules
+    name: "Run the framework release unit module suites"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/framework-release-*.ts"
+      - "scripts/lib/framework-release/**"
+      - "scripts/lib/packaging/**"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - ".github/workflows/release-framework-prerelease.yml"
+      - ".github/workflows/release-framework-stable.yml"
+      - "scripts/tests/framework-release-*.test.ts"
+      - "scripts/tests/lib/framework-release-*.ts"
+      - "scripts/tests/lib/tar-reader.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:release-framework-modules-ts
 
   # Spec 0257 (ticket #1336), PRs 2 and 3: the deterministic tar.gz archive writer, documentation index, release packager,
   # manifest synchronisation and packaging modules. The archive suite cross-checks with `tar` and `gzip`, the release

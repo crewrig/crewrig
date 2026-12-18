@@ -4,71 +4,204 @@
 // scripts/lib/org-mcp.ts; this module reads the manifest, folds the translation over a CLI's
 // `mcpServers` with the precedence framework-reserved > org > operator pre-existing, and names the
 // `claude mcp add` argv of each server. Messages are the shell's, on standard output.
+//
+// The manifest is an organization overlay (spec 0315 R16, R21): its path comes from the overlay table, so a
+// two-root run reads it in the organization directory and never the version root's placeholder. A checkout run
+// degrades a manifest it cannot use to a warning and an empty fold (spec 0091); a two-root run does not (spec
+// 0315 R17): a manifest it cannot read, parse or translate ends the run with code 1, naming the file.
 
 import fs from "node:fs";
-import path from "node:path";
 
+import { escapeControl } from "../escape-control.ts";
 import { parseJson } from "../extension/json-ordered.ts";
-import { writeJsonCompact } from "../extension/json-write.ts";
 import { ExtError } from "../extension/types.ts";
 import type { Io, JsonValue } from "../extension/types.ts";
-import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
+import { MCP_RESERVED_NAMES, orgMcpToNative, reservedOrgWarning } from "../org-mcp.ts";
+import type { OrgRoots } from "./context.ts";
+import { noteEntry } from "./install-record.ts";
+import type { NoteCtx } from "./install-record.ts";
+import { SetupExit } from "./exit.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import type { JsonSecureCtx } from "./json-secure.ts";
+import {
+  checkOrgMcpEndpoint,
+  checkOrgMcpMembers,
+  droppedOrgMcpMembers,
+  droppedOrgMcpWarning,
+  sortedKeys,
+} from "./org-mcp-claude-argv.ts";
+import { isAbsentOverlayFile, overlayPath } from "./org-roots.ts";
+
+export {
+  checkOrgMcpServer,
+  maskedClaudeArgv,
+  orgMcpClaudeArgv,
+  orgMcpClaudeArgvs,
+  type OrgMcpClaudeServer,
+} from "./org-mcp-claude-argv.ts";
+
+export { reservedOrgWarning } from "../org-mcp.ts";
 
 export const ORG_MCP_MANIFEST = "mcp-servers.org.json";
 
 type Servers = Map<string, JsonValue>;
-type Out = { readonly io: Pick<Io, "out" | "err"> };
+/** What the fold prints through, and whether the run is a two-root run (`org` set), which decides the degrade. */
+type Out = { readonly io: Pick<Io, "out" | "err">; readonly org?: OrgRoots };
 
-/** The manifest's path in the repository. */
-export function orgMcpManifestPath(repoDir: string): string {
-  return path.join(repoDir, ORG_MCP_MANIFEST);
+/** What reading the manifest needs: its root, through the overlay table (spec 0315 R16), and the output. */
+export interface ManifestCtx extends Out {
+  readonly repoDir: string;
+}
+
+/** End a two-root run on a manifest it cannot use (spec 0315 R17, R21): the file and the reason, code 1. */
+function refuse(ctx: Out, reason: string): never {
+  ctx.io.err(escapeControl(`Error: ${ORG_MCP_MANIFEST}: ${reason}`));
+  throw new SetupExit(1);
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /**
- * The manifest's `.mcpServers` object, or an empty one when the file is absent, empty, unparseable, or
- * `.mcpServers` is missing or not an object (degrade, never abort). Prints nothing; a sibling
- * `_example` or `_note` key is inert.
+ * The manifest's path for a run: the organization directory in a two-root run, the repository otherwise
+ * (spec 0315 R16). A two-root path that passes through a link out of the organization directory ends the run.
  */
-export function readOrgMcpManifest(repoDir: string): Servers {
-  let text: string;
+export function orgMcpManifestPath(ctx: ManifestCtx): string {
   try {
-    text = fs.readFileSync(orgMcpManifestPath(repoDir), "utf8");
-    const doc = parseJson(text, ORG_MCP_MANIFEST);
-    const servers = doc instanceof Map ? doc.get("mcpServers") : undefined;
-    return servers instanceof Map ? servers : new Map();
-  } catch {
-    return new Map();
+    return overlayPath(ctx, ORG_MCP_MANIFEST);
+  } catch (error) {
+    if (ctx.org === undefined) throw error;
+    return refuse(ctx, reasonOf(error));
   }
 }
 
-/** The shell's `keys[]`: names in code-point order. */
-function sortedKeys(map: ReadonlyMap<string, JsonValue>): string[] {
-  const cmp = (a: string, b: string): number => {
-    const x = Array.from(a);
-    const y = Array.from(b);
-    for (let i = 0; i < Math.min(x.length, y.length); i++) {
-      const d = (x[i]?.codePointAt(0) ?? 0) - (y[i]?.codePointAt(0) ?? 0);
-      if (d !== 0) return d;
+/**
+ * Whether the run has a manifest to fold: `[ -f mcp-servers.org.json ]` in a checkout; in a two-root run, a file
+ * that is not absent under spec 0315 R17 (an empty or whitespace-only file is absent there).
+ */
+export function hasOrgMcpManifest(ctx: ManifestCtx): boolean {
+  const file = orgMcpManifestPath(ctx);
+  if (ctx.org !== undefined) return !isAbsentOverlayFile(file);
+  try {
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The manifest's `.mcpServers` object. A checkout run reads an empty one when the file is absent, empty,
+ * unparseable, or `.mcpServers` is missing or not an object (degrade, never abort), and prints nothing. A two-root
+ * run reads an empty one only when the file is absent under spec 0315 R17 or declares no `mcpServers`; any other
+ * failure ends the run with code 1 (spec 0315 R17, R21). A sibling `_example` or `_note` key is inert.
+ */
+export function readOrgMcpManifest(ctx: ManifestCtx): Servers {
+  if (ctx.org === undefined) {
+    try {
+      const text = fs.readFileSync(orgMcpManifestPath(ctx), "utf8");
+      const doc = parseJson(text, ORG_MCP_MANIFEST);
+      const servers = doc instanceof Map ? doc.get("mcpServers") : undefined;
+      return servers instanceof Map ? servers : new Map();
+    } catch {
+      return new Map();
     }
-    return x.length - y.length;
-  };
-  return [...map.keys()].sort(cmp);
+  }
+  const file = orgMcpManifestPath(ctx);
+  let doc: JsonValue;
+  try {
+    if (isAbsentOverlayFile(file)) return new Map();
+    doc = parseJson(fs.readFileSync(file, "utf8"), ORG_MCP_MANIFEST);
+  } catch (error) {
+    return refuse(ctx, reasonOf(error));
+  }
+  if (!(doc instanceof Map)) return refuse(ctx, "the root is not an object");
+  if (!doc.has("mcpServers")) return new Map();
+  const servers = doc.get("mcpServers");
+  if (!(servers instanceof Map)) return refuse(ctx, "mcpServers is not an object");
+  return servers;
 }
 
-/** R10: an org declaration under a framework-reserved name is not applied (framework wins). */
-export function reservedOrgWarning(name: string): string {
-  return `  WARNING: '${name}' is a framework-managed MCP server — the org declaration for '${name}' was NOT applied (framework wins).`;
+/**
+ * The R34 warnings of a manifest's text (spec 0315 R34), as the two-root preflight prints them: one line per server, in
+ * code-point order, that holds a member outside the vocabulary of its transport. A framework-reserved name is never
+ * screened, and a text that does not parse has no warning (the preflight reports it).
+ */
+export function orgMcpManifestWarnings(text: string, rel: string): string[] {
+  let doc: JsonValue;
+  try {
+    doc = parseJson(text, rel);
+  } catch {
+    return [];
+  }
+  const servers = doc instanceof Map ? doc.get("mcpServers") : undefined;
+  if (!(servers instanceof Map)) return [];
+  return sortedKeys(servers).flatMap((name) => {
+    const entry = servers.get(name) ?? null;
+    const dropped = MCP_RESERVED_NAMES.includes(name) ? [] : droppedOrgMcpMembers(entry);
+    return dropped.length > 0 ? [droppedOrgMcpWarning(rel, name, dropped, entry)] : [];
+  });
 }
 
-/** The native org object of `cli`; a manifest the translator refuses folds nothing, with a warning. */
+/**
+ * `readOrgMcpManifest` screened as spec 0315 R34 and R35 state, every server but the framework-reserved names being
+ * screened: a server with no endpoint, or a member a CLI would misread (spec 0315 R39 to R41), refuses the manifest, as a
+ * manifest the translator refuses (`refusedOrgMcpManifest`).
+ * A checkout run also names, once per server on standard output, each member outside the vocabulary; a two-root run
+ * prints those lines in its preflight (`preflightOrganization`), so the translation step prints nothing there.
+ */
+export function readScreenedOrgMcpManifest(ctx: ManifestCtx): Servers {
+  const servers = readOrgMcpManifest(ctx);
+  const names = sortedKeys(servers).filter((name) => !MCP_RESERVED_NAMES.includes(name));
+  try {
+    for (const name of names) {
+      checkOrgMcpEndpoint(name, servers.get(name) ?? null);
+      checkOrgMcpMembers(name, servers.get(name) ?? null);
+    }
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    refusedOrgMcpManifest(ctx, error);
+    return new Map();
+  }
+  if (ctx.org === undefined) {
+    for (const name of names) {
+      const entry = servers.get(name) ?? null;
+      const dropped = droppedOrgMcpMembers(entry);
+      if (dropped.length > 0)
+        ctx.io.out(droppedOrgMcpWarning(ORG_MCP_MANIFEST, name, dropped, entry));
+    }
+  }
+  return servers;
+}
+
+/**
+ * A manifest the translator refuses: in a checkout run it folds nothing, with one warning on stderr (spec 0091);
+ * in a two-root run it is malformed and ends the run with code 1 (spec 0315 R17, R21).
+ */
+export function refusedOrgMcpManifest(ctx: Out, error: ExtError): void {
+  if (ctx.org !== undefined) refuse(ctx, error.message);
+  ctx.io.err(escapeControl(`  WARNING: the org MCP manifest is ignored: ${error.message}`));
+}
+
+/** R11: an org declaration replaces the operator's entry of the same name; the org-supplied name is escaped. */
+export function overrideOrgWarning(name: string): string {
+  const shown = escapeControl(name);
+  return `  WARNING: org-declared MCP server '${shown}' overrides your pre-existing '${shown}' entry (org declaration wins).`;
+}
+
+/** The line after `overrideOrgWarning`: where the prior entry is kept (R11). */
+export function overrideBackupLine(backupRef: string): string {
+  return `           The prior entry is preserved in the timestamped backup: ${backupRef || "(none)"}`;
+}
+
+/** The native org object of `cli`; a manifest the translator refuses is `refusedOrgMcpManifest`. */
 function nativeOf(ctx: Out, cli: string, manifest: Servers): Servers {
   try {
     return orgMcpToNative(cli, manifest);
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
-    ctx.io.err(`  WARNING: the org MCP manifest is ignored: ${error.message}`);
+    refusedOrgMcpManifest(ctx, error);
     return new Map();
   }
 }
@@ -94,16 +227,26 @@ export function foldOrgMcpNative(
   for (const name of MCP_RESERVED_NAMES) if (native.has(name)) ctx.io.out(reservedOrgWarning(name));
   for (const name of sortedKeys(native)) {
     if (!preexisting.has(name) || MCP_RESERVED_NAMES.includes(name)) continue;
-    ctx.io.out(
-      `  WARNING: org-declared MCP server '${name}' overrides your pre-existing '${name}' entry (org declaration wins).`,
-    );
-    ctx.io.out(
-      `           The prior entry is preserved in the timestamped backup: ${backupRef || "(none)"}`,
-    );
+    ctx.io.out(overrideOrgWarning(name));
+    ctx.io.out(overrideBackupLine(backupRef));
   }
   for (const [name, entry] of native)
     if (!MCP_RESERVED_NAMES.includes(name)) result.set(name, entry);
   return result;
+}
+
+/**
+ * Note each organization server folded into the `mcpServers` of `file` for the install record (spec 0315 R25): its
+ * source is the manifest's entry of the same name. A framework-reserved name is never the organization's.
+ */
+export function noteOrgMcpServers(
+  ctx: NoteCtx,
+  native: ReadonlyMap<string, JsonValue>,
+  file: string,
+): void {
+  for (const name of native.keys())
+    if (!MCP_RESERVED_NAMES.includes(name))
+      noteEntry(ctx, file, "mcpServers", name, ORG_MCP_MANIFEST, name);
 }
 
 /**
@@ -112,7 +255,7 @@ export function foldOrgMcpNative(
  * path as `backupRef`). Nothing declared means no write at all. Returns whether the file was rewritten.
  */
 export function applyOrgMcpServers(
-  ctx: JsonSecureCtx,
+  ctx: JsonSecureCtx & Partial<Pick<NoteCtx, "home" | "placements">>,
   cli: string,
   manifest: Servers,
   file: string,
@@ -121,6 +264,9 @@ export function applyOrgMcpServers(
 ): boolean {
   const native = nativeOf(ctx, cli, manifest);
   if (native.size === 0) return false;
+  // Not folded under a link (home-link-guard.ts, issue #2347): the file is left as it is and nothing is recorded.
+  if (ctx.home !== undefined && skipLinkedConfig({ home: ctx.home, io: ctx.io }, file))
+    return false;
   writeJsonConfigSecure({
     ctx,
     file,
@@ -137,74 +283,6 @@ export function applyOrgMcpServers(
       return next;
     },
   });
+  if (ctx.home !== undefined) noteOrgMcpServers({ ...ctx, home: ctx.home }, native, file);
   return true;
-}
-
-/** `jq -r` of one array element: a string verbatim, null as `null`, anything else as its JSON text. */
-function token(value: JsonValue | undefined): string {
-  if (typeof value === "string") return value;
-  return value === undefined ? "null" : writeJsonCompact(value);
-}
-
-/** The text of `.key + "=" + .value`: null adds nothing, another non-string is a `jq` error. */
-function joined(name: string, key: string, value: JsonValue, what: string): string {
-  if (value === null) return key;
-  if (typeof value !== "string")
-    throw new ExtError(`mcpServers.${name}.${what}.${key} is not a string`);
-  return `${key}${what === "env" ? "=" : ": "}${value}`;
-}
-
-function objectMember(name: string, entry: Servers, key: string): Servers {
-  const value = entry.get(key);
-  if (value === undefined || value === null || value === false) return new Map();
-  if (!(value instanceof Map)) throw new ExtError(`mcpServers.${name}.${key} is not an object`);
-  return value;
-}
-
-/**
- * `org_mcp_to_claude_argv`: the tokens that follow `claude mcp add` for the neutral `entry` of
- * server `name` (a null entry reads as an empty stdio server).
- *   stdio    --scope user [-e K=V]... <name> -- <command> <args...>
- *   http/sse --scope user --transport <t> <name> <url> [--header "K: V"]...
- */
-export function orgMcpClaudeArgv(name: string, entry: JsonValue): string[] {
-  const server: Servers = entry === null ? new Map() : entry instanceof Map ? entry : new Map();
-  if (entry !== null && !(entry instanceof Map))
-    throw new ExtError(`mcpServers.${name} is not an object`);
-  const declared = server.get("transport");
-  const transport =
-    declared === undefined || declared === null || declared === false ? "stdio" : declared;
-  if (transport === "stdio") {
-    const argv = ["--scope", "user"];
-    for (const [key, value] of objectMember(name, server, "env"))
-      argv.push("-e", joined(name, key, value, "env"));
-    argv.push(name, "--", token(server.get("command")));
-    const args = server.get("args");
-    if (args !== undefined && args !== null && args !== false) {
-      if (!Array.isArray(args)) throw new ExtError(`mcpServers.${name}.args is not an array`);
-      for (const arg of args) argv.push(token(arg));
-    }
-    return argv;
-  }
-  const argv = ["--scope", "user", "--transport", token(transport), name, token(server.get("url"))];
-  for (const [key, value] of objectMember(name, server, "headers")) {
-    argv.push("--header", joined(name, key, value, "headers"));
-  }
-  return argv;
-}
-
-export interface OrgMcpClaudeServer {
-  readonly name: string;
-  /** A framework-reserved name: not registered (`reservedOrgWarning`); `argv` is empty. */
-  readonly reserved: boolean;
-  /** The tokens after `claude mcp add`. */
-  readonly argv: readonly string[];
-}
-
-/** One `claude mcp add` argv per manifest server, in the shell's `keys[]` order. */
-export function orgMcpClaudeArgvs(manifest: Servers): OrgMcpClaudeServer[] {
-  return sortedKeys(manifest).map((name) => {
-    if (MCP_RESERVED_NAMES.includes(name)) return { name, reserved: true, argv: [] };
-    return { name, reserved: false, argv: orgMcpClaudeArgv(name, manifest.get(name) ?? null) };
-  });
 }

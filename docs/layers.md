@@ -104,6 +104,13 @@ contract — never flowing back upstream.
 | `config/.env.example` | Environment variable reference (gitignored `.env` is never committed). |
 | `config/release-monorepo.json` | Monorepo release tooling configuration. |
 
+### Organization template and framework entry point (spec 0314)
+
+| Path | Description |
+|---|---|
+| `templates/` | Organization template repository, maintained as `templates/org-repo/`: the launcher `crewrig`, `crewrig.pin.json` and `README.md` (spec 0314 R12). Core/`strict`. |
+| `crewrig.entry.json` | Descriptor of the framework entry point, which the organization launcher reads from the verified archive (spec 0314 R6). Core/`strict`. |
+
 ### Artifact zones — core and library
 
 `artifacts/FORMAT.md` is the normative format contract for all artifact
@@ -125,6 +132,11 @@ matches the contract.
 | `artifacts/library/skills/harness-curator/` | Harness skill — friction clustering and issue authoring. |
 | `artifacts/library/skills/user-validate/` | Cross-cutting skill — backend-configurable user-gate validation. |
 | `artifacts/library/agents/harness-curator/` | Harness agent — curator specialist. |
+
+The framework release archive ships the `library` tier both compiled (`dist/library`) and as these sources (spec 0315
+delta-04 R22, R27). A two-root `setup` installs the compiled tier as it ships, unless the organization mapping
+`model-mappings/<target>.org.yml` of the selected CLI declares something: it then recompiles the tier from these
+sources with the merged mapping, keeping the provenance values of the shipped compile, and installs that compile.
 
 **`artifacts/core/`** — SDLC lifecycle tools and operational role skills and
 agents. Deployed to project scope (e.g., `.claude/skills/` in the workspace).
@@ -155,6 +167,14 @@ see `artifacts/FORMAT.md` → *Build Outputs → Command*:
 |---|---|
 | `artifacts/core/commands/init-personal-profile.md` | Guided interview writing `config/PROFILE.md`. |
 | `artifacts/core/commands/init-soul.md` | Guided interview writing `config/SOUL.md`. |
+
+Guided bootstrap skill sources (spec 0021, spec 0315 delta-11 R48) — compiled to all four CLI skill surfaces, and installed
+for each CLI by a two-root `setup` with the commands above (Gemini CLI receives them as skill directories):
+
+| Path | Description |
+|---|---|
+| `artifacts/core/skills/init-team/` | Guided interview writing a team file under `config/teams/`. |
+| `artifacts/core/skills/init-expertise/` | Guided interview writing an expertise file under `config/expertise/`. |
 
 Core rules files (deployed to user home at a fixed priority number):
 
@@ -226,6 +246,35 @@ exist, how org artifacts integrate) is defined in spec 0012 sub-spec E2.
 | `extensions/core/` | Upstream-shipped core extensions (e.g. the `hello-world` demo). Synced from upstream under the **strict** policy — a local modification halts the sync, consistent with `artifacts/core/`. |
 | `extensions/library/` | Upstream harness and shared extensions. Synced from upstream under the **strict** policy. Ships empty (populated upstream). |
 
+#### Installing an extension
+
+An organization user installs an extension from the organization directory with the
+launcher, with no checkout of the framework and no `task`:
+
+```sh
+node crewrig extension list
+node crewrig extension install <name>... [--cli <claude|gemini|copilot|antigravity>]...
+node crewrig extension install all
+```
+
+The extensions come from the `dist/extensions/<tier>/<name>/` trees of the pinned
+framework archive (spec 0321). Installing needs Node.js and the assistants' own CLIs
+only; `setup` installs no extension, so each one is opt-in. This `extension` family is
+internal: it is absent from the *Public surfaces* table of
+[ADR-0022](adr/0022-distribution-model.md), is unstable and may change without a SemVer
+promise. A clone of the framework (fork mode) installs through the task form,
+`task install-extension-all` and the per-assistant `install-*-extension` targets, which
+are unchanged.
+
+Both modes can run on one machine. Claude Code and Copilot CLI get a separate entry from
+each mode (the launcher uses its own marketplace `crewrig-launcher` and its own render
+paths, all under `~/.crewrig`), so use one mode per machine, or accept two entries; how
+Claude Code behaves with two copies that declare the same MCP server name is untested.
+Gemini CLI (`~/.gemini/extensions/<name>`) and Antigravity
+(`~/.gemini/config/plugins/<name>`) share their placement with fork mode: for Gemini CLI
+the last install wins; for Antigravity the launcher runs `agy plugin install` and then
+resolves the tokens of the installed `mcp_config.json`.
+
 ### Infrastructure service definitions
 
 Service management files for CrewRig's own infrastructure dependencies
@@ -280,16 +329,17 @@ from the examples layer.
 
 | Path | Description |
 |---|---|
-| `extensions/org/` | Adopter-owned extension tier. The adopting organization places its own CrewRig extensions here. Excluded from the upstream sync — never modified, restored, or aborted on. The upstream `extensions/core/` and `extensions/library/` tiers are committed and live in the Core layer. |
-| `artifacts/community/mcp-servers/` | MCP server *implementation code* the organization itself **develops** (a server it writes and hosts). This is **not** the declaration channel for third-party remote servers (Jira, Confluence, Slack, forge MCPs, etc.) — those are *declared* through the org-owned `mcp-servers.org.json` manifest (spec 0091; see *Org overlay carve-outs in core trees* below). |
-| `artifacts/community/hooks/` | Lifecycle hooks specific to the organization. |
-| `artifacts/community/policies/` | Organization-level policy files. |
-| `artifacts/community/themes/` | UI theme files specific to the organization. |
-| `artifacts/community/commands/` | Organization-specific slash-command definitions. Not the only tier the `command` kind lives in — `artifacts/core/commands/` (see *Core layer* above) carries the upstream-owned bootstrap commands (spec 0191). |
-| `artifacts/community/skills/` | Sandbox for the organization's own role skills, not yet validated for the organization layer. |
-| `artifacts/community/agents/` | Sandbox for the organization's own agents, not yet validated for the organization layer. |
+| `extensions/org/` | Adopter-owned extension tier. The adopting organization places its own CrewRig extensions here. Excluded from the upstream sync — never modified, restored, or aborted on. The upstream `extensions/core/` and `extensions/library/` tiers are committed and live in the Core layer. In a two-root run it resolves to the organization directory; `build` and `setup` never read its contents (spec 0315 R24). |
+| `artifacts/community/mcp-servers/` | MCP server *implementation code* the organization itself **develops** (a server it writes and hosts). This is **not** the declaration channel for third-party remote servers (Jira, Confluence, Slack, forge MCPs, etc.) — those are *declared* through the org-owned `mcp-servers.org.json` manifest (spec 0091; see *Org overlay carve-outs in core trees* below). In a two-root run `setup` registers each `<name>.json` declaration of the directory as fork mode does; the preflight of `build` and `setup` refuses any other entry, a name outside `^[A-Za-z0-9][A-Za-z0-9_.-]*$` and a framework-reserved name before any write (spec 0315 R17, R19). Each declaration uses the schema of `docs/org-mcp-declaration.md` and is translated the same way for every CLI, Claude Code included: a member outside that schema is dropped with one `WARNING:` line, and a declaration with no endpoint is refused (spec 0315 R33 to R35). |
+| `artifacts/community/hooks/` | Lifecycle hooks specific to the organization. Reserved in a two-root run: `build` and `setup` read nothing in it and print one notice when it holds a file (spec 0315 R5, R6, R18). |
+| `artifacts/community/policies/` | Organization-level policy files. In a two-root run it is read from the organization directory and installed by `setup` on opt-in for the tier, to the fork-mode destination of each CLI (spec 0315 R19, R26; `docs/cli-matrix.md` row 12). |
+| `artifacts/community/themes/` | UI theme files specific to the organization. In a two-root run it is read from the organization directory and installed by `setup` on opt-in for the tier, to the fork-mode destination of each CLI (spec 0315 R19, R26; `docs/cli-matrix.md` row 12). |
+| `artifacts/community/commands/` | Organization-specific slash-command definitions. Not the only tier the `command` kind lives in — `artifacts/core/commands/` (see *Core layer* above) carries the upstream-owned bootstrap commands (spec 0191). In a two-root run `build` compiles it into `dist/community/` and `setup` installs it with the skills of the tier, or as the compiled `.toml` for Gemini CLI (spec 0315 R19). |
+| `artifacts/community/skills/` | Sandbox for the organization's own role skills, not yet validated for the organization layer. In a two-root run `build` and `setup` compile the tier `community` from the organization directory only: the version root ships no `artifacts/community/` (spec 0315 R18). |
+| `artifacts/community/agents/` | Sandbox for the organization's own agents, not yet validated for the organization layer. Compiled with the tier `community` in a two-root run (spec 0315 R18); Copilot CLI installs none, as in fork mode (R26). |
 | `artifacts/org/skills/` | Organization-validated role skills — promoted from `artifacts/community/` after internal review. Compiled by the tier-agnostic build like any other tier (ADR-0011, spec 0019); installed to the user home on opt-in. |
 | `artifacts/org/agents/` | Organization-validated agents — promoted from `artifacts/community/` after internal review. Compiled by the tier-agnostic build like any other tier (ADR-0011, spec 0019); installed to the user home on opt-in. |
+| `artifacts/org/{commands,policies,mcp-servers,themes}/` | The authored types of the tier `org`, the same as those of `artifacts/community/` above. In a two-root run `build` compiles the commands into `dist/org/` and `setup` installs every type on opt-in for the tier, to the fork-mode destination of each CLI, printing one line for each pair that has none (spec 0315 R19, R26). The `mcp-servers` declarations are translated as those of `artifacts/community/mcp-servers/` above (spec 0315 R33 to R35). |
 
 ### Org overlay carve-outs in core trees (spec 0020)
 
@@ -304,14 +354,14 @@ sync.
 | `specs/org/` | Organization-owned specification overlay, nested in core `specs/`. Excluded from upstream sync, and from the spec linter's upstream filename/frontmatter/heading validation (spec 0071). |
 | `docs/org/` | Organization-owned documentation overlay, nested in core `docs/`. Excluded from upstream sync. |
 | `ci/org/` | Organization-owned CI overlay, nested in core `ci/` (e.g. `ci/org/gitlab-ci.custom.yml`, and `ci/org/path-ownership-exemptions.txt`, the organization's additive path-ownership exemption list read in addition to the core `ci/path-ownership-exemptions.txt` with the same format and hygiene rules; absent is not an error — spec 0147 R24). Excluded from upstream sync (issue #1213). |
-| `AGENTS.org.md` | Organization-owned agent-rules extension, loaded alongside the upstream `AGENTS.md` (natively on Claude via `@` import; via the priority-66 setup deployment on Gemini and Copilot). Excluded from upstream sync. |
+| `AGENTS.org.md` | Organization-owned agent-rules extension, loaded alongside the upstream `AGENTS.md` (natively on Claude via `@` import; via the priority-66 setup deployment on Gemini and Copilot). Excluded from upstream sync. In a two-root run it is read from the organization directory, and `build` and `setup` validate it before any write (spec 0315 R16 to R17). |
 | `.crewrig/spec-id-carrier` | Repository-scoped setting naming the git ref namespace that holds spec-id reservations (spec 0112), nested in the core `.crewrig/` tree. Value constrained to a closed pair — `refs/spec-ids/` (the shipped default) or `refs/tags/spec-id/` (for a remote that refuses a custom top-level namespace); org reservations go to the *sibling* namespace of whichever is set. Changed by pull request, never by an environment export: the create-only compare-and-swap locks a *ref*, so two contributors with divergent carriers would both succeed and both hold the same id. Excluded from upstream sync — which also means upstream can never update the value afterwards. Still reaches every fork, because `excluded` governs synchronisation, not distribution. |
-| `mcp-servers.org.json` | Organization-owned MCP server **declaration / configuration** channel (spec 0091): a root-level, CLI-agnostic manifest mapping each server name to its transport, endpoint, and authorization (no implementation code — that is `artifacts/community/mcp-servers/`, above). Setup translates it into each CLI's native MCP config and folds it after the spec-0089 operator merge (precedence framework-reserved > org > operator). Follows the `<name>.org.<ext>` convention of `AGENTS.org.md`; ships empty (no operational server or credential). Excluded from upstream sync. |
-| `model-mappings/claude.org.yml` | Organization-owned override channel for the Claude Code model mapping, nested beside the core `model-mappings/claude.yml` it overrides. Excluded from upstream sync. Ships silent (no offering, no surface, no template, no guard state, no secret); see [`docs/org-model-mapping-override.md`](org-model-mapping-override.md) (spec 0199). |
-| `model-mappings/gemini.org.yml` | Organization-owned override channel for the Gemini CLI model mapping, nested beside `model-mappings/gemini.yml`. Excluded from upstream sync. Ships silent (spec 0199). |
-| `model-mappings/copilot.org.yml` | Organization-owned override channel for the GitHub Copilot CLI model mapping, nested beside `model-mappings/copilot.yml`. Excluded from upstream sync. Ships silent (spec 0199). |
-| `model-prices.org.json` | Organization-owned price-list override channel (spec 0209): a root-level manifest declaring price entries the pinned LiteLLM primary source does not carry, or replacing one or more fields of a primary-source entry, plus the account's Copilot billing plan (`copilot.plan`). Follows the `<name>.org.<ext>` convention of `AGENTS.org.md` and `mcp-servers.org.json`; ships empty (`{"entries": {}, "copilot": {}}`, no operational price data). Excluded from upstream sync. |
-| `model-mappings/antigravity.org.yml` | Organization-owned override channel for the Antigravity CLI model mapping, nested beside `model-mappings/antigravity.yml`. Excluded from upstream sync. Ships silent (spec 0199). |
+| `mcp-servers.org.json` | Organization-owned MCP server **declaration / configuration** channel (spec 0091): a root-level, CLI-agnostic manifest mapping each server name to its transport, endpoint, and authorization (no implementation code — that is `artifacts/community/mcp-servers/`, above). Setup translates it into each CLI's native MCP config and folds it after the spec-0089 operator merge (precedence framework-reserved > org > operator). Follows the `<name>.org.<ext>` convention of `AGENTS.org.md`; ships empty (no operational server or credential). Excluded from upstream sync. In a two-root run it is read from the organization directory, and `build` and `setup` validate it before any write (spec 0315 R16 to R17). |
+| `model-mappings/claude.org.yml` | Organization-owned override channel for the Claude Code model mapping, nested beside the core `model-mappings/claude.yml` it overrides. Excluded from upstream sync. Ships silent (no offering, no surface, no template, no guard state, no secret); see [`docs/org-model-mapping-override.md`](org-model-mapping-override.md) (spec 0199). In a two-root run it is read from the organization directory, and `build` and `setup` validate it before any write (spec 0315 R16 to R17); its merge decides the model of every component they compile, and of the `library` tier that `setup` then recompiles (spec 0315 R22). |
+| `model-mappings/gemini.org.yml` | Organization-owned override channel for the Gemini CLI model mapping, nested beside `model-mappings/gemini.yml`. Excluded from upstream sync. Ships silent (spec 0199). In a two-root run it is read from the organization directory, and `build` and `setup` validate it before any write (spec 0315 R16 to R17); its merge decides the model of every component they compile, and of the `library` tier that `setup` then recompiles (spec 0315 R22). |
+| `model-mappings/copilot.org.yml` | Organization-owned override channel for the GitHub Copilot CLI model mapping, nested beside `model-mappings/copilot.yml`. Excluded from upstream sync. Ships silent (spec 0199). In a two-root run it is read from the organization directory, and `build` and `setup` validate it before any write (spec 0315 R16 to R17); its merge decides the model of every component they compile, and of the `library` tier that `setup` then recompiles (spec 0315 R22). |
+| `model-prices.org.json` | Organization-owned price-list override channel (spec 0209): a root-level manifest declaring price entries the pinned LiteLLM primary source does not carry, or replacing one or more fields of a primary-source entry, plus the account's Copilot billing plan (`copilot.plan`). Follows the `<name>.org.<ext>` convention of `AGENTS.org.md` and `mcp-servers.org.json`; ships empty (`{"entries": {}, "copilot": {}}`, no operational price data). Excluded from upstream sync. In a two-root run it is read from the organization directory, and `build` and `setup` validate it before any write (spec 0315 R16 to R17). |
+| `model-mappings/antigravity.org.yml` | Organization-owned override channel for the Antigravity CLI model mapping, nested beside `model-mappings/antigravity.yml`. Excluded from upstream sync. Ships silent (spec 0199). In a two-root run it is read from the organization directory, and `build` and `setup` validate it before any write (spec 0315 R16 to R17); its merge decides the model of every component they compile, and of the `library` tier that `setup` then recompiles (spec 0315 R22). |
 
 ### Adopter-managed sync state (spec 0020)
 
@@ -337,6 +387,11 @@ moved here from the *Examples layer* (where they were copy-and-own starting
 points) so adopters receive upstream catalog improvements in place rather
 than re-copying. Adopters may add their own role and team files through the
 `init-expertise` and `init-team` guided skills.
+
+In an organization config repository, `init` copies the three catalogs once and the organization owns them afterwards.
+`node crewrig catalog status` lists the entries that the pinned version adds or changes, and writes nothing;
+`node crewrig catalog adopt` copies the added entries, and replaces a changed entry only when `--overwrite <catalog>/<file>`
+names it (spec 0315 delta-11 R49).
 
 | Path | Description |
 |---|---|
@@ -423,6 +478,7 @@ committed to the repository.
 | `.claude/settings.local.json` | Local-only Claude Code overrides. |
 | `.claude/worktrees/` | Claude Code worktree metadata. |
 | `.worktrees/` | Git worktrees created during agent team sessions. |
+| `dist/extensions/` | Gitignored staging tree of the framework release build (spec 0321 R12): each `core` and `library` extension as a ready-to-run tree `dist/extensions/<tier>/<name>/`, shipped in the archive and read by `node crewrig extension`. Never committed. |
 | `dist/<tier>/` | Gitignored staging tree for non-`core` build outputs (ADR-0011, spec 0019). `scripts/build-components.ts` writes each non-`core` tier here (`library`, `community`, `org`); the interactive setup scripts install from it to the user home. Never committed. |
 | `build/extensions/<name>/` | The render-at-publication build tree for an extension (spec 0173, as amended by `specs/0173-extension-declaration-model.md`). `node scripts/build-extension.ts --target gemini` produces the complete installable tree Gemini CLI loads — every generated extension output (`gemini-extension.json`, `commands/*.toml`, `hooks/hooks.json` when the generic `hooks` section maps on Gemini — spec 0179, issue #1005, via `scripts/lib/extension/hooks-emit.ts` —, `GEMINI.md` when a `context` source is declared — spec 0181, issue #1007, via `scripts/lib/extension/context-render.ts` — …) is produced INTO this build directory and committed nowhere; `scripts/install-extension.ts` and `task link-gemini-extension-build` are what consume it for a local install; `scripts/release-package-extension.ts` (spec 0183, issue #1008) is the third consumer, archiving this tree's contents at the archive root (no wrapper directory — pinned live against the installed tool, `docs/runbooks/extension-release-install-probe.md`) as the published release artifact. |
 | `build/gaps/<name>/` | The observed, unmappable-declaration gap set the render actually saw for one extension (`observed-gaps.json`), a build output compared by `node scripts/build-extension.ts --check` against the extension's hand-authored, committed `accepted-gaps.json`. Kept outside `build/extensions/<name>/` so the installable tree stays free of build metadata. Each entry carries `subject` and `target`; a `hooks`-subject entry (spec 0179 R14) additionally carries `hook`, `event` and `part` (`"event"` or `"matcher"`), so two hooks differing only in their neutral event produce distinguishable entries rather than colliding on one `subject`+`target` pair. |

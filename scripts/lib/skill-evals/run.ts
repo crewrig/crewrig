@@ -48,7 +48,7 @@ import { evalDir, outputsDirOf, probeDir, skillOutDir, writeJson } from "./layou
 import { formatReport } from "./report.ts";
 import type { RunStatus, SkillResult } from "./report.ts";
 import { blocks, decide, verifyResults, writeResults } from "./results.ts";
-import { validateEvals } from "./schema.ts";
+import { insideDir, validateEvals } from "./schema.ts";
 import type { EvalsFile } from "./schema.ts";
 import type { Selection } from "./select.ts";
 import * as S from "./settings.ts";
@@ -95,6 +95,8 @@ export interface RunOptions {
   readonly judgeConfigFile?: string;
   /** `--use-api-key`: use ANTHROPIC_API_KEY as the credential (R33). */
   readonly useApiKey?: boolean;
+  /** `false`: a real run writes no `evals/results.json` in the skill directory (`author evals`, spec 0320 R2). */
+  readonly recordResults?: boolean;
   /** Test seam: the temporary root of workspaces (default `os.tmpdir()`), subject to the R32 guard. */
   readonly tempRoot?: string;
   readonly settings?: Partial<RunSettings>;
@@ -154,8 +156,13 @@ function copyInputs(
   workspace: string,
 ): Map<string, Buffer> {
   const inputs = new Map<string, Buffer>();
+  const skillReal = fs.realpathSync(skillDirAbs);
   for (const f of files) {
-    const bytes = fs.readFileSync(path.join(skillDirAbs, f));
+    // A link is followed only while its real path stays in the skill directory (spec 0320 R2).
+    const real = fs.realpathSync(path.join(skillDirAbs, f));
+    if (!insideDir(real, skillReal))
+      throw new Error(`eval input ${f} is a link that leaves the skill directory`);
+    const bytes = fs.readFileSync(real);
     const base = path.basename(f);
     fs.writeFileSync(path.join(workspace, base), bytes);
     inputs.set(base, bytes);
@@ -592,7 +599,7 @@ export async function runEvals(
       evidenceWindow: s.evalRuns.reduce((n, r) => n + r.acceptedByWindow, 0),
       messages,
     });
-    if (!opts.mock)
+    if (!opts.mock && opts.recordResults !== false)
       writeResults(s.sel.skill.dirAbs, {
         skill_name: name,
         content_hash: s.sel.headHash!,

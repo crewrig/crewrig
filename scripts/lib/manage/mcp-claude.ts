@@ -10,16 +10,33 @@
 //
 // Listed deviations: an entry name is matched literally against the `list` output (the
 // shell used it as an extended regular expression); a declaration that is not JSON throws
-// an `ExtError` where `jq` printed its own error.
+// an `ExtError` where `jq` printed its own error; a name that `checkOrgMcpServer` refuses is
+// skipped with status 1 before any spawn, every name is printed escaped, and the FAILED line
+// names the declaration file instead of echoing its command and arguments (PR #2261, S2, S6, S7); a
+// framework-reserved name (`MCP_RESERVED_NAMES`) is skipped with `reservedOrgWarning` and status 1
+// before any spawn (#2270); a declaration with no endpoint, or a member a CLI would misread (spec 0315 R39 to R41), is
+// refused with one `Error:` line on standard error and status 1 before any spawn, and the argv is the one of the fold
+// (spec 0315 R33, R35, R37), so the args are no longer split on their newlines.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 import { parseJson } from "../extension/json-ordered.ts";
-import { jqText } from "../extension/json-write.ts";
-import type { Env, Io, JsonValue } from "../extension/types.ts";
+import { ExtError } from "../extension/types.ts";
+import type { Env, Io } from "../extension/types.ts";
+import { escapeControl } from "../escape-control.ts";
 import { findOnPath } from "../mempalace-python.ts";
+import { MCP_RESERVED_NAMES, reservedOrgWarning } from "../org-mcp.ts";
+import {
+  checkOrgMcpEndpoint,
+  checkOrgMcpMembers,
+  checkOrgMcpServer,
+  droppedOrgMcpMembers,
+  droppedOrgMcpWarning,
+  orgMcpClaudeArgv,
+} from "../setup/org-mcp-claude-argv.ts";
+import { escapeBidi } from "../setup/org-mcp-members.ts";
 import {
   defaultIsFile,
   planWindowsLaunch,
@@ -79,66 +96,90 @@ function runClaude(ctx: ClaudeMcpCtx, located: string, args: readonly string[]):
   }
   const isFile = ctx.isFile ?? defaultIsFile;
   // "claude" holds no separator, so the toplevel that anchors a relative path is never used.
+  // A remote header or an env value holds a space (`Authorization: Bearer x`): a `.cmd` shim takes it quoted, and
+  // cmd.exe operators are still refused by the planner.
   const plan = planWindowsLaunch(["claude", ...args], {
     platform: ctx.platform,
     env: ctx.env,
     isFile,
     toplevel: "",
+    allowSpaces: true,
   });
   if (plan.kind !== "spawn") return { status: null, stdout: "" };
   return ctx.spawn(plan.file, plan.args, { env: ctx.env, verbatim: plan.verbatim });
 }
 
-/** `jq -r` over a list of values, as the shell's `read -r` loop split its lines. */
-function argLines(value: JsonValue | undefined): string[] {
-  const items = value instanceof Map ? [...value.values()] : Array.isArray(value) ? value : [];
-  return items.flatMap((item) => (typeof item === "string" ? item : jqText(item)).split("\n"));
-}
-
-/** Register one `*.json` MCP declaration with Claude Code, printing the shell's lines. */
-export function registerClaudeMcp(jsonFile: string, ctx: ClaudeMcpCtx, io: Io): McpOutcome {
+/**
+ * Register one `*.json` MCP declaration with Claude Code, printing the shell's lines. `source`, when set, is the
+ * declaration's path in the organization directory: a member outside the vocabulary is then named once (spec 0315 R34).
+ */
+export function registerClaudeMcp(
+  jsonFile: string,
+  ctx: ClaudeMcpCtx,
+  io: Io,
+  source?: string,
+): McpOutcome {
   const located = locateClaude(ctx);
   if (located === undefined) {
     io.out("Error: 'claude' CLI required to register MCP servers.");
     return { status: 1, abort: true };
   }
   const name = path.basename(jsonFile, ".json");
+  // The name and the file are the organization's: printed escaped (spec 0250 R35).
+  const shown = escapeBidi(name);
+  // A name that is not a server name would reach `claude mcp add` as an option (`--scope=project`): refused before
+  // any spawn (spec 0315 R19, security pass S2 of PR #2261).
+  try {
+    checkOrgMcpServer(name, null);
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    io.out(`  ${shown}: not a server name, skipping (${error.message})`);
+    return { status: 1, abort: false };
+  }
+  // A reserved name is a literal, so printing it unescaped is the same as `shown`.
+  if (MCP_RESERVED_NAMES.includes(name)) {
+    io.out(reservedOrgWarning(name));
+    return { status: 1, abort: false };
+  }
+  const declaration = parseJson(fs.readFileSync(jsonFile, "utf8"), jsonFile);
+  try {
+    checkOrgMcpEndpoint(name, declaration);
+    checkOrgMcpMembers(name, declaration);
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    io.err(escapeBidi(`Error: ${jsonFile}: ${error.message}`));
+    return { status: 1, abort: false };
+  }
+  if (source !== undefined) {
+    const dropped = droppedOrgMcpMembers(declaration);
+    if (dropped.length > 0) io.out(droppedOrgMcpWarning(source, name, dropped, declaration));
+  }
   const listed = runClaude(ctx, located, ["mcp", "list"]).stdout.split("\n");
   if (
     listed.some((line) => line.startsWith(`${name}:`) && /^\s/.test(line.slice(name.length + 1)))
   ) {
-    io.out(`  ${name}: already registered, skipping`);
+    io.out(`  ${shown}: already registered, skipping`);
     return { status: 0, abort: false };
   }
 
-  const declaration = parseJson(fs.readFileSync(jsonFile, "utf8"), jsonFile);
-  const field = (key: string): JsonValue | undefined =>
-    declaration instanceof Map ? declaration.get(key) : undefined;
-  const declared = field("command");
-  const command =
-    declared === undefined || declared === null || declared === false ? "" : jqText(declared);
-  if (command === "") {
-    io.out(`  ${name}: missing 'command' field, skipping`);
+  // One argv builder for fork mode, a two-root setup and the fold: the whole neutral declaration, stdio or remote
+  // (spec 0315 R33). A value that is not a string is refused before any spawn; its text is never printed (spec 0250 R35).
+  let argv: string[];
+  try {
+    argv = orgMcpClaudeArgv(name, declaration);
+  } catch (error) {
+    if (!(error instanceof ExtError)) throw error;
+    io.out(`  ${shown}: invalid declaration, skipping (${escapeControl(error.message)})`);
     return { status: 1, abort: false };
   }
-
-  const args = argLines(field("args"));
-  const added = runClaude(ctx, located, [
-    "mcp",
-    "add",
-    "--scope",
-    "user",
-    name,
-    "--",
-    command,
-    ...args,
-  ]);
+  const added = runClaude(ctx, located, ["mcp", "add", ...argv]);
   if (added.status === 0) {
-    io.out(`  ${name}: registered (scope=user)`);
+    io.out(`  ${shown}: registered (scope=user)`);
     return { status: 0, abort: false };
   }
+  // The command and its arguments may carry a secret: the line names the server and its declaration file only.
   io.out(
-    `  ${name}: FAILED — re-run manually: claude mcp add --scope user ${name} -- ${command} ${args.join(" ")}`,
+    `  ${shown}: FAILED — claude mcp add did not register the declaration ${escapeControl(jsonFile)}`,
   );
   return { status: 1, abort: false };
 }

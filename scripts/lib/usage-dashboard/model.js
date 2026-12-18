@@ -234,7 +234,7 @@ function loadPricing(currency, asOfToday) {
   const base = { currency, asOfToday, offline: true, disclaimer: DISCLAIMER };
   if (!fs.existsSync(layout.pinnedPointer())) {
     return {
-      pricing: { available: false, reason: 'no-pinned-pricelist', hint: 'task usage:price -- --refresh-pricelist', snapshot: null, ...base, fxStaleness: null },
+      pricing: { available: false, reason: 'no-pinned-pricelist', hint: layout.commandLine('task usage:price', '--refresh-pricelist'), snapshot: null, ...base, fxStaleness: null },
       snapshot: null,
     };
   }
@@ -258,7 +258,7 @@ function summariseStaleness(prices) {
     reason: reasons.join('+'),
     ageDays: range(stale.map((p) => p.fxStaleness.ageDays)),
     newestCached: range(stale.map((p) => p.fxStaleness.newestCached).filter(Boolean)),
-    hint: 'task usage:price -- --refresh-fx',
+    hint: layout.commandLine('task usage:price', '--refresh-fx'),
   };
 }
 
@@ -279,14 +279,14 @@ function persistCommand(filters) {
   if (o.currency && o.currency !== 'USD') args.push('--currency', o.currency);
   args.push('--as-of-today');
   const shell = args.map((a) => (a.startsWith('--') || a === '<YYYY-MM>' ? a : filtersMod.shellQuote(a))).join(' ');
-  return `task usage:price -- ${shell}`;
+  return layout.commandLine('task usage:price', shell);
 }
 
 function selectionBlock(filters) {
   const o = filters.options || {};
   const argv = filtersMod.toArgv(filters);
   const shell = filtersMod.argvToShell(argv);
-  const regenerate = argv.length ? `task usage:dashboard -- ${shell}` : 'task usage:dashboard';
+  const regenerate = layout.commandLine('task usage:dashboard', shell);
   return {
     filters: { selection: { ...(filters.selection || {}) }, placement: { ...(filters.placement || {}) } },
     args: shell,
@@ -294,7 +294,7 @@ function selectionBlock(filters) {
     currency: o.currency || filtersMod.DEFAULTS.currency,
     asOfToday: !!o.asOfToday,
     regenerate,
-    regenerateAsOfToday: argv.length ? `${regenerate} --as-of-today` : 'task usage:dashboard -- --as-of-today',
+    regenerateAsOfToday: layout.commandLine('task usage:dashboard', argv.length ? `${shell} --as-of-today` : '--as-of-today'),
     persist: persistCommand(filters),
   };
 }

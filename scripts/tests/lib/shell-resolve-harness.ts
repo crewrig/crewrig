@@ -83,7 +83,8 @@ const scrub =
     out = out.replaceAll(c.source, "<SOURCE>").replaceAll(c.repoDir, "<REPO_DIR>");
     out = scrubPath(out, REPO, "<REPO>");
     out = out.replace(/\.compose\.[A-Za-z0-9]{6}/g, ".compose.XXXXXX");
-    return out.replace(/\/crewrig-mapping-\d+/g, "/crewrig-mapping-PID");
+    // The shell names its root `crewrig-mapping-<pid>`; the twin's `mkdtemp` root adds `-XXXXXX` (issue #2273).
+    return out.replace(/\/crewrig-mapping-\d+(-[A-Za-z0-9]{6})?(?=\/|$)/g, "/crewrig-mapping-PID");
   };
 const derived = (tmp: string | undefined): number =>
   tmp === undefined || !fs.existsSync(tmp)

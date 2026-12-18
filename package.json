@@ -11,6 +11,7 @@
     "test": "npm run test --workspaces --if-present"
   },
   "overrides": {
+    "cross-spawn": "^7.1.1",
     "picomatch": "^4.0.4",
     "katex": "^0.18.2",
     "markdownlint-cli": {
@@ -29,6 +30,7 @@
     "@types/node": "^24.19.0",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
+    "esbuild": "0.28.2",
     "markdownlint": "^0.42.1",
     "markdownlint-cli": "^0.50.0",
     "oxfmt": "0.70.0",

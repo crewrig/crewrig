@@ -39,7 +39,7 @@
 import fs from "node:fs";
 
 import { writeFileAtomic } from "../tmp-file.ts";
-import type { YamlDoc } from "../yaml-text.ts";
+import type { YamlDoc, YamlText } from "../yaml-text.ts";
 import { countAt, elementAt, loadMapping } from "./yaml-nodes.ts";
 import {
   applyRemoves,
@@ -54,12 +54,12 @@ import {
 } from "./merge-ops.ts";
 import type { Composed, MergeEnv } from "./merge-ops.ts";
 import {
-  ensureRoot,
+  ensureMergeRoot,
+  entryState,
   isFile,
   mappingMergeRoot,
   mappingSha256,
   pathJoin,
-  rootState,
 } from "./merge-root.ts";
 import { emitDocument, fromDoc, newMap } from "./merge-tree.ts";
 import type { TNode } from "./merge-tree.ts";
@@ -76,15 +76,25 @@ const TOP_LEVEL = [
 ];
 
 /** `_org_channel_declares_nothing`: no offering, surface, guard, remove entry or substituting replaces-core (R8). */
-function orgDeclaresNothing(ctx: ResolveContext, org: string): boolean {
-  const doc = loadMapping(ctx.yaml, org);
+export function orgDeclaresNothing(yaml: YamlText, org: string): boolean {
+  const doc = loadMapping(yaml, org);
   return (
     countAt(doc, ["surfaces"]) === 0 &&
     countAt(doc, ["offerings"]) === 0 &&
-    !ctx.yaml.has(doc, "guard") &&
+    !yaml.has(doc, "guard") &&
     countAt(doc, ["remove"]) === 0 &&
-    ctx.yaml.alt(doc, "replaces-core") !== "true"
+    yaml.alt(doc, "replaces-core") !== "true"
   );
+}
+
+/**
+ * The organization channel file of `target`: through the injected overlay path in a two-root build (spec 0315 R16,
+ * R22), so the organization directory's file is read and the version root's placeholder never is; under `repoDir`
+ * otherwise.
+ */
+export function orgMappingFile(ctx: ResolveContext, target: string): string {
+  if (ctx.overlayFile !== undefined) return ctx.overlayFile(`model-mappings/${target}.org.yml`);
+  return pathJoin(ctx.platform, ctx.repoDir, "model-mappings", `${target}.org.yml`);
 }
 
 /**
@@ -95,8 +105,8 @@ function orgDeclaresNothing(ctx: ResolveContext, org: string): boolean {
 export function mappingInForce(ctx: ResolveContext, target: string): string {
   const dir = pathJoin(ctx.platform, ctx.repoDir, "model-mappings");
   const core = pathJoin(ctx.platform, dir, `${target}.yml`);
-  const org = pathJoin(ctx.platform, dir, `${target}.org.yml`);
-  if (!isFile(org) || orgDeclaresNothing(ctx, org)) return isFile(core) ? core : "";
+  const org = orgMappingFile(ctx, target);
+  if (!isFile(org) || orgDeclaresNothing(ctx.yaml, org)) return isFile(core) ? core : "";
   return mergeMapping(ctx, core, org, target);
 }
 
@@ -262,17 +272,20 @@ function compose(env: MergeEnv, core: string, org: string, target: string): stri
  * `_merge_mapping` (R20, R26-R28): the path of the merged document at
  * `<root>/<digest>/<target>.yml`. The cache is the existence of that file: the merge
  * for one target happens at most once per root, and every later resolution reads it.
- * A root the current user does not own is not used (the predictable-name risk); an I/O
- * failure past that guard degrades the same way, so this never throws.
+ * A derived root is a private `mkdtemp` directory (issue #2273); an explicit root that is
+ * a link, that the current user does not own, or that others can write to is not used. A
+ * digest directory or document that is a link, or not owned by the user, is neither reused nor
+ * written over. An I/O failure past that guard degrades the same way (R22), so this never throws.
  */
 function mergeMapping(ctx: ResolveContext, core: string, org: string, target: string): string {
-  const root = mappingMergeRoot(ctx);
-  if (rootState(ctx, root) === "foreign") return unavailable(ctx, core, target, root);
-  ensureRoot(root);
-  if (rootState(ctx, root) !== "owned") return unavailable(ctx, core, target, root);
+  const root = ensureMergeRoot(ctx);
+  if (root === null) return unavailable(ctx, core, target, mappingMergeRoot(ctx));
 
   const docDir = pathJoin(ctx.platform, root, mappingSha256(target, core, org));
   const out = pathJoin(ctx.platform, docDir, `${target}.yml`);
+  if (entryState(ctx, docDir, "dir") === "foreign" || entryState(ctx, out, "file") === "foreign") {
+    return unavailable(ctx, core, target, root);
+  }
   if (isFile(out)) return out;
   try {
     fs.mkdirSync(docDir, { recursive: true });

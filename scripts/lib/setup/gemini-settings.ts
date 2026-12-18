@@ -7,7 +7,9 @@
 // rename, 0600 off win32). It returns the shell's code: 0 merged; 1 nothing was written; 2 the target
 // holds the merged document but a step after the rename did not complete (the shell's "incomplete MCP
 // servers" condition). `explainGeminiRc` is the call site: it prints the setup's message and ends the
-// run with status 1 for any code but 0.
+// run with status 1 for any code but 0. A settings folder that lies under a symbolic link is not written at
+// all (home-link-guard.ts, issue #2347): the write returns 0, nothing is created, backed up or merged, and the
+// caller prints no failure.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -19,6 +21,7 @@ import { backupFile } from "./backup.ts";
 import { SetupExit } from "./exit.ts";
 import { readAndMerge } from "./gemini-settings-merge.ts";
 import type { MergeInput } from "./gemini-settings-merge.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { ModeRestrictError, writeJsonConfigSecure } from "./json-secure.ts";
 import { wrapStdioCommand } from "./trust-wrapper.ts";
 
@@ -98,6 +101,7 @@ const asDocument = (text: string, file: string): ReturnType<typeof parseJson> =>
 export function geminiSettingsWrite(options: GeminiSettingsWriteOptions): number {
   const { ctx, settingsTarget: target, settingsSrc, python } = options;
   const { io, platform, home, repoDir } = ctx;
+  if (skipLinkedConfig({ home, io }, target)) return 0;
   const report = (lines: readonly string[]): void => {
     for (const line of lines) io.err(line);
   };

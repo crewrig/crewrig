@@ -26,6 +26,7 @@ import { joinRoot } from "./args.ts";
 import { noToolName, readAgentTools, toolsDrop, toolsLine } from "./agent-tools.ts";
 import { assertNoHandCopy, loadConventions, withConventions } from "./conventions-block.ts";
 import { emitDiagLine } from "./diagnostics.ts";
+import { DESCRIPTION } from "./field-inventory.ts";
 import { emitAntigravityAgent } from "./emit-agent-antigravity.ts";
 import type { AgentJob } from "./emit-agent-antigravity.ts";
 import { provenanceFields, withMarkerLine } from "./provenance.ts";
@@ -163,7 +164,7 @@ export function buildAgents(
     if (block !== null) assertNoHandCopy(block, source.file, source.body);
     const job: AgentJob = {
       name,
-      description: foldDescription(source.field("description")),
+      description: foldDescription(source.field(DESCRIPTION.path)),
       source,
       outRoot,
       body: block === null ? source.body : withConventions(block, source.body),

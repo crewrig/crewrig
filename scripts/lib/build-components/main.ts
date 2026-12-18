@@ -11,6 +11,7 @@
 //   7. the `--check` staging root                  (:1095-1097)
 //   8. the installed-name collision pre-pass       (:1106-1111) before any file is written,
 //      over every tier and all four CLIs whatever `--tier` and `--target` say, both modes
+//   8a. the organization format reference          (spec 0320 R4), a normal framework compile only
 //   9. the tier loop                               (:1115-1125)
 //  10. the verdict                                 (:1127-1139)
 // The temporary roots (the staging root and the merge root the model library derived) are
@@ -30,16 +31,18 @@ import { reportInstalledNameCollisions } from "../component-resolve.ts";
 import { extractFrontmatter } from "../render-command.ts";
 import { loadDependency, MissingDependencyError } from "../require-dependency.ts";
 import { joinRoot, parseArgs, resolveRepoDir } from "./args.ts";
+import { collidingSources } from "./collisions.ts";
 import { loadConfig, validateCanonicalRepo } from "./config.ts";
 import { buildAgents } from "./emit-agents.ts";
 import { buildCommands } from "./emit-commands.ts";
 import { buildSkills } from "./emit-skills.ts";
 import { createFrontmatter } from "./frontmatter.ts";
+import { writeFormatReference } from "./format-reference.ts";
 import { outputDirLines } from "./output-dirs.ts";
 import { runResolveArm } from "./resolve-arm.ts";
 import { createStagingRoot, installCleanup } from "./staging.ts";
 import { discoverTiers, outputRootForTier } from "./tiers.ts";
-import { escapeControl } from "./diagnostics.ts";
+import { escapeControl, escapeControlKeepTab } from "./diagnostics.ts";
 import { BuildFailure } from "./types.ts";
 import type { BaseCtx, Ctx, MainInput } from "./types.ts";
 import { readUmask } from "./resources.ts";
@@ -63,9 +66,13 @@ function banner(ctx: Ctx): void {
 
 /** The R13 pre-pass: false (after the refusal text) when two components claim one name. */
 function namesAreFree(ctx: Ctx): boolean {
-  const clean = reportInstalledNameCollisions(ctx.artifactsDir, (text) => ctx.io.errRaw(text));
+  const dirs = [...new Set([ctx.frameworkArtifactsDir, ctx.artifactsDir])];
+  const clean = reportInstalledNameCollisions(dirs, (text) => ctx.io.errRaw(text));
   if (clean === 0) return true;
   ctx.io.err("FAILED: two components would be installed under one name into one landing zone.");
+  ctx.io.err(
+    `        Colliding source files: ${collidingSources(dirs).map(escapeControl).join(", ")}`,
+  );
   ctx.io.err("        Rename one of them, or move one to a tier with a different landing zone.");
   ctx.io.err("        See artifacts/FORMAT.md -> Validation Rules.");
   return false;
@@ -114,20 +121,27 @@ export async function main(input: MainInput): Promise<number> {
     return 0;
   }
 
-  let yamlNamespace: unknown;
-  try {
-    yamlNamespace = await loadDependency("js-yaml");
-  } catch (error) {
-    if (!(error instanceof MissingDependencyError)) throw error;
-    io.err(error.message);
-    return 1;
+  let yamlNamespace: unknown = input.yaml;
+  if (yamlNamespace === undefined) {
+    try {
+      yamlNamespace = await loadDependency("js-yaml");
+    } catch (error) {
+      if (!(error instanceof MissingDependencyError)) throw error;
+      io.err(error.message);
+      return 1;
+    }
   }
   const fm = createFrontmatter(yamlNamespace);
-  const repoDir = resolveRepoDir(env, input.entryFile);
+  const roots = input.roots;
+  // Two-root mode: the output routing takes `out`, framework data `framework`, configuration `source`.
+  const repoDir = roots === undefined ? resolveRepoDir(env, input.entryFile) : roots.out;
+  const frameworkDir = roots?.framework ?? repoDir;
+  const sourceDir = roots?.source ?? repoDir;
   const base: BaseCtx = {
     opts,
     repoDir,
-    artifactsDir: joinRoot(platform, repoDir, "artifacts"),
+    artifactsDir: joinRoot(platform, sourceDir, "artifacts"),
+    frameworkArtifactsDir: joinRoot(platform, frameworkDir, "artifacts"),
     env,
     platform,
     io,
@@ -136,21 +150,26 @@ export async function main(input: MainInput): Promise<number> {
     state: { driftFound: false, compare: true, stagingRoot: "" },
   };
   const model = createResolveContext({
-    repoDir,
+    repoDir: frameworkDir,
+    ...(roots?.overlay === undefined ? {} : { overlayFile: roots.overlay }),
     yaml: fm.yaml,
     extractFrontmatter,
     env,
     platform,
-    stderr: (line) => io.err(line),
+    // A `mapping-merge` line carries an address of the organization mapping: printed with its controls escaped
+    // and its tabs kept as the field separators (spec 0250 R35).
+    stderr: (line) => io.err(escapeControlKeepTab(line)),
   });
 
   const cleanup = installCleanup(base.state, model);
   try {
     if (opts.resolve !== null) return runResolveArm(base, model);
 
-    const config = loadConfig(repoDir, platform, io);
+    const config = input.config ?? loadConfig(sourceDir, platform, io);
     validateCanonicalRepo(config);
-    const packageFile = joinRoot(platform, repoDir, "package.json");
+    // The marker's `package` is the framework's root package name (0316 R2; spec 0315 delta-03 R6): the
+    // version root in a two-root run, never the temporary out root.
+    const packageFile = joinRoot(platform, frameworkDir, "package.json");
     let packageName: string;
     try {
       packageName = packageNameOf(packageFile);
@@ -162,6 +181,7 @@ export async function main(input: MainInput): Promise<number> {
     banner(ctx);
     if (opts.check) base.state.stagingRoot = createStagingRoot(env);
     if (!namesAreFree(ctx)) return 1;
+    if (roots === undefined && !opts.check) writeFormatReference(ctx);
     await buildTiers(ctx, model);
     return verdict(ctx);
   } catch (error) {

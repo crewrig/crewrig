@@ -8,8 +8,10 @@
 //
 // The shell order differs from the other CLIs on two points: the `claude` CLI check runs AFTER the
 // link question (`prerequisites` follows `ensure-home`), and the catalogue selection runs AFTER the
-// MCP registration (`rules-selection` follows `mcp`). There is no `66` org-rules file: Claude Code
-// resolves `@AGENTS.org.md` natively.
+// MCP registration (`rules-selection` follows `mcp`). In a checkout there is no `66` org-rules file:
+// Claude Code resolves `@AGENTS.org.md` natively from the repository. A run from an organization
+// directory places it as `rules/66-org-rules.md` (spec 0315 R20), since that import only exists for
+// a user working inside the directory.
 
 import type { SetupDescriptor } from "./descriptor.ts";
 
@@ -79,6 +81,12 @@ export const claudeDescriptor: SetupDescriptor = {
         src: "artifacts/core/system-context",
         dest: ".crewrig/system-context",
         label: "artifacts/core/system-context -> ~/.crewrig/system-context",
+      },
+      {
+        src: "AGENTS.org.md",
+        dest: "66-org-rules.md",
+        label: "AGENTS.org.md -> rules/66-org-rules.md",
+        overlay: "two-root",
       },
       {
         src: "config/SOUL.md",

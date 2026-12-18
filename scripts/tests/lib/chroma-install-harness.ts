@@ -12,6 +12,7 @@ import type { ChromaInstallSeams } from "../../lib/setup/chroma-install.ts";
 import type { ChromaInstallArgs } from "../../lib/setup/chroma-types.ts";
 import type { SpawnResult, Spawner } from "../../lib/setup/context.ts";
 import type { StartOptions } from "../../lib/service/chroma-launch.ts";
+import { plantSystemctl } from "./service-bin-stub.ts";
 
 const realRepo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const posix = process.platform !== "win32";
@@ -79,6 +80,9 @@ export function setup(
   };
   const env: Record<string, string> = {};
   if (opts.platform !== undefined) env["CREWRIG_TEST_SERVICE_PLATFORM"] = opts.platform;
+  env["CREWRIG_TEST_SERVICE_BIN_DIR"] = plantSystemctl(
+    path.join(root, `bin-${path.basename(home)}`),
+  );
   const io = {
     out: (l: string) => void out.push(l),
     err: (l: string) => void err.push(l),

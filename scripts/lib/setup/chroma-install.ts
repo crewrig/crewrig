@@ -227,12 +227,14 @@ function installUnit(args: ChromaInstallArgs, platform: "darwin" | "linux"): Uni
     return loadLaunchd(args, exe, unit.target) ? "supervised" : "failed";
   }
   const exe = executableFor("systemctl", platform, ctx.env);
-  const manager = probeUserManager(args.spawn, exe);
+  // No systemctl at an absolute location is the absent manager, so a ready manager always has a program.
+  const manager: UserManager =
+    exe === undefined ? { kind: "absent" } : probeUserManager(args.spawn, exe);
   if (manager.kind !== "ready") {
     reportNoUserManager(ctx, manager);
     return "unsupervised";
   }
-  return enableSystemd(args, exe) ? "supervised" : "failed";
+  return exe !== undefined && enableSystemd(args, exe) ? "supervised" : "failed";
 }
 
 /** The supported fallback: the detached start of `start-chroma-server`, on the interpreter of this run. */

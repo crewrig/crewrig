@@ -5,7 +5,7 @@
 // `run_probe`, `probe_get` and `evaluate` of scripts/doctor-mempalace.sh.
 
 import { spawnSync } from "node:child_process";
-import { splitLauncher } from "../mempalace-python.ts";
+import { findOnPath, splitLauncher } from "../mempalace-python.ts";
 import { DoctorState, field, tildify } from "./doctor-report.ts";
 import type { Write } from "./doctor-report.ts";
 
@@ -20,7 +20,11 @@ function runPython(
 ): { status: number | null; text: string } {
   const [command, ...lead] = splitLauncher(interp);
   if (command === undefined || command === "") return { status: null, text: "" };
-  const r = spawnSync(command, [...lead, ...args], {
+  // The program is an absolute path found on the child's own PATH: a bare name would also be looked up in the current
+  // directory. An interpreter that is not found runs nothing, as the failed spawn did (spec 0319 R3).
+  const file = findOnPath(command, env, undefined);
+  if (file === undefined) return { status: null, text: "" };
+  const r = spawnSync(file, [...lead, ...args], {
     env,
     encoding: "utf8",
     shell: false,

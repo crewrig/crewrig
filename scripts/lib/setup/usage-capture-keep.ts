@@ -7,10 +7,13 @@
 // after `keep` is hooks-rewrite.ts / hook-rewrite.ts, not this module. Layer 3.
 // The fragment, the capture script paths and the Node.js floor guard are usage-capture-fragment.ts.
 
+import path from "node:path";
+
 import { writeJsonConfig, type JsonObject } from "../hook-config.ts";
 import { USAGE_CAPTURE } from "../hook-descriptor.ts";
 import { parseHandler } from "../hook-recognition.ts";
 import { backupFile } from "./backup.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { assertRewritable } from "./lossless.ts";
 import type { Cli } from "./context.ts";
 import { createSpawner } from "./spawner.ts";
@@ -22,6 +25,7 @@ import {
   type UcDeps,
 } from "./usage-capture-fragment.ts";
 import { keepConfig, keepReport, missingEvents, type KeepPlan } from "./usage-capture-keep-plan.ts";
+import { isOtherCachedVersionPath } from "./org-roots.ts";
 import { classifyPaths } from "./usage-capture-rank.ts";
 import {
   allHandlers,
@@ -89,7 +93,17 @@ export function usageCaptureKeep(options: KeepOptions): number {
     const path = parse(x.handler)?.path;
     return path !== undefined && r5.includes(x.event) ? [path] : [];
   });
-  const lists = classifyPaths([...new Set(registered)], isRegularFile);
+  // A two-root run (spec 0315 R6) replaces a hook of another cached version of the framework: the file exists
+  // until the cache is pruned, but it is not this run's version, so it is judged vanished and re-pointed. A
+  // checkout run judges every live file as before (spec 0256 requirement 30).
+  const otherVersion = (p: string): boolean =>
+    ctx.org !== undefined && isOtherCachedVersionPath(p, ctx.home, repoDir);
+  const absolute = ctx.platform === "win32" ? path.win32.isAbsolute : path.posix.isAbsolute;
+  const lists = classifyPaths(
+    [...new Set(registered)],
+    (p) => isRegularFile(p) && !otherVersion(p),
+    absolute,
+  );
   const target = lists.target === "" ? abs : lists.target;
   const plan: KeepPlan = {
     shape,
@@ -120,6 +134,8 @@ export function usageCaptureKeep(options: KeepOptions): number {
     out(`  Usage capture kept unchanged in ${config}`);
     return 0;
   }
+  // Nothing is written under a link (home-link-guard.ts, issue #2347): the file is named and the keep is skipped.
+  if (skipLinkedConfig(ctx, config)) return 0;
   assertRewritable(ctx, config);
   backupFile(ctx, config);
   try {

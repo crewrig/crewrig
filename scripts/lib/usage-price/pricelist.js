@@ -22,6 +22,25 @@ const FILE_PATH = 'model_prices_and_context_window.json';
 const COMMITS_URL = `https://api.github.com/repos/${REPO}/commits?path=${encodeURIComponent(FILE_PATH)}&per_page=1`;
 const rawUrlFor = (sha) => `https://raw.githubusercontent.com/${REPO}/${sha}/${FILE_PATH}`;
 
+// The one rule of a snapshot's commit SHA (the --sha check of crewrig-cli/runtime/usage-checks.ts applies the same rule).
+// The sha is joined into a URL path and into a file name, so it is checked before either is built: a traversal in it
+// would redirect the fetch and write outside <root>/pricelist/.
+const COMMIT_SHA_RE = /^[0-9a-f]{40}$/;
+
+// blobPathFor(sha) — the one place a snapshot blob path is built. The sha must match COMMIT_SHA_RE, and the path must sit
+// directly in pricelistDir(). refresh() calls it before any fetch or write; pinned() calls it before any read.
+function blobPathFor(sha) {
+  if (typeof sha !== 'string' || !COMMIT_SHA_RE.test(sha)) {
+    throw new Error('pricelist commit sha must match /^[0-9a-f]{40}$/ (a 40-hex lower-case commit SHA)');
+  }
+  const dir = layout.pricelistDir();
+  const blobPath = path.join(dir, `${sha}.json`);
+  if (path.resolve(path.dirname(blobPath)) !== path.resolve(dir)) {
+    throw new Error('pricelist blob path would leave the pricelist directory');
+  }
+  return blobPath;
+}
+
 function atomicWrite(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
@@ -44,9 +63,11 @@ async function resolveSha(fetchImpl) {
 // refresh({sha, fetchImpl}) — the sole writer under <root>/pricelist/.
 // Resolves the SHA (unless given), fetches the blob at that SHA, writes
 // <root>/pricelist/<sha>.json and the PINNED.json pointer. Never invoked
-// implicitly by any read path (R2).
+// implicitly by any read path (R2). A sha that is not a 40-hex commit SHA is
+// refused (a thrown Error) before any fetch and any write.
 async function refresh({ sha, fetchImpl = fetch } = {}) {
   const resolvedSha = sha || (await resolveSha(fetchImpl));
+  const blobPath = blobPathFor(resolvedSha);
   const sourceUrl = rawUrlFor(resolvedSha);
   const res = await fetchImpl(sourceUrl, { headers: { 'User-Agent': 'crewrig-usage-price' } });
   if (!res.ok) {
@@ -61,7 +82,6 @@ async function refresh({ sha, fetchImpl = fetch } = {}) {
     throw new Error(`pricelist blob at ${sourceUrl} did not parse as JSON: ${err.message}`);
   }
 
-  const blobPath = path.join(layout.pricelistDir(), `${resolvedSha}.json`);
   atomicWrite(blobPath, text);
 
   const pointer = {
@@ -82,10 +102,14 @@ async function refresh({ sha, fetchImpl = fetch } = {}) {
 function pinned() {
   const pointerPath = layout.pinnedPointer();
   if (!fs.existsSync(pointerPath)) {
-    throw new Error(`no pinned pricelist snapshot at ${pointerPath} — run --refresh-pricelist first`);
+    // The route of spec 0319 R9: a checkout keeps the flag as it was; an archive names the launcher-form command.
+    const route = layout.isCheckout()
+      ? '--refresh-pricelist'
+      : layout.commandLine('task usage:price', '--refresh-pricelist');
+    throw new Error(`no pinned pricelist snapshot at ${pointerPath} — run ${route} first`);
   }
   const pointer = JSON.parse(fs.readFileSync(pointerPath, 'utf8'));
-  const blobPath = path.join(layout.pricelistDir(), `${pointer.sha}.json`);
+  const blobPath = blobPathFor(pointer.sha);
   const entries = JSON.parse(fs.readFileSync(blobPath, 'utf8'));
   return { ...pointer, entries };
 }

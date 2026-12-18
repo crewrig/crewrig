@@ -48,15 +48,18 @@ const compute = require('./compute');
 const copilotModule = require('./copilot');
 const fx = require('./fx');
 
-function orgTablePath() {
+// orgTablePath(resolved) — the organization price list at `resolved`, the path a caller resolved through the
+// overlay table of spec 0315 R16; the checkout default when no path is given.
+function orgTablePath(resolved) {
+  if (resolved !== undefined) return resolved;
   return path.resolve(__dirname, '..', '..', '..', 'model-prices.org.json');
 }
 
-// loadOrgTable() — ships empty when the org file is absent or malformed, so
+// loadOrgTable(resolved) — ships empty when the org file is absent or malformed, so
 // the org override channel is inert by default (spec 0209 R6-R9).
-function loadOrgTable() {
+function loadOrgTable(resolved) {
   try {
-    const raw = fs.readFileSync(orgTablePath(), 'utf8');
+    const raw = fs.readFileSync(orgTablePath(resolved), 'utf8');
     const parsed = JSON.parse(raw);
     return { entries: parsed.entries || {}, copilot: parsed.copilot || {} };
   } catch (err) {

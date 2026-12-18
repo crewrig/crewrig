@@ -8,27 +8,8 @@
 //     node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/setup-playwright-mcp.ts
 //   task setup:playwright-mcp
 
-import { spawn } from "node:child_process";
-
 import { repoRootFrom } from "./lib/paths.ts";
-import { main, type RunResult } from "./lib/playwright-mcp.ts";
-
-function runCli(argv: readonly string[]): Promise<RunResult> {
-  return new Promise((resolve) => {
-    const [cmd, ...args] = argv;
-    if (cmd === undefined) {
-      resolve({ status: 127, stdout: "", stderr: "empty command" });
-      return;
-    }
-    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));
-    child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr += d));
-    child.on("error", (error) => resolve({ status: 127, stdout, stderr: error.message }));
-    child.on("close", (status) => resolve({ status: status ?? 1, stdout, stderr }));
-  });
-}
+import { main, runCli } from "./lib/playwright-mcp.ts";
 
 process.exitCode = await main(process.argv.slice(2), {
   run: runCli,

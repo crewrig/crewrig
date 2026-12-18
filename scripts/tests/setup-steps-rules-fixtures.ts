@@ -8,7 +8,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach } from "node:test";
 
-import type { Cli } from "../lib/setup/context.ts";
+import type { Cli, OrgRoots } from "../lib/setup/context.ts";
 import type { PickKind, RuleFile, SetupDescriptor, StepId } from "../lib/setup/descriptor.ts";
 import { runSetup } from "../lib/setup/flow.ts";
 import { descriptor } from "./setup-flow-fixtures.ts";
@@ -26,6 +26,8 @@ interface Style {
   readonly memory: string;
   readonly selNames: readonly string[];
   readonly orgRules?: string;
+  /** Claude Code places the organization rules in a two-root run only (spec 0315 R20). */
+  readonly orgRulesTwoRootOnly?: boolean;
   readonly texts: readonly string[];
 }
 
@@ -39,6 +41,8 @@ const STYLES: Readonly<Record<Cli, Style>> = {
     names: ["00-soul.md", "20-organization.md", "30-profile.md", "60-tools.md", "65-org-tools.md"],
     memory: "60-memory.md",
     selNames: ["10-level.md", "40-expertise.md", "50-team.md"],
+    orgRules: "66-org-rules.md",
+    orgRulesTwoRootOnly: true,
     texts: [
       "Existing rule files found in",
       "Existing rules detected — keep them (skip selection) or refresh from scratch?",
@@ -142,7 +146,7 @@ export function rulesData(cli: Cli): Pick<SetupDescriptor, "homes" | "rules"> {
             src: "AGENTS.org.md",
             dest: s.orgRules,
             label: `AGENTS.org.md -> ${s.prefix}${s.orgRules}`,
-            optional: true,
+            overlay: s.orgRulesTwoRootOnly === true ? "two-root" : "every-run",
           },
         ];
   const copilot = cli === "copilot";
@@ -227,6 +231,7 @@ export async function runRules(
   answers: readonly string[] = [],
   stdin = "",
   extraArgv: readonly string[] = [],
+  org?: OrgRoots,
 ): Promise<RulesRun> {
   const input = new PassThrough();
   input.end(stdin);
@@ -241,6 +246,7 @@ export async function runRules(
     platform: process.platform,
     home: box.home,
     repoDir: box.repo,
+    ...(org === undefined ? {} : { org }),
   });
   return { status, out: out.join(""), err: err.join("") };
 }

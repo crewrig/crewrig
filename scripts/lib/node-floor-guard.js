@@ -1,11 +1,13 @@
 // node-floor-guard.js — Node.js floor guard (spec 0240 R1-R3, R16).
 //
-// Plain ES5 CommonJS on purpose: it must parse and run on Node.js releases
-// that cannot strip TypeScript types, so it uses no `const`/`let`, no arrow
-// function, no template literal and no `import`. By default it imports nothing
-// — not even a built-in module — and touches no file, so a rejected release
-// leaves the disk exactly as it found it. The opt-in `--deps` branch is the one
-// exception, described below.
+// Plain ES5 on purpose: it must parse and run on Node.js releases that cannot
+// strip TypeScript types, so it uses no `const`/`let`, no arrow function, no
+// template literal and no `import`. By default it imports nothing — not even a
+// built-in module — and touches no file, so a rejected release leaves the disk
+// exactly as it found it. The opt-in `--deps` branch is the one exception,
+// described below. It runs unchanged as CommonJS (typeless root) and as an ES
+// module (archive root with "type": "module"), where the export and the
+// `--deps` branch are skipped.
 //
 // Two ways to use it:
 //   node scripts/lib/node-floor-guard.js   exits 1 with one diagnostic line on
@@ -91,9 +93,13 @@ if (!verdict.ok) {
   process.exit(1);
 }
 
+// Under an ES-module root (the archive root of spec 0315 R11) `module` and `require` are not defined and the file
+// runs as an ES module: the check above still decides, and only the opt-in branch and the export are skipped.
+var isCommonJs = typeof module === "object" && module !== null && typeof require === "function";
+
 // Opt-in: the flag is read only when this file is the entry point, and only
 // this branch loads the built-in modules. The version check above runs first.
-if (require.main === module && process.argv.indexOf("--deps") !== -1) {
+if (isCommonJs && require.main === module && process.argv.indexOf("--deps") !== -1) {
   var fs = require("fs");
   var path = require("path");
   var repoRoot = path.resolve(__dirname, "..", "..");
@@ -106,4 +112,6 @@ if (require.main === module && process.argv.indexOf("--deps") !== -1) {
   }
 }
 
-module.exports = { FLOOR: FLOOR, evaluate: evaluate, evaluateDeps: evaluateDeps };
+if (typeof module === "object" && module !== null) {
+  module.exports = { FLOOR: FLOOR, evaluate: evaluate, evaluateDeps: evaluateDeps };
+}

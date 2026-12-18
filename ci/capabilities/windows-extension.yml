@@ -1,0 +1,74 @@
+# CI capabilities: group windows, part extension (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Spec 0321 (ticket #2156), steps 9 and 11: the extension family suites on Windows, one after another: the four flow suites
+  # (trees, install, list and end to end, the last through the launcher) and the staging and bundle suite. The flow suites
+  # build their rig with crewrig-extension-rig.ts, whose stubs are one Node.js recorder behind a `.cmd` launcher on Windows,
+  # so they run here as on Linux; hermetic-env.ts stays POSIX only and no flow suite uses it. The launcher world of the
+  # end-to-end suite stages into the checkout's dist/vendor, which is why the task runs `--test-concurrency=1`
+  # (taskfiles/ci/windows.yml). Windows exercises the `.cmd` launch of the installers (allowSpaces, spec 0321 R11) and of the
+  # listing (list.ts) on the stubs of this job; the real assistants and their shims stay unproven (spec 0321 Risks). A lane successor of
+  # windows-service-task (_ci-windows.yml, spec 0287 R29, R30): it holds no slot of its own. The `paths:` are those of its
+  # Linux leg crewrig-extension-ts (ci/capabilities/modules-extension.yml), so a change to any suite it runs starts this job.
+  # The install is `install: ci`: the bundle suite and the archive builder use esbuild, a devDependency.
+  - id: windows-crewrig-extension
+    group: windows
+    name: "Windows extension family suites: install, list, trees, end to end, and the staging and bundle suite, sequential"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "extensions/**"
+      - "scripts/lib/extension/**"
+      - "scripts/lib/install/**"
+      - "scripts/lib/framework-release/**"
+      - "scripts/lib/crewrig-cli/**"
+      - "scripts/lib/extension-*.json"
+      - ".github/workflows/release-framework-prerelease.yml"
+      - ".github/workflows/release-framework-stable.yml"
+      - "scripts/lib/**"
+      - "scripts/crewrig-cli.ts"
+      - "crewrig.entry.json"
+      - "templates/org-repo/**"
+      - "scripts/tests/crewrig-extension-*.test.ts"
+      - "scripts/tests/install-extension-*.test.ts"
+      - "scripts/tests/framework-release-extensions-bundle.test.ts"
+      - "scripts/tests/fixtures/extension-list/**"
+      - "scripts/tests/lib/**"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/start-chroma-server.ts"
+      - "schemas/usage-record/**"
+      - "tests/e2e/lib/**"
+      - "hooks/**"
+      - "config/**"
+      - "artifacts/core/**"
+      - "artifacts/library/**"
+      - "model-mappings/**"
+      - ".claude/skills/init-*/**"
+      - ".gemini/skills/init-*/**"
+      - ".gemini/commands/init-*"
+      - ".github/skills/init-*/**"
+      - ".agents/skills/init-*/**"
+      - "package.json"
+      - "package-lock.json"
+    portability: specific
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:windows-crewrig-extension
+    exception:
+      engine: github-actions
+      evidence: >
+        Runs on the GitHub-hosted `windows-latest` runner (.github/workflows/_ci-windows.yml, job
+        `windows-crewrig-extension`), where the extension family suites run on the Windows file system, path handling and
+        process launch (`.cmd` shims) that the Linux leg does not reach. GitLab CI, as configured for
+        this repository, exposes no Windows runner: every generated GitLab job derives its `image` from `requires.runtime`
+        through `runtime_to_image` (scripts/build-ci.ts), which maps only to Linux Docker images, and .gitlab-ci.yml declares no
+        runner `tags:` that could select a Windows executor. The Linux leg of the same suites is `crewrig-extension-ts`
+        (spec 0321 R10, R12). There is no faithful equivalent on the other supported engines (spec 0240 R15, spec 0321 R10).

@@ -36,7 +36,10 @@ function fileNames(name: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platfo
   return [name, ...exts.map((e) => name + e)];
 }
 
-/** The first file named `name` on PATH that `test` accepts, or undefined. */
+/**
+ * The first file named `name` in an absolute PATH directory that `test` accepts, or undefined. A relative or empty
+ * entry is skipped: it names a directory that depends on the current one.
+ */
 function onPath(
   name: string,
   env: NodeJS.ProcessEnv,
@@ -46,7 +49,7 @@ function onPath(
   const p = pathApi(platform);
   const delimiter = platform === "win32" ? ";" : ":";
   for (const dir of envValue(env, "PATH", platform).split(delimiter)) {
-    if (dir === "") continue;
+    if (!p.isAbsolute(dir)) continue;
     for (const file of fileNames(name, env, platform)) {
       const candidate = p.join(dir, file);
       if (test(candidate)) return candidate;

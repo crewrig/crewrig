@@ -125,10 +125,14 @@ describe("escapeControlKeepTab and escapeControl", () => {
     );
   });
 
-  test("keep-tab: a backslash, a printable text, C1, accents and astral characters are untouched", () => {
-    for (const text of ["a\\x0a", "\\", "plain text ~", "\u0080é", "😀 \u{1f9d1}‍\u{1f4bb}"]) {
+  test("keep-tab: a backslash, a printable text, accents and astral characters are untouched", () => {
+    for (const text of ["a\\x0a", "\\", "plain text ~", "é", "😀 \u{1f9d1}‍\u{1f4bb}"]) {
       assert.equal(escapeControlKeepTab(text), text);
     }
+  });
+
+  test("keep-tab: C1 controls are escaped like escapeControl", () => {
+    assert.equal(escapeControlKeepTab("a\u009bb\tc\u0080"), "a\\x9bb\tc\\x80");
   });
 
   test("escapeControl escapes TAB as \\x09, the one difference", () => {

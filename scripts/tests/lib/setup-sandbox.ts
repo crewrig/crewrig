@@ -87,6 +87,9 @@ function buildRepo(repo: string, options: SetupSandboxOptions): void {
     env: scrubGitEnv(process.env),
   });
   if (init.status !== 0) throw new Error(`git init failed: ${init.stderr}`);
+  // A checkout of the framework holds a Taskfile.yml at its root, and the messages of the setup then name the task
+  // form (spec 0319 R11 b). The goldens record the checkout's messages, so the sandbox is a checkout too.
+  fs.writeFileSync(path.join(repo, "Taskfile.yml"), "version: '3'\n");
   // A fixed one-package lockfile: the dependency step stamps its sha256 into the goldens, so the
   // repository's real `package-lock.json` must never reach the sandbox (issue #1614).
   fs.copyFileSync(LOCK_FIXTURE, path.join(repo, "package-lock.json"));

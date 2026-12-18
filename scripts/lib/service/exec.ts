@@ -28,6 +28,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, openSync } from "node:fs";
 import { isAbsolute } from "node:path";
+import { findOnPath } from "../mempalace-python.ts";
 
 export type ManagerTool = "launchctl" | "systemctl" | "schtasks";
 
@@ -81,20 +82,41 @@ export function setExecutableOverride(tool: ManagerTool, executable: string | nu
   else overrides.set(tool, executable);
 }
 
+type ManagerEnv = Readonly<Record<string, string | undefined>>;
+type FileProbe = (file: string) => boolean;
+
 /**
  * The executable that `tool` resolves to: the seam, else the test bin-dir stub, else the operating system's own path.
- * A bare name makes Windows look in the current directory first (a planted binary runs),
- * and `status` and `install` run from any directory; so on Windows `schtasks` is the one in
- * `%SystemRoot%\\System32`, and on macOS `launchctl` is `/bin/launchctl`. On Linux
- * `systemctl` is the first of `/usr/bin` and `/bin` that exists, else the bare name (a
- * distribution that puts it elsewhere is still served).
+ * On Windows `schtasks` is the one in `%SystemRoot%\\System32`, and on macOS `launchctl` is `/bin/launchctl`; neither
+ * is looked up by a bare name, which Windows would search in the current directory first. On Linux `systemctl` is the
+ * first of `/usr/bin` and `/bin` that exists, else the first ABSOLUTE entry of the PATH that holds it (a distribution
+ * that puts it elsewhere is still served). A relative PATH entry, the current directory among them, is never searched,
+ * so `undefined` means that no manager is at any absolute location: the caller treats it as absent.
  */
+export function executableFor(
+  tool: "launchctl" | "schtasks",
+  platform?: NodeJS.Platform,
+  env?: ManagerEnv,
+  exists?: FileProbe,
+): string;
+export function executableFor(
+  tool: "systemctl",
+  platform?: NodeJS.Platform,
+  env?: ManagerEnv,
+  exists?: FileProbe,
+): string | undefined;
+export function executableFor(
+  tool: ManagerTool,
+  platform?: NodeJS.Platform,
+  env?: ManagerEnv,
+  exists?: FileProbe,
+): string | undefined;
 export function executableFor(
   tool: ManagerTool,
   platform: NodeJS.Platform = servicePlatform(),
-  env: Readonly<Record<string, string | undefined>> = process.env,
-  exists: (file: string) => boolean = existsSync,
-): string {
+  env: ManagerEnv = process.env,
+  exists: FileProbe = existsSync,
+): string | undefined {
   const seam = overrides.get(tool);
   if (seam !== undefined) return seam;
   const binDir = env["CREWRIG_TEST_SERVICE_BIN_DIR"];
@@ -109,10 +131,22 @@ export function executableFor(
     return `${root}\\System32\\schtasks.exe`;
   }
   if (platform === "darwin" && tool === "launchctl") return "/bin/launchctl";
-  if (platform === "linux" && tool === "systemctl") {
-    return ["/usr/bin/systemctl", "/bin/systemctl"].find(exists) ?? tool;
-  }
+  if (tool === "systemctl") return systemctlPath(platform, env, exists);
+  // launchctl off darwin and schtasks off Windows: no platform has that manager, and no caller asks for it there.
   return tool;
+}
+
+/** systemctl is a Linux program: its fixed locations first, then the absolute PATH entries (never a bare name). */
+function systemctlPath(
+  platform: NodeJS.Platform,
+  env: ManagerEnv,
+  exists: FileProbe,
+): string | undefined {
+  if (platform !== "linux") return undefined;
+  return (
+    ["/usr/bin/systemctl", "/bin/systemctl"].find(exists) ??
+    findOnPath("systemctl", env, { platform: "linux" })
+  );
 }
 
 const SECRET_KEY_RE = /token|secret|password|bearer|api[_-]?key|credential/i;
@@ -145,7 +179,12 @@ export function runManager(
   args: readonly string[],
   options: RunOptions = {},
 ): ExecResult {
-  const run = spawnSync(executableFor(tool), [...args], {
+  const program = executableFor(tool);
+  // No manager at an absolute location: the result a spawn of a program that is not there gives (ENOENT, absent).
+  if (program === undefined) {
+    return { kind: "absent", status: null, stdout: "", stderr: "", code: "ENOENT" };
+  }
+  const run = spawnSync(program, [...args], {
     shell: false,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],

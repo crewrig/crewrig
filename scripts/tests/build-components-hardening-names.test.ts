@@ -110,7 +110,12 @@ describe("R35 the refusal names the source and the name, control characters esca
 
   test("escapeControl writes lower-case two-digit hex and touches nothing else", () => {
     assert.equal(escapeControl("\u0000\u000a\u001f\u007f"), "\\x00\\x0a\\x1f\\x7f");
-    assert.equal(escapeControl("a b~\u0080é\\"), "a b~\u0080é\\");
+    assert.equal(escapeControl("a b~é\\"), "a b~é\\");
+  });
+
+  test("escapeControl escapes the C1 range U+0080 to U+009F, bounds included", () => {
+    assert.equal(escapeControl("\u0080\u009b\u009f"), "\\x80\\x9b\\x9f");
+    assert.equal(escapeControl("\u007f\u00a0\u00e9"), "\\x7f\u00a0\u00e9");
   });
 });
 

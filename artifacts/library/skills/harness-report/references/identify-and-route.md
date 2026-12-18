@@ -3,8 +3,8 @@
 ## The offender
 
 The hardest part of a report is attributing it correctly. You are probably running skill X when the friction
-shows, but the offender may be skill X itself, another skill or agent you read earlier, a document (`AGENTS.md`,
-a rules file), a tool (`gh`, `jq`, an MCP server) or a process step.
+shows, but the offender may be skill X itself, another skill or agent you read earlier, a document (a
+rules file), a tool (`gh`, `jq`, an MCP server) or a process step.
 
 Trace back from the contested action to its closest source: that source is the offender, and its repository
 belongs in `canonical`. Never name `harness-report`, which only carries out the tagging. If you cannot pinpoint

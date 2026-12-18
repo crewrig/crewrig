@@ -30,6 +30,8 @@ capabilities:
       - "scripts/lib/require-dependency.ts"
       - "scripts/lib/node-floor-guard.js"
       - "scripts/lib/model-resolve/**"
+      - "scripts/lib/format-reference/**"
+      - "scripts/tests/format-reference.test.ts"
       - "scripts/tests/build-components-*.test.ts"
       - "scripts/tests/build-sandbox.test.ts"
       - "scripts/tests/repo-agent-frontmatter.test.ts"
@@ -346,3 +348,101 @@ capabilities:
       tools: [task]
     command:
       - task ci:mempalace-transcript-node-24-0
+
+  # Spec 0243 delta-05 R40, R41(c) and spec 0315 R11 (ticket #2114, plan v3-F4): the commands and the four hook scripts of
+  # the archive work under every ancestor package.json on the oldest Node.js 24 release too, and the hook libraries
+  # resolve to the module scopes of the layout. `crewrig-launcher-ts` runs the same suites on the current Node.js 24
+  # release. No `paths:` filter, like usage-capture-node-24-0: any shared-module change can break a scope. The production
+  # install is `requires.install: omit-dev`, as the archive builder stages the installed js-yaml; EXPECT_NODE_VERSION
+  # (set by the task `ci:crewrig-module-type-node-24-0` too) makes the suite fail if the runner is not the release this
+  # job names. The command is `task ci:<id>` for the grouped job node-24-0-floor (spec 0049 R33).
+  - id: crewrig-module-type-node-24-0
+    group: modules
+    name: "Archive commands and hooks work under every module type on Node.js 24.0.0"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24.0.0
+      tools: [task]
+      install: omit-dev
+    env:
+      EXPECT_NODE_VERSION: "24.0.0"
+    command:
+      - task ci:crewrig-module-type-node-24-0
+
+  # Spec 0314 (ticket #2101, WP3 of epic #1822) and spec 0315 (ticket #2114, WP4): the organization launcher
+  # `templates/org-repo/crewrig`, the pin, the framework entry point (`init`, `build`, `setup`, `update`), the environment
+  # strip, the module scopes of the archive and the manifest closure. Every suite runs the template file unmodified against a
+  # localhost server and a temporary HOME; no network, no real release. Linux only here: `windows-crewrig-launcher`
+  # runs the same suites on windows-latest, except the author suites (crewrig-author-check, crewrig-author-evals and
+  # crewrig-author-promote), which run on Linux here and in their own Windows job `windows-crewrig-author`
+  # (ci/capabilities/windows-author.yml). `crewrig-launcher-floor` runs the Node.js 22 floor case. The launcher is
+  # type-checked by `lint-typescript` (scripts/check-launcher-types.ts), its suite is `lint-typescript-selftest`.
+  # Ticket #2156: the suites run in two shards of about the same test time, so the lane's wall-clock is half of the single
+  # job's. This capability is the first shard (lane M1, after skill-scripts-ts); `crewrig-launcher-ts-b` (ci/capabilities/
+  # modules-launcher.yml) holds the other files with the same `paths:` and `requires`.
+  - id: crewrig-launcher-ts
+    group: modules
+    name: "Run the organization launcher, crewrig init, build, setup and update suites"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "templates/org-repo/**"
+      - "crewrig.entry.json"
+      - "scripts/crewrig-cli.ts"
+      - "scripts/lib/crewrig-cli/**"
+      - "scripts/lib/framework-release/**"
+      - "scripts/lib/packaging/**"
+      - "scripts/lib/build-components/config.ts"
+      - "scripts/lib/build-components/args.ts"
+      - "scripts/lib/build-components/conventions-block.ts"
+      - "scripts/lib/build-components/diagnostics.ts"
+      - "scripts/lib/build-components/types.ts"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "config/ORGANIZATION.md.template"
+      - "config/TOOLS.md.template"
+      - "config/expertise/**"
+      - "config/teams/**"
+      - "config/level/**"
+      - "scripts/tests/crewrig-*.test.ts"
+      - "scripts/tests/lib/launcher-rig.ts"
+      - "scripts/tests/lib/hostile-tar.ts"
+      - "scripts/tests/lib/fast-clock.ts"
+      - "scripts/tests/lib/init-scaffold.ts"
+      - "scripts/tests/lib/tar-reader.ts"
+      - "scripts/lib/**"
+      - "hooks/**"
+      - "config/**"
+      - "artifacts/core/**"
+      - "artifacts/library/**"
+      - "model-mappings/**"
+      - ".claude/skills/init-*/**"
+      - ".gemini/skills/init-*/**"
+      - ".gemini/commands/init-*"
+      - ".github/skills/init-*/**"
+      - ".agents/skills/init-*/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/tests/usage-archive-scopes.test.ts"
+      - "scripts/tests/lib/**"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:crewrig-launcher-ts

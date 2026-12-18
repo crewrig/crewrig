@@ -27,6 +27,12 @@ export type ExtractFrontmatter = (file: string) => string;
 export interface ResolveContext {
   /** The shell's `$REPO_DIR`. */
   readonly repoDir: string;
+  /**
+   * The path of an organization overlay file, given its path relative to a root (spec 0315 R16, R22). A two-root
+   * build injects it so `model-mappings/<target>.org.yml` is read from the organization directory and never from
+   * `repoDir`; absent (a checkout), the overlay is read under `repoDir`. It may throw on an escaping link.
+   */
+  readonly overlayFile?: (rel: string) => string;
   readonly env: Env;
   readonly platform: NodeJS.Platform;
   /** The shell's `$$` of a derived merge root. */

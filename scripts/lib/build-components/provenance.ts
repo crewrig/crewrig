@@ -9,11 +9,17 @@ import { ProvenanceMarkerError, replaceMarker, spliceMarkerYaml } from "../prove
 import type { MarkerSyntax, ProvenanceFields } from "../provenance-marker.ts";
 import { resolvePlaceholders } from "./config.ts";
 import { escapeControl } from "./diagnostics.ts";
+import {
+  PROVENANCE_CANONICAL,
+  PROVENANCE_FEEDBACK,
+  PROVENANCE_MAPPING,
+  PROVENANCE_VERSION,
+} from "./field-inventory.ts";
 import { BuildFailure } from "./types.ts";
+import type { Field } from "./field-inventory.ts";
 import type { Config, SourceDoc } from "./types.ts";
 
-const PROVENANCE = ["metadata", "provenance"] as const;
-const AUTHORED = ["version", "canonical", "feedback"] as const;
+const AUTHORED: readonly Field[] = [PROVENANCE_VERSION, PROVENANCE_CANONICAL, PROVENANCE_FEEDBACK];
 
 /**
  * The marker fields of a source: its authored `version`, `canonical` and `feedback` plus the
@@ -28,27 +34,26 @@ export function provenanceFields(
   config: Config,
   packageName: string,
 ): ProvenanceFields | null {
-  if (!source.has(PROVENANCE)) return null;
-  for (const entry of source.entries(PROVENANCE)) {
+  if (!source.has(PROVENANCE_MAPPING)) return null;
+  for (const entry of source.entries(PROVENANCE_MAPPING)) {
     if (entry.kind !== "scalar") {
       throw new BuildFailure(
         `Error: ${escapeControl(source.file)}: metadata.provenance.${escapeControl(entry.key)} is a mapping or a sequence; a provenance entry must be a scalar`,
       );
     }
     if (entry.key === "package" || entry.key === "extension") continue;
-    if (!(AUTHORED as readonly string[]).includes(entry.key)) {
+    if (!AUTHORED.some((field) => field.key === entry.key)) {
       throw new BuildFailure(
-        `Error: ${escapeControl(source.file)}: metadata.provenance.${escapeControl(entry.key)} is not a provenance field (expected ${AUTHORED.join(", ")})`,
+        `Error: ${escapeControl(source.file)}: metadata.provenance.${escapeControl(entry.key)} is not a provenance field (expected ${AUTHORED.map((field) => field.key).join(", ")})`,
       );
     }
   }
-  const read = (key: (typeof AUTHORED)[number]): string =>
-    resolvePlaceholders(config, source.alt([...PROVENANCE, key]));
+  const read = (field: Field): string => resolvePlaceholders(config, source.alt(field.segments));
   return {
     package: packageName,
-    version: read("version"),
-    canonical: read("canonical"),
-    feedback: read("feedback"),
+    version: read(PROVENANCE_VERSION),
+    canonical: read(PROVENANCE_CANONICAL),
+    feedback: read(PROVENANCE_FEEDBACK),
   };
 }
 

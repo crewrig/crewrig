@@ -5,6 +5,7 @@
 
 import type { Env, Io } from "../extension/types.ts";
 import type { InstallCtx } from "../install/ctx.ts";
+import type { PlacementLog } from "./install-record.ts";
 
 export type { Env, Io, InstallCtx };
 
@@ -31,11 +32,34 @@ export interface SpawnOptions {
 /** Start `argv` (tool name first) with an argument array, never through a shell. */
 export type Spawner = (argv: readonly string[], options?: SpawnOptions) => SpawnResult;
 
+/**
+ * The two-root run of `setup --cli` from an organization directory (spec 0315 R6): `dir` holds the
+ * organization's files, `staging` the temporary compile of its components, outside `dir`.
+ */
+export interface OrgRoots {
+  readonly dir: string;
+  readonly staging: string;
+  /**
+   * Set when the run recompiled the `library` tier into `staging` with the organization mapping (spec 0315 R22):
+   * that compile is installed instead of the version root's precompiled `dist/library`.
+   */
+  readonly library?: boolean;
+  /**
+   * Each compiled organization component's source in `dir`, keyed by `sourceKey` (install-record.ts): the install
+   * record names it as the placement's source (spec 0315 R25).
+   */
+  readonly sources?: ReadonlyMap<string, string>;
+}
+
 /** What one setup run knows: the install context plus the CLI being set up and the link mode. */
 export interface SetupCtx extends InstallCtx {
   readonly cli: Cli;
   /** `--link`: place files as links (through the link-or-copy module) instead of copies. */
   readonly link: boolean;
+  /** Set for a run from an organization directory; the framework stays under `repoDir` (spec 0315 R6). */
+  readonly org?: OrgRoots;
+  /** Set with `org`: the organization placements of the run, which the install record lists (spec 0315 R25). */
+  readonly placements?: PlacementLog;
 }
 
 /** Lines a module prints, in the order the shell printed them (`ctx.io.out` appends the line feed). */

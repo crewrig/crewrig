@@ -17,6 +17,7 @@ import { taskPathOf } from "./names.ts";
 import type { ServiceNames } from "./names.ts";
 import { readTaskSnapshot } from "./task-snapshot.ts";
 import type { Snapshot } from "./task-snapshot.ts";
+import { commandForm, installRoute } from "../runtime-command.ts";
 
 export type Write = (line: string) => void;
 type Env = NodeJS.ProcessEnv;
@@ -84,6 +85,12 @@ export function launcherSection(o: DriftOptions): 0 | 1 {
   }
   if (!isRegular) {
     write(`  launcher: NOT INSTALLED at ${launcher}`);
+    const route = installRoute();
+    if (route !== undefined) {
+      write(
+        `  the shared MemPalace daemon is not installed on this machine: run ${route} to install it.`,
+      );
+    }
     return 1;
   }
   const text = readFileSync(launcher, "utf8");
@@ -116,7 +123,7 @@ export function launcherSection(o: DriftOptions): 0 | 1 {
     if (missing.length > 0) {
       write(`  launcher: ${launcher} *** BUNDLE INCOMPLETE ***`);
       write(`            ${serviceLib} lacks: ${missing.join(", ")}`);
-      write("            Re-run setup or: node scripts/switch-mempalace-http.ts");
+      write(`            Re-run setup or: ${commandForm("node scripts/switch-mempalace-http.ts")}`);
       rc = 1;
     }
   }
@@ -146,7 +153,7 @@ export function launcherSection(o: DriftOptions): 0 | 1 {
     write(`  launcher: ${launcher} *** DRIFTED ***`);
     write(`            the supervisor definition runs ${interpreter}, which no longer exists`);
     write("            (a removed or upgraded Node.js). Re-run the switch:");
-    write("            node scripts/switch-mempalace-http.ts");
+    write(`            ${commandForm("node scripts/switch-mempalace-http.ts")}`);
     rc = 1;
   }
   return rc;
@@ -201,7 +208,7 @@ export function taskSection(o: TaskOptions): 0 | 1 {
     o.write(
       "            starts it again within about a minute. If it stays down, re-run the switch:",
     );
-    o.write("            node scripts/switch-mempalace-http.ts");
+    o.write(`            ${commandForm("node scripts/switch-mempalace-http.ts")}`);
     return 1;
   }
   o.write(line);
@@ -225,6 +232,8 @@ export function assistantSection(
   if (reportArrangements("serving", installedEndpoint, env, home, write)) return 0;
   write("            One or more assistants are still in stdio mode while the shared");
   write("            daemon is serving. They are locked out of writes by the daemon's");
-  write("            exclusive lease. Run: node scripts/switch-mempalace-http.ts");
+  write(
+    `            exclusive lease. Run: ${commandForm("node scripts/switch-mempalace-http.ts")}`,
+  );
   return 1;
 }

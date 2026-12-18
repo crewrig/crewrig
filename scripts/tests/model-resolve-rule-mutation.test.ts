@@ -28,7 +28,7 @@ import {
   writeProfile,
 } from "./fixtures/build-components/model-resolve-kit.ts";
 
-const [L, M] = ["scripts/lib/", "scripts/lib/model-resolve/"];
+const [L, M, B] = ["scripts/lib/", "scripts/lib/model-resolve/", "scripts/lib/build-components/"];
 const ACCESS = `${M}mapping-access.ts`;
 const GOLDEN = path.join(REPO, "scripts/tests/fixtures/model-resolve-ts-accessor-hashes.txt");
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rule-mutation-"));
@@ -40,7 +40,7 @@ after(() => {
 /** A copy of the twin sources under `scratch` with `from` replaced by `to` in `file`. */
 function copyWith(file: string, from: string, to: string): string {
   const dir = fs.mkdtempSync(path.join(scratch, "copy-"));
-  for (const sub of [L, M]) {
+  for (const sub of [L, M, B]) {
     fs.mkdirSync(path.join(dir, sub), { recursive: true });
     for (const f of fs.readdirSync(path.join(REPO, sub), { withFileTypes: true })) {
       if (f.isFile() && f.name.endsWith(".ts"))

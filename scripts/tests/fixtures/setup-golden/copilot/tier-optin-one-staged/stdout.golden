@@ -69,7 +69,7 @@ Tier not built (no <REPO>/dist/library/.github/skills) — building automaticall
 Done.
   Tier 'library' has no built skills (no <REPO>/dist/library/.github/skills) — run 'node scripts/build-components.ts --target copilot' first.
 
-  'community' skills install skipped.
+  'community' install skipped.
 
   Session recording disabled (re-run this script to enable).
 

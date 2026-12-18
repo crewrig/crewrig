@@ -14,6 +14,7 @@ import type { Io } from "./context.ts";
 import { installProductionDependencies } from "./deps-step.ts";
 import type { StepFn, StepId, StepRegistry } from "./descriptor.ts";
 import { SetupExit } from "./exit.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import { checkIdentity, checkPrerequisites } from "./prerequisites.ts";
 import { sessionCheckStep } from "./session-check.ts";
 import { offerTlsDelegation } from "./tls-offer.ts";
@@ -50,6 +51,7 @@ const banner: StepFn = async ({ ctx, descriptor }) => {
 /** `mkdir -p` of the rules directory (the CLI home for Gemini and Antigravity). */
 const ensureHome: StepFn = async ({ ctx, descriptor }) => {
   const dir = path.join(ctx.home, descriptor.homes.rulesDir);
+  if (skipLinkedDir(ctx, dir)) return;
   failClosed(ctx.io, `cannot create ${dir}`, () => fs.mkdirSync(dir, { recursive: true }));
 };
 

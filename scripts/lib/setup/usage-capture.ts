@@ -16,6 +16,7 @@ import {
 } from "../hook-config.ts";
 import { USAGE_CAPTURE, type WiredCli } from "../hook-descriptor.ts";
 import { rewriteConfig } from "../hook-rewrite.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { reportIfLossy } from "./lossless.ts";
 import { createSpawner } from "./spawner.ts";
 import { warnIfLinkedWorktree } from "./worktree-warning.ts";
@@ -139,6 +140,8 @@ function rewriteConfigFile(o: UcOptions & { readonly repoDir: string }): number 
     platform: ctx.platform,
     dedupEvents,
   });
+  // Nothing is written under a link (home-link-guard.ts, issue #2347): the file is named and the rewrite is skipped.
+  if (result.changed && skipLinkedConfig(ctx, config)) return 0;
   for (const line of result.lines) {
     out(`  ${label}: ${line.kind} ${line.path} on ${line.event} (${line.detail})`);
   }

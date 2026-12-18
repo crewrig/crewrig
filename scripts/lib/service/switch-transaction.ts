@@ -13,8 +13,9 @@
 // CREWRIG_TEST_MOCK_DAEMON=true the daemon steps and the status run are skipped.
 
 import { existsSync, accessSync, constants, readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { commandForm } from "../runtime-command.ts";
+import { statusMcp } from "./mcp-status.ts";
 import {
   assistantArrangement,
   assistantConfigPath,
@@ -49,14 +50,14 @@ export interface SwitchOptions {
   readonly repoDir: string;
   readonly env: NodeJS.ProcessEnv;
   readonly home: string;
-  readonly platform: string;
+  readonly platform: NodeJS.Platform;
   readonly io: SwitchIo;
   /** Test seams; the defaults are the real operations. */
   readonly backend?: ServiceBackend;
   readonly installDaemon?: () => Promise<{ ok: boolean; lines: readonly string[] }>;
   readonly replaceProcess?: (token: string) => Promise<boolean>;
   readonly register?: (cli: Cli, token: string) => void;
-  readonly runStatus?: () => number;
+  readonly runStatus?: () => number | Promise<number>;
   readonly backup?: (file: string) => string | null;
   readonly removeClaude?: ClaudeRemover;
 }
@@ -91,7 +92,7 @@ export function switchAssistants(token: string, o: SwitchOptions): number {
     if (arrangement === "unknown") {
       say(`  ERROR: ${cli} is in an unrecognised arrangement.`);
       say("         A repeated run cannot resolve a configuration it cannot");
-      say("         recognise. Run 'task mempalace:repair', then re-run. (R14)");
+      say(`         recognise. Run '${commandForm("task mempalace:repair")}', then re-run. (R14)`);
       return 1;
     }
   }
@@ -178,12 +179,9 @@ function purgeAll(o: SwitchOptions, announce: boolean): void {
   }
 }
 
-function defaultStatus(o: SwitchOptions): number {
-  const r = spawnSync(process.execPath, [path.join(o.repoDir, "scripts", "status-mcp-server.ts")], {
-    stdio: "inherit",
-    env: o.env,
-  });
-  return r.status ?? 1;
+/** The status probe, run in this process: the archive ships no status entry to spawn (spec 0319 R12). */
+function defaultStatus(o: SwitchOptions): Promise<number> {
+  return statusMcp({ env: o.env, repoRoot: o.repoDir, platform: o.platform, io: o.io });
 }
 
 /** The whole run of `switch-mempalace-http`. Returns the exit status. */
@@ -279,12 +277,12 @@ export async function runSwitch(o: SwitchOptions): Promise<number> {
   say("");
   // The status probe's exit code decides the run: it is the one check able to
   // detect an unauthenticated daemon, so it must be able to fail the transaction.
-  if (!mock && (o.runStatus ?? (() => defaultStatus(o)))() !== 0) {
+  if (!mock && (await (o.runStatus ?? (() => defaultStatus(o)))()) !== 0) {
     say("");
     say("ERROR: the daemon is serving, the assistants are registered, but the");
     say("       checks above did not all pass. Read them before using this.");
     say("       If authentication is NOT ENFORCED, treat the token as burned:");
-    say("       remove it, run 'task mempalace:uninstall-daemon', and re-run.");
+    say(`       remove it, run '${commandForm("task mempalace:uninstall-daemon")}', and re-run.`);
     return 1;
   }
   return 0;

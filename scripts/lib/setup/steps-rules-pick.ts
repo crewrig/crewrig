@@ -9,6 +9,8 @@ import type { PickKind, StepEnv, StepFn } from "./descriptor.ts";
 import { pickCatalogueEntry } from "./catalogue.ts";
 import { installFile } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
+import { overlayPath } from "./org-roots.ts";
 import { failClosed } from "./steps.ts";
 
 /** A ctx whose placements are collected into `state.outcomes` (one link-fallback notice per run). */
@@ -35,7 +37,7 @@ async function pick(env: StepEnv, kind: PickKind): Promise<void> {
   ctx.io.out(TITLES[kind]);
   const name = await pickCatalogueEntry(session, {
     id: `catalogue.${kind}`,
-    dir: path.join(ctx.repoDir, selection.src),
+    dir: overlayPath(ctx, selection.src),
     label: kind,
     io: ctx.io,
   });
@@ -44,7 +46,7 @@ async function pick(env: StepEnv, kind: PickKind): Promise<void> {
   } else {
     installFile(
       filesCtx(env),
-      path.join(ctx.repoDir, selection.src, `${name}.md`),
+      overlayPath(ctx, `${selection.src}/${name}.md`),
       path.join(ctx.home, homes.rulesDir, selection.dest),
       selection.label.replaceAll("{name}", name),
     );
@@ -66,8 +68,13 @@ function sameBytes(a: string, b: string): boolean {
 async function resolveProfile(env: StepEnv): Promise<void> {
   const { ctx, descriptor, session } = env;
   const { file } = descriptor.rules.profile;
-  const src = path.join(ctx.repoDir, file.src);
+  const src = overlayPath(ctx, file.src);
   const target = path.join(ctx.home, descriptor.homes.rulesDir, file.dest);
+  // A two-root run reads the profile from the organization directory when it is there; its absence is no failure (spec 0315 R6).
+  if (ctx.org !== undefined && !fs.existsSync(src)) {
+    ctx.io.out(`Personal profile not found in ${ctx.org.dir}: skipped.`);
+    return;
+  }
   if (!fs.existsSync(target)) {
     ctx.io.out("Setting up personal profile...");
     installFile(filesCtx(env), src, target, file.label);
@@ -92,6 +99,8 @@ async function resolveProfile(env: StepEnv): Promise<void> {
 
 export const rulesSelection: StepFn = async (env) => {
   if (env.state.skipRules) return;
+  // The picks and the profile write into the rules directory and the marker into the CLI home: under a link, none runs.
+  if (skipLinkedDir(env.ctx, path.join(env.ctx.home, env.descriptor.homes.rulesDir))) return;
   for (const kind of env.descriptor.rules.pickOrder) await pick(env, kind);
   // Copilot (`direct`) installed the profile inside `rules-shared`, at its own position.
   if (env.descriptor.rules.profile.mode === "method") await resolveProfile(env);

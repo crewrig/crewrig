@@ -35,7 +35,7 @@ export function portTakenMessage(host: string, port: string): string {
        Find the holder:   netstat -anv | grep ${port}
        (lsof may show nothing: a system service under launchd is invisible
         without elevation.)
-       Choose another:    MEMPALACE_MCP_PORT=<port> task mempalace:switch-http`;
+       Choose another:    in an organization repository, MEMPALACE_MCP_PORT=<port> node crewrig mempalace switch-http; in a checkout of the framework, MEMPALACE_MCP_PORT=<port> task mempalace:switch-http`;
 }
 
 /** One heartbeat probe: `curl -sf --max-time 2`, true on a 2xx answer. */

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1326
-version: 3.2.1
+version: 3.4.0
 ---
 
 # Usage-capture hook and Antigravity statusline in TypeScript
@@ -96,10 +96,17 @@ and the mechanism that does so is the one the other hook migrations reuse.
    SHALL be the following, chosen because it was reproduced on Node.js 24.0.0,
    24.2.0, 24.3.0 and 24.13.1 under the repository's root `package.json`, which
    has no `"type"` field, and because it changes no tracked file: (a) each entry
-   file carries no module syntax — no top-level `import` or `export` — so
-   Node.js loads it as CommonJS and prints no `MODULE_TYPELESS_PACKAGE_JSON`
-   warning for it, reaching `node:` built-ins with `require()` and everything
-   else with a dynamic `import()`, and declaring nothing at global scope; (b)
+   file carries no module syntax — no top-level `import` or `export` — so that
+   under the typeless root Node.js loads it as CommonJS and prints no
+   `MODULE_TYPELESS_PACKAGE_JSON` warning for it, reaching `node:` built-ins
+   with `process.getBuiltinModule("node:<name>")` (cast, so the typed lint
+   rules hold) and everything else, the CommonJS helper
+   `scripts/lib/usage-capture/cursor.js` included, with a dynamic `import()`,
+   never with `require()`, and declaring nothing at global scope; the entry
+   file relies on no CommonJS-only binding (`require`, `module`, `exports`,
+   `__filename`, `__dirname`), so that it also runs where its nearest
+   `package.json` makes Node.js load it as an ECMAScript module (requirements
+   40 and 41); (b)
    its first statement removes the process's `warning` listeners, which
    silences the deferred warnings of the entry itself (Node.js 24.0.0 prints a
    type-stripping `ExperimentalWarning` for it) and of every ECMAScript module
@@ -116,8 +123,13 @@ and the mechanism that does so is the one the other hook migrations reuse.
    re-scopes every future hook entry; an `.mts` entry changes the parent's
    `.ts` path and does not silence lazily loaded `.ts` modules; the
    `--disable-warning` flag the repository's CI uses is a command-line change
-   parent requirement 15 rules out. The plan SHALL verify that the entry form
-   passes the toolchain gates of spec 0238.
+   parent requirement 15 rules out. The rejected alternative of `"type":
+   "module"` in the repository's root `package.json`, or in `scripts/lib/` or
+   `hooks/`, still holds: the archive root of spec 0315 is a different tree,
+   and the scope files of requirement 41 declare `"commonjs"`, which
+   re-scopes nothing. The sentence "it changes no tracked file" justifies the
+   entry-file mechanism of this requirement only. The plan SHALL verify that
+   the entry form passes the toolchain gates of spec 0238.
 
 6. **Cheap guard before any work.** The entry module SHALL decide, using the
    Node.js standard library alone and without loading the capture module graph,
@@ -853,6 +865,98 @@ and the mechanism that does so is the one the other hook migrations reuse.
 
     No hook, setup script, manifest or test changes.
 
+40. **The hook scripts of the archive work under every module type.** Each
+    hook script the framework archive ships (`hooks/usage-capture.ts`,
+    `hooks/antigravity-statusline-shim.ts`, `hooks/mempalace-transcript.ts`,
+    `hooks/worktree-git-guard.ts`) SHALL do the same work, with the same exit
+    status and the same streams, with no module-type error and no module-type
+    warning, in two layouts: the repository checkout, whose root `package.json`
+    has no `"type"` field; and the extracted archive, whose root `package.json`
+    declares `"type": "module"` (spec 0315 requirement 11), under a hostile
+    `package.json` in any ancestor of the version directory (declaring
+    `"commonjs"`, declaring `"module"`, declaring no `type`, or absent). "The
+    same work" is observable, because a failed `import()` does not show: the
+    entries catch it and exit as if there were nothing to do (reproduced on
+    Node.js 24.13.1 under a module root, code without requirement 41:
+    `usage-capture.ts` reaches no capture step, the shim never runs its prior
+    command, `mempalace-transcript.ts` never reaches its daemon call). Exit
+    status and silence alone therefore cannot prove it. The observables are in
+    the scenarios below. Where no ancestor `package.json` exists, the script
+    takes the typeless case.
+
+41. **The layout that lets the libraries load under the archive root.** The
+    plan of #2114 probed, on Node.js 24.0.0 and 24.13.1, under a typeless root
+    and a module root, with a nested CommonJS `.js` helper and an ECMAScript
+    `.ts` module both loaded through `import()`: 8 of 8 runs exited 0 with
+    empty standard error. Reaching the real libraries needs the layout below,
+    which spec 0315 requirement 11 leaves to the plan. Enumeration, read at
+    `origin/release/1822-distribution` @ `74e305d0` by walking every `import`,
+    `import()` and `require` specifier from each script:
+
+    | Hook script | CommonJS files it reaches | ECMAScript files it reaches |
+    |---|---|---|
+    | `usage-capture.ts`, `antigravity-statusline-shim.ts` | all `.js` under `scripts/lib/usage-capture/` (including `adapters/`) and `scripts/lib/usage-store/` (including `validator/`, which holds the vendored `ajv-formats-formats.js`) | `scripts/lib/usage-capture/hook-run.ts`, `scripts/lib/tmp-file.ts` |
+    | `mempalace-transcript.ts` | `scripts/lib/usage-store/mcp.js`, through `daemon.ts` and `token.ts` | `scripts/lib/mempalace-transcript/*.ts`, `scripts/lib/worktree-claim/*.ts`, `scripts/lib/tls-env*.ts` |
+    | `worktree-git-guard.ts` | none | `scripts/lib/worktree-claim/*.ts`, `scripts/lib/paths.ts` |
+
+    The layout SHALL be the following, in the repository and in the archive
+    (the archive carries the same files at the same paths, as 0288 requires of
+    the manifest):
+
+    - (a) a tracked file `package.json` whose content is the single member
+      `"type": "commonjs"` in `scripts/lib/usage-capture/` and in
+      `scripts/lib/usage-store/`. Their subdirectories inherit it. No other
+      scope file is added by this requirement;
+    - (b) no file with ECMAScript syntax that Node.js can load beneath either
+      directory: no `.js`, `.mjs` or `.ts` file with `import`/`export` syntax.
+      A `.d.ts` type declaration file is outside this clause, whatever syntax
+      it uses: Node.js never loads it, it is read only by the TypeScript
+      compiler, and it carries no module type. The four that exist
+      (`scripts/lib/usage-capture/cursor.d.ts`,
+      `scripts/lib/usage-capture/index.d.ts`,
+      `scripts/lib/usage-store/layout.d.ts` and
+      `scripts/lib/usage-store/mcp.d.ts`) stay in place, and a `.d.ts` file
+      added beneath either directory later needs no move. The two ECMAScript
+      files that exist move out: `scripts/lib/usage-capture/hook-run.ts` to
+      `scripts/lib/usage-hook/hook-run.ts`, and
+      `scripts/lib/usage-store/inventory.ts` to
+      `scripts/lib/usage-inventory/inventory.ts`, with every importer updated:
+      the two entries, the moved files' own relative specifiers
+      (`./index.js`, `./mcp.js`, `./layout.js` and the like), the inventory
+      command, and the tests that name them. The two target directories hold
+      no scope file and take the archive root's module type, as `tmp-file.ts`
+      does;
+    - (c) a test, run in CI on Linux and `windows-latest`, walks the same
+      specifier closure from each hook script the archive ships and fails
+      unless every reached `.js` file that has CommonJS syntax resolves, in the
+      archive layout, to a nearest `package.json` declaring `"commonjs"`, and
+      every reached file with `import`/`export` syntax resolves to the archive
+      root (`"module"`). Removing a scope file, or putting an ECMAScript file
+      back in a scoped directory, SHALL make it fail;
+    - (d) the archive SHALL contain the two scope files and the moved files,
+      since its manifest ships tracked files only and the closure test of spec
+      0315 requirement 10 walks the same set.
+
+    The closure test of (c) walks the specifiers that a hook script, and the
+    files it reaches, load or name (`scripts/tests/lib/closure-walk.ts`:
+    `import`, `import()`, `require`, relative module-path strings). A `.d.ts`
+    file that a specifier named explicitly would be outside (b) but not
+    exempted by (c), and the walk would report it if it had ECMAScript syntax
+    under a `commonjs` scope; today none is named. A `.js` specifier resolves
+    to the `.js` file, and an extension-less one to `.js`, `.ts`, `.json` or
+    `/index.js`, never to `.d.ts`, and no source file in `scripts/` or
+    `hooks/` names a `.d.ts` path. A `.d.ts` file is therefore never in the
+    reached set, so the test never inspects its syntax. Clause (d) is a
+    statement about what the archive contains: the archive does ship the four
+    `.d.ts` files (its manifest ships tracked files), and they sit under the
+    `commonjs` scope files without effect.
+
+    The checkout is unaffected: its root stays typeless, the `.js` files under
+    the two directories are already CommonJS, and a `commonjs` scope changes
+    nothing for them. The existing hook suites SHALL pass unchanged apart from
+    the moved paths. The scope files are not a change to the mechanism of
+    requirement 5 (a) to (c), which adds no file for the entries themselves.
+
 ## Scenarios
 
 **Scenario:** Nothing new to capture, on the fast path
@@ -1272,6 +1376,88 @@ Given a pull request that edits `hooks/usage-capture.ts` but adds no
 third-party import to it or to any module it loads
 When it is reviewed
 Then requirement 38 does not apply, and requirement 37's gap stays accepted.
+
+**Scenario:** The usage-capture entries do their work from the archive, under every hostile ancestor
+
+Given the archive built by the release builder from its manifest and extracted
+under a version directory, so that its root `package.json` is the module root
+of spec 0315 requirement 11 and the files of requirement 41 are present, with
+the real `hook-run.ts`, not a stub
+And an ancestor of the version directory whose `package.json` declares
+`"commonjs"`, then `"module"`, then no `type`, then is absent
+And Node.js 24.0.0 and the current Node.js 24 release, started with no flag and
+no environment variable, and `CREWRIG_USAGE_ROOT` naming an empty temporary
+directory
+When `usage-capture.ts claude-code Stop` runs with the payload of a Claude Code
+transcript fixture that has no stamp, and then runs again with the same payload
+And the shim runs with a marker file naming a prior status-line command that
+prints a known line
+Then every run exits zero and writes zero bytes to standard error
+And the first `usage-capture.ts` run wrote the journal records of that
+transcript and its stamp under the usage root, the second wrote no new record
+(the stamp is current, the capture graph is not loaded), and the shim printed
+the prior command's known line.
+
+**Scenario:** The same entries on the checkout keep their behaviour
+
+Given the repository checkout, whose root `package.json` has no `"type"` field
+When the previous scenario's runs are repeated there, and the scenarios "A
+healthy run is silent on an unmodified Node.js" and "A Windows-style escaped
+path takes the fast path" run
+Then they pass unchanged, with the same records, and no
+`MODULE_TYPELESS_PACKAGE_JSON` warning is printed for an entry file.
+
+**Scenario:** The old form is detected, not only forbidden
+
+Given an edit to `hooks/usage-capture.ts` or
+`hooks/antigravity-statusline-shim.ts` that reaches a built-in or `cursor.js`
+with `require(...)`, or reads `__filename`, or a missing scope file of
+requirement 41(a), or an ECMAScript file put back under `scripts/lib/usage-capture/`
+When the archive scenario above runs
+Then the entry still exits zero with empty streams, but no journal record is
+written (and the shim does not print the prior command's line), so the
+scenario fails, and the closure test of requirement 41(c) fails too.
+
+**Scenario:** The transcript hook reaches its daemon call from the archive
+
+Given the extracted archive of the first scenario, an ancestor of each of its
+four types, and `MEMPALACE_TRANSCRIPT_ENABLED=1` with a `HOME` that holds no
+daemon token file
+When `mempalace-transcript.ts claude-code` runs with the payload
+`{"hook_event_name":"UserPromptSubmit","prompt":"hello"}`
+Then it exits zero and writes to standard error the two lines it writes in the
+checkout (`DAEMON_UNREACHABLE: token file not found at …` and
+`mempalace-transcript: FAILED to persist user-prompt (rc=4):` followed by a space). Both lines
+reach standard error only if `daemon.ts` and `token.ts` loaded
+`scripts/lib/usage-store/mcp.js`. The silent exit of the module-root run
+without the scope files is the failure this scenario detects.
+
+**Scenario:** The worktree guard decides from the archive
+
+Given the extracted archive of the first scenario, an ancestor of each of its
+four types, and a git repository with a ticket worktree under `.worktrees/T-1`
+When `worktree-git-guard.ts claude` receives a payload whose command is
+`git reset --hard` and whose `cwd` is that worktree, first with no claim
+directory for `T-1`, then with one
+Then the first run exits 1 with the refusal line on standard error and the
+second exits 0 with no output, the same as in the checkout. The second
+result is the one a failed `import()` of `claim-state.ts` cannot give, since
+the guard refuses once it has identified the ticket and the import fails.
+
+**Scenario:** The type declaration files do not trip the scope test
+
+Given the repository at the state of requirement 41(b), with the four `.d.ts`
+files named there present beneath `scripts/lib/usage-capture/` and
+`scripts/lib/usage-store/` (the release archive ships them too, under the two
+`commonjs` scope files)
+When `scripts/tests/usage-archive-scopes.test.ts` runs, including the closure
+test of requirement 41(c)
+Then it passes, because no hook script reaches a `.d.ts` file through the
+specifier closure
+And putting a `.js` or `.ts` file with `import`/`export` syntax (such as the old
+`hook-run.ts`) back beneath either directory, reached from a hook script, still
+makes it fail with a finding that names the file and says its scope is not the
+archive root.
 
 ## Out of scope
 

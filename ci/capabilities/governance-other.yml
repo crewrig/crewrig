@@ -240,7 +240,7 @@ capabilities:
   # artifacts/ sources and on the compiled outputs of every CLI. Spec 0293 R19: the same job lints the skill sources.
   - id: check-description-length
     group: governance
-    name: "Cap descriptions at 1024 characters, lint skill sources, fence agent script citations and check the subagent conventions block"
+    name: "Cap descriptions at 1024 characters, lint skill sources, fence agent script citations, check the subagent conventions block and the organization format reference"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]
@@ -257,6 +257,8 @@ capabilities:
       - ".agents/skills/**"
       - ".agents/agents/**"
       - "scripts/check-description-length.ts"
+      - "scripts/check-format-reference.ts"
+      - "scripts/lib/format-reference/**"
       - "scripts/check-agent-script-citations.ts"
       - "scripts/check-subagent-conventions.ts"
       - "scripts/tests/check-subagent-conventions*"
@@ -371,6 +373,26 @@ capabilities:
       - npm ci --omit=dev --workspaces=false
       - node scripts/lib/node-floor-guard.js
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-feedback-routing.ts
+
+  # Spec 0314 R4, R10 (ticket #2101): the organization launcher's runtime floor on Node.js 22. On a runtime below 24 the
+  # launcher prints one sentence naming Node.js 24, exits 10 and reads neither the pin nor the network. The real case runs
+  # only on this Node.js 22 leg; the simulated cases run on every runtime. The suite imports nothing from the repository,
+  # so the job needs no install and no floor guard (node-floor-guard.js refuses Node.js 22). Never gated, like every
+  # node@22 capability (see `changeset-coverage`).
+  - id: crewrig-launcher-floor
+    group: governance
+    name: "Organization launcher runtime floor on Node.js 22"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@22
+      tools: [task]
+    command:
+      - task ci:crewrig-launcher-floor
 
   # Issue #2321 step 8b: moved from the gate stage. Spec 0287 R3 (60 s gate bound): 71 s median and 94 s maximum over
   # 15 green pull-request runs when it runs, so it cannot be a gate group member. Its own job in _ci-governance.yml.

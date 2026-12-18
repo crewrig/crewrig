@@ -1,0 +1,12 @@
+version: '3.54'
+
+# Stage group `governance`, second file (spec 0278 R23): taskfiles/ci/governance.yml is at the 200-line limit, so the
+# release-only task of the group lives here, as the `windows` group spans windows.yml and windows-b.yml.
+# Flattened under `ci:` by taskfiles/ci.yml.
+
+tasks:
+  crewrig-launcher-floor:
+    desc: Run the crewrig-launcher-floor CI capability on Node.js 22 (pre-push mirror; needs a Node.js 22 runtime)
+    cmds:
+      - node -e 'if (!process.versions.node.startsWith("22.")) process.exit(1)'
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/crewrig-launcher-floor.test.ts

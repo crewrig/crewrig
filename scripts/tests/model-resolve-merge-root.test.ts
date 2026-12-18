@@ -51,23 +51,25 @@ describe("the merge root", () => {
     assert.equal(process.platform === "win32" || twice.startsWith(`${dir}//`), true);
   });
 
-  test("without it the root is <platform tmp>/crewrig-mapping-<pid>, TMPDIR winning, an empty value ignored", () => {
+  test("without it the root is an mkdtemp <platform tmp>/crewrig-mapping-<pid>-XXXXXX, TMPDIR winning, an empty value ignored", () => {
     const root = org();
     const base = mkTmp("base");
     const viaTmpdir = makeRun(root, { TMPDIR: `${base}/` }, { pid: 77 });
-    assert.equal(
-      path.dirname(path.dirname(mappingInForce(viaTmpdir.ctx, "claude"))),
-      path.join(base, "crewrig-mapping-77"),
-    );
+    const derived = (p: string, pid: number): boolean =>
+      new RegExp(`^crewrig-mapping-${pid}-[A-Za-z0-9]{6}$`).test(
+        path.basename(path.dirname(path.dirname(p))),
+      );
+    const viaHandle = mappingInForce(viaTmpdir.ctx, "claude");
+    assert.equal(path.dirname(path.dirname(path.dirname(viaHandle))), base);
+    assert.equal(derived(viaHandle, 77), true, viaHandle);
     const fallback = makeRun(
       root,
       { TMPDIR: "", MAPPING_MERGE_DIR: "" },
       { pid: 78, tmpdir: base },
     );
-    assert.equal(
-      path.dirname(path.dirname(mappingInForce(fallback.ctx, "claude"))),
-      path.join(base, "crewrig-mapping-78"),
-    );
+    const fell = mappingInForce(fallback.ctx, "claude");
+    assert.equal(path.dirname(path.dirname(path.dirname(fell))), base);
+    assert.equal(derived(fell, 78), true, fell);
   });
 
   test("the root is created owner-only", { skip: POSIX }, () => {
@@ -257,8 +259,11 @@ describe("mappingMergeCleanup (O10, M10)", () => {
     assert.equal(fs.existsSync(handle), true);
     mappingMergeCleanup(run.ctx);
     assert.deepEqual(
-      [fs.existsSync(path.join(base, "crewrig-mapping-5001")), fs.existsSync(sibling)],
-      [false, true],
+      [
+        fs.readdirSync(base).filter((n) => n.startsWith("crewrig-mapping-5001")),
+        fs.existsSync(sibling),
+      ],
+      [[], true],
     );
   });
 
@@ -276,7 +281,10 @@ describe("mappingMergeCleanup (O10, M10)", () => {
     const run = makeRun(org(), { MAPPING_MERGE_DIR: "" }, { pid: 5003, tmpdir: base });
     mappingInForce(run.ctx, "claude");
     mappingMergeCleanup(run.ctx);
-    assert.equal(fs.existsSync(path.join(base, "crewrig-mapping-5003")), false);
+    assert.deepEqual(
+      fs.readdirSync(base).filter((n) => n.startsWith("crewrig-mapping-5003")),
+      [],
+    );
   });
 
   test("cleaning a root that never existed, or twice, does not throw", () => {

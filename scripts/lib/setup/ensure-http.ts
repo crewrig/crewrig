@@ -16,6 +16,7 @@ import { TokenError } from "../service/token.ts";
 import { defaultEnsureHttpDeps } from "./ensure-http-probe.ts";
 import type { EnsureHttpCtx, EnsureHttpDeps, EnsureRc } from "./ensure-http-probe.ts";
 import type { Cli, Spawner } from "./context.ts";
+import { commandForm } from "../runtime-command.ts";
 
 export type { EnsureHttpCtx, EnsureHttpDeps, EnsureRc };
 
@@ -92,8 +93,10 @@ export async function ensureMempalaceHttp(args: {
   const port = orDefault(ctx.env["MEMPALACE_MCP_PORT"], PORT_DEFAULT);
   const deps = args.deps ?? defaultEnsureHttpDeps(ctx, args.spawn, { host, port });
   const repair = (): void => {
-    say("  Repair: run 'task mempalace:status' to inspect the daemon, then");
-    say("          'task mempalace:switch-http' for the machine-wide conversion,");
+    say(`  Repair: run '${commandForm("task mempalace:status")}' to inspect the daemon, then`);
+    say(
+      `          '${commandForm("task mempalace:switch-http")}' for the machine-wide conversion,`,
+    );
     say("          and re-run setup afterwards.");
   };
 
@@ -164,7 +167,7 @@ export async function ensureMempalaceHttp(args: {
     say(`  NOTE: this run switched ${cli} only. Still on the previous arrangement:`);
     for (const other of left) say(`    - ${other}`);
     say(`  They will contend for the memory lock with ${cli} until they switch too.`);
-    say("  Switch the whole machine at once with: task mempalace:switch-http");
+    say(`  Switch the whole machine at once with: ${commandForm("task mempalace:switch-http")}`);
   }
   say("");
   say(`  Restart any running ${cli} session to pick this up.`);

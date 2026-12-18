@@ -1,8 +1,9 @@
 // files.ts — place one file or one directory the way the shell's `install_file` / `install_dir`
 // do (retired scripts/lib/common.sh; spec 0256 requirements 22 and 38, deviation 44(i)).
 //
-// Copy mode copies the bytes (a source file is LF already, nothing is rewritten) through the
-// staged swap of `placeCopy`; link mode (`ctx.link`) places an absolute link through `linkOrCopy`.
+// Copy mode copies the bytes (a source file is LF already, nothing is rewritten) through `placeCopy`,
+// whose copy is built in a private stage, masked and swapped in (`placeMasked`, link-or-copy-swap.ts);
+// link mode (`ctx.link`) places an absolute link through `linkOrCopy`.
 // A link the platform refuses places a copy and prints `Copied:` instead of `Linked:`; the outcome
 // is recorded in `ctx.outcomes` (when the caller supplies the array) so one `fallbackSummary`
 // notice is printed at the end of the run. Layer 1: node built-ins and repository modules only.
@@ -11,9 +12,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { linkOrCopy, placeCopy, summarizeFallbacks } from "../link-or-copy.ts";
-import { discardStage, stagedName, swapIn } from "../link-or-copy-swap.ts";
+import { isRealDirectory, placeMasked } from "../link-or-copy-swap.ts";
 import type { LinkOrCopyOptions, LinkOutcome } from "../link-or-copy.ts";
 import type { SetupCtx } from "./context.ts";
+
+export { isRealDirectory, placeMasked };
 
 /**
  * What a placement reads: a `SetupCtx` satisfies it as is. `outcomes` (filled in placement order)
@@ -80,17 +83,9 @@ export function installStampedFile(
   label: string,
   stamp: (text: string) => string,
 ): void {
+  if (isRealDirectory(dest)) throw new Error(`EISDIR: ${dest} is a directory`);
   const bytes = stamp(fs.readFileSync(src, "utf8"));
-  const stage = stagedName(dest);
-  try {
-    fs.mkdirSync(path.dirname(path.resolve(dest)), { recursive: true });
-    fs.writeFileSync(stage, bytes);
-    fs.chmodSync(stage, fs.statSync(src).mode & 0o777);
-    swapIn(stage, dest);
-  } catch (error) {
-    discardStage(stage);
-    throw error;
-  }
+  placeMasked(src, dest, (staged) => fs.writeFileSync(staged, bytes));
   ctx.io.out(`  Copied: ${label}`);
 }
 
@@ -106,24 +101,18 @@ export function installStampedDir(
   label: string,
   stamp: (text: string, name: string) => string,
 ): void {
-  const stage = stagedName(destDir);
-  try {
-    fs.mkdirSync(stage, { recursive: true });
+  placeMasked(srcDir, destDir, (staged) => {
+    fs.mkdirSync(staged, { recursive: true });
     for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
       const from = path.join(srcDir, entry.name);
-      const to = path.join(stage, entry.name);
+      const to = path.join(staged, entry.name);
       if (entry.isFile() && entry.name.endsWith(".md")) {
         fs.writeFileSync(to, stamp(fs.readFileSync(from, "utf8"), entry.name));
-        fs.chmodSync(to, fs.statSync(from).mode & 0o777);
       } else {
         fs.cpSync(from, to, { recursive: true, dereference: true });
       }
     }
-    swapIn(stage, destDir);
-  } catch (error) {
-    discardStage(stage);
-    throw error;
-  }
+  });
   ctx.io.out(`  Copied dir: ${label}`);
 }
 

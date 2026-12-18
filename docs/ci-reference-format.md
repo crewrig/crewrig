@@ -984,6 +984,10 @@ whose `command:` is absent or is not `task ci:<id>`:
 - `paths-plan`: the path decision of every capability, the leading job of `_ci-gate.yml` (spec 0287 R28),
   whose own `run:` step must not go through `ci-job` for the same reason: a failure there would run
   `cancel-on-failure` and cancel the run that the fail-open rule keeps alive.
+- `release-framework-prerelease`: the tag-triggered framework prerelease workflow (spec 0310 R6), with
+  no command.
+- `release-framework-stable`: the manually dispatched framework stable release workflow (spec 0310 R7),
+  with no command.
 
 Other capabilities whose command is not `task ci:<id>` are `portable` and not yet migrated: they are
 not exceptions.

@@ -9,6 +9,7 @@
 
 import type { Cli } from "./context.ts";
 import type { StepFn, StepRegistry } from "./descriptor.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { hooksFile, wiredCli } from "./steps-hooks.ts";
 import { agyUsageCapture } from "./steps-agy.ts";
 import {
@@ -38,6 +39,9 @@ const usageCapture: StepFn = async (env) => {
   const file = hooksFile(env);
   const label = LABEL[cli];
   out("");
+  // Two-root runs only (spec 0318 R6): a checkout run keeps the bytes of the shell goldens, which have no such line.
+  if (ctx.org !== undefined)
+    out(`No statusline to wire for ${label} (only Antigravity CLI has one).`);
   let config;
   try {
     config = readCaptureConfig(file);
@@ -47,6 +51,8 @@ const usageCapture: StepFn = async (env) => {
     err(`  WARNING: cannot read ${file} as JSON; usage-capture step skipped.`);
     return;
   }
+  // Not disclosed, asked or written under a link (home-link-guard.ts, issue #2347): checked before the questions.
+  if (skipLinkedConfig(ctx, file)) return;
   const deps = { spawn };
   const options: UcOptions = { ctx, cli, settingsPath: file, repoDir: ctx.repoDir, deps };
   const ucState = captureState(cli, config);

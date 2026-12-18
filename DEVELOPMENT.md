@@ -213,7 +213,7 @@ by area and never by CLI so the four CLIs stay side by side:
 | `e2e.yml` | `e2e:*` Docker images, auth flow and runner |
 | `cli-matrix.yml` | `cli-matrix:*` build, check and row viewer |
 | `ci.yml` | `ci:pre-push` and `ci:hooks-*` (spec 0279), plus the includes of the `ci/` group files |
-| `ci/<group>.yml` | the `ci:<id>` tasks, one per CI capability, split by stage group: `gate`, `modules`, `governance`, `extensions`, `integration`, `windows`, `windows-b` (spec 0278) |
+| `ci/<group>.yml` | the `ci:<id>` tasks, one per CI capability, split by stage group: `gate`, `modules`, `governance`, `governance-b`, `extensions`, `integration`, `windows`, `windows-b` (spec 0278) |
 
 Prefixed groups (`mempalace:`, `usage:`, `e2e:`, `spec:`, `cli-matrix:`) are
 include namespaces; every other file is flattened, so its tasks keep their

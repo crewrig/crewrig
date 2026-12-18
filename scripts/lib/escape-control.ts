@@ -8,17 +8,28 @@
 // only, shared by the build modules and by `component-resolve.ts`, neither of which
 // should depend on the other.
 
-/** True for U+0000 to U+001F and U+007F. */
+/** True for U+0000 to U+001F and U+007F (C0 and DEL; the C1 range is `isC1Code`). */
 export function isControlCode(code: number): boolean {
   return code < 0x20 || code === 0x7f;
 }
 
-/** `text` with every control character written as `\xNN` (lower-case hex). */
+/**
+ * True for U+0080 to U+009F, the C1 controls. Some terminals act on the 8-bit forms (U+009B
+ * is a CSI), so a printed value must not carry them. Kept apart from `isControlCode`, which
+ * also decides whether a component name is refused: a name with a C1 character stays valid
+ * (spec 0250 R35) and is only escaped when printed.
+ */
+export function isC1Code(code: number): boolean {
+  return code >= 0x80 && code <= 0x9f;
+}
+
+/** `text` with every control character (C0, DEL and C1) written as `\xNN` (lower-case hex). */
 export function escapeControl(text: string): string {
   let out = "";
   for (const char of text) {
     const code = char.codePointAt(0) ?? 0;
-    out += isControlCode(code) ? `\\x${code.toString(16).padStart(2, "0")}` : char;
+    out +=
+      isControlCode(code) || isC1Code(code) ? `\\x${code.toString(16).padStart(2, "0")}` : char;
   }
   return out;
 }
@@ -32,7 +43,10 @@ export function escapeControlKeepTab(text: string): string {
   let out = "";
   for (const char of text) {
     const code = char.codePointAt(0) ?? 0;
-    out += isControlCode(code) && code !== 0x09 ? `\\x${code.toString(16).padStart(2, "0")}` : char;
+    out +=
+      (isControlCode(code) && code !== 0x09) || isC1Code(code)
+        ? `\\x${code.toString(16).padStart(2, "0")}`
+        : char;
   }
   return out;
 }

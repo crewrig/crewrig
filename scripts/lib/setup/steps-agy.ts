@@ -19,9 +19,9 @@ import {
   TRANSCRIPT_DISABLED,
   agyPaths,
   applyTranscriptHooks,
-  rewriteInstalledAntigravityHooks,
   transcriptDisclosure,
 } from "./antigravity-hooks.ts";
+import { rewriteInstalledAntigravityHooks } from "./antigravity-hooks-rewrite.ts";
 import {
   USAGE_CAPTURE_DISABLED,
   enableStatusline,
@@ -36,6 +36,7 @@ import type { Io, SetupCtx } from "./context.ts";
 import type { StepFn, StepRegistry } from "./descriptor.ts";
 import { SetupExit } from "./exit.ts";
 import { reportUnreadableHooksFile } from "./hooks-rewrite.ts";
+import { skipLinkedConfig, skipLinkedDir } from "./home-link-guard.ts";
 import { failClosed } from "./steps.ts";
 
 type PrepareFn = (env: Parameters<StepFn>[0]) => Promise<void> | void;
@@ -79,6 +80,13 @@ export const agyHooksRewriteInstalled: StepFn = async ({ ctx, spawn }) => {
  */
 export const agySessionRecording: StepFn = async ({ ctx, spawn, session }) => {
   const paths = agyPaths(ctx);
+  // Not asked, and nothing is written, under a link (home-link-guard.ts, issue #2347): the hooks file and its
+  // folder, and the hooks directory the copy goes to, are checked before the question.
+  if (
+    skipLinkedConfig(ctx, paths.hooksJson) ||
+    skipLinkedDir(ctx, path.join(paths.agyHome, "hooks"))
+  )
+    return;
   const enable = await session.choose({
     id: "transcripts",
     header: "Enable automatic session recording to MemPalace? (opt-in)",
@@ -113,6 +121,8 @@ export const agySessionRecording: StepFn = async ({ ctx, spawn, session }) => {
 /** The statusline channel (spec 0206, 0243): keep/remove when installed by us, else the opt-in. */
 export const agyUsageCapture: StepFn = async ({ ctx, spawn, session }) => {
   const paths = agyPaths(ctx);
+  // Not asked, and neither the settings nor the marker is written, under a link (home-link-guard.ts, issue #2347).
+  if (skipLinkedConfig(ctx, paths.settings)) return;
   const { installed, current } = statuslineInstalled(paths);
   if (installed) {
     statuslineInstalledNotice(ctx, current);
@@ -193,7 +203,7 @@ export function removeLegacyContextFile(ctx: SetupCtx, trailingBlank: boolean): 
   } catch {
     marked = false;
   }
-  if (!marked) return;
+  if (!marked || skipLinkedDir(ctx, path.dirname(legacy))) return;
   failClosed(ctx.io, `cannot remove ${legacy}`, () => fs.rmSync(legacy, { force: true }));
   ctx.io.out(`  Removed superseded context file: ${legacy}`);
   if (trailingBlank) ctx.io.out("");
@@ -210,6 +220,7 @@ function generate(ctx: SetupCtx, agyHome: string, target: string, io: Io): numbe
     io.out(`  No context files found in ${agyHome} — ${target} not written.`);
     return 0;
   }
+  if (skipLinkedDir(ctx, path.dirname(target))) return 0;
   const parts: Buffer[] = [];
   for (const name of names) {
     parts.push(Buffer.from(`${SECTION_MARK} ${name} -->\n\n`));

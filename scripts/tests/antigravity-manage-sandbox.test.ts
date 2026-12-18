@@ -68,4 +68,63 @@ describe("manage-antigravity-component sandbox", { skip: SKIP_POSIX }, () => {
     assert.ok(!second.stdout.includes("Migrated away"), second.stdout);
     assert.ok(fs.existsSync(path.join(sup, "skills/fx-other/SKILL.md")));
   });
+  // Issue #2284: spec 0255 delta-06 moves the MCP servers to mcp_config.json under the customization root.
+  describe("MCP servers land in mcp_config.json, never in antigravity-cli/settings.json (spec 0255 delta-06)", () => {
+    const NEW = ".gemini/config/mcp_config.json";
+    const LEGACY = ".gemini/antigravity-cli/settings.json";
+    const declare = (sb: ReturnType<typeof createInstallSandbox>, name: string): void => {
+      sb.tree.write(".gitignore", "dist/\ncli-home*/\npackage.json\nnode_modules/\n");
+      sb.tree.write(
+        `artifacts/community/mcp-servers/${name}.json`,
+        '{"command":"acme","args":["serve"]}\n',
+      );
+    };
+
+    it("a fresh home gets the entry under mcpServers of mcp_config.json and no settings.json", () => {
+      const sb = createInstallSandbox();
+      declare(sb, "fx-mcp");
+
+      const run = runEntry(sb, "manage-antigravity-component", [
+        "install",
+        "mcp-servers",
+        "fx-mcp",
+      ]);
+
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      const doc = JSON.parse(fs.readFileSync(path.join(sb.home, NEW), "utf8")) as {
+        mcpServers: Record<string, unknown>;
+      };
+      assert.deepEqual(doc.mcpServers["fx-mcp"], {
+        command: "acme",
+        args: ["serve"],
+      });
+      assert.ok(!fs.existsSync(path.join(sb.home, LEGACY)), "settings.json is not created");
+    });
+
+    it("an existing mcp_config.json keeps its entries and gets a .bak; settings.json stays byte-identical", () => {
+      const sb = createInstallSandbox();
+      declare(sb, "fx-mcp");
+      const config = path.join(sb.home, NEW);
+      const settings = path.join(sb.home, LEGACY);
+      fs.mkdirSync(path.dirname(config), { recursive: true });
+      fs.mkdirSync(path.dirname(settings), { recursive: true });
+      fs.writeFileSync(config, '{"mcpServers":{"other":{"command":"o"}}}\n');
+      const statusline = '{"statusLine":{"type":"command","command":"sl"}}\n';
+      fs.writeFileSync(settings, statusline);
+
+      const run = runEntry(sb, "manage-antigravity-component", [
+        "install",
+        "mcp-servers",
+        "fx-mcp",
+      ]);
+
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      const doc = JSON.parse(fs.readFileSync(config, "utf8")) as {
+        mcpServers: Record<string, unknown>;
+      };
+      assert.deepEqual(Object.keys(doc.mcpServers), ["other", "fx-mcp"]);
+      assert.ok(fs.existsSync(`${config}.bak`), "a backup of mcp_config.json is made");
+      assert.equal(fs.readFileSync(settings, "utf8"), statusline);
+    });
+  });
 });

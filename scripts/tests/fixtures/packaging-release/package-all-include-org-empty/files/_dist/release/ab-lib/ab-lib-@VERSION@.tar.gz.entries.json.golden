@@ -76,7 +76,7 @@
       "path": "extension.json",
       "type": "file",
       "modeClass": "file",
-      "sha256": "14b67219aafad884bb5181aa1e055ab8916bf786c4f0516d97029ba0e1af8f2d"
+      "sha256": "6780a8891f9fd9de79ddcf32b803b6dc8548ff5c8b3580bc99ad1b74cd7c6244"
     },
     {
       "path": "gemini-extension.json",
@@ -100,7 +100,7 @@
       "path": "hooks/prompt-logger.ts",
       "type": "file",
       "modeClass": "file",
-      "sha256": "a6633c0b85b11d4d9e702191b7830d4eaaad176207b63bafd80ca686e83b9175"
+      "sha256": "89ed3d90ae480956fb306cbb4a86170214fa6da4e50cb3ebc3cbcdcb53cb3acc"
     },
     {
       "path": "hooks/shell-logger.ts",
@@ -151,5 +151,5 @@
       "sha256": "be00e63686a93f4aedb0af19b865a58f0c33d4831422da7a725f7d761b7b34c5"
     }
   ],
-  "stream": "e12a0f4f5a390233ebf5e7531b04fb27a619577e903ce26e40e712dd7b99f435"
+  "stream": "35f20aeccc5293a15b87e0cb69f5c682adc6785ff1699dff100c8ed95d137d50"
 }

@@ -26,26 +26,39 @@ function isDir(p: string): boolean {
   }
 }
 
-/** The shell's `resolve_ext_dir`: the tier directories holding `name`, never a directory argument. */
-function resolveSource(ctx: InstallCtx, name: string): boolean {
-  const found = TIERS.filter((tier) => isDir(path.join(ctx.repoDir, "extensions", tier, name)));
-  if (found.length > 1) {
-    ctx.io.err(`Error: extension '${name}' exists in multiple tiers; names must be unique.`);
-    return false;
-  }
-  return found.length === 1;
+/** The inputs the install flow passes (spec 0321 R11); an absent one keeps the fork mode's value. */
+export interface ExtensionInputs {
+  /** Directory of the tiers, `<treeDir>/<tier>/<name>`; default `<repo>/extensions`. */
+  readonly treeDir?: string;
+  /** Root of the render's `build/`, `<buildRoot>/build/extensions/<name>`; default the repository. */
+  readonly buildRoot?: string;
+  /** The js-yaml namespace the build reads in place of `loadDependency`. */
+  readonly yaml?: unknown;
 }
 
-/** Run `build-extension --target gemini <name>` in process, its standard output on standard error. */
-async function render(ctx: InstallCtx, name: string): Promise<number> {
+/** The shell's `resolve_ext_dir`: the tier directory holding `name` under `treeDir`, never a path. */
+function resolveSource(ctx: InstallCtx, treeDir: string, name: string): string | undefined {
+  const found = TIERS.map((tier) => path.join(treeDir, tier, name)).filter((dir) => isDir(dir));
+  if (found.length > 1) {
+    ctx.io.err(`Error: extension '${name}' exists in multiple tiers; names must be unique.`);
+    return undefined;
+  }
+  return found[0];
+}
+
+/** Run `build-extension --target gemini <arg>` in process, its standard output on standard error. */
+async function render(ctx: InstallCtx, arg: string, inputs: ExtensionInputs): Promise<number> {
   try {
     return await buildMain({
-      argv: ["--target", "gemini", name],
+      argv: ["--target", "gemini", arg],
       env: ctx.env,
       platform: ctx.platform,
-      // Only its parent is used: the sandbox root is derived from it, as the entry does.
-      entryFile: path.join(ctx.repoDir, "scripts", "build-extension.ts"),
+      // Only its parent is used: the sandbox root is derived from it, as the entry does. The launcher's entry file stands for
+      // the script: the archive ships it, and a reference to a script it does not ship fails the closure check (spec 0315 R10).
+      entryFile: path.join(ctx.repoDir, "scripts", "crewrig-cli.ts"),
       io: { out: ctx.io.err, err: ctx.io.err, errRaw: ctx.io.errRaw },
+      yaml: inputs.yaml,
+      buildRoot: inputs.buildRoot,
     });
   } catch (error) {
     ctx.io.err(`Error: ${error instanceof Error ? error.message : String(error)}`);
@@ -59,18 +72,22 @@ export async function installOne(
   name: string,
   mode: InstallMode,
   outcomes: LinkOutcome[],
+  inputs: ExtensionInputs = {},
 ): Promise<number> {
   const extensions = path.join(geminiHome(ctx), "extensions");
   fs.mkdirSync(extensions, { recursive: true });
-  if (!resolveSource(ctx, name)) {
+  const tierDir = resolveSource(ctx, inputs.treeDir ?? path.join(ctx.repoDir, "extensions"), name);
+  if (tierDir === undefined) {
     ctx.io.err(`Error: extension '${name}' not found.`);
     return 1;
   }
-  if ((await render(ctx, name)) !== 0) {
+  // The fork mode passes the name, as it always did; the install flow passes the directory it resolved.
+  const arg = inputs.treeDir === undefined ? name : tierDir;
+  if ((await render(ctx, arg, inputs)) !== 0) {
     ctx.io.err(`Error: rendering extension '${name}' failed.`);
     return 1;
   }
-  const source = extBuildDir(ctx.repoDir, name);
+  const source = extBuildDir(inputs.buildRoot ?? ctx.repoDir, name);
   const options = { env: ctx.env, platform: ctx.platform };
   const target = path.join(extensions, name);
   const outcome =

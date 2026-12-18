@@ -14,16 +14,16 @@ const map = (text: string): Map<string, JsonValue> =>
   parseJson(text, "t") as Map<string, JsonValue>;
 
 describe("orgMcpClaudeArgv", () => {
-  it("stdio: --scope user, -e pairs in order, name, --, command, args", () => {
+  it("stdio: --scope user, name, -e pairs in order, --, command, args", () => {
     const entry = map('{"command":"npx","args":["-y","pkg","a b"],"env":{"K":"v","T":"x=y"}}');
     assert.deepEqual(orgMcpClaudeArgv("srv", entry), [
       "--scope",
       "user",
+      "srv",
       "-e",
       "K=v",
       "-e",
       "T=x=y",
-      "srv",
       "--",
       "npx",
       "-y",
@@ -32,7 +32,7 @@ describe("orgMcpClaudeArgv", () => {
     ]);
   });
 
-  it("stdio without env and args, and a null entry", () => {
+  it("stdio without env and args; a null entry or one without a command is refused (spec 0315 delta-07 R35)", () => {
     assert.deepEqual(orgMcpClaudeArgv("s", map('{"command":"c"}')), [
       "--scope",
       "user",
@@ -40,7 +40,8 @@ describe("orgMcpClaudeArgv", () => {
       "--",
       "c",
     ]);
-    assert.deepEqual(orgMcpClaudeArgv("s", null), ["--scope", "user", "s", "--", "null"]);
+    assert.throws(() => orgMcpClaudeArgv("s", null), ExtError);
+    assert.throws(() => orgMcpClaudeArgv("s", map('{"args":["x"]}')), ExtError);
   });
 
   it("http and sse: --transport, name, url, --header pairs", () => {
@@ -83,9 +84,9 @@ describe("orgMcpClaudeArgv", () => {
   it("matches the jq program of org_mcp_to_claude_argv", { skip: !hasJq }, () => {
     const program = `(.transport // "stdio") as $t
       | if $t == "stdio" then
-          ([ "--scope", "user" ]
+          ([ "--scope", "user", $name ]
            + ((.env // {}) | to_entries | map([ "-e", (.key + "=" + .value) ]) | add // [])
-           + [ $name, "--", .command ]
+           + [ "--", .command ]
            + (.args // []))
         else
           ([ "--scope", "user", "--transport", $t, $name, .url ]

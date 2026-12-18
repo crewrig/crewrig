@@ -14,6 +14,7 @@ import type { Spawner } from "./context.ts";
 import { SetupExit } from "./exit.ts";
 import { assertRewritable } from "./lossless.ts";
 import { requireNodeFloor, type AgyCtx, type AgyPaths } from "./antigravity-hooks.ts";
+import { skipLinkedConfig } from "./home-link-guard.ts";
 import { warnIfLinkedWorktree } from "./worktree-warning.ts";
 
 /** The marker string the statusline install records (`installedBy`); hook-statusline.ts writes it. */
@@ -122,6 +123,8 @@ export function keepStatusline(ctx: AgyCtx, spawn: Spawner, paths: AgyPaths): vo
 export function migrateInstalledStatusline(ctx: AgyCtx, spawn: Spawner, paths: AgyPaths): void {
   const { installed, current } = statuslineInstalled(paths);
   if (!installed || !/\.sh\b/.test(current)) return;
+  // Neither the settings nor the marker is rewritten under a link (home-link-guard.ts, issue #2347).
+  if (skipLinkedConfig(ctx, paths.settings)) return;
   if (!requireNodeFloor(ctx, spawn, "usage capture")) {
     ctx.io.err(`  Usage capture: stale ${current} on statusLine.command (left as it is)`);
     return;

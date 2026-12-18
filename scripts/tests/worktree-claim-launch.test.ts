@@ -249,6 +249,32 @@ describe("what is started (R22)", () => {
     }
   });
 
+  test("a Copilot CLI or Antigravity CLI render under a home with a space: refused by default, quoted when allowSpaces is set (spec 0321 R11)", () => {
+    const flowRender = "C:\\Users\\John Doe\\.crewrig\\extensions\\copilot\\hello-world";
+    const forkRender = "C:\\Users\\John Doe\\repo\\dist-copilot-plugin\\hello-world";
+    const files = ["C:\\tools\\copilot.cmd"];
+    const input = (allowSpaces?: boolean) => ({
+      platform: "win32" as const,
+      env: env(),
+      toplevel: TOP,
+      isFile: filesystem(files).isFile,
+      ...(allowSpaces === undefined ? {} : { allowSpaces }),
+    });
+    for (const render of [flowRender, forkRender]) {
+      const argv = ["copilot", "plugin", "install", render];
+      const refused = planWindowsLaunch(argv, input());
+      assert.equal(refused.kind, "refused", render);
+      if (refused.kind === "refused") assert.match(refused.message, /argument 3/);
+      assert.equal(planWindowsLaunch(argv, input(false)).kind, "refused", render);
+    }
+    assert.deepEqual(planWindowsLaunch(["copilot", "plugin", "install", flowRender], input(true)), {
+      kind: "spawn",
+      file: "C:\\Windows\\System32\\cmd.exe",
+      args: ["/d", "/s", "/c", `""C:\\tools\\copilot.cmd" plugin install "${flowRender}""`],
+      verbatim: true,
+    });
+  });
+
   test("a .cmd whose own path holds a cmd.exe metacharacter is refused", () => {
     const run = plan(["x"], ["C:\\a&b\\x.cmd"], { PATH: "C:\\a&b" });
     assert.equal(run.result.kind, "refused");

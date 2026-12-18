@@ -34,7 +34,7 @@ function entry(
 
 const TYPES: Readonly<Record<string, string>> = {
   claude: "claude-skills, policies, mcp-servers",
-  copilot: "skills, commands, mcp-servers",
+  copilot: "skills, commands, agents, mcp-servers",
   antigravity: "antigravity-skills, policies",
   workspace: "commands, skills, hooks, agents, policies",
 };

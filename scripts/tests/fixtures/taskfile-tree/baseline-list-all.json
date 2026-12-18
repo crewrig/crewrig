@@ -64,6 +64,10 @@
     "desc": "Enforce upstream-tier feedback routing to canonical (local mirror of the CI guard, spec 0030)"
   },
   {
+    "name": "check-format-reference",
+    "desc": "Fail when the organization format reference disagrees with the fields build reads (spec 0320 R6, R22)"
+  },
+  {
     "name": "check-metadata-keys",
     "desc": "Check the metadata: closed key set on artifacts/core/** and artifacts/library/** (local mirror of the CI guard, spec 0200)"
   },
@@ -230,6 +234,26 @@
   {
     "name": "ci:core-paths",
     "desc": "Run the core-paths CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:crewrig-extension-ts",
+    "desc": "Run the crewrig-extension-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:crewrig-launcher-floor",
+    "desc": "Run the crewrig-launcher-floor CI capability on Node.js 22 (pre-push mirror; needs a Node.js 22 runtime)"
+  },
+  {
+    "name": "ci:crewrig-launcher-ts",
+    "desc": "Run the crewrig-launcher-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:crewrig-launcher-ts-b",
+    "desc": "Run the crewrig-launcher-ts-b CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:crewrig-module-type-node-24-0",
+    "desc": "Run the crewrig-module-type-node-24-0 CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:derive-spec-status",
@@ -424,6 +448,10 @@
     "desc": "Run the release-driver-modules-ts CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:release-framework-modules-ts",
+    "desc": "Run the release-framework-modules-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:repository-scan",
     "desc": "Scan the repository for machine paths, broken Markdown links and core-path drift (pre-push mirror of the CI job)"
   },
@@ -494,6 +522,26 @@
   {
     "name": "ci:windows-create-extension",
     "desc": "Windows proof of create extension (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-crewrig-author",
+    "desc": "Windows proof of the author tools (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-crewrig-extension",
+    "desc": "Windows proof of the extension family suites (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-crewrig-launcher",
+    "desc": "Windows proof of the organization launcher (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-crewrig-launcher-b",
+    "desc": "Windows proof of the organization launcher, second shard (CI mirror of the windows-latest job)"
+  },
+  {
+    "name": "ci:windows-crewrig-launcher-c",
+    "desc": "Windows proof of the organization launcher, third shard (CI mirror of the windows-latest job)"
   },
   {
     "name": "ci:windows-doctor-repair",

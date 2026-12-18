@@ -132,7 +132,9 @@ test("bind probe: free port binds, taken port is refused with the shell's text",
     text.startsWith(`port ${port} on 127.0.0.1 is already in use.\n       Retrying will not help`),
   );
   assert.ok(
-    text.endsWith("Choose another:    MEMPALACE_MCP_PORT=<port> task mempalace:switch-http"),
+    text.endsWith(
+      "Choose another:    in an organization repository, MEMPALACE_MCP_PORT=<port> node crewrig mempalace switch-http; in a checkout of the framework, MEMPALACE_MCP_PORT=<port> task mempalace:switch-http",
+    ),
   );
 });
 

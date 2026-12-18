@@ -1,6 +1,7 @@
 // usage-mirror-spawn.test.ts — spec 0253 delta-04 (requirements 23, 30, 31; #1515): the
-// write-time detached mirror spawn runs `process.execPath` on scripts/usage-mirror.ts,
-// needs no `bash`, and a failed spawn never changes the outcome of the write.
+// write-time detached mirror spawn runs `process.execPath` on scripts/lib/usage-store/mirror.js
+// (the shipped module, not scripts/usage-mirror.ts, which an archive does not carry), needs no
+// `bash`, and a failed spawn never changes the outcome of the write.
 //
 // No shell of any kind, nothing skipped on win32 (the `windows-usage-wrappers` job runs
 // this file under PowerShell). Isolation: scratch HOME, USERPROFILE and
@@ -108,7 +109,7 @@ const marker = (sb: Sandbox, rec: ReturnType<typeof makeRecord>): string =>
   pendingMarker(sb, "claude-code", periodOf(rec), rec.recordId);
 
 describe("usage mirror detached spawn (spec 0253 delta-04)", () => {
-  test("token present, no bash on PATH: spawns node on usage-mirror.ts --from-write", async () => {
+  test("token present, no bash on PATH: spawns node on usage-store/mirror.js --from-write", async () => {
     const sb = fresh();
     placeToken(sb);
     const { sentinel, preload } = recorderPreload(sb);
@@ -126,7 +127,10 @@ describe("usage mirror detached spawn (spec 0253 delta-04)", () => {
     const real = (p: string): string => fs.realpathSync(path.resolve(p));
     assert.equal(seen.argv.length, 3, JSON.stringify(seen.argv));
     assert.equal(real(seen.argv[0] ?? ""), real(process.execPath));
-    assert.equal(real(seen.argv[1] ?? ""), real(path.join(REPO, "scripts", "usage-mirror.ts")));
+    assert.equal(
+      real(seen.argv[1] ?? ""),
+      real(path.join(REPO, "scripts", "lib", "usage-store", "mirror.js")),
+    );
     assert.equal(seen.argv[2], "--from-write");
   });
 

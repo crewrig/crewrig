@@ -27,11 +27,13 @@ const SAFE_ARGUMENT = /^[A-Za-z0-9_.,:;=+@/\\-]+$/;
 /**
  * What `cmd.exe` interprets even inside quotes, or that a path has no business
  * holding: `%` and `!` expand variables, `"` ends the quoting, `& | < > ^` are
- * its operators, and control characters are never part of a file name.
+ * its operators, and control characters are never part of a file name: C0, DEL
+ * and C1 (U+0080 to U+009F, spec 0315 R43) are all refused. A C1 character is a
+ * CSI on some terminals, and a DEL is not a name character either.
  * A space is allowed (`Program Files`), and so are parentheses (`(x86)`): within
  * the quotes this wrapper always adds they are literal.
  */
-const UNSAFE_PATH = /[%!"&|<>^\u0000-\u001f]/;
+const UNSAFE_PATH = /[%!"&|<>^\u0000-\u001f\u007f-\u009f]/;
 
 const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 

@@ -1,4 +1,5 @@
-// doctor-shell.ts — the logic of `task doctor-shell` (issue #2138). It reads the aliases of
+// doctor-shell.ts — the logic of `task doctor-shell`, or `node crewrig machine doctor-shell` in an
+// organization repository (issue #2138). It reads the aliases of
 // the user's shell the way an agent's tool shell inherits them and flags each cp, mv or rm
 // alias whose expansion adds an interactive flag (-i, -I, --interactive): such an alias
 // prompts, and an agent cannot answer the prompt. The probe runs `$SHELL -ic alias` with stdin
@@ -7,22 +8,25 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 
+import { commandForm, isCheckout } from "./runtime-command.ts";
+
 export const PROBE_TIMEOUT_MS = 10_000;
 
 const WATCHED = ["cp", "mv", "rm"] as const;
 
 const USAGE = [
-  "Usage: doctor-shell [--strict]",
+  `Usage: ${commandForm("doctor-shell")} [--strict]`,
   "  Probe the aliases of $SHELL (`$SHELL -ic alias`) and flag each cp, mv or rm alias",
   "  whose expansion adds an interactive flag.",
   "  --strict  exit 1 when a warning exists (default: exit 0)",
 ].join("\n");
 
+// The archive ships no docs/agent-shell-environment.md, so an archive's hint stops at the rule (spec 0319 R11).
 const HINT = [
   "doctor-shell: hint: agent tool shells inherit these aliases, so an agent's cp, mv or rm",
   "may stop to prompt. Call `command cp -f`, `command mv -f` or `command rm -f` instead, and",
-  "guard the aliases in your shell rc so they apply to interactive use only",
-  "(docs/agent-shell-environment.md).",
+  "guard the aliases in your shell rc so they apply to interactive use only" +
+    (isCheckout() ? " (docs/agent-shell-environment.md)." : "."),
 ].join(" ");
 
 export type ProbeResult =

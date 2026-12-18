@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1337
-version: 1.4.1
+version: 1.5.2
 ---
 
 # Skill- and extension-bundled scripts in TypeScript
@@ -165,7 +165,11 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
    escapes SHALL be emitted exactly when standard output is a terminal. A file with LF
    or CRLF line endings SHALL give the same findings (parent requirement 22). The
    limitations the scripts document (inline `uses:`, `image:` and `name:` values
-   only) SHALL be kept.
+   only) SHALL be kept. `check-pinned-actions` is released from shell parity for the
+   step form only: it SHALL follow requirement 46 for `- uses:` lines, which the shell did
+   not detect (the limitation "inline `uses:` values only" is unchanged: a value on the
+   following line is still not read); `check-secrets-exposure` and `check-pinned-images`
+   are untouched.
 
 8. **Target resolution.** For a directory argument the entries SHALL resolve
    `<dir>/.github/workflows` else `<dir>` (GitHub), and `<dir>/.gitlab-ci.yml` plus
@@ -571,9 +575,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     row of requirement 21, and the parity statement that the four CLIs consume the same
     skill scripts and the same hook source. The migration SHALL stay symmetric across
     Claude Code, Gemini CLI, GitHub Copilot CLI and Antigravity CLI; the Copilot CLI
-    user-scope install places the whole skill directory, `scripts/`
-    included, under `~/.copilot/skills/<name>/` (requirement 41); no asymmetry remains to
-    record, and the Copilot agents stay skipped.
+    user-scope install places the whole skill directory, `scripts/` included, under
+    `~/.copilot/skills/<name>/` (requirement 41), and installs the tier's compiled agents
+    to `~/.copilot/agents/` (requirement 42); no asymmetry remains to record.
 
 35. **Staging.** The work SHALL ship as the spec-PR plus eight implementation pull
     requests, every one targeting `release/1231-ts-migration` and each rebased on it and
@@ -652,8 +656,15 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     held handle" test) does not fail the `windows-install-entries` job and cancel the whole
     `Build & Validate` run through its `cancel-on-failure` step.
 
+    Two decisions on the behaviour differences the review ledger of issue #1611 listed
+    are recorded here, and neither adds a letter to requirement 31. The NUL byte of a hook
+    payload (ledger item i1-F4 of #1606): the shell `read` drops it and the TypeScript hook
+    keeps it; this is not deviation (s), because a hook payload is JSON text produced by
+    the CLI and a raw NUL cannot occur in valid JSON (it is escaped as `\u0000`), so no
+    caller can depend on the difference. `lint-json` without `jq` is already deviation (r).
+
 41. **Copilot user-scope install places the whole skill directory.** For each built
-    skill of a tier, `installCopilotSkills` of `scripts/lib/setup/tier-install.ts` SHALL
+    skill of a tier, `installCopilotSkillsAndAgents` of `scripts/lib/setup/tier-install.ts` SHALL
     place the whole staged skill directory (`SKILL.md`, `scripts/`, `references/`,
     `assets/` and any other file the skill carries) at `~/.copilot/skills/<name>/`, through
     the existing `installDir` placement of `scripts/lib/setup/files.ts`: a copy or a link
@@ -664,12 +675,19 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     `~/.copilot/skills/` for another reason and are not part of the tier SHALL NOT be
     touched.
 
-42. **Setup output line.** The line printed per skill SHALL be
+42. **Setup output line, and Copilot agents.** The line printed per skill SHALL be
     `Copied dir: <tier>/<name> -> ~/.copilot/skills/<name>` (`Linked dir:` when the
-    placement is a link). The golden fixtures of the setup output
-    (`scripts/tests/fixtures/setup-golden/copilot/*/stdout.golden`) SHALL carry it. Copilot
-    agents remain skipped on purpose: the install does not place `~/.copilot/agents`, whose
-    naming stays unverified.
+    placement is a link), where the former line was
+    `Copied: <tier>/<name>/SKILL.md -> ~/.copilot/skills/<name>/SKILL.md`. The golden
+    fixtures of the setup output (`scripts/tests/fixtures/setup-golden/copilot/*/stdout.golden`)
+    SHALL be updated in the same diff. Copilot installs the tier's compiled agents to
+    `~/.copilot/agents` (layout verified by probe B, `docs/cli-matrix/rows/32.md`): each
+    compiled agent of the tier SHALL be placed at `~/.copilot/agents/<name>.md`, a tier with
+    no agent places nothing there and creates no directory, and an agent that exists under
+    `~/.copilot/agents/` for another reason and is not part of the tier SHALL NOT be
+    touched. (Amended by ticket 2235: this requirement formerly kept the Copilot agents
+    skipped "on purpose" with a naming left unverified; probe B has since verified the
+    layout and `setup` now installs them.)
 
 43. **Install test.** A test of the Copilot tier install
     (`scripts/tests/setup-tier-install.test.ts`) SHALL run the install against a temporary
@@ -678,7 +696,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     `references/<file>` exist under `<HOME>/.copilot/skills/<name>/`; (b) the executable bit
     of a script is preserved (on a POSIX host; skipped on `win32`, where mode bits carry no
     meaning); (c) a file present in a prior install of that skill and absent from the
-    staged skill is gone after the install.
+    staged skill is gone after the install; (d) over a staged tier that holds one compiled
+    agent, `<HOME>/.copilot/agents/<name>.md` exists, and over a tier with no agent
+    `<HOME>/.copilot/agents` does not exist.
 
 44. **Parity rows.** `docs/cli-matrix/rows/3.md`, `4d.md` and `37g.md` (the three rows that
     stated the asymmetry) SHALL say that the Copilot CLI user-scope install places the whole
@@ -946,6 +966,21 @@ Given the row sources `3.md`, `4d.md` and `37g.md`
 When `docs/cli-matrix.md` is rebuilt
 Then no row states that the Copilot CLI installs `SKILL.md` only, and the rebuilt file is
 committed with the row sources.
+
+**Scenario:** Copilot agents are installed by `setup`
+
+Given a tier that holds the compiled agent `harness-curator` and a temporary `HOME`
+When the Copilot tier install runs
+Then `<HOME>/.copilot/agents/harness-curator.md` exists; and given a tier with no agent,
+`<HOME>/.copilot/agents` does not exist.
+
+**Scenario:** A step-form `uses:` line is reported
+
+Given a workflow with `- uses: actions/checkout@v4` on line 5 and
+`uses: org/repo/.github/workflows/x.yml@v1` on line 8
+When `check-pinned-actions` runs
+Then both lines are reported `[UNPINNED]`, `2 unpinned action reference(s) found` is
+printed on standard error, and the exit status is 1.
 
 ## Out of scope
 

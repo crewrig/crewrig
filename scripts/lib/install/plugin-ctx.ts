@@ -20,6 +20,8 @@ export interface PluginCtx {
   readonly repoDir: string;
   /** `$HOME`, else `%USERPROFILE%`, else the operating system's answer. */
   readonly home: string;
+  /** The js-yaml namespace the in-process build reads in place of loading it (spec 0321 R11). */
+  readonly yaml?: unknown;
 }
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -35,6 +37,7 @@ export function createPluginCtx(input: EntryInput): PluginCtx {
     entryFile: input.entryFile,
     repoDir: repoDirOf(input.entryFile),
     home: nonEmpty(input.env["HOME"]) ?? nonEmpty(input.env["USERPROFILE"]) ?? os.homedir(),
+    yaml: input.yaml,
   };
 }
 
@@ -46,5 +49,6 @@ export function buildInput(ctx: PluginCtx, argv: readonly string[]): EntryInput 
     platform: ctx.platform,
     entryFile: ctx.entryFile,
     io: ctx.io,
+    yaml: ctx.yaml,
   };
 }

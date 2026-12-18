@@ -5,7 +5,7 @@
 // and an invalid evals file are always errors, and a missing evals file is always a warning.
 // `strict` turns every warning into an error.
 //
-// Usage: const result = lintSkills(repo, yaml, names, strict).
+// Usage: const result = lintSkills(repo, yaml, names, strict, options?) (`options`: LintOptions, see below).
 // Exit codes: not applicable (library). Finding-line format: see `formatFinding`.
 
 import fs from "node:fs";
@@ -22,6 +22,16 @@ export interface SkillResult {
   readonly protected: boolean;
 }
 
+/**
+ * Options of `lintSkills`. `sharedRoot` is the directory the shared references resolve in (default:
+ * `<repo>/artifacts/core/shared/references`). `runScripts` (default true) runs each bundled script's `--help`;
+ * `author check` sets it false, since it never executes code of an organization directory.
+ */
+export interface LintOptions {
+  readonly sharedRoot?: string;
+  readonly runScripts?: boolean;
+}
+
 /** Every skill source under `artifacts/<tier>/skills/<name>/` that holds a SKILL.md, sorted by name. */
 export function discover(repo: string): SkillDir[] {
   const dirs = fs.globSync("artifacts/*/skills/*/SKILL.md", { cwd: repo }).map((rel) =>
@@ -35,13 +45,20 @@ export function discover(repo: string): SkillDir[] {
     .map((rel) => ({ name: rel.split("/").pop() as string, dir: path.join(repo, rel), rel }));
 }
 
-function rawFindings(skill: SkillDir, repo: string, yaml: YamlNamespace): Raw[] {
+function rawFindings(
+  skill: SkillDir,
+  repo: string,
+  yaml: YamlNamespace,
+  options: LintOptions,
+): Raw[] {
   const skillFile = `${skill.rel}/SKILL.md`;
+  const sharedRoot =
+    options.sharedRoot ?? path.join(repo, "artifacts", "core", "shared", "references");
   const text = fs.readFileSync(path.join(skill.dir, "SKILL.md"), "utf8");
   const out: Raw[] = [
     ...frontRules(parseSkill(text, yaml), skill.name, skillFile),
     ...promptRules(text, skillFile, true),
-    ...citationRules(skill, repo, text, skillFile, false),
+    ...citationRules(skill, repo, text, skillFile, false, sharedRoot),
   ];
   for (const abs of referenceFiles(skill.dir)) {
     const rel = `${skill.rel}/${path.relative(skill.dir, abs).split(path.sep).join("/")}`;
@@ -49,10 +66,11 @@ function rawFindings(skill: SkillDir, repo: string, yaml: YamlNamespace): Raw[] 
     out.push(
       ...referenceShape(ref, rel),
       ...promptRules(ref, rel, false),
-      ...citationRules(skill, repo, ref, rel, true),
+      ...citationRules(skill, repo, ref, rel, true, sharedRoot),
     );
   }
-  out.push(...evalsRules(skill, repo), ...scriptHelpRules(skill));
+  out.push(...evalsRules(skill, repo));
+  if (options.runScripts !== false) out.push(...scriptHelpRules(skill));
   return out;
 }
 
@@ -61,13 +79,14 @@ export function lintSkills(
   yaml: YamlNamespace,
   skills: readonly SkillDir[],
   strict: boolean,
+  options: LintOptions = {},
 ): { findings: Finding[]; skills: SkillResult[] } {
   const findings: Finding[] = [];
   const results: SkillResult[] = [];
   for (const skill of skills) {
     const isProtected = fs.existsSync(path.join(skill.dir, "evals", "evals.json"));
     results.push({ name: skill.name, protected: isProtected });
-    for (const raw of rawFindings(skill, repo, yaml)) {
+    for (const raw of rawFindings(skill, repo, yaml, options)) {
       const error =
         strict || ALWAYS_ERROR.has(raw.rule) || (isProtected && !ALWAYS_WARNING.has(raw.rule));
       findings.push({ ...raw, skill: skill.name, severity: error ? "error" : "warning" });

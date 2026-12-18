@@ -5,7 +5,8 @@
 // names, literally or through a `*` glob expanded over the directory, counts as one run of that test.
 // A file named by two such capabilities runs twice on Linux and fails here. Exempt: the Node.js 24.0.0
 // floor capabilities (`node-24-0` in the id), which run the entry-form tests on that release on purpose
-// (spec 0255 R3, spec 0250 R3). Read-only: the reference, the Taskfile tree and the directory listing.
+// (spec 0255 R3, spec 0250 R3), and `crewrig-launcher-floor`, which runs the launcher floor suite on Node.js 22 for its
+// real case while `crewrig-launcher-ts` runs its simulated cases on the current release (spec 0314 R4, R10). Read-only: the reference, the Taskfile tree and the directory listing.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -21,7 +22,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const TESTS_DIR = path.join(REPO, "scripts", "tests");
 /** The groups of the five Build & Validate callees. `windows` runs on Windows; the empty group is standalone. */
 const LINUX_GROUPS = new Set(["gate", "modules", "governance", "extensions", "integration"]);
-const FLOOR = /node-24-0/;
+const FLOOR = /node-24-0|launcher-floor/;
 const TEST_TOKEN = /scripts\/tests\/([^\s'"/]+\.test\.ts)/g;
 
 /** The shell commands a task runs, in order, with its `{task: ...}` calls followed. */

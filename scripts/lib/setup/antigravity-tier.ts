@@ -14,10 +14,14 @@ import path from "node:path";
 import { migrateAntigravitySupersededComponents } from "../antigravity-migrate.ts";
 import { isSoleProvenanceAgentDir } from "../provenance-carrying.ts";
 import { SetupExit } from "./exit.ts";
+import { placeMasked } from "./files.ts";
+import { skipLinkedDir } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { TierBuildDeps } from "./tier-build.ts";
-import { globNames, runOverlayTiers } from "./tier-install.ts";
+import { noteTierPlacement } from "./install-record.ts";
+import { tierRoot } from "./org-roots.ts";
+import { globNames, notBuiltLine, runOverlayTiers } from "./tier-install.ts";
 import type { TierCtx } from "./tier-install.ts";
 
 /** `~/.gemini/config/skills` and `~/.gemini/config/agents`, absolute. */
@@ -40,20 +44,24 @@ function placeSkills(
   missing: string[],
 ): KindTally {
   const tally: KindTally = { staged: 0, placed: 0 };
-  if (!isDirectory(source)) return tally;
+  if (!isDirectory(source) || skipLinkedDir(ctx, destHome)) return tally;
   fs.mkdirSync(destHome, { recursive: true });
   for (const item of globNames(source)) {
     if (!isDirectory(path.join(source, item))) continue;
     tally.staged += 1;
+    const from = path.join(source, item);
     const dest = path.join(destHome, item);
     fs.rmSync(dest, { recursive: true, force: true });
     try {
-      fs.cpSync(path.join(source, item), dest, { recursive: true, verbatimSymlinks: true });
+      placeMasked(from, dest, (staged) =>
+        fs.cpSync(from, staged, { recursive: true, verbatimSymlinks: true }),
+      );
     } catch {
       // the presence check below is the single source of truth for "placed"
     }
     if (fs.existsSync(path.join(dest, "SKILL.md"))) {
       tally.placed += 1;
+      noteTierPlacement(ctx, tier, "skill", item, dest);
       ctx.io.out(`  Installed skill: ${tier}/${item} -> ${dest}`);
     } else {
       missing.push(`skill ${tier}/${item}`);
@@ -103,7 +111,7 @@ function placeAgents(
   missing: string[],
 ): KindTally {
   const tally: KindTally = { staged: 0, placed: 0 };
-  if (!isDirectory(source)) return tally;
+  if (!isDirectory(source) || skipLinkedDir(ctx, destHome)) return tally;
   fs.mkdirSync(destHome, { recursive: true });
   for (const item of globNames(source)) {
     if (!item.endsWith(".md") || !isRegularFile(path.join(source, item))) continue;
@@ -112,12 +120,15 @@ function placeAgents(
     const dest = path.join(destHome, item);
     try {
       fs.rmSync(dest, { force: true });
-      fs.copyFileSync(path.join(source, item), dest);
+      placeMasked(path.join(source, item), dest, (staged) =>
+        fs.copyFileSync(path.join(source, item), staged),
+      );
     } catch {
       // the presence check below is the single source of truth for "placed"
     }
     if (isRegularFile(dest)) {
       tally.placed += 1;
+      noteTierPlacement(ctx, tier, "agent", name, dest);
       ctx.io.out(`  Installed agent: ${tier}/${name} -> ${dest}`);
       migrateRetiredAgentDir(ctx, destHome, name);
     } else {
@@ -133,11 +144,9 @@ function placeAgents(
  * returns 0.
  */
 export function installAntigravityTier(ctx: TierCtx, tier: string): number {
-  const staging = stagingRoot(ctx.repoDir, "antigravity", tier);
+  const staging = stagingRoot(tierRoot(ctx, tier), "antigravity", tier);
   if (!isDirectory(staging)) {
-    ctx.io.out(
-      `  Tier '${tier}' not built (no ${staging}) — run 'node scripts/build-components.ts' first.`,
-    );
+    ctx.io.out(notBuiltLine(ctx, tier, staging, ""));
     return 0;
   }
   const homes = antigravityHomes(ctx.home);
@@ -196,7 +205,7 @@ export async function runAntigravityTiers(options: AntigravityTierOptions): Prom
   await ensureTierBuilt(
     ctx,
     "antigravity",
-    stagingGate(ctx.repoDir, "antigravity", "library"),
+    stagingGate(tierRoot(ctx, "library"), "antigravity", "library"),
     options.deps,
   );
   installOrExit(ctx, "library");
@@ -217,6 +226,8 @@ export async function runAntigravityTiers(options: AntigravityTierOptions): Prom
 export function migrateSupersededPlacement(ctx: TierCtx): void {
   ctx.io.out("Migrating components left at the superseded placement...");
   const superseded = path.join(ctx.home, ".gemini", "antigravity-cli");
+  // The superseded placement is the Antigravity CLI home: a migration removes from inside it, never through a link.
+  if (skipLinkedDir(ctx, superseded)) return;
   const result = migrateAntigravitySupersededComponents(
     superseded,
     path.join(ctx.repoDir, "artifacts"),

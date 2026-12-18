@@ -19,6 +19,7 @@ import { runManager } from "./exec.ts";
 import type { ExecResult } from "./exec.ts";
 import type { ServiceNames } from "./names.ts";
 import { lookupSupervisorPid } from "./supervisor-pid.ts";
+import { commandForm } from "../runtime-command.ts";
 
 /** `~/.config/systemd/user/<unit>.service`. */
 export function unitPathFor(names: Pick<ServiceNames, "unit">, home: string): string {
@@ -64,7 +65,7 @@ export function createBackend(home: string = homedir()): ServiceBackend {
         detail: [
           `MCP daemon: restart requested (${names.unit})`,
           "  Under Restart=always the supervisor brings it straight back.",
-          "  To end it: node scripts/uninstall-mcp-daemon.ts",
+          `  To end it: ${commandForm("node scripts/uninstall-mcp-daemon.ts")}`,
         ].join("\n"),
       };
     },

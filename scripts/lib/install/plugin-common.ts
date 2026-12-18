@@ -20,6 +20,26 @@ export interface Prepared {
   readonly extDir: string;
 }
 
+/**
+ * The optional inputs the install flow passes to the plugin installers (spec 0321 R11). An absent
+ * input keeps the fork mode's value, so a call with none of them is the task form's call.
+ */
+export interface PluginInputs {
+  /** Directory of the tiers, `<treeDir>/<tier>/<name>`; default `<repo>/extensions`. */
+  readonly treeDir?: string;
+  /** Parent of the render, `<renderRoot>/<name>` (Copilot CLI, Antigravity CLI); default `<repo>/dist-*`. */
+  readonly renderRoot?: string;
+  /** Claude Code: the marketplace home, which holds the render; default `<config>/local-marketplace`. */
+  readonly marketHome?: string;
+  /** Claude Code: the marketplace name; default `<repo folder>-local`. */
+  readonly marketName?: string;
+  /**
+   * Copilot CLI and Antigravity CLI: the render path may hold a space (a home such as `C:\Users\John Doe`) through a
+   * Windows `.cmd` shim. Default false, which keeps the fork mode's refusal (spec 0321 R11, bug #2380).
+   */
+  readonly allowSpaces?: boolean;
+}
+
 export interface PluginScript {
   /** The shell script's name as typed, with its `.sh` suffix (usage-text decision, R22(i)). */
   readonly script: string;
@@ -44,10 +64,11 @@ function isDir(p: string): boolean {
 export function findInTiers(
   repoDir: string,
   name: string,
+  treeDir: string = `${repoDir}/extensions`,
 ): { readonly dir: string } | { readonly message: string } {
   let found = "";
   for (const tier of TIERS) {
-    const candidate = `${repoDir}/extensions/${tier}/${name}`;
+    const candidate = `${treeDir}/${tier}/${name}`;
     if (!isDir(candidate)) continue;
     if (found !== "")
       return {
@@ -59,8 +80,11 @@ export function findInTiers(
   return { dir: found };
 }
 
-/** Binary check, usage line, tier lookup; `null` after the message has been printed (status 1). */
-export function prepare(ctx: PluginCtx, spec: PluginScript): Prepared | null {
+/**
+ * Binary check, usage line, tier lookup (in `treeDir` when given); `null` after the message has
+ * been printed (status 1).
+ */
+export function prepare(ctx: PluginCtx, spec: PluginScript, treeDir?: string): Prepared | null {
   if (!onPath(ctx, spec.binary)) {
     ctx.io.out(spec.missing);
     return null;
@@ -70,7 +94,7 @@ export function prepare(ctx: PluginCtx, spec: PluginScript): Prepared | null {
     ctx.io.err(`Usage: ${spec.script} <extension-name>`);
     return null;
   }
-  const found = findInTiers(ctx.repoDir, name);
+  const found = findInTiers(ctx.repoDir, name, treeDir);
   if ("message" in found) {
     ctx.io.out(found.message);
     return null;
@@ -88,7 +112,7 @@ export function buildPlugin(
   return pluginMain(target, buildInput(ctx, [extDir, outDir]));
 }
 
-/** `<repo>/<dist>/<name>`, the output directory of the Copilot and Antigravity installers. */
-export function distDir(ctx: PluginCtx, dist: string, name: string): string {
-  return path.join(ctx.repoDir, dist, name);
+/** `<repo>/<dist>/<name>`, or `<renderRoot>/<name>` when the install flow gives a render root. */
+export function distDir(ctx: PluginCtx, dist: string, name: string, renderRoot?: string): string {
+  return path.join(renderRoot ?? path.join(ctx.repoDir, dist), name);
 }

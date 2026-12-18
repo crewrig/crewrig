@@ -58,11 +58,13 @@ export function createSpawner(ctx: SpawnerCtx, seams: SpawnerSeams = {}): Spawne
     let args = argv.slice(1);
     let verbatim = false;
     if (ctx.platform === "win32") {
+      // A value with a space (`Authorization: Bearer x`) is quoted for a `.cmd` shim, as `runClaude` does (spec 0315 R43).
       const plan = planWindowsLaunch(argv, {
         platform: ctx.platform,
         env,
         isFile,
         toplevel: options.cwd ?? ctx.repoDir,
+        allowSpaces: true,
       });
       if (plan.kind === "missing") return failure(127, `Error: '${name}' was not found on PATH.`);
       if (plan.kind === "refused") return failure(1, `Error: ${plan.message}`);

@@ -17,6 +17,7 @@ import type { Cli } from "../mempalace-registration.ts";
 import { evaluate, runProbe } from "./doctor-pin.ts";
 import { DoctorState, field, tildify } from "./doctor-report.ts";
 import type { Write } from "./doctor-report.ts";
+import { commandForm, installRoute } from "../runtime-command.ts";
 import {
   argvDisplay,
   argvOf,
@@ -87,7 +88,11 @@ async function inspectRegistration(c: SectionContext, cli: Cli): Promise<void> {
         ? "bearer header present (value not shown)"
         : "*** NO Authorization HEADER — this CLI would reach the daemon unauthenticated ***",
     );
-    field(write, "version:", "served by the daemon — run: node scripts/status-mcp-server.ts");
+    field(
+      write,
+      "version:",
+      `served by the daemon — run: ${commandForm("node scripts/status-mcp-server.ts")}`,
+    );
     write("");
     return;
   }
@@ -103,7 +108,7 @@ async function inspectRegistration(c: SectionContext, cli: Cli): Promise<void> {
       `*** LOCKED OUT BY RUNNING DAEMON *** (daemon at http://${daemon.host}:${daemon.port}/mcp holds exclusive write lease)`,
     );
     state.noteFailure(
-      `${label}: registered as stdio while shared MCP daemon is running; locked out of writes (run: node scripts/switch-mempalace-http.ts)`,
+      `${label}: registered as stdio while shared MCP daemon is running; locked out of writes (run: ${commandForm("node scripts/switch-mempalace-http.ts")})`,
     );
   }
 
@@ -192,6 +197,12 @@ function inspectConsoleScript(c: SectionContext, name: string): void {
   const resolved = findOnPath(name, c.env, undefined);
   if (resolved === undefined) {
     field(write, "status:", "ABSENT — not on PATH (reported as absent, not as an error)");
+    const route = name === "mempalace" ? installRoute() : undefined;
+    if (route !== undefined) {
+      write(
+        `    the mempalace command is not installed on this machine: run ${route} to install it.`,
+      );
+    }
     write("");
     return;
   }

@@ -7,7 +7,8 @@
 //   directory itself (`rules.mkdirInExisting`, shell line 116); `--link` is still parsed by the flow;
 // - the profile is a plain install inside `rules-shared` (`profile.mode: 'direct'`, no
 //   `profile-method` question) and the catalogue picks run level, expertise, team;
-// - skills only (no `agentsDir`): Copilot looks for agents under `.github/agents/` of a workspace;
+// - user-level agents under `~/.copilot/agents/<name>.md` (installed from the compiled tier, tier-install.ts); the
+//   workspace agents of `.github/agents/` are the build's output, not this setup's;
 // - the hooks live in a flat user-level JSON file, `~/.copilot/hooks/copilot-transcript-hooks.json`.
 // `copilot-workspace-files` (shell 87-107) is a step id that no step file registers yet.
 
@@ -58,6 +59,7 @@ export const copilotDescriptor: SetupDescriptor = {
     cliHome: ".copilot",
     rulesDir: INSTRUCTIONS,
     skillsDir: ".copilot/skills",
+    agentsDir: ".copilot/agents",
     mcpConfig: ".copilot/mcp-config.json",
   },
   rules: {
@@ -90,7 +92,7 @@ export const copilotDescriptor: SetupDescriptor = {
       store,
       {
         ...file("AGENTS.org.md", "AGENTS.org.md", "66-org-rules.instructions.md"),
-        optional: true,
+        overlay: "every-run",
       },
     ],
     store,
@@ -118,7 +120,8 @@ export const copilotDescriptor: SetupDescriptor = {
     listGlob: "*.instructions.md",
     mcpHeader: "MCP servers (from mcp-config.json):",
     mcpSource: "mcp-config.json",
-    // No MemPalace note and no restart line: the Copilot shell prints neither.
+    note: "Note: MemPalace MCP server is NOT installed in mcp-config.json.",
+    // No restart line: the Copilot shell prints none.
     extraLines: [
       "Copilot looks for skills under .github/skills/ and agents under .github/agents/.",
       "Run 'node scripts/build-components.ts --target copilot' to (re)generate them.",

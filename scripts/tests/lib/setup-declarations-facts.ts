@@ -213,7 +213,14 @@ export function declarationFacts(d: SetupDescriptor): Fact[] {
   const place = (dest: string): string =>
     dest === d.rules.store.dest ? home(dest) : home(`${d.homes.rulesDir}/${dest}`);
   d.rules.shared.forEach((file, i) => {
-    const optional = file.optional === true ? " (optional)" : "";
+    // An overlay rule is placed only when present, the word the shell's declaration printed (the Gemini overlay
+    // governance check strips it); a two-root-only overlay says so (spec 0315 R20).
+    const optional =
+      file.overlay === "two-root"
+        ? " (optional, two-root)"
+        : file.optional === true || file.overlay !== undefined
+          ? " (optional)"
+          : "";
     f.push([`rules.shared.${i + 1}`, `${file.src} -> ${place(file.dest)}${optional}`]);
   });
   f.push(["rules.store", `${d.rules.store.src} -> ${place(d.rules.store.dest)}`]);

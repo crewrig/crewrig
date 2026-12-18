@@ -65,11 +65,11 @@ const EXPECTED: Record<string, string[]> = {
   ],
   copilot: [
     ...COMMON,
-    "refused",
     "mcp-target",
     ...alias("skill", "agent", "command", "mcp-server"),
     ...staged("skills", "copilot"),
     ...staged("commands", "copilot"),
+    ...staged("agents", "copilot"),
     ...authored("mcp-servers", false),
     "mcp-key.mcp-servers",
   ],
@@ -142,7 +142,7 @@ describe("print-manage-declarations", () => {
     );
     assert.equal(
       table.get("antigravity")?.get("mcp-target"),
-      "<HOME>/.gemini/antigravity-cli/settings.json",
+      "<HOME>/.gemini/config/mcp_config.json",
     );
     assert.equal(
       table.get("antigravity")?.get("staging.antigravity-skills"),

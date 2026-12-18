@@ -11,8 +11,10 @@ import path from "node:path";
 
 import { parseJson } from "../extension/json-ordered.ts";
 import type { JsonValue } from "../extension/types.ts";
+import { escapeControl } from "../escape-control.ts";
 import { ExtError } from "../extension/types.ts";
 import type { StepEnv } from "./descriptor.ts";
+import { noteClaudeServer } from "./install-record.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import {
   backupClaudeJson,
@@ -26,7 +28,15 @@ import {
 import { upgradeLegacyClaudeEntries } from "./mcp-claude-upgrade.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
 import { mempalaceStdioCommand, sequentialThinkingCommand } from "./mempalace-stdio.ts";
-import { orgMcpClaudeArgvs, readOrgMcpManifest, reservedOrgWarning } from "./org-mcp-fold.ts";
+import {
+  ORG_MCP_MANIFEST,
+  maskedClaudeArgv,
+  orgMcpClaudeArgvs,
+  overrideOrgWarning,
+  readScreenedOrgMcpManifest,
+  refusedOrgMcpManifest,
+  reservedOrgWarning,
+} from "./org-mcp-fold.ts";
 import {
   chromaStep,
   detectMempalace,
@@ -75,10 +85,10 @@ export function registerOrgMcpClaude(env: StepEnv): void {
   const config = path.join(ctx.home, ".claude.json");
   let servers: ReturnType<typeof orgMcpClaudeArgvs>;
   try {
-    servers = orgMcpClaudeArgvs(readOrgMcpManifest(ctx.repoDir));
+    servers = orgMcpClaudeArgvs(readScreenedOrgMcpManifest(ctx));
   } catch (error) {
     if (!(error instanceof ExtError)) throw error;
-    io.err(`  WARNING: the org MCP manifest is ignored: ${error.message}`);
+    refusedOrgMcpManifest(ctx, error);
     return;
   }
   for (const { name, reserved, argv } of servers) {
@@ -86,30 +96,35 @@ export function registerOrgMcpClaude(env: StepEnv): void {
       io.out(reservedOrgWarning(name));
       continue;
     }
+    // The name is organization-supplied: printed escaped, and the hint masks the env and header values (spec 0250 R35).
+    const shown = escapeControl(name);
     const add = (): boolean => spawn(["claude", "mcp", "add", ...argv]).status === 0;
+    // A registered server is the organization's placement, read back from `~/.claude.json` (spec 0315 R25).
+    const note = (): void => noteClaudeServer(ctx, name, ORG_MCP_MANIFEST, name);
     if (!isRegistered(spawn, name)) {
+      const added = add();
+      if (added) note();
       io.out(
-        add()
-          ? `  ${name}: org declaration registered`
-          : `  ${name}: FAILED to register org declaration — re-run manually: claude mcp add ${argv.join(" ")}`,
+        added
+          ? `  ${shown}: org declaration registered`
+          : `  ${shown}: FAILED to register org declaration — re-run manually: claude mcp add ${maskedClaudeArgv(argv)}`,
       );
       continue;
     }
-    io.out(
-      `  WARNING: org-declared MCP server '${name}' overrides your pre-existing '${name}' entry (org declaration wins).`,
-    );
+    io.out(overrideOrgWarning(name));
     const saved = savedEntry(config, name);
     removeUser(spawn, name);
     if (add()) {
-      io.out(`  ${name}: org declaration registered (replaced prior entry)`);
+      note();
+      io.out(`  ${shown}: org declaration registered (replaced prior entry)`);
       continue;
     }
-    io.out(`  ${name}: FAILED to register org declaration — restoring your prior entry.`);
+    io.out(`  ${shown}: FAILED to register org declaration — restoring your prior entry.`);
     if (saved === undefined) continue;
     io.out(
       restoreEntry(env, config, name, saved)
-        ? `  ${name}: prior entry restored from ~/.claude.json.`
-        : `  ${name}: could not auto-restore — recover from the ~/.claude.json backup.`,
+        ? `  ${shown}: prior entry restored from ~/.claude.json.`
+        : `  ${shown}: could not auto-restore — recover from the ~/.claude.json backup.`,
     );
   }
 }

@@ -1,14 +1,15 @@
 // link-or-copy.ts — place a component as a symbolic link, or as a copy when the link is refused
 // (spec 0255 R14-R21). Synchronous, prints nothing: callers print the Copied:/Linked: lines and
-// ONE `summarizeFallbacks` notice on standard error. The staged swap lives in link-or-copy-swap.ts,
-// the refusal classification (and the single read of the test seam) in link-or-copy-classify.ts.
+// ONE `summarizeFallbacks` notice on standard error. The staged swap and the private copy stage
+// (`placeMasked`) live in link-or-copy-swap.ts, the refusal classification (and the single read of
+// the test seam) in link-or-copy-classify.ts.
 
 import fs from "node:fs";
 import path from "node:path";
 
 import { assertSafeToRemove, copyTreeDereferenced } from "./extension/tree-copy.ts";
 import { classifyRefusal, forcedRefusal } from "./link-or-copy-classify.ts";
-import { discardStage, stagedName, swapIn } from "./link-or-copy-swap.ts";
+import { discardStage, placeMasked, stagedName, swapIn } from "./link-or-copy-swap.ts";
 import type { SwapOptions } from "./link-or-copy-swap.ts";
 import type { LinkOrCopyOptions, LinkOutcome } from "./link-or-copy-types.ts";
 import { joinPath, resolveReal } from "./paths.ts";
@@ -56,23 +57,23 @@ function swapOptions(opts: LinkOrCopyOptions): SwapOptions {
   return opts.platform === undefined ? {} : { platform: opts.platform };
 }
 
-/** Copy `src` to a staging name beside `dest`, then swap it in; a failed copy leaves `dest` intact. */
+/** Copy `src` into a private stage beside `dest`, mask it, swap it in; a failed copy leaves `dest` intact. */
 function stageCopy(src: string, dest: string, opts: LinkOrCopyOptions): void {
-  const stage = stagedName(dest);
-  try {
-    fs.mkdirSync(path.dirname(path.resolve(dest)), { recursive: true });
-    copyTreeDereferenced(src, stage);
-  } catch (error) {
-    discardStage(stage);
-    throw error;
-  }
-  swapIn(stage, dest, swapOptions(opts));
+  placeMasked(
+    src,
+    dest,
+    (staged) => {
+      copyTreeDereferenced(src, staged);
+    },
+    { swap: swapOptions(opts), onStaged: opts.onStaged },
+  );
 }
 
 /**
  * Explicit copy mode (install): a byte-for-byte copy of `source` at `dest`, links inside the source
- * dereferenced, mode bits kept. An existing destination of any kind is replaced once the copy of
- * the new content succeeded. The source and the destination must not nest.
+ * dereferenced, read and execute bits kept, group and other write bits dropped. An existing
+ * destination of any kind is replaced once the copy of the new content succeeded. The source and
+ * the destination must not nest.
  */
 export function placeCopy(source: string, dest: string, opts: LinkOrCopyOptions = {}): LinkOutcome {
   const src = resolveSource(source, dest);

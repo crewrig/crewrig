@@ -205,14 +205,19 @@ function pipxHome(env: NodeJS.ProcessEnv, host: PythonHost | undefined): string 
   return p.join(envString(env, "XDG_DATA_HOME") || p.join(home, ".local", "share"), "pipx");
 }
 
-/** `command -v name`: the executable `name` resolves to on `env`'s PATH. */
+/**
+ * `command -v name`: the executable `name` resolves to on `env`'s PATH, always as an absolute path. A relative PATH
+ * entry is skipped (the empty entry is the current directory, and so is `.`), and a relative `name` is refused: the
+ * current directory is never searched, and on Windows a bare name is looked up there first (spec 0319 R3).
+ */
 export function findOnPath(
   name: string,
   env: NodeJS.ProcessEnv,
   host: PythonHost | undefined,
 ): string | undefined {
   const windows = isWindows(host);
-  if (/[\\/]/.test(name)) return isExecutableFile(name) ? name : undefined;
+  const p = windows ? path.win32 : path.posix;
+  if (/[\\/]/.test(name)) return p.isAbsolute(name) && isExecutableFile(name) ? name : undefined;
   const pathKey = Object.keys(env).find((k) =>
     windows ? k.toLowerCase() === "path" : k === "PATH",
   );
@@ -221,7 +226,7 @@ export function findOnPath(
     ? ["", ...(envString(env, "PATHEXT") || ".EXE;.CMD").split(";").filter((e) => e !== "")]
     : [""];
   for (const dir of rawPath.split(windows ? ";" : ":")) {
-    if (dir === "") continue;
+    if (dir === "" || !p.isAbsolute(dir)) continue;
     for (const ext of exts) {
       const full = path.join(dir, name + ext);
       if (isExecutableFile(full)) return full;

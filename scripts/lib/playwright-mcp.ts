@@ -1,4 +1,5 @@
-// playwright-mcp.ts — `task setup:playwright-mcp` (spec 0245): register the
+// playwright-mcp.ts — `task setup:playwright-mcp`, or `node crewrig machine playwright-mcp` in an
+// organization repository (spec 0245): register the
 // opt-in Playwright MCP server on every supported assistant, routed through
 // the spec 0084 trust wrapper of the checkout the task runs from.
 //
@@ -20,6 +21,7 @@
 
 export * from "./playwright-mcp-contract.ts";
 
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -33,6 +35,7 @@ import {
 } from "./hook-config.ts";
 import { resolveReal } from "./paths.ts";
 import { processClaude } from "./playwright-mcp-claude.ts";
+import { skipLinkedConfig } from "./setup/home-link-guard.ts";
 import {
   CLI_BINARY,
   CLI_LABEL,
@@ -41,6 +44,7 @@ import {
   type Context,
   type Outcome,
   type Read,
+  type RunResult,
   type SetupDeps,
 } from "./playwright-mcp-contract.ts";
 import {
@@ -128,6 +132,8 @@ function processFile(ctx: Context, cli: Cli, file: string): Outcome {
     deps.err(MSG.untouched(label, file));
     return "left untouched";
   }
+  // Not written under a link (home-link-guard.ts, issue #2347): this assistant is skipped and the run still exits 0.
+  if (skipLinkedConfig({ home: ctx.home, io: deps }, file)) return "skipped";
 
   const backup = backupFile(file, { now: deps.now(), warn: deps.err });
   if (backup.status !== "made") {
@@ -184,6 +190,27 @@ async function processCli(ctx: Context, cli: Cli): Promise<Outcome> {
     return "skipped";
   }
   return cli === "claude" ? processClaude(ctx, file) : processFile(ctx, cli, file);
+}
+
+/**
+ * The `run` of the registration: the assistant's own `mcp add`, with both streams captured and resolved to its status.
+ * Shared by the task entry (scripts/setup-playwright-mcp.ts) and the `machine playwright-mcp` family command.
+ */
+export function runCli(argv: readonly string[]): Promise<RunResult> {
+  return new Promise((resolve) => {
+    const [cmd, ...args] = argv;
+    if (cmd === undefined) {
+      resolve({ status: 127, stdout: "", stderr: "empty command" });
+      return;
+    }
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr += d));
+    child.on("error", (error) => resolve({ status: 127, stdout, stderr: error.message }));
+    child.on("close", (status) => resolve({ status: status ?? 1, stdout, stderr }));
+  });
 }
 
 /**

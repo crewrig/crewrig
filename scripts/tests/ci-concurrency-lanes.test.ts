@@ -41,8 +41,17 @@ const EXPECTED_LANES: Record<string, number> = {
   extensions: 2,
   integration: 5,
 };
-/** The jobs of a full run: 8 gate + 7 modules + 16 governance + 6 extensions + 11 integration + 6 windows + 3 top-level. */
-const JOB_CEILING = 57;
+/**
+ * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 3 top-level.
+ * The release branch adds four lane successors to the 57 of `main` (crewrig-launcher-ts, crewrig-launcher-floor,
+ * windows-crewrig-launcher, windows-crewrig-author); none adds a lane, so the slot counts below are unchanged.
+ * Spec 0321 step 9 adds two more lane successors, crewrig-extension-ts (modules) and windows-crewrig-extension (windows), so
+ * the total is 63; again no lane is added. Ticket #2156 shards the launcher suites to shorten the run: crewrig-launcher-ts-b
+ * is a lane successor of node-24-0-floor (modules), so the total is 64 and no lane is added. It shards the Windows launcher
+ * suites in three too: windows-crewrig-launcher-b (after windows-governance) and windows-crewrig-launcher-c (after
+ * windows-services) are two more lane successors, so the total is 66; again no lane is added.
+ */
+const JOB_CEILING = 66;
 /** The jobs of build.yml that have steps, so that `needs` on any of them would shrink the stage-start count. */
 const TOP_LEVEL = ["lint-typescript", "pr-scope", "ratchet"];
 /** The `needs` of each later caller (spec 0287 R4, R21). */

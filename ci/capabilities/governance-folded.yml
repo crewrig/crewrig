@@ -198,7 +198,9 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/lib/usage-store/**"
+      - "scripts/lib/usage-inventory/**"
       - "scripts/lib/usage-capture/**"
+      - "scripts/lib/usage-hook/**"
       - "scripts/usage-task.ts"
       - "scripts/usage-attribute.ts"
       - "scripts/tests/usage-attribution-channels.test.ts"
@@ -264,6 +266,7 @@ capabilities:
       - "scripts/tests/fixtures/usage-pricing/**"
       - "model-prices.org.json"
       - "scripts/lib/usage-store/**"
+      - "scripts/lib/usage-inventory/**"
       - "scripts/lib/usage-price/**"
       - "scripts/usage-query.ts"
       - "scripts/usage-price.ts"

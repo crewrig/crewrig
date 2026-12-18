@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { joinRoot } from "./args.ts";
+import { CLAUDE_ALLOWED_TOOLS, COMPATIBILITY, LICENSE, NAME } from "./field-inventory.ts";
 import { escapeControl, isControlCode } from "./diagnostics.ts";
 import { BuildFailure } from "./types.ts";
 import type { BaseCtx, CliId, SourceDoc } from "./types.ts";
@@ -120,8 +121,8 @@ function unsafeName(name: string): boolean {
  * @throws BuildFailure (status 1) for such a name.
  */
 export function componentName(ctx: Pick<BaseCtx, "io">, source: SourceDoc): string | null {
-  const name = source.field("name");
-  const entry = source.entries([]).find((candidate) => candidate.key === "name");
+  const name = source.field(NAME.path);
+  const entry = source.entries([]).find((candidate) => candidate.key === NAME.path);
   const writtenNull = entry !== undefined && entry.kind === "scalar" && entry.text === "";
   if (name === "" || name === "null" || writtenNull) {
     ctx.io.out(`Warning: ${escapeControl(source.file)} missing 'name' field, skipping`);
@@ -143,8 +144,8 @@ export function present(text: string): boolean {
 
 /** `license:` and `compatibility:` lines, each present only when its text is neither empty nor `null`. */
 export function licenseLines(source: SourceDoc): string[] {
-  const license = source.field("license");
-  const compatibility = source.field("compatibility");
+  const license = source.field(LICENSE.path);
+  const compatibility = source.field(COMPATIBILITY.path);
   const lines: string[] = [];
   if (present(license)) lines.push(`license: ${license}`);
   if (present(compatibility)) lines.push(`compatibility: "${compatibility}"`);
@@ -153,7 +154,7 @@ export function licenseLines(source: SourceDoc): string[] {
 
 /** `allowed-tools:` and one `  - <tool>` line per element, or nothing when there is none. */
 export function allowedToolsLines(source: SourceDoc): string[] {
-  const tools = source.lines(["claude", "allowed-tools"]);
+  const tools = source.lines(CLAUDE_ALLOWED_TOOLS.segments);
   return tools.length === 0 ? [] : ["allowed-tools:", ...tools.map((tool) => `  - ${tool}`)];
 }
 

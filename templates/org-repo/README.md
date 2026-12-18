@@ -1,0 +1,304 @@
+# [Organization name] CrewRig configuration
+
+> **Organization author, edit this once after `node crewrig init`:** replace every
+> `[Organization name]` and `<repository URL>` in this file with your own values, then
+> delete this note.
+
+This repository holds the AI assistant configuration of [Organization name]: its
+skills, its agents and the files that describe the organization. It is run through the
+launcher `crewrig`, which fetches the CrewRig version named by `crewrig.pin.json`, so
+everybody in the organization uses the same version. Its address is
+`<repository URL>`.
+
+## Use it on your machine
+
+### Prerequisites
+
+- Node.js 24 or later. On an older major version the launcher prints one sentence,
+  exits with code 10 and downloads nothing.
+- git.
+- One supported AI CLI: `claude`, `gemini`, `copilot` or `antigravity`.
+
+### Set up
+
+1. Clone the repository and go to its root:
+   `git clone <repository URL>`.
+2. Run `node crewrig setup --cli <name>`, where `<name>` is `claude`, `gemini`,
+   `copilot` or `antigravity`.
+3. Answer the questions. `setup` is interactive and needs a terminal. It installs
+   CrewRig and the organization's skills and agents for that AI CLI in your home
+   directory and the CLI's configuration. It writes nothing into the clone, and you can
+   run it again at any time. Setup asks whether to install the organization's skills and
+   agents; `yes` is the default, and a run without a terminal passes `--answer overlay.org=yes`.
+4. Restart any running session of the AI CLI so that it picks up what `setup`
+   installed.
+
+Without a terminal, `setup` stops and asks for the answers on the command line, as
+`--answer <id>=<value>`, repeated once per question; for example
+`--answer validation.backend=internal`.
+
+The first run downloads the pinned CrewRig version and caches it, so it needs network
+access. Later runs use the cache.
+
+### Make the assistant yours
+
+Two personal files live in the `config/` directory of the clone: `config/SOUL.md`
+(the personality and tone of the assistant) and `config/PROFILE.md` (who you are and how
+you work). Git ignores both once the organization's `.gitignore` lists them, so they
+stay on your machine.
+
+1. Start your AI CLI from the root of the clone.
+2. Run `/init-soul` and answer its questions. It writes `config/SOUL.md`.
+3. Run `/init-personal-profile` and answer its questions. It writes `config/PROFILE.md`.
+
+Gemini CLI offers them as slash commands only, so start them from the shell:
+`gemini "/init-soul"`. For the other CLIs: `copilot -i "/init-soul"`,
+`agy -i "/init-soul" --new-project` (Antigravity; the flag ties the session to the
+current directory) and `/init-soul` inside Claude Code. The same forms work for
+`/init-personal-profile`.
+
+If a command says the pinned version is not cached, run `node crewrig setup --cli <name>`
+first.
+
+### Stay up to date
+
+Run `node crewrig update --cli <name>`. It pulls the latest commits of your current
+branch (`git pull --ff-only`, which never merges, rebases or resets), then runs `setup`
+again with the CrewRig version that the pull brought. It accepts the same `--answer`
+options as `setup`.
+
+It needs a branch that has an upstream. If the pull fails, because your branch has
+diverged, local changes are in the way or the remote is unreachable, `update` exits with
+code 1 and does not run `setup`. `node crewrig setup --cli <name>` still installs the version
+that is already pinned.
+
+### Install an extension
+
+An extension adds commands, skills, agents or an MCP server to your assistants. CrewRig
+ships the core extension `hello-world`; its library tier ships none today. `setup` never
+installs an extension: you ask for each one.
+
+```sh
+node crewrig extension list
+node crewrig extension install hello-world
+node crewrig extension install all --cli claude --cli gemini
+```
+
+- `extension list` prints, for each extension, its tier, name and version, and for each
+  assistant one of `installed`, `not installed`, `not present` (the assistant is not on
+  this machine) or `unknown` (the assistant's own `plugin list` gave nothing readable).
+  It changes nothing and exits with 0.
+- `extension install <name>...` takes one or more extension names, or the single word
+  `all`. `--cli <claude|gemini|copilot|antigravity>` may repeat; without it every assistant
+  present on the machine is used. It prints `[INSTALLED]`, `[SKIPPED]` (the assistant is
+  not present) or `[FAILED]` per assistant. Running it twice is harmless. It exits with 0
+  (success, also when no assistant is present or the library is empty), 1 (failure, for
+  example an unknown extension, which installs nothing) or 2 (usage error).
+- It needs Node.js and the CLI of each assistant only: no `task`, no clone of CrewRig and
+  no network access beyond the pinned download. The extensions come from the pinned
+  version.
+
+This command family is internal and unstable: it may change without a SemVer promise,
+and it is not one of the commands in the Reference below. In a clone of the CrewRig
+framework itself (fork mode) the way to install an extension is still
+`task install-extension-all`.
+
+Where it installs matters if you also use fork mode on the same machine:
+
+- Claude Code and Copilot CLI get an entry of their own, apart from the one fork mode
+  makes (for Claude Code a marketplace named `crewrig-launcher` under
+  `~/.crewrig/claude-marketplace`; for Copilot CLI a direct install from
+  `~/.crewrig/extensions/copilot`). Using both modes gives two entries. Pick one mode per
+  machine. What Claude Code does with two copies that declare the same MCP server name
+  is untested.
+- Gemini CLI (`~/.gemini/extensions/<name>`) and Antigravity
+  (`~/.gemini/config/plugins/<name>`) use the same place as fork mode. For Gemini CLI the
+  last install wins. For Antigravity the flow runs `agy plugin install`, then resolves the
+  tokens of its `mcp_config.json`.
+
+### Propose a skill or an agent
+
+A skill is a folder `artifacts/org/skills/<name>/` holding a `SKILL.md`. An agent is a
+folder `artifacts/org/agents/<name>/` holding an `AGENT.md`. Each file starts with a
+front matter block; the smallest one that builds is:
+
+```markdown
+---
+name: <name>
+description: <one sentence: what it does and when to use it>
+type: skill
+---
+```
+
+Use `type: agent` in an `AGENT.md`.
+
+The full format, the one `build` checks, is described in the CrewRig component format
+reference for your pinned version:
+`https://github.com/crewrig/crewrig/blob/crewrig-v<version>/artifacts/FORMAT.md`, where
+`<version>` is the `version` member of `crewrig.pin.json` (for example `1.0.0-next.7`,
+which gives the tag `crewrig-v1.0.0-next.7`). Read its sections "Source File Format", "Field Reference" and
+"Build Outputs", and replace `artifacts/core/` or `artifacts/community/` with
+`artifacts/org/` wherever it names a source path. Its section "Provenance & Forks" does
+not apply to this repository.
+
+Follow the steps below.
+
+1. Create a branch.
+2. Add the component under `artifacts/org/skills/<name>/` or
+   `artifacts/org/agents/<name>/`.
+3. Run `node crewrig build` and fix what it reports. It names the file that fails. Look
+   at the result in `dist/`.
+4. Commit and push the branch.
+5. Open a pull request in this repository, as for any other change.
+
+Once the pull request is merged, everybody receives the component with
+`node crewrig update --cli <name>`.
+
+## Maintain the organization repository
+
+This part is for the people who own this repository.
+
+### Initialize it, once
+
+Run these steps once, in the repository created from the template, before anybody
+else uses it.
+
+1. Run `node crewrig init` at the root of the repository. `init` takes the repository
+   that receives feedback on your organization's components from the `origin` remote,
+   when it is an `https://<host>/<owner>/<repo>` URL (or `git@github.com:<owner>/<repo>`)
+   and not the CrewRig upstream repository. Otherwise, pass it:
+   `node crewrig init --feedback-repo <url>`, for example
+   `https://github.com/acme/crewrig-config`. The value must be a repository URL
+   `https://<host>/<owner>/<repo>`.
+2. Replace the placeholders in this file and delete the note at its top.
+3. Edit `config/ORGANIZATION.md`, `config/TOOLS.md` and the files under `config/teams/`.
+   They describe the organization and are installed on every colleague's machine by
+   `setup`; `setup` stops when `config/ORGANIZATION.md` or `config/TOOLS.md` is missing.
+4. Run `node crewrig build` once. It adds `config/SOUL.md`, `config/PROFILE.md` and
+   `dist/` to `.gitignore`, creating the file if needed. Without those lines, `setup`
+   prints a warning that names the missing ones.
+5. Review what `init` and `build` created, then commit it.
+
+`init` creates `config/`, `artifacts/org/skills/`, `artifacts/org/agents/` and
+`crewrig.config.toml`. It refuses, with exit code 1 and nothing written, when
+`crewrig.config.toml` already exists or when the directory holds a file or directory the
+template does not provide. Without `--feedback-repo` and without a usable
+`origin`, it exits with code 2 and writes nothing.
+
+The directory `artifacts/community/hooks/` is reserved: this version installs no hooks
+from it.
+
+### Add skills and agents
+
+Put them under `artifacts/org/skills/<name>/` and `artifacts/org/agents/<name>/`, as
+described in "Propose a skill or an agent". Colleagues can propose them through pull
+requests; you review and merge them.
+
+`node crewrig build [--org-dir <path>]` compiles them into `dist/`, a preview that git
+ignores. `setup` compiles them itself, so a colleague never needs to run `build`. When a
+component fails validation, `build` exits with code 1, names the source file and leaves
+the previous `dist/` as it was. When the organization has no component yet, it exits with
+code 0 and says so.
+
+### Optional overlays
+
+Beside `artifacts/org/`, the repository may hold these paths. Each one is optional:
+a missing one is simply not applied, and `build` and `setup` name the missing ones in one
+line. A present one that is not valid stops the command with exit code 1 and names it.
+
+| Path | What it does |
+| --- | --- |
+| `AGENTS.org.md` | The organization's rules, installed as rule file `66` of each AI CLI. |
+| `mcp-servers.org.json` | MCP servers, under `mcpServers`, added to the MCP configuration of each AI CLI. |
+| `model-prices.org.json` | The organization's model prices; `build` and `setup` check it. |
+| `model-mappings/<cli>.org.yml` | The models of one AI CLI (`claude`, `gemini`, `copilot` or `antigravity`), merged over CrewRig's. |
+| `artifacts/org/`, `artifacts/community/` | The two tiers of components: `skills/`, `agents/`, `commands/`, `policies/`, `mcp-servers/` and `themes/`. `setup` asks once per tier. |
+| `extensions/org/` | Reserved for organization extensions; this version reads nothing in it. |
+
+When a component or a server leaves the repository, the next `setup` removes the copy it
+had installed and prints one line for it. It removes only what it installed itself, as
+listed in a record it keeps under `~/.crewrig/`, and leaves a copy you changed in place.
+
+### Move to a new CrewRig version
+
+Changing the pin is a reviewed edit of `crewrig.pin.json`, made in a pull request.
+
+1. Open the page of the release you want, under
+   <https://github.com/crewrig/crewrig/releases>.
+2. Set `version` to its version, the tag without the `crewrig-v` prefix.
+3. Set `sha256` to the SHA-256 digest of its `crewrig-<version>.tgz` asset. With the
+   GitHub CLI, this command prints `sha256:<hex>`; the pin takes the hex only:
+
+   ```sh
+   gh release view crewrig-v<version> --repo crewrig/crewrig --json assets --jq '.assets[].digest'
+   ```
+
+4. Commit the change and open a pull request.
+
+The reviewer checks the digest against the release page again, then merges. Colleagues
+pick the new version up with `node crewrig update --cli <name>`. `update` never edits
+the pin.
+
+## Reference
+
+### Commands
+
+`node crewrig <command> [arguments...]` runs the pinned CrewRig version in your working
+directory with your arguments unchanged and returns its exit code. The commands are
+`init`, `build`, `setup` and `update`; any other command exits with code 2, except
+the internal `extension` family described in "Install an extension".
+
+| Command | Options |
+| --- | --- |
+| `init` | `--feedback-repo <url>` |
+| `build` | `--org-dir <path>` |
+| `setup` | `--cli <claude\|gemini\|copilot\|antigravity>` (required), `--org-dir <path>`, `--answer <id>=<value>` (repeatable) |
+| `update` | the same as `setup` |
+
+`--org-dir` names the organization repository when you run the command from another
+directory. Once started, `build`, `setup` and `update` exit with 0 (success), 1 (failure) or 2 (usage
+error: unknown option, missing or unknown `--cli`).
+
+### The pin
+
+`crewrig.pin.json` is a JSON object with these members:
+
+| Member | Content |
+| --- | --- |
+| `version` | The exact CrewRig version, without the `crewrig-v` prefix. |
+| `sha256` | The SHA-256 digest of the release asset: 64 lowercase hexadecimal characters. |
+| `base_url` | Optional. The base URL to download from; see "Using a mirror". |
+
+The launcher refuses an archive whose digest differs from `sha256`.
+
+### Cache
+
+The first run downloads the release, checks it against `crewrig.pin.json` and caches it
+under `~/.crewrig/versions/<version>/`, in the home directory of the user who runs the
+launcher. Later runs of the same version need no network access.
+
+### Using a mirror
+
+To fetch the release from your own mirror, set the member `base_url` in
+`crewrig.pin.json` to the base URL of the mirror. The mirror must serve the GitHub
+Releases layout: `<base>/crewrig-v<version>/crewrig-<version>.tgz`. The default base is
+`https://github.com/crewrig/crewrig/releases/download`. A base URL is an `http:` or
+`https:` URL with a host and no query string, no fragment and no credentials. For a
+single invocation, the environment variable `CREWRIG_RELEASE_BASE_URL` overrides
+`base_url`; an empty value makes `base_url` apply again. The launcher verifies the digest
+the same way for every base URL.
+
+### Launcher exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 10 | Node.js is older than version 24. Nothing is downloaded. |
+| 11 | The pin file, the base URL or `CREWRIG_RELEASE_BASE_URL` is defective. |
+| 12 | The download failed: HTTP error, stalled or interrupted transfer, file too large, or too many redirects. |
+| 13 | The digest of the download differs from `sha256`. |
+| 14 | The extraction, the version descriptor or the cache failed. |
+
+The launcher can end any command with these codes before the command starts, for
+example when the pinned version cannot be downloaded. Once `update` is running, it exits
+only with 0 or 1: when the launcher fails during the `setup` step that `update` starts,
+`update` reports the launcher's code and exits with 1.

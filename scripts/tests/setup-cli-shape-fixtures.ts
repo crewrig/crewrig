@@ -29,10 +29,17 @@ interface Literals {
   readonly mcpConfig?: string;
   readonly envPatch: boolean;
   readonly leadingBlank: boolean;
+  /** The sources of the overlay rules (spec 0315 R20), which a checkout run places only when present. */
   readonly optional: readonly string[];
   readonly storeGuidance: boolean;
   /** The closing note when MemPalace is absent (only the Antigravity cell prints it). */
   readonly note?: string;
+  /**
+   * Whether the golden cells stage an agent and so hold its directory (default true). Copilot's
+   * cells stage none: the shell installed no Copilot agent, and spec 0318 R6 adds it in TypeScript,
+   * which setup-tier-install.test.ts covers. The recorded shell fixtures are not edited for it.
+   */
+  readonly agentsInGoldens?: boolean;
 }
 const LITERALS: Readonly<Record<Cli, Literals>> = {
   claude: {
@@ -42,7 +49,7 @@ const LITERALS: Readonly<Record<Cli, Literals>> = {
     mcpConfig: ".claude.json",
     envPatch: true,
     leadingBlank: true,
-    optional: [],
+    optional: ["AGENTS.org.md"],
     storeGuidance: false,
     note: "Note: MemPalace MCP server was NOT installed during this run.",
   },
@@ -58,12 +65,14 @@ const LITERALS: Readonly<Record<Cli, Literals>> = {
   },
   copilot: {
     link: false,
-    agents: false,
+    agents: true,
     mcpConfig: ".copilot/mcp-config.json",
     envPatch: false,
     leadingBlank: false,
     optional: ["AGENTS.org.md"],
     storeGuidance: true,
+    note: "Note: MemPalace MCP server is NOT installed in mcp-config.json.",
+    agentsInGoldens: false,
   },
   antigravity: {
     link: true,
@@ -146,7 +155,7 @@ export function shapeTests(cli: Cli, d: SetupDescriptor): void {
     assert.ok(tree.has(rulesPath(rules.profile.file.dest)), "rules dir");
     assert.ok(out.includes(` to ${home(homes.skillsDir)}`), "skills dir");
     assert.equal(homes.agentsDir !== undefined, lit.agents);
-    if (homes.agentsDir !== undefined)
+    if (homes.agentsDir !== undefined && lit.agentsInGoldens !== false)
       assert.ok(
         [...treeAll].some((p) => p.startsWith(home(`${homes.agentsDir}/`))),
         "agents dir",
@@ -163,7 +172,7 @@ export function shapeTests(cli: Cli, d: SetupDescriptor): void {
     const placed = [...rules.shared.filter((r) => r.src !== rules.store.src), rules.profile.file];
     assert.ok(placed.length >= 5);
     for (const r of placed) {
-      if (r.optional === true) continue;
+      if (r.overlay !== undefined) continue;
       // A core rule is a stamped copy (spec 0316 R11): its hash is not the source's.
       if (r.src.startsWith("artifacts/core/rules/")) {
         assert.match(tree.get(rulesPath(r.dest)) ?? "", /^[0-9a-f]{64}$/, r.dest);
@@ -171,7 +180,7 @@ export function shapeTests(cli: Cli, d: SetupDescriptor): void {
     }
     for (const r of rules.shared) {
       const line = r.src === rules.store.src ? `  Copied dir: ${r.label}` : `  Copied: ${r.label}`;
-      if (r.optional !== true) assert.ok(out.includes(`${line}\n`), `printed: ${r.label}`);
+      if (r.overlay === undefined) assert.ok(out.includes(`${line}\n`), `printed: ${r.label}`);
     }
     assert.ok(out.includes(`  Copied: ${rules.profile.file.label}\n`), "profile label");
     assert.ok(tree.has(home(rules.store.dest)), "store dir");
@@ -181,7 +190,7 @@ export function shapeTests(cli: Cli, d: SetupDescriptor): void {
       "the store files are stamped copies (spec 0316 R11)",
     );
     const positions = rules.shared
-      .filter((r) => r.optional !== true)
+      .filter((r) => r.overlay === undefined)
       .map((r) => out.indexOf(`${r.label}\n`));
     assert.ok(!positions.includes(-1));
     assert.deepEqual(
@@ -190,7 +199,7 @@ export function shapeTests(cli: Cli, d: SetupDescriptor): void {
       "install order",
     );
     assert.deepEqual(
-      rules.shared.filter((r) => r.optional === true).map((r) => r.src),
+      rules.shared.filter((r) => r.overlay !== undefined).map((r) => r.src),
       lit.optional,
     );
     assert.equal(rules.profile.mode, cli === "copilot" ? "direct" : "method");

@@ -8,6 +8,7 @@
 // `checkOrWrite` from the marker fields (`provenanceFields`), except the Gemini `.toml` (a `#` line).
 
 import { joinRoot } from "./args.ts";
+import { DESCRIPTION } from "./field-inventory.ts";
 import {
   allowedToolsLines,
   componentName,
@@ -30,7 +31,7 @@ export function buildCommands(ctx: Ctx, tierDir: string, outRoot: string): void 
     const name = componentName(ctx, source);
     if (name === null) continue;
     ctx.io.out(`Building command: ${name}`);
-    const description = source.field("description");
+    const description = source.field(DESCRIPTION.path);
     const fields = provenanceFields(source, ctx.config, ctx.packageName);
 
     if (selects(ctx, "gemini")) {

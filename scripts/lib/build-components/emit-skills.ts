@@ -24,8 +24,16 @@ import {
   present,
   selects,
 } from "./tiers.ts";
+import {
+  CLAUDE_AGENT,
+  CLAUDE_CONTEXT,
+  CLAUDE_DISABLE_MODEL_INVOCATION,
+  CLAUDE_USER_INVOCABLE,
+  DESCRIPTION,
+} from "./field-inventory.ts";
 import { provenanceFields } from "./provenance.ts";
 import { checkOrWrite, isRegularFile } from "./write.ts";
+import type { Field } from "./field-inventory.ts";
 import type { CliId, Ctx, SourceDoc } from "./types.ts";
 
 interface SkillTarget {
@@ -43,18 +51,18 @@ const TARGETS: readonly SkillTarget[] = [
 ];
 
 /** The `claude.*` keys written after the shared lines, each when neither empty nor `null`. */
-const CLAUDE_KEYS: readonly (readonly [string, string])[] = [
-  ["user-invocable", "user-invocable"],
-  ["disable-model-invocation", "disable-model-invocation"],
-  ["context", "context"],
-  ["agent", "agent"],
+const CLAUDE_KEYS: readonly Field[] = [
+  CLAUDE_USER_INVOCABLE,
+  CLAUDE_DISABLE_MODEL_INVOCATION,
+  CLAUDE_CONTEXT,
+  CLAUDE_AGENT,
 ];
 
 function claudeLines(source: SourceDoc): string[] {
   const lines = allowedToolsLines(source);
-  for (const [key, label] of CLAUDE_KEYS) {
-    const value = source.nested(["claude", key]);
-    if (present(value)) lines.push(`${label}: ${value}`);
+  for (const field of CLAUDE_KEYS) {
+    const value = source.nested(field.segments);
+    if (present(value)) lines.push(`${field.key}: ${value}`);
   }
   return lines;
 }
@@ -72,7 +80,7 @@ export function buildSkills(ctx: Ctx, tier: string, tierDir: string, outRoot: st
     ctx.io.out(`Building skill: ${name}`);
 
     const body = tier === "core" ? rewriteSkillBodyLinks(source.body) : source.body;
-    const description = source.field("description");
+    const description = source.field(DESCRIPTION.path);
     for (const target of TARGETS) {
       if (!selects(ctx, target.cli)) continue;
       const frontmatter = [

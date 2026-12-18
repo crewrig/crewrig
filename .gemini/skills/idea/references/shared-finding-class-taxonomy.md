@@ -9,4 +9,4 @@ A review finding is routed by one tag, so the tag has to be present and correct.
 - A finding without the tag is malformed. Retag it before the orchestrator consumes the verdict; a missing tag is a protocol error, not a hint to guess the target.
 - When the class is ambiguous, escalate to the upstream class instead of defaulting to `tech`. A finding sent to the wrong loop costs a full iteration, and defaulting low hides design and specification defects.
 - A skill acting on findings handles only its own class. A finding of another class that reaches it was misrouted: flag it and return it, do not fix it.
-- The routing matrix and the tag schema are in `docs/retroactive-loop.md` and `docs/plan-format.md` in a CrewRig checkout; this reference gives the rule, those documents give the table.
+- The routing matrix and the tag schema are in a CrewRig checkout; this reference gives the rule, not the table.

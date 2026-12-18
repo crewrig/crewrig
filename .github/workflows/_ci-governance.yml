@@ -167,6 +167,22 @@ jobs:
           id: lint-specs-selftest
           install: install
 
+  # Spec 0314 R4, R10 (ticket #2101): the organization launcher's runtime floor, on Node.js 22 (the real case of the floor
+  # suite). No install and no path gate: the suite imports nothing from the repository, and node-floor-guard.js refuses
+  # Node.js 22. Lane G2 successor of lint-specs-selftest (spec 0287 R29, R30): a successor holds no slot of its own.
+  crewrig-launcher-floor:
+    needs: lint-specs-selftest
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-launcher-floor,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: crewrig-launcher-floor
+          node: 22
+          install: none
+          gate: false
+
   # Issue #2321 step 5b (spec 0049 R33, spec 0283 R5): the three usage checks. They need the full dependency install
   # (ajv and the TypeScript toolchain are development dependencies), so each member is install ci, the top of the install
   # ladder; they sit in their own job, not in repo-checks, so that the nine checks do not form one group of about 275 s

@@ -952,11 +952,15 @@ lint-typescript-selftest:
         - "scripts/lib/erasable-probe.ts"
         - "scripts/lib/ts-scope.ts"
         - "scripts/build-components.ts"
+        - "templates/org-repo/crewrig"
+        - "scripts/check-launcher-types.ts"
+        - "scripts/lib/launcher-types.ts"
         - "scripts/lib/provenance-marker.ts"
         - "scripts/lib/provenance-authored.ts"
         - "scripts/tests/check-erasable-syntax.test.ts"
         - "scripts/tests/lint-typescript.test.ts"
         - "scripts/tests/check-typescript.test.ts"
+        - "scripts/tests/check-launcher-types.test.ts"
         - "scripts/tests/build-components-built-trees.test.ts"
         - "scripts/tests/build-components-package-field.test.ts"
         - "scripts/tests/provenance-marker.test.ts"
@@ -1015,6 +1019,7 @@ ci-push-unfiltered:
         - "docs/cli-matrix/rows/39.md"
         - "scripts/tests/ci-paths-plan-condition.test.ts"
         - "scripts/tests/ci-concurrency-lanes.test.ts"
+        - "scripts/tests/ci-launcher-shards.test.ts"
         - "scripts/tests/fixtures/ci-windows-condition.json"
         - "scripts/lib/ci-push/**"
         - "ci/push-main-exemptions.txt"
@@ -1515,7 +1520,9 @@ usage-attribution:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/lib/usage-store/**"
+        - "scripts/lib/usage-inventory/**"
         - "scripts/lib/usage-capture/**"
+        - "scripts/lib/usage-hook/**"
         - "scripts/usage-task.ts"
         - "scripts/usage-attribute.ts"
         - "scripts/tests/usage-attribution-channels.test.ts"
@@ -1573,6 +1580,7 @@ usage-dashboard:
         - "scripts/tests/fixtures/usage-pricing/**"
         - "model-prices.org.json"
         - "scripts/lib/usage-store/**"
+        - "scripts/lib/usage-inventory/**"
         - "scripts/lib/usage-price/**"
         - "scripts/usage-query.ts"
         - "scripts/usage-price.ts"
@@ -1808,6 +1816,8 @@ check-description-length:
         - ".agents/skills/**"
         - ".agents/agents/**"
         - "scripts/check-description-length.ts"
+        - "scripts/check-format-reference.ts"
+        - "scripts/lib/format-reference/**"
         - "scripts/check-agent-script-citations.ts"
         - "scripts/check-subagent-conventions.ts"
         - "scripts/tests/check-subagent-conventions*"
@@ -1882,6 +1892,17 @@ check-feedback-routing:
     - "npm ci --omit=dev --workspaces=false"
     - "node scripts/lib/node-floor-guard.js"
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-feedback-routing.ts"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+crewrig-launcher-floor:
+  stage: governance
+  image: node:22
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:crewrig-launcher-floor"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
@@ -2281,7 +2302,7 @@ runtime-foundations:
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/history-import.test.ts scripts/tests/prune-transcripts-ts.test.ts scripts/tests/prune-transcripts-ts-run.test.ts scripts/tests/history-import-python.test.ts scripts/tests/history-import-prune-python.test.ts"
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/stop-mcp-server-oracle.test.ts scripts/tests/uninstall-mcp-daemon-oracle.test.ts scripts/tests/switch-mempalace-http-args-oracle.test.ts"
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/mempalace-python.test.ts scripts/tests/mempalace-python-shebang.test.ts scripts/tests/mempalace-pin.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-backend.test.ts scripts/tests/service-bundle-closure.test.ts scripts/tests/service-launcher-installed-wrapper.test.ts scripts/tests/service-exec.test.ts scripts/tests/service-file-size.test.ts scripts/tests/service-install.test.ts scripts/tests/service-launchd-systemd.test.ts scripts/tests/service-launcher-child.test.ts scripts/tests/service-launcher-record.test.ts scripts/tests/service-launcher-token.test.ts scripts/tests/service-launcher-palace-path.test.ts scripts/tests/service-listener-pid.test.ts scripts/tests/service-names.test.ts scripts/tests/service-os-inspect.test.ts scripts/tests/service-owner-check.test.ts scripts/tests/service-probe.test.ts scripts/tests/service-process-tree.test.ts scripts/tests/service-program-install.test.ts scripts/tests/service-schtasks.test.ts scripts/tests/service-schtasks-uninstall.test.ts scripts/tests/service-snapshot-failure.test.ts scripts/tests/service-task-ownership.test.ts scripts/tests/service-task-snapshot.test.ts scripts/tests/service-task-state.test.ts scripts/tests/service-token-argv.test.ts scripts/tests/service-trust-wrapper.test.ts scripts/tests/service-unit-render.test.ts scripts/tests/service-windows-task-xml.test.ts scripts/tests/mcp-launcher-lifecycle.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-backend.test.ts scripts/tests/service-bundle-closure.test.ts scripts/tests/service-launcher-installed-wrapper.test.ts scripts/tests/service-exec.test.ts scripts/tests/service-program-lookup.test.ts scripts/tests/service-file-size.test.ts scripts/tests/service-install.test.ts scripts/tests/service-launchd-systemd.test.ts scripts/tests/service-launcher-child.test.ts scripts/tests/service-launcher-record.test.ts scripts/tests/service-launcher-token.test.ts scripts/tests/service-launcher-palace-path.test.ts scripts/tests/service-listener-pid.test.ts scripts/tests/service-names.test.ts scripts/tests/service-os-inspect.test.ts scripts/tests/service-owner-check.test.ts scripts/tests/service-probe.test.ts scripts/tests/service-process-tree.test.ts scripts/tests/service-program-install.test.ts scripts/tests/service-schtasks.test.ts scripts/tests/service-schtasks-uninstall.test.ts scripts/tests/service-snapshot-failure.test.ts scripts/tests/service-task-ownership.test.ts scripts/tests/service-task-snapshot.test.ts scripts/tests/service-task-state.test.ts scripts/tests/service-token-argv.test.ts scripts/tests/service-trust-wrapper.test.ts scripts/tests/service-unit-render.test.ts scripts/tests/service-windows-task-xml.test.ts scripts/tests/mcp-launcher-lifecycle.test.ts"
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-schedule-launchd-systemd.test.ts scripts/tests/service-schedule-names.test.ts scripts/tests/service-schedule-render.test.ts scripts/tests/service-schedule-schtasks.test.ts scripts/tests/harness-curator-differential.test.ts scripts/tests/harness-curator-callers.test.ts"
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/chroma-lifecycle.test.ts scripts/tests/chroma-launch.test.ts scripts/tests/chroma-launch-env.test.ts"
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/status-mcp-lifecycle.test.ts scripts/tests/status-mcp-lifecycle-windows.test.ts"
@@ -2385,6 +2406,112 @@ mempalace-transcript:
         - "scripts/tests/lib/worktree-fixtures.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
+crewrig-extension-ts:
+  stage: modules
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci
+  script:
+    - "task ci:crewrig-extension-ts"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "extensions/**"
+        - "scripts/lib/extension/**"
+        - "scripts/lib/install/**"
+        - "scripts/lib/framework-release/**"
+        - "scripts/lib/crewrig-cli/**"
+        - "scripts/lib/extension-*.json"
+        - ".github/workflows/release-framework-prerelease.yml"
+        - ".github/workflows/release-framework-stable.yml"
+        - "scripts/lib/**"
+        - "scripts/crewrig-cli.ts"
+        - "crewrig.entry.json"
+        - "templates/org-repo/**"
+        - "scripts/tests/crewrig-extension-*.test.ts"
+        - "scripts/tests/install-extension-*.test.ts"
+        - "scripts/tests/framework-release-extensions-bundle.test.ts"
+        - "scripts/tests/fixtures/extension-list/**"
+        - "scripts/tests/lib/**"
+        - "scripts/session-check-hooks.ts"
+        - "scripts/tls-exec.ts"
+        - "scripts/mempalace-session-check.ts"
+        - "scripts/start-chroma-server.ts"
+        - "schemas/usage-record/**"
+        - "tests/e2e/lib/**"
+        - "hooks/**"
+        - "config/**"
+        - "artifacts/core/**"
+        - "artifacts/library/**"
+        - "model-mappings/**"
+        - ".claude/skills/init-*/**"
+        - ".gemini/skills/init-*/**"
+        - ".gemini/commands/init-*"
+        - ".github/skills/init-*/**"
+        - ".agents/skills/init-*/**"
+        - "package.json"
+        - "package-lock.json"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+crewrig-launcher-ts-b:
+  stage: modules
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:crewrig-launcher-ts-b"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "templates/org-repo/**"
+        - "crewrig.entry.json"
+        - "scripts/crewrig-cli.ts"
+        - "scripts/lib/crewrig-cli/**"
+        - "scripts/lib/framework-release/**"
+        - "scripts/lib/packaging/**"
+        - "scripts/lib/build-components/config.ts"
+        - "scripts/lib/build-components/args.ts"
+        - "scripts/lib/build-components/conventions-block.ts"
+        - "scripts/lib/build-components/diagnostics.ts"
+        - "scripts/lib/build-components/types.ts"
+        - "scripts/lib/escape-control.ts"
+        - "scripts/lib/git-env.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/render-command.ts"
+        - "scripts/lib/tmp-file.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "config/ORGANIZATION.md.template"
+        - "config/TOOLS.md.template"
+        - "config/expertise/**"
+        - "config/teams/**"
+        - "config/level/**"
+        - "scripts/tests/crewrig-*.test.ts"
+        - "scripts/tests/lib/launcher-rig.ts"
+        - "scripts/tests/lib/hostile-tar.ts"
+        - "scripts/tests/lib/fast-clock.ts"
+        - "scripts/tests/lib/init-scaffold.ts"
+        - "scripts/tests/lib/tar-reader.ts"
+        - "scripts/lib/**"
+        - "hooks/**"
+        - "config/**"
+        - "artifacts/core/**"
+        - "artifacts/library/**"
+        - "model-mappings/**"
+        - ".claude/skills/init-*/**"
+        - ".gemini/skills/init-*/**"
+        - ".gemini/commands/init-*"
+        - ".github/skills/init-*/**"
+        - ".agents/skills/init-*/**"
+        - "package.json"
+        - "package-lock.json"
+        - "scripts/session-check-hooks.ts"
+        - "scripts/tls-exec.ts"
+        - "scripts/tests/usage-archive-scopes.test.ts"
+        - "scripts/tests/lib/**"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 build-components-ts:
   stage: modules
   image: node:24
@@ -2415,6 +2542,8 @@ build-components-ts:
         - "scripts/lib/require-dependency.ts"
         - "scripts/lib/node-floor-guard.js"
         - "scripts/lib/model-resolve/**"
+        - "scripts/lib/format-reference/**"
+        - "scripts/tests/format-reference.test.ts"
         - "scripts/tests/build-components-*.test.ts"
         - "scripts/tests/build-sandbox.test.ts"
         - "scripts/tests/repo-agent-frontmatter.test.ts"
@@ -2679,6 +2808,78 @@ mempalace-transcript-node-24-0:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
+crewrig-module-type-node-24-0:
+  stage: modules
+  image: node:24.0.0
+  variables:
+    EXPECT_NODE_VERSION: "24.0.0"
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:crewrig-module-type-node-24-0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+crewrig-launcher-ts:
+  stage: modules
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:crewrig-launcher-ts"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "templates/org-repo/**"
+        - "crewrig.entry.json"
+        - "scripts/crewrig-cli.ts"
+        - "scripts/lib/crewrig-cli/**"
+        - "scripts/lib/framework-release/**"
+        - "scripts/lib/packaging/**"
+        - "scripts/lib/build-components/config.ts"
+        - "scripts/lib/build-components/args.ts"
+        - "scripts/lib/build-components/conventions-block.ts"
+        - "scripts/lib/build-components/diagnostics.ts"
+        - "scripts/lib/build-components/types.ts"
+        - "scripts/lib/escape-control.ts"
+        - "scripts/lib/git-env.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/render-command.ts"
+        - "scripts/lib/tmp-file.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "config/ORGANIZATION.md.template"
+        - "config/TOOLS.md.template"
+        - "config/expertise/**"
+        - "config/teams/**"
+        - "config/level/**"
+        - "scripts/tests/crewrig-*.test.ts"
+        - "scripts/tests/lib/launcher-rig.ts"
+        - "scripts/tests/lib/hostile-tar.ts"
+        - "scripts/tests/lib/fast-clock.ts"
+        - "scripts/tests/lib/init-scaffold.ts"
+        - "scripts/tests/lib/tar-reader.ts"
+        - "scripts/lib/**"
+        - "hooks/**"
+        - "config/**"
+        - "artifacts/core/**"
+        - "artifacts/library/**"
+        - "model-mappings/**"
+        - ".claude/skills/init-*/**"
+        - ".gemini/skills/init-*/**"
+        - ".gemini/commands/init-*"
+        - ".github/skills/init-*/**"
+        - ".agents/skills/init-*/**"
+        - "package.json"
+        - "package-lock.json"
+        - "scripts/session-check-hooks.ts"
+        - "scripts/tls-exec.ts"
+        - "scripts/tests/usage-archive-scopes.test.ts"
+        - "scripts/tests/lib/**"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 install-ts:
   stage: modules
   image: node:24
@@ -2695,6 +2896,7 @@ install-ts:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/lib/link-or-copy*.ts"
+        - "scripts/lib/setup/home-link-guard.ts"
         - "scripts/lib/component-roots.ts"
         - "scripts/lib/component-overlay.ts"
         - "scripts/lib/component-install.ts"
@@ -2736,8 +2938,11 @@ install-ts:
         - "scripts/tests/manage-descriptors.test.ts"
         - "scripts/tests/manage-main.test.ts"
         - "scripts/tests/manage-mcp-claude.test.ts"
+        - "scripts/tests/manage-mcp-claude-members.test.ts"
         - "scripts/tests/manage-mcp-json.test.ts"
+        - "scripts/tests/manage-mcp-json-members.test.ts"
         - "scripts/tests/manage-overlay-loop.test.ts"
+        - "scripts/tests/manage-home-link.test.ts"
         - "scripts/tests/manage-place.test.ts"
         - "scripts/tests/print-manage-declarations.test.ts"
         - "scripts/tests/tree-copy-dereferenced.test.ts"
@@ -2827,7 +3032,13 @@ setup-modules-ts:
         - "scripts/tests/claude-profiles.test.ts"
         - "scripts/tests/setup-cli-copilot-antigravity.test.ts"
         - "scripts/tests/setup-declarations.test.ts"
+        - "scripts/tests/setup-copy-mode-mask.test.ts"
+        - "scripts/tests/setup-writer-mode-mask-stamped.test.ts"
+        - "scripts/tests/setup-writer-mode-mask-tier.test.ts"
+        - "scripts/tests/setup-writer-stage-seam.test.ts"
+        - "scripts/tests/setup-writer-stage-writers.test.ts"
         - "scripts/tests/setup-deps.test.ts"
+        - "scripts/tests/setup-deps-spawner-windows.test.ts"
         - "scripts/tests/setup-ensure-http.test.ts"
         - "scripts/tests/setup-ensure-http-probes.test.ts"
         - "scripts/tests/setup-ensure-http-wiring.test.ts"
@@ -2840,6 +3051,16 @@ setup-modules-ts:
         - "scripts/tests/setup-gemini-settings-write.test.ts"
         - "scripts/tests/setup-golden-evidence.test.ts"
         - "scripts/tests/setup-hint-strings.test.ts"
+        - "scripts/tests/setup-home-link-config-antigravity.test.ts"
+        - "scripts/tests/setup-home-link-config-callsites.test.ts"
+        - "scripts/tests/setup-home-link-config-hooks.test.ts"
+        - "scripts/tests/setup-home-link-config-records.test.ts"
+        - "scripts/tests/setup-home-link-config-usage.test.ts"
+        - "scripts/tests/setup-home-link-config.test.ts"
+        - "scripts/tests/setup-home-link-guard.test.ts"
+        - "scripts/tests/setup-home-link-rules.test.ts"
+        - "scripts/tests/setup-home-link-steps.test.ts"
+        - "scripts/tests/setup-home-link-tiers.test.ts"
         - "scripts/tests/setup-hooks-rewrite.test.ts"
         - "scripts/tests/setup-json-secure.test.ts"
         - "scripts/tests/setup-json-secure-failure.test.ts"
@@ -2864,6 +3085,11 @@ setup-modules-ts:
         - "scripts/tests/setup-mempalace-stdio.test.ts"
         - "scripts/tests/setup-mempalace-version.test.ts"
         - "scripts/tests/setup-misc-paths.test.ts"
+        - "scripts/tests/setup-mcp-env-argv.test.ts"
+        - "scripts/tests/setup-org-mcp-bidi.test.ts"
+        - "scripts/tests/setup-org-mcp-key-leak.test.ts"
+        - "scripts/tests/setup-org-mcp-bidi-paths.test.ts"
+        - "scripts/tests/setup-org-mcp-container.test.ts"
         - "scripts/tests/setup-no-posix-tool.test.ts"
         - "scripts/tests/setup-org-mcp-claude-argv.test.ts"
         - "scripts/tests/setup-org-mcp-fold.test.ts"
@@ -2884,6 +3110,7 @@ setup-modules-ts:
         - "scripts/tests/setup-steps-mcp.test.ts"
         - "scripts/tests/setup-steps-rules.test.ts"
         - "scripts/tests/setup-steps-rules-edge.test.ts"
+        - "scripts/tests/setup-steps-rules-org.test.ts"
         - "scripts/tests/setup-steps-rules-stamp.test.ts"
         - "scripts/tests/setup-steps-tiers.test.ts"
         - "scripts/tests/setup-steps-usage.test.ts"
@@ -2891,6 +3118,10 @@ setup-modules-ts:
         - "scripts/tests/setup-summary.test.ts"
         - "scripts/tests/setup-tier-build.test.ts"
         - "scripts/tests/setup-tier-install.test.ts"
+        - "scripts/tests/setup-tier-install-copilot-agents.test.ts"
+        - "scripts/tests/setup-tier-authored.test.ts"
+        - "scripts/tests/setup-tier-authored-security.test.ts"
+        - "scripts/tests/setup-tier-mcp-operator-override.test.ts"
         - "scripts/tests/setup-tls-detect.test.ts"
         - "scripts/tests/setup-tls-offer.test.ts"
         - "scripts/tests/setup-trust-wrapper.test.ts"
@@ -2960,11 +3191,35 @@ release-driver-modules-ts:
         - "scripts/tests/monorepo-release-main-flow.test.ts"
         - "scripts/tests/monorepo-release-file-size.test.ts"
         - "scripts/tests/monorepo-release-extension-dirs.test.ts"
+        - "scripts/tests/monorepo-release-crewrig-name.test.ts"
         - "scripts/tests/lib/release-flow-ctx.ts"
         - "scripts/tests/lib/release-github-fixture.ts"
         - "scripts/tests/lib/release-main-fixture.ts"
         - "scripts/tests/fixtures/release/**"
         - "scripts/monorepo-release.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+release-framework-modules-ts:
+  stage: modules
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:release-framework-modules-ts"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/framework-release-*.ts"
+        - "scripts/lib/framework-release/**"
+        - "scripts/lib/packaging/**"
+        - "scripts/lib/git-env.ts"
+        - "scripts/lib/node-floor-guard.js"
+        - ".github/workflows/release-framework-prerelease.yml"
+        - ".github/workflows/release-framework-stable.yml"
+        - "scripts/tests/framework-release-*.test.ts"
+        - "scripts/tests/lib/framework-release-*.ts"
+        - "scripts/tests/lib/tar-reader.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 packaging-modules-ts:
@@ -3056,7 +3311,7 @@ audit:
     - "npm install"
     - "npm audit --audit-level=critical"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "**/package.json"
         - "**/settings.json"
@@ -3184,6 +3439,7 @@ usage-capture:
         - "hooks/gemini-transcript-hooks.json"
         - "hooks/copilot-transcript-hooks.json"
         - "scripts/lib/usage-capture/**"
+        - "scripts/lib/usage-hook/**"
         - "scripts/usage-backfill.ts"
         - "scripts/tests/e2e-usage-headless.test.ts"
         - "scripts/tests/fixtures/usage-capture/**"
@@ -3243,6 +3499,7 @@ usage-storage:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/lib/usage-store/**"
+        - "scripts/lib/usage-inventory/**"
         - "scripts/usage-query.ts"
         - "scripts/usage-prune.ts"
         - "scripts/usage-mirror.ts"
@@ -3310,6 +3567,7 @@ usage-pricing:
         - "scripts/tests/fixtures/usage-pricing/**"
         - "model-prices.org.json"
         - "scripts/lib/usage-store/**"
+        - "scripts/lib/usage-inventory/**"
         - "scripts/usage-attribute.ts"
         - "scripts/usage-prune.ts"
         - "scripts/usage-query.ts"

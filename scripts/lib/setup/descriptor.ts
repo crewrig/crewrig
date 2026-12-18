@@ -10,7 +10,7 @@
 
 import type { LinkOutcome } from "../link-or-copy.ts";
 import type { PromptStdin } from "../manage/confirm.ts";
-import type { Cli, Env, Io, SetupCtx, Spawner } from "./context.ts";
+import type { Cli, Env, Io, OrgRoots, SetupCtx, Spawner } from "./context.ts";
 import type { PromptSession } from "./prompt.ts";
 
 /** Every step a setup runs, in the vocabulary of the B3b step table (section 2). */
@@ -37,6 +37,8 @@ export type StepId =
   | "session-check"
   | "legacy-context-cleanup"
   | "system-context-file"
+  | "distribution-skills"
+  | "install-record"
   | "summary";
 
 /** The picks of the catalogue, in the names of `prompt-ids.ts` (`catalogue.team` ...). */
@@ -47,8 +49,15 @@ export interface RuleFile {
   readonly src: string;
   readonly dest: string;
   readonly label: string;
-  /** Placed only when `src` exists (the `66` org rules of Gemini, Copilot and Antigravity). */
+  /** Placed only when `src` exists (the Claude profiles home directory). */
   readonly optional?: boolean;
+  /**
+   * An organization overlay (spec 0315 R16, R20: the `66` org rules), read through the overlay table. A checkout
+   * run places it when `src` exists; a two-root run places it unless it is absent under R17, whose preflight has
+   * already named it. `two-root`: placed in a two-root run only (Claude Code, which imports it natively in a
+   * checkout).
+   */
+  readonly overlay?: "every-run" | "two-root";
 }
 
 /** The closing report of the run (shell lines 552-571 for Claude, 507-528 Gemini, ...). */
@@ -126,6 +135,8 @@ export interface FlowState {
   pythonBin?: string;
   mempalaceVersion?: string;
   mempalaceInstalled: boolean;
+  /** The MCP configuration a step skipped because a link stands on its path (issue #2347); the summary names it. */
+  mcpSkippedFile?: string;
   settingsTarget?: string;
   tlsVars: Readonly<Record<string, string>>;
   tlsWrote: boolean;
@@ -171,7 +182,10 @@ export interface FlowDeps {
   readonly env: Env;
   readonly platform: NodeJS.Platform;
   readonly home: string;
+  /** The framework root: the pinned version in a two-root run, the checkout otherwise. */
   readonly repoDir: string;
+  /** The organization directory and its staging, for a run started from one (spec 0315 R6). */
+  readonly org?: OrgRoots;
   /** Defaults to `createSpawner` over the flow-owned env. */
   readonly spawn?: Spawner;
   readonly now?: () => Date;
