@@ -28,7 +28,8 @@ open a separate metadata-only PR for it.
 
 Open the spec-PR as a Draft (`gh pr create --draft`, `glab mr create --draft`).
 After the approval flip is committed and pushed, and when the repository
-provides `task ci:pre-ready`, run it and wait for it to pass (spec 0279 R23);
+provides `task ci:pre-ready`, run it and wait for it to pass (it enforces what
+the push-time hook relaxes for a draft);
 then mark it ready (`gh pr ready`, `glab mr update --ready`), wait for the CI
 run that the ready transition creates, and only then merge. The per-forge procedure is in
 `docs/spec-pr-workflow.md` under *Draft-PR procedure*.
