@@ -1,6 +1,12 @@
 {
   "method": "p50 and p90 of the green durations (started_at to completed_at, seconds) of each job, by nearest rank, over its newest 20 green samples in the newest 60 kept build.yml runs (push and workflow_dispatch on main, merge_group on gh-readonly-queue/main/); spec 0147 R39",
   "jobs": {
+    "ci-result": {
+      "p50_s": 16,
+      "p90_s": 16,
+      "provisional": true,
+      "reason": "ci-result (issue 2420, merged after the seed) has no green main run yet: 16 s is its one measured duration, on pull_request run 50336911826; the weekly refresh replaces it once main runs exist (issue 2421)"
+    },
     "extensions / build": {
       "p50_s": 17,
       "p90_s": 21,

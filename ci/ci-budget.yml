@@ -45,8 +45,8 @@ tiers:
       issue: 2421
   queue:
     critical_path_s:
-      value: 840
-      reason: "Exceeds the 780 s of the 13-minute adoption SLO: the seeded projection (830 s, rounded up to the next 30 s) sums per-job p90 durations along the path and so overstates the p90 of the path; tighten after the Windows lane rebalance (#2427)"
+      value: 870
+      reason: "Exceeds the 780 s of the 13-minute adoption SLO: the seeded projection (865 s with the ci-result aggregate of #2420 in the graph, 830 s before it, rounded up to the next 30 s) sums per-job p90 durations along the path and so overstates the p90 of the path; tighten after the Windows lane rebalance (#2427)"
       issue: 2421
     runner_minutes:
       value: 100
