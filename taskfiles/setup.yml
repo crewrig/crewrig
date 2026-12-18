@@ -13,12 +13,10 @@ tasks:
       - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/setup-antigravity-interactive.ts
 
+  # Issue #2382: pipx when present, else uv (scripts/install-mempalace.ts); the installer runs under tls-exec.ts.
   install-mempalace:
     desc: Install or upgrade MemPalace at the pinned version (>=3.12.0,<3.13)
-    preconditions:
-      - sh: pipx --version
-        msg: "pipx is required. Install with: brew install pipx (macOS) or apt-get install pipx (Linux)"
-    cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tls-exec.ts pipx install --force 'mempalace>=3.12.0,<3.13'
+    cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/tls-exec.ts node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/install-mempalace.ts
 
   # Spec 0245: the opt-in Playwright MCP registration, routed through the
   # spec 0084 trust wrapper on every CLI. Run it from the checkout you keep.

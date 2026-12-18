@@ -235,6 +235,14 @@ export function findOnPath(
   return undefined;
 }
 
+/** The interpreter of MemPalace's pipx venv (`<pipx home>/venvs/mempalace`), whether or not it exists. */
+export function pipxVenvPython(env: NodeJS.ProcessEnv = process.env, host?: PythonHost): string {
+  const windows = isWindows(host);
+  const p = windows ? path.win32 : path.posix;
+  const venvPython = windows ? WINDOWS_CANDIDATES.venvPython : (["bin", "python"] as const);
+  return p.join(pipxHome(env, host), "venvs", "mempalace", ...venvPython);
+}
+
 /**
  * The interpreter candidates `detectMempalacePython` considers, highest
  * priority first, without duplicates: the pipx venv under pipx's own home; the
@@ -247,9 +255,7 @@ export function mempalacePythonCandidates(
   host?: PythonHost,
 ): string[] {
   const windows = isWindows(host);
-  const p = windows ? path.win32 : path.posix;
-  const venvPython = windows ? WINDOWS_CANDIDATES.venvPython : (["bin", "python"] as const);
-  const candidates: string[] = [p.join(pipxHome(env, host), "venvs", "mempalace", ...venvPython)];
+  const candidates: string[] = [pipxVenvPython(env, host)];
   const script = findOnPath("mempalace", env, host);
   if (script !== undefined) {
     const fromScript = consoleScriptPython(script);

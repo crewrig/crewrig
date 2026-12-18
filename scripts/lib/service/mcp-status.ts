@@ -14,7 +14,12 @@ import { backendKindFor } from "./backend.ts";
 import { ownerCheck } from "./owner-check.ts";
 import { probe } from "./probe.ts";
 import { serviceNames } from "./names.ts";
-import { assistantSection, launcherSection, taskSection } from "./status-report.ts";
+import {
+  assistantSection,
+  chromaDefinitionSection,
+  launcherSection,
+  taskSection,
+} from "./status-report.ts";
 import { lookupSupervisorPid } from "./supervisor-pid.ts";
 
 export interface McpStatusOptions {
@@ -155,6 +160,7 @@ export async function statusMcp(o: McpStatusOptions): Promise<number> {
     write: io.out,
   });
   if (drift !== 0) rc = 1;
+  if (chromaDefinitionSection({ env, home, platform: o.platform, write: io.out }) !== 0) rc = 1;
   if (o.platform === "win32" && taskSection({ names, write: io.out }) !== 0) rc = 1;
 
   // 5. Per-assistant arrangement (R16)

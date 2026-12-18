@@ -85,7 +85,7 @@ posixTest("darwin: an already loaded agent is not loaded again (idempotent re-ru
   assert.equal(r.out.at(-1), "  launchd agent already loaded — skipping load.");
   assert.deepEqual(
     r.calls.map((a) => a[1]),
-    ["list"],
+    ["list", "print"],
   );
 });
 

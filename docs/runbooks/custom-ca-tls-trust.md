@@ -127,7 +127,7 @@ explicitly (without editing your profile):
 `scripts/prune-transcripts.ts` reads it without running it (`readTlsEnv`, spec
 0253 R18) and hands its variables to every child it spawns, for the same
 reason. The standalone
-`task install-mempalace` runs its `pipx install` through `tls-exec.ts` too, so
+`task install-mempalace` runs its `pipx install` (or the `uv` equivalent when pipx is absent) through `tls-exec.ts` too, so
 a MemPalace upgrade outside setup inherits the trust.
 
 The session-recording hook, `hooks/mempalace-transcript.ts` (spec 0247),

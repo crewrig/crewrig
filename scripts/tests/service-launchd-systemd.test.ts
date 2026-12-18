@@ -76,11 +76,18 @@ describe("launchd backend", opts, () => {
     assert.deepEqual(calls(), ["list", "load -w /x/a.plist"]);
   });
 
-  it("install skips the load when the label is listed", () => {
+  it("install skips the load when the label is listed and launchd holds the same program", () => {
+    const uid = process.getuid?.() ?? 0;
+    const program = process.execPath;
+    set(
+      "a.plist",
+      `<dict><key>ProgramArguments</key><array><string>${program}</string></array></dict>`,
+    );
     set("out.list", `123\t0\t${label}\n`);
-    const out = createLaunchd(home).install(names, { definitionPath: "/x/a.plist" });
+    set("out.print", `gui/${uid}/${label} = {\n\tprogram = ${program}\n}\n`);
+    const out = createLaunchd(home).install(names, { definitionPath: path.join(dir, "a.plist") });
     assert.deepEqual(out, { ok: true, detail: "  launchd agent already loaded — skipping load." });
-    assert.deepEqual(calls(), ["list"]);
+    assert.deepEqual(calls(), ["list", `print gui/${uid}/${label}`]);
   });
 
   it("install reports the shell's error when load fails", () => {

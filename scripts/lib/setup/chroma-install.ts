@@ -26,6 +26,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import type { ChromaInstallArgs, ChromaInstallCtx, ChromaInstallResult } from "./chroma-types.ts";
+import { loadLaunchd } from "./chroma-launchd.ts";
 import { materialiseChromaUnit } from "./chroma-unit.ts";
 import type { Spawner } from "./context.ts";
 import { statusChroma } from "../service/chroma-state.ts";
@@ -110,24 +111,6 @@ interface Unit {
 async function loadWin(): Promise<NonNullable<ChromaInstallSeams["installWin"]>> {
   const mod = await import("./chroma-install-win.ts");
   return mod.installChromaDaemonWin;
-}
-
-function launchdLoaded(spawn: Spawner, exe: string, label: string): boolean {
-  return spawn([exe, "list"]).stdout.includes(label);
-}
-
-function loadLaunchd(args: ChromaInstallArgs, exe: string, target: string): boolean {
-  const { ctx, spawn } = args;
-  if (launchdLoaded(spawn, exe, CHROMA_LABEL_DEFAULT)) {
-    ctx.io.out("  launchd agent already loaded — skipping load.");
-    return true;
-  }
-  if (spawn([exe, "load", "-w", target]).status !== 0) {
-    ctx.io.out("  ERROR: launchctl load failed.");
-    return false;
-  }
-  ctx.io.out(`  Loaded launchd agent: ${CHROMA_LABEL_DEFAULT}`);
-  return true;
 }
 
 /** What `systemctl --user show-environment` says about the user service manager. */
