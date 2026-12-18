@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 import { createEdgeContext } from "../lib/test-select/gap-classes.ts";
 import { classifyWildcard, planGapGlobs, type CapInput } from "../lib/test-select/gap-globs.ts";
+import { freezeDecisions, parseProof } from "../lib/test-select/gap-record.ts";
 import { renderProof } from "../lib/test-select/gap-render.ts";
 
 const ENTRY = "scripts/tests/e.test.ts";
@@ -42,7 +43,7 @@ test("class R is by file coverage: a read glob that paths already fully match ad
   );
   assert.match(
     added[0]?.provenance ?? "",
-    /^declared read, audit row cap \(docs\/test-selection\.md, Per-capability audit\); 2 tracked file\(s\) outside paths, e\.g\. config\/a\.json$/,
+    /^declared read, audit row cap \(docs\/test-selection\.md, Per-capability audit\)$/,
   );
 });
 
@@ -75,11 +76,99 @@ test("a rooted wildcard literal of a closure file becomes a class W glob, with i
     added.map((a) => [a.cls, a.glob]),
     [["W", "hooks/*.ts"]],
   );
-  assert.match(
-    added[0]?.provenance ?? "",
-    /^pattern read, scripts\/tests\/w\.ts:2; 1 tracked file\(s\) outside paths, e\.g\. hooks\/h\.ts$/,
-  );
+  assert.match(added[0]?.provenance ?? "", /^pattern read, scripts\/tests\/w\.ts:2$/);
   assert.deepEqual(p.dropped, []);
+});
+
+test("a recorded decision stands while its fingerprint holds: a tracked file no closure reaches changes no R line", () => {
+  const text = { [ENTRY]: "", "config/a.json": "{}" };
+  const input = { paths: [ENTRY, "config/a.json"], reads: ["config/*.json"] };
+  const before = plan(text, input);
+  assert.deepEqual(before.caps[0]?.added, [], "config/a.json is matched: no R line");
+
+  // config/b.json is unrelated (no closure reaches it), yet it turns the fresh R line on.
+  const after = plan({ ...text, "config/b.json": "{}" }, input);
+  assert.deepEqual(
+    after.caps[0]?.added.map((a) => a.glob),
+    ["config/*.json"],
+    "fresh planning sees the new file",
+  );
+  const record = parseProof(renderProof(before));
+  assert.equal(
+    renderProof(freezeDecisions(after, record)),
+    renderProof(before),
+    "the recorded decisions stand, so the proof text is unchanged",
+  );
+});
+
+test("a closure change re-plans its unit: the fingerprint moves and the recorded decisions do not stand", () => {
+  const text = { [ENTRY]: "", "config/a.json": "{}", "scripts/lib/x.ts": "export {};\n" };
+  const input = { paths: [ENTRY, "config/a.json"], reads: ["config/*.json"] };
+  const before = plan(text, input);
+  const after = plan({ ...text, [ENTRY]: 'import "../lib/x.ts";\n' }, input);
+  assert.deepEqual(
+    after.caps[0]?.added.map((a) => a.glob),
+    ["scripts/**"],
+    "the new import is a gap, collapsed to the shallowest directory it fills",
+  );
+  const frozen = renderProof(freezeDecisions(after, parseProof(renderProof(before))));
+  assert.equal(frozen, renderProof(after), "the unit is re-planned");
+  assert.notEqual(frozen, renderProof(before));
+});
+
+test("the proof round-trips: the parsed decisions render the same text, and every added line is read back", () => {
+  const text = {
+    [ENTRY]: 'import "../lib/x.ts";\nconst g = "hooks/*.ts";\n',
+    "scripts/lib/x.ts": "export {};\n",
+    ...TREE,
+  };
+  const p = plan(text, { paths: [ENTRY], reads: ["config/*.json"] });
+  const proof = renderProof(p);
+
+  const record = parseProof(proof);
+  const cap = record.get("cap");
+  assert.deepEqual(
+    cap?.added.map((a) => `${a.cls} ${a.glob}`),
+    p.caps[0]?.added.map((a) => `${a.cls} ${a.glob}`),
+  );
+  assert.deepEqual(
+    cap?.added.map((a) => a.cls).sort(),
+    ["A", "R", "W"],
+    "a code edge, a declared read and a pattern read",
+  );
+  assert.equal(renderProof(freezeDecisions(p, record)), proof);
+});
+
+test("a class B record stands too: an unrelated file that moves a directory across the cover changes the fresh pending glob, not the record", () => {
+  // 51 gap files in 51 directories give 51 lossless lines (class B). In g0 three of four files are covered, so the cover
+  // at B_FRACTION keeps the directory as one glob; one more unrelated file in g0 drops the cover to 3 of 5.
+  const text: Record<string, string> = {};
+  const imports: string[] = [];
+  for (let i = 0; i < 51; i++) {
+    text[`scripts/lib/g${i}/x.ts`] = "export {};\n";
+    text[`scripts/lib/g${i}/y.ts`] = "export {};\n";
+    imports.push(`import "../lib/g${i}/x.ts";`);
+  }
+  text["scripts/lib/g0/m1.ts"] = "export {};\n";
+  text["scripts/lib/g0/m2.ts"] = "export {};\n";
+  text[ENTRY] = `${imports.join("\n")}\n`;
+  const paths = [ENTRY, "scripts/lib/g0/m1.ts", "scripts/lib/g0/m2.ts"];
+
+  const before = plan(text, { paths });
+  assert.equal(before.caps[0]?.cls, "B");
+  assert.ok(
+    before.caps[0]?.pending.some((g) => g.glob === "scripts/lib/g0/**"),
+    "the cover of g0 is 3 of 4",
+  );
+
+  const after = plan({ ...text, "scripts/lib/g0/z.ts": "export {};\n" }, { paths });
+  assert.equal(after.caps[0]?.cls, "B");
+  assert.ok(
+    after.caps[0]?.pending.some((g) => g.glob === "scripts/lib/g0/x.ts"),
+    "fresh planning: the cover of g0 is 3 of 5, so the file is listed exactly",
+  );
+  const record = parseProof(renderProof(before));
+  assert.equal(renderProof(freezeDecisions(after, record)), renderProof(before));
 });
 
 test("unrooted, prose, `${` and repository-dir-template wildcard values are dropped with their ledger reason and add no path", () => {

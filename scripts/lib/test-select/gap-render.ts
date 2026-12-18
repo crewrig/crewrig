@@ -1,8 +1,9 @@
-// gap-render.ts — the text of the glob gap proof and of the glob gap ledger (#2431, PR 1). Pure: a plan and the
-// overrides go in, the text comes out. gap-run.ts writes the text, or compares it with the committed copy for --check.
-// The proof lists every path the capabilities gain with its class and provenance, the pending class B with the files
-// each lossy glob adds beyond the closure, and the dropped wildcard values. The ledger section of docs/test-selection.md
-// summarises the same figures for a reader.
+// gap-render.ts — the text of the glob gap proof and of the glob gap ledger (#2431, PR 1). Pure: a plan and the overrides
+// go in, the text comes out. gap-run.ts writes the text, or compares it with the committed copy for --check. Both texts
+// are records: they name the closure, the declarations and the decisions, never a count of tracked files outside the
+// paths, so an unrelated tracked file changes neither (gap-record.ts keeps the decisions while their fingerprint holds).
+// The proof lists every path the capabilities gain with its class and provenance, the pending class B with its globs and
+// the dropped wildcard values. The ledger section of docs/test-selection.md summarises the same figures for a reader.
 
 import { A_MAX_LINES, B_FRACTION, OVER_DECLARED, type CapPlan, type GapPlan } from "./gap-globs.ts";
 import { R17_COMPANIONS, SHARD_GROUPS } from "./gap-units.ts";
@@ -20,12 +21,13 @@ export interface Totals {
   wLines: number;
   hCaps: number;
   hLines: number;
+  tCaps: number;
+  tLines: number;
   cCaps: number;
   cLines: number;
   bCaps: number;
   bLossless: number;
   bLossy: number;
-  bBeyond: number;
   dropped: number;
   droppedValues: number;
 }
@@ -33,7 +35,7 @@ export interface Totals {
 /** The figures of a plan: the paths each class adds, counted per capability (a shard group counts each member). */
 export function totalsOf(plan: GapPlan): Totals {
   const caps = plan.caps;
-  const added = (cls: "A" | "R" | "W" | "H" | "C"): { caps: number; lines: number } => {
+  const added = (cls: "A" | "R" | "W" | "H" | "T" | "C"): { caps: number; lines: number } => {
     const lines = caps.reduce((s, c) => s + c.added.filter((a) => a.cls === cls).length, 0);
     return { caps: caps.filter((c) => c.added.some((a) => a.cls === cls)).length, lines };
   };
@@ -41,6 +43,7 @@ export function totalsOf(plan: GapPlan): Totals {
   const r = added("R");
   const w = added("W");
   const h = added("H");
+  const t = added("T");
   const comp = added("C");
   const b = caps.filter((x) => x.cls === "B");
   return {
@@ -54,20 +57,21 @@ export function totalsOf(plan: GapPlan): Totals {
     wLines: w.lines,
     hCaps: h.caps,
     hLines: h.lines,
+    tCaps: t.caps,
+    tLines: t.lines,
     cCaps: comp.caps,
     cLines: comp.lines,
     bCaps: b.length,
     bLossless: b.reduce((s, c) => s + c.lossless, 0),
     bLossy: b.reduce((s, c) => s + c.pending.length, 0),
-    bBeyond: b.reduce((s, c) => s + c.pending.reduce((n, g) => n + g.extra.length, 0), 0),
     dropped: plan.dropped.length,
     droppedValues: new Set(plan.dropped.map((d) => d.value)).size,
   };
 }
 
 /**
- * The globs a proof records, by capability: the `A`, `R`, `W`, `H` and `C` lines of each `## <id>` section, before the pending
- * class B section. The inverse of the added lines renderProof writes.
+ * The globs a proof records, by capability: the added lines of each `## <id>` section, before the pending class B section.
+ * The inverse of the added lines renderProof writes.
  */
 export function recordedGlobs(proof: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -79,49 +83,40 @@ export function recordedGlobs(proof: string): Map<string, string[]> {
       id = head[1];
       continue;
     }
-    const add = /^[ARWHC] (.+?) \| /.exec(line);
+    const add = /^[ARWHTC] (.+?) \| /.exec(line);
     if (add !== null && id !== undefined) out.set(id, [...(out.get(id) ?? []), add[1] as string]);
   }
   return out;
 }
 
-const pct = (covered: number, total: number): string => `${Math.round((covered / total) * 100)}%`;
-
-/** The proof file: one line per added path, the pending class B and the dropped wildcard values. */
+/** The proof file: a section per capability with `paths:`, the pending class B and the dropped wildcard values. */
 export function renderProof(plan: GapPlan): string {
   const t = totalsOf(plan);
   const out: string[] = [
     "# Glob gap proof (#2431, PR 1), written by scripts/test-select-replay.ts --gap-globs --write; --check fails when it is stale.",
-    "# One line per path a capability gains: `class glob | provenance`. A: code edge (the entry and the shortest import chain to",
-    "# a gap file of the glob). R: declared read (the audit row of the capability in docs/test-selection.md). W: pattern read",
-    "# (the source file and line of the literal). H: an input the check itself reads (its own paths). C: R17 companion of the",
-    "# root Taskfile (a capability that lists it lists the tree and its companions). Class B is pending (PR 2): it is listed",
-    "# below and never added here. A shard group takes the union of its members' paths, each member carrying the same lines.",
-    `# Gap files ${t.gapFiles} over ${t.gapCaps} capabilities. Added: A ${t.aLines} lines over ${t.aCaps} capabilities; R ${t.rLines} lines over ${t.rCaps} capabilities; W ${t.wLines} lines over ${t.wCaps} capabilities; H ${t.hLines} lines over ${t.hCaps} capabilities; C ${t.cLines} lines over ${t.cCaps} capabilities.`,
+    "# One section per capability with `paths:`. `closure` is the fingerprint of its gap inputs (its closure, its declared reads,",
+    "# its wildcard literals, its entries and its paths without the recorded globs; gap-digest.ts). While it holds, the lines",
+    "# below stand, so a tracked file that the closure does not reach changes nothing here. A line is `class glob | provenance`:",
+    "# A code edge (the entry and the shortest import chain to a gap file of the glob); R declared read (the audit row of the",
+    "# capability in docs/test-selection.md); W pattern read (the source file and line of the literal); H an input the check",
+    "# reads (its own paths); T an own test of the gap listing, wired by the PR (gap-globs.ts OWN_TEST_WIRING); C R17 companion",
+    "# of the root Taskfile. Class B is pending (PR 2): it is listed below with its globs, never added here. A shard group takes",
+    "# the union of its members' paths, each member carrying the same lines.",
+    `# Gap files ${t.gapFiles} over ${t.gapCaps} capabilities. Added: A ${t.aLines} lines over ${t.aCaps} capabilities; R ${t.rLines} lines over ${t.rCaps} capabilities; W ${t.wLines} lines over ${t.wCaps} capabilities; H ${t.hLines} lines over ${t.hCaps} capabilities; T ${t.tLines} lines over ${t.tCaps} capabilities; C ${t.cLines} lines over ${t.cCaps} capabilities.`,
     "",
   ];
   for (const c of plan.caps) {
-    if (c.added.length === 0) continue;
     out.push(
       `## ${c.id}`,
-      `paths ${c.paths} -> ${c.paths + c.added.length}; gap files ${c.gaps}; class ${c.cls}`,
+      `closure ${c.digest}; paths ${c.paths} -> ${c.paths + c.added.length}; gap files ${c.gaps}; lossless ${c.lossless}; class ${c.cls}`,
     );
     for (const a of c.added) out.push(`${a.cls} ${a.glob} | ${a.provenance}`);
     out.push("");
   }
   out.push(`## Pending class B (PR 2, not added): ${t.bCaps} capabilities`, "");
   for (const c of plan.caps.filter((x) => x.cls === "B")) {
-    const beyond = c.pending.reduce((n, g) => n + g.extra.length, 0);
-    out.push(
-      `### ${c.id}`,
-      `gap files ${c.gaps}; lossless ${c.lossless} lines; ${B_FRACTION * 100}% cover ${c.pending.length} lines; files beyond the closure ${beyond}`,
-    );
-    for (const g of c.pending) {
-      out.push(
-        `${g.glob} | cover ${pct(g.total - g.extra.length, g.total)} (${g.total - g.extra.length}/${g.total}); gap files ${g.gapFiles.length}; beyond the closure ${g.extra.length}`,
-      );
-      for (const f of g.extra) out.push(`  ${f}`);
-    }
+    out.push(`### ${c.id}`, `pending ${c.pending.length} lines`);
+    for (const g of c.pending) out.push(`${g.glob} | gap files ${g.gapFiles}`);
     out.push("");
   }
   out.push("## Dropped wildcard values (no edge, no glob)", "");
@@ -144,10 +139,8 @@ function droppedByReason(plan: GapPlan): [string, number, number][] {
     .map(([reason, e]) => [reason, e.sites, e.values.size]);
 }
 
-const row = (c: CapPlan): string => {
-  const beyond = c.pending.reduce((n, g) => n + g.extra.length, 0);
-  return `| \`${c.id}\` | ${c.gaps} | ${c.lossless} | ${c.pending.length} | ${beyond} |`;
-};
+const row = (c: CapPlan): string =>
+  `| \`${c.id}\` | ${c.gaps} | ${c.lossless} | ${c.pending.length} |`;
 
 /**
  * The ledger section of docs/test-selection.md, from its heading to the line before the next `## ` section. `used` holds
@@ -181,6 +174,8 @@ export function renderLedger(
       "",
       "Generated by `scripts/test-select-replay.ts --gap-globs --write` (#2431, PR 1) from the closures of the capabilities, the edge rule of [`scripts/lib/test-select/gap-classes.ts`](../scripts/lib/test-select/gap-classes.ts), the override list [`docs/test-selection/edge-overrides.txt`](test-selection/edge-overrides.txt) and `ci/capabilities/`. Each added path with its class and provenance is in [`docs/test-selection/glob-gap-proof.txt`](test-selection/glob-gap-proof.txt). `--check` fails when this section or the proof is stale.",
       "",
+      "The proof is a record: each capability section holds the fingerprint of its gap inputs. `--check` recomputes the fingerprints, and while one holds its recorded paths stand, so a tracked file that no closure reaches changes neither file. A closure, declaration or path change re-plans that capability only.",
+      "",
       `The edge rule: a static, dynamic or \`require\` import, a \`test-select: loads\` declaration and a shell or Python path token expand. A string literal that names a source file expands only when its target is a runnable entry and a call (\`spawn\`, \`exec\`, \`fork\`, \`process.execPath\`, \`runNode…\`, \`nodeRun…\`) sits in the window from 4 lines before to 3 lines after the literal; any other literal names its target, which is in the closure without its own edges followed. A literal whose value holds \`*\` is no edge. A pair of the override list is named even inside the window.`,
       "",
       "### Paths this PR adds",
@@ -191,6 +186,7 @@ export function renderLedger(
       `| R, declared read (\`select.reads\`, file coverage) | ${t.rCaps} | ${t.rLines} | audit row of the capability in [docs/test-selection.md](#per-capability-audit) |`,
       `| W, pattern read (rooted wildcard literal of a closure file) | ${t.wCaps} | ${t.wLines} | source file and line of the literal |`,
       `| H, input of a check (its own \`paths:\`) | ${t.hCaps} | ${t.hLines} | the check reads it (the provenance names the check) |`,
+      `| T, own test of the gap listing (\`OWN_TEST_WIRING\`) | ${t.tCaps} | ${t.tLines} | the PR wires the test into the job |`,
       `| C, R17 companion of the root Taskfile | ${t.cCaps} | ${t.cLines} | R17 (spec 0278): a capability that lists the root Taskfile lists its companions |`,
       "",
       `Gap files: ${t.gapFiles} over ${t.gapCaps} capabilities (the closure files their \`paths:\` miss).`,
@@ -201,10 +197,10 @@ export function renderLedger(
       "",
       `### Class B, pending PR 2 (not added)`,
       "",
-      `On the paths before this change, ${t.bCaps} capabilities have a lossless collapse above ${A_MAX_LINES} lines: ${t.bLossless} lossless lines. At a ${B_FRACTION * 100}% directory cover they become ${t.bLossy} lines, which add ${t.bBeyond} tracked files beyond the closure (the proof lists each glob with its cover and its files).`,
+      `On the paths before this change, ${t.bCaps} capabilities have a lossless collapse above ${A_MAX_LINES} lines: ${t.bLossless} lossless lines. At a ${B_FRACTION * 100}% directory cover they become ${t.bLossy} lines (the proof lists each glob with its gap files).`,
       "",
-      "| Capability | Gap files | Lossless lines | Lines at the cover | Files beyond the closure |",
-      "| --- | --- | --- | --- | --- |",
+      "| Capability | Gap files | Lossless lines | Lines at the cover |",
+      "| --- | --- | --- | --- |",
       ...pendingCaps.map(row),
       "",
       "### Wildcard values dropped",

@@ -7,49 +7,42 @@
 //   B  the same collapse at B_FRACTION, pending (PR 2): listed, never added here.
 //   R  declared read: a select.reads glob that matches a tracked file the paths do not match (file coverage, not glob
 //      text), minus OVER_DECLARED. Provenance: the audit row of the capability in docs/test-selection.md.
-//   W  pattern read: a rooted wildcard literal of a closure file, added as the glob itself, when it matches a tracked
-//      file the paths do not match. Provenance: the source file and line of the literal.
+//   W  pattern read: a rooted wildcard literal of a closure file (gap-wild.ts), added as the glob itself, when it matches a
+//      tracked file the paths do not match. Provenance: the source file and line of the literal.
 //   H  input of a check: CHECK_INPUTS, the paths the check reads and must cover.
+//   T  own test: OWN_TEST_WIRING, the tests of the gap listing that the PR wires into a job.
 //   C  R17 companion: the companions of the root Taskfile, when the list names it (gap-units.ts).
-// A shard group (gap-units.ts) is one unit: each member gets the union of the members' A, R, W and H paths, and class B
-// holds for every member when one of them is class B or the union is above A_MAX_LINES. A wildcard value that is not
-// rooted is dropped and returned with its source and reason for the ledger.
+// A shard group (gap-units.ts) is one unit: each member gets the union of the members' A, R, W, H and T paths, and class B
+// holds for every member when one of them is class B or the union is above A_MAX_LINES. Each capability carries the
+// fingerprint of its unit (`digest`, gap-digest.ts): the closure, the declarations, the wildcard literals and the paths
+// without the recorded globs. gap-record.ts keeps a recorded decision while its fingerprint holds.
 
 import { globToRegExp } from "../glob-engine.ts";
 import { closureOfEntries, type EdgeContext } from "./gap-classes.ts";
 import { collapseGaps, matchedBy, trackedIndex, type CollapsedGlob } from "./gap-collapse.ts";
-import { R17_NOTE, ROOT_TASKFILE, companionsFor, shardGroupOf, uniqueBy } from "./gap-units.ts";
+import {
+  A_MAX_LINES,
+  B_FRACTION,
+  CHECK_INPUTS,
+  DECLARATIONS,
+  OVER_DECLARED,
+  OWN_TEST_WIRING,
+  T_NOTE,
+} from "./gap-decls.ts";
+import { digestOf } from "./gap-digest.ts";
+import { classifyWildcard, ROOT_RE } from "./gap-wild.ts";
+import { R17_NOTE, companionsFor, shardGroupOf, uniqueBy } from "./gap-units.ts";
 
-/** A capability whose lossless collapse has more lines than this is class B (D2). */
-export const A_MAX_LINES = 50;
-/** The cover of class B: the fraction of a directory's tracked files that must be covered (D1, O2). */
-export const B_FRACTION = 0.75;
-
-/** The reads the audit marks over-declared: class R leaves them out (docs/test-selection.md, Over-declared reads). */
-export const OVER_DECLARED: Readonly<Record<string, readonly string[]>> = {
-  "golden-regen-base": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"],
-  "golden-regen-skills": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"],
+export {
+  A_MAX_LINES,
+  B_FRACTION,
+  CHECK_INPUTS,
+  classifyWildcard,
+  OVER_DECLARED,
+  OWN_TEST_WIRING,
+  ROOT_RE,
+  T_NOTE,
 };
-
-/**
- * The inputs a governance check reads that its own `paths:` must cover (class H): the glob and why the check reads it.
- * The plan adds each one, and the proof records it; a glob the paths already name is recorded once.
- */
-export const CHECK_INPUTS: Readonly<Record<string, readonly { glob: string; why: string }[]>> = {
-  "check-test-select": [
-    { glob: ROOT_TASKFILE, why: "the entries of each closure come from the Taskfile tree" },
-    { glob: "taskfiles/**", why: "the entries of each closure come from the Taskfile tree" },
-    { glob: "docs/test-selection.md", why: "the glob gap ledger it checks is on this page" },
-    {
-      glob: "docs/test-selection/**",
-      why: "the glob gap proof and the override list it checks are in this directory",
-    },
-  ],
-};
-
-/** The repository directories a rooted wildcard value starts with (class W). */
-export const ROOT_RE =
-  /^(?:scripts|hooks|artifacts|tests|ci|docs|config|templates|taskfiles|schemas|model-mappings)\//;
 
 /** What the plan reads of one capability: its id, its `paths:`, its declared reads and its entries. */
 export interface CapInput {
@@ -65,14 +58,20 @@ export interface CapInput {
 /** One path the plan adds, with its class and the provenance text the proof file prints. */
 export interface AddedGlob {
   glob: string;
-  cls: "A" | "R" | "W" | "H" | "C";
+  cls: "A" | "R" | "W" | "H" | "T" | "C";
   provenance: string;
+}
+
+/** A class B glob of the pending section: the glob and the number of gap files it covers. */
+export interface PendingGlob {
+  glob: string;
+  gapFiles: number;
 }
 
 /** The plan of one capability that has `paths:`. */
 export interface CapPlan {
   id: string;
-  /** The number of `paths:` the capability has now, without the recorded globs. */
+  /** The number of `paths:` the capability has now, without the recorded globs and the own tests. */
   paths: number;
   /** The closure files its `paths:` miss. */
   gaps: number;
@@ -80,9 +79,11 @@ export interface CapPlan {
   cls: "A" | "B" | "none";
   /** The lines of the capability's own lossless collapse (class A's lines, or class B's lossless size). */
   lossless: number;
-  /** Class B only: the collapse at B_FRACTION, with the files each glob adds beyond the closure. */
-  pending: CollapsedGlob[];
-  /** The paths to add: class A, then R, W, H and C, each glob once. */
+  /** The fingerprint of the capability's unit (gap-digest.ts): the closure, the declarations and the paths. */
+  digest: string;
+  /** Class B only: the globs of the collapse at B_FRACTION, with the gap files each covers. */
+  pending: PendingGlob[];
+  /** The paths to add: class A, then R, W, H, T and C, each glob once. */
   added: AddedGlob[];
 }
 
@@ -108,27 +109,6 @@ export interface PlanInput {
   caps: readonly CapInput[];
 }
 
-/** The reason a wildcard value of a JS or TS literal is not a rooted pattern read, or its glob when it is one. */
-export function classifyWildcard(value: string): { glob: string } | { reason: string } {
-  if (/\s/.test(value)) return { reason: "prose: the value holds a space" };
-  const v = value
-    .replace(/^\{\{\.NODE_SCRIPTS\}\}\//, "scripts/")
-    .replace(/^\{\{\.REPO_DIR\}\}\//, "");
-  if (/^\*\//.test(v) && ROOT_RE.test(v.slice(2)))
-    return { reason: "repository-dir template, target in closure / not read" };
-  if (v.startsWith("./") || v.startsWith("../"))
-    return { reason: "relative to the source file, not rooted at a repository directory" };
-  if (v.startsWith("/") || v.startsWith("~"))
-    return { reason: "fixture: an absolute or home path" };
-  if (!ROOT_RE.test(v)) return { reason: "unrooted: no repository directory at the root" };
-  try {
-    globToRegExp(v);
-  } catch {
-    return { reason: "unsupported glob syntax (glob-engine.ts)" };
-  }
-  return { glob: v };
-}
-
 /** The provenance of a class A glob: its representative gap file, the entry and the shortest chain to it. */
 function codeEdgeNote(
   g: CollapsedGlob,
@@ -140,11 +120,15 @@ function codeEdgeNote(
   return `code edge: entry ${via.entry}, chain ${via.chain.join(" -> ")}; ${g.gapFiles.length} gap file(s)`;
 }
 
-/** A capability before the unit step: its own gaps, its lossless collapse and its R, W and H paths. */
+/** A capability before the unit step: its own gaps, its lossless collapse and its R, W, H and T paths. */
 interface Draft {
   id: string;
-  /** The paths the capability has without the recorded globs (the baseline). */
-  own: readonly string[];
+  /** The number of paths the capability has without the recorded globs and the own tests (the baseline). */
+  paths: number;
+  /** The paths that cover the closure: the baseline and the own tests. */
+  cover: readonly string[];
+  /** The fingerprint of the capability's own inputs (before the unit step). */
+  fp: string;
   gaps: number;
   gapFiles: readonly string[];
   matched: ReadonlySet<string>;
@@ -152,12 +136,12 @@ interface Draft {
   a: AddedGlob[];
   /** The lines of the lossless collapse, before the class A decision. */
   lossless: number;
-  /** R, W and H paths, each glob once, in that order. */
+  /** R, W, H and T paths, each glob once, in that order. */
   rest: AddedGlob[];
 }
 
 /** The rank of a class in the order the proof lists the added paths. */
-const RANK: Readonly<Record<AddedGlob["cls"], number>> = { A: 0, R: 1, W: 2, H: 3, C: 4 };
+const RANK: Readonly<Record<AddedGlob["cls"], number>> = { A: 0, R: 1, W: 2, H: 3, T: 4, C: 5 };
 
 /** The glob plan of every capability with `paths:`, and the dropped wildcard values of their closures. */
 export function planGapGlobs(input: PlanInput): GapPlan {
@@ -169,12 +153,13 @@ export function planGapGlobs(input: PlanInput): GapPlan {
     // Every closure is computed, so the overrides of the rule are seen by every capability (EdgeContext).
     const cl = closureOfEntries(input.ctx, c.entries);
     if (c.paths.length === 0) continue;
-    const matched = matchedBy(c.paths, listed, globToRegExp);
+    const cover = [...c.paths, ...(OWN_TEST_WIRING[c.id] ?? [])];
+    const matched = matchedBy(cover, listed, globToRegExp);
     const gaps = cl.files.filter((f) => !matched.has(f));
     const ll = gaps.length > 0 ? collapseGaps(gaps, matched, tracked, 1) : [];
     const rest: AddedGlob[] = [];
     const seen = new Set<string>();
-    const add = (glob: string, cls: "R" | "W" | "H", provenance: string): void => {
+    const add = (glob: string, cls: "R" | "W" | "H" | "T", provenance: string): void => {
       if (seen.has(glob)) return;
       seen.add(glob);
       rest.push({ glob, cls, provenance });
@@ -187,7 +172,7 @@ export function planGapGlobs(input: PlanInput): GapPlan {
         add(
           g,
           "R",
-          `declared read, audit row ${c.id} (docs/test-selection.md, Per-capability audit); ${outside.length} tracked file(s) outside paths, e.g. ${outside[0]}`,
+          `declared read, audit row ${c.id} (docs/test-selection.md, Per-capability audit)`,
         );
     }
     const wild = new Map<string, { source: string; line: number; n: number }>();
@@ -215,13 +200,26 @@ export function planGapGlobs(input: PlanInput): GapPlan {
         add(
           glob,
           "W",
-          `pattern read, ${info.source}:${info.line}${info.n > 1 ? ` (+${info.n - 1} more)` : ""}; ${outside.length} tracked file(s) outside paths, e.g. ${outside[0]}`,
+          `pattern read, ${info.source}:${info.line}${info.n > 1 ? ` (+${info.n - 1} more)` : ""}`,
         );
     }
     for (const h of CHECK_INPUTS[c.id] ?? []) add(h.glob, "H", `input of ${c.id}: ${h.why}`);
+    for (const g of OWN_TEST_WIRING[c.id] ?? []) add(g, "T", T_NOTE);
+    const sites = cl.files.flatMap((f) =>
+      input.ctx.edgesOf(f).wild.map((w) => [f, w.line, w.kind, w.value]),
+    );
     drafts.push({
       id: c.id,
-      own: c.paths,
+      paths: c.paths.length,
+      cover,
+      fp: digestOf({
+        id: c.id,
+        paths: c.paths,
+        reads: c.reads,
+        entries: c.entries,
+        closure: cl.files,
+        sites,
+      }),
       gaps: gaps.length,
       gapFiles: gaps,
       matched,
@@ -268,16 +266,23 @@ function unitPlan(
   const base = [...aList, ...rest].map((g) => ({ ...g, provenance: label + g.provenance }));
   const comp: AddedGlob[] = companionsFor(
     base.map((g) => g.glob),
-    d.own,
+    d.cover,
   ).map((glob) => ({ glob, cls: "C", provenance: R17_NOTE }));
   const cls: CapPlan["cls"] = aList.length > 0 ? "A" : lossy && d.gaps > 0 ? "B" : "none";
   return {
     id: d.id,
-    paths: d.own.length,
+    paths: d.paths,
     gaps: d.gaps,
     cls,
     lossless: d.lossless,
-    pending: cls === "B" ? collapseGaps(d.gapFiles, d.matched, tracked, B_FRACTION) : [],
+    digest: digestOf({ members: members.map((m) => [m.id, m.fp]), declarations: DECLARATIONS }),
+    pending:
+      cls === "B"
+        ? collapseGaps(d.gapFiles, d.matched, tracked, B_FRACTION).map((g) => ({
+            glob: g.glob,
+            gapFiles: g.gapFiles.length,
+          }))
+        : [],
     added: [...base, ...comp],
   };
 }

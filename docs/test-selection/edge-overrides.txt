@@ -11,9 +11,9 @@
 # other bytes (a stub, a fake daemon) is not a copy. A window whose call runs nothing of the target (a git call,
 # an expected text, a read-back) does not execute it either.
 #
-# Each pair was read at its call sites on the tree of origin/main 4d68d5f75; on the rebase onto f2ae5d888 each
-# is still met by a window (--gap-globs reports 5 of 5 used). A pair that no window meets is an error of
-# --gap-globs (the override is stale), so this list cannot keep an entry the rule no longer uses.
+# Each pair was read at its call sites on the tree of origin/main 4d68d5f75 (an ancestor of origin/main); each is
+# still met by a window on the base of this change (--gap-globs reports 5 of 5 used). A pair that no window meets is
+# an error of --gap-globs (the override is stale), so this list cannot keep an entry the rule no longer uses.
 #
 # Kept as expansions after the criterion was applied (the window runs the target or a copy of it):
 # scripts/tests/lib/windows-setup-cases.ts runs the installed trust wrapper that setup writes from

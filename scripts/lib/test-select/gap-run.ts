@@ -16,7 +16,8 @@ import { parse } from "../yq-accessors/index.ts";
 import { loadTaskfileTree } from "../taskfile-tree.ts";
 import { entriesOf } from "./entries.ts";
 import { createEdgeContext, parseOverrides, type Override } from "./gap-classes.ts";
-import { planGapGlobs, type CapInput, type GapPlan } from "./gap-globs.ts";
+import { OWN_TEST_WIRING, planGapGlobs, type CapInput, type GapPlan } from "./gap-globs.ts";
+import { freezeDecisions, parseProof } from "./gap-record.ts";
 import { editPaths, type PathEdit } from "./gap-paths.ts";
 import { recordedGlobs, renderLedger, renderProof, totalsOf } from "./gap-render.ts";
 
@@ -145,8 +146,19 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
     if (overrideText === undefined) throw new Error(`${OVERRIDE_FILE}: cannot be read`);
     const overrides: Override[] = parseOverrides(overrideText);
     const findings: string[] = [];
-    // The proof records the globs this change added: the baseline paths are the current ones without them.
-    const recorded = recordedGlobs(readOr(repo, PROOF_FILE) ?? "");
+    // The proof records the globs this change added, and the own tests (OWN_TEST_WIRING) are owned too: the baseline paths
+    // are the current ones without the owned globs. The record of each capability stands while its fingerprint holds.
+    const committed = readOr(repo, PROOF_FILE) ?? "";
+    // A proof that does not parse (an older format) records nothing: --write replaces it, --check reports it.
+    let record: ReturnType<typeof parseProof> = new Map();
+    let recordError: string | undefined;
+    try {
+      record = parseProof(committed);
+    } catch (e) {
+      recordError = (e as Error).message;
+    }
+    const recorded = recordedGlobs(committed);
+    const owned = new Map<string, string[]>();
     const ref = readReference(repo);
     const selects = readSelectFields(ref.doc);
     const tree = loadTaskfileTree(repo);
@@ -155,17 +167,18 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
     const caps: CapInput[] = readCapabilities(ref.doc).map((c) => {
       const own = pullRequestPaths(c);
       current.set(c.id, own);
-      const rec = recorded.get(c.id) ?? [];
-      missing.push(...rec.filter((g) => !own.includes(g)).map((g) => `${c.id} ${g}`));
+      const mine = [...new Set([...(recorded.get(c.id) ?? []), ...(OWN_TEST_WIRING[c.id] ?? [])])];
+      owned.set(c.id, mine);
+      missing.push(...mine.filter((g) => !own.includes(g)).map((g) => `${c.id} ${g}`));
       return {
         id: c.id,
-        paths: own.filter((g) => !rec.includes(g)),
+        paths: own.filter((g) => !mine.includes(g)),
         reads: [...(selects.get(c.id)?.reads ?? [])],
         entries: entriesOf(tree, c.id, files),
       };
     });
     const ctx = createEdgeContext(files, (f) => readOr(repo, f), overrides);
-    const plan = planGapGlobs({ files, ctx, caps });
+    const plan = freezeDecisions(planGapGlobs({ files, ctx, caps }), record);
     const used = new Set(ctx.overridesUsed());
     findings.push(
       ...overrides
@@ -179,13 +192,13 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
     const ledger = renderLedger(plan, overrides, used);
     const t = totalsOf(plan);
     process.stdout.write(
-      `test-select-replay --gap-globs: gap files ${t.gapFiles} over ${t.gapCaps} capabilities; A ${t.aCaps} capabilities ${t.aLines} lines; R ${t.rLines} lines over ${t.rCaps}; W ${t.wLines} lines over ${t.wCaps}; H ${t.hLines} lines over ${t.hCaps}; C ${t.cLines} lines over ${t.cCaps}; B pending ${t.bCaps}; dropped ${t.dropped} sites; overrides ${used.size} of ${overrides.length} used\n`,
+      `test-select-replay --gap-globs: gap files ${t.gapFiles} over ${t.gapCaps} capabilities; A ${t.aCaps} capabilities ${t.aLines} lines; R ${t.rLines} lines over ${t.rCaps}; W ${t.wLines} lines over ${t.wCaps}; H ${t.hLines} lines over ${t.hCaps}; T ${t.tLines} lines over ${t.tCaps}; C ${t.cLines} lines over ${t.cCaps}; B pending ${t.bCaps}; dropped ${t.dropped} sites; overrides ${used.size} of ${overrides.length} used\n`,
     );
     if (mode === "write") {
       if (findings.length === 0) {
         const doc = readOr(repo, DOC_FILE);
         if (doc === undefined) throw new Error(`${DOC_FILE}: cannot be read`);
-        const yaml = applyEdits(repo, ref, current, pathEdits(current, plan, recorded));
+        const yaml = applyEdits(repo, ref, current, pathEdits(current, plan, owned));
         for (const [rel, text] of yaml) fs.writeFileSync(path.join(repo, rel), text);
         fs.writeFileSync(path.join(repo, PROOF_FILE), proof);
         fs.writeFileSync(path.join(repo, DOC_FILE), spliceLedger(doc, ledger));
@@ -193,10 +206,19 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
     } else if (mode === "check") {
       const doc = readOr(repo, DOC_FILE);
       if (doc === undefined) throw new Error(`${DOC_FILE}: cannot be read`);
+      if (recordError !== undefined) findings.push(`${PROOF_FILE}: not a record (${recordError})`);
       if (missing.length > 0)
         findings.push(
           `${PROOF_FILE}: ${missing.length} recorded path(s) are not in the pull-request paths of their capability, e.g. ${missing[0]}`,
         );
+      // The record says how many paths each capability has once its records are in: a path added outside them differs.
+      for (const [id, r] of record) {
+        const now = current.get(id)?.length;
+        if (now !== undefined && now !== r.total)
+          findings.push(
+            `${PROOF_FILE}: ${id} has ${now} pull-request paths, the record says ${r.total}: a path was added or removed outside the record (run --write)`,
+          );
+      }
       if (readOr(repo, PROOF_FILE) !== proof)
         findings.push(
           `${PROOF_FILE} is stale: run scripts/test-select-replay.ts --gap-globs --write`,

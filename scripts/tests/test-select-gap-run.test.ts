@@ -79,11 +79,12 @@ test("--write records every added path with its provenance, in the proof and in 
     /^## lin-a\n.*class A\nA scripts\/lib\/a\.ts \| code edge: entry scripts\/tests\/a\.test\.ts, chain scripts\/tests\/a\.test\.ts -> scripts\/lib\/a\.ts; 1 gap file\(s\)$/ms,
   );
   assert.match(proof, /^A scripts\/lib\/shared\.ts \| code edge: /m);
-  assert.doesNotMatch(
+  assert.match(
     proof,
-    /^## (bare|nopaths)$/m,
-    "no entry, or no `paths:`: no gap, no listing",
+    /^## bare\nclosure \S+; paths (\d+) -> \1; gap files 0; lossless 0; class none$/m,
+    "no entry: no gap, no added line",
   );
+  assert.doesNotMatch(proof, /^## nopaths$/m, "no `paths:`: no section");
   assert.doesNotMatch(proof, /lib\/n\.ts/);
   for (const glob of [...recordedGlobs(proof).values()].flat())
     for (const f of ["scripts/lib/unrelated.ts", "docs/readme.md", "package.json"])
@@ -223,6 +224,47 @@ test("editPaths adds after the last item, keeps the list's comments in place, an
       '      - "z.ts"',
     ].join("\n"),
   );
+});
+
+test("--check stays green when an unrelated tracked file appears, also under the directory of a recorded read", () => {
+  const repo = fixture();
+  write(repo, CAPS, read(repo, CAPS).replaceAll("reads: []", 'reads: ["config/**"]'));
+  fs.mkdirSync(path.join(repo, "config"));
+  write(repo, "config/a.json", "{}\n");
+  assert.equal(run(repo, "--write").status, 0);
+  assert.match(read(repo, PROOF), /^R config\/\*\* \| /m, "config/** is a recorded read");
+
+  write(repo, "config/b.json", "{}\n");
+  write(repo, "docs/unrelated.md", "unrelated\n");
+  const r = run(repo, "--check");
+
+  assert.equal(r.status, 0, r.err);
+});
+
+test("--check fails when the closure of a capability changes: its fingerprint moves and its proof is stale", () => {
+  const repo = fixture();
+  assert.equal(run(repo, "--write").status, 0);
+  write(repo, "scripts/lib/new.ts", "export const z = 1;\n");
+  write(repo, "scripts/tests/a.test.ts", 'import "../lib/a.ts";\nimport "../lib/new.ts";\n');
+
+  const r = run(repo, "--check");
+
+  assert.equal(r.status, 1, r.err);
+  assert.match(r.err, /glob-gap-proof\.txt is stale/);
+});
+
+test("--check fails, and names the capability, when a path is added outside the record", () => {
+  const repo = fixture();
+  assert.equal(run(repo, "--write").status, 0);
+  const yaml = read(repo, CAPS);
+  const at = yaml.indexOf("  - id: lin-a\n");
+  const eol = yaml.indexOf("\n", yaml.indexOf('      - "', at));
+  write(repo, CAPS, `${yaml.slice(0, eol + 1)}      - "scripts/lib/zz.ts"\n${yaml.slice(eol + 1)}`);
+
+  const r = run(repo, "--check");
+
+  assert.equal(r.status, 1, r.err);
+  assert.match(r.err, /lin-a has \d+ pull-request paths, the record says \d+/);
 });
 
 test("editPaths edits a pull-request trigger's own paths, not the capability's, and reports what it cannot edit", () => {
