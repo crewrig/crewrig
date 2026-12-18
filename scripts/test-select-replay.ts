@@ -82,7 +82,7 @@ const prPaths = (c: { triggers: { kind: string; paths: readonly string[] }[] }):
 const BASE_SENTENCE =
   "The base of each pull_request row is the merge base with the tip of the PR's own base branch at run creation (v3-F1, generalised to the PR's base branch); the main tip is kept in its own column.";
 
-const METHOD = `For each failing row the head tree is read with the current library, and the diff base..head is decided for the failing capability in three stages, with opaque sites ignored (the delivered tree declares them all, R3). Stage 1 has no declaration: a selection by a fail-safe, definition, closure, unresolvable import or no-entry glob is selected. Stage 2 adds the reads and select declarations of this branch, stage 3 its loads edges: a selection that needs one of them is fixed by declaration. A row that no stage selects takes its committed manual outcome, not attributable (a reproduction on the base) or not reproducible (a failing and a passing run on a tree that still holds the diff), or it fails --check; a manual outcome on a row the shadow selects is a note. The strict column reruns the three stages without the literal edges of a value that holds `*` (a template substitution, its basename fallback included): miss when no stage selects. A golden-regen row is the historical golden-regen capability, or the three golden-regen-* capabilities of the head tree where those exist; its job ran them as one.`;
+const METHOD = `For each failing row the head tree is read with the current library, and the diff base..head is decided for the failing capability in three stages, with opaque sites ignored (the delivered tree declares them all, R3). Stage 1 has no declaration: a selection by a fail-safe, definition, closure, unresolvable import or no-entry glob is selected. Stage 2 adds the reads and select declarations of this branch, stage 3 its loads edges: a selection that needs one of them is fixed by declaration. A row that no stage selects takes its committed manual outcome, not attributable (a reproduction on the base) or not reproducible (a failing and a passing run on a tree that still holds the diff), or it fails --check; a manual outcome on a row the shadow selects is a note. The strict column reruns the three stages without the literal edges of a value that holds \`*\` (a template substitution, its basename fallback included): miss when no stage selects. A golden-regen row is the historical golden-regen capability, or the three golden-regen-* capabilities of the head tree where those exist; its job ran them as one.`;
 
 function section(results: readonly RowResult[], passes: readonly string[]): string {
   return [
@@ -156,14 +156,7 @@ function r14Text(
         paths: prPaths(c),
         former: formerCaps.get(c.id) ?? [],
       }));
-    const head = git(repo, ["rev-parse", "--short", "HEAD"]).trim();
-    const formerRev = git(repo, ["rev-parse", "--short", "origin/main"]).trim();
-    return r14Proof(
-      { strict: withLoads(graphs.strict), all: withLoads(graphs.all) },
-      caps,
-      head,
-      formerRev,
-    );
+    return r14Proof({ strict: withLoads(graphs.strict), all: withLoads(graphs.all) }, caps);
   } finally {
     former.cleanup();
   }

@@ -28,12 +28,7 @@ export interface CapFacts {
 }
 
 /** The proof text for the given capabilities; both graphs carry the current branch's `loads` edges. */
-export function r14Proof(
-  graphs: { strict: Graph; all: Graph },
-  caps: readonly CapFacts[],
-  head: string,
-  formerRev: string,
-): string {
+export function r14Proof(graphs: { strict: Graph; all: Graph }, caps: readonly CapFacts[]): string {
   const body: string[] = [];
   let added = 0;
   let missing = 0;
@@ -54,7 +49,7 @@ export function r14Proof(
   }
   return [
     "# R14 acceptance proof (spec 0325 R14), written by scripts/test-select-replay.ts --write.",
-    `# Current branch: ${head}. Former paths: the pull-request paths of origin/main (${formerRev}).`,
+    `# Former paths: the pull-request paths of origin/main.`,
     `# Added paths: ${added}; proved: ${added - missing}; missing: ${missing}.`,
     "# A path is proved when a file it matches is in the closure of one of its capability's entries. The chain is the",
     "# shortest import chain from that entry, over the strict graph (no wildcard literal edge) when it exists there.",

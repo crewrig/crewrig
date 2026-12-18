@@ -1,5 +1,5 @@
 # R14 acceptance proof (spec 0325 R14), written by scripts/test-select-replay.ts --write.
-# Current branch: ec29eadbb. Former paths: the pull-request paths of origin/main (92eeb4ada).
+# Former paths: the pull-request paths of origin/main.
 # Added paths: 27; proved: 27; missing: 0.
 # A path is proved when a file it matches is in the closure of one of its capability's entries. The chain is the
 # shortest import chain from that entry, over the strict graph (no wildcard literal edge) when it exists there.
