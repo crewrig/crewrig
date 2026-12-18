@@ -76,6 +76,22 @@ jobs:
           mode: run
           id: check-taskfile-tree
           install: omit-dev
+      - name: check-test-select-selftest
+        id: check-test-select-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-test-select-selftest
+          install: omit-dev
+      - name: check-test-select
+        id: check-test-select
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: check-test-select
+          install: omit-dev
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 

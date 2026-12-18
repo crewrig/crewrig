@@ -93,6 +93,6 @@ export async function loadDependency(
   if (!fs.realpathSync.native(resolved).startsWith(ownModules + path.sep)) {
     throw new MissingDependencyError(name);
   }
-  // test-select: loads node_modules/**
+  // test-select: loads package-lock.json
   return (await import(pathToFileURL(resolved).href)) as unknown;
 }

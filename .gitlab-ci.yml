@@ -736,6 +736,47 @@ grep-anti-patterns:
         - "hooks/**"
         - ".github/workflows/_ci-gate.yml"
 
+check-test-select:
+  stage: gate
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-test-select"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**"
+        - "ci/capabilities/**"
+        - "taskfiles/ci/gate.yml"
+        - ".github/workflows/_ci-gate.yml"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-test-select-selftest:
+  stage: gate
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-test-select-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/check-test-select.ts"
+        - "scripts/lib/test-select/**"
+        - "scripts/lib/ci-parity/**"
+        - "scripts/lib/yq-accessors/**"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/tests/check-test-select.test.ts"
+        - "ci/capabilities/**"
+        - "taskfiles/ci/gate.yml"
+        - ".github/workflows/_ci-gate.yml"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 check-taskfile-commands:
   stage: gate
   image: node:24

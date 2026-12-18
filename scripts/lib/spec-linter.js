@@ -8,7 +8,7 @@ const { spawnSync } = require('child_process');
 // bootstrap command, instead of a Node.js stack trace.
 function requireLintDependency(moduleName) {
     try {
-        // test-select: loads node_modules/js-yaml/**, node_modules/semver/**
+        // test-select: loads package-lock.json
         return require(moduleName);
     } catch (err) {
         if (err.code !== 'MODULE_NOT_FOUND') {
