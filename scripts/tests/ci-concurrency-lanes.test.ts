@@ -1,5 +1,5 @@
 // ci-concurrency-lanes.test.ts: the lanes of the Linux and Windows callees and the slots they hold at each stage
-// boundary (issue #2321, step 8c; spec 0287 R9, R28, R29, R30). The test reads the committed workflow files with the
+// boundary (issue #2321, step 8c; spec 0287 R9, R28, R29, R30, R33). The test reads the committed workflow files with the
 // YAML loader of the other suites; its fixtures are copies of those files in mkdtemp directories.
 //
 // Asserted here: in each callee a job names at most one sibling in `needs`, no job is named by two siblings and no chain
@@ -9,7 +9,9 @@
 // caller graph R30 counts on (the later callers need gate, ratchet and lint-typescript; the three top-level jobs have no
 // `needs`; windows needs pr-scope alone); every capability of the six groups runs in exactly one job (R2), so no
 // capability sits in two Linux jobs; the job total of the workflow stays under JOB_CEILING (issue #2321: a future change
-// cannot re-inflate the job count unnoticed).
+// cannot re-inflate the job count unnoticed); the Windows lane layout (R33, issue #2427): the five chains of
+// `_ci-windows.yml`, every lane head in the ready set of ADR-0030 decision 1 (the five heads plus windows-service-task,
+// which follows windows-history-import), and the queue-only successors neither a lane head nor before a ready-set job.
 // Asserted elsewhere, so not repeated here: the head and successor predicates and the pull-request tails
 // (ci-paths-plan-condition.test.ts, ci-paths-gate.test.ts), `default: 'all'` on the callee inputs (ci-paths-gate.test.ts),
 // and the Windows condition and job shape (ci-windows-condition.test.ts, ci-windows-job-shape.test.ts).
@@ -41,15 +43,50 @@ const EXPECTED_LANES: Record<string, number> = {
   extensions: 2,
   integration: 5,
 };
+/** The ready set of the Windows callee (ADR-0030 decision 1, spec 0287 R33): the five lane heads and windows-service-task. */
+const WINDOWS_READY = [
+  "windows-history-import",
+  "windows-service-task",
+  "windows-services",
+  "windows-build",
+  "windows-governance",
+  "windows-tooling",
+];
+/** The Windows jobs that only run in the queue tier: successors of a ready-set job (spec 0287 R33). */
+const WINDOWS_QUEUE_ONLY = [
+  "windows-crewrig-launcher",
+  "windows-crewrig-launcher-b",
+  "windows-crewrig-launcher-c",
+  "windows-crewrig-author",
+  "windows-crewrig-extension",
+];
+/** The Windows lanes, head first (spec 0287 R33). Changing one is an amendment of R33 backed by a new measurement. */
+const WINDOWS_CHAINS: string[][] = [
+  ["windows-history-import", "windows-service-task", "windows-crewrig-launcher-b"],
+  ["windows-services", "windows-crewrig-launcher-c"],
+  ["windows-build", "windows-crewrig-extension"],
+  ["windows-governance", "windows-crewrig-launcher"],
+  ["windows-tooling", "windows-crewrig-author"],
+];
+/** The lanes of the layout before ticket #2427, kept as a fixture: R33 must report them as deviating. */
+const WINDOWS_OLD_CHAINS: string[][] = [
+  ["windows-history-import", "windows-service-task", "windows-crewrig-extension"],
+  ["windows-services", "windows-crewrig-launcher-c"],
+  ["windows-build", "windows-crewrig-author"],
+  ["windows-governance", "windows-crewrig-launcher-b"],
+  ["windows-tooling", "windows-crewrig-launcher"],
+];
+
 /**
  * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 3 top-level.
- * The release branch adds four lane successors to the 57 of `main` (crewrig-launcher-ts, crewrig-launcher-floor,
- * windows-crewrig-launcher, windows-crewrig-author); none adds a lane, so the slot counts below are unchanged.
+ * Before `release/1822-distribution` was integrated into `main` (#2402), `main` ran 57; the release branch added four
+ * lane successors to that (crewrig-launcher-ts, crewrig-launcher-floor, windows-crewrig-launcher,
+ * windows-crewrig-author); none adds a lane, so the slot counts below are unchanged.
  * Spec 0321 step 9 adds two more lane successors, crewrig-extension-ts (modules) and windows-crewrig-extension (windows), so
  * the total is 63; again no lane is added. Ticket #2156 shards the launcher suites to shorten the run: crewrig-launcher-ts-b
  * is a lane successor of node-24-0-floor (modules), so the total is 64 and no lane is added. It shards the Windows launcher
- * suites in three too: windows-crewrig-launcher-b (after windows-governance) and windows-crewrig-launcher-c (after
- * windows-services) are two more lane successors, so the total is 66; again no lane is added.
+ * suites in three too: windows-crewrig-launcher-b and windows-crewrig-launcher-c are two more lane successors, so the
+ * total is 66; again no lane is added. Their lanes are fixed by spec 0287 R33 (issue #2427), not by this comment.
  */
 const JOB_CEILING = 66;
 /** The jobs of build.yml that have steps, so that `needs` on any of them would shrink the stage-start count. */
@@ -85,9 +122,24 @@ interface Boundary {
   parts: [string, number][];
   total: number;
 }
+/** The R33 facts of the Windows callee, derived from the `needs` of its jobs. Empty lists on a conforming tree. */
+interface WindowsLayout {
+  /** Each lane as `head > successor > ...`, sorted. */
+  chains: string[];
+  /** Lane heads outside the ready set. */
+  strayHeads: string[];
+  /** Queue-only jobs that are a lane head. */
+  queueHeads: string[];
+  /** What windows-service-task needs (R33: windows-history-import); undefined when it needs no sibling. */
+  serviceTaskAfter: string | undefined;
+  /** Ready-set jobs that come after a queue-only job in their chain. */
+  readyAfterQueue: string[];
+}
 interface Analysis {
   /** The lanes of each callee, by callee key (`gate`, `windows`, and the four later callees). */
   lanes: Record<string, number>;
+  /** The Windows lane layout (R33). */
+  windows: WindowsLayout;
   /** Every way a callee's `needs` breaks R29. Empty on a conforming tree. */
   defects: string[];
   /** Lane successors whose `if:` does not start with `!cancelled()` (R28). */
@@ -171,6 +223,38 @@ function laneShape(
   return { lanes, defects, siblings };
 }
 
+const formatChains = (chains: string[][]): string[] => chains.map((c) => c.join(" > ")).sort();
+
+/** The R33 layout of the Windows callee: its chains (head first, following the sole successor) and what they break. */
+function windowsLayout(siblings: Map<string, string[]>): WindowsLayout {
+  const successor = new Map<string, string>();
+  for (const [key, local] of siblings) if (local[0] !== undefined) successor.set(local[0], key);
+  const heads = [...siblings].filter(([, local]) => local.length === 0).map(([key]) => key);
+  const chains = heads.map((head) => {
+    const chain = [head];
+    for (
+      let at = successor.get(head);
+      at !== undefined && !chain.includes(at);
+      at = successor.get(at)
+    )
+      chain.push(at);
+    return chain;
+  });
+  const readyAfterQueue = chains.flatMap((chain) => {
+    const firstQueue = chain.findIndex((j) => WINDOWS_QUEUE_ONLY.includes(j));
+    return firstQueue < 0
+      ? []
+      : chain.slice(firstQueue + 1).filter((j) => WINDOWS_READY.includes(j));
+  });
+  return {
+    chains: formatChains(chains),
+    strayHeads: heads.filter((h) => !WINDOWS_READY.includes(h)),
+    queueHeads: heads.filter((h) => WINDOWS_QUEUE_ONLY.includes(h)),
+    serviceTaskAfter: siblings.get("windows-service-task")?.[0],
+    readyAfterQueue,
+  };
+}
+
 const formatBoundary = (b: Boundary): string =>
   `${b.parts.map(([name, n]) => `${name} ${n}`).join(" + ")} = ${b.total} (cap ${CONCURRENCY_CAP})`;
 
@@ -194,6 +278,8 @@ function analyse(root: string): Analysis {
   );
   const lanes = Object.fromEntries(Object.entries(shapes).map(([k, s]) => [k, s.lanes]));
   const defects = Object.values(shapes).flatMap((s) => s.defects);
+
+  const windowsShape = windowsLayout(shapes["windows"]?.siblings ?? new Map());
 
   const successors: string[] = [];
   let successorCount = 0;
@@ -306,6 +392,7 @@ function analyse(root: string): Analysis {
     topLevelKeys.filter((k) => !AGGREGATE.includes(k)).length;
   return {
     lanes,
+    windows: windowsShape,
     defects,
     successors,
     gateGroups,
@@ -325,7 +412,7 @@ const lanesText = Object.entries(real.lanes)
   .join(", ");
 
 /** Analyse a copy of the tree in which each `from` anchor of a workflow file is replaced by its `to` text. */
-function analyseMutant(edits: [file: string, from: string, to: string][]): Analysis {
+function analyseMutant(edits: [file: string, from: string | RegExp, to: string][]): Analysis {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ci-concurrency-lanes-"));
   try {
     fs.cpSync(path.join(REPO, ".github", "workflows"), path.join(root, ".github", "workflows"), {
@@ -335,7 +422,8 @@ function analyseMutant(edits: [file: string, from: string, to: string][]): Analy
     for (const [file, from, to] of edits) {
       const target = path.join(root, ".github", "workflows", file);
       const body = fs.readFileSync(target, "utf8");
-      assert.ok(body.includes(from), `${file}: the anchor of the mutation is present`);
+      const present = typeof from === "string" ? body.includes(from) : from.test(body);
+      assert.ok(present, `${file}: the anchor of the mutation is present`);
       fs.writeFileSync(target, body.replace(from, to));
     }
     return analyse(root);
@@ -355,6 +443,47 @@ describe("lane shape of the real tree (spec 0287 R29)", () => {
 
   it(`each callee holds the lanes of the step 8c allocation (lanes per callee: ${lanesText})`, () => {
     assert.deepEqual(real.lanes, EXPECTED_LANES);
+  });
+});
+
+const R33_TEXT = WINDOWS_CHAINS.map((c) => c.join(" > ")).join("; ");
+
+describe("Windows lane layout of the real tree (spec 0287 R33, ADR-0030 decision 1)", () => {
+  it("the lanes of _ci-windows.yml are the chains of R33", () => {
+    assert.deepEqual(
+      real.windows.chains,
+      formatChains(WINDOWS_CHAINS),
+      `a Windows chain deviates from R33; found: ${real.windows.chains.join("; ")}; expected: ${R33_TEXT}`,
+    );
+  });
+
+  it("every Windows lane head is in the ready set", () => {
+    assert.deepEqual(
+      real.windows.strayHeads,
+      [],
+      `lane heads outside the ready set (${WINDOWS_READY.join(", ")}): ${real.windows.strayHeads.join(", ")}`,
+    );
+  });
+
+  it("windows-service-task follows windows-history-import", () => {
+    assert.equal(
+      real.windows.serviceTaskAfter,
+      "windows-history-import",
+      `windows-service-task needs ${real.windows.serviceTaskAfter ?? "no sibling"}, not windows-history-import (R33)`,
+    );
+  });
+
+  it("no queue-only job is a lane head and no ready-set job comes after a queue-only job", () => {
+    assert.deepEqual(
+      real.windows.queueHeads,
+      [],
+      `queue-only jobs that are a lane head: ${real.windows.queueHeads.join(", ")}`,
+    );
+    assert.deepEqual(
+      real.windows.readyAfterQueue,
+      [],
+      `ready-set jobs after a queue-only job: ${real.windows.readyAfterQueue.join(", ")}`,
+    );
   });
 });
 
@@ -564,6 +693,95 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
       ],
     ]);
     assert.ok(m.jobTotal > JOB_CEILING, `${m.jobTotal} jobs, ceiling ${JOB_CEILING}`);
+  });
+
+  /** Edits that give each Windows job the `needs` of `chains` (a job with no predecessor gets none), whatever it has now. */
+  const rewireWindows = (chains: string[][]): [string, RegExp, string][] =>
+    chains.flatMap((chain) =>
+      chain.map((job, i): [string, RegExp, string] => [
+        "_ci-windows.yml",
+        new RegExp(`^  ${job}:\\n(?:    needs: [^\\n]*\\n)?`, "m"),
+        `  ${job}:\n${i > 0 ? `    needs: ${chain[i - 1]}\n` : ""}`,
+      ]),
+    );
+
+  it("the rewiring helper rebuilds the R33 layout: no R29 defect and no R33 deviation (control)", () => {
+    const m = analyseMutant(rewireWindows(WINDOWS_CHAINS));
+    assert.deepEqual(m.defects, []);
+    assert.deepEqual(m.windows.chains, formatChains(WINDOWS_CHAINS));
+    assert.deepEqual(m.windows.strayHeads, []);
+    assert.equal(m.windows.serviceTaskAfter, "windows-history-import");
+    assert.deepEqual(m.windows.readyAfterQueue, []);
+  });
+
+  it("a launcher shard made a lane head fails R33 whatever the lane count says", () => {
+    const m = analyseMutant(
+      rewireWindows([
+        ["windows-history-import", "windows-service-task", "windows-crewrig-launcher-b"],
+        ["windows-crewrig-launcher-c"],
+        ["windows-services"],
+        ["windows-build", "windows-crewrig-extension"],
+        ["windows-governance", "windows-crewrig-launcher"],
+        ["windows-tooling", "windows-crewrig-author"],
+      ]),
+    );
+    assert.deepEqual(m.defects, [], "the mutation keeps R29 valid");
+    assert.deepEqual(m.windows.queueHeads, ["windows-crewrig-launcher-c"]);
+    assert.deepEqual(m.windows.strayHeads, ["windows-crewrig-launcher-c"]);
+    assert.notDeepEqual(
+      m.windows.chains,
+      formatChains(WINDOWS_CHAINS),
+      m.windows.chains.join("; "),
+    );
+  });
+
+  it("windows-service-task moved to another lane fails R33 and keeps R29", () => {
+    const m = analyseMutant(
+      rewireWindows([
+        ["windows-history-import", "windows-crewrig-launcher-b"],
+        ["windows-services", "windows-crewrig-launcher-c"],
+        ["windows-build", "windows-service-task", "windows-crewrig-extension"],
+        ["windows-governance", "windows-crewrig-launcher"],
+        ["windows-tooling", "windows-crewrig-author"],
+      ]),
+    );
+    assert.deepEqual(m.defects, [], "the mutation keeps R29 valid");
+    assert.equal(m.windows.serviceTaskAfter, "windows-build");
+    assert.deepEqual(m.windows.strayHeads, []);
+    assert.deepEqual(m.windows.queueHeads, []);
+    assert.notDeepEqual(
+      m.windows.chains,
+      formatChains(WINDOWS_CHAINS),
+      m.windows.chains.join("; "),
+    );
+  });
+
+  it("a ready-set job chained after a queue-only job fails R33", () => {
+    const m = analyseMutant(
+      rewireWindows([
+        ["windows-history-import", "windows-service-task"],
+        ["windows-services", "windows-crewrig-launcher-c"],
+        ["windows-build", "windows-crewrig-extension"],
+        ["windows-crewrig-launcher", "windows-governance", "windows-crewrig-launcher-b"],
+        ["windows-tooling", "windows-crewrig-author"],
+      ]),
+    );
+    assert.deepEqual(m.defects, [], "the mutation keeps R29 valid");
+    assert.deepEqual(m.windows.readyAfterQueue, ["windows-governance"]);
+    assert.deepEqual(m.windows.queueHeads, ["windows-crewrig-launcher"]);
+  });
+
+  it("the chains before ticket #2427 are reported as deviating from R33 (and nothing else)", () => {
+    const m = analyseMutant(rewireWindows(WINDOWS_OLD_CHAINS));
+    assert.deepEqual(m.defects, [], "the old layout is valid under R29");
+    assert.deepEqual(m.windows.chains, formatChains(WINDOWS_OLD_CHAINS));
+    assert.notDeepEqual(
+      m.windows.chains,
+      formatChains(WINDOWS_CHAINS),
+      "the old chains must not equal R33",
+    );
+    assert.deepEqual(m.windows.strayHeads, []);
+    assert.equal(m.windows.serviceTaskAfter, "windows-history-import");
   });
 
   it("a grouped gate job of path-filtered members alone fails R3", () => {

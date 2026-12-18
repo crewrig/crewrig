@@ -1,7 +1,7 @@
 // ci-windows-job-shape.test.ts — the shape of the real .github/workflows/_ci-windows.yml after the consolidation
-// (issue #2321, step 8a; specs 0264 R15, R18 and 0049 R33): at most eleven jobs (the six of `main`, the two release-only
-// lane successors windows-crewrig-launcher and windows-crewrig-author, the lane successor windows-crewrig-extension of spec
-// 0321 step 9, and the two shards windows-crewrig-launcher-b and -c of the launcher suites, ticket #2156), every `windows`
+// (issue #2321, step 8a; specs 0264 R15, R18 and 0049 R33): at most eleven jobs (the six that hold the capabilities, and the five
+// queue-only lane successors windows-crewrig-launcher, -b and -c, windows-crewrig-author and windows-crewrig-extension, spec
+// 0321 step 9 and ticket #2156), every `windows`
 // capability run exactly once, a calibrated `timeout-minutes` with its stated reason on each grouped job, `windows-service-task` kept under
 // its own name, and the CLI matrix row 39 citing only jobs that exist. The per-member parity rules (R3, R4, install,
 // gate, env, cache) are checked by scripts/check-ci-parity.ts and its suites; this file reuses the grouped-job readers
