@@ -80,6 +80,30 @@ describe("os-inspect: absolute paths and argument arrays", () => {
     assert.equal(calls[0]?.env["PSModulePath"], "C:\\modules");
   });
 
+  test("the child environment keeps PSModuleAnalysisCachePath (without it every probe rebuilt the module cache: ~20 s, not ~0.4 s)", () => {
+    const names = ["PSModulePath", "PSModuleAnalysisCachePath"] as const;
+    const prior = names.map((n) => process.env[n]);
+    try {
+      process.env["PSModulePath"] = "C:\\modules";
+      process.env["PSModuleAnalysisCachePath"] = "C:\\cache\\ModuleAnalysisCache";
+      const set = record();
+      taskSnapshot("\\CrewRig\\x");
+      assert.equal(set[0]?.env["PSModulePath"], "C:\\modules");
+      assert.equal(set[0]?.env["PSModuleAnalysisCachePath"], "C:\\cache\\ModuleAnalysisCache");
+
+      delete process.env["PSModuleAnalysisCachePath"];
+      const unset = record();
+      taskSnapshot("\\CrewRig\\x");
+      assert.ok(!("PSModuleAnalysisCachePath" in (unset[0]?.env ?? {})), "no empty value leaks");
+    } finally {
+      names.forEach((n, i) => {
+        const v = prior[i];
+        if (v === undefined) delete process.env[n];
+        else process.env[n] = v;
+      });
+    }
+  });
+
   test("every spec has an absolute file, no shell word, and a bounded time", () => {
     const calls = record();
     listenerTable("darwin");
