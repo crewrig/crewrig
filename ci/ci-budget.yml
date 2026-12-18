@@ -45,8 +45,8 @@ tiers:
       issue: 2421
   queue:
     critical_path_s:
-      value: 870
-      reason: "Exceeds the 780 s of the 13-minute adoption SLO: the seeded projection (865 s with the ci-result aggregate of #2420 in the graph, 830 s before it, rounded up to the next 30 s) sums per-job p90 durations along the path and so overstates the p90 of the path; tighten after the Windows lane rebalance (#2427)"
+      value: 930
+      reason: "Exceeds the 780 s of the 13-minute adoption SLO: the p90-sum path model overstates the path once #2427 lengthened the Windows needs chains (908 s projected on the re-seed of 60 main push runs, rounded up to the next 30 s, while the real Windows stage time went down); tighten by 2027-01-15, after the launcher profile of #2428 and the model fix tracked in #2444 (owner decision 2026-12-18, option a)"
       issue: 2421
     runner_minutes:
       value: 100

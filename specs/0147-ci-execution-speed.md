@@ -313,7 +313,7 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     `per_merged_pr_runner_minutes` are the values of requirement 1; the
     initial `critical_path_s` of `queue` is the seeded projection of requirement
     43 (the p90 durations along the path), rounded up to the next 30 seconds
-    (about 870 seconds with the `ci-result` aggregate in the graph; the exact figure is set at seeding in the file). The
+    (930 seconds on the seed of 2026-12-18, which already holds the `ci-result` aggregate and the rebalanced Windows lanes; the exact figure is set at seeding in the file). The
     `reason` of that value SHALL state plainly that it exceeds the 780 seconds of
     the 13 minute adoption SLO, that the projection sums per-job p90 durations
     along the path and so overstates the p90 of the path, and that it is to be
