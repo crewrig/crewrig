@@ -54,6 +54,8 @@ const EXPECTED_LANES: Record<string, number> = {
 const JOB_CEILING = 66;
 /** The jobs of build.yml that have steps, so that `needs` on any of them would shrink the stage-start count. */
 const TOP_LEVEL = ["lint-typescript", "pr-scope", "ratchet"];
+/** Spec 0287 R32: the aggregate job of build.yml. It needs every other job, starts last and holds no job slot. */
+const AGGREGATE = ["ci-result"];
 /** The `needs` of each later caller (spec 0287 R4, R21). */
 const LATER_NEEDS = ["gate", "lint-typescript", "ratchet"];
 /** The groups of the capabilities that build.yml and its six callees run (the empty group is standalone workflows). */
@@ -247,10 +249,17 @@ function analyse(root: string): Analysis {
     .filter(([, j]) => j.uses === undefined)
     .map(([k]) => k)
     .sort();
-  if (topLevelKeys.join() !== TOP_LEVEL.join())
+  const expectedTop = [...TOP_LEVEL, ...AGGREGATE].sort();
+  if (topLevelKeys.join() !== expectedTop.join())
     stage.push(
-      `the top-level jobs of build.yml are ${topLevelKeys.join(", ")}, not ${TOP_LEVEL.join(", ")}`,
+      `the top-level jobs of build.yml are ${topLevelKeys.join(", ")}, not ${expectedTop.join(", ")}`,
     );
+  const aggregateNeeds = [...needsOf(build["ci-result"] ?? {})].sort().join();
+  const otherJobs = Object.keys(build)
+    .filter((k) => !AGGREGATE.includes(k))
+    .sort()
+    .join();
+  if (aggregateNeeds !== otherJobs) stage.push("ci-result must need every other job of build.yml");
   for (const k of TOP_LEVEL)
     if (needsOf(build[k] ?? {}).length > 0)
       stage.push(`${k} has a needs, so it is not a stage-start slot`);
@@ -259,7 +268,7 @@ function analyse(root: string): Analysis {
     if (LATER.includes(calleeOf(j) ?? "") && [...needsOf(j)].sort().join() !== LATER_NEEDS.join())
       stage.push(`${k} needs ${needsOf(j).join(", ")}, not ${LATER_NEEDS.join(", ")} (R4)`);
   const laterCallers = Object.entries(build)
-    .filter(([, j]) => needsOf(j).includes("gate"))
+    .filter(([k, j]) => !AGGREGATE.includes(k) && needsOf(j).includes("gate"))
     .map(([k, j]) => calleeOf(j) ?? k)
     .sort();
   if (laterCallers.join() !== [...LATER].sort().join())
@@ -294,7 +303,7 @@ function analyse(root: string): Analysis {
 
   const jobTotal =
     Object.values(callees).reduce((sum, jobs) => sum + Object.keys(jobs).length, 0) +
-    topLevelKeys.length;
+    topLevelKeys.filter((k) => !AGGREGATE.includes(k)).length;
   return {
     lanes,
     defects,
@@ -486,6 +495,25 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
       m.stage.some((s) => s.startsWith("modules needs")),
       m.stage.join("; "),
     );
+  });
+
+  it("ci-result that drops a job from its needs fails the stage facts (R32)", () => {
+    const m = analyseMutant([
+      [
+        "build.yml",
+        "needs: [gate, ratchet, lint-typescript, pr-scope, modules, governance, extensions, integration, windows]",
+        "needs: [gate, ratchet, lint-typescript, pr-scope, modules, governance, extensions, integration]",
+      ],
+    ]);
+    assert.ok(
+      m.stage.some((s) => s.startsWith("ci-result must need")),
+      m.stage.join("; "),
+    );
+  });
+
+  it("ci-result holds no job slot: the job total excludes it (R32)", () => {
+    const m = analyseMutant([["build.yml", "  ci-result:\n", "  ci-result-copy:\n"]]);
+    assert.equal(m.jobTotal, real.jobTotal + 1, "a renamed aggregate counts as an ordinary job");
   });
 
   it("a needs on ratchet removes a stage-start slot and fails the stage facts", () => {

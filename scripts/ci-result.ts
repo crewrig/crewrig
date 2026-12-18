@@ -1,0 +1,215 @@
+// ci-result.ts: the aggregate required check `ci-result` of .github/workflows/build.yml (spec 0287
+// R32, issue #2420).
+//
+// Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
+// Reads NEEDS_JSON (`toJSON(needs)` of the job), GITHUB_EVENT_NAME and SELECTED (the `selected` output of
+// the gate stage). A needed job passes when it succeeded, or when it was skipped and SKIP_RULES permits that
+// skip: GitHub counts a skipped required check as passing, so only the skips named there are allowed.
+// verdict() is pure. The capability reference is read lazily, and only when a Linux caller is skipped on a
+// pull request, so every other verdict runs without parsing YAML.
+// Exit: 0 pass; 1 at least one offender (listed on stderr); 2 bad input or an unreadable reference.
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export interface NeedResult {
+  result: string;
+  outputs?: Record<string, string>;
+}
+
+export interface VerdictInput {
+  event: string;
+  needs: Record<string, NeedResult>;
+  selected: string;
+  /** Linux caller job id to the capability ids of its group (spec 0287 R11). */
+  groupIds: Record<string, string[]>;
+}
+
+export interface Offender {
+  job: string;
+  result: string;
+  reason: string;
+}
+
+/** The nine jobs of build.yml that ci-result needs (spec 0287 R32). */
+export const REQUIRED_JOBS = [
+  "gate",
+  "ratchet",
+  "lint-typescript",
+  "pr-scope",
+  "modules",
+  "governance",
+  "extensions",
+  "integration",
+  "windows",
+];
+
+/** The four Linux callers. They carry no `if:`, so each is skipped only when R28 selects none of its members. */
+const LINUX_CALLERS = ["modules", "governance", "extensions", "integration"];
+
+/** A selection list of the R28 grammar: one leading and one trailing comma, ids of `[a-z0-9-]+` between. */
+const SELECTED_LIST = /^,([a-z0-9-]+,)*$/;
+
+function own<T>(rec: Record<string, T>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(rec, key) ? rec[key] : undefined;
+}
+
+/** The value of the gate `selected` output: `all`, `empty` (no value), `malformed`, or the ids it lists. */
+export function parseSelected(s: string): "all" | "empty" | "malformed" | Set<string> {
+  if (s === "all") return "all";
+  if (s === "") return "empty";
+  if (!SELECTED_LIST.test(s)) return "malformed";
+  return new Set(s.split(",").filter((p) => p !== ""));
+}
+
+/**
+ * The windows condition of build.yml (R23): `!cancelled() && (event != 'pull_request' ||
+ * pr-scope != 'success' || spec-only != 'true')` is false. The `cancelled()` term is not read here: a
+ * cancelled run is refused by the final guard step of ci-result.
+ */
+function windowsSkipPermitted(input: VerdictInput): boolean {
+  const scope = own(input.needs, "pr-scope");
+  return (
+    input.event === "pull_request" &&
+    scope?.result === "success" &&
+    scope.outputs?.["spec-only"] === "true"
+  );
+}
+
+/**
+ * A Linux caller may be skipped on a pull request only when gate succeeded, `selected` is a list
+ * (neither empty, `all` nor malformed) and it names no capability of the caller's own group.
+ */
+function linuxCallerSkipPermitted(job: string): (input: VerdictInput) => boolean {
+  return (input) => {
+    if (input.event !== "pull_request") return false;
+    if (own(input.needs, "gate")?.result !== "success") return false;
+    const selected = parseSelected(input.selected);
+    if (!(selected instanceof Set)) return false;
+    const members = own(input.groupIds, job);
+    if (members === undefined) return false;
+    return members.every((id) => !selected.has(id));
+  };
+}
+
+/** The permitted skips, by job. #2423 adds its tier rows here. A job without a row never skips green. */
+export const SKIP_RULES: Record<string, (input: VerdictInput) => boolean> = {
+  windows: windowsSkipPermitted,
+  modules: linuxCallerSkipPermitted("modules"),
+  governance: linuxCallerSkipPermitted("governance"),
+  extensions: linuxCallerSkipPermitted("extensions"),
+  integration: linuxCallerSkipPermitted("integration"),
+};
+
+/** One offender per needed job that is neither `success` nor a permitted `skipped`. Empty means pass. */
+export function verdict(input: VerdictInput): Offender[] {
+  const jobs = [...new Set([...REQUIRED_JOBS, ...Object.keys(input.needs)])];
+  const offenders: Offender[] = [];
+  for (const job of jobs) {
+    const need = own(input.needs, job);
+    if (need === undefined) {
+      offenders.push({ job, result: "missing", reason: "the job is needed and has no result" });
+    } else if (need.result === "skipped") {
+      const permit = own(SKIP_RULES, job);
+      if (permit === undefined)
+        offenders.push({
+          job,
+          result: "skipped",
+          reason: "skipped, and no skip rule covers this job",
+        });
+      else if (!permit(input))
+        offenders.push({
+          job,
+          result: "skipped",
+          reason: "skipped, and the skip rule does not permit it",
+        });
+    } else if (need.result !== "success") {
+      offenders.push({ job, result: need.result, reason: "neither success nor a permitted skip" });
+    }
+  }
+  return offenders;
+}
+
+class InputError extends Error {}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** Parses `toJSON(needs)`. Any shape other than a job map of results is bad input (exit 2). */
+function parseNeeds(raw: string | undefined): Record<string, NeedResult> {
+  if (raw === undefined || raw.trim() === "") throw new InputError("NEEDS_JSON is not set");
+  let doc: unknown;
+  try {
+    doc = JSON.parse(raw);
+  } catch {
+    throw new InputError("NEEDS_JSON is not valid JSON");
+  }
+  if (!isRecord(doc)) throw new InputError("NEEDS_JSON is not an object");
+  const needs: Record<string, NeedResult> = {};
+  for (const [job, entry] of Object.entries(doc)) {
+    const result = isRecord(entry) ? entry["result"] : undefined;
+    if (typeof result !== "string")
+      throw new InputError(`NEEDS_JSON has no string result for ${job}`);
+    const outputs = isRecord(entry) ? entry["outputs"] : undefined;
+    if (outputs === undefined) {
+      needs[job] = { result };
+      continue;
+    }
+    if (!isRecord(outputs) || !Object.values(outputs).every((v) => typeof v === "string"))
+      throw new InputError(`NEEDS_JSON has malformed outputs for ${job}`);
+    needs[job] = { result, outputs: outputs as Record<string, string> };
+  }
+  return needs;
+}
+
+/** The capability ids of each Linux caller's group, read from the reference (spec 0287 R11). */
+async function groupIdsOf(repo: string): Promise<Record<string, string[]>> {
+  const { readCapabilities, readReference } = await import("./lib/ci-parity/reference-read.ts");
+  const groups: Record<string, string[]> = {};
+  for (const caller of LINUX_CALLERS) groups[caller] = [];
+  for (const cap of readCapabilities(readReference(repo).doc)) {
+    if (LINUX_CALLERS.includes(cap.group)) groups[cap.group]?.push(cap.id);
+  }
+  return groups;
+}
+
+async function main(env: NodeJS.ProcessEnv): Promise<number> {
+  let needs: Record<string, NeedResult>;
+  try {
+    needs = parseNeeds(env["NEEDS_JSON"]);
+  } catch (e) {
+    process.stderr.write(`ci-result: ${(e as Error).message}\n`);
+    return 2;
+  }
+  const event = env["GITHUB_EVENT_NAME"] ?? "";
+  const selected = env["SELECTED"] ?? "";
+  for (const [job, need] of Object.entries(needs)) process.stdout.write(`${job} ${need.result}\n`);
+
+  let groupIds: Record<string, string[]> = {};
+  let loaded = false;
+  const linuxSkipped = LINUX_CALLERS.some((j) => own(needs, j)?.result === "skipped");
+  if (event === "pull_request" && linuxSkipped) {
+    try {
+      groupIds = await groupIdsOf(env["REPO_DIR"] || path.resolve(import.meta.dirname, ".."));
+      loaded = true;
+    } catch (e) {
+      process.stderr.write(`ci-result: reference unreadable: ${(e as Error).message}\n`);
+      return 2;
+    }
+  }
+  process.stdout.write(`reader: ${loaded ? "loaded" : "not loaded"}\n`);
+  process.stdout.write(`selected: ${selected}\n`);
+
+  const offenders = verdict({ event, needs, selected, groupIds });
+  for (const o of offenders) process.stderr.write(`ci-result: ${o.job} ${o.result}: ${o.reason}\n`);
+  if (offenders.length > 0) return 1;
+  process.stdout.write("ci-result: pass\n");
+  return 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(process.env).then((code) => {
+    process.exitCode = code;
+  });
+}

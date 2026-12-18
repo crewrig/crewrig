@@ -106,5 +106,41 @@
     "result": "failure",
     "output": null,
     "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "true",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "false",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": null,
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "true",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "false",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": null,
+    "expected": "run"
   }
 ]

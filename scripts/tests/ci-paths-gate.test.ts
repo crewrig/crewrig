@@ -86,7 +86,7 @@ const cli = (script: string, args: string[], cwd: string, env: Record<string, st
 
 test("cli: any other event runs the job, unsupported glob exit 2, retired shadow flag", () => {
   const d = repo();
-  for (const event of ["schedule", "workflow_dispatch"]) {
+  for (const event of ["schedule", "workflow_dispatch", "merge_group"]) {
     const a = cli("scripts/ci-paths-gate.ts", ["--capability", "demo", "--event", event], d);
     assert.match(a.stdout, /changed=true/, event);
   }
@@ -368,6 +368,21 @@ test("--all --json: the selected list is comma-framed (,<id>,<id>,) and exported
   assert.deepEqual(doc.decisions, { "docs-only": true, code: false, always: true });
   assert.equal(doc.failOpen, undefined);
   assert.equal(fs.readFileSync(out, "utf8"), "selected=,docs-only,always,\n");
+});
+
+// Spec 0287 R32: on a merge_group every capability runs as on a push to main, whatever the diff selects.
+test("--all --json: a merge_group event selects all, where the same diff on a pull request selects a list", () => {
+  const d = gitRepo();
+  commitChange(d, ["docs/a.md"]);
+  const pr = allDoc(
+    cli("scripts/ci-paths-gate.ts", ["--all", "--json", "--event", "pull_request"], d),
+  );
+  assert.equal(pr.selected, ",docs-only,always,");
+  const r = cli("scripts/ci-paths-gate.ts", ["--all", "--json", "--event", "merge_group"], d);
+  assert.equal(r.status, 0, r.stderr);
+  const doc = allDoc(r);
+  assert.equal(doc.selected, "all");
+  assert.equal(doc.failOpen, undefined);
 });
 
 test("--all --json: all when every capability runs, and a diff that matches nothing keeps the unfiltered ones", () => {

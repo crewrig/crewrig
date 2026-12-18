@@ -113,7 +113,7 @@ describe("the real predicate: truth table over event x selected", () => {
       ["a lone comma", ","],
       ["a member as a substring of a listed id", `,${first}-selftest,`],
     ];
-    for (const event of ["push", PR])
+    for (const event of ["push", "merge_group", PR])
       for (const [name, selected] of rows)
         it(`${label}: ${event} / ${name}`, () => {
           const expected = oracle(event, selected, members);
@@ -125,7 +125,8 @@ describe("the real predicate: truth table over event x selected", () => {
         assert.equal(evalJobIf(job.if, ctx(PR, `,x-${m},`)), false, `x-${m} is not ${m}`);
       }
     });
-    it(`${label}: a push runs without reading inputs (the context carries none)`, () => {
+    it(`${label}: a push or a merge_group runs without reading inputs (the context carries none)`, () => {
+      assert.equal(evalJobIf(job.if, ctx("merge_group", undefined)), true);
       assert.equal(evalJobIf(job.if, ctx("push", undefined)), true);
     });
   }

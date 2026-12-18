@@ -206,6 +206,31 @@ capabilities:
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
 
+  # Spec 0287 R32 (issue #2420): the aggregate required check, the top-level job `ci-result` of build.yml. It runs after
+  # every other job (`if: always()`, `needs` on all nine) and fails when one of them is neither success nor a skip that
+  # scripts/ci-result.ts permits. Its own `run:` steps, no `ci-job` and no `cancel-on-failure`, for the reason of pr-scope
+  # (R22). The trigger carries no merge_group kind: the reference has none, and build.yml runs on merge_group by its own
+  # `on:` block. GitLab has no aggregate job of this shape, so the GitLab output generates none (R26).
+  - id: ci-result
+    group: gate
+    name: "Fail the run when a needed job failed or was skipped without a permitted reason"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: specific
+    exception:
+      engine: github-actions
+      evidence: >
+        The aggregate reads the `needs` context of build.yml, a GitHub Actions construct, and it must run when a needed job
+        failed or was cancelled, which the ci-job thin job would turn into cancel-on-failure, cancelling the run it judges.
+        GitLab has no equivalent of the job-level `needs` and `if: always()` aggregate (spec 0287 R26).
+    requires:
+      runtime: node@24
+    command:
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
+
   # Spec 0287 R28: the path decision of every capability, computed once before the jobs start. It is the leading job of
   # _ci-gate.yml, exported as the `selected` output that the later-stage callees read in their job `if:`. Its own
   # command, like pr-scope, for the same reason: a failure must not run cancel-on-failure (it would cancel the run that
