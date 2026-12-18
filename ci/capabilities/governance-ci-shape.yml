@@ -64,6 +64,7 @@ capabilities:
           - "scripts/tests/ci-concurrency-lanes.test.ts"
           - "scripts/tests/ci-launcher-shards.test.ts"
           - "scripts/tests/fixtures/ci-windows-condition.json"
+          - "scripts/tests/fixtures/ci-windows-successor-condition.json"
           - "scripts/lib/ci-push/**"
           - "ci/push-main-exemptions.txt"
           - "ci/capabilities/**"

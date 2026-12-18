@@ -80,7 +80,14 @@ function runCli(
     {
       cwd,
       encoding: "utf8",
-      env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_OUTPUT: outFile },
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: event,
+        GITHUB_OUTPUT: outFile,
+        GITHUB_REF: "",
+        GITHUB_BASE_REF: "",
+        PR_DRAFT: "",
+      },
     },
   );
   const out = fs.existsSync(outFile) ? fs.readFileSync(outFile, "utf8") : "";
@@ -95,7 +102,7 @@ describe("the CLI", () => {
     });
     const r = runCli(dir, "pull_request");
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.out, "spec-only=true\n");
+    assert.equal(r.out, "spec-only=true\ntier=full\n");
   });
   it("writes false when one path is outside specs/", () => {
     const dir = mergeRepo({ "README.md": "x" }, (d) => {
@@ -103,27 +110,27 @@ describe("the CLI", () => {
       fs.writeFileSync(path.join(d, "specs", "a.md"), "a");
       fs.writeFileSync(path.join(d, "README.md"), "y");
     });
-    assert.equal(runCli(dir, "pull_request").out, "spec-only=false\n");
+    assert.equal(runCli(dir, "pull_request").out, "spec-only=false\ntier=full\n");
   });
   it("counts the old path of a rename out of specs/ (a delete plus an add)", () => {
     const dir = mergeRepo({ "docs/a.md": "same content\nmore\n" }, (d) => {
       fs.mkdirSync(path.join(d, "specs"));
       sh(d, "mv", "docs/a.md", "specs/a.md");
     });
-    assert.equal(runCli(dir, "pull_request").out, "spec-only=false\n");
+    assert.equal(runCli(dir, "pull_request").out, "spec-only=false\ntier=full\n");
   });
   it("counts the new path of a rename into docs/ (a delete plus an add)", () => {
     const dir = mergeRepo({ "specs/a.md": "same content\nmore\n" }, (d) => {
       fs.mkdirSync(path.join(d, "docs"));
       sh(d, "mv", "specs/a.md", "docs/a.md");
     });
-    assert.equal(runCli(dir, "pull_request").out, "spec-only=false\n");
+    assert.equal(runCli(dir, "pull_request").out, "spec-only=false\ntier=full\n");
   });
   it("a rename inside specs/ stays spec-only", () => {
     const dir = mergeRepo({ "specs/a.md": "same content\nmore\n" }, (d) => {
       sh(d, "mv", "specs/a.md", "specs/b.md");
     });
-    assert.equal(runCli(dir, "pull_request").out, "spec-only=true\n");
+    assert.equal(runCli(dir, "pull_request").out, "spec-only=true\ntier=full\n");
   });
   it("fails with no output line when HEAD^1 is missing", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pr-scope-"));
@@ -142,13 +149,13 @@ describe("the CLI", () => {
     sh(dir, "init", "-q", "-b", "main");
     const r = runCli(dir, "merge_group");
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.out, "spec-only=false\n");
+    assert.equal(r.out, "spec-only=false\ntier=queue\n");
   });
   it("on push writes false and exits 0 with no git call, even with no HEAD^1", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pr-scope-"));
     sh(dir, "init", "-q", "-b", "main");
     const r = runCli(dir, "push");
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.out, "spec-only=false\n");
+    assert.equal(r.out, "spec-only=false\ntier=full\n");
   });
 });

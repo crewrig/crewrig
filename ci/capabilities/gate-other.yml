@@ -315,7 +315,7 @@ capabilities:
   # skip there, and a spec-only push to main still runs every group.
   - id: pr-scope
     group: gate
-    name: "Classify a pull request as spec-only to skip the Windows group"
+    name: "Classify a pull request as spec-only and by tier (draft, ready, queue, push, full) to skip the Windows group"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]
@@ -327,8 +327,10 @@ capabilities:
       evidence: >
         A failure of this job must not cancel the run, so it cannot go through the ci-job thin job, whose failure path
         runs cancel-on-failure (.github/actions/ci-job/action.yml, .github/actions/cancel-on-failure/action.yml). Its
-        only consumer is a job-level `if:` on the `windows` caller job of build.yml, a GitHub Actions construct; a GitLab
-        merge-request pipeline has no Windows group to skip (spec 0287 R26).
+        outputs `spec-only` and `tier` (spec 0287 R35) are consumed only by the job-level `if:` and `with:` of the `windows`
+        caller job of build.yml, GitHub Actions constructs; a GitLab merge-request pipeline has no Windows group to skip
+        (spec 0287 R26). GitLab runs one set of jobs on every merge request and has no draft or ready tier: it reads
+        neither the tier nor ci/queue-protected-bases.txt, an accepted gap recorded in ADR-0021 (spec 0287 R26).
     requires:
       runtime: node@24
     command:

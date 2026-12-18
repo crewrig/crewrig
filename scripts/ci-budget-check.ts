@@ -4,9 +4,9 @@
 //   --json   one JSON document on stdout instead of the lines (shape: tiers, base, failures, warnings)
 //   --now    the clock of the 30-day warning (default: the current time)
 // Method (R43): the committed needs graph of build.yml and its reusable workflows (lib/ci-budget/graph.ts), for
-//   each checked tier (lib/ci-budget/tiers.ts): the critical path on the p90 durations of ci/ci-durations.json,
-//   with a 19 s start per job, and the runner-minutes on the p50 durations. A tier over its ci/ci-budget.yml
-//   value fails. draft and ready are skipped with their reason until #2423 makes them distinguishable.
+//   each tier of lib/ci-budget/tiers.ts (draft, ready, queue: spec 0287 R36): the critical path on the p90 durations
+//   of ci/ci-durations.json, with a 19 s start per job, and the runner-minutes on the p50 durations. A tier over its
+//   ci/ci-budget.yml value fails. draft and ready are the worst case of pr-scope's `tier` output (all Linux selected).
 // Delta (R44): the same projection at the merge-base (resolveBase, showAt). When no base resolves, or its
 //   projection is not possible, the delta reads `not available (<reason>)`, and the exit code does not change.
 // Warning (R44): a job whose measured_at is over 30 days old warns and never fails.

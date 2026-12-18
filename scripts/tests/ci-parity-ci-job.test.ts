@@ -293,7 +293,7 @@ const DEDUPE_OPERAND =
   "(needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true')";
 const GATE_IF = `\${{ !cancelled() && ${DEDUPE_OPERAND} }}`;
 // Spec 0287 R23, D4 and R34: the `if:` of `windows`; the result clause makes it fail open.
-const WINDOWS_IF = `\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') && ${DEDUPE_OPERAND} }}`;
+const WINDOWS_IF = `\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.spec-only != 'true' && needs.pr-scope.outputs.tier != 'draft')) && ${DEDUPE_OPERAND} }}`;
 // Spec 0287 R34 (issue #2424): the one explicit condition of the four Linux callers. A job without a status function
 // is skipped when an indirect ancestor (push-dedupe, off a push) is skipped, so each caller states its own.
 const LINUX_OPERANDS = LINUX_NEEDS.map((n) => `needs.${n}.result == 'success'`);
