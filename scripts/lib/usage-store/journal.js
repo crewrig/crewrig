@@ -151,21 +151,26 @@ function writeInner(record, meta) {
 
 let drainedThisProcess = false;
 
+// isLockContention(err, platform) — true when the error of an exclusive
+// create of the drain lock means "a peer holds it" rather than a real
+// failure. EEXIST is that everywhere. On win32 the create also answers EPERM,
+// EACCES or EBUSY while a peer is creating or deleting the very same path
+// (measured: EPERM from open(..., 'wx') of locks/drain.lock under eight
+// concurrent writers, issue #2445); on POSIX those codes are genuine
+// permission failures and stay loud.
+function isLockContention(err, platform) {
+  if (err.code === 'EEXIST') return true;
+  return platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(err.code);
+}
+
 // createLockExclusive(lockFile) — true when this process created the drain
-// lock, false when a peer holds it. On win32 a lock a peer unlinked while its
-// own handle stays open is in delete-pending state, and the exclusive create
-// answers EPERM, EACCES or EBUSY until that handle closes: that is the same
-// "a peer holds it" state as EEXIST, so those codes are contention on win32
-// only (on POSIX they are real permission failures). Anything else rethrows.
+// lock, false when a peer holds it; any other error rethrows.
 function createLockExclusive(lockFile) {
   try {
     fs.closeSync(fs.openSync(lockFile, 'wx'));
     return true;
   } catch (err) {
-    if (err.code === 'EEXIST') return false;
-    if (process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) {
-      return false;
-    }
+    if (isLockContention(err, process.platform)) return false;
     throw err;
   }
 }
@@ -313,7 +318,7 @@ function write(record, meta) {
   return writeInner(record, meta);
 }
 
-module.exports = { write, drainAndSweep };
+module.exports = { write, drainAndSweep, isLockContention };
 
 if (require.main === module) {
   drainAndSweep();

@@ -1,6 +1,6 @@
 // usage-storage-drain.test.ts — drain, sweep, budget and lock of test-usage-storage.sh
 // (spec 0260): (k) drain and sweep + --undrained, (k2) drain budget, (l) drain lock,
-// (l2) drain lock whose release is still pending (Windows delete-pending; spec 0207 R26).
+// (l2) drain lock contention classification (win32 EPERM/EACCES/EBUSY; spec 0207 R26).
 // Each describe owns its sandbox, so no case depends on a sibling's leftovers.
 
 import assert from "node:assert/strict";
@@ -12,13 +12,13 @@ import { after, before, describe, test } from "node:test";
 import {
   backdate,
   drainLock,
+  drive,
   entryPath,
   makeRecord,
   query,
   sandbox,
   sidecarPath,
   writeRecord,
-  writeRecordAsync,
   type Sandbox,
 } from "./lib/usage-storage-rig.ts";
 import { REPO } from "./lib/worktree-fixtures.ts";
@@ -177,51 +177,29 @@ describe("(l) drain lock: release, stale reclaim, live-peer skip", () => {
   });
 });
 
-describe("(l2) drain lock whose release is still pending: the write is never lost", () => {
+describe("(l2) drain lock contention: which create errors mean a peer holds the lock", () => {
   const sb = sandbox();
   after(() => sb.cleanup());
-  const lock = drainLock(sb);
+  const verdict = (code: string, platform: string): string =>
+    /^CONTENTION=(.*)$/m.exec(drive(sb, ["lock-contention", code, platform]).stdout)?.[1] ?? "";
 
-  /**
-   * Leave `locks/drain.lock` unlinked while a handle on it is still open. On Windows the path
-   * is then delete-pending and answers EPERM to an exclusive create (the crash state of
-   * R26); on POSIX the path is simply free. Run `body`, then close the handle.
-   */
-  async function withPendingLock(body: () => Promise<void> | void): Promise<void> {
-    fs.mkdirSync(path.dirname(lock), { recursive: true });
-    const fd = fs.openSync(lock, "wx");
-    try {
-      fs.unlinkSync(lock);
-      await body();
-    } finally {
-      fs.closeSync(fd);
-    }
+  // Windows answers EPERM (also EACCES, EBUSY) to an exclusive create of a path a peer is creating
+  // or deleting; the writer then crashed before writing its record (spec 0207 R26, issue #2445).
+  for (const code of ["EEXIST", "EPERM", "EACCES", "EBUSY"]) {
+    test(`${code} on win32 means a peer holds the lock: skip the drain, write the record`, () => {
+      assert.equal(verdict(code, "win32"), "true");
+    });
   }
-
-  test("a write is stored while the lock's deletion is pending (R26)", async () => {
-    await withPendingLock(() => {
-      const out = writeRecord(sb, mk("lock-pending-1"));
-      assert.equal(
-        out.state,
-        "stored",
-        `status=${out.status}\nstdout:\n${out.stdout}\nstderr:\n${out.stderr}`,
-      );
-    });
+  test("EEXIST on POSIX means a peer holds the lock", () => {
+    assert.equal(verdict("EEXIST", "linux"), "true");
   });
-
-  test("two concurrent writers are both stored while the deletion is pending", async () => {
-    await withPendingLock(async () => {
-      const outs = await Promise.all([
-        writeRecordAsync(sb, mk("lock-pending-2")),
-        writeRecordAsync(sb, mk("lock-pending-3")),
-      ]);
-      for (const out of outs) {
-        assert.equal(
-          out.state,
-          "stored",
-          `status=${out.status}\nstdout:\n${out.stdout}\nstderr:\n${out.stderr}`,
-        );
-      }
+  for (const code of ["EPERM", "EACCES", "EBUSY", "ENOENT", "ENOSPC"]) {
+    test(`${code} on POSIX is a real failure and stays loud`, () => {
+      assert.equal(verdict(code, "linux"), "false");
     });
+  }
+  test("ENOENT and ENOSPC on win32 are real failures and stay loud", () => {
+    assert.equal(verdict("ENOENT", "win32"), "false");
+    assert.equal(verdict("ENOSPC", "win32"), "false");
   });
 });
