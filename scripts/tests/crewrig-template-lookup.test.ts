@@ -28,7 +28,7 @@ import {
   type World,
 } from "./lib/org-rig.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 const SOUL = "config/SOUL.md.template";

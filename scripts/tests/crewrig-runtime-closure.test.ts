@@ -38,7 +38,7 @@ import {
   type RuntimeWorld,
 } from "./lib/runtime-rig.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 // First: no child is spawned unless its environment is isolated from the real account.

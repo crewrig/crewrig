@@ -27,11 +27,13 @@ import {
   testManifestRecords,
   type Archive,
   type Rig,
+  type RigFactory,
   type RunOptions,
   type RunResult,
   type TestServer,
 } from "./launcher-rig.ts";
 import { makeToolchain, type Toolchain } from "./org-toolchain.ts";
+import { seedVersionRoot } from "./seed-version-root.ts";
 
 export {
   daemonFilesUnder,
@@ -242,13 +244,14 @@ export function makeWorld(rig: Rig, server: TestServer, archive: Archive): World
 
 /** A world serving `archive` (default: the archive of version 1.0.0-test.1) to a fresh home. */
 export function newWorld(
-  rigs: { make(): Rig },
+  rigs: RigFactory,
   servers: { start(): Promise<TestServer> },
   archive: Archive = archiveOfVersion("1.0.0-test.1"),
 ): Promise<World> {
   const rig = rigs.make();
-  return servers.start().then((server) => {
+  return servers.start().then(async (server) => {
     serveArchive(server, archive);
+    await seedVersionRoot({ rig, archive, optedIn: rigs.seedVersionRoots });
     return makeWorld(rig, server, archive);
   });
 }

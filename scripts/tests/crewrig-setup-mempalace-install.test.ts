@@ -37,7 +37,7 @@ import {
   writeStub,
 } from "./lib/mode-b-stubs.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 /** The pin of the version root: not the checkout's, so that only a read of the version root can match. */

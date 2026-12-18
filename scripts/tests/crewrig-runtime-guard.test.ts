@@ -19,7 +19,14 @@ import {
   realLocation,
   versionCacheRoot,
 } from "../lib/crewrig-cli/runtime/guard.ts";
-import { buildRigEnvironment, setEnvVariable, trackRigs } from "./lib/launcher-rig.ts";
+import {
+  buildRigEnvironment,
+  setEnvVariable,
+  tinyArchive,
+  treeList,
+  trackRigs,
+} from "./lib/launcher-rig.ts";
+import { seedProblems, seedVersionRoot } from "./lib/seed-version-root.ts";
 
 const rigs = trackRigs();
 
@@ -976,5 +983,60 @@ describe("a path that does not exist yet is judged through its nearest existing 
       realOrResolved(path.join(rig.root, "no", "such", "tail")),
       path.join(fs.realpathSync.native(rig.root), "no", "such", "tail"),
     );
+  });
+});
+
+describe("a world's version root takes its files from one seed by hard links, on win32 and for a file that opted in", () => {
+  test("nothing is primed and no version root is made for a file that did not opt in, or off win32", async () => {
+    const rig = rigs.make();
+    const archive = tinyArchive(rig.newDir("archive"), "1.0.0-seed-off");
+    assert.equal(await seedVersionRoot({ rig, archive, optedIn: false, platform: "win32" }), false);
+    assert.equal(await seedVersionRoot({ rig, archive, optedIn: true, platform: "linux" }), false);
+    assert.equal(fs.existsSync(rig.versions), false);
+  });
+
+  test("on win32 the version root is a tree of hard links to the seed; a link that fails leaves no partial tree", async () => {
+    const rig = rigs.make();
+    const archive = tinyArchive(rig.newDir("archive"), "1.0.0-seed-on");
+    assert.equal(await seedVersionRoot({ rig, archive, optedIn: true, platform: "win32" }), true);
+    const root = path.join(rig.versions, archive.version);
+    const files = treeList(root).filter((entry) => !entry.endsWith("/"));
+    assert.ok(files.includes("crewrig.entry.json"), files.join(", "));
+    for (const file of files) {
+      assert.ok(fs.statSync(path.join(root, file)).nlink >= 2, `${file} is a hard link`);
+    }
+
+    const failing = rigs.make();
+    let linked = 0;
+    const link = (from: string, to: string): void => {
+      linked += 1;
+      if (linked > 1) {
+        throw Object.assign(new Error("EXDEV: cross-device link not permitted"), { code: "EXDEV" });
+      }
+      fs.linkSync(from, to);
+    };
+    assert.equal(
+      await seedVersionRoot({ rig: failing, archive, optedIn: true, platform: "win32", link }),
+      false,
+    );
+    assert.equal(fs.existsSync(path.join(failing.versions, archive.version)), false);
+  });
+
+  test("an in-place write through a link is reported by seedProblems, which names the seed", async () => {
+    const rig = rigs.make();
+    const archive = tinyArchive(rig.newDir("archive"), "1.0.0-seed-tamper");
+    assert.equal(await seedVersionRoot({ rig, archive, optedIn: true, platform: "win32" }), true);
+    const file = path.join(rig.versions, archive.version, "crewrig.entry.json");
+    const original = fs.readFileSync(file);
+    fs.writeFileSync(file, "TAMPERED\n");
+    try {
+      assert.match(
+        seedProblems().join("\n"),
+        /seed 1\.0\.0-seed-tamper \(sha256 [0-9a-f]{12}\) at .* changed after its priming/,
+      );
+    } finally {
+      fs.writeFileSync(file, original);
+    }
+    assert.deepEqual(seedProblems(), []);
   });
 });

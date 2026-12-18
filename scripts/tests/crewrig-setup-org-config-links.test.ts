@@ -14,7 +14,7 @@ import { before, describe, test } from "node:test";
 import { homeOutsideVersions, snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { IGNORE_TEXT, newWorld, type CliName, type World } from "./lib/org-rig.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 const SECRET = "aws_secret_access_key = DO-NOT-LEAK-THIS-LINE\n";

@@ -23,7 +23,7 @@ import { isolatedWorld, namedScripts } from "./lib/mode-b-stubs.ts";
 /** The session check is registered on darwin and linux only (scripts/session-check-hooks.ts). */
 const POSIX = process.platform !== "win32";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 /** The file, relative to the home, that holds each hook registration of each CLI. */

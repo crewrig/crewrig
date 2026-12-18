@@ -23,7 +23,7 @@ import {
 import { CLI_NAMES, IGNORE_TEXT, type CliName, type World } from "./lib/org-rig.ts";
 import { guardRunEnv, isolatedWorld } from "./lib/mode-b-stubs.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 const SKILLS = ["harness-report", "harness-curator", "user-validate"] as const;

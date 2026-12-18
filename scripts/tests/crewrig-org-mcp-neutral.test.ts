@@ -12,7 +12,7 @@ import { describe, test } from "node:test";
 import { snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { IGNORE_TEXT, answerArgs, newWorld, type World } from "./lib/org-rig.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 const BOTH_TIERS = answerArgs({ "overlay.community": "yes", "overlay.org": "yes" });

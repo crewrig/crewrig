@@ -33,7 +33,7 @@ import {
 } from "./lib/org-rig.ts";
 import { namesHook } from "./lib/org-toolchain.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 const SKILL = "artifacts/org/skills/acme-skill/SKILL.md";

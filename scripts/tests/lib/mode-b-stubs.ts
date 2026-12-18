@@ -12,7 +12,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 
-import type { Archive, Rig, TestServer } from "./launcher-rig.ts";
+import type { Archive, Rig, RigFactory, TestServer } from "./launcher-rig.ts";
 import { newWorld, type World } from "./org-rig.ts";
 import {
   assertIsolatedEnvironment,
@@ -221,7 +221,7 @@ export function guardRunEnv(
  * the release URL that the world gives, then the test's own `env`, are the child's environment.
  */
 export async function isolatedWorld(
-  rigs: { make(): Rig },
+  rigs: RigFactory,
   servers: { start(): Promise<TestServer> },
   archive?: Archive,
 ): Promise<World> {

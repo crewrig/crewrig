@@ -35,7 +35,7 @@ import { isOtherCachedVersionPath } from "../lib/setup/org-roots.ts";
 import { classifyPaths } from "../lib/setup/usage-capture-rank.ts";
 import { hookCommand, shellPath } from "../lib/session-check-config.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 const SKILL = "artifacts/org/skills/acme-skill/SKILL.md";

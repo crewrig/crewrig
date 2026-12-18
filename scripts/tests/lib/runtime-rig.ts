@@ -49,9 +49,11 @@ import {
   serveArchive,
   type Archive,
   type Rig,
+  type RigFactory,
   type RunResult,
   type TestServer,
 } from "./launcher-rig.ts";
+import { seedVersionRoot } from "./seed-version-root.ts";
 
 export { assertIsolatedEnvironment };
 export type { RunResult, World };
@@ -471,14 +473,15 @@ function requireFixtureFile(value: string | undefined, name: string, command: st
 
 /** A fresh HOME, a fresh organization clone and a server that serves the archive of manifest.txt. */
 export function newRuntimeWorld(
-  rigs: { make(): Rig },
+  rigs: RigFactory,
   servers: { start(): Promise<TestServer> },
   options: { stubTools?: readonly StubTool[]; archive?: Archive } = {},
 ): Promise<RuntimeWorld> {
   const rig = rigs.make();
   const archive = options.archive ?? runtimeArchive();
-  return servers.start().then((server) => {
+  return servers.start().then(async (server) => {
     serveArchive(server, archive);
+    await seedVersionRoot({ rig, archive, optedIn: rigs.seedVersionRoots });
     const world = makeWorld(rig, server, archive);
     const stubs = makeStubs(rig, options.stubTools ?? STUB_TOOLS);
     const template = world.makeOrg({ gitignore: "dist/\n" });

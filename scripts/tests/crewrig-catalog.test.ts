@@ -33,7 +33,7 @@ import {
   totalPinned,
 } from "./lib/catalog-rig.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 const fresh = () => freshFixture(rigs, servers);
 

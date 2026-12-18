@@ -33,7 +33,7 @@ import {
 import { DEFAULT_RECORDS, RAW, TASK_FORM, lines, usageWorld } from "./lib/usage-family-rig.ts";
 import { makeRecord } from "./lib/usage-storage-rig.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 // First: no child is spawned unless its environment is isolated from the real account.

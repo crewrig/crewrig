@@ -178,8 +178,17 @@ function makeRig(): Rig {
   };
 }
 
-/** Rigs are removed after the test file; call this once at the top level of a test file. */
-export function trackRigs(): { make(): Rig } {
+/** A factory of rigs; `seedVersionRoots` is true when the worlds of the file seed their version root (seed-version-root.ts). */
+export interface RigFactory {
+  make(): Rig;
+  readonly seedVersionRoots?: boolean;
+}
+
+/**
+ * Rigs are removed after the test file; call this once at the top level of a test file. `seedVersionRoots: true` opts the
+ * worlds of the file into the hard-link seed of their version root (Windows only, see seed-version-root.ts).
+ */
+export function trackRigs(options: { seedVersionRoots?: boolean } = {}): RigFactory {
   const rigs: Rig[] = [];
   after(() => {
     for (const rig of rigs) rig.dispose();
@@ -190,6 +199,7 @@ export function trackRigs(): { make(): Rig } {
       rigs.push(rig);
       return rig;
     },
+    seedVersionRoots: options.seedVersionRoots === true,
   };
 }
 

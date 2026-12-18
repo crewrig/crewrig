@@ -28,7 +28,7 @@ import {
   type World,
 } from "./lib/org-rig.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 const SKILL = "artifacts/org/skills/acme-skill/SKILL.md";
 const FILES = { [SKILL]: SKILL_MD("acme-skill") };

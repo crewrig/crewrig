@@ -17,7 +17,7 @@ import { snapshot, trackRigs, trackServers, treeList } from "./lib/launcher-rig.
 import { CLI_NAMES, IGNORE_TEXT, answerArgs, type CliName, type World } from "./lib/org-rig.ts";
 import { isolatedWorld } from "./lib/mode-b-stubs.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 /** The bytes of `validation.conf` that the checkout run writes (setup-validation.test.ts). */

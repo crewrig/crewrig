@@ -18,7 +18,7 @@ import { trackRigs, trackServers, treeList } from "./lib/launcher-rig.ts";
 import { CLI_NAMES, IGNORE_TEXT, answerArgs, type CliName, type World } from "./lib/org-rig.ts";
 import { isolatedWorld, NODE_INVOCATION, namedScripts } from "./lib/mode-b-stubs.ts";
 
-const rigs = trackRigs();
+const rigs = trackRigs({ seedVersionRoots: true });
 const servers = trackServers();
 
 const SETTINGS = ".gemini/antigravity-cli/settings.json";
