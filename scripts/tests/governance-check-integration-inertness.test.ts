@@ -5,11 +5,12 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import yaml from "js-yaml";
 import { workflowMainReach } from "../lib/governance/integration-inertness.ts";
 
 const ENTRY = path.resolve(
@@ -168,3 +169,73 @@ describe("R39 inertness check", () => {
     assert.equal(workflowMainReach("on:\n  pull_request:\n    branches: [dev]\n"), null);
   });
 });
+
+// Issue #2403: GitHub runs a `run:` step under `bash -eo pipefail`, so the step must post its
+// report on #1822 when the check exits 1, not only on a pass. The step's own script is run
+// under the same shell flags, with `node`, `git` and `gh` stubbed on PATH.
+describe(
+  "integration-inertness workflow: Check inertness step",
+  {
+    skip: process.platform === "win32" ? "skipped: POSIX shell stubs" : false,
+  },
+  () => {
+    const WORKFLOW = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "..",
+      "..",
+      ".github",
+      "workflows",
+      "integration-inertness.yml",
+    );
+    function stepScript(): string {
+      const doc = yaml.load(readFileSync(WORKFLOW, "utf8")) as {
+        jobs: Record<string, { steps: { name?: string; run?: string }[] }>;
+      };
+      const step = doc.jobs.inertness.steps.find((s) => s.name === "Check inertness");
+      assert.ok(step?.run, "no Check inertness step");
+      return step.run;
+    }
+    function runStep(nodeExit: number, event: string): { code: number | null; gh: string } {
+      const dir = mkdtempSync(path.join(tmp, "step-"));
+      const bin = path.join(dir, "bin");
+      mkdirSync(bin);
+      const log = path.join(dir, "gh.log");
+      const stub = (name: string, body: string): void =>
+        writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      stub("git", 'case "$1" in rev-parse) echo abc1234 ;; esac\nexit 0');
+      stub(
+        "node",
+        'while [ $# -gt 0 ]; do [ "$1" = --report-file ] && echo report > "$2"; shift; done\n' +
+          `exit ${nodeExit}`,
+      );
+      stub("gh", `echo "$@" >> '${log}'`);
+      const script = path.join(dir, "step.sh");
+      writeFileSync(script, stepScript());
+      const r = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", script], {
+        env: {
+          ...process.env,
+          PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
+          EVENT: event,
+          PR: "7",
+          RUNNER_TEMP: dir,
+        },
+      });
+      return { code: r.status, gh: existsSync(log) ? readFileSync(log, "utf8") : "" };
+    }
+    it("posts the report on #1822 and fails when the check finds something", () => {
+      const r = runStep(1, "pull_request");
+      assert.equal(r.code, 1);
+      assert.match(r.gh, /^issue comment 1822 --body-file .*r39\.md$/m);
+    });
+    it("posts the report on #1822 and passes when the check passes", () => {
+      const r = runStep(0, "pull_request");
+      assert.equal(r.code, 0);
+      assert.match(r.gh, /^issue comment 1822 /m);
+    });
+    it("posts the report after a failing post-merge run on main", () => {
+      const r = runStep(1, "push");
+      assert.equal(r.code, 1);
+      assert.match(r.gh, /^issue comment 1822 /m);
+    });
+  },
+);
