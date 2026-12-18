@@ -396,6 +396,11 @@
           "title": "ADR 0029 — Retire delta-specs: amend specs in place",
           "path": "docs/adr/0029-retire-delta-specs-amend-specs-in-place.md",
           "nav_order": 290
+        },
+        {
+          "title": "ADR 0030 — Tier the pull-request CI by lifecycle behind a merge queue, with an enforced CI time budget",
+          "path": "docs/adr/0030-tier-the-pull-request-ci-by-lifecycle-behind-a.md",
+          "nav_order": 300
         }
       ]
     }
