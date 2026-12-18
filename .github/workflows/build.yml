@@ -108,26 +108,33 @@ jobs:
           id: lint-typescript
           install: ci
 
+  # Spec 0287 R34 (issue #2424): a job without a status function is skipped when any ancestor was skipped, and
+  # push-dedupe is skipped off a push, so these four callers need this condition or they skip with gate on every
+  # pull_request and merge_group run. Do not remove it as redundant.
   modules:
     needs: [gate, ratchet, lint-typescript]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.ratchet.result == 'success' && needs.lint-typescript.result == 'success' }}
     uses: ./.github/workflows/_ci-modules.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   governance:
     needs: [gate, ratchet, lint-typescript]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.ratchet.result == 'success' && needs.lint-typescript.result == 'success' }}
     uses: ./.github/workflows/_ci-governance.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   extensions:
     needs: [gate, ratchet, lint-typescript]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.ratchet.result == 'success' && needs.lint-typescript.result == 'success' }}
     uses: ./.github/workflows/_ci-extensions.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   integration:
     needs: [gate, ratchet, lint-typescript]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.ratchet.result == 'success' && needs.lint-typescript.result == 'success' }}
     uses: ./.github/workflows/_ci-integration.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}

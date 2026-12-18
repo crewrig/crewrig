@@ -747,7 +747,7 @@ describe("the real build.yml under every context of the budget (spec 0287 R34, s
   it("the queue projection ignores push-dedupe: the same critical path and runner-minutes as a context where it is skipped", () => {
     const skipped: IfContext = {
       ...QUEUE_CONTEXT,
-      needs: { "push-dedupe": { result: "skipped" } },
+      needs: { ...QUEUE_CONTEXT.needs, "push-dedupe": { result: "skipped" } },
     };
     const queue = project(realGraph, QUEUE_CONTEXT, realDurations);
     const base = project(realGraph, skipped, realDurations);
@@ -762,7 +762,10 @@ describe("the real build.yml under every context of the budget (spec 0287 R34, s
     const deduped: IfContext = {
       ...QUEUE_CONTEXT,
       event_name: "push",
-      needs: { "push-dedupe": { result: "success", outputs: { deduped: "true", "run-id": "1" } } },
+      needs: {
+        ...QUEUE_CONTEXT.needs,
+        "push-dedupe": { result: "success", outputs: { deduped: "true", "run-id": "1" } },
+      },
     };
     const queue = project(realGraph, QUEUE_CONTEXT, realDurations);
     const cheap = project(realGraph, deduped, realDurations);

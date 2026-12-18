@@ -720,7 +720,12 @@ describe("R6 (c) push-dedupe: gate and windows alone read it, in the fail-open s
   it("the operand added to a Linux caller is a finding naming that job", () => {
     for (const job of ["modules", "governance"]) {
       const out = conditions(
-        withBuild((t) => t.replace(`  ${job}:\n`, `  ${job}:\n    if: \${{ ${OPERAND} }}\n`)),
+        withBuild((t) =>
+          t.replace(
+            new RegExp(`(^  ${job}:\\n(?:    .*\\n)*?)    if: .*\\n`, "m"),
+            `$1    if: \${{ ${OPERAND} }}\n`,
+          ),
+        ),
       );
       assert.match(out, new RegExp(`job '${job}': reads needs\\.push-dedupe`), job);
     }
@@ -735,5 +740,43 @@ describe("R6 (c) push-dedupe: gate and windows alone read it, in the fail-open s
       ),
     );
     assert.match(out, /job 'gate'/);
+  });
+  // Spec 0287 R34 (issue #2424) and spec 0309 R6: the four Linux callers read needs.gate/ratchet/lint-typescript.result,
+  // evaluated with all three succeeded; no other job may read them.
+  /** Replaces the `if:` line of `job` (which must have one), else inserts it after the job key. */
+  const withIf = (job: string, cond: string): PushInputs =>
+    withBuild((t) =>
+      t.replace(
+        new RegExp(`(^  ${job}:\\n(?:    .*\\n)*?)    if: .*\\n`, "m"),
+        `$1    if: \${{ ${cond} }}\n`,
+      ),
+    );
+  it("the real build.yml carries the Linux conditions and passes (they read needs.gate.result)", () => {
+    assert.ok(realInputs().workflows[BUILD_PATH]?.includes("needs.gate.result == 'success'"));
+    assert.deepEqual(checkJobConditions(realInputs()).map(show), []);
+  });
+  it("a Linux caller whose condition is `needs.gate.result == 'failure'` is a finding naming that job", () => {
+    for (const job of ["modules", "governance", "extensions", "integration"]) {
+      const out = conditions(withIf(job, "needs.gate.result == 'failure'"));
+      assert.match(out, new RegExp(`job '${job}': does not run on a push to`), job);
+      assert.ok(!/job 'gate'|job 'windows'/.test(out), out);
+    }
+  });
+  it("ratchet reading needs.gate.result is a finding naming ratchet", () => {
+    const out = conditions(
+      withBuild((t) =>
+        t.replace("  ratchet:\n", "  ratchet:\n    if: ${{ needs.gate.result == 'success' }}\n"),
+      ),
+    );
+    assert.match(
+      out,
+      /\(c\) \[github\] \.github\/workflows\/build\.yml job 'ratchet': reads needs\.gate, needs\.ratchet or needs\.lint-typescript result/,
+    );
+  });
+  it("modules reading `needs.gate.result == 'success'` alone passes", () => {
+    assert.deepEqual(
+      checkJobConditions(withIf("modules", "needs.gate.result == 'success'")).map(show),
+      [],
+    );
   });
 });

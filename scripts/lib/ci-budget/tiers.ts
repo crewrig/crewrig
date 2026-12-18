@@ -22,14 +22,20 @@ const UNDISTINGUISHED = "tiers not distinguishable until #2423 (spec 0147 R1)";
 /**
  * The context of a merge-queue run: its jobs are the full unfiltered set. `push-dedupe` is skipped here (it runs
  * on a push only, spec 0287 R34), so the `if:` of gate and windows evaluate with it skipped, and no job of the
- * dedupe lands on the queue critical path.
+ * dedupe lands on the queue critical path. gate, ratchet and lint-typescript succeed (the projection is the green
+ * run), so the explicit condition of the four Linux callers (spec 0287 R34) lets them run as before.
  */
 export const QUEUE_CONTEXT: IfContext = {
   event_name: "merge_group",
   ref: "refs/heads/gh-readonly-queue/main/budget",
   ref_name: "gh-readonly-queue/main/budget",
   repository: CANONICAL_REPOSITORY,
-  needs: { "push-dedupe": { result: "skipped" } },
+  needs: {
+    "push-dedupe": { result: "skipped" },
+    gate: { result: "success" },
+    ratchet: { result: "success" },
+    "lint-typescript": { result: "success" },
+  },
 };
 
 export const TIER_PLANS: readonly TierPlan[] = [

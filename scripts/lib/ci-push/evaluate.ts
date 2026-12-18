@@ -239,15 +239,21 @@ export function checkWorkflowFilters(inp: PushInputs): Finding[] {
 const CALLEE = /^\.\/\.github\/workflows\/([\w.-]+\.ya?ml)$/;
 
 /**
- * Spec 0287 R34 and spec 0309 R6: the callers whose `if:` may read `needs.push-dedupe.*`, and the one state they
- * are evaluated in. `success` with `deduped` `false` is the fail-open state, the one a push is in when no green
- * merge_group run of its tree exists (or the lookup failed): the callers then run. Any other job that reads
- * `needs.push-dedupe.` is a (c) finding.
+ * Spec 0287 R34 and spec 0309 R6: the callers of build.yml whose `if:` is evaluated in the fail-open state. `gate`
+ * and `windows` may read `needs.push-dedupe.*`; the four Linux callers may read `needs.gate.result`,
+ * `needs.ratchet.result` and `needs.lint-typescript.result`. The state is the one a push is in when no green
+ * merge_group run of its tree exists (or the lookup failed): push-dedupe succeeded with `deduped` `false`, and the
+ * three upstream jobs succeeded, so every caller runs. Any other job that reads these values is a (c) finding.
  */
 const BUILD_FILE = ".github/workflows/build.yml";
 const DEDUPE_CALLERS = new Set(["gate", "windows"]);
-const DEDUPE_FAIL_OPEN: NonNullable<IfContext["needs"]> = {
+const LINUX_CALLERS = new Set(["modules", "governance", "extensions", "integration"]);
+const LINUX_NEEDS = /needs\.(?:gate|ratchet|lint-typescript)\.result/;
+const FAIL_OPEN: NonNullable<IfContext["needs"]> = {
   "push-dedupe": { result: "success", outputs: { deduped: "false", "run-id": "" } },
+  gate: { result: "success" },
+  ratchet: { result: "success" },
+  "lint-typescript": { result: "success" },
 };
 
 /** (c, job conditions) a job reached on a push to main or release/ carries no `if:` that is false or outside the closed grammar. */
@@ -276,7 +282,9 @@ export function checkJobConditions(inp: PushInputs): Finding[] {
       if (j === undefined || stack.includes(key)) return true;
       let v: boolean;
       const dedupeCaller = file === BUILD_FILE && DEDUPE_CALLERS.has(key);
-      if (!dedupeCaller && String(j.job["if"] ?? "").includes("needs.push-dedupe."))
+      const linuxCaller = file === BUILD_FILE && LINUX_CALLERS.has(key);
+      const condition = String(j.job["if"] ?? "");
+      if (!dedupeCaller && condition.includes("needs.push-dedupe."))
         out.push(
           f(
             "c",
@@ -285,9 +293,21 @@ export function checkJobConditions(inp: PushInputs): Finding[] {
             `reads needs.push-dedupe.* but only gate and windows of ${BUILD_FILE} may (spec 0287 R34)`,
           ),
         );
+      if (!linuxCaller && LINUX_NEEDS.test(condition))
+        out.push(
+          f(
+            "c",
+            "github",
+            `${file} job '${key}'`,
+            `reads needs.gate, needs.ratchet or needs.lint-typescript result but only the four Linux callers of ${BUILD_FILE} may (spec 0287 R34)`,
+          ),
+        );
       try {
         const ctx = pushContext(refName);
-        v = evalJobIf(j.job["if"], dedupeCaller ? { ...ctx, needs: DEDUPE_FAIL_OPEN } : ctx);
+        v = evalJobIf(
+          j.job["if"],
+          dedupeCaller || linuxCaller ? { ...ctx, needs: FAIL_OPEN } : ctx,
+        );
       } catch (e) {
         out.push(
           f(

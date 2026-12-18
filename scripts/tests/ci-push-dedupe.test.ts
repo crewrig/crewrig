@@ -475,3 +475,167 @@ describe("push dedupe condition truth table (R34 b)", () => {
         assert.ok(mismatches(job, m).length > 0);
       });
 });
+
+// ---- R34 acceptance (d), issue #2424: the explicit condition of the four Linux callers ----
+
+const LINUX = ["modules", "governance", "extensions", "integration"] as const;
+const UPSTREAM = ["gate", "ratchet", "lint-typescript"] as const;
+const RESULTS = ["success", "failure", "skipped", "cancelled"] as const;
+
+/** Every assignment of a result to each of `keys`, generated (4^n rows), never typed. */
+function combinations(keys: readonly string[]): Record<string, string>[] {
+  return keys.reduce<Record<string, string>[]>(
+    (acc, key) => acc.flatMap((row) => RESULTS.map((r) => ({ ...row, [key]: r }))),
+    [{}],
+  );
+}
+/** Whether a Linux caller runs: the evaluator reads `needs.<upstream>.result` and `cancelled()` from the context. */
+function linuxRuns(cond: string, results: Record<string, string>, cancelled: boolean): boolean {
+  const bad = (r: string | undefined): boolean => r === "failure" || r === "cancelled";
+  return evalJobIf(cond, {
+    ...pushContext("main"),
+    event_name: "pull_request",
+    cancelled,
+    success: !cancelled && !Object.values(results).some(bad),
+    needs: Object.fromEntries(Object.entries(results).map(([k, result]) => [k, { result }])),
+  });
+}
+
+describe("Linux caller condition truth table (R34 d, issue #2424)", () => {
+  const rows = combinations(UPSTREAM).flatMap((results) =>
+    [false, true].map((cancelled) => ({ results, cancelled })),
+  );
+  const expectSkip = (r: (typeof rows)[number]): boolean =>
+    r.cancelled || UPSTREAM.some((k) => r.results[k] !== "success");
+
+  it("generates the 64 result combinations, each with cancelled() true and false", () => {
+    assert.equal(combinations(UPSTREAM).length, 64);
+    assert.equal(rows.length, 128);
+    assert.equal(rows.filter((r) => !expectSkip(r)).length, 1, "exactly one row runs");
+  });
+  for (const job of LINUX)
+    it(`${job}: skips exactly when cancelled() is true or one of gate, ratchet, lint-typescript is not success`, () => {
+      const cond = String(buildDoc.jobs[job]?.["if"]);
+      const wrong = rows.filter((r) => linuxRuns(cond, r.results, r.cancelled) === expectSkip(r));
+      assert.deepEqual(
+        wrong.map((r) => JSON.stringify(r)),
+        [],
+      );
+    });
+  it("the four callers give identical results on every row", () => {
+    const conds = LINUX.map((j) => String(buildDoc.jobs[j]?.["if"]));
+    for (const r of rows) {
+      const got = conds.map((c) => linuxRuns(c, r.results, r.cancelled));
+      assert.equal(new Set(got).size, 1, JSON.stringify(r));
+    }
+  });
+  const mutants: [string, (c: string) => string][] = [
+    ...UPSTREAM.map((n): [string, (c: string) => string] => [
+      `drop the ${n} operand`,
+      (c) => c.replace(` && needs.${n}.result == 'success'`, ""),
+    ]),
+    [
+      "success to failure",
+      (c) => c.replace("gate.result == 'success'", "gate.result == 'failure'"),
+    ],
+  ];
+  for (const [name, mutate] of mutants)
+    it(`mutation: ${name} mismatches at least one row`, () => {
+      const cond = String(buildDoc.jobs["modules"]?.["if"]);
+      const m = mutate(cond);
+      assert.notEqual(m, cond, "the mutation must apply");
+      assert.ok(rows.some((r) => linuxRuns(m, r.results, r.cancelled) === expectSkip(r)));
+    });
+});
+
+/** The `needs` of every job of a parsed workflow, as arrays. */
+function needsGraph(doc: typeof buildDoc): Map<string, string[]> {
+  return new Map(
+    Object.entries(doc.jobs).map(([k, j]) => {
+      const n = j["needs"];
+      return [k, n === undefined ? [] : Array.isArray(n) ? n.map(String) : [String(n)]];
+    }),
+  );
+}
+const STATUS_FUNCTION = /(?:^|[^\w.])(?:always|cancelled)\(\)/;
+const hasStatusFunction = (j: Record<string, unknown> | undefined): boolean =>
+  typeof j?.["if"] === "string" && STATUS_FUNCTION.test(j["if"]);
+
+/** Every job reachable from `job` through `needs` (its direct and indirect ancestors). */
+function ancestors(graph: Map<string, string[]>, job: string): Set<string> {
+  const seen = new Set<string>();
+  const todo = [...(graph.get(job) ?? [])];
+  for (let n = todo.pop(); n !== undefined; n = todo.pop())
+    if (!seen.has(n)) {
+      seen.add(n);
+      todo.push(...(graph.get(n) ?? []));
+    }
+  return seen;
+}
+
+/**
+ * GitHub's rule, as observed in issue #2424: a job whose `if:` has no status function is skipped when ANY ancestor,
+ * direct or indirect, is skipped, even when the intermediate jobs ran. Returns the implicitly skipped jobs.
+ */
+function implicitlySkipped(doc: typeof buildDoc, skipped: string[]): string[] {
+  const graph = needsGraph(doc);
+  const out = new Set<string>(skipped);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const job of graph.keys())
+      if (
+        !out.has(job) &&
+        !hasStatusFunction(doc.jobs[job]) &&
+        [...ancestors(graph, job)].some((a) => out.has(a))
+      ) {
+        out.add(job);
+        changed = true;
+      }
+  }
+  return [...out].filter((j) => !skipped.includes(j)).sort();
+}
+
+describe("regression of issue #2424: nothing downstream of push-dedupe is skipped implicitly", () => {
+  const graph = needsGraph(buildDoc);
+  const downstream = (root: string): string[] => {
+    const seen = new Set<string>();
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const [job, needs] of graph)
+        if (!seen.has(job) && needs.some((n) => n === root || seen.has(n))) {
+          seen.add(job);
+          grew = true;
+        }
+    }
+    return [...seen].sort();
+  };
+  it("the jobs downstream of push-dedupe are gate, windows, the four Linux callers and ci-result", () => {
+    assert.deepEqual(downstream("push-dedupe"), [
+      "ci-result",
+      "extensions",
+      "gate",
+      "governance",
+      "integration",
+      "modules",
+      "windows",
+    ]);
+  });
+  it("every job downstream of push-dedupe carries an if: with !cancelled() or always()", () => {
+    const lacking = downstream("push-dedupe").filter((j) => !hasStatusFunction(buildDoc.jobs[j]));
+    assert.deepEqual(lacking, [], "these jobs are skipped implicitly when push-dedupe is skipped");
+  });
+  it("modelled on a pull_request (push-dedupe skipped, the rest succeeded), no job is skipped but push-dedupe", () => {
+    assert.deepEqual(implicitlySkipped(buildDoc, ["push-dedupe"]), []);
+  });
+  it("without its !cancelled(), a Linux caller is skipped implicitly (the defect of #2424)", () => {
+    const broken = structuredClone(buildDoc);
+    const j = broken.jobs["integration"] ?? {};
+    j["if"] = String(j["if"]).replace("!cancelled() && ", "");
+    assert.deepEqual(implicitlySkipped(broken, ["push-dedupe"]), ["integration"]);
+  });
+  it("the model does flag a job downstream of the skip that has no status function", () => {
+    const broken = structuredClone(buildDoc);
+    delete broken.jobs["modules"]?.["if"];
+    assert.deepEqual(implicitlySkipped(broken, ["push-dedupe"]), ["modules"]);
+  });
+});

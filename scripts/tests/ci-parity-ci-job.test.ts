@@ -294,6 +294,11 @@ const DEDUPE_OPERAND =
 const GATE_IF = `\${{ !cancelled() && ${DEDUPE_OPERAND} }}`;
 // Spec 0287 R23, D4 and R34: the `if:` of `windows`; the result clause makes it fail open.
 const WINDOWS_IF = `\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') && ${DEDUPE_OPERAND} }}`;
+// Spec 0287 R34 (issue #2424): the one explicit condition of the four Linux callers. A job without a status function
+// is skipped when an indirect ancestor (push-dedupe, off a push) is skipped, so each caller states its own.
+const LINUX_OPERANDS = LINUX_NEEDS.map((n) => `needs.${n}.result == 'success'`);
+const LINUX_IF = `\${{ !cancelled() && ${LINUX_OPERANDS.join(" && ")} }}`;
+const LINUX_FOUR = [...LINUX_MIDDLE, "integration"];
 // Spec 0287 R34: the callers whose needs name push-dedupe.
 const DEDUPE_READERS = ["gate", "windows", ...AGGREGATE];
 const AGGREGATE_STEP_ORDER = [
@@ -435,14 +440,25 @@ function assertStagedLayout(root: string): void {
   assert.deepEqual(
     Object.entries(callerJobs)
       .filter(([, v]) => "uses" in asMap(v) && "if" in asMap(v))
-      .map(([k]) => k),
-    ["gate", "windows"],
-    "only gate and windows have an if",
+      .map(([k]) => k)
+      .sort(),
+    ["gate", "windows", ...LINUX_FOUR].sort(),
+    "exactly six callers have an if: gate, windows and the four Linux callers",
   );
   assertAggregate(callerDoc, callerJobs);
   assertPushDedupe(callerJobs);
   assert.equal(norm(asMap(callerJobs["gate"])["if"]), GATE_IF, "gate if");
   assert.equal(norm(asMap(callerJobs["windows"])["if"]), WINDOWS_IF, "windows if");
+  for (const k of LINUX_FOUR) {
+    const cond = norm(asMap(callerJobs[k])["if"]);
+    assert.ok(cond.includes("!cancelled()"), `${k} if: lacks !cancelled()`);
+    for (const n of LINUX_NEEDS)
+      assert.ok(
+        cond.includes(`needs.${n}.result == 'success'`),
+        `${k} if: lacks the needs.${n}.result operand`,
+      );
+    assert.equal(cond, LINUX_IF, `${k} if: text differs from the R34 condition`);
+  }
   for (const [k, v] of Object.entries(callerJobs)) {
     const j = asMap(v);
     if (AGGREGATE.includes(k)) continue; // asserted by assertAggregate (spec 0287 R32)
@@ -630,7 +646,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     for (const [name, edit] of edits)
       assert.throws(
         () => assertStagedLayout(winIf(edit)),
-        /windows if|only gate and windows/,
+        /windows if|exactly six callers have an if|only gate and windows/,
         name,
       );
 
@@ -653,7 +669,11 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       ["&& for ||", (c) => c.replace("' || needs", "' && needs")],
     ];
     for (const [name, edit] of gateEdits)
-      assert.throws(() => assertStagedLayout(gateIf(edit)), /gate if|only gate and windows/, name);
+      assert.throws(
+        () => assertStagedLayout(gateIf(edit)),
+        /gate if|exactly six callers have an if|only gate and windows/,
+        name,
+      );
     const needsEdits: [string, string, string, (j: Doc) => void][] = [
       [
         "gate loses its needs",
@@ -743,7 +763,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       ],
       [
         "a uses",
-        "push-dedupe: no uses|only gate and windows have an if",
+        "push-dedupe: no uses|exactly six callers have an if",
         (j) => void (j["uses"] = "./.github/workflows/_ci-gate.yml"),
       ],
       [
@@ -777,7 +797,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     const onIntegration = mutate("build.yml", (d) => {
       asMap(asMap(d["jobs"])["integration"])["if"] = "${{ always() }}";
     });
-    assert.throws(() => assertStagedLayout(onIntegration), /only gate and windows have an if/);
+    assert.throws(() => assertStagedLayout(onIntegration), /integration if: lacks !cancelled/);
 
     // Spec 0287 R32: each edit of the aggregate or of the merge_group trigger fails the wiring assertion.
     const ciResult = (edit: (j: Doc) => void) =>
@@ -841,7 +861,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       ],
       [
         "a uses",
-        "no uses|only gate and windows have an if",
+        "no uses|exactly six callers have an if",
         (j) => {
           j["uses"] = "./.github/workflows/_ci-gate.yml";
         },
@@ -895,7 +915,57 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     const callerIf = mutate("build.yml", (d) => {
       asMap(asMap(d["jobs"])["modules"])["if"] = "${{ always() }}";
     });
-    assert.throws(() => assertStagedLayout(callerIf), /only gate and windows have an if/);
+    assert.throws(() => assertStagedLayout(callerIf), /modules if: lacks !cancelled/);
+
+    // Spec 0287 R34 (d), issue #2424: every edit of the condition of the four Linux callers, and an `if:` where none is allowed.
+    const linuxIf = (job: string, edit: (c: string) => string | undefined) =>
+      jobEdit(job, (j) => {
+        const next = edit(String(j["if"]));
+        if (next === undefined) delete j["if"];
+        else j["if"] = next;
+      });
+    const operand = (n: string) => ` && needs.${n}.result == 'success'`;
+    const linuxEdits: [string, string, (c: string) => string | undefined][] = [
+      ["Linux if removed", "exactly six callers have an if", () => undefined],
+      [
+        "!cancelled() dropped",
+        "if: lacks !cancelled\\(\\)",
+        (c) => c.replace("!cancelled() && ", ""),
+      ],
+      [
+        "gate operand dropped",
+        "if: lacks the needs\\.gate\\.result operand",
+        (c) => c.replace(operand("gate"), ""),
+      ],
+      [
+        "ratchet operand dropped",
+        "if: lacks the needs\\.ratchet\\.result operand",
+        (c) => c.replace(operand("ratchet"), ""),
+      ],
+      [
+        "lint-typescript operand dropped",
+        "if: lacks the needs\\.lint-typescript\\.result operand",
+        (c) => c.replace(operand("lint-typescript"), ""),
+      ],
+      [
+        "an extra operand",
+        "if: text differs from the R34 condition",
+        (c) => c.replace(" }}", " && github.event_name == 'push' }}"),
+      ],
+    ];
+    for (const job of LINUX_FOUR)
+      for (const [name, pattern, edit] of linuxEdits)
+        assert.throws(
+          () => assertStagedLayout(linuxIf(job, edit)),
+          new RegExp(`${name === "Linux if removed" ? "" : `${job} `}${pattern}`),
+          `${job}: ${name}`,
+        );
+    for (const job of TOP_LEVEL)
+      assert.throws(
+        () => assertStagedLayout(jobEdit(job, (j) => void (j["if"] = LINUX_IF))),
+        new RegExp(`${job}: a top-level job has no if`),
+        `${job} must not carry an if`,
+      );
   } finally {
     // Only directories created by mkdtemp above.
     for (const r of roots) fs.rmSync(r, { recursive: true, force: true });

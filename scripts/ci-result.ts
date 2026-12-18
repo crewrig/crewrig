@@ -47,7 +47,11 @@ export const REQUIRED_JOBS = [
   "windows",
 ];
 
-/** The four Linux callers. They carry no `if:`, so each is skipped only when R28 selects none of its members. */
+/**
+ * The four Linux callers. Each carries the explicit condition of spec 0287 R34, which skips it when gate, ratchet or
+ * lint-typescript did not succeed. A skip is permitted below only on a deduplicated push, or on a pull request where
+ * R28 selects none of the caller's members.
+ */
 const LINUX_CALLERS = ["modules", "governance", "extensions", "integration"];
 
 /** A selection list of the R28 grammar: one leading and one trailing comma, ids of `[a-z0-9-]+` between. */
