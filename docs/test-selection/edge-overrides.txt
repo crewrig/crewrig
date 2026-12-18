@@ -1,0 +1,25 @@
+# Edge overrides of the glob gap listing (#2431, PR 1). Read by scripts/test-select-replay.ts --gap-globs.
+#
+# One pair per line: `source -> target # reason`. Blank lines and lines starting with `#` are skipped.
+# A pair that the edge rule would expand (a call in the window of the source's literal runs an entry) is
+# named instead, so the target is in the closure but its own edges are not followed.
+#
+# The criterion: the executed file is not the target or a copy of it. A copy is a file that the code under
+# test writes from the target's bytes and then runs (an installed copy). A stand-in that the test writes with
+# other bytes (a stub, a fake daemon) is not a copy. A window whose call runs nothing of the target (a git call,
+# an expected text, a read-back) does not execute it either.
+#
+# Each pair was read at its call sites on the tree of origin/main 4d68d5f75. A pair that no window meets is an
+# error of --gap-globs (the override is stale), so this list cannot keep an entry the rule no longer uses.
+#
+# Kept as expansions after the criterion was applied (the window runs the target or a copy of it):
+# scripts/tests/lib/windows-setup-cases.ts runs the installed trust wrapper that setup writes from
+# scripts/tls-exec.ts; scripts/tests/crewrig-template-lookup.test.ts runs the installed init-team scaffold;
+# scripts/tests/lib/windows-skill-lint.ts runs a copied lint-skill.ts; and the spec-author scaffold-spec.ts
+# pair of scripts/tests/lib/skill-scripts-spec-author-cli.ts runs the repository copy through process.execPath.
+
+scripts/tests/setup-chroma-unit.test.ts -> scripts/tls-exec.ts # sandbox-home wrapper path (~/.crewrig/tls-exec.ts) written into an expected unit text and read back; the test never runs it
+scripts/tests/lib/windows-service-fixture.ts -> scripts/lib/mempalace-http-wrapper.py # service-lib copy path: the fixture writes a stand-in daemon there, and the window's process.execPath is a value, not a run of the wrapper
+scripts/tests/test-select-decide.test.ts -> scripts/ci-paths-gate.ts # expected-closure set of an in-process import walk; the window's spawnSync runs git ls-files, not the gate
+scripts/tests/lib/skill-scripts-spec-author-cli.ts -> scripts/ticket-pickup.ts # stub that fakeRepo writes at this path of a fake repository; the window's spawnSync runs git init, and the stub is not a copy of the target
+scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts # basename fallback of the literal scaffold-config-file.ts: the run is the init-team copy, the init-expertise file is never executed
