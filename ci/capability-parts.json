@@ -1,6 +1,7 @@
 {
   "gate": [
     { "part": "tooling", "ids": ["check-task*", "ratchet*", "lint-typescript*"] },
+    { "part": "plan", "ids": ["paths-plan", "grep-anti-patterns", "check-test-select*"] },
     { "part": "other", "ids": ["*"] }
   ],
   "modules": [
