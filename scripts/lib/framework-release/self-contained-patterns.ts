@@ -2,6 +2,7 @@
 // (the extensions, directories, skill and command shapes of the files it reads, the size cap, the excluded
 // directories and the organization directory), and the patterns that match a CrewRig repository path, a run of
 // string literals that builds one, a link, a task form, an ADR reference or an import specifier in a shipped file.
+// The test-select declaration comment of spec 0325 R3 (its paths are no finding) is matched here too.
 
 /** Size cap of a read file: a larger file is reported unreadable, never read whole. */
 export const MAX_BYTES = 2 * 1024 * 1024;
@@ -104,6 +105,15 @@ export const FENCE = /^\s*(?:```|~~~)/;
 export const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
 export const TABLE_ROW = /^\s*\|/;
 export const HEADING = /^\s*#/;
+/**
+ * The declaration comment of spec 0325 R3 and R4, at the start of a line after its indentation: `// test-select: loads
+ * <glob>` or `// test-select: reads <glob>`. Its repository paths name the files of an opaque site or of a data read,
+ * so they are no finding (text.ts isDeclaration). A declaration after code on its line, and a repository path in any
+ * other comment, string or prose, is still a finding.
+ */
+export const TEST_SELECT_DECLARATION = /^\s*\/\/ test-select: (?:loads|reads) /;
+/** The files whose `//` line comment is a comment at all, so the only files a declaration is read in (spec 0325 R3). */
+export const JS_TS_FILE = /\.(?:ts|js)$/i;
 /**
  * The import and require specifiers of a TypeScript or JavaScript file (spec 0318 R3). The gap between
  * `import` and `from` is bounded at 512 characters: an unbounded lazy gap is quadratic on a file of

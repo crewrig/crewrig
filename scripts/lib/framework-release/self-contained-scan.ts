@@ -2,8 +2,9 @@
 // findSelfContainedViolations selects the shipped set by archive path, reads each selected file, finds the CrewRig
 // paths, the path runs of scripts, the repository files, the ADR references and the task forms in it, and returns
 // the findings that no exemption hides, with the exemptions that match no token or whose count differs. The bundles of
-// the extension staging (class bundled-entry) are exempt, and their first-party inputs are read as a second set. Nothing
-// is read outside the list and the bundle inputs it is given.
+// the extension staging (class bundled-entry) are exempt, and their first-party inputs are read as a second set.
+// Nothing is read outside the list and the bundle inputs it is given. A test-select declaration comment (spec 0325
+// R3) at the start of a line gives its repository paths no finding and no counted occurrence; any other one stays.
 
 import path from "node:path";
 
@@ -40,6 +41,7 @@ import {
   codeRanges,
   columnOf,
   compareFindings,
+  isDeclaration,
   lineOf,
   lineStarts,
   runToken,
@@ -155,7 +157,7 @@ function scanText(
     for (const match of line.matchAll(REPO_PATH)) {
       const at = match.index ?? 0;
       spans.push([at, at + (match[0] ?? "").length]);
-      flagPath((match[0] ?? "").replace(/\.+$/, ""), index, at);
+      if (!isDeclaration(file, line)) flagPath((match[0] ?? "").replace(/\.+$/, ""), index, at);
     }
     const vault: Array<readonly [number, number]> = [];
     for (const match of line.matchAll(VAULT_ROOT_AGENTS)) {
