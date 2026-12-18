@@ -1,0 +1,554 @@
+{
+  "classify": [
+    {
+      "name": "PR draft, base in list",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "draft"
+    },
+    {
+      "name": "PR ready, base in list",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "ready"
+    },
+    {
+      "name": "PR draft, second listed base",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "develop",
+      "ref": "",
+      "queueBases": [
+        "main",
+        "develop"
+      ],
+      "expected": "draft"
+    },
+    {
+      "name": "PR ready, second listed base",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "develop",
+      "ref": "",
+      "queueBases": [
+        "main",
+        "develop"
+      ],
+      "expected": "ready"
+    },
+    {
+      "name": "PR draft, base 'develop' outside the list",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "develop",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR ready, base 'develop' outside the list",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "develop",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR draft, base 'release/1.0' outside the list",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "release/1.0",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR ready, base 'release/1.0' outside the list",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "release/1.0",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR draft, base 'main2' outside the list",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "main2",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR ready, base 'main2' outside the list",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "main2",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR draft, base 'Main' outside the list",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "Main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR ready, base 'Main' outside the list",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "Main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR draft, base '' outside the list",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR ready, base '' outside the list",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR draft, empty list",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [],
+      "expected": "full"
+    },
+    {
+      "name": "PR ready, empty list",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [],
+      "expected": "full"
+    },
+    {
+      "name": "PR draft, unreadable list",
+      "event": "pull_request",
+      "draft": "true",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": null,
+      "expected": "full"
+    },
+    {
+      "name": "PR ready, unreadable list",
+      "event": "pull_request",
+      "draft": "false",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": null,
+      "expected": "full"
+    },
+    {
+      "name": "PR with unexpected draft flag ''",
+      "event": "pull_request",
+      "draft": "",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR with unexpected draft flag 'True'",
+      "event": "pull_request",
+      "draft": "True",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR with unexpected draft flag '1'",
+      "event": "pull_request",
+      "draft": "1",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR with unexpected draft flag 'maybe'",
+      "event": "pull_request",
+      "draft": "maybe",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR with unexpected draft flag ' true'",
+      "event": "pull_request",
+      "draft": " true",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "PR with unexpected draft flag, empty list",
+      "event": "pull_request",
+      "draft": "",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [],
+      "expected": "full"
+    },
+    {
+      "name": "merge_group, base in list",
+      "event": "merge_group",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/gh-readonly-queue/main/pr-1-abc",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "queue"
+    },
+    {
+      "name": "merge_group, empty list",
+      "event": "merge_group",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/gh-readonly-queue/main/pr-1-abc",
+      "queueBases": [],
+      "expected": "queue"
+    },
+    {
+      "name": "merge_group, unreadable list",
+      "event": "merge_group",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/gh-readonly-queue/main/pr-1-abc",
+      "queueBases": null,
+      "expected": "queue"
+    },
+    {
+      "name": "merge_group ignores a draft flag",
+      "event": "merge_group",
+      "draft": "true",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "queue"
+    },
+    {
+      "name": "push to main, base in list",
+      "event": "push",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/main",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "push"
+    },
+    {
+      "name": "push to main, empty list",
+      "event": "push",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/main",
+      "queueBases": [],
+      "expected": "push"
+    },
+    {
+      "name": "push to main, unreadable list",
+      "event": "push",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/main",
+      "queueBases": null,
+      "expected": "push"
+    },
+    {
+      "name": "push to release/1.0",
+      "event": "push",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/release/1.0",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "push to release/1.0 with main listed and a draft flag",
+      "event": "push",
+      "draft": "true",
+      "baseRef": "main",
+      "ref": "refs/heads/release/1.0",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "push to a feature branch",
+      "event": "push",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/feature",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "push to main2 (prefix trap)",
+      "event": "push",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/main2",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "push of a tag",
+      "event": "push",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/tags/v1",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "push with an empty ref",
+      "event": "push",
+      "draft": "",
+      "baseRef": "",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "workflow_dispatch on main",
+      "event": "workflow_dispatch",
+      "draft": "",
+      "baseRef": "main",
+      "ref": "refs/heads/main",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "workflow_dispatch, empty list",
+      "event": "workflow_dispatch",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/main",
+      "queueBases": [],
+      "expected": "full"
+    },
+    {
+      "name": "pull_request_target is not a pull_request",
+      "event": "pull_request_target",
+      "draft": "false",
+      "baseRef": "main",
+      "ref": "",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "schedule",
+      "event": "schedule",
+      "draft": "",
+      "baseRef": "",
+      "ref": "refs/heads/main",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    },
+    {
+      "name": "empty event",
+      "event": "",
+      "draft": "false",
+      "baseRef": "main",
+      "ref": "refs/heads/main",
+      "queueBases": [
+        "main"
+      ],
+      "expected": "full"
+    }
+  ],
+  "reader": [
+    {
+      "name": "one base",
+      "text": "main\n",
+      "expected": [
+        "main"
+      ]
+    },
+    {
+      "name": "no final newline",
+      "text": "main",
+      "expected": [
+        "main"
+      ]
+    },
+    {
+      "name": "comments and blank lines are ignored",
+      "text": "# header\n\nmain\n   \n# another\n",
+      "expected": [
+        "main"
+      ]
+    },
+    {
+      "name": "an indented comment is a comment",
+      "text": "  # indented\nmain\n",
+      "expected": [
+        "main"
+      ]
+    },
+    {
+      "name": "an empty file is an empty list",
+      "text": "",
+      "expected": []
+    },
+    {
+      "name": "only comments and blanks is an empty list",
+      "text": "# nothing\n\n  \n\t\n",
+      "expected": []
+    },
+    {
+      "name": "surrounding whitespace is trimmed",
+      "text": " \tmain \t\n  develop  \n",
+      "expected": [
+        "main",
+        "develop"
+      ]
+    },
+    {
+      "name": "CRLF line endings",
+      "text": "main\r\ndevelop\r\n",
+      "expected": [
+        "main",
+        "develop"
+      ]
+    },
+    {
+      "name": "order is kept",
+      "text": "develop\nmain\n",
+      "expected": [
+        "develop",
+        "main"
+      ]
+    },
+    {
+      "name": "a release/ line makes the list unreadable",
+      "text": "main\nrelease/1.0\n",
+      "expected": "unreadable"
+    },
+    {
+      "name": "a release/ line alone makes the list unreadable",
+      "text": "release/1.0\n",
+      "expected": "unreadable"
+    },
+    {
+      "name": "a release/ line is refused after trimming",
+      "text": "main\n  release/2.x  \n",
+      "expected": "unreadable"
+    },
+    {
+      "name": "a release/** line is refused",
+      "text": "release/**\n",
+      "expected": "unreadable"
+    },
+    {
+      "name": "a commented release/ line is only a comment",
+      "text": "# release/1.0 is never listed\nmain\n",
+      "expected": [
+        "main"
+      ]
+    },
+    {
+      "name": "a branch that merely starts with release is a name",
+      "text": "releases\nrelease\n",
+      "expected": [
+        "releases",
+        "release"
+      ]
+    },
+    {
+      "name": "a name containing release/ later in the line is a name",
+      "text": "hotfix/release/1\n",
+      "expected": [
+        "hotfix/release/1"
+      ]
+    }
+  ]
+}
