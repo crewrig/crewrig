@@ -1,0 +1,18 @@
+# Fixture: the reusable workflow `gate` calls. b needs a, so the lane is a chain a -> b beside c.
+name: lane
+on:
+  workflow_call:
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo a
+  b:
+    needs: [a]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo b
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo c
