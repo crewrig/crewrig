@@ -1529,10 +1529,6 @@ ci-parity:
         - "scripts/tests/test-select-select-field.test.ts"
         - "scripts/tests/test-select-replay.test.ts"
         - "scripts/tests/test-select-replay-outcomes.test.ts"
-        - "scripts/tests/test-select-gap-classes.test.ts"
-        - "scripts/tests/test-select-gap-globs.test.ts"
-        - "scripts/tests/test-select-gap-reads.test.ts"
-        - "scripts/tests/test-select-gap-run.test.ts"
         - "scripts/tests/ci-paths-gate-shadow.test.ts"
         - "scripts/tests/lib/test-select-fixtures.ts"
         - "scripts/lib/test-select/**"
@@ -1560,6 +1556,10 @@ ci-parity:
         - "scripts/*.ts"
         - "hooks/*.ts"
         - "scripts/lib/*.ts"
+        - "scripts/tests/test-select-gap-classes.test.ts"
+        - "scripts/tests/test-select-gap-globs.test.ts"
+        - "scripts/tests/test-select-gap-reads.test.ts"
+        - "scripts/tests/test-select-gap-run.test.ts"
     paths:
       - .ci-cache/
   script:
