@@ -327,6 +327,16 @@ function assertAggregate(callerDoc: Doc, callerJobs: Doc): void {
     "ci-result: needs every other job",
   );
   assert.deepEqual(j["permissions"], { contents: "read" }, "ci-result: permissions");
+  // The contract "read selected, never recompute": both inputs come from the workflow context, never a literal.
+  assert.deepEqual(
+    j["env"],
+    {
+      NEEDS_JSON: "${{ toJSON(needs) }}",
+      SELECTED: "${{ needs.gate.outputs.selected }}",
+    },
+    "ci-result: env",
+  );
+  assert.equal(j["timeout-minutes"], 5, "ci-result: timeout-minutes");
   const steps = (Array.isArray(j["steps"]) ? j["steps"] : []).map(asMap);
   assert.equal(steps.length, AGGREGATE_STEP_ORDER.length, "ci-result: step count");
   steps.forEach((s, i) => {
@@ -591,6 +601,27 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
         "permissions",
         (j) => {
           delete j["permissions"];
+        },
+      ],
+      [
+        "a literal SELECTED",
+        "ci-result: env",
+        (j) => {
+          asMap(j["env"])["SELECTED"] = "true";
+        },
+      ],
+      [
+        "an empty NEEDS_JSON",
+        "ci-result: env",
+        (j) => {
+          asMap(j["env"])["NEEDS_JSON"] = "{}";
+        },
+      ],
+      [
+        "the timeout dropped",
+        "timeout-minutes",
+        (j) => {
+          delete j["timeout-minutes"];
         },
       ],
       [
