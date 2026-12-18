@@ -317,7 +317,8 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     `reason` of that value SHALL state plainly that it exceeds the 780 seconds of
     the 13 minute adoption SLO, that the projection sums per-job p90 durations
     along the path and so overstates the p90 of the path, and that it is to be
-    tightened after the Windows lane rebalance (issue #2427). The initial
+    tightened by a date stated in the reason, after the launcher profile (issue
+    #2428) and the path model fix (issue #2444). The initial
     `critical_path_s` of `draft` and `ready` is their SLO at adoption in seconds
     (240 and 420) until tier detection makes them checkable. The SLO values of
     requirement 1 stay unchanged.
@@ -837,7 +838,7 @@ Given the seeded `critical_path_s` of `queue` is above 780 seconds
 When a reviewer reads `ci/ci-budget.yml`
 Then its `reason` says that it exceeds the 780 seconds of the 13 minute SLO
 And that the projection overstates the p90 of the path
-And that it is to be tightened after issue #2427
+And that it is to be tightened by a stated date, after issues #2428 and #2444
 
 **Scenario:** the budget check fails over budget
 
