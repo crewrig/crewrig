@@ -1,0 +1,110 @@
+# ADR-0030: Tier the pull-request CI by lifecycle behind a merge queue, with an enforced CI time budget
+
+<!-- crewrig-doc: section=architecture-adr nav_order=300 published=true title="ADR 0030 — Tier the pull-request CI by lifecycle behind a merge queue, with an enforced CI time budget" -->
+
+## Status
+
+Accepted
+
+Accepted on 2026-12-18 (RFC on #2416). Issue #2416, epic #2413. The user approved the RFC at a user gate on 2026-12-18 with no annotation, which accepts the recommended answers of its section 13; they are recorded below as decisions. The full evidence and arithmetic are in the [RFC comment on #2416](https://github.com/crewrig/crewrig/issues/2416#issuecomment-7842481999). Supersedes one point of [ADR-0021](0021-task-is-the-ci-contract.md) (the note that records the executing account as `maintain`) and amends nothing else in an accepted ADR here; the ADR-0021, ADR-0024 and ADR-0026 edits are listed under *Implementation and spec amendments*.
+
+## Context
+
+- The Windows floor is 44 runner-minutes over 5 lanes, about 8m50 per run whatever the packing (#2413; spec 0287 R29/R30), so spec 0147 R1 (critical path under two minutes) is unattainable and has never been enforced.
+- Run 50287586393 (`main` push) took 11m37 over 62 jobs and 99 runner-minutes; the critical path is `windows-tooling` → `windows-crewrig-launcher`, about 11m15 (#2413).
+- PR p90 rose from 6m20 (W47) to 14m40 (W51), and one run holds up to 19 of the 20 concurrent slots (#2413; spec 0287 R30), so parallel agents queue behind each other. The 20-slot cap and the ban on self-hosted runners are fixed (#2321).
+- The ruleset `main-protected` (16466901) requires only `ratchet` and `lint-typescript`, has no merge-queue rule and no bypass actor. GitHub does not enforce "full suite green before merge" today; the agent rule in `AGENTS.md` does.
+- Skipping Windows on a PR without a queue behind it is option C of #2321, recorded there as out of scope because it is a coverage change.
+
+## Decision
+
+The pull-request CI is tiered by lifecycle behind a GitHub merge queue, and a CI time budget is enforced as code. The invariant: **before any merge into `main`, the full unfiltered set runs on the exact merge result.** Draft and ready tiers never weaken it, because a draft cannot merge and the queue run is required through `ci-result`.
+
+1. **Tiers.** Detected by a `tier` output of `pr-scope`; any error or unexpected value selects `full` (fail-open, as spec 0287 R24).
+
+   | Tier | Trigger | Runs |
+   |---|---|---|
+   | `draft` | `pull_request`, `draft == true` | gate, `ratchet`, `lint-typescript`, impacted Linux; no Windows |
+   | `ready` | `pull_request`, `draft == false` | draft set plus the five Windows lane heads and `windows-service-task` (about 16 runner-minutes, about 4 min) |
+   | `queue` | `merge_group` | everything, unfiltered: today's `main` push set (spec 0309 R6), Windows successors included |
+   | `push` | `push` to `main` | dedupe, otherwise everything |
+   | `full` | `push` to `release/**`, `workflow_dispatch`, a PR whose base has no queue rule, a tier-detection error | everything, as today |
+
+   Spec-only PRs keep skipping Windows at `ready` (spec 0287 R23) but run the full queue set; spec-PRs gain no queue fast path.
+
+2. **Hard ordering.** No tier skips Windows on a non-draft PR before the queue and `ci-result` are enforced on the base. Tiering reads a committed list of queue-protected bases; an empty list means `ready` = `full`. `release/**` stays `full`: `release-protected` gets no queue.
+
+3. **`ci-result`.** A new required aggregate job of `build.yml` with `needs` on every caller and `if: always()`. It fails when a needed job concluded `failure` or `cancelled`, or when a job its tier selects was skipped, and it reports on `pull_request`, `merge_group` and `push`. It is required on `main-protected` next to `ratchet` and `lint-typescript`.
+
+4. **Merge-queue settings** on `main-protected`: squash, build concurrency 1 (one full run holds 19 to 20 slots), groups of up to 4, all-green grouping, 30 min status-check timeout.
+
+5. **Ruleset ownership.** The repository owner (gfourny-sfeir) is a repository admin and applies the ruleset change (#2419) by hand, after explicit authorisation, in this order: add `ci-result`, then add the queue rule. No agent edits a ruleset or branch protection; the principle of spec 0287 R5 stands, and the ticket carries the exact change. ADR-0021's note recording the executing account as `maintain` is superseded on this point; ADR-0021 itself is not edited here beyond its planned fourth amendment.
+
+6. **Precondition and gate.** On `main` only, the queue replaces the `AGENTS.md` up-to-date precondition. The new precondition: the PR is ready, its ready-tier run is green and it has no merge conflict; the agent enqueues it and does not rebase merely because `main` advanced; a conflict or a red queue run ejects the PR, which is then rebased, fixed and re-enqueued. `release/**` keeps the current precondition word for word. **Enqueueing is the gated act**: the "may I merge?" ask fires just before the enqueue, bound to the head SHA. One same-SHA re-enqueue after an ejection is covered by the original authorisation; any new commit needs a fresh ask unless a standing authorisation covers the ticket. ADR-0026's conditions become: no blocking finding, `ci-result` green on the ready head, queue run green (enforced by GitHub).
+
+7. **Lifecycle.** Implementation PRs open as drafts; REVIEW passes and their fix pushes run at the draft tier. When the REVIEW loop ends, the agent runs `ci:pre-ready` (#2414) and `gh pr ready`, which starts the ready run; a Windows failure there is a normal fix pass and counts toward the pass cap.
+
+8. **Push dedupe.** On `push` to `main`, `push-dedupe` skips every caller job, and `ci-result` reports success citing the run id, when a `Build & Validate` run with event `merge_group`, conclusion `success` and the same tree SHA (`git rev-parse HEAD^{tree}`) exists. Otherwise everything runs. The daily exhaustive run is unchanged. Spec 0309 R6 reads "unfiltered on the push, or on a green `merge_group` run of the same tree".
+
+9. **SLOs.** Per-tier p90 SLOs replace spec 0147 R1, measured weekly on completed runs, with superseded runs excluded and cancel-on-failure counted as failed (needs #2414):
+
+   | Tier | SLO at adoption | Target | Tightened when |
+   |---|---|---|---|
+   | Draft | 4 min | 3 min | #2415 lands and four consecutive weeks meet 3 min |
+   | Ready | 7 min | 6 min | launcher suites profiled (#2428), or `crewrig-launcher-ts*` rebalanced off the modules lane |
+   | Queue | 13 min | 12 min | the Windows-lane rebalance (#2427) lands |
+
+10. **Runner-minute budgets** (worst case per run): draft 55, ready 71 (never above today's median PR run), queue 100 (measured 99.3, held flat). Per merged PR, weekly mean: 240.
+
+11. **Budget as code.** `ci/ci-durations.json` holds the p90 green duration per job (seeded from the last 20 green runs). `ci/ci-budget.yml` holds, per tier, the critical-path and runner-minute budgets, the per-merged-PR budget and the SLOs, each with a one-line `reason` and the issue that set it. `scripts/ci-budget-check.ts`, run as task `ci:ci-budget` in the gate stage with no `paths:` filter and on both engines, projects each tier's critical path from the committed `needs` graph plus recorded durations and fails over budget; it prints a per-tier delta against the merge-base in the job summary. A budget is raised only by a reviewed edit of `ci/ci-budget.yml` in the same PR, with its `reason`; no label, bot or override flag exists, and pr-reviewer treats an unexplained budget edit as a blocking `arch` finding. A weekly scheduled job refreshes the durations file by PR when a job drifts by more than 15 % or 30 s, and computes the measured p90 per tier over 7 days; a breached SLO or per-merged-PR budget opens or updates one issue through `ci:alert-scheduled-failure` (spec 0284). The PR-time check warns, and does not fail, when `measured_at` is older than 30 days.
+
+12. **Release integrations.** The budget check runs on an integration PR like on any PR. The inertness report (spec 0288 R39) gains the per-tier critical-path and runner-minute delta from `ci:ci-budget`. A future integration into `main` (merge commit, not squash) uses a one-off owner bypass of the queue with a `full` PR run.
+
+Spec-PRs run the full queue set (about 12 min to land); there is no fast path.
+
+## Consequences
+
+- Positive: the pre-merge set grows, because the post-merge filter-gap window of ADR-0021's second amendment closes (the queue set is unfiltered, a superset of today's). About 99 runner-minutes and 11.6 min of near-full slot occupation are saved per merge by dedupe. Draft pushes and review fix passes no longer pay for Windows. Removing the up-to-date rebase should lower the 3.41 runs per branch. The time budget becomes enforceable and a cost increase, such as the 6 min that #2402 added unflagged, shows in a diff.
+- Negative: the ruleset depends on the owner, and an agent cannot repair a mis-set queue. Spec-PRs take about 12 min to land. Windows successor failures (launcher, author, extension) surface at the queue, where an ejection costs the entries behind, until #2428 brings them under the ready budget. Only the 13 min queue figure is plausible today and only after #2427; the 4 and 7 min figures hold only when few Linux jobs are selected. Agent behaviour (draft first, enqueue as the gated act) must change in step with the ruleset. Several assumptions need checking at implementation: skipped-versus-required semantics, `gh pr merge` on a queue with `allow_auto_merge: false`, fast-forward of `main` to the queue commit, and queue availability on this plan.
+- Neutral: GitLab is unaffected, tiers and dedupe being GitHub run conditions like `pr-scope` (spec 0287 R26); `ci-budget` is the only addition GitLab receives, and the parity gap is recorded in the ADR-0021 amendment. The daily exhaustive run, the side workflows on `push` and the CLI matrix are unchanged.
+
+## Alternatives considered
+
+- Status quo (full suite on every PR push, nothing enforced): rejected, because p90 is 14m40 and rising, a merged PR costs about 341 runner-minutes, and spec 0147 R1 stays dead text.
+- Status quo plus enforcing the 2-minute R1: rejected, because the Windows floor alone is 8m50.
+- Path or import-closure filtering on Windows without a queue (option C of #2321): rejected as the main mechanism, because it shrinks the pre-merge set; a Windows regression lands and is found at the next unfiltered push or, if push is filtered too, never within a bounded time, since the exhaustive run is Linux only. It remains a possible ready-tier refinement behind the queue, where it no longer changes the pre-merge set.
+- Larger hosted runners: rejected, because they need a paid plan (the Team plan is NOGO, #2321) and do not reduce runner-minutes per PR, the binding constraint.
+- Lane rebalance only: rejected as the answer, because it cannot go below 8m50 and leaves runner-minutes unchanged; adopted as #2427, a prerequisite of the 12 min queue target.
+- Two tiers (PR = gate and impacted Linux; queue = everything): rejected for now, because every Windows failure becomes a queue ejection that costs the entries behind it, where a ready failure costs one PR. The budget can move to it if the heads prove reliable.
+- Optimistic merge with auto-revert of a red `main`: rejected, because `main` is red between merge and revert while other agents branch from it, and it changes the pre-merge set (#2321 constraint).
+- Workstation attestations: rejected, because they prove identity, not execution (spec 0290 R38).
+- Self-hosted Windows runner: rejected, because the repository is public (untrusted fork code) and there is no spillover (#2321).
+
+## Implementation and spec amendments
+
+Tickets (all part of epic #2413):
+
+| Ticket | Title | Depends on |
+|---|---|---|
+| #2419 | Enable the merge queue and require `ci-result` on `main-protected` (owner, by hand) | #2420 merged |
+| #2420 | Add the `ci-result` aggregate and the `merge_group` trigger | none |
+| #2421 | Add the CI time budget as code | none (parallel with #2420) |
+| #2422 | Retire the up-to-date precondition on `main` and gate the enqueue | #2419 |
+| #2423 | Tier Build & Validate by PR lifecycle | #2419, #2420, #2422 |
+| #2424 | Skip the `main` push when the merge queue ran the same tree | #2419, #2420 |
+| #2425 | Add a weekly per-tier p90 SLO alert | #2414, #2421, #2423 |
+| #2426 | Report the critical-path delta in the R39 inertness check | #2421 |
+| #2427 | Rebalance the Windows lanes and launcher shards | gates the 12 min queue target |
+| #2428 | Profile the launcher suites | gates the 6 min ready target and moving successors to ready |
+
+This ADR's pull request carries the ADR only and edits no spec. **Spec 0147 R1 (two-minute critical path) stays the normative text until #2421 merges**, when #2421 amends it in place. Each later amendment ships in place, with a SemVer `version` bump and a logbook trace ([ADR-0029](0029-retire-delta-specs-amend-specs-in-place.md); `docs/spec-format.md`, *Amending a spec*, rule 4), in the implementation PR that realises it. Expected bump levels: MAJOR for 0147 R1 and for the 0287 R5 change; MINOR for additive requirements.
+
+- spec 0147 R1 becomes per-tier SLOs and runner-minute budgets, with new budget-check requirements (#2421, MAJOR for R1, the new requirements MINOR; the alert, #2425, MINOR);
+- spec 0287 R1, R4, R5 and R21 (#2420, MAJOR because of R5); R22 to R26 and R30 (#2423, MINOR where additive, confirmed at amendment);
+- spec 0309 R6, the dedupe clause (#2424, MINOR);
+- spec 0288 R39, the critical-path delta (#2426, MINOR);
+- ADR-0021 fourth amendment covering tiers, `merge_group`, dedupe and the GitLab gap (#2423);
+- ADR-0026 conditions, `AGENTS.md` and `docs/interaction-modes.md` (#2422);
+- ADR-0024 note: "CI green on the reviewed head" reads as the tier run of that head (#2422 or #2423).
+
+Specs 0279 and 0283 belong to sibling tickets #2414 and #2415 and are only referenced.
