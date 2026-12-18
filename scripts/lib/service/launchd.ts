@@ -18,6 +18,13 @@ import type {
 import { runManager } from "./exec.ts";
 import type { ExecResult } from "./exec.ts";
 import type { ServiceNames } from "./names.ts";
+import {
+  definitionProgramAt,
+  heldProgram,
+  loadedDefinitionIsStale,
+  reloadedLine,
+  retryBootstrap,
+} from "./launchd-program.ts";
 import { lookupSupervisorPid } from "./supervisor-pid.ts";
 import { commandForm } from "../runtime-command.ts";
 
@@ -38,14 +45,33 @@ function why(r: ExecResult): string {
   return r.kind === "nonzero" ? r.stderr.trim() || `exit ${r.status}` : r.kind;
 }
 
+/**
+ * A loaded agent keeps running when launchd holds the program its rewritten definition names. Otherwise
+ * (issue #2382) it is booted out and booted in again, so the stale definition does not outlive the switch.
+ */
+function refreshLoaded(names: ServiceNames, definitionPath: string): ServiceOutcome {
+  const uid = process.getuid?.() ?? 0;
+  const target = `gui/${uid}/${names.label}`;
+  const printed = runManager("launchctl", ["print", target]);
+  const held = printed.kind === "ok" ? heldProgram(printed.stdout) : undefined;
+  const definition = definitionProgramAt(definitionPath);
+  if (!loadedDefinitionIsStale(definition, held, existsSync)) {
+    return { ok: true, detail: "  launchd agent already loaded — skipping load." };
+  }
+  runManager("launchctl", ["bootout", target]);
+  const booted = retryBootstrap(
+    () => runManager("launchctl", ["bootstrap", `gui/${uid}`, definitionPath]).kind === "ok",
+  );
+  if (!booted) return { ok: false, reason: "  ERROR: launchctl bootstrap failed." };
+  return { ok: true, detail: reloadedLine(names.label, held, definition) };
+}
+
 export function createBackend(home: string = homedir()): ServiceBackend {
   return {
     kind: "launchd",
 
     install(names: ServiceNames, spec: InstallSpec): ServiceOutcome {
-      if (listing(names.label).loaded) {
-        return { ok: true, detail: "  launchd agent already loaded — skipping load." };
-      }
+      if (listing(names.label).loaded) return refreshLoaded(names, spec.definitionPath);
       const r = runManager("launchctl", ["load", "-w", spec.definitionPath]);
       if (r.kind !== "ok") return { ok: false, reason: "  ERROR: launchctl load failed." };
       return { ok: true, detail: `  Loaded launchd agent: ${names.label}` };

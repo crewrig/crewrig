@@ -68,14 +68,14 @@ describe("tls-delegation contract (spec 0084)", () => {
 });
 
 describe("Taskfile install-mempalace (R2, R8)", () => {
-  it("runs pipx through scripts/tls-exec.ts", () => {
+  it("runs the installer through scripts/tls-exec.ts", () => {
     const definition = loadTaskfileTree(REPO).byName.get("install-mempalace")?.definition as
       | { cmd?: unknown }
       | undefined;
     const cmd = definition?.cmd;
     assert.equal(typeof cmd, "string", "task install-mempalace has no cmd");
     assert.ok(
-      /^node (--disable-warning=\S+ )?\{\{\.REPO_DIR\}\}\/scripts\/tls-exec\.ts pipx install /.test(
+      /^node (--disable-warning=\S+ )?\{\{\.REPO_DIR\}\}\/scripts\/tls-exec\.ts node (--disable-warning=\S+ )?\{\{\.REPO_DIR\}\}\/scripts\/install-mempalace\.ts$/.test(
         String(cmd),
       ),
       `cmd: ${String(cmd)}`,

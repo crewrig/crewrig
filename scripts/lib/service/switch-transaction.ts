@@ -4,9 +4,10 @@
 // `switch_assistants_to_http` / `_switch_rollback` of retired scripts/lib/common.sh with
 // their wording and exit statuses kept.
 //
-// Order: [rotate: remove the token file, purge `.bak.*`] -> install the daemon and
-// its launcher (daemon-install.ts) -> provision the token -> replace the daemon
-// process so it honours the current token (daemon-replace.ts) -> floor checks,
+// Order: [rotate: remove the token file, purge `.bak.*`] -> the supervised ChromaDB, when one is
+// installed (switch-chroma.ts) -> install the daemon and its launcher (daemon-install.ts) ->
+// provision the token -> replace the daemon process so it honours the current token
+// (daemon-replace.ts) -> floor checks,
 // capture and backup of every present assistant -> register each, restoring every
 // touched assistant on the first failure -> [rotate: purge the transition
 // backups] -> the final status run, whose exit status decides the run. With
@@ -38,6 +39,8 @@ import { installMcpDaemon } from "./daemon-install.ts";
 import { replaceDaemonProcess } from "./daemon-replace.ts";
 import type { ReplaceOptions } from "./daemon-replace.ts";
 import { daemonEndpoint, serviceNames } from "./names.ts";
+import { switchChroma } from "./switch-chroma.ts";
+import type { ChromaInstallResult } from "../setup/chroma-types.ts";
 import { readOrCreateToken, removeTokenFile, tokenFilePath } from "./token.ts";
 
 export interface SwitchIo {
@@ -60,6 +63,7 @@ export interface SwitchOptions {
   readonly runStatus?: () => number | Promise<number>;
   readonly backup?: (file: string) => string | null;
   readonly removeClaude?: ClaudeRemover;
+  readonly installChroma?: () => Promise<ChromaInstallResult>;
 }
 
 export const USAGE = [
@@ -200,6 +204,8 @@ export async function runSwitch(o: SwitchOptions): Promise<number> {
   say("");
 
   const backend = mock ? undefined : (o.backend ?? (await selectBackend(o.platform)));
+  // ChromaDB before the MCP daemon: the MCP launcher waits on it (issue #2382).
+  if (!mock && !(await switchChroma(o))) return 1;
   if (!mock && backend !== undefined) {
     const installed = await (
       o.installDaemon ??

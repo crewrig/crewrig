@@ -21,7 +21,11 @@ deadline and refuses to start if it never becomes reachable.
 ## Prerequisites
 
 - **MemPalace** installed at the pinned version:
-  `pipx install 'mempalace>=3.12.0,<3.13'` (`task install-mempalace`).
+  `task install-mempalace`, which installs the range pinned in
+  `scripts/lib/mempalace-pin.json`. It uses `pipx install --force` when pipx is
+  on `PATH`; otherwise, with `uv`, it installs into the existing pipx venv
+  (`uv pip install --python <venv python>`) or, with no such venv, runs
+  `uv tool install --force`. With neither tool it stops and names both.
 - **The shared ChromaDB daemon (tier 1) already running** — see
   [the ChromaDB runbook](chroma-http-server.md). The launcher waits up to
   `MEMPALACE_MCP_CHROMA_WAIT` seconds (default `60`) before giving up.
@@ -150,6 +154,29 @@ MEMPALACE_MCP_PORT=<port> task mempalace:switch-http
 A daemon that will not start because tier 1 is unreachable reports that
 directly in the log, naming
 [the ChromaDB runbook's](chroma-http-server.md) status command to check next.
+
+### Launchd agents crash-loop after a Node.js upgrade (EX_CONFIG, exit 78)
+
+**Symptom.** After a Node.js upgrade that removed the old version directory
+(for example `nvm`), the daemon or the ChromaDB agent restarts in a loop and
+launchd reports exit status 78 (`EX_CONFIG`). `task mempalace:status` shows
+`*** DRIFTED ***` and, for the ChromaDB definition, a stale interpreter.
+
+**Cause.** The loaded launchd agent still holds the old Node.js path.
+
+**Fix.** Re-run the switch; it is safe on a converged machine:
+
+```sh
+node scripts/switch-mempalace-http.ts
+```
+
+On macOS it rewrites the plists and, where the loaded agent's program differs
+from the rewritten one (or no longer exists), runs `bootout` then `bootstrap`
+instead of skipping it. The supervised ChromaDB unit is regenerated and
+reloaded in the same run, before the MCP daemon. A run with no drift restarts
+nothing, and a machine with no supervised ChromaDB unit is left alone. On Linux
+the ChromaDB unit is rewritten and the systemd user manager is reloaded, but a
+running unit is not restarted: the change takes effect at its next restart.
 
 ### `Peer MCP writer active` (`-32001`) / Half-converted machine lockout
 

@@ -356,7 +356,7 @@ claude mcp remove <name>
 - **MemPalace** — Persistent agent memory; registered as user-scope (the
   setup script auto-detects the right Python interpreter and verifies the
   installed version is within the supported range `>=3.12.0,<3.13`). Install
-  or upgrade with `task install-mempalace` (or
+  or upgrade with `task install-mempalace` (pipx or uv; or
   `pipx install --force 'mempalace>=3.12.0,<3.13'`). Session recording, an
   opt-in of each setup script, wires `hooks/mempalace-transcript.ts` by its
   absolute path in the checkout that ran setup (no copy under the CLI's

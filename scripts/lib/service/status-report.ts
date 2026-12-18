@@ -11,9 +11,10 @@ import path from "node:path";
 import { reportArrangements } from "./assistant-arrangement.ts";
 import { runManager } from "./exec.ts";
 import { LAUNCHER_PYTHON_FILES } from "./launcher/bundle.ts";
+import { plistProgram } from "./launchd-program.ts";
 import { launcherSourceSha } from "./program-install.ts";
 import { recordForm } from "./launcher-record.ts";
-import { taskPathOf } from "./names.ts";
+import { serviceNames, taskPathOf } from "./names.ts";
 import type { ServiceNames } from "./names.ts";
 import { readTaskSnapshot } from "./task-snapshot.ts";
 import type { Snapshot } from "./task-snapshot.ts";
@@ -46,8 +47,7 @@ export function definitionInterpreter(
         path.join(home, "Library", "LaunchAgents", `${names.label}.plist`),
         "utf8",
       );
-      const args = /<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<]*)<\/string>/.exec(plist);
-      return args?.[1] ?? null;
+      return plistProgram(plist) ?? null;
     }
     if (platform === "linux") {
       const unit = readFileSync(
@@ -149,14 +149,32 @@ export function launcherSection(o: DriftOptions): 0 | 1 {
     }
   }
   const interpreter = definitionInterpreter(o.platform, o.names, o.home);
-  if (interpreter !== null && path.isAbsolute(interpreter) && !existsSync(interpreter)) {
-    write(`  launcher: ${launcher} *** DRIFTED ***`);
-    write(`            the supervisor definition runs ${interpreter}, which no longer exists`);
-    write("            (a removed or upgraded Node.js). Re-run the switch:");
-    write(`            ${commandForm("node scripts/switch-mempalace-http.ts")}`);
-    rc = 1;
-  }
+  if (staleInterpreter(write, `launcher: ${launcher}`, interpreter)) rc = 1;
   return rc;
+}
+
+/**
+ * A supervisor definition that runs an interpreter which no longer exists. The switch rewrites and
+ * reloads every supervised definition (the MCP daemon and ChromaDB), so its repair command is named.
+ */
+function staleInterpreter(write: Write, head: string, interpreter: string | null): boolean {
+  if (interpreter === null || !path.isAbsolute(interpreter) || existsSync(interpreter)) {
+    return false;
+  }
+  write(`  ${head} *** DRIFTED ***`);
+  write(`            the supervisor definition runs ${interpreter}, which no longer exists`);
+  write("            (a removed or upgraded Node.js). Re-run the switch:");
+  write(`            ${commandForm("node scripts/switch-mempalace-http.ts")}`);
+  return true;
+}
+
+/** Section 4b: the ChromaDB supervisor definition, checked the way the MCP one is. Returns 1 when it is stale. */
+export function chromaDefinitionSection(
+  o: Pick<DriftOptions, "env" | "home" | "platform" | "write">,
+): 0 | 1 {
+  const names = serviceNames("chroma", o.env);
+  const interpreter = definitionInterpreter(o.platform, names, o.home);
+  return staleInterpreter(o.write, `chroma-server: ${names.label}`, interpreter) ? 1 : 0;
 }
 
 export const TASK_STATES: Readonly<Record<number, string>> = {
