@@ -234,7 +234,7 @@ export function renderLedger(
       "",
       "### Known pattern-scan gaps, follow-up",
       "",
-      "Each test or helper below runs `git ls-files` and scans the tracked files by a directory or a pattern that no capability's `paths:` reach. The rule adds no glob for them: a suite that scans by pattern gets a class S declaration (gap-decls.ts PATTERN_SCANS), as the release driver does. A change to only those files can skip the job. Follow-up: declare each one, or narrow its scan.",
+      "Each test or helper below runs `git ls-files` and scans the tracked files by a directory or a pattern that no capability's `paths:` reach. The rule adds no glob for them: a suite that scans by pattern gets a class S declaration (gap-decls.ts PATTERN_SCANS), as the release driver does. A change to only those files can skip the job. Follow-up: issue #2453 (detect capability path gaps from suites that scan files by pattern) derives them, or declares each one, or narrows its scan.",
       "",
       `${knownGaps}`,
       "",
