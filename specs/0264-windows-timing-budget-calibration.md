@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1509
-version: 2.1.1
+version: 2.2.0
 ---
 
 # Windows timing-budget calibration
@@ -161,9 +161,9 @@ job time limit states what it guards against.
     against (a hung step in any member) and that W is provisional. The first
     recalibration after 20 green runs of the grouped job replaces the provisional W by
     the measured one under the rule above. A job that is not grouped keeps its calibrated
-    value until that recalibration: `windows-service-task` keeps 16 minutes, because its
-    restart legs now run concurrently and its maximum of 383 s was measured before that
-    change.
+    value until that recalibration, except the five queue-only lane successors, which
+    requirement 26 governs: `windows-service-task` keeps 16 minutes, because its restart
+    legs now run concurrently and its maximum of 383 s was measured before that change.
 16. **Recorded durations.** The implementation PR SHALL record in its description, for
     each `windows-latest` job, the worst green duration (W of requirement
     15) and the limit; the comment next to each `timeout-minutes` of `_ci-windows.yml`
@@ -231,6 +231,16 @@ job time limit states what it guards against.
     harness SHALL print one more line,
     `timing-budget: <script>[ [case <label>]] median <m> ms over <N> runs exceeds the <M> ms budget`,
     after the per-run lines of requirement 4.
+26. **Limit of the merge-queue lane successors.** `windows-crewrig-launcher`, `windows-crewrig-launcher-b`,
+    `windows-crewrig-launcher-c`, `windows-crewrig-author` and `windows-crewrig-extension` SHALL declare
+    `timeout-minutes` equal to `max(10, ceil((W + 300) / 60))`, where W is the longest green duration of the job
+    (the measurement of requirement 15) and 300 s is one network stall (a `git fetch` timeout of 300 013 ms was
+    measured on 2026-12-18). The three launcher shards run the same kind of suites and SHALL share one value,
+    computed from the largest of their W. The factor 3 of requirement 15 does not apply to these jobs: it would
+    reach or pass the 30-minute status-check timeout of the merge queue, and a limit at or above that timeout
+    guards nothing, since the entry is ejected before the limit fires. The comment next to each limit SHALL
+    record W, its window and the 300 s, and a test SHALL check the formula and that the limit stays under 30
+    minutes.
 
 <!-- markdownlint-enable MD029 -->
 
@@ -277,6 +287,12 @@ Then it fails and names the job
 Given a `windows-latest` job with `timeout-minutes: 5`
 When the test of requirement 18 runs
 Then it fails and names the job
+
+**Scenario:** A hung lane successor is stopped before the merge queue gives up
+
+Given `windows-crewrig-launcher-b` with `timeout-minutes: 16`, and a step of its job that never returns
+When the job runs past 16 minutes
+Then the job fails at 16 minutes, before the merge queue's 30-minute status-check timeout
 
 **Scenario:** An entry slower than the old bound passes
 
@@ -408,6 +424,30 @@ the median of the step medians, in ms):
 The two red outliers of run 37954448293 are 4.4 and 7.2 times the median of their step: a
 heavy tail of single runs, not a shift of the distribution. No green run of the table
 comes within 0.79 of its budget.
+
+Job limits of requirement 26, from the jobs API on 2026-12-18, over green jobs of at least
+100 s (not gate-skipped): `main` push and `merge_group` runs 2026-12-18 09:26-21:49 UTC, and
+`pull_request` runs 2026-12-17 09:34 to 2026-12-18 21:33 UTC as a cross-check. W is the
+combined maximum of the job, and the three launcher shards take the largest, 619 s:
+
+| Job | Runs | n | Median (s) | p95 (s) | Max (s) | Limit (min) |
+|---|---|---:|---:|---:|---:|---:|
+| `windows-crewrig-launcher` | `main`, `merge_group` | 18 | 355 | 467 | 467 | 16 |
+| `windows-crewrig-launcher` | `pull_request` | 46 | 323 | 435 | 449 | 16 |
+| `windows-crewrig-launcher-b` | `main`, `merge_group` | 19 | 396 | 619 | 619 | 16 |
+| `windows-crewrig-launcher-b` | `pull_request` | 46 | 391 | 480 | 553 | 16 |
+| `windows-crewrig-launcher-c` | `main`, `merge_group` | 19 | 336 | 506 | 506 | 16 |
+| `windows-crewrig-launcher-c` | `pull_request` | 46 | 338 | 408 | 507 | 16 |
+| `windows-crewrig-author` | `main`, `merge_group` | 19 | 373 | 485 | 485 | 14 |
+| `windows-crewrig-author` | `pull_request` | 43 | 357 | 411 | 420 | 14 |
+| `windows-crewrig-extension` | `main`, `merge_group` | 10 | 114 | 142 | 142 | 10 |
+| `windows-crewrig-extension` | `pull_request` | 29 | 110 | 143 | 154 | 10 |
+
+Run 50393454060 (`merge_group`, pull request #2452, 2026-12-18) failed `modules / node-24-0-floor`
+on `git fetch` with `Connection timed out after 300013 milliseconds`: a healthy runner lost 300 s
+on one network call, the allowance of requirement 26. Job 155460977439 (run 50388187969) had a step
+that never reported and held its runner for 2211 s (37 minutes), and its 45-minute guard was still 8 minutes away when
+it was reaped; no suite could be named from the logs.
 
 ## Rejected alternatives
 

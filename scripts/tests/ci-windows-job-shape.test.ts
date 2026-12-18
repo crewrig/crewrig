@@ -26,6 +26,14 @@ const LINES = SOURCE.split(/\r?\n/);
 const MAX_JOBS = 11;
 const FLOOR_MINUTES = 10;
 const ABSORBED_SECONDS = 30;
+const STALL_SECONDS = 300;
+const QUEUE_TIMEOUT_MINUTES = 30;
+const LAUNCHER_SHARDS = [
+  "windows-crewrig-launcher",
+  "windows-crewrig-launcher-b",
+  "windows-crewrig-launcher-c",
+];
+const LANE_SUCCESSORS = [...LAUNCHER_SHARDS, "windows-crewrig-author", "windows-crewrig-extension"];
 const RESIDUE = "windows-task-residue";
 const CANCEL = "./.github/actions/cancel-on-failure";
 
@@ -228,6 +236,47 @@ describe("_ci-windows.yml job shape (issue #2321)", () => {
       assert.ok(w !== undefined, `${j.key}: the comment records no 'W = <n> s'`);
       assert.equal(j.timeout, Math.max(FLOOR_MINUTES, Math.ceil((3 * Number(w)) / 60)), j.key);
     }
+  });
+
+  // Spec 0264 R26: a queue-only lane successor is limited to its longest green run plus one 300 s stall, and stays under the
+  // 30-minute merge-queue status-check timeout (ADR-0030 decision 4); the three launcher shards share one limit and one W.
+  it("sets each queue-only lane successor to max(10, ceil((W + 300) / 60)) for the W its comment records, under the queue timeout (spec 0264 R26)", () => {
+    const lanes = JOBS.filter((j) => LANE_SUCCESSORS.includes(j.key));
+    assert.equal(
+      lanes.length,
+      LANE_SUCCESSORS.length,
+      "the five lane successors are jobs of the workflow",
+    );
+    const ws = new Map<string, number>();
+    for (const j of lanes) {
+      const text = j.comment.join(" ").replace(/\s+/g, " ");
+      const w = Number(/\bW = (\d+) s\b/.exec(text)?.[1]);
+      assert.ok(Number.isFinite(w), `${j.key}: the comment records no 'W = <n> s'`);
+      const line = j.comment.find((l) => /^timeout-minutes:\s*\d+\s+\S/.test(l));
+      assert.ok(line !== undefined, `${j.key}: no 'timeout-minutes: N <reason>' comment line`);
+      assert.equal(
+        Number(/^timeout-minutes:\s*(\d+)/.exec(line)?.[1]),
+        j.timeout,
+        `${j.key}: the comment states another value than the key`,
+      );
+      assert.equal(j.timeout, Math.max(FLOOR_MINUTES, Math.ceil((w + STALL_SECONDS) / 60)), j.key);
+      assert.ok(
+        j.timeout < QUEUE_TIMEOUT_MINUTES,
+        `${j.key}: ${j.timeout} is not under the ${QUEUE_TIMEOUT_MINUTES}-minute queue timeout`,
+      );
+      ws.set(j.key, w);
+    }
+    const shards = lanes.filter((j) => LAUNCHER_SHARDS.includes(j.key));
+    assert.equal(
+      new Set(shards.map((j) => j.timeout)).size,
+      1,
+      "the launcher shards differ in timeout-minutes",
+    );
+    assert.equal(
+      new Set(LAUNCHER_SHARDS.map((k) => ws.get(k))).size,
+      1,
+      "the launcher shards record different W",
+    );
   });
 
   it("records W as the sum of the member maxima minus 30 s per absorbed job (spec 0264 R18)", () => {
