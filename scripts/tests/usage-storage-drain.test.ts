@@ -1,5 +1,6 @@
 // usage-storage-drain.test.ts — drain, sweep, budget and lock of test-usage-storage.sh
-// (spec 0260): (k) drain and sweep + --undrained, (k2) drain budget, (l) drain lock.
+// (spec 0260): (k) drain and sweep + --undrained, (k2) drain budget, (l) drain lock,
+// (l2) drain lock whose release is still pending (Windows delete-pending; spec 0207 R26).
 // Each describe owns its sandbox, so no case depends on a sibling's leftovers.
 
 import assert from "node:assert/strict";
@@ -17,6 +18,7 @@ import {
   sandbox,
   sidecarPath,
   writeRecord,
+  writeRecordAsync,
   type Sandbox,
 } from "./lib/usage-storage-rig.ts";
 import { REPO } from "./lib/worktree-fixtures.ts";
@@ -172,5 +174,54 @@ describe("(l) drain lock: release, stale reclaim, live-peer skip", () => {
 
   test("locks/drain.lock is released after the drain completes", () => {
     assert.equal(fs.existsSync(lock), false);
+  });
+});
+
+describe("(l2) drain lock whose release is still pending: the write is never lost", () => {
+  const sb = sandbox();
+  after(() => sb.cleanup());
+  const lock = drainLock(sb);
+
+  /**
+   * Leave `locks/drain.lock` unlinked while a handle on it is still open. On Windows the path
+   * is then delete-pending and answers EPERM to an exclusive create (the crash state of
+   * R26); on POSIX the path is simply free. Run `body`, then close the handle.
+   */
+  async function withPendingLock(body: () => Promise<void> | void): Promise<void> {
+    fs.mkdirSync(path.dirname(lock), { recursive: true });
+    const fd = fs.openSync(lock, "wx");
+    try {
+      fs.unlinkSync(lock);
+      await body();
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  test("a write is stored while the lock's deletion is pending (R26)", async () => {
+    await withPendingLock(() => {
+      const out = writeRecord(sb, mk("lock-pending-1"));
+      assert.equal(
+        out.state,
+        "stored",
+        `status=${out.status}\nstdout:\n${out.stdout}\nstderr:\n${out.stderr}`,
+      );
+    });
+  });
+
+  test("two concurrent writers are both stored while the deletion is pending", async () => {
+    await withPendingLock(async () => {
+      const outs = await Promise.all([
+        writeRecordAsync(sb, mk("lock-pending-2")),
+        writeRecordAsync(sb, mk("lock-pending-3")),
+      ]);
+      for (const out of outs) {
+        assert.equal(
+          out.state,
+          "stored",
+          `status=${out.status}\nstdout:\n${out.stdout}\nstderr:\n${out.stderr}`,
+        );
+      }
+    });
   });
 });

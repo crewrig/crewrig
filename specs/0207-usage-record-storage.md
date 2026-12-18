@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1170
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Usage record storage — append-only local journal of record, MemPalace as indexed mirror
@@ -306,6 +306,18 @@ When  the three writes proceed concurrently
 Then  the partition holds exactly three whole entries, each writer receives
       the outcome for its own record, and no entry is truncated,
       interleaved, or missing
+```
+
+**Scenario:** A writer that meets a peer's housekeeping lock still writes its record
+
+```text
+Given a writer handing one record to the storage contract while another
+      process holds, or has just released, the lock that single-flights the
+      journal's housekeeping, on any supported platform and whatever error
+      code that platform reports for this state
+When  the writer's write proceeds
+Then  the writer skips the housekeeping, the record is stored whole, and
+      the writer receives the outcome `stored` for its own record
 ```
 
 **Scenario:** An uncaptured record is mirrored unchanged

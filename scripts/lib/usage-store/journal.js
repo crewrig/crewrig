@@ -151,19 +151,34 @@ function writeInner(record, meta) {
 
 let drainedThisProcess = false;
 
-function tryAcquireLock(lockFile, staleMs) {
-  fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+// createLockExclusive(lockFile) — true when this process created the drain
+// lock, false when a peer holds it. On win32 a lock a peer unlinked while its
+// own handle stays open is in delete-pending state, and the exclusive create
+// answers EPERM, EACCES or EBUSY until that handle closes: that is the same
+// "a peer holds it" state as EEXIST, so those codes are contention on win32
+// only (on POSIX they are real permission failures). Anything else rethrows.
+function createLockExclusive(lockFile) {
   try {
     fs.closeSync(fs.openSync(lockFile, 'wx'));
     return true;
   } catch (err) {
-    if (err.code !== 'EEXIST') throw err;
+    if (err.code === 'EEXIST') return false;
+    if (process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) {
+      return false;
+    }
+    throw err;
   }
+}
+
+function tryAcquireLock(lockFile, staleMs) {
+  fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+  if (createLockExclusive(lockFile)) return true;
   let age = Infinity;
   try {
     age = Date.now() - fs.statSync(lockFile).mtimeMs;
   } catch (err) {
-    return true; // vanished between our openSync and this statSync
+    if (err.code !== 'ENOENT') return false; // held but unreadable: a peer holds it
+    return createLockExclusive(lockFile); // vanished between our create and this stat
   }
   if (age <= staleMs) {
     return false; // a live peer holds it
@@ -173,12 +188,7 @@ function tryAcquireLock(lockFile, staleMs) {
   } catch (err) {
     // raced away — fine
   }
-  try {
-    fs.closeSync(fs.openSync(lockFile, 'wx'));
-    return true;
-  } catch (err) {
-    return false; // another process won the retry
-  }
+  return createLockExclusive(lockFile); // false when another process won the retry
 }
 
 // drain() — for each spooled record (0206's <recordId>.json layout), run
@@ -273,9 +283,9 @@ function sweep() {
 // drainAndSweep() — invoked by write() before its own write path, once per
 // process, single-flighted across processes on locks/drain.lock. A `wx`
 // failure whose lock is older than CREWRIG_USAGE_DRAIN_LOCK_STALE_MS is
-// reclaimed and retried once; a second failure means a live peer holds it,
-// and this process skips the drain and the sweep and proceeds to its own
-// write (never blocked — R4).
+// reclaimed and retried once; a second contention failure means a live peer
+// holds it, and this process skips the drain and the sweep and proceeds to
+// its own write (never blocked — R4).
 function drainAndSweep() {
   if (drainedThisProcess) return;
   drainedThisProcess = true;
