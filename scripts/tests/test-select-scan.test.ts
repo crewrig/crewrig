@@ -43,8 +43,29 @@ test("R2(a): an import type statement is still an edge (the file is read by the 
   assert.deepEqual(specs('import type { T } from "./types.ts";'), [["./types.ts", "static"]]);
 });
 
-test("R2(a): a specifier in a comment is not seen, so it adds no edge here", () => {
-  assert.deepEqual(specs('// import x from "./gone.ts";\n/* require("./gone2") */\n'), []);
+test("R2(a): a relative specifier in a comment body is an edge, with its line (over-approximation)", () => {
+  const s = scanSource('// import x from "./gone.ts";\n/* require("./gone2") */\n');
+
+  // Deduplicated: a comment specifier may be reported more than once, which is harmless for the graph.
+  const seen = [...new Set(s.specs.map((e) => `${e.spec}@${e.line}`))];
+  assert.deepEqual(seen, ["./gone.ts@1", "./gone2@2"]);
+  assert.deepEqual(s.opaque, []);
+});
+
+test("a quoted path-like literal in a comment is not an edge, and a comment never yields an opaque site", () => {
+  const src = [
+    "// see \"scripts/foo.ts\" and './bar.sh'",
+    '/* run "scripts/baz.py" */',
+    "// import(name)",
+    "/* require(name) */",
+    "// await import(`./x/${n}.ts`)",
+  ].join("\n");
+
+  const s = scanSource(src);
+
+  assert.deepEqual(s.literals, []);
+  assert.deepEqual(s.opaque, []);
+  assert.deepEqual(findOpaqueSites(src), []);
 });
 
 test("R2(b): literals ending in a source extension are candidates, others are not", () => {

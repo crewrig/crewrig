@@ -152,7 +152,7 @@ test("a timeout sets shadow.error to timeout with an empty block, exit 0, select
   assert.equal(r.doc.selected, ",bare,");
 });
 
-test("a throw of the builder sets shadow.error to its first line, exit 0", () => {
+test("a throw of the builder selects every capability with the reason fail-safe, sets shadow.error, exit 0", () => {
   const broken = fixture(undefined, {
     ...baseFiles(),
     "scripts/lib/shared.ts": "// test-select: loads\nawait import(x);\n",
@@ -162,7 +162,11 @@ test("a throw of the builder sets shadow.error to its first line, exit 0", () =>
 
   assert.equal(r.status, 0);
   assert.match(r.doc.shadow?.error ?? "", /names no glob/);
-  assert.deepEqual(r.doc.shadow?.decisions, {});
+  assert.deepEqual(Object.keys(r.doc.shadow?.decisions ?? {}).sort(), [...IDS].sort());
+  for (const id of IDS) {
+    assert.equal(r.doc.shadow?.decisions[id], true, id);
+    assert.ok(r.doc.shadow?.reasons[id]?.includes("fail-safe"), id);
+  }
   assert.equal(r.doc.selected, ",bare,");
 });
 
