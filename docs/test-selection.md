@@ -90,12 +90,13 @@ The edge rule: a static, dynamic or `require` import, a `test-select: loads` dec
 | --- | --- | --- | --- |
 | A, code edge, lossless (a capability with at most 50 lines) | 59 | 1223 | entry and shortest import chain to a gap file |
 | R, declared read (`select.reads`, file coverage) | 20 | 106 | audit row of the capability in [docs/test-selection.md](#per-capability-audit) |
-| W, pattern read (rooted wildcard literal of a closure file) | 11 | 15 | source file and line of the literal |
+| W, pattern read (rooted wildcard literal of a closure file) | 11 | 21 | source file and the number of its literals (no line number) |
 | H, input of a check (its own `paths:`) | 1 | 4 | the check reads it (the provenance names the check) |
+| S, pattern scan of a suite (`PATTERN_SCANS`) | 1 | 6 | the suite scans tracked files by pattern; the provenance names it and the run |
 | T, own test of the gap listing (`OWN_TEST_WIRING`) | 1 | 4 | the PR wires the test into the job |
 | C, R17 companion of the root Taskfile | 14 | 44 | R17 (spec 0278): a capability that lists the root Taskfile lists its companions |
 
-Gap files: 3800 over 70 capabilities (the closure files their `paths:` miss).
+Gap files: 3820 over 70 capabilities (the closure files their `paths:` miss).
 
 Shard groups are one unit, as `scripts/tests/ci-launcher-shards.test.ts` requires: `crewrig-launcher-ts`, `crewrig-launcher-ts-b`; `windows-crewrig-launcher`, `windows-crewrig-launcher-b`, `windows-crewrig-launcher-c`. Each member gets the union of the members' paths, so the members keep the same triggers, paths and requires. The class of a group is B when one member is, or when the union is above 50 lines.
 
@@ -103,13 +104,13 @@ R17 companions: a capability whose `paths:` list the root Taskfile also lists `t
 
 ### Class B, pending PR 2 (not added)
 
-On the paths before this change, 11 capabilities have a lossless collapse above 50 lines: 1548 lossless lines. At a 75% directory cover they become 949 lines (the proof lists each glob with its gap files).
+On the paths before this change, 11 capabilities have a lossless collapse above 50 lines: 1568 lossless lines. At a 75% directory cover they become 969 lines (the proof lists each glob with its gap files).
 
 | Capability | Gap files | Lossless lines | Lines at the cover |
 | --- | --- | --- | --- |
 | `extension-install` | 108 | 68 | 64 |
 | `check-taskfile-tree-selftest` | 107 | 71 | 67 |
-| `ci-parity` | 134 | 78 | 74 |
+| `ci-parity` | 154 | 98 | 94 |
 | `test-wiring-selftest` | 289 | 247 | 4 |
 | `playwright-mcp` | 132 | 96 | 94 |
 | `mempalace-session-check` | 173 | 128 | 126 |
@@ -121,11 +122,11 @@ On the paths before this change, 11 capabilities have a lossless collapse above 
 
 ### Wildcard values dropped
 
-308 sites, 163 distinct values, in the closures of the capabilities with `paths:`. A value rooted at a repository directory is a pattern read (class W); the others are dropped, each with its source file and line in the proof.
+309 sites, 163 distinct values, in the closures of the capabilities with `paths:`. A value rooted at a repository directory is a pattern read (class W); the others are dropped, each with its source file and the number of its literals in the proof.
 
 | Reason | Sites | Distinct values |
 | --- | --- | --- |
-| unrooted: no repository directory at the root | 195 | 90 |
+| unrooted: no repository directory at the root | 196 | 90 |
 | repository-dir template, target in closure / not read | 76 | 40 |
 | prose: the value holds a space | 24 | 21 |
 | relative to the source file, not rooted at a repository directory | 8 | 8 |
@@ -138,6 +139,12 @@ Class R leaves out these reads, which the audit marks over-declared (see [Over-d
 
 - `golden-regen-base`: `ci/task-pin.json`, `ci/yq-pin.json`, `ci/capabilities/**`
 - `golden-regen-skills`: `ci/task-pin.json`, `ci/yq-pin.json`, `ci/capabilities/**`
+
+### Known pattern-scan gaps, follow-up
+
+Each test or helper below runs `git ls-files` and scans the tracked files by a directory or a pattern that no capability's `paths:` reach. The rule adds no glob for them: a suite that scans by pattern gets a class S declaration (gap-decls.ts PATTERN_SCANS), as the release driver does. A change to only those files can skip the job. Follow-up: declare each one, or narrow its scan.
+
+`scripts/tests/build-components-references.test.ts` (`build-components-ts`: the whole tree (untracked list)); `scripts/tests/ci-cache-guard-scan.test.ts` (`path-ownership-selftest`: scripts/lib/governance and scripts/lib/ci-cache-guard, with two script files); `scripts/tests/ci-pre-push-replay.test.ts` (`ci-pre-push-replay`: the whole tree (cached and other files)); `scripts/tests/create-extension-skeleton-toolchain.test.ts` (`extension-builders-ts`: the whole tree); `scripts/tests/e2e-toml-subset.test.ts` (`e2e`: every tracked *.toml file); `scripts/tests/extension-references.test.ts` (`test-wiring-selftest`: the whole tree (untracked list)); `scripts/tests/install-references.test.ts` (`install-ts`: the whole tree (untracked list)); `scripts/tests/setup-references.test.ts` (`setup-modules-ts, windows-setup-units`: the whole tree (untracked list)); `scripts/tests/packaging-file-size.test.ts` (`packaging-modules-ts`: the packaging and docs-index directories and a regex list of scripts); `scripts/tests/test-select-decide.test.ts` (`ci-parity`: the whole tree); `scripts/tests/model-ci-tooling-agent-profiles.test.ts` (`model-ci-tooling-ts`: artifacts/*/agents/*/AGENT.md); `scripts/tests/lib/golden-regen-selftest.ts` (`golden-regen-setup, golden-regen-skills, golden-regen-base`: the whole tree (cached and other files)); `scripts/tests/lib/ci-parity-fixture.ts` (`ci-parity`: ci/, .github/ and .gitlab-ci.yml); `scripts/tests/lib/extension-trees.ts` (`extension-builders-ts-node-24-0, install-ts, windows-extension-builders`: extensions/core/hello-world); `scripts/tests/lib/windows-build-proof.ts` (`windows-build-components`: the agent and skill directories of .agents, .claude, .gemini and .github); `scripts/tests/lib/release-engine-fixture.ts` (`release-tests, build-components-ts, windows-build-components`: scripts/ except scripts/tests); `scripts/tests/lib/callers-sweep.ts` (`skill-scripts-ts`: the whole tree); `scripts/tests/lib/create-extension-sandbox.ts` (`extension-builders-ts`: the whole tree); `scripts/tests/lib/differential-sandbox.ts` (`check-taskfile-tree-selftest`: the whole tree); `scripts/tests/lib/governance-sandbox.ts` (`owners of its importers`: caller-supplied pathspecs (not expanded by the survey)); `scripts/tests/lib/mutation-copy.ts` (`owners of its importers`: caller-supplied pathspecs (not expanded by the survey)).
 
 ### Override list
 
