@@ -8,7 +8,9 @@
 // only for the selected capabilities, `gaps` as a count; the full gap listing is gaps.ts gapListing.
 //
 // A failure of a base read is not an error: the decision of every capability is `all` (R6). A changed file
-// that is in the fail-safe set is the same. Any other throw is an error the caller reports as shadow.error.
+// that is in the fail-safe set is the same. A builder that throws is fail-safe too (R5): shadowOrFailSafe
+// returns every capability selected with reason `fail-safe`, the capabilities read before the throw, and the
+// first line of the error, which the caller reports as shadow.error. Only a timeout abandons the shadow.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -46,6 +48,37 @@ export interface ShadowResult {
   gaps: Record<string, number>;
 }
 
+/** A capability as the fail-safe block needs it: its id, and whether it carries no `select` (unaudited). */
+export interface CapRef {
+  id: string;
+  unaudited: boolean;
+}
+
+/** The first line of an error message, or a fixed text when it has none. */
+const firstLine = (e: unknown): string =>
+  ((e as Error).message ?? "").split("\n")[0] || "unknown error";
+
+/** The capabilities of a repository and their audit status, read from its reference (this thread). */
+export function capsOf(repo: string): CapRef[] {
+  const doc = readReference(repo).doc;
+  const selects = readSelectFields(doc);
+  return readCapabilities(doc).map((c) => ({
+    id: c.id,
+    unaudited: selects.get(c.id) === undefined,
+  }));
+}
+
+/** The block of a builder that threw (R5): every capability selected with reason `fail-safe`, all its files. */
+export function failSafeBlock(caps: readonly CapRef[]): ShadowResult {
+  const out: ShadowResult = { decisions: {}, files: {}, reasons: {}, gaps: {} };
+  for (const c of caps) {
+    out.decisions[c.id] = true;
+    out.files[c.id] = "all";
+    out.reasons[c.id] = c.unaudited ? ["fail-safe", "unaudited"] : ["fail-safe"];
+  }
+  return out;
+}
+
 /** The tracked files of the repository, POSIX and repository-relative. */
 function trackedFiles(repo: string): string[] {
   const out = execFileSync("git", ["ls-files"], {
@@ -65,12 +98,16 @@ function readText(repo: string, file: string): string | undefined {
   }
 }
 
-/** The shadow decision of every capability of the repository at `input.repo`. Throws on a builder failure. */
-export function computeShadow(input: ShadowInput): ShadowResult {
+/**
+ * The shadow decision of every capability of the repository at `input.repo`. Throws on a builder failure.
+ * `onCaps` receives the capabilities as soon as they are read, so a throw after that still knows them.
+ */
+export function computeShadow(input: ShadowInput, onCaps?: (caps: CapRef[]) => void): ShadowResult {
   const { repo, changed } = input;
   const doc = readReference(repo).doc;
   const caps = readCapabilities(doc);
   const selects = readSelectFields(doc);
+  onCaps?.(caps.map((c) => ({ id: c.id, unaudited: selects.get(c.id) === undefined })));
   const tree = loadTaskfileTree(repo);
   const tracked = trackedFiles(repo);
   const graph = buildGraph(tracked, (f) => readText(repo, f));
@@ -115,17 +152,32 @@ export function computeShadow(input: ShadowInput): ShadowResult {
   return out;
 }
 
+/**
+ * The shadow of a builder, or on a throw the fail-safe block of the capabilities read before it (R5), with the
+ * first line of the error. Throws only when the fail-safe block cannot be built either.
+ */
+export function shadowOrFailSafe(input: ShadowInput): { result: ShadowResult; error?: string } {
+  let caps: CapRef[] = [];
+  try {
+    return {
+      result: computeShadow(input, (found) => {
+        caps = [...found];
+      }),
+    };
+  } catch (e) {
+    return { result: failSafeBlock(caps), error: firstLine(e) };
+  }
+}
+
 if (!isMainThread && parentPort !== null) {
   const data = workerData as { testSelectShadow?: boolean; input?: ShadowInput } | null;
   if (data?.testSelectShadow === true && data.input !== undefined) {
     const port = parentPort;
     try {
-      port.postMessage({ ok: true, result: computeShadow(data.input) });
+      const { result, error } = shadowOrFailSafe(data.input);
+      port.postMessage({ ok: true, result, ...(error === undefined ? {} : { error }) });
     } catch (e) {
-      port.postMessage({
-        ok: false,
-        error: (e as Error).message.split("\n")[0] ?? "unknown error",
-      });
+      port.postMessage({ ok: false, error: firstLine(e) });
     }
   }
 }

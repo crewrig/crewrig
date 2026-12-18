@@ -20,7 +20,8 @@
 //   not changed by the shadow. `files` is kept for the selected capabilities only ("all" when every entry),
 //   `gaps` is a count per capability (the full listing is gaps.ts gapListing, for the replay script). The
 //   shadow runs in a worker thread (lib/test-select/worker.ts) and is cut at TEST_SELECT_TIMEOUT_MS (default
-//   10000) with `shadow.error: "timeout"`; a throw sets `shadow.error`. Any other event has no shadow block.
+//   10000) with `shadow.error: "timeout"` and no decisions; a builder that throws, or a worker that dies, gives
+//   every capability selected with reason `fail-safe` and `shadow.error` (R5). Any other event has no shadow block.
 // Any event other than pull_request and push runs the job. Annotation format (countable):
 //   ::notice title=ci-paths-gate::<id>: failing open, <reason>
 
