@@ -1115,7 +1115,9 @@ version the GitLab image cannot provide is never silently approximated. GitLab o
 live runner: a green parity check is not a live-runner proof (spec 0285 R6).
 
 Steps, in order: a first step that deepens a shallow checkout to two commits (`git fetch --depth=2`
-of the current `HEAD`, skipped on a full clone), `setup-node`, the path gate (`scripts/ci-paths-gate.ts`), an optional pinned `yq`, the optional `apt` install and `setup-python`, `setup-task` when
+of the current `HEAD`, skipped on a full clone; each attempt is bounded by a 45 s watchdog and a low-speed
+limit, and up to three attempts are made with a short back-off, so a stalled github.com ends in about
+2.5 minutes instead of failing after the 300 s git connect timeout, #2455), `setup-node`, the path gate (`scripts/ci-paths-gate.ts`), an optional pinned `yq`, the optional `apt` install and `setup-python`, `setup-task` when
 `task` is true, the dependency install, the Node floor guard when `node` is 24, the cache step when
 `cache` is true (key from `scripts/ci-cache-guard.ts --capability <id> --print-key`), `task ci:<id>`,
 and cancel-on-failure. Every step after the gate runs only when the decision is `true`, so a job
