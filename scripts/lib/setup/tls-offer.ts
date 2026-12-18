@@ -68,7 +68,7 @@ export async function offerTlsDelegation(args: {
   let choice: string | undefined;
 
   if (bypass === "off") return NOTHING;
-  // A `CREWRIG_TLS_CA` that is not a readable regular file named by a plain value is ignored with one warning
+  // A `CREWRIG_TLS_CA` that is not a readable regular file named by a plain, absolute path is ignored with one warning
   // (spec 0319 R10, spec 0315 R52); every later read of the step sees the environment without it.
   const env = withValidTlsCa(ctx.env, deps.fs, (line) => io.err(line));
 

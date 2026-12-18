@@ -22,7 +22,7 @@
     {"path":"<HOME>/.crewrig/system-context/mcp-tools-reference.md","kind":"file","mode":"0644","sha256":"fb4887ec18859a6c993c6ea830f8c1570d2ad7dedb6f0255acb58708e6c0da5d"},
     {"path":"<HOME>/.crewrig/system-context/obsidian-protocol.md","kind":"file","mode":"0644","sha256":"04950d8f30430e8c2ddfce71e29746396a932c531b90019f362799581f52f84a"},
     {"path":"<HOME>/.crewrig/system-context/palace-structure-conventions.md","kind":"file","mode":"0644","sha256":"9d5f769df15ac6d63755a6f42d046a20dbbbc7dec7d4c29642068184f1fb44fd"},
-    {"path":"<HOME>/.crewrig/tls-env.sh","kind":"file","mode":"0644","sha256":"609b9b662b9c1458930dbe12d9633b745f56b6e83b543eacd78ad26626a5cfe8"},
+    {"path":"<HOME>/.crewrig/tls-env.sh","kind":"file","mode":"0644","sha256":"4315764a9207646ea3d55718831e467eec90f2425298af2e78811fa00751cfd5"},
     {"path":"<HOME>/.crewrig/tls-exec.ts","kind":"file","mode":"0755","sha256":"ac634b7fd9f901113eaace885f7f78974034102b6319a800f0782f05958f9bff"},
     {"path":"<HOME>/.crewrig/validation.conf","kind":"file","mode":"0644","sha256":"985ae7a9749795d5fb1b6acc1a957ea419723879fed3a88254b504e8581e6f2e"},
     {"path":"<HOME>/.gemini","kind":"dir"},

@@ -32,7 +32,7 @@ Select your team:
 Team: ATLAS
 
   Custom CA trust configured -> <HOME>/.crewrig/tls-env.sh
-  Delegated to CA bundle: ca.pem
+  Delegated to CA bundle: <REPO>/ca.pem
   Applied for this setup run and, via scripts/tls-exec.ts, for the
   framework's runtime paths (MCP servers, the ChromaDB daemon).
   Your shell profile was NOT modified. Remove with: rm <HOME>/.crewrig/tls-env.sh
@@ -41,12 +41,12 @@ Team: ATLAS
     # crewrig custom root-CA / native-TLS delegation (spec 0084)
     # Per-user, machine-local. Written only on your explicit consent.
     # Remove in one action:  rm <HOME>/.crewrig/tls-env.sh
-    export NODE_EXTRA_CA_CERTS=ca.pem
-    export SSL_CERT_FILE=ca.pem
-    export REQUESTS_CA_BUNDLE=ca.pem
-    export PIP_CERT=ca.pem
-    export GIT_SSL_CAINFO=ca.pem
-    export CURL_CA_BUNDLE=ca.pem
+    export NODE_EXTRA_CA_CERTS=<REPO>/ca.pem
+    export SSL_CERT_FILE=<REPO>/ca.pem
+    export REQUESTS_CA_BUNDLE=<REPO>/ca.pem
+    export PIP_CERT=<REPO>/ca.pem
+    export GIT_SSL_CAINFO=<REPO>/ca.pem
+    export CURL_CA_BUNDLE=<REPO>/ca.pem
     export UV_SYSTEM_CERTS=true
 
 Production dependencies: running 'npm ci --omit=dev --workspaces=false'...

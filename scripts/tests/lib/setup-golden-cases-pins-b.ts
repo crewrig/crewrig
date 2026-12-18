@@ -144,7 +144,7 @@ copilot.push(
     id: "tls-delegation-on",
     cli: COP,
     note: "D1 TLS: TLS_DELEGATION=on with a pinned CA bundle wires the delegation.",
-    env: { TLS_DELEGATION: "on", CREWRIG_TLS_CA: "ca.pem" },
+    env: { TLS_DELEGATION: "on", CREWRIG_TLS_CA: "<REPO>/ca.pem" },
     seed: (sb) =>
       repoFile(sb, "ca.pem", "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"),
   },
