@@ -16,11 +16,11 @@ const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), "setup-file-size-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const run = (root: string) => {
-  const r = spawnSync(
-    process.execPath,
-    ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", ENTRY],
-    { cwd: tmp, encoding: "utf8", env: { ...process.env, CREWRIG_REPO_DIR: root } },
-  );
+  const r = spawnSync(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", ENTRY], {
+    cwd: tmp,
+    encoding: "utf8",
+    env: { ...process.env, CREWRIG_REPO_DIR: root },
+  });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 };
 
@@ -58,9 +58,12 @@ describe("check-setup-file-size", () => {
       "scripts/tests/setup-deps.test.ts": 337,
       "scripts/tests/setup-org-mcp-shape.test.ts": 317,
     };
-    const r = run(fixture(Object.fromEntries(Object.entries(offenders).map(([p, c]) => [p, lines(c)]))));
+    const r = run(
+      fixture(Object.fromEntries(Object.entries(offenders).map(([p, c]) => [p, lines(c)]))),
+    );
     assert.equal(r.status, 1);
-    for (const [rel, count] of Object.entries(offenders)) assert.ok(r.stderr.includes(`${finding(rel, count)}\n`), rel);
+    for (const [rel, count] of Object.entries(offenders))
+      assert.ok(r.stderr.includes(`${finding(rel, count)}\n`), rel);
     assert.equal(r.stderr.split("\n").filter((l) => l.startsWith("setup-file-size:")).length, 3);
   });
 
