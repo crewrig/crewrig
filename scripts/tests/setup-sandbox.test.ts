@@ -1,4 +1,6 @@
 // setup-sandbox.test.ts — unit tests of the setup sandbox and the real-home guard (spec 0256).
+// test-select: reads artifacts/core/rules/**, artifacts/core/system-context/**, artifacts/core/fragments/**, artifacts/core/shared/**
+
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

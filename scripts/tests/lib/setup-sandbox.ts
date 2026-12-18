@@ -6,6 +6,8 @@
 // API: createSetupSandbox(options) -> SetupSandbox {root, home, repo, bin, env, stub, run, dispose};
 // IMPL = the legs whose entry exists (`shell` now, `ts` once the `.ts` files exist).
 
+// test-select: reads artifacts/core/rules/**, artifacts/core/system-context/**, artifacts/core/fragments/**, artifacts/core/shared/**
+
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

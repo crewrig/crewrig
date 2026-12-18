@@ -99,6 +99,7 @@ capabilities:
       - "scripts/tests/lib/install-golden-*.ts"
       - "scripts/tests/fixtures/install-golden/**"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "Taskfile.yml"]}
     requires:
       runtime: node@24
       tools: [jq, task]
@@ -282,6 +283,7 @@ capabilities:
       - "scripts/tests/fixtures/setup-tls/**"
       - "scripts/tests/fixtures/setup-golden/**"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml", "Taskfile.yml"]}
     requires:
       runtime: node@24
       tools: [task]

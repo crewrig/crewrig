@@ -132,6 +132,11 @@
           "nav_order": 60
         },
         {
+          "title": "Test selection: the data-read audit",
+          "path": "docs/test-selection.md",
+          "nav_order": 61
+        },
+        {
           "title": "Org MCP server declaration channel",
           "path": "docs/org-mcp-declaration.md",
           "nav_order": 70

@@ -314,6 +314,7 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json"]}
     requires:
       runtime: node@24
       tools: [task]
@@ -429,6 +430,7 @@ capabilities:
       - "scripts/tests/usage-archive-scopes.test.ts"
       - "scripts/tests/lib/**"
     portability: specific
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
     requires:
       runtime: node@24
       tools: [task]

@@ -59,6 +59,7 @@ capabilities:
       - "package.json"
       - "package-lock.json"
     portability: specific
+    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**"]}
     requires:
       runtime: node@24
       tools: [task]

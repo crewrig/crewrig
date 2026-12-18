@@ -317,6 +317,7 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml", "Taskfile.yml"]}
     requires:
       runtime: node@24
       tools: [task]
@@ -348,6 +349,7 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**"]}
     requires:
       runtime: node@24
       tools: [task]
