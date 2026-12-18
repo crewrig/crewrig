@@ -1,4 +1,4 @@
-// run.ts — concurrent runner of the selected `ci:<id>` tasks (spec 0279 R9, R12, R8e, R13).
+// run.ts — concurrent runner of the selected `ci:<id>` tasks (spec 0279 R9, R12, R8e, R13, R23).
 //
 // Usage: imported by scripts/ci-pre-push.ts.
 // Exit: runTasks resolves a RunReport; `failed` non-empty means the entry exits 1.
@@ -33,12 +33,20 @@ export interface RunOptions {
   cwd: string;
   /** Exported as BASE_REF to every task; omit when the target ref does not resolve locally. */
   baseRef?: string | null;
+  /**
+   * Whether `DRAFT_TASKS` receive CREWRIG_PR_DRAFT=true (spec 0279 R12). Default true, the push
+   * path; `false` for `ci:pre-ready` (R23), where the pull request is read as ready.
+   */
+  draftRelax?: boolean;
   env?: NodeJS.ProcessEnv;
   poolSize?: number;
   log?: (line: string) => void;
 }
 
-/** Environment of one task: BASE_REF for all, CREWRIG_PR_DRAFT=true for `DRAFT_TASKS` only. */
+/**
+ * Environment of one task: BASE_REF for all, CREWRIG_PR_DRAFT=true for `DRAFT_TASKS` only when
+ * `draftRelax` is not `false`. An ambient CREWRIG_PR_DRAFT is always removed first.
+ */
 export function taskEnv(id: string, opts: RunOptions): NodeJS.ProcessEnv {
   // Git exports GIT_DIR to a hook; no GIT_* variable may reach a task (spec 0279 R21).
   const env: NodeJS.ProcessEnv = scrubGitEnv(opts.env ?? process.env);
@@ -54,7 +62,7 @@ export function taskEnv(id: string, opts: RunOptions): NodeJS.ProcessEnv {
     .filter((v) => v !== undefined && v !== "")
     .join(path.delimiter);
   if (opts.baseRef !== undefined && opts.baseRef !== null) env["BASE_REF"] = opts.baseRef;
-  if (DRAFT_TASKS.includes(id)) env["CREWRIG_PR_DRAFT"] = "true";
+  if (opts.draftRelax !== false && DRAFT_TASKS.includes(id)) env["CREWRIG_PR_DRAFT"] = "true";
   return env;
 }
 

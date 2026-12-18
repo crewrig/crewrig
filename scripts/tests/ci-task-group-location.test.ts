@@ -15,7 +15,13 @@ import { REPO } from "./lib/governance-sandbox.ts";
 import { readReferenceText } from "./lib/ci-reference-fixtures.ts";
 import { copyReference } from "./lib/ci-reference-fixtures.ts";
 
-const CONTROL = new Set(["pre-push", "hooks-install", "hooks-uninstall", "hooks-status"]);
+const CONTROL = new Set([
+  "pre-push",
+  "pre-ready",
+  "hooks-install",
+  "hooks-uninstall",
+  "hooks-status",
+]);
 const GROUP_FILES: Record<string, string[]> = {
   windows: ["taskfiles/ci/windows.yml", "taskfiles/ci/windows-b.yml"],
   governance: ["taskfiles/ci/governance.yml", "taskfiles/ci/governance-b.yml"],

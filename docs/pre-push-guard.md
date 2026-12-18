@@ -134,8 +134,36 @@ runs `git fetch` or any other network command.
 
 Spec 0168 R1 is a merge gate: it fails while a spec's status is still
 `draft`-like. Before a PR exists, a spec being pushed is necessarily in that
-state, so the hook sets `CREWRIG_PR_DRAFT=true` for the spec linter task only.
-Every other rule of the spec linter still applies.
+state, so the hook sets `CREWRIG_PR_DRAFT=true` for the spec linter task
+(`lint-specs`) and the skill attestation task (`skill-evals-attestation`,
+spec 0290 R52, where a `stale` attestation does not block). Every other rule
+still applies.
+
+## Before a pull request is ready
+
+That relaxation holds only while the PR is a draft. CI reads a pull request
+that is ready for review as ready, and then enforces what the push relaxed.
+Run `task ci:pre-ready` and wait for it to pass before each of three acts
+(spec 0279 R23(c)):
+
+1. marking the pull request ready for review (`gh pr ready`,
+   `glab mr update --ready`);
+2. opening a pull request that is not a draft;
+3. pushing to a pull request that is already ready for review.
+
+`ci:pre-ready` runs the selection of `ci:pre-push` on `HEAD` (a manual run;
+the hook's pushed refs are not read) with the same fast-tier checks, the same
+pool and the same fail-closed cases. It differs in one way: no task receives
+`CREWRIG_PR_DRAFT=true`, and an ambient value is removed from every task. A
+spec still in `status: draft` and a `stale` skill attestation therefore fail
+here, before the pull request exists or changes state. The task prints the
+same status lines and timing summary as the push, names the failing ids and
+exits non-zero. It needs no network and no forge access, and `.githooks/pre-push`
+never calls it.
+
+Evidence (#2414): 20 of the 21 fast-tier failures of 2026-12-01 to 2026-12-18
+hit a pull request that was already ready for review; one hit the draft to
+ready transition.
 
 ## Worktrees
 
@@ -197,11 +225,11 @@ per-CLI script, hook file or wiring (see row 45 of the
 
 | Item | Form |
 |---|---|
-| Wrapper | `node scripts/ci-pre-push.ts [-- <remote> <url>]` |
-| Pushed refs (stdin of the hook) | `CREWRIG_PRE_PUSH_REFS` |
+| Wrapper | `node scripts/ci-pre-push.ts [--ready] [-- <remote> <url>]` |
+| Pushed refs (stdin of the hook) | `CREWRIG_PRE_PUSH_REFS` (not read with `--ready`) |
 | Base override | `CREWRIG_PRE_PUSH_BASE` |
 | Hook management | `node scripts/ci-pre-push.ts hooks install\|uninstall\|status` |
-| Entry task | `task ci:pre-push` |
+| Entry tasks | `task ci:pre-push` (the push), `task ci:pre-ready` (before a pull request is ready, R23) |
 
 ## Add a `ci:<id>` task
 

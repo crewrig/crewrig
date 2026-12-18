@@ -436,6 +436,10 @@
     "desc": "Run the fast subset of the CI checks the pushed changeset can affect, concurrently (spec 0279). Usage: task ci:pre-push [-- <wrapper args>]"
   },
   {
+    "name": "ci:pre-ready",
+    "desc": "Run the fast subset of the CI checks on HEAD with no draft relaxation, before a pull request is marked ready, opened as non-draft or pushed to once ready (spec 0279 R23). Usage: task ci:pre-ready"
+  },
+  {
     "name": "ci:ratchet",
     "desc": "Run the footprint ratchet (pre-push mirror of the CI job)"
   },

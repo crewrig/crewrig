@@ -235,6 +235,11 @@
           "title": "Claude Code allowlist: plugins, skills, connectors and MCP",
           "path": "docs/claude-allowlist.md",
           "nav_order": 168
+        },
+        {
+          "title": "CI run outcomes",
+          "path": "docs/ci-run-outcomes.md",
+          "nav_order": 170
         }
       ]
     },

@@ -212,7 +212,7 @@ by area and never by CLI so the four CLIs stay side by side:
 | `harness.yml` | `harness-curate`, `test-harness-curate`, `prune-transcripts` |
 | `e2e.yml` | `e2e:*` Docker images, auth flow and runner |
 | `cli-matrix.yml` | `cli-matrix:*` build, check and row viewer |
-| `ci.yml` | `ci:pre-push` and `ci:hooks-*` (spec 0279), plus the includes of the `ci/` group files |
+| `ci.yml` | `ci:pre-push`, `ci:pre-ready` and `ci:hooks-*` (spec 0279), plus the includes of the `ci/` group files |
 | `ci/<group>.yml` | the `ci:<id>` tasks, one per CI capability, split by stage group: `gate`, `modules`, `governance`, `governance-b`, `extensions`, `integration`, `windows`, `windows-b` (spec 0278) |
 
 Prefixed groups (`mempalace:`, `usage:`, `e2e:`, `spec:`, `cli-matrix:`) are
@@ -267,8 +267,10 @@ task ci:hooks-uninstall
 ```
 
 `git push --no-verify` skips it. It needs Node 24 and Task 3.54, and a
-worktree needs `node_modules` (`task lint-bootstrap`). Selection, the 60 s
-budget, worktrees and how to add a `ci:<id>` task:
+worktree needs `node_modules` (`task lint-bootstrap`). Before a pull request
+is ready, run `task ci:pre-ready` first (see
+[`docs/pre-push-guard.md`](docs/pre-push-guard.md) → *Before a pull request is
+ready*). Selection, the 60 s budget, worktrees and how to add a `ci:<id>` task:
 [`docs/pre-push-guard.md`](docs/pre-push-guard.md).
 
 ## TypeScript toolchain and ratchet
