@@ -15,6 +15,11 @@
 //   commas, not spaces, keep the value intact through every whitespace-trimming hop.
 // Exit: --capability: 0, 2 usage, unknown capability or unsupported glob (never silent).
 //   --all: always 0; any error, bad input included, selects every capability (fail open in process).
+// --all on pull_request adds `shadow: {decisions, files, reasons, gaps, error?}` (spec 0325 R1, R5): the
+//   closure decision of every capability, beside `selected`, which is written to $GITHUB_OUTPUT first and is
+//   not changed by the shadow. The shadow runs in a worker thread (lib/test-select/worker.ts) and is cut at
+//   TEST_SELECT_TIMEOUT_MS (default 10000) with `shadow.error: "timeout"`; a throw sets `shadow.error`. Any
+//   other event has no shadow block.
 // Any event other than pull_request and push runs the job. Annotation format (countable):
 //   ::notice title=ci-paths-gate::<id>: failing open, <reason>
 
@@ -25,6 +30,7 @@ import { UnsupportedGlobError } from "./lib/glob-engine.ts";
 import { decide } from "./lib/ci-paths-gate/gate.ts";
 import { planAll, type Plan } from "./lib/ci-paths-gate/plan.ts";
 import { readEffective } from "./lib/ci-paths-gate/reference.ts";
+import { shadowBlock, shadowTimeoutMs } from "./lib/ci-paths-gate/shadow.ts";
 import { ReferenceReadError, readReference } from "./lib/ci-parity/reference-read.ts";
 
 function usage(msg: string): number {
@@ -74,23 +80,16 @@ async function allMain(argv: string[]): Promise<number> {
   const env = process.env;
   const repo = env["REPO_DIR"] || path.resolve(import.meta.dirname, "..");
   const defaults = { event: env["GITHUB_EVENT_NAME"] ?? "", before: env["GATE_BEFORE"] ?? "" };
+  let opt = defaults;
   let plan: Plan;
   try {
-    const opt = allOptions(argv, defaults);
+    opt = allOptions(argv, defaults);
     plan = await planAll(readReference(repo).text, opt.event, opt.before);
   } catch (e) {
     const reason = (e as Error).message.split("\n")[0] ?? "unknown error";
     plan = { selected: "all", event: defaults.event, failOpen: reason, decisions: {} };
   }
-  const doc = {
-    selected: plan.selected,
-    event: plan.event,
-    ...(plan.failOpen === undefined ? {} : { failOpen: plan.failOpen }),
-    decisions: plan.decisions,
-  };
-  process.stdout.write(`${JSON.stringify(doc, null, 2)}\n`);
-  if (plan.failOpen !== undefined)
-    process.stderr.write(`::notice title=ci-paths-gate::all: failing open, ${plan.failOpen}\n`);
+  // `selected` is published before the shadow runs (spec 0325 R5): nothing after this line can change it.
   const out = env["GITHUB_OUTPUT"];
   if (out) {
     try {
@@ -101,6 +100,25 @@ async function allMain(argv: string[]): Promise<number> {
       );
     }
   }
+  const shadow =
+    opt.event === "pull_request"
+      ? await shadowBlock({
+          repo,
+          event: opt.event,
+          before: opt.before,
+          timeoutMs: shadowTimeoutMs(env),
+        })
+      : undefined;
+  const doc = {
+    selected: plan.selected,
+    event: plan.event,
+    ...(plan.failOpen === undefined ? {} : { failOpen: plan.failOpen }),
+    decisions: plan.decisions,
+    ...(shadow === undefined ? {} : { shadow }),
+  };
+  process.stdout.write(`${JSON.stringify(doc, null, 2)}\n`);
+  if (plan.failOpen !== undefined)
+    process.stderr.write(`::notice title=ci-paths-gate::all: failing open, ${plan.failOpen}\n`);
   return 0;
 }
 
