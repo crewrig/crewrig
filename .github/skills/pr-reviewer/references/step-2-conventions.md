@@ -12,3 +12,5 @@ note:
 - Branch-naming and merge-method rules.
 
 Different projects have different rules. Do not assume.
+
+When the repository carries `ci/ci-budget.yml`, an edit that raises one of its values without a new one-line `reason` and the issue that set it is a blocking finding, `class: arch`.
