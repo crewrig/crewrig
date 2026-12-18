@@ -61,9 +61,11 @@ jobs:
             label="main @ $(git rev-parse --short HEAD) (after landing)"
             extra=(--only-integration origin/release/1822-distribution)
           fi
+          # GitHub runs this step under `bash -e`: `|| code=$?` keeps a finding (exit 1) from ending the step
+          # before the report below is posted on #1822 (issue #2403).
+          code=0
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-integration-inertness.ts \
-            --label "$label" --report-file "$RUNNER_TEMP/r39.md" "${extra[@]}"
-          code=$?
+            --label "$label" --report-file "$RUNNER_TEMP/r39.md" ${extra[@]+"${extra[@]}"} || code=$?
           if [ -s "$RUNNER_TEMP/r39.md" ]; then
             gh issue comment 1822 --body-file "$RUNNER_TEMP/r39.md" || echo "::warning::could not comment on #1822"
           fi
