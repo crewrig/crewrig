@@ -110,6 +110,7 @@ describe("check-test-strays cases", { skip }, () => {
       const out = real(...x);
       return Array.isArray(out) ? (out as string[]).slice().sort().reverse() : out;
     });
+    // test-select: loads scripts/lib/governance/test-strays.ts
     const lib = (await import(
       pathToFileURL(path.join(resolveEntryDir(), "lib", "governance", "test-strays.ts")).href
     )) as {

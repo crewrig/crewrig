@@ -100,6 +100,7 @@ describe("usage mirror failures", { skip: SKIP_REASON }, () => {
     test(`(i) code ${code} classified as ${kind}`, async () => {
       await withRig(`mirror-i${code}`.replace("-", "n"), async (rig) => {
         await jsonrpcError(rig, ADD, code);
+        // test-select: loads scripts/lib/usage-store/mcp.js
         const mcp = require(path.join(REPO, "scripts/lib/usage-store/mcp.js")) as {
           addDrawer(a: Record<string, string>): Promise<{ ok: boolean; kind?: string }>;
         };

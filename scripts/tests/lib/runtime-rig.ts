@@ -766,6 +766,7 @@ export async function stubsReachManager(world: RuntimeWorld): Promise<boolean> {
   const url = pathToFileURL(
     path.join(world.versionRoot, "scripts", "lib", "service", "exec.ts"),
   ).href;
+  // test-select: loads scripts/lib/service/exec.ts
   const exec = (await import(url)) as {
     executableFor: (
       tool: string,
@@ -899,9 +900,11 @@ export async function childFixture(rig: Rig): Promise<ChildFixture> {
   for (const name of ["child.ts", "writer.ts"])
     fs.copyFileSync(path.join(runtime, name), path.join(dir, name));
   fs.writeFileSync(path.join(dir, "worker.ts"), FIXTURE_WORKER);
+  // test-select: loads scripts/lib/crewrig-cli/runtime/child.ts
   const child = (await import(pathToFileURL(path.join(dir, "child.ts")).href)) as {
     runChild: (request: Record<string, unknown>) => Promise<0 | 1 | 2>;
   };
+  // test-select: loads scripts/lib/crewrig-cli/runtime/writer.ts
   const writer = (await import(pathToFileURL(path.join(dir, "writer.ts")).href)) as {
     createWriter: (sink: (text: string) => void, mode: "text" | "json") => unknown;
   };

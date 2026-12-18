@@ -55,6 +55,7 @@ function copyWith(file: string, from: string, to: string): string {
 }
 
 const load = async <T>(dir: string, file: string): Promise<T> =>
+  // test-select: loads scripts/lib/model-resolve.ts
   (await import(pathToFileURL(path.join(dir, file)).href)) as T;
 type Resolver = Pick<
   typeof import("../lib/model-resolve.ts"),

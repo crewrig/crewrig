@@ -126,6 +126,7 @@ export async function openRig(rig: Rig): Promise<Rig> {
   if (open.port === 41893) throw new Error("refusing the real daemon's port");
   process.env.MEMPALACE_MCP_PORT = String(open.port);
   const tokenPath = (
+    // test-select: loads scripts/lib/usage-store/mcp.js
     require(path.join(REPO, "scripts/lib/usage-store/mcp.js")) as { tokenPath(): string }
   ).tokenPath();
   if (!tokenPath.startsWith(rig.home))
@@ -208,6 +209,7 @@ export const drawersForSource = (rig: Rig, source: string): Drawer[] =>
 /** Journal one record in-process; `spawnMirror` false sets CREWRIG_USAGE_MIRROR=0 (no detached child). */
 export function writeRecord(o: RecordOpts, spawnMirror = false): string {
   const record = makeRecord(o);
+  // test-select: loads scripts/lib/usage-store/journal.js
   const journal = require(path.join(REPO, "scripts/lib/usage-store/journal.js")) as {
     write(r: unknown): { status: string; reason?: string };
   };

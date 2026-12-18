@@ -154,6 +154,7 @@ describe("createFixtureTree", () => {
   });
 
   test("loadDependency run from the tree's own copy loads js-yaml from the tree", async () => {
+    // test-select: loads scripts/lib/require-dependency.ts
     const mod = (await import(
       pathToFileURL(tree.resolve("scripts/lib/require-dependency.ts")).href
     )) as {
@@ -166,6 +167,7 @@ describe("createFixtureTree", () => {
   test("a tree without packages makes loadDependency refuse js-yaml (the R24 premise)", async () => {
     const bare = createFixtureTree({ deps: "no-packages" });
     assert.ok(!bare.exists("node_modules"));
+    // test-select: loads scripts/lib/require-dependency.ts
     const mod = (await import(
       pathToFileURL(bare.resolve("scripts/lib/require-dependency.ts")).href
     )) as {

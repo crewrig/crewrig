@@ -16,6 +16,7 @@ interface Loaded {
 
 async function load(root: string): Promise<Loaded> {
   const file = path.join(root, "scripts", "lib", "extension", "entry-ctx.ts");
+  // test-select: loads scripts/lib/extension/entry-ctx.ts
   return (await import(pathToFileURL(file).href)) as Loaded;
 }
 

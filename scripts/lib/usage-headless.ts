@@ -66,10 +66,13 @@ function submitEnvelope(
 ): void {
   try {
     withEnv(env, () => {
+      // test-select: loads scripts/lib/usage-capture/adapters/headless-envelope.js
       const headless = require(
         path.join(CAPTURE_DIR, "adapters", "headless-envelope.js"),
       ) as Headless;
+      // test-select: loads scripts/lib/usage-capture/record.js
       const record = require(path.join(CAPTURE_DIR, "record.js")) as Rec;
+      // test-select: loads scripts/lib/usage-capture/sink.js
       const sink = require(path.join(CAPTURE_DIR, "sink.js")) as Sink;
       const rec = headless.capture({
         cli,

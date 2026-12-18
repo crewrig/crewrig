@@ -19,6 +19,7 @@ const STRATEGY_FILES: Readonly<Record<Strategy, string>> = {
 async function loadStrategy(strategy: Strategy): Promise<(env: StepEnv) => Promise<void>> {
   const file: unknown = STRATEGY_FILES[strategy];
   if (typeof file !== "string") throw new Error(`unknown MCP strategy '${String(strategy)}'`);
+  // test-select: loads scripts/lib/setup/mcp-claude-step.ts, scripts/lib/setup/mcp-gemini-step.ts, scripts/lib/setup/mcp-copilot-step.ts, scripts/lib/setup/mcp-agy-step.ts
   const loaded: unknown = await import(file);
   const run: unknown =
     typeof loaded === "object" && loaded !== null ? (loaded as { run?: unknown }).run : undefined;

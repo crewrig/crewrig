@@ -32,6 +32,7 @@ describe("the js-yaml namespace the flow injects (spec 0321 R11)", { skip: SKIP 
     // A fixture without node_modules: `loadDependency("js-yaml")` cannot resolve from it.
     const tree = createFixtureTree({ deps: "no-packages" });
     const file = path.join(tree.root, "scripts", "lib", "extension", "entry-ctx.ts");
+    // test-select: loads scripts/lib/extension/entry-ctx.ts
     const { createCtx } = (await import(pathToFileURL(file).href)) as {
       createCtx: (input: EntryInput) => Promise<ExtCtx | null>;
     };
@@ -59,6 +60,7 @@ describe("the js-yaml namespace the flow injects (spec 0321 R11)", { skip: SKIP 
     const treeDir = path.join(h.root, "archive", "dist", "extensions");
     writeTree(path.join(treeDir, "core", NAME), minimalTree());
     const file = path.join(tree.root, "scripts", "lib", "install", "copilot-plugin.ts");
+    // test-select: loads scripts/lib/install/copilot-plugin.ts
     const { installCopilotPlugin: install } = (await import(pathToFileURL(file).href)) as {
       installCopilotPlugin: (input: EntryInput, inputs?: PluginInputs) => Promise<number>;
     };

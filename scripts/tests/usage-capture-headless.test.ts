@@ -196,6 +196,7 @@ describe("usage-capture copilot pricing keys (G16 R20 section 11)", () => {
     assert.equal(raw.request_multiplier, 1, "raw dropped or altered request_multiplier");
 
     const require = createRequire(import.meta.url);
+    // test-select: loads scripts/lib/usage-price/copilot.js
     const copilot = require(path.join(REPO, "scripts", "lib", "usage-price", "copilot.js")) as {
       firstPartyCopilot(r: unknown, org: object): { source: string } | null;
     };

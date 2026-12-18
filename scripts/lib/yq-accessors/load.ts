@@ -61,6 +61,7 @@ if (inArchive && !fs.existsSync(VENDORED_YAML))
   throw new Error(
     `crewrig: js-yaml is not available: there is no node_modules beside ${ROOT} and no vendored build at ${VENDORED_YAML}.`,
   );
+// test-select: loads dist/vendor/js-yaml/js-yaml.mjs, node_modules/js-yaml/**
 const jsYamlModule = (await import(inArchive ? pathToFileURL(VENDORED_YAML).href : "js-yaml")) as {
   default?: unknown;
 };

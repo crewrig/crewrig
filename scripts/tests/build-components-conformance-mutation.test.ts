@@ -88,6 +88,7 @@ async function mutant<T>(m: Mutation, entry: string): Promise<T> {
   const text = fs.readFileSync(file, "utf8");
   assert.ok(text.includes(m.from), `${m.id}: anchor not found in ${m.file}`);
   fs.writeFileSync(file, text.replace(m.from, m.to));
+  // test-select: loads scripts/lib/model-resolve.ts, scripts/lib/render-command.ts, scripts/lib/component-resolve.ts
   return (await import(pathToFileURL(path.join(dir, entry)).href)) as T;
 }
 
