@@ -200,16 +200,22 @@ export interface Upstream {
   gitClone(name: string): string;
 }
 
-/** Commit `dir` (an organization directory) as the first commit of a bare upstream, then clone it. */
+/**
+ * Commit `dir` (an organization directory) as the first commit of a bare upstream, then clone it. The bare repository
+ * is a local clone of `dir` rather than a push into an empty one: the objects are shared and no transport process
+ * starts. The state is the one `push -u` leaves: `main` tracks `origin/main` in `dir`, and the bare holds `main`
+ * and no remote (the clone records `dir` as its `origin`; that remote is removed).
+ */
 export function withUpstream(rig: Rig, dir: string): Upstream {
   const bare = rig.newDir("upstream") + path.sep + "org.git";
-  fs.mkdirSync(bare);
-  gitIn(rig, bare, ["init", "-q", "--bare", "-b", "main"]);
   gitIn(rig, dir, ["init", "-q", "-b", "main"]);
   gitIn(rig, dir, ["add", "-A"]);
   gitIn(rig, dir, ["commit", "-q", "-m", "organization"]);
+  gitIn(rig, dir, ["clone", "-q", "--bare", path.resolve(dir), bare]);
+  gitIn(rig, bare, ["remote", "remove", "origin"]);
   gitIn(rig, dir, ["remote", "add", "origin", bare]);
-  gitIn(rig, dir, ["push", "-q", "-u", "origin", "main"]);
+  gitIn(rig, dir, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  gitIn(rig, dir, ["branch", "-u", "origin/main"]);
   const gitClone = (name: string): string => {
     const target = rig.newDir(name);
     fs.rmSync(target, { recursive: true });

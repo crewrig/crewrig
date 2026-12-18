@@ -19,6 +19,7 @@ import {
   IGNORE_TEXT,
   SKILL_MD,
   answerArgs,
+  gitIn,
   newWorld,
   porcelain,
   treeDigest,
@@ -44,12 +45,30 @@ function homeMatches(world: World, needle: string): string[] {
 describe("R6, R12: the clone is left exactly as it was", () => {
   test("git status is empty before and after, and the .gitignore is byte-identical", async () => {
     const world = await newWorld(rigs, servers);
-    const { clone } = withUpstream(
+    const { author, bare, clone } = withUpstream(
       world.rig,
       world.makeOrg({ files: COMPONENTS, gitignore: IGNORE_TEXT }),
     );
     const ignore = fs.readFileSync(path.join(clone, ".gitignore"));
     assert.equal(porcelain(world.rig, clone), "");
+    // The fixture leaves what `push -u` leaves: the author tracks origin/main; the bare holds main and no remote.
+    const authorHead = gitIn(world.rig, author, ["rev-parse", "HEAD"]);
+    assert.deepEqual(
+      {
+        branch: gitIn(world.rig, author, ["branch", "--show-current"]),
+        upstream: gitIn(world.rig, author, ["rev-parse", "--abbrev-ref", "@{u}"]),
+        status: porcelain(world.rig, author),
+        bareMain: gitIn(world.rig, bare, ["rev-parse", "refs/heads/main"]),
+        bareRemotes: gitIn(world.rig, bare, ["remote"]),
+      },
+      {
+        branch: "main",
+        upstream: "origin/main",
+        status: "",
+        bareMain: authorHead,
+        bareRemotes: "",
+      },
+    );
 
     for (const cli of CLI_NAMES) {
       const run = await world.setup(clone, cli);
