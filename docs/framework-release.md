@@ -95,6 +95,9 @@ a control changes (a ruleset, the environment, its secrets, immutable releases, 
 - The default-token probe uses a throwaway `push`-triggered workflow file with `permissions: contents: write` on a
   scratch branch that is not the release branch; it attempts `crewrig-v0.0.0` and must be refused. Delete the branch afterwards.
 - The Write-role dispatch probe needs the stable workflow on `main`, so it belongs to the record made before the first stable release.
+- The record made before `crewrig-v1.0.0` did not run the Write-role probes: on the owner's decision they were declared
+  verified by configuration, from the ruleset bypass lists and the environment's required reviewers read in that record
+  (spec 0310 R14).
 
 ## Environment settings
 
