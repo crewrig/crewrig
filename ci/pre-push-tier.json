@@ -22,6 +22,7 @@
   "check-description-length": 1,
   "check-agents-size": 1,
   "check-rules-size": 1,
+  "check-setup-file-size": 1,
   "check-comment-size": 1,
   "docs-index": 1,
   "docs-index-selftest": 2,

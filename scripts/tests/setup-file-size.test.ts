@@ -9,24 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { listMatching, listTsFiles, REPO } from "./lib/setup-source-scan.ts";
-
-const LIMIT = 300;
-
-function scanned(): string[] {
-  return [
-    ...listTsFiles("scripts/lib/setup"),
-    ...listMatching("scripts", /^setup-[a-z]+-interactive\.ts$/),
-    ...listMatching("scripts/tests", /^setup-.*\.test\.ts$/),
-  ];
-}
-
-/** Lines of a file: a final line feed ends the last line, it does not open another one. */
-function lineCount(text: string): number {
-  if (text === "") return 0;
-  const parts = text.split("\n");
-  return text.endsWith("\n") ? parts.length - 1 : parts.length;
-}
+import { LIMIT, lineCount, scannedFiles } from "../lib/governance/setup-file-size.ts";
+import { REPO } from "./lib/setup-source-scan.ts";
 
 test("the line counter treats a trailing line feed as the end of the last line", () => {
   assert.equal(lineCount(""), 0);
@@ -36,7 +20,7 @@ test("the line counter treats a trailing line feed as the end of the last line",
 });
 
 test("every setup module, entry and test file is at most 300 lines", () => {
-  const files = scanned();
+  const files = scannedFiles(REPO);
   assert.ok(files.length >= 15, `only ${files.length} files scanned: the scan is vacuous`);
   assert.ok(files.includes("scripts/lib/setup/context.ts"), "scripts/lib/setup/ was not scanned");
   assert.ok(files.includes("scripts/tests/setup-file-size.test.ts"), "tests were not scanned");

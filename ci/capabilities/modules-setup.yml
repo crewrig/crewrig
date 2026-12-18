@@ -136,6 +136,7 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/lib/setup/**"
+      - "scripts/lib/governance/setup-file-size.ts"
       - "scripts/lib/tls-env.ts"
       - "scripts/lib/tls-env-quote.ts"
       - "scripts/lib/manage/confirm.ts"

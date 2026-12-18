@@ -235,6 +235,7 @@ capabilities:
       - "scripts/tests/lib/governance-*"
       - "scripts/tests/check-agents-size.test.ts"
       - "scripts/tests/check-rules-size.test.ts"
+      - "scripts/tests/check-setup-file-size.test.ts"
       - "scripts/tests/check-scripting-conventions.test.ts"
       - "scripts/tests/check-comment-size*"
       - "scripts/tests/check-seat-brief*"

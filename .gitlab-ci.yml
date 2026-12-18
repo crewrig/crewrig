@@ -711,6 +711,17 @@ check-rules-size:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
+check-setup-file-size:
+  stage: gate
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:check-setup-file-size"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 grep-anti-patterns:
   stage: gate
   image: node:24
@@ -2727,6 +2738,7 @@ governance-checks-ts:
         - "scripts/tests/lib/governance-*"
         - "scripts/tests/check-agents-size.test.ts"
         - "scripts/tests/check-rules-size.test.ts"
+        - "scripts/tests/check-setup-file-size.test.ts"
         - "scripts/tests/check-scripting-conventions.test.ts"
         - "scripts/tests/check-comment-size*"
         - "scripts/tests/check-seat-brief*"
@@ -3010,6 +3022,7 @@ setup-modules-ts:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/lib/setup/**"
+        - "scripts/lib/governance/setup-file-size.ts"
         - "scripts/lib/tls-env.ts"
         - "scripts/lib/tls-env-quote.ts"
         - "scripts/lib/manage/confirm.ts"
