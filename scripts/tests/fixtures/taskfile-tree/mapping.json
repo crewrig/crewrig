@@ -49,6 +49,8 @@
   "ci:check-taskfile-commands-selftest": "taskfiles/ci/gate.yml",
   "ci:check-taskfile-tree": "taskfiles/ci/gate.yml",
   "ci:check-taskfile-tree-selftest": "taskfiles/ci/gate.yml",
+  "ci:check-test-select": "taskfiles/ci/gate.yml",
+  "ci:check-test-select-selftest": "taskfiles/ci/gate.yml",
   "ci:chroma-mcp": "taskfiles/ci/integration.yml",
   "ci:ci-file-limit": "taskfiles/ci/governance.yml",
   "ci:ci-parity": "taskfiles/ci/governance.yml",
