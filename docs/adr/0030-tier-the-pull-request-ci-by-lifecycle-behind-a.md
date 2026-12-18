@@ -108,3 +108,12 @@ This ADR's pull request carries the ADR only and edits no spec. **Spec 0147 R1 (
 - ADR-0024 note: "CI green on the reviewed head" reads as the tier run of that head (#2422 or #2423).
 
 Specs 0279 and 0283 belong to sibling tickets #2414 and #2415 and are only referenced.
+
+## Amendment (2026-12-18): typical-run runner-minute budget, p50 and p90 stored
+
+Issue #2421, [spec 0147](../../specs/0147-ci-execution-speed.md) 3.0.0 (R1, R39, R40, R43). The user decided this at the PLAN stage of #2421. Decisions 1 to 11 above keep their text; where they differ, this amendment is the current reading, and no budget value changes.
+
+- **Decision 10.** The runner-minute budget is a typical-run budget, the sum of per-job medians (p50), not a worst case per run. On the 63 jobs of the seed of 2026-12-18 the sum of p50 is 92.43 min against the unchanged queue budget of 100; the sum of p90 is 115.87 min on the committed `ci/ci-durations.json`, which would have failed it on day one.
+- **Decision 11, storage.** `ci/ci-durations.json` stores both p50 and p90 per job. The runner-minute check sums p50; the critical path is projected from p90 plus 19 s per job.
+- **Decision 11, queue critical path.** The initial queue `critical_path_s` is 930 s: the seeded projection of 908 s (830 s before the `ci-result` aggregate of #2420 and the Windows lane rebalance of #2427 entered the graph) rounded up to 30 s. It sits above the 780 s of the 13 min adoption SLO because the projection sums per-job p90s along the path, which overstates it once #2427 lengthened the Windows needs chains. It is to be tightened by 2027-01-15, after the launcher profile of #2428 and the model fix of #2444 (owner decision of 2026-12-18).
+- **Decision 11, drift rule.** The weekly refresh opens its PR when a job drifts by more than 15 % and more than 30 s, not "15 % or 30 s".

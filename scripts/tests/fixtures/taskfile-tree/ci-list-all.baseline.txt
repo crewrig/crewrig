@@ -95,7 +95,7 @@ task: Available tasks for this project:
 * unlink-gemini-extensions:                  Remove all installed extensions from Gemini CLI
 * ci:agent-profile-migration:                Run the agent-profile migration regression suite (cached by the ci-cache-guard capability key)
 * ci:alert-scheduled-failure:                Open or comment on the issue for a red scheduled run (pass -- --result <value> [--dry-run])
-* ci:alert-scheduled-failure-check:          Check the alert job wiring in the exhaustive-run workflow
+* ci:alert-scheduled-failure-check:          Check the alert job wiring in the exhaustive-run and durations refresh workflows
 * ci:alert-scheduled-failure-selftest:       Run the scheduled-failure alert self-test against a fake gh
 * ci:build-components-ts:                    Run the build-components-ts CI capability (pre-push mirror of the CI job)
 * ci:build-components-ts-node-24-0:          Run the build-components-ts-node-24-0 CI capability (pre-push mirror of the CI job)
@@ -121,6 +121,9 @@ task: Available tasks for this project:
 * ci:check-test-select:                      Check the test-selection graph has no undeclared opaque site, unresolvable import or empty declared glob (pre-push mirror of the CI job)
 * ci:check-test-select-selftest:             Run the test-selection governance check self-test on planted fixtures (pre-push mirror of the CI job)
 * ci:chroma-mcp:                             Run the chroma-mcp CI capability (pre-push mirror of the CI job)
+* ci:ci-budget:                              Check the CI time budget of each checked tier against ci/ci-budget.yml (pre-push mirror of the CI job)
+* ci:ci-budget-selftest:                     Run the CI time budget check and durations refresh self-tests (pre-push mirror of the CI job)
+* ci:ci-durations-refresh:                   Measure the CI job durations and refresh ci/ci-durations.json (pass -- --seed, --check-only or --pr; spec 0147 R46)
 * ci:ci-file-limit:                          Check the per-file limit of the CI files and the reference split proof (pre-push mirror of the CI job)
 * ci:ci-parity:                              Test the CI generator and parity harness (cached by the ci-cache-guard capability key)
 * ci:ci-pre-push-replay:                     Run the ci-pre-push-replay CI capability (pre-push mirror of the CI job)

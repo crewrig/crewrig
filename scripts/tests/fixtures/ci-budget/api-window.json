@@ -1,0 +1,24 @@
+{
+  "comment": "Fixture payloads of the refresh tests. A job is [name, conclusion, seconds]. Run 9006 answers HTTP 502 on its jobs listing, every time.",
+  "runs": [
+    {"id": 9001, "event": "push", "head_branch": "main", "created_at": "2026-12-10T10:00:00Z"},
+    {"id": 9002, "event": "merge_group", "head_branch": "gh-readonly-queue/main/pr-1-abc", "created_at": "2026-12-10T09:00:00Z"},
+    {"id": 9003, "event": "workflow_dispatch", "head_branch": "main", "created_at": "2026-12-10T08:00:00Z"},
+    {"id": 9004, "event": "push", "head_branch": "release/x", "created_at": "2026-12-10T07:00:00Z"},
+    {"id": 9005, "event": "workflow_dispatch", "head_branch": "ci/durations-refresh", "created_at": "2026-12-10T06:00:00Z"},
+    {"id": 9006, "event": "push", "head_branch": "main", "created_at": "2026-12-10T05:00:00Z"},
+    {"id": 9007, "event": "merge_group", "head_branch": "gh-readonly-queue/release/x/pr-2-def", "created_at": "2026-12-10T04:00:00Z"},
+    {"id": 9008, "event": "pull_request", "head_branch": "feature/x", "created_at": "2026-12-10T03:00:00Z"}
+  ],
+  "jobs": {
+    "9001": [["pr-scope", "success", 10], ["gate / a", "success", 100], ["gate / b", "success", 200], ["gate / c", "success", 50], ["ci-result", "success", 10]],
+    "9002": [["pr-scope", "success", 12], ["gate / a", "success", 110], ["gate / b", "success", 210], ["gate / c", "success", 60], ["ci-result", "success", 11]],
+    "9003": [["pr-scope", "success", 14], ["gate / a", "success", 120], ["gate / b", "failure", 999], ["gate / c", "success", 70], ["ci-result", "success", 12]],
+    "9004": [["pr-scope", "success", 500]],
+    "9005": [["pr-scope", "success", 500]],
+    "9006": [["pr-scope", "success", 500]],
+    "9007": [["pr-scope", "success", 500]],
+    "9008": [["pr-scope", "success", 500]]
+  },
+  "bad_gateway": [9006]
+}

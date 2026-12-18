@@ -1,0 +1,678 @@
+// ci-budget-check.test.ts — the CI time budget check of spec 0147 R39 to R46 (issue #2421): the percentile and the
+// trigger rules, the two data files, the critical-path projection and the CLI exit codes. Offline: the CLI runs in
+// throwaway git repositories that hold the fixture tree of scripts/tests/fixtures/ci-budget/.
+//
+// Fixture projection (queue, merge_group): pr-scope 10 s, gate / a 100, gate / b 200 (needs a), gate / c 50,
+// ci-result 10. Critical path = (19 + 10) + (19 + 100) + (19 + 200) + (19 + 10) = 396 s; runner-minutes =
+// (5 + 50 + 100 + 20 + 5) / 60 = 3. The fixture budget is 400 s and 3 minutes.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import {
+  parseBudget,
+  parseDurations,
+  SchemaError,
+  serializeDurations,
+} from "../lib/ci-budget/data.ts";
+import {
+  GraphError,
+  loadGraph,
+  project,
+  runningIds,
+  START_OFFSET_S,
+  type DurationSource,
+} from "../lib/ci-budget/graph.ts";
+import { drifted, percentile, stale } from "../lib/ci-budget/stats.ts";
+import { checkedContexts, QUEUE_CONTEXT, TIER_PLANS, tierGuard } from "../lib/ci-budget/tiers.ts";
+import {
+  branchOff,
+  commit,
+  fixture,
+  git,
+  makeRepo,
+  runCheck,
+  treeFiles,
+  write,
+} from "./fixtures/ci-budget/support.ts";
+
+const DAY = 86_400_000;
+const NOW = "2026-12-18T00:00:00Z";
+const PR_CONTEXT = {
+  ...QUEUE_CONTEXT,
+  event_name: "pull_request",
+  ref: "refs/pull/1/merge",
+  ref_name: "1/merge",
+};
+
+type Obj = Record<string, unknown>;
+const obj = (text: string): Obj => JSON.parse(text) as Obj;
+const durationsText = (patch: Record<string, unknown> = {}): string => {
+  const file = obj(fixture("ci-durations.json"));
+  const jobs = { ...(file.jobs as Obj) };
+  for (const [id, entry] of Object.entries(patch)) {
+    if (entry === null) delete jobs[id];
+    else jobs[id] = { ...(jobs[id] as Obj), ...(entry as Obj) };
+  }
+  return `${JSON.stringify({ ...file, jobs }, null, 2)}\n`;
+};
+const budgetText = (queue: Record<string, number> = {}): string =>
+  fixture("ci-budget.yml")
+    .replace("critical_path_s: {value: 400,", `critical_path_s: {value: ${queue.cp ?? 400},`)
+    .replace("runner_minutes: {value: 3,", `runner_minutes: {value: ${queue.rm ?? 3},`);
+const memRead =
+  (files: Record<string, string>) =>
+  (rel: string): string | null =>
+    files[rel] ?? null;
+const treeRead = memRead(treeFiles());
+const fixtureDurations = (): DurationSource => parseDurations(fixture("ci-durations.json")).jobs;
+const withBuild = (build: string, lane?: string) =>
+  memRead({
+    ...treeFiles(),
+    ".github/workflows/build.yml": build,
+    ...(lane === undefined ? {} : { ".github/workflows/_ci-lane.yml": lane }),
+  });
+
+describe("percentile: nearest rank, no interpolation (R39)", () => {
+  const ranks = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+  for (const [n, p50, p90] of [
+    [1, 1, 1],
+    [9, 5, 9],
+    [11, 6, 10],
+    [19, 10, 18],
+    [20, 10, 18],
+    [60, 30, 54],
+  ] as const)
+    it(`n=${n}: p50 is rank ${p50} and p90 is rank ${p90}`, () => {
+      assert.equal(percentile(ranks(n), 0.5), p50);
+      assert.equal(percentile(ranks(n), 0.9), p90);
+    });
+
+  it("ties: the value at the rank, and the input is not reordered", () => {
+    const input = [9, 5, 9, 5, 9, 5, 9, 5, 9, 9];
+    assert.equal(percentile(input, 0.5), 9);
+    assert.equal(percentile([1, 1, 1, 1, 1, 1, 1, 1, 1, 100], 0.9), 1);
+    assert.deepEqual(input, [9, 5, 9, 5, 9, 5, 9, 5, 9, 9]);
+  });
+
+  it("returns a value some run took, never an interpolation", () => {
+    assert.equal(percentile([10, 20], 0.5), 10);
+    assert.equal(percentile([10, 20], 0.9), 20);
+  });
+
+  it("rejects an empty sample and a quantile outside (0, 1]", () => {
+    assert.throws(() => percentile([], 0.5), RangeError);
+    assert.throws(() => percentile([1], 0), RangeError);
+    assert.throws(() => percentile([1], 1.01), RangeError);
+  });
+});
+
+describe("drifted: both thresholds exceeded, strictly (R46)", () => {
+  it("a move over 30 s and over 15 % drifts", () => assert.equal(drifted(100, 150), true));
+  it("a drop drifts the same way", () => assert.equal(drifted(200, 150), true));
+  it("only the percentage exceeded (10 -> 20) is not drift", () =>
+    assert.equal(drifted(10, 20), false));
+  it("only the seconds exceeded (40 s at 5 %) is not drift", () =>
+    assert.equal(drifted(800, 840), false));
+  it("exactly 15 % (400 -> 460) is not drift", () => assert.equal(drifted(400, 460), false));
+  it("just over 15 % and over 30 s (400 -> 461) is drift", () =>
+    assert.equal(drifted(400, 461), true));
+  it("exactly 30 s (100 -> 130) is not drift", () => assert.equal(drifted(100, 130), false));
+  it("30 s and one more (100 -> 131) is drift", () => assert.equal(drifted(100, 131), true));
+  it("an unchanged value is not drift", () => assert.equal(drifted(500, 500), false));
+  it("a recorded 0 drifts exactly when the move exceeds 30 s", () => {
+    assert.equal(drifted(0, 30), false);
+    assert.equal(drifted(0, 31), true);
+  });
+});
+
+describe("stale: strictly older than the window (R44 30 days, R46 23 days)", () => {
+  const now = Date.parse(NOW);
+  const at = (ms: number): string => new Date(now - ms).toISOString();
+  it("exactly 30 days is not stale, 30 days and 1 ms is", () => {
+    assert.equal(stale(at(30 * DAY), now, 30), false);
+    assert.equal(stale(at(30 * DAY + 1), now, 30), true);
+  });
+  it("24 days is stale for the 23-day refresh trigger, 23 days is not", () => {
+    assert.equal(stale(at(24 * DAY), now, 23), true);
+    assert.equal(stale(at(23 * DAY), now, 23), false);
+  });
+});
+
+describe("ci/ci-durations.json schema (R39)", () => {
+  const entry = { p50_s: 5, p90_s: 10, n: 2, runs: [1, 2], measured_at: "2026-12-10T00:00:00Z" };
+  const file = (job: unknown): string => JSON.stringify({ method: "m", jobs: { j: job } });
+  const bad: [string, string, RegExp][] = [
+    ["not JSON", "{", /not valid JSON/],
+    ["a list at the root", "[]", /must be a mapping/],
+    ["no method", JSON.stringify({ jobs: {} }), /method/],
+    ["an empty method", JSON.stringify({ method: " ", jobs: {} }), /method/],
+    ["jobs that is not a mapping", JSON.stringify({ method: "m", jobs: [] }), /jobs/],
+    ["an entry that is not a mapping", file(3), /jobs\["j"\]/],
+    ["a negative p50", file({ ...entry, p50_s: -1 }), /p50_s/],
+    ["a fractional p90", file({ ...entry, p90_s: 10.5 }), /p90_s/],
+    ["a missing p90", file({ ...entry, p90_s: undefined }), /p90_s/],
+    ["a p90 below the p50", file({ ...entry, p90_s: 4 }), /p90_s is below p50_s/],
+    ["n of 0", file({ ...entry, n: 0, runs: [] }), /\.n/],
+    [
+      "n of 21",
+      file({ ...entry, n: 21, runs: Array.from({ length: 21 }, (_, i) => i + 1) }),
+      /\.n/,
+    ],
+    ["runs shorter than n", file({ ...entry, runs: [1] }), /\.runs/],
+    ["runs with a non-integer id", file({ ...entry, runs: [1, "x"] }), /runs\[1\]/],
+    ["a missing measured_at", file({ ...entry, measured_at: undefined }), /measured_at/],
+    ["an unparsable measured_at", file({ ...entry, measured_at: "yesterday" }), /measured_at/],
+    ["provisional that is not a boolean", file({ ...entry, provisional: "yes" }), /provisional/],
+    ["a multi-line reason", file({ ...entry, reason: "a\nb" }), /reason/],
+  ];
+  for (const [what, text, message] of bad)
+    it(`rejects ${what}`, () =>
+      assert.throws(
+        () => parseDurations(text),
+        (e) => e instanceof SchemaError && message.test(e.message),
+      ));
+
+  it("accepts the fixture file and a measured entry", () => {
+    assert.equal(Object.keys(parseDurations(fixture("ci-durations.json")).jobs).length, 5);
+    assert.equal(parseDurations(file(entry)).jobs.j.n, 2);
+  });
+
+  describe("a provisional entry carries p50, p90 and a reason", () => {
+    const prov = { provisional: true, p50_s: 5, p90_s: 10, reason: "new job, no history" };
+    it("is accepted whole, with no n, runs or measured_at", () =>
+      assert.equal(parseDurations(file(prov)).jobs.j.provisional, true));
+    it("fails without p50_s", () =>
+      assert.throws(() => parseDurations(file({ ...prov, p50_s: undefined })), /p50_s/));
+    it("fails without p90_s", () =>
+      assert.throws(() => parseDurations(file({ ...prov, p90_s: undefined })), /p90_s/));
+    it("fails without a reason", () =>
+      assert.throws(() => parseDurations(file({ ...prov, reason: undefined })), /reason/));
+    it("fails with an empty reason", () =>
+      assert.throws(() => parseDurations(file({ ...prov, reason: "" })), /reason/));
+  });
+
+  it("serializeDurations writes sorted ids, two-space indent and a final newline, and round-trips", () => {
+    const parsed = parseDurations(
+      JSON.stringify({ method: "m", jobs: { z: { ...entry }, a: { ...entry } } }),
+    );
+    const text = serializeDurations(parsed);
+    assert.ok(text.endsWith("}\n"));
+    assert.deepEqual(Object.keys(obj(text).jobs as Obj), ["a", "z"]);
+    assert.deepEqual(parseDurations(text), parsed);
+    assert.match(text, /\n {2}"method"/);
+  });
+});
+
+describe("ci/ci-budget.yml schema (R40)", () => {
+  const base = (): Obj => ({
+    per_merged_pr_runner_minutes: { value: 240, reason: "r", issue: 1 },
+    tiers: Object.fromEntries(
+      ["draft", "ready", "queue"].map((t) => [
+        t,
+        Object.fromEntries(
+          ["critical_path_s", "runner_minutes", "slo_p90_s", "slo_target_s"].map((k) => [
+            k,
+            { value: 1, reason: "r", issue: 1 },
+          ]),
+        ),
+      ]),
+    ),
+  });
+  const mutate = (edit: (root: Obj) => void): string => {
+    const root = base();
+    edit(root);
+    return JSON.stringify(root);
+  };
+  const queue = (root: Obj): Obj => (root.tiers as Obj).queue as Obj;
+  const cp = (root: Obj): Obj => queue(root).critical_path_s as Obj;
+  const bad: [string, string, RegExp][] = [
+    ["invalid YAML", "a: [", /not valid YAML/],
+    ["a scalar root", "3", /must be a mapping/],
+    ["no tiers", mutate((r) => delete r.tiers), /tiers/],
+    ["a missing tier", mutate((r) => delete (r.tiers as Obj).ready), /tiers\.ready/],
+    ["a missing measure", mutate((r) => delete queue(r).runner_minutes), /queue\.runner_minutes/],
+    ["a missing slo_target_s", mutate((r) => delete queue(r).slo_target_s), /slo_target_s/],
+    [
+      "a missing per_merged_pr_runner_minutes",
+      mutate((r) => delete r.per_merged_pr_runner_minutes),
+      /per_merged_pr_runner_minutes/,
+    ],
+    ["a missing value", mutate((r) => delete cp(r).value), /critical_path_s\.value/],
+    ["a negative value", mutate((r) => (cp(r).value = -1)), /critical_path_s\.value/],
+    ["a string value", mutate((r) => (cp(r).value = "400")), /critical_path_s\.value/],
+    ["a missing reason", mutate((r) => delete cp(r).reason), /critical_path_s\.reason/],
+    ["an empty reason", mutate((r) => (cp(r).reason = "")), /critical_path_s\.reason/],
+    ["a multi-line reason", mutate((r) => (cp(r).reason = "a\nb")), /critical_path_s\.reason/],
+    ["a missing issue", mutate((r) => delete cp(r).issue), /critical_path_s\.issue/],
+    ["an issue of 0", mutate((r) => (cp(r).issue = 0)), /critical_path_s\.issue/],
+    ["a fractional issue", mutate((r) => (cp(r).issue = 1.5)), /critical_path_s\.issue/],
+  ];
+  for (const [what, text, message] of bad)
+    it(`rejects ${what}`, () =>
+      assert.throws(
+        () => parseBudget(text),
+        (e) => e instanceof SchemaError && message.test(e.message),
+      ));
+
+  it("accepts the fixture budget and reads the queue values", () => {
+    const budget = parseBudget(fixture("ci-budget.yml"));
+    assert.equal(budget.tiers.queue.critical_path_s.value, 400);
+    assert.equal(budget.per_merged_pr_runner_minutes.value, 240);
+  });
+});
+
+describe("graph: the committed needs graph and the projection (R43)", () => {
+  const graph = loadGraph(treeRead);
+
+  it("lists the jobs API ids, a caller as no job of its own", () => {
+    assert.deepEqual(runningIds(graph, QUEUE_CONTEXT), [
+      "pr-scope",
+      "gate / a",
+      "gate / b",
+      "gate / c",
+      "ci-result",
+    ]);
+  });
+
+  it("excludes the PR-only job from the queue and keeps it for a pull request", () => {
+    assert.ok(!runningIds(graph, QUEUE_CONTEXT).includes("pr-only"));
+    assert.ok(runningIds(graph, PR_CONTEXT).includes("pr-only"));
+  });
+
+  it("projects the critical path on p90 plus 19 s a job, and runner-minutes on the p50 sum", () => {
+    const proj = project(graph, QUEUE_CONTEXT, fixtureDurations());
+    assert.equal(START_OFFSET_S, 19);
+    assert.equal(proj.criticalPathS, 29 + 119 + 219 + 29);
+    assert.equal(proj.runnerMinutes, 3);
+    assert.deepEqual(proj.missing, []);
+  });
+
+  it("follows caller -> callee -> needs: the callee starts after the caller's needs, b after a", () => {
+    const at = (patch: Record<string, number>): number => {
+      const jobs = Object.fromEntries(
+        Object.entries(fixtureDurations()).map(([id, d]) => [id, { ...d! }]),
+      );
+      for (const [id, p90] of Object.entries(patch)) jobs[id] = { p50_s: 0, p90_s: p90 };
+      return project(graph, QUEUE_CONTEXT, jobs).criticalPathS;
+    };
+    assert.equal(at({ "pr-scope": 20 }), 406);
+    assert.equal(at({ "gate / a": 110 }), 406);
+    assert.equal(at({ "gate / c": 60 }), 396);
+    assert.equal(at({ "gate / c": 400 }), 29 + 19 + 400 + 29);
+  });
+
+  it("the `if: always()` aggregate extends the path by its own p90 + 19 s", () => {
+    const without = project(graph, QUEUE_CONTEXT, {
+      ...fixtureDurations(),
+      "ci-result": { p50_s: 0, p90_s: 0 },
+    });
+    assert.equal(without.criticalPathS, 29 + 119 + 219 + 19);
+    assert.equal(
+      project(graph, QUEUE_CONTEXT, fixtureDurations()).criticalPathS - without.criticalPathS,
+      10,
+    );
+  });
+
+  it("a skipped job passes its start through to the job after it", () => {
+    const build = fixture("workflows/build.yml")
+      .replace("  pr-only:\n", "  pr-only:\n    needs: [gate]\n")
+      .replace("needs: [gate, pr-only]", "needs: [pr-only]");
+    const g = loadGraph(withBuild(build));
+    assert.equal(project(g, QUEUE_CONTEXT, fixtureDurations()).criticalPathS, 396);
+  });
+
+  it("a job that needs a skipped job without always() is skipped with it", () => {
+    const build = fixture("workflows/build.yml").replace("    if: ${{ always() }}\n", "");
+    const g = loadGraph(withBuild(build));
+    const proj = project(g, QUEUE_CONTEXT, fixtureDurations());
+    assert.ok(!proj.running.includes("ci-result"));
+    assert.equal(proj.criticalPathS, 29 + 119 + 219);
+  });
+
+  it("lists a running job with no entry as missing and still projects it with 0 s", () => {
+    const { "ci-result": _drop, ...rest } = fixtureDurations();
+    const proj = project(graph, QUEUE_CONTEXT, rest);
+    assert.deepEqual(proj.missing, ["ci-result"]);
+    assert.equal(proj.criticalPathS, 29 + 119 + 219 + 19);
+  });
+
+  describe("fails closed, naming the job", () => {
+    const build = (job: string): string => `${fixture("workflows/build.yml")}\n${job}`;
+    const cases: [string, string, RegExp][] = [
+      [
+        "an unsupported if",
+        build("  weird:\n    if: ${{ hashFiles('x') != '' }}\n    runs-on: u\n"),
+        /weird/,
+      ],
+      [
+        "a non-local uses",
+        build("  remote:\n    uses: octo/repo/.github/workflows/x.yml@v1\n"),
+        /remote.*non-local uses/,
+      ],
+      [
+        "a matrix",
+        build("  fan:\n    strategy:\n      matrix:\n        os: [a]\n    runs-on: u\n"),
+        /fan.*matrix/,
+      ],
+      [
+        "an unknown needs",
+        build("  lost:\n    needs: [nowhere]\n    runs-on: u\n"),
+        /lost.*nowhere/,
+      ],
+      [
+        "a callee that is absent",
+        build("  gone:\n    uses: ./.github/workflows/_ci-none.yml\n"),
+        /gone.*_ci-none.yml/,
+      ],
+      [
+        "a cycle",
+        build("  x:\n    needs: [y]\n    runs-on: u\n  y:\n    needs: [x]\n    runs-on: u\n"),
+        /cycle/,
+      ],
+      [
+        "two jobs with one id",
+        build("  twin:\n    name: pr-scope\n    runs-on: u\n"),
+        /share the id 'pr-scope'/,
+      ],
+      ["invalid YAML", "jobs: [", /not valid YAML/],
+    ];
+    for (const [what, text, message] of cases)
+      it(what, () =>
+        assert.throws(
+          () => runningIds(loadGraph(withBuild(text)), QUEUE_CONTEXT),
+          (e) => e instanceof GraphError && message.test(e.message),
+        ),
+      );
+    it("a nested call in a callee", () => {
+      const lane = `${fixture("workflows/_ci-lane.yml")}  deep:\n    uses: ./.github/workflows/_ci-lane.yml\n`;
+      assert.throws(
+        () => loadGraph(withBuild(fixture("workflows/build.yml"), lane)),
+        /gate \/ deep.*nested call/,
+      );
+    });
+    it("an absent build.yml", () => assert.throws(() => loadGraph(memRead({})), GraphError));
+  });
+});
+
+describe("tiers: the skipped tiers and the #2423 guard (R1, R43)", () => {
+  it("checks only queue, on a merge_group context, and skips draft and ready with the reason", () => {
+    assert.deepEqual(
+      TIER_PLANS.map((p) => [p.tier, p.checked]),
+      [
+        ["draft", false],
+        ["ready", false],
+        ["queue", true],
+      ],
+    );
+    assert.deepEqual(checkedContexts(), [QUEUE_CONTEXT]);
+    assert.equal(QUEUE_CONTEXT.event_name, "merge_group");
+    for (const plan of TIER_PLANS) if (!plan.checked) assert.match(plan.reason, /#2423/);
+  });
+
+  it("tierGuard is silent while pr-scope exposes no tier output", () =>
+    assert.deepEqual(tierGuard(fixture("workflows/build.yml")), []));
+
+  it("tierGuard fails when pr-scope exposes a tier output and draft and ready are still skipped", () => {
+    const build = fixture("workflows/build.yml").replace(
+      "    outputs:\n",
+      "    outputs:\n      tier: ${{ steps.scope.outputs.tier }}\n",
+    );
+    const findings = tierGuard(build);
+    assert.equal(findings.length, 1);
+    assert.match(findings[0], /tier output.*draft and ready is still skipped/);
+  });
+});
+
+describe("ci-budget-check CLI", () => {
+  const withRepo = (over: Record<string, string>, test: (root: string) => void): void =>
+    test(makeRepo(over));
+
+  it("passes within budget, shows the projection and states why draft and ready were skipped (R43)", () =>
+    withRepo({}, (root) => {
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(res.stdout, /queue\s+critical path \(s\)\s+396\s+400/);
+      assert.match(res.stdout, /queue\s+runner-minutes\s+3\s+3/);
+      assert.match(res.stdout, /draft\s+skipped\s+-\s+-\s+tiers not distinguishable until #2423/);
+      assert.match(res.stdout, /ready\s+skipped/);
+    }));
+
+  it("finishes in under 10 s (R45)", () =>
+    withRepo({}, (root) => {
+      const t0 = Date.now();
+      runCheck(root, ["--now", NOW]);
+      assert.ok(Date.now() - t0 < 10_000);
+    }));
+
+  it("fails over budget on the critical path, naming tier, measure, projection and budget (R43)", () =>
+    withRepo({ "ci/ci-budget.yml": budgetText({ cp: 395 }) }, (root) => {
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 1);
+      assert.match(
+        res.stdout,
+        /FAIL queue critical path 396 s exceeds its budget of 395 s \(critical_path_s\)/,
+      );
+      assert.doesNotMatch(res.stdout, /runner-minutes 3 exceed/);
+    }));
+
+  it("fails over budget on runner-minutes alone when only the p50 sum grows (p50 drives minutes, p90 the path)", () =>
+    withRepo({ "ci/ci-durations.json": durationsText({ "gate / c": { p50_s: 50 } }) }, (root) => {
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 1);
+      assert.match(
+        res.stdout,
+        /FAIL queue runner-minutes 3\.5 exceed its budget of 3 \(runner_minutes\)/,
+      );
+      assert.doesNotMatch(res.stdout, /critical path .* exceeds/);
+    }));
+
+  it("a p90 off the path moves neither measure", () =>
+    withRepo({ "ci/ci-durations.json": durationsText({ "gate / c": { p90_s: 60 } }) }, (root) =>
+      assert.equal(runCheck(root, ["--now", NOW]).status, 0),
+    ));
+
+  it("passes against a raised budget with no flag (a reviewed edit is the only lever)", () =>
+    withRepo(
+      {
+        "ci/ci-durations.json": durationsText({ "gate / a": { p90_s: 130 } }),
+        "ci/ci-budget.yml": budgetText({ cp: 500 }),
+      },
+      (root) => assert.equal(runCheck(root, ["--now", NOW]).status, 0),
+    ));
+
+  it("fails on a job with no duration, naming it and the remedy", () =>
+    withRepo({ "ci/ci-durations.json": durationsText({ "ci-result": null }) }, (root) => {
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 1);
+      assert.match(
+        res.stdout,
+        /FAIL no duration for job 'ci-result' run by the queue tier: add a measured or provisional entry/,
+      );
+    }));
+
+  it("a provisional entry covers the new job and counts in the projection", () =>
+    withRepo(
+      {
+        "ci/ci-durations.json": durationsText({
+          "ci-result": {
+            n: undefined,
+            runs: undefined,
+            measured_at: undefined,
+            provisional: true,
+            reason: "new job",
+          },
+        }),
+      },
+      (root) => {
+        const res = runCheck(root, ["--now", NOW]);
+        assert.equal(res.status, 0, res.stdout);
+        assert.match(res.stdout, /critical path \(s\)\s+396/);
+      },
+    ));
+
+  it("the PR-only job is never run by the queue tier, so it needs no entry and is not named", () =>
+    withRepo({}, (root) => assert.doesNotMatch(runCheck(root, ["--now", NOW]).stdout, /pr-only/)));
+
+  it("warns, and still exits 0, on a measured_at over 30 days old, naming the job (R44)", () =>
+    withRepo(
+      {
+        "ci/ci-durations.json": durationsText({
+          "pr-scope": { measured_at: "2026-10-01T00:00:00Z" },
+        }),
+      },
+      (root) => {
+        const res = runCheck(root, ["--now", NOW]);
+        assert.equal(res.status, 0);
+        assert.match(
+          res.stdout,
+          /WARN job 'pr-scope' measured_at 2026-10-01T00:00:00Z is over 30 days old/,
+        );
+        assert.doesNotMatch(res.stdout, /WARN job 'gate/);
+      },
+    ));
+
+  it("--now pins the clock: the same file is fresh a week after it was measured", () =>
+    withRepo({}, (root) =>
+      assert.doesNotMatch(runCheck(root, ["--now", "2026-12-17T00:00:00Z"]).stdout, /WARN/),
+    ));
+
+  it("--json prints one document: tiers, base, failures and warnings (for #2426)", () =>
+    withRepo({}, (root) => {
+      const doc = obj(runCheck(root, ["--json", "--now", NOW]).stdout);
+      const tiers = doc.tiers as Obj[];
+      assert.deepEqual(
+        tiers.map((t) => t.tier),
+        ["draft", "ready", "queue"],
+      );
+      assert.equal(tiers[0].checked, false);
+      assert.equal((tiers[2].critical_path_s as Obj).projected, 396);
+      assert.equal(tiers[2].within_budget, true);
+      assert.equal((doc.base as Obj).available, false);
+      assert.deepEqual(doc.failures, []);
+    }));
+
+  it("appends the table to $GITHUB_STEP_SUMMARY when it is set", () =>
+    withRepo({}, (root) => {
+      const summary = path.join(root, "summary.md");
+      runCheck(root, ["--now", NOW], { GITHUB_STEP_SUMMARY: summary });
+      const text = fs.readFileSync(summary, "utf8");
+      assert.match(text, /### CI time budget/);
+      assert.match(text, /\| queue \| critical path \(s\) \| 396 \| 400 \|/);
+    }));
+
+  describe("delta against the merge-base (R44)", () => {
+    const feature = {
+      "ci/ci-durations.json": durationsText({ "gate / b": { p50_s: 160, p90_s: 230 } }),
+      "ci/ci-budget.yml": budgetText({ cp: 500, rm: 5 }),
+    };
+
+    it("prints the delta of the critical path and of the runner-minutes", () => {
+      const root = makeRepo();
+      branchOff(root, feature);
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 0, res.stdout);
+      assert.match(res.stdout, /critical path \(s\)\s+426\s+500\s+\+30 s/);
+      assert.match(res.stdout, /runner-minutes\s+4\s+5\s+\+1 min/);
+      assert.match(res.stdout, /base origin\/main/);
+    });
+
+    it("no base ref at all: the delta is `not available`, the exit code is unchanged", () =>
+      withRepo({}, (root) => {
+        const res = runCheck(root, ["--now", NOW]);
+        assert.equal(res.status, 0);
+        assert.match(res.stdout, /not available \(no base ref resolves\)/);
+      }));
+
+    it("an explicit BASE_REF that resolves nowhere (WiringError) is `not available`, exit 0", () =>
+      withRepo({}, (root) => {
+        const res = runCheck(root, ["--now", NOW], { BASE_REF: "no-such-branch" });
+        assert.equal(res.status, 0, res.stderr);
+        assert.match(res.stdout, /not available \(BASE_REF 'no-such-branch' does not resolve/);
+      }));
+
+    it("a base with no merge-base with HEAD is `not available`, exit 0", () => {
+      const root = makeRepo();
+      branchOff(root, feature);
+      const orphan = git(
+        root,
+        "commit-tree",
+        "-m",
+        "unrelated",
+        "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      );
+      git(root, "update-ref", "refs/remotes/origin/main", orphan);
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(res.stdout, /not available \(no merge-base between 'origin\/main' and HEAD\)/);
+    });
+
+    it("a base that cannot be projected (no durations file there) is `not available`, exit 0", () => {
+      const root = makeRepo();
+      git(root, "rm", "-q", "ci/ci-durations.json");
+      commit(root, "base without durations");
+      branchOff(root, { "ci/ci-durations.json": fixture("ci-durations.json") });
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(
+        res.stdout,
+        /not available \(ci\/ci-durations.json is absent at the merge-base\)/,
+      );
+    });
+  });
+
+  describe("exit codes", () => {
+    it("1 on an invalid durations file", () =>
+      withRepo(
+        { "ci/ci-durations.json": '{"method": "m", "jobs": {"x": {"p50_s": 5}}}' },
+        (root) => {
+          const res = runCheck(root, ["--now", NOW]);
+          assert.equal(res.status, 1);
+          assert.match(res.stderr, /FAIL .*p90_s/);
+        },
+      ));
+    it("1 on an invalid budget file", () =>
+      withRepo({ "ci/ci-budget.yml": "tiers: {}\n" }, (root) =>
+        assert.equal(runCheck(root).status, 1),
+      ));
+    it("1 on an absent budget file", () => {
+      const root = makeRepo();
+      git(root, "rm", "-q", "ci/ci-budget.yml");
+      assert.equal(runCheck(root).status, 1);
+    });
+    it("1 on a tier guard finding while a tier is skipped", () => {
+      const build = fixture("workflows/build.yml").replace(
+        "    outputs:\n",
+        "    outputs:\n      tier: x\n",
+      );
+      withRepo({ ".github/workflows/build.yml": build }, (root) => {
+        const res = runCheck(root, ["--now", NOW]);
+        assert.equal(res.status, 1);
+        assert.match(res.stdout, /FAIL pr-scope exposes a tier output/);
+      });
+    });
+    it("2 on an unsupported if, naming the job", () => {
+      const build = `${fixture("workflows/build.yml")}\n  weird:\n    if: \${{ hashFiles('x') != '' }}\n    runs-on: u\n`;
+      withRepo({ ".github/workflows/build.yml": build }, (root) => {
+        const res = runCheck(root, ["--now", NOW]);
+        assert.equal(res.status, 2);
+        assert.match(res.stderr, /job 'weird'/);
+      });
+    });
+    it("2 on a usage error: an unknown flag, --now with no value, a bad --now", () =>
+      withRepo({}, (root) => {
+        assert.equal(runCheck(root, ["--nope"]).status, 2);
+        assert.equal(runCheck(root, ["--now"]).status, 2);
+        assert.equal(runCheck(root, ["--now", "tomorrow"]).status, 2);
+      }));
+    it("2 outside a git work tree", () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-budget-nogit-"));
+      write(dir, treeFiles());
+      const res = runCheck(dir);
+      assert.equal(res.status, 2);
+      assert.match(res.stderr, /not inside a git work tree/);
+    });
+  });
+});

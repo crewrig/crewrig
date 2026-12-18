@@ -19,3 +19,4 @@ no-push	alert-scheduled-failure	Scheduled-failure alert, triggered by the failed
 no-push	release-rehearsal	Manual rehearsal of a release; it has no push trigger and never runs on a push.
 no-push	release-framework-prerelease	Tag-push workflow (release-framework-prerelease.yml): it runs on a crewrig-v*-next.* tag, never on a branch push.
 no-push	release-framework-stable	Manual dispatch of the stable framework release (release-framework-stable.yml); it has no push trigger.
+no-push	ci-durations-refresh	Scheduled and manual capability: it re-measures the job durations and opens the refresh pull request on a timer, never on a push.

@@ -1,0 +1,21 @@
+# Fixture budget: the queue tier holds a 400 s path and 3 runner-minutes (the projection is 396 s and 3).
+per_merged_pr_runner_minutes:
+  value: 240
+  reason: "fixture: per merged pull request"
+  issue: 2421
+tiers:
+  draft:
+    critical_path_s: {value: 240, reason: "fixture draft path", issue: 2421}
+    runner_minutes: {value: 55, reason: "fixture draft minutes", issue: 2421}
+    slo_p90_s: {value: 240, reason: "fixture draft slo", issue: 2421}
+    slo_target_s: {value: 180, reason: "fixture draft target", issue: 2421}
+  ready:
+    critical_path_s: {value: 420, reason: "fixture ready path", issue: 2421}
+    runner_minutes: {value: 71, reason: "fixture ready minutes", issue: 2421}
+    slo_p90_s: {value: 420, reason: "fixture ready slo", issue: 2421}
+    slo_target_s: {value: 360, reason: "fixture ready target", issue: 2421}
+  queue:
+    critical_path_s: {value: 400, reason: "fixture queue path", issue: 2421}
+    runner_minutes: {value: 3, reason: "fixture queue minutes", issue: 2421}
+    slo_p90_s: {value: 780, reason: "fixture queue slo", issue: 2421}
+    slo_target_s: {value: 720, reason: "fixture queue target", issue: 2421}

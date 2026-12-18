@@ -109,7 +109,7 @@
   },
   {
     "name": "ci:alert-scheduled-failure-check",
-    "desc": "Check the alert job wiring in the exhaustive-run workflow"
+    "desc": "Check the alert job wiring in the exhaustive-run and durations refresh workflows"
   },
   {
     "name": "ci:alert-scheduled-failure-selftest",
@@ -210,6 +210,18 @@
   {
     "name": "ci:chroma-mcp",
     "desc": "Run the chroma-mcp CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:ci-budget",
+    "desc": "Check the CI time budget of each checked tier against ci/ci-budget.yml (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:ci-budget-selftest",
+    "desc": "Run the CI time budget check and durations refresh self-tests (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:ci-durations-refresh",
+    "desc": "Measure the CI job durations and refresh ci/ci-durations.json (pass -- --seed, --check-only or --pr; spec 0147 R46)"
   },
   {
     "name": "ci:ci-file-limit",

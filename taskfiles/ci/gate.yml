@@ -83,6 +83,17 @@ tasks:
     desc: Run the footprint ratchet self-tests (pre-push mirror of the CI job)
     cmds:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-ratchet.test.ts
+  ci-budget:
+    desc: Check the CI time budget of each checked tier against ci/ci-budget.yml (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds:
+      - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
+      - '{{.NODE_SCRIPTS}}/ci-budget-check.ts {{.CLI_ARGS}}'
+  ci-budget-selftest:
+    desc: Run the CI time budget check and durations refresh self-tests (pre-push mirror of the CI job)
+    preconditions: *needs-js-yaml
+    cmds:
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-budget-check.test.ts {{.REPO_DIR}}/scripts/tests/ci-durations-refresh.test.ts'
   check-agents-size:
     desc: Fail when the AGENTS.md size budget is exceeded (pre-push mirror of the CI job)
     cmds:

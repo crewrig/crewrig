@@ -1,0 +1,31 @@
+# Fixture tree of the ci-budget tests: a miniature build.yml and one reusable workflow.
+# Queue projection (merge_group): pr-scope, gate / a, gate / b, gate / c and ci-result run;
+# pr-only is skipped, and ci-result runs anyway through its `always()`.
+name: build
+on:
+  pull_request:
+  merge_group:
+jobs:
+  pr-scope:
+    runs-on: ubuntu-latest
+    outputs:
+      spec-only: ${{ steps.scope.outputs.spec-only }}
+    steps:
+      - run: echo scope
+
+  gate:
+    needs: [pr-scope]
+    uses: ./.github/workflows/_ci-lane.yml
+
+  pr-only:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo pr
+
+  ci-result:
+    needs: [gate, pr-only]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo result

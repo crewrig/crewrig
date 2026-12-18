@@ -5,18 +5,41 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 2.3.1
+version: 3.0.0
 ---
 
 # CI execution speed
 
 ## Intent
 
-The CI pipeline for pull requests and pushes completes in under two minutes, and the `check-components` job is no longer a single sequential monolith. A contributor sees a fast, parallel, changeset-aware pipeline in which only the checks relevant to their change run, repeated runs of unchanged work are served from cache, and heavy or non-blocking jobs can be triggered on demand.
+The CI pipeline for pull requests and pushes is held to an enforced per-tier time budget (a p90 critical-path objective and a runner-minute budget for each of the draft, ready and queue tiers of a pull request), and the `check-components` job is no longer a single sequential monolith. A contributor sees a fast, parallel, changeset-aware pipeline in which only the checks relevant to their change run, repeated runs of unchanged work are served from cache, and heavy or non-blocking jobs can be triggered on demand.
 
 ## Requirements
 
-1. The CI pipeline's critical-path wall-clock time on a pull request SHALL be under two minutes.
+1. The CI pipeline SHALL be held to a time budget per tier of the pull-request
+   lifecycle, in two measures: a p90 service-level objective (SLO) on the
+   critical-path wall-clock time of a run, and a runner-minute budget for a run.
+   The runner-minute budget is a typical-run budget, measured as the sum of the
+   per-job median durations, not a worst-case bound.
+   The tiers are `draft` (a pull request that is a draft), `ready` (a pull
+   request that is not a draft) and `queue` (the merge-queue run on the exact
+   merge result, which runs the full unfiltered set). As of adoption (ADR-0030
+   decisions 9 and 10) the values are:
+
+   - `draft`: p90 SLO 4 minutes (target 3 minutes); runner-minute budget 55 per run.
+   - `ready`: p90 SLO 7 minutes (target 6 minutes); runner-minute budget 71 per run.
+   - `queue`: p90 SLO 13 minutes (target 12 minutes); runner-minute budget 100 per run.
+   - Per merged pull request: a runner-minute budget of 240, as a weekly mean.
+
+   The numeric values live in `ci/ci-budget.yml` (requirement 40). This
+   requirement states the rule and the initial values as of adoption; once the
+   file exists it is the authority, and a later value changes only through
+   requirement 41. Until tier detection lands (issue #2423, which makes the
+   `draft` and `ready` tiers distinguishable), every pull request runs the queue
+   set, so only the `queue` budget is meaningful: the `draft` and `ready` budgets
+   are declared in the file and are checked, by requirement 43, once tier
+   detection lands. The SLO is measured on completed runs; the weekly measurement
+   and its alert are out of scope (see *Out of scope*).
 2. The `check-components` job SHALL be decomposed into multiple focused jobs, each responsible for a single concern.
 3. Each focused job SHALL run independently and in parallel with the other focused jobs.
 4. A focused job SHALL run only when the changeset touches a path that the job's checks exercise; a changeset that touches no such path SHALL NOT trigger the job.
@@ -33,7 +56,7 @@ The CI pipeline for pull requests and pushes completes in under two minutes, and
 11. The pipeline SHALL include a **path-ownership check** that runs on every
     change, on both engines, with no `paths:` filter, so that it can never be
     skipped by the very mechanism it polices. It SHALL complete in seconds,
-    so that it adds nothing material to the two-minute critical path of
+    so that it adds nothing material to the per-tier critical path of
     requirement 1.
 12. The path-ownership check SHALL evaluate **every tracked file**, not the
     files of a diff. It SHALL NOT depend on a base ref, a merge-base or any
@@ -258,6 +281,107 @@ The CI pipeline for pull requests and pushes completes in under two minutes, and
     dependencies of the four capabilities above, the implementer SHALL report it on the logbook
     issue #1825, and to the maintainers, **before** widening the change to fix it. This amendment does
     not authorize fixes to unrelated checks (the rule of requirement 32).
+39. The repository SHALL record the measured duration of every CI job in
+    `ci/ci-durations.json`. For each job id the file SHALL hold the p50 and the p90
+    green duration in seconds, the sample size `n`, the ids of the runs the sample
+    is drawn from and `measured_at`. A duration is `started_at` to `completed_at`
+    of a green run of `build.yml` (the method of spec 0264 R15, with the p90 and
+    the p50 in place of the maximum; spec 0264's W stays the basis of the
+    timeouts). The sample of a job SHALL be its last 20 runs, among the runs of
+    `build.yml` on `main` with event `push`, `merge_group` or `workflow_dispatch`
+    only, in which the job ran with conclusion `success`. Runs of event
+    `pull_request` SHALL NOT be sampled, because their path-filtered members bias
+    the durations short. The p90 and the p50 SHALL be taken by nearest rank: the
+    value of rank `ceil(q * n)` in ascending order, with `q` 0.9 and 0.5. When a
+    job has fewer than 20 such runs, `n` records the count. A run whose jobs
+    cannot be read (HTTP 5xx after retries) SHALL be reported and SHALL NOT be
+    silently filled. The sampling, at seeding and at refresh, SHALL be bounded:
+    it walks back through at most 60 qualifying runs of `build.yml`, newest first,
+    to find up to 20 samples per job. A job that gets no sample inside that bound
+    SHALL NOT be written as measured; it keeps its previous or provisional entry.
+    A refresh SHALL drop a non-provisional entry whose job id is in no projected
+    tier (a removed or renamed job); a provisional entry is kept until the job has
+    real history. The first version of the file SHALL be seeded this way.
+    A job that is new and has no run history SHALL declare a provisional value
+    in the file, marked as provisional. A job without a value in the file SHALL
+    fail the budget check of requirement 43.
+40. The repository SHALL declare the time budget in `ci/ci-budget.yml`. For each
+    tier (`draft`, `ready`, `queue`) it SHALL hold `critical_path_s` and
+    `runner_minutes`; it SHALL also hold `per_merged_pr_runner_minutes` and the p90
+    SLOs of requirement 1. Each value SHALL carry a one-line `reason` and the
+    number of the issue that set it. The initial `runner_minutes` and
+    `per_merged_pr_runner_minutes` are the values of requirement 1; the
+    initial `critical_path_s` of `queue` is the seeded projection of requirement
+    43 (the p90 durations along the path), rounded up to the next 30 seconds
+    (930 seconds on the seed of 2026-12-18, which already holds the `ci-result` aggregate and the rebalanced Windows lanes; the exact figure is set at seeding in the file). The
+    `reason` of that value SHALL state plainly that it exceeds the 780 seconds of
+    the 13 minute adoption SLO, that the projection sums per-job p90 durations
+    along the path and so overstates the p90 of the path, and that it is to be
+    tightened by a date stated in the reason, after the launcher profile (issue
+    #2428) and the path model fix (issue #2444). The initial
+    `critical_path_s` of `draft` and `ready` is their SLO at adoption in seconds
+    (240 and 420) until tier detection makes them checkable. The SLO values of
+    requirement 1 stay unchanged.
+41. A budget SHALL be raised only by a reviewed edit of `ci/ci-budget.yml` in the
+    same pull request that raises the cost, with the `reason` of the new value.
+    No label, bot or override flag SHALL raise a budget. The pr-reviewer guidance
+    SHALL state that an edit of `ci/ci-budget.yml` that raises a budget with no
+    stated reason is a blocking finding of class `arch`. A lowered budget needs
+    no such reason beyond the one-line `reason` that every value carries.
+42. A **budget check**, `scripts/ci-budget-check.ts`, run as the task
+    `ci:ci-budget`, SHALL run on every change as a check of the gate stage, with
+    no `paths:` filter (so that it cannot be skipped by the mechanism that
+    polices path-filtered work, the reasoning of requirement 11), on both
+    engines: GitHub Actions and the generated GitLab pipeline. It SHALL be
+    declared as a capability, preserving the symmetry contract of requirement 9.
+43. The budget check SHALL project the critical path of each tier from the
+    committed `needs` graph (the caller jobs, the lanes of the reusable
+    workflows they call and the stage boundary) and the durations of
+    requirement 39, using the p90 durations plus a fixed start offset of 19 seconds
+    for each job on the path. It SHALL sum, for each tier, the p50 durations of
+    the jobs the tier runs into a runner-minute figure, and it SHALL fail, naming the tier and the measure,
+    when a projected critical path exceeds `critical_path_s` or a projected sum
+    exceeds `runner_minutes`. It SHALL read `ci/ci-budget.yml` and
+    `ci/ci-durations.json` at check time and SHALL embed no copy of a value.
+    Projected runner-minutes are the sum of recorded p50 durations, a typical-run
+    figure comparable with the runner-minutes of one measured run; they are a
+    projection, not a measurement.
+    A tier that the pipeline cannot yet distinguish (requirement 1) SHALL NOT
+    be checked, and the check SHALL say that it skipped it and why.
+44. The budget check SHALL print, in the job summary, the projected critical path
+    and runner-minutes of each tier and their delta against the merge-base. When
+    no merge-base is available, it SHALL print the projections with the delta
+    marked not available and SHALL NOT fail for that reason. It SHALL warn, and
+    SHALL NOT fail, when `measured_at` of a job it uses is older than 30 days.
+45. The budget check SHALL itself stay cheap: it SHALL complete in under 10
+    seconds on its job, excluding the install of its dependencies, so that it adds
+    nothing material to the critical path of the gate stage.
+46. A scheduled job, run weekly, SHALL refresh `ci/ci-durations.json` by opening a
+    pull request in either of two cases:
+    - a job has drifted: its p90 moved from the recorded value by more than 15 %
+      and by more than 30 seconds (both thresholds exceeded); the p90 drives this
+      rule;
+    - the oldest `measured_at` among the entries that the refresh can re-measure
+      is more than 23 days old, so that the 30 day warning of requirement 44
+      never fires on a stable job. Those are the non-provisional entries
+      (requirement 39) of jobs that the refresh sampled; a provisional entry, or an
+      entry that keeps its previous value because its job had no sample inside the
+      bound of requirement 39, SHALL NOT, on its own, trigger or keep reopening
+      the refresh pull request.
+
+    When a refresh is triggered, in either case, the refresh pull request SHALL
+    re-measure every job of the file (p50, p90, `n`, run ids and `measured_at`),
+    not only the drifted ones. When neither case holds, the job SHALL open no pull
+    request; when a refresh pull request is already open, it SHALL update that one
+    instead of opening another. The refresh pull request is reviewed like any other
+    change; the budget check of requirement 43 runs on it, so a refresh that pushes
+    a tier over budget fails there and is resolved by requirement 41. When the
+    refresh pull request cannot be opened or updated (for example because the forge
+    refuses a pull request created with the workflow token), the scheduled run
+    SHALL fail, after printing the branch and the compare URL, so that the
+    scheduled-failure alert reports it; it SHALL NOT end green with the refresh
+    silently undelivered. The weekly refresh is monitored by that scheduled-failure
+    alert, the same alert the exhaustive run uses (spec 0284).
 
 ### Rationale: path ownership (requirements 5, 10 and 11 to 24)
 
@@ -528,7 +652,7 @@ union rule of requirement 25 to dependency installs and extends the guard to enf
 Given a pull request that modifies only files exercised by a single focused job
 When the pipeline runs
 Then only that job (and any job whose path mapping covers the changed files) is scheduled
-And the pipeline completes in under two minutes
+And the projected critical path and runner-minutes of its tier stay within the budgets of requirement 1
 And no job whose paths are untouched is scheduled
 
 **Scenario:** cache hit on unchanged work
@@ -660,6 +784,141 @@ Given `figure-labels` is changeset-gated and requires `tesseract`
 When the Exhaustive Run executes the `figure-labels` command
 Then `tesseract` is installed
 And the log does not contain `[SKIP] tesseract is not installed`
+
+**Scenario:** the durations file covers every job
+
+Given `ci/ci-durations.json` holds a p50 and a p90 green duration, `n`, run ids and `measured_at` for each job id
+When the budget check runs
+Then it reads those values and reports no missing job
+
+**Scenario:** the sample excludes pull-request runs
+
+Given a job that ran in 25 green runs of `build.yml` on `main` (events `push`, `merge_group`) and in pull-request runs
+When the durations are measured
+Then only the last 20 of those `main` runs are sampled
+And the p90 is the value of rank 18 and the p50 the value of rank 10 in ascending order
+
+**Scenario:** a job with no sample inside the bound
+
+Given a job that did not run successfully in any of the newest 60 qualifying runs
+When the durations are measured
+Then the job is not written as measured
+And it keeps its previous or provisional entry
+
+**Scenario:** a run cannot be read
+
+Given a run whose jobs return HTTP 5xx after retries
+When the durations are measured
+Then the run is reported
+And its jobs are not filled with a value
+
+**Scenario:** a new job has no recorded duration
+
+Given a pull request that adds a job whose id has no entry in `ci/ci-durations.json`
+When the budget check runs
+Then it fails and names the job
+And the remedy is a provisional entry for that job in the same pull request
+
+**Scenario:** a budget is raised with a reason
+
+Given a pull request whose jobs push the projected `queue` runner-minutes (the sum of p50 durations) above its budget
+When the author raises `runner_minutes` of `queue` in `ci/ci-budget.yml` with a one-line `reason` and the issue number
+Then the budget check passes against the new value
+And no label, bot or flag was needed
+
+**Scenario:** a budget is raised without a reason
+
+Given a pull request that raises a value of `ci/ci-budget.yml` and leaves its `reason` unchanged
+When pr-reviewer reviews the pull request
+Then it reports a blocking finding of class `arch`
+
+**Scenario:** the seeded queue critical path states its excess
+
+Given the seeded `critical_path_s` of `queue` is above 780 seconds
+When a reviewer reads `ci/ci-budget.yml`
+Then its `reason` says that it exceeds the 780 seconds of the 13 minute SLO
+And that the projection overstates the p90 of the path
+And that it is to be tightened by a stated date, after issues #2428 and #2444
+
+**Scenario:** the budget check fails over budget
+
+Given a change whose projected critical path of the `queue` tier exceeds its `critical_path_s`
+When the budget check runs
+Then it fails and names the tier, the projected figure and the budget
+And it runs without any `paths:` filter, on GitHub Actions and on the generated GitLab pipeline
+
+**Scenario:** the budget check cannot be skipped
+
+Given a pull request that changes only `docs/`
+When the pipeline runs on either engine
+Then the budget check runs
+
+**Scenario:** the tiers are not yet distinguishable
+
+Given tier detection (issue #2423) has not landed
+When the budget check runs
+Then it checks the `queue` budget
+And it states that it skipped the `draft` and `ready` budgets and why
+
+**Scenario:** the job summary shows the delta
+
+Given a pull request that adds a job to the `queue` tier
+When the budget check runs
+Then the job summary lists, for each tier, the projected critical path and runner-minutes and their delta against the merge-base
+
+**Scenario:** the merge-base is not available
+
+Given a checkout from which the merge-base cannot be resolved
+When the budget check runs
+Then it prints the projections with the delta marked not available
+And it does not fail for that reason
+
+**Scenario:** the durations are stale
+
+Given a job whose `measured_at` is older than 30 days
+When the budget check runs
+Then it warns naming the job
+And it does not fail for that reason
+
+**Scenario:** a job drifts beyond the threshold
+
+Given a job whose weekly p90 differs from its recorded value by more than 15 % and by more than 30 seconds
+When the weekly refresh runs
+Then it opens one pull request that re-measures every job of `ci/ci-durations.json` (p50, p90, `n`, run ids and `measured_at`), not only the drifted one
+
+**Scenario:** a job exceeds only one threshold
+
+Given a job whose weekly p90 moved by 40 seconds, which is 5 % of its recorded value
+And the oldest `measured_at` in the file is 10 days old
+When the weekly refresh runs
+Then it opens no pull request
+
+**Scenario:** a stable file is refreshed before it goes stale
+
+Given no job drifted and the oldest `measured_at` in the file is 24 days old
+When the weekly refresh runs
+Then it opens one pull request that re-measures every job of `ci/ci-durations.json`
+And the budget check never reaches the 30 day warning on a stable job
+
+**Scenario:** the refresh pull request cannot be opened
+
+Given a drift that calls for a refresh and a forge that refuses the pull request created with the workflow token
+When the weekly refresh runs
+Then it prints the branch and the compare URL
+And the scheduled run fails, so that the scheduled-failure alert reports it
+And the run does not end green with the refresh undelivered
+
+**Scenario:** nothing drifts
+
+Given no job drifted beyond both thresholds and the oldest `measured_at` is at most 23 days old
+When the weekly refresh runs
+Then it opens no pull request
+
+**Scenario:** a refresh pull request is already open
+
+Given a refresh pull request of `ci/ci-durations.json` is still open
+When the weekly refresh finds a drift again
+Then it updates that pull request and opens no other
 
 **Scenario:** the guard passes on a consistent reference
 
@@ -858,6 +1117,18 @@ And requirement 38's green run is still required before merge
 - Hand edits of `.gitlab-ci.yml` (requirement 34).
 - Fixing any unrelated check that the dispatch run reveals (requirement 38).
 - Changing the schedule, the triggers, the alerting or the visibility rules of the exhaustive run.
+- The weekly measured p90 per tier against the SLOs of requirement 1, the per-merged-pull-request
+  runner-minute measurement and the alert that either breach raises (issue #2425). Requirements 39 to 46
+  declare and project the budget; they measure no run.
+- Detecting the tier of a pull request and tiering Build & Validate (issue #2423), the `ci-result`
+  aggregate and the merge queue (issues #2419 and #2420). Requirement 1 states the tiers' budgets;
+  the mechanism that selects a tier is not specified here.
+- The per-tier delta in the release inertness report (issue #2426); the job summary of requirement 44
+  is the only report this amendment specifies.
+- Rebalancing the Windows lanes and profiling the launcher suites (issues #2427 and #2428), which
+  gate the tightening of the targets but not the values of requirement 1.
+- Editing specs 0279, 0283, 0287, 0264, 0284 and 0309, which sibling tickets or other
+  amendments own; this amendment cites them by id only.
 
 ## Open questions
 

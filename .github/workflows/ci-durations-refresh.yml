@@ -1,0 +1,72 @@
+name: CI durations refresh
+
+# Spec 0147 R46 (and R39): once a week the durations of ci/ci-durations.json are measured again from the green runs of
+# build.yml on main and the merge queue. A pull request is opened, or the open one is updated, when a trigger holds
+# (drift or age); otherwise none is opened. When the pull request is refused, build.yml is still dispatched and the
+# run then fails, so the alert below reports it (spec 0147 R46). The job key is the capability id `ci-durations-refresh`
+# (ci/capabilities/standalone-other.yml). The refresh pull request is reviewed like any other change, and the CI time
+# budget check (spec 0147 R43) runs on it.
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+# Read-only by default. The one job that writes names its grants below.
+permissions:
+  contents: read
+
+# The weekly run and a manual dispatch must not race on the reset of the refresh branch (spec 0147 R46).
+concurrency:
+  group: ci-durations-refresh
+  cancel-in-progress: false
+
+jobs:
+  ci-durations-refresh:
+    # A synced adopter never rewrites a core file of the upstream repository (the guard of release-monorepo.yml).
+    if: github.repository == 'crewrig/crewrig'
+    runs-on: ubuntu-latest
+    # The walk measured about 5 minutes; this bounds a stuck retry loop (the default is six hours).
+    timeout-minutes: 30
+    # contents and pull-requests: the refresh branch and its pull request. actions: the dispatch of build.yml on that
+    # branch, since a push made with GITHUB_TOKEN starts no run of its own.
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      # The refresh writes through the REST API with GH_TOKEN, never through git, so the checkout keeps no credential
+      # in .git/config while the job holds contents: write.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev --workspaces=false
+      - run: node scripts/lib/node-floor-guard.js
+      - uses: ./.github/actions/setup-task
+      - run: task ci:ci-durations-refresh -- --pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+  # Spec 0284: a red scheduled refresh opens, or comments on, one issue. A manual dispatch does not alert. The key is
+  # not `alert`, which changeset-coverage.yml already uses: a job key is unique across the workflow files.
+  alert-refresh: # ci-capability: alert-scheduled-failure
+    runs-on: ubuntu-latest
+    needs: ci-durations-refresh
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev --workspaces=false
+      - run: node scripts/lib/node-floor-guard.js
+      - uses: ./.github/actions/setup-task
+      - run: task ci:alert-scheduled-failure -- --result ${{ needs.ci-durations-refresh.result }}
+        env:
+          GH_TOKEN: ${{ github.token }}

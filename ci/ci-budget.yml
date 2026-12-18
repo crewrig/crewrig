@@ -1,0 +1,62 @@
+# ci/ci-budget.yml — the CI time budget of spec 0147 R1 and R40 (ADR-0030 decisions 9 to 11).
+# Every value carries a one-line reason and the issue that set it. A value is raised only by a reviewed edit
+# of this file in the pull request that raises the cost, with its reason (R41). scripts/ci-budget-check.ts
+# reads this file at check time and embeds no copy of a value.
+
+per_merged_pr_runner_minutes:
+  value: 240
+  reason: "ADR-0030 decision 10: runner-minutes per merged pull request, a weekly mean; measured weekly, not projected by the check"
+  issue: 2421
+
+tiers:
+  draft:
+    critical_path_s:
+      value: 240
+      reason: "ADR-0030 decision 9: the draft p90 SLO of 4 minutes at adoption, in seconds; checked once tier detection lands (#2423)"
+      issue: 2421
+    runner_minutes:
+      value: 55
+      reason: "ADR-0030 decision 10: runner-minutes of a typical draft run, the sum of per-job p50 (R1); checked once tier detection lands (#2423)"
+      issue: 2421
+    slo_p90_s:
+      value: 240
+      reason: "ADR-0030 decision 9: draft p90 SLO of 4 minutes at adoption, tightened to 3 minutes as decision 9 states"
+      issue: 2421
+    slo_target_s:
+      value: 180
+      reason: "ADR-0030 decision 9: draft target of 3 minutes"
+      issue: 2421
+  ready:
+    critical_path_s:
+      value: 420
+      reason: "ADR-0030 decision 9: the ready p90 SLO of 7 minutes at adoption, in seconds; checked once tier detection lands (#2423)"
+      issue: 2421
+    runner_minutes:
+      value: 71
+      reason: "ADR-0030 decision 10: runner-minutes of a typical ready run, never above today's median pull-request run (R1); checked once tier detection lands (#2423)"
+      issue: 2421
+    slo_p90_s:
+      value: 420
+      reason: "ADR-0030 decision 9: ready p90 SLO of 7 minutes at adoption"
+      issue: 2421
+    slo_target_s:
+      value: 360
+      reason: "ADR-0030 decision 9: ready target of 6 minutes"
+      issue: 2421
+  queue:
+    critical_path_s:
+      value: 930
+      reason: "Exceeds the 780 s of the 13-minute adoption SLO: the p90-sum path model overstates the path once #2427 lengthened the Windows needs chains (908 s projected on the re-seed of 60 main push runs, rounded up to the next 30 s, while the real Windows stage time went down); tighten by 2027-01-15, after the launcher profile of #2428 and the model fix tracked in #2444 (owner decision 2026-12-18, option a)"
+      issue: 2421
+    runner_minutes:
+      value: 100
+      reason: "ADR-0030 decision 10: runner-minutes of a typical queue run, the sum of per-job p50 (R1); measured at 99.3 at adoption and held flat"
+      issue: 2421
+    slo_p90_s:
+      value: 780
+      reason: "ADR-0030 decision 9: queue p90 SLO of 13 minutes at adoption"
+      issue: 2421
+    slo_target_s:
+      value: 720
+      reason: "ADR-0030 decision 9: queue target of 12 minutes, tightened with the Windows-lane rebalance (#2427)"
+      issue: 2421
