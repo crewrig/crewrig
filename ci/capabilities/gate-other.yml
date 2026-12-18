@@ -228,6 +228,7 @@ capabilities:
       - "package-lock.json"
       - "scripts/ci-cache-guard.ts"
       - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/yaml-text.ts"
       - "scripts/lib/ci-parity/reference-read.ts"
       - "scripts/lib/ci-parity/select-field.ts"
       - "scripts/lib/ci-parity/state.ts"
@@ -237,6 +238,7 @@ capabilities:
       - "scripts/lib/yq-accessors/index.ts"
       - "scripts/lib/yq-accessors/load.ts"
       - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
     portability: portable
     changeset-gated: true
     requires:

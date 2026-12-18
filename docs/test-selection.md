@@ -88,7 +88,7 @@ The edge rule: a static, dynamic or `require` import, a `test-select: loads` dec
 
 | Class | Capabilities | Lines | Provenance |
 | --- | --- | --- | --- |
-| A, code edge, lossless (a capability with at most 50 lines) | 59 | 1223 | entry and shortest import chain to a gap file |
+| A, code edge, lossless (a capability with at most 50 lines) | 59 | 1225 | entry and shortest import chain to a gap file |
 | R, declared read (`select.reads`, file coverage) | 20 | 106 | audit row of the capability in [docs/test-selection.md](#per-capability-audit) |
 | W, pattern read (rooted wildcard literal of a closure file) | 11 | 21 | source file and the number of its literals (no line number) |
 | H, input of a check (its own `paths:`) | 1 | 4 | the check reads it (the provenance names the check) |
@@ -96,7 +96,7 @@ The edge rule: a static, dynamic or `require` import, a `test-select: loads` dec
 | T, own test of the gap listing (`OWN_TEST_WIRING`) | 1 | 4 | the PR wires the test into the job |
 | C, R17 companion of the root Taskfile | 14 | 44 | R17 (spec 0278): a capability that lists the root Taskfile lists its companions |
 
-Gap files: 3820 over 70 capabilities (the closure files their `paths:` miss).
+Gap files: 3823 over 70 capabilities (the closure files their `paths:` miss).
 
 Shard groups are one unit, as `scripts/tests/ci-launcher-shards.test.ts` requires: `crewrig-launcher-ts`, `crewrig-launcher-ts-b`; `windows-crewrig-launcher`, `windows-crewrig-launcher-b`, `windows-crewrig-launcher-c`. Each member gets the union of the members' paths, so the members keep the same triggers, paths and requires. The class of a group is B when one member is, or when the union is above 50 lines.
 
@@ -104,13 +104,13 @@ R17 companions: a capability whose `paths:` list the root Taskfile also lists `t
 
 ### Class B, pending PR 2 (not added)
 
-On the paths before this change, 11 capabilities have a lossless collapse above 50 lines: 1568 lossless lines. At a 75% directory cover they become 969 lines (the proof lists each glob with its gap files).
+On the paths before this change, 11 capabilities have a lossless collapse above 50 lines: 1569 lossless lines. At a 75% directory cover they become 970 lines (the proof lists each glob with its gap files).
 
 | Capability | Gap files | Lossless lines | Lines at the cover |
 | --- | --- | --- | --- |
 | `extension-install` | 108 | 68 | 64 |
 | `check-taskfile-tree-selftest` | 107 | 71 | 67 |
-| `ci-parity` | 154 | 98 | 94 |
+| `ci-parity` | 155 | 99 | 95 |
 | `test-wiring-selftest` | 289 | 247 | 4 |
 | `playwright-mcp` | 132 | 96 | 94 |
 | `mempalace-session-check` | 173 | 128 | 126 |

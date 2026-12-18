@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B is pending (PR 2): it is listed below with its globs, never added here. A shard group takes
 # the union of its members' paths, each member carrying the same lines.
-# Gap files 3820 over 70 capabilities. Added: A 1223 lines over 59 capabilities; R 106 lines over 20 capabilities; W 21 lines over 11 capabilities; H 4 lines over 1 capabilities; S 6 lines over 1 capabilities; T 4 lines over 1 capabilities; C 44 lines over 14 capabilities.
+# Gap files 3823 over 70 capabilities. Added: A 1225 lines over 59 capabilities; R 106 lines over 20 capabilities; W 21 lines over 11 capabilities; H 4 lines over 1 capabilities; S 6 lines over 1 capabilities; T 4 lines over 1 capabilities; C 44 lines over 14 capabilities.
 
 ## component-drift
 closure 701bc0a3121c5f83; paths 24 -> 25; gap files 1; lossless 1; class A
@@ -256,11 +256,12 @@ A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts,
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts; 1 gap file(s)
 
 ## ci-budget-selftest
-closure f2c9cb60de12d871; paths 11 -> 24; gap files 17; lossless 13; class A
+closure 2bc0c3c180de36cd; paths 11 -> 26; gap files 19; lossless 15; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts; 5 gap file(s)
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json; 1 gap file(s)
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts; 1 gap file(s)
 A scripts/lib/glob-engine.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts -> scripts/lib/glob-engine.ts; 1 gap file(s)
+A scripts/lib/yaml-text.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/tests/lib/yaml-lib.ts -> scripts/lib/yaml-text.ts; 1 gap file(s)
 A scripts/lib/ci-parity/reference-read.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts; 1 gap file(s)
 A scripts/lib/ci-parity/select-field.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts; 1 gap file(s)
 A scripts/lib/ci-parity/state.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/state.ts; 1 gap file(s)
@@ -270,6 +271,7 @@ A scripts/lib/governance/report.ts | code edge: entry scripts/ci-cache-guard.ts,
 A scripts/lib/yq-accessors/index.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts; 1 gap file(s)
 A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts; 1 gap file(s)
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts; 1 gap file(s)
+A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/tests/lib/yaml-lib.ts; 1 gap file(s)
 
 ## grep-anti-patterns
 closure bbc9ac33296a24b6; paths 3 -> 3; gap files 0; lossless 0; class none
@@ -437,7 +439,7 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-split-p
 W scripts/*.ts | pattern read, scripts/tests/ci-split-proof.test.ts; 1 literal(s)
 
 ## ci-push-unfiltered
-closure 1209cf7ca9642f6d; paths 28 -> 37; gap files 9; lossless 9; class A
+closure 51c58e21d675e3f2; paths 31 -> 40; gap files 9; lossless 9; class A
 A package-lock.json | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json; 1 gap file(s)
 A scripts/lib/yaml-text.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts -> scripts/lib/yaml-text.ts; 1 gap file(s)
 A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts; 1 gap file(s)
@@ -449,7 +451,7 @@ A scripts/tests/crewrig-launcher-floor.test.ts | code edge: entry scripts/tests/
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts; 1 gap file(s)
 
 ## ci-parity
-closure f25954df2ab56253; paths 51 -> 64; gap files 154; lossless 98; class B
+closure aedf28d31fd96bf0; paths 51 -> 64; gap files 155; lossless 99; class B
 W scripts/framework-release-*.ts | pattern read, scripts/lib/test-select/gap-decls.ts; 2 literal(s)
 W scripts/tests/framework-release-*.test.ts | pattern read, scripts/lib/test-select/gap-decls.ts; 2 literal(s)
 W scripts/tests/lib/framework-release-*.ts | pattern read, scripts/lib/test-select/gap-decls.ts; 2 literal(s)
@@ -1383,7 +1385,7 @@ S scripts/tests/monorepo-release-*.test.ts | class S, suite scan: scripts/tests/
 S scripts/tests/lib/release-*.ts | class S, suite scan: scripts/tests/monorepo-release-file-size.test.ts scans tracked files by pattern (merge_group run 50385136465, PR #2452)
 
 ## release-framework-modules-ts
-closure ebbe339a8ee0d1f6; paths 21 -> 68; gap files 83; lossless 47; class A
+closure 77d62d9101fa943a; paths 21 -> 68; gap files 83; lossless 47; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts; 25 gap file(s)
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts; 13 gap file(s)
 A scripts/lib/skill-citations/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-skills.ts -> scripts/lib/build-components/shared-references.ts -> scripts/lib/skill-citations/grammar.ts; 1 gap file(s)
@@ -1828,7 +1830,7 @@ scripts/tests/spec-linter-structure.test.ts | gap files 1
 scripts/tests/test-select-attribution.test.ts | gap files 1
 
 ### ci-parity
-pending 94 lines
+pending 95 lines
 scripts/lib/build-ci/** | gap files 6
 scripts/lib/build-components/** | gap files 25
 scripts/lib/ci-cache-guard/** | gap files 5
@@ -1844,6 +1846,7 @@ scripts/tests/fixtures/skill-scripts-citations/resolving/scripts/** | gap files 
 package-lock.json | gap files 1
 scripts/build-components.ts | gap files 1
 scripts/check-ci-pre-push-parity.ts | gap files 1
+scripts/ci-push-dedupe.ts | gap files 1
 scripts/ci-result.ts | gap files 1
 scripts/convert-ci-paths.ts | gap files 1
 scripts/monorepo-release.ts | gap files 1
