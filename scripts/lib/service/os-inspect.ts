@@ -95,8 +95,11 @@ const INHERITED_ENV = [
   "TMP",
   "USERPROFILE",
   // Without PSModulePath, powershell.exe rebuilds its module path on every start: a state
-  // read took 18 s instead of 0.4 s on windows-latest (spec 0252, probe job).
+  // read took 18 s instead of 0.4 s on windows-latest (spec 0252, probe job). Without
+  // PSModuleAnalysisCachePath, the module analysis cache is rebuilt on every start: ~20 s
+  // instead of ~0.4 s per probe on windows-latest (run 50325092389).
   "PSModulePath",
+  "PSModuleAnalysisCachePath",
   "APPDATA",
   "LOCALAPPDATA",
   "HOME",
