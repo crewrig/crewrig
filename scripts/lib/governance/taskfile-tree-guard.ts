@@ -30,6 +30,10 @@ export const ROOT_READER_ALLOW: ReadonlyMap<string, string> = new Map([
   ],
   ["scripts/lib/governance/taskfile-tree-guard.ts", "the guard names the root file it checks"],
   [
+    "scripts/lib/test-select/gap-units.ts",
+    "names the root file as the input of check-test-select (class H) and as the R17 companion rule of the glob gap plan; it reads no file",
+  ],
+  [
     "scripts/tests/check-taskfile-commands.test.ts",
     "writes its own root Taskfile into a mkdtemp fixture tree",
   ],

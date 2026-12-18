@@ -61,6 +61,50 @@ capabilities:
       - "scripts/tls-exec.ts"
       - "scripts/tests/usage-archive-scopes.test.ts"
       - "scripts/tests/lib/**"
+      - "scripts/build-antigravity-extension.ts"
+      - "scripts/build-claude-plugin.ts"
+      - "scripts/build-components.ts"
+      - "scripts/build-copilot-plugin.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/install-antigravity-extension.ts"
+      - "scripts/install-claude-plugin.ts"
+      - "scripts/install-copilot-plugin.ts"
+      - "scripts/install-extension.ts"
+      - "scripts/manage-antigravity-component.ts"
+      - "scripts/manage-claude-component.ts"
+      - "scripts/manage-copilot-component.ts"
+      - "scripts/manage-workspace-component.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/setup-gemini-interactive.ts"
+      - "scripts/start-chroma-server.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/worktree-claim.ts"
+      - "scripts/doctor-shell.ts"
+      - "scripts/import-claude-history.ts"
+      - "scripts/setup-playwright-mcp.ts"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "docs/**"
+      - "taskfiles/**"
+      - "Taskfile.yml"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: specific
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
     requires:
@@ -139,6 +183,50 @@ capabilities:
       - "scripts/tls-exec.ts"
       - "scripts/tests/usage-archive-scopes.test.ts"
       - "scripts/tests/lib/**"
+      - "scripts/build-antigravity-extension.ts"
+      - "scripts/build-claude-plugin.ts"
+      - "scripts/build-components.ts"
+      - "scripts/build-copilot-plugin.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/install-antigravity-extension.ts"
+      - "scripts/install-claude-plugin.ts"
+      - "scripts/install-copilot-plugin.ts"
+      - "scripts/install-extension.ts"
+      - "scripts/manage-antigravity-component.ts"
+      - "scripts/manage-claude-component.ts"
+      - "scripts/manage-copilot-component.ts"
+      - "scripts/manage-workspace-component.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/setup-gemini-interactive.ts"
+      - "scripts/start-chroma-server.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/worktree-claim.ts"
+      - "scripts/doctor-shell.ts"
+      - "scripts/import-claude-history.ts"
+      - "scripts/setup-playwright-mcp.ts"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "docs/**"
+      - "taskfiles/**"
+      - "Taskfile.yml"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: specific
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
     requires:
@@ -160,3 +248,132 @@ capabilities:
         `tags:` that could select a Windows executor. The Linux leg of the same suites is
         `crewrig-launcher-ts` and `crewrig-launcher-ts-b` (spec 0314 R19, plan of issue #2101). There is no faithful
         equivalent on the other supported engines (spec 0240 R15, spec 0314 R13).
+
+  # Spec 0314 (ticket #2101, WP3 of epic #1822) and spec 0315 (ticket #2114, WP4): the organization launcher, `crewrig init`
+  # and the `build`, `setup` and `update` suites on Windows, a copy of the Linux capability `crewrig-launcher-ts` (same
+  # `paths:`). Every suite runs the template file unmodified against a localhost server and a temporary HOME. The floor
+  # case is not here: it runs on Node.js 22 in `crewrig-launcher-floor`. The author suites (crewrig-author-check,
+  # crewrig-author-evals and crewrig-author-promote) are not here: they run on Linux in `crewrig-launcher-ts` and on
+  # Windows in their own job `windows-crewrig-author` (ci/capabilities/windows-author.yml, spec 0320).
+  # Ticket #2156: the suites run in three shards of about the same test time, so the Windows lane is a third of the single
+  # job's. This capability is the first shard (after windows-governance, spec 0287 R33); `windows-crewrig-launcher-b` and `-c`
+  # (ci/capabilities/windows-launcher.yml) hold the other files with the same `paths:`, `requires` and exception.
+  - id: windows-crewrig-launcher
+    group: windows
+    name: "Windows organization launcher: pin, download, cache, archive, forwarding, init, build, setup, update and manifest closure"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "templates/org-repo/**"
+      - "crewrig.entry.json"
+      - "scripts/crewrig-cli.ts"
+      - "scripts/lib/crewrig-cli/**"
+      - "scripts/lib/framework-release/**"
+      - "scripts/lib/packaging/**"
+      - "scripts/lib/build-components/config.ts"
+      - "scripts/lib/build-components/args.ts"
+      - "scripts/lib/build-components/conventions-block.ts"
+      - "scripts/lib/build-components/diagnostics.ts"
+      - "scripts/lib/build-components/types.ts"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "config/ORGANIZATION.md.template"
+      - "config/TOOLS.md.template"
+      - "config/expertise/**"
+      - "config/teams/**"
+      - "config/level/**"
+      - "scripts/tests/crewrig-*.test.ts"
+      - "scripts/tests/lib/launcher-rig.ts"
+      - "scripts/tests/lib/hostile-tar.ts"
+      - "scripts/tests/lib/fast-clock.ts"
+      - "scripts/tests/lib/init-scaffold.ts"
+      - "scripts/tests/lib/tar-reader.ts"
+      - "scripts/lib/**"
+      - "hooks/**"
+      - "config/**"
+      - "artifacts/core/**"
+      - "artifacts/library/**"
+      - "model-mappings/**"
+      - ".claude/skills/init-*/**"
+      - ".gemini/skills/init-*/**"
+      - ".gemini/commands/init-*"
+      - ".github/skills/init-*/**"
+      - ".agents/skills/init-*/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/tests/usage-archive-scopes.test.ts"
+      - "scripts/tests/lib/**"
+      - "scripts/build-antigravity-extension.ts"
+      - "scripts/build-claude-plugin.ts"
+      - "scripts/build-components.ts"
+      - "scripts/build-copilot-plugin.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/install-antigravity-extension.ts"
+      - "scripts/install-claude-plugin.ts"
+      - "scripts/install-copilot-plugin.ts"
+      - "scripts/install-extension.ts"
+      - "scripts/manage-antigravity-component.ts"
+      - "scripts/manage-claude-component.ts"
+      - "scripts/manage-copilot-component.ts"
+      - "scripts/manage-workspace-component.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/setup-gemini-interactive.ts"
+      - "scripts/start-chroma-server.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/worktree-claim.ts"
+      - "scripts/doctor-shell.ts"
+      - "scripts/import-claude-history.ts"
+      - "scripts/setup-playwright-mcp.ts"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "docs/**"
+      - "taskfiles/**"
+      - "Taskfile.yml"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
+    portability: specific
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:windows-crewrig-launcher
+    exception:
+      engine: github-actions
+      evidence: >
+        Runs on the GitHub-hosted `windows-latest` runner
+        (.github/workflows/_ci-windows.yml, job `windows-crewrig-launcher`), where the
+        launcher's Windows-only behaviour (directory rename retries, junction homes,
+        `EPERM` on an existing target) is exercised. GitLab CI, as configured for this
+        repository, exposes no Windows runner: every generated GitLab job derives its
+        `image` from `requires.runtime` through `runtime_to_image` (scripts/build-ci.ts),
+        which maps only to Linux Docker images, and .gitlab-ci.yml declares no runner
+        `tags:` that could select a Windows executor. The Linux leg of the same suites is
+        `crewrig-launcher-ts` and `crewrig-launcher-ts-b` (spec 0314 R19, plan of issue #2101).
+        There is no faithful equivalent on the other supported engines (spec 0240 R15, spec 0314 R13).

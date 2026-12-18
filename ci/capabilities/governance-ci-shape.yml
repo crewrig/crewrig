@@ -23,6 +23,13 @@ capabilities:
           - ".github/workflows/build.yml"
           - ".github/workflows/_ci-*.yml"
           - "taskfiles/ci/governance.yml"
+          - "package-lock.json"
+          - "scripts/build-ci.ts"
+          - "scripts/lib/framework-release/vendor.ts"
+          - "scripts/lib/yq-accessors/index.ts"
+          - "scripts/lib/yq-accessors/load.ts"
+          - "scripts/lib/yq-accessors/render.ts"
+          - "scripts/*.ts"
       - on: push
         branches: [main, "release/**"]
     portability: portable
@@ -74,6 +81,15 @@ capabilities:
           - "scripts/lib/yq-accessors/**"
           - "scripts/lib/glob-engine.ts"
           - "scripts/tests/skill-size-budgets.test.ts"
+          - "package-lock.json"
+          - "scripts/lib/yaml-text.ts"
+          - "scripts/lib/framework-release/vendor.ts"
+          - "scripts/tests/crewrig-author-check.test.ts"
+          - "scripts/tests/crewrig-author-evals.test.ts"
+          - "scripts/tests/crewrig-author-promote.test.ts"
+          - "scripts/tests/crewrig-feedback-routing.test.ts"
+          - "scripts/tests/crewrig-launcher-floor.test.ts"
+          - "scripts/tests/lib/yaml-lib.ts"
       - on: push
         branches: [main, "release/**"]
     portability: portable

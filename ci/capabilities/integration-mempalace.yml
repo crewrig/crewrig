@@ -1,0 +1,211 @@
+# CI capabilities: group integration, part mempalace (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  - id: mempalace
+    group: integration
+    name: "Test mempalace transcript, pin, and runtime guards"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/tests/mempalace-doctor-*.test.ts"
+      - "scripts/tests/mempalace-runtime-guard-*.test.ts"
+      - "scripts/tests/mempalace-pin-*.test.ts"
+      - "scripts/tests/mempalace-version-range.test.ts"
+      - "scripts/tests/lib/doctor-machine.ts"
+      - "scripts/tests/lib/doctor-wrappers.ts"
+      - "scripts/tests/lib/mempalace-guard-fixture.ts"
+      - "scripts/tests/lib/mempalace-pin-rig.ts"
+      - "scripts/tests/lib/mempalace-range-scan.ts"
+      - "scripts/tests/fixtures/mempalace-pin/**"
+      - "scripts/tests/mempalace-http-client-reuse.test.ts"
+      - "scripts/tests/system-context-store.test.ts"
+      - "scripts/tests/setup-transcript-antigravity-*.test.ts"
+      - "scripts/tests/lib/antigravity-transcript-rig.ts"
+      - "scripts/tests/setup-transcript-*.test.ts"
+      - "scripts/tests/lib/transcript-manifest-rig.ts"
+      - "scripts/tests/antigravity-manage-sandbox.test.ts"
+      - "scripts/tests/antigravity-tier-twin.test.ts"
+      - "scripts/tests/lib/antigravity-fixtures.ts"
+      - "scripts/tests/lib/worktree-fixtures.ts"
+      - "scripts/tests/lib/install-sandbox.ts"
+      - "scripts/tests/e2e-probes-antigravity-discovery.test.ts"
+      - "hooks/worktree-git-guard.ts"
+      - "hooks/mempalace-transcript.ts"
+      - "scripts/tests/fixtures/mempalace-transcript/**"
+      - "scripts/worktree-claim.ts"
+      - "scripts/tests/lib/print-manage-declarations.ts"
+      - "scripts/lib/**"
+      - "artifacts/library/skills/mempalace/**"
+      - "artifacts/library/skills/harness-report/**"
+      - "config/copilot/*.json.template"
+      - "scripts/manage-antigravity-component.ts"
+      - "scripts/setup-*-interactive.ts"
+      - "scripts/tests/setup-retarget-*.test.ts"
+      - "scripts/tests/lib/setup-*.ts"
+      - "scripts/tests/lib/build-fixture-tree.ts"
+      - "scripts/tests/lib/hermetic-env.ts"
+      - "scripts/tests/lib/real-home-guard.ts"
+      - "scripts/tests/lib/print-setup-declarations.ts"
+      - "scripts/tests/fixtures/setup-golden/**"
+      - "scripts/tests/fixtures/setup-declarations/**"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/tests/lib/capability.ts"
+      - "package-lock.json"
+      - "hooks/antigravity-statusline-shim.ts"
+      - "scripts/build-components.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/hook-wiring.ts"
+      - "scripts/manage-claude-component.ts"
+      - "scripts/manage-copilot-component.ts"
+      - "scripts/manage-workspace-component.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/start-chroma-server.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-capture-optin.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "artifacts/library/**"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "artifacts/core/rules/**"
+      - "artifacts/core/system-context/**"
+      - "artifacts/core/fragments/**"
+      - "config/**"
+      - "model-mappings/**"
+      - "hooks/**"
+      - "ci/capabilities/**"
+      - "scripts/*.ts"
+    portability: portable
+    changeset-gated: true
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"]}
+    requires:
+      # python@3.12 is the primary/image runtime (unchanged); node@24 is a SECONDARY runtime this job also needs for its
+      # TypeScript test (mempalace-http-client-reuse.test.ts), installed alongside the image (spec 0242, issue #1370).
+      runtime: [python@3.12, node@24]
+      tools: [yq, jq, task]
+      install: omit-dev
+    cache:
+      files:
+        - "scripts/tests/mempalace-doctor-*.test.ts"
+        - "scripts/tests/mempalace-runtime-guard-*.test.ts"
+        - "scripts/tests/mempalace-pin-*.test.ts"
+        - "scripts/tests/mempalace-version-range.test.ts"
+        - "scripts/tests/lib/doctor-machine.ts"
+        - "scripts/tests/lib/doctor-wrappers.ts"
+        - "scripts/tests/lib/mempalace-guard-fixture.ts"
+        - "scripts/tests/lib/mempalace-pin-rig.ts"
+        - "scripts/tests/lib/mempalace-range-scan.ts"
+        - "scripts/tests/fixtures/mempalace-pin/**"
+        - "scripts/tests/mempalace-http-client-reuse.test.ts"
+        - "scripts/tests/system-context-store.test.ts"
+        - "scripts/tests/setup-transcript-antigravity-*.test.ts"
+        - "scripts/tests/lib/antigravity-transcript-rig.ts"
+        - "scripts/tests/setup-transcript-*.test.ts"
+        - "scripts/tests/lib/transcript-manifest-rig.ts"
+        - "scripts/tests/antigravity-manage-sandbox.test.ts"
+        - "scripts/tests/antigravity-tier-twin.test.ts"
+        - "scripts/tests/lib/antigravity-fixtures.ts"
+        - "scripts/tests/lib/worktree-fixtures.ts"
+        - "scripts/tests/lib/install-sandbox.ts"
+        - "scripts/tests/e2e-probes-antigravity-discovery.test.ts"
+        - "hooks/worktree-git-guard.ts"
+        - "hooks/mempalace-transcript.ts"
+        - "scripts/tests/fixtures/mempalace-transcript/**"
+        - "scripts/worktree-claim.ts"
+        - "scripts/tests/lib/print-manage-declarations.ts"
+        - "scripts/lib/**"
+        - "artifacts/library/skills/mempalace/**"
+        - "artifacts/library/skills/harness-report/**"
+        - "config/copilot/*.json.template"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/setup-*-interactive.ts"
+        - "scripts/tests/setup-retarget-*.test.ts"
+        - "scripts/tests/lib/setup-*.ts"
+        - "scripts/tests/lib/build-fixture-tree.ts"
+        - "scripts/tests/lib/hermetic-env.ts"
+        - "scripts/tests/lib/real-home-guard.ts"
+        - "scripts/tests/lib/print-setup-declarations.ts"
+        - "scripts/tests/fixtures/setup-golden/**"
+        - "scripts/tests/fixtures/setup-declarations/**"
+      env: []
+    command:
+      - task ci:mempalace
+
+  # Spec 0247 R31, plan step 22(a): the black-box suites of the TypeScript MemPalace transcript hook and of its wiring
+  # (hook-transcript-* suites). The Bash oracle keeps running through the shim in the `mempalace` capability above.
+  # Deliberately NOT changeset-gated (node@22 rule, see `changeset-coverage`).
+  - id: mempalace-transcript
+    group: integration
+    name: "Validate the MemPalace transcript hook and its wiring (TypeScript)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "hooks/mempalace-transcript.*"
+      - "scripts/lib/mempalace-transcript/**"
+      - "scripts/lib/tls-env.ts"
+      - "scripts/lib/tls-env-quote.ts"
+      - "scripts/lib/transcript-recognition.ts"
+      - "scripts/lib/hook-*.ts"
+      - "scripts/hook-wiring.ts"
+      - "scripts/lib/usage-store/mcp.*"
+      - "scripts/usage-capture-optin.ts"
+      - "scripts/setup-*-interactive.ts"
+      - "hooks/*-transcript-hooks.json"
+      - "scripts/tests/mempalace-transcript-*.test.ts"
+      - "scripts/tests/hook-transcript-*.test.ts"
+      - "scripts/tests/lib/with-stub-daemon.ts"
+      - "scripts/tests/lib/transcript-*.ts"
+      - "scripts/tests/lib/spawn-spy.ts"
+      - "scripts/tests/lib/windows-invocation.ts"
+      - "scripts/tests/fixtures/mempalace-transcript/**"
+      - "scripts/lib/git-env.ts"
+      - "scripts/tests/lib/worktree-fixtures.ts"
+      - "hooks/usage-capture.ts"
+      - "hooks/worktree-git-guard.ts"
+      - "scripts/worktree-claim.ts"
+      - "scripts/lib/jsonc.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/paths.ts"
+      - "scripts/lib/require-dependency.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/build-cli-matrix/run.ts"
+      - "scripts/lib/ci-pre-push/run.ts"
+      - "scripts/lib/crewrig-cli/runtime/run.ts"
+      - "scripts/lib/probe-antigravity/run.ts"
+      - "scripts/lib/probe-extension-hooks/run.ts"
+      - "scripts/lib/probe-extension-mcp-token/run.ts"
+      - "scripts/lib/setup/usage-capture.ts"
+      - "scripts/lib/skill-evals/run.ts"
+      - "scripts/lib/skill-quality/run.ts"
+      - "scripts/lib/sync-from-upstream/run.ts"
+      - "scripts/lib/tls-exec/run.ts"
+      - "scripts/lib/worktree-claim/run.ts"
+      - "scripts/tests/lib/bounded-wall-clock.ts"
+      - "scripts/tests/lib/capability.ts"
+      - "scripts/tests/lib/guard-wiring-fixtures.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:mempalace-transcript

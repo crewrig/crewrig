@@ -60,6 +60,39 @@ capabilities:
       - "scripts/tests/fixtures/setup-declarations/**"
       - "scripts/check-skill-versions.ts"
       - "scripts/lib/governance/**"
+      - "package-lock.json"
+      - "scripts/build-components.ts"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/install-antigravity-extension.ts"
+      - "scripts/install-claude-plugin.ts"
+      - "scripts/install-copilot-plugin.ts"
+      - "scripts/install-extension.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/start-chroma-server.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/tests/fixtures/build-components/entry-kit.ts"
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts"
+      - "scripts/tests/lib/build-sandbox.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -86,6 +119,18 @@ capabilities:
       - "**/*.md"
       - "scripts/check-markdown-links.ts"
       - "scripts/lib/governance/**"
+      - "scripts/lib/ci-cache-guard/**"
+      - "package-lock.json"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -179,6 +224,21 @@ capabilities:
       - "scripts/lib/release-pr.ts"
       - "scripts/lib/ci-push/gha-if.ts"
       - "scripts/lib/ci-run-outcomes/**"
+      - "scripts/lib/ci-cache-guard/**"
+      - "package-lock.json"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -323,104 +383,3 @@ capabilities:
       runtime: node@24
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-push-dedupe.ts
-
-  # Spec 0287 R28: the path decision of every capability, computed once before the jobs start. It is the leading job of
-  # _ci-gate.yml, exported as the `selected` output that the later-stage callees read in their job `if:`. Its own
-  # command, like pr-scope, for the same reason: a failure must not run cancel-on-failure (it would cancel the run that
-  # the fail-open rule keeps alive). Accepted gap (R26): GitLab has no pull-request path decision of this shape, so the
-  # GitLab generates no job for this capability (it is specific, GitHub only).
-  - id: paths-plan
-    group: gate
-    name: "Decide the path filters of every capability before the jobs start"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        The decision feeds the job-level `if:` of the later-stage callees of build.yml, a GitHub Actions construct. A
-        failure of this job must not run cancel-on-failure, which would cancel the whole run, so it cannot go through the
-        ci-job thin job (.github/actions/ci-job/action.yml). GitLab has no equivalent job-run predicate (spec 0287 R28).
-    requires:
-      runtime: node@24
-    command:
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-paths-gate.ts --all --json
-
-  # Issue #2321 step 5b: the scripting-conventions checks (docs/scripting-conventions.md, Rules 1 and 3), folded from the
-  # former scripting-conventions.yml. Pull-request only (no push trigger, see ci/push-main-exemptions.txt): a classic job
-  # of _ci-gate.yml with `if: github.event_name == 'pull_request'`. The check is scripts/check-scripting-conventions.ts,
-  # which reads the whole scripts/ and hooks/ trees, so the paths filter stands for the files it reads.
-  - id: grep-anti-patterns
-    group: gate
-    name: "Flag scripting anti-patterns in scripts and hooks"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-        paths:
-          - "scripts/**"
-          - "hooks/**"
-          - ".github/workflows/_ci-gate.yml"
-    portability: portable
-    requires:
-      runtime: node@24
-      tools: [task]
-    command:
-      - task ci:grep-anti-patterns
-
-  # Spec 0325 R3 and R4: the test-selection governance check (scripts/check-test-select.ts). It fails on an undeclared
-  # opaque site, a relative import that names no file, or a declared glob that names nothing, in scripts/, hooks/ and
-  # artifacts/. Its paths are the trees it scans and the capability reference it reads. Its self-test is a separate
-  # capability (spec 0281 pattern), a node --test file on mkdtemp fixtures.
-  - id: check-test-select
-    group: gate
-    name: "Check the test-selection graph: opaque sites, imports and declared globs"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/**"
-      - "hooks/**"
-      - "artifacts/**"
-      - "ci/capabilities/**"
-      - "taskfiles/ci/gate.yml"
-      - ".github/workflows/_ci-gate.yml"
-    portability: portable
-    changeset-gated: true
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:check-test-select
-
-  - id: check-test-select-selftest
-    group: gate
-    name: "Self-test the test-selection governance check on planted fixtures"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/check-test-select.ts"
-      - "scripts/lib/test-select/**"
-      - "scripts/lib/ci-parity/**"
-      - "scripts/lib/yq-accessors/**"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/tests/check-test-select.test.ts"
-      - "ci/capabilities/**"
-      - "taskfiles/ci/gate.yml"
-      - ".github/workflows/_ci-gate.yml"
-    portability: portable
-    changeset-gated: true
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:check-test-select-selftest

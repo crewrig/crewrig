@@ -37,6 +37,18 @@ capabilities:
       - "scripts/tests/lib/setup-*.ts"
       - "scripts/tests/lib/real-home-guard.ts"
       - "scripts/tests/fixtures/setup-golden/**"
+      - "artifacts/library/**"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "model-mappings/**"
+      - "ci/capabilities/**"
+      - "ci/task-pin.json"
+      - ".gitlab-ci.yml"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml", "Taskfile.yml"]}
     requires:
@@ -61,6 +73,23 @@ capabilities:
       - "scripts/check-figure-labels.ts"
       - "scripts/lib/governance/**"
       - "scripts/lib/sequence-matcher.ts"
+      - "scripts/lib/ci-cache-guard/**"
+      - "package-lock.json"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/worktree-claim/launch-windows.ts"
+      - "scripts/lib/worktree-claim/types.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/tesseract-standin.ts"
+      - "scripts/tests/lib/windows-proof-support.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -68,114 +97,6 @@ capabilities:
       tools: [task, tesseract]
     command:
       - task ci:figure-labels
-
-  - id: mempalace
-    group: integration
-    name: "Test mempalace transcript, pin, and runtime guards"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/tests/mempalace-doctor-*.test.ts"
-      - "scripts/tests/mempalace-runtime-guard-*.test.ts"
-      - "scripts/tests/mempalace-pin-*.test.ts"
-      - "scripts/tests/mempalace-version-range.test.ts"
-      - "scripts/tests/lib/doctor-machine.ts"
-      - "scripts/tests/lib/doctor-wrappers.ts"
-      - "scripts/tests/lib/mempalace-guard-fixture.ts"
-      - "scripts/tests/lib/mempalace-pin-rig.ts"
-      - "scripts/tests/lib/mempalace-range-scan.ts"
-      - "scripts/tests/fixtures/mempalace-pin/**"
-      - "scripts/tests/mempalace-http-client-reuse.test.ts"
-      - "scripts/tests/system-context-store.test.ts"
-      - "scripts/tests/setup-transcript-antigravity-*.test.ts"
-      - "scripts/tests/lib/antigravity-transcript-rig.ts"
-      - "scripts/tests/setup-transcript-*.test.ts"
-      - "scripts/tests/lib/transcript-manifest-rig.ts"
-      - "scripts/tests/antigravity-manage-sandbox.test.ts"
-      - "scripts/tests/antigravity-tier-twin.test.ts"
-      - "scripts/tests/lib/antigravity-fixtures.ts"
-      - "scripts/tests/lib/worktree-fixtures.ts"
-      - "scripts/tests/lib/install-sandbox.ts"
-      - "scripts/tests/e2e-probes-antigravity-discovery.test.ts"
-      - "hooks/worktree-git-guard.ts"
-      - "hooks/mempalace-transcript.ts"
-      - "scripts/tests/fixtures/mempalace-transcript/**"
-      - "scripts/worktree-claim.ts"
-      - "scripts/tests/lib/print-manage-declarations.ts"
-      - "scripts/lib/**"
-      - "artifacts/library/skills/mempalace/**"
-      - "artifacts/library/skills/harness-report/**"
-      - "config/copilot/*.json.template"
-      - "scripts/manage-antigravity-component.ts"
-      - "scripts/setup-*-interactive.ts"
-      - "scripts/tests/setup-retarget-*.test.ts"
-      - "scripts/tests/lib/setup-*.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/hermetic-env.ts"
-      - "scripts/tests/lib/real-home-guard.ts"
-      - "scripts/tests/lib/print-setup-declarations.ts"
-      - "scripts/tests/fixtures/setup-golden/**"
-      - "scripts/tests/fixtures/setup-declarations/**"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/tests/lib/capability.ts"
-    portability: portable
-    changeset-gated: true
-    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"]}
-    requires:
-      # python@3.12 is the primary/image runtime (unchanged); node@24 is a SECONDARY runtime this job also needs for its
-      # TypeScript test (mempalace-http-client-reuse.test.ts), installed alongside the image (spec 0242, issue #1370).
-      runtime: [python@3.12, node@24]
-      tools: [yq, jq, task]
-      install: omit-dev
-    cache:
-      files:
-        - "scripts/tests/mempalace-doctor-*.test.ts"
-        - "scripts/tests/mempalace-runtime-guard-*.test.ts"
-        - "scripts/tests/mempalace-pin-*.test.ts"
-        - "scripts/tests/mempalace-version-range.test.ts"
-        - "scripts/tests/lib/doctor-machine.ts"
-        - "scripts/tests/lib/doctor-wrappers.ts"
-        - "scripts/tests/lib/mempalace-guard-fixture.ts"
-        - "scripts/tests/lib/mempalace-pin-rig.ts"
-        - "scripts/tests/lib/mempalace-range-scan.ts"
-        - "scripts/tests/fixtures/mempalace-pin/**"
-        - "scripts/tests/mempalace-http-client-reuse.test.ts"
-        - "scripts/tests/system-context-store.test.ts"
-        - "scripts/tests/setup-transcript-antigravity-*.test.ts"
-        - "scripts/tests/lib/antigravity-transcript-rig.ts"
-        - "scripts/tests/setup-transcript-*.test.ts"
-        - "scripts/tests/lib/transcript-manifest-rig.ts"
-        - "scripts/tests/antigravity-manage-sandbox.test.ts"
-        - "scripts/tests/antigravity-tier-twin.test.ts"
-        - "scripts/tests/lib/antigravity-fixtures.ts"
-        - "scripts/tests/lib/worktree-fixtures.ts"
-        - "scripts/tests/lib/install-sandbox.ts"
-        - "scripts/tests/e2e-probes-antigravity-discovery.test.ts"
-        - "hooks/worktree-git-guard.ts"
-        - "hooks/mempalace-transcript.ts"
-        - "scripts/tests/fixtures/mempalace-transcript/**"
-        - "scripts/worktree-claim.ts"
-        - "scripts/tests/lib/print-manage-declarations.ts"
-        - "scripts/lib/**"
-        - "artifacts/library/skills/mempalace/**"
-        - "artifacts/library/skills/harness-report/**"
-        - "config/copilot/*.json.template"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/setup-*-interactive.ts"
-        - "scripts/tests/setup-retarget-*.test.ts"
-        - "scripts/tests/lib/setup-*.ts"
-        - "scripts/tests/lib/build-fixture-tree.ts"
-        - "scripts/tests/lib/hermetic-env.ts"
-        - "scripts/tests/lib/real-home-guard.ts"
-        - "scripts/tests/lib/print-setup-declarations.ts"
-        - "scripts/tests/fixtures/setup-golden/**"
-        - "scripts/tests/fixtures/setup-declarations/**"
-      env: []
-    command:
-      - task ci:mempalace
 
   - id: chroma-mcp
     group: integration
@@ -202,6 +123,40 @@ capabilities:
       - "config/launchd/**"
       - "config/systemd/**"
       - "config/windows/**"
+      - "package-lock.json"
+      - "hooks/mempalace-transcript.ts"
+      - "scripts/build-components.ts"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/manage-antigravity-component.ts"
+      - "scripts/manage-claude-component.ts"
+      - "scripts/manage-copilot-component.ts"
+      - "scripts/manage-workspace-component.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/setup-gemini-interactive.ts"
+      - "scripts/start-chroma-server.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-chroma-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/tests/status-mcp-lifecycle.test.ts"
+      - "scripts/tests/lib/chroma-stand-in.ts"
+      - "scripts/tests/lib/print-setup-declarations.ts"
+      - "scripts/tests/lib/production-ports.ts"
+      - "scripts/tests/lib/worktree-fixtures.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -261,6 +216,49 @@ capabilities:
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/usage-headless.ts"
       - "scripts/tests/lib/hermetic-env.ts"
+      - "scripts/probe-antigravity-discovery.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/ci-pre-push/run.ts"
+      - "scripts/lib/create-extension/report.ts"
+      - "scripts/lib/crewrig-cli/runtime/run.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/mempalace-transcript/run.ts"
+      - "scripts/lib/probe-antigravity/run.ts"
+      - "scripts/lib/probe-extension-hooks/run.ts"
+      - "scripts/lib/probe-extension-mcp-token/run.ts"
+      - "scripts/lib/rules-split-ab/exec.ts"
+      - "scripts/lib/rules-split-ab/report.ts"
+      - "scripts/lib/service/exec.ts"
+      - "scripts/lib/skill-quality/run.ts"
+      - "scripts/lib/sync-from-upstream/run.ts"
+      - "scripts/lib/tls-exec/run.ts"
+      - "scripts/lib/usage-capture/record.js"
+      - "scripts/lib/usage-capture/sink.js"
+      - "scripts/lib/usage-capture/adapters/headless-envelope.js"
+      - "scripts/lib/usage-store/journal.js"
+      - "scripts/lib/usage-store/layout.js"
+      - "scripts/lib/usage-store/mcp.js"
+      - "scripts/lib/usage-store/mirror.js"
+      - "scripts/lib/usage-store/prune.js"
+      - "scripts/lib/usage-store/validator/ajv-formats-formats.js"
+      - "scripts/lib/usage-store/validator/formats.js"
+      - "scripts/lib/usage-store/validator/ucs2length.js"
+      - "scripts/lib/usage-store/validator/validate.js"
+      - "scripts/lib/worktree-claim/run.ts"
+      - "Taskfile.yml"
+      - "docs/**"
+      - "taskfiles/**"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     changeset-gated: true
     select: {mode: shadow, reads: ["tests/e2e/**", "Taskfile.yml", "docs/**"]}
@@ -347,6 +345,15 @@ capabilities:
       - "scripts/tests/lib/windows-invocation.ts"
       - "scripts/tests/fixtures/worktree-claim/**"
       - "scripts/tests/fixtures/worktree-guard/**"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/paths.ts"
+      - "scripts/tests/lib/capability.ts"
+      - "scripts/tests/lib/git-shim.ts"
+      - "scripts/tests/lib/golden-normalize.ts"
+      - "scripts/tests/lib/golden-replay.ts"
+      - "scripts/tests/lib/guard-asserts.ts"
+      - "scripts/tests/lib/guard-tree.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
     portability: portable
     requires:
       runtime: node@24
@@ -386,6 +393,55 @@ capabilities:
       - "scripts/tests/skill-evals-*.test.ts"
       - "scripts/tests/lib/skill-evals-*.ts"
       - "tests/e2e/lib/llm_judge*"
+      - "scripts/lib/build-components/**"
+      - "scripts/lib/model-resolve/**"
+      - "scripts/lib/skill-citations/**"
+      - "tests/e2e/lib/llm_judge_drivers/**"
+      - "package-lock.json"
+      - "artifacts/core/skills/pr-reviewer/scripts/lint-skill.ts"
+      - "scripts/build-ci.ts"
+      - "scripts/build-components.ts"
+      - "scripts/check-skill-versions.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/lib/component-resolve.ts"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/model-resolve.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/paths.ts"
+      - "scripts/lib/provenance-carrying.ts"
+      - "scripts/lib/provenance-marker.ts"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/require-dependency.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/usage-wrapper.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-pre-push/run.ts"
+      - "scripts/lib/format-reference/generate.ts"
+      - "scripts/lib/format-reference/markers.ts"
+      - "scripts/lib/format-reference/self-contained.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/governance/base-ref.ts"
+      - "scripts/lib/governance/bump-scan.ts"
+      - "scripts/lib/governance/git-run.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/governance/skill-versions.ts"
+      - "scripts/lib/usage-store/declaration.js"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/fixtures/build-components/entry-kit.ts"
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts"
+      - "scripts/tests/lib/build-fixture-tree.ts"
+      - "scripts/tests/lib/ci-reference-fixtures.ts"
+      - "scripts/tests/lib/governance-sandbox.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
+      - "hooks/*.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -394,42 +450,3 @@ capabilities:
       install: omit-dev
     command:
       - task ci:skill-evals-tests
-
-  # Spec 0247 R31, plan step 22(a): the black-box suites of the TypeScript MemPalace transcript hook and of its wiring
-  # (hook-transcript-* suites). The Bash oracle keeps running through the shim in the `mempalace` capability above.
-  # Deliberately NOT changeset-gated (node@22 rule, see `changeset-coverage`).
-  - id: mempalace-transcript
-    group: integration
-    name: "Validate the MemPalace transcript hook and its wiring (TypeScript)"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "hooks/mempalace-transcript.*"
-      - "scripts/lib/mempalace-transcript/**"
-      - "scripts/lib/tls-env.ts"
-      - "scripts/lib/tls-env-quote.ts"
-      - "scripts/lib/transcript-recognition.ts"
-      - "scripts/lib/hook-*.ts"
-      - "scripts/hook-wiring.ts"
-      - "scripts/lib/usage-store/mcp.*"
-      - "scripts/usage-capture-optin.ts"
-      - "scripts/setup-*-interactive.ts"
-      - "hooks/*-transcript-hooks.json"
-      - "scripts/tests/mempalace-transcript-*.test.ts"
-      - "scripts/tests/hook-transcript-*.test.ts"
-      - "scripts/tests/lib/with-stub-daemon.ts"
-      - "scripts/tests/lib/transcript-*.ts"
-      - "scripts/tests/lib/spawn-spy.ts"
-      - "scripts/tests/lib/windows-invocation.ts"
-      - "scripts/tests/fixtures/mempalace-transcript/**"
-      - "scripts/lib/git-env.ts"
-      - "scripts/tests/lib/worktree-fixtures.ts"
-    portability: portable
-    requires:
-      runtime: node@24
-      tools: [task]
-    command:
-      - task ci:mempalace-transcript

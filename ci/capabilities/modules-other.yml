@@ -1,196 +1,6 @@
 # CI capabilities: group modules, part other (format: docs/ci-reference-format.md, spec 0309).
 capabilities:
 
-  # Spec 0250 R27, R28 (issue #1332): the TypeScript component-build core, its library twins and their node --test suites.
-  # `paths:` lists every entry literally (only `*` and `**`, per scripts/lib/glob-engine.ts). Needs yq: the parity suites
-  # drive the shell build. The install is the production command of spec 0240 R4, so suites are NAMED, not globbed, to
-  # keep the dev-toolchain suite (build-components-built-trees.test.ts, run in `lint-typescript`) out. The conformance,
-  # differential and YAML corpus suites spawn `bash` and `yq` and retire with the shell script (PR D).
-  - id: build-components-ts
-    group: modules
-    name: "Run the TypeScript component-build core and shared library twin suites"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/build-components.*"
-      - "scripts/lib/build-components/**"
-      - "artifacts/core/fragments/**"
-      - "scripts/lib/skill-citations/**"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/format-reference/**"
-      - "scripts/tests/format-reference.test.ts"
-      - "scripts/tests/build-components-*.test.ts"
-      - "scripts/tests/build-sandbox.test.ts"
-      - "scripts/tests/repo-agent-frontmatter.test.ts"
-      - "scripts/tests/lib/build-sandbox.ts"
-      - "scripts/tests/yaml-text.test.ts"
-      - "scripts/tests/render-command.test.ts"
-      - "scripts/tests/component-resolve.test.ts"
-      - "scripts/tests/model-resolve-*.test.ts"
-      - "scripts/tests/component-twins-conformance*.test.ts"
-      - "scripts/tests/extension-conformance.test.ts"
-      - "scripts/tests/resolve-golden-reconcile.test.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
-      - "scripts/tests/lib/shell-resolve-harness.ts"
-      - "scripts/tests/lib/shell-resolve-compare.ts"
-      - "scripts/tests/lib/resolve-documented.ts"
-      - "scripts/tests/lib/organisation-documented.ts"
-      - "scripts/tests/lib/golden-reconcile.ts"
-      - "scripts/tests/lib/model-resolve-golden*.ts"
-      - "scripts/tests/lib/component-resolve-golden.ts"
-      - "scripts/tests/lib/component-resolve-sh.ts"
-      - "scripts/tests/lib/component-twins-harness.ts"
-      - "scripts/tests/lib/shell-extension-harness.ts"
-      - "scripts/tests/fixtures/model-resolve-oracle/**"
-      - "scripts/tests/fixtures/component-resolve-oracle/**"
-      - "scripts/tests/lib/mapping-fixtures.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/windows-build-proof.ts"
-      - "scripts/tests/lib/linux-only-notice.ts"
-      - "scripts/tests/lib/shim-env.ts"
-      - "scripts/tests/fixtures/build-components/**"
-      - "artifacts/**"
-      - "model-mappings/**"
-      - "tests/fixtures/**"
-      - "crewrig.config.toml"
-      - "package.json"
-      - "package-lock.json"
-      - ".agents/agents/**"
-      - ".agents/skills/**"
-      - ".claude/agents/**"
-      - ".claude/skills/**"
-      - ".gemini/agents/**"
-      - ".gemini/commands/**"
-      - ".gemini/skills/**"
-      - ".github/agents/**"
-      - ".github/skills/**"
-    portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json"]}
-    requires:
-      runtime: node@24
-      tools: [yq, task]
-      install: omit-dev
-    command:
-      - task ci:build-components-ts
-
-  # Spec 0250 R3, R27: the build entry prints nothing on the oldest Node.js 24 release, where type stripping still emits an
-  # ExperimentalWarning. No `paths:` filter, like mempalace-transcript-node-24-0 below: any shared-module change can
-  # reintroduce a warning. The production install is `requires.install: omit-dev`, as the entry-form suite runs a build that
-  # loads js-yaml. The command is `task ci:<id>` so that the grouped job node-24-0-floor can run it (spec 0049 R33).
-  - id: build-components-ts-node-24-0
-    group: modules
-    name: "Component build entry is silent on Node.js 24.0.0"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    portability: portable
-    requires:
-      runtime: node@24.0.0
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:build-components-ts-node-24-0
-
-  # Spec 0254 R22, R27: the TypeScript extension and plugin builder modules, entries and twin suites (row G1b of epic
-  # #1231). `jq`, `yq` and `bash` are spawned on purpose by suites that retire with the shell scripts (PR D, rows I1, J3,
-  # J4); `yq` stays declared until the differential test is deleted (plan v1-F2). The install carries the dev
-  # dependencies: the scaffold toolchain test (spec 0258 requirement 26) fails, rather than skips, when CI is set and tsc,
-  # Oxlint or Oxfmt is absent.
-  - id: extension-builders-ts
-    group: modules
-    name: "Run the TypeScript extension and plugin builder suites, the golden proof and the real-tree check"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/lib/extension/**"
-      - "scripts/lib/org-mcp.ts"
-      - "scripts/build-extension.*"
-      - "scripts/build-claude-plugin.*"
-      - "scripts/build-copilot-plugin.*"
-      - "scripts/build-antigravity-extension.*"
-      - "scripts/migrate-extension.*"
-      - "scripts/lib/extension-*.json"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/tests/extension-*.test.ts"
-      - "scripts/tests/lib/extension-*.ts"
-      - "scripts/tests/lib/shell-extension-harness.ts"
-      - "scripts/tests/lib/plugin-ctx.ts"
-      - "scripts/tests/lib/windows-extension-proof.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/fixtures/extension-golden/**"
-      - "scripts/tests/fixtures/extension-hooks/**"
-      - "scripts/create-extension.ts"
-      - "scripts/lib/create-extension/**"
-      - "scripts/tests/create-extension-*"
-      - "scripts/tests/lib/create-extension-*"
-      - "scripts/tests/fixtures/create-extension/**"
-      - "extensions/**"
-      - "extension-skeleton/**"
-      - "package.json"
-      - "package-lock.json"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/hook-command.ts"
-      - "scripts/lib/hook-descriptor.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/tests/lib/component-resolve-golden.ts"
-      - "scripts/tests/lib/golden-reconcile.ts"
-      - "scripts/tests/lib/path-scrub.ts"
-      - "scripts/tests/lib/setup-source-scan.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
-    portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "model-mappings/**", "hooks/**", "docs/**", "templates/org-repo/**", "ci/*.txt"]}
-    requires:
-      runtime: node@24
-      tools: [jq, yq, task]
-      install: install
-    command:
-      - task ci:extension-builders-ts
-
-  # Spec 0254 R4: the extension entries print nothing on the oldest Node.js 24 release. No `paths:` filter, like
-  # build-components-ts-node-24-0: any shared-module change can reintroduce a warning. The production install is
-  # `requires.install: omit-dev`; the command is `task ci:<id>` for the grouped job node-24-0-floor (spec 0049 R33).
-  - id: extension-builders-ts-node-24-0
-    group: modules
-    name: "Extension and plugin builder entries are silent on Node.js 24.0.0"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    portability: portable
-    requires:
-      runtime: node@24.0.0
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:extension-builders-ts-node-24-0
-
   # Spec 0258 R27-R29 (ticket #1337), PR A: the skill-script oracle: each skill's bundled shell script runs in a sandbox
   # and is compared with the committed goldens. Linux only (Linux-byte goldens; suites spawn `bash`, `jq` and Go `yq`). No
   # dev-toolchain. On GitHub `yq` is pinned to v4.44.3 and its sha256 checked, the version the goldens were generated
@@ -229,6 +39,60 @@ capabilities:
       - "scripts/tests/lib/harness-curator-callers.ts"
       - "scripts/tests/lib/hermetic-env.ts"
       - "scripts/tests/lib/worktree-fixtures.ts"
+      - "hooks/worktree-git-guard.ts"
+      - "scripts/check-comment-size.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/reserve-spec-id.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/ticket-pickup.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/worktree-claim.ts"
+      - "scripts/lib/forge-assignment.ts"
+      - "scripts/lib/mempalace-pin.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/runtime-command.ts"
+      - "scripts/lib/ticket-pickup-contract.ts"
+      - "scripts/lib/ticket-pickup.ts"
+      - "scripts/lib/tls-env-quote.ts"
+      - "scripts/lib/tls-env.ts"
+      - "scripts/lib/version-root.ts"
+      - "scripts/lib/build-ci/check.ts"
+      - "scripts/lib/crewrig-cli/author/check.ts"
+      - "scripts/lib/crewrig-cli/runtime/writer.ts"
+      - "scripts/lib/docs-index/check.ts"
+      - "scripts/lib/history-import/pin.ts"
+      - "scripts/lib/history-import/prune-args.ts"
+      - "scripts/lib/history-import/prune-cutoff.ts"
+      - "scripts/lib/history-import/prune-env.ts"
+      - "scripts/lib/history-import/prune-interpreter.ts"
+      - "scripts/lib/history-import/prune-run.ts"
+      - "scripts/lib/history-import/prune_drawers.py"
+      - "scripts/lib/history-import/types.ts"
+      - "scripts/lib/service/schedule-names.ts"
+      - "scripts/lib/spec-ids/exit.ts"
+      - "scripts/lib/spec-ids/reserve-allocated.ts"
+      - "scripts/lib/spec-ids/reserve-args.ts"
+      - "scripts/lib/spec-ids/reserve-carrier.ts"
+      - "scripts/lib/spec-ids/reserve-run.ts"
+      - "scripts/lib/usage-store/prune.js"
+      - "config/**"
+      - "docs/**"
+      - "hooks/**"
+      - "ci/*.txt"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/**", "docs/**", "hooks/**", "taskfiles/**", "ci/*.txt"]}
     requires:
@@ -463,6 +327,50 @@ capabilities:
       - "scripts/tls-exec.ts"
       - "scripts/tests/usage-archive-scopes.test.ts"
       - "scripts/tests/lib/**"
+      - "scripts/build-antigravity-extension.ts"
+      - "scripts/build-claude-plugin.ts"
+      - "scripts/build-components.ts"
+      - "scripts/build-copilot-plugin.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/doctor-shell.ts"
+      - "scripts/install-antigravity-extension.ts"
+      - "scripts/install-claude-plugin.ts"
+      - "scripts/install-copilot-plugin.ts"
+      - "scripts/install-extension.ts"
+      - "scripts/manage-antigravity-component.ts"
+      - "scripts/manage-claude-component.ts"
+      - "scripts/manage-copilot-component.ts"
+      - "scripts/manage-workspace-component.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/setup-gemini-interactive.ts"
+      - "scripts/start-chroma-server.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/worktree-claim.ts"
+      - "scripts/import-claude-history.ts"
+      - "scripts/setup-playwright-mcp.ts"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "docs/**"
+      - "taskfiles/**"
+      - "Taskfile.yml"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
     requires:

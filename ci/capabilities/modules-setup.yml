@@ -98,6 +98,18 @@ capabilities:
       - "scripts/tests/lib/windows-install-proof.ts"
       - "scripts/tests/lib/install-golden-*.ts"
       - "scripts/tests/fixtures/install-golden/**"
+      - "artifacts/**"
+      - "config/**"
+      - "model-mappings/**"
+      - "hooks/**"
+      - "ci/capabilities/**"
+      - "Taskfile.yml"
+      - "scripts/*.ts"
+      - "scripts/tests/*.test.ts"
+      - "taskfiles/**"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "Taskfile.yml"]}
     requires:
@@ -282,6 +294,20 @@ capabilities:
       - "scripts/tests/lib/tls-quote-measure.ts"
       - "scripts/tests/fixtures/setup-tls/**"
       - "scripts/tests/fixtures/setup-golden/**"
+      - "artifacts/library/**"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "config/**"
+      - "model-mappings/**"
+      - "hooks/**"
+      - "ci/capabilities/**"
+      - "ci/task-pin.json"
+      - ".gitlab-ci.yml"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml", "Taskfile.yml"]}
     requires:
@@ -290,165 +316,3 @@ capabilities:
       install: omit-dev
     command:
       - task ci:setup-modules-ts
-
-  # Spec 0257 (row of epic #1231, ticket #1336), PR 4a: the TypeScript monorepo release driver
-  # modules (refusals, forge, mode, branch, identity, credentials, classification, engine-log
-  # parsing, the release configuration and the prepare commands) and their unit suites. Linux only.
-  - id: release-driver-modules-ts
-    group: modules
-    name: "Run the TypeScript monorepo release driver module suites"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/lib/monorepo-release/**"
-      - "scripts/lib/release-notes/**"
-      - "scripts/lib/sync-from-upstream/git.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/tests/monorepo-release-preflight.test.ts"
-      - "scripts/tests/monorepo-release-credentials.test.ts"
-      - "scripts/tests/monorepo-release-log-parse.test.ts"
-      - "scripts/tests/monorepo-release-prepare-cmd.test.ts"
-      - "scripts/tests/monorepo-release-config.test.ts"
-      - "scripts/tests/lib/release-preflight-tables.ts"
-      - "scripts/lib/packaging/digest.ts"
-      - "scripts/lib/worktree-claim/**"
-      - "scripts/lib/link-or-copy*.ts"
-      - "scripts/lib/extension/tree-copy.ts"
-      - "scripts/lib/extension/types.ts"
-      - "scripts/tests/monorepo-release-process.test.ts"
-      - "scripts/tests/monorepo-release-scratch.test.ts"
-      - "scripts/tests/monorepo-release-mirror.test.ts"
-      - "scripts/tests/monorepo-release-clone-modules.test.ts"
-      - "scripts/tests/monorepo-release-flows-publish.test.ts"
-      - "scripts/tests/monorepo-release-flows-rehearsal.test.ts"
-      - "scripts/tests/monorepo-release-github.test.ts"
-      - "scripts/tests/monorepo-release-github-sync.test.ts"
-      - "scripts/tests/monorepo-release-main.test.ts"
-      - "scripts/tests/monorepo-release-main-flow.test.ts"
-      - "scripts/tests/monorepo-release-file-size.test.ts"
-      - "scripts/tests/monorepo-release-extension-dirs.test.ts"
-      - "scripts/tests/monorepo-release-crewrig-name.test.ts"
-      - "scripts/tests/lib/release-flow-ctx.ts"
-      - "scripts/tests/lib/release-github-fixture.ts"
-      - "scripts/tests/lib/release-main-fixture.ts"
-      - "scripts/tests/fixtures/release/**"
-      - "scripts/monorepo-release.ts"
-    portability: portable
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:release-driver-modules-ts
-
-  # Spec 0310 (ticket #2062, WP2 of epic #1822): the framework release unit. The guard, build and publish scripts, their
-  # modules and their offline suites (a temporary git repository with a bare origin, a localhost stub of the GitHub REST
-  # API), plus the pins on the two release workflows. Linux only; no network.
-  - id: release-framework-modules-ts
-    group: modules
-    name: "Run the framework release unit module suites"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/framework-release-*.ts"
-      - "scripts/lib/framework-release/**"
-      - "scripts/lib/packaging/**"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - ".github/workflows/release-framework-prerelease.yml"
-      - ".github/workflows/release-framework-stable.yml"
-      - "scripts/tests/framework-release-*.test.ts"
-      - "scripts/tests/lib/framework-release-*.ts"
-      - "scripts/tests/lib/tar-reader.ts"
-      # The self-contained check (spec 0318 R5) reads the shipped text of these trees, from the manifest.
-      - "artifacts/library/**"
-      - "artifacts/core/rules/**"
-      - "artifacts/core/system-context/**"
-      - "artifacts/core/claude-profiles/**"
-      - "artifacts/core/fragments/**"
-      - "artifacts/core/shared/references/**"
-      - ".claude/skills/init-*/**"
-      - ".gemini/skills/init-*/**"
-      - ".gemini/commands/init-*"
-      - ".github/skills/init-*/**"
-      - ".agents/skills/init-*/**"
-    portability: portable
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:release-framework-modules-ts
-
-  # Spec 0257 (ticket #1336), PRs 2 and 3: the deterministic tar.gz archive writer, documentation index, release packager,
-  # manifest synchronisation and packaging modules. The archive suite cross-checks with `tar` and `gzip`, the release
-  # differential suite runs the TypeScript entries against the stored goldens. They build in a sandbox copy of `scripts/`, hence the broad builder
-  # paths. `install: ci` (devDependencies present): release-sync-manifests-commit.test.ts loads the real @semantic-release/git.
-  - id: packaging-modules-ts
-    group: modules
-    name: "Run the TypeScript archive writer, documentation index and release packaging module suites"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/lib/packaging/**"
-      - "scripts/lib/docs-index/**"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/tests/tar-writer.test.ts"
-      - "scripts/tests/docs-index.test.ts"
-      - "scripts/tests/docs-index-walk.test.ts"
-      - "scripts/tests/lib/docs-index-entry-tree.ts"
-      - "scripts/tests/packaging-file-size.test.ts"
-      - "scripts/tests/lib/tar-reader.ts"
-      - "scripts/tests/lib/docs-index-trees.ts"
-      - "scripts/tests/lib/extension-trees.ts"
-      - "scripts/build-extension.ts"
-      - "scripts/lib/extension/**"
-      - "scripts/lib/worktree-claim/**"
-      - "scripts/lib/mempalace-python.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/extension-*.json"
-      - "extension-skeleton/**"
-      - "extensions/**"
-      - "package.json"
-      - "package-lock.json"
-      - "scripts/tests/packaging-release-package.test.ts"
-      - "scripts/tests/packaging-release-package-cli.test.ts"
-      - "scripts/tests/packaging-spawn-tiers.test.ts"
-      - "scripts/tests/packaging-entries.test.ts"
-      - "scripts/tests/release-sync-manifests.test.ts"
-      - "scripts/tests/release-sync-manifests-commit.test.ts"
-      - "scripts/tests/lib/release-sandbox.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/build-docs-index.ts"
-      - "scripts/package-extension.ts"
-      - "scripts/package-extensions.ts"
-      - "scripts/release-package-extension.ts"
-      - "scripts/release-sync-manifests.ts"
-      - "scripts/tests/packaging-release-golden-portable.test.ts"
-      - "scripts/tests/packaging-release-differential.test.ts"
-      - "scripts/tests/fixtures/packaging-release/**"
-      - "scripts/tests/lib/packaging-release-*.ts"
-      - "scripts/tests/lib/golden-normalize.ts"
-      - "scripts/tests/lib/release-driver-sandbox.ts"
-    portability: portable
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: ci
-    command:
-      - task ci:packaging-modules-ts
