@@ -8,6 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { globToRegExp } from "../lib/glob-engine.ts";
+import { editPaths } from "../lib/test-select/gap-paths.ts";
 import { spliceLedger } from "../lib/test-select/gap-run.ts";
 import { recordedGlobs } from "../lib/test-select/gap-render.ts";
 import { baseFiles, capEntry, git, makeRepo, plainEnv } from "./lib/test-select-fixtures.ts";
@@ -50,16 +51,20 @@ const write = (repo: string, f: string, text: string): void => {
   git(repo, ["commit", "-q", "-m", "edit"]);
 };
 
-/** Writes the proof, then adds each recorded glob to its capability's `paths:` as the generated YAML would. */
-function applyRecorded(repo: string): void {
-  let yaml = read(repo, CAPS);
-  for (const [id, globs] of recordedGlobs(read(repo, PROOF))) {
-    const at = yaml.indexOf(`  - id: ${id}\n`);
-    const pathsAt = yaml.indexOf("    paths:\n", at) + "    paths:\n".length;
-    yaml =
-      yaml.slice(0, pathsAt) + globs.map((g) => `      - "${g}"\n`).join("") + yaml.slice(pathsAt);
-  }
-  write(repo, CAPS, yaml);
+/** The quoted items of the paths list of capability `id` in the capability file text, in order. */
+function itemsOf(yaml: string, id: string): string[] {
+  const at = yaml.indexOf(`  - id: ${id}\n`);
+  const next = yaml.indexOf("\n  - id: ", at + 1);
+  return yaml
+    .slice(at, next < 0 ? yaml.length : next)
+    .split("\n")
+    .filter((l) => /^ {6}- "/.test(l))
+    .map((l) => l.trim().slice(3, -1));
+}
+
+/** Removes the item `glob` from the capability file, committed as an edit: its paths then lack a recorded glob. */
+function dropItem(repo: string, glob: string): void {
+  write(repo, CAPS, read(repo, CAPS).replace(`      - "${glob}"\n`, ""));
 }
 
 test("--write records every added path with its provenance, in the proof and in the ledger", () => {
@@ -93,24 +98,34 @@ test("--write records every added path with its provenance, in the proof and in 
   assert.ok(doc.endsWith("## R11(b) replay evidence\n\nrows\n"), "the R11(b) section is untouched");
 });
 
-test("generation is a fixed point: once the YAML holds the recorded globs a rerun records the same proof and --check passes", () => {
+test("--write adds each planned glob to its capability's paths after the paths it had, in plan order", () => {
+  const repo = fixture();
+  const original = itemsOf(read(repo, CAPS), "lin-a");
+
+  run(repo, "--write");
+
+  const after = itemsOf(read(repo, CAPS), "lin-a");
+  const recorded = recordedGlobs(read(repo, PROOF)).get("lin-a") ?? [];
+  assert.ok(recorded.length > 0, "lin-a has recorded globs");
+  assert.deepEqual(after, [...original, ...recorded]);
+});
+
+test("generation is a fixed point: a rerun edits no file, records the same proof, and --check passes", () => {
   const repo = fixture();
   run(repo, "--write");
-  applyRecorded(repo);
-  const before = [read(repo, PROOF), read(repo, DOC)];
+  const before = [read(repo, PROOF), read(repo, DOC), read(repo, CAPS)];
 
   const again = run(repo, "--write");
   const check = run(repo, "--check");
 
   assert.equal(again.status, 0, again.err);
-  assert.deepEqual([read(repo, PROOF), read(repo, DOC)], before);
+  assert.deepEqual([read(repo, PROOF), read(repo, DOC), read(repo, CAPS)], before);
   assert.equal(check.status, 0, check.err);
 });
 
 test("--check fails when the proof is stale and when the ledger is stale", () => {
   const repo = fixture();
   run(repo, "--write");
-  applyRecorded(repo);
   write(repo, PROOF, `${read(repo, PROOF)}A stray.ts | invented\n`);
 
   const staleProof = run(repo, "--check");
@@ -131,6 +146,7 @@ test("--check fails when the proof is stale and when the ledger is stale", () =>
 test("--check fails when a recorded glob is missing from the paths of its capability", () => {
   const repo = fixture();
   run(repo, "--write");
+  dropItem(repo, "scripts/lib/a.ts");
 
   const r = run(repo, "--check");
 
@@ -162,10 +178,77 @@ test("spliceLedger replaces an existing ledger, inserts a first one before R11(b
   const first = spliceLedger(page, "## Glob gap ledger\n\nv1\n");
   const second = spliceLedger(first, "## Glob gap ledger\n\nv2\n");
 
-  assert.equal(first, "# T\n\n## Glob gap ledger\n\nv1\n## R11(b) replay evidence\n\nrows\n");
+  assert.equal(first, "# T\n\n## Glob gap ledger\n\nv1\n\n## R11(b) replay evidence\n\nrows\n");
   assert.equal(second, first.replace("v1", "v2"));
+  assert.equal(spliceLedger(first, "## Glob gap ledger\n\nv1\n"), first, "a rerun changes nothing");
   assert.throws(
     () => spliceLedger("# T\n", "## Glob gap ledger\n"),
     /no "## R11\(b\) replay evidence" heading/,
+  );
+});
+
+test("editPaths adds after the last item, keeps the list's comments in place, and removes by value with or without quotes", () => {
+  const text = [
+    "  - id: cap",
+    "    trigger:",
+    "      - on: pull-request",
+    "        branches: [main]",
+    "    paths:",
+    '      - "a.ts"',
+    "      # the second group",
+    "      - b.ts",
+    '      - "c.ts"',
+    "    portability: portable",
+    "  - id: other",
+    "    paths:",
+    '      - "z.ts"',
+  ].join("\n");
+
+  const out = editPaths(text, "cap", { add: ["d/**"], remove: ["b.ts", "a.ts"] });
+
+  assert.equal(
+    out,
+    [
+      "  - id: cap",
+      "    trigger:",
+      "      - on: pull-request",
+      "        branches: [main]",
+      "    paths:",
+      "      # the second group",
+      '      - "c.ts"',
+      '      - "d/**"',
+      "    portability: portable",
+      "  - id: other",
+      "    paths:",
+      '      - "z.ts"',
+    ].join("\n"),
+  );
+});
+
+test("editPaths edits a pull-request trigger's own paths, not the capability's, and reports what it cannot edit", () => {
+  const text = [
+    "  - id: cap",
+    "    trigger:",
+    "      - on: pull-request",
+    "        branches: [main]",
+    "        paths:",
+    '          - "own.ts"',
+    "      - on: push",
+    "        branches: [main]",
+    "    paths:",
+    '      - "cap.ts"',
+    "    portability: portable",
+  ].join("\n");
+
+  assert.equal(
+    editPaths(text, "cap", { add: ["n.ts"], remove: [] }),
+    text.replace('          - "own.ts"\n', '          - "own.ts"\n          - "n.ts"\n'),
+  );
+  assert.equal(editPaths(text, "absent", { add: ["n.ts"], remove: [] }), undefined);
+  const bare =
+    "  - id: bare\n    trigger:\n      - on: pull-request\n        branches: [main]\n    command:\n      - task ci:bare\n";
+  assert.throws(
+    () => editPaths(bare, "bare", { add: ["n.ts"], remove: [] }),
+    /bare: no pull-request paths/,
   );
 });

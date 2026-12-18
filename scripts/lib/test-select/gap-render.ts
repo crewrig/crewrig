@@ -5,6 +5,7 @@
 // summarises the same figures for a reader.
 
 import { A_MAX_LINES, B_FRACTION, OVER_DECLARED, type CapPlan, type GapPlan } from "./gap-globs.ts";
+import { R17_COMPANIONS, SHARD_GROUPS } from "./gap-units.ts";
 import type { Override } from "./gap-classes.ts";
 
 /** The figures of a plan, as the proof header and the ledger print them. */
@@ -19,6 +20,8 @@ export interface Totals {
   wLines: number;
   hCaps: number;
   hLines: number;
+  cCaps: number;
+  cLines: number;
   bCaps: number;
   bLossless: number;
   bLossy: number;
@@ -27,10 +30,10 @@ export interface Totals {
   droppedValues: number;
 }
 
-/** The figures of a plan. */
+/** The figures of a plan: the paths each class adds, counted per capability (a shard group counts each member). */
 export function totalsOf(plan: GapPlan): Totals {
   const caps = plan.caps;
-  const added = (cls: "A" | "R" | "W" | "H"): { caps: number; lines: number } => {
+  const added = (cls: "A" | "R" | "W" | "H" | "C"): { caps: number; lines: number } => {
     const lines = caps.reduce((s, c) => s + c.added.filter((a) => a.cls === cls).length, 0);
     return { caps: caps.filter((c) => c.added.some((a) => a.cls === cls)).length, lines };
   };
@@ -38,10 +41,11 @@ export function totalsOf(plan: GapPlan): Totals {
   const r = added("R");
   const w = added("W");
   const h = added("H");
-  const b = caps.filter((c) => c.cls === "B");
+  const comp = added("C");
+  const b = caps.filter((x) => x.cls === "B");
   return {
-    gapFiles: caps.reduce((s, c) => s + c.gaps, 0),
-    gapCaps: caps.filter((c) => c.gaps > 0).length,
+    gapFiles: caps.reduce((s, x) => s + x.gaps, 0),
+    gapCaps: caps.filter((x) => x.gaps > 0).length,
     aCaps: a.caps,
     aLines: a.lines,
     rCaps: r.caps,
@@ -50,6 +54,8 @@ export function totalsOf(plan: GapPlan): Totals {
     wLines: w.lines,
     hCaps: h.caps,
     hLines: h.lines,
+    cCaps: comp.caps,
+    cLines: comp.lines,
     bCaps: b.length,
     bLossless: b.reduce((s, c) => s + c.lossless, 0),
     bLossy: b.reduce((s, c) => s + c.pending.length, 0),
@@ -60,8 +66,8 @@ export function totalsOf(plan: GapPlan): Totals {
 }
 
 /**
- * The globs a proof records, by capability: the `A`, `R`, `W` and `H` lines of each `## <id>` section, before the pending class B
- * section. The inverse of the added lines renderProof writes.
+ * The globs a proof records, by capability: the `A`, `R`, `W`, `H` and `C` lines of each `## <id>` section, before the pending
+ * class B section. The inverse of the added lines renderProof writes.
  */
 export function recordedGlobs(proof: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -73,7 +79,7 @@ export function recordedGlobs(proof: string): Map<string, string[]> {
       id = head[1];
       continue;
     }
-    const add = /^[ARWH] (.+?) \| /.exec(line);
+    const add = /^[ARWHC] (.+?) \| /.exec(line);
     if (add !== null && id !== undefined) out.set(id, [...(out.get(id) ?? []), add[1] as string]);
   }
   return out;
@@ -88,9 +94,10 @@ export function renderProof(plan: GapPlan): string {
     "# Glob gap proof (#2431, PR 1), written by scripts/test-select-replay.ts --gap-globs --write; --check fails when it is stale.",
     "# One line per path a capability gains: `class glob | provenance`. A: code edge (the entry and the shortest import chain to",
     "# a gap file of the glob). R: declared read (the audit row of the capability in docs/test-selection.md). W: pattern read",
-    "# (the source file and line of the literal). H: an input the check itself reads (its own paths). Class B is pending (PR 2):",
-    "# it is listed below and never added here.",
-    `# Gap files ${t.gapFiles} over ${t.gapCaps} capabilities. Added: A ${t.aLines} lines over ${t.aCaps} capabilities; R ${t.rLines} lines over ${t.rCaps} capabilities; W ${t.wLines} lines over ${t.wCaps} capabilities; H ${t.hLines} lines over ${t.hCaps} capabilities.`,
+    "# (the source file and line of the literal). H: an input the check itself reads (its own paths). C: R17 companion of the",
+    "# root Taskfile (a capability that lists it lists the tree and its companions). Class B is pending (PR 2): it is listed",
+    "# below and never added here. A shard group takes the union of its members' paths, each member carrying the same lines.",
+    `# Gap files ${t.gapFiles} over ${t.gapCaps} capabilities. Added: A ${t.aLines} lines over ${t.aCaps} capabilities; R ${t.rLines} lines over ${t.rCaps} capabilities; W ${t.wLines} lines over ${t.wCaps} capabilities; H ${t.hLines} lines over ${t.hCaps} capabilities; C ${t.cLines} lines over ${t.cCaps} capabilities.`,
     "",
   ];
   for (const c of plan.caps) {
@@ -165,6 +172,9 @@ export function renderLedger(
   const over = Object.entries(OVER_DECLARED)
     .map(([id, globs]) => `- \`${id}\`: ${globs.map((g) => `\`${g}\``).join(", ")}`)
     .join("\n");
+  const code = (s: string): string => `\`${s}\``;
+  const shards = SHARD_GROUPS.map((g) => g.map(code).join(", ")).join("; ");
+  const companions = R17_COMPANIONS.map(code).join(", ");
   return (
     [
       "## Glob gap ledger",
@@ -181,8 +191,13 @@ export function renderLedger(
       `| R, declared read (\`select.reads\`, file coverage) | ${t.rCaps} | ${t.rLines} | audit row of the capability in [docs/test-selection.md](#per-capability-audit) |`,
       `| W, pattern read (rooted wildcard literal of a closure file) | ${t.wCaps} | ${t.wLines} | source file and line of the literal |`,
       `| H, input of a check (its own \`paths:\`) | ${t.hCaps} | ${t.hLines} | the check reads it (the provenance names the check) |`,
+      `| C, R17 companion of the root Taskfile | ${t.cCaps} | ${t.cLines} | R17 (spec 0278): a capability that lists the root Taskfile lists its companions |`,
       "",
       `Gap files: ${t.gapFiles} over ${t.gapCaps} capabilities (the closure files their \`paths:\` miss).`,
+      "",
+      `Shard groups are one unit, as \`scripts/tests/ci-launcher-shards.test.ts\` requires: ${shards}. Each member gets the union of the members' paths, so the members keep the same triggers, paths and requires. The class of a group is B when one member is, or when the union is above ${A_MAX_LINES} lines.`,
+      "",
+      `R17 companions: a capability whose \`paths:\` list the root Taskfile also lists ${companions} (class C, spec 0278 R17).`,
       "",
       `### Class B, pending PR 2 (not added)`,
       "",
@@ -213,6 +228,6 @@ export function renderLedger(
       "| Source | Target | Met by a window |",
       "| --- | --- | --- |",
       pairs,
-    ].join("\n") + "\n"
+    ].join("\n") + "\n\n"
   );
 }

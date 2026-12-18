@@ -39,6 +39,26 @@ const COMPANIONS = [
   "scripts/lib/governance/taskfile-tree-guard.ts",
 ];
 const LISTING_JOBS = ["skill-scripts-ts", "extension-render", "check-taskfile-commands"];
+/**
+ * The capabilities that list the root Taskfile through the glob gap ledger (#2431, docs/test-selection.md, Glob gap ledger):
+ * class R declared reads and class H check inputs. Each one also lists the R17 companions the ledger adds with it (class C).
+ */
+const GAP_LISTING_JOBS = [
+  "build-components-ts",
+  "check-test-select",
+  "crewrig-launcher-ts",
+  "crewrig-launcher-ts-b",
+  "e2e",
+  "golden-regen-base",
+  "golden-regen-setup",
+  "golden-regen-skills",
+  "install-ts",
+  "setup-modules-ts",
+  "setup-oracle",
+  "windows-crewrig-launcher",
+  "windows-crewrig-launcher-b",
+  "windows-crewrig-launcher-c",
+];
 const read = (...p: string[]): string => fs.readFileSync(path.join(REPO, ...p), "utf8");
 
 /** The text of the `ci` Taskfile sub-tree: `taskfiles/ci.yml` then every `taskfiles/ci/*.yml` (spec 0278 R23). */
@@ -174,7 +194,10 @@ function assertCapabilities(text: string): void {
       (c.trigger ?? []).some((t) => (t.paths ?? []).includes(ROOT)),
   );
   // ci-push-unfiltered reads the Taskfile closure of every capability command (spec 0309 R6, R7).
-  assert.deepEqual(listing.map((c) => c.id).sort(), [...LISTING_JOBS, "ci-push-unfiltered"].sort());
+  assert.deepEqual(
+    listing.map((c) => c.id).sort(),
+    [...LISTING_JOBS, ...GAP_LISTING_JOBS, "ci-push-unfiltered"].sort(),
+  );
   assert.ok(listing.length >= 3, "the jobs that list the root Taskfile are found");
   for (const c of listing)
     for (const t of c.trigger ?? [])

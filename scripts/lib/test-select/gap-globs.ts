@@ -1,7 +1,7 @@
 // gap-globs.ts — the glob gap plan of the capabilities (#2431, PR 1). Pure: the tracked files, the edge context and the
 // capability facts go in, the plan comes out; gap-run.ts reads the repository and writes or checks the result.
 //
-// For each capability with a pull-request `paths:`, the plan holds four kinds of path, each with its provenance:
+// For each capability with a pull-request `paths:`, the plan holds the paths it adds, each with its class and provenance:
 //   A  code edge: the closure gap files (gap-classes.ts) collapsed losslessly (gap-collapse.ts, fraction 1), when the
 //      collapse has at most A_MAX_LINES lines. Provenance: the entry and the shortest chain to a gap file.
 //   B  the same collapse at B_FRACTION, pending (PR 2): listed, never added here.
@@ -9,11 +9,16 @@
 //      text), minus OVER_DECLARED. Provenance: the audit row of the capability in docs/test-selection.md.
 //   W  pattern read: a rooted wildcard literal of a closure file, added as the glob itself, when it matches a tracked
 //      file the paths do not match. Provenance: the source file and line of the literal.
-// A wildcard value that is not rooted is dropped and returned with its source and reason for the ledger.
+//   H  input of a check: CHECK_INPUTS, the paths the check reads and must cover.
+//   C  R17 companion: the companions of the root Taskfile, when the list names it (gap-units.ts).
+// A shard group (gap-units.ts) is one unit: each member gets the union of the members' A, R, W and H paths, and class B
+// holds for every member when one of them is class B or the union is above A_MAX_LINES. A wildcard value that is not
+// rooted is dropped and returned with its source and reason for the ledger.
 
 import { globToRegExp } from "../glob-engine.ts";
-import { closureOfEntries, type EdgeContext, type GapClosure } from "./gap-classes.ts";
+import { closureOfEntries, type EdgeContext } from "./gap-classes.ts";
 import { collapseGaps, matchedBy, trackedIndex, type CollapsedGlob } from "./gap-collapse.ts";
+import { R17_NOTE, ROOT_TASKFILE, companionsFor, shardGroupOf, uniqueBy } from "./gap-units.ts";
 
 /** A capability whose lossless collapse has more lines than this is class B (D2). */
 export const A_MAX_LINES = 50;
@@ -28,11 +33,11 @@ export const OVER_DECLARED: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * The inputs a governance check reads that its own `paths:` must cover (class H): the glob and why the check reads it.
- * A glob already in the paths is not added again.
+ * The plan adds each one, and the proof records it; a glob the paths already name is recorded once.
  */
 export const CHECK_INPUTS: Readonly<Record<string, readonly { glob: string; why: string }[]>> = {
   "check-test-select": [
-    { glob: "Taskfile.yml", why: "the entries of each closure come from the Taskfile tree" },
+    { glob: ROOT_TASKFILE, why: "the entries of each closure come from the Taskfile tree" },
     { glob: "taskfiles/**", why: "the entries of each closure come from the Taskfile tree" },
     { glob: "docs/test-selection.md", why: "the glob gap ledger it checks is on this page" },
     {
@@ -49,7 +54,7 @@ export const ROOT_RE =
 /** What the plan reads of one capability: its id, its `paths:`, its declared reads and its entries. */
 export interface CapInput {
   id: string;
-  /** The pull-request `paths:` now (the last pull-request trigger that has paths). */
+  /** The pull-request `paths:` now (the last pull-request trigger that has paths), without the recorded globs. */
   paths: readonly string[];
   /** The `select.reads` globs, in the order declared; empty when none. */
   reads: readonly string[];
@@ -60,24 +65,24 @@ export interface CapInput {
 /** One path the plan adds, with its class and the provenance text the proof file prints. */
 export interface AddedGlob {
   glob: string;
-  cls: "A" | "R" | "W" | "H";
+  cls: "A" | "R" | "W" | "H" | "C";
   provenance: string;
 }
 
 /** The plan of one capability that has `paths:`. */
 export interface CapPlan {
   id: string;
-  /** The number of `paths:` the capability has now. */
+  /** The number of `paths:` the capability has now, without the recorded globs. */
   paths: number;
   /** The closure files its `paths:` miss. */
   gaps: number;
   /** A, B (pending PR 2) or none (no gap file). */
   cls: "A" | "B" | "none";
-  /** The lines of the lossless collapse (class A's lines, or class B's lossless size). */
+  /** The lines of the capability's own lossless collapse (class A's lines, or class B's lossless size). */
   lossless: number;
   /** Class B only: the collapse at B_FRACTION, with the files each glob adds beyond the closure. */
   pending: CollapsedGlob[];
-  /** The paths to add: class A, then R, then W, each glob once. */
+  /** The paths to add: class A, then R, W, H and C, each glob once. */
   added: AddedGlob[];
 }
 
@@ -125,46 +130,55 @@ export function classifyWildcard(value: string): { glob: string } | { reason: st
 }
 
 /** The provenance of a class A glob: its representative gap file, the entry and the shortest chain to it. */
-function codeEdgeNote(g: CollapsedGlob, cl: GapClosure): string {
+function codeEdgeNote(
+  g: CollapsedGlob,
+  chain: (file: string) => { entry: string; chain: string[] } | undefined,
+): string {
   const rep = g.gapFiles[0] as string;
-  const via = cl.chain(rep);
+  const via = chain(rep);
   if (via === undefined) throw new Error(`gap file ${rep} has no chain from its entries`);
   return `code edge: entry ${via.entry}, chain ${via.chain.join(" -> ")}; ${g.gapFiles.length} gap file(s)`;
 }
+
+/** A capability before the unit step: its own gaps, its lossless collapse and its R, W and H paths. */
+interface Draft {
+  id: string;
+  /** The paths the capability has without the recorded globs (the baseline). */
+  own: readonly string[];
+  gaps: number;
+  gapFiles: readonly string[];
+  matched: ReadonlySet<string>;
+  /** The lossless collapse of the gaps, as class A paths with their provenance (empty without gaps). */
+  a: AddedGlob[];
+  /** The lines of the lossless collapse, before the class A decision. */
+  lossless: number;
+  /** R, W and H paths, each glob once, in that order. */
+  rest: AddedGlob[];
+}
+
+/** The rank of a class in the order the proof lists the added paths. */
+const RANK: Readonly<Record<AddedGlob["cls"], number>> = { A: 0, R: 1, W: 2, H: 3, C: 4 };
 
 /** The glob plan of every capability with `paths:`, and the dropped wildcard values of their closures. */
 export function planGapGlobs(input: PlanInput): GapPlan {
   const tracked = trackedIndex(input.files);
   const listed = tracked.files;
   const dropped = new Map<string, Dropped>();
-  const caps: CapPlan[] = [];
+  const drafts: Draft[] = [];
   for (const c of input.caps) {
     // Every closure is computed, so the overrides of the rule are seen by every capability (EdgeContext).
     const cl = closureOfEntries(input.ctx, c.entries);
     if (c.paths.length === 0) continue;
     const matched = matchedBy(c.paths, listed, globToRegExp);
     const gaps = cl.files.filter((f) => !matched.has(f));
-    const added: AddedGlob[] = [];
+    const ll = gaps.length > 0 ? collapseGaps(gaps, matched, tracked, 1) : [];
+    const rest: AddedGlob[] = [];
     const seen = new Set<string>();
-    const add = (glob: string, cls: AddedGlob["cls"], provenance: string): void => {
+    const add = (glob: string, cls: "R" | "W" | "H", provenance: string): void => {
       if (seen.has(glob)) return;
       seen.add(glob);
-      added.push({ glob, cls, provenance });
+      rest.push({ glob, cls, provenance });
     };
-    let cls: CapPlan["cls"] = "none";
-    let lossless = 0;
-    let pending: CollapsedGlob[] = [];
-    if (gaps.length > 0) {
-      const ll = collapseGaps(gaps, matched, tracked, 1);
-      lossless = ll.length;
-      if (ll.length <= A_MAX_LINES) {
-        cls = "A";
-        for (const g of ll) add(g.glob, "A", codeEdgeNote(g, cl));
-      } else {
-        cls = "B";
-        pending = collapseGaps(gaps, matched, tracked, B_FRACTION);
-      }
-    }
     for (const g of c.reads) {
       if ((OVER_DECLARED[c.id] ?? []).includes(g)) continue;
       const re = globToRegExp(g);
@@ -205,18 +219,65 @@ export function planGapGlobs(input: PlanInput): GapPlan {
         );
     }
     for (const h of CHECK_INPUTS[c.id] ?? []) add(h.glob, "H", `input of ${c.id}: ${h.why}`);
-    caps.push({
+    drafts.push({
       id: c.id,
-      paths: c.paths.length,
+      own: c.paths,
       gaps: gaps.length,
-      cls,
-      lossless,
-      pending,
-      added,
+      gapFiles: gaps,
+      matched,
+      a: ll.map((g) => ({
+        glob: g.glob,
+        cls: "A",
+        provenance: codeEdgeNote(g, (f) => cl.chain(f)),
+      })),
+      lossless: ll.length,
+      rest,
     });
   }
+  const caps = drafts.map((d) => unitPlan(d, drafts, tracked));
   const list = [...dropped.values()].sort(
     (a, b) => a.source.localeCompare(b.source) || a.line - b.line || a.value.localeCompare(b.value),
   );
   return { caps, dropped: list };
+}
+
+/** The plan of one capability, as the member of its unit (its shard group, or itself). */
+function unitPlan(
+  d: Draft,
+  drafts: readonly Draft[],
+  tracked: ReturnType<typeof trackedIndex>,
+): CapPlan {
+  const group = shardGroupOf(d.id);
+  const members =
+    group === undefined
+      ? [d]
+      : group
+          .map((id) => drafts.find((x) => x.id === id))
+          .filter((x): x is Draft => x !== undefined);
+  const label = members.length > 1 ? `shard group (${members.map((m) => m.id).join(", ")}): ` : "";
+  const aAll = uniqueBy(
+    members.flatMap((m) => m.a),
+    (g) => g.glob,
+  );
+  const lossy = members.some((m) => m.lossless > A_MAX_LINES) || aAll.length > A_MAX_LINES;
+  const aList = lossy ? [] : aAll;
+  const rest = uniqueBy(
+    members.flatMap((m) => m.rest).sort((x, y) => RANK[x.cls] - RANK[y.cls]),
+    (r) => r.glob,
+  );
+  const base = [...aList, ...rest].map((g) => ({ ...g, provenance: label + g.provenance }));
+  const comp: AddedGlob[] = companionsFor(
+    base.map((g) => g.glob),
+    d.own,
+  ).map((glob) => ({ glob, cls: "C", provenance: R17_NOTE }));
+  const cls: CapPlan["cls"] = aList.length > 0 ? "A" : lossy && d.gaps > 0 ? "B" : "none";
+  return {
+    id: d.id,
+    paths: d.own.length,
+    gaps: d.gaps,
+    cls,
+    lossless: d.lossless,
+    pending: cls === "B" ? collapseGaps(d.gapFiles, d.matched, tracked, B_FRACTION) : [],
+    added: [...base, ...comp],
+  };
 }

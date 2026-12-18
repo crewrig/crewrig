@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { createEdgeContext } from "../lib/test-select/gap-classes.ts";
 import { collapseGaps, matchedBy, trackedIndex } from "../lib/test-select/gap-collapse.ts";
 import { A_MAX_LINES, planGapGlobs, type CapInput } from "../lib/test-select/gap-globs.ts";
+import { R17_COMPANIONS, ROOT_TASKFILE } from "../lib/test-select/gap-units.ts";
 import { globToRegExp } from "../lib/glob-engine.ts";
 
 const matches = (glob: string, files: readonly string[]): string[] =>
@@ -165,4 +166,133 @@ test("a plan's class A globs are lossless over the real closure: they match clos
   const added = (cap?.added ?? []).map((a) => a.glob);
   assert.deepEqual(added, ["d0/f.ts", "d1/f.ts", "d2/f.ts", "d3/f.ts"]);
   for (const g of added) assert.ok(!matches(g, m.files).some((f) => f.endsWith("other.ts")));
+});
+
+/** Two-entry fixture: each entry imports its own file, so the members of a shard group gain different gaps. */
+function twoEntries(): { files: string[]; text: Record<string, string>; members: CapInput[] } {
+  const text: Record<string, string> = {
+    "x/a.ts": "export const a = 1;\n",
+    "y/c.ts": "export const c = 1;\n",
+    "scripts/tests/base.test.ts": "export {};\n",
+    "scripts/tests/e1.test.ts": 'import "../../x/a.ts";\n',
+    "scripts/tests/e2.test.ts": 'import "../../y/c.ts";\n',
+  };
+  const member = (id: string, entry: string): CapInput => ({
+    id,
+    paths: ["scripts/tests/base.test.ts"],
+    reads: [],
+    entries: [entry],
+  });
+  return {
+    files: Object.keys(text),
+    text,
+    members: [
+      member("crewrig-launcher-ts", "scripts/tests/e1.test.ts"),
+      member("crewrig-launcher-ts-b", "scripts/tests/e2.test.ts"),
+    ],
+  };
+}
+
+test("a shard group gets identical additions: each member the union of the members' globs, in the same order", () => {
+  const m = twoEntries();
+  const ctx = createEdgeContext(m.files, (f) => m.text[f], []);
+
+  const [first, second] = planGapGlobs({ files: m.files, ctx, caps: m.members }).caps;
+  const list = (c: typeof first): string[] => (c?.added ?? []).map((a) => `${a.cls} ${a.glob}`);
+
+  assert.deepEqual(list(first), list(second), "the members share one list");
+  assert.ok(
+    list(first).includes("A x/**") && list(first).includes("A y/**"),
+    list(first).join("\n"),
+  );
+  assert.equal(first?.cls, "A");
+  assert.equal(second?.cls, "A");
+  const note = first?.added.find((a) => a.glob === "y/**")?.provenance ?? "";
+  assert.match(
+    note,
+    /^shard group \(crewrig-launcher-ts, crewrig-launcher-ts-b\): code edge: entry scripts\/tests\/e2\.test\.ts/,
+  );
+});
+
+test("a shard group with one class B member is class B for every member, and adds no class A path", () => {
+  // Each member has its own entry and its own directories (manyDirs fixes its entry, so the two are built apart).
+  const dirsOf = (
+    entry: string,
+    prefix: string,
+    n: number,
+  ): { files: string[]; text: Record<string, string>; cap: CapInput } => {
+    const text: Record<string, string> = {};
+    let imports = "";
+    for (let i = 0; i < n; i++) {
+      text[`${prefix}${i}/f.ts`] = "export const f = 1;\n";
+      imports += `import "../../${prefix}${i}/f.ts";\n`;
+    }
+    text[entry] = imports;
+    return {
+      files: Object.keys(text),
+      text,
+      cap: { id: "", paths: [entry], reads: [], entries: [entry] },
+    };
+  };
+  const big = dirsOf("scripts/tests/big.test.ts", "b", A_MAX_LINES + 1);
+  const small = dirsOf("scripts/tests/small.test.ts", "s", 2);
+  const members: CapInput[] = [
+    { ...big.cap, id: "crewrig-launcher-ts" },
+    { ...small.cap, id: "crewrig-launcher-ts-b" },
+  ];
+  const files = [...big.files, ...small.files];
+  const text = { ...big.text, ...small.text };
+  const ctx = createEdgeContext(files, (f) => text[f], []);
+
+  const plan = planGapGlobs({ files, ctx, caps: members }).caps;
+
+  assert.deepEqual(
+    plan.map((c) => c.cls),
+    ["B", "B"],
+  );
+  assert.deepEqual(
+    plan.map((c) => c.added.filter((a) => a.cls === "A").length),
+    [0, 0],
+  );
+  assert.ok((plan[1]?.pending.length ?? 0) > 0, "the small member keeps its own pending collapse");
+});
+
+test("R17 companions: a list that names the root Taskfile gets the companions it does not name literally, as class C", () => {
+  const files = [
+    ROOT_TASKFILE,
+    "taskfiles/ci.yml",
+    "scripts/lib/taskfile-tree.ts",
+    "scripts/tests/base.test.ts",
+  ];
+  const text: Record<string, string> = {};
+  for (const f of files) text[f] = "";
+  const cap: CapInput = {
+    id: "reader",
+    // taskfiles/** is named literally; scripts/lib/** covers taskfile-tree.ts by glob only (the R17 test reads literals).
+    paths: ["scripts/tests/base.test.ts", "taskfiles/**", "scripts/lib/**"],
+    reads: [ROOT_TASKFILE],
+    entries: [],
+  };
+  const ctx = createEdgeContext(files, (f) => text[f], []);
+
+  const [plan] = planGapGlobs({ files, ctx, caps: [cap] }).caps;
+  const added = plan?.added ?? [];
+
+  assert.deepEqual(
+    added.filter((a) => a.cls === "R").map((a) => a.glob),
+    [ROOT_TASKFILE],
+  );
+  const companions = added.filter((a) => a.cls === "C");
+  assert.deepEqual(
+    companions.map((a) => a.glob),
+    R17_COMPANIONS.filter((c) => c !== "taskfiles/**"),
+  );
+  assert.ok(
+    companions.every((a) => a.provenance.startsWith("R17 companions of the root Taskfile")),
+  );
+  assert.equal(
+    added.length,
+    1 + companions.length,
+    "no companion is added twice or without the root",
+  );
 });
