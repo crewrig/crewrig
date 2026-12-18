@@ -21,9 +21,15 @@ export function blobSha(ctx: Ctx, path: string): string {
   return result.status === 0 ? stripTrailingNewlines(result.stdout) : "";
 }
 
-/** True iff `sha` equals the blob of `path` at any commit of FETCH_HEAD history. */
+/**
+ * True iff `sha` equals the blob of `path` at any commit of FETCH_HEAD history.
+ *
+ * `--full-history` is required: when a merge leaves `path` identical to one parent, default history
+ * simplification follows only that parent, so a blob that lives only on the other side of the merge
+ * is pruned and the fork's file is reported as locally modified (#2394).
+ */
 export function upstreamHasBlob(path: string, sha: string): boolean {
-  const log = git(["log", "--format=%H", "FETCH_HEAD", "--", path]);
+  const log = git(["log", "--format=%H", "--full-history", "FETCH_HEAD", "--", path]);
   for (const commit of lines(log.stdout)) {
     const hist = git(["rev-parse", `${commit}:${path}`]);
     if (hist.status !== 0) continue;
