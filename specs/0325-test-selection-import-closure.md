@@ -1,7 +1,7 @@
 ---
 id: "0325"
 slug: test-selection-import-closure
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2415
