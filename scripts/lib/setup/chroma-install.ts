@@ -21,11 +21,12 @@
 // real error a silent unsupervised start would mask), now with systemctl's own message and the manual
 // start command. A fallback that does not bring the daemon up also stops the install, with that command.
 
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import type { ChromaInstallArgs, ChromaInstallCtx, ChromaInstallResult } from "./chroma-types.ts";
+import { loadLaunchd } from "./chroma-launchd.ts";
 import { materialiseChromaUnit } from "./chroma-unit.ts";
 import type { Spawner } from "./context.ts";
 import { statusChroma } from "../service/chroma-state.ts";
@@ -34,13 +35,6 @@ import type { StartOptions } from "../service/chroma-launch.ts";
 import { executableFor, servicePlatform } from "../service/exec.ts";
 import { HEALTH_DEADLINE_MS, HEALTH_STEP_MS, ensureMempalaceHome } from "../service/install.ts";
 import { plistPathFor } from "../service/launchd.ts";
-import {
-  definitionProgramAt,
-  heldProgram,
-  loadedDefinitionIsStale,
-  reloadedLine,
-  retryBootstrap,
-} from "../service/launchd-program.ts";
 import { CHROMA_LABEL_DEFAULT, CHROMA_UNIT_DEFAULT, serviceNames } from "../service/names.ts";
 import { unitPathFor } from "../service/systemd.ts";
 
@@ -117,43 +111,6 @@ interface Unit {
 async function loadWin(): Promise<NonNullable<ChromaInstallSeams["installWin"]>> {
   const mod = await import("./chroma-install-win.ts");
   return mod.installChromaDaemonWin;
-}
-
-function launchdLoaded(spawn: Spawner, exe: string, label: string): boolean {
-  return spawn([exe, "list"]).stdout.includes(label);
-}
-
-function loadLaunchd(args: ChromaInstallArgs, exe: string, target: string): boolean {
-  const { ctx, spawn } = args;
-  if (launchdLoaded(spawn, exe, CHROMA_LABEL_DEFAULT)) return refreshLaunchd(args, exe, target);
-  if (spawn([exe, "load", "-w", target]).status !== 0) {
-    ctx.io.out("  ERROR: launchctl load failed.");
-    return false;
-  }
-  ctx.io.out(`  Loaded launchd agent: ${CHROMA_LABEL_DEFAULT}`);
-  return true;
-}
-
-/**
- * A loaded agent is reloaded only when launchd holds another program than the rewritten definition names
- * (issue #2382): `bootout` then `bootstrap` of the plist; an identical one is kept, with no restart.
- */
-function refreshLaunchd(args: ChromaInstallArgs, exe: string, target: string): boolean {
-  const { ctx, spawn } = args;
-  const uid = process.getuid?.() ?? 0;
-  const held = heldProgram(spawn([exe, "print", `gui/${uid}/${CHROMA_LABEL_DEFAULT}`]).stdout);
-  const definition = definitionProgramAt(target);
-  if (!loadedDefinitionIsStale(definition, held, existsSync)) {
-    ctx.io.out("  launchd agent already loaded — skipping load.");
-    return true;
-  }
-  spawn([exe, "bootout", `gui/${uid}/${CHROMA_LABEL_DEFAULT}`]);
-  if (!retryBootstrap(() => spawn([exe, "bootstrap", `gui/${uid}`, target]).status === 0)) {
-    ctx.io.out("  ERROR: launchctl bootstrap failed.");
-    return false;
-  }
-  ctx.io.out(reloadedLine(CHROMA_LABEL_DEFAULT, held, definition));
-  return true;
 }
 
 /** What `systemctl --user show-environment` says about the user service manager. */
