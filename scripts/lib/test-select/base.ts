@@ -24,28 +24,32 @@ export const BASE_REV = "HEAD^1";
 
 const CAP_FILE = /^ci\/capabilities\/[^/]+\.ya?ml$/;
 
-/** The text of `file` at the base commit, or null when the base commit does not hold it. Throws when unreadable. */
-export function baseText(repo: string, file: string): string | null {
-  const listed = execFileSync("git", ["ls-tree", "--name-only", BASE_REV, "--", file], {
+/** The text of `file` at the base commit `rev`, or null when that commit does not hold it. Throws when unreadable. */
+export function baseText(repo: string, file: string, rev: string = BASE_REV): string | null {
+  const listed = execFileSync("git", ["ls-tree", "--name-only", rev, "--", file], {
     cwd: repo,
     encoding: "utf8",
   });
   if (listed.trim() === "") return null;
-  return execFileSync("git", ["show", `${BASE_REV}:${file}`], {
+  return execFileSync("git", ["show", `${rev}:${file}`], {
     cwd: repo,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
 }
 
-/** Runs `fn` on the Taskfile tree of the base commit, extracted to a temporary directory that is removed after. */
-export function withBaseTaskfiles<T>(repo: string, fn: (tree: TaskfileTree) => T): T {
+/** Runs `fn` on the Taskfile tree of the base commit `rev`, extracted to a temporary directory that is removed after. */
+export function withBaseTaskfiles<T>(
+  repo: string,
+  fn: (tree: TaskfileTree) => T,
+  rev: string = BASE_REV,
+): T {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "test-select-base-"));
   try {
     const tar = path.join(dir, "base.tar");
     const tree = path.join(dir, "tree");
     fs.mkdirSync(tree);
-    execFileSync("git", ["archive", `--output=${tar}`, BASE_REV, "Taskfile.yml", "taskfiles"], {
+    execFileSync("git", ["archive", `--output=${tar}`, rev, "Taskfile.yml", "taskfiles"], {
       cwd: repo,
     });
     execFileSync("tar", ["-xf", tar, "-C", tree]);
@@ -87,11 +91,14 @@ export function definitionChanged(input: {
   caps: readonly { id: string }[];
   head: TaskfileTree;
   readHead: (file: string) => string | undefined;
+  /** The base commit; HEAD^1 of the merge ref when omitted (the replay passes the merge base). */
+  base?: string;
 }): Set<string> {
   const { repo, changed, caps, head, readHead } = input;
+  const rev = input.base ?? BASE_REV;
   const out = new Set<string>();
   for (const f of changed.filter((x) => CAP_FILE.test(x))) {
-    const before = entriesById(baseText(repo, f));
+    const before = entriesById(baseText(repo, f, rev));
     const after = entriesById(readHead(f));
     for (const id of new Set([...before.keys(), ...after.keys()])) {
       if (before.get(id) !== after.get(id)) out.add(id);
@@ -100,9 +107,13 @@ export function definitionChanged(input: {
   const taskfileMoved = changed.some((f) => f === "Taskfile.yml" || f.startsWith("taskfiles/"));
   if (taskfileMoved) {
     const headText = new Map(caps.map((c) => [c.id, closureText(head, c.id)]));
-    withBaseTaskfiles(repo, (base) => {
-      for (const c of caps) if (closureText(base, c.id) !== headText.get(c.id)) out.add(c.id);
-    });
+    withBaseTaskfiles(
+      repo,
+      (base) => {
+        for (const c of caps) if (closureText(base, c.id) !== headText.get(c.id)) out.add(c.id);
+      },
+      rev,
+    );
   }
   return out;
 }
