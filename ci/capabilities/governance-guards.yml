@@ -1,0 +1,374 @@
+# CI capabilities: group governance, part guards (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  - id: check-model-mappings
+    group: governance
+    name: "Check model-mapping conformance and run its mutation test suite"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "model-mappings/**"
+      - "docs/model-mapping-format.md"
+      - "scripts/check-model-mappings.ts"
+      - "scripts/tests/check-model-mappings-rejections.test.ts"
+      - "scripts/tests/check-model-mappings-org.test.ts"
+      - "scripts/tests/check-model-mappings-selection.test.ts"
+      - "scripts/tests/check-model-mappings-committed.test.ts"
+      - "scripts/tests/lib/model-mapping-fixtures.ts"
+      - "scripts/lib/build-components/**"
+      - "scripts/lib/ci-cache-guard/**"
+      - "scripts/lib/model-mappings/**"
+      - "scripts/lib/model-resolve/**"
+      - "scripts/lib/skill-citations/**"
+      - "package-lock.json"
+      - "scripts/build-components.ts"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/lib/component-resolve.ts"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/first-line.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/model-resolve.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/paths.ts"
+      - "scripts/lib/provenance-carrying.ts"
+      - "scripts/lib/provenance-marker.ts"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/require-dependency.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/format-reference/generate.ts"
+      - "scripts/lib/format-reference/markers.ts"
+      - "scripts/lib/format-reference/self-contained.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/build-fixture-tree.ts"
+      - "scripts/tests/lib/governance-sandbox.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [yq, task]
+      install: omit-dev
+    command:
+      - task ci:check-model-mappings
+
+  - id: check-agent-profiles
+    group: governance
+    name: "Check agent capability-profile conformance and run its mutation test suite"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "artifacts/**"
+      - "scripts/check-agent-profiles.ts"
+      - "scripts/tests/check-agent-profiles-rejections.test.ts"
+      - "scripts/tests/check-agent-profiles-green.test.ts"
+      - "scripts/tests/lib/agent-profile-fixtures.ts"
+      - "scripts/lib/build-components/**"
+      - "scripts/lib/ci-cache-guard/**"
+      - "scripts/lib/model-resolve/**"
+      - "scripts/lib/skill-citations/**"
+      - "package-lock.json"
+      - "scripts/build-components.ts"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/lib/component-resolve.ts"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/first-line.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/model-resolve.ts"
+      - "scripts/lib/paths.ts"
+      - "scripts/lib/provenance-carrying.ts"
+      - "scripts/lib/provenance-marker.ts"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/require-dependency.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/format-reference/generate.ts"
+      - "scripts/lib/format-reference/markers.ts"
+      - "scripts/lib/format-reference/self-contained.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/governance/agent-profiles-tuning.ts"
+      - "scripts/lib/governance/agent-profiles-yq.ts"
+      - "scripts/lib/governance/agent-profiles.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/build-fixture-tree.ts"
+      - "scripts/tests/lib/governance-sandbox.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [yq, task]
+      install: omit-dev
+    command:
+      - task ci:check-agent-profiles
+
+  - id: check-metadata-keys
+    group: governance
+    name: "Check the component metadata: closed key set and run its mutation test suite"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "artifacts/**"
+      - "scripts/check-component-metadata-keys.ts"
+      - "scripts/lib/governance/**"
+      - "scripts/lib/build-components/**"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/require-dependency.ts"
+      - "package-lock.json"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/paths.ts"
+      - "scripts/lib/tmp-file.ts"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:check-metadata-keys
+
+  - id: check-claude-agent-layout
+    group: governance
+    name: "Check the compiled Claude Code and Antigravity agent trees are flat and run their mutation test suites"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - ".claude/agents/**"
+      - ".agents/agents/**"
+      - "scripts/build-components.ts"
+      - "scripts/build-components.ts"
+      - "scripts/lib/build-components/**"
+      - "scripts/check-claude-agent-layout.ts"
+      - "scripts/lib/governance/**"
+      - "scripts/tests/governance-*agent-layout*.test.ts"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:check-claude-agent-layout
+
+  # check-skill-versions compares the change against its base ref; the workflow gates it
+  # on `if: github.event_name == 'pull_request'` (.github/workflows/build.yml lines 173, 186), so the trigger is
+  # pull-request only. It needs `history-depth: full` (GHA `fetch-depth: 0`) to resolve the base ref (spec 0047 R12).
+  - id: check-skill-versions
+    group: governance
+    name: "Enforce version bump on changed skill/agent sources"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      history-depth: full
+      tools: [task]
+    env:
+      BASE_REF: "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    command:
+      - task ci:check-skill-versions
+
+  # Spec 0269 R11, amended by spec 0293 R2: a skill or agent description is capped at 1,024 characters, on the
+  # artifacts/ sources and on the compiled outputs of every CLI. Spec 0293 R19: the same job lints the skill sources.
+  - id: check-description-length
+    group: governance
+    name: "Cap descriptions at 1024 characters, lint skill sources, fence agent script citations, check the subagent conventions block and the organization format reference"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "artifacts/**"
+      - ".claude/skills/**"
+      - ".claude/agents/**"
+      - ".gemini/skills/**"
+      - ".gemini/agents/**"
+      - ".github/skills/**"
+      - ".github/agents/**"
+      - ".agents/skills/**"
+      - ".agents/agents/**"
+      - "scripts/check-description-length.ts"
+      - "scripts/check-format-reference.ts"
+      - "scripts/lib/format-reference/**"
+      - "scripts/check-agent-script-citations.ts"
+      - "scripts/check-subagent-conventions.ts"
+      - "scripts/tests/check-subagent-conventions*"
+      - "scripts/tests/fixtures/subagent-conventions/**"
+      - "scripts/tests/agent-script-citations.test.ts"
+      - "scripts/tests/fixtures/*script-citations/**"
+      - "artifacts/core/skills/pr-reviewer/scripts/lint-skill.ts"
+      - "scripts/lib/governance/**"
+      - "scripts/lib/build-components/**"
+      - "scripts/lib/require-dependency.ts"
+      - "scripts/check-skill-quality.ts"
+      - "scripts/lib/skill-*/**"
+      - "scripts/lib/paths.ts"
+      - "scripts/tests/check-skill-quality*.test.ts"
+      - "scripts/tests/lib/skill-quality-fixture.ts"
+      - "scripts/lib/model-resolve/**"
+      - "package-lock.json"
+      - "scripts/build-ci.ts"
+      - "scripts/build-components.ts"
+      - "scripts/lib/component-resolve.ts"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/model-resolve.ts"
+      - "scripts/lib/provenance-carrying.ts"
+      - "scripts/lib/provenance-marker.ts"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-pre-push/normalize.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/build-components-conventions-block.test.ts"
+      - "scripts/tests/lib/build-fixture-tree.ts"
+      - "scripts/tests/lib/ci-reference-fixtures.ts"
+      - "scripts/tests/lib/ci-task-commands.ts"
+      - "scripts/tests/lib/governance-sandbox.ts"
+      - "scripts/tests/lib/workflow-union.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
+      - "scripts/*.ts"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:check-description-length
+
+  # check-spec-id-reserved compares the change against its base ref and reads the reservation namespaces on the remote, so
+  # it needs `history-depth: full`, as the version-bump guard above. The workflow gates it on
+  # `if: github.event_name == 'pull_request'` (spec 0112 R10 origin discrimination has no meaning on a push), so the
+  # trigger is pull-request only.
+  #
+  # NO `tools:` KEY, deliberately. The generated GitLab job runs on the default `debian:stable-slim` image, which ships no
+  # git, so git is installed CONDITIONALLY as the first line of `command:`, a business step, not setup. Declaring
+  # `tools: [git]` would still fail check-ci-parity.ts Arm 2 (reference↔GitLab): `git`/`diff` have no `tool_install_lines`
+  # recipe in build-ci.ts, so a GitLab job needing either hard-errors at generation time (Arm 1 no longer blocks: since
+  # #1216 `git`/`diff` count as preinstalled on ubuntu-latest). The git line must carry NO nested `sudo` (`normalize_cmd`
+  # strips only a *leading* one), or it would diverge from the declared command.
+  - id: check-spec-id-reserved
+    group: governance
+    name: "Verify every spec id added by the change was secured"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      history-depth: full
+    env:
+      BASE_REF: "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      CREWRIG_PR_BASE_REPO: "$CI_PROJECT_PATH"
+      CREWRIG_PR_HEAD_REPO: "$CI_MERGE_REQUEST_SOURCE_PROJECT_PATH"
+    command:
+      - command -v git >/dev/null || (apt-get update && apt-get install -y --no-install-recommends git ca-certificates)
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-spec-id-reserved.ts
+
+  - id: check-seat-brief
+    group: governance
+    name: "Check the seat brief linter against its fixtures"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/check-seat-brief.ts"
+      - "scripts/lib/governance/seat-brief.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/tests/check-seat-brief*"
+      - "scripts/tests/fixtures/seat-brief/**"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:check-seat-brief
+
+  - id: check-plan-review
+    group: governance
+    name: "Check the plan review gate against its fixtures"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/check-plan-review.ts"
+      - "scripts/lib/governance/plan-review-gate.ts"
+      - ".crewrig/plan-components.txt"
+      - ".crewrig/shared-contract-paths.txt"
+      - "scripts/tests/check-plan-review*"
+      - "scripts/tests/fixtures/plan-review/**"
+      - "scripts/lib/governance/report.ts"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:check-plan-review
+
+  - id: check-feedback-routing
+    group: governance
+    name: "Enforce upstream-tier feedback routing"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+    command:
+      - npm ci --omit=dev --workspaces=false
+      - node scripts/lib/node-floor-guard.js
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-feedback-routing.ts

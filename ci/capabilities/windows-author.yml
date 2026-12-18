@@ -38,6 +38,15 @@ capabilities:
       - ".gemini/commands/init-*"
       - ".github/skills/init-*/**"
       - ".agents/skills/init-*/**"
+      - "scripts/build-components.ts"
+      - "scripts/manage-antigravity-component.ts"
+      - "scripts/manage-claude-component.ts"
+      - "scripts/manage-copilot-component.ts"
+      - "scripts/manage-workspace-component.ts"
+      - "scripts/usage-task.ts"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "docs/**"
     portability: specific
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/skills/**", "config/**", "model-mappings/**", "docs/**"]}
     requires:

@@ -1,0 +1,231 @@
+# CI capabilities: group modules, part build (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Spec 0250 R27, R28 (issue #1332): the TypeScript component-build core, its library twins and their node --test suites.
+  # `paths:` lists every entry literally (only `*` and `**`, per scripts/lib/glob-engine.ts). Needs yq: the parity suites
+  # drive the shell build. The install is the production command of spec 0240 R4, so suites are NAMED, not globbed, to
+  # keep the dev-toolchain suite (build-components-built-trees.test.ts, run in `lint-typescript`) out. The conformance,
+  # differential and YAML corpus suites spawn `bash` and `yq` and retire with the shell script (PR D).
+  - id: build-components-ts
+    group: modules
+    name: "Run the TypeScript component-build core and shared library twin suites"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/build-components.*"
+      - "scripts/lib/build-components/**"
+      - "artifacts/core/fragments/**"
+      - "scripts/lib/skill-citations/**"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/component-resolve.ts"
+      - "scripts/lib/model-resolve.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/paths.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/require-dependency.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/model-resolve/**"
+      - "scripts/lib/format-reference/**"
+      - "scripts/tests/format-reference.test.ts"
+      - "scripts/tests/build-components-*.test.ts"
+      - "scripts/tests/build-sandbox.test.ts"
+      - "scripts/tests/repo-agent-frontmatter.test.ts"
+      - "scripts/tests/lib/build-sandbox.ts"
+      - "scripts/tests/yaml-text.test.ts"
+      - "scripts/tests/render-command.test.ts"
+      - "scripts/tests/component-resolve.test.ts"
+      - "scripts/tests/model-resolve-*.test.ts"
+      - "scripts/tests/component-twins-conformance*.test.ts"
+      - "scripts/tests/extension-conformance.test.ts"
+      - "scripts/tests/resolve-golden-reconcile.test.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
+      - "scripts/tests/lib/shell-resolve-harness.ts"
+      - "scripts/tests/lib/shell-resolve-compare.ts"
+      - "scripts/tests/lib/resolve-documented.ts"
+      - "scripts/tests/lib/organisation-documented.ts"
+      - "scripts/tests/lib/golden-reconcile.ts"
+      - "scripts/tests/lib/model-resolve-golden*.ts"
+      - "scripts/tests/lib/component-resolve-golden.ts"
+      - "scripts/tests/lib/component-resolve-sh.ts"
+      - "scripts/tests/lib/component-twins-harness.ts"
+      - "scripts/tests/lib/shell-extension-harness.ts"
+      - "scripts/tests/fixtures/model-resolve-oracle/**"
+      - "scripts/tests/fixtures/component-resolve-oracle/**"
+      - "scripts/tests/lib/mapping-fixtures.ts"
+      - "scripts/tests/lib/build-fixture-tree.ts"
+      - "scripts/tests/lib/windows-build-proof.ts"
+      - "scripts/tests/lib/linux-only-notice.ts"
+      - "scripts/tests/lib/shim-env.ts"
+      - "scripts/tests/fixtures/build-components/**"
+      - "artifacts/**"
+      - "model-mappings/**"
+      - "tests/fixtures/**"
+      - "crewrig.config.toml"
+      - "package.json"
+      - "package-lock.json"
+      - ".agents/agents/**"
+      - ".agents/skills/**"
+      - ".claude/agents/**"
+      - ".claude/skills/**"
+      - ".gemini/agents/**"
+      - ".gemini/commands/**"
+      - ".gemini/skills/**"
+      - ".github/agents/**"
+      - ".github/skills/**"
+      - "config/**"
+      - "hooks/**"
+      - "docs/**"
+      - "taskfiles/**"
+      - "Taskfile.yml"
+      - "ci/capabilities/**"
+      - "ci/task-pin.json"
+      - "scripts/tests/**/*.ts"
+    portability: portable
+    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json"]}
+    requires:
+      runtime: node@24
+      tools: [yq, task]
+      install: omit-dev
+    command:
+      - task ci:build-components-ts
+
+  # Spec 0250 R3, R27: the build entry prints nothing on the oldest Node.js 24 release, where type stripping still emits an
+  # ExperimentalWarning. No `paths:` filter, like mempalace-transcript-node-24-0 below: any shared-module change can
+  # reintroduce a warning. The production install is `requires.install: omit-dev`, as the entry-form suite runs a build that
+  # loads js-yaml. The command is `task ci:<id>` so that the grouped job node-24-0-floor can run it (spec 0049 R33).
+  - id: build-components-ts-node-24-0
+    group: modules
+    name: "Component build entry is silent on Node.js 24.0.0"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24.0.0
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:build-components-ts-node-24-0
+
+  # Spec 0254 R22, R27: the TypeScript extension and plugin builder modules, entries and twin suites (row G1b of epic
+  # #1231). `jq`, `yq` and `bash` are spawned on purpose by suites that retire with the shell scripts (PR D, rows I1, J3,
+  # J4); `yq` stays declared until the differential test is deleted (plan v1-F2). The install carries the dev
+  # dependencies: the scaffold toolchain test (spec 0258 requirement 26) fails, rather than skips, when CI is set and tsc,
+  # Oxlint or Oxfmt is absent.
+  - id: extension-builders-ts
+    group: modules
+    name: "Run the TypeScript extension and plugin builder suites, the golden proof and the real-tree check"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/extension/**"
+      - "scripts/lib/org-mcp.ts"
+      - "scripts/build-extension.*"
+      - "scripts/build-claude-plugin.*"
+      - "scripts/build-copilot-plugin.*"
+      - "scripts/build-antigravity-extension.*"
+      - "scripts/migrate-extension.*"
+      - "scripts/lib/extension-*.json"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/paths.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/require-dependency.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/tests/extension-*.test.ts"
+      - "scripts/tests/lib/extension-*.ts"
+      - "scripts/tests/lib/shell-extension-harness.ts"
+      - "scripts/tests/lib/plugin-ctx.ts"
+      - "scripts/tests/lib/windows-extension-proof.ts"
+      - "scripts/tests/lib/build-fixture-tree.ts"
+      - "scripts/tests/fixtures/extension-golden/**"
+      - "scripts/tests/fixtures/extension-hooks/**"
+      - "scripts/create-extension.ts"
+      - "scripts/lib/create-extension/**"
+      - "scripts/tests/create-extension-*"
+      - "scripts/tests/lib/create-extension-*"
+      - "scripts/tests/fixtures/create-extension/**"
+      - "extensions/**"
+      - "extension-skeleton/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/hook-command.ts"
+      - "scripts/lib/hook-descriptor.ts"
+      - "scripts/lib/provenance-marker.ts"
+      - "scripts/tests/lib/component-resolve-golden.ts"
+      - "scripts/tests/lib/golden-reconcile.ts"
+      - "scripts/tests/lib/path-scrub.ts"
+      - "scripts/tests/lib/setup-source-scan.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
+      - "scripts/lib/build-components/**"
+      - "scripts/lib/model-resolve/**"
+      - "scripts/lib/skill-citations/**"
+      - "artifacts/core/skills/pr-reviewer/scripts/lint-typescript.ts"
+      - "scripts/build-components.ts"
+      - "scripts/check-ratchet.ts"
+      - "scripts/check-typescript.ts"
+      - "scripts/lib/component-resolve.ts"
+      - "scripts/lib/erasable-probe.ts"
+      - "scripts/lib/erasable-syntax.ts"
+      - "scripts/lib/launcher-types.ts"
+      - "scripts/lib/model-resolve.ts"
+      - "scripts/lib/provenance-carrying.ts"
+      - "scripts/lib/ratchet-lists.ts"
+      - "scripts/lib/ts-scope.ts"
+      - "scripts/lib/ci-cache-guard/stray.ts"
+      - "scripts/lib/crewrig-cli/extension/index.ts"
+      - "scripts/lib/format-reference/generate.ts"
+      - "scripts/lib/format-reference/markers.ts"
+      - "scripts/lib/format-reference/self-contained.ts"
+      - "scripts/lib/task-provisioning/index.ts"
+      - "scripts/lib/usage-capture/index.js"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "artifacts/**"
+      - "model-mappings/**"
+      - "hooks/**"
+      - "docs/**"
+      - "templates/org-repo/**"
+      - "ci/*.txt"
+      - "hooks/*.ts"
+      - "scripts/*.ts"
+    portability: portable
+    select: {mode: shadow, reads: ["artifacts/**", "model-mappings/**", "hooks/**", "docs/**", "templates/org-repo/**", "ci/*.txt"]}
+    requires:
+      runtime: node@24
+      tools: [jq, yq, task]
+      install: install
+    command:
+      - task ci:extension-builders-ts
+
+  # Spec 0254 R4: the extension entries print nothing on the oldest Node.js 24 release. No `paths:` filter, like
+  # build-components-ts-node-24-0: any shared-module change can reintroduce a warning. The production install is
+  # `requires.install: omit-dev`; the command is `task ci:<id>` for the grouped job node-24-0-floor (spec 0049 R33).
+  - id: extension-builders-ts-node-24-0
+    group: modules
+    name: "Extension and plugin builder entries are silent on Node.js 24.0.0"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24.0.0
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:extension-builders-ts-node-24-0

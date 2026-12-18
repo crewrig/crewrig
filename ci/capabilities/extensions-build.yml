@@ -58,6 +58,7 @@ capabilities:
       - ".gemini/agents/**"
       - ".github/agents/**"
       - "crewrig.config.toml"
+      - "scripts/ci-cache-guard.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -116,6 +117,9 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-extensions.yml"
       - "ci/capabilities/**"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -172,6 +176,11 @@ capabilities:
       - "scripts/tests/lib/setup-*.ts"
       - "scripts/tests/lib/real-home-guard.ts"
       - "scripts/tests/fixtures/setup-golden/**"
+      - "artifacts/library/**"
+      - "artifacts/community/**"
+      - "artifacts/org/**"
+      - "model-mappings/**"
+      - "artifacts/FORMAT.md"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "artifacts/FORMAT.md"]}
     requires:
@@ -207,6 +216,34 @@ capabilities:
       - "model-mappings/**"
       - "scripts/check-core-paths.ts"
       - "scripts/lib/governance/**"
+      - "scripts/lib/ci-cache-guard/**"
+      - "package-lock.json"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/build-cli-matrix/run.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/ci-pre-push/run.ts"
+      - "scripts/lib/crewrig-cli/runtime/run.ts"
+      - "scripts/lib/framework-release/git.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/mempalace-transcript/run.ts"
+      - "scripts/lib/probe-antigravity/run.ts"
+      - "scripts/lib/probe-extension-hooks/run.ts"
+      - "scripts/lib/probe-extension-mcp-token/run.ts"
+      - "scripts/lib/skill-evals/run.ts"
+      - "scripts/lib/skill-quality/run.ts"
+      - "scripts/lib/tls-exec/run.ts"
+      - "scripts/lib/worktree-claim/git.ts"
+      - "scripts/lib/worktree-claim/run.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/capability.ts"
     portability: portable
     changeset-gated: true
     requires:
@@ -255,6 +292,37 @@ capabilities:
       - "scripts/tests/fixtures/setup-golden/**"
       - "scripts/tests/fixtures/setup-declarations/**"
       - "scripts/tests/setup-flow-fixtures.ts"
+      - "package-lock.json"
+      - "hooks/antigravity-statusline-shim.ts"
+      - "hooks/worktree-git-guard.ts"
+      - "scripts/build-components.ts"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/doctor-mempalace.ts"
+      - "scripts/manage-antigravity-component.ts"
+      - "scripts/manage-claude-component.ts"
+      - "scripts/manage-copilot-component.ts"
+      - "scripts/manage-workspace-component.ts"
+      - "scripts/mempalace-session-check.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/repair-mempalace-http.ts"
+      - "scripts/session-check-hooks.ts"
+      - "scripts/start-chroma-server.ts"
+      - "scripts/status-mcp-server.ts"
+      - "scripts/stop-mcp-server.ts"
+      - "scripts/switch-mempalace-http.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/uninstall-mcp-daemon.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-backfill.ts"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/usage-drain.ts"
+      - "scripts/usage-inventory.ts"
+      - "scripts/usage-mirror.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-task.ts"
+      - "scripts/worktree-claim.ts"
     portability: portable
     changeset-gated: true
     requires:

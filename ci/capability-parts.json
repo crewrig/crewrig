@@ -4,9 +4,11 @@
     { "part": "other", "ids": ["*"] }
   ],
   "modules": [
-    { "part": "setup", "ids": ["install-ts*", "setup-*", "release-*", "packaging-*"] },
+    { "part": "setup", "ids": ["install-ts*", "setup-*"] },
+    { "part": "release", "ids": ["release-*", "packaging-*"] },
     { "part": "extension", "ids": ["crewrig-extension-*"] },
     { "part": "launcher", "ids": ["crewrig-launcher-ts-*"] },
+    { "part": "build", "ids": ["build-components*", "extension-builders*"] },
     { "part": "other", "ids": ["*"] }
   ],
   "governance": [
@@ -39,13 +41,18 @@
         "usage-dashboard"
       ]
     },
+    { "part": "guards", "ids": ["check-*"] },
     { "part": "other", "ids": ["*"] }
   ],
   "extensions": [
     { "part": "build", "ids": ["build", "component-drift*", "setup*", "core-paths"] },
     { "part": "other", "ids": ["*"] }
   ],
-  "integration": [{ "part": "golden", "ids": ["golden-regen-*"] }, { "part": "other", "ids": ["*"] }],
+  "integration": [
+    { "part": "golden", "ids": ["golden-regen-*"] },
+    { "part": "mempalace", "ids": ["mempalace*"] },
+    { "part": "other", "ids": ["*"] }
+  ],
   "windows": [
     {
       "part": "tooling",
@@ -64,7 +71,7 @@
     },
     { "part": "author", "ids": ["windows-crewrig-author"] },
     { "part": "extension", "ids": ["windows-crewrig-extension"] },
-    { "part": "launcher", "ids": ["windows-crewrig-launcher-*"] },
+    { "part": "launcher", "ids": ["windows-crewrig-launcher", "windows-crewrig-launcher-*"] },
     { "part": "other", "ids": ["*"] }
   ],
   "standalone": [
