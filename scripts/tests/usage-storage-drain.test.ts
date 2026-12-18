@@ -1,5 +1,6 @@
 // usage-storage-drain.test.ts — drain, sweep, budget and lock of test-usage-storage.sh
-// (spec 0260): (k) drain and sweep + --undrained, (k2) drain budget, (l) drain lock.
+// (spec 0260): (k) drain and sweep + --undrained, (k2) drain budget, (l) drain lock,
+// (l2) drain lock contention classification (win32 EPERM/EACCES/EBUSY; spec 0207 R26).
 // Each describe owns its sandbox, so no case depends on a sibling's leftovers.
 
 import assert from "node:assert/strict";
@@ -11,6 +12,7 @@ import { after, before, describe, test } from "node:test";
 import {
   backdate,
   drainLock,
+  drive,
   entryPath,
   makeRecord,
   query,
@@ -172,5 +174,32 @@ describe("(l) drain lock: release, stale reclaim, live-peer skip", () => {
 
   test("locks/drain.lock is released after the drain completes", () => {
     assert.equal(fs.existsSync(lock), false);
+  });
+});
+
+describe("(l2) drain lock contention: which create errors mean a peer holds the lock", () => {
+  const sb = sandbox();
+  after(() => sb.cleanup());
+  const verdict = (code: string, platform: string): string =>
+    /^CONTENTION=(.*)$/m.exec(drive(sb, ["lock-contention", code, platform]).stdout)?.[1] ?? "";
+
+  // Windows answers EPERM (also EACCES, EBUSY) to an exclusive create of a path a peer is creating
+  // or deleting; the writer then crashed before writing its record (spec 0207 R26, issue #2445).
+  for (const code of ["EEXIST", "EPERM", "EACCES", "EBUSY"]) {
+    test(`${code} on win32 means a peer holds the lock: skip the drain, write the record`, () => {
+      assert.equal(verdict(code, "win32"), "true");
+    });
+  }
+  test("EEXIST on POSIX means a peer holds the lock", () => {
+    assert.equal(verdict("EEXIST", "linux"), "true");
+  });
+  for (const code of ["EPERM", "EACCES", "EBUSY", "ENOENT", "ENOSPC"]) {
+    test(`${code} on POSIX is a real failure and stays loud`, () => {
+      assert.equal(verdict(code, "linux"), "false");
+    });
+  }
+  test("ENOENT and ENOSPC on win32 are real failures and stay loud", () => {
+    assert.equal(verdict("ENOENT", "win32"), "false");
+    assert.equal(verdict("ENOSPC", "win32"), "false");
   });
 });
