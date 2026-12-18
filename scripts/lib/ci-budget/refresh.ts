@@ -20,6 +20,9 @@
 // Triggers (R46): drift = an id of R whose p90 drifted (stats.ts); age = the oldest measured_at of a
 //   non-provisional entry of R is over REFRESH_AGE_DAYS. An id outside R raises neither.
 // Finding format: the caller prints; errors are RefreshError (exit 1), ReadLimitError (exit 2).
+// Refused PR (R46): a refusal of the refresh PR (any answer but the expected one, or a transient failure that stayed)
+//   does not throw. publishRefresh still dispatches build.yml and returns the Refusal; the caller prints the notices
+//   and fails the run (exit 1), so the scheduled-failure alert of spec 0284 reports it.
 
 import type { Api, ApiResponse } from "../release-pr.ts";
 import { type DurationEntry, type DurationsFile, SAMPLE_SIZE, serializeDurations } from "./data.ts";
@@ -147,11 +150,15 @@ async function call(
   throw new TransientError(`${method} ${path} failed in ${BACKOFF_MS.length + 1} tries: ${last}`);
 }
 
-function expect(res: ApiResponse, ok: readonly number[], what: string): unknown {
-  if (ok.includes(res.status)) return res.body;
+function failure(res: ApiResponse, what: string): string {
   const message =
     isObj(res.body) && typeof res.body.message === "string" ? `: ${res.body.message}` : "";
-  throw new RefreshError(`${what} failed with HTTP ${res.status}${message}`);
+  return `${what} failed with HTTP ${res.status}${message}`;
+}
+
+function expect(res: ApiResponse, ok: readonly number[], what: string): unknown {
+  if (ok.includes(res.status)) return res.body;
+  throw new RefreshError(failure(res, what));
 }
 
 /** Pages of one event's build.yml runs, until WINDOW_RUNS kept runs are read, the listing ends or MAX_RUN_PAGES. */
@@ -389,59 +396,96 @@ function renderBody(plan: RefreshPlan, window: Window): string {
   ].join("\n");
 }
 
+/** A refused refresh PR (R46): what GitHub answered, and the compare page where a maintainer opens the PR by hand. */
+export interface Refusal {
+  readonly url: string;
+  readonly reason: string;
+}
+
+/** The outcome of publishRefresh: the stdout lines, and the refusal when the refresh PR was not delivered. */
+export interface Publish {
+  readonly lines: string[];
+  readonly refusal: Refusal | null;
+}
+
+/** One call of the refresh PR: its body when the answer is expected, else the reason it was refused. */
+async function attempt(
+  io: Io,
+  method: string,
+  path: string,
+  body: unknown,
+  ok: readonly number[],
+  what: string,
+): Promise<{ readonly body: unknown } | { readonly reason: string }> {
+  try {
+    const res = await call(io, method, path, body);
+    return ok.includes(res.status) ? { body: res.body } : { reason: failure(res, what) };
+  } catch (error) {
+    if (!(error instanceof TransientError)) throw error;
+    return { reason: `${what} failed: ${error.message}` };
+  }
+}
+
+const htmlUrl = (body: unknown): string =>
+  isObj(body) && typeof body.html_url === "string" ? body.html_url : "";
+
+/** Opens or updates the one refresh PR. Returns the reason it was refused, or null when it is delivered (R46). */
 async function openOrUpdate(
   io: Io,
   repo: string,
   branch: string,
   body: string,
   lines: string[],
-  serverUrl: string,
-): Promise<void> {
+): Promise<string | null> {
   const owner = repo.split("/")[0] ?? "";
   const q = new URLSearchParams({ state: "open", base: "main", head: `${owner}:${branch}` });
-  const listed = expect(
-    await call(io, "GET", `/repos/${repo}/pulls?${q.toString()}`),
+  const listed = await attempt(
+    io,
+    "GET",
+    `/repos/${repo}/pulls?${q.toString()}`,
+    undefined,
     [200],
     "listing the refresh PR",
   );
-  const open = Array.isArray(listed) ? (listed as unknown[])[0] : undefined;
+  if ("reason" in listed) return listed.reason;
+  const open = Array.isArray(listed.body) ? (listed.body as unknown[])[0] : undefined;
   if (isObj(open) && typeof open.number === "number") {
-    const updated = expect(
-      await call(io, "PATCH", `/repos/${repo}/pulls/${open.number}`, {
-        title: REFRESH_TITLE,
-        body,
-      }),
+    const updated = await attempt(
+      io,
+      "PATCH",
+      `/repos/${repo}/pulls/${open.number}`,
+      { title: REFRESH_TITLE, body },
       [200],
       `updating the refresh PR #${open.number}`,
     );
-    const url = isObj(updated) && typeof updated.html_url === "string" ? updated.html_url : "";
-    lines.push(`PR updated #${open.number} ${url}`);
-    return;
+    if ("reason" in updated) return updated.reason;
+    lines.push(`PR updated #${open.number} ${htmlUrl(updated.body)}`);
+    return null;
   }
-  const created = await call(io, "POST", `/repos/${repo}/pulls`, {
-    title: REFRESH_TITLE,
-    head: branch,
-    base: "main",
-    body,
-  });
-  if (created.status === 403) {
-    const url = `${serverUrl}/${repo}/compare/main...${branch}?expand=1`;
-    lines.push(`PR-MANUAL ${url}`);
-    return;
-  }
-  const pr = expect(created, [201], "opening the refresh PR");
-  const url = isObj(pr) && typeof pr.html_url === "string" ? pr.html_url : "";
-  lines.push(`PR opened ${url}`);
+  const created = await attempt(
+    io,
+    "POST",
+    `/repos/${repo}/pulls`,
+    { title: REFRESH_TITLE, head: branch, base: "main", body },
+    [201],
+    "opening the refresh PR",
+  );
+  if ("reason" in created) return created.reason;
+  lines.push(`PR opened ${htmlUrl(created.body)}`);
+  return null;
 }
 
-/** Resets ci/durations-refresh to main, commits the file, opens or updates the one refresh PR and dispatches build.yml. */
+/**
+ * Resets ci/durations-refresh to main, commits the file, opens or updates the one refresh PR and dispatches build.yml.
+ * A refused PR is not thrown: build.yml is dispatched anyway and the Refusal is returned for the caller to report (R46).
+ */
 export async function publishRefresh(
   io: Io,
   repo: string,
   plan: RefreshPlan,
   window: Window,
   serverUrl: string,
-): Promise<string[]> {
+): Promise<Publish> {
   const lines: string[] = [];
   const main = expect(
     await call(io, "GET", `/repos/${repo}/git/ref/heads/main`),
@@ -488,7 +532,10 @@ export async function publishRefresh(
     sha: fileSha,
   });
   expect(put, [200, 201], "committing the durations file");
-  await openOrUpdate(io, repo, REFRESH_BRANCH, renderBody(plan, window), lines, serverUrl);
+  const reason = await openOrUpdate(io, repo, REFRESH_BRANCH, renderBody(plan, window), lines);
+  const url = `${serverUrl}/${repo}/compare/main...${REFRESH_BRANCH}?expand=1`;
+  const refusal: Refusal | null = reason === null ? null : { url, reason };
+  if (refusal !== null) lines.push(`PR-MANUAL ${url}`);
   expect(
     await call(io, "POST", `/repos/${repo}/actions/workflows/build.yml/dispatches`, {
       ref: REFRESH_BRANCH,
@@ -497,5 +544,5 @@ export async function publishRefresh(
     "dispatching build.yml on the refresh branch",
   );
   lines.push(`build.yml dispatched on ${REFRESH_BRANCH}`);
-  return lines;
+  return { lines, refusal };
 }

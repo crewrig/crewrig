@@ -163,6 +163,8 @@ export interface FakeOptions {
   readonly openPr?: number;
   /** HTTP status of the POST that opens the PR. */
   readonly createStatus?: number;
+  /** HTTP status of the PATCH that updates the open refresh PR. */
+  readonly updateStatus?: number;
   /** Jobs the listing claims in total_count, per run (to simulate a listing that is cut short). */
   readonly totalCount?: Readonly<Record<string, number>>;
   /** HTTP statuses that the first N calls to a path prefix answer before succeeding. */
@@ -250,8 +252,13 @@ export class FakeGithub {
         status: 200,
         body: this.opts.openPr === undefined ? [] : [{ number: this.opts.openPr }],
       };
-    if (key === `PATCH /pulls/${this.opts.openPr}`)
-      return { status: 200, body: { html_url: "https://x/pr" } };
+    if (key === `PATCH /pulls/${this.opts.openPr}`) {
+      const status = this.opts.updateStatus ?? 200;
+      return {
+        status,
+        body: status === 200 ? { html_url: "https://x/pr" } : { message: "denied" },
+      };
+    }
     if (key === "POST /pulls") {
       const status = this.opts.createStatus ?? 201;
       return {

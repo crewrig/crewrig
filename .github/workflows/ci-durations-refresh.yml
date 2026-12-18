@@ -2,7 +2,8 @@ name: CI durations refresh
 
 # Spec 0147 R46 (and R39): once a week the durations of ci/ci-durations.json are measured again from the green runs of
 # build.yml on main and the merge queue. A pull request is opened, or the open one is updated, when a trigger holds
-# (drift or age); otherwise none is opened. The job key is the capability id `ci-durations-refresh`
+# (drift or age); otherwise none is opened. When the pull request is refused, build.yml is still dispatched and the
+# run then fails, so the alert below reports it (spec 0147 R46). The job key is the capability id `ci-durations-refresh`
 # (ci/capabilities/standalone-other.yml). The refresh pull request is reviewed like any other change, and the CI time
 # budget check (spec 0147 R43) runs on it.
 on:
@@ -24,6 +25,8 @@ jobs:
     # A synced adopter never rewrites a core file of the upstream repository (the guard of release-monorepo.yml).
     if: github.repository == 'crewrig/crewrig'
     runs-on: ubuntu-latest
+    # The walk measured about 5 minutes; this bounds a stuck retry loop (the default is six hours).
+    timeout-minutes: 30
     # contents and pull-requests: the refresh branch and its pull request. actions: the dispatch of build.yml on that
     # branch, since a push made with GITHUB_TOKEN starts no run of its own.
     permissions:
@@ -56,6 +59,8 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24

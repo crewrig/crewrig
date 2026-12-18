@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
@@ -445,8 +446,8 @@ describe("publishRefresh: one pull request, opened or updated (R46)", () => {
   const publish = async (opts: FakeOptions = {}) => {
     const { fake, io } = harness(undefined, opts);
     const { window, plan } = sample();
-    const lines = await publishRefresh(io, REPO, plan, window, "https://github.example");
-    return { fake, lines, plan };
+    const result = await publishRefresh(io, REPO, plan, window, "https://github.example");
+    return { fake, lines: result.lines, refusal: result.refusal, plan };
   };
   const writes = (fake: FakeGithub): string[] =>
     fake.calls
@@ -501,14 +502,29 @@ describe("publishRefresh: one pull request, opened or updated (R46)", () => {
     assert.ok(lines.some((l) => l.startsWith("PR updated #7")));
   });
 
-  it("a 403 on opening the PR prints the compare URL and still dispatches", async () => {
-    const { fake, lines } = await publish({ createStatus: 403 });
-    assert.ok(
-      lines.includes(
-        "PR-MANUAL https://github.example/o/r/compare/main...ci/durations-refresh?expand=1",
-      ),
-    );
+  const compare = "https://github.example/o/r/compare/main...ci/durations-refresh?expand=1";
+
+  it("a 403 on opening the PR prints the compare URL, reports a refusal and still dispatches", async () => {
+    const { fake, lines, refusal } = await publish({ createStatus: 403 });
+    assert.equal(refusal?.url, compare);
+    assert.match(refusal?.reason ?? "", /opening the refresh PR failed with HTTP 403/);
+    assert.ok(lines.includes(`PR-MANUAL ${compare}`));
     assert.equal(fake.count("POST", "/dispatches"), 1);
+  });
+
+  it("a 403 on updating an open refresh PR is a refusal too, and still dispatches", async () => {
+    const { fake, lines, refusal } = await publish({ openPr: 7, updateStatus: 403 });
+    assert.equal(refusal?.url, compare);
+    assert.match(refusal?.reason ?? "", /updating the refresh PR #7 failed with HTTP 403/);
+    assert.ok(lines.includes(`PR-MANUAL ${compare}`));
+    assert.equal(fake.count("POST", "/dispatches"), 1);
+  });
+
+  it("an accepted PR open or update reports no refusal", async () => {
+    const opened = await publish();
+    assert.equal(opened.refusal, null);
+    const updated = await publish({ openPr: 7 });
+    assert.equal(updated.refusal, null);
   });
 
   it("the PR body names the unreadable run, the unsampled job and the trigger context", async () => {
@@ -610,6 +626,58 @@ describe("ci-durations-refresh CLI (against a loopback API)", () => {
     assert.equal(fake.count("POST", "/pulls"), 1);
     assert.equal(fake.count("POST", "/dispatches"), 1);
     assert.match(res.stdout, /PR opened/);
+    assert.doesNotMatch(res.stdout, /::warning/);
+  });
+
+  describe("a refresh PR that cannot be opened or updated (R46): the run fails", () => {
+    const drift = { "ci/ci-durations.json": stamp(1, (id) => (id === "gate / a" ? 400 : 10)) };
+    const url = "https://github.example/o/r/compare/main...ci/durations-refresh?expand=1";
+    const warning =
+      /^::warning title=CI durations refresh not delivered::.*compare\/main\.\.\.ci\/durations-refresh/m;
+    const summaryFile = () =>
+      path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ci-budget-summary-")), "summary.md");
+
+    it("a 403 on opening prints the compare URL, a warning and a summary block, dispatches, and exits 1", async () => {
+      const summary = summaryFile();
+      const { res, fake } = await cli(["--pr"], {
+        files: drift,
+        fake: { createStatus: 403 },
+        env: { GITHUB_STEP_SUMMARY: summary, GITHUB_SERVER_URL: "https://github.example" },
+      });
+      assert.equal(res.status, 1, res.stderr);
+      assert.ok(res.stdout.includes(`PR-MANUAL ${url}`));
+      assert.match(res.stdout, warning);
+      assert.match(res.stderr, /the refresh pull request could not be opened or updated/);
+      assert.equal(fake.count("POST", "/dispatches"), 1);
+      const block = fs.readFileSync(summary, "utf8");
+      assert.match(block, /^### CI durations refresh$/m);
+      assert.ok(block.includes("`ci/durations-refresh`"));
+      assert.ok(block.includes(`[Open the comparison](${url})`));
+    });
+
+    it("a 403 on updating an open PR exits 1 and still dispatches", async () => {
+      const summary = summaryFile();
+      const { res, fake } = await cli(["--pr"], {
+        files: drift,
+        fake: { openPr: 9, updateStatus: 403 },
+        env: { GITHUB_STEP_SUMMARY: summary, GITHUB_SERVER_URL: "https://github.example" },
+      });
+      assert.equal(res.status, 1, res.stderr);
+      assert.match(res.stdout, warning);
+      assert.equal(fake.count("POST", "/dispatches"), 1);
+      assert.ok(fs.readFileSync(summary, "utf8").includes(url));
+    });
+
+    it("without GITHUB_STEP_SUMMARY the refusal still warns and exits 1", async () => {
+      const { res, fake } = await cli(["--pr"], {
+        files: drift,
+        fake: { createStatus: 403 },
+        env: { GITHUB_SERVER_URL: "https://github.example" },
+      });
+      assert.equal(res.status, 1, res.stderr);
+      assert.match(res.stdout, warning);
+      assert.equal(fake.count("POST", "/dispatches"), 1);
+    });
   });
 
   it("--pr with an open refresh PR updates it", async () => {

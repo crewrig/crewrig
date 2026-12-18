@@ -10,15 +10,17 @@
 //   the checked tiers (lib/ci-budget/tiers.ts) that have a sample.
 // Environment: GH_TOKEN or GITHUB_TOKEN (required; sent to the API only, never printed); GITHUB_REPOSITORY
 //   (default: the origin remote); GITHUB_API_URL (default https://api.github.com); GITHUB_SERVER_URL;
-//   GITHUB_STEP_SUMMARY (optional, unused by the seed).
+//   GITHUB_STEP_SUMMARY (optional; receives the block of a refused refresh PR).
 // Output: lines starting with `ci-durations-refresh: `: the window, the unreadable runs, the unsampled ids,
-//   the ids under 20 samples, the triggers and the action taken.
+//   the ids under 20 samples, the triggers and the action taken. A refused refresh PR (R46) also prints
+//   `PR-MANUAL <compare-url>`, a `::warning` annotation and a block in GITHUB_STEP_SUMMARY.
 // Exit: 0 done (a seed, a check, a refresh pull request, or no trigger); 1 a refresh that cannot measure (no
-//   kept run, nothing in the checked tiers has a sample, a schema error, an API failure); 2 a usage error, a
-//   jobs listing that is not complete, or a graph the projection cannot read (named by job).
+//   kept run, nothing in the checked tiers has a sample, a schema error, an API failure) or a refresh pull request
+//   that could not be opened or updated (the branch is pushed and build.yml dispatched before the exit); 2 a usage
+//   error, a jobs listing that is not complete, or a graph the projection cannot read (named by job).
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { repoFromRemote } from "./lib/ci-run-outcomes/fetch.ts";
@@ -34,9 +36,11 @@ import {
   publishRefresh,
   ReadLimitError,
   RefreshError,
+  REFRESH_BRANCH,
   REFRESH_PATH,
   sampleWindow,
   type Io,
+  type Refusal,
   type RefreshPlan,
   type Window,
 } from "./lib/ci-budget/refresh.ts";
@@ -151,8 +155,34 @@ async function run(mode: Mode, env: NodeJS.ProcessEnv): Promise<number> {
     return 0;
   }
   const serverUrl = env.GITHUB_SERVER_URL || "https://github.com";
-  for (const line of await publishRefresh(io, repo, plan, window, serverUrl)) say(line);
+  const published = await publishRefresh(io, repo, plan, window, serverUrl);
+  for (const line of published.lines) say(line);
+  if (published.refusal !== null) {
+    notifyRefusal(published.refusal, env.GITHUB_STEP_SUMMARY);
+    throw new RefreshError(
+      `the refresh pull request could not be opened or updated (${published.refusal.reason}); ${REFRESH_BRANCH} is pushed and build.yml is dispatched on it: open ${published.refusal.url} to deliver it`,
+    );
+  }
   return 0;
+}
+
+/** The notices of a refused refresh PR (R46): a warning annotation and a step summary block, as scripts/lib/release-pr.ts. */
+function notifyRefusal(refusal: Refusal, summaryFile: string | undefined): void {
+  const encode = (text: string): string =>
+    text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  const message = `The refresh pull request could not be opened or updated (${refusal.reason}); open ${refusal.url} to deliver it`;
+  process.stdout.write(`::warning title=CI durations refresh not delivered::${encode(message)}\n`);
+  if (summaryFile) {
+    appendFileSync(
+      summaryFile,
+      [
+        "### CI durations refresh",
+        "",
+        `The refresh branch \`${REFRESH_BRANCH}\` is pushed and build.yml is dispatched on it, but the refresh pull request could not be opened or updated (${refusal.reason}). [Open the comparison](${refusal.url}) to deliver it by hand. This run fails until the refresh is delivered (spec 0147 R46).`,
+        "",
+      ].join("\n"),
+    );
+  }
 }
 
 async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<number> {
