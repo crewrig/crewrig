@@ -451,7 +451,7 @@ A scripts/tests/crewrig-launcher-floor.test.ts | code edge: entry scripts/tests/
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts; 1 gap file(s)
 
 ## ci-parity
-closure aedf28d31fd96bf0; paths 51 -> 64; gap files 155; lossless 99; class B
+closure bb635ee7d7d35949; paths 52 -> 65; gap files 155; lossless 99; class B
 W scripts/framework-release-*.ts | pattern read, scripts/lib/test-select/gap-decls.ts; 2 literal(s)
 W scripts/tests/framework-release-*.test.ts | pattern read, scripts/lib/test-select/gap-decls.ts; 2 literal(s)
 W scripts/tests/lib/framework-release-*.ts | pattern read, scripts/lib/test-select/gap-decls.ts; 2 literal(s)
