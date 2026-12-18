@@ -75,7 +75,7 @@ runs:
     # Mode run relies on the setup step of its grouped job for this, as it does for node and the install.
     # The fetch is bounded and retried (#2455): git has no connect timeout, so a stalled github.com waits
     # 300 s and fails with exit 128, and cancel-on-failure then ends the whole run. Each attempt is killed
-    # by a watchdog after CI_FETCH_TIMEOUT seconds (45, plain bash so it also holds on the Windows runners),
+    # by a watchdog after CI_FETCH_TIMEOUT seconds (45; plain bash, no `timeout` binary, not exercised on Windows),
     # and ends sooner on a stalled transfer (http.lowSpeed*); up to CI_FETCH_ATTEMPTS attempts (3) with a
     # back-off of CI_FETCH_BACKOFF seconds times the attempt number (5). The worst case is about 2.5 minutes.
     # The three variables are unset in the workflows; scripts/tests/ci-job-fetch.test.ts sets them to simulate.

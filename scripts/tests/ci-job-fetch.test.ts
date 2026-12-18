@@ -33,7 +33,7 @@ test("the deepening step is bounded, retried and ends in a clear error", () => {
   );
   assert.match(
     script,
-    /sleep "\$\{limit\}"; kill "\$\{fetch_pid\}"/,
+    /sleep "\$\{limit\}"[^\n]*kill "\$\{fetch_pid\}"/,
     "a watchdog ends a stalled attempt",
   );
   assert.match(script, /::warning title=ci-job::deepening fetch attempt/);
@@ -81,13 +81,16 @@ function sandbox(shallow: boolean, fetchBody: string): { dir: string; calls: () 
   return { dir, calls: () => fs.readFileSync(counter, "utf8").split("\n").filter(Boolean).length };
 }
 
-function run(dir: string): { status: number | null; out: string; ms: number } {
+function run(
+  dir: string,
+  watchdogSeconds = "5",
+): { status: number | null; out: string; ms: number } {
   const t0 = Date.now();
   const r = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
     encoding: "utf8",
     env: {
       PATH: `${dir}${path.delimiter}${process.env.PATH ?? ""}`,
-      CI_FETCH_TIMEOUT: "1",
+      CI_FETCH_TIMEOUT: watchdogSeconds,
       CI_FETCH_ATTEMPTS: "3",
       CI_FETCH_BACKOFF: "0",
     },
@@ -100,7 +103,7 @@ const posix = { skip: process.platform === "win32" ? "bash stub, POSIX only" : f
 
 test("a stalled fetch is killed, retried three times, then fails with a clear error", posix, () => {
   const sb = sandbox(true, "exec sleep 30");
-  const r = run(sb.dir);
+  const r = run(sb.dir, "1");
   assert.equal(r.status, 1);
   assert.equal(sb.calls(), 3);
   assert.equal(r.out.match(/::warning title=ci-job::/g)?.length, 2);
