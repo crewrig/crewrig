@@ -7,7 +7,9 @@ capabilities:
   # so they run here as on Linux; hermetic-env.ts stays POSIX only and no flow suite uses it. The launcher world of the
   # end-to-end suite stages into the checkout's dist/vendor, which is why the task runs `--test-concurrency=1`
   # (taskfiles/ci/windows.yml). Windows exercises the `.cmd` launch of the installers (allowSpaces, spec 0321 R11) and of the
-  # listing (list.ts) on the stubs of this job; the real assistants and their shims stay unproven (spec 0321 Risks). A lane successor of
+  # listing (list.ts) on the stubs of this job; the real assistants and their shims stay unproven (spec 0321 Risks). The suite
+  # install-plugin-windows-space.test.ts (bug #2380) runs here too: it starts `.cmd` shims for the fork-mode Copilot CLI and
+  # Antigravity CLI installers with a render path holding a space, and is skipped off Windows. A lane successor of
   # windows-service-task (_ci-windows.yml, spec 0287 R29, R30): it holds no slot of its own. The `paths:` are those of its
   # Linux leg crewrig-extension-ts (ci/capabilities/modules-extension.yml), so a change to any suite it runs starts this job.
   # The install is `install: ci`: the bundle suite and the archive builder use esbuild, a devDependency.
@@ -34,6 +36,7 @@ capabilities:
       - "templates/org-repo/**"
       - "scripts/tests/crewrig-extension-*.test.ts"
       - "scripts/tests/install-extension-*.test.ts"
+      - "scripts/tests/install-plugin-windows-space.test.ts"
       - "scripts/tests/framework-release-extensions-bundle.test.ts"
       - "scripts/tests/fixtures/extension-list/**"
       - "scripts/tests/lib/**"
