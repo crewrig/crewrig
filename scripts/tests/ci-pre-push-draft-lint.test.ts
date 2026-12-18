@@ -29,10 +29,13 @@ describe("pre-push spec lint under the draft signal (R12)", () => {
     return fx;
   };
 
-  const lintWith = (fx: ReturnType<typeof gitFixture>): ReturnType<typeof runLinter> =>
+  const lintWith = (
+    fx: ReturnType<typeof gitFixture>,
+    draftRelax = true,
+  ): ReturnType<typeof runLinter> =>
     runLinter(fx.root, ["specs"], {
       env: {
-        ...taskEnv("lint-specs", { cwd: fx.root, env: {} }),
+        ...taskEnv("lint-specs", { cwd: fx.root, env: {}, draftRelax }),
         BASE_REF: "main",
         BRANCH_NAME: "spec/0300-new-draft",
       },
@@ -46,6 +49,35 @@ describe("pre-push spec lint under the draft signal (R12)", () => {
   it("still fails a spec with a missing required frontmatter field under that env", () => {
     const broken = renderSpec({ id: "0300", slug: "new-draft" }).replace(/^slug: .*\n/m, "");
     const r = lintWith(specFixture(broken));
+    assert.equal(r.status, 1, r.output);
+  });
+
+  // Spec 0279 R23: ci:pre-ready reads the pull request as ready, so a draft spec is no longer let through.
+  it("fails a draft-status spec under the ready env (draftRelax false), even if the parent exports the draft signal", () => {
+    const fx = specFixture(renderSpec({ id: "0300", slug: "new-draft" }));
+    const r = runLinter(fx.root, ["specs"], {
+      env: {
+        ...taskEnv("lint-specs", {
+          cwd: fx.root,
+          env: { CREWRIG_PR_DRAFT: "true" },
+          draftRelax: false,
+        }),
+        BASE_REF: "main",
+        BRANCH_NAME: "spec/0300-new-draft",
+      },
+    });
+    assert.equal(r.status, 1, r.output);
+  });
+
+  it("fails the same spec under the ready env and passes it under the push env", () => {
+    const draft = renderSpec({ id: "0300", slug: "new-draft" });
+    assert.equal(lintWith(specFixture(draft), true).status, 0);
+    assert.equal(lintWith(specFixture(draft), false).status, 1);
+  });
+
+  it("still fails a spec with a missing required field under the ready env", () => {
+    const broken = renderSpec({ id: "0300", slug: "new-draft" }).replace(/^slug: .*\n/m, "");
+    const r = lintWith(specFixture(broken), false);
     assert.equal(r.status, 1, r.output);
   });
 });

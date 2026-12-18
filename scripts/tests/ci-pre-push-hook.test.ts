@@ -256,3 +256,72 @@ describe("draft signal confined to ci:lint-specs (R12)", () => {
     assert.equal(call("lint-markdown").base, "origin/main");
   });
 });
+
+describe("pre-ready entry point (R23)", () => {
+  it("keeps the hook free of any pre-ready reference: the hook stays ci:pre-push only", () => {
+    assert.doesNotMatch(fs.readFileSync(HOOK, "utf8"), /pre-ready/);
+  });
+
+  /** A sandbox repository holding a copy of the wrapper, the real lib and node_modules linked in. */
+  function wrapperRepo(): { dir: string; entry: string } {
+    const dir = newRepo();
+    fs.mkdirSync(path.join(dir, "scripts"));
+    fs.copyFileSync(WRAPPER, path.join(dir, "scripts", "ci-pre-push.ts"));
+    // The library tree is linked, not copied: select.ts reaches several sibling modules (glob engine,
+    // taskfile tree reader) and the sandbox only needs to run them, never to change them.
+    fs.symlinkSync(path.join(REPO, "scripts", "lib"), path.join(dir, "scripts", "lib"), "dir");
+    fs.symlinkSync(path.join(REPO, "node_modules"), path.join(dir, "node_modules"), "dir");
+    commitAll(dir, "base");
+    return { dir, entry: path.join(dir, "scripts", "ci-pre-push.ts") };
+  }
+
+  it(
+    "refuses --ready with a hooks subcommand: non-zero exit, a message, no hooks change",
+    POSIX,
+    () => {
+      const { dir, entry } = wrapperRepo();
+      for (const sub of ["status", "install", "uninstall"]) {
+        const r = runIn(entry, dir, {}, ["--ready", "hooks", sub]);
+        assert.notEqual(r.status, 0, sub);
+        assert.match(r.stderr, /--ready does not apply to the hooks subcommands/, sub);
+      }
+      const hp = spawnSync("git", ["config", "--local", "--get", "core.hooksPath"], {
+        cwd: dir,
+        env: gitEnv(),
+        encoding: "utf8",
+      });
+      assert.equal(hp.stdout.trim(), "", "no core.hooksPath was set");
+    },
+  );
+
+  it(
+    "still serves the hooks subcommands without --ready (the refusal is ready-only)",
+    POSIX,
+    () => {
+      const { dir, entry } = wrapperRepo();
+      const r = runIn(entry, dir, {}, ["hooks", "status"]);
+      assert.doesNotMatch(r.stderr, /--ready does not apply/);
+    },
+  );
+
+  it("ignores CREWRIG_PRE_PUSH_REFS under --ready and reads it in push mode", POSIX, () => {
+    const { dir, entry } = wrapperRepo();
+    const env = { CREWRIG_PRE_PUSH_REFS: "garbage line\n" };
+    const push = runIn(entry, dir, env, []);
+    assert.notEqual(push.status, 0);
+    assert.match(push.stderr, /malformed pre-push line/);
+    const ready = runIn(entry, dir, env, ["--ready"]);
+    assert.doesNotMatch(ready.stdout + ready.stderr, /malformed pre-push line/);
+    assert.match(
+      ready.stdout,
+      /ci-pre-push: pre-ready: checks HEAD with no draft relaxation/,
+      ready.stderr,
+    );
+  });
+
+  it("accepts the optional -- and the remote/url after --ready", POSIX, () => {
+    const { dir, entry } = wrapperRepo();
+    const r = runIn(entry, dir, {}, ["--ready", "--", "origin", "https://example.invalid/r.git"]);
+    assert.match(r.stdout, /pre-ready: checks HEAD/, r.stderr);
+  });
+});

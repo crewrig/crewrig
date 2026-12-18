@@ -119,6 +119,27 @@ test("pre-push: ci:pre-push hands the draft signal to the attestation task only 
   );
 });
 
+// Spec 0279 R23: the same stale attestation, run with the environment each entry point gives the task.
+for (const [label, draftRelax, code, tag] of [
+  ["ci:pre-push (draft relaxed)", true, 0, "warning"],
+  ["ci:pre-ready (no relaxation)", false, 1, "blocking"],
+] as const) {
+  test(`${label}: a stale attestation is a ${tag} (exit ${code}) under the real taskEnv`, () => {
+    staleRepo((repo) => {
+      const taskOpts = {
+        cwd: repo.root,
+        env: { PATH: process.env["PATH"] ?? "", CREWRIG_PR_DRAFT: "true" },
+        draftRelax,
+      };
+      const draft = taskEnv("skill-evals-attestation", taskOpts)["CREWRIG_PR_DRAFT"];
+      const env = cleanEnv(draft === undefined ? {} : { CREWRIG_PR_DRAFT: draft });
+      const s = sink();
+      assert.equal(attestMain([], env, repo.root, s.io), code, s.out + s.err);
+      assert.match(s.out, new RegExp(`^demo: stale: .* \\[${tag}\\]$`, "m"));
+    });
+  });
+}
+
 test("CI wiring: the GitHub job and the GitLab capability map the PR draft state", () => {
   const wf = yaml.load(
     fs.readFileSync(path.join(ROOT, ".github/workflows/_ci-integration.yml"), "utf8"),

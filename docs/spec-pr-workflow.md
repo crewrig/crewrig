@@ -256,7 +256,9 @@ approval. The procedure is identical on every CLI.
    `glab mr create --draft` (GitLab).
 2. After the approval event, in order: (a) commit the flip to
    `status: approved` with `interaction-mode` as a new commit; (b) `git push`;
-   (c) mark ready with `gh pr ready` or `glab mr update --ready`; (d) wait
+   (c) run `task ci:pre-ready` first (see [`pre-push-guard.md`](pre-push-guard.md)
+   → *Before a pull request is ready*), then mark ready with `gh pr ready` or
+   `glab mr update --ready`; (d) wait
    for the CI run created by the ready transition to be green; (e) only then
    merge (`node scripts/merge-spec-pr.ts`).
 

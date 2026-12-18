@@ -125,7 +125,7 @@ describe("normalize.ts units", () => {
   it("keeps the control task set closed", () => {
     assert.deepEqual(
       [...CONTROL_TASKS],
-      ["ci:pre-push", "ci:hooks-install", "ci:hooks-uninstall", "ci:hooks-status"],
+      ["ci:pre-push", "ci:pre-ready", "ci:hooks-install", "ci:hooks-uninstall", "ci:hooks-status"],
     );
   });
 });
@@ -170,6 +170,18 @@ describe("check-ci-pre-push-parity CLI on fixture trees", () => {
     const r = parity(stage({ ci }));
     assert.equal(r.status, 1);
     assert.match(r.stderr, /no-capability: ci:orphan: no capability 'orphan'/);
+  });
+
+  it("accepts a ci:pre-ready control task but fails a sixth unlisted ci:* task (R4, R23)", () => {
+    const controls = `${CI_TASK(BASE_CMDS)}  pre-ready:\n    cmds:\n      - echo control\n`;
+    const five = parity(stage({ ci: controls }));
+    assert.equal(five.status, 0, five.stderr);
+    const sixth = parity(
+      stage({ ci: `${controls}  pre-ship:\n    cmds:\n      - echo control\n` }),
+    );
+    assert.equal(sixth.status, 1);
+    assert.match(sixth.stderr, /no-capability: ci:pre-ship: no capability 'pre-ship'/);
+    assert.doesNotMatch(sixth.stderr, /ci:pre-ready/);
   });
 
   it("fails a leftover npm ci in a ci task as provisioning", () => {

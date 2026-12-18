@@ -77,7 +77,7 @@ tasks:
   alert-scheduled-failure-selftest:
     desc: Run the scheduled-failure alert self-test against a fake gh
     cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-alert-scheduled-failure.test.ts'
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-alert-scheduled-failure.test.ts {{.REPO_DIR}}/scripts/tests/ci-run-outcomes.test.ts'
   alert-scheduled-failure-check:
     desc: Check the alert job wiring in the exhaustive-run workflow
     preconditions: *needs-js-yaml

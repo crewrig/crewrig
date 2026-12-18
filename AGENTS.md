@@ -263,6 +263,8 @@ the title convention and the full PR-body template (purpose sentences, *How
 to read this PR?*, *How to test this PR?*, and *Detailed description (for
 agents)*).
 
+Before a PR is ready, run `task ci:pre-ready` first ([`docs/pre-push-guard.md`](docs/pre-push-guard.md) → *Before a pull request is ready*).
+
 ## Logbook Issues
 
 Every PR **must** be anchored to a **logbook** on GitHub — a journal that

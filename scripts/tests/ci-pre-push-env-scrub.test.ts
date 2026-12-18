@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { runTasks, taskEnv } from "../lib/ci-pre-push/run.ts";
+import { DRAFT_TASKS, runTasks, taskEnv } from "../lib/ci-pre-push/run.ts";
 import { scrubGitEnv } from "../lib/git-env.ts";
 import {
   commitAll,
@@ -140,6 +140,62 @@ describe("pre-push hook scrub through a real git push (R21)", () => {
     assert.equal(out.marker.length, 1, "the fake task must run exactly once");
     assert.deepEqual(out.marker[0], []);
     assert.deepEqual(out.after, out.before);
+  });
+});
+
+describe("taskEnv draft signal under the ready mode (R23)", () => {
+  const parent = { PATH: "/usr/bin", CREWRIG_PR_DRAFT: "true", GIT_DIR: "/real/.git" };
+
+  it("hands CREWRIG_PR_DRAFT to no task when draftRelax is false, even if the parent exports true", () => {
+    for (const id of [...DRAFT_TASKS, "lint-markdown", "lint-ts"]) {
+      const env = taskEnv(id, {
+        cwd: "/repo",
+        env: parent,
+        baseRef: "origin/main",
+        draftRelax: false,
+      });
+      assert.equal(env["CREWRIG_PR_DRAFT"], undefined, id);
+      assert.equal("CREWRIG_PR_DRAFT" in env, false, id);
+    }
+  });
+
+  it("keeps the push behaviour: draftRelax omitted or true sets it for DRAFT_TASKS only", () => {
+    for (const extra of [{}, { draftRelax: true }]) {
+      const opts = { cwd: "/repo", env: parent, ...extra };
+      for (const id of DRAFT_TASKS) assert.equal(taskEnv(id, opts)["CREWRIG_PR_DRAFT"], "true", id);
+      assert.equal(taskEnv("lint-markdown", opts)["CREWRIG_PR_DRAFT"], undefined);
+    }
+  });
+
+  it("still scrubs GIT_* and keeps BASE_REF and PWD in the ready mode", () => {
+    const env = taskEnv("lint-specs", {
+      cwd: "/repo",
+      env: parent,
+      baseRef: "origin/main",
+      draftRelax: false,
+    });
+    assert.equal(env["GIT_DIR"], undefined);
+    assert.equal(env["BASE_REF"], "origin/main");
+    assert.equal(env["PWD"], "/repo");
+  });
+
+  it("reaches every spawned task without CREWRIG_PR_DRAFT through runTasks", POSIX, async () => {
+    const bin = binDir(`#!/usr/bin/env node
+process.stdout.write(JSON.stringify(process.env.CREWRIG_PR_DRAFT ?? null) + "\\n");
+`);
+    const run = async (draftRelax: boolean): Promise<string[]> => {
+      const report = await runTasks(["lint-specs", "skill-evals-attestation"], {
+        cwd: newRepo(),
+        poolSize: 1,
+        draftRelax,
+        env: { ...parent, PATH: `${bin}${path.delimiter}/usr/bin:/bin` },
+        log: () => undefined,
+      });
+      assert.deepEqual(report.failed, []);
+      return report.results.map((r) => r.output.trim());
+    };
+    assert.deepEqual(await run(false), ["null", "null"]);
+    assert.deepEqual(await run(true), ['"true"', '"true"']);
   });
 });
 

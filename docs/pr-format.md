@@ -42,6 +42,9 @@ A spec-PR is opened as a Draft PR/MR (`gh pr create --draft`,
 after the approval flip. See
 [`spec-pr-workflow.md`](spec-pr-workflow.md) → *Draft-PR procedure*.
 
+Before a PR is marked ready or opened as a non-draft, run `task ci:pre-ready`
+first; see [`pre-push-guard.md`](pre-push-guard.md) → *Before a pull request is ready*.
+
 ## Continuous Integration directives
 
 GitHub concatenates all branch commit bodies into the default squash commit
