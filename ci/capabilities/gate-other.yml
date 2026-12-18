@@ -135,6 +135,59 @@ capabilities:
     command:
       - task ci:lint-specs
 
+  # Spec 0147 R42, R43: the CI time budget check (ADR-0030 decision 11). No `paths:` filter, so the path mechanism cannot
+  # skip it (the reasoning of R11). It projects the committed build.yml graph against the merge-base, which needs the full
+  # history (`history-depth: full`, the same checkout as lint-specs), and reads only the production install (js-yaml).
+  - id: ci-budget
+    group: gate
+    name: "Check the CI time budget of every checked tier"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      history-depth: full
+      install: omit-dev
+    env:
+      BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    command:
+      - task ci:ci-budget
+
+  # Spec 0147 R42: the self-test of the budget check and of the durations refresh (spec 0147 R39, R46). Its `paths:` name
+  # the files those two tools own, plus the shared modules they import, so a change to any of them runs the tests.
+  - id: ci-budget-selftest
+    group: gate
+    name: "Self-test the CI time budget check and the durations refresh"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/ci-budget-check.ts"
+      - "scripts/ci-durations-refresh.ts"
+      - "scripts/lib/ci-budget/**"
+      - "scripts/tests/ci-budget-check.test.ts"
+      - "scripts/tests/ci-durations-refresh.test.ts"
+      - "scripts/tests/fixtures/ci-budget/**"
+      - ".github/workflows/ci-durations-refresh.yml"
+      - "scripts/lib/ts-scope.ts"
+      - "scripts/lib/release-pr.ts"
+      - "scripts/lib/ci-push/gha-if.ts"
+      - "scripts/lib/ci-run-outcomes/**"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:ci-budget-selftest
+
   - id: check-agents-size
     group: gate
     name: "Check AGENTS.md file size"

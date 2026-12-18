@@ -60,6 +60,23 @@ capabilities:
     command:
       - task ci:alert-scheduled-failure
 
+  # Spec 0147 R46: the weekly refresh of ci/ci-durations.json, a GitHub workflow of its own (ci-durations-refresh.yml).
+  # It reads the GitHub jobs API and opens a GitHub pull request, so it is hand-authored for that engine.
+  - id: ci-durations-refresh
+    name: "Refresh the CI job durations and open the refresh pull request when a trigger holds"
+    trigger:
+      - on: scheduled
+      - on: manual
+    portability: specific
+    exception:
+      engine: github-actions
+      evidence: >
+        The refresh reads the run and job listings of build.yml through the GitHub REST API and opens or updates a
+        GitHub pull request on the refresh branch, with the workflow token (spec 0147 R46). Neither has a GitLab
+        equivalent in this repository, and the generated GitLab pipeline is not executed on a live GitLab.
+    command:
+      - task ci:ci-durations-refresh
+
   # integration-inertness is the R39 check of spec 0288 (issue #2360). It runs on the pull request from
   # release/1822-distribution into main (merge result, before the merge) and on main once an integration has landed,
   # and comments on epic #1822 with `gh issue comment`: a GitHub issue surface with no GitLab equivalent in this repository.

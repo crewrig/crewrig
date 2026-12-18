@@ -157,4 +157,29 @@ describe("wiring checker", () => {
       ).length,
       0,
     ));
+  // The alert's `needs` is derived from the workflow's sole other job (the durations refresh workflow, spec 0147 R46).
+  it("accepts the durations refresh wiring, whose alert needs its one other job", () =>
+    assert.deepEqual(
+      check(
+        readFileSync(path.join(root, ".github/workflows/ci-durations-refresh.yml"), "utf8"),
+        tf,
+        "alert-refresh",
+      ),
+      [],
+    ));
+  it("reports a missing alert job under the key it is given", () =>
+    assert.deepEqual(check(wf, tf, "alert-refresh"), ["job 'alert-refresh' is missing"]));
+  it("flags an alert whose needs is not the sole other job of its workflow", () =>
+    assert.deepEqual(check(wf.replace("  changeset-coverage:\n", "  refresh:\n"), tf), [
+      "needs must be refresh",
+    ]));
+  it("flags a workflow with two jobs besides alert", () => {
+    const extra = wf.replace(
+      "  alert: # ci-capability",
+      "  probe:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n  alert: # ci-capability",
+    );
+    assert.deepEqual(check(extra, tf), [
+      "the workflow must have exactly one job besides alert (found 2)",
+    ]);
+  });
 });

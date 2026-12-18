@@ -14,8 +14,12 @@ import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 
 const FIXTURES = path.join(REPO, "scripts", "tests", "fixtures", "taskfile-tree");
 const CONTROL = ["pre-push", "pre-ready", "hooks-install", "hooks-uninstall", "hooks-status"];
-// The one capability without a `group` that holds a ci:* task (standalone-other.yml, spec 0284).
-const UNGROUPED = new Map([["alert-scheduled-failure", "taskfiles/ci/governance.yml"]]);
+// The capabilities without a `group` that hold a ci:* task (standalone-other.yml): the alert (spec 0284) in
+// governance.yml, the durations refresh (spec 0147 R46) in the governance overflow file governance-b.yml.
+const UNGROUPED = new Map([
+  ["alert-scheduled-failure", "taskfiles/ci/governance.yml"],
+  ["ci-durations-refresh", "taskfiles/ci/governance-b.yml"],
+]);
 
 /** The `group` of every capability of ci/capabilities/; undefined when a capability has none. */
 function capabilityGroups(): Map<string, string | undefined> {

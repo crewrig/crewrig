@@ -1,7 +1,8 @@
 version: '3.54'
 
 # Stage group `governance`, second file (spec 0278 R23): taskfiles/ci/governance.yml is at the 200-line limit, so the
-# release-only task of the group lives here, as the `windows` group spans windows.yml and windows-b.yml.
+# release-only task of the group lives here, as the `windows` group spans windows.yml and windows-b.yml. The durations
+# refresh task (spec 0147 R46) lives here for the same reason: governance.yml has no room for it.
 # Flattened under `ci:` by taskfiles/ci.yml.
 
 tasks:
@@ -10,3 +11,10 @@ tasks:
     cmds:
       - node -e 'if (!process.versions.node.startsWith("22.")) process.exit(1)'
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/crewrig-launcher-floor.test.ts
+  ci-durations-refresh:
+    desc: Measure the CI job durations and refresh ci/ci-durations.json (pass -- --seed, --check-only or --pr; spec 0147 R46)
+    preconditions:
+      - sh: "{{.NODE_SCRIPTS}}/check-tool-binaries.ts js-yaml"
+        msg: "Run: task lint-bootstrap"
+    cmds:
+      - '{{.NODE_SCRIPTS}}/ci-durations-refresh.ts {{.CLI_ARGS}}'

@@ -678,6 +678,45 @@ lint-specs:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
+ci-budget:
+  stage: gate
+  image: node:24
+  variables:
+    GIT_DEPTH: "0"
+    BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:ci-budget"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+ci-budget-selftest:
+  stage: gate
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:ci-budget-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/ci-budget-check.ts"
+        - "scripts/ci-durations-refresh.ts"
+        - "scripts/lib/ci-budget/**"
+        - "scripts/tests/ci-budget-check.test.ts"
+        - "scripts/tests/ci-durations-refresh.test.ts"
+        - "scripts/tests/fixtures/ci-budget/**"
+        - ".github/workflows/ci-durations-refresh.yml"
+        - "scripts/lib/ts-scope.ts"
+        - "scripts/lib/release-pr.ts"
+        - "scripts/lib/ci-push/gha-if.ts"
+        - "scripts/lib/ci-run-outcomes/**"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 check-agents-size:
   stage: gate
   image: node:24
@@ -1411,6 +1450,7 @@ alert-scheduled-failure-selftest:
         - "scripts/lib/ci-run-outcomes/**"
         - "scripts/tests/ci-run-outcomes*.test.ts"
         - ".github/workflows/changeset-coverage.yml"
+        - ".github/workflows/ci-durations-refresh.yml"
         - "taskfiles/**"
         - ".github/workflows/build.yml"
         - ".github/workflows/_ci-governance.yml"
@@ -1432,6 +1472,7 @@ alert-scheduled-failure-check:
         - "scripts/check-alert-scheduled-failure.ts"
         - "scripts/tests/ci-alert-scheduled-failure.test.ts"
         - ".github/workflows/changeset-coverage.yml"
+        - ".github/workflows/ci-durations-refresh.yml"
         - "taskfiles/**"
         - ".github/workflows/build.yml"
         - ".github/workflows/_ci-governance.yml"

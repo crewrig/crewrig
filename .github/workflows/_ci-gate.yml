@@ -192,7 +192,7 @@ jobs:
         if: failure()
 
   repo-and-specs:
-    # Anchors: repository-scan (no paths:) and lint-specs (no paths:). lint-specs is the `ci` member, and it needs full
+    # Anchors: repository-scan, ci-budget (no paths:) and lint-specs (no paths:). lint-specs is the `ci` member, and it needs full
     # history (spec 0287 R4 history-depth: full), so this group's checkout fetches it; its environment is on its own step.
     runs-on: ubuntu-latest
     steps:
@@ -219,6 +219,26 @@ jobs:
           mode: run
           id: ratchet-selftest
           install: none
+      # Spec 0147 R42, R43: the CI time budget check, unfiltered. It needs the merge-base, so it takes BASE_REF as lint-specs
+      # does (the job's fetch-depth: 0 above fetches every branch). Its self-test is the next member.
+      - name: ci-budget
+        id: ci-budget
+        if: ${{ !cancelled() }}
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || '' }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: ci-budget
+          install: omit-dev
+      - name: ci-budget-selftest
+        id: ci-budget-selftest
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/ci-job
+        with:
+          mode: run
+          id: ci-budget-selftest
+          install: omit-dev
       # The base-branch `status: draft` check (spec 0109 R2) compares against the PR's *target* branch. On a push there is
       # no PR context, so the empty value hands the linter back to its own default derivation (first `crewrig|origin`
       # remote + /main). CREWRIG_PR_DRAFT is 'true' only on a draft PR (spec 0168 R9-R11, spec 0290 R52).

@@ -79,10 +79,10 @@ tasks:
     cmds:
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-alert-scheduled-failure.test.ts {{.REPO_DIR}}/scripts/tests/ci-run-outcomes.test.ts'
   alert-scheduled-failure-check:
-    desc: Check the alert job wiring in the exhaustive-run workflow
+    desc: Check the alert job wiring in the exhaustive-run and durations refresh workflows
     preconditions: *needs-js-yaml
     cmds:
-      - '{{.NODE_SCRIPTS}}/check-alert-scheduled-failure.ts'
+      - '{{.NODE_SCRIPTS}}/check-alert-scheduled-failure.ts && {{.NODE_SCRIPTS}}/check-alert-scheduled-failure.ts {{.REPO_DIR}}/.github/workflows/ci-durations-refresh.yml {{.REPO_DIR}} alert-refresh'
   check-ci-parity:
     desc: Check the CI reference, workflow and GitLab outputs agree (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
