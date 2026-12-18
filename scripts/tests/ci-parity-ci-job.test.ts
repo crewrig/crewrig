@@ -280,13 +280,22 @@ const LINUX_MIDDLE = ["modules", "governance", "extensions"];
 // gate the Linux groups.
 const REQUIRED = ["ratchet", "lint-typescript"];
 const TOP_LEVEL = ["pr-scope", ...REQUIRED];
-// Spec 0287 R32: the aggregate `ci-result` is the fourth top-level job, but it is no leaf: it needs every other job.
+// Spec 0287 R34: `push-dedupe` is the fourth top-level job: it carries the one `if:` of a top-level job (a push),
+// and feeds the `if:` of `gate` and `windows`.
+const DEDUPE = "push-dedupe";
+// Spec 0287 R32: the aggregate `ci-result` is the fifth top-level job, but it is no leaf: it needs every other job.
 const AGGREGATE = ["ci-result"];
-const ALL_TOP = [...TOP_LEVEL, ...AGGREGATE];
+const ALL_TOP = [...TOP_LEVEL, DEDUPE, ...AGGREGATE];
 const LINUX_NEEDS = ["gate", ...REQUIRED];
-// Spec 0287 R23 and D4: the one `if:` of build.yml, on `windows`; the result clause makes it fail open.
-const WINDOWS_IF =
-  "${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') }}";
+// Spec 0287 R34: the dedupe operand, on `gate` and (as its last operand) on `windows`; the result clause makes it
+// fail open (a failed or skipped push-dedupe never skips a caller).
+const DEDUPE_OPERAND =
+  "(needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true')";
+const GATE_IF = `\${{ !cancelled() && ${DEDUPE_OPERAND} }}`;
+// Spec 0287 R23, D4 and R34: the `if:` of `windows`; the result clause makes it fail open.
+const WINDOWS_IF = `\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') && ${DEDUPE_OPERAND} }}`;
+// Spec 0287 R34: the callers whose needs name push-dedupe.
+const DEDUPE_READERS = ["gate", "windows", ...AGGREGATE];
 const AGGREGATE_STEP_ORDER = [
   "actions/checkout@v4",
   "actions/setup-node@v4",
@@ -353,6 +362,41 @@ function assertAggregate(callerDoc: Doc, callerJobs: Doc): void {
   });
 }
 
+/** Spec 0287 R34: the shape of the top-level job `push-dedupe`. Throws on a violation. */
+function assertPushDedupe(callerJobs: Doc): void {
+  const j = asMap(callerJobs[DEDUPE]);
+  assert.equal(norm(j["if"]), "${{ github.event_name == 'push' }}", "push-dedupe: if");
+  assert.deepEqual(
+    j["permissions"],
+    { contents: "read", actions: "read" },
+    "push-dedupe: permissions",
+  );
+  assert.ok(!("needs" in j), "push-dedupe: no needs");
+  assert.ok(!("continue-on-error" in j), "push-dedupe: no continue-on-error");
+  assert.ok(!("uses" in j), "push-dedupe: no uses|only gate and windows have an if");
+  assert.equal(j["timeout-minutes"], 5, "push-dedupe: timeout-minutes");
+  assert.deepEqual(
+    j["outputs"],
+    {
+      deduped: "${{ steps.dedupe.outputs.deduped }}",
+      "run-id": "${{ steps.dedupe.outputs.run-id }}",
+    },
+    "push-dedupe: outputs",
+  );
+  const steps = j["steps"] as unknown[];
+  assert.ok(Array.isArray(steps), "push-dedupe: has steps");
+  assert.ok(
+    steps.some((st) => String(asMap(st)["run"] ?? "").includes("scripts/ci-push-dedupe.ts")),
+    "push-dedupe: runs scripts/ci-push-dedupe.ts",
+  );
+  assert.ok(
+    !JSON.stringify(j).includes("ci-job"),
+    "push-dedupe: no ci-job (a top-level job with its own command)",
+  );
+  for (const st of steps)
+    assert.ok(!("continue-on-error" in asMap(st)), "push-dedupe: no step continue-on-error");
+}
+
 /** Throws on the first violation of the seven-file layout under `root` (a repo-shaped directory). */
 function assertStagedLayout(root: string): void {
   const dir = path.join(root, ".github", "workflows");
@@ -392,14 +436,17 @@ function assertStagedLayout(root: string): void {
     Object.entries(callerJobs)
       .filter(([, v]) => "uses" in asMap(v) && "if" in asMap(v))
       .map(([k]) => k),
-    ["windows"],
-    "only windows has an if",
+    ["gate", "windows"],
+    "only gate and windows have an if",
   );
   assertAggregate(callerDoc, callerJobs);
+  assertPushDedupe(callerJobs);
+  assert.equal(norm(asMap(callerJobs["gate"])["if"]), GATE_IF, "gate if");
   assert.equal(norm(asMap(callerJobs["windows"])["if"]), WINDOWS_IF, "windows if");
   for (const [k, v] of Object.entries(callerJobs)) {
     const j = asMap(v);
     if (AGGREGATE.includes(k)) continue; // asserted by assertAggregate (spec 0287 R32)
+    if (k === DEDUPE) continue; // asserted by assertPushDedupe (spec 0287 R34)
     if (TOP_LEVEL.includes(k)) {
       // Spec 0287 R21: the two required contexts are ordinary top-level jobs with steps.
       assert.ok(Array.isArray(j["steps"]), `${k}: a top-level job has steps`);
@@ -412,7 +459,13 @@ function assertStagedLayout(root: string): void {
     assert.ok(!("steps" in j), `${k}: a caller job has no steps`);
   }
   const needs = (k: string) => asMap(callerJobs[k])["needs"];
-  assert.equal(needs("gate"), undefined, "gate has no needs");
+  assert.deepEqual(needs("gate"), [DEDUPE], "gate needs push-dedupe only");
+  // R34: no job but gate, windows and ci-result reads push-dedupe.
+  for (const [k, v] of Object.entries(callerJobs)) {
+    const n = asMap(v)["needs"];
+    if (!DEDUPE_READERS.includes(k))
+      assert.ok(!(Array.isArray(n) && n.includes(DEDUPE)), `${k}: must not need push-dedupe`);
+  }
   for (const k of LINUX_MIDDLE) assert.deepEqual(needs(k), LINUX_NEEDS, `${k}: needs`);
   assert.ok(
     [JSON.stringify(LINUX_NEEDS), JSON.stringify([...LINUX_NEEDS, ...LINUX_MIDDLE])].includes(
@@ -420,7 +473,11 @@ function assertStagedLayout(root: string): void {
     ),
     "integration needs",
   );
-  assert.deepEqual(needs("windows"), ["pr-scope"], "windows needs pr-scope only");
+  assert.deepEqual(
+    needs("windows"),
+    ["pr-scope", DEDUPE],
+    "windows needs pr-scope and push-dedupe only",
+  );
 
   // Callees: workflow_call only, no concurrency, no secrets; job keys unique; group of each job.
   const seen = new Map<string, string>();
@@ -514,7 +571,10 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     const winNeeds = mutate("build.yml", (d) => {
       asMap(asMap(d["jobs"])["windows"])["needs"] = ["gate"];
     });
-    assert.throws(() => assertStagedLayout(winNeeds), /windows needs pr-scope only/);
+    assert.throws(
+      () => assertStagedLayout(winNeeds),
+      /windows needs pr-scope and push-dedupe only/,
+    );
 
     const noGate = mutate("build.yml", (d) => {
       delete asMap(asMap(d["jobs"])["modules"])["needs"];
@@ -558,13 +618,166 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       ["no !cancelled()", (c) => c.replace("!cancelled() && ", "")],
       ["no result clause", (c) => c.replace("needs.pr-scope.result != 'success' || ", "")],
       ["no if", () => undefined],
+      // R34 (d): every edit of the dedupe operand of windows.
+      ["no dedupe operand", (c) => c.replace(` && ${DEDUPE_OPERAND}`, "")],
+      [
+        "no dedupe result clause",
+        (c) => c.replace("needs.push-dedupe.result != 'success' || ", ""),
+      ],
+      ["== on the deduped output", (c) => c.replace("deduped != 'true'", "deduped == 'true'")],
+      ["another deduped literal", (c) => c.replace("deduped != 'true'", "deduped != 'yes'")],
     ];
     for (const [name, edit] of edits)
-      assert.throws(() => assertStagedLayout(winIf(edit)), /windows if|only windows/, name);
+      assert.throws(
+        () => assertStagedLayout(winIf(edit)),
+        /windows if|only gate and windows/,
+        name,
+      );
+
+    // Spec 0287 R34 (d): every edit of the gate `if:`, of the needs graph, and of the push-dedupe job.
+    const jobEdit = (job: string, edit: (j: Doc) => void) =>
+      mutate("build.yml", (d) => edit(asMap(asMap(d["jobs"])[job])));
+    const gateIf = (edit: (c: string) => string | undefined) =>
+      jobEdit("gate", (g) => {
+        const next = edit(String(g["if"]));
+        if (next === undefined) delete g["if"];
+        else g["if"] = next;
+      });
+    const gateEdits: [string, (c: string) => string | undefined][] = [
+      ["no gate if", () => undefined],
+      ["no !cancelled()", (c) => c.replace("!cancelled() && ", "")],
+      ["no result clause", (c) => c.replace("needs.push-dedupe.result != 'success' || ", "")],
+      ["== on the deduped output", (c) => c.replace("deduped != 'true'", "deduped == 'true'")],
+      ["another deduped literal", (c) => c.replace("deduped != 'true'", "deduped != 'yes'")],
+      ["another result literal", (c) => c.replace("result != 'success'", "result != 'failure'")],
+      ["&& for ||", (c) => c.replace("' || needs", "' && needs")],
+    ];
+    for (const [name, edit] of gateEdits)
+      assert.throws(() => assertStagedLayout(gateIf(edit)), /gate if|only gate and windows/, name);
+    const needsEdits: [string, string, string, (j: Doc) => void][] = [
+      [
+        "gate loses its needs",
+        "gate",
+        "gate needs push-dedupe only",
+        (j) => void delete j["needs"],
+      ],
+      [
+        "gate needs pr-scope too",
+        "gate",
+        "gate needs push-dedupe only",
+        (j) => void (j["needs"] = [DEDUPE, "pr-scope"]),
+      ],
+      [
+        "windows loses push-dedupe",
+        "windows",
+        "windows needs pr-scope and push-dedupe only",
+        (j) => void (j["needs"] = ["pr-scope"]),
+      ],
+      [
+        "windows loses pr-scope",
+        "windows",
+        "windows needs pr-scope and push-dedupe only",
+        (j) => void (j["needs"] = [DEDUPE]),
+      ],
+      [
+        "modules needs push-dedupe",
+        "modules",
+        "modules: must not need push-dedupe",
+        (j) => void (j["needs"] = [...(j["needs"] as string[]), DEDUPE]),
+      ],
+      [
+        "integration needs push-dedupe",
+        "integration",
+        "integration needs|must not need push-dedupe",
+        (j) => void (j["needs"] = [...(j["needs"] as string[]), DEDUPE]),
+      ],
+      [
+        "ci-result drops push-dedupe",
+        "ci-result",
+        "needs every other job",
+        (j) => void (j["needs"] = (j["needs"] as string[]).filter((n) => n !== DEDUPE)),
+      ],
+      [
+        "ratchet gets the dedupe if",
+        "ratchet",
+        "ratchet: a top-level job has no if",
+        (j) => void (j["if"] = `\${{ ${DEDUPE_OPERAND} }}`),
+      ],
+      [
+        "ratchet needs push-dedupe",
+        "ratchet",
+        "ratchet: no needs",
+        (j) => void (j["needs"] = [DEDUPE]),
+      ],
+      [
+        "pr-scope needs push-dedupe",
+        "pr-scope",
+        "pr-scope: no needs",
+        (j) => void (j["needs"] = [DEDUPE]),
+      ],
+    ];
+    for (const [name, job, pattern, edit] of needsEdits)
+      assert.throws(() => assertStagedLayout(jobEdit(job, edit)), new RegExp(pattern), name);
+    const dedupeEdits: [string, string, (j: Doc) => void][] = [
+      [
+        "a pull_request if",
+        "push-dedupe: if",
+        (j) => void (j["if"] = "${{ github.event_name != 'merge_group' }}"),
+      ],
+      ["no if", "push-dedupe: if", (j) => void delete j["if"]],
+      [
+        "write permission",
+        "push-dedupe: permissions",
+        (j) => void (j["permissions"] = { contents: "read", actions: "write" }),
+      ],
+      [
+        "no actions permission",
+        "push-dedupe: permissions",
+        (j) => void (j["permissions"] = { contents: "read" }),
+      ],
+      ["a needs", "push-dedupe: no needs", (j) => void (j["needs"] = ["pr-scope"])],
+      [
+        "continue-on-error",
+        "push-dedupe: no continue-on-error",
+        (j) => void (j["continue-on-error"] = true),
+      ],
+      [
+        "a uses",
+        "push-dedupe: no uses|only gate and windows have an if",
+        (j) => void (j["uses"] = "./.github/workflows/_ci-gate.yml"),
+      ],
+      [
+        "a ci-job step",
+        "no ci-job",
+        (j) => void (j["steps"] as unknown[]).push({ run: "task ci-job push-dedupe" }),
+      ],
+      [
+        "another script",
+        "runs scripts/ci-push-dedupe.ts",
+        (j) => {
+          for (const st of j["steps"] as unknown[]) {
+            const m = asMap(st);
+            if ("run" in m) m["run"] = "node scripts/ci-pr-scope.ts";
+          }
+        },
+      ],
+      [
+        "an output dropped",
+        "push-dedupe: outputs",
+        (j) => void delete asMap(j["outputs"])["run-id"],
+      ],
+      ["no timeout", "timeout-minutes", (j) => void delete j["timeout-minutes"]],
+    ];
+    for (const [name, pattern, edit] of dedupeEdits)
+      assert.throws(() => assertStagedLayout(jobEdit(DEDUPE, edit)), new RegExp(pattern), name);
+    const noDedupeJob = mutate("build.yml", (d) => {
+      delete asMap(d["jobs"])[DEDUPE];
+    });
+    assert.throws(() => assertStagedLayout(noDedupeJob), /caller jobs/);
     const onIntegration = mutate("build.yml", (d) => {
       asMap(asMap(d["jobs"])["integration"])["if"] = "${{ always() }}";
     });
-    assert.throws(() => assertStagedLayout(onIntegration), /only windows has an if/);
+    assert.throws(() => assertStagedLayout(onIntegration), /only gate and windows have an if/);
 
     // Spec 0287 R32: each edit of the aggregate or of the merge_group trigger fails the wiring assertion.
     const ciResult = (edit: (j: Doc) => void) =>
@@ -628,7 +841,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       ],
       [
         "a uses",
-        "no uses|only windows has an if",
+        "no uses|only gate and windows have an if",
         (j) => {
           j["uses"] = "./.github/workflows/_ci-gate.yml";
         },
@@ -680,9 +893,9 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     });
     assert.throws(() => assertStagedLayout(queueTypes), /merge_group trigger/);
     const callerIf = mutate("build.yml", (d) => {
-      asMap(asMap(d["jobs"])["gate"])["if"] = "${{ always() }}";
+      asMap(asMap(d["jobs"])["modules"])["if"] = "${{ always() }}";
     });
-    assert.throws(() => assertStagedLayout(callerIf), /only windows has an if/);
+    assert.throws(() => assertStagedLayout(callerIf), /only gate and windows have an if/);
   } finally {
     // Only directories created by mkdtemp above.
     for (const r of roots) fs.rmSync(r, { recursive: true, force: true });
@@ -717,6 +930,7 @@ test("docs/ci-reference-format.md lists exactly the own-command capabilities (D2
     "integration-inertness",
     "paths-plan",
     "pr-scope",
+    "push-dedupe",
     "release-framework-prerelease",
     "release-framework-stable",
   ]);

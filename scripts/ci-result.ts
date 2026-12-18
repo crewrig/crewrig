@@ -1,14 +1,16 @@
 // ci-result.ts: the aggregate required check `ci-result` of .github/workflows/build.yml (spec 0287
-// R32, issue #2420).
+// R32, issue #2420; the push dedupe of R34, issue #2424).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
 // Reads NEEDS_JSON (`toJSON(needs)` of the job), GITHUB_EVENT_NAME and SELECTED (the `selected` output of
 // the gate stage). A needed job passes when it succeeded, or when it was skipped and SKIP_RULES permits that
 // skip: GitHub counts a skipped required check as passing, so only the skips named there are allowed.
+// On a passing deduplicated push it cites the merge_group run id in GITHUB_STEP_SUMMARY (skipped when unset).
 // verdict() is pure. The capability reference is read lazily, and only when a Linux caller is skipped on a
 // pull request, so every other verdict runs without parsing YAML.
 // Exit: 0 pass; 1 at least one offender (listed on stderr); 2 bad input or an unreadable reference.
 
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,12 +33,13 @@ export interface Offender {
   reason: string;
 }
 
-/** The nine jobs of build.yml that ci-result needs (spec 0287 R32). */
+/** The ten jobs of build.yml that ci-result needs (spec 0287 R32, R34). */
 export const REQUIRED_JOBS = [
   "gate",
   "ratchet",
   "lint-typescript",
   "pr-scope",
+  "push-dedupe",
   "modules",
   "governance",
   "extensions",
@@ -92,13 +95,43 @@ function linuxCallerSkipPermitted(job: string): (input: VerdictInput) => boolean
   };
 }
 
-/** The permitted skips, by job. #2423 adds its tier rows here. A job without a row never skips green. */
+/**
+ * The run id of a deduplicated push (spec 0287 R34): on a push, `push-dedupe` succeeded with `deduped` `true`
+ * and a non-empty `run-id`. Undefined on any other event or state.
+ */
+export function dedupeRunId(input: VerdictInput): string | undefined {
+  if (input.event !== "push") return undefined;
+  const dedupe = own(input.needs, "push-dedupe");
+  if (dedupe?.result !== "success" || dedupe.outputs?.["deduped"] !== "true") return undefined;
+  const runId = dedupe.outputs?.["run-id"] ?? "";
+  return runId === "" ? undefined : runId;
+}
+
+/** The dedupe skip of gate, windows and the four Linux callers (spec 0287 R34). */
+function dedupeSkipPermitted(input: VerdictInput): boolean {
+  return dedupeRunId(input) !== undefined;
+}
+
+/** Permits a skip when either rule does. */
+function either(
+  ...rules: Array<(input: VerdictInput) => boolean>
+): (input: VerdictInput) => boolean {
+  return (input) => rules.some((rule) => rule(input));
+}
+
+/**
+ * The permitted skips, by job. #2423 adds its tier rows here. A job without a row never skips green.
+ * `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push only through
+ * the dedupe rule. `ratchet`, `lint-typescript` and `pr-scope` never skip (no row).
+ */
 export const SKIP_RULES: Record<string, (input: VerdictInput) => boolean> = {
-  windows: windowsSkipPermitted,
-  modules: linuxCallerSkipPermitted("modules"),
-  governance: linuxCallerSkipPermitted("governance"),
-  extensions: linuxCallerSkipPermitted("extensions"),
-  integration: linuxCallerSkipPermitted("integration"),
+  "push-dedupe": (input) => input.event !== "push",
+  gate: dedupeSkipPermitted,
+  windows: either(windowsSkipPermitted, dedupeSkipPermitted),
+  modules: either(linuxCallerSkipPermitted("modules"), dedupeSkipPermitted),
+  governance: either(linuxCallerSkipPermitted("governance"), dedupeSkipPermitted),
+  extensions: either(linuxCallerSkipPermitted("extensions"), dedupeSkipPermitted),
+  integration: either(linuxCallerSkipPermitted("integration"), dedupeSkipPermitted),
 };
 
 /** One offender per needed job that is neither `success` nor a permitted `skipped`. Empty means pass. */
@@ -205,6 +238,21 @@ async function main(env: NodeJS.ProcessEnv): Promise<number> {
   for (const o of offenders) process.stderr.write(`ci-result: ${o.job} ${o.result}: ${o.reason}\n`);
   if (offenders.length > 0) return 1;
   process.stdout.write("ci-result: pass\n");
+  const runId = dedupeRunId({ event, needs, selected, groupIds });
+  if (runId !== undefined) {
+    const cite = `this push was deduplicated: its tree passed merge_group run ${runId} (spec 0287 R34)`;
+    process.stdout.write(`ci-result: ${cite}\n`);
+    const summary = env["GITHUB_STEP_SUMMARY"];
+    if (summary !== undefined && summary !== "") {
+      try {
+        fs.appendFileSync(summary, `### ci-result\n\n${cite}.\n`);
+      } catch (e) {
+        process.stderr.write(
+          `ci-result: the job summary is not written: ${(e as Error).message}\n`,
+        );
+      }
+    }
+  }
   return 0;
 }
 

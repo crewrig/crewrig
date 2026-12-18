@@ -81,10 +81,16 @@ function callerJobs(jobs: YqNode): Set<string> {
 }
 
 /**
- * Spec 0287 R21, R22 and R32: the two required contexts, `pr-scope` and the aggregate `ci-result` are
- * hosted by build.yml, not by a callee.
+ * Spec 0287 R21, R22, R32 and R34: the two required contexts, `pr-scope` and the aggregate `ci-result`, and
+ * the dedupe job `push-dedupe`, are hosted by build.yml, not by a callee.
  */
-export const TOP_LEVEL_JOBS = ["pr-scope", "ratchet", "lint-typescript", "ci-result"];
+export const TOP_LEVEL_JOBS = [
+  "pr-scope",
+  "push-dedupe",
+  "ratchet",
+  "lint-typescript",
+  "ci-result",
+];
 
 export const GROUPS = ["gate", "modules", "governance", "extensions", "integration", "windows"];
 

@@ -18,6 +18,7 @@ import { closure } from "./closure.ts";
 import { checkExemptions, parseExemptions } from "./exemptions.ts";
 import type { Exemption } from "./exemptions.ts";
 import { evalJobIf, pushContext } from "./gha-if.ts";
+import type { IfContext } from "./gha-if.ts";
 import { groupMembers } from "./grouped-steps.ts";
 import {
   jobNames,
@@ -237,6 +238,18 @@ export function checkWorkflowFilters(inp: PushInputs): Finding[] {
 
 const CALLEE = /^\.\/\.github\/workflows\/([\w.-]+\.ya?ml)$/;
 
+/**
+ * Spec 0287 R34 and spec 0309 R6: the callers whose `if:` may read `needs.push-dedupe.*`, and the one state they
+ * are evaluated in. `success` with `deduped` `false` is the fail-open state, the one a push is in when no green
+ * merge_group run of its tree exists (or the lookup failed): the callers then run. Any other job that reads
+ * `needs.push-dedupe.` is a (c) finding.
+ */
+const BUILD_FILE = ".github/workflows/build.yml";
+const DEDUPE_CALLERS = new Set(["gate", "windows"]);
+const DEDUPE_FAIL_OPEN: NonNullable<IfContext["needs"]> = {
+  "push-dedupe": { result: "success", outputs: { deduped: "false", "run-id": "" } },
+};
+
 /** (c, job conditions) a job reached on a push to main or release/ carries no `if:` that is false or outside the closed grammar. */
 export function checkJobConditions(inp: PushInputs): Finding[] {
   const out: Finding[] = [];
@@ -262,8 +275,19 @@ export function checkJobConditions(inp: PushInputs): Finding[] {
       const j = byKey.get(key);
       if (j === undefined || stack.includes(key)) return true;
       let v: boolean;
+      const dedupeCaller = file === BUILD_FILE && DEDUPE_CALLERS.has(key);
+      if (!dedupeCaller && String(j.job["if"] ?? "").includes("needs.push-dedupe."))
+        out.push(
+          f(
+            "c",
+            "github",
+            `${file} job '${key}'`,
+            `reads needs.push-dedupe.* but only gate and windows of ${BUILD_FILE} may (spec 0287 R34)`,
+          ),
+        );
       try {
-        v = evalJobIf(j.job["if"], pushContext(refName));
+        const ctx = pushContext(refName);
+        v = evalJobIf(j.job["if"], dedupeCaller ? { ...ctx, needs: DEDUPE_FAIL_OPEN } : ctx);
       } catch (e) {
         out.push(
           f(

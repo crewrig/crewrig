@@ -15,6 +15,7 @@ import { describe, it } from "node:test";
 import { readCapabilities, readReference } from "../lib/ci-parity/reference-read.ts";
 import { evalJobIf, pushContext } from "../lib/ci-push/gha-if.ts";
 import {
+  dedupeRunId,
   parseSelected,
   REQUIRED_JOBS,
   SKIP_RULES,
@@ -36,6 +37,8 @@ interface Row {
   /** Overrides of the all-success base; `missing` removes the job. */
   results?: Record<string, string>;
   specOnly?: string;
+  /** The outputs of `push-dedupe` (spec 0287 R34); absent means none. */
+  dedupe?: Record<string, string>;
   offenders: string[];
 }
 const TABLE = JSON.parse(fs.readFileSync(path.join(FIXTURES, "ci-result.json"), "utf8")) as {
@@ -48,6 +51,8 @@ const GROUPS = TABLE.groups;
 function needsOf(row: Row): Record<string, NeedResult> {
   const needs: Record<string, NeedResult> = {};
   for (const job of REQUIRED_JOBS) needs[job] = { result: "success" };
+  // push-dedupe runs on a push only (spec 0287 R34): a skipped job on every other event.
+  needs["push-dedupe"] = { result: row.event === "push" ? "success" : "skipped" };
   for (const [job, result] of Object.entries(row.results ?? {})) {
     if (result === "missing") delete needs[job];
     else needs[job] = { result };
@@ -55,6 +60,9 @@ function needsOf(row: Row): Record<string, NeedResult> {
   const scope = needs["pr-scope"];
   if (scope !== undefined && row.specOnly !== undefined)
     needs["pr-scope"] = { ...scope, outputs: { "spec-only": row.specOnly } };
+  const dedupe = needs["push-dedupe"];
+  if (dedupe !== undefined && row.dedupe !== undefined)
+    needs["push-dedupe"] = { ...dedupe, outputs: row.dedupe };
   return needs;
 }
 const inputOf = (row: Row): VerdictInput => ({
@@ -74,7 +82,7 @@ const wrong = (run: (i: VerdictInput) => string[]): string[] =>
 
 describe("verdict(): the truth table of the fixture", () => {
   it("holds the rows the contract names", () => {
-    assert.ok(TABLE.rows.length >= 40);
+    assert.ok(TABLE.rows.length >= 70);
     for (const g of LINUX) assert.ok((GROUPS[g] ?? []).length > 0, `${g} has ids`);
     const names = TABLE.rows.map((r) => r.name);
     assert.equal(new Set(names).size, names.length, "row names are unique");
@@ -117,7 +125,7 @@ describe("verdict(): the truth table of the fixture", () => {
     assert.ok((o?.reason ?? "").length > 0);
   });
   it("an inherited property name is not a job result (own-property lookups)", () => {
-    const needs = needsOf(TABLE.rows[0] as Row);
+    const needs = needsOf(TABLE.rows.find((r) => r.name === "push, every job success") as Row);
     const offenders = verdict({ event: "push", needs, selected: "all", groupIds: {} });
     assert.deepEqual(offenders, []);
     const odd = { ...needs, constructor: { result: "skipped" } };
@@ -156,6 +164,17 @@ function withRules<T>(rules: Record<string, Rule>, body: () => T): T {
     Object.assign(SKIP_RULES, original);
   }
 }
+/** `i` with outputs of `push-dedupe` forced over its own. */
+const withDedupe = (i: VerdictInput, outputs: Record<string, string>): VerdictInput => ({
+  ...i,
+  needs: {
+    ...i.needs,
+    "push-dedupe": {
+      ...(i.needs["push-dedupe"] as NeedResult),
+      outputs: { ...i.needs["push-dedupe"]?.outputs, ...outputs },
+    },
+  },
+});
 const prGateOk = (i: VerdictInput): boolean =>
   i.event === "pull_request" && i.needs["gate"]?.result === "success";
 /** A Linux rule rebuilt from parts, so each mutant changes exactly one of them. */
@@ -165,6 +184,7 @@ function linuxRule(
   hit: (list: string, set: Set<string>, id: string) => boolean,
 ): Rule {
   return (i) => {
+    if (dedupeRunId(i) !== undefined) return true;
     if (!prGateOk(i)) return false;
     const set = selectedOf(i.selected);
     if (set === null) return false;
@@ -222,6 +242,65 @@ describe("mutants of the verdict are caught by the table", () => {
               exact,
             )({ ...i, needs: { ...i.needs, gate: { result: "success" } } }),
         ),
+    ],
+    ["drop the dedupe rule of gate", () => ({ ...original, gate: () => false })],
+    [
+      "dedupe skip permitted whatever the event",
+      () => ({
+        ...original,
+        gate: (i) => original["gate"]?.({ ...i, event: "push" }) ?? false,
+      }),
+    ],
+    [
+      "dedupe skip permitted whatever the deduped output",
+      () => ({
+        ...original,
+        gate: (i) => original["gate"]?.(withDedupe(i, { deduped: "true" })) ?? false,
+      }),
+    ],
+    [
+      "dedupe skip permitted with an empty run-id",
+      () => ({
+        ...original,
+        gate: (i) => original["gate"]?.(withDedupe(i, { "run-id": "1" })) ?? false,
+      }),
+    ],
+    [
+      "dedupe skip permitted whatever the push-dedupe result",
+      () => ({
+        ...original,
+        gate: (i) =>
+          original["gate"]?.({
+            ...i,
+            needs: {
+              ...i.needs,
+              "push-dedupe": { ...(i.needs["push-dedupe"] as NeedResult), result: "success" },
+            },
+          }) ?? false,
+      }),
+    ],
+    [
+      "ratchet inherits the dedupe skip",
+      () => ({ ...original, ratchet: original["gate"] as Rule }),
+    ],
+    [
+      "pr-scope inherits the dedupe skip",
+      () => ({ ...original, "pr-scope": original["gate"] as Rule }),
+    ],
+    ["push-dedupe skipped on a push", () => ({ ...original, "push-dedupe": () => true })],
+    [
+      "drop the push-dedupe rule",
+      () => {
+        const { "push-dedupe": _p, ...rest } = original;
+        return rest;
+      },
+    ],
+    [
+      "windows loses its dedupe operand",
+      () => ({
+        ...original,
+        windows: (i) => original["windows"]?.({ ...i, event: "pull_request" }) ?? false,
+      }),
     ],
     [
       "windows skipped whatever the event",
@@ -289,6 +368,7 @@ interface WinRow {
   event: string;
   result: "success" | "failure";
   output: string | null;
+  dedupe?: { result: string; deduped: string | null };
   expected: "run" | "skip";
 }
 const WIN_ROWS = JSON.parse(
@@ -301,7 +381,20 @@ const buildDoc = yaml.load(
 };
 const WIN_IF = String(buildDoc.jobs["windows"]?.["if"]);
 
-describe("the windows skip permission equals the committed `jobs.windows.if` (spec 0287 R23, R24)", () => {
+describe("the windows skip permission equals the committed `jobs.windows.if` (spec 0287 R23, R24, R34)", () => {
+  /** The `push-dedupe` state of a row: its own, or the one of a run with no deduplication. */
+  const dedupeOf = (row: WinRow): { result: string; deduped: string | null } =>
+    row.dedupe ??
+    (row.event === "push"
+      ? { result: "success", deduped: "false" }
+      : { result: "skipped", deduped: null });
+  const dedupeNeed = (row: WinRow): NeedResult => {
+    const d = dedupeOf(row);
+    return {
+      result: d.result,
+      outputs: d.deduped === null ? {} : { deduped: d.deduped, "run-id": "50360663356" },
+    };
+  };
   const permitted = (row: WinRow): boolean =>
     SKIP_RULES["windows"]?.({
       event: row.event,
@@ -310,6 +403,7 @@ describe("the windows skip permission equals the committed `jobs.windows.if` (sp
           result: row.result,
           outputs: row.output === null ? {} : { "spec-only": row.output },
         },
+        "push-dedupe": dedupeNeed(row),
       },
       selected: "all",
       groupIds: GROUPS,
@@ -320,10 +414,16 @@ describe("the windows skip permission equals the committed `jobs.windows.if` (sp
       event_name: row.event,
       success: row.result === "success",
       cancelled: false,
-      needs: { "pr-scope": { result: row.result, outputs: { "spec-only": row.output ?? "" } } },
+      needs: {
+        "pr-scope": { result: row.result, outputs: { "spec-only": row.output ?? "" } },
+        "push-dedupe": {
+          result: dedupeOf(row).result,
+          outputs: { deduped: dedupeOf(row).deduped ?? "" },
+        },
+      },
     });
   it("agrees on every row of ci-windows-condition.json, merge_group rows included", () => {
-    assert.ok(WIN_ROWS.length >= 24);
+    assert.ok(WIN_ROWS.length >= 28);
     for (const row of WIN_ROWS) assert.equal(permitted(row), !jobRuns(row), JSON.stringify(row));
   });
   it("verdict() reports windows exactly when the committed condition runs it", () => {
@@ -335,6 +435,7 @@ describe("the windows skip permission equals the committed `jobs.windows.if` (sp
         result: row.result,
         outputs: row.output === null ? {} : { "spec-only": row.output },
       };
+      needs["push-dedupe"] = dedupeNeed(row);
       needs["windows"] = { result: "skipped" };
       const red = verdict({ event: row.event, needs, selected: "all", groupIds: GROUPS }).some(
         (o) => o.job === "windows",
@@ -526,5 +627,84 @@ describe("exit codes and lazy reference read of scripts/ci-result.ts", () => {
       const r = run(env, dir);
       assert.equal(r.code, 1, r.err);
       assert.match(r.out, /reader: not loaded/);
+    }));
+});
+
+describe("a deduplicated push cites the merge_group run (spec 0287 R34)", () => {
+  const RUN_ID = "50360663356";
+  /** NEEDS_JSON of a push whose six R34 callers were skipped, `push-dedupe` carrying `outputs`. */
+  const dedupedNeeds = (outputs: Record<string, string>, dedupeResult = "success"): string =>
+    JSON.stringify(
+      Object.fromEntries(
+        REQUIRED_JOBS.map((j) => [
+          j,
+          j === "push-dedupe"
+            ? { result: dedupeResult, outputs }
+            : { result: ["gate", "windows", ...LINUX].includes(j) ? "skipped" : "success" },
+        ]),
+      ),
+    );
+  const pushEnv = (outputs: Record<string, string>, summary?: string) => ({
+    NEEDS_JSON: dedupedNeeds(outputs),
+    GITHUB_EVENT_NAME: "push",
+    SELECTED: "all",
+    GITHUB_STEP_SUMMARY: summary,
+  });
+  it("0: the run id is written to the file named by GITHUB_STEP_SUMMARY and printed", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const r = run(pushEnv({ deduped: "true", "run-id": RUN_ID }, summary));
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.out, /ci-result: pass/);
+      assert.match(r.out, new RegExp(`merge_group run ${RUN_ID}`));
+      assert.match(fs.readFileSync(summary, "utf8"), new RegExp(`merge_group run ${RUN_ID}`));
+    }));
+  it("0: an unset GITHUB_STEP_SUMMARY does not fail the pass, and the reader is not loaded", () => {
+    const r = run(pushEnv({ deduped: "true", "run-id": RUN_ID }));
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /reader: not loaded/);
+  });
+  it("0: an unwritable GITHUB_STEP_SUMMARY is reported on stderr and does not turn the pass red", () =>
+    withTmp((dir) => {
+      const r = run(pushEnv({ deduped: "true", "run-id": RUN_ID }, path.join(dir, "no", "such")));
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.err, /the job summary is not written/);
+    }));
+  it("1: deduped false is red and writes no summary", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const r = run(pushEnv({ deduped: "false", "run-id": "" }, summary));
+      assert.equal(r.code, 1);
+      assert.match(r.err, /ci-result: gate skipped/);
+      assert.ok(!fs.existsSync(summary));
+    }));
+  it("1: an empty run-id is red and writes no summary", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const r = run(pushEnv({ deduped: "true", "run-id": "" }, summary));
+      assert.equal(r.code, 1);
+      assert.ok(!fs.existsSync(summary));
+    }));
+  it("a push that ran every job passes without citing a run", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const r = run({ ...envOf("push", "all"), GITHUB_STEP_SUMMARY: summary });
+      assert.equal(r.code, 0, r.err);
+      assert.ok(!/merge_group run/.test(r.out));
+      assert.ok(!fs.existsSync(summary));
+    }));
+  it("a pull_request carrying dedupe outputs writes no summary", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const needs = JSON.parse(needsJson()) as Record<string, NeedResult>;
+      needs["push-dedupe"] = { result: "success", outputs: { deduped: "true", "run-id": RUN_ID } };
+      const r = run({
+        NEEDS_JSON: JSON.stringify(needs),
+        GITHUB_EVENT_NAME: "pull_request",
+        SELECTED: "all",
+        GITHUB_STEP_SUMMARY: summary,
+      });
+      assert.equal(r.code, 0, r.err);
+      assert.ok(!fs.existsSync(summary));
     }));
 });

@@ -19,12 +19,17 @@ export type TierPlan =
 
 const UNDISTINGUISHED = "tiers not distinguishable until #2423 (spec 0147 R1)";
 
-/** The context of a merge-queue run: its jobs are the full unfiltered set. */
+/**
+ * The context of a merge-queue run: its jobs are the full unfiltered set. `push-dedupe` is skipped here (it runs
+ * on a push only, spec 0287 R34), so the `if:` of gate and windows evaluate with it skipped, and no job of the
+ * dedupe lands on the queue critical path.
+ */
 export const QUEUE_CONTEXT: IfContext = {
   event_name: "merge_group",
   ref: "refs/heads/gh-readonly-queue/main/budget",
   ref_name: "gh-readonly-queue/main/budget",
   repository: CANONICAL_REPOSITORY,
+  needs: { "push-dedupe": { result: "skipped" } },
 };
 
 export const TIER_PLANS: readonly TierPlan[] = [

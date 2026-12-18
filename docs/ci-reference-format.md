@@ -1009,6 +1009,10 @@ whose `command:` is absent or is not `task ci:<id>`:
 - `ci-result`: the aggregate required check of `build.yml` (spec 0287 R32), which runs after every other job and
   whose own `run:` steps must not go through `ci-job`, for the reason of `pr-scope`: a failed needed job must not run
   `cancel-on-failure` before the verdict reads it.
+- `push-dedupe`: the push dedupe of `build.yml` (spec 0287 R34), which looks for a green merge_group run of the same
+  tree and writes the `deduped` and `run-id` outputs read by the `if:` of `gate` and `windows`; its own `run:` step
+  must not go through `ci-job`, for the reason of `pr-scope`: a failure there would run `cancel-on-failure`, and the
+  job must fail open instead.
 - `release-framework-prerelease`: the tag-triggered framework prerelease workflow (spec 0310 R6), with
   no command.
 - `release-framework-stable`: the manually dispatched framework stable release workflow (spec 0310 R7),

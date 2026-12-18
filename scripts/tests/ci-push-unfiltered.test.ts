@@ -219,10 +219,41 @@ describe("the closed evaluator, D5 extension", () => {
     const jobs = buildJson()["jobs"] as Record<string, Record<string, unknown>>;
     return String(jobs["windows"]?.["if"]);
   };
-  it("(a) the windows condition of build.yml is true on a push to main and to a release branch", () => {
+  // Spec 0287 R34: gate and windows read needs.push-dedupe.*; the wiring test evaluates them in its fail-open state.
+  const FAIL_OPEN = {
+    "push-dedupe": { result: "success", outputs: { deduped: "false", "run-id": "" } },
+  };
+  const gateIf = (): string => {
+    const jobs = buildJson()["jobs"] as Record<string, Record<string, unknown>>;
+    return String(jobs["gate"]?.["if"]);
+  };
+  it("(a) the windows condition of build.yml is true on a push to main and to a release branch, push-dedupe in its fail-open state", () => {
     assert.match(windowsIf(), /needs\.pr-scope\.result/);
-    assert.equal(evalJobIf(windowsIf(), main), true);
-    assert.equal(evalJobIf(windowsIf(), rel), true);
+    assert.match(windowsIf(), /needs\.push-dedupe\.outputs\.deduped/);
+    assert.equal(evalJobIf(windowsIf(), { ...main, needs: FAIL_OPEN }), true);
+    assert.equal(evalJobIf(windowsIf(), { ...rel, needs: FAIL_OPEN }), true);
+  });
+  it("(a3) the gate condition of build.yml is true in the fail-open state and false once push-dedupe succeeded with deduped true", () => {
+    const dedupe = {
+      "push-dedupe": { result: "success", outputs: { deduped: "true", "run-id": "1" } },
+    };
+    for (const ctx of [main, rel]) {
+      assert.equal(evalJobIf(gateIf(), { ...ctx, needs: FAIL_OPEN }), true);
+      assert.equal(evalJobIf(gateIf(), { ...ctx, needs: dedupe }), false);
+      assert.equal(evalJobIf(windowsIf(), { ...ctx, needs: dedupe }), false);
+    }
+  });
+  it("(a4) with every needs value unknown, the dedupe callers still fail closed", () => {
+    assert.throws(() => evalJobIf(gateIf(), main), /unsupported|unknown/);
+    assert.throws(() => evalJobIf(windowsIf(), rel), /unsupported|unknown/);
+  });
+  it("(a5) the push-dedupe job condition is true on pushes and false on merge_group, pull_request and workflow_dispatch", () => {
+    const jobs = buildJson()["jobs"] as Record<string, Record<string, unknown>>;
+    const cond = String(jobs["push-dedupe"]?.["if"]);
+    assert.equal(evalJobIf(cond, main), true);
+    assert.equal(evalJobIf(cond, rel), true);
+    for (const event_name of ["merge_group", "pull_request", "workflow_dispatch"])
+      assert.equal(evalJobIf(cond, { ...main, event_name }), false, event_name);
   });
   it("(a2) the ci-result condition of build.yml (spec 0287 R32) is true on a push, a release push and a merge_group", () => {
     const jobs = buildJson()["jobs"] as Record<string, Record<string, unknown>>;
@@ -640,5 +671,69 @@ describe("R6 real tree", () => {
   });
   it("R7: the job that runs skill-size-budgets.test.ts runs on every push to main on both engines", () => {
     assert.deepEqual(checkSkillBudgets(real, SKILL_TEST).map(show), []);
+  });
+});
+
+// ------------------------------------------------------------ spec 0287 R34: the push-dedupe callers
+
+describe("R6 (c) push-dedupe: gate and windows alone read it, in the fail-open state", () => {
+  const BUILD_PATH = ".github/workflows/build.yml";
+  const GATE_IF =
+    "if: ${{ !cancelled() && (needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true') }}";
+  const OPERAND =
+    "(needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true')";
+  /** The real inputs with build.yml rewritten by `edit`, which must change it. */
+  const withBuild = (edit: (text: string) => string): PushInputs => {
+    const real = realInputs();
+    const text = real.workflows[BUILD_PATH] ?? "";
+    const next = edit(text);
+    assert.notEqual(next, text, "the edit must apply");
+    return { ...real, workflows: { ...real.workflows, [BUILD_PATH]: next } };
+  };
+  const conditions = (i: PushInputs): string => checkJobConditions(i).map(show).join("\n");
+  it("the real tree passes, for main and for a release branch", () => {
+    assert.ok(realInputs().workflows[BUILD_PATH]?.includes("needs.push-dedupe."));
+    assert.deepEqual(checkJobConditions(realInputs()).map(show), []);
+  });
+  it("gate set to `!cancelled() && needs.push-dedupe.result != 'success'` is a finding naming gate (it is skipped in the fail-open state)", () => {
+    const out = conditions(
+      withBuild((t) =>
+        t.replace(GATE_IF, "if: ${{ !cancelled() && needs.push-dedupe.result != 'success' }}"),
+      ),
+    );
+    assert.match(
+      out,
+      /\(c\) \[github\] \.github\/workflows\/build\.yml job 'gate': does not run on a push to (main|release\/\*\*?|release\/[^ ]*)/,
+    );
+    assert.ok(!/job 'windows'/.test(out), out);
+  });
+  it("the dedupe operand added to ratchet is a finding naming ratchet", () => {
+    const out = conditions(
+      withBuild((t) => t.replace("  ratchet:\n", `  ratchet:\n    if: \${{ ${OPERAND} }}\n`)),
+    );
+    assert.match(
+      out,
+      /\(c\) \[github\] \.github\/workflows\/build\.yml job 'ratchet': reads needs\.push-dedupe/,
+    );
+    assert.ok(!/job 'gate'|job 'windows'/.test(out), out);
+  });
+  it("the operand added to a Linux caller is a finding naming that job", () => {
+    for (const job of ["modules", "governance"]) {
+      const out = conditions(
+        withBuild((t) => t.replace(`  ${job}:\n`, `  ${job}:\n    if: \${{ ${OPERAND} }}\n`)),
+      );
+      assert.match(out, new RegExp(`job '${job}': reads needs\\.push-dedupe`), job);
+    }
+  });
+  it("another needs.* of gate or windows stays unknown (fail closed) as before", () => {
+    const out = conditions(
+      withBuild((t) =>
+        t.replace(
+          GATE_IF,
+          "if: ${{ !cancelled() && needs.push-dedupe.result != 'x' && needs.other.result == 'success' }}",
+        ),
+      ),
+    );
+    assert.match(out, /job 'gate'/);
   });
 });

@@ -6,8 +6,8 @@
 // loops (R29); the lanes of each callee (a lane is a chain, so it is a job with no sibling `needs`); the slots at the
 // stage start and at the later boundary are at most CONCURRENCY_CAP (R30); every lane successor starts its condition with
 // `!cancelled() &&` (R28); every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3); the
-// caller graph R30 counts on (the later callers need gate, ratchet and lint-typescript; the three top-level jobs have no
-// `needs`; windows needs pr-scope alone); every capability of the six groups runs in exactly one job (R2), so no
+// caller graph R30 counts on (the later callers need gate, ratchet and lint-typescript; the four top-level jobs have no
+// `needs`; gate needs push-dedupe; windows needs pr-scope and push-dedupe, R34); every capability of the six groups runs in exactly one job (R2), so no
 // capability sits in two Linux jobs; the job total of the workflow stays under JOB_CEILING (issue #2321: a future change
 // cannot re-inflate the job count unnoticed); the Windows lane layout (R33, issue #2427): the five chains of
 // `_ci-windows.yml`, every lane head in the ready set of ADR-0030 decision 1 (the five heads plus windows-service-task,
@@ -78,7 +78,7 @@ const WINDOWS_OLD_CHAINS: string[][] = [
 ];
 
 /**
- * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 3 top-level.
+ * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 4 top-level.
  * Before `release/1822-distribution` was integrated into `main` (#2402), `main` ran 57; the release branch added four
  * lane successors to that (crewrig-launcher-ts, crewrig-launcher-floor, windows-crewrig-launcher,
  * windows-crewrig-author); none adds a lane, so the slot counts below are unchanged.
@@ -87,10 +87,11 @@ const WINDOWS_OLD_CHAINS: string[][] = [
  * is a lane successor of node-24-0-floor (modules), so the total is 64 and no lane is added. It shards the Windows launcher
  * suites in three too: windows-crewrig-launcher-b and windows-crewrig-launcher-c are two more lane successors, so the
  * total is 66; again no lane is added. Their lanes are fixed by spec 0287 R33 (issue #2427), not by this comment.
+ * Spec 0287 R34 (issue #2424) adds the top-level job `push-dedupe`: the total is 67, and it takes the last stage-start slot (20).
  */
-const JOB_CEILING = 66;
+const JOB_CEILING = 67;
 /** The jobs of build.yml that have steps, so that `needs` on any of them would shrink the stage-start count. */
-const TOP_LEVEL = ["lint-typescript", "pr-scope", "ratchet"];
+const TOP_LEVEL = ["lint-typescript", "pr-scope", "push-dedupe", "ratchet"];
 /** Spec 0287 R32: the aggregate job of build.yml. It needs every other job, starts last and holds no job slot. */
 const AGGREGATE = ["ci-result"];
 /** The `needs` of each later caller (spec 0287 R4, R21). */
@@ -349,7 +350,9 @@ function analyse(root: string): Analysis {
   for (const k of TOP_LEVEL)
     if (needsOf(build[k] ?? {}).length > 0)
       stage.push(`${k} has a needs, so it is not a stage-start slot`);
-  if (needsOf(build["gate"] ?? {}).length > 0) stage.push("the gate caller has a needs");
+  // Spec 0287 R34: the gate caller needs push-dedupe, and only it.
+  if (needsOf(build["gate"] ?? {}).join() !== "push-dedupe")
+    stage.push("the gate caller must need push-dedupe only");
   for (const [k, j] of Object.entries(build))
     if (LATER.includes(calleeOf(j) ?? "") && [...needsOf(j)].sort().join() !== LATER_NEEDS.join())
       stage.push(`${k} needs ${needsOf(j).join(", ")}, not ${LATER_NEEDS.join(", ")} (R4)`);
@@ -364,13 +367,15 @@ function analyse(root: string): Analysis {
   const windows = build["windows"];
   if (
     windows === undefined ||
-    needsOf(windows).join() !== "pr-scope" ||
+    [...needsOf(windows)].sort().join() !== "pr-scope,push-dedupe" ||
     calleeOf(windows) !== "windows"
   )
-    stage.push("the windows caller must call _ci-windows.yml and need only pr-scope");
+    stage.push(
+      "the windows caller must call _ci-windows.yml and need only pr-scope and push-dedupe",
+    );
 
   // Stage start: the top-level runner jobs with no `needs` (a caller is not a runner slot), the gate lanes, the
-  // Windows lanes (windows needs only pr-scope, so it runs at the start too), and the standalone jobs of the plan.
+  // Windows lanes (windows needs only pr-scope and push-dedupe, both stage-start jobs), and the standalone jobs of the plan.
   const topLevel = Object.entries(build).filter(
     ([, j]) => needsOf(j).length === 0 && j.uses === undefined,
   );
@@ -437,7 +442,7 @@ describe("lane shape of the real tree (spec 0287 R29)", () => {
     assert.deepEqual(real.defects, []);
   });
 
-  it("the stage facts R30 counts on hold: the later callers need gate, and windows needs pr-scope alone", () => {
+  it("the stage facts R30 counts on hold: the later callers need gate, gate needs push-dedupe, and windows needs pr-scope and push-dedupe", () => {
     assert.deepEqual(real.stage, []);
   });
 
@@ -601,15 +606,51 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     assert.ok(m.later.total > CONCURRENCY_CAP, formatBoundary(m.later));
   });
 
-  it("two heads more at the stage start (21 slots) fail R30", () => {
+  it("one head more at the stage start (21 slots, push-dedupe holds the 20th) fails R30", () => {
     const m = analyseMutant([
       [
         "_ci-gate.yml",
         "  grep-anti-patterns:\n",
-        "  fixture-a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo a\n  fixture-b:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo b\n  grep-anti-patterns:\n",
+        "  fixture-a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo a\n  grep-anti-patterns:\n",
       ],
     ]);
     assert.ok(m.t0.total > CONCURRENCY_CAP, formatBoundary(m.t0));
+  });
+
+  it("the stage start of the real tree is full: push-dedupe holds the last of the 20 slots (spec 0287 R34)", () => {
+    assert.equal(real.t0.total, CONCURRENCY_CAP, formatBoundary(real.t0));
+  });
+
+  it("a push-dedupe with a needs frees a stage-start slot and fails the stage facts", () => {
+    const m = analyseMutant([
+      [
+        "build.yml",
+        "  push-dedupe:\n    runs-on: ubuntu-latest\n",
+        "  push-dedupe:\n    needs: pr-scope\n    runs-on: ubuntu-latest\n",
+      ],
+    ]);
+    assert.ok(
+      m.stage.some((s) => s.startsWith("push-dedupe has a needs")),
+      m.stage.join("; "),
+    );
+  });
+
+  it("a gate caller that drops push-dedupe from its needs fails the stage facts (R34)", () => {
+    const m = analyseMutant([["build.yml", "    needs: [push-dedupe]\n", ""]]);
+    assert.ok(
+      m.stage.some((s) => s.startsWith("the gate caller must need push-dedupe")),
+      m.stage.join("; "),
+    );
+  });
+
+  it("a windows caller that drops push-dedupe from its needs fails the stage facts (R34)", () => {
+    const m = analyseMutant([
+      ["build.yml", "    needs: [pr-scope, push-dedupe]\n", "    needs: [pr-scope]\n"],
+    ]);
+    assert.ok(
+      m.stage.some((s) => s.startsWith("the windows caller must call")),
+      m.stage.join("; "),
+    );
   });
 
   it("a later caller that drops ratchet from its needs fails the stage facts (R4)", () => {
@@ -630,8 +671,8 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     const m = analyseMutant([
       [
         "build.yml",
-        "needs: [gate, ratchet, lint-typescript, pr-scope, modules, governance, extensions, integration, windows]",
-        "needs: [gate, ratchet, lint-typescript, pr-scope, modules, governance, extensions, integration]",
+        "needs: [gate, ratchet, lint-typescript, pr-scope, push-dedupe, modules, governance, extensions, integration, windows]",
+        "needs: [gate, ratchet, lint-typescript, pr-scope, push-dedupe, modules, governance, extensions, integration]",
       ],
     ]);
     assert.ok(

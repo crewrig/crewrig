@@ -48,7 +48,33 @@ jobs:
       - id: scope
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
 
+  # Spec 0287 R34 (issue #2424): on a push, looks for a green merge_group run of this tree and feeds the `if:` of
+  # gate and windows. A top-level job with its own `run:` step and no ci-job, for the reason of pr-scope (R22). It
+  # fails open: every error leaves the outputs at deduped=false, so the callers run.
+  push-dedupe:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'push' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deduped: ${{ steps.dedupe.outputs.deduped }}
+      run-id: ${{ steps.dedupe.outputs.run-id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: dedupe
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-push-dedupe.ts
+
+  # Spec 0287 R34: skipped on a push whose tree a green merge_group run already ran (push-dedupe).
   gate:
+    needs: [push-dedupe]
+    if: ${{ !cancelled() && (needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true') }}
     uses: ./.github/workflows/_ci-gate.yml
 
   # Spec 0287 R21: required status contexts `ratchet` and `lint-typescript`
@@ -106,10 +132,11 @@ jobs:
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
-  # Spec 0287 R23 and D4: skipped only for a pull request whose pr-scope succeeded with spec-only true.
+  # Spec 0287 R23 and D4: skipped only for a pull request whose pr-scope succeeded with spec-only true, or on a
+  # deduplicated push (the last operand, R34).
   windows:
-    needs: [pr-scope]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') }}
+    needs: [pr-scope, push-dedupe]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') && (needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true') }}
     uses: ./.github/workflows/_ci-windows.yml
 
   # Spec 0287 R32 (issue #2420): the aggregate required check. It runs after every other job (`always()`), and
@@ -122,7 +149,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: ${{ always() }}
-    needs: [gate, ratchet, lint-typescript, pr-scope, modules, governance, extensions, integration, windows]
+    needs: [gate, ratchet, lint-typescript, pr-scope, push-dedupe, modules, governance, extensions, integration, windows]
     permissions:
       contents: read
     env:

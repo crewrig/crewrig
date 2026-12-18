@@ -1,0 +1,256 @@
+[
+  {
+    "name": "push, push-dedupe success, deduped true",
+    "event": "push",
+    "dedupe": {
+      "result": "success",
+      "deduped": "true"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "skip",
+    "windows": "skip"
+  },
+  {
+    "name": "push, push-dedupe success, deduped false",
+    "event": "push",
+    "dedupe": {
+      "result": "success",
+      "deduped": "false"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "push, push-dedupe success, deduped absent",
+    "event": "push",
+    "dedupe": {
+      "result": "success",
+      "deduped": null
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "push, push-dedupe failure, deduped true",
+    "event": "push",
+    "dedupe": {
+      "result": "failure",
+      "deduped": "true"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "push, push-dedupe failure, deduped false",
+    "event": "push",
+    "dedupe": {
+      "result": "failure",
+      "deduped": "false"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "push, push-dedupe failure, deduped absent",
+    "event": "push",
+    "dedupe": {
+      "result": "failure",
+      "deduped": null
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "push, push-dedupe skipped, deduped true",
+    "event": "push",
+    "dedupe": {
+      "result": "skipped",
+      "deduped": "true"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "push, push-dedupe skipped, deduped false",
+    "event": "push",
+    "dedupe": {
+      "result": "skipped",
+      "deduped": "false"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "push, push-dedupe skipped, deduped absent",
+    "event": "push",
+    "dedupe": {
+      "result": "skipped",
+      "deduped": null
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "push deduplicated, pr-scope success with spec-only true",
+    "event": "push",
+    "dedupe": {
+      "result": "success",
+      "deduped": "true"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "true"
+    },
+    "gate": "skip",
+    "windows": "skip"
+  },
+  {
+    "name": "push deduplicated, pr-scope failure with spec-only absent",
+    "event": "push",
+    "dedupe": {
+      "result": "success",
+      "deduped": "true"
+    },
+    "prScope": {
+      "result": "failure",
+      "specOnly": null
+    },
+    "gate": "skip",
+    "windows": "skip"
+  },
+  {
+    "name": "push deduplicated, pr-scope skipped",
+    "event": "push",
+    "dedupe": {
+      "result": "success",
+      "deduped": "true"
+    },
+    "prScope": {
+      "result": "skipped",
+      "specOnly": null
+    },
+    "gate": "skip",
+    "windows": "skip"
+  },
+  {
+    "name": "push not deduplicated, workflow cancelled",
+    "event": "push",
+    "dedupe": {
+      "result": "success",
+      "deduped": "false"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "cancelled": true,
+    "gate": "skip",
+    "windows": "skip"
+  },
+  {
+    "name": "push deduplicated, workflow cancelled",
+    "event": "push",
+    "dedupe": {
+      "result": "success",
+      "deduped": "true"
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "cancelled": true,
+    "gate": "skip",
+    "windows": "skip"
+  },
+  {
+    "name": "pull_request, push-dedupe skipped, spec-only false",
+    "event": "pull_request",
+    "dedupe": {
+      "result": "skipped",
+      "deduped": null
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "false"
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "pull_request, push-dedupe skipped, spec-only true",
+    "event": "pull_request",
+    "dedupe": {
+      "result": "skipped",
+      "deduped": null
+    },
+    "prScope": {
+      "result": "success",
+      "specOnly": "true"
+    },
+    "gate": "run",
+    "windows": "skip"
+  },
+  {
+    "name": "merge_group, push-dedupe skipped",
+    "event": "merge_group",
+    "dedupe": {
+      "result": "skipped",
+      "deduped": null
+    },
+    "prScope": {
+      "result": "skipped",
+      "specOnly": null
+    },
+    "gate": "run",
+    "windows": "run"
+  },
+  {
+    "name": "workflow_dispatch, push-dedupe skipped",
+    "event": "workflow_dispatch",
+    "dedupe": {
+      "result": "skipped",
+      "deduped": null
+    },
+    "prScope": {
+      "result": "skipped",
+      "specOnly": null
+    },
+    "gate": "run",
+    "windows": "run"
+  }
+]
