@@ -38,6 +38,7 @@ interface Libs {
   "scripts/lib/usage-store/ledger": { append(e: unknown): unknown };
   "scripts/lib/usage-store/declaration": { write(o: unknown): unknown };
 }
+// test-select: loads scripts/lib/usage-capture/attribution.js, scripts/lib/usage-capture/index.js, scripts/lib/usage-store/layout.js, scripts/lib/usage-store/ledger.js, scripts/lib/usage-store/declaration.js
 const req = <K extends keyof Libs>(rel: K): Libs[K] => require(path.join(REPO_DIR, rel)) as Libs[K];
 const argv = process.argv;
 

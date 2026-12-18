@@ -87,6 +87,7 @@ function writeRecords(records, outDir, submit) {
   for (const line of lines) console.log(line);
 
   if (submit) {
+    // test-select: loads scripts/lib/usage-capture/sink.js
     const sink = require(path.join(MODULE_ROOT, 'sink'));
     let stored = 0;
     let duplicate = 0;
@@ -114,16 +115,19 @@ function main() {
 
   switch (mode) {
     case 'claude-code': {
+      // test-select: loads scripts/lib/usage-capture/adapters/claude-code.js
       const claudeCode = require(path.join(MODULE_ROOT, 'adapters', 'claude-code'));
       records = claudeCode.capture({ transcriptPath: positional[1], cwd: opts.cwd || null });
       break;
     }
     case 'gemini-cli': {
+      // test-select: loads scripts/lib/usage-capture/adapters/gemini-cli.js
       const geminiCli = require(path.join(MODULE_ROOT, 'adapters', 'gemini-cli'));
       records = geminiCli.capture({ transcriptPath: positional[1], cwd: opts.cwd || null });
       break;
     }
     case 'copilot-cli': {
+      // test-select: loads scripts/lib/usage-capture/adapters/copilot-cli.js
       const copilotCli = require(path.join(MODULE_ROOT, 'adapters', 'copilot-cli'));
       const priorHome = process.env.HOME;
       if (opts.home) process.env.HOME = opts.home;
@@ -135,12 +139,14 @@ function main() {
       break;
     }
     case 'antigravity': {
+      // test-select: loads scripts/lib/usage-capture/adapters/antigravity.js
       const antigravity = require(path.join(MODULE_ROOT, 'adapters', 'antigravity'));
       const payload = JSON.parse(fs.readFileSync(positional[1], 'utf8'));
       records = antigravity.capture({ payload });
       break;
     }
     case 'headless': {
+      // test-select: loads scripts/lib/usage-capture/adapters/headless-envelope.js
       const headlessEnvelope = require(path.join(MODULE_ROOT, 'adapters', 'headless-envelope'));
       const cli = positional[1];
       const envelope = JSON.parse(fs.readFileSync(positional[2], 'utf8'));
@@ -154,6 +160,7 @@ function main() {
       break;
     }
     case 'assert-shape-rejects': {
+      // test-select: loads scripts/lib/usage-capture/record.js
       const record = require(path.join(MODULE_ROOT, 'record'));
       const dirs = positional.slice(1);
       let failures = 0;

@@ -125,9 +125,9 @@ export async function openRig(rig: Rig): Promise<Rig> {
   open.port = await freePort();
   if (open.port === 41893) throw new Error("refusing the real daemon's port");
   process.env.MEMPALACE_MCP_PORT = String(open.port);
-  const tokenPath = (
-    require(path.join(REPO, "scripts/lib/usage-store/mcp.js")) as { tokenPath(): string }
-  ).tokenPath();
+  // test-select: loads scripts/lib/usage-store/mcp.js
+  const mcp = require(path.join(REPO, "scripts/lib/usage-store/mcp.js")) as { tokenPath(): string };
+  const tokenPath = mcp.tokenPath();
   if (!tokenPath.startsWith(rig.home))
     throw new Error(`token path ${tokenPath} escapes the scratch home`);
   fs.mkdirSync(path.dirname(tokenPath), { recursive: true });
@@ -208,6 +208,7 @@ export const drawersForSource = (rig: Rig, source: string): Drawer[] =>
 /** Journal one record in-process; `spawnMirror` false sets CREWRIG_USAGE_MIRROR=0 (no detached child). */
 export function writeRecord(o: RecordOpts, spawnMirror = false): string {
   const record = makeRecord(o);
+  // test-select: loads scripts/lib/usage-store/journal.js
   const journal = require(path.join(REPO, "scripts/lib/usage-store/journal.js")) as {
     write(r: unknown): { status: string; reason?: string };
   };

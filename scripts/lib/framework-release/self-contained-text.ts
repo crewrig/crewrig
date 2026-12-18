@@ -1,9 +1,14 @@
 // self-contained-text.ts — the text helpers of the self-contained scan (spec 0318 R3 and R5): the path and run
-// tokens, the byte order of strings and findings, the sentence and code-span ranges of a line, and the line,
-// column and range arithmetic on character offsets.
+// tokens, the byte order of strings and findings, the sentence and code-span ranges of a line, the line, column and
+// range arithmetic on character offsets, and the test-select declaration test of a line (spec 0325 R3).
 
 import type { Finding } from "./self-contained-types.ts";
-import { CODE_SPAN, RUN_LITERAL } from "./self-contained-patterns.ts";
+import {
+  CODE_SPAN,
+  JS_TS_FILE,
+  RUN_LITERAL,
+  TEST_SELECT_DECLARATION,
+} from "./self-contained-patterns.ts";
 
 /** The path without its leading `./` and `../` segments: the first-segment test applies to what is left. */
 export function stripDots(token: string): string {
@@ -18,6 +23,14 @@ export function runToken(run: string): string {
   return [...run.matchAll(RUN_LITERAL)]
     .map((match) => match[1] ?? match[2] ?? match[3] ?? "")
     .join("/");
+}
+
+/**
+ * Whether a line is a test-select declaration comment (spec 0325 R3): the comment form at the start of a line of a
+ * TypeScript or JavaScript file. Its repository paths are no finding of the scan (self-contained-scan.ts).
+ */
+export function isDeclaration(file: string, line: string): boolean {
+  return JS_TS_FILE.test(file) && TEST_SELECT_DECLARATION.test(line);
 }
 
 export function byteCompare(a: string, b: string): number {

@@ -42,6 +42,7 @@ export function temporaryDirectory(): string {
 
 /** The vendored YAML namespace of the version root. */
 export async function loadVendoredYaml(versionRoot: string): Promise<unknown> {
+  // test-select: loads scripts/lib/framework-release/vendor.ts
   return import(pathToFileURL(path.join(versionRoot, YAML_FILE)).href) as Promise<unknown>;
 }
 

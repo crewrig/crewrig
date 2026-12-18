@@ -52,6 +52,7 @@ export type ScheduleBackendLoader = (kind: BackendKind) => Promise<unknown>;
 const loadModule: ScheduleBackendLoader = (kind) => {
   // The specifier is a variable so each platform loads only its own module.
   const specifier: string = `./schedule-${kind}.ts`;
+  // test-select: loads scripts/lib/service/schedule-launchd.ts, scripts/lib/service/schedule-systemd.ts, scripts/lib/service/schedule-schtasks.ts
   return import(specifier);
 };
 

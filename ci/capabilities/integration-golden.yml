@@ -27,6 +27,7 @@ capabilities:
       - "package-lock.json"
       - "crewrig.config.toml"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -57,6 +58,7 @@ capabilities:
       - "package-lock.json"
       - "crewrig.config.toml"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -87,6 +89,7 @@ capabilities:
       - "package-lock.json"
       - "crewrig.config.toml"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]

@@ -166,6 +166,7 @@ describe("resolveRemoteRef (substitute for case r of the retired Bash suite for 
       path.join(dir, "base-ref.ts"),
       src.replace(bareFirst, "[`${remote}/${name}`, name]"),
     );
+    // test-select: loads scripts/lib/governance/base-ref.ts
     const mutant = (await import(pathToFileURL(path.join(dir, "base-ref.ts")).href)) as {
       resolveRemoteRef: typeof resolveRemoteRef;
     };

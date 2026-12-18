@@ -736,6 +736,47 @@ grep-anti-patterns:
         - "hooks/**"
         - ".github/workflows/_ci-gate.yml"
 
+check-test-select:
+  stage: gate
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-test-select"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**"
+        - "ci/capabilities/**"
+        - "taskfiles/ci/gate.yml"
+        - ".github/workflows/_ci-gate.yml"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-test-select-selftest:
+  stage: gate
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-test-select-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/check-test-select.ts"
+        - "scripts/lib/test-select/**"
+        - "scripts/lib/ci-parity/**"
+        - "scripts/lib/yq-accessors/**"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/tests/check-test-select.test.ts"
+        - "ci/capabilities/**"
+        - "taskfiles/ci/gate.yml"
+        - ".github/workflows/_ci-gate.yml"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 check-taskfile-commands:
   stage: gate
   image: node:24
@@ -1087,6 +1128,19 @@ ci-parity:
         - "scripts/lib/ci-paths-gate/**"
         - ".github/actions/ci-job/action.yml"
         - "scripts/tests/ci-paths-gate.test.ts"
+        - "scripts/tests/test-select-lex.test.ts"
+        - "scripts/tests/test-select-scan.test.ts"
+        - "scripts/tests/test-select-graph.test.ts"
+        - "scripts/tests/test-select-decide.test.ts"
+        - "scripts/tests/test-select-attribution.test.ts"
+        - "scripts/tests/test-select-select-field.test.ts"
+        - "scripts/tests/test-select-replay.test.ts"
+        - "scripts/tests/test-select-replay-outcomes.test.ts"
+        - "scripts/tests/ci-paths-gate-shadow.test.ts"
+        - "scripts/tests/lib/test-select-fixtures.ts"
+        - "scripts/lib/test-select/**"
+        - "scripts/lib/ci-push/closure.ts"
+        - "scripts/test-select-replay.ts"
         - "scripts/tests/ci-parity-ci-job.test.ts"
         - "scripts/tests/ci-parity-grouped.test.ts"
         - "scripts/tests/ci-job-yq.test.ts"
@@ -2215,6 +2269,8 @@ mempalace:
         - "scripts/tests/lib/print-setup-declarations.ts"
         - "scripts/tests/fixtures/setup-golden/**"
         - "scripts/tests/fixtures/setup-declarations/**"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/tests/lib/capability.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 chroma-mcp:
@@ -2306,6 +2362,11 @@ e2e:
         - "scripts/lib/build-cli-matrix/**"
         - "docker/e2e/.versions.lock"
         - ".gitignore"
+        - "scripts/lib/skill-evals/**"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/usage-headless.ts"
+        - "scripts/tests/lib/hermetic-env.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
     - when: manual
 
@@ -2673,6 +2734,16 @@ extension-builders-ts:
         - "extension-skeleton/**"
         - "package.json"
         - "package-lock.json"
+        - "scripts/lib/escape-control.ts"
+        - "scripts/lib/git-env.ts"
+        - "scripts/lib/hook-command.ts"
+        - "scripts/lib/hook-descriptor.ts"
+        - "scripts/lib/provenance-marker.ts"
+        - "scripts/tests/lib/component-resolve-golden.ts"
+        - "scripts/tests/lib/golden-reconcile.ts"
+        - "scripts/tests/lib/path-scrub.ts"
+        - "scripts/tests/lib/setup-source-scan.ts"
+        - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 extension-builders-ts-node-24-0:
@@ -2721,6 +2792,16 @@ skill-scripts-ts:
         - "scripts/lib/taskfile-tree.ts"
         - "scripts/lib/taskfile-tree-parse.ts"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
+        - "scripts/lib/forge-detect.ts"
+        - "scripts/lib/git-env.ts"
+        - "scripts/lib/governance/**"
+        - "scripts/lib/ticket-ownership.ts"
+        - "scripts/lib/ts-scope.ts"
+        - "scripts/tests/harness-curator-check-summary.test.ts"
+        - "scripts/tests/lib/golden-normalize.ts"
+        - "scripts/tests/lib/harness-curator-callers.ts"
+        - "scripts/tests/lib/hermetic-env.ts"
+        - "scripts/tests/lib/worktree-fixtures.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 governance-checks-ts:
@@ -3240,6 +3321,17 @@ release-framework-modules-ts:
         - "scripts/tests/framework-release-*.test.ts"
         - "scripts/tests/lib/framework-release-*.ts"
         - "scripts/tests/lib/tar-reader.ts"
+        - "artifacts/library/**"
+        - "artifacts/core/rules/**"
+        - "artifacts/core/system-context/**"
+        - "artifacts/core/claude-profiles/**"
+        - "artifacts/core/fragments/**"
+        - "artifacts/core/shared/references/**"
+        - ".claude/skills/init-*/**"
+        - ".gemini/skills/init-*/**"
+        - ".gemini/commands/init-*"
+        - ".github/skills/init-*/**"
+        - ".agents/skills/init-*/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 packaging-modules-ts:

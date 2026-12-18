@@ -1,0 +1,34 @@
+# The R11(b) replay input of spec 0325 (step 10 of the PLAN of #2415). Captured once with gh: the failing heavy steps
+# (run list and run view), the PR of each pull_request run and its base branch (gh pr list --head), the PR head of
+# each run. The manual outcomes are committed here, not computed (R11(b)); see the note of each row.
+run	role	family	event	branch	head	created_at	pr	base_ref	failing_jobs	manual	manual_runs	note
+48402335285	fail	crewrig-launcher-ts	push	release/1822-distribution	a9596a2bc7de007e4a184ce2c66db03a352b8ecb	2026-12-09T20:50:54Z	-	-	modules / crewrig-launcher-ts		-	-
+48566809392	fail	golden-regen	push	release/1822-distribution	0e64002e10607d7d69b133cbf384b9ae49fdf3d2	2026-12-10T14:21:36Z	-	-	integration / golden-regen		-	-
+48649652998	fail	golden-regen	pull_request	fix/2265-mcp-claude-env	8593a2ccf39c46c9a905e960ef3c86844dc1d94e	2026-12-10T21:17:25Z	2267	release/1822-distribution	integration / golden-regen		-	-
+48731960466	fail	install-ts	pull_request	fix/2270-manage-reserved-mcp-names	eed2215559973aec609e258dc5d994e6e23c0c74	2026-12-11T06:54:17Z	2279	release/1822-distribution	modules / install-ts		-	-
+48833819531	fail	setup-modules-ts	pull_request	fix/2288-config-toml-escaping-link	1bbc9b32f63c7a312f97b5b1467c6eadbd959572	2026-12-11T17:13:29Z	2297	release/1822-distribution	modules / setup-modules-ts		-	-
+48882989545	fail	setup-modules-ts	pull_request	feat/2235-init-expertise-catalog	47cce736c237cf416fda533b7fbedb366f36334c	2026-12-11T21:49:09Z	2307	release/1822-distribution	modules / setup-modules-ts		-	-
+48892304356	fail	golden-regen	push	release/1822-distribution	9796a2c616553f702b319127bc4371d3c3bcaacf	2026-12-11T22:48:08Z	-	-	integration / golden-regen	not-reproducible	fail=48892304356;pass=48896877257	push to release/1822-distribution; the child 0e9ee2d78 (adds one spec file) passed
+48903702949	fail	setup-oracle	pull_request	feat/2236-launcher-command-families	3c2deaa079f0a7c11ff192e0a539a0425a5452ae	2026-12-12T00:10:14Z	2309	release/1822-distribution	integration / setup-oracle		-	-
+48921235815	fail	crewrig-launcher-ts	pull_request	feat/2237-author-check-evals	a4264d847b2d3bacc12d59b6f49ccc7ceb895b17	2026-12-12T02:46:53Z	2311	release/1822-distribution	modules / crewrig-launcher-ts		-	-
+48921326596	fail	setup-modules-ts	pull_request	feat/2236-launcher-command-families	c64009c687d798f71c55b89597139689cc6fd99f	2026-12-12T02:47:48Z	2309	release/1822-distribution	modules / setup-modules-ts		-	-
+48924321969	fail	crewrig-launcher-ts	pull_request	feat/2237-author-check-evals	2e2e06857d373623f695cf47df2eb1e83a8c5bae	2026-12-12T03:18:26Z	2311	release/1822-distribution	modules / crewrig-launcher-ts		-	-
+48953247769	fail	release-framework-modules-ts	pull_request	feat/2235-self-contained-check	76ddbf7a0eca53c57fad88754b2d3c9fdc862fc8	2026-12-12T08:37:36Z	2319	release/1822-distribution	unavailable (jobs API 502)		-	-
+48957009195	fail	setup-oracle	pull_request	feat/2235-self-contained-check	6fbe9b8695ff974a2aafebb7f521b71c21b63120	2026-12-12T09:19:15Z	2319	release/1822-distribution	unavailable (jobs API 502)		-	-
+48965373400	fail	crewrig-launcher-ts	push	release/1822-distribution	22c0a50092165add22c9b863abd64d4df0aa5485	2026-12-12T10:51:13Z	-	-	modules / crewrig-launcher-ts		-	-
+48974952120	fail	release-driver-modules-ts	push	release/1822-distribution	80c3f9a60ff37bae53583eb7b18df2f8c13aeba7	2026-12-12T12:36:07Z	-	-	modules / release-driver-modules-ts		-	-
+49347039378	fail	mempalace	pull_request	feat/2235-mode-b-surfaces	014f1566637cd8f42ca45deb22bb8bddb9f96de4	2026-12-14T17:23:27Z	2342	release/1822-distribution	integration / mempalace		-	-
+49371448607	fail	setup-modules-ts	pull_request	chore/2344-upgrade-mempalace-3-12	0242f664225f6095e68bfe6fab8527204167872f	2026-12-14T19:21:06Z	2348	main	modules / setup-modules-ts		-	-
+49556689648	fail	packaging-modules-ts	pull_request	docs/2326-fold-legacy-delta-specs-final	f857270dc31d6137289704a3c2edb5e3e3048daf	2026-12-15T13:56:34Z	2357	main	-		-	-
+49568851566	fail	release-framework-modules-ts	pull_request	chore/1822-sync-main-20261215	098a82224435b3b70d67688168c1dffa06884d9c	2026-12-15T14:54:43Z	2359	release/1822-distribution	modules / release-framework-modules-ts		-	-
+49572419179	fail	mempalace	pull_request	chore/1822-sync-main-20261215	cf4ceac34c86eb92f033a3bb4f43a7396c3fb3cf	2026-12-15T15:10:56Z	2359	release/1822-distribution	integration / mempalace		-	-
+49574736068	fail	crewrig-launcher-ts	pull_request	chore/1822-sync-main-20261215	3bba33548d00ade056d8d491c7584118786575db	2026-12-15T15:21:24Z	2359	release/1822-distribution	modules / crewrig-launcher-ts		-	-
+49604833524	fail	golden-regen	pull_request	fix/2362-inertness-prose	01ff5dad3ef4e5b50c19be9067565262f6a4cf64	2026-12-15T17:38:07Z	2363	main	integration / golden-regen	not-reproducible	fail=49604833524;pass=49608739396	PR #2363 (base main): head 01ff5dad3 failed, the later head 2f7304352 passed; the true base e3a42484f leaves a 3-file diff (v3-F1)
+49887008730	fail	golden-regen-base	pull_request	feat/2156-launcher-extension-install	284fde83934a5a0bfc5d80a7452591c2e6cf7878	2026-12-16T19:39:11Z	2381	release/1822-distribution	integration / golden-regen-base		-	-
+50024658982	fail	setup-modules-ts	pull_request	feat/2236-tls-ca	f8d23bf510f7592889a680f1d2dc8cf93a510ccb	2026-12-17T09:49:54Z	2385	release/1822-distribution	modules / modules-units-b		-	-
+50025807484	fail	setup-oracle	pull_request	feat/2236-tls-ca	95dd969d378f43d7b5bab021582bc1cf3fc967df	2026-12-17T09:56:13Z	2385	release/1822-distribution	integration / setup-oracle		-	-
+50026940647	fail	golden-regen-setup	pull_request	fix/2236-dead-instructions	a2e20aefb8b0abd379426689e08d4455c92fe099	2026-12-17T10:02:30Z	2388	release/1822-distribution	integration / golden-regen-setup		-	-
+50030803267	fail	golden-regen-setup	pull_request	fix/2236-dead-instructions	2319f1e5e444f7863df6d0de29cd8239f0bc4d11	2026-12-17T10:23:34Z	2388	release/1822-distribution	integration / golden-regen-setup		-	-
+50033714751	fail	golden-regen-setup	pull_request	fix/2236-dead-instructions	50bd62ea4a311769eaa5a10c3df58f728beb26b7	2026-12-17T10:39:54Z	2388	release/1822-distribution	integration / golden-regen-setup		-	-
+48896877257	pass	golden-regen	push	release/1822-distribution	0e9ee2d78366b136bc3ad74d56eaccd6a495b951	2026-12-11T23:19:41Z	-	-	-		-	-
+49608739396	pass	golden-regen	pull_request	fix/2362-inertness-prose	2f730435277fe6a425fa0a314faae401de92a699	2026-12-15T17:56:54Z	2363	main	-		-	pass of PR #2363 (base main) on the later head 2f7304352

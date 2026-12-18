@@ -29,6 +29,7 @@ interface Store {
   stateDir(): string;
 }
 const load = (name: string): Store =>
+  // test-select: loads scripts/lib/usage-store/journal.js, scripts/lib/usage-store/mirror.js, scripts/lib/usage-store/mcp.js, scripts/lib/usage-store/layout.js
   require(path.join(repo, "scripts", "lib", "usage-store", name)) as Store;
 
 const [, , cmd, a, b, c, d] = process.argv;

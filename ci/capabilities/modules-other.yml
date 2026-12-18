@@ -78,6 +78,7 @@ capabilities:
       - ".github/agents/**"
       - ".github/skills/**"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json"]}
     requires:
       runtime: node@24
       tools: [yq, task]
@@ -152,7 +153,18 @@ capabilities:
       - "extension-skeleton/**"
       - "package.json"
       - "package-lock.json"
+      - "scripts/lib/escape-control.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/hook-command.ts"
+      - "scripts/lib/hook-descriptor.ts"
+      - "scripts/lib/provenance-marker.ts"
+      - "scripts/tests/lib/component-resolve-golden.ts"
+      - "scripts/tests/lib/golden-reconcile.ts"
+      - "scripts/tests/lib/path-scrub.ts"
+      - "scripts/tests/lib/setup-source-scan.ts"
+      - "scripts/tests/lib/yaml-lib.ts"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/**", "model-mappings/**", "hooks/**", "docs/**", "templates/org-repo/**", "ci/*.txt"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -207,7 +219,18 @@ capabilities:
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
+      - "scripts/lib/forge-detect.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/governance/**"
+      - "scripts/lib/ticket-ownership.ts"
+      - "scripts/lib/ts-scope.ts"
+      - "scripts/tests/harness-curator-check-summary.test.ts"
+      - "scripts/tests/lib/golden-normalize.ts"
+      - "scripts/tests/lib/harness-curator-callers.ts"
+      - "scripts/tests/lib/hermetic-env.ts"
+      - "scripts/tests/lib/worktree-fixtures.ts"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/**", "docs/**", "hooks/**", "taskfiles/**", "ci/*.txt"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -441,6 +464,7 @@ capabilities:
       - "scripts/tests/usage-archive-scopes.test.ts"
       - "scripts/tests/lib/**"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
     requires:
       runtime: node@24
       tools: [task]

@@ -282,6 +282,7 @@ describe("mutation proofs: the tests above fail without the scrub (v1-F3)", () =
         "{ ...(opts.env ?? process.env) }",
       ),
     );
+    // test-select: loads scripts/lib/ci-pre-push/run.ts
     const mod = (await import(mutatedRun)) as { taskEnv: typeof taskEnv };
     const opts = { cwd: "/repo", env: { GIT_DIR: "/real/.git", PATH: "/usr/bin" } };
     assert.equal(mod.taskEnv("lint-markdown", opts)["GIT_DIR"], "/real/.git");

@@ -75,6 +75,18 @@ export const ROOT_READER_ALLOW: ReadonlyMap<string, string> = new Map([
     "scripts/tests/lib/setup-sandbox.ts",
     "writes the Taskfile marker that makes the sandbox a checkout for the setup goldens",
   ],
+  [
+    "scripts/lib/test-select/base.ts",
+    "archives the root Taskfile and taskfiles/ of the base revision into a temporary directory, so that loadTaskfileTree reads the base tree (the loader is the only reader of its contents)",
+  ],
+  [
+    "scripts/tests/lib/test-select-fixtures.ts",
+    "writes a root Taskfile into the mkdtemp git fixtures of the test-selection suites",
+  ],
+  [
+    "scripts/tests/test-select-attribution.test.ts",
+    "writes a root Taskfile into a mkdtemp git fixture whose root vars change selects every capability",
+  ],
 ]);
 
 export interface GuardOptions {

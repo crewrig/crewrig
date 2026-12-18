@@ -77,6 +77,7 @@ for (const [cli, d] of CELLS) {
         assert.equal(typeof registry[id], "function", `no implementation for ${id}`);
       }
       const file = { claudeMcp: "mcp-claude-step", geminiMcp: "mcp-gemini-step" } as const;
+      // test-select: loads scripts/lib/setup/mcp-claude-step.ts, scripts/lib/setup/mcp-gemini-step.ts
       const loaded: unknown = await import(
         `../lib/setup/${file[d.strategies.mcp as "claudeMcp" | "geminiMcp"]}.ts`
       );

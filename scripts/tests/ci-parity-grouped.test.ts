@@ -28,6 +28,8 @@ const REAL = [
   { id: "check-setup-file-size", install: "none" },
   { id: "check-taskfile-tree-selftest", install: "" },
   OMIT,
+  { id: "check-test-select-selftest", install: "" },
+  { id: "check-test-select", install: "" },
   { id: "check-taskfile-commands-selftest", install: "" },
   { id: "check-taskfile-commands", install: "" },
   CI,

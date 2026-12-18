@@ -111,6 +111,7 @@ these keys:
 | `requires` | iff `portable` | mapping | The engine-agnostic execution requirement: `{runtime, tools, history-depth, install, yq}` (see *Invocation command and execution requirements*). |
 | `env` | optional | mapping | Optional dictionary of job-scoped environment variable keys and string values (spec 0131). |
 | `cache` | optional | mapping | The cache key-derivation **need**: `{files, env}` (see *Cache*). |
+| `select` | optional | mapping | The shadow test selection `{mode: shadow, reads: [...]}`: the data-read audit of spec 0325 (see *`select` — the shadow test selection*). |
 | `cache-guard` | optional | boolean | Whether the job's hermetic `node … scripts/<tool>.ts` commands are wrapped in the coarse `scripts/ci-cache-guard.ts` (default `true`). Set `false` when a command manages its own fine-grained cache (see *Cache*). |
 | `changeset-gated` | optional | boolean | `true` marks a capability whose `command` list is executed by the exhaustive run (`changeset-coverage`, `scheduled` and `manual`; spec 0147 R21), regardless of what changed. It no longer feeds a pull-request-time fail-safe: path ownership is decided by `scripts/check-path-ownership.ts` (see *Path ownership and the exemption lists*). |
 
@@ -383,6 +384,27 @@ The GitLab generator emits a list that appears twice in one job (the two rules'
 anchor and then by alias. Anchor names are built from the job id and are unique
 per job. The parity reader resolves such aliases through the `resolve` accessor
 of `scripts/lib/yq-accessors`.
+
+### `select` — the shadow test selection (spec 0325 R1, R4)
+
+An optional mapping `select: {mode: shadow, reads: [<glob>, ...]}` records the
+data-read audit of a capability. On a pull request, the `shadow` block of
+`paths-plan` (`scripts/ci-paths-gate.ts --all`) selects the capability when a
+changed file lies in the import closure of one of its entries, matches one of
+its `reads` globs, or when its own definition changed. `select` does not change
+the job decision: `paths:` still decides, `selected` is unchanged, and the build
+(`scripts/build-ci.ts`) ignores the key, so the generated `.gitlab-ci.yml` does
+not change because of it.
+
+- `reads:` is required. `reads: []` is allowed for a capability that reads no
+  repository data beyond its imports. No default is inherited from `paths:`.
+- `mode:` must be `shadow`. `mode: closure` is refused until #2432 decides the
+  authority of the closure decision.
+- The keys are `mode` and `reads` only, and the key is declared once. Each
+  `reads` entry is a glob that `scripts/lib/glob-engine.ts` supports.
+- A capability without `select` is still shadowed, with the reason `unaudited`.
+- The flow form `select: {mode: shadow, reads: []}` and the block form parse
+  alike; the validity rules are in `scripts/lib/ci-parity/select-field.ts`.
 
 ### `group` — the stage of a job on both engines (spec 0287 R11, R15)
 

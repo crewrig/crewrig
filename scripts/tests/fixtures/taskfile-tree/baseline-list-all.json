@@ -200,6 +200,14 @@
     "desc": "Run the Taskfile tree self-tests (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:check-test-select",
+    "desc": "Check the test-selection graph has no undeclared opaque site, unresolvable import or empty declared glob (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:check-test-select-selftest",
+    "desc": "Run the test-selection governance check self-test on planted fixtures (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:chroma-mcp",
     "desc": "Run the chroma-mcp CI capability (pre-push mirror of the CI job)"
   },

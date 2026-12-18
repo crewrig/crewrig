@@ -173,6 +173,7 @@ capabilities:
       - "scripts/tests/lib/real-home-guard.ts"
       - "scripts/tests/fixtures/setup-golden/**"
     portability: portable
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "artifacts/FORMAT.md"]}
     requires:
       runtime: node@24
       tools: [jq, task]

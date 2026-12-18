@@ -48,6 +48,7 @@ type PrepareFn = (env: Parameters<StepFn>[0]) => Promise<void> | void;
  */
 const mcpPrepare: StepFn = async (env) => {
   const specifier = "./mcp-agy-step.ts";
+  // test-select: loads scripts/lib/setup/mcp-agy-step.ts
   const loaded: unknown = await import(specifier);
   const prepare: unknown =
     typeof loaded === "object" && loaded !== null

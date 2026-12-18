@@ -118,6 +118,8 @@ task: Available tasks for this project:
 * ci:check-taskfile-commands-selftest:       Run the Taskfile command and tool-binary self-tests (pre-push mirror of the CI job)
 * ci:check-taskfile-tree:                    Check the Taskfile tree layout and contract (pre-push mirror of the CI job)
 * ci:check-taskfile-tree-selftest:           Run the Taskfile tree self-tests (pre-push mirror of the CI job)
+* ci:check-test-select:                      Check the test-selection graph has no undeclared opaque site, unresolvable import or empty declared glob (pre-push mirror of the CI job)
+* ci:check-test-select-selftest:             Run the test-selection governance check self-test on planted fixtures (pre-push mirror of the CI job)
 * ci:chroma-mcp:                             Run the chroma-mcp CI capability (pre-push mirror of the CI job)
 * ci:ci-file-limit:                          Check the per-file limit of the CI files and the reference split proof (pre-push mirror of the CI job)
 * ci:ci-parity:                              Test the CI generator and parity harness (cached by the ci-cache-guard capability key)

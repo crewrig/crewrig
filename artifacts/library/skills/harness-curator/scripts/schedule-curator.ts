@@ -93,6 +93,7 @@ void (async () => {
     );
   }
   const load = async (file: string): Promise<unknown> =>
+    // test-select: loads scripts/lib/service/schedule-backend.ts, scripts/lib/service/schedule-names.ts, scripts/lib/service/exec.ts
     import(url.pathToFileURL(path.join(svcDir, file)).href);
   const backendMod = (await load("schedule-backend.ts")) as Backend;
   const namesMod = (await load("schedule-names.ts")) as Names;

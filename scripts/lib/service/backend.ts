@@ -86,6 +86,7 @@ export type BackendLoader = (kind: BackendKind) => Promise<unknown>;
 const loadModule: BackendLoader = (kind) => {
   // The specifier is a variable so each platform loads only its own module.
   const specifier: string = `./${kind}.ts`;
+  // test-select: loads scripts/lib/service/launchd.ts, scripts/lib/service/systemd.ts, scripts/lib/service/schtasks.ts
   return import(specifier);
 };
 
