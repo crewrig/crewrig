@@ -30,11 +30,14 @@ export interface ScanFacts {
 
 export const NO_FACTS: ScanFacts = { scans: [], enums: [] };
 
-/** The scans and enumerator sites of one file. Throws on a malformed `test-select:` declaration (scan.ts). */
-export function scanFacts(file: string, text: string): ScanFacts {
+/**
+ * The scans and enumerator sites of one file. Throws on a malformed `test-select:` declaration (scan.ts). `topDirs` are the
+ * top-level directories of the tracked tree, for the hints of the enumerator sites (gap-enum.ts).
+ */
+export function scanFacts(file: string, text: string, topDirs?: ReadonlySet<string>): ScanFacts {
   return {
     scans: JS_TS.test(file) ? scanSource(text).scans : [],
-    enums: enumeratorSites(file, text),
+    enums: enumeratorSites(file, text, topDirs),
   };
 }
 

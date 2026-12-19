@@ -39,11 +39,15 @@ function pathspecLike(v: string): boolean {
   );
 }
 
-/** The path-like values within HINT_LINES of `line`, in order, each once. */
-function hintAt(words: readonly Word[], line: number): string[] {
+/** The path-like values within HINT_LINES of `line`, in order, each once: a pathspec-like literal, or a top-level directory. */
+function hintAt(words: readonly Word[], line: number, topDirs: ReadonlySet<string>): string[] {
   const out: string[] = [];
   for (const w of words) {
-    if (Math.abs(w.line - line) > HINT_LINES || !pathspecLike(w.value) || out.includes(w.value))
+    if (
+      Math.abs(w.line - line) > HINT_LINES ||
+      !(pathspecLike(w.value) || topDirs.has(w.value)) ||
+      out.includes(w.value)
+    )
       continue;
     out.push(w.value);
     if (out.length === HINT_MAX) break;
@@ -68,7 +72,7 @@ function lineOfIn(text: string): (offset: number) => number {
 }
 
 /** The enumerator sites of a JS or TS file: the token in a string or template literal of its code. */
-function jsSites(text: string): EnumSite[] {
+function jsSites(text: string, topDirs: ReadonlySet<string>): EnumSite[] {
   const lineOf = lineOfIn(text);
   const words: Word[] = [];
   const hits: { line: number; token: string }[] = [];
@@ -81,11 +85,11 @@ function jsSites(text: string): EnumSite[] {
       hits.push({ line: line + breaks, token: m[0] });
     }
   }
-  return hits.map((h) => ({ line: h.line, token: h.token, hint: hintAt(words, h.line) }));
+  return hits.map((h) => ({ line: h.line, token: h.token, hint: hintAt(words, h.line, topDirs) }));
 }
 
 /** The enumerator sites of a shell or Python file: the token on a line that is not a comment (a `#` after a blank). */
-function rawSites(text: string): EnumSite[] {
+function rawSites(text: string, topDirs: ReadonlySet<string>): EnumSite[] {
   const code = text.split("\n").map((l) => l.replace(/(^|\s)#.*$/, ""));
   const words: Word[] = code.flatMap((l, i) =>
     l
@@ -94,13 +98,20 @@ function rawSites(text: string): EnumSite[] {
       .map((value) => ({ line: i + 1, value })),
   );
   return code.flatMap((l, i) =>
-    [...l.matchAll(TOKEN)].map((m) => ({ line: i + 1, token: m[0], hint: hintAt(words, i + 1) })),
+    [...l.matchAll(TOKEN)].map((m) => ({ line: i + 1, token: m[0], hint: hintAt(words, i + 1, topDirs) })),
   );
 }
 
-/** The enumerator sites of one file (R15 (c)): JS and TS literals, or the raw token of a shell or Python line. */
-export function enumeratorSites(file: string, text: string): EnumSite[] {
-  if (JS_TS.test(file)) return jsSites(text);
-  if (SHELL_PY.test(file)) return rawSites(text);
+/**
+ * The enumerator sites of one file (R15 (c)): JS and TS literals, or the raw token of a shell or Python line. `topDirs` are
+ * the top-level directories of the tracked tree: a literal that names one is a hint, as a pathspec given bare is.
+ */
+export function enumeratorSites(
+  file: string,
+  text: string,
+  topDirs: ReadonlySet<string> = new Set(),
+): EnumSite[] {
+  if (JS_TS.test(file)) return jsSites(text, topDirs);
+  if (SHELL_PY.test(file)) return rawSites(text, topDirs);
   return [];
 }

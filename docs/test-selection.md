@@ -126,7 +126,7 @@ The edge rule: a static, dynamic or `require` import, a `test-select: loads` dec
 | R, declared read (`select.reads`, file coverage) | audit row of the capability in [docs/test-selection.md](#per-capability-audit) |
 | W, pattern read (rooted wildcard literal of a closure file) | source file and the number of its literals (no line number) |
 | H, input of a check (its own `paths:`) | the check reads it (the provenance names the check) |
-| S, pattern scan (`PATTERN_SCANS`, or a `scans` directive of a closure file) | the suite scans tracked files by pattern; the provenance names the suite or the declaring file (spec 0325 R15) |
+| S, pattern scan (a `scans` directive of a closure file, or a hand `patternScans` entry) | the suite scans tracked files by pattern; the provenance names the suite or the declaring file (spec 0325 R15) |
 | T, own test of the gap listing (`OWN_TEST_WIRING`) | the PR wires the test into the job |
 | C, R17 companion of the root Taskfile | R17 (spec 0278): a capability that lists the root Taskfile lists its companions |
 
@@ -160,7 +160,7 @@ Class R leaves out these reads, which the audit marks over-declared (see [Over-d
 
 ### Pattern scans
 
-A suite that builds its own file list (`git ls-files`, `git ls-tree`) is skipped at pull-request time when the paths of its capability miss the files it scans (spec 0325 R15, #2453). A closure file declares what it scans with `// test-select: scans <glob>`: each glob becomes a class S path of every capability whose closure holds the file, by file coverage. A file that no glob expresses is an exemption, with its kind and its reason. A glob whose cover would push a budget class over its maximum is a waiver, an owner decision; it stays an open gap until the class has headroom, and `task ci:ci-budget` then reports it stale.
+A suite that builds its own file list (`git ls-files`, `git ls-tree`) is skipped at pull-request time when the paths of its capability miss the files it scans (spec 0325 R15, #2453). A closure file declares what it scans with `// test-select: scans <glob>`: each glob becomes a class S path of every capability whose closure holds the file, by file coverage. A reader library whose file list its caller chooses is a hand `patternScans` entry of gap-declarations.json instead, with the suite and the source line. A file that no glob expresses is an exemption, with its kind and its reason. A glob whose cover would push a budget class over its maximum is a waiver, an owner decision; it stays an open gap until the class has headroom, and `task ci:ci-budget` then reports it stale.
 
 A `whole-tree-assert` suite is decided by the merge queue only: `merge_group` selects everything (ADR-0030), so a pull request that breaks its assertion is not seen before the queue.
 

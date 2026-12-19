@@ -4,7 +4,7 @@
 # below stand, so a tracked file that the closure does not reach changes nothing here. A line is `class glob | provenance`:
 # A code edge (the entry and the shortest import chain to a gap file of the glob); R declared read (the audit row of the
 # capability in docs/test-selection.md); W pattern read (the source file and the number of literals); H an input the check
-# reads (its own paths); S a pattern scan (gap-decls.ts PATTERN_SCANS, or a scans directive of a closure file, R15); T an own test of the gap listing,
+# reads (its own paths); S a pattern scan (a scans directive of a closure file, or a hand patternScans entry of gap-declarations.json, R15); T an own test of the gap listing,
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
