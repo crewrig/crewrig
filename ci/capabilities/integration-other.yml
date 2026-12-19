@@ -256,12 +256,11 @@ capabilities:
       - "scripts/lib/usage-store/validator/validate.js"
       - "scripts/lib/worktree-claim/run.ts"
       - "Taskfile.yml"
-      - "docs/**"
       - "taskfiles/**"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
     changeset-gated: true
-    select: {mode: shadow, reads: ["tests/e2e/**", "Taskfile.yml", "docs/**"]}
+    select: {mode: shadow, reads: ["tests/e2e/**", "Taskfile.yml", "docs/cli-matrix.md"]}
     requires:
       # python@3.12 stays the primary/image runtime; node@24 is a SECONDARY runtime for the
       # TypeScript oracle suites (spec 0261). jq is preinstalled on the GitHub runner.

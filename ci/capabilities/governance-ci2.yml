@@ -98,7 +98,7 @@ capabilities:
       - "tsconfig.json"
       - "package.json"
       - "package-lock.json"
-      - "docs/**"
+      - "docs/what-is-crewrig.md"
       - "specs/**"
       - "artifacts/**"
     portability: portable

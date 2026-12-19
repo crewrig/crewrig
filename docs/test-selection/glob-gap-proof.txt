@@ -8,20 +8,20 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1229 lines over 59 capabilities; B 951 lines over 11 capabilities; R 106 lines over 20 capabilities; W 15 lines over 11 capabilities; H 4 lines over 1 capabilities; S 6 lines over 1 capabilities; T 4 lines over 1 capabilities; C 38 lines over 14 capabilities.
+# Added: A 1226 lines over 59 capabilities; B 951 lines over 11 capabilities; R 132 lines over 20 capabilities; W 15 lines over 11 capabilities; H 4 lines over 1 capabilities; S 13 lines over 8 capabilities; T 4 lines over 1 capabilities; C 38 lines over 14 capabilities.
 
 ## component-drift
-closure ba4d579d9198197e; paths 24 -> 25; class A
+closure 2e76f421c0e3068c; paths 24 -> 25; class A
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
 
 ## component-drift-selftest
-closure 2d1e39e4c7bbf0b6; paths 14 -> 17; class A
+closure 0806369f035404bc; paths 14 -> 17; class A
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
 A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/build-assembly-routing.test.ts, chain scripts/tests/build-assembly-routing.test.ts -> scripts/tests/lib/build-sandbox.ts -> scripts/tests/lib/mutation-copy.ts
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/build-assembly-routing.test.ts, chain scripts/tests/build-assembly-routing.test.ts -> scripts/tests/lib/build-sandbox.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## setup-differential
-closure 9a59e15467dd935d; paths 18 -> 23; class none
+closure e1d48bb1b1ea069d; paths 18 -> 23; class none
 R artifacts/library/** | declared read, audit row setup-differential (docs/test-selection.md, Per-capability audit)
 R artifacts/community/** | declared read, audit row setup-differential (docs/test-selection.md, Per-capability audit)
 R artifacts/org/** | declared read, audit row setup-differential (docs/test-selection.md, Per-capability audit)
@@ -29,7 +29,7 @@ R model-mappings/** | declared read, audit row setup-differential (docs/test-sel
 R artifacts/FORMAT.md | declared read, audit row setup-differential (docs/test-selection.md, Per-capability audit)
 
 ## core-paths
-closure d1f8dbecad06ff4b; paths 17 -> 45; class A
+closure 642c3eab233677dd; paths 17 -> 45; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -60,7 +60,7 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.t
 A scripts/tests/lib/capability.ts | code edge: entry scripts/tests/sync-from-upstream-orphans.test.ts, chain scripts/tests/sync-from-upstream-orphans.test.ts -> scripts/tests/lib/capability.ts
 
 ## setup
-closure 862fd5a6a346f779; paths 31 -> 62; class A
+closure 3c79ee6e13434fec; paths 31 -> 62; class A
 A package-lock.json | code edge: entry scripts/tests/setup-tier-staging-declared.test.ts, chain scripts/tests/setup-tier-staging-declared.test.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/require-dependency.ts -> package-lock.json
 A hooks/antigravity-statusline-shim.ts | code edge: entry scripts/tests/setup-identity-flow.test.ts, chain scripts/tests/setup-identity-flow.test.ts -> scripts/lib/setup/flow.ts -> scripts/lib/setup/steps-agy.ts -> scripts/lib/setup/antigravity-statusline.ts -> scripts/lib/hook-statusline.ts -> hooks/antigravity-statusline-shim.ts
 A hooks/worktree-git-guard.ts | code edge: entry scripts/tests/setup-gemini-settings-failure.test.ts, chain scripts/tests/setup-gemini-settings-failure.test.ts -> scripts/tests/lib/worktree-fixtures.ts -> hooks/worktree-git-guard.ts
@@ -94,7 +94,7 @@ A scripts/usage-task.ts | code edge: entry scripts/tests/setup-gemini-settings-r
 A scripts/worktree-claim.ts | code edge: entry scripts/tests/setup-gemini-settings-failure.test.ts, chain scripts/tests/setup-gemini-settings-failure.test.ts -> scripts/tests/lib/worktree-fixtures.ts -> scripts/worktree-claim.ts
 
 ## extension-render
-closure efb5cb7dd40e48d0; paths 52 -> 93; class A
+closure c2baf58c894f7302; paths 52 -> 93; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/extension-sandbox.test.ts, chain scripts/tests/extension-sandbox.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/extension-sandbox.test.ts, chain scripts/tests/extension-sandbox.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
@@ -138,14 +138,14 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/build-extension
 W hooks/*.ts | pattern read, scripts/tests/lib/extension-render-conformance.ts; 1 literal(s)
 
 ## extension-manifest
-closure 460664cbaf7ce832; paths 6 -> 10; class A
+closure 4142d4b20f6e93bc; paths 6 -> 10; class A
 A scripts/lib/line-endings.ts | code edge: entry scripts/check-extension-manifest-version.ts, chain scripts/check-extension-manifest-version.ts -> scripts/lib/governance/ext-manifest-version.ts -> scripts/lib/extension/shape-guard.ts -> scripts/lib/extension/descriptors.ts -> scripts/lib/line-endings.ts
 A scripts/lib/render-command.ts | code edge: entry scripts/check-extension-manifest-version.ts, chain scripts/check-extension-manifest-version.ts -> scripts/lib/governance/ext-manifest-version.ts -> scripts/lib/extension/types.ts -> scripts/lib/render-command.ts
 A scripts/lib/tmp-file.ts | code edge: entry scripts/check-extension-manifest-version.ts, chain scripts/check-extension-manifest-version.ts -> scripts/lib/governance/ext-manifest-version.ts -> scripts/lib/extension/shape-guard.ts -> scripts/lib/extension/descriptors.ts -> scripts/lib/line-endings.ts -> scripts/lib/tmp-file.ts
 A scripts/lib/yaml-text.ts | code edge: entry scripts/check-extension-manifest-version.ts, chain scripts/check-extension-manifest-version.ts -> scripts/lib/governance/ext-manifest-version.ts -> scripts/lib/extension/types.ts -> scripts/lib/yaml-text.ts
 
 ## extension-install
-closure f92487e93039eee0; paths 41 -> 106; class B
+closure 01c4ba476a1bcd9d; paths 41 -> 106; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/install-antigravity-extension.test.ts, chain scripts/tests/install-antigravity-extension.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/ci-cache-guard/** | class B, 75% directory cover; code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 B scripts/lib/format-reference/** | class B, 75% directory cover; code edge: entry scripts/tests/install-antigravity-extension.test.ts, chain scripts/tests/install-antigravity-extension.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/format-reference.ts -> scripts/lib/format-reference/generate.ts
@@ -213,7 +213,7 @@ B scripts/lib/worktree-claim/types.ts | class B, 75% directory cover; code edge:
 W scripts/*.ts | pattern read, scripts/tests/lib/install-sandbox.ts; 1 literal(s)
 
 ## docs-index
-closure a511d4f2f2757348; paths 8 -> 25; class A
+closure a99d4e569e9b03b2; paths 8 -> 25; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -233,7 +233,7 @@ A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts,
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts
 
 ## docs-index-selftest
-closure ff1bfebe36ddf840; paths 12 -> 32; class A
+closure 858979407f64ba7e; paths 12 -> 32; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A hooks/worktree-git-guard.ts | code edge: entry scripts/tests/build-docs-index-entry.test.ts, chain scripts/tests/build-docs-index-entry.test.ts -> scripts/tests/lib/worktree-fixtures.ts -> hooks/worktree-git-guard.ts
@@ -256,20 +256,20 @@ A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts,
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts
 
 ## cli-matrix-fresh
-closure 167a656188dbbcde; paths 6 -> 6; class none
+closure 1f379f55152d3c04; paths 6 -> 6; class none
 
 ## cli-matrix-fresh-selftest
-closure 563155e09334c308; paths 8 -> 8; class none
+closure 4ee9202de1b5dbcd; paths 8 -> 8; class none
 
 ## org-workspaces-selftest
-closure 727bdbda423e6ef7; paths 9 -> 13; class A
+closure f7bcb9bf6df1f05f; paths 9 -> 13; class A
 A scripts/build-extension.ts | code edge: entry scripts/tests/check-org-workspaces.test.ts, chain scripts/tests/check-org-workspaces.test.ts -> scripts/tests/lib/extension-sandbox.ts -> scripts/build-extension.ts
 A scripts/create-extension.ts | code edge: entry scripts/tests/check-org-workspaces.test.ts, chain scripts/tests/check-org-workspaces.test.ts -> scripts/create-extension.ts
 A scripts/lib/git-env.ts | code edge: entry scripts/tests/check-org-workspaces.test.ts, chain scripts/tests/check-org-workspaces.test.ts -> scripts/tests/lib/extension-sandbox.ts -> scripts/lib/git-env.ts
 A scripts/tests/lib/create-extension-sandbox.ts | code edge: entry scripts/tests/check-org-workspaces.test.ts, chain scripts/tests/check-org-workspaces.test.ts -> scripts/tests/lib/extension-sandbox.ts -> scripts/tests/lib/create-extension-sandbox.ts
 
 ## frontmatter
-closure 011e6fd5a39beeea; paths 27 -> 60; class A
+closure 85a009d7a662faef; paths 27 -> 60; class A
 A package-lock.json | code edge: entry scripts/tests/build-install-scope-build.test.ts, chain scripts/tests/build-install-scope-build.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/require-dependency.ts -> package-lock.json
 A scripts/build-components.ts | code edge: entry scripts/tests/build-install-scope-build.test.ts, chain scripts/tests/build-install-scope-build.test.ts -> scripts/build-components.ts
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -305,7 +305,7 @@ A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/build-comp
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/build-components-frontmatter-fence.test.ts, chain scripts/tests/build-components-frontmatter-fence.test.ts -> scripts/tests/lib/build-sandbox.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## markdown-links
-closure f14872aa48678ced; paths 8 -> 20; class A
+closure fb02409eac7668c6; paths 6 -> 18; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -320,18 +320,15 @@ A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts,
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts
 
 ## ci-budget-selftest
-closure 48c5003a34d321ea; paths 11 -> 29; class A
+closure 35688b764cb0ea85; paths 14 -> 29; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
-A scripts/ci-pr-scope.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-budget/classes.ts -> scripts/ci-pr-scope.ts
 A scripts/lib/glob-engine.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-budget/classes.ts -> scripts/lib/ci-paths-gate/plan.ts -> scripts/lib/glob-engine.ts
 A scripts/lib/yaml-text.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/tests/lib/yaml-lib.ts -> scripts/lib/yaml-text.ts
 A scripts/lib/ci-parity/reference-read.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-parity/reference-read.ts
 A scripts/lib/ci-parity/select-field.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts
 A scripts/lib/ci-parity/state.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/state.ts
-A scripts/lib/ci-paths-gate/gate.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-budget/classes.ts -> scripts/lib/ci-paths-gate/plan.ts -> scripts/lib/ci-paths-gate/gate.ts
-A scripts/lib/ci-paths-gate/plan.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-budget/classes.ts -> scripts/lib/ci-paths-gate/plan.ts
 A scripts/lib/ci-paths-gate/reference.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts
 A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts
 A scripts/lib/governance/report.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/governance/report.ts
@@ -341,10 +338,10 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-budget-
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-budget-check.test.ts, chain scripts/tests/ci-budget-check.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## grep-anti-patterns
-closure 53bdb0c0dce2d756; paths 3 -> 3; class none
+closure d66b9626b07bd5c8; paths 3 -> 3; class none
 
 ## check-test-select
-closure a5018fa6d52f4355; paths 6 -> 15; class A
+closure 24e61c103f2c7389; paths 6 -> 15; class A
 A package-lock.json | code edge: entry scripts/test-select-replay.ts, chain scripts/test-select-replay.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A docs/test-selection/gap-declarations.json | code edge: entry scripts/test-select-replay.ts, chain scripts/test-select-replay.ts -> scripts/lib/test-select/gap-run.ts -> scripts/lib/test-select/gap-globs.ts -> scripts/lib/test-select/gap-decls.ts -> docs/test-selection/gap-declarations.json
 H Taskfile.yml | input of check-test-select: the entries of each closure come from the Taskfile tree
@@ -356,7 +353,7 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## check-test-select-selftest
-closure b2c47980d37b6479; paths 9 -> 38; class A
+closure 63b721484f871245; paths 9 -> 38; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -388,10 +385,10 @@ A scripts/lib/worktree-claim/run.ts | code edge: entry scripts/tests/check-test-
 A scripts/lib/worktree-claim/types.ts | code edge: entry scripts/tests/check-test-select.test.ts, chain scripts/tests/check-test-select.test.ts -> scripts/lib/worktree-claim/types.ts
 
 ## check-taskfile-commands
-closure fe56db577a0a7bf6; paths 12 -> 12; class none
+closure 0e7ad8752916e3d0; paths 12 -> 12; class none
 
 ## check-taskfile-commands-selftest
-closure fb698e96d7a8b7d9; paths 15 -> 30; class A
+closure b2f65013f7124da0; paths 15 -> 30; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/check-skill-mirrors.ts | code edge: entry scripts/tests/check-taskfile-commands.test.ts, chain scripts/tests/check-taskfile-commands.test.ts -> scripts/check-skill-mirrors.ts
 A scripts/lib/glob-engine.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts -> scripts/lib/glob-engine.ts
@@ -409,11 +406,11 @@ A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts,
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts
 
 ## check-taskfile-tree
-closure 68a8d3f3bb6868ea; paths 6 -> 7; class A
+closure 692e79375841cd26; paths 6 -> 7; class A
 A package-lock.json | code edge: entry scripts/check-ci-pre-push-parity.ts, chain scripts/check-ci-pre-push-parity.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 
 ## check-taskfile-tree-selftest
-closure da924ccb4064b95f; paths 29 -> 97; class B
+closure 21b1138a77f665d9; paths 29 -> 97; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/check-taskfile-tree-ci-wiring.test.ts, chain scripts/tests/check-taskfile-tree-ci-wiring.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/format-reference/** | class B, 75% directory cover; code edge: entry scripts/tests/check-taskfile-tree-ci-wiring.test.ts, chain scripts/tests/check-taskfile-tree-ci-wiring.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/format-reference.ts -> scripts/lib/format-reference/generate.ts
 B scripts/lib/model-resolve/** | class B, 75% directory cover; code edge: entry scripts/tests/check-taskfile-tree-ci-wiring.test.ts, chain scripts/tests/check-taskfile-tree-ci-wiring.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
@@ -484,7 +481,7 @@ B scripts/tests/test-select-attribution.test.ts | class B, 75% directory cover; 
 W scripts/*.ts | pattern read, scripts/tests/taskfile-tree-anchors.test.ts; 1 literal(s)
 
 ## check-task-provisioning
-closure f6c86baaac87294f; paths 14 -> 19; class A
+closure badb73a8e071d613; paths 14 -> 19; class A
 A scripts/lib/yq-accessors/** | code edge: entry scripts/check-task-provisioning.ts, chain scripts/check-task-provisioning.ts -> scripts/lib/task-provisioning/index.ts -> scripts/lib/ci-parity/traceability.ts -> scripts/lib/yq-accessors/comments.ts
 A package-lock.json | code edge: entry scripts/check-task-provisioning.ts, chain scripts/check-task-provisioning.ts -> scripts/lib/task-provisioning/index.ts -> scripts/lib/ci-parity/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/build-ci.ts | code edge: entry scripts/check-task-provisioning.ts, chain scripts/check-task-provisioning.ts -> scripts/lib/task-provisioning/index.ts -> scripts/lib/task-provisioning/pin.ts -> scripts/lib/build-ci/entry.ts -> scripts/lib/build-ci/check.ts -> scripts/build-ci.ts
@@ -492,7 +489,7 @@ A scripts/lib/first-line.ts | code edge: entry scripts/check-task-provisioning.t
 A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/check-task-provisioning.ts, chain scripts/check-task-provisioning.ts -> scripts/lib/task-provisioning/index.ts -> scripts/lib/ci-parity/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts
 
 ## check-task-provisioning-selftest
-closure 74c3a957fbbef9a6; paths 12 -> 47; class A
+closure c40bf724beb0f674; paths 12 -> 47; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/check-task-provisioning.test.ts, chain scripts/tests/check-task-provisioning.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/governance-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/check-task-provisioning.test.ts, chain scripts/tests/check-task-provisioning.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/governance-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
@@ -530,10 +527,10 @@ A scripts/tests/lib/governance-sandbox.ts | code edge: entry scripts/tests/check
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-task-provisioning.test.ts, chain scripts/tests/check-task-provisioning.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## ratchet-selftest
-closure 748615ac760238ce; paths 7 -> 7; class none
+closure fb36c45d8a6a2cb7; paths 7 -> 7; class none
 
 ## lint-typescript-selftest
-closure 077e5ee17d9ef821; paths 29 -> 57; class A
+closure 3481ed23095d4bfe; paths 29 -> 57; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/build-components-built-trees.test.ts, chain scripts/tests/build-components-built-trees.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/build-components-built-trees.test.ts, chain scripts/tests/build-components-built-trees.test.ts -> scripts/tests/fixtures/build-components/entry-kit.ts -> scripts/tests/fixtures/build-components/model-resolve-kit.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
 A scripts/lib/skill-citations/** | code edge: entry scripts/tests/build-components-built-trees.test.ts, chain scripts/tests/build-components-built-trees.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-skills.ts -> scripts/lib/build-components/shared-references.ts -> scripts/lib/skill-citations/grammar.ts
@@ -564,7 +561,7 @@ A scripts/tests/lib/build-fixture-tree.ts | code edge: entry scripts/tests/build
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/build-components-built-trees.test.ts, chain scripts/tests/build-components-built-trees.test.ts -> scripts/tests/fixtures/build-components/entry-kit.ts -> scripts/tests/fixtures/build-components/model-resolve-kit.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## ci-file-limit
-closure 98c6f8a3bc340067; paths 11 -> 18; class A
+closure 751c7d3666b2db06; paths 11 -> 18; class A
 A package-lock.json | code edge: entry scripts/tests/ci-split-proof.test.ts, chain scripts/tests/ci-split-proof.test.ts -> scripts/lib/ci-split/blocks.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/build-ci.ts | code edge: entry scripts/tests/ci-file-limit.test.ts, chain scripts/tests/ci-file-limit.test.ts -> scripts/build-ci.ts
 A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/tests/ci-split-proof.test.ts, chain scripts/tests/ci-split-proof.test.ts -> scripts/lib/ci-split/blocks.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts
@@ -574,7 +571,7 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-split-p
 W scripts/*.ts | pattern read, scripts/tests/ci-split-proof.test.ts; 1 literal(s)
 
 ## ci-push-unfiltered
-closure 539a71b5e0601717; paths 32 -> 41; class A
+closure 90b6335edffde27c; paths 32 -> 41; class A
 A package-lock.json | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/lib/yaml-text.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts -> scripts/lib/yaml-text.ts
 A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts
@@ -586,7 +583,7 @@ A scripts/tests/crewrig-launcher-floor.test.ts | code edge: entry scripts/tests/
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## ci-parity
-closure e600e17e1025a4a6; paths 54 -> 137; class B
+closure 444331c4177b60ae; paths 54 -> 137; class B
 B scripts/lib/build-ci/** | class B, 75% directory cover; code edge: entry scripts/tests/build-ci-synthetic.test.ts, chain scripts/tests/build-ci-synthetic.test.ts -> scripts/lib/build-ci/entry.ts -> scripts/lib/build-ci/check.ts
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/build-ci-real-tree.test.ts, chain scripts/tests/build-ci-real-tree.test.ts -> scripts/tests/lib/ci-task-commands.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/ci-cache-guard/** | class B, 75% directory cover; code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
@@ -664,7 +661,7 @@ B scripts/tests/lib/governance-sandbox.ts | class B, 75% directory cover; code e
 B scripts/tests/lib/normal-diff-apply.ts | class B, 75% directory cover; code edge: entry scripts/tests/build-ci-synthetic.test.ts, chain scripts/tests/build-ci-synthetic.test.ts -> scripts/tests/lib/normal-diff-apply.ts
 B scripts/tests/lib/workflow-union.ts | class B, 75% directory cover; code edge: entry scripts/tests/ci-parity-ci-job.test.ts, chain scripts/tests/ci-parity-ci-job.test.ts -> scripts/tests/lib/workflow-union.ts
 W scripts/*.ts | pattern read, scripts/tests/test-select-gap-classes.test.ts; 2 literal(s)
-W hooks/*.ts | pattern read, scripts/tests/test-select-gap-reads.test.ts; 10 literal(s)
+W hooks/*.ts | pattern read, scripts/tests/test-select-gap-reads.test.ts; 8 literal(s)
 W scripts/lib/*.ts | pattern read, scripts/tests/test-select-gap-reads.test.ts; 3 literal(s)
 T scripts/tests/test-select-gap-classes.test.ts | own test of the glob gap listing (#2431), wired into this job by the PR (gap-decls.ts OWN_TEST_WIRING)
 T scripts/tests/test-select-gap-globs.test.ts | own test of the glob gap listing (#2431), wired into this job by the PR (gap-decls.ts OWN_TEST_WIRING)
@@ -672,22 +669,22 @@ T scripts/tests/test-select-gap-reads.test.ts | own test of the glob gap listing
 T scripts/tests/test-select-gap-run.test.ts | own test of the glob gap listing (#2431), wired into this job by the PR (gap-decls.ts OWN_TEST_WIRING)
 
 ## test-wiring
-closure 6c6e4a722409e8da; paths 21 -> 23; class A
+closure e4e4191eacb9cd1f; paths 21 -> 23; class A
 A package-lock.json | code edge: entry scripts/check-test-wiring.ts, chain scripts/check-test-wiring.ts -> scripts/lib/governance/test-wiring.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/check-test-wiring.ts, chain scripts/check-test-wiring.ts -> scripts/lib/governance/test-wiring.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts
 
 ## test-wiring-selftest
-closure 1005d475b77d853a; paths 11 -> 15; class B
+closure d7389eb3de4865b5; paths 11 -> 15; class B
 B scripts/** | class B, 75% directory cover; code edge: entry scripts/tests/check-description-length-ci-wiring.test.ts, chain scripts/tests/check-description-length-ci-wiring.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/build-ci.ts
 B package-lock.json | class B, 75% directory cover; code edge: entry scripts/tests/ci-linux-test-single-run.test.ts, chain scripts/tests/ci-linux-test-single-run.test.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 B hooks/antigravity-statusline-shim.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-hooks-stale-migration.test.ts, chain scripts/tests/setup-hooks-stale-migration.test.ts -> scripts/tests/setup-hooks-stale-harness.ts -> scripts/lib/setup/flow.ts -> scripts/lib/setup/steps-agy.ts -> scripts/lib/setup/antigravity-statusline.ts -> scripts/lib/hook-statusline.ts -> hooks/antigravity-statusline-shim.ts
 B hooks/worktree-git-guard.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-hooks-stale-migration.test.ts, chain scripts/tests/setup-hooks-stale-migration.test.ts -> scripts/tests/setup-hooks-stale-harness.ts -> scripts/lib/setup/flow.ts -> scripts/lib/setup/steps-agy.ts -> scripts/lib/setup/antigravity-hooks.ts -> hooks/worktree-git-guard.ts
 
 ## ci-pre-push-replay
-closure ce15446d2e2d4ce5; paths 13 -> 13; class none
+closure da511f6d324fee79; paths 13 -> 13; class none
 
 ## path-ownership-selftest
-closure 2e3eadeb26e3a6af; paths 17 -> 53; class A
+closure 1d826a1a2d249a3a; paths 17 -> 53; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/check-path-ownership.test.ts, chain scripts/tests/check-path-ownership.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/governance-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/check-path-ownership.test.ts, chain scripts/tests/check-path-ownership.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/governance-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
 A scripts/lib/skill-citations/** | code edge: entry scripts/tests/check-path-ownership.test.ts, chain scripts/tests/check-path-ownership.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/governance-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-skills.ts -> scripts/lib/build-components/shared-references.ts -> scripts/lib/skill-citations/grammar.ts
@@ -726,7 +723,7 @@ A scripts/tests/lib/governance-sandbox.ts | code edge: entry scripts/tests/check
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-path-ownership.test.ts, chain scripts/tests/check-path-ownership.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## host-safety-selftest
-closure 8f1ecc7df4714422; paths 10 -> 15; class A
+closure 7ae88d3361444682; paths 10 -> 15; class A
 A scripts/lib/git-env.ts | code edge: entry scripts/tests/check-host-safety.test.ts, chain scripts/tests/check-host-safety.test.ts -> scripts/tests/lib/host-safety-fixtures.ts -> scripts/lib/git-env.ts
 A scripts/lib/framework-release/publish.ts | code edge: entry scripts/tests/check-host-safety.test.ts, chain scripts/tests/check-host-safety.test.ts -> scripts/lib/framework-release/publish.ts
 A scripts/lib/monorepo-release/scratch.ts | code edge: entry scripts/tests/check-host-safety.test.ts, chain scripts/tests/check-host-safety.test.ts -> scripts/lib/monorepo-release/scratch.ts
@@ -734,7 +731,7 @@ A scripts/lib/rules-split-ab/scratch.ts | code edge: entry scripts/tests/check-h
 A scripts/tests/lib/differential-guard.ts | code edge: entry scripts/tests/check-host-safety.test.ts, chain scripts/tests/check-host-safety.test.ts -> scripts/tests/lib/host-safety-fixtures.ts -> scripts/tests/lib/differential-guard.ts
 
 ## alert-scheduled-failure-selftest
-closure d8264c02150257db; paths 12 -> 29; class A
+closure 7c1806f99183cf25; paths 12 -> 29; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/tests/ci-alert-scheduled-failure.test.ts, chain scripts/tests/ci-alert-scheduled-failure.test.ts -> scripts/check-alert-scheduled-failure.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -754,7 +751,7 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-alert-s
 A scripts/tests/lib/fast-clock.ts | code edge: entry scripts/tests/ci-run-outcomes.test.ts, chain scripts/tests/ci-run-outcomes.test.ts -> scripts/tests/lib/fast-clock.ts
 
 ## alert-scheduled-failure-check
-closure f283022c13bd8d5c; paths 9 -> 17; class A
+closure 64d283a3680a67e4; paths 9 -> 17; class A
 A package-lock.json | code edge: entry scripts/check-alert-scheduled-failure.ts, chain scripts/check-alert-scheduled-failure.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/lib/node-floor-guard.js | code edge: entry scripts/check-alert-scheduled-failure.ts, chain scripts/check-alert-scheduled-failure.ts -> scripts/lib/node-floor-guard.js
 A scripts/lib/taskfile-tree-parse.ts | code edge: entry scripts/check-alert-scheduled-failure.ts, chain scripts/check-alert-scheduled-failure.ts -> scripts/lib/taskfile-tree.ts -> scripts/lib/taskfile-tree-parse.ts
@@ -765,14 +762,14 @@ A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/check-alert-schedu
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/check-alert-scheduled-failure.ts, chain scripts/check-alert-scheduled-failure.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts
 
 ## windows-hook-probe
-closure 5d9ea9629138620a; paths 3 -> 4; class A
+closure bdb98d1979616503; paths 3 -> 4; class A
 A scripts/lib/service/probe.ts | code edge: entry scripts/tests/probe-windows-hook-parsing.test.ts, chain scripts/tests/probe-windows-hook-parsing.test.ts -> scripts/lib/service/probe.ts
 
 ## ticket-pickup
-closure 42c6a385447a41b6; paths 6 -> 6; class none
+closure edd06036304c0561; paths 6 -> 6; class none
 
 ## playwright-mcp
-closure e47352c2f1665922; paths 9 -> 103; class B
+closure 5373f06679dc0d39; paths 9 -> 103; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/playwright-mcp.test.ts, chain scripts/tests/playwright-mcp.test.ts -> scripts/tests/setup-home-link-fixtures.ts -> scripts/lib/setup/context.ts -> scripts/lib/setup/install-record.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/format-reference/** | class B, 75% directory cover; code edge: entry scripts/tests/playwright-mcp.test.ts, chain scripts/tests/playwright-mcp.test.ts -> scripts/tests/setup-home-link-fixtures.ts -> scripts/lib/setup/context.ts -> scripts/lib/setup/install-record.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/format-reference.ts -> scripts/lib/format-reference/generate.ts
 B scripts/lib/model-resolve/** | class B, 75% directory cover; code edge: entry scripts/tests/playwright-mcp.test.ts, chain scripts/tests/playwright-mcp.test.ts -> scripts/tests/setup-home-link-fixtures.ts -> scripts/lib/setup/context.ts -> scripts/lib/setup/install-record.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
@@ -869,7 +866,7 @@ B scripts/lib/worktree-claim/types.ts | class B, 75% directory cover; code edge:
 B scripts/tests/setup-home-link-fixtures.ts | class B, 75% directory cover; code edge: entry scripts/tests/playwright-mcp.test.ts, chain scripts/tests/playwright-mcp.test.ts -> scripts/tests/setup-home-link-fixtures.ts
 
 ## doctor-shell
-closure 2d6fc837e3f2cdda; paths 3 -> 23; class A
+closure ebb9c082052c790c; paths 3 -> 23; class A
 A scripts/doctor-mempalace.ts | code edge: entry scripts/tests/doctor-shell.test.ts, chain scripts/tests/doctor-shell.test.ts -> scripts/lib/doctor-shell.ts -> scripts/lib/runtime-command.ts -> scripts/doctor-mempalace.ts
 A scripts/prune-transcripts.ts | code edge: entry scripts/tests/doctor-shell.test.ts, chain scripts/tests/doctor-shell.test.ts -> scripts/lib/doctor-shell.ts -> scripts/lib/runtime-command.ts -> scripts/prune-transcripts.ts
 A scripts/repair-mempalace-http.ts | code edge: entry scripts/tests/doctor-shell.test.ts, chain scripts/tests/doctor-shell.test.ts -> scripts/lib/doctor-shell.ts -> scripts/lib/runtime-command.ts -> scripts/repair-mempalace-http.ts
@@ -892,7 +889,7 @@ A scripts/lib/version-root.ts | code edge: entry scripts/tests/doctor-shell.test
 A scripts/lib/usage-store/prune.js | code edge: entry scripts/tests/doctor-shell.test.ts, chain scripts/tests/doctor-shell.test.ts -> scripts/lib/doctor-shell.ts -> scripts/lib/runtime-command.ts -> scripts/lib/usage-store/prune.js
 
 ## mempalace-session-check
-closure 1a5c5ccaf4328a75; paths 17 -> 143; class B
+closure 85f84721e1a49dcb; paths 17 -> 143; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/setup/usage-capture-cli.ts -> scripts/lib/setup/context.ts -> scripts/lib/setup/install-record.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/format-reference/** | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/setup/usage-capture-cli.ts -> scripts/lib/setup/context.ts -> scripts/lib/setup/install-record.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/format-reference.ts -> scripts/lib/format-reference/generate.ts
 B scripts/lib/manage/** | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/manage/main.ts -> scripts/lib/manage/confirm.ts
@@ -1021,10 +1018,10 @@ B scripts/lib/worktree-claim/launch-windows.ts | class B, 75% directory cover; c
 B scripts/lib/worktree-claim/types.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/worktree-claim/launch-windows.ts -> scripts/lib/worktree-claim/types.ts
 
 ## derive-spec-status
-closure 23426bbf7826141d; paths 4 -> 4; class none
+closure 8c48f289e77740d5; paths 4 -> 4; class none
 
 ## usage-record-schema
-closure 8aaba63ab0aad6db; paths 6 -> 20; class A
+closure b5bff4cedbdf93ed; paths 6 -> 20; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
 A scripts/lib/glob-engine.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts -> scripts/lib/glob-engine.ts
@@ -1041,7 +1038,7 @@ A scripts/tests/lib/capability.ts | code edge: entry scripts/tests/usage-record-
 A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/usage-record-schema.test.ts, chain scripts/tests/usage-record-schema.test.ts -> scripts/tests/lib/mutation-copy.ts
 
 ## usage-attribution
-closure 7542ef5396e5d07b; paths 22 -> 46; class A
+closure 05be29b93153d93a; paths 22 -> 46; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A hooks/worktree-git-guard.ts | code edge: entry scripts/tests/usage-attribution-channels.test.ts, chain scripts/tests/usage-attribution-channels.test.ts -> scripts/tests/lib/worktree-fixtures.ts -> hooks/worktree-git-guard.ts
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -1068,7 +1065,7 @@ A scripts/tests/lib/usage-capture-fixtures.ts | code edge: entry scripts/tests/u
 A scripts/tests/lib/worktree-fixtures.ts | code edge: entry scripts/tests/usage-attribution-channels.test.ts, chain scripts/tests/usage-attribution-channels.test.ts -> scripts/tests/lib/worktree-fixtures.ts
 
 ## usage-dashboard
-closure dc5c7844b8de65c7; paths 35 -> 53; class A
+closure 2e646197846bbc46; paths 35 -> 53; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A hooks/worktree-git-guard.ts | code edge: entry scripts/tests/usage-dashboard-agreement.test.ts, chain scripts/tests/usage-dashboard-agreement.test.ts -> scripts/tests/lib/worktree-fixtures.ts -> hooks/worktree-git-guard.ts
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -1089,7 +1086,7 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.t
 A scripts/tests/lib/worktree-fixtures.ts | code edge: entry scripts/tests/usage-dashboard-agreement.test.ts, chain scripts/tests/usage-dashboard-agreement.test.ts -> scripts/tests/lib/worktree-fixtures.ts
 
 ## check-model-mappings
-closure 0d0a6169b8365a1c; paths 8 -> 46; class A
+closure 0f102407ad9ff5a8; paths 8 -> 46; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/check-model-mappings-org.test.ts, chain scripts/tests/check-model-mappings-org.test.ts -> scripts/tests/lib/governance-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A scripts/lib/model-mappings/** | code edge: entry scripts/check-model-mappings.ts, chain scripts/check-model-mappings.ts -> scripts/lib/model-mappings/entry.ts -> scripts/lib/model-mappings/check-file.ts
@@ -1130,7 +1127,7 @@ A scripts/tests/lib/governance-sandbox.ts | code edge: entry scripts/tests/check
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-model-mappings-committed.test.ts, chain scripts/tests/check-model-mappings-committed.test.ts -> scripts/tests/lib/model-mapping-fixtures.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## check-agent-profiles
-closure 79e5d3a3b33fa721; paths 5 -> 44; class A
+closure 812acbd07056a0a1; paths 5 -> 44; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/check-agent-profiles-green.test.ts, chain scripts/tests/check-agent-profiles-green.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/check-agent-profiles-green.test.ts, chain scripts/tests/check-agent-profiles-green.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
@@ -1172,7 +1169,7 @@ A scripts/tests/lib/governance-sandbox.ts | code edge: entry scripts/tests/check
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-agent-profiles-green.test.ts, chain scripts/tests/check-agent-profiles-green.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## check-metadata-keys
-closure e29bf3b775e203b2; paths 7 -> 12; class A
+closure 839a8fb559bc36e8; paths 7 -> 12; class A
 A package-lock.json | code edge: entry scripts/check-component-metadata-keys.ts, chain scripts/check-component-metadata-keys.ts -> scripts/lib/require-dependency.ts -> package-lock.json
 A scripts/lib/line-endings.ts | code edge: entry scripts/check-component-metadata-keys.ts, chain scripts/check-component-metadata-keys.ts -> scripts/lib/governance/metadata-keys.ts -> scripts/lib/build-components/frontmatter.ts -> scripts/lib/line-endings.ts
 A scripts/lib/node-floor-guard.js | code edge: entry scripts/lib/node-floor-guard.js, chain scripts/lib/node-floor-guard.js
@@ -1180,10 +1177,10 @@ A scripts/lib/paths.ts | code edge: entry scripts/check-component-metadata-keys.
 A scripts/lib/tmp-file.ts | code edge: entry scripts/check-component-metadata-keys.ts, chain scripts/check-component-metadata-keys.ts -> scripts/lib/governance/metadata-keys.ts -> scripts/lib/build-components/frontmatter.ts -> scripts/lib/line-endings.ts -> scripts/lib/tmp-file.ts
 
 ## check-claude-agent-layout
-closure 6b5706e9c32d6e7a; paths 8 -> 8; class none
+closure 91957977031742f1; paths 8 -> 8; class none
 
 ## check-description-length
-closure b0e422bce2985bcd; paths 27 -> 60; class A
+closure c7154019fe0536f0; paths 27 -> 60; class A
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/check-subagent-conventions-ci-wiring.test.ts, chain scripts/tests/check-subagent-conventions-ci-wiring.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
 A package-lock.json | code edge: entry scripts/check-description-length.ts, chain scripts/check-description-length.ts -> scripts/lib/require-dependency.ts -> package-lock.json
 A scripts/build-ci.ts | code edge: entry scripts/tests/check-subagent-conventions-ci-wiring.test.ts, chain scripts/tests/check-subagent-conventions-ci-wiring.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/build-ci.ts
@@ -1219,14 +1216,14 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-subagent-
 W scripts/*.ts | pattern read, scripts/tests/check-skill-quality-grammar.test.ts; 1 literal(s)
 
 ## check-seat-brief
-closure 85eda2c5ae8645f8; paths 5 -> 5; class none
+closure 937b645f28301625; paths 5 -> 5; class none
 
 ## check-plan-review
-closure 286858fe554040ae; paths 6 -> 7; class A
+closure 4111274ef4ecad16; paths 6 -> 7; class A
 A scripts/lib/governance/report.ts | code edge: entry scripts/check-plan-review.ts, chain scripts/check-plan-review.ts -> scripts/lib/governance/report.ts
 
 ## agent-profile-migration
-closure c22a6b6eba5056e5; paths 17 -> 28; class A
+closure 677f20e7261a94a1; paths 17 -> 28; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/build-ci.ts | code edge: entry scripts/tests/agent-profile-committed.test.ts, chain scripts/tests/agent-profile-committed.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/build-ci.ts
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -1240,12 +1237,12 @@ A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/agent-prof
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/agent-profile-committed.test.ts, chain scripts/tests/agent-profile-committed.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## misc
-closure ddef3f3eee64abc3; paths 26 -> 28; class A
+closure 478c5845b676fb8f; paths 26 -> 28; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
 
 ## lint-specs-selftest
-closure de1ad3ee2b511425; paths 14 -> 29; class A
+closure 398d03ef1b98f7e4; paths 14 -> 29; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/lib/git-env.ts | code edge: entry scripts/tests/spec-linter-amendment.test.ts, chain scripts/tests/spec-linter-amendment.test.ts -> scripts/tests/lib/spec-linter-fixtures.ts -> scripts/lib/git-env.ts
 A scripts/lib/glob-engine.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts -> scripts/lib/glob-engine.ts
@@ -1263,10 +1260,9 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.t
 A scripts/tests/lib/workflow-union.ts | code edge: entry scripts/tests/spec-linter-draft-signal-mapping.test.ts, chain scripts/tests/spec-linter-draft-signal-mapping.test.ts -> scripts/tests/lib/workflow-union.ts
 
 ## golden-regen-setup
-closure e677c51859613d40; paths 11 -> 22; class none
+closure b3ce3d619be2c559; paths 11 -> 21; class none
 R templates/org-repo/** | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
 R model-mappings/** | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
-R docs/** | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
 R ci/capabilities/** | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
 R ci/task-pin.json | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
@@ -1277,10 +1273,9 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## golden-regen-skills
-closure adf2b5d0be3dc522; paths 11 -> 19; class none
+closure 855aa8c51ea5513f; paths 11 -> 18; class none
 R templates/org-repo/** | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
 R model-mappings/** | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
-R docs/** | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -1288,10 +1283,9 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## golden-regen-base
-closure 5f199045f7df1d96; paths 11 -> 19; class none
+closure 64f692d06b5a2455; paths 11 -> 18; class none
 R templates/org-repo/** | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
 R model-mappings/** | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
-R docs/** | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -1299,7 +1293,7 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## mempalace
-closure 2463f3aa40f61473; paths 43 -> 81; class A
+closure da9d3d09a4fe5782; paths 43 -> 81; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A hooks/antigravity-statusline-shim.ts | code edge: entry scripts/tests/setup-transcript-antigravity-statusline.test.ts, chain scripts/tests/setup-transcript-antigravity-statusline.test.ts -> hooks/antigravity-statusline-shim.ts
 A scripts/build-components.ts | code edge: entry scripts/tests/antigravity-tier-twin.test.ts, chain scripts/tests/antigravity-tier-twin.test.ts -> scripts/lib/setup/tier-install.ts -> scripts/build-components.ts
@@ -1340,7 +1334,7 @@ R ci/capabilities/** | declared read, audit row mempalace (docs/test-selection.m
 W scripts/*.ts | pattern read, scripts/tests/lib/install-sandbox.ts; 1 literal(s)
 
 ## mempalace-transcript
-closure f003200ddacc3f91; paths 20 -> 44; class A
+closure b73760b2e3c723e5; paths 20 -> 44; class A
 A hooks/usage-capture.ts | code edge: entry scripts/tests/hook-transcript-antigravity.test.ts, chain scripts/tests/hook-transcript-antigravity.test.ts -> scripts/tests/lib/transcript-fixtures.ts -> hooks/usage-capture.ts
 A hooks/worktree-git-guard.ts | code edge: entry scripts/tests/hook-transcript-antigravity.test.ts, chain scripts/tests/hook-transcript-antigravity.test.ts -> scripts/tests/lib/guard-wiring-fixtures.ts -> hooks/worktree-git-guard.ts
 A scripts/worktree-claim.ts | code edge: entry scripts/tests/hook-transcript-antigravity.test.ts, chain scripts/tests/hook-transcript-antigravity.test.ts -> scripts/tests/lib/worktree-fixtures.ts -> scripts/worktree-claim.ts
@@ -1367,7 +1361,7 @@ A scripts/tests/lib/guard-wiring-fixtures.ts | code edge: entry scripts/tests/ho
 A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/mempalace-transcript-hook.test.ts, chain scripts/tests/mempalace-transcript-hook.test.ts -> scripts/tests/lib/mutation-copy.ts
 
 ## setup-oracle
-closure 35dd95a9b8b14dc4; paths 24 -> 36; class none
+closure d2e673c2a22481f9; paths 24 -> 36; class none
 R artifacts/library/** | declared read, audit row setup-oracle (docs/test-selection.md, Per-capability audit)
 R artifacts/community/** | declared read, audit row setup-oracle (docs/test-selection.md, Per-capability audit)
 R artifacts/org/** | declared read, audit row setup-oracle (docs/test-selection.md, Per-capability audit)
@@ -1382,7 +1376,7 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## figure-labels
-closure ff97aade3f057d4a; paths 6 -> 23; class A
+closure ca38fca2d25312a1; paths 6 -> 23; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -1402,7 +1396,7 @@ A scripts/tests/lib/tesseract-standin.ts | code edge: entry scripts/tests/window
 A scripts/tests/lib/windows-proof-support.ts | code edge: entry scripts/tests/windows-governance-figure-labels.test.ts, chain scripts/tests/windows-governance-figure-labels.test.ts -> scripts/tests/lib/windows-proof-support.ts
 
 ## chroma-mcp
-closure 0cfa39e7d02c4487; paths 16 -> 50; class A
+closure 5879bca426db2635; paths 16 -> 50; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A hooks/mempalace-transcript.ts | code edge: entry scripts/tests/mcp-daemon-static-guards.test.ts, chain scripts/tests/mcp-daemon-static-guards.test.ts -> hooks/mempalace-transcript.ts
 A scripts/build-components.ts | code edge: entry scripts/tests/repair-report-handoff.test.ts, chain scripts/tests/repair-report-handoff.test.ts -> scripts/lib/service/switch-transaction.ts -> scripts/lib/setup/chroma-types.ts -> scripts/lib/setup/context.ts -> scripts/lib/setup/install-record.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/descriptor.ts -> scripts/lib/manage/confirm.ts -> scripts/build-components.ts
@@ -1439,7 +1433,7 @@ A scripts/tests/lib/production-ports.ts | code edge: entry scripts/tests/mcp-dae
 A scripts/tests/lib/worktree-fixtures.ts | code edge: entry scripts/tests/mcp-daemon-static-guards.test.ts, chain scripts/tests/mcp-daemon-static-guards.test.ts -> scripts/tests/lib/worktree-fixtures.ts
 
 ## e2e
-closure 64acd3d636218825; paths 16 -> 59; class A
+closure a4fd7a6b76c13744; paths 16 -> 58; class A
 A scripts/probe-antigravity-discovery.ts | code edge: entry scripts/tests/e2e-probes-antigravity-discovery.test.ts, chain scripts/tests/e2e-probes-antigravity-discovery.test.ts -> scripts/probe-antigravity-discovery.ts
 A scripts/usage-attribute.ts | code edge: entry scripts/tests/e2e-usage-headless.test.ts, chain scripts/tests/e2e-usage-headless.test.ts -> scripts/lib/usage-headless.ts -> scripts/lib/usage-capture/sink.js -> scripts/lib/usage-store/journal.js -> scripts/lib/usage-store/layout.js -> scripts/usage-attribute.ts
 A scripts/usage-backfill.ts | code edge: entry scripts/tests/e2e-usage-headless.test.ts, chain scripts/tests/e2e-usage-headless.test.ts -> scripts/lib/usage-headless.ts -> scripts/lib/usage-capture/sink.js -> scripts/lib/usage-store/journal.js -> scripts/lib/usage-store/layout.js -> scripts/usage-backfill.ts
@@ -1480,12 +1474,11 @@ A scripts/lib/usage-store/validator/ucs2length.js | code edge: entry scripts/tes
 A scripts/lib/usage-store/validator/validate.js | code edge: entry scripts/tests/e2e-usage-headless.test.ts, chain scripts/tests/e2e-usage-headless.test.ts -> scripts/lib/usage-headless.ts -> scripts/lib/usage-capture/sink.js -> scripts/lib/usage-store/journal.js -> scripts/lib/usage-store/validator/validate.js
 A scripts/lib/worktree-claim/run.ts | code edge: entry scripts/tests/e2e-oracle-scenarios.test.ts, chain scripts/tests/e2e-oracle-scenarios.test.ts -> scripts/lib/worktree-claim/run.ts
 R Taskfile.yml | declared read, audit row e2e (docs/test-selection.md, Per-capability audit)
-R docs/** | declared read, audit row e2e (docs/test-selection.md, Per-capability audit)
 C taskfiles/** | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## worktree-guard
-closure 994b8c7863b93e11; paths 12 -> 21; class A
+closure 8e476b9fbec0782b; paths 12 -> 21; class A
 A scripts/lib/git-env.ts | code edge: entry scripts/tests/worktree-claim-bash-port-arith.test.ts, chain scripts/tests/worktree-claim-bash-port-arith.test.ts -> scripts/tests/lib/worktree-fixtures.ts -> scripts/lib/git-env.ts
 A scripts/lib/paths.ts | code edge: entry scripts/tests/worktree-guard-bash-port.test.ts, chain scripts/tests/worktree-guard-bash-port.test.ts -> scripts/lib/paths.ts
 A scripts/tests/lib/capability.ts | code edge: entry scripts/tests/worktree-guard-bash-port.test.ts, chain scripts/tests/worktree-guard-bash-port.test.ts -> scripts/tests/lib/capability.ts
@@ -1497,7 +1490,7 @@ A scripts/tests/lib/guard-tree.ts | code edge: entry scripts/tests/worktree-entr
 A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/worktree-guard-antigravity.test.ts, chain scripts/tests/worktree-guard-antigravity.test.ts -> scripts/tests/lib/mutation-copy.ts
 
 ## skill-evals-tests
-closure 8189bdcb05cd6e3e; paths 5 -> 54; class A
+closure 82eec7cd2a3debff; paths 5 -> 54; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/skill-evals-no-model-ci.test.ts, chain scripts/tests/skill-evals-no-model-ci.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/skill-evals-shipped.test.ts, chain scripts/tests/skill-evals-shipped.test.ts -> scripts/tests/fixtures/build-components/entry-kit.ts -> scripts/tests/fixtures/build-components/model-resolve-kit.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
 A scripts/lib/skill-citations/** | code edge: entry scripts/tests/skill-evals-shared-references.test.ts, chain scripts/tests/skill-evals-shared-references.test.ts -> scripts/lib/build-components/shared-references.ts -> scripts/lib/skill-citations/grammar.ts
@@ -1549,7 +1542,7 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/skill-evals-att
 W hooks/*.ts | pattern read, scripts/lib/governance/skill-versions.ts; 1 literal(s)
 
 ## build-components-ts
-closure e0c7462ba3817028; paths 62 -> 221; class B
+closure ef29e81038bc0402; paths 62 -> 222; class B
 B scripts/lib/crewrig-cli/** | class B, 75% directory cover; code edge: entry scripts/tests/build-components-cli.test.ts, chain scripts/tests/build-components-cli.test.ts -> scripts/lib/crewrig-cli/args.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/build-components-cli.test.ts, chain scripts/tests/build-components-cli.test.ts -> scripts/lib/extension/args.ts
 B scripts/lib/history-import/** | class B, 75% directory cover; code edge: entry scripts/tests/format-reference.test.ts, chain scripts/tests/format-reference.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/history.ts -> scripts/lib/history-import/sources.ts -> scripts/lib/history-import/antigravity-staging.ts
@@ -1702,16 +1695,17 @@ B scripts/tests/lib/path-scrub.ts | class B, 75% directory cover; code edge: ent
 B scripts/tests/lib/release-engine-fixture.ts | class B, 75% directory cover; code edge: entry scripts/tests/build-components-fixture-closure.test.ts, chain scripts/tests/build-components-fixture-closure.test.ts -> scripts/tests/lib/release-engine-fixture.ts
 R config/** | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit)
 R hooks/** | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit)
-R docs/** | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit)
+R docs/cli-matrix.md | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit)
 R taskfiles/** | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit)
 R ci/capabilities/** | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit)
 R ci/task-pin.json | declared read, audit row build-components-ts (docs/test-selection.md, Per-capability audit)
 W scripts/tests/**/*.ts | pattern read, scripts/tests/build-components-fixture-closure.test.ts; 1 literal(s)
+S docs/cli-matrix/** | class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## extension-builders-ts
-closure b1e956bf675c1a42; paths 43 -> 74; class A
+closure 0004426b6a7c22fc; paths 43 -> 73; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/extension-entry-ctx.test.ts, chain scripts/tests/extension-entry-ctx.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/extension-entry-ctx.test.ts, chain scripts/tests/extension-entry-ctx.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
 A scripts/lib/skill-citations/** | code edge: entry scripts/tests/extension-entry-ctx.test.ts, chain scripts/tests/extension-entry-ctx.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-skills.ts -> scripts/lib/build-components/shared-references.ts -> scripts/lib/skill-citations/grammar.ts
@@ -1738,14 +1732,13 @@ A scripts/lib/yq-accessors/index.ts | code edge: entry scripts/tests/extension-h
 R artifacts/** | declared read, audit row extension-builders-ts (docs/test-selection.md, Per-capability audit)
 R model-mappings/** | declared read, audit row extension-builders-ts (docs/test-selection.md, Per-capability audit)
 R hooks/** | declared read, audit row extension-builders-ts (docs/test-selection.md, Per-capability audit)
-R docs/** | declared read, audit row extension-builders-ts (docs/test-selection.md, Per-capability audit)
 R templates/org-repo/** | declared read, audit row extension-builders-ts (docs/test-selection.md, Per-capability audit)
 R ci/*.txt | declared read, audit row extension-builders-ts (docs/test-selection.md, Per-capability audit)
 W hooks/*.ts | pattern read, scripts/tests/extension-hook-static-reads.test.ts; 3 literal(s)
 W scripts/*.ts | pattern read, scripts/tests/lib/extension-run.ts; 1 literal(s)
 
 ## crewrig-extension-ts
-closure 7be4964e3e67940a; paths 35 -> 67; class A
+closure aa7cbaaafe1af265; paths 35 -> 67; class A
 A scripts/build-antigravity-extension.ts | code edge: entry scripts/tests/install-extension-injected.test.ts, chain scripts/tests/install-extension-injected.test.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | code edge: entry scripts/tests/install-extension-injected.test.ts, chain scripts/tests/install-extension-injected.test.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-extension-e2e.test.ts, chain scripts/tests/crewrig-extension-e2e.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts
@@ -1780,7 +1773,7 @@ A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-extension-e2e.t
 R artifacts/** | declared read, audit row crewrig-extension-ts (docs/test-selection.md, Per-capability audit)
 
 ## crewrig-launcher-ts-b
-closure 311dbac920626036; paths 45 -> 89; class A
+closure 8fe9873976a78188; paths 45 -> 95; class A
 A scripts/build-antigravity-extension.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-manifest-closure.test.ts, chain scripts/tests/crewrig-manifest-closure.test.ts -> scripts/build-components.ts
@@ -1819,15 +1812,21 @@ A scripts/import-claude-history.ts | shard group (crewrig-launcher-ts, crewrig-l
 A scripts/setup-playwright-mcp.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-runtime-closure.test.ts, chain scripts/tests/crewrig-runtime-closure.test.ts -> scripts/setup-playwright-mcp.ts
 R artifacts/community/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
 R artifacts/org/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
-R docs/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/cli-matrix.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/usage-storage.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/usage-attribution.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/usage-organization.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/usage-pricing.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/agent-shell-environment.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
 R taskfiles/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+S docs/cli-matrix/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## skill-scripts-ts
-closure dddd9904032b77f9; paths 25 -> 79; class A
+closure eee4c9e27b6b4e85; paths 25 -> 87; class A
 A hooks/worktree-git-guard.ts | code edge: entry scripts/tests/skill-scripts-copied-skill.test.ts, chain scripts/tests/skill-scripts-copied-skill.test.ts -> scripts/tests/lib/skill-scripts-observe.ts -> scripts/tests/lib/golden-normalize.ts -> scripts/tests/lib/worktree-fixtures.ts -> hooks/worktree-git-guard.ts
 A scripts/check-comment-size.ts | code edge: entry scripts/tests/skill-script-citations.test.ts, chain scripts/tests/skill-script-citations.test.ts -> scripts/check-comment-size.ts
 A scripts/doctor-mempalace.ts | code edge: entry scripts/tests/harness-curator-check-summary.test.ts, chain scripts/tests/harness-curator-check-summary.test.ts -> artifacts/library/skills/harness-curator/scripts/curate.py -> scripts/prune-transcripts.ts -> scripts/lib/history-import/prune-run.ts -> scripts/lib/runtime-command.ts -> scripts/doctor-mempalace.ts
@@ -1879,12 +1878,20 @@ A scripts/lib/spec-ids/reserve-carrier.ts | code edge: entry scripts/tests/skill
 A scripts/lib/spec-ids/reserve-run.ts | code edge: entry scripts/tests/skill-scripts-spec-author-copied.test.ts, chain scripts/tests/skill-scripts-spec-author-copied.test.ts -> scripts/tests/lib/skill-scripts-spec-author-cli.ts -> scripts/reserve-spec-id.ts -> scripts/lib/spec-ids/reserve-run.ts
 A scripts/lib/usage-store/prune.js | code edge: entry scripts/tests/harness-curator-check-summary.test.ts, chain scripts/tests/harness-curator-check-summary.test.ts -> artifacts/library/skills/harness-curator/scripts/curate.py -> scripts/prune-transcripts.ts -> scripts/lib/history-import/prune-run.ts -> scripts/lib/runtime-command.ts -> scripts/lib/usage-store/prune.js
 R config/** | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
-R docs/** | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
 R hooks/** | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
 R ci/*.txt | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+R CLAUDE.md | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+R CONTRIBUTING.md | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+R DEVELOPMENT.md | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+R .github/copilot-instructions.md | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+R docker/e2e/README.md | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+R tests/copilot-cli-integration.md | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+R tests/extension-context-delivery-evidence.md | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+R tests/gemini-extension-path-form.md | declared read, audit row skill-scripts-ts (docs/test-selection.md, Per-capability audit)
+S docs/** | class S, suite scan: scripts/tests/callers-sweep.test.ts scans tracked files by pattern (scripts/tests/lib/callers-sweep.ts:44)
 
 ## governance-checks-ts
-closure 4c20385fae8564d4; paths 31 -> 94; class B
+closure 2f9582e17eaefcdd; paths 44 -> 107; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/governance-core-paths-builder.test.ts, chain scripts/tests/governance-core-paths-builder.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/governance-check-extension-hook-tokens.test.ts, chain scripts/tests/governance-check-extension-hook-tokens.test.ts -> scripts/check-extension-hook-tokens.ts -> scripts/lib/governance/hook-tokens.ts -> scripts/lib/extension/check-arms.ts
 B scripts/lib/format-reference/** | class B, 75% directory cover; code edge: entry scripts/tests/governance-core-paths-builder.test.ts, chain scripts/tests/governance-core-paths-builder.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/format-reference.ts -> scripts/lib/format-reference/generate.ts
@@ -1950,7 +1957,7 @@ B scripts/tests/lib/workflow-union.ts | class B, 75% directory cover; code edge:
 B scripts/tests/lib/yaml-lib.ts | class B, 75% directory cover; code edge: entry scripts/tests/check-comment-size-ci-wiring.test.ts, chain scripts/tests/check-comment-size-ci-wiring.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## model-ci-tooling-ts
-closure 29abdad03335256f; paths 6 -> 54; class B
+closure a49b0c8eaa2b2771; paths 6 -> 54; class B
 B scripts/lib/build-ci/** | class B, 75% directory cover; code edge: entry scripts/tests/model-ci-tooling-ci-parity.test.ts, chain scripts/tests/model-ci-tooling-ci-parity.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/build-ci.ts -> scripts/lib/build-ci/entry.ts -> scripts/lib/build-ci/check.ts
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/model-ci-tooling-cache-guard.test.ts, chain scripts/tests/model-ci-tooling-cache-guard.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/governance-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/ci-cache-guard/** | class B, 75% directory cover; code edge: entry scripts/tests/model-ci-tooling-cache-guard.test.ts, chain scripts/tests/model-ci-tooling-cache-guard.test.ts -> scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
@@ -2001,7 +2008,7 @@ B scripts/tests/lib/worktree-fixtures.ts | class B, 75% directory cover; code ed
 B scripts/tests/lib/yaml-lib.ts | class B, 75% directory cover; code edge: entry scripts/tests/model-ci-tooling-cache-guard.test.ts, chain scripts/tests/model-ci-tooling-cache-guard.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## crewrig-launcher-ts
-closure 311dbac920626036; paths 45 -> 89; class A
+closure 8fe9873976a78188; paths 45 -> 95; class A
 A scripts/build-antigravity-extension.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-manifest-closure.test.ts, chain scripts/tests/crewrig-manifest-closure.test.ts -> scripts/build-components.ts
@@ -2040,15 +2047,21 @@ A scripts/import-claude-history.ts | shard group (crewrig-launcher-ts, crewrig-l
 A scripts/setup-playwright-mcp.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-runtime-closure.test.ts, chain scripts/tests/crewrig-runtime-closure.test.ts -> scripts/setup-playwright-mcp.ts
 R artifacts/community/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
 R artifacts/org/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
-R docs/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/cli-matrix.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/usage-storage.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/usage-attribution.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/usage-organization.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/usage-pricing.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+R docs/agent-shell-environment.md | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
 R taskfiles/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): declared read, audit row crewrig-launcher-ts (docs/test-selection.md, Per-capability audit)
+S docs/cli-matrix/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## release-driver-modules-ts
-closure 1917f78588857009; paths 34 -> 56; class A
+closure 9c764041eb44c04f; paths 34 -> 56; class A
 A scripts/release-package-extension.ts | code edge: entry scripts/tests/monorepo-release-config.test.ts, chain scripts/tests/monorepo-release-config.test.ts -> scripts/release-package-extension.ts
 A scripts/release-pr.ts | code edge: entry scripts/tests/monorepo-release-flows-publish.test.ts, chain scripts/tests/monorepo-release-flows-publish.test.ts -> scripts/lib/monorepo-release/flow-deps.ts -> scripts/release-pr.ts
 A scripts/release-sync-manifests.ts | code edge: entry scripts/tests/monorepo-release-config.test.ts, chain scripts/tests/monorepo-release-config.test.ts -> scripts/release-sync-manifests.ts
@@ -2073,7 +2086,7 @@ S scripts/tests/monorepo-release-*.test.ts | class S, suite scan: scripts/tests/
 S scripts/tests/lib/release-*.ts | class S, suite scan: scripts/tests/monorepo-release-file-size.test.ts scans tracked files by pattern (merge_group run 50385136465, PR #2452)
 
 ## release-framework-modules-ts
-closure 2f7c057a543832ac; paths 21 -> 68; class A
+closure d003860ec3648df7; paths 21 -> 68; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
 A scripts/lib/skill-citations/** | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-skills.ts -> scripts/lib/build-components/shared-references.ts -> scripts/lib/skill-citations/grammar.ts
@@ -2123,7 +2136,7 @@ A scripts/tests/lib/hostile-tar.ts | code edge: entry scripts/tests/framework-re
 A scripts/tests/lib/launcher-rig.ts | code edge: entry scripts/tests/framework-release-self-contained-manifest.test.ts, chain scripts/tests/framework-release-self-contained-manifest.test.ts -> scripts/tests/lib/launcher-rig.ts
 
 ## packaging-modules-ts
-closure f955b8bfb8675fef; paths 45 -> 64; class A
+closure f953be71d5d7ec66; paths 45 -> 64; class A
 A scripts/lib/build-components/** | code edge: entry scripts/tests/packaging-entries.test.ts, chain scripts/tests/packaging-entries.test.ts -> scripts/tests/lib/release-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 A scripts/lib/model-resolve/** | code edge: entry scripts/tests/packaging-entries.test.ts, chain scripts/tests/packaging-entries.test.ts -> scripts/tests/lib/release-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
 A scripts/lib/skill-citations/** | code edge: entry scripts/tests/packaging-entries.test.ts, chain scripts/tests/packaging-entries.test.ts -> scripts/tests/lib/release-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-skills.ts -> scripts/lib/build-components/shared-references.ts -> scripts/lib/skill-citations/grammar.ts
@@ -2145,7 +2158,7 @@ A scripts/lib/usage-capture/index.js | code edge: entry scripts/tests/packaging-
 A scripts/tests/lib/worktree-fixtures.ts | code edge: entry scripts/tests/packaging-release-differential.test.ts, chain scripts/tests/packaging-release-differential.test.ts -> scripts/tests/lib/packaging-release-observe.ts -> scripts/tests/lib/golden-normalize.ts -> scripts/tests/lib/worktree-fixtures.ts
 
 ## install-ts
-closure d4cd06ff2c4253e4; paths 85 -> 164; class B
+closure 4e831aa32d578c52; paths 85 -> 164; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/install-entry-form.test.ts, chain scripts/tests/install-entry-form.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/format-reference/** | class B, 75% directory cover; code edge: entry scripts/tests/install-entry-form.test.ts, chain scripts/tests/install-entry-form.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/format-reference.ts -> scripts/lib/format-reference/generate.ts
 B scripts/lib/model-resolve/** | class B, 75% directory cover; code edge: entry scripts/tests/install-entry-form.test.ts, chain scripts/tests/install-entry-form.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/model-resolve.ts -> scripts/lib/model-resolve/diagnostics.ts
@@ -2227,7 +2240,7 @@ C taskfiles/** | R17 companions of the root Taskfile (spec 0278 R17): the job li
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## setup-modules-ts
-closure bcde7ed693eba5fa; paths 146 -> 348; class B
+closure 097abd4e0840010d; paths 146 -> 348; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-build.test.ts, chain scripts/tests/setup-tier-build.test.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/crewrig-cli/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/args.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/extension.ts -> scripts/lib/extension/build-main.ts -> scripts/lib/extension/args.ts
@@ -2432,22 +2445,22 @@ C taskfiles/** | R17 companions of the root Taskfile (spec 0278 R17): the job li
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## audit
-closure 6c4a431d7bfd28b9; paths 6 -> 6; class none
+closure 7598424e2d9cf55a; paths 6 -> 6; class none
 
 ## release-tests
-closure ce3d6ca8b5cbb90b; paths 29 -> 29; class none
+closure 5fbc2f6f94920c48; paths 29 -> 29; class none
 
 ## usage-capture
-closure 458f75472ed582e4; paths 49 -> 49; class none
+closure 08185e2c4b81be0f; paths 49 -> 49; class none
 
 ## usage-storage
-closure d507001daf0fa272; paths 42 -> 42; class none
+closure b7e84d15ea9a1c28; paths 42 -> 42; class none
 
 ## usage-pricing
-closure f6e75317e55bf931; paths 25 -> 25; class none
+closure 8e37cb292e465f2b; paths 25 -> 25; class none
 
 ## windows-crewrig-author
-closure f0c5821302118405; paths 22 -> 31; class A
+closure e92f8166819102cc; paths 22 -> 30; class A
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-author-check.test.ts, chain scripts/tests/crewrig-author-check.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts
 A scripts/manage-antigravity-component.ts | code edge: entry scripts/tests/crewrig-author-check.test.ts, chain scripts/tests/crewrig-author-check.test.ts -> scripts/lib/crewrig-cli/author/components.ts -> scripts/lib/setup/org-roots.ts -> scripts/lib/setup/context.ts -> scripts/lib/setup/install-record.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/tier-authored-route.ts -> scripts/lib/manage/descriptors.ts -> scripts/manage-antigravity-component.ts
 A scripts/manage-claude-component.ts | code edge: entry scripts/tests/crewrig-author-check.test.ts, chain scripts/tests/crewrig-author-check.test.ts -> scripts/lib/crewrig-cli/author/components.ts -> scripts/lib/setup/org-roots.ts -> scripts/lib/setup/context.ts -> scripts/lib/setup/install-record.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/tier-authored-route.ts -> scripts/lib/manage/descriptors.ts -> scripts/manage-claude-component.ts
@@ -2456,10 +2469,9 @@ A scripts/manage-workspace-component.ts | code edge: entry scripts/tests/crewrig
 A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-author-evals.test.ts, chain scripts/tests/crewrig-author-evals.test.ts -> scripts/usage-task.ts
 R artifacts/community/** | declared read, audit row windows-crewrig-author (docs/test-selection.md, Per-capability audit)
 R artifacts/org/** | declared read, audit row windows-crewrig-author (docs/test-selection.md, Per-capability audit)
-R docs/** | declared read, audit row windows-crewrig-author (docs/test-selection.md, Per-capability audit)
 
 ## windows-crewrig-extension
-closure e553e20a5b5f37ef; paths 36 -> 67; class A
+closure 4967ce9f0dacad25; paths 36 -> 67; class A
 A scripts/build-antigravity-extension.ts | code edge: entry scripts/tests/install-plugin-windows-space.test.ts, chain scripts/tests/install-plugin-windows-space.test.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | code edge: entry scripts/tests/install-plugin-windows-space.test.ts, chain scripts/tests/install-plugin-windows-space.test.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-extension-e2e.test.ts, chain scripts/tests/crewrig-extension-e2e.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts
@@ -2493,7 +2505,7 @@ A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-extension-e2e.t
 R artifacts/** | declared read, audit row windows-crewrig-extension (docs/test-selection.md, Per-capability audit)
 
 ## windows-crewrig-launcher-b
-closure d4ba05af4e1767fa; paths 45 -> 89; class A
+closure 64f30eda3160f0de; paths 45 -> 95; class A
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-manifest-closure.test.ts, chain scripts/tests/crewrig-manifest-closure.test.ts -> scripts/build-components.ts
@@ -2532,15 +2544,21 @@ A scripts/import-claude-history.ts | shard group (windows-crewrig-launcher, wind
 A scripts/setup-playwright-mcp.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-closure.test.ts, chain scripts/tests/crewrig-runtime-closure.test.ts -> scripts/setup-playwright-mcp.ts
 R artifacts/community/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R artifacts/org/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
-R docs/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/cli-matrix.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-storage.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-attribution.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-organization.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-pricing.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R taskfiles/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## windows-crewrig-launcher-c
-closure d4ba05af4e1767fa; paths 45 -> 89; class A
+closure 64f30eda3160f0de; paths 45 -> 95; class A
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-manifest-closure.test.ts, chain scripts/tests/crewrig-manifest-closure.test.ts -> scripts/build-components.ts
@@ -2579,15 +2597,21 @@ A scripts/import-claude-history.ts | shard group (windows-crewrig-launcher, wind
 A scripts/setup-playwright-mcp.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-closure.test.ts, chain scripts/tests/crewrig-runtime-closure.test.ts -> scripts/setup-playwright-mcp.ts
 R artifacts/community/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R artifacts/org/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
-R docs/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/cli-matrix.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-storage.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-attribution.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-organization.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-pricing.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R taskfiles/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## windows-crewrig-launcher
-closure d4ba05af4e1767fa; paths 45 -> 89; class A
+closure 64f30eda3160f0de; paths 45 -> 95; class A
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-manifest-closure.test.ts, chain scripts/tests/crewrig-manifest-closure.test.ts -> scripts/build-components.ts
@@ -2626,9 +2650,15 @@ A scripts/import-claude-history.ts | shard group (windows-crewrig-launcher, wind
 A scripts/setup-playwright-mcp.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-closure.test.ts, chain scripts/tests/crewrig-runtime-closure.test.ts -> scripts/setup-playwright-mcp.ts
 R artifacts/community/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R artifacts/org/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
-R docs/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/cli-matrix.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-storage.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-attribution.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-organization.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/usage-pricing.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R taskfiles/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
 R Taskfile.yml | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): declared read, audit row windows-crewrig-launcher (docs/test-selection.md, Per-capability audit)
+S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -2856,6 +2886,8 @@ scripts/tests/test-select-gap-reads.test.ts | lib/*.ts | unrooted: no repository
 scripts/tests/test-select-gap-reads.test.ts | scripts/${x}/*.ts | unsupported glob syntax (glob-engine.ts) | sites 2
 scripts/tests/test-select-gap-reads.test.ts | scripts/a b/*.ts | prose: the value holds a space | sites 2
 scripts/tests/test-select-gap-reads.test.ts | ~/x/*.ts | fixture: an absolute or home path | sites 1
+scripts/tests/test-select-gap-run.test.ts | *.js | unrooted: no repository directory at the root | sites 1
+scripts/tests/test-select-gap-run.test.ts | *.ts | unrooted: no repository directory at the root | sites 2
 scripts/tests/test-select-gap-run.test.ts | */x.ts | unrooted: no repository directory at the root | sites 1
 scripts/tests/test-select-gap-run.test.ts | ../../*/x.ts | relative to the source file, not rooted at a repository directory | sites 1
 scripts/tests/test-select-graph.test.ts | nowhere/*.sh | unrooted: no repository directory at the root | sites 1

@@ -1,5 +1,5 @@
 {
-  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. Add a row to knownPatternScanGaps for a follow-up (#2453); it adds no glob.",
+  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. Add a row to knownPatternScanGaps for a follow-up (#2453); it adds no glob. A wildcard select.reads glob is never copied into the paths (PLANNER_VERSION 4, #2473): it needs a patternScans entry of its capability (class S, with a source line when one reads it), or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
   "overDeclared": {
     "golden-regen-base": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"],
     "golden-regen-skills": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"]
@@ -24,6 +24,30 @@
     ]
   },
   "patternScans": {
+    "docs-index": [
+      { "glob": "docs/**", "suite": "scripts/build-docs-index.ts", "source": "scripts/lib/docs-index/walk.ts:38" }
+    ],
+    "skill-scripts-ts": [
+      { "glob": "docs/**", "suite": "scripts/tests/callers-sweep.test.ts", "source": "scripts/tests/lib/callers-sweep.ts:44" }
+    ],
+    "build-components-ts": [
+      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
+    ],
+    "crewrig-launcher-ts": [
+      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
+    ],
+    "crewrig-launcher-ts-b": [
+      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
+    ],
+    "windows-crewrig-launcher": [
+      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
+    ],
+    "windows-crewrig-launcher-b": [
+      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
+    ],
+    "windows-crewrig-launcher-c": [
+      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
+    ],
     "release-driver-modules-ts": [
       { "glob": "scripts/lib/monorepo-release/**", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
       { "glob": "scripts/lib/framework-release/**", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
@@ -34,6 +58,27 @@
       { "glob": "scripts/tests/monorepo-release-*.test.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
       { "glob": "scripts/tests/lib/release-*.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" }
     ]
+  },
+  "pendingWildcardReads": {
+    "setup-differential": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "model-mappings/**"],
+    "golden-regen-setup": ["templates/org-repo/**", "model-mappings/**", "ci/capabilities/**"],
+    "golden-regen-skills": ["templates/org-repo/**", "model-mappings/**"],
+    "golden-regen-base": ["templates/org-repo/**", "model-mappings/**"],
+    "mempalace": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"],
+    "setup-oracle": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "model-mappings/**", "ci/capabilities/**"],
+    "build-components-ts": ["config/**", "hooks/**", "taskfiles/**", "ci/capabilities/**"],
+    "extension-builders-ts": ["artifacts/**", "model-mappings/**", "hooks/**", "templates/org-repo/**", "ci/*.txt"],
+    "crewrig-extension-ts": ["artifacts/**"],
+    "crewrig-launcher-ts-b": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
+    "skill-scripts-ts": ["config/**", "hooks/**", "ci/*.txt"],
+    "crewrig-launcher-ts": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
+    "install-ts": ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"],
+    "setup-modules-ts": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"],
+    "windows-crewrig-author": ["artifacts/community/**", "artifacts/org/**"],
+    "windows-crewrig-extension": ["artifacts/**"],
+    "windows-crewrig-launcher-b": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
+    "windows-crewrig-launcher-c": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
+    "windows-crewrig-launcher": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"]
   },
   "knownPatternScanGaps": [
     { "test": "scripts/tests/build-components-references.test.ts", "capability": "build-components-ts", "scans": "the whole tree (untracked list)" },

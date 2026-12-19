@@ -90,11 +90,19 @@ capabilities:
       - "scripts/lib/spec-ids/reserve-run.ts"
       - "scripts/lib/usage-store/prune.js"
       - "config/**"
-      - "docs/**"
       - "hooks/**"
       - "ci/*.txt"
+      - "CLAUDE.md"
+      - "CONTRIBUTING.md"
+      - "DEVELOPMENT.md"
+      - ".github/copilot-instructions.md"
+      - "docker/e2e/README.md"
+      - "tests/copilot-cli-integration.md"
+      - "tests/extension-context-delivery-evidence.md"
+      - "tests/gemini-extension-path-form.md"
+      - "docs/**"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/**", "docs/**", "hooks/**", "taskfiles/**", "ci/*.txt"]}
+    select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/**", "docs/**", "hooks/**", "taskfiles/**", "ci/*.txt", "README.md", "CLAUDE.md", "CONTRIBUTING.md", "DEVELOPMENT.md", ".github/copilot-instructions.md", "docker/e2e/README.md", "tests/copilot-cli-integration.md", "tests/extension-context-delivery-evidence.md", "tests/gemini-extension-path-form.md"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -138,7 +146,20 @@ capabilities:
       - "scripts/lib/seat-ledger*.ts"
       - "scripts/lib/economy-transform.ts"
       - "scripts/economy-*.ts"
-      - "docs/**"
+      - "docs/adoption-guide.md"
+      - "docs/spec-format.md"
+      - "docs/plan-format.md"
+      - "docs/agent-team-protocol.md"
+      - "docs/agent-team-protocol/**"
+      - "docs/logbook-issues.md"
+      - "docs/reviewer-seat.md"
+      - "docs/ticket-ownership.md"
+      - "docs/host-safety-check.md"
+      - "docs/adr/0018-forge-assignment-ownership.md"
+      - "docs/cli-matrix.md"
+      - "docs/retroactive-loop.md"
+      - "docs/authoring.md"
+      - "docs/extension-hook-events.md"
       - "AGENTS.md"
       - "scripts/tests/fixtures/agent-team-protocol/**"
       - "scripts/lib/git-env.ts"
@@ -476,14 +497,20 @@ capabilities:
       - "scripts/setup-playwright-mcp.ts"
       - "artifacts/community/**"
       - "artifacts/org/**"
-      - "docs/**"
+      - "docs/cli-matrix.md"
+      - "docs/usage-storage.md"
+      - "docs/usage-attribution.md"
+      - "docs/usage-organization.md"
+      - "docs/usage-pricing.md"
+      - "docs/agent-shell-environment.md"
       - "taskfiles/**"
       - "Taskfile.yml"
+      - "docs/cli-matrix/**"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/cli-matrix.md", "docs/usage-storage.md", "docs/usage-attribution.md", "docs/usage-organization.md", "docs/usage-pricing.md", "docs/agent-shell-environment.md", "docs/cli-matrix/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
     requires:
       runtime: node@24
       tools: [task]

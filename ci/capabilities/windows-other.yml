@@ -314,7 +314,7 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
-    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json"]}
+    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "docs/cli-matrix.md", "docs/cli-matrix/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json"]}
     requires:
       runtime: node@24
       tools: [task]

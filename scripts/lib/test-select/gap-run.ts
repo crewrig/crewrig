@@ -3,8 +3,10 @@
 // the gaps (gap-globs.ts) and renders the proof and the ledger (gap-render.ts). `--write` also edits the pull-request
 // `paths:` of the capability files (gap-paths.ts) so that they hold exactly the planned globs; it checks the edited
 // reference reads back as planned before it writes anything. `--check` compares the proof and the ledger with the committed
-// copies, and fails when a recorded glob is not in its capability's paths. Exit: 0 current, 1 stale or an override that
-// no window meets, 2 an unreadable input or an edit that does not read back.
+// copies, and fails when a recorded glob is not in its capability's paths. A wildcard select.reads glob that is neither
+// pending nor class S is a finding in every mode (#2473), so `--write` refuses to write it. Exit: 0 current, 1 stale, an
+// override that no window meets or a wildcard read that is not listed, 2 an unreadable input or an edit that does not
+// read back.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -23,6 +25,7 @@ import { recordedGlobs, renderLedger, renderProof, totalsOf } from "./gap-render
 
 export const PROOF_FILE = "docs/test-selection/glob-gap-proof.txt";
 export const OVERRIDE_FILE = "docs/test-selection/edge-overrides.txt";
+export const DECLARATIONS_FILE = "docs/test-selection/gap-declarations.json";
 export const DOC_FILE = "docs/test-selection.md";
 const LEDGER_HEADING = "## Glob gap ledger";
 const NEXT_HEADING = "## R11(b) replay evidence";
@@ -187,6 +190,13 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
           (o) =>
             `${OVERRIDE_FILE}:${o.line}: ${o.source} -> ${o.target} meets no call window of the edge rule (a stale override)`,
         ),
+    );
+    // A wildcard read is never widened into the paths: its capability lists the files it reads, or declares a class S scan.
+    findings.push(
+      ...plan.wildcardReads.map(
+        (w) =>
+          `${w.id}: select.reads ${w.glob} is a wildcard: list the files read, or declare a class S scan (${DECLARATIONS_FILE} patternScans)`,
+      ),
     );
     const proof = renderProof(plan);
     const ledger = renderLedger(plan, overrides, used);
