@@ -86,7 +86,7 @@ test("class R adds a pending wildcard read as before, from the pending list of i
 
   const p = plan(text, { id: "skill-scripts-ts", reads: [glob] });
 
-  // The capability's own class S scan of docs/** is added too; only the R lines are compared here.
+  // Only the R lines are compared here.
   assert.deepEqual(
     (p.caps[0]?.added ?? []).filter((a) => a.cls === "R").map((a) => [a.cls, a.glob]),
     [["R", glob]],
@@ -98,7 +98,9 @@ test("class S: a wildcard read that the capability declares as a class S scan gi
   const docs = ["docs", "**"].join("/");
   const text = { [ENTRY]: "", ...TREE };
 
-  const p = plan(text, { id: "skill-scripts-ts", reads: [docs] });
+  // docs-index declares the class S scan of docs/** (issue #2476 moved callers-sweep, the former fixture, out of
+  // skill-scripts-ts).
+  const p = plan(text, { id: "docs-index", reads: [docs] });
 
   assert.deepEqual(p.wildcardReads, [], "declared by the capability: no finding");
   const scans = (p.caps[0]?.added ?? []).filter((a) => a.cls === "S");
@@ -107,7 +109,7 @@ test("class S: a wildcard read that the capability declares as a class S scan gi
     [
       [
         docs,
-        "class S, suite scan: scripts/tests/callers-sweep.test.ts scans tracked files by pattern (scripts/tests/lib/callers-sweep.ts:44)",
+        "class S, suite scan: scripts/build-docs-index.ts scans tracked files by pattern (scripts/lib/docs-index/walk.ts:38)",
       ],
     ],
   );

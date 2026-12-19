@@ -102,15 +102,19 @@ test("provisioning guard: ci-job provides Task unless task is false", () => {
   const root = makeFixture();
   for (const f of ROOT_FILES)
     fs.cpSync(path.join(REPO, f), path.join(root, f), { recursive: true });
-  // lint-markdown is a classic job (issue #2321 step 8b): a grouped member's `task: false` is provisioned by its group's
-  // setup step, so the classic job is the one where the provisioning rule bites.
-  const ci = "          id: lint-markdown\n          install: ci\n          node: 22\n";
+  // grep-anti-patterns is a classic job (issue #2321 step 5b): a grouped member's `task: false` is provisioned by its
+  // group's setup step, so the classic job is the one where the provisioning rule bites. lint-markdown, the classic job
+  // this test used before issue #2476, is a member of governance / checks now (spec 0287 R37).
+  const ci = "          id: grep-anti-patterns\n          install: none\n";
   const good = checkTaskProvisioning(root);
-  assert.ok(!good.findings.some((f) => f.includes("lint-markdown")), good.findings.join("\n"));
-  replaceOnce(wf(root), ci, `${ci}          task: false\n      - run: task lint-markdown\n`);
+  assert.ok(
+    !good.findings.some((f) => f.includes("grep-anti-patterns")),
+    good.findings.join("\n"),
+  );
+  replaceOnce(wf(root), ci, `${ci}          task: false\n      - run: task grep-anti-patterns\n`);
   const bad = checkTaskProvisioning(root);
   assert.ok(
-    bad.findings.some((f) => f.includes("lint-markdown") && f.includes("R6a")),
+    bad.findings.some((f) => f.includes("grep-anti-patterns") && f.includes("R6a")),
     "BAD:" + bad.findings.join("\n"),
   );
 });
@@ -251,11 +255,9 @@ test("gate: false on ratchet, a capability that declares paths:, fails (spec 028
 
 test("install: none with gate: false on a capability without paths: passes", () => {
   const root = makeFixture();
-  replaceOnce(
-    wf(root),
-    "          id: check-agents-size\n          install: none\n",
-    "          id: check-agents-size\n          gate: false\n          install: none\n",
-  );
+  // Spec 0287 R37 (issue #2476): check-agents-size is a member of governance / checks, committed with the gate off.
+  const text = fs.readFileSync(path.join(root, ".github", "workflows", "_ci-governance.yml"), "utf8");
+  assert.ok(text.includes("with: {mode: run, id: check-agents-size, install: none, gate: false}"));
   const r = runCheck(root);
   assert.ok(!r.stderr.includes(GATE_MSG), r.stderr);
   assert.ok(!r.stderr.includes("job 'check-agents-size'"), r.stderr);
@@ -602,6 +604,13 @@ function assertStagedLayout(root: string): void {
     (expected["gate"] ?? 0) - ALL_TOP.length,
     "_ci-gate.yml holds the reference gate capabilities other than the top-level ones",
   );
+  // Spec 0287 R1, R37 (issue #2476): the gate stage holds the leading job paths-plan alone; its other checks run in
+  // the governance stage.
+  assert.deepEqual(
+    Object.keys(gateJobs),
+    ["paths-plan"],
+    "_ci-gate.yml holds exactly the job paths-plan (spec 0287 R1, R37)",
+  );
   for (const k of ALL_TOP) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
   assertGateForce(root);
   assertTierWiring(root);
@@ -782,6 +791,39 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       delete asMap(asMap(d["jobs"])["modules"])["needs"];
     });
     assert.throws(() => assertStagedLayout(noGate), /modules: needs/);
+
+    // Spec 0287 R1, R37 (issue #2476): a second job added to _ci-gate.yml. frontmatter returns to the gate stage with
+    // its group, so the R3 counts and the capability keys still agree and only the paths-plan-alone rule fails.
+    const secondGateJob = mutate("_ci-governance.yml", (d) => {
+      delete asMap(d["jobs"])["frontmatter"];
+    });
+    const secondGateFile = path.join(secondGateJob, ".github", "workflows", "_ci-gate.yml");
+    const sg = loadYaml(secondGateFile);
+    asMap(sg["jobs"])["frontmatter"] = {
+      "runs-on": "ubuntu-latest",
+      steps: [
+        { uses: "actions/checkout@v4" },
+        { uses: "./.github/actions/ci-job", with: { id: "frontmatter", yq: "4.54.1" } },
+      ],
+    };
+    fs.writeFileSync(secondGateFile, yaml.dump(sg, { lineWidth: -1 }));
+    // The capability moves too: a file of ci/capabilities/ holds one group (spec 0309 R2).
+    const capDir = path.join(secondGateJob, "ci", "capabilities");
+    const formerGate = path.join(capDir, "governance-former-gate.yml");
+    const capText = fs.readFileSync(formerGate, "utf8");
+    const capFrom = capText.indexOf("  - id: frontmatter\n    group: governance\n");
+    const capEnd = capText.indexOf("      - task ci:frontmatter\n");
+    assert.ok(capFrom >= 0 && capEnd > capFrom, "the anchor of the frontmatter block is present");
+    const block = capText.slice(capFrom, capEnd + "      - task ci:frontmatter\n".length);
+    fs.writeFileSync(formerGate, capText.replace(block, ""));
+    fs.appendFileSync(
+      path.join(capDir, "gate-plan.yml"),
+      `\n${block.replace("    group: governance\n", "    group: gate\n")}`,
+    );
+    assert.throws(
+      () => assertStagedLayout(secondGateJob),
+      /_ci-gate\.yml holds exactly the job paths-plan/,
+    );
 
     // Spec 0287 R21: moving a top-level job into _ci-gate.yml. Spec 0287 R28 (issue #2475): a required context
     // is never a need of a Linux group, which needs gate only.

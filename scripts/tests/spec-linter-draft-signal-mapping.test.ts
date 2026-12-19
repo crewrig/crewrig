@@ -39,8 +39,8 @@ describe("Draft-PR signal CI mapping (spec 0168 delta-01 R9-R11)", () => {
   });
 
   test("GitHub: the lint-specs step env maps github.event.pull_request.draft", T, () => {
-    // lint-specs is a named step of the grouped job repo-and-specs (issue #2321 step 8b); its env is step-scoped.
-    const job = obj(readWorkflowUnion(ROOT)["repo-and-specs"], "jobs.repo-and-specs");
+    // lint-specs is a named step of the grouped job checks (spec 0287 R37, issue #2476); its env is step-scoped.
+    const job = obj(readWorkflowUnion(ROOT)["checks"], "jobs.checks");
     const steps = job["steps"] as Record<string, unknown>[];
     const step = steps.find((s) => s["name"] === "lint-specs");
     const expr = obj(obj(step, "step lint-specs")["env"], "step env")["CREWRIG_PR_DRAFT"];

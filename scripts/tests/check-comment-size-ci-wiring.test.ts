@@ -63,7 +63,7 @@ function assertGithub(
   text: string,
   govCmds: string[] = ciTaskCommands("governance-checks-ts"),
 ): void {
-  // check-comment-size is a named step of the grouped job docs-and-provisioning (issue #2321 step 8b, spec 0287 R2).
+  // check-comment-size is a named step of the grouped job governance / checks (issue #2476, spec 0287 R2, R37).
   const member = ciMemberStep(text, ID);
   assert.equal(member?.shape, "step", `grouped step ${ID} present`);
   assert.ok(member?.call.includes("./.github/actions/ci-job"), "thin ci-job call");

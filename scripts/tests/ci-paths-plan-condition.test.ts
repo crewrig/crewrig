@@ -245,10 +245,9 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
           );
         } else if (members.some((m) => prFiltered.get(m) === false)) {
           shape.always++;
-          assert.ok(
-            !(job.if ?? "").includes("inputs.selected"),
-            `${g}/${key} has an always-selected member`,
-          );
+          // Spec 0287 R28, R37 (SPECS-gate v1-F3 of issue #2476): a lane head with an always-selected member has one
+          // form, no `if:` at all.
+          assert.equal(job.if, undefined, `${g}/${key} has an always-selected member`);
         } else {
           shape.heads++;
           assert.equal(
@@ -266,9 +265,11 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
       );
   });
 
+  // Spec 0287 R37 (issue #2476): governance / checks is the lane head whose members have no `paths:`; it carries no
+  // `if:` (SPECS-gate v1-F3), so it runs whenever the governance caller runs.
   it("an always-selected member of a lane head leaves the job with no predicate and it always runs", () => {
-    const head = must(governanceJobs, "governance-installs");
-    const members = membersOf("governance-installs", head);
+    const head = must(governanceJobs, "checks");
+    const members = membersOf("checks", head);
     assert.ok(members.some((m) => prFiltered.get(m) === false));
     assert.equal(head.if, undefined);
     assert.equal(evalJobIf(head.if, ctx(PR, ",not-a-member,")), true);
