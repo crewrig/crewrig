@@ -41,6 +41,30 @@ test("no base and missing before fail open with a reason", async () => {
   assert.equal(d2.changed, true);
   assert.match(d2.failOpen ?? "", /not fetchable/);
 });
+// Spec 0287 R28 (issue #2475): a forced decision runs the job whatever its paths say; only an explicit force does.
+test("force: a forced decision is changed whatever the paths say; without it the paths decide", async () => {
+  const forced = await decide("x", "pull_request", "", G, ok("b/g\n"), { force: true });
+  assert.deepEqual([forced.changed, forced.forced], [true, true]);
+  const unforced = await decide("x", "pull_request", "", G, ok("b/g\n"), { force: false });
+  assert.deepEqual([unforced.changed, unforced.forced ?? false], [false, false]);
+  const absent = await decide("x", "pull_request", "", G, ok("b/g\n"));
+  assert.deepEqual([absent.changed, absent.forced ?? false], [false, false]);
+});
+test("GATE_FORCE: only the value true forces the job, and a forced run says so", () => {
+  const d = repo();
+  for (const value of ["true", "false", "", "True", "1"]) {
+    const r = cli("scripts/ci-paths-gate.ts", ["--capability", "demo", "--event", "schedule"], d, {
+      GATE_FORCE: value,
+    });
+    assert.equal(r.status, 0, value);
+    assert.match(r.stdout, /changed=true/, value);
+    assert.equal(
+      `${r.stdout}${r.stderr}`.includes("forced by tier or selection fallback"),
+      value === "true",
+      `GATE_FORCE=${value}`,
+    );
+  }
+});
 test("schedule and no paths are always true; unsupported glob throws", async () => {
   assert.equal((await decide("x", "schedule", "", G)).changed, true);
   assert.equal((await decide("x", "workflow_dispatch", "", G)).changed, true);
@@ -530,11 +554,13 @@ test("every later-stage job carries the selection predicate of its members (spec
       const ifText = job.if ?? "";
       const lane = job.needs !== undefined;
       if (ids.every((id) => pullRequestOnly.get(id) === true)) {
-        // A pull-request-only job is a lane tail (spec 0287 R28): it keeps its event guard, not the selection.
+        // A pull-request-only job is a lane tail (spec 0287 R28): its event guard, and the selection of its members
+        // (issue #2475), so a push never runs it while a pull request runs it only where the selection picks it.
         const guard = lane
           ? "!cancelled() && github.event_name == 'pull_request'"
           : "github.event_name == 'pull_request'";
-        assert.equal(ifText, `\${{ ${guard} }}`, `${group}/${key} is pull-request only`);
+        const expected = lane ? `${guard} && (${selectionPredicate(ids)})` : guard;
+        assert.equal(ifText, `\${{ ${expected} }}`, `${group}/${key} is pull-request only`);
         continue;
       }
       if (!lane && ids.some((id) => pullRequestFiltered.get(id) === false)) {

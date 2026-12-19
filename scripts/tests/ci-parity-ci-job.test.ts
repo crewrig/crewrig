@@ -228,14 +228,16 @@ test("gate: false on a capability that has paths: fails naming the job", () => {
   assert.match(r.stderr, new RegExp(`capability 'build-components-ts'.*${GATE_MSG}`));
 });
 
-test("gate: false on a capability without paths: passes (the committed windows jobs)", () => {
+// Spec 0287 R28 (issue #2475): the windows members declare paths:, so their path gate stays on and no `gate: false` is left.
+test("the committed windows members carry no gate: false (their paths: are the gate)", () => {
   const root = makeFixture();
   const text = fs.readFileSync(path.join(root, ".github", "workflows", "_ci-windows.yml"), "utf8");
-  assert.ok(text.includes("          id: windows-node-floor-guard\n          gate: false\n"));
+  assert.ok(text.includes("          id: windows-node-floor-guard\n"));
+  assert.ok(!text.includes("gate: false"));
   assert.ok(!runCheck(root).stderr.includes(GATE_MSG));
 });
 
-test("install: none with gate: false on a capability without paths: passes", () => {
+test("gate: false on ratchet, a capability that declares paths:, fails (spec 0285 R7)", () => {
   const root = makeFixture();
   replaceOnce(
     wf(root),
@@ -243,8 +245,20 @@ test("install: none with gate: false on a capability without paths: passes", () 
     "          id: ratchet\n          gate: false\n          install: none\n",
   );
   const r = runCheck(root);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, new RegExp(`capability 'ratchet'.*${GATE_MSG}`));
+});
+
+test("install: none with gate: false on a capability without paths: passes", () => {
+  const root = makeFixture();
+  replaceOnce(
+    wf(root),
+    "          id: check-agents-size\n          install: none\n",
+    "          id: check-agents-size\n          gate: false\n          install: none\n",
+  );
+  const r = runCheck(root);
   assert.ok(!r.stderr.includes(GATE_MSG), r.stderr);
-  assert.ok(!r.stderr.includes("job 'ratchet'"), r.stderr);
+  assert.ok(!r.stderr.includes("job 'check-agents-size'"), r.stderr);
 });
 
 // Spec 0264 R15, R18: every windows-latest job of build.yml bounds its runtime.
@@ -288,7 +302,8 @@ const DEDUPE = "push-dedupe";
 // Spec 0287 R32: the aggregate `ci-result` is the fifth top-level job, but it is no leaf: it needs every other job.
 const AGGREGATE = ["ci-result"];
 const ALL_TOP = [...TOP_LEVEL, DEDUPE, ...AGGREGATE];
-const LINUX_NEEDS = ["gate", ...REQUIRED];
+// Spec 0287 R28 (issue #2475): the Linux groups need gate only; the two required contexts gate the merge on their own.
+const LINUX_NEEDS = ["gate"];
 // Spec 0287 R34: the dedupe operand, on `gate` and (as its last operand) on `windows`; the result clause makes it
 // fail open (a failed or skipped push-dedupe never skips a caller).
 const DEDUPE_OPERAND =
@@ -321,9 +336,26 @@ const SUCCESSORS = [
   "windows-crewrig-author",
   "windows-crewrig-extension",
 ];
-const NO_TIER_JOBS = [
-  "windows-history-import",
-  "windows-service-task",
+// Spec 0287 R28 (issue #2475): the selection predicate of a path-selected job, and of a lane head of _ci-windows.yml,
+// is the pull-request-only tier operand, the fallbacks, then one `contains` per member it runs.
+const SELECT_WINDOWS =
+  "github.event_name != 'pull_request' || inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all'";
+const SELECT_SCOPE =
+  "github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all'";
+const containsSelected = (ids: string[]): string =>
+  ids.map((i) => ` || contains(inputs.selected, ',${i},')`).join("");
+const WINDOWS_SELECT_IF = (ids: string[]): string =>
+  `\${{ ${SELECT_WINDOWS}${containsSelected(ids)} }}`;
+const REQUIRED_IF = (id: string): string =>
+  `\${{ !cancelled() && (${SELECT_SCOPE} || contains(needs.pr-scope.outputs.selected, ',${id},')) }}`;
+// Spec 0287 R28: the two GATE_FORCE expressions (read only by ci-paths-gate.ts --capability on GitHub).
+const GATE_FORCE_SCOPE =
+  "${{ github.event_name == 'pull_request' && (needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all') }}";
+const GATE_FORCE_WINDOWS =
+  "${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}";
+// The windows callee jobs that carry a selection predicate: the two single jobs and the four lane heads.
+const WINDOWS_SINGLE = ["windows-service-task", "windows-history-import"];
+const WINDOWS_HEADS = [
   "windows-services",
   "windows-build",
   "windows-governance",
@@ -489,6 +521,12 @@ function assertStagedLayout(root: string): void {
       // Spec 0287 R21: the two required contexts are ordinary top-level jobs with steps.
       assert.ok(Array.isArray(j["steps"]), `${k}: a top-level job has steps`);
       assert.ok(!("uses" in j), `${k}: a top-level job has no uses`);
+      if (REQUIRED.includes(k)) {
+        // Spec 0287 R28 (issue #2475): the required contexts need pr-scope and carry the selection predicate.
+        assert.deepEqual(j["needs"], ["pr-scope"], `${k}: needs pr-scope only`);
+        assert.equal(norm(j["if"]), REQUIRED_IF(k), `${k}: selection predicate`);
+        continue;
+      }
       assert.equal(j["needs"], undefined, `${k}: no needs`);
       assert.ok(!("if" in j), `${k}: a top-level job has no if`);
       continue;
@@ -565,6 +603,7 @@ function assertStagedLayout(root: string): void {
     "_ci-gate.yml holds the reference gate capabilities other than the top-level ones",
   );
   for (const k of ALL_TOP) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
+  assertGateForce(root);
   assertTierWiring(root);
 }
 
@@ -572,17 +611,20 @@ function assertStagedLayout(root: string): void {
 function assertTierWiring(root: string): void {
   const dir = path.join(root, ".github", "workflows");
   const callerJobs = asMap(loadYaml(path.join(dir, "build.yml"))["jobs"]);
-  // R35 (c): pr-scope exposes both outputs.
+  // R35 (c) and R28 (issue #2475): pr-scope exposes spec-only, tier and selected.
   assert.deepEqual(
     Object.keys(asMap(asMap(callerJobs["pr-scope"])["outputs"])).sort(),
-    ["spec-only", "tier"],
-    "pr-scope exposes spec-only and tier",
+    ["selected", "spec-only", "tier"],
+    "pr-scope exposes spec-only, tier and selected",
   );
-  // R1: the windows caller passes `with: tier` from pr-scope, and no other caller passes tier.
+  // R1, R28: the windows caller passes `with: tier` and `with: selected` from pr-scope, and no other caller passes tier.
   assert.deepEqual(
     asMap(asMap(callerJobs["windows"])["with"]),
-    { tier: "${{ needs.pr-scope.outputs.tier }}" },
-    "windows passes with: tier",
+    {
+      tier: "${{ needs.pr-scope.outputs.tier }}",
+      selected: "${{ needs.pr-scope.outputs.selected }}",
+    },
+    "windows passes with: tier and selected",
   );
   for (const [k, v] of Object.entries(callerJobs))
     if (k !== "windows")
@@ -603,10 +645,69 @@ function assertTierWiring(root: string): void {
   const winJobs = asMap(win["jobs"]);
   for (const k of SUCCESSORS)
     assert.equal(norm(asMap(winJobs[k])["if"]), SUCCESSOR_IF, `${k}: successor if`);
-  for (const k of NO_TIER_JOBS)
-    assert.ok(!JSON.stringify(asMap(winJobs[k])).includes("inputs.tier"), `${k}: no tier operand`);
+  // R28 (issue #2475): the two single jobs and the four lane heads carry the selection predicate of their members.
+  assert.equal(
+    norm(asMap(winJobs["windows-service-task"])["if"]),
+    `\${{ !cancelled() && (${SELECT_WINDOWS}${containsSelected(["windows-service-task"])}) }}`,
+    "windows-service-task: selection predicate",
+  );
+  assert.equal(
+    norm(asMap(winJobs["windows-history-import"])["if"]),
+    WINDOWS_SELECT_IF(["windows-history-import"]),
+    "windows-history-import: selection predicate",
+  );
+  for (const k of WINDOWS_HEADS)
+    assert.equal(
+      norm(asMap(winJobs[k])["if"]),
+      WINDOWS_SELECT_IF(capabilitiesOf(k, winJobs[k])),
+      `${k}: selection predicate names exactly its members`,
+    );
   // R35 (c): the list exists, is readable, non-empty, holds main, and is non-empty only with its recorded evidence.
   assertQueueList(root);
+}
+
+/**
+ * Spec 0287 R28 (issue #2475): the capabilities whose reference declares GATE_FORCE are exactly the jobs or member steps
+ * that carry it, one-to-one. build.yml places it with the scope expression, the callees with the windows expression.
+ */
+function assertGateForce(root: string): void {
+  const dir = path.join(root, ".github", "workflows");
+  const reference = asMap(yaml.load(readReferenceText(root)));
+  const declared = (reference["capabilities"] as unknown[])
+    .map(asMap)
+    .filter((c) => asMap(c["env"])["GATE_FORCE"] !== undefined)
+    .map((c) => String(c["id"]));
+  assert.ok(declared.length > 0, "some capability declares GATE_FORCE");
+  const placed: string[] = [];
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f === "build.yml" || f.startsWith("_ci-"))
+    .sort();
+  for (const f of files) {
+    const expected = f === "build.yml" ? GATE_FORCE_SCOPE : GATE_FORCE_WINDOWS;
+    const jobs = asMap(loadYaml(path.join(dir, f))["jobs"]);
+    for (const [key, raw] of Object.entries(jobs)) {
+      const job = asMap(raw);
+      const jobEnv = asMap(job["env"]);
+      if (jobEnv["GATE_FORCE"] !== undefined) {
+        placed.push(key);
+        assert.equal(norm(jobEnv["GATE_FORCE"]), expected, `${f}: ${key} GATE_FORCE expression`);
+      }
+      const steps = Array.isArray(job["steps"]) ? (job["steps"] as unknown[]) : [];
+      for (const s of steps.map(asMap)) {
+        const env = asMap(s["env"]);
+        if (env["GATE_FORCE"] === undefined) continue;
+        const id = String(asMap(s["with"])["id"] ?? s["id"]);
+        placed.push(id);
+        assert.equal(norm(env["GATE_FORCE"]), expected, `${f}: ${id} GATE_FORCE expression`);
+      }
+    }
+  }
+  assert.deepEqual(
+    [...placed].sort(),
+    [...declared].sort(),
+    "GATE_FORCE placements are one-to-one with the capabilities that declare it",
+  );
 }
 
 /** Spec 0287 R35 (c): ci/queue-protected-bases.txt, the offline pieces of the evidence rule. Throws on a violation. */
@@ -682,7 +783,8 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     });
     assert.throws(() => assertStagedLayout(noGate), /modules: needs/);
 
-    // Spec 0287 R21: moving a required job into _ci-gate.yml, or dropping it from a Linux group's needs.
+    // Spec 0287 R21: moving a top-level job into _ci-gate.yml. Spec 0287 R28 (issue #2475): a required context
+    // is never a need of a Linux group, which needs gate only.
     for (const k of ALL_TOP) {
       const root = mutate("build.yml", (d) => {
         delete asMap(d["jobs"])[k];
@@ -694,11 +796,11 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       assert.throws(() => assertStagedLayout(root), /caller jobs|must be a top-level/);
 
       if (!REQUIRED.includes(k)) continue;
-      const dropped = mutate("build.yml", (d) => {
+      const added = mutate("build.yml", (d) => {
         const m = asMap(asMap(d["jobs"])["modules"]);
-        m["needs"] = (m["needs"] as string[]).filter((n) => n !== k);
+        m["needs"] = [...(m["needs"] as string[]), k];
       });
-      assert.throws(() => assertStagedLayout(dropped), /modules: needs/);
+      assert.throws(() => assertStagedLayout(added), /modules: needs/);
     }
 
     // Spec 0287 R22-R24: pr-scope in a Linux group's needs, and every edit of the windows `if:`.
@@ -805,13 +907,13 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       [
         "ratchet gets the dedupe if",
         "ratchet",
-        "ratchet: a top-level job has no if",
+        "ratchet: selection predicate",
         (j) => void (j["if"] = `\${{ ${DEDUPE_OPERAND} }}`),
       ],
       [
         "ratchet needs push-dedupe",
         "ratchet",
-        "ratchet: no needs",
+        "ratchet: needs pr-scope only",
         (j) => void (j["needs"] = [DEDUPE]),
       ],
       [
@@ -1023,16 +1125,6 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
         (c) => c.replace(operand("gate"), ""),
       ],
       [
-        "ratchet operand dropped",
-        "if: lacks the needs\\.ratchet\\.result operand",
-        (c) => c.replace(operand("ratchet"), ""),
-      ],
-      [
-        "lint-typescript operand dropped",
-        "if: lacks the needs\\.lint-typescript\\.result operand",
-        (c) => c.replace(operand("lint-typescript"), ""),
-      ],
-      [
         "an extra operand",
         "if: text differs from the R34 condition",
         (c) => c.replace(" }}", " && github.event_name == 'push' }}"),
@@ -1048,8 +1140,12 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     for (const job of TOP_LEVEL)
       assert.throws(
         () => assertStagedLayout(jobEdit(job, (j) => void (j["if"] = LINUX_IF))),
-        new RegExp(`${job}: a top-level job has no if`),
-        `${job} must not carry an if`,
+        new RegExp(
+          REQUIRED.includes(job)
+            ? `${job}: selection predicate`
+            : `${job}: a top-level job has no if`,
+        ),
+        `${job} must not carry the Linux if`,
       );
   } finally {
     // Only directories created by mkdtemp above.
@@ -1146,7 +1242,7 @@ test("spec 0287 R9: each mutation of the tier wiring fails the assertion functio
       [
         "pr-scope without the tier output",
         "build.yml",
-        "pr-scope exposes spec-only and tier",
+        "pr-scope exposes spec-only, tier and selected",
         (d) => void delete asMap(job(d, "pr-scope")["outputs"])["tier"],
       ],
       [
@@ -1193,14 +1289,57 @@ test("spec 0287 R9: each mutation of the tier wiring fails the assertion functio
           void (job(d, "windows-crewrig-launcher-c")["if"] =
             "${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') && needs.windows-services.result == 'success' }}"),
       ],
-      ...NO_TIER_JOBS.map((k): [string, string, string, (d: Doc) => void] => [
-        `${k} given a tier operand`,
+      // Spec 0287 R28 (issue #2475): a selected windows job or lane head without the selection of its members.
+      ...[...WINDOWS_SINGLE, ...WINDOWS_HEADS].map(
+        (k): [string, string, string, (d: Doc) => void] => [
+          `${k} without the selection of its members`,
+          "_ci-windows.yml",
+          `${k}: selection predicate`,
+          (d) =>
+            void (job(d, k)["if"] =
+              "${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}"),
+        ],
+      ),
+      [
+        "a lane head that drops one of its members",
         "_ci-windows.yml",
-        `${k}: no tier operand`,
+        "windows-services: selection predicate names exactly its members",
         (d) =>
-          void (job(d, k)["if"] =
-            "${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}"),
-      ]),
+          void (job(d, "windows-services")["if"] = String(job(d, "windows-services")["if"]).replace(
+            " || contains(inputs.selected, ',windows-task-residue,')",
+            "",
+          )),
+      ],
+      [
+        "a path-selected job without GATE_FORCE",
+        "_ci-windows.yml",
+        "GATE_FORCE placements are one-to-one",
+        (d) => void delete job(d, "windows-service-task")["env"],
+      ],
+      [
+        "a GATE_FORCE with another expression",
+        "build.yml",
+        "ratchet GATE_FORCE expression",
+        (d) => void (asMap(job(d, "ratchet")["env"])["GATE_FORCE"] = "${{ true }}"),
+      ],
+      [
+        "a GATE_FORCE on a caller that runs no path-selected capability",
+        "build.yml",
+        "GATE_FORCE",
+        (d) => void (job(d, "modules")["env"] = { GATE_FORCE: "${{ false }}" }),
+      ],
+      [
+        "the required context without pr-scope in its needs",
+        "build.yml",
+        "lint-typescript: needs pr-scope only",
+        (d) => void (job(d, "lint-typescript")["needs"] = []),
+      ],
+      [
+        "the required context with the selection predicate of the other context",
+        "build.yml",
+        "ratchet: selection predicate",
+        (d) => void (job(d, "ratchet")["if"] = job(d, "lint-typescript")["if"]),
+      ],
     ];
     for (const [name, file, pattern, edit] of cases)
       assert.throws(() => assertStagedLayout(mutate(file, edit)), new RegExp(pattern), name);

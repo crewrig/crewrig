@@ -709,7 +709,12 @@ describe("R6 (c) push-dedupe: gate and windows alone read it, in the fail-open s
   });
   it("the dedupe operand added to ratchet is a finding naming ratchet", () => {
     const out = conditions(
-      withBuild((t) => t.replace("  ratchet:\n", `  ratchet:\n    if: \${{ ${OPERAND} }}\n`)),
+      withBuild((t) =>
+        t.replace(
+          /(  ratchet:\n    needs: \[pr-scope\]\n)    if: .*\n/,
+          `$1    if: \${{ ${OPERAND} }}\n`,
+        ),
+      ),
     );
     assert.match(
       out,
@@ -765,7 +770,10 @@ describe("R6 (c) push-dedupe: gate and windows alone read it, in the fail-open s
   it("ratchet reading needs.gate.result is a finding naming ratchet", () => {
     const out = conditions(
       withBuild((t) =>
-        t.replace("  ratchet:\n", "  ratchet:\n    if: ${{ needs.gate.result == 'success' }}\n"),
+        t.replace(
+          /(  ratchet:\n    needs: \[pr-scope\]\n)    if: .*\n/,
+          "$1    if: ${{ needs.gate.result == 'success' }}\n",
+        ),
       ),
     );
     assert.match(

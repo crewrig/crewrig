@@ -824,3 +824,44 @@ describe("a deduplicated push cites the merge_group run (spec 0287 R34)", () => 
       assert.ok(!fs.existsSync(summary));
     }));
 });
+
+// Spec 0287 R28 (issue #2475): ratchet and lint-typescript skip only on a pull request at draft or ready, when pr-scope
+// succeeded and its `selected` names other paths; an empty, `all` or malformed selection and any other tier refuse it.
+describe("ratchet and lint-typescript skip only when the path selection leaves them out (spec 0287 R28)", () => {
+  const requiredSkip = (
+    job: string,
+    tier: string,
+    selected: string | undefined,
+    scope: "success" | "failure" = "success",
+  ): string[] => {
+    const needs = needsOf({
+      name: "",
+      event: "pull_request",
+      selected: "all",
+      results: { [job]: "skipped", "pr-scope": scope },
+      specOnly: "false",
+      tier,
+      offenders: [],
+    });
+    const outputs = needs["pr-scope"]?.outputs;
+    if (outputs !== undefined && selected !== undefined) outputs["selected"] = selected;
+    return verdict({ event: "pull_request", needs, selected: "all", groupIds: GROUPS }).map(
+      (o) => o.job,
+    );
+  };
+  for (const job of ["ratchet", "lint-typescript"]) {
+    it(`${job}: a skip at draft or ready is permitted when the selection names other paths`, () => {
+      assert.deepEqual(requiredSkip(job, "draft", ",other-job,"), [], job);
+      assert.deepEqual(requiredSkip(job, "ready", ",other-job,"), [], job);
+    });
+    it(`${job}: a skip is refused when the selection names it, is empty, is all or is malformed`, () => {
+      for (const selected of [`,${job},`, "", "all", "not a list"])
+        assert.deepEqual(requiredSkip(job, "draft", selected), [job], `${job} ${selected}`);
+    });
+    it(`${job}: a skip is refused at full, queue or with pr-scope failed, and a success is never refused`, () => {
+      assert.deepEqual(requiredSkip(job, "full", ",other-job,"), [job], job);
+      assert.ok(requiredSkip(job, "draft", ",other-job,", "failure").includes(job), job);
+      assert.deepEqual(requiredSkip(job, "draft", undefined), [job], `${job} without selected`);
+    });
+  }
+});

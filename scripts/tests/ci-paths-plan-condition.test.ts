@@ -17,14 +17,19 @@ import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 const REPO = path.resolve(import.meta.dirname, "..", "..");
 
 interface Step {
+  id?: string;
+  if?: string;
+  run?: string;
   uses?: string;
   with?: { id?: string; mode?: string };
+  "continue-on-error"?: boolean;
 }
 interface Job {
   if?: string;
   needs?: unknown;
   steps?: Step[];
   with?: Record<string, string>;
+  outputs?: Record<string, string>;
   "continue-on-error"?: boolean;
 }
 interface Workflow {
@@ -192,7 +197,7 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
       c.triggers.length > 0 && c.triggers.every((t) => t.kind === "pull-request"),
     ]),
   );
-  const PR_ONLY_TAIL = "${{ !cancelled() && github.event_name == 'pull_request' }}";
+  const PR_ONLY_GUARD = "!cancelled() && github.event_name == 'pull_request'";
 
   it("every callee declares inputs.selected, a string defaulting to 'all'", () => {
     for (const g of CALLEES) {
@@ -222,8 +227,14 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
           );
         if (prOnlyKeys.has(key)) {
           shape.prTails++;
-          const want =
-            siblings.length === 0 ? "${{ github.event_name == 'pull_request' }}" : PR_ONLY_TAIL;
+          // Spec 0287 R28 (issue #2475): a pull-request-only job whose members are path-selected also carries their
+          // selection predicate, after the pull-request guard.
+          const guard =
+            siblings.length === 0 ? "github.event_name == 'pull_request'" : PR_ONLY_GUARD;
+          const filtered = members.some((m) => prFiltered.get(m) === true);
+          const want = filtered
+            ? `\${{ ${guard} && (${selectionPredicate(members)}) }}`
+            : `\${{ ${guard} }}`;
           assert.equal(job.if, want, `${g}/${key} is pull-request only`);
         } else if (siblings.length === 1) {
           shape.successors++;
@@ -263,34 +274,53 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
     assert.equal(evalJobIf(head.if, ctx(PR, ",not-a-member,")), true);
   });
 
-  it("ratchet and lint-typescript carry no if:, and windows and the gate jobs do not read selected", () => {
+  it("ratchet and lint-typescript read pr-scope only, and windows and the gate jobs do not read the gate output", () => {
     const build = load("build.yml").jobs;
-    for (const k of ["ratchet", "lint-typescript"]) assert.equal(must(build, k).if, undefined, k);
+    // Spec 0287 R28 (issue #2475): the required contexts are selected from pr-scope, never from the gate output.
+    for (const k of ["ratchet", "lint-typescript"]) {
+      assert.deepEqual(must(build, k).needs, ["pr-scope"], k);
+      assert.match(
+        must(build, k).if ?? "",
+        new RegExp(`contains\\(needs\\.pr-scope\\.outputs\\.selected, ',${k},'\\)`),
+      );
+      assert.ok(!/needs\.gate/.test(must(build, k).if ?? ""), k);
+    }
     assert.ok(!/selected|paths-plan/.test(must(build, "windows").if ?? ""));
-    // Spec 0287 R1, R36: windows passes `tier` and nothing else, so it never reads the path decision.
-    assert.deepEqual(
-      Object.keys(must(build, "windows").with ?? {}),
-      ["tier"],
-      "windows takes no with: selected, only with: tier",
-    );
     for (const [k, job] of Object.entries(load("_ci-gate.yml").jobs))
       assert.ok(!/inputs\.selected|paths-plan/.test(job.if ?? ""), `gate/${k}`);
     assert.equal(must(load("_ci-gate.yml").jobs, "paths-plan").if, undefined);
   });
 
-  it("only the four later-stage callers pass selected, from the gate output, and windows does not", () => {
+  it("the four later-stage callers pass selected from the gate output; windows passes it from pr-scope (spec 0287 R28)", () => {
     const build = load("build.yml").jobs;
     const passing = Object.entries(build)
       .filter(([, j]) => j.with !== undefined && "selected" in j.with)
       .map(([k]) => k)
       .sort();
-    assert.deepEqual(passing, [...CALLEES].sort());
+    assert.deepEqual(passing, [...CALLEES, "windows"].sort());
     for (const g of CALLEES)
       assert.equal(must(build, g).with?.["selected"], "${{ needs.gate.outputs.selected }}", g);
-    assert.ok(!(passing as string[]).includes("windows"));
+    assert.equal(
+      must(build, "windows").with?.["selected"],
+      "${{ needs.pr-scope.outputs.selected }}",
+      "windows",
+    );
+    assert.deepEqual(Object.keys(must(build, "windows").with ?? {}).sort(), ["selected", "tier"]);
   });
 
   it("paths-plan is continue-on-error, so a failed plan does not skip the later-stage callers", () => {
     assert.equal(must(load("_ci-gate.yml").jobs, "paths-plan")["continue-on-error"], true);
+  });
+
+  // Spec 0287 R28 (issue #2475): pr-scope publishes `selected` from its plan step; a failed plan leaves it empty, which
+  // every consumer reads as all (fail open), so the step is continue-on-error and runs on a pull request only.
+  it("pr-scope publishes selected from a plan step that is continue-on-error and runs on a pull request only", () => {
+    const scope = must(load("build.yml").jobs, "pr-scope");
+    assert.equal(scope.outputs?.["selected"], "${{ steps.plan.outputs.selected }}");
+    const plan = (scope.steps ?? []).find((s) => s.id === "plan");
+    assert.ok(plan, "a plan step");
+    assert.equal(plan.if, "github.event_name == 'pull_request'");
+    assert.equal(plan["continue-on-error"], true);
+    assert.match(String(plan.run), /scripts\/ci-paths-gate\.ts --all --json$/);
   });
 });

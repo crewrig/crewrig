@@ -6,8 +6,9 @@
 // loops (R29); the lanes of each callee (a lane is a chain, so it is a job with no sibling `needs`); the slots at the
 // stage start and at the later boundary are at most CONCURRENCY_CAP (R30); every lane successor starts its condition with
 // `!cancelled() &&` (R28); every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3); the
-// caller graph R30 counts on (the later callers need gate, ratchet and lint-typescript; the four top-level jobs have no
-// `needs`; gate needs push-dedupe; windows needs pr-scope and push-dedupe, R34); every capability of the six groups runs in exactly one job (R2), so no
+// caller graph R30 counts on (the later callers need gate only; ratchet and lint-typescript need pr-scope only and still
+// count at the stage start; pr-scope and push-dedupe have no `needs`; gate needs push-dedupe; windows needs pr-scope and
+// push-dedupe, R34); every capability of the six groups runs in exactly one job (R2), so no
 // capability sits in two Linux jobs; the job total of the workflow stays under JOB_CEILING (issue #2321: a future change
 // cannot re-inflate the job count unnoticed); the Windows lane layout (R33, issue #2427): the five chains of
 // `_ci-windows.yml`, every lane head in the ready set of ADR-0030 decision 1 (the five heads plus windows-service-task,
@@ -94,8 +95,8 @@ const JOB_CEILING = 67;
 const TOP_LEVEL = ["lint-typescript", "pr-scope", "push-dedupe", "ratchet"];
 /** Spec 0287 R32: the aggregate job of build.yml. It needs every other job, starts last and holds no job slot. */
 const AGGREGATE = ["ci-result"];
-/** The `needs` of each later caller (spec 0287 R4, R21). */
-const LATER_NEEDS = ["gate", "lint-typescript", "ratchet"];
+/** The `needs` of each later caller (spec 0287 R4, R21, issue #2475: the required contexts leave the Linux callers). */
+const LATER_NEEDS = ["gate"];
 /** The groups of the capabilities that build.yml and its six callees run (the empty group is standalone workflows). */
 const BUILD_GROUPS = new Set([
   "gate",
@@ -105,7 +106,7 @@ const BUILD_GROUPS = new Set([
   "integration",
   "windows",
 ]);
-/** The callees of the later stage: build.yml starts them once gate, ratchet and lint-typescript have succeeded. */
+/** The callees of the later stage: build.yml starts them once gate has succeeded (spec 0287 R4). */
 const LATER = ["modules", "governance", "extensions", "integration"];
 
 interface Step {
@@ -290,7 +291,10 @@ function analyse(root: string): Analysis {
       successorCount++;
       const expr = /^\$\{\{\s*([\s\S]*?)\s*\}\}$/.exec(job.if ?? "")?.[1] ?? "";
       const prefixed = /^!cancelled\(\)( && |$)/.test(expr);
-      const selects = !expr.includes("inputs.selected") || expr.startsWith("!cancelled() && (");
+      // The selection predicate is one parenthesised group, optionally after the pull-request guard (spec 0287 R28).
+      const selects =
+        !expr.includes("inputs.selected") ||
+        /^!cancelled\(\) && (github\.event_name == 'pull_request' && )?\(/.test(expr);
       if (!prefixed || !selects)
         successors.push(`${k}/${key}: if ${JSON.stringify(job.if ?? null)}`);
     }
@@ -347,9 +351,14 @@ function analyse(root: string): Analysis {
     .sort()
     .join();
   if (aggregateNeeds !== otherJobs) stage.push("ci-result must need every other job of build.yml");
-  for (const k of TOP_LEVEL)
+  // Spec 0287 R4: pr-scope and push-dedupe start at the stage start; ratchet and lint-typescript need pr-scope only.
+  for (const k of ["pr-scope", "push-dedupe"])
     if (needsOf(build[k] ?? {}).length > 0)
       stage.push(`${k} has a needs, so it is not a stage-start slot`);
+  for (const k of ["lint-typescript", "ratchet"]) {
+    const n = [...needsOf(build[k] ?? {})].sort().join();
+    if (n !== "pr-scope") stage.push(`${k} needs ${n || "nothing"}, not pr-scope (R4)`);
+  }
   // Spec 0287 R34: the gate caller needs push-dedupe, and only it.
   if (needsOf(build["gate"] ?? {}).join() !== "push-dedupe")
     stage.push("the gate caller must need push-dedupe only");
@@ -374,10 +383,10 @@ function analyse(root: string): Analysis {
       "the windows caller must call _ci-windows.yml and need only pr-scope and push-dedupe",
     );
 
-  // Stage start: the top-level runner jobs with no `needs` (a caller is not a runner slot), the gate lanes, the
-  // Windows lanes (windows needs only pr-scope and push-dedupe, both stage-start jobs), and the standalone jobs of the plan.
+  // Stage start: the top-level runner jobs (R30 counts ratchet and lint-typescript here although they start after pr-scope),
+  // the gate lanes, the Windows lanes (windows needs only pr-scope and push-dedupe), and the standalone jobs of the plan.
   const topLevel = Object.entries(build).filter(
-    ([, j]) => needsOf(j).length === 0 && j.uses === undefined,
+    ([k, j]) => j.uses === undefined && !AGGREGATE.includes(k),
   );
   const t0 = boundary([
     ["top-level", topLevel.length],
@@ -585,8 +594,8 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     const m = analyseMutant([
       [
         "_ci-windows.yml",
-        "    needs: windows-history-import\n    if: ${{ !cancelled() }}",
-        "    needs: windows-history-import\n    if: ${{ success() }}",
+        "    needs: windows-history-import\n    if: ${{ !cancelled() && (",
+        "    needs: windows-history-import\n    if: ${{ success() && (",
       ],
     ]);
     assert.ok(
@@ -653,13 +662,9 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     );
   });
 
-  it("a later caller that drops ratchet from its needs fails the stage facts (R4)", () => {
+  it("a later caller that takes a required context into its needs fails the stage facts (R4, issue #2475)", () => {
     const m = analyseMutant([
-      [
-        "build.yml",
-        "  modules:\n    needs: [gate, ratchet, lint-typescript]",
-        "  modules:\n    needs: [gate, lint-typescript]",
-      ],
+      ["build.yml", "  modules:\n    needs: [gate]", "  modules:\n    needs: [gate, ratchet]"],
     ]);
     assert.ok(
       m.stage.some((s) => s.startsWith("modules needs")),
@@ -686,16 +691,16 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     assert.equal(m.jobTotal, real.jobTotal + 1, "a renamed aggregate counts as an ordinary job");
   });
 
-  it("a needs on ratchet removes a stage-start slot and fails the stage facts", () => {
+  it("a needs on ratchet beyond pr-scope fails the stage facts (R4, issue #2475)", () => {
     const m = analyseMutant([
       [
         "build.yml",
-        "  ratchet:\n    runs-on: ubuntu-latest\n",
-        "  ratchet:\n    needs: pr-scope\n    runs-on: ubuntu-latest\n",
+        "  ratchet:\n    needs: [pr-scope]\n",
+        "  ratchet:\n    needs: [pr-scope, push-dedupe]\n",
       ],
     ]);
     assert.ok(
-      m.stage.some((s) => s.startsWith("ratchet has a needs")),
+      m.stage.some((s) => s.startsWith("ratchet needs")),
       m.stage.join("; "),
     );
   });
@@ -840,38 +845,46 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
   });
 });
 
-// Spec 0287 R36 (issue #2423): the `tier` operand belongs to the five queue-only successors and to no other job of
-// `_ci-windows.yml`: not to a lane head, not to windows-service-task (they are the ready set, which runs at ready).
+// Spec 0287 R36 (issue #2423) and R28 (issue #2475): the `tier` operand that skips a job unconditionally belongs to the
+// five queue-only Windows successors alone. A lane head and windows-service-task read the tier only inside their
+// selection predicate, so at the ready tier they run exactly when they are selected.
 describe("the tier operand sits on the five queue-only Windows successors only (spec 0287 R36, R33)", () => {
   const FILE = path.join(REPO, ".github", "workflows", "_ci-windows.yml");
-  /** The keys of the jobs whose `if:` reads `inputs.tier` in a `_ci-windows.yml` text, sorted. */
-  const tierJobs = (text: string): string[] =>
+  /** The keys of the jobs whose `if:` skips on the tier with no selection clause, in a `_ci-windows.yml` text, sorted. */
+  const tierSkipJobs = (text: string): string[] =>
     Object.entries((yaml.load(text) as { jobs: Jobs }).jobs)
-      .filter(([, j]) => String(j.if ?? "").includes("inputs.tier"))
+      .filter(([, j]) => {
+        const c = String(j.if ?? "");
+        return c.includes("inputs.tier") && !c.includes("inputs.selected");
+      })
       .map(([k]) => k)
       .sort();
   const text = fs.readFileSync(FILE, "utf8");
 
-  it("the real file: the five successors read inputs.tier, the ready set does not", () => {
-    assert.deepEqual(tierJobs(text), [...WINDOWS_QUEUE_ONLY].sort());
-    for (const k of WINDOWS_READY) assert.ok(!tierJobs(text).includes(k), k);
+  it("the real file: the five successors skip on the tier, and the ready set reads it only with its selection", () => {
+    assert.deepEqual(tierSkipJobs(text), [...WINDOWS_QUEUE_ONLY].sort());
+    const jobs = (yaml.load(text) as { jobs: Jobs }).jobs;
+    for (const k of WINDOWS_READY) {
+      const c = String(jobs[k]?.if ?? "");
+      assert.ok(!c.includes("inputs.tier") || c.includes("inputs.selected"), k);
+    }
   });
-  it("a lane head given a tier operand is caught", () => {
+  it("a lane head that skips on the tier without its selection is caught", () => {
     const mutated = text.replace(
-      "  windows-services:\n",
-      "  windows-services:\n    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}\n",
+      /(  windows-services:\n {4}if: \$\{\{ )[^\n]*\}\}/,
+      "$1github.event_name != 'pull_request' || inputs.tier != 'ready' }}",
     );
     assert.notEqual(mutated, text);
-    assert.deepEqual(tierJobs(mutated), [...WINDOWS_QUEUE_ONLY, "windows-services"].sort());
-    assert.notDeepEqual(tierJobs(mutated), [...WINDOWS_QUEUE_ONLY].sort());
+    assert.deepEqual(tierSkipJobs(mutated), [...WINDOWS_QUEUE_ONLY, "windows-services"].sort());
+    assert.notDeepEqual(tierSkipJobs(mutated), [...WINDOWS_QUEUE_ONLY].sort());
   });
-  it("windows-service-task given a tier operand is caught", () => {
+  it("windows-service-task given a tier operand without its selection is caught", () => {
     const mutated = text.replace(
-      "    needs: windows-history-import\n    if: ${{ !cancelled() }}",
-      "    needs: windows-history-import\n    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}",
+      /(  windows-service-task:\n {4}needs: windows-history-import\n {4}if: \$\{\{ )[^\n]*\}\}/,
+      "$1!cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}",
     );
     assert.notEqual(mutated, text);
-    assert.ok(tierJobs(mutated).includes("windows-service-task"));
+    assert.ok(tierSkipJobs(mutated).includes("windows-service-task"));
   });
   it("a successor that lost its tier operand is caught", () => {
     const mutated = text.replace(
@@ -879,7 +892,7 @@ describe("the tier operand sits on the five queue-only Windows successors only (
       "$1${{ !cancelled() }}",
     );
     assert.notEqual(mutated, text);
-    assert.ok(!tierJobs(mutated).includes("windows-crewrig-author"));
+    assert.ok(!tierSkipJobs(mutated).includes("windows-crewrig-author"));
   });
   it("the successor conditions keep the !cancelled() prefix of R28 (the lane rule reads them)", () => {
     for (const k of WINDOWS_QUEUE_ONLY)
