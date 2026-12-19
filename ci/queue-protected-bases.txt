@@ -1,0 +1,17 @@
+# ci/queue-protected-bases.txt — the bases whose pull requests may run the draft and ready tiers (spec 0287 R35,
+# ADR-0030 decision 2). Read by scripts/ci-pr-scope.ts from the checkout.
+#
+# Format: one branch name per line. Blank lines and lines starting with `#` are ignored, and surrounding whitespace is
+# trimmed. A pull request whose base is listed takes the tier `draft` or `ready` from its draft flag. A pull request to
+# any other base takes `full`, and so does every pull request while the list is empty or cannot be read.
+#
+# Rule: a base is listed only while the `ci-result` check is a required context of the ruleset that guards that base
+# (spec 0287 R5). The merge queue and that check hold the order the draft and ready tiers depend on. `release/**` is
+# never listed: a line naming a release branch makes the whole list unreadable, so every pull request takes `full`.
+#
+# Evidence (read-only, 2026-12-18): the ruleset `main-protected` required the contexts `ratchet`, `lint-typescript` and
+# `ci-result`, and had an active merge queue. The base `main` is listed on that basis.
+#
+# Rollback: an empty list sends every pull request to `full`.
+
+main

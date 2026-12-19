@@ -216,6 +216,12 @@
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
     },
+    "gate / grep-anti-patterns": {
+      "p50_s": 12,
+      "p90_s": 16,
+      "provisional": true,
+      "reason": "permanent: PR-only, never sampled by spec 0147 R39; provisional p50 and p90 read from green pull-request runs of 2026-12-18, run ids not recorded"
+    },
     "gate / lint-markdown": {
       "p50_s": 27,
       "p90_s": 31,
@@ -415,6 +421,18 @@
         49603424546
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
+    },
+    "governance / check-skill-versions": {
+      "p50_s": 12,
+      "p90_s": 17,
+      "provisional": true,
+      "reason": "permanent: PR-only, never sampled by spec 0147 R39; provisional p50 and p90 read from green pull-request runs of 2026-12-18, run ids not recorded"
+    },
+    "governance / check-spec-id-reserved": {
+      "p50_s": 9,
+      "p90_s": 12,
+      "provisional": true,
+      "reason": "permanent: PR-only, never sampled by spec 0147 R39; provisional p50 and p90 read from green pull-request runs of 2026-12-18, run ids not recorded"
     },
     "governance / ci-parity": {
       "p50_s": 19,
@@ -963,6 +981,12 @@
         49603424546
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
+    },
+    "integration / skill-evals-attestation": {
+      "p50_s": 15,
+      "p90_s": 21,
+      "provisional": true,
+      "reason": "permanent: PR-only, never sampled by spec 0147 R39; provisional p50 and p90 read from green pull-request runs of 2026-12-18, run ids not recorded"
     },
     "lint-typescript": {
       "p50_s": 28,

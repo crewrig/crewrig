@@ -25,6 +25,7 @@ import {
 } from "../ci-result.ts";
 import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 
+type Obj = Record<string, unknown>;
 const REPO = path.resolve(import.meta.dirname, "..", "..");
 const SCRIPT = path.join(REPO, "scripts", "ci-result.ts");
 const FIXTURES = path.join(import.meta.dirname, "fixtures");
@@ -37,6 +38,8 @@ interface Row {
   /** Overrides of the all-success base; `missing` removes the job. */
   results?: Record<string, string>;
   specOnly?: string;
+  /** The `tier` output of `pr-scope` (spec 0287 R35); absent means none. */
+  tier?: string;
   /** The outputs of `push-dedupe` (spec 0287 R34); absent means none. */
   dedupe?: Record<string, string>;
   offenders: string[];
@@ -58,8 +61,14 @@ function needsOf(row: Row): Record<string, NeedResult> {
     else needs[job] = { result };
   }
   const scope = needs["pr-scope"];
-  if (scope !== undefined && row.specOnly !== undefined)
-    needs["pr-scope"] = { ...scope, outputs: { "spec-only": row.specOnly } };
+  if (scope !== undefined && (row.specOnly !== undefined || row.tier !== undefined))
+    needs["pr-scope"] = {
+      ...scope,
+      outputs: {
+        ...(row.specOnly === undefined ? {} : { "spec-only": row.specOnly }),
+        ...(row.tier === undefined ? {} : { tier: row.tier }),
+      },
+    };
   const dedupe = needs["push-dedupe"];
   if (dedupe !== undefined && row.dedupe !== undefined)
     needs["push-dedupe"] = { ...dedupe, outputs: row.dedupe };
@@ -349,6 +358,87 @@ describe("mutants of the verdict are caught by the table", () => {
         });
       assert.ok(wrong(run).length > 0);
     });
+  // Spec 0287 R32, R35: the draft skip row. Each mutant widens or narrows the windows rule by one part.
+  const windowsMutants: [string, Rule][] = [
+    [
+      "skip permitted at ready too",
+      (i) =>
+        original["windows"]?.(i) === true ||
+        (i.event === "pull_request" &&
+          i.needs["pr-scope"]?.result === "success" &&
+          i.needs["pr-scope"]?.outputs?.["tier"] === "ready"),
+    ],
+    [
+      "skip permitted at any tier",
+      (i) =>
+        original["windows"]?.(i) === true ||
+        (i.event === "pull_request" && i.needs["pr-scope"]?.result === "success"),
+    ],
+    [
+      "draft skip permitted whatever the pr-scope result",
+      (i) =>
+        original["windows"]?.({
+          ...i,
+          needs: {
+            ...i.needs,
+            "pr-scope": { ...(i.needs["pr-scope"] as NeedResult), result: "success" },
+          },
+        }) === true,
+    ],
+    [
+      "draft skip permitted on any event",
+      (i) => original["windows"]?.({ ...i, event: "pull_request" }) === true,
+    ],
+    [
+      "draft skip permitted with an empty tier",
+      (i) =>
+        original["windows"]?.(i) === true ||
+        (i.event === "pull_request" &&
+          i.needs["pr-scope"]?.result === "success" &&
+          i.needs["pr-scope"]?.outputs?.["tier"] === ""),
+    ],
+    [
+      "draft skip not permitted (the pre-#2423 rule)",
+      (i) =>
+        i.event === "pull_request" &&
+        i.needs["pr-scope"]?.result === "success" &&
+        i.needs["pr-scope"]?.outputs?.["spec-only"] === "true",
+    ],
+    [
+      "tier compared without case",
+      (i) =>
+        original["windows"]?.(i) === true ||
+        (i.event === "pull_request" &&
+          i.needs["pr-scope"]?.result === "success" &&
+          i.needs["pr-scope"]?.outputs?.["tier"]?.toLowerCase() === "draft"),
+    ],
+  ];
+  for (const [name, rule] of windowsMutants)
+    it(`mutant of the windows rule: ${name}`, () => {
+      assert.ok(withRules({ ...original, windows: rule }, () => wrong(offendersOf)).length > 0);
+    });
+  it("the draft skip rule leaves every other caller unchanged: gate, ratchet and the Linux callers are refused at draft", () => {
+    for (const job of [
+      "gate",
+      "ratchet",
+      "lint-typescript",
+      "modules",
+      "governance",
+      "extensions",
+      "integration",
+    ]) {
+      const row: Row = {
+        name: "",
+        event: "pull_request",
+        selected: "all",
+        results: { [job]: "skipped" },
+        specOnly: "false",
+        tier: "draft",
+        offenders: [],
+      };
+      assert.deepEqual(offendersOf(inputOf(row)), [job], job);
+    }
+  });
   it("mutant: a missing job passes", () => {
     const run = (i: VerdictInput): string[] =>
       offendersOf({
@@ -368,6 +458,8 @@ interface WinRow {
   event: string;
   result: "success" | "failure";
   output: string | null;
+  /** The `tier` output of pr-scope; absent means no tier output at all. */
+  tier?: string;
   dedupe?: { result: string; deduped: string | null };
   expected: "run" | "skip";
 }
@@ -395,13 +487,17 @@ describe("the windows skip permission equals the committed `jobs.windows.if` (sp
       outputs: d.deduped === null ? {} : { deduped: d.deduped, "run-id": "50360663356" },
     };
   };
+  const scopeOutputs = (row: WinRow): Record<string, string> => ({
+    ...(row.output === null ? {} : { "spec-only": row.output }),
+    ...(row.tier === undefined ? {} : { tier: row.tier }),
+  });
   const permitted = (row: WinRow): boolean =>
     SKIP_RULES["windows"]?.({
       event: row.event,
       needs: {
         "pr-scope": {
           result: row.result,
-          outputs: row.output === null ? {} : { "spec-only": row.output },
+          outputs: scopeOutputs(row),
         },
         "push-dedupe": dedupeNeed(row),
       },
@@ -415,7 +511,13 @@ describe("the windows skip permission equals the committed `jobs.windows.if` (sp
       success: row.result === "success",
       cancelled: false,
       needs: {
-        "pr-scope": { result: row.result, outputs: { "spec-only": row.output ?? "" } },
+        "pr-scope": {
+          result: row.result,
+          outputs: {
+            "spec-only": row.output ?? "",
+            ...(row.tier === undefined ? {} : { tier: row.tier }),
+          },
+        },
         "push-dedupe": {
           result: dedupeOf(row).result,
           outputs: { deduped: dedupeOf(row).deduped ?? "" },
@@ -423,7 +525,8 @@ describe("the windows skip permission equals the committed `jobs.windows.if` (sp
       },
     });
   it("agrees on every row of ci-windows-condition.json, merge_group rows included", () => {
-    assert.ok(WIN_ROWS.length >= 28);
+    assert.ok(WIN_ROWS.length >= 154, "the tier column is part of the table");
+    assert.ok(WIN_ROWS.some((r) => r.tier === "draft" && r.expected === "skip"));
     for (const row of WIN_ROWS) assert.equal(permitted(row), !jobRuns(row), JSON.stringify(row));
   });
   it("verdict() reports windows exactly when the committed condition runs it", () => {
@@ -431,10 +534,7 @@ describe("the windows skip permission equals the committed `jobs.windows.if` (sp
       const needs: Record<string, NeedResult> = Object.fromEntries(
         REQUIRED_JOBS.map((j) => [j, { result: "success" }]),
       );
-      needs["pr-scope"] = {
-        result: row.result,
-        outputs: row.output === null ? {} : { "spec-only": row.output },
-      };
+      needs["pr-scope"] = { result: row.result, outputs: scopeOutputs(row) };
       needs["push-dedupe"] = dedupeNeed(row);
       needs["windows"] = { result: "skipped" };
       const red = verdict({ event: row.event, needs, selected: "all", groupIds: GROUPS }).some(
@@ -554,6 +654,22 @@ describe("exit codes and lazy reference read of scripts/ci-result.ts", () => {
     );
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /reader: not loaded/);
+  });
+  it("0 for windows skipped at tier draft, 1 at ready: the CLI reads the tier output of pr-scope", () => {
+    const withTier = (tier: string): Record<string, string> => {
+      const needs = JSON.parse(needsJson({ windows: "skipped" })) as Record<string, Obj>;
+      needs["pr-scope"] = { result: "success", outputs: { "spec-only": "false", tier } };
+      return {
+        NEEDS_JSON: JSON.stringify(needs),
+        GITHUB_EVENT_NAME: "pull_request",
+        SELECTED: "all",
+      };
+    };
+    const draft = run(withTier("draft"), path.join(os.tmpdir(), "no-such-repo-ci-result"));
+    assert.equal(draft.code, 0, draft.err);
+    const ready = run(withTier("ready"));
+    assert.equal(ready.code, 1);
+    assert.match(ready.err, /ci-result: windows skipped/);
   });
   for (const [name, raw] of [
     ["unset", undefined],

@@ -231,6 +231,267 @@
       "offenders": ["windows"]
     },
     {
+      "name": "windows skipped at draft (pull_request, pr-scope success, tier draft, spec-only false)",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": []
+    },
+    {
+      "name": "windows skipped at draft, spec-only absent",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "tier": "draft",
+      "offenders": []
+    },
+    {
+      "name": "windows skipped at draft with spec-only true",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "true",
+      "tier": "draft",
+      "offenders": []
+    },
+    {
+      "name": "windows success at draft (a draft run that still ran it)",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {},
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": []
+    },
+    {
+      "name": "windows success at ready, the five successors having skipped inside it",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {},
+      "specOnly": "false",
+      "tier": "ready",
+      "offenders": []
+    },
+    {
+      "name": "windows skipped at ready, spec-only false",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "ready",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped at ready, spec-only absent",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "tier": "ready",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped at ready with spec-only true (the spec-only rule)",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "true",
+      "tier": "ready",
+      "offenders": []
+    },
+    {
+      "name": "windows skipped at full",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "full",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped at queue on a pull_request",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "queue",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped at push on a pull_request",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "push",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped with an empty tier",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped with a tier of another case (DRAFT)",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "DRAFT",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped with an unknown tier",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "weekend",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped at draft, pr-scope failure",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped",
+        "pr-scope": "failure"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["pr-scope", "windows"]
+    },
+    {
+      "name": "windows skipped at draft, pr-scope cancelled",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped",
+        "pr-scope": "cancelled"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["pr-scope", "windows"]
+    },
+    {
+      "name": "windows skipped at draft on merge_group",
+      "event": "merge_group",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows skipped at draft on push",
+      "event": "push",
+      "selected": "all",
+      "results": {
+        "windows": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "windows failure at draft",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "failure"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["windows"]
+    },
+    {
+      "name": "gate skipped at draft",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "gate": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["gate"]
+    },
+    {
+      "name": "ratchet skipped at draft",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "ratchet": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["ratchet"]
+    },
+    {
+      "name": "lint-typescript skipped at draft",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "lint-typescript": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["lint-typescript"]
+    },
+    {
+      "name": "modules skipped at draft, selected all",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "modules": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["modules"]
+    },
+    {
+      "name": "windows skipped at draft beside gate skipped",
+      "event": "pull_request",
+      "selected": "all",
+      "results": {
+        "windows": "skipped",
+        "gate": "skipped"
+      },
+      "specOnly": "false",
+      "tier": "draft",
+      "offenders": ["gate"]
+    },
+    {
       "name": "modules skipped, selected names none of its group",
       "event": "pull_request",
       "selected": ",docs-only,always,",

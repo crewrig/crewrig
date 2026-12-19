@@ -267,7 +267,12 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
     const build = load("build.yml").jobs;
     for (const k of ["ratchet", "lint-typescript"]) assert.equal(must(build, k).if, undefined, k);
     assert.ok(!/selected|paths-plan/.test(must(build, "windows").if ?? ""));
-    assert.equal(must(build, "windows").with, undefined, "windows takes no with: selected");
+    // Spec 0287 R1, R36: windows passes `tier` and nothing else, so it never reads the path decision.
+    assert.deepEqual(
+      Object.keys(must(build, "windows").with ?? {}),
+      ["tier"],
+      "windows takes no with: selected, only with: tier",
+    );
     for (const [k, job] of Object.entries(load("_ci-gate.yml").jobs))
       assert.ok(!/inputs\.selected|paths-plan/.test(job.if ?? ""), `gate/${k}`);
     assert.equal(must(load("_ci-gate.yml").jobs, "paths-plan").if, undefined);

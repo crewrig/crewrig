@@ -27,7 +27,15 @@ import {
 } from "../lib/ci-budget/graph.ts";
 import { drifted, percentile, stale } from "../lib/ci-budget/stats.ts";
 import * as tiers from "../lib/ci-budget/tiers.ts";
-import { checkedContexts, QUEUE_CONTEXT, TIER_PLANS, tierGuard } from "../lib/ci-budget/tiers.ts";
+import {
+  checkedContexts,
+  DRAFT_CONTEXT,
+  QUEUE_CONTEXT,
+  READY_CONTEXT,
+  TIER_PLANS,
+  tierGuard,
+  type TierPlan,
+} from "../lib/ci-budget/tiers.ts";
 import { evalJobIf, type IfContext } from "../lib/ci-push/gha-if.ts";
 import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 import {
@@ -62,10 +70,25 @@ const durationsText = (patch: Record<string, unknown> = {}): string => {
   }
   return `${JSON.stringify({ ...file, jobs }, null, 2)}\n`;
 };
-const budgetText = (queue: Record<string, number> = {}): string =>
-  fixture("ci-budget.yml")
-    .replace("critical_path_s: {value: 400,", `critical_path_s: {value: ${queue.cp ?? 400},`)
-    .replace("runner_minutes: {value: 3,", `runner_minutes: {value: ${queue.rm ?? 3},`);
+// Edits the queue block only: draft and ready carry the same 400 s path in the fixture budget. With `all`, the
+// draft and ready values follow `cp` (path) and `rm` (minutes) so that one edit moves every tier.
+const budgetText = (queue: Record<string, number> = {}, all = false): string => {
+  const text = fixture("ci-budget.yml");
+  const at = text.indexOf("\n  queue:\n");
+  const head = all
+    ? text
+        .slice(0, at)
+        .replaceAll("critical_path_s: {value: 400,", `critical_path_s: {value: ${queue.cp ?? 400},`)
+        .replaceAll("runner_minutes: {value: 4,", `runner_minutes: {value: ${queue.rm ?? 4},`)
+    : text.slice(0, at);
+  return (
+    head +
+    text
+      .slice(at)
+      .replace("critical_path_s: {value: 400,", `critical_path_s: {value: ${queue.cp ?? 400},`)
+      .replace("runner_minutes: {value: 3,", `runner_minutes: {value: ${queue.rm ?? 3},`)
+  );
+};
 const memRead =
   (files: Record<string, string>) =>
   (rel: string): string | null =>
@@ -180,7 +203,7 @@ describe("ci/ci-durations.json schema (R39)", () => {
       ));
 
   it("accepts the fixture file and a measured entry", () => {
-    assert.equal(Object.keys(parseDurations(fixture("ci-durations.json")).jobs).length, 5);
+    assert.equal(Object.keys(parseDurations(fixture("ci-durations.json")).jobs).length, 6);
     assert.equal(parseDurations(file(entry)).jobs.j.n, 2);
   });
 
@@ -401,32 +424,67 @@ describe("graph: the committed needs graph and the projection (R43)", () => {
   });
 });
 
-describe("tiers: the skipped tiers and the #2423 guard (R1, R43)", () => {
-  it("checks only queue, on a merge_group context, and skips draft and ready with the reason", () => {
+describe("tiers: every tier is checked and the #2423 guard (R1, R43)", () => {
+  it("checks draft, ready and queue, each on its own context (spec 0287 R36)", () => {
     assert.deepEqual(
       TIER_PLANS.map((p) => [p.tier, p.checked]),
       [
-        ["draft", false],
-        ["ready", false],
+        ["draft", true],
+        ["ready", true],
         ["queue", true],
       ],
     );
-    assert.deepEqual(checkedContexts(), [QUEUE_CONTEXT]);
+    assert.deepEqual(checkedContexts(), [DRAFT_CONTEXT, READY_CONTEXT, QUEUE_CONTEXT]);
     assert.equal(QUEUE_CONTEXT.event_name, "merge_group");
-    for (const plan of TIER_PLANS) if (!plan.checked) assert.match(plan.reason, /#2423/);
+    for (const [ctx, tier] of [
+      [DRAFT_CONTEXT, "draft"],
+      [READY_CONTEXT, "ready"],
+    ] as const) {
+      assert.equal(ctx.event_name, "pull_request");
+      assert.equal(ctx.needs?.["pr-scope"]?.result, "success");
+      assert.equal(ctx.needs?.["pr-scope"]?.outputs?.["tier"], tier);
+      assert.equal(ctx.needs?.["pr-scope"]?.outputs?.["spec-only"], "false");
+      assert.equal(ctx.inputs?.["tier"], tier);
+    }
   });
 
-  it("tierGuard is silent while pr-scope exposes no tier output", () =>
-    assert.deepEqual(tierGuard(fixture("workflows/build.yml")), []));
-
-  it("tierGuard fails when pr-scope exposes a tier output and draft and ready are still skipped", () => {
-    const build = fixture("workflows/build.yml").replace(
+  // The plans are explicit: the real TIER_PLANS has no skipped tier any more.
+  const skippedPlans: readonly TierPlan[] = [
+    { tier: "draft", checked: true, context: DRAFT_CONTEXT },
+    { tier: "ready", checked: false, reason: "tiers not distinguishable (fixture)" },
+    { tier: "queue", checked: true, context: QUEUE_CONTEXT },
+  ];
+  const withTier = (): string =>
+    fixture("workflows/build.yml").replace(
       "    outputs:\n",
       "    outputs:\n      tier: ${{ steps.scope.outputs.tier }}\n",
     );
-    const findings = tierGuard(build);
+
+  it("tierGuard is silent while pr-scope exposes no tier output, even with a skipped plan", () => {
+    assert.deepEqual(tierGuard(fixture("workflows/build.yml"), skippedPlans), []);
+    assert.deepEqual(tierGuard(fixture("workflows/build.yml")), []);
+  });
+
+  it("tierGuard fails when pr-scope exposes a tier output and a plan is still skipped", () => {
+    const findings = tierGuard(withTier(), skippedPlans);
     assert.equal(findings.length, 1);
-    assert.match(findings[0], /tier output.*draft and ready is still skipped/);
+    assert.match(findings[0], /tier output, but ready is still skipped/);
+  });
+
+  it("tierGuard names every skipped tier", () => {
+    const both: readonly TierPlan[] = [
+      { tier: "draft", checked: false, reason: "r" },
+      { tier: "ready", checked: false, reason: "r" },
+      { tier: "queue", checked: true, context: QUEUE_CONTEXT },
+    ];
+    assert.match(tierGuard(withTier(), both)[0], /draft and ready is still skipped/);
+  });
+
+  it("tierGuard is silent on the real plans and the real build.yml: every tier is checked", () => {
+    const real = fs.readFileSync(path.join(REPO, ".github/workflows/build.yml"), "utf8");
+    assert.match(real, /^ {6}tier: \$\{\{/m, "the real pr-scope exposes a tier output");
+    assert.deepEqual(tierGuard(real, TIER_PLANS), []);
+    assert.deepEqual(tierGuard(real), []);
   });
 });
 
@@ -434,14 +492,17 @@ describe("ci-budget-check CLI", () => {
   const withRepo = (over: Record<string, string>, test: (root: string) => void): void =>
     test(makeRepo(over));
 
-  it("passes within budget, shows the projection and states why draft and ready were skipped (R43)", () =>
+  it("passes within budget and shows the projection of every tier, draft and ready included (R43)", () =>
     withRepo({}, (root) => {
       const res = runCheck(root, ["--now", NOW]);
       assert.equal(res.status, 0, res.stderr);
       assert.match(res.stdout, /queue\s+critical path \(s\)\s+396\s+400/);
       assert.match(res.stdout, /queue\s+runner-minutes\s+3\s+3/);
-      assert.match(res.stdout, /draft\s+skipped\s+-\s+-\s+tiers not distinguishable until #2423/);
-      assert.match(res.stdout, /ready\s+skipped/);
+      assert.match(res.stdout, /draft\s+critical path \(s\)\s+396\s+400/);
+      assert.match(res.stdout, /draft\s+runner-minutes\s+3\.17\s+4/);
+      assert.match(res.stdout, /ready\s+critical path \(s\)\s+396\s+400/);
+      assert.match(res.stdout, /ready\s+runner-minutes\s+3\.17\s+4/);
+      assert.doesNotMatch(res.stdout, /skipped/);
     }));
 
   it("finishes in under 10 s (R45)", () =>
@@ -482,7 +543,7 @@ describe("ci-budget-check CLI", () => {
     withRepo(
       {
         "ci/ci-durations.json": durationsText({ "gate / a": { p90_s: 130 } }),
-        "ci/ci-budget.yml": budgetText({ cp: 500 }),
+        "ci/ci-budget.yml": budgetText({ cp: 500 }, true),
       },
       (root) => assert.equal(runCheck(root, ["--now", NOW]).status, 0),
     ));
@@ -517,8 +578,22 @@ describe("ci-budget-check CLI", () => {
       },
     ));
 
-  it("the PR-only job is never run by the queue tier, so it needs no entry and is not named", () =>
-    withRepo({}, (root) => assert.doesNotMatch(runCheck(root, ["--now", NOW]).stdout, /pr-only/)));
+  it("the PR-only job runs under draft and ready, so it needs an entry there, and never under queue", () =>
+    withRepo({ "ci/ci-durations.json": durationsText({ "pr-only": null }) }, (root) => {
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 1);
+      assert.match(res.stdout, /FAIL no duration for job 'pr-only' run by the draft tier/);
+      assert.match(res.stdout, /FAIL no duration for job 'pr-only' run by the ready tier/);
+      assert.doesNotMatch(res.stdout, /pr-only.*queue/);
+    }));
+
+  it("the PR-only job projects in draft and ready: 3.17 runner-minutes against 3 for the queue", () =>
+    withRepo({}, (root) => {
+      const doc = obj(runCheck(root, ["--json", "--now", NOW]).stdout);
+      const [draft, ready, queue] = doc.tiers as Obj[];
+      for (const t of [draft, ready]) assert.ok(Number((t.runner_minutes as Obj).projected) > 3);
+      assert.equal((queue.runner_minutes as Obj).projected, 3);
+    }));
 
   it("warns, and still exits 0, on a measured_at over 30 days old, naming the job (R44)", () =>
     withRepo(
@@ -551,7 +626,13 @@ describe("ci-budget-check CLI", () => {
         tiers.map((t) => t.tier),
         ["draft", "ready", "queue"],
       );
-      assert.equal(tiers[0].checked, false);
+      assert.deepEqual(
+        tiers.map((t) => t.checked),
+        [true, true, true],
+      );
+      assert.equal((tiers[0].critical_path_s as Obj).projected, 396);
+      assert.equal(tiers[0].within_budget, true);
+      assert.equal((tiers[1].critical_path_s as Obj).projected, 396);
       assert.equal((tiers[2].critical_path_s as Obj).projected, 396);
       assert.equal(tiers[2].within_budget, true);
       assert.equal((doc.base as Obj).available, false);
@@ -570,7 +651,7 @@ describe("ci-budget-check CLI", () => {
   describe("delta against the merge-base (R44)", () => {
     const feature = {
       "ci/ci-durations.json": durationsText({ "gate / b": { p50_s: 160, p90_s: 230 } }),
-      "ci/ci-budget.yml": budgetText({ cp: 500, rm: 5 }),
+      "ci/ci-budget.yml": budgetText({ cp: 500, rm: 5 }, true),
     };
 
     it("prints the delta of the critical path and of the runner-minutes", () => {
@@ -578,8 +659,10 @@ describe("ci-budget-check CLI", () => {
       branchOff(root, feature);
       const res = runCheck(root, ["--now", NOW]);
       assert.equal(res.status, 0, res.stdout);
-      assert.match(res.stdout, /critical path \(s\)\s+426\s+500\s+\+30 s/);
-      assert.match(res.stdout, /runner-minutes\s+4\s+5\s+\+1 min/);
+      assert.match(res.stdout, /queue\s+critical path \(s\)\s+426\s+500\s+\+30 s/);
+      assert.match(res.stdout, /queue\s+runner-minutes\s+4\s+5\s+\+1 min/);
+      assert.match(res.stdout, /draft\s+critical path \(s\)\s+426\s+500\s+\+30 s/);
+      assert.match(res.stdout, /ready\s+runner-minutes\s+4\.17\s+5\s+\+1 min/);
       assert.match(res.stdout, /base origin\/main/);
     });
 
@@ -646,15 +729,15 @@ describe("ci-budget-check CLI", () => {
       git(root, "rm", "-q", "ci/ci-budget.yml");
       assert.equal(runCheck(root).status, 1);
     });
-    it("1 on a tier guard finding while a tier is skipped", () => {
+    it("0 when pr-scope exposes a tier output: no tier is skipped, so the guard is silent", () => {
       const build = fixture("workflows/build.yml").replace(
         "    outputs:\n",
         "    outputs:\n      tier: x\n",
       );
       withRepo({ ".github/workflows/build.yml": build }, (root) => {
         const res = runCheck(root, ["--now", NOW]);
-        assert.equal(res.status, 1);
-        assert.match(res.stdout, /FAIL pr-scope exposes a tier output/);
+        assert.equal(res.status, 0, res.stdout);
+        assert.doesNotMatch(res.stdout, /FAIL/);
       });
     });
     it("2 on an unsupported if, naming the job", () => {
@@ -742,6 +825,57 @@ describe("the real build.yml under every context of the budget (spec 0287 R34, s
         `${name}: a deduplicated push is not a budgeted run`,
       );
     }
+  });
+
+  // Spec 0287 R36: the tiers differ in the Windows jobs they run, on the real committed workflow files.
+  const READY_SET = [
+    "windows / windows-history-import",
+    "windows / windows-service-task",
+    "windows / windows-services",
+    "windows / windows-build",
+    "windows / windows-governance",
+    "windows / windows-tooling",
+  ];
+  const SUCCESSORS = [
+    "windows / windows-crewrig-launcher",
+    "windows / windows-crewrig-launcher-b",
+    "windows / windows-crewrig-launcher-c",
+    "windows / windows-crewrig-author",
+    "windows / windows-crewrig-extension",
+  ];
+
+  it("draft and ready project fewer jobs than queue", () => {
+    const n = (ctx: IfContext): number => runningIds(realGraph, ctx).length;
+    assert.ok(n(DRAFT_CONTEXT) < n(READY_CONTEXT));
+    assert.ok(n(READY_CONTEXT) < n(QUEUE_CONTEXT));
+  });
+
+  it("a draft run has no `windows /` job", () =>
+    assert.deepEqual(
+      runningIds(realGraph, DRAFT_CONTEXT).filter((id) => id.startsWith("windows /")),
+      [],
+    ));
+
+  it("a ready run has exactly the six ready-set Windows jobs and none of the five successors", () => {
+    const win = runningIds(realGraph, READY_CONTEXT).filter((id) => id.startsWith("windows /"));
+    assert.deepEqual([...win].sort(), [...READY_SET].sort());
+    for (const id of SUCCESSORS) assert.ok(!win.includes(id), id);
+  });
+
+  it("a queue run has the eleven Windows jobs: the ready set and the five successors", () => {
+    const win = runningIds(realGraph, QUEUE_CONTEXT).filter((id) => id.startsWith("windows /"));
+    assert.deepEqual([...win].sort(), [...READY_SET, ...SUCCESSORS].sort());
+  });
+
+  it("draft and ready cost less than queue in runner-minutes on the committed durations", () => {
+    const m = (ctx: IfContext): number => project(realGraph, ctx, realDurations).runnerMinutes;
+    assert.ok(m(DRAFT_CONTEXT) < m(READY_CONTEXT));
+    assert.ok(m(READY_CONTEXT) < m(QUEUE_CONTEXT));
+  });
+
+  it("every job of draft and ready has a duration (the four PR-only jobs have provisional entries)", () => {
+    for (const ctx of [DRAFT_CONTEXT, READY_CONTEXT])
+      assert.deepEqual(project(realGraph, ctx, realDurations).missing, []);
   });
 
   it("the queue projection ignores push-dedupe: the same critical path and runner-minutes as a context where it is skipped", () => {

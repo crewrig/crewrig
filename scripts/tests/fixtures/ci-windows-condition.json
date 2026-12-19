@@ -182,5 +182,887 @@
       "deduped": null
     },
     "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "true",
+    "tier": "draft",
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "false",
+    "tier": "draft",
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": null,
+    "tier": "draft",
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "true",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "false",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": null,
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "true",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "false",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "true",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "false",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": null,
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "true",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "false",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": null,
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "true",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "false",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": null,
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "true",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "false",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": null,
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "true",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "false",
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": null,
+    "tier": "draft",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "true",
+    "tier": "ready",
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "false",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": null,
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "true",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "false",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": null,
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "true",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "false",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "true",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "false",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": null,
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "true",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "false",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": null,
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "true",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "false",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": null,
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "true",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "false",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": null,
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "true",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "false",
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": null,
+    "tier": "ready",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "true",
+    "tier": "queue",
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "false",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": null,
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "true",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "false",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": null,
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "true",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "false",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "true",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "false",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": null,
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "true",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "false",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": null,
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "true",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "false",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": null,
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "true",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "false",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": null,
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "true",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "false",
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": null,
+    "tier": "queue",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "true",
+    "tier": "push",
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "false",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": null,
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "true",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "false",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": null,
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "true",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "false",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "true",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "false",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": null,
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "true",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "false",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": null,
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "true",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "false",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": null,
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "true",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "false",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": null,
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "true",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "false",
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": null,
+    "tier": "push",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "true",
+    "tier": "full",
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "false",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": null,
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "true",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "false",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": null,
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "true",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": "false",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "success",
+    "output": null,
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "true",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": "false",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "result": "failure",
+    "output": null,
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "true",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": "false",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "success",
+    "output": null,
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "true",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": "false",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "result": "failure",
+    "output": null,
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "true",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": "false",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "success",
+    "output": null,
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "true",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": "false",
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "result": "failure",
+    "output": null,
+    "tier": "full",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "true",
+    "tier": "",
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": "false",
+    "tier": "",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "success",
+    "output": null,
+    "tier": "",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "true",
+    "tier": "",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": "false",
+    "tier": "",
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "result": "failure",
+    "output": null,
+    "tier": "",
+    "expected": "run"
   }
 ]

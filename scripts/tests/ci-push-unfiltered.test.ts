@@ -780,3 +780,89 @@ describe("R6 (c) push-dedupe: gate and windows alone read it, in the fail-open s
     );
   });
 });
+
+// ------------------------------------------------ spec 0287 R23, R36 (issue #2423): the tier operands on a push
+
+describe("R6 (c) the tier operands: the event guard keeps a push running every Windows job", () => {
+  const WINDOWS_PATH = ".github/workflows/_ci-windows.yml";
+  const BUILD_PATH = ".github/workflows/build.yml";
+  const SUCCESSORS = [
+    "windows-crewrig-launcher",
+    "windows-crewrig-launcher-b",
+    "windows-crewrig-launcher-c",
+    "windows-crewrig-author",
+    "windows-crewrig-extension",
+  ];
+  const GUARDED = "(github.event_name != 'pull_request' || inputs.tier != 'ready')";
+  const edited = (file: string, edit: (text: string) => string): PushInputs => {
+    const real = realInputs();
+    const text = real.workflows[file] ?? "";
+    const next = edit(text);
+    assert.notEqual(next, text, "the edit must apply");
+    return { ...real, workflows: { ...real.workflows, [file]: next } };
+  };
+  const found = (i: PushInputs): string => checkJobConditions(i).map(show).join("\n");
+  /** The text of one successor job's `if:` line, replaced. */
+  const withSuccessorIf = (job: string, cond: string): PushInputs =>
+    edited(WINDOWS_PATH, (t) =>
+      t.replace(
+        new RegExp(`(^  ${job}:\\n(?:    .*\\n)*?)    if: .*\\n`, "m"),
+        `$1    if: \${{ ${cond} }}\n`,
+      ),
+    );
+
+  it("the real tree: each of the five successors reads inputs.tier and checkJobConditions reports no finding", () => {
+    const text = realInputs().workflows[WINDOWS_PATH] ?? "";
+    assert.equal(text.split(`!cancelled() && ${GUARDED}`).length - 1, SUCCESSORS.length);
+    assert.deepEqual(checkJobConditions(realInputs()).map(show), []);
+  });
+  it("the five conditions evaluate to true on a push to main and to release/1.0, whatever the input holds", () => {
+    const doc = load(realInputs().workflows[WINDOWS_PATH] ?? "") as {
+      jobs: Record<string, { if?: string }>;
+    };
+    for (const job of SUCCESSORS)
+      for (const ref of ["main", "release/1.0"])
+        assert.equal(evalJobIf(doc.jobs[job]?.if, pushContext(ref)), true, `${job} ${ref}`);
+  });
+  it("a successor without the pull-request guard is a finding naming it (an inputs.* value is unknown on a push)", () => {
+    for (const job of SUCCESSORS) {
+      const out = found(withSuccessorIf(job, "!cancelled() && inputs.tier != 'ready'"));
+      assert.match(
+        out,
+        new RegExp(`_ci-windows\\.yml job '${job}': condition outside the closed grammar`),
+        job,
+      );
+      assert.match(out, /inputs\.\* value is unknown on a push/, job);
+    }
+  });
+  it("the guard removed from the real text of every successor is a finding for each", () => {
+    const out = found(
+      edited(WINDOWS_PATH, (t) => t.replaceAll("github.event_name != 'pull_request' || ", "")),
+    );
+    for (const job of SUCCESSORS) assert.match(out, new RegExp(`job '${job}'`), job);
+  });
+  it("a successor that skips at ready on every event, guard inverted, does not run on a push: a finding", () => {
+    const out = found(
+      withSuccessorIf(
+        "windows-crewrig-author",
+        "!cancelled() && inputs.tier != 'ready' || github.event_name == 'push' && false",
+      ),
+    );
+    assert.match(out, /job 'windows-crewrig-author'/);
+  });
+  it("the tier operand of the windows caller lifted out of its pull-request group is a finding naming windows", () => {
+    const out = found(
+      edited(BUILD_PATH, (t) =>
+        t.replace(
+          "spec-only != 'true' && needs.pr-scope.outputs.tier != 'draft')) && (needs.push-dedupe",
+          "spec-only != 'true')) && needs.pr-scope.outputs.tier != 'draft' && (needs.push-dedupe",
+        ),
+      ),
+    );
+    assert.match(out, /build\.yml job 'windows': condition outside the closed grammar/);
+  });
+  it("the real windows caller, with the tier operand inside its group, passes", () => {
+    assert.ok((realInputs().workflows[BUILD_PATH] ?? "").includes("outputs.tier != 'draft')"));
+    assert.deepEqual(checkJobConditions(realInputs()).map(show), []);
+  });
+});

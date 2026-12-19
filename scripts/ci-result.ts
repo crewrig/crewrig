@@ -1,5 +1,5 @@
 // ci-result.ts: the aggregate required check `ci-result` of .github/workflows/build.yml (spec 0287
-// R32, issue #2420; the push dedupe of R34, issue #2424).
+// R32, issue #2420; the push dedupe of R34, issue #2424; the draft skip of `windows` under R35, issue #2423).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
 // Reads NEEDS_JSON (`toJSON(needs)` of the job), GITHUB_EVENT_NAME and SELECTED (the `selected` output of
@@ -70,17 +70,16 @@ export function parseSelected(s: string): "all" | "empty" | "malformed" | Set<st
 }
 
 /**
- * The windows condition of build.yml (R23): `!cancelled() && (event != 'pull_request' ||
- * pr-scope != 'success' || spec-only != 'true')` is false. The `cancelled()` term is not read here: a
- * cancelled run is refused by the `cancelled` or `skipped` results of the other needed jobs.
+ * The windows skips of build.yml (R23, R35): on a pull request whose pr-scope succeeded, with spec-only `true` or
+ * with tier exactly `draft`. That is the negation of the pull-request operands of the windows condition. The
+ * `cancelled()` term is not read here: a cancelled run is refused by the `cancelled` or `skipped` results of the
+ * other needed jobs. At `ready` no skip is permitted: the windows caller reports success, its queue-only successors
+ * skipped inside it (R36).
  */
 function windowsSkipPermitted(input: VerdictInput): boolean {
   const scope = own(input.needs, "pr-scope");
-  return (
-    input.event === "pull_request" &&
-    scope?.result === "success" &&
-    scope.outputs?.["spec-only"] === "true"
-  );
+  if (input.event !== "pull_request" || scope?.result !== "success") return false;
+  return scope.outputs?.["spec-only"] === "true" || scope.outputs?.["tier"] === "draft";
 }
 
 /**
@@ -124,7 +123,8 @@ function either(
 }
 
 /**
- * The permitted skips, by job. #2423 adds its tier rows here. A job without a row never skips green.
+ * The permitted skips, by job. `windows` carries the spec-only and draft rows (R23, R35), and the dedupe rule of R34.
+ * A job without a row never skips green.
  * `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push only through
  * the dedupe rule. `ratchet`, `lint-typescript` and `pr-scope` never skip (no row).
  */
