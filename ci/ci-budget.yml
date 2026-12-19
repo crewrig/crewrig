@@ -66,133 +66,133 @@ tiers:
 per_class_jobs:
   - class: lockfile
     reference: package-lock.json
-    draft: 54
-    ready: 60
-    reason: "dependency manifest and lockfile, package.json and package-lock.json; #2466 measurement on main c13f80662: 54/60; owner end value 42/48 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 46
+    ready: 52
+    reason: "dependency manifest and lockfile, package.json and package-lock.json; #2466 measurement on main c13f80662: 54/60; owner end value 42/48 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 46 draft and 52 ready on the tree of that change, lowered from 54 and 60"
+    issue: 2475
   - class: ci-capabilities
     reference: ci/capabilities/gate-other.yml
-    draft: 39
-    ready: 45
-    reason: "CI capability reference, ci/capabilities/** and ci/ci-capabilities.yml; #2466 measurement on main c13f80662: 39/45; owner end value 11 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 26
+    ready: 28
+    reason: "CI capability reference, ci/capabilities/** and ci/ci-capabilities.yml; #2466 measurement on main c13f80662: 39/45; owner end value 11 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 26 draft and 28 ready on the tree of that change, lowered from 39 and 45"
+    issue: 2475
   - class: workflow
     reference: .github/workflows/_ci-gate.yml
-    draft: 29
-    ready: 35
-    reason: "CI workflow and action files, .github/workflows, .github/actions, ci/** and .gitlab-ci.yml; #2466 measurement on main c13f80662: 29/35; owner end value 9 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 15
+    ready: 15
+    reason: "CI workflow and action files, .github/workflows, .github/actions, ci/** and .gitlab-ci.yml; #2466 measurement on main c13f80662: 29/35; owner end value 9 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 15 draft and 15 ready on the tree of that change, lowered from 29 and 35"
+    issue: 2475
   - class: taskfile
     reference: taskfiles/ci/gate.yml
-    draft: 44
-    ready: 50
-    reason: "task definitions, Taskfile.yml and taskfiles/**; #2466 measurement on main c13f80662: 44/50; owner end value 9 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 31
+    ready: 37
+    reason: "task definitions, Taskfile.yml and taskfiles/**; #2466 measurement on main c13f80662: 44/50; owner end value 9 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 31 draft and 37 ready on the tree of that change, lowered from 44 and 50"
+    issue: 2475
   - class: built-output
     reference: .claude/skills/architect/SKILL.md
-    draft: 31
-    ready: 37
-    reason: "built output copies of skills, agents and prompts under .claude, .gemini, .agents and .github, and docs/index.json; #2466 measurement on main c13f80662: 31/37; owner end value 7 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 17
+    ready: 17
+    reason: "built output copies of skills, agents and prompts under .claude, .gemini, .agents and .github, and docs/index.json; #2466 measurement on main c13f80662: 31/37; owner end value 7 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 17 draft and 17 ready on the tree of that change, lowered from 31 and 37"
+    issue: 2475
   - class: agents-md
     reference: AGENTS.md
-    draft: 29
-    ready: 35
-    reason: "agent instruction files AGENTS.md, AGENTS.org.md, CLAUDE.md and GEMINI.md; #2466 measurement on main c13f80662: 29/35; owner end value 6 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 13
+    ready: 13
+    reason: "agent instruction files AGENTS.md, AGENTS.org.md, CLAUDE.md and GEMINI.md; #2466 measurement on main c13f80662: 29/35; owner end value 6 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 13 draft and 13 ready on the tree of that change, lowered from 29 and 35"
+    issue: 2475
   - class: rules
     reference: artifacts/core/rules/60-tools.md
-    draft: 44
-    ready: 50
-    reason: "core rules, artifacts/core/rules/**; #2466 measurement on main c13f80662: 44/50; owner end value 8 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 32
+    ready: 38
+    reason: "core rules, artifacts/core/rules/**; #2466 measurement on main c13f80662: 44/50; owner end value 8 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 32 draft and 38 ready on the tree of that change, lowered from 44 and 50"
+    issue: 2475
   - class: skill-prose
     reference: artifacts/core/skills/architect/SKILL.md
-    draft: 41
-    ready: 47
-    reason: "skill prose, other artifacts Markdown of the skills tree (SKILL.md); #2466 measurement on main c13f80662: 41/47; owner end value 10 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: agent-prose
-    reference: artifacts/core/agents/architect/AGENT.md
-    draft: 41
-    ready: 47
-    reason: "agent prose, other artifacts Markdown of the agents tree (AGENT.md); #2466 measurement on main c13f80662: 41/47; owner end value 10 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: skill-script
-    reference: artifacts/core/skills/architect/scripts/measure-span.ts
-    draft: 41
-    ready: 47
-    reason: "skill code, other artifacts code of the skills tree; #2466 measurement on main c13f80662: 41/47; owner end value 29/35 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: adr
-    reference: docs/adr/0026-allow-a-standing-merge-authorisation-given-in-advance.md
-    draft: 30
-    ready: 36
-    reason: "architecture decision records, docs/adr/**; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476; lowered from 39/45 to 30/36 by #2473 (class R docs/** narrowed)"
-    issue: 2474
-  - class: spec
-    reference: specs/0287-staged-reusable-workflows.md
-    draft: 28
-    ready: 28
-    reason: "specifications, specs/**; #2466 measurement on main c13f80662: 28/28; owner end value 6 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: test
-    reference: scripts/tests/ci-paths-gate.test.ts
-    draft: 36
-    ready: 42
-    reason: "test files, scripts/tests/**, tests/** and *.test.ts; #2466 measurement on main c13f80662: 36/42; owner end value 23/29 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: script-entry
-    reference: scripts/check-agents-size.ts
-    draft: 39
-    ready: 45
-    reason: "script entry points, scripts/*.ts and hooks/**; #2466 measurement on main c13f80662: 39/45; owner end value 25/31 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: shared-lib
-    reference: scripts/lib/glob-engine.ts
-    draft: 52
-    ready: 58
-    reason: "shared library modules, scripts/lib/**; #2466 measurement on main c13f80662: 52/58; owner end value 44/50 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: extension
-    reference: extensions/core/hello-world/hooks/prompt-logger.ts
-    draft: 36
-    ready: 42
-    reason: "extension sources, extensions/** and extension-skeleton/**; #2466 measurement on main c13f80662: 36/42; owner end value 20/26 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: template
-    reference: templates/org-repo/README.md
-    draft: 35
-    ready: 41
-    reason: "templates, templates/** and *.template; #2466 measurement on main c13f80662: 35/41; owner end value 14/20 reached by #2473/#2475/#2476"
-    issue: 2474
-  - class: docs-prose
-    reference: docs/merge-queue.md
-    draft: 30
-    ready: 36
-    reason: "documentation prose, docs/**/*.md, top-level Markdown and communication/**/*.md; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476; lowered from 39/45 to 30/36 by #2473 (class R docs/** narrowed)"
-    issue: 2474
-  - class: docs-suite-read
-    reference: docs/plan-format.md
-    draft: 31
-    ready: 37
-    reason: "documentation prose that a contract suite reads by name; #2466 measurement on main c13f80662: 39/45; owner end value 6 reached by #2473/#2475/#2476; lowered from 39/45 to 31/37 by #2473 (class R docs/** narrowed)"
-    issue: 2474
-  - class: readme
-    reference: README.md
     draft: 29
     ready: 35
-    reason: "README.md; #2466 measurement on main c13f80662: 29/35; owner end value 5 reached by #2473/#2475/#2476"
-    issue: 2474
+    reason: "skill prose, other artifacts Markdown of the skills tree (SKILL.md); #2466 measurement on main c13f80662: 41/47; owner end value 10 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 29 draft and 35 ready on the tree of that change, lowered from 41 and 47"
+    issue: 2475
+  - class: agent-prose
+    reference: artifacts/core/agents/architect/AGENT.md
+    draft: 29
+    ready: 35
+    reason: "agent prose, other artifacts Markdown of the agents tree (AGENT.md); #2466 measurement on main c13f80662: 41/47; owner end value 10 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 29 draft and 35 ready on the tree of that change, lowered from 41 and 47"
+    issue: 2475
+  - class: skill-script
+    reference: artifacts/core/skills/architect/scripts/measure-span.ts
+    draft: 33
+    ready: 39
+    reason: "skill code, other artifacts code of the skills tree; #2466 measurement on main c13f80662: 41/47; owner end value 29/35 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 33 draft and 39 ready on the tree of that change, lowered from 41 and 47"
+    issue: 2475
+  - class: adr
+    reference: docs/adr/0026-allow-a-standing-merge-authorisation-given-in-advance.md
+    draft: 14
+    ready: 14
+    reason: "architecture decision records, docs/adr/**; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476; lowered from 39/45 to 30/36 by #2473 (class R docs/** narrowed); #2475 (path triggers on the formerly unconditional capabilities): measured 14 draft and 14 ready on the tree of that change, lowered from 30 and 36"
+    issue: 2475
+  - class: spec
+    reference: specs/0287-staged-reusable-workflows.md
+    draft: 13
+    ready: 13
+    reason: "specifications, specs/**; #2466 measurement on main c13f80662: 28/28; owner end value 6 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 13 draft and 13 ready on the tree of that change, lowered from 28 and 28"
+    issue: 2475
+  - class: test
+    reference: scripts/tests/ci-paths-gate.test.ts
+    draft: 26
+    ready: 32
+    reason: "test files, scripts/tests/**, tests/** and *.test.ts; #2466 measurement on main c13f80662: 36/42; owner end value 23/29 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 26 draft and 32 ready on the tree of that change, lowered from 36 and 42"
+    issue: 2475
+  - class: script-entry
+    reference: scripts/check-agents-size.ts
+    draft: 28
+    ready: 34
+    reason: "script entry points, scripts/*.ts and hooks/**; #2466 measurement on main c13f80662: 39/45; owner end value 25/31 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 28 draft and 34 ready on the tree of that change, lowered from 39 and 45"
+    issue: 2475
+  - class: shared-lib
+    reference: scripts/lib/glob-engine.ts
+    draft: 45
+    ready: 51
+    reason: "shared library modules, scripts/lib/**; #2466 measurement on main c13f80662: 52/58; owner end value 44/50 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 45 draft and 51 ready on the tree of that change, lowered from 52 and 58"
+    issue: 2475
+  - class: extension
+    reference: extensions/core/hello-world/hooks/prompt-logger.ts
+    draft: 27
+    ready: 33
+    reason: "extension sources, extensions/** and extension-skeleton/**; #2466 measurement on main c13f80662: 36/42; owner end value 20/26 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 27 draft and 33 ready on the tree of that change, lowered from 36 and 42"
+    issue: 2475
+  - class: template
+    reference: templates/org-repo/README.md
+    draft: 21
+    ready: 27
+    reason: "templates, templates/** and *.template; #2466 measurement on main c13f80662: 35/41; owner end value 14/20 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 21 draft and 27 ready on the tree of that change, lowered from 35 and 41"
+    issue: 2475
+  - class: docs-prose
+    reference: docs/merge-queue.md
+    draft: 14
+    ready: 14
+    reason: "documentation prose, docs/**/*.md, top-level Markdown and communication/**/*.md; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476; lowered from 39/45 to 30/36 by #2473 (class R docs/** narrowed); #2475 (path triggers on the formerly unconditional capabilities): measured 14 draft and 14 ready on the tree of that change, lowered from 30 and 36"
+    issue: 2475
+  - class: docs-suite-read
+    reference: docs/plan-format.md
+    draft: 15
+    ready: 15
+    reason: "documentation prose that a contract suite reads by name; #2466 measurement on main c13f80662: 39/45; owner end value 6 reached by #2473/#2475/#2476; lowered from 39/45 to 31/37 by #2473 (class R docs/** narrowed); #2475 (path triggers on the formerly unconditional capabilities): measured 15 draft and 15 ready on the tree of that change, lowered from 31 and 37"
+    issue: 2475
+  - class: readme
+    reference: README.md
+    draft: 13
+    ready: 13
+    reason: "README.md; #2466 measurement on main c13f80662: 29/35; owner end value 5 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 13 draft and 13 ready on the tree of that change, lowered from 29 and 35"
+    issue: 2475
   - class: config
     reference: config/expertise/BACKEND-JAVA.md
-    draft: 40
-    ready: 46
-    reason: "config and schemas, config/**, schemas/**, .crewrig/** and top-level json, yml and toml files; #2466 measurement on main c13f80662: 40/46; owner end value 18/24 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 25
+    ready: 31
+    reason: "config and schemas, config/**, schemas/**, .crewrig/** and top-level json, yml and toml files; #2466 measurement on main c13f80662: 40/46; owner end value 18/24 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 25 draft and 31 ready on the tree of that change, lowered from 40 and 46"
+    issue: 2475
   - class: model-mapping
     reference: model-mappings/antigravity.yml
-    draft: 43
-    ready: 49
-    reason: "model mappings, model-mappings/**; #2466 measurement on main c13f80662: 43/49; owner end value 21/27 reached by #2473/#2475/#2476"
-    issue: 2474
+    draft: 28
+    ready: 34
+    reason: "model mappings, model-mappings/**; #2466 measurement on main c13f80662: 43/49; owner end value 21/27 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 28 draft and 34 ready on the tree of that change, lowered from 43 and 49"
+    issue: 2475
