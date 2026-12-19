@@ -8,9 +8,10 @@
 // of the code (lex.ts lineComments), so a marker in a string, a template, a block comment or a doc line that
 // quotes the syntax is not one. A declaration is `test-select: loads <glob>[, <glob>]`, whose globs are edges
 // of the file only when the marker sits on an opaque site's line or the line before it (R3), or
-// `test-select: reads <glob>[, <glob>]`, file-level data reads (R4). A glob list with a placeholder (`<`, `>`)
-// or a space is documentation, not a declaration. The text inside a string or template literal (the source
-// of a child process, for one) is scanned for relative specifiers and candidate literals, never for opaque
+// `test-select: reads <glob>[, <glob>]` and `test-select: scans <glob>[, <glob>]`, file-level data reads (R4, R15 (a)),
+// read by scan-decl.ts. A glob list with a placeholder (`<`, `>`) or a space is documentation, not a declaration.
+// The text inside a string or template literal (the source of a child process, for one) is scanned for relative
+// specifiers and candidate literals, never for opaque
 // sites: that is an over-approximation of the edges, not a site. scanRaw(text) for a shell or Python file:
 // the path-like tokens (R2(b) only). findOpaqueSites(text) is the list the step-6 guard reports.
 //
@@ -19,6 +20,7 @@
 // file is a literal edge; and nothing here reads the file system.
 
 import { lex, type StrLit } from "./lex.ts";
+import { type Decl, declarationsOf } from "./scan-decl.ts";
 
 export type ImportKind = "static" | "dynamic" | "require";
 
@@ -52,10 +54,10 @@ export interface Scan {
   loads: string[];
   /** The globs of every `test-select: reads` declaration of the file (R4). */
   reads: string[];
+  /** The globs of every `test-select: scans` declaration of the file (R15 (a)): a data read, like `reads`. */
+  scans: string[];
 }
 
-/** A declaration marker, tested on the text of one line comment (the slashes included). */
-const DECL = /^\/\/\s*test-select:\s*(loads|reads)\b(.*)$/;
 const CANDIDATE = /\.(?:ts|js|mjs|cjs|sh|py)$/;
 const CALL = /(?<![\w$.])(import|require)\s*\(/g;
 /** A quoted candidate inside the text of a literal: the quote kind does not have to pair with the outer one. */
@@ -66,14 +68,6 @@ const TEXT_IMPORT = /(?<![\w$.])(import|require|from)(\s*\()?\s*(["'`])(\.\.?\/[
 const INNER_DEPTH = 4;
 const RAW_TOKEN = /(?:[\w.\-/]|\$\{[^}\n]*\})+\.(?:ts|js|mjs|cjs|sh|py)(?!\w)/g;
 const WORD = /[\w$]/;
-
-/** The globs of a declaration: comma-separated, trimmed, never empty. */
-export function parseGlobList(s: string): string[] {
-  return s
-    .split(",")
-    .map((g) => g.trim())
-    .filter((g) => g !== "");
-}
 
 /** The 1-based line of a source offset, from the newline offsets of the text. */
 function lineIndex(text: string): (offset: number) => number {
@@ -135,37 +129,6 @@ function importKind(code: string, s: StrLit): ImportKind | undefined {
   if (w.word === "from") return "static";
   if (w.word === "import" && !memberAccess(code, w.start)) return "static";
   return undefined;
-}
-
-/** A declaration of either kind: its globs and the 1-based line of its marker. */
-interface Decl {
-  kind: "loads" | "reads";
-  globs: string[];
-  line: number;
-}
-
-/**
- * The declarations of the line comments of the code. A marker with nothing after the keyword is a malformed
- * declaration and throws. A glob list with a placeholder (`<glob>`) or a space is documentation that quotes
- * the syntax, and is not a declaration: it has no edge and no site.
- */
-function declarationsOf(
-  comments: readonly { at: number; text: string }[],
-  lineOf: (offset: number) => number,
-): Decl[] {
-  const out: Decl[] = [];
-  for (const c of comments) {
-    const m = DECL.exec(c.text);
-    if (m === null) continue;
-    const kind = m[1] as "loads" | "reads";
-    const rest = (m[2] ?? "").trim();
-    const line = lineOf(c.at);
-    if (rest === "") throw new Error(`test-select: ${kind} at line ${line} names no glob`);
-    const globs = parseGlobList(rest);
-    if (globs.some((g) => /[<>\s]/.test(g))) continue;
-    out.push({ kind, globs, line });
-  }
-  return out;
 }
 
 /** A literal value that can name a file (R2(b)): one line, at most 300 characters, a candidate extension. */
@@ -279,6 +242,7 @@ export function scanSource(text: string): Scan {
     opaque,
     loads: decls.filter((d) => d.kind === "loads" && attached(d)).flatMap((d) => d.globs),
     reads: decls.filter((d) => d.kind === "reads").flatMap((d) => d.globs),
+    scans: decls.filter((d) => d.kind === "scans").flatMap((d) => d.globs),
   };
 }
 
