@@ -69,10 +69,11 @@ test("S4: drifted .gitlab-ci.yml names gitlab and the composed build-ci.ts --che
 
 test("S5: an engine omits a portable capability (R6)", () => {
   const fx = ghEdit((doc) => {
-    // A classic job: check-agents-size is a grouped step now, and deleting a group would drop four capabilities.
-    delete map(doc["jobs"])["lint-markdown"];
+    // A classic job: check-agents-size and lint-markdown are grouped steps now (spec 0287 R37), and deleting a group
+    // would drop several capabilities.
+    delete map(doc["jobs"])["frontmatter"];
   });
-  fails(fx, "S5", ["lint-markdown", "github-actions", "R6"]);
+  fails(fx, "S5", ["frontmatter", "github-actions", "R6"]);
 });
 
 test("S6: untraceable job", () => {
@@ -221,8 +222,8 @@ test("S17 (spec 0287 R11): a callee file that does not match the group fails", (
   const fx = refEdit((doc) => {
     capOf(doc, "lint-specs")["group"] = "modules";
   });
-  // lint-specs is a named step of the grouped job repo-and-specs (step 8b), so the traceability names that job.
-  fails(fx, "S17", ["job 'repo-and-specs'", "_ci-gate.yml", "_ci-modules.yml", "R11"]);
+  // lint-specs is a named step of the grouped job checks (spec 0287 R37), so the traceability names that job.
+  fails(fx, "S17", ["job 'checks'", "_ci-governance.yml", "_ci-modules.yml", "R11"]);
 });
 
 // ---------------------------------------------------------------------------------------------

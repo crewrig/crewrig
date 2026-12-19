@@ -236,7 +236,7 @@ discussed in the PR.
 
 ## CI check
 
-The job `grep-anti-patterns` of `.github/workflows/_ci-gate.yml` runs
+The job `grep-anti-patterns` of `.github/workflows/_ci-governance.yml` runs
 `scripts/check-scripting-conventions.ts` (task `ci:grep-anti-patterns`) over
 `scripts/` and `hooks/` to flag new occurrences of the chained-test pattern
 (Rule 3) and bare `except` (Rule 1). The script reads each text file line by

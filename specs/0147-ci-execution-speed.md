@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 3.2.0
+version: 3.3.0
 ---
 
 # CI execution speed
@@ -329,11 +329,20 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     stated reason is a blocking finding of class `arch`. A lowered budget needs
     no such reason beyond the one-line `reason` that every value carries.
 42. A **budget check**, `scripts/ci-budget-check.ts`, run as the task
-    `ci:ci-budget`, SHALL run on every change as a check of the gate stage, with
-    no `paths:` filter (so that it cannot be skipped by the mechanism that
-    polices path-filtered work, the reasoning of requirement 11), on both
-    engines: GitHub Actions and the generated GitLab pipeline. It SHALL be
+    `ci:ci-budget`, SHALL run on every change as a member of the job
+    `governance / checks` (spec 0287 R37; issue #2476, owner decision O8 of
+    #2466), with no `paths:` filter and with the runtime path gate off (so that
+    it cannot be skipped by the mechanism that polices path-filtered work, the
+    reasoning of requirement 11), on both engines: GitHub Actions and the
+    generated GitLab pipeline, where its stage is `governance`. It SHALL be
     declared as a capability, preserving the symmetry contract of requirement 9.
+    It runs whenever the `governance` caller runs (spec 0287 R34): on every
+    pull request, every `merge_group` run and every push that spec 0287 R34
+    does not deduplicate (a deduplicated push skips it with the stage, because
+    the queue run of the same tree ran it). A run cancelled by a failing
+    `ratchet`, `lint-typescript` or other check cancels it too, so a budget
+    breach in that run is reported only once the cancelling failure is fixed;
+    this is accepted, because a cancelled run cannot merge.
 43. The budget check SHALL project the critical path of each tier from the
     committed `needs` graph (the caller jobs, the lanes of the reusable
     workflows they call and the stage boundary) and the durations of
@@ -355,7 +364,8 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     SHALL NOT fail, when `measured_at` of a job it uses is older than 30 days.
 45. The budget check SHALL itself stay cheap: it SHALL complete in under 10
     seconds on its job, excluding the install of its dependencies, so that it adds
-    nothing material to the critical path of the gate stage.
+    nothing material to the run time of `governance / checks`, the job that hosts
+    it (requirement 42).
 46. A scheduled job, run weekly, SHALL refresh `ci/ci-durations.json` by opening a
     pull request in either of two cases:
     - a job has drifted: its p90 moved from the recorded value by more than 15 %
@@ -409,6 +419,16 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     - The budget check SHALL print, in the job summary of requirement 44, each
       class's count beside its maximum, and SHALL still complete within the time
       bound of requirement 45.
+    - On the tree of issue #2476 (slice 3 of #2466), the change SHALL record in
+      each entry the count it measures there, at draft and at ready, and no
+      entry SHALL rise above the value it held before. The class `docs-prose`
+      SHALL count exactly 5 at both tiers (`pr-scope`, `gate / paths-plan`,
+      `governance / checks`, `governance / changeset-coverage-test` and
+      `ci-result`; spec 0287 R37). The owner maxima of decision O1 of #2466 are
+      upper bounds: a class whose measured count is at or below its O1 maximum
+      records that measured count, so it is never above O1, and a class still
+      above it records its measured count until a later slice lowers it. The
+      gap of each class still above its O1 maximum is closed by issue #2477.
 
 ### Rationale: per-class job-count guard (requirement 47)
 
@@ -1225,8 +1245,9 @@ Then `ratchet` is skipped at pull-request time and runs in the `merge_group` run
   is the only report this amendment specifies.
 - Rebalancing the Windows lanes and profiling the launcher suites (issues #2427 and #2428), which
   gate the tightening of the targets but not the values of requirement 1.
-- Moving the budget check into a governance job (issue #2476), and lowering the maxima of
-  requirement 47, which the slices #2473, #2475 and #2476 do.
+- Lowering the maxima of requirement 47 beyond what the slices #2473, #2475 and #2476
+  measure; the later slices of #2466 do that. The budget check moved into
+  `governance / checks` with issue #2476 (requirement 42).
 - Editing specs 0279, 0283, 0287, 0264, 0284 and 0309, which sibling tickets or other
   amendments own; this amendment cites them by id only.
 

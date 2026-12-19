@@ -175,9 +175,12 @@ function jobBlock(text: string, header: RegExp, gitlab = false): string {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
-/** The text of the named step of a grouped job (spec 0049 R33): from its `- name:` line to the next step or job. */
+/**
+ * The text of the named step of a grouped job (spec 0049 R33): from its `- name:` line, or its one-line flow mapping
+ * `- {name: ...}`, to the next step or job.
+ */
 function stepBlock(text: string, name: string): string {
-  const m = new RegExp(`\\n {6}- name: ${name}\\n`).exec(text);
+  const m = new RegExp(`\\n {6}- (?:name: ${name}\\n|\\{name: ${name}, )`).exec(text);
   assert.ok(m, `step ${name} present`);
   const rest = text.slice(m.index + 1);
   const next = rest.search(/\n {6}- |\n {2}[a-z0-9-]+:\n/);
@@ -254,19 +257,26 @@ function assertTasks(text: string): void {
   assert.ok(self.includes("ci-cache-guard.ts --stray-scan --"), "suites run under the cache guard");
 }
 
+/** Whether a step passes `id` as its ci-job `with.id`: a block line `id: <id>`, or an entry of a flow `with: {...}`. */
+const passesId = (step: string, id: string): boolean =>
+  new RegExp(`(?:\\n {10}id: |with: \\{[^}\\n]*\\bid: )${id}[,}\\n]`).test(step);
+
 function assertGithub(text: string): void {
-  // Issue #2321 step 8b: the check and its self-test are named steps of the grouped gate jobs (spec 0287 R2).
+  // Issue #2321 step 8b, issue #2476: the check and its self-test are named steps of the grouped governance job
+  // taskfile-tree (spec 0287 R2, R37).
   const step = stepBlock(text, ID);
   assert.ok(step.includes("uses: ./.github/actions/ci-job"), "runs the thin ci-job");
-  assert.ok(step.includes(`id: ${ID}\n`), "ci-job id is the capability id");
+  assert.ok(passesId(step, ID), "ci-job id is the capability id");
   const self = stepBlock(text, `${ID}-selftest`);
-  assert.ok(self.includes(`id: ${ID}-selftest\n`), "self-test step passes its id");
+  assert.ok(passesId(self, `${ID}-selftest`), "self-test step passes its id");
   for (const p of TREE_PATHS) assert.ok(gatePaths(ID).includes(p), `paths have ${p}`);
   // R17: every job that lists the root Taskfile also lists the companions.
   for (const id of LISTING_JOBS) {
-    // A classic job, or a named step of a grouped job (spec 0287 R2).
+    // A classic job, or a named step of a grouped job (spec 0287 R2), in block or one-line flow form.
     assert.ok(
-      text.includes(`\n  ${id}:\n`) || text.includes(`\n      - name: ${id}\n`),
+      text.includes(`\n  ${id}:\n`) ||
+        text.includes(`\n      - name: ${id}\n`) ||
+        text.includes(`\n      - {name: ${id}, `),
       `${id} is a job or a grouped step`,
     );
     assert.ok(gatePaths(id).includes(ROOT), `${id} paths list the root Taskfile`);

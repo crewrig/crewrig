@@ -1,6 +1,6 @@
-// Spec 0325 R15 (b), (c), condition c2-b, #2453: an enumerator in a library a suite imports is accounted for by a directive
-// or an exemption, never by a hand `patternScans` entry; and a hand entry still adds its class S path and still accepts a
-// wildcard `select.reads` glob (#2473). The CLI runs on mkdtemp repositories. The hand entry is read from PATTERN_SCANS at
+// Spec 0325 R15 (b), (c), conditions c2-b and c3-b, #2453: an enumerator in a library a suite imports is accounted for by a
+// directive, an exemption, or a hand `patternScans` entry that names the library as its source, and by nothing else; and a
+// hand entry still adds its class S path and still accepts a wildcard `select.reads` glob (#2473). The CLI runs on mkdtemp repositories. The hand entry is read from PATTERN_SCANS at
 // run time and its glob is never written here (a rooted wildcard literal of this file would be a class W read, gap-wild.ts).
 
 import assert from "node:assert/strict";
@@ -18,6 +18,8 @@ const CAPS = "ci/capabilities/standalone.yml";
 const TABLES = "docs/test-selection/gap-declarations.json";
 const LIB = "scripts/lib/reader.ts";
 const SUITE = "scripts/tests/a.test.ts";
+// The glob is joined here: a rooted wildcard literal of this file would be a class W read (gap-wild.ts).
+const GUIDE = ["docs", "guide", "**"].join("/");
 const READER =
   'import { execFileSync } from "node:child_process";\nexport const list = () => execFileSync("git", ["ls-files", "--", "docs/guide"]);\n';
 
@@ -56,7 +58,7 @@ test("c2-b: an enumerator in an imported library with no directive and no exempt
   }
 });
 
-test("c2-b: the finding clears with a directive in the library, or with an exemption of it", () => {
+test("c2-b: the finding clears with a directive in the library, an exemption of it, or a hand entry that names it as its source", () => {
   const withDirective = fixture(
     {},
     `// test-select: scans ${["docs", "guide", "**"].join("/")}\n${READER}`,
@@ -67,11 +69,35 @@ test("c2-b: the finding clears with a directive in the library, or with an exemp
     }),
   };
 
+  const handEntry = {
+    [TABLES]: JSON.stringify({
+      patternScans: { "lin-a": [{ glob: GUIDE, suite: SUITE, source: `${LIB}:2` }] },
+    }),
+  };
+
   const byDirective = run(withDirective);
   const byExemption = run(fixture(exempt));
+  const byHand = run(fixture(handEntry), "--write");
 
   assert.equal(byDirective.status, 0, byDirective.err);
   assert.equal(byExemption.status, 0, byExemption.err);
+  assert.equal(byHand.status, 0, byHand.err);
+});
+
+test("c3-b: a hand entry whose source names another file leaves the library enumerator undeclared", () => {
+  const elsewhere = {
+    [TABLES]: JSON.stringify({
+      patternScans: {
+        "lin-a": [{ glob: GUIDE, suite: SUITE, source: "scripts/lib/other.ts:2" }],
+      },
+    }),
+  };
+
+  const r = run(fixture(elsewhere), "--write");
+
+  assert.equal(r.status, 1, r.err);
+  assert.match(r.err, /scripts\/lib\/reader\.ts:2: undeclared-scan: ls-files in code/);
+  assert.match(r.err, /patternScans entry that names it as its source/);
 });
 
 /** The first hand entry of the planner's own table: its capability, its glob, and a tracked file the glob matches. */
@@ -120,21 +146,4 @@ test("#2473: a hand patternScans entry is the declaration of a wildcard select.r
 
   assert.deepEqual(declared.wildcardReads, []);
   assert.deepEqual(undeclared.wildcardReads, [{ id: "no-such-hand-entry", glob: hand.glob }]);
-});
-
-test("a hand patternScans entry does not account for an enumerator: the library still needs a directive or an exemption", () => {
-  const hand = handEntry();
-  const base = baseFiles();
-  const repo = fixture({
-    "taskfiles/ci/gate.yml": `${base["taskfiles/ci/gate.yml"]}  ${hand.id}:\n    cmds:\n      - node scripts/tests/a.test.ts\n`,
-    [CAPS]: `${base[CAPS]}${capEntry(hand.id, [SUITE])}`,
-  });
-
-  const r = run(repo);
-
-  assert.equal(r.status, 1, r.err);
-  assert.match(
-    r.err,
-    new RegExp(`scripts/lib/reader\\.ts:2: undeclared-scan: .*capabilities lin-a, ${hand.id}`),
-  );
 });

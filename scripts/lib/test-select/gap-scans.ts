@@ -178,6 +178,13 @@ export function accountScans(input: ScanInput): ScanAccount {
     coverage.set(key, match === undefined ? [] : enumFiles.filter(match));
   }
   const exempt = new Set([...coverage.values()].flat());
+  // The hand `patternScans` table (R15 (b)): the files its entries name as their source, and its entries by capability.
+  const hand = tables.patternScans ?? {};
+  const handSources = new Set(
+    Object.values(hand)
+      .flat()
+      .flatMap((e) => (e.source === undefined ? [] : [e.source.replace(/:\d+$/, "")])),
+  );
   const exemptions = keys.map((key) => {
     const entry = tables.patternScanExemptions[key];
     const hits = coverage.get(key) ?? [];
@@ -199,7 +206,7 @@ export function accountScans(input: ScanInput): ScanAccount {
   });
   // Every enumerator of a closure is accounted for: it declares scans, or an exemption covers its file.
   for (const file of enumFiles) {
-    if (factsOf(file).scans.length > 0 || exempt.has(file)) continue;
+    if (factsOf(file).scans.length > 0 || exempt.has(file) || handSources.has(file)) continue;
     const capabilities = (holders.get(file) ?? []).join(", ");
     for (const e of factsOf(file).enums) {
       const pathspec = e.hint.length > 0 ? e.hint.join(" ") : "none";
@@ -207,7 +214,7 @@ export function accountScans(input: ScanInput): ScanAccount {
         kind: "undeclared-scan",
         file,
         line: e.line,
-        detail: `${e.token} in code; capabilities ${capabilities}; pathspec ${pathspec}; declare the glob it reads with // test-select: scans <glob> in this file, or add an exemption to patternScanExemptions of ${SCAN_TABLES_FILE}`,
+        detail: `${e.token} in code; capabilities ${capabilities}; pathspec ${pathspec}; declare the glob it reads with // test-select: scans <glob> in this file, or add a patternScans entry that names it as its source, or an exemption to patternScanExemptions, in ${SCAN_TABLES_FILE}`,
       });
     }
   }
@@ -228,8 +235,11 @@ export function accountScans(input: ScanInput): ScanAccount {
     const cap = caps.find((c) => c.id === w.capability);
     let why: string | undefined;
     if (cap === undefined) why = "unknown capability";
-    else if (!(derived.get(w.capability) ?? []).some((s) => s.glob === w.glob))
-      why = "no closure file declares the glob";
+    else if (
+      !(derived.get(w.capability) ?? []).some((s) => s.glob === w.glob) &&
+      !(hand[w.capability] ?? []).some((e) => e.glob === w.glob)
+    )
+      why = "no closure file and no patternScans entry declares the glob";
     else if (!outside(w.capability, w.glob, cap.paths)) why = "the paths already cover the glob";
     if (why !== undefined)
       findings.push({
@@ -249,6 +259,18 @@ export function accountScans(input: ScanInput): ScanAccount {
           file: d.file,
           line: 0,
           detail: `capability ${c.id}: its paths do not match ${d.glob}, which the // test-select: scans directive of this file reads (run --write to record class S)`,
+        });
+  }
+  // The hand entries too: a glob the paths do not match is uncovered, unless a waiver excludes it.
+  for (const c of caps) {
+    if (c.paths.length === 0) continue;
+    for (const e of hand[c.id] ?? [])
+      if (!waived(c.id, e.glob) && outside(c.id, e.glob, c.paths))
+        uncovered.push({
+          kind: "uncovered-scan",
+          file: e.source?.replace(/:\d+$/, "") ?? e.suite,
+          line: 0,
+          detail: `capability ${c.id}: its paths do not match ${e.glob}, which its patternScans entry (suite ${e.suite}) reads (run --write to record class S)`,
         });
   }
   return {

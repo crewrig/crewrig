@@ -96,7 +96,7 @@ test("class R adds a pending wildcard read as before, from the pending list of i
 
   const p = plan(text, { id: "skill-scripts-ts", reads: [glob] });
 
-  // The capability's own class S scan of docs/** is added too; only the R lines are compared here.
+  // Only the R lines are compared here.
   assert.deepEqual(
     (p.caps[0]?.added ?? []).filter((a) => a.cls === "R").map((a) => [a.cls, a.glob]),
     [["R", glob]],

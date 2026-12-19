@@ -10,9 +10,9 @@ import path from "node:path";
 import { cleanEnv, realTmp, REPO, runNode } from "./worktree-fixtures.ts";
 import type { Result } from "./worktree-fixtures.ts";
 
-// test-select: scans scripts/build-docs-index.ts, scripts/lib/node-floor-guard.js, scripts/lib/docs-index/**
 const ENTRY_FILES = ["scripts/build-docs-index.ts", "scripts/lib/node-floor-guard.js"];
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 function trackedFiles(): string[] {
   const listed = spawnSync(
     "git",

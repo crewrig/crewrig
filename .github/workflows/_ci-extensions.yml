@@ -1,6 +1,6 @@
 # Reusable workflow: the `extensions` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here verbatim.
-# Issue #2321 step 8c: 6 jobs in two lanes (spec 0287 R29, R30). E1 extensions-yq > docs-index > docs-index-selftest;
+# Issue #2321 step 8c: 5 jobs in two lanes (spec 0287 R29, R30). E1 extensions-yq > docs-index-selftest;
 # E2 extensions-checks > component-drift-selftest > build. A lane head runs on S (spec 0287 R28); a successor runs on
 # `!cancelled() && (S)`, so a skipped or failed predecessor does not hide it.
 name: CI extensions
@@ -47,21 +47,9 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Lane E1 successor. A classic job with its own cache, as before the change.
-  docs-index:
-    needs: extensions-yq
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',docs-index,')) }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ci-job
-        with:
-          id: docs-index
-          cache: true
-
-  # Lane E1 tail.
+  # Lane E1 tail. It takes the place of docs-index, a member of governance / checks since issue #2476 (spec 0287 R37).
   docs-index-selftest:
-    needs: docs-index
+    needs: extensions-yq
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',docs-index-selftest,')) }}
     runs-on: ubuntu-latest
     steps:

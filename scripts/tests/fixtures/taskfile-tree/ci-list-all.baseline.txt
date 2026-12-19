@@ -99,6 +99,7 @@ task: Available tasks for this project:
 * ci:alert-scheduled-failure-selftest:       Run the scheduled-failure alert self-test against a fake gh
 * ci:build-components-ts:                    Run the build-components-ts CI capability (pre-push mirror of the CI job)
 * ci:build-components-ts-node-24-0:          Run the build-components-ts-node-24-0 CI capability (pre-push mirror of the CI job)
+* ci:callers-sweep:                          Sweep the repository for retired skill and curator script spellings (pre-push mirror of the CI job)
 * ci:check-agent-profiles:                   Run the check-agent-profiles CI capability (pre-push mirror of the CI job)
 * ci:check-agents-size:                      Fail when the AGENTS.md size budget is exceeded (pre-push mirror of the CI job)
 * ci:check-ci-parity:                        Check the CI reference, workflow and GitLab outputs agree (pre-push mirror of the CI job)

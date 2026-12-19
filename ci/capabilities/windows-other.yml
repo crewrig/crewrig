@@ -207,10 +207,6 @@ capabilities:
       - "model-mappings/**"
       - "templates/**"
       - "artifacts/**"
-      - "docs/cli-matrix.md"
-      - "ci/task-pin.json"
-      - "ci/capabilities/**"
-      - "docs/cli-matrix/**"
       - ".agents/agents/**"
       - ".agents/skills/**"
       - ".claude/agents/**"
@@ -219,6 +215,10 @@ capabilities:
       - ".gemini/skills/**"
       - ".github/agents/**"
       - ".github/skills/**"
+      - "docs/cli-matrix.md"
+      - "ci/task-pin.json"
+      - "ci/capabilities/**"
+      - "docs/cli-matrix/**"
     portability: specific
     exception:
       engine: github-actions

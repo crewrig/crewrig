@@ -209,7 +209,7 @@ test("a waiver that no closure file declares, or of an unknown capability, is a 
 
   assert.deepEqual(
     out.findings.map((f) => f.detail.replace(/^.*: /, "")),
-    ["no closure file declares the glob", "unknown capability"],
+    ["no closure file and no patternScans entry declares the glob", "unknown capability"],
   );
 });
 
@@ -255,6 +255,42 @@ test("a capability with no paths has no uncovered-scan", () => {
   const out = account({ [SUITE]: `// test-select: scans ${DOCS}\n${ENUM}` }, noTables(), []);
 
   assert.deepEqual(out.uncovered, []);
+});
+
+const handTable = (source?: string): ScanTables => ({
+  patternScanExemptions: {},
+  scanCoverWaivers: [],
+  patternScans: {
+    cap: [{ glob: DOCS, suite: SUITE, ...(source === undefined ? {} : { source }) }],
+  },
+});
+
+test("c3-a: a hand patternScans entry accounts for the enumerator of the file it names as its source, and of no other", () => {
+  const named = account({ [SUITE]: ENUM }, handTable(`${SUITE}:2`), [SUITE, DOCS]);
+  const other = account({ [SUITE]: ENUM }, handTable("scripts/lib/other.ts:9"), [SUITE, DOCS]);
+  const sourceless = account({ [SUITE]: ENUM }, handTable(), [SUITE, DOCS]);
+
+  assert.deepEqual(named.findings, []);
+  assert.deepEqual(kinds(other.findings), ["undeclared-scan"]);
+  assert.deepEqual(kinds(sourceless.findings), ["undeclared-scan"]);
+  assert.match(other.findings[0]?.detail ?? "", /patternScans entry that names it as its source/);
+});
+
+test("c3-a: a waiver of a hand entry is live; the same pair without a waiver is an uncovered-scan naming the source file", () => {
+  const tables = handTable(`${SUITE}:2`);
+  const waived: ScanTables = {
+    ...tables,
+    scanCoverWaivers: [{ capability: "cap", glob: DOCS, class: "k", reason: "r" }],
+  };
+
+  const live = account({ [SUITE]: ENUM }, waived);
+  const open = account({ [SUITE]: ENUM }, tables);
+
+  assert.deepEqual(live.findings, []);
+  assert.deepEqual(live.uncovered, []);
+  assert.deepEqual(kinds(open.uncovered), ["uncovered-scan"]);
+  assert.equal(open.uncovered[0]?.file, SUITE);
+  assert.match(open.uncovered[0]?.detail ?? "", /capability cap: .*docs\/\*\*.*patternScans entry/);
 });
 
 test("the account of a plan that reads no scans is empty", () => {

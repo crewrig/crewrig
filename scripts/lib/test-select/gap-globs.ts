@@ -197,7 +197,7 @@ export function planGapGlobs(input: PlanInput): GapPlan {
     }
     for (const h of CHECK_INPUTS[c.id] ?? []) add(h.glob, "H", `input of ${c.id}: ${h.why}`);
     for (const p of PATTERN_SCANS[c.id] ?? [])
-      if (!c.paths.includes(p.glob))
+      if (!c.paths.includes(p.glob) && !scans.waived(c.id, p.glob))
         add(
           p.glob,
           "S",

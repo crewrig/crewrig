@@ -2,7 +2,8 @@
 // step, N named `mode: run` member steps, a final cancel-on-failure) through scripts/check-ci-parity.ts
 // over a hermetic fixture (scripts/tests/lib/ci-parity-fixture.ts), plus the push checker reading the
 // same shape (scripts/lib/ci-push/grouped-steps.ts, evaluate.ts). The members used are the eight capabilities of the two
-// grouped jobs taskfile-tree and taskfile-commands of _ci-gate.yml (issue #2321 step 8b): install none, omit-dev, ci.
+// grouped jobs taskfile-tree and taskfile-commands of _ci-governance.yml (issue #2321 step 8b; in the gate stage until
+// issue #2476, spec 0287 R37): install none, omit-dev, ci.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,17 +16,15 @@ import { groupMembers } from "../lib/ci-push/grouped-steps.ts";
 import { makeFixture, runCheck } from "./lib/ci-parity-fixture.ts";
 import { load } from "js-yaml";
 
-const GATE = ".github/workflows/_ci-gate.yml";
+const GOVERNANCE = ".github/workflows/_ci-governance.yml";
 const CHECKOUT = "      - uses: actions/checkout@v4\n";
 const CANCEL = "      - uses: ./.github/actions/cancel-on-failure\n        if: failure()\n";
-const NONE = { id: "check-agents-size", install: "none" };
+const NONE = { id: "check-setup-file-size", install: "none" };
 const OMIT = { id: "check-taskfile-tree", install: "" };
 const CI = { id: "lint-typescript-selftest", install: "ci" };
-/** The members of the two gate groups this fixture replaces, in ascending install order. */
+/** The members of the two governance groups this fixture replaces, in ascending install order. */
 const REAL = [
   NONE,
-  { id: "check-rules-size", install: "none" },
-  { id: "check-setup-file-size", install: "none" },
   { id: "check-taskfile-tree-selftest", install: "" },
   OMIT,
   { id: "check-test-select-selftest", install: "" },
@@ -34,7 +33,7 @@ const REAL = [
   { id: "check-taskfile-commands", install: "" },
   CI,
 ];
-/** The gate jobs that hold REAL; the fixture drops them and appends one grouped job in their place. */
+/** The governance jobs that hold REAL; the fixture drops them and appends one grouped job in their place. */
 const REAL_JOBS = ["taskfile-tree", "taskfile-commands"];
 /** A classic job for one capability, the way a capability outside the grouped job is written. */
 const classicJob = (m: Member): string =>
@@ -81,7 +80,7 @@ const group = (o: Shape = {}): string =>
 /** Drops the job blocks of `keys` from the workflow text and appends `jobs` (text surgery keeps the comments). */
 function fixtureWith(jobs: string, drop: string[] = REAL_JOBS): string {
   const root = makeFixture();
-  const file = path.join(root, GATE);
+  const file = path.join(root, GOVERNANCE);
   let text = fs.readFileSync(file, "utf8");
   for (const key of drop) {
     const re = new RegExp(`^  ${key}:\\n(?:(?: {4}.*)?\\n)*`, "m");
@@ -126,13 +125,13 @@ describe("grouped job: traceability (R7, R27a)", () => {
   it("rejects a member step whose name is not a capability id, naming the step and the job", () => {
     rejected(
       group({ members: [{ ...NONE, name: "mystery", withId: "mystery" }, OMIT, CI] }),
-      /untraceable step 'mystery' of job 'grouped-gate' in _ci-gate\.yml.*\(R7\)/,
+      /untraceable step 'mystery' of job 'grouped-gate' in _ci-governance\.yml.*\(R7\)/,
     );
   });
   it("rejects a member whose with.id differs from its step name (R27a per step)", () => {
     rejected(
       group({ members: [{ ...NONE, withId: "check-rules-size" }, OMIT, CI] }),
-      /job 'grouped-gate' step 'check-agents-size' passes ci-job id 'check-rules-size' but its step name names capability 'check-agents-size' \(R27a\)/,
+      /job 'grouped-gate' step 'check-setup-file-size' passes ci-job id 'check-rules-size' but its step name names capability 'check-setup-file-size' \(R27a\)/,
     );
   });
 });
@@ -142,22 +141,22 @@ describe("grouped job: one setup for every member (R33 a)", () => {
     [
       "node major",
       "          node: 22\n",
-      /setup step passes node '22' but member step 'check-agents-size' requires '24' \(R33 a\)/,
+      /setup step passes node '22' but member step 'check-setup-file-size' requires '24' \(R33 a\)/,
     ],
     [
       "yq",
       '          yq: "4.44.3"\n',
-      /setup step passes yq '4.44.3' but member step 'check-agents-size' requires '' \(R33 a\)/,
+      /setup step passes yq '4.44.3' but member step 'check-setup-file-size' requires '' \(R33 a\)/,
     ],
     [
       "python",
       '          python: "3.12"\n',
-      /setup step passes python '3\.12' but member step 'check-agents-size' requires '' \(R33 a\)/,
+      /setup step passes python '3\.12' but member step 'check-setup-file-size' requires '' \(R33 a\)/,
     ],
     [
       "apt",
       "          apt: jq\n",
-      /setup step passes apt 'jq' but member step 'check-agents-size' requires '' \(R33 a\)/,
+      /setup step passes apt 'jq' but member step 'check-setup-file-size' requires '' \(R33 a\)/,
     ],
   ];
   for (const [what, extra, re] of cases)
@@ -172,7 +171,7 @@ describe("grouped job: environment is step-scoped (R33 c)", () => {
   it("rejects job-level env", () => {
     rejected(
       group({ jobEnv: env }),
-      /job 'grouped-gate' in _ci-gate\.yml.*but the job sets env.*\(R33 c\)/,
+      /job 'grouped-gate' in _ci-governance\.yml.*but the job sets env.*\(R33 c\)/,
     );
   });
   it("rejects env on the setup step", () => {
@@ -196,7 +195,7 @@ describe("grouped job: installs ascend, at most one cache (R33 b, d)", () => {
   it("rejects a descending install, naming the member step", () => {
     rejected(
       group({ members: [OMIT, NONE, CI] }),
-      /member step 'check-agents-size' passes install 'none' after a higher level.*\(R33 d\)/,
+      /member step 'check-setup-file-size' passes install 'none' after a higher level.*\(R33 d\)/,
     );
   });
   it("rejects install: install in a group (not one of none, omit-dev, ci: by design)", () => {
@@ -235,7 +234,7 @@ describe("grouped job: shape (R33, spec 0283 R5)", () => {
   it("rejects a member without if: ${{ !cancelled() }}, naming the step", () => {
     rejected(
       group({ members: [{ ...NONE, guard: false }, OMIT, CI] }),
-      /member step 'check-agents-size' without if: \$\{\{ !cancelled\(\) \}\} \(R33\)/,
+      /member step 'check-setup-file-size' without if: \$\{\{ !cancelled\(\) \}\} \(R33\)/,
     );
   });
   it("rejects a grouped job without the final cancel-on-failure step", () => {
@@ -248,7 +247,7 @@ describe("grouped job: shape (R33, spec 0283 R5)", () => {
     const steps = CHECKOUT + memberStep(NONE) + CANCEL;
     rejected(
       group({ steps }),
-      /job 'grouped-gate' in _ci-gate\.yml .* runs ci-job mode 'run' outside a grouped job \(R33\)/,
+      /job 'grouped-gate' in _ci-governance\.yml .* runs ci-job mode 'run' outside a grouped job \(R33\)/,
     );
   });
   it("rejects a mode: setup step that does not follow the checkout", () => {

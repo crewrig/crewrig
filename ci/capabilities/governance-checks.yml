@@ -1,0 +1,207 @@
+# CI capabilities: group governance, part checks (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  - id: docs-index
+    group: governance
+    name: "Check docs index drift"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/build-docs-index.ts"
+      - "scripts/lib/docs-index/**"
+      - "scripts/lib/paths.ts"
+      - "scripts/lib/line-endings.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/tests/build-docs-index-entry.test.ts"
+      - "scripts/tests/lib/docs-index-entry-tree.ts"
+      - "docs/**"
+      - "scripts/lib/ci-cache-guard/**"
+      - "package-lock.json"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/render-command.ts"
+      - "scripts/lib/tmp-file.ts"
+      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/extension/types.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+    portability: portable
+    changeset-gated: true
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    cache:
+      files:
+        - "scripts/build-docs-index.ts"
+        - "scripts/lib/docs-index/**"
+        - "scripts/lib/paths.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/node-floor-guard.js"
+        - "scripts/tests/build-docs-index-entry.test.ts"
+        - "scripts/tests/lib/docs-index-entry-tree.ts"
+        - "docs/**"
+        - "scripts/ci-cache-guard.ts"
+      env: []
+    command:
+      - task ci:docs-index
+
+  # Spec 0258 R39, spec 0287 R37 (issue #2476): the repository-wide callers sweep, extracted from skill-scripts-ts. It
+  # reads every tracked text file for a retired script spelling, so no filter can enumerate its inputs: no `paths:`, and
+  # it runs on every change as a member of governance / checks. `npm ci --omit=dev` provides js-yaml.
+  - id: callers-sweep
+    group: governance
+    name: "Sweep the repository for retired skill and curator script spellings"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    command:
+      - task ci:callers-sweep
+
+  # repository-scan runs the checks whose verdict depends on files anywhere in the repository (spec 0251 R1-R4):
+  # check-no-machine-paths.ts, check-markdown-links.ts and check-core-paths.ts. No filter can enumerate those inputs, so
+  # NO `paths:` filter, and deliberately NOT a catch-all `**` glob (R4): that would make every tracked file count as owned
+  # and turn `path-ownership` vacuous. Not changeset-gated, no test suite (R3). check-core-paths needs no yq because
+  # `build-components.ts --list-output-dirs` exits in its list_output_dirs guard (scripts/build-components.ts:64-117)
+  # before the yq prerequisite check (scripts/build-components.ts:120).
+  - id: repository-scan
+    group: governance
+    name: "Run repository-wide scans on every change"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      # check-core-paths.ts runs build-components.ts through `--list-output-dirs`, i.e. the TypeScript build, which fails
+      # closed below Node.js 24 (spec 0215 R31 follow-up noted in #1550).
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:repository-scan
+
+  - id: lint-markdown
+    group: governance
+    name: "Lint Markdown files"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:lint-markdown
+
+  # The spec linter's base-branch `status: draft` check (spec 0109 R2) resolves the change's base ref, so the job needs
+  # full source history: `history-depth: full`, same as the two version-bump guards below.
+  - id: lint-specs
+    group: governance
+    name: "Lint specification files"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      history-depth: full
+      install: ci
+    env:
+      BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      # Spec 0168 R10: GitLab 17.10+ sets this to "true" when the merge request is a draft (docs.gitlab.com,
+      # predefined variables; the page documents only the "true" value). Any other value, including unset or empty, leaves
+      # R1 enforced: the linter skips only on the exact "true".
+      CREWRIG_PR_DRAFT: "$CI_MERGE_REQUEST_DRAFT"
+    command:
+      - task ci:lint-specs
+
+  # Spec 0147 R42, R43: the CI time budget check (ADR-0030 decision 11). No `paths:` filter, so the path mechanism cannot
+  # skip it (the reasoning of R11). It projects the committed build.yml graph against the merge-base, which needs the full
+  # history (`history-depth: full`, the same checkout as lint-specs), and reads only the production install (js-yaml).
+  - id: ci-budget
+    group: governance
+    name: "Check the CI time budget of every checked tier"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      history-depth: full
+      install: omit-dev
+    env:
+      BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    command:
+      - task ci:ci-budget
+
+  - id: check-agents-size
+    group: governance
+    name: "Check AGENTS.md file size"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:check-agents-size
+
+  - id: check-comment-size
+    group: governance
+    name: "Check the plan and verdict comment size tool against its fixtures"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:check-comment-size
+
+  - id: check-rules-size
+    group: governance
+    name: "Check always-loaded core rules size"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:check-rules-size

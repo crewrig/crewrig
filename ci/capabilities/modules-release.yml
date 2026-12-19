@@ -224,6 +224,9 @@ capabilities:
       - "scripts/tests/lib/packaging-release-*.ts"
       - "scripts/tests/lib/golden-normalize.ts"
       - "scripts/tests/lib/release-driver-sandbox.ts"
+      - "scripts/tests/windows-packaging-entries.test.ts"
+      - "scripts/tests/lib/windows-packaging-*.ts"
+      - "scripts/monorepo-release.ts"
       - "scripts/lib/build-components/**"
       - "scripts/lib/model-resolve/**"
       - "scripts/lib/skill-citations/**"
@@ -243,9 +246,6 @@ capabilities:
       - "scripts/lib/monorepo-release/releaserc-types.ts"
       - "scripts/lib/usage-capture/index.js"
       - "scripts/tests/lib/worktree-fixtures.ts"
-      - "scripts/tests/windows-packaging-entries.test.ts"
-      - "scripts/tests/lib/windows-packaging-*.ts"
-      - "scripts/monorepo-release.ts"
     portability: portable
     requires:
       runtime: node@24

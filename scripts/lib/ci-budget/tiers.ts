@@ -7,7 +7,7 @@
 //   succeeded, and every Linux group is selected (`selected: all`).
 //   draft and ready are pull-request contexts. The windows caller is skipped under draft, and under ready it runs and
 //   its five queue-only successors skip (R36). queue is a merge_group context: its jobs are the full unfiltered set.
-// The four pull-request-only jobs (gate / grep-anti-patterns, governance / check-skill-versions, governance /
+// The four pull-request-only jobs (governance / grep-anti-patterns, governance / check-skill-versions, governance /
 //   check-spec-id-reserved, integration / skill-evals-attestation) run under draft and ready only. Their durations are
 //   provisional entries of ci/ci-durations.json: spec 0147 R39 never samples them.
 // tierGuard() fails while pr-scope exposes a `tier` output and a tier of the given plans is still skipped, so a skip

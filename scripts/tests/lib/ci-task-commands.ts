@@ -68,13 +68,17 @@ const CI_JOB_USES = "uses: ./.github/actions/ci-job";
 /** A YAML scalar as the test reads it: trimmed, with one pair of surrounding quotes removed. */
 const unquote = (v: string): string => v.trim().replace(/^(["'])(.*)\1$/, "$2");
 
-/** The `with:` inputs of the `ci-job` call in `call` (flow `with: {k: v}` or block form), or undefined. */
+/**
+ * The `with:` inputs of the `ci-job` call in `call` (flow `with: {k: v}` or block form), or undefined. A step written
+ * as one flow mapping (`- {name: <id>, ..., uses: ./.github/actions/ci-job, with: {...}}`) carries its flow `with:`
+ * on the same line, after `uses:`.
+ */
 function callInputs(call: string): Record<string, string> | undefined {
   const at = call.indexOf(CI_JOB_USES);
   if (at < 0) return undefined;
   const own = call.slice(at);
   const inputs: Record<string, string> = {};
-  const flow = /^ *with: \{([^}\n]*)\}/m.exec(own);
+  const flow = /(?:^ *|, )with: \{([^}\n]*)\}/m.exec(own);
   if (flow) {
     for (const pair of (flow[1] ?? "").split(",")) {
       const kv = /^\s*([a-z-]+): (.+)$/.exec(pair);
@@ -148,12 +152,15 @@ export function ciMemberStep(text: string, id: string): CiMember | undefined {
       };
     }
   }
-  const head = new RegExp(`\\n {6}- name: ${id}\\n`).exec(text);
+  // A step in block form (`- name: <id>` on its own line) or as one flow mapping (`- {name: <id>, ...}`).
+  const head = new RegExp(`\\n {6}- (?:name: ${id}\\n|\\{name: ${id}, )`).exec(text);
   const host = [...text.slice(0, head?.index ?? 0).matchAll(/\n {2}([a-z0-9-]+):\n/g)].at(-1)?.[1];
   const section = head && host ? jobSection(text, host) : undefined;
   if (section === undefined) return undefined;
   const items = section.split(/\n(?= {6}- )/);
-  const at = items.findIndex((item) => item.startsWith(`      - name: ${id}\n`));
+  const at = items.findIndex(
+    (item) => item.startsWith(`      - name: ${id}\n`) || item.startsWith(`      - {name: ${id}, `),
+  );
   const inputs = at < 0 ? undefined : callInputs(items[at] ?? "");
   if (!inputs || inputs.id !== id) return undefined;
   const setup = items

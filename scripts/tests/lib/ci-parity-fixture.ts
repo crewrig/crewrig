@@ -23,7 +23,6 @@ import { scrubGitEnv } from "../../lib/git-env.ts";
 /** The checkout under test. */
 export const REPO: string = path.resolve(import.meta.dirname, "..", "..", "..");
 const ENTRY = path.join(REPO, "scripts", "check-ci-parity.ts");
-// test-select: scans ci/**, .github/**, .gitlab-ci.yml
 const TRACKED = ["ci", ".github", ".gitlab-ci.yml"];
 
 export interface CheckResult {
@@ -41,6 +40,7 @@ process.on("exit", () => {
   }
 });
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 /** A fresh copy of the tracked `ci/`, `.github/` and `.gitlab-ci.yml`; returns its root. */
 export function makeFixture(): string {
   const listed = spawnSync("git", ["ls-files", "-z", "--", ...TRACKED], {

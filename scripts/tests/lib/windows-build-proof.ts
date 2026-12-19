@@ -33,8 +33,6 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const ENTRY = path.join(REPO, "scripts", "build-components.ts");
 const INPUTS = ["artifacts", "model-mappings", "crewrig.config.toml"];
 const OK_LINE = "OK: All generated files match source.";
-// test-select: scans .agents/agents/**, .agents/skills/**, .claude/agents/**, .claude/skills/**, .gemini/agents/**
-// test-select: scans .gemini/commands/**, .gemini/skills/**, .github/agents/**, .github/skills/**
 const DIRS = [
   ".agents/agents",
   ".agents/skills",
@@ -92,6 +90,7 @@ function walk(root: string, dir: string, into: string[]): void {
   }
 }
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 /** The committed files under the declared directories (`git ls-files`; a walk where git is absent). */
 function committedFiles(): string[] {
   const res = spawnSync("git", ["ls-files", "-z", "--", ...DIRS], {

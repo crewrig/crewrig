@@ -1,14 +1,23 @@
 {
-  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason; a file that declares scans may also carry a whole-tree exemption for the residual no glob expresses. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. The pattern scans themselves are `// test-select: scans <glob>` directives in the closure files (R15 (a)), except the readers of a tree their caller hands them (scripts/lib/ci-parity/reference-read.ts, scripts/lib/docs-index/walk.ts, scripts/lib/build-cli-matrix/run.ts): a directive in a library reaches every importer, so their scans are patternScans entries that name the suite and the source line (#2453). A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)) or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
+  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason; a file that declares scans may also carry a whole-tree exemption for the residual no glob expresses. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. The pattern scans are `// test-select: scans <glob>` directives in the files a capability runs itself (a suite or a script entry point, R15 (a)); a shared library that scans a tree (the readers of a tree their caller hands them, and the fixture libraries a few suites call) is a patternScans entry per capability whose suites call the scan, naming the suite and the source line, and the file that entry names as its source is accounted for (R15 (b), #2453). A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)) or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
   "overDeclared": {
     "golden-regen-base": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"],
     "golden-regen-skills": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"]
   },
   "checkInputs": {
     "check-test-select": [
-      { "glob": "Taskfile.yml", "why": "the entries of each closure come from the Taskfile tree" },
-      { "glob": "taskfiles/**", "why": "the entries of each closure come from the Taskfile tree" },
-      { "glob": "docs/test-selection.md", "why": "the glob gap ledger it checks is on this page" },
+      {
+        "glob": "Taskfile.yml",
+        "why": "the entries of each closure come from the Taskfile tree"
+      },
+      {
+        "glob": "taskfiles/**",
+        "why": "the entries of each closure come from the Taskfile tree"
+      },
+      {
+        "glob": "docs/test-selection.md",
+        "why": "the glob gap ledger it checks is on this page"
+      },
       {
         "glob": "docs/test-selection/**",
         "why": "the glob gap proof and the override list it checks are in this directory"
@@ -30,7 +39,11 @@
   },
   "patternScans": {
     "docs-index": [
-      { "glob": "docs/**", "suite": "scripts/build-docs-index.ts", "source": "scripts/lib/docs-index/walk.ts:38" }
+      {
+        "glob": "docs/**",
+        "suite": "scripts/build-docs-index.ts",
+        "source": "scripts/lib/docs-index/walk.ts:38"
+      }
     ],
     "windows-build-components": [
       {
@@ -42,6 +55,51 @@
         "glob": "docs/cli-matrix/**",
         "suite": "scripts/build-cli-matrix.ts",
         "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      },
+      {
+        "glob": ".agents/agents/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".agents/skills/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".claude/agents/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".claude/skills/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".gemini/agents/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".gemini/commands/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".gemini/skills/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".github/agents/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".github/skills/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
       }
     ],
     "build-components-ts": [
@@ -49,6 +107,51 @@
         "glob": "docs/cli-matrix/**",
         "suite": "scripts/build-cli-matrix.ts",
         "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      },
+      {
+        "glob": ".agents/agents/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".agents/skills/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".claude/agents/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".claude/skills/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".gemini/agents/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".gemini/commands/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".gemini/skills/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".github/agents/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
+      },
+      {
+        "glob": ".github/skills/**",
+        "suite": "scripts/tests/lib/windows-build-proof.ts",
+        "source": "scripts/tests/lib/windows-build-proof.ts:96"
       }
     ],
     "crewrig-launcher-ts": [
@@ -56,6 +159,21 @@
         "glob": "docs/cli-matrix/**",
         "suite": "scripts/build-cli-matrix.ts",
         "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      },
+      {
+        "glob": "config/expertise/**",
+        "suite": "scripts/tests/crewrig-init-e2e.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
+      },
+      {
+        "glob": "config/teams/**",
+        "suite": "scripts/tests/crewrig-init-e2e.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
+      },
+      {
+        "glob": "config/level/**",
+        "suite": "scripts/tests/crewrig-init-e2e.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
       }
     ],
     "crewrig-launcher-ts-b": [
@@ -63,6 +181,21 @@
         "glob": "docs/cli-matrix/**",
         "suite": "scripts/build-cli-matrix.ts",
         "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      },
+      {
+        "glob": "config/expertise/**",
+        "suite": "scripts/tests/crewrig-init.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
+      },
+      {
+        "glob": "config/teams/**",
+        "suite": "scripts/tests/crewrig-init.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
+      },
+      {
+        "glob": "config/level/**",
+        "suite": "scripts/tests/crewrig-init.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
       }
     ],
     "windows-crewrig-launcher": [
@@ -70,6 +203,21 @@
         "glob": "docs/cli-matrix/**",
         "suite": "scripts/build-cli-matrix.ts",
         "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      },
+      {
+        "glob": "config/expertise/**",
+        "suite": "scripts/tests/crewrig-init-e2e.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
+      },
+      {
+        "glob": "config/teams/**",
+        "suite": "scripts/tests/crewrig-init-e2e.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
+      },
+      {
+        "glob": "config/level/**",
+        "suite": "scripts/tests/crewrig-init-e2e.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
       }
     ],
     "windows-crewrig-launcher-b": [
@@ -77,6 +225,21 @@
         "glob": "docs/cli-matrix/**",
         "suite": "scripts/build-cli-matrix.ts",
         "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      },
+      {
+        "glob": "config/expertise/**",
+        "suite": "scripts/tests/crewrig-init.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
+      },
+      {
+        "glob": "config/teams/**",
+        "suite": "scripts/tests/crewrig-init.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
+      },
+      {
+        "glob": "config/level/**",
+        "suite": "scripts/tests/crewrig-init.test.ts",
+        "source": "scripts/tests/lib/init-scaffold.ts:33"
       }
     ],
     "windows-crewrig-launcher-c": [
@@ -85,23 +248,113 @@
         "suite": "scripts/build-cli-matrix.ts",
         "source": "scripts/lib/build-cli-matrix/run.ts:14"
       }
+    ],
+    "ci-parity": [
+      {
+        "glob": "ci/**",
+        "suite": "scripts/tests/ci-parity-positive.test.ts",
+        "source": "scripts/tests/lib/ci-parity-fixture.ts:46"
+      },
+      {
+        "glob": ".github/**",
+        "suite": "scripts/tests/ci-parity-positive.test.ts",
+        "source": "scripts/tests/lib/ci-parity-fixture.ts:46"
+      },
+      {
+        "glob": ".gitlab-ci.yml",
+        "suite": "scripts/tests/ci-parity-positive.test.ts",
+        "source": "scripts/tests/lib/ci-parity-fixture.ts:46"
+      }
+    ],
+    "callers-sweep": [
+      {
+        "glob": "docs/**",
+        "suite": "scripts/tests/callers-sweep.test.ts",
+        "source": "scripts/tests/lib/callers-sweep.ts:49"
+      }
+    ],
+    "docs-index-selftest": [
+      {
+        "glob": "scripts/build-docs-index.ts",
+        "suite": "scripts/tests/build-docs-index-entry.test.ts",
+        "source": "scripts/tests/lib/docs-index-entry-tree.ts:19"
+      },
+      {
+        "glob": "scripts/lib/node-floor-guard.js",
+        "suite": "scripts/tests/build-docs-index-entry.test.ts",
+        "source": "scripts/tests/lib/docs-index-entry-tree.ts:19"
+      },
+      {
+        "glob": "scripts/lib/docs-index/**",
+        "suite": "scripts/tests/build-docs-index-entry.test.ts",
+        "source": "scripts/tests/lib/docs-index-entry-tree.ts:19"
+      }
+    ],
+    "extension-builders-ts": [
+      {
+        "glob": "extensions/core/hello-world/**",
+        "suite": "scripts/tests/extension-provenance-render.test.ts",
+        "source": "scripts/tests/lib/extension-trees.ts:33"
+      }
     ]
   },
   "pendingWildcardReads": {
-    "setup-differential": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "model-mappings/**"],
+    "setup-differential": [
+      "artifacts/library/**",
+      "artifacts/community/**",
+      "artifacts/org/**",
+      "model-mappings/**"
+    ],
     "golden-regen-setup": ["templates/org-repo/**", "model-mappings/**", "ci/capabilities/**"],
     "golden-regen-skills": ["templates/org-repo/**", "model-mappings/**"],
     "golden-regen-base": ["templates/org-repo/**", "model-mappings/**"],
-    "mempalace": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"],
-    "setup-oracle": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "model-mappings/**", "ci/capabilities/**"],
+    "mempalace": [
+      "artifacts/library/**",
+      "artifacts/community/**",
+      "artifacts/org/**",
+      "artifacts/core/rules/**",
+      "artifacts/core/system-context/**",
+      "artifacts/core/fragments/**",
+      "config/**",
+      "model-mappings/**",
+      "hooks/**",
+      "ci/capabilities/**"
+    ],
+    "setup-oracle": [
+      "artifacts/library/**",
+      "artifacts/community/**",
+      "artifacts/org/**",
+      "model-mappings/**",
+      "ci/capabilities/**"
+    ],
     "build-components-ts": ["config/**", "hooks/**", "taskfiles/**", "ci/capabilities/**"],
-    "extension-builders-ts": ["artifacts/**", "model-mappings/**", "hooks/**", "templates/org-repo/**", "ci/*.txt"],
+    "extension-builders-ts": [
+      "artifacts/**",
+      "model-mappings/**",
+      "hooks/**",
+      "templates/org-repo/**",
+      "ci/*.txt"
+    ],
     "crewrig-extension-ts": ["artifacts/**"],
     "crewrig-launcher-ts-b": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
     "skill-scripts-ts": ["config/**", "hooks/**", "ci/*.txt"],
     "crewrig-launcher-ts": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
-    "install-ts": ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"],
-    "setup-modules-ts": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"],
+    "install-ts": [
+      "artifacts/**",
+      "config/**",
+      "model-mappings/**",
+      "hooks/**",
+      "ci/capabilities/**"
+    ],
+    "setup-modules-ts": [
+      "artifacts/library/**",
+      "artifacts/community/**",
+      "artifacts/org/**",
+      "config/**",
+      "model-mappings/**",
+      "hooks/**",
+      "ci/capabilities/**"
+    ],
     "windows-crewrig-author": ["artifacts/community/**", "artifacts/org/**"],
     "windows-crewrig-extension": ["artifacts/**"],
     "windows-crewrig-launcher-b": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
@@ -127,7 +380,7 @@
     },
     "scripts/tests/lib/callers-sweep.ts": {
       "kind": "whole-tree-assert",
-      "reason": "the repository-wide scan of retired spellings over every tracked text file; its docs/** directive covers the hand entry it replaces, the merge queue decides the rest (ADR-0030)"
+      "reason": "the repository-wide scan of retired spellings over every tracked text file; its docs/** patternScans entry covers the directory it reads, the merge queue decides the rest (ADR-0030)"
     },
     "scripts/tests/crewrig-init-e2e.test.ts": {
       "kind": "whole-tree-assert",
@@ -275,25 +528,19 @@
       "capability": "ci-parity",
       "glob": ".github/**",
       "class": "workflow",
-      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the workflow class (ci-budget per_class_jobs, 17 of a maximum of 16 in draft and ready, measured on this branch against 16 at the merge-base); no maximum is raised"
+      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the workflow class, which stands at its per_class_jobs maximum of 10 after the waivers (maxima set by #2485); the capability really calls the scan (spec 0325 R15 (b)); no maximum is raised"
     },
     {
       "capability": "model-ci-tooling-ts",
       "glob": "artifacts/*/agents/*/AGENT.md",
       "class": "agent-prose",
-      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the agent-prose class (ci-budget per_class_jobs, 30 of a maximum of 29 in draft and 36 of 35 in ready, measured on this branch against 29 at the merge-base); no maximum is raised"
-    },
-    {
-      "capability": "install-ts",
-      "glob": "extensions/core/hello-world/**",
-      "class": "extension",
-      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the extension class (ci-budget per_class_jobs, 28 of a maximum of 27 in draft and 34 of 33 in ready, measured on this branch against 27 at the merge-base); no maximum is raised"
+      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the agent-prose class, which stands at its per_class_jobs maximum of 25 after the waivers (maxima set by #2485); the capability really calls the scan (spec 0325 R15 (b)); no maximum is raised"
     },
     {
       "capability": "windows-build-components",
       "glob": ".claude/skills/**",
       "class": "built-output",
-      "reason": "owner decision, the orchestrator under the owner's standing authorisation (https://github.com/crewrig/crewrig/issues/2453#issuecomment-7875409637), option A of #2453: the cover adds one job to the built-output class (ci-budget per_class_jobs, 18 of a maximum of 17 in ready, 17 of 17 in draft, measured on this branch against 17 at the merge-base); windows-build-proof.ts asserts that the committed built trees equal the build, and component-drift already checks the same outputs; no maximum is raised"
+      "reason": "owner decision, the orchestrator under the owner's standing authorisation (https://github.com/crewrig/crewrig/issues/2453#issuecomment-7875409637), option A of #2453: the cover adds one job to the built-output class, which stands at its per_class_jobs maximum of 10 after the waivers (maxima set by #2485); the capability really calls the scan (spec 0325 R15 (b)); windows-build-proof.ts asserts that the committed built trees equal the build, and component-drift already checks the same outputs; no maximum is raised"
     }
   ]
 }

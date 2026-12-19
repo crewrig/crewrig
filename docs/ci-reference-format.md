@@ -976,7 +976,7 @@ To bump the pin by hand: pick the release, copy the `task_linux_amd64.tar.gz` an
 `task_checksums.txt`, download each archive and confirm the same value with `sha256sum`, edit
 `ci/task-pin.json` (the version must stay at or above the `version:` floor of the root
 `Taskfile.yml`), then run `node scripts/build-ci.ts` and commit the regenerated
-`.gitlab-ci.yml`. The `check-task-provisioning` step (grouped job `docs-and-provisioning` of `_ci-gate.yml`) installs
+`.gitlab-ci.yml`. The `check-task-provisioning` step (grouped job `docs-and-provisioning` of `_ci-governance.yml`) installs
 the pinned Task end to end on both engines for any pin or action change, so a wrong checksum fails there; no Renovate manager is
 configured because it cannot compute the checksum. `scripts/check-task-provisioning.ts` enforces
 all of this.
@@ -1012,7 +1012,7 @@ whose `command:` is absent or is not `task ci:<id>`:
   output is `tier` (spec 0287 R35), one of `draft`, `ready`, `queue`, `push` or `full`. The tiers
   are GitHub-only run conditions with no GitLab equivalent (spec 0287 R26; ADR-0021, fourth
   amendment).
-- `paths-plan`: the path decision of every capability, the leading job of `_ci-gate.yml` (spec 0287 R28),
+- `paths-plan`: the path decision of every capability, the only job of `_ci-gate.yml` (spec 0287 R28, R37),
   whose own `run:` step must not go through `ci-job` for the same reason: a failure there would run
   `cancel-on-failure` and cancel the run that the fail-open rule keeps alive.
 - `ci-result`: the aggregate required check of `build.yml` (spec 0287 R32), which runs after every other job and

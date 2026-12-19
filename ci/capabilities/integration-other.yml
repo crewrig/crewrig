@@ -216,6 +216,7 @@ capabilities:
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/usage-headless.ts"
       - "scripts/tests/lib/hermetic-env.ts"
+      - "**/*.toml"
       - "scripts/probe-antigravity-discovery.ts"
       - "scripts/usage-attribute.ts"
       - "scripts/usage-backfill.ts"
@@ -256,7 +257,6 @@ capabilities:
       - "scripts/lib/usage-store/validator/validate.js"
       - "scripts/lib/worktree-claim/run.ts"
       - "Taskfile.yml"
-      - "**/*.toml"
       - "taskfiles/**"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable

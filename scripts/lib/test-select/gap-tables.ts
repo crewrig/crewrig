@@ -29,9 +29,18 @@ export interface ScanWaiver {
   reason: string;
 }
 
+/** A hand `patternScans` entry (R15 (b)): the glob a suite scans, the suite, and the source line that reads the files. */
+export interface HandScan {
+  glob: string;
+  suite: string;
+  source?: string;
+}
+
 export interface ScanTables {
   patternScanExemptions: Record<string, ScanExemption>;
   scanCoverWaivers: ScanWaiver[];
+  /** The hand table, by capability; absent in a table set that reads none. */
+  patternScans?: Record<string, HandScan[]>;
 }
 
 /** The declarations file the tables live in (repository-relative). */
@@ -73,7 +82,24 @@ export function parseScanTables(data: unknown): ScanTables {
       );
     return { capability: w.capability, glob: w.glob, class: w.class, reason: w.reason };
   });
-  return { patternScanExemptions: exemptions, scanCoverWaivers: waivers };
+  const hand: Record<string, HandScan[]> = {};
+  const scans = root.patternScans ?? {};
+  if (!isObject(scans))
+    throw new Error(`${SCAN_TABLES_FILE}: patternScans must be an object keyed by capability`);
+  for (const [id, list] of Object.entries(scans)) {
+    if (!Array.isArray(list))
+      throw new Error(`${SCAN_TABLES_FILE}: patternScans.${id} must be a list of entries`);
+    hand[id] = list.map((e: unknown, i: number): HandScan => {
+      if (!isObject(e) || !filled(e.glob) || !filled(e.suite))
+        throw new Error(
+          `${SCAN_TABLES_FILE}: patternScans.${id}[${i}]: glob and suite must be non-empty strings`,
+        );
+      return typeof e.source === "string"
+        ? { glob: e.glob, suite: e.suite, source: e.source }
+        : { glob: e.glob, suite: e.suite };
+    });
+  }
+  return { patternScanExemptions: exemptions, scanCoverWaivers: waivers, patternScans: hand };
 }
 
 /** The load-time rule of the planner's own copy: every exemption has a known kind and a non-empty reason. Throws. */

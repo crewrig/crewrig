@@ -611,58 +611,6 @@ extension-install:
         - "scripts/*.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
-docs-index:
-  stage: extensions
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  cache:
-    key:
-      files:
-        - "scripts/build-docs-index.ts"
-        - "scripts/lib/docs-index/**"
-        - "scripts/lib/paths.ts"
-        - "scripts/lib/line-endings.ts"
-        - "scripts/lib/node-floor-guard.js"
-        - "scripts/tests/build-docs-index-entry.test.ts"
-        - "scripts/tests/lib/docs-index-entry-tree.ts"
-        - "docs/**"
-        - "scripts/ci-cache-guard.ts"
-    paths:
-      - .ci-cache/
-  script:
-    - "task ci:docs-index"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/build-docs-index.ts"
-        - "scripts/lib/docs-index/**"
-        - "scripts/lib/paths.ts"
-        - "scripts/lib/line-endings.ts"
-        - "scripts/lib/node-floor-guard.js"
-        - "scripts/tests/build-docs-index-entry.test.ts"
-        - "scripts/tests/lib/docs-index-entry-tree.ts"
-        - "docs/**"
-        - "scripts/lib/ci-cache-guard/**"
-        - "package-lock.json"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/lib/glob-engine.ts"
-        - "scripts/lib/render-command.ts"
-        - "scripts/lib/tmp-file.ts"
-        - "scripts/lib/yaml-text.ts"
-        - "scripts/lib/ci-parity/reference-read.ts"
-        - "scripts/lib/ci-parity/select-field.ts"
-        - "scripts/lib/ci-parity/state.ts"
-        - "scripts/lib/ci-paths-gate/reference.ts"
-        - "scripts/lib/extension/types.ts"
-        - "scripts/lib/framework-release/vendor.ts"
-        - "scripts/lib/governance/report.ts"
-        - "scripts/lib/yq-accessors/index.ts"
-        - "scripts/lib/yq-accessors/load.ts"
-        - "scripts/lib/yq-accessors/render.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
 docs-index-selftest:
   stage: extensions
   image: node:24
@@ -801,657 +749,6 @@ org-workspaces-selftest:
         - "scripts/tests/lib/create-extension-sandbox.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
-repository-scan:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-  script:
-    - "task ci:repository-scan"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-frontmatter:
-  stage: gate
-  image: node:24
-  before_script:
-    - apt-get update && apt-get install -y --no-install-recommends wget ca-certificates
-    - wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.54.1/yq_linux_amd64
-    - echo "8e34fc298390875de416e6a4afcb8cabeceb25d9aa8506c1a2f9353cf702ea5f  /usr/local/bin/yq" | sha256sum -c -
-    - chmod +x /usr/local/bin/yq
-    - apt-get update && apt-get install -y --no-install-recommends wget ca-certificates
-    - wget -qO /usr/local/bin/jq https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64
-    - echo "5942c9b0934e510ee61eb3e30273f1b3fe2590df93933a93d7c58b81d19c8ff5  /usr/local/bin/jq" | sha256sum -c -
-    - chmod +x /usr/local/bin/jq
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:frontmatter"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/tests/build-components-frontmatter-fence.test.ts"
-        - "scripts/tests/lib/governance-*.ts"
-        - "scripts/tests/build-install-scope-*.test.ts"
-        - "scripts/tests/tier-resolution-*.test.ts"
-        - "scripts/tests/lib/tier-fixtures.ts"
-        - "scripts/tests/lib/tier-landing.ts"
-        - "scripts/tests/lib/tier-taskfile.ts"
-        - "scripts/tests/pr-logbook-label-scope.test.ts"
-        - "scripts/lib/**"
-        - "scripts/tests/lib/print-manage-declarations.ts"
-        - "artifacts/**"
-        - "scripts/install-workspace.ts"
-        - "scripts/manage-claude-component.ts"
-        - "scripts/manage-copilot-component.ts"
-        - "scripts/manage-antigravity-component.ts"
-        - "scripts/manage-workspace-component.ts"
-        - "scripts/setup-*-interactive.ts"
-        - "scripts/tests/setup-retarget-*.test.ts"
-        - "scripts/tests/lib/setup-*.ts"
-        - "scripts/tests/lib/build-fixture-tree.ts"
-        - "scripts/tests/lib/hermetic-env.ts"
-        - "scripts/tests/lib/real-home-guard.ts"
-        - "scripts/tests/lib/print-setup-declarations.ts"
-        - "scripts/tests/fixtures/setup-golden/**"
-        - "scripts/tests/fixtures/setup-declarations/**"
-        - "scripts/check-skill-versions.ts"
-        - "scripts/lib/governance/**"
-        - "package-lock.json"
-        - "scripts/build-components.ts"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/doctor-mempalace.ts"
-        - "scripts/install-antigravity-extension.ts"
-        - "scripts/install-claude-plugin.ts"
-        - "scripts/install-copilot-plugin.ts"
-        - "scripts/install-extension.ts"
-        - "scripts/mempalace-session-check.ts"
-        - "scripts/prune-transcripts.ts"
-        - "scripts/repair-mempalace-http.ts"
-        - "scripts/session-check-hooks.ts"
-        - "scripts/start-chroma-server.ts"
-        - "scripts/status-mcp-server.ts"
-        - "scripts/stop-mcp-server.ts"
-        - "scripts/switch-mempalace-http.ts"
-        - "scripts/tls-exec.ts"
-        - "scripts/uninstall-mcp-daemon.ts"
-        - "scripts/usage-attribute.ts"
-        - "scripts/usage-backfill.ts"
-        - "scripts/usage-dashboard.ts"
-        - "scripts/usage-drain.ts"
-        - "scripts/usage-inventory.ts"
-        - "scripts/usage-mirror.ts"
-        - "scripts/usage-price.ts"
-        - "scripts/usage-prune.ts"
-        - "scripts/usage-query.ts"
-        - "scripts/usage-task.ts"
-        - "scripts/tests/fixtures/build-components/entry-kit.ts"
-        - "scripts/tests/fixtures/build-components/model-resolve-kit.ts"
-        - "scripts/tests/lib/build-sandbox.ts"
-        - "scripts/tests/lib/mutation-copy.ts"
-        - "scripts/tests/lib/yaml-lib.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-markdown-links:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-  script:
-    - "task ci:markdown-links"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/tests/check-markdown-links-shared-references.test.ts"
-        - "scripts/tests/lib/governance-*.ts"
-        - "README.md"
-        - "AGENTS.md"
-        - "scripts/check-markdown-links.ts"
-        - "scripts/lib/governance/**"
-        - "scripts/lib/ci-cache-guard/**"
-        - "package-lock.json"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/lib/glob-engine.ts"
-        - "scripts/lib/ci-parity/reference-read.ts"
-        - "scripts/lib/ci-parity/select-field.ts"
-        - "scripts/lib/ci-parity/state.ts"
-        - "scripts/lib/ci-paths-gate/reference.ts"
-        - "scripts/lib/framework-release/vendor.ts"
-        - "scripts/lib/yq-accessors/index.ts"
-        - "scripts/lib/yq-accessors/load.ts"
-        - "scripts/lib/yq-accessors/render.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-lint-markdown:
-  stage: gate
-  image: node:22
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci
-  script:
-    - "task ci:lint-markdown"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-lint-specs:
-  stage: gate
-  image: node:24
-  variables:
-    GIT_DEPTH: "0"
-    BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
-    CREWRIG_PR_DRAFT: "$CI_MERGE_REQUEST_DRAFT"
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci
-  script:
-    - "task ci:lint-specs"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-ci-budget:
-  stage: gate
-  image: node:24
-  variables:
-    GIT_DEPTH: "0"
-    BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:ci-budget"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-ci-budget-selftest:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:ci-budget-selftest"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/ci-budget-check.ts"
-        - "scripts/ci-durations-refresh.ts"
-        - "scripts/lib/ci-budget/**"
-        - "scripts/tests/ci-budget-check.test.ts"
-        - "scripts/tests/ci-durations-refresh.test.ts"
-        - "scripts/tests/fixtures/ci-budget/**"
-        - ".github/workflows/ci-durations-refresh.yml"
-        - "scripts/lib/ts-scope.ts"
-        - "scripts/lib/release-pr.ts"
-        - "scripts/lib/ci-push/gha-if.ts"
-        - "scripts/lib/ci-run-outcomes/**"
-        - "scripts/ci-pr-scope.ts"
-        - "scripts/lib/ci-paths-gate/gate.ts"
-        - "scripts/lib/ci-paths-gate/plan.ts"
-        - "scripts/lib/ci-cache-guard/**"
-        - "package-lock.json"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/lib/glob-engine.ts"
-        - "scripts/lib/yaml-text.ts"
-        - "scripts/lib/ci-parity/reference-read.ts"
-        - "scripts/lib/ci-parity/select-field.ts"
-        - "scripts/lib/ci-parity/state.ts"
-        - "scripts/lib/ci-paths-gate/reference.ts"
-        - "scripts/lib/framework-release/vendor.ts"
-        - "scripts/lib/governance/report.ts"
-        - "scripts/lib/test-select/gap-paths.ts"
-        - "scripts/lib/test-select/gap-tables.ts"
-        - "scripts/lib/yq-accessors/index.ts"
-        - "scripts/lib/yq-accessors/load.ts"
-        - "scripts/lib/yq-accessors/render.ts"
-        - "scripts/tests/lib/yaml-lib.ts"
-        - "scripts/tests/ci-budget-waivers.test.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-agents-size:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-  script:
-    - "task ci:check-agents-size"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-comment-size:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-  script:
-    - "task ci:check-comment-size"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-rules-size:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-  script:
-    - "task ci:check-rules-size"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-setup-file-size:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-  script:
-    - "task ci:check-setup-file-size"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/**"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-grep-anti-patterns:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-  script:
-    - "task ci:grep-anti-patterns"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/**"
-        - "hooks/**"
-        - ".github/workflows/_ci-gate.yml"
-
-check-test-select:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:check-test-select"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/**"
-        - "hooks/**"
-        - "artifacts/**"
-        - "ci/capabilities/**"
-        - "taskfiles/ci/gate.yml"
-        - ".github/workflows/_ci-gate.yml"
-        - "package-lock.json"
-        - "docs/test-selection/gap-declarations.json"
-        - "Taskfile.yml"
-        - "taskfiles/**"
-        - "docs/test-selection.md"
-        - "docs/test-selection/**"
-        - "scripts/lib/taskfile-tree.ts"
-        - "scripts/lib/taskfile-tree-parse.ts"
-        - "scripts/lib/governance/taskfile-tree-guard.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-test-select-selftest:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:check-test-select-selftest"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/check-test-select.ts"
-        - "scripts/lib/test-select/**"
-        - "scripts/lib/ci-parity/**"
-        - "scripts/lib/yq-accessors/**"
-        - "scripts/lib/glob-engine.ts"
-        - "scripts/tests/check-test-select.test.ts"
-        - "ci/capabilities/**"
-        - "taskfiles/ci/gate.yml"
-        - ".github/workflows/_ci-gate.yml"
-        - "scripts/lib/ci-cache-guard/**"
-        - "package-lock.json"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/lib/build-cli-matrix/run.ts"
-        - "scripts/lib/build-components/types.ts"
-        - "scripts/lib/ci-paths-gate/reference.ts"
-        - "scripts/lib/ci-pre-push/run.ts"
-        - "scripts/lib/crewrig-cli/runtime/run.ts"
-        - "scripts/lib/extension/types.ts"
-        - "scripts/lib/framework-release/vendor.ts"
-        - "scripts/lib/governance/report.ts"
-        - "scripts/lib/history-import/types.ts"
-        - "scripts/lib/manage/types.ts"
-        - "scripts/lib/mempalace-transcript/run.ts"
-        - "scripts/lib/model-mappings/types.ts"
-        - "scripts/lib/model-resolve/types.ts"
-        - "scripts/lib/probe-antigravity/run.ts"
-        - "scripts/lib/probe-extension-hooks/run.ts"
-        - "scripts/lib/probe-extension-hooks/types.ts"
-        - "scripts/lib/probe-extension-mcp-token/run.ts"
-        - "scripts/lib/skill-evals/run.ts"
-        - "scripts/lib/skill-evals/executor/types.ts"
-        - "scripts/lib/skill-quality/run.ts"
-        - "scripts/lib/skill-quality/types.ts"
-        - "scripts/lib/sync-from-upstream/run.ts"
-        - "scripts/lib/sync-from-upstream/types.ts"
-        - "scripts/lib/tls-exec/run.ts"
-        - "scripts/lib/worktree-claim/run.ts"
-        - "scripts/lib/worktree-claim/types.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-taskfile-commands:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:check-taskfile-commands"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "Taskfile.yml"
-        - "taskfiles/**"
-        - "scripts/lib/taskfile-tree.ts"
-        - "scripts/lib/taskfile-tree-parse.ts"
-        - "scripts/lib/governance/taskfile-tree-guard.ts"
-        - "scripts/check-taskfile-commands.ts"
-        - "scripts/lib/taskfile-command*.ts"
-        - "scripts/lib/taskfile-command-exemptions.json"
-        - "scripts/tests/check-taskfile-commands.test.ts"
-        - "scripts/check-tool-binaries.ts"
-        - "scripts/lib/tool-binaries.ts"
-        - "scripts/tests/check-tool-binaries.test.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-taskfile-commands-selftest:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:check-taskfile-commands-selftest"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/check-taskfile-commands.ts"
-        - "scripts/lib/taskfile-command*.ts"
-        - "scripts/lib/taskfile-command-exemptions.json"
-        - "scripts/lib/taskfile-tree.ts"
-        - "scripts/lib/taskfile-tree-parse.ts"
-        - "scripts/check-tool-binaries.ts"
-        - "scripts/lib/tool-binaries.ts"
-        - "scripts/tests/check-taskfile-commands.test.ts"
-        - "scripts/tests/check-tool-binaries.test.ts"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/lib/ci-cache-guard/**"
-        - "taskfiles/**"
-        - ".github/workflows/build.yml"
-        - ".github/workflows/_ci-gate.yml"
-        - "ci/capabilities/**"
-        - "package-lock.json"
-        - "scripts/check-skill-mirrors.ts"
-        - "scripts/lib/glob-engine.ts"
-        - "scripts/lib/build-ci/check.ts"
-        - "scripts/lib/ci-parity/reference-read.ts"
-        - "scripts/lib/ci-parity/select-field.ts"
-        - "scripts/lib/ci-parity/state.ts"
-        - "scripts/lib/ci-paths-gate/reference.ts"
-        - "scripts/lib/crewrig-cli/author/check.ts"
-        - "scripts/lib/docs-index/check.ts"
-        - "scripts/lib/framework-release/vendor.ts"
-        - "scripts/lib/governance/report.ts"
-        - "scripts/lib/yq-accessors/index.ts"
-        - "scripts/lib/yq-accessors/load.ts"
-        - "scripts/lib/yq-accessors/render.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-taskfile-tree:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:check-taskfile-tree"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "Taskfile.yml"
-        - "taskfiles/**"
-        - "scripts/**"
-        - "ci/capabilities/**"
-        - "ci/pre-push-tier.json"
-        - ".githooks/**"
-        - "package-lock.json"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-taskfile-tree-selftest:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:check-taskfile-tree-selftest"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "Taskfile.yml"
-        - "taskfiles/**"
-        - "ci/capabilities/**"
-        - "ci/pre-push-tier.json"
-        - ".githooks/**"
-        - "scripts/check-taskfile-tree.ts"
-        - "scripts/regen-taskfile-tree.ts"
-        - "scripts/tests/regen-taskfile-tree.test.ts"
-        - "scripts/check-ci-pre-push-parity.ts"
-        - "scripts/ci-pre-push.ts"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/lib/ci-cache-guard/**"
-        - "scripts/lib/taskfile-tree*.ts"
-        - "scripts/lib/ci-pre-push/**"
-        - "scripts/lib/ci-parity/**"
-        - "scripts/lib/glob-engine.ts"
-        - "scripts/lib/governance/**"
-        - "scripts/tests/taskfile-tree*.test.ts"
-        - "scripts/tests/check-taskfile-tree-*.test.ts"
-        - "scripts/tests/ci-pre-push-*.test.ts"
-        - "scripts/tests/ci-selftest-split.test.ts"
-        - "scripts/tests/ci-task-group-location.test.ts"
-        - "scripts/tests/git-env-helpers.test.ts"
-        - "scripts/lib/git-env.ts"
-        - "scripts/tests/lib/**"
-        - "taskfiles/**"
-        - ".github/workflows/build.yml"
-        - ".github/workflows/_ci-gate.yml"
-        - "ci/capabilities/**"
-        - "scripts/lib/build-components/**"
-        - "scripts/lib/format-reference/**"
-        - "scripts/lib/model-resolve/**"
-        - "scripts/lib/skill-citations/**"
-        - "scripts/lib/yq-accessors/**"
-        - "package-lock.json"
-        - "hooks/worktree-git-guard.ts"
-        - "scripts/build-ci.ts"
-        - "scripts/build-components.ts"
-        - "scripts/check-ci-parity.ts"
-        - "scripts/check-core-paths.ts"
-        - "scripts/check-host-safety.ts"
-        - "scripts/check-path-ownership.ts"
-        - "scripts/check-ratchet.ts"
-        - "scripts/check-spec-id-reserved.ts"
-        - "scripts/check-typescript.ts"
-        - "scripts/reserve-spec-id.ts"
-        - "scripts/sync-from-upstream.ts"
-        - "scripts/worktree-claim.ts"
-        - "scripts/lib/component-resolve.ts"
-        - "scripts/lib/escape-control.ts"
-        - "scripts/lib/line-endings.ts"
-        - "scripts/lib/model-resolve.ts"
-        - "scripts/lib/node-floor-guard.js"
-        - "scripts/lib/paths.ts"
-        - "scripts/lib/provenance-carrying.ts"
-        - "scripts/lib/provenance-marker.ts"
-        - "scripts/lib/render-command.ts"
-        - "scripts/lib/require-dependency.ts"
-        - "scripts/lib/spec-linter.js"
-        - "scripts/lib/taskfile-commands.ts"
-        - "scripts/lib/tmp-file.ts"
-        - "scripts/lib/version-root.ts"
-        - "scripts/lib/yaml-text.ts"
-        - "scripts/lib/build-cli-matrix/run.ts"
-        - "scripts/lib/ci-paths-gate/reference.ts"
-        - "scripts/lib/ci-push/grouped-steps.ts"
-        - "scripts/lib/crewrig-cli/runtime/run.ts"
-        - "scripts/lib/framework-release/vendor.ts"
-        - "scripts/lib/mempalace-transcript/run.ts"
-        - "scripts/lib/model-mappings/select.ts"
-        - "scripts/lib/probe-antigravity/run.ts"
-        - "scripts/lib/probe-extension-hooks/run.ts"
-        - "scripts/lib/probe-extension-mcp-token/run.ts"
-        - "scripts/lib/skill-evals/run.ts"
-        - "scripts/lib/skill-evals/select.ts"
-        - "scripts/lib/skill-quality/run.ts"
-        - "scripts/lib/sync-from-upstream/run.ts"
-        - "scripts/lib/test-select/base.ts"
-        - "scripts/lib/test-select/gap-units.ts"
-        - "scripts/lib/tls-exec/run.ts"
-        - "scripts/lib/usage-store/layout.js"
-        - "scripts/lib/worktree-claim/run.ts"
-        - "scripts/tests/check-host-safety.test.ts"
-        - "scripts/tests/check-path-ownership.test.ts"
-        - "scripts/tests/check-ratchet.test.ts"
-        - "scripts/tests/check-taskfile-commands.test.ts"
-        - "scripts/tests/ci-taskfile-dir.test.ts"
-        - "scripts/tests/ci-taskfile-factorization.test.ts"
-        - "scripts/tests/ci-taskfile-split.test.ts"
-        - "scripts/tests/crewrig-dead-instructions.test.ts"
-        - "scripts/tests/crewrig-runtime-closure.test.ts"
-        - "scripts/tests/crewrig-runtime-mempalace.test.ts"
-        - "scripts/tests/lint-typescript.test.ts"
-        - "scripts/tests/mempalace-version-range.test.ts"
-        - "scripts/tests/spec-linter-structure.test.ts"
-        - "scripts/tests/test-select-attribution.test.ts"
-        - "scripts/*.ts"
-        - "ci/**"
-        - ".github/**"
-        - ".gitlab-ci.yml"
-        - ".agents/agents/**"
-        - ".agents/skills/**"
-        - ".claude/agents/**"
-        - ".claude/skills/**"
-        - ".gemini/agents/**"
-        - ".gemini/commands/**"
-        - ".gemini/skills/**"
-        - ".github/agents/**"
-        - ".github/skills/**"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-task-provisioning:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:check-task-provisioning"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - ".github/actions/setup-task/**"
-        - "ci/task-pin.json"
-        - ".github/workflows/**"
-        - ".gitlab-ci.yml"
-        - "ci/**"
-        - "taskfiles/**"
-        - "scripts/check-task-provisioning.ts"
-        - "scripts/lib/task-provisioning/**"
-        - "scripts/lib/build-ci/**"
-        - "scripts/lib/ci-parity/**"
-        - "scripts/lib/taskfile-tree*.ts"
-        - "scripts/lib/glob-engine.ts"
-        - "scripts/tests/check-task-provisioning.test.ts"
-        - "scripts/tests/task-pin-provisioning.test.ts"
-        - "scripts/lib/yq-accessors/**"
-        - "package-lock.json"
-        - "scripts/build-ci.ts"
-        - "scripts/lib/first-line.ts"
-        - "scripts/lib/framework-release/vendor.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
-check-task-provisioning-selftest:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:check-task-provisioning-selftest"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - ".github/actions/setup-task/**"
-        - "ci/task-pin.json"
-        - "scripts/check-task-provisioning.ts"
-        - "scripts/lib/task-provisioning/**"
-        - "scripts/lib/build-ci/**"
-        - "scripts/lib/ci-parity/**"
-        - "scripts/tests/check-task-provisioning.test.ts"
-        - "scripts/tests/task-pin-provisioning.test.ts"
-        - "taskfiles/**"
-        - "ci/capabilities/**"
-        - ".github/workflows/build.yml"
-        - ".github/workflows/_ci-gate.yml"
-        - "scripts/lib/build-components/**"
-        - "scripts/lib/ci-cache-guard/**"
-        - "scripts/lib/model-resolve/**"
-        - "scripts/lib/skill-citations/**"
-        - "scripts/lib/yq-accessors/**"
-        - "package-lock.json"
-        - "scripts/build-ci.ts"
-        - "scripts/build-components.ts"
-        - "scripts/ci-cache-guard.ts"
-        - "scripts/lib/component-resolve.ts"
-        - "scripts/lib/escape-control.ts"
-        - "scripts/lib/first-line.ts"
-        - "scripts/lib/git-env.ts"
-        - "scripts/lib/glob-engine.ts"
-        - "scripts/lib/line-endings.ts"
-        - "scripts/lib/model-resolve.ts"
-        - "scripts/lib/paths.ts"
-        - "scripts/lib/provenance-carrying.ts"
-        - "scripts/lib/provenance-marker.ts"
-        - "scripts/lib/render-command.ts"
-        - "scripts/lib/require-dependency.ts"
-        - "scripts/lib/taskfile-tree-parse.ts"
-        - "scripts/lib/taskfile-tree.ts"
-        - "scripts/lib/tmp-file.ts"
-        - "scripts/lib/yaml-text.ts"
-        - "scripts/lib/ci-paths-gate/reference.ts"
-        - "scripts/lib/format-reference/generate.ts"
-        - "scripts/lib/format-reference/markers.ts"
-        - "scripts/lib/format-reference/self-contained.ts"
-        - "scripts/lib/framework-release/vendor.ts"
-        - "scripts/lib/governance/report.ts"
-        - "scripts/tests/lib/build-fixture-tree.ts"
-        - "scripts/tests/lib/ci-reference-fixtures.ts"
-        - "scripts/tests/lib/governance-sandbox.ts"
-        - "scripts/tests/lib/yaml-lib.ts"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
 ratchet:
   stage: gate
   image: node:24
@@ -1483,25 +780,6 @@ ratchet:
         - "ci/js-*.txt"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
-ratchet-selftest:
-  stage: gate
-  image: node:24
-  before_script:
-    - !reference [.task-install, script]
-  script:
-    - "task ci:ratchet-selftest"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/check-ratchet.ts"
-        - "scripts/lib/ratchet-lists.ts"
-        - "scripts/tests/check-ratchet.test.ts"
-        - "taskfiles/**"
-        - ".github/workflows/build.yml"
-        - ".github/workflows/_ci-gate.yml"
-        - "ci/capabilities/**"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
 lint-typescript:
   stage: gate
   image: node:24
@@ -1531,74 +809,155 @@ lint-typescript:
         - "docs/test-selection/gap-declarations.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
-lint-typescript-selftest:
-  stage: gate
+docs-index:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  cache:
+    key:
+      files:
+        - "scripts/build-docs-index.ts"
+        - "scripts/lib/docs-index/**"
+        - "scripts/lib/paths.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/node-floor-guard.js"
+        - "scripts/tests/build-docs-index-entry.test.ts"
+        - "scripts/tests/lib/docs-index-entry-tree.ts"
+        - "docs/**"
+        - "scripts/ci-cache-guard.ts"
+    paths:
+      - .ci-cache/
+  script:
+    - "task ci:docs-index"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/build-docs-index.ts"
+        - "scripts/lib/docs-index/**"
+        - "scripts/lib/paths.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/node-floor-guard.js"
+        - "scripts/tests/build-docs-index-entry.test.ts"
+        - "scripts/tests/lib/docs-index-entry-tree.ts"
+        - "docs/**"
+        - "scripts/lib/ci-cache-guard/**"
+        - "package-lock.json"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/render-command.ts"
+        - "scripts/lib/tmp-file.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "scripts/lib/ci-parity/reference-read.ts"
+        - "scripts/lib/ci-parity/select-field.ts"
+        - "scripts/lib/ci-parity/state.ts"
+        - "scripts/lib/ci-paths-gate/reference.ts"
+        - "scripts/lib/extension/types.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+        - "scripts/lib/governance/report.ts"
+        - "scripts/lib/yq-accessors/index.ts"
+        - "scripts/lib/yq-accessors/load.ts"
+        - "scripts/lib/yq-accessors/render.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+callers-sweep:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:callers-sweep"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+repository-scan:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:repository-scan"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+lint-markdown:
+  stage: governance
   image: node:24
   before_script:
     - !reference [.task-install, script]
     - npm ci
   script:
-    - "task ci:lint-typescript-selftest"
+    - "task ci:lint-markdown"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/check-typescript.ts"
-        - "scripts/lib/erasable-syntax.ts"
-        - "scripts/lib/erasable-probe.ts"
-        - "scripts/lib/ts-scope.ts"
-        - "scripts/build-components.ts"
-        - "templates/org-repo/crewrig"
-        - "scripts/check-launcher-types.ts"
-        - "scripts/lib/launcher-types.ts"
-        - "scripts/lib/provenance-marker.ts"
-        - "scripts/lib/provenance-authored.ts"
-        - "scripts/tests/check-erasable-syntax.test.ts"
-        - "scripts/tests/lint-typescript.test.ts"
-        - "scripts/tests/check-typescript.test.ts"
-        - "scripts/tests/check-launcher-types.test.ts"
-        - "scripts/tests/build-components-built-trees.test.ts"
-        - "scripts/tests/build-components-package-field.test.ts"
-        - "scripts/tests/provenance-marker.test.ts"
-        - "scripts/tests/provenance-authored.test.ts"
-        - "scripts/tests/fixtures/build-components/**"
-        - "artifacts/core/skills/pr-reviewer/scripts/lint-typescript.ts"
-        - ".oxfmtrc.json"
-        - ".oxlintrc.json"
-        - "tsconfig.json"
-        - "package.json"
-        - "package-lock.json"
-        - "taskfiles/**"
-        - ".github/workflows/build.yml"
-        - ".github/workflows/_ci-gate.yml"
-        - "ci/capabilities/**"
-        - "scripts/lib/build-components/**"
-        - "scripts/lib/model-resolve/**"
-        - "scripts/lib/skill-citations/**"
-        - "scripts/lib/component-resolve.ts"
-        - "scripts/lib/escape-control.ts"
-        - "scripts/lib/line-endings.ts"
-        - "scripts/lib/model-resolve.ts"
-        - "scripts/lib/paths.ts"
-        - "scripts/lib/provenance-carrying.ts"
-        - "scripts/lib/render-command.ts"
-        - "scripts/lib/require-dependency.ts"
-        - "scripts/lib/tmp-file.ts"
-        - "scripts/lib/yaml-text.ts"
-        - "scripts/lib/extension/types.ts"
-        - "scripts/lib/format-reference/generate.ts"
-        - "scripts/lib/format-reference/markers.ts"
-        - "scripts/lib/format-reference/self-contained.ts"
-        - "scripts/lib/history-import/types.ts"
-        - "scripts/lib/manage/types.ts"
-        - "scripts/lib/model-mappings/types.ts"
-        - "scripts/lib/probe-extension-hooks/types.ts"
-        - "scripts/lib/service/probe.ts"
-        - "scripts/lib/skill-evals/executor/types.ts"
-        - "scripts/lib/skill-quality/types.ts"
-        - "scripts/lib/sync-from-upstream/types.ts"
-        - "scripts/lib/worktree-claim/types.ts"
-        - "scripts/tests/lib/build-fixture-tree.ts"
-        - "scripts/tests/lib/yaml-lib.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+lint-specs:
+  stage: governance
+  image: node:24
+  variables:
+    GIT_DEPTH: "0"
+    BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    CREWRIG_PR_DRAFT: "$CI_MERGE_REQUEST_DRAFT"
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci
+  script:
+    - "task ci:lint-specs"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+ci-budget:
+  stage: governance
+  image: node:24
+  variables:
+    GIT_DEPTH: "0"
+    BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:ci-budget"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-agents-size:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:check-agents-size"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-comment-size:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:check-comment-size"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-rules-size:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:check-rules-size"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 ci-file-limit:
@@ -1753,6 +1112,17 @@ ci-parity:
         - ".github/workflows/build.yml"
         - ".github/workflows/_ci-governance.yml"
         - "docs/ci-reference-format.md"
+        - "scripts/tests/framework-release-vendor.test.ts"
+        - "scripts/tests/monorepo-release-file-size.test.ts"
+        - "ci/**"
+        - "scripts/lib/monorepo-release/**"
+        - "scripts/lib/framework-release/**"
+        - "scripts/tests/monorepo-release-*.test.ts"
+        - "scripts/tests/lib/release-*.ts"
+        - "scripts/monorepo-release.ts"
+        - "scripts/framework-release-*.ts"
+        - "scripts/tests/framework-release-*.test.ts"
+        - "scripts/tests/lib/framework-release-*.ts"
         - "scripts/lib/build-ci/**"
         - "scripts/lib/build-components/**"
         - "scripts/lib/ci-cache-guard/**"
@@ -1796,7 +1166,6 @@ ci-parity:
         - "scripts/lib/crewrig-cli/runtime/run.ts"
         - "scripts/lib/docs-index/main.ts"
         - "scripts/lib/extension/types.ts"
-        - "scripts/lib/framework-release/vendor.ts"
         - "scripts/lib/governance/report.ts"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
         - "scripts/lib/history-import/types.ts"
@@ -1804,7 +1173,6 @@ ci-parity:
         - "scripts/lib/manage/types.ts"
         - "scripts/lib/mempalace-transcript/run.ts"
         - "scripts/lib/model-mappings/types.ts"
-        - "scripts/lib/monorepo-release/main.ts"
         - "scripts/lib/probe-antigravity/run.ts"
         - "scripts/lib/probe-extension-hooks/run.ts"
         - "scripts/lib/probe-extension-hooks/types.ts"
@@ -1822,9 +1190,7 @@ ci-parity:
         - "scripts/lib/worktree-claim/run.ts"
         - "scripts/lib/worktree-claim/types.ts"
         - "scripts/tests/ci-launcher-shards.test.ts"
-        - "scripts/tests/framework-release-vendor.test.ts"
         - "scripts/tests/mempalace-version-range.test.ts"
-        - "scripts/tests/monorepo-release-file-size.test.ts"
         - "scripts/tests/setup-transcript-claude.test.ts"
         - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/lib/ci-task-commands.ts"
@@ -1834,15 +1200,6 @@ ci-parity:
         - "scripts/*.ts"
         - "hooks/*.ts"
         - "scripts/lib/*.ts"
-        - "ci/**"
-        - "scripts/lib/monorepo-release/**"
-        - "scripts/lib/framework-release/**"
-        - "scripts/tests/monorepo-release-*.test.ts"
-        - "scripts/tests/lib/release-*.ts"
-        - "scripts/monorepo-release.ts"
-        - "scripts/framework-release-*.ts"
-        - "scripts/tests/framework-release-*.test.ts"
-        - "scripts/tests/lib/framework-release-*.ts"
         - "scripts/lib/taskfile-tree.ts"
         - "scripts/lib/taskfile-tree-parse.ts"
         - "scripts/lib/glob-engine.ts"
@@ -2010,6 +1367,7 @@ path-ownership-selftest:
         - ".github/workflows/build.yml"
         - ".github/workflows/_ci-governance.yml"
         - "ci/capabilities/**"
+        - "scripts/lib/governance/**"
         - "scripts/lib/build-components/**"
         - "scripts/lib/model-resolve/**"
         - "scripts/lib/skill-citations/**"
@@ -2038,7 +1396,6 @@ path-ownership-selftest:
         - "scripts/lib/format-reference/markers.ts"
         - "scripts/lib/format-reference/self-contained.ts"
         - "scripts/lib/framework-release/vendor.ts"
-        - "scripts/lib/governance/report.ts"
         - "scripts/lib/yq-accessors/index.ts"
         - "scripts/lib/yq-accessors/load.ts"
         - "scripts/lib/yq-accessors/render.ts"
@@ -2046,7 +1403,6 @@ path-ownership-selftest:
         - "scripts/tests/lib/ci-reference-fixtures.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
         - "scripts/tests/lib/yaml-lib.ts"
-        - "scripts/lib/governance/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 host-safety:
@@ -2768,6 +2124,357 @@ usage-dashboard:
         - "scripts/tests/lib/worktree-fixtures.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
+frontmatter:
+  stage: governance
+  image: node:24
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends wget ca-certificates
+    - wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.54.1/yq_linux_amd64
+    - echo "8e34fc298390875de416e6a4afcb8cabeceb25d9aa8506c1a2f9353cf702ea5f  /usr/local/bin/yq" | sha256sum -c -
+    - chmod +x /usr/local/bin/yq
+    - apt-get update && apt-get install -y --no-install-recommends wget ca-certificates
+    - wget -qO /usr/local/bin/jq https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64
+    - echo "5942c9b0934e510ee61eb3e30273f1b3fe2590df93933a93d7c58b81d19c8ff5  /usr/local/bin/jq" | sha256sum -c -
+    - chmod +x /usr/local/bin/jq
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:frontmatter"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/tests/build-components-frontmatter-fence.test.ts"
+        - "scripts/tests/lib/governance-*.ts"
+        - "scripts/tests/build-install-scope-*.test.ts"
+        - "scripts/tests/tier-resolution-*.test.ts"
+        - "scripts/tests/lib/tier-fixtures.ts"
+        - "scripts/tests/lib/tier-landing.ts"
+        - "scripts/tests/lib/tier-taskfile.ts"
+        - "scripts/tests/pr-logbook-label-scope.test.ts"
+        - "scripts/lib/**"
+        - "scripts/tests/lib/print-manage-declarations.ts"
+        - "artifacts/**"
+        - "scripts/install-workspace.ts"
+        - "scripts/manage-claude-component.ts"
+        - "scripts/manage-copilot-component.ts"
+        - "scripts/manage-antigravity-component.ts"
+        - "scripts/manage-workspace-component.ts"
+        - "scripts/setup-*-interactive.ts"
+        - "scripts/tests/setup-retarget-*.test.ts"
+        - "scripts/tests/lib/setup-*.ts"
+        - "scripts/tests/lib/build-fixture-tree.ts"
+        - "scripts/tests/lib/hermetic-env.ts"
+        - "scripts/tests/lib/real-home-guard.ts"
+        - "scripts/tests/lib/print-setup-declarations.ts"
+        - "scripts/tests/fixtures/setup-golden/**"
+        - "scripts/tests/fixtures/setup-declarations/**"
+        - "scripts/check-skill-versions.ts"
+        - "scripts/lib/governance/**"
+        - "package-lock.json"
+        - "scripts/build-components.ts"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/doctor-mempalace.ts"
+        - "scripts/install-antigravity-extension.ts"
+        - "scripts/install-claude-plugin.ts"
+        - "scripts/install-copilot-plugin.ts"
+        - "scripts/install-extension.ts"
+        - "scripts/mempalace-session-check.ts"
+        - "scripts/prune-transcripts.ts"
+        - "scripts/repair-mempalace-http.ts"
+        - "scripts/session-check-hooks.ts"
+        - "scripts/start-chroma-server.ts"
+        - "scripts/status-mcp-server.ts"
+        - "scripts/stop-mcp-server.ts"
+        - "scripts/switch-mempalace-http.ts"
+        - "scripts/tls-exec.ts"
+        - "scripts/uninstall-mcp-daemon.ts"
+        - "scripts/usage-attribute.ts"
+        - "scripts/usage-backfill.ts"
+        - "scripts/usage-dashboard.ts"
+        - "scripts/usage-drain.ts"
+        - "scripts/usage-inventory.ts"
+        - "scripts/usage-mirror.ts"
+        - "scripts/usage-price.ts"
+        - "scripts/usage-prune.ts"
+        - "scripts/usage-query.ts"
+        - "scripts/usage-task.ts"
+        - "scripts/tests/fixtures/build-components/entry-kit.ts"
+        - "scripts/tests/fixtures/build-components/model-resolve-kit.ts"
+        - "scripts/tests/lib/build-sandbox.ts"
+        - "scripts/tests/lib/mutation-copy.ts"
+        - "scripts/tests/lib/yaml-lib.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+markdown-links:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:markdown-links"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/tests/check-markdown-links-shared-references.test.ts"
+        - "scripts/tests/lib/governance-*.ts"
+        - "README.md"
+        - "AGENTS.md"
+        - "scripts/check-markdown-links.ts"
+        - "scripts/lib/governance/**"
+        - "scripts/lib/ci-cache-guard/**"
+        - "package-lock.json"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/ci-parity/reference-read.ts"
+        - "scripts/lib/ci-parity/select-field.ts"
+        - "scripts/lib/ci-parity/state.ts"
+        - "scripts/lib/ci-paths-gate/reference.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+        - "scripts/lib/yq-accessors/index.ts"
+        - "scripts/lib/yq-accessors/load.ts"
+        - "scripts/lib/yq-accessors/render.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+ci-budget-selftest:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:ci-budget-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/ci-budget-check.ts"
+        - "scripts/ci-durations-refresh.ts"
+        - "scripts/lib/ci-budget/**"
+        - "scripts/tests/ci-budget-check.test.ts"
+        - "scripts/tests/ci-durations-refresh.test.ts"
+        - "scripts/tests/fixtures/ci-budget/**"
+        - ".github/workflows/ci-durations-refresh.yml"
+        - "scripts/lib/ts-scope.ts"
+        - "scripts/lib/release-pr.ts"
+        - "scripts/lib/ci-push/gha-if.ts"
+        - "scripts/lib/ci-run-outcomes/**"
+        - "scripts/ci-pr-scope.ts"
+        - "scripts/lib/ci-paths-gate/gate.ts"
+        - "scripts/lib/ci-paths-gate/plan.ts"
+        - "scripts/lib/ci-cache-guard/**"
+        - "package-lock.json"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "scripts/lib/ci-parity/reference-read.ts"
+        - "scripts/lib/ci-parity/select-field.ts"
+        - "scripts/lib/ci-parity/state.ts"
+        - "scripts/lib/ci-paths-gate/reference.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+        - "scripts/lib/governance/report.ts"
+        - "scripts/lib/test-select/gap-paths.ts"
+        - "scripts/lib/test-select/gap-tables.ts"
+        - "scripts/lib/yq-accessors/index.ts"
+        - "scripts/lib/yq-accessors/load.ts"
+        - "scripts/lib/yq-accessors/render.ts"
+        - "scripts/tests/lib/yaml-lib.ts"
+        - "scripts/tests/ci-budget-waivers.test.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-setup-file-size:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:check-setup-file-size"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+grep-anti-patterns:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:grep-anti-patterns"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - ".github/workflows/_ci-governance.yml"
+
+check-test-select:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-test-select"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**"
+        - "ci/capabilities/**"
+        - "taskfiles/ci/governance-b.yml"
+        - ".github/workflows/_ci-governance.yml"
+        - "package-lock.json"
+        - "docs/test-selection/gap-declarations.json"
+        - "Taskfile.yml"
+        - "taskfiles/**"
+        - "docs/test-selection.md"
+        - "docs/test-selection/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-test-select-selftest:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-test-select-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/check-test-select.ts"
+        - "scripts/lib/test-select/**"
+        - "scripts/lib/ci-parity/**"
+        - "scripts/lib/yq-accessors/**"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/tests/check-test-select.test.ts"
+        - "ci/capabilities/**"
+        - "taskfiles/ci/governance-b.yml"
+        - ".github/workflows/_ci-governance.yml"
+        - "scripts/lib/ci-cache-guard/**"
+        - "package-lock.json"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/build-cli-matrix/run.ts"
+        - "scripts/lib/build-components/types.ts"
+        - "scripts/lib/ci-paths-gate/reference.ts"
+        - "scripts/lib/ci-pre-push/run.ts"
+        - "scripts/lib/crewrig-cli/runtime/run.ts"
+        - "scripts/lib/extension/types.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+        - "scripts/lib/governance/report.ts"
+        - "scripts/lib/history-import/types.ts"
+        - "scripts/lib/manage/types.ts"
+        - "scripts/lib/mempalace-transcript/run.ts"
+        - "scripts/lib/model-mappings/types.ts"
+        - "scripts/lib/model-resolve/types.ts"
+        - "scripts/lib/probe-antigravity/run.ts"
+        - "scripts/lib/probe-extension-hooks/run.ts"
+        - "scripts/lib/probe-extension-hooks/types.ts"
+        - "scripts/lib/probe-extension-mcp-token/run.ts"
+        - "scripts/lib/skill-evals/run.ts"
+        - "scripts/lib/skill-evals/executor/types.ts"
+        - "scripts/lib/skill-quality/run.ts"
+        - "scripts/lib/skill-quality/types.ts"
+        - "scripts/lib/sync-from-upstream/run.ts"
+        - "scripts/lib/sync-from-upstream/types.ts"
+        - "scripts/lib/tls-exec/run.ts"
+        - "scripts/lib/worktree-claim/run.ts"
+        - "scripts/lib/worktree-claim/types.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+ratchet-selftest:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+  script:
+    - "task ci:ratchet-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/check-ratchet.ts"
+        - "scripts/lib/ratchet-lists.ts"
+        - "scripts/tests/check-ratchet.test.ts"
+        - "taskfiles/**"
+        - ".github/workflows/build.yml"
+        - ".github/workflows/_ci-governance.yml"
+        - "ci/capabilities/**"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+lint-typescript-selftest:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci
+  script:
+    - "task ci:lint-typescript-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/check-typescript.ts"
+        - "scripts/lib/erasable-syntax.ts"
+        - "scripts/lib/erasable-probe.ts"
+        - "scripts/lib/ts-scope.ts"
+        - "scripts/build-components.ts"
+        - "templates/org-repo/crewrig"
+        - "scripts/check-launcher-types.ts"
+        - "scripts/lib/launcher-types.ts"
+        - "scripts/lib/provenance-marker.ts"
+        - "scripts/lib/provenance-authored.ts"
+        - "scripts/tests/check-erasable-syntax.test.ts"
+        - "scripts/tests/lint-typescript.test.ts"
+        - "scripts/tests/check-typescript.test.ts"
+        - "scripts/tests/check-launcher-types.test.ts"
+        - "scripts/tests/build-components-built-trees.test.ts"
+        - "scripts/tests/build-components-package-field.test.ts"
+        - "scripts/tests/provenance-marker.test.ts"
+        - "scripts/tests/provenance-authored.test.ts"
+        - "scripts/tests/fixtures/build-components/**"
+        - "artifacts/core/skills/pr-reviewer/scripts/lint-typescript.ts"
+        - ".oxfmtrc.json"
+        - ".oxlintrc.json"
+        - "tsconfig.json"
+        - "package.json"
+        - "package-lock.json"
+        - "taskfiles/**"
+        - ".github/workflows/build.yml"
+        - ".github/workflows/_ci-governance.yml"
+        - "ci/capabilities/**"
+        - "scripts/lib/build-components/**"
+        - "scripts/lib/model-resolve/**"
+        - "scripts/lib/skill-citations/**"
+        - "scripts/lib/component-resolve.ts"
+        - "scripts/lib/escape-control.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/model-resolve.ts"
+        - "scripts/lib/paths.ts"
+        - "scripts/lib/provenance-carrying.ts"
+        - "scripts/lib/render-command.ts"
+        - "scripts/lib/require-dependency.ts"
+        - "scripts/lib/tmp-file.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "scripts/lib/extension/types.ts"
+        - "scripts/lib/format-reference/generate.ts"
+        - "scripts/lib/format-reference/markers.ts"
+        - "scripts/lib/format-reference/self-contained.ts"
+        - "scripts/lib/history-import/types.ts"
+        - "scripts/lib/manage/types.ts"
+        - "scripts/lib/model-mappings/types.ts"
+        - "scripts/lib/probe-extension-hooks/types.ts"
+        - "scripts/lib/service/probe.ts"
+        - "scripts/lib/skill-evals/executor/types.ts"
+        - "scripts/lib/skill-quality/types.ts"
+        - "scripts/lib/sync-from-upstream/types.ts"
+        - "scripts/lib/worktree-claim/types.ts"
+        - "scripts/tests/lib/build-fixture-tree.ts"
+        - "scripts/tests/lib/yaml-lib.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
 check-model-mappings:
   stage: governance
   image: node:24
@@ -3280,6 +2987,296 @@ lint-specs-selftest:
         - "scripts/lib/yq-accessors/load.ts"
         - "scripts/lib/yq-accessors/render.ts"
         - "scripts/tests/lib/workflow-union.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-taskfile-commands:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-taskfile-commands"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "Taskfile.yml"
+        - "taskfiles/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
+        - "scripts/check-taskfile-commands.ts"
+        - "scripts/lib/taskfile-command*.ts"
+        - "scripts/lib/taskfile-command-exemptions.json"
+        - "scripts/tests/check-taskfile-commands.test.ts"
+        - "scripts/check-tool-binaries.ts"
+        - "scripts/lib/tool-binaries.ts"
+        - "scripts/tests/check-tool-binaries.test.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-taskfile-commands-selftest:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-taskfile-commands-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/check-taskfile-commands.ts"
+        - "scripts/lib/taskfile-command*.ts"
+        - "scripts/lib/taskfile-command-exemptions.json"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/check-tool-binaries.ts"
+        - "scripts/lib/tool-binaries.ts"
+        - "scripts/tests/check-taskfile-commands.test.ts"
+        - "scripts/tests/check-tool-binaries.test.ts"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/ci-cache-guard/**"
+        - "taskfiles/**"
+        - ".github/workflows/build.yml"
+        - ".github/workflows/_ci-governance.yml"
+        - "ci/capabilities/**"
+        - "package-lock.json"
+        - "scripts/check-skill-mirrors.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/build-ci/check.ts"
+        - "scripts/lib/ci-parity/reference-read.ts"
+        - "scripts/lib/ci-parity/select-field.ts"
+        - "scripts/lib/ci-parity/state.ts"
+        - "scripts/lib/ci-paths-gate/reference.ts"
+        - "scripts/lib/crewrig-cli/author/check.ts"
+        - "scripts/lib/docs-index/check.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+        - "scripts/lib/governance/report.ts"
+        - "scripts/lib/yq-accessors/index.ts"
+        - "scripts/lib/yq-accessors/load.ts"
+        - "scripts/lib/yq-accessors/render.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-taskfile-tree:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-taskfile-tree"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "Taskfile.yml"
+        - "taskfiles/**"
+        - "scripts/**"
+        - "ci/capabilities/**"
+        - "ci/pre-push-tier.json"
+        - ".githooks/**"
+        - "package-lock.json"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-taskfile-tree-selftest:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-taskfile-tree-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "Taskfile.yml"
+        - "taskfiles/**"
+        - "ci/capabilities/**"
+        - "ci/pre-push-tier.json"
+        - ".githooks/**"
+        - "scripts/check-taskfile-tree.ts"
+        - "scripts/regen-taskfile-tree.ts"
+        - "scripts/tests/regen-taskfile-tree.test.ts"
+        - "scripts/check-ci-pre-push-parity.ts"
+        - "scripts/ci-pre-push.ts"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/ci-cache-guard/**"
+        - "scripts/lib/taskfile-tree*.ts"
+        - "scripts/lib/ci-pre-push/**"
+        - "scripts/lib/ci-parity/**"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/governance/**"
+        - "scripts/tests/taskfile-tree*.test.ts"
+        - "scripts/tests/check-taskfile-tree-*.test.ts"
+        - "scripts/tests/ci-pre-push-*.test.ts"
+        - "scripts/tests/ci-selftest-split.test.ts"
+        - "scripts/tests/ci-task-group-location.test.ts"
+        - "scripts/tests/git-env-helpers.test.ts"
+        - "scripts/lib/git-env.ts"
+        - "scripts/tests/lib/**"
+        - "taskfiles/**"
+        - ".github/workflows/build.yml"
+        - ".github/workflows/_ci-governance.yml"
+        - "ci/capabilities/**"
+        - "scripts/lib/build-components/**"
+        - "scripts/lib/format-reference/**"
+        - "scripts/lib/model-resolve/**"
+        - "scripts/lib/skill-citations/**"
+        - "scripts/lib/yq-accessors/**"
+        - "package-lock.json"
+        - "hooks/worktree-git-guard.ts"
+        - "scripts/build-ci.ts"
+        - "scripts/build-components.ts"
+        - "scripts/check-ci-parity.ts"
+        - "scripts/check-core-paths.ts"
+        - "scripts/check-host-safety.ts"
+        - "scripts/check-path-ownership.ts"
+        - "scripts/check-ratchet.ts"
+        - "scripts/check-spec-id-reserved.ts"
+        - "scripts/check-typescript.ts"
+        - "scripts/reserve-spec-id.ts"
+        - "scripts/sync-from-upstream.ts"
+        - "scripts/worktree-claim.ts"
+        - "scripts/lib/component-resolve.ts"
+        - "scripts/lib/escape-control.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/model-resolve.ts"
+        - "scripts/lib/node-floor-guard.js"
+        - "scripts/lib/paths.ts"
+        - "scripts/lib/provenance-carrying.ts"
+        - "scripts/lib/provenance-marker.ts"
+        - "scripts/lib/render-command.ts"
+        - "scripts/lib/require-dependency.ts"
+        - "scripts/lib/spec-linter.js"
+        - "scripts/lib/taskfile-commands.ts"
+        - "scripts/lib/tmp-file.ts"
+        - "scripts/lib/version-root.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "scripts/lib/build-cli-matrix/run.ts"
+        - "scripts/lib/ci-paths-gate/reference.ts"
+        - "scripts/lib/ci-push/grouped-steps.ts"
+        - "scripts/lib/crewrig-cli/runtime/run.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+        - "scripts/lib/mempalace-transcript/run.ts"
+        - "scripts/lib/model-mappings/select.ts"
+        - "scripts/lib/probe-antigravity/run.ts"
+        - "scripts/lib/probe-extension-hooks/run.ts"
+        - "scripts/lib/probe-extension-mcp-token/run.ts"
+        - "scripts/lib/skill-evals/run.ts"
+        - "scripts/lib/skill-evals/select.ts"
+        - "scripts/lib/skill-quality/run.ts"
+        - "scripts/lib/sync-from-upstream/run.ts"
+        - "scripts/lib/test-select/base.ts"
+        - "scripts/lib/test-select/gap-units.ts"
+        - "scripts/lib/tls-exec/run.ts"
+        - "scripts/lib/usage-store/layout.js"
+        - "scripts/lib/worktree-claim/run.ts"
+        - "scripts/tests/check-host-safety.test.ts"
+        - "scripts/tests/check-path-ownership.test.ts"
+        - "scripts/tests/check-ratchet.test.ts"
+        - "scripts/tests/check-taskfile-commands.test.ts"
+        - "scripts/tests/ci-taskfile-dir.test.ts"
+        - "scripts/tests/ci-taskfile-factorization.test.ts"
+        - "scripts/tests/ci-taskfile-split.test.ts"
+        - "scripts/tests/crewrig-dead-instructions.test.ts"
+        - "scripts/tests/crewrig-runtime-closure.test.ts"
+        - "scripts/tests/crewrig-runtime-mempalace.test.ts"
+        - "scripts/tests/lint-typescript.test.ts"
+        - "scripts/tests/mempalace-version-range.test.ts"
+        - "scripts/tests/spec-linter-structure.test.ts"
+        - "scripts/tests/test-select-attribution.test.ts"
+        - "scripts/*.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-task-provisioning:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-task-provisioning"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - ".github/actions/setup-task/**"
+        - "ci/task-pin.json"
+        - ".github/workflows/**"
+        - ".gitlab-ci.yml"
+        - "ci/**"
+        - "taskfiles/**"
+        - "scripts/check-task-provisioning.ts"
+        - "scripts/lib/task-provisioning/**"
+        - "scripts/lib/build-ci/**"
+        - "scripts/lib/ci-parity/**"
+        - "scripts/lib/taskfile-tree*.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/tests/check-task-provisioning.test.ts"
+        - "scripts/tests/task-pin-provisioning.test.ts"
+        - "scripts/lib/yq-accessors/**"
+        - "package-lock.json"
+        - "scripts/build-ci.ts"
+        - "scripts/lib/first-line.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+check-task-provisioning-selftest:
+  stage: governance
+  image: node:24
+  before_script:
+    - !reference [.task-install, script]
+    - npm ci --omit=dev --workspaces=false
+  script:
+    - "task ci:check-task-provisioning-selftest"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - ".github/actions/setup-task/**"
+        - "ci/task-pin.json"
+        - "scripts/check-task-provisioning.ts"
+        - "scripts/lib/task-provisioning/**"
+        - "scripts/lib/build-ci/**"
+        - "scripts/lib/ci-parity/**"
+        - "scripts/tests/check-task-provisioning.test.ts"
+        - "scripts/tests/task-pin-provisioning.test.ts"
+        - "taskfiles/**"
+        - "ci/capabilities/**"
+        - ".github/workflows/build.yml"
+        - ".github/workflows/_ci-governance.yml"
+        - "scripts/lib/build-components/**"
+        - "scripts/lib/ci-cache-guard/**"
+        - "scripts/lib/model-resolve/**"
+        - "scripts/lib/skill-citations/**"
+        - "scripts/lib/yq-accessors/**"
+        - "package-lock.json"
+        - "scripts/build-ci.ts"
+        - "scripts/build-components.ts"
+        - "scripts/ci-cache-guard.ts"
+        - "scripts/lib/component-resolve.ts"
+        - "scripts/lib/escape-control.ts"
+        - "scripts/lib/first-line.ts"
+        - "scripts/lib/git-env.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/model-resolve.ts"
+        - "scripts/lib/paths.ts"
+        - "scripts/lib/provenance-carrying.ts"
+        - "scripts/lib/provenance-marker.ts"
+        - "scripts/lib/render-command.ts"
+        - "scripts/lib/require-dependency.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/tmp-file.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "scripts/lib/ci-paths-gate/reference.ts"
+        - "scripts/lib/format-reference/generate.ts"
+        - "scripts/lib/format-reference/markers.ts"
+        - "scripts/lib/format-reference/self-contained.ts"
+        - "scripts/lib/framework-release/vendor.ts"
+        - "scripts/lib/governance/report.ts"
+        - "scripts/tests/lib/build-fixture-tree.ts"
+        - "scripts/tests/lib/ci-reference-fixtures.ts"
+        - "scripts/tests/lib/governance-sandbox.ts"
+        - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 runtime-foundations:
@@ -3878,6 +3875,7 @@ e2e:
         - "scripts/lib/taskfile-tree.ts"
         - "scripts/lib/usage-headless.ts"
         - "scripts/tests/lib/hermetic-env.ts"
+        - "**/*.toml"
         - "scripts/probe-antigravity-discovery.ts"
         - "scripts/usage-attribute.ts"
         - "scripts/usage-backfill.ts"
@@ -3918,7 +3916,6 @@ e2e:
         - "scripts/lib/usage-store/validator/validate.js"
         - "scripts/lib/worktree-claim/run.ts"
         - "Taskfile.yml"
-        - "**/*.toml"
         - "taskfiles/**"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
@@ -4416,6 +4413,7 @@ extension-builders-ts:
         - "ci/*.txt"
         - "hooks/*.ts"
         - "scripts/*.ts"
+        - "extensions/core/hello-world/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 extension-builders-ts-node-24-0:
@@ -4770,8 +4768,6 @@ skill-scripts-ts:
         - "scripts/tests/fixtures/skill-scripts/**"
         - "scripts/tests/skill-script-citations.test.ts"
         - "scripts/tests/fixtures/skill-scripts-citations/**"
-        - "scripts/tests/callers-sweep.test.ts"
-        - "scripts/tests/lib/callers-sweep.ts"
         - "artifacts/**"
         - "README.md"
         - "Taskfile.yml"
@@ -4832,7 +4828,6 @@ skill-scripts-ts:
         - "scripts/lib/history-import/prune-run.ts"
         - "scripts/lib/history-import/prune_drawers.py"
         - "scripts/lib/history-import/types.ts"
-        - "scripts/lib/service/schedule-names.ts"
         - "scripts/lib/spec-ids/exit.ts"
         - "scripts/lib/spec-ids/reserve-allocated.ts"
         - "scripts/lib/spec-ids/reserve-args.ts"
@@ -4840,6 +4835,7 @@ skill-scripts-ts:
         - "scripts/lib/spec-ids/reserve-run.ts"
         - "scripts/lib/usage-store/prune.js"
         - "config/**"
+        - "docs/skill-authoring-standard.md"
         - "hooks/**"
         - "ci/*.txt"
         - "CLAUDE.md"
@@ -4850,7 +4846,6 @@ skill-scripts-ts:
         - "tests/copilot-cli-integration.md"
         - "tests/extension-context-delivery-evidence.md"
         - "tests/gemini-extension-path-form.md"
-        - "docs/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 model-ci-tooling-ts:
@@ -5317,6 +5312,9 @@ packaging-modules-ts:
         - "scripts/tests/lib/packaging-release-*.ts"
         - "scripts/tests/lib/golden-normalize.ts"
         - "scripts/tests/lib/release-driver-sandbox.ts"
+        - "scripts/tests/windows-packaging-entries.test.ts"
+        - "scripts/tests/lib/windows-packaging-*.ts"
+        - "scripts/monorepo-release.ts"
         - "scripts/lib/build-components/**"
         - "scripts/lib/model-resolve/**"
         - "scripts/lib/skill-citations/**"
@@ -5336,9 +5334,6 @@ packaging-modules-ts:
         - "scripts/lib/monorepo-release/releaserc-types.ts"
         - "scripts/lib/usage-capture/index.js"
         - "scripts/tests/lib/worktree-fixtures.ts"
-        - "scripts/tests/windows-packaging-entries.test.ts"
-        - "scripts/tests/lib/windows-packaging-*.ts"
-        - "scripts/monorepo-release.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 install-ts:
@@ -5441,6 +5436,11 @@ install-ts:
         - "scripts/tests/lib/windows-install-proof.ts"
         - "scripts/tests/lib/install-golden-*.ts"
         - "scripts/tests/fixtures/install-golden/**"
+        - "scripts/tests/install*.test.ts"
+        - "scripts/tests/manage*.test.ts"
+        - "scripts/tests/link-or-copy*.test.ts"
+        - "scripts/tests/component*.test.ts"
+        - "scripts/tests/lib/spawn-spy.ts"
         - "scripts/lib/build-components/**"
         - "scripts/lib/format-reference/**"
         - "scripts/lib/model-resolve/**"
@@ -5495,11 +5495,6 @@ install-ts:
         - "scripts/lib/setup/tier-operator-warning.ts"
         - "scripts/lib/setup/tier-preflight.ts"
         - "scripts/lib/usage-capture/index.js"
-        - "scripts/tests/install-extension-masked.test.ts"
-        - "scripts/tests/link-or-copy-private-stage.test.ts"
-        - "scripts/tests/link-or-copy-sweep-safety.test.ts"
-        - "scripts/tests/manage-mcp-claude-windows.test.ts"
-        - "scripts/tests/manage-mcp-neutral.test.ts"
         - "scripts/tests/lib/claude-add-argv.ts"
         - "scripts/tests/lib/component-resolve-golden.ts"
         - "scripts/tests/lib/extension-run.ts"
@@ -5518,11 +5513,6 @@ install-ts:
         - "Taskfile.yml"
         - "scripts/*.ts"
         - "scripts/tests/*.test.ts"
-        - "scripts/tests/install*.test.ts"
-        - "scripts/tests/manage*.test.ts"
-        - "scripts/tests/link-or-copy*.test.ts"
-        - "scripts/tests/component*.test.ts"
-        - "scripts/tests/lib/spawn-spy.ts"
         - "taskfiles/**"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'

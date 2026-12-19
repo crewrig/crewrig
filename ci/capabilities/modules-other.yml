@@ -20,8 +20,6 @@ capabilities:
       - "scripts/tests/fixtures/skill-scripts/**"
       - "scripts/tests/skill-script-citations.test.ts"
       - "scripts/tests/fixtures/skill-scripts-citations/**"
-      - "scripts/tests/callers-sweep.test.ts"
-      - "scripts/tests/lib/callers-sweep.ts"
       - "artifacts/**"
       - "README.md"
       - "Taskfile.yml"
@@ -82,7 +80,6 @@ capabilities:
       - "scripts/lib/history-import/prune-run.ts"
       - "scripts/lib/history-import/prune_drawers.py"
       - "scripts/lib/history-import/types.ts"
-      - "scripts/lib/service/schedule-names.ts"
       - "scripts/lib/spec-ids/exit.ts"
       - "scripts/lib/spec-ids/reserve-allocated.ts"
       - "scripts/lib/spec-ids/reserve-args.ts"
@@ -90,6 +87,7 @@ capabilities:
       - "scripts/lib/spec-ids/reserve-run.ts"
       - "scripts/lib/usage-store/prune.js"
       - "config/**"
+      - "docs/skill-authoring-standard.md"
       - "hooks/**"
       - "ci/*.txt"
       - "CLAUDE.md"
@@ -100,9 +98,8 @@ capabilities:
       - "tests/copilot-cli-integration.md"
       - "tests/extension-context-delivery-evidence.md"
       - "tests/gemini-extension-path-form.md"
-      - "docs/**"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/**", "docs/**", "hooks/**", "taskfiles/**", "ci/*.txt", "README.md", "CLAUDE.md", "CONTRIBUTING.md", "DEVELOPMENT.md", ".github/copilot-instructions.md", "docker/e2e/README.md", "tests/copilot-cli-integration.md", "tests/extension-context-delivery-evidence.md", "tests/gemini-extension-path-form.md"]}
+    select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/**", "docs/skill-authoring-standard.md", "hooks/**", "taskfiles/**", "ci/*.txt", "README.md", "CLAUDE.md", "CONTRIBUTING.md", "DEVELOPMENT.md", ".github/copilot-instructions.md", "docker/e2e/README.md", "tests/copilot-cli-integration.md", "tests/extension-context-delivery-evidence.md", "tests/gemini-extension-path-form.md"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]

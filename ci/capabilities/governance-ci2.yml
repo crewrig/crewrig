@@ -175,6 +175,7 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-governance.yml"
       - "ci/capabilities/**"
+      - "scripts/lib/governance/**"
       - "scripts/lib/build-components/**"
       - "scripts/lib/model-resolve/**"
       - "scripts/lib/skill-citations/**"
@@ -203,7 +204,6 @@ capabilities:
       - "scripts/lib/format-reference/markers.ts"
       - "scripts/lib/format-reference/self-contained.ts"
       - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
       - "scripts/lib/yq-accessors/index.ts"
       - "scripts/lib/yq-accessors/load.ts"
       - "scripts/lib/yq-accessors/render.ts"
@@ -211,7 +211,6 @@ capabilities:
       - "scripts/tests/lib/ci-reference-fixtures.ts"
       - "scripts/tests/lib/governance-sandbox.ts"
       - "scripts/tests/lib/yaml-lib.ts"
-      - "scripts/lib/governance/**"
     portability: portable
     changeset-gated: true
     requires:

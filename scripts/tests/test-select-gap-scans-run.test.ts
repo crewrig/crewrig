@@ -174,7 +174,7 @@ test("(iii) a waiver whose glob the paths already cover is a stale-waiver; one w
   assert.equal(none.status, 1);
   assert.match(
     none.err,
-    /stale-waiver: lin-a docs\/\*\* \(class k\): no closure file declares the glob/,
+    /stale-waiver: lin-a docs\/\*\* \(class k\): no closure file and no patternScans entry declares the glob/,
   );
 });
 
