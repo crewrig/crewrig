@@ -10,6 +10,12 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "extensions/**"
+      - "extension-skeleton/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
     portability: portable
     requires:
       runtime: node@22

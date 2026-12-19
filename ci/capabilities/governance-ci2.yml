@@ -231,6 +231,14 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "ci/host-safety-allowlist.txt"
     portability: portable
     requires:
       runtime: node@24
@@ -286,6 +294,9 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/node-floor-guard.js"
+      - "package.json"
     portability: portable
     requires:
       runtime: node@20
@@ -307,6 +318,16 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".gitlab-ci.yml"
+      - "ci/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - "scripts/build-ci.ts"
+      - "scripts/lib/**"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24
@@ -326,6 +347,17 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".gitlab-ci.yml"
+      - "ci/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - "scripts/build-ci.ts"
+      - "scripts/lib/**"
+      - "scripts/check-ci-parity.ts"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24

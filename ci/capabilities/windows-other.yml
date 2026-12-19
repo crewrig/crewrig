@@ -17,8 +17,28 @@ capabilities:
       runtime: node@24
       tools: [task]
       install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-node-floor-guard
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "extension-skeleton/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - ".github/workflows/_ci-windows.yml"
+      - ".github/actions/**"
+      - "ci/capabilities/windows-*.yml"
+      - "config/**"
+      - "model-mappings/**"
+      - "templates/**"
+      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions
@@ -31,150 +51,6 @@ capabilities:
         (scripts/build-ci.ts lines 70-81), which maps only to Linux Docker
         images, and .gitlab-ci.yml declares no runner `tags:` that could
         select a Windows executor. There is no faithful equivalent on the
-        other supported engines (spec 0240 R15).
-
-  # Spec 0252 R24: the Windows service task proof, a copy of the template above, against the real Task Scheduler (`MEASURE:` lines).
-  - id: windows-service-task
-    group: windows
-    name: "Windows service task: Task Scheduler lifecycle, restart proof and refusal legs"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:windows-service-task
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, job `windows-service-task`) because it
-        drives the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as
-        configured for this repository, exposes no Windows runner: every
-        generated GitLab job derives its `image` from `requires.runtime`
-        through `runtime_to_image` (scripts/build-ci.ts), which maps only to
-        Linux Docker images, and .gitlab-ci.yml declares no runner `tags:` that
-        could select a Windows executor. There is no faithful equivalent on the
-        other supported engines (spec 0240 R15).
-
-
-  # Spec 0252 R24 (PR C): the ChromaDB trio proof, a copy of windows-service-task.
-  - id: windows-chroma-trio
-    group: windows
-    name: "Windows ChromaDB trio: start, stop and status entries and the Task Scheduler leg"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:windows-chroma-trio
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, step `windows-chroma-trio` of job `windows-services`) because it
-        drives the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as
-        configured for this repository, exposes no Windows runner: every
-        generated GitLab job derives its `image` from `requires.runtime`
-        through `runtime_to_image` (scripts/build-ci.ts), which maps only to
-        Linux Docker images, and .gitlab-ci.yml declares no runner `tags:` that
-        could select a Windows executor. There is no faithful equivalent on the
-        other supported engines (spec 0240 R15).
-  # Spec 0252 R24 (PR D): the MCP daemon proof, a copy of windows-chroma-trio.
-  - id: windows-mcp-daemon
-    group: windows
-    name: "Windows MCP daemon: status report, owner verdicts and uninstall against the Task Scheduler"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:windows-mcp-daemon
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, step `windows-mcp-daemon` of job `windows-services`) because it
-        drives the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as
-        configured for this repository, exposes no Windows runner: every
-        generated GitLab job derives its `image` from `requires.runtime`
-        through `runtime_to_image` (scripts/build-ci.ts), which maps only to
-        Linux Docker images, and .gitlab-ci.yml declares no runner `tags:` that
-        could select a Windows executor. There is no faithful equivalent on the
-        other supported engines (spec 0240 R15).
-  # Spec 0252 R24 (PR E): the doctor's fourth section and the repair verbs on a real Windows host, a copy of
-  # windows-mcp-daemon.
-  - id: windows-doctor-repair
-    group: windows
-    name: "Windows doctor and repair: the background service section against the Task Scheduler, and the repair verbs"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:windows-doctor-repair
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, step `windows-doctor-repair` of job `windows-services`) because it
-        drives the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as
-        configured for this repository, exposes no Windows runner: every
-        generated GitLab job derives its `image` from `requires.runtime`
-        through `runtime_to_image` (scripts/build-ci.ts), which maps only to
-        Linux Docker images, and .gitlab-ci.yml declares no runner `tags:` that
-        could select a Windows executor. There is no faithful equivalent on the
-        other supported engines (spec 0240 R15).
-  # Issue #2321 (step 8a): the Task Scheduler residue check. Last member of each grouped job that runs a Task Scheduler
-  # suite (windows-service-task, windows-services). Lists \CrewRig\, deletes the throwaway leftovers and fails when a task
-  # remains (scripts/ci-windows-task-residue.ts). No timing budget: it only lists and deletes.
-  - id: windows-task-residue
-    group: windows
-    name: "Windows Task Scheduler residue: no task left under \\CrewRig\\ by the suites of the group"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:windows-task-residue
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Runs on the GitHub-hosted `windows-latest` runner as the last capability step of the job `windows-service-task` and as
-        the last member of the grouped job `windows-services` (.github/workflows/_ci-windows.yml), because it reads
-        the real Windows Task Scheduler (`schtasks.exe`). GitLab CI, as configured for this repository, exposes no
-        Windows runner: every generated GitLab job derives its `image` from `requires.runtime` through
-        `runtime_to_image` (scripts/build-ci.ts), which maps only to Linux Docker images, and .gitlab-ci.yml
-        declares no runner `tags:` that could select a Windows executor. There is no faithful equivalent on the
         other supported engines (spec 0240 R15).
   # Spec 0243 R28 (as reworded): the usage-capture row's copy of the template above. Both TypeScript entries run
   # from pwsh, each CLI and surface through the invocation rows 37 and 37e/37f of docs/cli-matrix.md (Antigravity CLI
@@ -192,8 +68,28 @@ capabilities:
       runtime: node@24
       tools: [task]
       install: ci
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-usage-capture
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "extension-skeleton/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - ".github/workflows/_ci-windows.yml"
+      - ".github/actions/**"
+      - "ci/capabilities/windows-*.yml"
+      - "config/**"
+      - "model-mappings/**"
+      - "templates/**"
+      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions
@@ -207,37 +103,6 @@ capabilities:
         runner `tags:` that could select a Windows executor. There is no
         faithful equivalent on the other supported engines (spec 0240 R15,
         spec 0243 R28).
-
-  # Spec 0253 R27 (delta-01 R17, R24): the usage-wrappers row's copy of the template above: the nine TypeScript usage
-  # entries from pwsh, offline, no Python and no `bash`, against an isolated temp HOME and usage root
-  # (scripts/tests/usage-wrappers-windows.test.ts). Timings are recorded with a `timing:` line, never gated (R24).
-  - id: windows-usage-wrappers
-    group: windows
-    name: "Windows usage wrappers: the nine TypeScript entries run offline from pwsh, timings recorded"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:windows-usage-wrappers
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, step `windows-usage-wrappers` of job `windows-services`). GitLab
-        CI, as configured for this repository, exposes no Windows runner:
-        every generated GitLab job derives its `image` from
-        `requires.runtime` through `runtime_to_image`
-        (scripts/build-ci.ts lines 93-104), which maps only to Linux Docker
-        images, and .gitlab-ci.yml declares no runner `tags:` that could
-        select a Windows executor. There is no faithful equivalent on the
-        other supported engines (spec 0240 R15, spec 0253 R27).
 
   # Spec 0248 R33, R34: the worktree git guard row's copy of the template above. Both TypeScript entries run from pwsh:
   # the guard from each CLI's command line through the invocation rows 37 and 37e/37f of docs/cli-matrix.md, the claim
@@ -254,8 +119,28 @@ capabilities:
       runtime: node@24
       tools: [task]
       install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-worktree-git-guard
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "extension-skeleton/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - ".github/workflows/_ci-windows.yml"
+      - ".github/actions/**"
+      - "ci/capabilities/windows-*.yml"
+      - "config/**"
+      - "model-mappings/**"
+      - "templates/**"
+      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions
@@ -269,37 +154,6 @@ capabilities:
         images, and .gitlab-ci.yml declares no runner `tags:` that could
         select a Windows executor. There is no faithful equivalent on the
         other supported engines (spec 0240 R15, spec 0248 R34).
-
-  # Spec 0247 R31, R19: the MemPalace transcript hook row's copy of the template above. The entry runs from pwsh against a
-  # loopback stub daemon, each CLI's command line through the invocation rows 37 and 37f of docs/cli-matrix.md, and four
-  # timing budgets (R19) apply to the `PostToolUse`, `Stop` (50 MB transcript) and `UserPromptSubmit` payloads.
-  - id: windows-mempalace-transcript
-    group: windows
-    name: "Windows MemPalace transcript hook: entry against a stub daemon, per-CLI command lines and timing budgets"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    requires:
-      runtime: node@24
-      tools: [task]
-      install: omit-dev
-    command:
-      - task ci:windows-mempalace-transcript
-    portability: specific
-    exception:
-      engine: github-actions
-      evidence: >
-        Runs on the GitHub-hosted `windows-latest` runner
-        (.github/workflows/_ci-windows.yml, step `windows-mempalace-transcript` of job `windows-services`).
-        GitLab CI, as configured for this repository, exposes no Windows
-        runner: every generated GitLab job derives its `image` from
-        `requires.runtime` through `runtime_to_image`
-        (scripts/build-ci.ts lines 93-104), which maps only to Linux Docker
-        images, and .gitlab-ci.yml declares no runner `tags:` that could
-        select a Windows executor. There is no faithful equivalent on the
-        other supported engines (spec 0240 R15, spec 0247 R31).
 
   # Spec 0250 R28, R29: the component-build row's copy of the template above. The production dependencies are installed
   # first (spec 0240 R4), the floor guard runs, then scripts/tests/lib/windows-build-proof.ts proves the write path: a
@@ -319,8 +173,32 @@ capabilities:
       runtime: node@24
       tools: [task]
       install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-build-components
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "extension-skeleton/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - ".github/workflows/_ci-windows.yml"
+      - ".github/actions/**"
+      - "ci/capabilities/windows-*.yml"
+      - "config/**"
+      - "model-mappings/**"
+      - "templates/**"
+      - "artifacts/**"
+      - "docs/cli-matrix.md"
+      - "ci/task-pin.json"
+      - "ci/capabilities/**"
+      - "docs/cli-matrix/**"
     portability: specific
     exception:
       engine: github-actions
@@ -350,8 +228,28 @@ capabilities:
       runtime: node@24
       tools: [task]
       install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-sync-from-upstream
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "extension-skeleton/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - ".github/workflows/_ci-windows.yml"
+      - ".github/actions/**"
+      - "ci/capabilities/windows-*.yml"
+      - "config/**"
+      - "model-mappings/**"
+      - "templates/**"
+      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions
@@ -378,8 +276,28 @@ capabilities:
       runtime: [node@24, python@3.12]
       tools: [task]
       install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-history-import
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "extension-skeleton/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - ".github/workflows/_ci-windows.yml"
+      - ".github/actions/**"
+      - "ci/capabilities/windows-*.yml"
+      - "config/**"
+      - "model-mappings/**"
+      - "templates/**"
+      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions

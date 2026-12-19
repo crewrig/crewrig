@@ -1,0 +1,102 @@
+# CI capabilities: group windows, part governance (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Spec 0259 R26-R28 (ticket #1338), PR P0: the governance checks from PowerShell. Glob discovery of
+  # scripts/tests/windows-governance-*.test.ts, so later PRs never edit this capability. No timing budget.
+  - id: windows-governance-checks
+    group: windows
+    name: "Windows governance checks: production install, floor guard and the PowerShell proof"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
+    command:
+      - task ci:windows-governance-checks
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "extension-skeleton/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - ".github/workflows/_ci-windows.yml"
+      - ".github/actions/**"
+      - "ci/capabilities/windows-*.yml"
+      - "config/**"
+      - "model-mappings/**"
+      - "templates/**"
+      - "artifacts/**"
+    portability: specific
+    exception:
+      engine: github-actions
+      evidence: >
+        Runs on the GitHub-hosted `windows-latest` runner
+        (.github/workflows/_ci-windows.yml, step `windows-governance-checks` of job `windows-governance`). GitLab
+        CI, as configured for this repository, exposes no Windows runner:
+        every generated GitLab job derives its `image` from
+        `requires.runtime` through `runtime_to_image`
+        (scripts/build-ci.ts lines 93-104), which maps only to Linux Docker
+        images, and .gitlab-ci.yml declares no runner `tags:` that could
+        select a Windows executor. There is no faithful equivalent on the
+        other supported engines (spec 0240 R15, spec 0259 R26-R28).
+
+  # Spec 0262 R21-R23 (ticket #1339): merge-spec-pr.ts from PowerShell. Glob discovery of
+  # scripts/tests/windows-model-ci-tooling-*.test.ts (later PRs never edit this capability). No timing budget.
+  - id: windows-model-ci-tooling
+    group: windows
+    name: "Windows model-CI-tooling checks: production install, floor guard and the PowerShell proof"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
+    command:
+      - task ci:windows-model-ci-tooling
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "extension-skeleton/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - ".github/workflows/_ci-windows.yml"
+      - ".github/actions/**"
+      - "ci/capabilities/windows-*.yml"
+      - "config/**"
+      - "model-mappings/**"
+      - "templates/**"
+      - "artifacts/**"
+    portability: specific
+    exception:
+      engine: github-actions
+      evidence: >
+        Runs on the GitHub-hosted `windows-latest` runner
+        (.github/workflows/_ci-windows.yml, step `windows-model-ci-tooling` of job `windows-tooling`). GitLab
+        CI, as configured for this repository, exposes no Windows runner:
+        every generated GitLab job derives its `image` from
+        `requires.runtime` through `runtime_to_image`
+        (scripts/build-ci.ts lines 93-104), which maps only to Linux Docker
+        images, and .gitlab-ci.yml declares no runner `tags:` that could
+        select a Windows executor. There is no faithful equivalent on the
+        other supported engines (spec 0240 R15, spec 0262 R21-R23).

@@ -125,6 +125,10 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "artifacts/library/skills/harness-curator/**"
+      - "scripts/tests/harness-curator-*"
+      - "scripts/tests/lib/**"
     portability: portable
     requires:
       runtime: node@24
@@ -144,6 +148,11 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/tests/crewrig-launcher-floor.test.ts"
+      - "templates/org-repo/**"
+      - "scripts/crewrig-cli.ts"
+      - "scripts/lib/crewrig-cli/**"
     portability: portable
     requires:
       runtime: node@22

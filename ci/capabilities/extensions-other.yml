@@ -439,6 +439,11 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "extensions/**/package.json"
+      - "scripts/check-org-workspaces.ts"
     portability: portable
     requires:
       runtime: node@24

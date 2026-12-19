@@ -334,12 +334,30 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "**/*.sh"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.py"
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - ".githooks/**"
+      - "docker/**"
+      - "extensions/**"
+      - "extension-skeleton/**"
+      - "templates/**"
+      - "ci/shell-allowlist.txt"
+      - "ci/js-*.txt"
     portability: portable
     requires:
       runtime: node@24
       history-depth: full
       tools: [task]
     env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
       BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
     command:
       - task ci:ratchet
@@ -379,11 +397,29 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "**/*.ts"
+      - "**/*.mts"
+      - "**/*.cts"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "tsconfig.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".oxlintrc.json"
+      - ".oxfmtrc.json"
+      - "ci/js-exceptions.txt"
+      - "taskfiles/lint.yml"
+      - "docs/test-selection/gap-declarations.json"
     portability: portable
     requires:
       runtime: node@24
       tools: [task]
       install: ci
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:lint-typescript
 

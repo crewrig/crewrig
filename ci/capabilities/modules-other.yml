@@ -198,6 +198,13 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24.0.0
@@ -217,6 +224,13 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24.0.0
@@ -235,6 +249,13 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24.0.0
@@ -257,6 +278,13 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24.0.0
