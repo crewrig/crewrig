@@ -5,7 +5,8 @@
     { "part": "other", "ids": ["*"] }
   ],
   "modules": [
-    { "part": "setup", "ids": ["install-ts*", "setup-*"] },
+    { "part": "setup", "ids": ["install-ts*"] },
+    { "part": "setup2", "ids": ["setup-*"] },
     { "part": "release", "ids": ["release-*", "packaging-*"] },
     { "part": "extension", "ids": ["crewrig-extension-*"] },
     { "part": "launcher", "ids": ["crewrig-launcher-ts-*"] },
@@ -14,8 +15,9 @@
   ],
   "governance": [
     { "part": "ci-shape", "ids": ["ci-file-limit", "ci-push-unfiltered"] },
+    { "part": "ci", "ids": ["ci-parity"] },
     {
-      "part": "ci",
+      "part": "ci2",
       "ids": [
         "ci-*",
         "check-ci-*",
@@ -35,12 +37,12 @@
         "ticket-pickup",
         "playwright-mcp",
         "doctor-shell",
-        "mempalace-session-check",
-        "derive-spec-status",
-        "usage-record-schema",
-        "usage-attribution",
-        "usage-dashboard"
+        "mempalace-session-check"
       ]
+    },
+    {
+      "part": "folded2",
+      "ids": ["derive-spec-status", "usage-record-schema", "usage-attribution", "usage-dashboard"]
     },
     { "part": "guards", "ids": ["check-*"] },
     { "part": "other", "ids": ["*"] }
