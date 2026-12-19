@@ -1,5 +1,5 @@
 {
-  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. Add a row to knownPatternScanGaps for a follow-up (#2453); it adds no glob. A wildcard select.reads glob is never copied into the paths (PLANNER_VERSION 4, #2473): it needs a patternScans entry of its capability (class S, with a source line when one reads it), or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
+  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)), a patternScans entry of its capability (class S, with a source line when one reads it), or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
   "overDeclared": {
     "golden-regen-base": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"],
     "golden-regen-skills": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"]
@@ -87,27 +87,6 @@
     "windows-crewrig-launcher-c": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
     "windows-crewrig-launcher": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"]
   },
-  "knownPatternScanGaps": [
-    { "test": "scripts/tests/build-components-references.test.ts", "capability": "build-components-ts", "scans": "the whole tree (untracked list)" },
-    { "test": "scripts/tests/ci-cache-guard-scan.test.ts", "capability": "path-ownership-selftest", "scans": "scripts/lib/governance and scripts/lib/ci-cache-guard, with two script files" },
-    { "test": "scripts/tests/ci-pre-push-replay.test.ts", "capability": "ci-pre-push-replay", "scans": "the whole tree (cached and other files)" },
-    { "test": "scripts/tests/create-extension-skeleton-toolchain.test.ts", "capability": "extension-builders-ts", "scans": "the whole tree" },
-    { "test": "scripts/tests/e2e-toml-subset.test.ts", "capability": "e2e", "scans": "every tracked *.toml file" },
-    { "test": "scripts/tests/extension-references.test.ts", "capability": "test-wiring-selftest", "scans": "the whole tree (untracked list)" },
-    { "test": "scripts/tests/install-references.test.ts", "capability": "install-ts", "scans": "the whole tree (untracked list)" },
-    { "test": "scripts/tests/setup-references.test.ts", "capability": "setup-modules-ts, windows-setup-units", "scans": "the whole tree (untracked list)" },
-    { "test": "scripts/tests/packaging-file-size.test.ts", "capability": "packaging-modules-ts", "scans": "the packaging and docs-index directories and a regex list of scripts" },
-    { "test": "scripts/tests/test-select-decide.test.ts", "capability": "ci-parity", "scans": "the whole tree" },
-    { "test": "scripts/tests/model-ci-tooling-agent-profiles.test.ts", "capability": "model-ci-tooling-ts", "scans": "artifacts/*/agents/*/AGENT.md" },
-    { "test": "scripts/tests/lib/golden-regen-selftest.ts", "capability": "golden-regen-setup, golden-regen-skills, golden-regen-base", "scans": "the whole tree (cached and other files)" },
-    { "test": "scripts/tests/lib/ci-parity-fixture.ts", "capability": "ci-parity", "scans": "ci/, .github/ and .gitlab-ci.yml" },
-    { "test": "scripts/tests/lib/extension-trees.ts", "capability": "extension-builders-ts-node-24-0, install-ts, windows-extension-builders", "scans": "extensions/core/hello-world" },
-    { "test": "scripts/tests/lib/windows-build-proof.ts", "capability": "windows-build-components", "scans": "the agent and skill directories of .agents, .claude, .gemini and .github" },
-    { "test": "scripts/tests/lib/release-engine-fixture.ts", "capability": "release-tests, build-components-ts, windows-build-components", "scans": "scripts/ except scripts/tests" },
-    { "test": "scripts/tests/lib/callers-sweep.ts", "capability": "skill-scripts-ts", "scans": "the whole tree" },
-    { "test": "scripts/tests/lib/create-extension-sandbox.ts", "capability": "extension-builders-ts", "scans": "the whole tree" },
-    { "test": "scripts/tests/lib/differential-sandbox.ts", "capability": "check-taskfile-tree-selftest", "scans": "the whole tree" },
-    { "test": "scripts/tests/lib/governance-sandbox.ts", "capability": "owners of its importers", "scans": "caller-supplied pathspecs (not expanded by the survey)" },
-    { "test": "scripts/tests/lib/mutation-copy.ts", "capability": "owners of its importers", "scans": "caller-supplied pathspecs (not expanded by the survey)" }
-  ]
+  "patternScanExemptions": {},
+  "scanCoverWaivers": []
 }
