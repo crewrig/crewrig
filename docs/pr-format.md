@@ -45,6 +45,10 @@ after the approval flip. See
 Before a PR is marked ready or opened as a non-draft, run `task ci:pre-ready`
 first; see [`pre-push-guard.md`](pre-push-guard.md) → *Before a pull request is ready*.
 
+An implementation PR opens as a draft (`gh pr create --draft`,
+`glab mr create --draft`); REVIEW runs at draft tier; then `task ci:pre-ready`
+and `gh pr ready` (`glab mr update --ready`). A red ready run is a fix pass.
+
 ## Continuous Integration directives
 
 GitHub concatenates all branch commit bodies into the default squash commit

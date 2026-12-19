@@ -117,6 +117,30 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "(see *Logbook Issues → Rule B* in AGENTS.md). The orchestrator is the single writer of every seat ledger comment ([`docs/reviewer-seat.md`](docs/reviewer-seat.md) → *Seat ledger*).",
     requirement: "0275 R-B4",
   },
+  // Spec 0155 R1, ADR-0030 d.6: the rebase before a push is scoped by base; on a queue-protected
+  // base it runs only on a conflict GitHub reports or to fix an ejection.
+  {
+    prefix: "Before pushing, always rebase the worktree branch against th",
+    from: "Before pushing, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files:",
+    to: "Before pushing to a base that is not queue-protected, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files; on a queue-protected base (`ci/queue-protected-bases.txt`, today `main`), rebase only on a conflict GitHub reports or to fix an ejection, and regenerate generated outputs with their builder, never by hand-merging them (`docs/merge-queue.md`). The rebase command:",
+    requirement: "0155 R1, ADR-0030 d.6",
+  },
+  // Spec 0155 R1, ADR-0030 d.6: cleanup step 3. The 1-4 list is one paragraph for this guard, so
+  // `from` is step 3 alone, which occurs once in it; steps 1, 2 and 4 are unchanged.
+  {
+    prefix: "1. **Verify the merge landed.** `gh pr view <pr-number> --js",
+    from: "3. **Delete the local branch.** `git branch -D <branch-name>` — required because `gh pr merge --delete-branch` only deletes the **remote** branch; the local ref survives.",
+    to: "3. **Delete the local branch.** `git branch -D <branch-name>` — required because the merge never deletes the local ref; the remote branch is deleted by the repository's auto-delete of head branches, which the owner enables (`gh pr merge --delete-branch` is rejected on a queue-protected base).",
+    requirement: "0155 R1, ADR-0030 d.6",
+  },
+  // Spec 0155 R1, ADR-0030 d.6: `gh pr merge --delete-branch` is rejected on a queue-protected base,
+  // so the "Why this order matters" paragraph drops it.
+  {
+    prefix: "**Why this order matters.** Git refuses to delete a branch t",
+    from: "Running `gh pr merge --delete-branch` (or `git branch -D`) while",
+    to: "Running `git branch -D` while",
+    requirement: "0155 R1, ADR-0030 d.6",
+  },
 ];
 
 /** The paragraph as amended, or undefined when the baseline paragraph carries no amendment. */

@@ -172,8 +172,12 @@ each rule below removes a call or a decision from the workers.
    one PR. Check the shared files of the whole run before assigning work.
 3. **Batch merge approvals.** A worker never merges on its own. When its
    conditions hold (the latest review pass has no blocking finding, every
-   required check is green, the branch is up to date with `main`), it reports
-   the PR as merge-ready with that evidence in its final report and stops. The
+   required check is green, the branch is up to date with `main`; on a
+   queue-protected base the last two become `ci-result` green on the ready
+   head, see `docs/merge-queue.md`), it reports the PR as merge-ready (on a
+   queue-protected base "enqueue-ready" with the head SHA) with that evidence
+   in its final report and stops. The coordinator, the session that holds the
+   owner's authorisation, enqueues; the worker never does. The
    coordinator groups the merge-ready PRs of the run and asks the owner once
    per group, just before executing those merges; the merges follow that
    permission immediately, as `AGENTS.md` requires. A denied merge is retried

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1387
-version: 1.0.0
+version: 2.0.0
 max-iterations: 6
 ---
 
@@ -107,15 +107,21 @@ all contributors share, and this convention makes it authoritative.
    review suggestions or a pull request that targets their branch. Two pushes
    SHALL remain permitted: bringing the branch up to date with the reference
    branch as required by `AGENTS.md` → *Branching Strategy* → *Up-to-date merge
-   precondition*, by the contributor about to merge it; and any push the owner
+   precondition*, by the contributor about to merge it (that update applies
+   on a base that is not queue-protected, or on a queue-protected base after a
+   merge conflict or an ejection from the queue, never merely because the base
+   advanced); and any push the owner
    has explicitly invited in a comment on the issue or pull request.
 10. For a pull request that modifies a file most tickets touch — at least
     `docs/cli-matrix.md`, `AGENTS.md`, `.crewrig/core-paths.txt`, and compiled
     component outputs — a change to a shared contract in such a file SHALL be
     announced on the ticket's issue before the pull request is opened, and the
     pull request SHALL be brought up to date with the reference branch before
-    review is requested, in addition to the pre-merge update required by
-    `AGENTS.md` → *Branching Strategy* → *Up-to-date merge precondition*.
+    review is requested, in addition to the pre-merge update required, on a
+    base that is not queue-protected, by
+    `AGENTS.md` → *Branching Strategy* → *Up-to-date merge precondition*. On a
+    queue-protected base the pre-merge update is dropped; the update before
+    review is requested stays.
 11. At ticket pickup, before any authoring action listed in requirement 2, an
     agent SHALL determine the issue's owner under requirement 1 and compare it
     with the identity of its current forge user:
@@ -296,9 +302,11 @@ And   #N remains free for everyone until a maintainer records the assignment
 
 ```text
 Given contributor A owns issue #N and its approved pull request is behind the reference branch
+And   the reference branch is not queue-protected, or the pull request has a merge conflict or was ejected from the queue
 When  contributor B, about to merge that pull request, brings its branch up to date with the reference branch
 Then  the push is permitted by requirement 9
 And   any other push by B to that branch requires A's explicit invitation
+And   on a queue-protected base, with no conflict and no ejection, B does not update the branch merely because the reference branch advanced
 ```
 
 **Scenario:** a ticket changes hands with the owner's consent

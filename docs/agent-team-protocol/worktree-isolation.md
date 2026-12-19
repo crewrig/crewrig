@@ -99,7 +99,7 @@ Tier 2b, when the check needs git metadata or dependencies: `git worktree add --
 
 **Enforcement.** A REVIEW pass that audits a session in which a whole-tree git operation ran in a shared worktree without a recorded claim SHALL emit a `class: tech` finding citing this section.
 
-Before pushing, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files:
+Before pushing to a base that is not queue-protected, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files; on a queue-protected base (`ci/queue-protected-bases.txt`, today `main`), rebase only on a conflict GitHub reports or to fix an ejection, and regenerate generated outputs with their builder, never by hand-merging them (`docs/merge-queue.md`). The rebase command:
 
 ```sh
 git fetch crewrig && git rebase crewrig/main
@@ -111,10 +111,10 @@ Once the PR is merged and the linked logbook issue closed (see *Logbook Issues �
 
 1. **Verify the merge landed.** `gh pr view <pr-number> --json state,mergedAt` — proceed only when `state == MERGED`.
 2. **Remove the worktree.** `git worktree remove .worktrees/<ticket-id>` — this releases the branch reference held by the worktree.
-3. **Delete the local branch.** `git branch -D <branch-name>` — required because `gh pr merge --delete-branch` only deletes the **remote** branch; the local ref survives.
+3. **Delete the local branch.** `git branch -D <branch-name>` — required because the merge never deletes the local ref; the remote branch is deleted by the repository's auto-delete of head branches, which the owner enables (`gh pr merge --delete-branch` is rejected on a queue-protected base).
 4. **Close the logbook issue** per *Logbook Issues → Rule C* (if not already closed by the merge).
 
-**Why this order matters.** Git refuses to delete a branch that is checked out by an active worktree. Running `gh pr merge --delete-branch` (or `git branch -D`) while the worktree still exists fails with `error: cannot delete branch '<name>' checked out at '.worktrees/<ticket-id>'`. Removing the worktree first releases the ref so step 3 can proceed cleanly.
+**Why this order matters.** Git refuses to delete a branch that is checked out by an active worktree. Running `git branch -D` while the worktree still exists fails with `error: cannot delete branch '<name>' checked out at '.worktrees/<ticket-id>'`. Removing the worktree first releases the ref so step 3 can proceed cleanly.
 
 ```sh
 # canonical sequence

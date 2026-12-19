@@ -274,15 +274,18 @@ value makes the check exit `1`.
 - **No pushes to someone else's branch** (R9). Changes to another
   contributor's work go through review suggestions or a pull request that
   targets their branch. Two pushes stay permitted: bringing the branch up to
-  date with the reference branch by the contributor about to merge it
-  (`AGENTS.md` → *Branching Strategy* → *Up-to-date merge precondition*), and
+  date with the reference branch by the contributor about to merge it, on a
+  base that is not queue-protected (`AGENTS.md` → *Branching Strategy* →
+  *Up-to-date merge precondition*; on a queue-protected base the queue tests
+  the merge result and the branch is rebased only per
+  [`merge-queue.md`](merge-queue.md)), and
   any push the owner explicitly invited in a comment.
 - **Hotspot files** (R10) — at least `docs/cli-matrix.md`, `AGENTS.md`,
   `.crewrig/core-paths.txt` and compiled component outputs. A change to a
   shared contract in such a file is announced on the ticket's issue before
   the pull request opens, and the pull request is brought up to date with the
   reference branch before review is requested, in addition to the pre-merge
-  update.
+  update on a base that is not queue-protected.
 
 ## Epics (R5)
 

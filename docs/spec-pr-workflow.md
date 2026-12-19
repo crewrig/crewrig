@@ -260,7 +260,10 @@ approval. The procedure is identical on every CLI.
    → *Before a pull request is ready*), then mark ready with `gh pr ready` or
    `glab mr update --ready`; (d) wait
    for the CI run created by the ready transition to be green; (e) only then
-   merge (`node scripts/merge-spec-pr.ts`).
+   merge (`node scripts/merge-spec-pr.ts`). On a queue-protected base
+   (`main`) that script does not work until #2462: interim, run
+   `task ci:lint-specs`, then enqueue as in
+   [`merge-queue.md`](merge-queue.md) → *Spec-PRs*.
 
 **The signal.** `scripts/lib/spec-linter.js` reads `CREWRIG_PR_DRAFT`. Only the
 exact value `true` skips requirement 1 of spec 0168 (the `newDraftOffenders`

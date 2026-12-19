@@ -30,8 +30,14 @@ counterpart of rung 3 ("Posting denied") of the verdict-posting ladder in
 `artifacts/core/skills/pr-reviewer/SKILL.md` → *Post the review*. Escalate to
 the user, never a peer.
 
-**Scope.** This binds the `gh pr merge` action only; other `gh` invocations MAY
-hit the same classifier flakiness but carry no requirement here.
+**Scope.** This binds the `gh pr merge` action and, on a queue-protected base,
+the enqueue (`gh api graphql` with the `enqueuePullRequest` mutation, see
+[`merge-queue.md`](merge-queue.md) → *Enqueue*): the retry-once-then-user rule
+applies to it unchanged. When the enqueue stays denied, the user's hand-off is
+*Merge when ready* in the web UI of the pull request. That the classifier
+gates `gh api graphql` at all is an assumption, to check at the first enqueue.
+Other `gh` invocations MAY hit the same classifier flakiness but carry no
+requirement here.
 
 **Optional prevention paths** — complementary to, not replacements for, the
 reactive retry-then-handoff above, which stays the mandatory fallback for any

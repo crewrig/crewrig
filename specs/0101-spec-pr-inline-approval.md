@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 610
-version: 1.2.0
+version: 2.0.0
 ---
 
 # Record a spec's `draft` → `approved` transition in its own spec-PR
@@ -133,21 +133,28 @@ pull request is needed to record a spec's approval.
     the coherence (the WHAT) and SHALL NOT prescribe the exact
     `docs/spec-format.md` wording (the HOW, left to the implementation).
 15. `docs/interaction-modes.md` → *User-gate definition* SHALL state
-    that a merge MAY proceed with no just-before ask when the owner gave,
+    that a merge, or on a queue-protected base the enqueue, MAY proceed with no just-before ask when the owner gave,
     in advance, an explicit **standing merge authorisation** naming the
     tickets or batch it covers, for the current run only. It SHALL never be
     implied, never carry to another run, and never cover a ticket the owner
     did not name.
 16. Three minimum conditions SHALL always apply, whether or not the
-    owner restates them: the latest review pass has no blocking finding,
-    every required check is green, the branch is up to date with `main`.
-    The owner MAY add conditions, never remove one. The merge SHALL proceed
-    only when every condition holds at merge time; if any is unmet, the
-    just-before ask applies to that merge.
+    owner restates them. On a base that is not queue-protected (a base
+    absent from `ci/queue-protected-bases.txt`, `release/**` included) they
+    are: the latest review pass has no blocking finding, every required
+    check is green, the branch is up to date with its base. On a
+    queue-protected base (today `main`) they are: no blocking finding in the
+    latest review pass, `ci-result` green on the ready head, and the queue
+    run green (enforced by the forge, not by the agent). On a queue-protected
+    base the authorisation binds to the head SHA it was given for: a new
+    commit on the branch ends its coverage. The owner MAY add conditions,
+    never remove one. The merge, or on a queue-protected base the enqueue,
+    SHALL proceed only when every condition holds at that time; if any is
+    unmet, the just-before ask applies to that merge or enqueue.
 17. The coordinator SHALL relay the authorisation verbatim in the
     worker brief, without widening or adding to it; that relay is not
     permission laundering, because the owner authored the scope. A denied
-    merge SHALL be retried once, then escalated to the owner, never
+    merge or enqueue SHALL be retried once, then escalated to the owner, never
     delegated.
 18. Absent such an authorisation the just-before rule SHALL apply
     unchanged in every mode, `AUTO` included; `AUTO` SHALL NOT itself imply
@@ -232,19 +239,45 @@ And   the R9 spec-PR discharge does not apply, because no prior
 
 ```text
 Given the owner authorised tickets A and B for this run on condition of no
-      blocking finding, green checks and a branch up to date with main
+      blocking finding, green checks and a branch up to date with its base
+      (non-queue base; the queue-protected variant is the next scenario)
 And   the coordinator relayed that text verbatim in the worker brief
 When  the PR for ticket A meets all three conditions at merge time
 Then  it merges with no just-before ask
+```
+
+**Scenario:** An enqueue covered by a standing authorisation proceeds on a queue-protected base
+
+```text
+Given the owner authorised ticket A for this run, and the PR for ticket A
+      targets a queue-protected base (main)
+And   the authorisation was given for head SHA S
+When  the PR is ready, its latest review pass has no blocking finding, and
+      ci-result is green on its ready head S
+Then  the session that holds the authorisation enqueues the PR with no
+      just-before ask
+And   the queue run, enforced by the forge, is the third condition
+```
+
+**Scenario:** A new commit ends the authorisation's coverage on a queue-protected base
+
+```text
+Given a standing authorisation bound to head SHA S for a PR on a
+      queue-protected base
+When  a new commit moves the head of that PR to SHA T
+Then  the authorisation does not apply to T
+And   the coordinator asks the owner just before the enqueue
 ```
 
 **Scenario:** An unmet condition restores the just-before ask
 
 ```text
 Given a standing authorisation covering ticket A under the three conditions
-When  the PR for ticket A is behind main
+      (on a non-queue base, up to date with its base)
+When  the PR for ticket A is behind its base, or, on a queue-protected base,
+      ci-result is not green on its ready head
 Then  the authorisation does not apply and the coordinator asks the owner
-      just before merging
+      just before merging or enqueuing
 ```
 
 **Scenario:** AUTO mode alone never authorises a merge
@@ -258,7 +291,8 @@ Then  the just-before ask fires unchanged
 **Scenario:** A denied authorised merge is retried once then escalated
 
 ```text
-Given a merge covered by a standing authorisation is denied
+Given a merge, or an enqueue on a queue-protected base, covered by a
+      standing authorisation is denied
 When  the single retry is denied again
 Then  the coordinator escalates to the owner and delegates the merge to no
       other agent

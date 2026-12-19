@@ -55,10 +55,11 @@ English; ephemeral user dialogue uses the user's preferred language. Full rule:
 - The primary branch is `main`, linked to the `origin` remote (GitHub).
 - The `main` branch is **protected**: no direct pushes allowed.
 - Every change must go through a **feature branch** merged into `main` via a Pull Request.
-- **NEVER merge a Pull Request (PR/MR)** without asking for the user's formal permission JUST BEFORE executing the merge.
+- **NEVER merge a Pull Request (PR/MR)** without asking for the user's formal permission JUST BEFORE executing the merge; on a queue-protected base the gated act is the enqueue, bound to the head SHA.
   - Two narrow carve-outs (one-file spec-PR, standing authorisation): [`docs/interaction-modes.md`](docs/interaction-modes.md) → *User-gate definition*.
+- **Merge-queue precondition** (bases listed in `ci/queue-protected-bases.txt`, today `main`): the PR is ready, `ci-result` is green on its ready head, and it has no merge conflict. The agent enqueues it (never `gh pr merge`, never `jump`) and does not rebase merely because `main` advanced: it rebases only on a conflict GitHub reports or to fix an ejection, and regenerates generated outputs with their builder. An ejection is a real defect unless proven otherwise. Procedure, diagnosis and re-enqueue rule: [`docs/merge-queue.md`](docs/merge-queue.md).
 - The `import/gitlab` branch tracks the legacy GitLab project (`gitlab` remote) and serves as inspiration only.
-- **Up-to-date merge precondition:** BEFORE executing `gh pr merge`, the agent MUST verify that the branch is up-to-date with `main` (`git fetch crewrig main`, `git rebase crewrig/main` or `gh pr update-branch`). If `main` has advanced since the branch was created/rebased, the agent MUST update the branch and re-verify all test suites pass on the rebased state prior to merging.
+- **Up-to-date merge precondition** (any other base, `release/**` included): BEFORE executing `gh pr merge`, the agent MUST verify that the branch is up-to-date with `main` (`git fetch crewrig main`, `git rebase crewrig/main` or `gh pr update-branch`). If `main` has advanced since the branch was created/rebased, the agent MUST update the branch and re-verify all test suites pass on the rebased state prior to merging.
 - Non-trivial tickets follow the **Spec-PR workflow** (see below).
 
 ### On Claude Code CLI — solo-maintainer self-merge block
@@ -67,7 +68,7 @@ Claude-Code-only guidance; agents on other CLIs may skip it. See
 [`docs/solo-merge-classifier-workaround.md`](docs/solo-merge-classifier-workaround.md)
 for the full detail.
 
-**Critical rule:** a `gh pr merge` denied by the Claude Code auto-mode
+**Critical rule:** a `gh pr merge` or an enqueue denied by the Claude Code auto-mode
 classifier on the author's own PR SHALL be re-attempted once by the same agent,
 then handed to the user if still denied — NEVER delegated to a sibling
 (delegating launders a refused permission).
@@ -127,7 +128,7 @@ the independence rule, the amendment rule, and the worktree pointer.
 
 ## Post-Merge Flow
 
-After any `gh pr merge`, the agent MUST verify the merge target before closing the task.
+After any merge (on a queue-protected base, once the PR state is `MERGED`), the agent MUST verify the merge target before closing the task.
 
 See [`docs/post-merge-flow.md`](docs/post-merge-flow.md) for the
 target-branch check, the downstream-PR criteria, and the open-or-propose
