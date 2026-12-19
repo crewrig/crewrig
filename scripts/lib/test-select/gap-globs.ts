@@ -1,10 +1,11 @@
-// gap-globs.ts — the glob gap plan of the capabilities (#2431, PR 1). Pure: the tracked files, the edge context and the
+// gap-globs.ts — the glob gap plan of the capabilities (#2431). Pure: the tracked files, the edge context and the
 // capability facts go in, the plan comes out; gap-run.ts reads the repository and writes or checks the result.
 //
 // For each capability with a pull-request `paths:`, the plan holds the paths it adds, each with its class and provenance:
 //   A  code edge: the closure gap files (gap-classes.ts) collapsed losslessly (gap-collapse.ts, fraction 1), when the
 //      collapse has at most A_MAX_LINES lines. Provenance: the entry and the shortest chain to a gap file.
-//   B  the same collapse at B_FRACTION, pending (PR 2): listed, never added here.
+//   B  directory cover: for a unit above A_MAX_LINES, the gap files collapsed at B_FRACTION (gap-collapse.ts). Provenance:
+//      the cover and the entry and the shortest chain to a gap file of the glob.
 //   R  declared read: a select.reads glob that matches a tracked file the paths do not match (file coverage, not glob
 //      text), minus OVER_DECLARED. Provenance: the audit row of the capability in docs/test-selection.md.
 //   W  pattern read: a rooted wildcard literal of a closure file (gap-wild.ts), added as the glob itself, when it matches a
@@ -22,7 +23,8 @@
 
 import { globToRegExp } from "../glob-engine.ts";
 import { closureOfEntries, type EdgeContext } from "./gap-classes.ts";
-import { collapseGaps, matchedBy, trackedIndex, type CollapsedGlob } from "./gap-collapse.ts";
+import { codeEdgeNote } from "./gap-chain.ts";
+import { collapseGaps, matchedBy, trackedIndex } from "./gap-collapse.ts";
 import {
   A_MAX_LINES,
   B_FRACTION,
@@ -66,14 +68,8 @@ export interface CapInput {
 /** One path the plan adds, with its class and the provenance text the proof file prints. */
 export interface AddedGlob {
   glob: string;
-  cls: "A" | "R" | "W" | "H" | "S" | "T" | "C";
+  cls: "A" | "B" | "R" | "W" | "H" | "S" | "T" | "C";
   provenance: string;
-}
-
-/** A class B glob of the pending section: the glob and the number of gap files it covers. */
-export interface PendingGlob {
-  glob: string;
-  gapFiles: number;
 }
 
 /** The plan of one capability that has `paths:`. */
@@ -83,15 +79,11 @@ export interface CapPlan {
   paths: number;
   /** The closure files its `paths:` miss. */
   gaps: number;
-  /** A, B (pending PR 2) or none (no gap file). */
+  /** A (lossless), B (directory cover) or none (no gap file). */
   cls: "A" | "B" | "none";
-  /** The lines of the capability's own lossless collapse (class A's lines, or class B's lossless size). */
-  lossless: number;
   /** The fingerprint of the capability's unit (gap-digest.ts): the closure, the declarations and the paths. */
   digest: string;
-  /** Class B only: the globs of the collapse at B_FRACTION, with the gap files each covers. */
-  pending: PendingGlob[];
-  /** The paths to add: class A, then R, W, H, S, T and C, each glob once. */
+  /** The paths to add: class A or B, then R, W, H, S, T and C, each glob once. */
   added: AddedGlob[];
 }
 
@@ -120,17 +112,6 @@ export interface PlanInput {
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-/** The provenance of a class A glob: its representative gap file, the entry and the shortest chain to it. */
-function codeEdgeNote(
-  g: CollapsedGlob,
-  chain: (file: string) => { entry: string; chain: string[] } | undefined,
-): string {
-  const rep = g.gapFiles[0] as string;
-  const via = chain(rep);
-  if (via === undefined) throw new Error(`gap file ${rep} has no chain from its entries`);
-  return `code edge: entry ${via.entry}, chain ${via.chain.join(" -> ")}; ${g.gapFiles.length} gap file(s)`;
-}
 
 /** The glob plan of every capability with `paths:`, and the dropped wildcard values of their closures. */
 export function planGapGlobs(input: PlanInput): GapPlan {
@@ -219,6 +200,7 @@ export function planGapGlobs(input: PlanInput): GapPlan {
       })),
       lossless: ll.length,
       rest,
+      chain: (f) => cl.chain(f),
     });
   }
   const caps = drafts.map((d) => unitPlan(d, drafts, tracked, decl));

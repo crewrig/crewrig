@@ -1,13 +1,19 @@
-// #2431 PR 1: the collapse of closure gaps into `paths:` globs (gap-collapse.ts) and the plan of every capability
+// #2431: the collapse of closure gaps into `paths:` globs (gap-collapse.ts) and the plan of every capability
 // (gap-globs.ts): losslessness at fraction 1, the `dir/**` and `dir/*` conditions, the class A / B split at 50 lines.
 // Pure: the tracked files and their text are in memory.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { createEdgeContext } from "../lib/test-select/gap-classes.ts";
 import { collapseGaps, matchedBy, trackedIndex } from "../lib/test-select/gap-collapse.ts";
-import { A_MAX_LINES, planGapGlobs, type CapInput } from "../lib/test-select/gap-globs.ts";
+import {
+  A_MAX_LINES,
+  PATTERN_SCANS,
+  planGapGlobs,
+  type CapInput,
+} from "../lib/test-select/gap-globs.ts";
 import { R17_COMPANIONS, ROOT_TASKFILE } from "../lib/test-select/gap-units.ts";
 import { globToRegExp } from "../lib/glob-engine.ts";
 
@@ -133,7 +139,7 @@ function manyDirs(n: number): { files: string[]; text: Record<string, string>; c
   };
 }
 
-test("class A holds up to 50 lossless lines; one more makes the capability class B with nothing added", () => {
+test("class A holds up to 50 lossless lines; one more makes the capability class B: its directory cover is added", () => {
   assert.equal(A_MAX_LINES, 50);
   const plans = [A_MAX_LINES, A_MAX_LINES + 1].map((n) => {
     const m = manyDirs(n);
@@ -143,9 +149,19 @@ test("class A holds up to 50 lossless lines; one more makes the capability class
 
   const [a, b] = plans;
 
-  assert.deepEqual([a?.cls, a?.lossless, a?.added.length], ["A", 50, 50]);
-  assert.deepEqual([b?.cls, b?.lossless, b?.added.length], ["B", 51, 0]);
-  assert.equal(b?.pending.length, 51, "the 75% collapse is listed, never added");
+  assert.deepEqual([a?.cls, a?.added.length], ["A", 50]);
+  assert.equal(b?.cls, "B");
+  assert.deepEqual(
+    b?.added.map((g) => g.cls),
+    Array(51).fill("B"),
+    "one `dir/**` per directory: the 75% collapse, added to the paths",
+  );
+  assert.ok(
+    b?.added.every((g) =>
+      g.provenance.startsWith("class B, 75% directory cover; code edge: entry "),
+    ),
+    "each class B glob names its cover and its code edge",
+  );
 });
 
 test("a capability with no paths has no gap and no plan", () => {
@@ -254,7 +270,12 @@ test("a shard group with one class B member is class B for every member, and add
     plan.map((c) => c.added.filter((a) => a.cls === "A").length),
     [0, 0],
   );
-  assert.ok((plan[1]?.pending.length ?? 0) > 0, "the small member keeps its own pending collapse");
+  assert.ok((plan[1]?.added.length ?? 0) > 0, "the small member carries the union's class B globs");
+  assert.deepEqual(
+    plan[0]?.added.map((g) => g.glob),
+    plan[1]?.added.map((g) => g.glob),
+    "both members get the same globs, in the same order",
+  );
 });
 
 test("R17 companions: a list that names the root Taskfile gets the companions it does not name literally, as class C", () => {
@@ -298,6 +319,10 @@ test("R17 companions: a list that names the root Taskfile gets the companions it
 });
 
 test("class S: a suite's pattern scans are added unless the paths name the glob literally, each with its suite and run", () => {
+  // The declared scans are read from PATTERN_SCANS, not repeated here: a glob literal in this file would be a pattern read of
+  // the ci-parity job (gap-wild.ts). The monorepo directory is the one the paths name literally.
+  const declared = (PATTERN_SCANS["release-driver-modules-ts"] ?? []).map((p) => p.glob);
+  const named = declared.find((g) => g.startsWith("scripts/lib/monorepo-release/")) as string;
   const files = [
     "scripts/tests/e.test.ts",
     "scripts/lib/framework-release/x.ts",
@@ -306,7 +331,7 @@ test("class S: a suite's pattern scans are added unless the paths name the glob 
   const ctx = createEdgeContext(files, () => "", []);
   const cap: CapInput = {
     id: "release-driver-modules-ts",
-    paths: ["scripts/tests/e.test.ts", "scripts/lib/monorepo-release/**"],
+    paths: ["scripts/tests/e.test.ts", named],
     reads: [],
     entries: ["scripts/tests/e.test.ts"],
   };
@@ -316,23 +341,99 @@ test("class S: a suite's pattern scans are added unless the paths name the glob 
 
   assert.deepEqual(
     scans.map((a) => a.glob),
-    [
-      "scripts/lib/framework-release/**",
-      "scripts/monorepo-release.ts",
-      "scripts/framework-release-*.ts",
-      "scripts/tests/framework-release-*.test.ts",
-      "scripts/tests/lib/framework-release-*.ts",
-      "scripts/tests/monorepo-release-*.test.ts",
-      "scripts/tests/lib/release-*.ts",
-    ],
+    declared.filter((g) => g !== named),
     "the monorepo directory is named literally by the paths, so it is skipped",
   );
   assert.match(
     scans[0]?.provenance ?? "",
     /^class S, suite scan: scripts\/tests\/monorepo-release-file-size\.test\.ts scans tracked files by pattern \(merge_group run 50385136465, PR #2452\)$/,
   );
-  assert.equal(
-    (plan?.added ?? []).filter((a) => a.glob === "scripts/lib/monorepo-release/**").length,
-    0,
+  assert.equal((plan?.added ?? []).filter((a) => a.glob === named).length, 0);
+});
+
+test("class B: a directory whose cover reaches 75% becomes `dir/**`; one below it lists its gap file exactly", () => {
+  // Fifty-one one-file directories make the unit class B. `t` has three paths matched and its gap file: cover 4 of 4.
+  // `w` has one gap file and three unmatched, unrelated files: cover 1 of 4, below 75%.
+  const entry = "scripts/tests/cls-b.test.ts";
+  const text: Record<string, string> = {};
+  const imports: string[] = [];
+  for (let i = 0; i <= A_MAX_LINES; i++) {
+    text[`d${i}/x.ts`] = "export {};\n";
+    imports.push(`import "../../d${i}/x.ts";`);
+  }
+  text["t/a.ts"] = "export {};\n";
+  text["t/m1.ts"] = "export {};\n";
+  text["t/m2.ts"] = "export {};\n";
+  text["t/m3.ts"] = "export {};\n";
+  text["w/a.ts"] = "export {};\n";
+  text["w/b.ts"] = "export {};\n";
+  text["w/c.ts"] = "export {};\n";
+  text["w/d.ts"] = "export {};\n";
+  imports.push('import "../../t/a.ts";', 'import "../../w/a.ts";');
+  text[entry] = `${imports.join("\n")}\n`;
+  const files = Object.keys(text);
+  const ctx = createEdgeContext(files, (f) => text[f], []);
+  const cap: CapInput = {
+    id: "cls-b",
+    paths: [entry, "t/m1.ts", "t/m2.ts", "t/m3.ts"],
+    reads: [],
+    entries: [entry],
+  };
+
+  const plan = planGapGlobs({ files, ctx, caps: [cap] }).caps[0];
+  const added = plan?.added ?? [];
+
+  // The directory glob is built here, so this file holds no wildcard literal of its own.
+  const cover = (dir: string): string => `${dir}/${"*".repeat(2)}`;
+  assert.equal(plan?.cls, "B");
+  assert.ok(
+    added.some((a) => a.cls === "B" && a.glob === cover("t")),
+    "the covered directory is a directory glob",
+  );
+  assert.ok(
+    added.some((a) => a.cls === "B" && a.glob === "w/a.ts"),
+    "the directory below 75% is its gap file",
+  );
+  assert.ok(
+    !added.some((a) => a.glob === cover("w") || a.glob === `w/${"*"}`),
+    "no directory glob over `w`",
+  );
+  assert.ok(
+    added.every((a) => a.cls !== "A"),
+    "a class B unit adds no class A path",
+  );
+});
+
+test("the planner's declarations are data: gap-decls.ts holds no quoted wildcard, so the closure scan reads none of them", () => {
+  const src = readFileSync(new URL("../lib/test-select/gap-decls.ts", import.meta.url), "utf8");
+  const quoted = src.match(/"[^"\n]*"/g) ?? [];
+  assert.deepEqual(
+    quoted.filter((q) => q.includes("*")),
+    [],
+    "wildcard values are in docs/test-selection/gap-declarations.json",
+  );
+});
+
+test("gap-decls.ts loads its declarations file: the JSON is an edge of the module, and an entry importing the module reaches it", () => {
+  const declared = "scripts/lib/test-select/gap-decls.ts";
+  const json = "docs/test-selection/gap-declarations.json";
+  const entry = "scripts/tests/decl-entry.test.ts";
+  const text: Record<string, string> = {
+    [declared]: readFileSync(new URL("../lib/test-select/gap-decls.ts", import.meta.url), "utf8"),
+    [json]: readFileSync(
+      new URL("../../docs/test-selection/gap-declarations.json", import.meta.url),
+      "utf8",
+    ),
+    [entry]: 'import "../lib/test-select/gap-decls.ts";\n',
+  };
+  const ctx = createEdgeContext(Object.keys(text), (f) => text[f], []);
+
+  assert.ok(
+    ctx.edgesOf(declared).expand.has(json),
+    "the declarations file is an edge of gap-decls.ts",
+  );
+  assert.ok(
+    ctx.expandedFrom(entry).has(json),
+    "an entry that imports gap-decls.ts reaches the declarations file",
   );
 });

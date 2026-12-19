@@ -67,6 +67,7 @@ capabilities:
       - "taskfiles/ci/gate.yml"
       - ".github/workflows/_ci-gate.yml"
       - "package-lock.json"
+      - "docs/test-selection/gap-declarations.json"
       - "Taskfile.yml"
       - "taskfiles/**"
       - "docs/test-selection.md"

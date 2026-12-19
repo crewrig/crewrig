@@ -1,4 +1,4 @@
-// #2431 PR 1: the edge rule of the glob gap listing (gap-classes.ts). A string literal naming a runnable entry
+// #2431: the edge rule of the glob gap listing (gap-classes.ts). A string literal naming a runnable entry
 // expands the closure only with a call in its window (4 lines before to 3 after); every other literal names its
 // target. Pure: the file text comes from a map, nothing touches the disk.
 

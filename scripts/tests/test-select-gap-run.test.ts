@@ -1,4 +1,4 @@
-// #2431 PR 1: `test-select-replay.ts --gap-globs [--write|--check]` over a mkdtemp git repository (gap-run.ts): the
+// #2431: `test-select-replay.ts --gap-globs [--write|--check]` over a mkdtemp git repository (gap-run.ts): the
 // written proof and ledger, the fixed point once the YAML holds the recorded globs, and every way `--check` fails.
 
 import assert from "node:assert/strict";
@@ -76,12 +76,12 @@ test("--write records every added path with its provenance, in the proof and in 
   const proof = read(repo, PROOF);
   assert.match(
     proof,
-    /^## lin-a\n.*class A\nA scripts\/lib\/a\.ts \| code edge: entry scripts\/tests\/a\.test\.ts, chain scripts\/tests\/a\.test\.ts -> scripts\/lib\/a\.ts; 1 gap file\(s\)$/ms,
+    /^## lin-a\n.*class A\nA scripts\/lib\/a\.ts \| code edge: entry scripts\/tests\/a\.test\.ts, chain scripts\/tests\/a\.test\.ts -> scripts\/lib\/a\.ts$/ms,
   );
   assert.match(proof, /^A scripts\/lib\/shared\.ts \| code edge: /m);
   assert.match(
     proof,
-    /^## bare\nclosure \S+; paths (\d+) -> \1; gap files 0; lossless 0; class none$/m,
+    /^## bare\nclosure \S+; paths (\d+) -> \1; class none$/m,
     "no entry: no gap, no added line",
   );
   assert.doesNotMatch(proof, /^## nopaths$/m, "no `paths:`: no section");
@@ -313,5 +313,65 @@ test("editPaths edits a pull-request trigger's own paths, not the capability's, 
   assert.throws(
     () => editPaths(bare, "bare", { add: ["n.ts"], remove: [] }),
     /bare: no pull-request paths/,
+  );
+});
+
+/** `bulk` imports one file from each of 51 top-level directories: its lossless collapse has 51 lines, so it is class B. */
+function bulkFixture(): string {
+  const base = baseFiles();
+  const dirs = Array.from({ length: 51 }, (_, i) => `d${i}`);
+  const files: Record<string, string> = {
+    ...base,
+    "taskfiles/ci/gate.yml": `${base["taskfiles/ci/gate.yml"]}  bulk:\n    cmds:\n      - node scripts/tests/bulk.test.ts\n`,
+    [CAPS]: `${base[CAPS]}${capEntry("bulk", ["scripts/tests/bulk.test.ts"])}`,
+    "scripts/tests/bulk.test.ts": dirs.map((d) => `import "../../${d}/x.ts";\n`).join(""),
+    "docs/test-selection.md": "# Test selection\n\n## R11(b) replay evidence\n\nrows\n",
+    "docs/test-selection/edge-overrides.txt": "# none\n",
+  };
+  for (const d of dirs) files[`${d}/x.ts`] = "export {};\n";
+  return makeRepo(files);
+}
+
+test("--write puts the class B globs of a unit above 50 lossless lines into its paths; --check stays green when an unrelated file appears under one", () => {
+  const repo = bulkFixture();
+  const original = itemsOf(read(repo, CAPS), "bulk");
+
+  assert.equal(run(repo, "--write").status, 0);
+
+  const proof = read(repo, PROOF);
+  assert.match(proof, /^## bulk\nclosure \S+; paths \d+ -> \d+; class B$/m);
+  assert.match(
+    proof,
+    /^B \S+ \| class B, 75% directory cover; code edge: entry scripts\/tests\/bulk\.test\.ts, chain /m,
+  );
+  const globs = recordedGlobs(proof).get("bulk") ?? [];
+  assert.ok(globs.length > 0, "bulk has recorded class B globs");
+  assert.deepEqual(itemsOf(read(repo, CAPS), "bulk"), [...original, ...globs]);
+
+  write(repo, "d3/z.ts", "export {};\n");
+  write(repo, "docs/unrelated.md", "unrelated\n");
+  const r = run(repo, "--check");
+
+  assert.equal(r.status, 0, r.err);
+});
+
+test("the proof holds no tracked-file count: an unrelated file leaves it byte-identical after --write", () => {
+  const repo = bulkFixture();
+  assert.equal(run(repo, "--write").status, 0);
+  const before = read(repo, PROOF);
+  assert.doesNotMatch(
+    before,
+    /\b\d+ gap files?\b|^## Pending/im,
+    "no gap-file count, no pending section",
+  );
+
+  write(repo, "d3/z.ts", "export {};\n");
+  write(repo, "docs/unrelated.md", "unrelated\n");
+  assert.equal(run(repo, "--write").status, 0);
+
+  assert.equal(
+    read(repo, PROOF),
+    before,
+    "the record is a function of the closure and the declarations",
   );
 });

@@ -1,4 +1,4 @@
-// gap-collapse.ts — the collapse of the closure gaps of one capability into `paths:` globs (#2431, PR 1). Pure.
+// gap-collapse.ts — the collapse of the closure gaps of one capability into `paths:` globs (#2431). Pure.
 //
 // A gap file is a closure file the pull-request `paths:` do not match. It is covered when it is a gap or already
 // matched. A directory becomes `dir/**` when at least `fraction` of its tracked files (at every level below it) are

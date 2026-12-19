@@ -1,4 +1,4 @@
-// gap-classes.ts — the edge rule of the glob gap listing (#2431, PR 1). Pure: the file text comes through a `read`
+// gap-classes.ts — the edge rule of the glob gap listing (#2431). Pure: the file text comes through a `read`
 // function and nothing touches the disk. gap-globs.ts turns the closures into `paths:` globs; this module decides
 // which literal of a file expands the closure and which one only names its target.
 //

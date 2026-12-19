@@ -1,4 +1,4 @@
-// gap-run.ts — the I/O of the glob gap listing (#2431, PR 1): `scripts/test-select-replay.ts --gap-globs [--write|--check]`.
+// gap-run.ts — the I/O of the glob gap listing (#2431): `scripts/test-select-replay.ts --gap-globs [--write|--check]`.
 // It reads the tracked files, the capability reference, the Taskfile tree and the override list of the repository, plans
 // the gaps (gap-globs.ts) and renders the proof and the ledger (gap-render.ts). `--write` also edits the pull-request
 // `paths:` of the capability files (gap-paths.ts) so that they hold exactly the planned globs; it checks the edited
@@ -192,7 +192,7 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
     const ledger = renderLedger(plan, overrides, used);
     const t = totalsOf(plan);
     process.stdout.write(
-      `test-select-replay --gap-globs: gap files ${t.gapFiles} over ${t.gapCaps} capabilities; A ${t.aCaps} capabilities ${t.aLines} lines; R ${t.rLines} lines over ${t.rCaps}; W ${t.wLines} lines over ${t.wCaps}; H ${t.hLines} lines over ${t.hCaps}; S ${t.sLines} lines over ${t.sCaps}; T ${t.tLines} lines over ${t.tCaps}; C ${t.cLines} lines over ${t.cCaps}; B pending ${t.bCaps}; dropped ${t.dropped} sites; overrides ${used.size} of ${overrides.length} used\n`,
+      `test-select-replay --gap-globs: gap files ${t.gapFiles} over ${t.gapCaps} capabilities; A ${t.aCaps} capabilities ${t.aLines} lines; R ${t.rLines} lines over ${t.rCaps}; W ${t.wLines} lines over ${t.wCaps}; H ${t.hLines} lines over ${t.hCaps}; S ${t.sLines} lines over ${t.sCaps}; T ${t.tLines} lines over ${t.tCaps}; C ${t.cLines} lines over ${t.cCaps}; B ${t.bLines} lines over ${t.bCaps}; dropped ${t.dropped} sites; overrides ${used.size} of ${overrides.length} used\n`,
     );
     if (mode === "write") {
       if (findings.length === 0) {

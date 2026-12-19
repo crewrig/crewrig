@@ -1,4 +1,4 @@
-// gap-units.ts — the units of the glob gap plan (#2431, PR 1). Pure: the launcher shard groups, the root Taskfile and
+// gap-units.ts — the units of the glob gap plan (#2431). Pure: the launcher shard groups, the root Taskfile and
 // its R17 companions, and the helpers gap-globs.ts applies. A shard group is one unit: its members keep the same paths,
 // so every member gets the union of the members' globs (ci-launcher-shards.test.ts asserts identical triggers, paths and
 // requires). A capability that names the root Taskfile also names its companions (spec 0278 R17).

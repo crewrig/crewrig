@@ -1,0 +1,205 @@
+# CI capabilities: group governance, part folded2 (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Spec 0109 R23 (issue #1441): the merged-spec status derivation, end to end against a throwaway git repository
+  # (a main and a release line) and an in-process fake gh.
+  - id: derive-spec-status
+    group: governance
+    name: "Merged-spec status derivation (spec 0109 R23)"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/derive-spec-status.ts"
+      - "scripts/lib/spec-status-derivation.ts"
+      - "scripts/lib/ts-scope.ts"
+      - "scripts/tests/derive-spec-status.test.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+    command:
+      - task ci:derive-spec-status
+
+  # usage-record-schema validates the usage record contract (spec 0205). Deliberately NOT changeset-gated (node@22 rule,
+  # see `changeset-coverage`): the fail-safe job (ci-changeset-coverage.ts) provisions python@3.12 + yq + node@24.
+  - id: usage-record-schema
+    group: governance
+    name: "Validate usage record schema and fixtures"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "schemas/**"
+      - "scripts/lib/usage-record-validator.js"
+      - "scripts/tests/usage-record-schema.test.ts"
+      - "scripts/tests/fixtures/usage-records/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/lib/ci-cache-guard/**"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/capability.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:usage-record-schema
+
+  # usage-attribution validates spec 0208's declaration channels, attribution ledger and per-fidelity rollups, and the
+  # registered-derived-store prune reach (spec 0207 R28/R33). NOT changeset-gated, as usage-storage above. The
+  # capture tree is in the paths filter because the resolution point is scripts/lib/usage-capture/index.js and the
+  # backfill's no-channel rule is backfill.js: without it, an edit dropping the resolveAttribution() call would leave
+  # usage-capture, usage-storage and the attribution suite all green or unrun.
+  - id: usage-attribution
+    group: governance
+    name: "Validate the usage-attribution declaration channels and ledger"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/usage-store/**"
+      - "scripts/lib/usage-inventory/**"
+      - "scripts/lib/usage-capture/**"
+      - "scripts/lib/usage-hook/**"
+      - "scripts/usage-task.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/tests/usage-attribution-channels.test.ts"
+      - "scripts/tests/usage-attribution-ledger-rollup.test.ts"
+      - "scripts/tests/usage-attribution-period-rollup.test.ts"
+      - "scripts/tests/usage-attribution-prune.test.ts"
+      - "scripts/tests/usage-attribution-mutations.test.ts"
+      - "scripts/tests/lib/usage-attribution-rig.ts"
+      - "scripts/tests/lib/usage-attribution-driver.ts"
+      - "scripts/tests/lib/usage-attribution-prune-rig.ts"
+      - "scripts/tests/lib/usage-mutants.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
+      - "scripts/tests/lib/capability.ts"
+      - "scripts/tests/fixtures/usage-attribution/**"
+      - "docs/usage-attribution.md"
+      - "schemas/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/lib/ci-cache-guard/**"
+      - "hooks/worktree-git-guard.ts"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/usage-prune.ts"
+      - "scripts/usage-query.ts"
+      - "scripts/worktree-claim.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/usage-record-validator.js"
+      - "scripts/lib/usage-wrapper.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/materialize-copilot-db.js"
+      - "scripts/tests/lib/usage-capture-derive.js"
+      - "scripts/tests/lib/usage-capture-fixtures.ts"
+      - "scripts/tests/lib/worktree-fixtures.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:usage-attribution
+
+  # usage-dashboard is spec 0210's three-form agreement, injection and loopback-bind suite (PLAN v2 steps 13-15). Fully
+  # offline, reusing the usage-pricing fixture price list. NOT changeset-gated, as usage-pricing above. The usage-store
+  # and usage-price trees and model-prices.org.json are in the paths filter because the view model reads through both, so
+  # a change to either can shift a dashboard figure.
+  - id: usage-dashboard
+    group: governance
+    name: "Validate the usage dashboard's three delivery forms, injection safety, and loopback bind"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/usage-dashboard/**"
+      - "scripts/usage-dashboard.ts"
+      - "scripts/tests/usage-dashboard-agreement.test.ts"
+      - "scripts/tests/usage-dashboard-crosscheck.test.ts"
+      - "scripts/tests/usage-dashboard-buckets.test.ts"
+      - "scripts/tests/usage-dashboard-render.test.ts"
+      - "scripts/tests/usage-dashboard-empty.test.ts"
+      - "scripts/tests/usage-dashboard-page.test.ts"
+      - "scripts/tests/usage-dashboard-static.test.ts"
+      - "scripts/tests/usage-dashboard-home-marker.test.ts"
+      - "scripts/tests/usage-dashboard-server.test.ts"
+      - "scripts/tests/usage-dashboard-readonly.test.ts"
+      - "scripts/tests/usage-dashboard-mutations.test.ts"
+      - "scripts/tests/lib/usage-dashboard-rig.ts"
+      - "scripts/tests/lib/usage-dashboard-serve.ts"
+      - "scripts/tests/lib/usage-dashboard-views.ts"
+      - "scripts/tests/lib/usage-dashboard-checks.ts"
+      - "scripts/tests/lib/usage-dashboard-cells.ts"
+      - "scripts/tests/lib/usage-dashboard-text.ts"
+      - "scripts/tests/lib/usage-dashboard-mutate.ts"
+      - "scripts/tests/lib/mutation-copy.ts"
+      - "scripts/tests/lib/capability.ts"
+      - "scripts/tests/fixtures/usage-dashboard/**"
+      - "scripts/tests/fixtures/usage-pricing/**"
+      - "model-prices.org.json"
+      - "scripts/lib/usage-store/**"
+      - "scripts/lib/usage-inventory/**"
+      - "scripts/lib/usage-price/**"
+      - "scripts/usage-query.ts"
+      - "scripts/usage-price.ts"
+      - "scripts/usage-attribute.ts"
+      - "scripts/usage-prune.ts"
+      - "schemas/usage-record/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/lib/ci-cache-guard/**"
+      - "hooks/worktree-git-guard.ts"
+      - "scripts/ci-cache-guard.ts"
+      - "scripts/worktree-claim.ts"
+      - "scripts/lib/git-env.ts"
+      - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/node-floor-guard.js"
+      - "scripts/lib/usage-wrapper.ts"
+      - "scripts/lib/ci-parity/reference-read.ts"
+      - "scripts/lib/ci-parity/select-field.ts"
+      - "scripts/lib/ci-parity/state.ts"
+      - "scripts/lib/ci-paths-gate/reference.ts"
+      - "scripts/lib/framework-release/vendor.ts"
+      - "scripts/lib/governance/report.ts"
+      - "scripts/lib/yq-accessors/index.ts"
+      - "scripts/lib/yq-accessors/load.ts"
+      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/worktree-fixtures.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+      tools: [task]
+      install: ci
+    command:
+      - task ci:usage-dashboard
