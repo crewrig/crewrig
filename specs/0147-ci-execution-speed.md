@@ -428,7 +428,7 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
       upper bounds: a class whose measured count is at or below its O1 maximum
       records that measured count, so it is never above O1, and a class still
       above it records its measured count until a later slice lowers it. The
-      gap of each class still above its O1 maximum is tracked in issue #2484.
+      gap of each class still above its O1 maximum is closed by issue #2477.
 
 ### Rationale: per-class job-count guard (requirement 47)
 
