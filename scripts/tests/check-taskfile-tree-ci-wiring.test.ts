@@ -87,6 +87,8 @@ const GAP_LISTING_JOBS = [
   "windows-usage-capture",
   "windows-usage-wrappers",
   "windows-worktree-git-guard",
+  // Issue #2475: the harness-curator callers guard of runtime-foundations parses the Taskfile tree.
+  "runtime-foundations",
 ];
 const read = (...p: string[]): string => fs.readFileSync(path.join(REPO, ...p), "utf8");
 

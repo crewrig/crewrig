@@ -1304,6 +1304,9 @@ A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts,
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts
 A scripts/tests/lib/workflow-union.ts | code edge: entry scripts/tests/spec-linter-draft-signal-mapping.test.ts, chain scripts/tests/spec-linter-draft-signal-mapping.test.ts -> scripts/tests/lib/workflow-union.ts
 
+## runtime-foundations
+closure 57a819d2aadad48c; paths 29 -> 29; class none
+
 ## golden-regen-setup
 closure 51f9ce02b2ee68f2; paths 11 -> 21; class none
 R templates/org-repo/** | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
@@ -1521,9 +1524,6 @@ A scripts/lib/worktree-claim/run.ts | code edge: entry scripts/tests/e2e-oracle-
 R Taskfile.yml | declared read, audit row e2e (docs/test-selection.md, Per-capability audit)
 C taskfiles/** | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
-
-## runtime-foundations
-closure 733ea0e3eb1a44a1; paths 21 -> 21; class none
 
 ## worktree-guard
 closure c60816d84fc9e022; paths 12 -> 21; class A

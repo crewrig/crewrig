@@ -1,0 +1,82 @@
+# CI capabilities: group integration, part foundations (format: docs/ci-reference-format.md, spec 0309).
+capabilities:
+
+  # Spec 0240 R4-R11, R13, R16: the Node.js floor guard, the production-dependency step and the shared scripts/lib/
+  # TypeScript modules with their node --test suites. Its `paths:` (spec 0287 R28, issue #2475) hold scripts/lib/,
+  # scripts/tests/, the manifests, and the entries, unit templates and curator files the suites read, the CI files
+  # fixed-context-probe.test.ts scans and the root Taskfile tree with its spec 0278 R17 companions.
+  # production-dependencies.test.ts skips itself when `npm ping` fails.
+  - id: runtime-foundations
+    group: integration
+    name: "Node.js floor guard, production-dependency step and shared TS modules"
+    trigger:
+      - on: pull-request
+        branches: [main, "release/**"]
+      - on: push
+        branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/**"
+      - "scripts/tests/**"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/*-chroma-server.ts"
+      - "scripts/*-mcp-*.ts"
+      - "scripts/*mempalace*.ts"
+      - "scripts/import-*-history.ts"
+      - "scripts/prune-transcripts.ts"
+      - "scripts/tls-exec.ts"
+      - "scripts/check-timing-budget.ts"
+      - "scripts/fixed-context-*"
+      - "extensions/**/package.json"
+      - "config/launchd/**"
+      - "config/systemd/**"
+      - "config/windows/**"
+      - "artifacts/library/skills/harness-curator/**"
+      - "artifacts/library/skills/harness-report/**"
+      - "artifacts/FORMAT.md"
+      - "CONTRIBUTING.md"
+      - ".github/workflows/**"
+      - ".gitlab-ci.yml"
+      - "ci/capabilities/**"
+      - "ci/pre-push-tier.json"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
+    portability: portable
+    requires:
+      runtime: node@24
+    command:
+      - npm ci
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/node-floor-guard.test.ts scripts/tests/paths.test.ts scripts/tests/line-endings.test.ts scripts/tests/tmp-file.test.ts scripts/tests/require-dependency.test.ts scripts/tests/check-timing-budget.test.ts scripts/tests/with-stub-daemon.test.ts scripts/tests/setup-dependency-step.test.ts scripts/tests/production-dependencies.test.ts scripts/tests/fixed-context-probe.test.ts
+      # Spec 0253 PLAN v3 A4: the history-import and prune oracles (POSIX only: they drive the shell originals through bash).
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/prune-transcripts-oracle.test.ts
+      # Spec 0253 PLAN v3 C7: the cross-platform unit tests of the TypeScript history-import and prune entries.
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/history-import.test.ts scripts/tests/prune-transcripts-ts.test.ts scripts/tests/prune-transcripts-ts-run.test.ts scripts/tests/history-import-python.test.ts scripts/tests/history-import-prune-python.test.ts
+      # Spec 0252 R21 (PLAN step A1-A3): the stop, uninstall and switch-argument oracles of the MCP daemon lifecycle scripts (POSIX only).
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/stop-mcp-server-oracle.test.ts scripts/tests/uninstall-mcp-daemon-oracle.test.ts scripts/tests/switch-mempalace-http-args-oracle.test.ts
+      # Spec 0252 requirement 4 (PLAN step 7): the MemPalace helper modules shared with row F3 (python detection, version pin); hermetic.
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/mempalace-python.test.ts scripts/tests/mempalace-python-shebang.test.ts scripts/tests/mempalace-pin.test.ts
+      # Issue #2382: the stale-interpreter repair of the MemPalace supervisors (launchd reload, ChromaDB switch step, status, pipx/uv installer); hermetic, POSIX legs skip on win32.
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/launchd-program.test.ts scripts/tests/service-launchd-reload.test.ts scripts/tests/switch-chroma.test.ts scripts/tests/status-chroma-definition.test.ts scripts/tests/mempalace-install-plan.test.ts
+      # Spec 0252 PR B (issue #1330): the service module, the MCP launcher and the MemPalace helpers; the win32-only
+      # suites run in `windows-service-task`.
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-backend.test.ts scripts/tests/service-bundle-closure.test.ts scripts/tests/service-launcher-installed-wrapper.test.ts scripts/tests/service-exec.test.ts scripts/tests/service-program-lookup.test.ts scripts/tests/service-file-size.test.ts scripts/tests/service-install.test.ts scripts/tests/service-launchd-systemd.test.ts scripts/tests/service-launcher-child.test.ts scripts/tests/service-launcher-record.test.ts scripts/tests/service-launcher-token.test.ts scripts/tests/service-launcher-palace-path.test.ts scripts/tests/service-listener-pid.test.ts scripts/tests/service-names.test.ts scripts/tests/service-os-inspect.test.ts scripts/tests/service-owner-check.test.ts scripts/tests/service-probe.test.ts scripts/tests/service-process-tree.test.ts scripts/tests/service-program-install.test.ts scripts/tests/service-schtasks.test.ts scripts/tests/service-schtasks-uninstall.test.ts scripts/tests/service-snapshot-failure.test.ts scripts/tests/service-task-ownership.test.ts scripts/tests/service-task-snapshot.test.ts scripts/tests/service-task-state.test.ts scripts/tests/service-token-argv.test.ts scripts/tests/service-trust-wrapper.test.ts scripts/tests/service-unit-render.test.ts scripts/tests/service-windows-task-xml.test.ts scripts/tests/mcp-launcher-lifecycle.test.ts
+      # Spec 0258 R15, R28, R34 (ticket #1337): the calendar-trigger renderers and backends of the service layer, the
+      # harness-curator differential (shell leg retired with the `.sh` shims, spec 0258 R32) and its callers guard. The
+      # `paths:` above (issue #2475) hold the schedule modules, the curator skill and the files the callers guard reads.
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-schedule-launchd-systemd.test.ts scripts/tests/service-schedule-names.test.ts scripts/tests/service-schedule-render.test.ts scripts/tests/service-schedule-schtasks.test.ts scripts/tests/harness-curator-differential.test.ts scripts/tests/harness-curator-callers.test.ts
+      # Spec 0252 PR C (issue #1330): the ChromaDB trio, black-box through the TypeScript entries, and the open-file floor
+      # (needs python3; the Windows-capable parts also run in `windows-chroma-trio`).
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/chroma-lifecycle.test.ts scripts/tests/chroma-launch.test.ts scripts/tests/chroma-launch-env.test.ts
+      # Spec 0252 PR D (issue #1330): the MCP daemon status report against stand-ins (the Windows-capable parts also run in `windows-mcp-daemon`).
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/status-mcp-lifecycle.test.ts scripts/tests/status-mcp-lifecycle-windows.test.ts
+      # Spec 0252 PR D (issue #1330): the all-or-nothing switch, the token file and the token-bearing config backup (review i1-F38).
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-token.test.ts scripts/tests/switch-transaction.test.ts scripts/tests/switch-replace.test.ts scripts/tests/service-backup-config.test.ts
+      # Spec 0252 PR E (issue #1330): the switch residue repair, black-box through the TypeScript entry (POSIX stubs), and its
+      # platform-neutral oracle (also run in `windows-doctor-repair`).
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/repair-verbs.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/repair-windows.test.ts
+      # Spec 0252 PR E (issue #1330): the doctor report, black-box through the TypeScript entry (Windows fourth section via the os-inspect seam).
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/doctor-sections.test.ts scripts/tests/doctor-sections-windows.test.ts

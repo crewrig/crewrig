@@ -72,21 +72,21 @@ per_class_jobs:
     issue: 2475
   - class: ci-capabilities
     reference: ci/capabilities/gate-other.yml
-    draft: 26
-    ready: 28
-    reason: "CI capability reference, ci/capabilities/** and ci/ci-capabilities.yml; #2466 measurement on main c13f80662: 39/45; owner end value 11 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 26 draft and 28 ready on the tree of that change, lowered from 39 and 45"
+    draft: 27
+    ready: 29
+    reason: "CI capability reference, ci/capabilities/** and ci/ci-capabilities.yml; #2466 measurement on main c13f80662: 39/45; owner end value 11 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 26 draft and 28 ready on the tree of that change, lowered from 39 and 45; 27 draft and 29 ready with the runtime-foundations reads, #2475"
     issue: 2475
   - class: workflow
     reference: .github/workflows/_ci-gate.yml
-    draft: 15
-    ready: 15
-    reason: "CI workflow and action files, .github/workflows, .github/actions, ci/** and .gitlab-ci.yml; #2466 measurement on main c13f80662: 29/35; owner end value 9 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 15 draft and 15 ready on the tree of that change, lowered from 29 and 35"
+    draft: 16
+    ready: 16
+    reason: "CI workflow and action files, .github/workflows, .github/actions, ci/** and .gitlab-ci.yml; #2466 measurement on main c13f80662: 29/35; owner end value 9 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 15 draft and 15 ready on the tree of that change, lowered from 29 and 35; 16 draft and 16 ready with the runtime-foundations reads, #2475"
     issue: 2475
   - class: taskfile
     reference: taskfiles/ci/gate.yml
-    draft: 31
-    ready: 37
-    reason: "task definitions, Taskfile.yml and taskfiles/**; #2466 measurement on main c13f80662: 44/50; owner end value 9 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 31 draft and 37 ready on the tree of that change, lowered from 44 and 50"
+    draft: 32
+    ready: 38
+    reason: "task definitions, Taskfile.yml and taskfiles/**; #2466 measurement on main c13f80662: 44/50; owner end value 9 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 31 draft and 37 ready on the tree of that change, lowered from 44 and 50; 32 draft and 38 ready with the runtime-foundations reads, #2475"
     issue: 2475
   - class: built-output
     reference: .claude/skills/architect/SKILL.md

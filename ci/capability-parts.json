@@ -55,6 +55,7 @@
   "integration": [
     { "part": "golden", "ids": ["golden-regen-*"] },
     { "part": "mempalace", "ids": ["mempalace*"] },
+    { "part": "foundations", "ids": ["runtime-foundations"] },
     { "part": "other", "ids": ["*"] }
   ],
   "windows": [
