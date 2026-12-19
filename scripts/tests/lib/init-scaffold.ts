@@ -24,6 +24,7 @@ import {
 
 export const CANONICAL_REPO = "https://github.com/crewrig/crewrig";
 export const TEMPLATE_FILES = ["README.md", "crewrig", "crewrig.pin.json"];
+// test-select: scans config/expertise/**, config/teams/**, config/level/**
 const CATALOGS = ["config/expertise", "config/teams", "config/level"];
 const EMPTY_HOMES = ["artifacts/org/skills", "artifacts/org/agents", "artifacts/community/hooks"];
 

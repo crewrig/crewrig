@@ -33,6 +33,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const ENTRY = path.join(REPO, "scripts", "build-components.ts");
 const INPUTS = ["artifacts", "model-mappings", "crewrig.config.toml"];
 const OK_LINE = "OK: All generated files match source.";
+// test-select: scans .agents/agents/**, .agents/skills/**, .claude/agents/**, .claude/skills/**, .gemini/agents/**
+// test-select: scans .gemini/commands/**, .gemini/skills/**, .github/agents/**, .github/skills/**
 const DIRS = [
   ".agents/agents",
   ".agents/skills",

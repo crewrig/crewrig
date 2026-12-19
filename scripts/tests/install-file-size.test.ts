@@ -11,6 +11,16 @@ import fs from "node:fs";
 const REPO = path.resolve(import.meta.dirname, "..", "..");
 const LIMIT = 300;
 
+// test-select: scans scripts/install-extension.ts, scripts/install-extension-all.ts, scripts/install-claude-plugin.ts
+// test-select: scans scripts/install-copilot-plugin.ts, scripts/install-antigravity-extension.ts, scripts/install-workspace.ts
+// test-select: scans scripts/manage-claude-component.ts, scripts/manage-copilot-component.ts, scripts/manage-antigravity-component.ts
+// test-select: scans scripts/manage-workspace-component.ts, scripts/link-extensions.ts, scripts/unlink-extensions.ts, scripts/unlink-component.ts
+// test-select: scans scripts/lib/link-or-copy*.ts, scripts/lib/component-roots.ts, scripts/lib/component-overlay.ts, scripts/lib/component-install.ts
+// test-select: scans scripts/lib/antigravity-migrate.ts, scripts/lib/manage/**/*.ts, scripts/lib/install/**/*.ts
+// test-select: scans scripts/tests/install*.test.ts, scripts/tests/manage*.test.ts, scripts/tests/link-or-copy*.test.ts
+// test-select: scans scripts/tests/component*.test.ts, scripts/tests/marketplace*.test.ts, scripts/tests/antigravity-tokens*.test.ts
+// test-select: scans scripts/tests/lib/install-sandbox.ts, scripts/tests/lib/manage-main-run.ts, scripts/tests/lib/component-twins-harness.ts
+// test-select: scans scripts/tests/lib/overlay-loop-box.ts, scripts/tests/lib/print-manage-declarations.ts, scripts/tests/lib/spawn-spy.ts
 const ENTRIES = new Set(
   [
     "install-extension",

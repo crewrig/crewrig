@@ -144,6 +144,8 @@ test("main: a failing rewrite prints Error: <message> naming the file and exits 
   assert.match(cap.err[0] ?? "", /^Error: .*package\.json/);
 });
 
+// test-select: scans extensions/**/package.json, extensions/**/extension.json
+// test-select: scans extension-skeleton/**/package.json, extension-skeleton/**/extension.json
 function realManifests(): string[] {
   const res = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
     cwd: REPO,

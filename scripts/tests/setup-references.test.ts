@@ -28,6 +28,7 @@ const OLD_INVOCATION = new RegExp(
   `\\bbash\\s+["']?[^\\s"']*scripts/setup-${NAME}-interactive\\.sh`,
 );
 const BASH_RUN = new RegExp(`\\bbash\\s+\\S*scripts/setup-(${CLIS.join("|")})-interactive\\.sh\\b`);
+// test-select: scans ci/capabilities/**
 const CI_CONFIGS = [
   ...fs
     .readdirSync(path.join(repoRoot(), "ci", "capabilities"))

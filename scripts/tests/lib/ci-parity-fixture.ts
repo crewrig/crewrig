@@ -23,6 +23,7 @@ import { scrubGitEnv } from "../../lib/git-env.ts";
 /** The checkout under test. */
 export const REPO: string = path.resolve(import.meta.dirname, "..", "..", "..");
 const ENTRY = path.join(REPO, "scripts", "check-ci-parity.ts");
+// test-select: scans ci/**, .github/**, .gitlab-ci.yml
 const TRACKED = ["ci", ".github", ".gitlab-ci.yml"];
 
 export interface CheckResult {

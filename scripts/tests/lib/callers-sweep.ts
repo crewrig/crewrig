@@ -41,6 +41,7 @@ export const ALLOWED: readonly Allowed[] = [
   { prefix: "ci/shell-allowlist.txt", reason: "lists the shims and oracles that stay shell" },
 ];
 
+// test-select: scans docs/**
 const TEXT = /\.(md|ts|js|mjs|cjs|json|ya?ml|toml|sh|txt|py|cmd|ps1)$|Taskfile\.yml$/;
 
 /** Every tracked text file outside the allow-list, as repo-relative paths. */

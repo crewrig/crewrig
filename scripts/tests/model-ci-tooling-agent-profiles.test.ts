@@ -73,6 +73,7 @@ const mutate = (from: string, to: string): string => agent(BASE.replace(from, to
 
 describe("check-agent-profiles.ts on the real repository and exit 2 paths", () => {
   test("the real repository, default glob, is clean", () => {
+    // test-select: scans artifacts/*/agents/*/AGENT.md
     const files = spawnSync("git", ["ls-files", "artifacts/*/agents/*/AGENT.md"], {
       cwd: REPO,
       encoding: "utf8",

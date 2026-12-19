@@ -10,6 +10,7 @@ import path from "node:path";
 import { cleanEnv, realTmp, REPO, runNode } from "./worktree-fixtures.ts";
 import type { Result } from "./worktree-fixtures.ts";
 
+// test-select: scans scripts/build-docs-index.ts, scripts/lib/node-floor-guard.js, scripts/lib/docs-index/**
 const ENTRY_FILES = ["scripts/build-docs-index.ts", "scripts/lib/node-floor-guard.js"];
 
 function trackedFiles(): string[] {
