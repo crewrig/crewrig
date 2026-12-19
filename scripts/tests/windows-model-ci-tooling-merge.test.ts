@@ -95,8 +95,13 @@ function run(entry: string, work: string, home: string, bin: string): Run {
   });
 }
 
+/** The `gh pr view --json` answer of a pull request on `release/1.0`. */
+function viewJson(isDraft: boolean): string {
+  return `printf '%s\\n' '{"id":"PR_1","number":42,"isDraft":${isDraft},"baseRefName":"release/1.0","headRefOid":"${"a".repeat(40)}"}'`;
+}
+
 /**
- * A stub `gh` dispatching on `$2`: `view` runs `viewBody` (the isDraft answer); `merge` logs its
+ * A stub `gh` dispatching on `$2`: `view` runs `viewBody` (the JSON answer); `merge` logs its
  * argv to `log` and exits 7.
  */
 function stubGh(bin: string, log: string, viewBody: string): void {
@@ -128,11 +133,14 @@ describe("windows model-ci-tooling: merge-spec-pr", () => {
     withBox((root, work, bin) => {
       specRepo(work, "approved");
       const log = path.join(root, "gh-argv.log");
-      stubGh(bin, log, "printf 'false\\n'");
+      stubGh(bin, log, viewJson(false));
       const r = run("merge-spec-pr approved", work, root, bin);
       expectStatus(r, 7);
       assert.equal(fs.readFileSync(log, "utf8"), "pr\nmerge\n--squash\n", why(r, "gh argv"));
-      assert.match(r.out, /Spec file specs\/0999-x\.md is not draft\. Delegating to gh pr merge\./);
+      assert.match(
+        r.out,
+        /Base release\/1\.0 is not queue-protected\. Delegating to gh pr merge\./,
+      );
     });
   });
 
@@ -140,7 +148,7 @@ describe("windows model-ci-tooling: merge-spec-pr", () => {
     withBox((root, work, bin) => {
       specRepo(work, "approved");
       const log = path.join(root, "gh-argv.log");
-      stubGh(bin, log, "printf 'true\\n'");
+      stubGh(bin, log, viewJson(true));
       const r = run("merge-spec-pr draft-pr", work, root, bin);
       expectStatus(r, 1);
       assert.match(r.err, /still a draft/, why(r, "draft PR diagnostic"));
@@ -150,14 +158,14 @@ describe("windows model-ci-tooling: merge-spec-pr", () => {
     });
   });
 
-  it("fails open when gh pr view fails: merge is still invoked", { skip: WIN }, () => {
+  it("fails closed when gh pr view fails: merge is never invoked", { skip: WIN }, () => {
     withBox((root, work, bin) => {
       specRepo(work, "approved");
       const log = path.join(root, "gh-argv.log");
       stubGh(bin, log, "exit 1");
       const r = run("merge-spec-pr view-fails", work, root, bin);
-      expectStatus(r, 7);
-      assert.equal(fs.readFileSync(log, "utf8"), "pr\nmerge\n--squash\n", why(r, "gh argv"));
+      expectStatus(r, 1);
+      assert.equal(fs.existsSync(log), false, why(r, "merge never invoked"));
     });
   });
 });
