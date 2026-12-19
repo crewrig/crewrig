@@ -14,4 +14,6 @@ After any merge, the agent MUST verify the merge target before closing the task.
 
 > **Pre-merge up-to-date requirement (any base that is not queue-protected, `release/**` included).** Before executing `gh pr merge`, the agent MUST verify that the feature branch is up-to-date with `main` (`git fetch crewrig main`, `git rebase crewrig/main` or `gh pr update-branch`) and that all test suites pass on the rebased state (`AGENTS.md` → *Branching Strategy*).
 >
+> **Merge-queue precondition (queue-protected base, today `main`).** The PR is ready, `ci-result` is green on its ready head, and it has no merge conflict. The agent enqueues it and does not rebase merely because `main` advanced ([`merge-queue.md`](merge-queue.md)).
+>
 > **Merge blocked before it ran (Claude Code).** This flow begins only after a merge (or, on a queue-protected base, the enqueue and the `MERGED` state) has already happened. If the merge or enqueue command itself was denied before it could run — the Claude Code auto-mode permission classifier can block a solo-maintainer self-merge — see `AGENTS.md` → *Branching Strategy* → *On Claude Code CLI — solo-maintainer self-merge block* for how to respond.

@@ -458,7 +458,9 @@ The spec-PR is opened as a Draft PR/MR; after the `git push`, run
 `task ci:pre-ready` first (see [`pre-push-guard.md`](pre-push-guard.md)
 → *Before a pull request is ready*), then mark it ready
 (`gh pr ready`, `glab mr update --ready`), wait for the run created by that
-ready transition, and only then run `node scripts/merge-spec-pr.ts`, which
+ready transition, and only then run `node scripts/merge-spec-pr.ts` (on a
+queue-protected base, until #2462, run `task ci:lint-specs` and enqueue per
+[`merge-queue.md`](merge-queue.md) → *Spec-PRs* instead), which
 refuses a PR still in draft. Details and per-forge caveats:
 [`spec-pr-workflow.md`](spec-pr-workflow.md) → *Draft-PR procedure*.
 

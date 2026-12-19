@@ -66,9 +66,13 @@ same session, then goes to the user, never to a sibling or worker
 
 An ejection is a real defect unless proven otherwise.
 
-1. Read the reason: `gh api graphql` on
-   `timelineItems(itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])`, field `reason`
-   (a `merge_group` run's name is `gh-readonly-queue/main/pr-<N>-...`).
+1. Read the reason (a `merge_group` run's branch is
+   `gh-readonly-queue/main/pr-<N>-...`):
+
+   ```sh
+   gh api graphql -f query='query($n:Int!){repository(owner:"crewrig",name:"crewrig"){pullRequest(number:$n){timelineItems(itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT],last:5){nodes{... on RemovedFromMergeQueueEvent{reason createdAt}}}}}}' -F n=<N>
+   ```
+
 2. List the failed steps:
 
    ```sh
@@ -81,10 +85,25 @@ An ejection is a real defect unless proven otherwise.
 
 | Proven cause | Required proof | Action |
 |---|---|---|
-| Infrastructure | A listed signature, a lost runner or a `git fetch` timeout, read from the check-run annotations (`gh api repos/crewrig/crewrig/check-runs/<id>/annotations`), **and** the touch check below says "not touched". A bare `checks_timed_out` is not proof (30-minute timeout; Windows chains reach about 40; a PR hang looks the same), and a PR can exhaust a runner or edit `.github/**` and look like infrastructure | One same-SHA re-enqueue |
-| Flake | The same test file:line failed on another PR or `main` run within 14 days (linked), **and** the touch check says "not touched" | Open a flake issue, then one same-SHA re-enqueue |
+| Infrastructure | One of the two signatures below, read from the check-run annotations (`gh api repos/crewrig/crewrig/check-runs/<id>/annotations`), **and** the touch check below says "not touched". A bare `checks_timed_out` is not proof (30-minute timeout; Windows chains reach about 40; a PR hang looks the same), and a PR can exhaust a runner or edit `.github/**` and look like infrastructure | One same-SHA re-enqueue |
+| Flake | The same test file:line failed within 14 days (linked) on a `main` run, or on a PR whose own diff does not touch that test (the same touch check, run against that PR), **and** the touch check says "not touched" for this PR | Open a flake issue, then one same-SHA re-enqueue |
 | Conflict | Reported by GitHub | Rebase, regenerate outputs with their builder, fresh ask |
 | Anything else, a queue-only job included | None | Real defect: fix, `task ci:pre-ready`, push, green ready run, fresh ask unless a standing authorisation applies. If you find no defect to fix (a bare timeout, like the first ejection of #2449), report the diagnosis to the owner, who may authorise a same-SHA re-enqueue |
+
+### Infrastructure signatures
+
+Match case-insensitively, as a substring, in the annotation message:
+
+- A lost runner: the message states that the runner lost communication with
+  the server, or received a shutdown signal (GitHub's wording is, to our
+  knowledge, "The hosted runner lost communication with the server" and "The
+  runner has received a shutdown signal"; the repository holds no log of the
+  exact text, so match the sense, not the full sentence).
+- A `git fetch` timeout: the failed step is a `git fetch` and the message says
+  `Connection timed out after <n> milliseconds` (seen as 300013 ms, run
+  50393454060; spec 0264).
+
+A bare `checks_timed_out` matches neither.
 
 ### Touch check
 

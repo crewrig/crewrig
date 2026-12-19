@@ -122,7 +122,7 @@ const AMENDMENTS: readonly Amendment[] = [
   {
     prefix: "Before pushing, always rebase the worktree branch against th",
     from: "Before pushing, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files:",
-    to: "Before pushing to a base that is not queue-protected, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files; on a queue-protected base (`ci/queue-protected-bases.txt`, today `main`), rebase only on a conflict GitHub reports or to fix an ejection, and regenerate generated outputs with their builder, never by hand-merging them (`docs/merge-queue.md`). The rebase command:",
+    to: "Before pushing to a base that is not queue-protected, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files; on a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the precondition is the merge-queue one (the PR is ready, `ci-result` is green on its ready head and it has no merge conflict), so rebase only on a conflict GitHub reports or to fix an ejection, and regenerate generated outputs with their builder, never by hand-merging them (`docs/merge-queue.md`). The rebase command:",
     requirement: "0155 R1, ADR-0030 d.6",
   },
   // Spec 0155 R1, ADR-0030 d.6: cleanup step 3. The 1-4 list is one paragraph for this guard, so

@@ -41,7 +41,8 @@ A **user gate** is defined narrowly as one of two actions:
    ask JUST BEFORE every merge: `gh pr merge` on a base without a queue,
    the enqueue on a queue-protected base, where the answer binds to the
    head SHA asked about (`expectedHeadOid`); a new commit needs a new ask
-   unless a standing authorisation applies. This is a distinct
+   unless a standing authorisation applies (a same-SHA re-enqueue follows
+   [`merge-queue.md`](merge-queue.md) → *Re-enqueue rule*). This is a distinct
    action-authorization, NOT an artifact-validation gate, and is NOT
    realised through the `user-validate` skill.
 
@@ -109,9 +110,9 @@ a ticket the owner did not name. Three conditions always apply, whether or
 not the owner restates them: the latest review pass has no blocking finding,
 every required check is green, and the branch is up to date with `main`. On
 a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the
-last condition is replaced: `ci-result` is green on the ready head and the
-queue run is green (GitHub enforces it); `release/**` and every other base
-keep the three conditions. The authorisation binds to the head SHA, and the
+three become exactly: no blocking finding in the latest review pass,
+`ci-result` green on the ready head, and the queue run green (forge-enforced);
+`release/**` and every other base keep the three conditions above. The authorisation binds to the head SHA, and the
 gated act is the enqueue; a same-SHA re-enqueue after an ejection follows
 [`merge-queue.md`](merge-queue.md) → *Re-enqueue rule*, and a standing
 authorisation MAY name re-enqueues after ejection. The owner MAY add

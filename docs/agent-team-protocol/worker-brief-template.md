@@ -50,8 +50,9 @@ merge-ready and stop:
 - the branch is up to date with <target branch>, re-verified in CI.
 
 On a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the
-last condition is replaced by `ci-result` green on the ready head, and you
-report "enqueue-ready" with the head SHA instead of "merge-ready"
+three conditions become exactly: no blocking finding in the latest review
+pass, `ci-result` green on the ready head, and the queue run green
+(forge-enforced). You report "enqueue-ready" with the head SHA instead of "merge-ready"
 (`docs/merge-queue.md`). Any other base keeps "merge-ready".
 
 If CI is still pending when your longest foreground wait ends, report "merge-ready
