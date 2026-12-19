@@ -3941,6 +3941,7 @@ skill-evals-attestation:
       changes:
         - "artifacts/**"
         - "scripts/skill-evals-attestation.ts"
+        - "taskfiles/ci/integration.yml"
         - "scripts/lib/skill-evals/**"
         - "scripts/lib/skill-citations/**"
         - "scripts/lib/escape-control.ts"
