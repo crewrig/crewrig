@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 3.0.0
+version: 3.1.0
 ---
 
 # CI execution speed
@@ -382,6 +382,44 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     scheduled-failure alert reports it; it SHALL NOT end green with the refresh
     silently undelivered. The weekly refresh is monitored by that scheduled-failure
     alert, the same alert the exhaustive run uses (spec 0284).
+47. `ci/ci-budget.yml` SHALL hold a `per_class_jobs:` list that bounds the number
+    of jobs a one-file change starts, and the budget check of requirement 42 SHALL
+    enforce it.
+    - Each entry SHALL have `class`, `reference` (one tracked repository file that
+      stands for the class), `draft` and `ready` (the maximum number of jobs a pull
+      request that changes only that file starts, under the draft and under the
+      ready tier), `reason` (one line) and `issue` (a number). Raising a maximum
+      SHALL follow requirement 41 (a reviewed edit of `ci/ci-budget.yml` in the same
+      pull request, with its `reason`; ADR-0030 decision 11); lowering a maximum
+      needs no review beyond the `reason`.
+    - For each entry the budget check SHALL build a synthetic `pull_request`
+      changeset holding only the reference file, run the real path selection (the
+      paths-plan decision of specs 0283 and 0287, `planAll`) and count the jobs that
+      would start under the draft and under the ready tier, with the same `needs`
+      and `if:` model as requirement 43 (ready is draft plus the Windows lane heads
+      that tier selects). The count SHALL include the orchestration jobs (`pr-scope`,
+      `gate / paths-plan`, `ci-result`) and every job that is not skipped. The
+      duration of a job plays no part in the count.
+    - The budget check SHALL fail, naming the class, the count and the maximum,
+      when a count exceeds its maximum, and SHALL fail when a reference file is not
+      tracked by git. A count equal to its maximum SHALL pass. A count below its
+      maximum SHALL pass with a warning that names the class and the count the
+      maximum can be lowered to, so that headroom left by a slice that lowered the
+      real count is not mistaken for a ceiling; the warning never fails the check.
+    - The budget check SHALL print, in the job summary of requirement 44, each
+      class's count beside its maximum, and SHALL still complete within the time
+      bound of requirement 45.
+
+### Rationale: per-class job-count guard (requirement 47)
+
+The draft-tier run of pull request #2465, which changed only documentation,
+started 43 jobs: a planner change had silently copied `docs/**` into 17 capability
+triggers and nothing noticed. The guard counts the jobs a one-file change of each
+file class starts, so that such a widening fails in CI instead of costing runs
+quietly. The maxima only go down as the follow-up slices (#2473, #2475, #2476)
+land. As with requirement 40, `ci/ci-budget.yml` is the authority for the values;
+the spec states the rule. The owner's end values are recorded in issue #2466, not
+here.
 
 ### Rationale: path ownership (requirements 5, 10 and 11 to 24)
 
@@ -880,6 +918,44 @@ When the budget check runs
 Then it warns naming the job
 And it does not fail for that reason
 
+**Scenario:** a class exceeds its job maximum
+
+Given a `per_class_jobs` entry whose reference file selects more jobs under the draft tier than its `draft` maximum
+When the budget check runs
+Then it fails and names the class, the count and the maximum
+
+**Scenario:** a class equals its job maximum
+
+Given a `per_class_jobs` entry whose reference file selects exactly its `draft` and `ready` maxima
+When the budget check runs
+Then the per-class check passes
+
+**Scenario:** a class count is below its job maximum
+
+Given a `per_class_jobs` entry whose reference file selects fewer jobs under a tier than its maximum
+When the budget check runs
+Then it warns naming the class and the count the maximum can be lowered to
+And it does not fail for that reason
+
+**Scenario:** a reference file is not tracked
+
+Given a `per_class_jobs` entry whose `reference` is not tracked by git
+When the budget check runs
+Then it fails and names the class and the reference
+
+**Scenario:** a trigger widened to docs fails the docs class
+
+Given a capability trigger widened to `docs/**`, as in the draft run of pull request #2465
+When the budget check runs
+Then the count of the documentation-prose class exceeds its maximum
+And the budget check fails naming that class, the count and the maximum
+
+**Scenario:** the job summary shows each class count beside its maximum
+
+Given a `per_class_jobs` list
+When the budget check runs
+Then the job summary lists, for each class, its count beside its maximum under the draft and the ready tier
+
 **Scenario:** a job drifts beyond the threshold
 
 Given a job whose weekly p90 differs from its recorded value by more than 15 % and by more than 30 seconds
@@ -1127,6 +1203,8 @@ And requirement 38's green run is still required before merge
   is the only report this amendment specifies.
 - Rebalancing the Windows lanes and profiling the launcher suites (issues #2427 and #2428), which
   gate the tightening of the targets but not the values of requirement 1.
+- Moving the budget check into a governance job (issue #2476), and lowering the maxima of
+  requirement 47, which the slices #2473, #2475 and #2476 do.
 - Editing specs 0279, 0283, 0287, 0264, 0284 and 0309, which sibling tickets or other
   amendments own; this amendment cites them by id only.
 
