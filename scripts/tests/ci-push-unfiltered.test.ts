@@ -163,6 +163,10 @@ const wf = (name: string, text: string, base = fixture()): PushInputs =>
 
 // ------------------------------------------------------------------------------- evaluators
 
+// Spec 0287 R28: the `if:` of a pull-request-only job, its selection predicate S reading inputs.selected.
+const PR_ONLY =
+  "!cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || contains(inputs.selected, ',x,'))";
+
 describe("the closed evaluators", () => {
   const main = pushContext("main");
   const rel = pushContext("release/1.0");
@@ -302,6 +306,15 @@ describe("the closed evaluator, D5 extension", () => {
     assert.equal(evalJobIf("failure()", main), false);
     assert.equal(evalJobIf("failure()", { ...main, failure: true }), true);
   });
+  // Spec 0309 R6(c): an unknown inputs.* value fails closed only while the condition stays unknown.
+  it("(e) the pull-request guard makes the pull-request-only form false on a push; without it, inputs.* still throws", () => {
+    assert.equal(evalJobIf(PR_ONLY, main), false);
+    assert.equal(evalJobIf(PR_ONLY, rel), false);
+    assert.throws(
+      () => evalJobIf("!cancelled() && (inputs.tier != 'ready')", main),
+      /an inputs\.\* value is unknown on a push and the condition is not true without it/,
+    );
+  });
   it("v2-F2: the implicit success() wraps the parsed result, not the source text", () => {
     const e = "github.event_name == 'x' || github.event_name == 'push'";
     assert.equal(evalJobIf(e, { ...main, success: false }), false);
@@ -413,6 +426,17 @@ describe("R6 (c) job conditions and the gate", () => {
       show(r[0]!),
       /\(c\) \[github\] \.github\/workflows\/build\.yml job 'gamma': does not run on a push to main/,
     );
+  });
+  it("fails a pull-request-only job that reads inputs.* (spec 0287 R28), naming it, unless exempt", () => {
+    const prOnly = `    if: \${{ ${PR_ONLY} }}\n`;
+    const r = checkJobConditions(wf("build.yml", BUILD(JOBS + JOB("gamma", "alpha", prOnly))));
+    assert.equal(r.length, 2, "main and the release ref");
+    assert.match(
+      show(r[0]!),
+      /build\.yml job 'gamma': does not run on a push to main \(its if: is false\) and is not in the exemption list/,
+    );
+    const exempt = BUILD(JOB("alpha", "alpha") + JOB("beta", "beta", prOnly));
+    assert.deepEqual(checkJobConditions(wf("build.yml", exempt)).map(show), []);
   });
   it("fails closed on a condition outside the closed grammar, naming the job", () => {
     const r = checkJobConditions(
