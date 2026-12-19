@@ -86,25 +86,80 @@ An ejection is a real defect unless proven otherwise.
 
 | Proven cause | Required proof | Action |
 |---|---|---|
-| Infrastructure | One of the two signatures below, read from the check-run annotations (`gh api repos/crewrig/crewrig/check-runs/<id>/annotations`), **and** the touch check below says "not touched". A bare `checks_timed_out` is not proof (30-minute timeout; Windows chains reach about 40; a PR hang looks the same), and a PR can exhaust a runner or edit `.github/**` and look like infrastructure | One same-SHA re-enqueue |
+| Infrastructure | One of the signatures in *Infrastructure signatures* below, read where that section says (the job log for a network timeout, the annotations for the others), **and** the touch check below says "not touched". A bare `checks_timed_out` is not proof (30-minute timeout; Windows chains reach about 40; a PR hang looks the same), and a PR can exhaust a runner or edit `.github/**` and look like infrastructure | One same-SHA re-enqueue |
 | Flake | The same test file:line failed within 14 days (linked) on a `main` run, or on a PR whose own diff does not touch that test (the same touch check, run against that PR), **and** the touch check says "not touched" for this PR | Open a flake issue, then one same-SHA re-enqueue |
 | Conflict | Reported by GitHub | Rebase, regenerate outputs with their builder, fresh ask |
 | Anything else, a queue-only job included | None | Real defect: fix, `task ci:pre-ready`, push, green ready run, fresh ask unless a standing authorisation applies. If you find no defect to fix (a bare timeout, like the first ejection of #2449), report the diagnosis to the owner, who may authorise a same-SHA re-enqueue |
 
 ### Infrastructure signatures
 
-Match case-insensitively, as a substring, in the annotation message:
+GitHub records each failure in a different place, so a signature is proof only
+when it is read where it is written. Match fragments case-insensitively, as
+substrings: runner names, URLs, SHAs and durations change from run to run, so
+never match a whole sentence. The ejection reason of step 1 only orients (the
+`git fetch` timeouts below were ejected as `failed_checks`, the stuck runner as
+`checks_timed_out`); it proves nothing. A signature that matches none of the
+blocks below, or only in part, is "anything else": it goes to the owner.
 
-- A lost runner: the message states that the runner lost communication with
-  the server, or received a shutdown signal (GitHub's wording is, to our
-  knowledge, "The hosted runner lost communication with the server" and "The
-  runner has received a shutdown signal"; the repository holds no log of the
-  exact text, so match the sense, not the full sentence).
-- A `git fetch` timeout: the failed step is a `git fetch` and the message says
-  `Connection timed out after <n> milliseconds` (seen as 300013 ms, run
-  50393454060; spec 0264).
+**1. A `git fetch` timeout** (the `ci-job` deepening fetch before PR #2456; a
+timeout of the checkout fetch would read the same, none seen yet).
 
-A bare `checks_timed_out` matches neither.
+- Read in: the **job log**. The annotations hold no network text, only `Process completed with exit code 128` for the git step (plus the `127` cascade and the cancel), and the failed step is `Run ./.github/actions/ci-job`, which `gh run view --log` prints as `UNKNOWN STEP`.
+- Command: `gh run view <id> --attempt <n> --log --job <job id> | grep -i -B2 -A1 'timed out after'`
+- Match: `Connection timed out after` on a `fatal: unable to access` line, the first failure of the job, directly followed by `exit code 128`.
+- Seen in: run 50393454060 job 155478956176 (PR #2452, 300013 ms), run 50394961964 job 155484378693 (PR #2451, 300004 ms), run 50396780019 job 155489214524 (PR #2449, 300038 ms); spec 0264.
+
+**2. A `ci-job` deepening fetch that gave up** (since PR #2456, ticket #2455: a 45 s watchdog,
+3 attempts; `.github/actions/ci-job/action.yml`). No run has reached it yet:
+the text comes from the action and `scripts/tests/ci-job-fetch.test.ts`.
+
+- Read in: the **annotations** for the verdict, the **job log** for the cause.
+- Command: `gh api repos/crewrig/crewrig/check-runs/<job id>/annotations --jq '.[]|select(.title=="ci-job")|"\(.annotation_level) \(.message)"'`
+- Match: an error `deepening fetch of` ... `failed after 3 attempts (last exit <n>)`, preceded by warnings `deepening fetch attempt <k>/3 failed (exit <n>)`. Exit 143 is the watchdog killing a stalled attempt; exit 128 is git giving up.
+- The annotation says that the fetch failed, not why. It is proof only when
+  every attempt is a stall: exit 143, or a log line with a network failure
+  (`Connection timed out`, or libcurl's `Operation too slow` from the
+  `http.lowSpeed*` settings). Any other `fatal:` text (`not our ref`,
+  `couldn't find remote ref`, an authentication or permission error) is a
+  defect, not this signature.
+
+**3. A lost runner.** GitHub writes one of these as a failure annotation on
+the job when it loses a hosted runner (wording seen in public runs of other
+repositories, none in this one yet): `lost communication with the server`
+(the full sentence is "The hosted runner: `<runner name>` lost communication
+with the server", so the name sits inside it) and `received a shutdown signal`.
+
+- Read in: the **annotations** of the job.
+- Command: `gh api repos/crewrig/crewrig/check-runs/<job id>/annotations --jq '.[]|select(.annotation_level=="failure")|.message'`
+- Match: either fragment above, in a failure-level annotation of the job.
+- **A job that only hung is not this signature.** Run 50388187969, job
+  155460977439 (PR #2449, ejected `checks_timed_out`) carries no loss message:
+  the job reads `cancelled`, its step `Run ./.github/actions/ci-job` is still
+  `in_progress` with no `completed_at`, the log was never written (`gh api repos/crewrig/crewrig/actions/jobs/<job id>/logs` answers 404 `BlobNotFound`)
+  and the only annotation is `The run was canceled by @<login>.`, the cancel
+  that ended the run, not its cause. Three other jobs were also left
+  mid-step: 155772120820 and 155270454417 were cancelled by something else (the
+  first by `github-actions[bot]`, while a sibling job of its run had failed, the
+  second by a concurrency cancel, `Canceling since a higher priority waiting
+  request`), and 154360708721 ended with `The job has exceeded the maximum
+  execution time of 21m0s` on a stuck test step. A lost runner and a hung suite
+  leave the same trace, so the shape proves nothing.
+  List the stuck step with
+  `gh api repos/crewrig/crewrig/actions/jobs/<job id> --jq '[.steps[]|select(.status=="in_progress")|.name]'`
+  and, when it names one, report the diagnosis to the owner, as for the first ejection of #2449.
+
+**Not infrastructure.**
+
+- A step that runs a test or a task. Run 50414314655, job 155548508800
+  (PR #2457): the annotations read `Task 'ci:windows-chroma-trio' failed` and
+  `exit status 1`, the log holds the `AssertionError` of
+  `chroma-windows-pidfile.test.ts:59`, a real product defect (issue #2460). Even
+  intermittent, it never matches a signature; the Flake row applies.
+- The `cancel-on-failure` annotations (`Job '<x>' failed at step '<y>'`, `The run was canceled by @github-actions[bot]`) name the consequence. The cause is
+  the first failed step.
+- In a grouped job, when the setup fetch fails, each member step then fails
+  with `exit code 127` (`task: command not found`). Read the first failure
+  (`exit code 128`), not the cascade.
 
 ### Touch check
 
