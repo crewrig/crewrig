@@ -21,7 +21,7 @@ import type {
 } from "./backend.ts";
 import { runManager, type ExecResult } from "./exec.ts";
 import { taskPathOf, type ServiceNames } from "./names.ts";
-import { descendants } from "./process-tree.ts";
+import { cutStaleLinks, descendants } from "./process-tree.ts";
 import {
   classifyTask,
   expectationFromDefinition,
@@ -97,11 +97,11 @@ export function createBackend(options: SchtasksOptions = {}): ServiceBackend {
   function snapshotTree(
     task: string,
   ): { pids: number[]; starts: Map<number, number> } | "undetermined" | null {
-    const first = readTaskSnapshot(task);
+    const first = readTaskSnapshot(task, "all");
     if (!first.ok || first.task === null) return "undetermined";
     const root = first.task.enginePid;
     if (root === null) return null;
-    const table = new Map(first.processes.map((p) => [p.pid, p.ppid] as const));
+    const table = cutStaleLinks(first.processes);
     const pids = [root, ...descendants(table, root)];
     const second = readTaskSnapshot(task, pids);
     if (!second.ok) return "undetermined";

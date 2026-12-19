@@ -143,6 +143,17 @@ describe("os-inspect: the constant PowerShell text", () => {
     }
   });
 
+  test("processTable win32 asks every row with the `*` list; the text still reads the variable", () => {
+    const calls = record();
+    processTable("win32", "all");
+    processTable("win32", [7, 8]);
+    const [all, list] = calls as [InspectSpec, InspectSpec];
+    assert.equal(all.env.CREWRIG_PID_LIST, "*");
+    assert.equal(list.env.CREWRIG_PID_LIST, "7,8");
+    assert.match(all.args[3] as string, /\$env:CREWRIG_PID_LIST/);
+    assert.equal(all.args[3], list.args[3], "one constant script text");
+  });
+
   test("reads both inputs from the environment and carries no credential", () => {
     const calls = record();
     const saved = process.env.MEMPALACE_MCP_TOKEN;

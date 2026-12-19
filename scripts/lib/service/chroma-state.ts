@@ -15,14 +15,17 @@
 // cannot hang `status` or `stop`.
 //
 // Windows has no graceful end of a console process: `stop` ends the descendants
-// the process table lists, leaf first, then the process itself, by pid and
+// the process table lists, deepest first, then the process itself, by pid and
 // without spawning `taskkill` (it is not a permitted tool, parent requirement 23
-// as narrowed by 0215).
+// as narrowed by 0215). The table is the one of process-tree.ts, with its stale
+// links cut (a reused pid is no parent, #2460). `stop` never ends its own process
+// or one of its ancestors: when the PID file names one of them, it ends nothing,
+// keeps the PID file and exits 1.
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { descendants, hasAncestor, parentTable } from "./process-tree.ts";
+import { ancestorsOf, descendants, parentTable } from "./process-tree.ts";
 import { probe } from "./probe.ts";
 
 export type EnvLike = Readonly<Record<string, string | undefined>>;
@@ -160,25 +163,37 @@ function depthBelow(table: ReadonlyMap<number, number>, pid: number, root: numbe
   return depth;
 }
 
-/** Windows: end every descendant of `pid`, leaf first, then `pid`, by pid. */
-function endTree(pid: number): void {
+/**
+ * Windows: end every descendant of `pid`, deepest first, then `pid`, by pid. Returns false and
+ * ends nothing when `pid` is `self` or one of its ancestors (#2460).
+ * Invariant: `keep` is {self} and the ancestors of self. When `pid` is not in `keep`, no member
+ * of `keep` is a descendant of `pid`: such a member would make `pid` an ancestor of self, hence
+ * a member of `keep`. So `descendants` never reaches the stop command or its ancestors.
+ */
+function endTree(pid: number, self: number, kill: (target: number) => void): boolean {
   const table = parentTable({ platform: "win32" });
-  const below =
-    table === null ? [] : descendants(table, pid).filter((p) => hasAncestor(table, p, pid));
+  const keep = new Set<number>([self, ...(table === null ? [] : ancestorsOf(table, self))]);
+  if (keep.has(pid)) return false;
+  const below = table === null ? [] : descendants(table, pid);
   if (table !== null) below.sort((a, b) => depthBelow(table, b, pid) - depthBelow(table, a, pid));
   for (const target of [...below, pid]) {
     try {
-      process.kill(target);
+      kill(target);
     } catch {
       /* already gone */
     }
   }
+  return true;
 }
 
 export interface StopOptions extends StateOptions {
   readonly platform: NodeJS.Platform;
   /** Seam for tests: the wait for a graceful end, default 5 000 ms. */
   readonly graceMs?: number;
+  /** Seam for tests (Windows): ends one pid, default `process.kill(pid)`. */
+  readonly kill?: (pid: number) => void;
+  /** Seam for tests (Windows): the pid this stop command runs as, default `process.pid`. */
+  readonly self?: number;
 }
 
 /** `stop`: SIGTERM, up to five seconds, then SIGKILL; Windows ends the process tree. */
@@ -205,7 +220,13 @@ export async function stopChroma(o: StopOptions): Promise<number> {
   }
   const pid = state.pid;
   if (o.platform === "win32") {
-    endTree(pid);
+    const kill = o.kill ?? ((target: number) => process.kill(target));
+    if (!endTree(pid, o.self ?? process.pid, kill)) {
+      o.io.err(
+        `WARN: PID ${pid} in ${paths.pidFile} is this stop command or one of its ancestors; nothing was ended.`,
+      );
+      return 1;
+    }
     removeFile(paths.pidFile);
     o.io.out(`chroma server force-stopped (was PID ${pid})`);
     return 0;

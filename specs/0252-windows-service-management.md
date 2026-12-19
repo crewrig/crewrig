@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1330
-version: 1.6.0
+version: 1.7.0
 ---
 
 # OS service management and the daemon lifecycle scripts in TypeScript
@@ -430,8 +430,12 @@ Node.js is too old is told so before anything is written.
     0 only when the process is alive and the heartbeat answers; `stop` ends the
     process gracefully, waits up to five seconds, then forces it and says so. On
     Windows a graceful end of a console process is not available and the entry
-    SHALL end the process tree and print the "force-stopped" line. The heartbeat
-    probe uses the bounded HTTP primitive of requirement 4, with the shell's
+    SHALL end the process tree and print the "force-stopped" line. The tree is the
+    process the PID file names and its descendants in the table of requirement 16.
+    The entry SHALL NOT end a process outside that tree, nor itself or any of its
+    ancestors. When the PID file names the entry itself or one of its ancestors, the
+    entry ends nothing, keeps the PID file, says so in a `WARN:` line and exits 1. The
+    heartbeat probe uses the bounded HTTP primitive of requirement 4, with the shell's
     `MEMPALACE_CHROMA_HOST` and `MEMPALACE_CHROMA_PORT`, and no `curl`.
 
 15. **`status-mcp-server`.** The entry SHALL keep `scripts/status-mcp-server.sh`
@@ -474,6 +478,12 @@ Node.js is too old is told so before anything is written.
     Scheduler's running-task interface and the process table. The parent-process table
     that the descendant test needs comes from `/proc/<pid>/stat` on Linux, from
     `ps -axo pid=,ppid=` on macOS and from the same `powershell` call on Windows.
+    On Windows a process keeps the identifier of its parent after that parent exits,
+    and identifiers are reused, so that table SHALL carry the creation time of every
+    process, and a recorded parent that started after the process is not its parent:
+    that link is dropped. A link whose creation times are missing or equal is kept.
+    Every Windows descendant or ancestor test of this spec reads that table: the owner
+    verdict here, the `stop` of requirement 14 and the sweep of requirement 33.
     These spawns are the ones parent requirement 23, as narrowed by
     `specs/0215-shell-to-typescript-migration.md`, allows, and every one goes
     through the single module `scripts/lib/service/os-inspect.ts`; no other file of
@@ -977,6 +987,14 @@ When  the user runs `start-chroma-server`
 Then  the daemon runs with a soft limit of 10240, the PID file names the daemon's
       PID, the heartbeat answers within 15 seconds and the command prints "chroma
       server started".
+
+**Scenario:** stop on Windows ends the PID file's tree and no bystander of a reused PID
+
+Given a PID file naming P, and live processes recording a dead parent whose
+      identifier P now reuses, one of them an ancestor of the `stop`
+When  `stop-chroma-server` runs on Windows
+Then  P and its real descendants are ended, the recording processes and the `stop`
+      itself are not, and the entry prints "force-stopped" and exits 0.
 
 **Scenario:** Node.js is too old
 
