@@ -192,7 +192,7 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
     const ledger = renderLedger(plan, overrides, used);
     const t = totalsOf(plan);
     process.stdout.write(
-      `test-select-replay --gap-globs: gap files ${t.gapFiles} over ${t.gapCaps} capabilities; A ${t.aCaps} capabilities ${t.aLines} lines; R ${t.rLines} lines over ${t.rCaps}; W ${t.wLines} lines over ${t.wCaps}; H ${t.hLines} lines over ${t.hCaps}; S ${t.sLines} lines over ${t.sCaps}; T ${t.tLines} lines over ${t.tCaps}; C ${t.cLines} lines over ${t.cCaps}; B pending ${t.bCaps}; dropped ${t.dropped} sites; overrides ${used.size} of ${overrides.length} used\n`,
+      `test-select-replay --gap-globs: gap files ${t.gapFiles} over ${t.gapCaps} capabilities; A ${t.aCaps} capabilities ${t.aLines} lines; R ${t.rLines} lines over ${t.rCaps}; W ${t.wLines} lines over ${t.wCaps}; H ${t.hLines} lines over ${t.hCaps}; S ${t.sLines} lines over ${t.sCaps}; T ${t.tLines} lines over ${t.tCaps}; C ${t.cLines} lines over ${t.cCaps}; B ${t.bLines} lines over ${t.bCaps}; dropped ${t.dropped} sites; overrides ${used.size} of ${overrides.length} used\n`,
     );
     if (mode === "write") {
       if (findings.length === 0) {

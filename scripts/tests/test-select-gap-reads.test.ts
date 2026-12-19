@@ -144,7 +144,7 @@ test("the proof round-trips: the parsed decisions render the same text, and ever
   assert.equal(renderProof(freezeDecisions(p, record)), proof);
 });
 
-test("a class B record stands too: an unrelated file that moves a directory across the cover changes the fresh pending glob, not the record", () => {
+test("a class B record stands too: an unrelated file that moves a directory across the cover changes the fresh B glob, not the record", () => {
   // 51 gap files in 51 directories give 51 lossless lines (class B). In g0 three of four files are covered, so the cover
   // at B_FRACTION keeps the directory as one glob; one more unrelated file in g0 drops the cover to 3 of 5.
   const text: Record<string, string> = {};
@@ -162,14 +162,14 @@ test("a class B record stands too: an unrelated file that moves a directory acro
   const before = plan(text, { paths });
   assert.equal(before.caps[0]?.cls, "B");
   assert.ok(
-    before.caps[0]?.pending.some((g) => g.glob === "scripts/lib/g0/**"),
+    before.caps[0]?.added.some((g) => g.cls === "B" && g.glob === "scripts/lib/g0/**"),
     "the cover of g0 is 3 of 4",
   );
 
   const after = plan({ ...text, "scripts/lib/g0/z.ts": "export {};\n" }, { paths });
   assert.equal(after.caps[0]?.cls, "B");
   assert.ok(
-    after.caps[0]?.pending.some((g) => g.glob === "scripts/lib/g0/x.ts"),
+    after.caps[0]?.added.some((g) => g.cls === "B" && g.glob === "scripts/lib/g0/x.ts"),
     "fresh planning: the cover of g0 is 3 of 5, so the file is listed exactly",
   );
   const record = parseProof(renderProof(before));
@@ -282,7 +282,7 @@ test("the proof gives every added path a provenance line of its class and lists 
   assert.ok(lines.includes("## cap"));
   assert.ok(
     lines.some((l) =>
-      /^A scripts\/lib\/dep\.ts \| code edge: entry scripts\/tests\/e\.test\.ts, chain scripts\/tests\/e\.test\.ts -> scripts\/lib\/dep\.ts; 1 gap file\(s\)$/.test(
+      /^A scripts\/lib\/dep\.ts \| code edge: entry scripts\/tests\/e\.test\.ts, chain scripts\/tests\/e\.test\.ts -> scripts\/lib\/dep\.ts$/.test(
         l,
       ),
     ),

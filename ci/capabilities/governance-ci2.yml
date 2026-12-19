@@ -63,6 +63,10 @@ capabilities:
       - "ci/capabilities/**"
       - "artifacts/*/skills/**/*.md"
       - "scripts/tests/**"
+      - "scripts/**"
+      - "package-lock.json"
+      - "hooks/antigravity-statusline-shim.ts"
+      - "hooks/worktree-git-guard.ts"
     portability: portable
     changeset-gated: true
     requires:
