@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 373
-version: 1.3.1
+version: 1.4.0
 ---
 
 # CI drift harness
@@ -131,7 +131,7 @@ guarantees is broken or an engine-specific exception lacks its evidence.
   `name` names the capability, and the `id` input of the `ci-job` run step is
   the independent fact it is checked against.
 - **Job shapes.** Every GitHub job attributed to a capability has exactly one of
-  three shapes. A filter is an in-job filter (a `dorny/paths-filter` step) or a
+  four shapes. A filter is an in-job filter (a `dorny/paths-filter` step) or a
   dedicated-workflow filter (a `paths` list under a comparable event of the
   workflow's `on:` block).
   - **Shape A, `ci-job` only.** The job uses `./.github/actions/ci-job` and the
@@ -143,6 +143,13 @@ guarantees is broken or an engine-specific exception lacks its evidence.
   - **Shape C, both.** The job uses `ci-job` and also carries a filter, in-job
     or dedicated-workflow. Governed by requirement 27 and by requirements 12 to
     18 for its filter together (requirements 29 and 28).
+  - **Shape D, selection predicate only.** The job does not use `ci-job`,
+    carries no filter, sits in one of the four later-stage callees of spec 0287
+    R1 (`_ci-modules.yml`, `_ci-governance.yml`, `_ci-extensions.yml`,
+    `_ci-integration.yml`), and its job-level `if:` carries the selection
+    predicate `S` of spec 0287 R28 (requirement 34 states the recognition rule).
+    Governed by requirement 34, and by neither requirements 12 to 18 nor
+    requirement 27(a).
 - **Migrated job.** A job of shape A or C, that is a job that uses
   `./.github/actions/ci-job`. Only shape A is a migrated job with no
   GitHub-side filter list.
@@ -371,6 +378,48 @@ guarantees is broken or an engine-specific exception lacks its evidence.
     Linux job has none required). The node of the setup step is compared with the runtime
     `node@<version>` of each member by major version, so an exact version such as `24.0.0`
     for the Node floor capabilities matches.
+34. **Shape D job: selection binding and glob checks (#2475).** A job attributed
+    to a capability by its key that does not use `ci-job`, carries no filter and
+    sits in one of the four later-stage callees of spec 0287 R1 SHALL be shape D
+    when its job-level `if:`, after every run of whitespace is collapsed to one
+    space, contains each of the literal operands
+    `github.event_name != 'pull_request'`, `inputs.selected == ''` and
+    `inputs.selected == 'all'`, and at least one operand of the form
+    `contains(inputs.selected, ',<x>,')`. The pull-request-only and
+    lane-successor wrappings of spec 0287 R28 keep these four operands, so they
+    are shape D as well. The harness SHALL NOT re-check the rest of the
+    predicate, whose exact text spec 0287 R9 pins. For a shape D job there is no
+    GitHub-side filter list: the selection is computed by the planner of spec
+    0287 R28 from the effective path set of the reference, so requirements 12 to
+    18 SHALL NOT apply to it, and the comparison of those requirements is
+    replaced by two checks.
+    - **(a) Selection binding.** The `if:` SHALL carry exactly one `contains`
+      operand, and its `<x>` SHALL be the capability the job key names (the
+      attribution of the Vocabulary). A `contains` operand naming any other id,
+      or two or more `contains` operands, SHALL fail with a non-zero result
+      naming the job, each `<x>` found and the capability identifier.
+    - **(b) Supported globs.** Requirement 27(b) applies to the capability
+      unchanged.
+
+    A job that does not meet every condition of the first sentence (it uses
+    `ci-job`, carries a filter, sits in another workflow file, has no `if:`, or
+    lacks one of the three fail-open operands or any `contains` operand) is not
+    shape D and keeps the verdict of the shape it has, so a plain-step job with
+    a path-bearing reference trigger and no predicate still fails as a
+    filtered-versus-unfiltered event under requirement 15. A shape D job that
+    gains a filter is shape B, never a silent shape D. The GitLab arm is
+    unchanged: the generator emits `changes:` from the same effective path set
+    (requirement 5), so both engines select a shape D capability from one set,
+    the GitHub side through `selected` and the GitLab side through `changes:`.
+    The checks are skipped under requirement 20 when the repository holds no
+    GitHub workflow artifacts. The harness's automated self-test (requirements
+    10 and 21) SHALL add, on `mkdtemp` fixture repositories only, these
+    verdicts, each asserting the exit status and that the message names the
+    capability or job: a shape D job whose `contains` operand names its own
+    capability, with a path-bearing reference trigger: passing; the same job
+    whose `contains` operand names another capability: failing (binding); a
+    plain-step job with a path-bearing reference trigger and no `if:`: failing
+    (requirement 15).
 
 <!-- markdownlint-enable MD029 -->
 
@@ -774,6 +823,36 @@ Then it fails closed naming the capability, the trigger kind and the entry,
      before any runtime gate could run
 ```
 
+**Scenario:** a plain-step job selected by the planner passes
+
+```text
+Given a capability `build` with a pull-request trigger carrying `paths`
+And   a job keyed `build` in `_ci-extensions.yml` that uses no `ci-job`, carries
+      no filter, and whose `if:` is the lane-successor form of spec 0287 R28
+      with `contains(inputs.selected, ',build,')`
+When the harness runs
+Then it reports no path-filter divergence for `build` (requirement 34)
+```
+
+**Scenario:** a selection predicate naming another capability is rejected
+
+```text
+Given the same job whose `if:` names
+      `contains(inputs.selected, ',lint-specs,')`
+When the harness runs
+Then it fails naming the job, `lint-specs` and `build`
+```
+
+**Scenario:** a plain-step job with no predicate keeps the path-filter verdict
+
+```text
+Given a capability with a pull-request trigger carrying `paths`
+And   its job uses no `ci-job`, carries no filter and has no `if:`
+When the harness runs
+Then it fails as a filtered event facing an unfiltered one (requirement 15),
+     listing the reference-only entries
+```
+
 ## Out of scope
 
 - Generating the GitHub Actions pipeline from the reference. This spec builds
@@ -838,6 +917,9 @@ Then it fails closed naming the capability, the trigger kind and the entry,
   `scripts/check-ci-parity.sh` today and may be its TypeScript port (spec
   0215 sub-spec I2, issue #1339); the requirements bind whichever form is the
   harness at the time.
+- Converting the shape D jobs of requirement 34 to `ci-job`, any Taskfile
+  change, and the text of the selection predicate itself, which spec 0287 R28
+  owns.
 - The edit of `docs/ci-reference-format.md`, which is part of the
   implementation change (requirement 23), not of this spec-PR.
 
