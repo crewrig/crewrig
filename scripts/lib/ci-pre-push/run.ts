@@ -31,7 +31,10 @@ export interface RunReport {
 
 export interface RunOptions {
   cwd: string;
-  /** Exported as BASE_REF to every task; omit when the target ref does not resolve locally. */
+  /**
+   * Exported as BASE_REF to every task: the merge-base SHA of HEAD and the target (spec 0279 R8e),
+   * or the target name without a merge-base; omit when the target ref does not resolve locally.
+   */
   baseRef?: string | null;
   /**
    * Whether `DRAFT_TASKS` receive CREWRIG_PR_DRAFT=true (spec 0279 R12). Default true, the push

@@ -103,7 +103,8 @@ describe("selectForShas over a real repository", () => {
     const dir = onBranch();
     const sel = select(dir);
     assert.deepEqual(sel.ids, ["always"]);
-    assert.equal(sel.baseRef, "origin/main");
+    // The base is the merge-base SHA of HEAD and origin/main: the branch point, since main has not moved.
+    assert.equal(sel.baseRef, git(dir, ["rev-parse", "main"]));
   });
 
   it("runs every tier capability with a notice when the base does not resolve", () => {

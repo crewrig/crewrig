@@ -681,7 +681,7 @@ B hooks/antigravity-statusline-shim.ts | class B, 75% directory cover; code edge
 B hooks/worktree-git-guard.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-hooks-stale-migration.test.ts, chain scripts/tests/setup-hooks-stale-migration.test.ts -> scripts/tests/setup-hooks-stale-harness.ts -> scripts/lib/setup/flow.ts -> scripts/lib/setup/steps-agy.ts -> scripts/lib/setup/antigravity-hooks.ts -> hooks/worktree-git-guard.ts
 
 ## ci-pre-push-replay
-closure 48791f4e7f0108c2; paths 13 -> 13; class none
+closure ce15446d2e2d4ce5; paths 13 -> 13; class none
 
 ## path-ownership-selftest
 closure 2e3eadeb26e3a6af; paths 17 -> 53; class A
