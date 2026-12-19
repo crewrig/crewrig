@@ -7,6 +7,8 @@
 //
 // Reads the capability file through the CI-parity reader (readCapabilities / TriggerRecord.paths)
 // and compiles globs with the shared glob engine: no second source of paths, no second matcher.
+// Also returns the base the checks diff against (`baseRef`, R8e, R8f): the merge-base commit of HEAD
+// and the target, so a target that advanced after the branch point does not leak its changes.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -32,7 +34,11 @@ export interface Selection {
   /** Selected capability ids, in tier-file order. */
   ids: string[];
   notices: string[];
-  /** The target ref when it resolves locally (the value to export as BASE_REF), else null. */
+  /**
+   * The base exported as BASE_REF (R8e, R8f): the merge-base commit SHA of HEAD and the target, so
+   * the checks see the branch's own changes when the target advanced; the target name when the
+   * target resolves but has no merge-base with HEAD; null when the target does not resolve locally.
+   */
   baseRef: string | null;
 }
 
@@ -57,6 +63,12 @@ export function targetRef(env: NodeJS.ProcessEnv = process.env): string {
 /** True when `ref` names a commit in the local repository. Local only: never fetches. */
 export function refResolves(repoDir: string, ref: string): boolean {
   return git(repoDir, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]) !== null;
+}
+
+/** The merge-base commit SHA of HEAD and `target`, or null when there is none. Never fetches. */
+export function mergeBaseSha(repoDir: string, target: string): string | null {
+  const out = git(repoDir, ["merge-base", "HEAD", target]);
+  return out === null || out.trim() === "" ? null : out.trim();
 }
 
 /** Capability records of `<repoDir>/ci/capabilities/`. */
@@ -174,7 +186,7 @@ export function selectForShas(
   const caps = loadCapabilities(repoDir);
   const tier = loadTier(repoDir);
   const target = targetRef(env);
-  const baseRef = refResolves(repoDir, target) ? target : null;
+  const baseRef = mergeBaseSha(repoDir, target) ?? (refResolves(repoDir, target) ? target : null);
   const union = new Set<string>();
   const reasons: string[] = [];
   for (const sha of shas) {

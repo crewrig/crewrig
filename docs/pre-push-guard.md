@@ -35,7 +35,11 @@ On `git push`, `.githooks/pre-push` resolves the checkout it runs in and calls
 `task ci:pre-push`, which runs `node scripts/ci-pre-push.ts`. The wrapper:
 
 1. Computes the changeset: the files that differ between `HEAD` and its
-   merge-base with `origin/main`, unioned over every ref being pushed.
+   merge-base with the target (`origin/main` by default), unioned over every
+   ref being pushed. The checks use the same base: the wrapper hands them the
+   merge-base commit SHA of `HEAD` and the target in `BASE_REF`, so when `main`
+   advanced after the branch point, its new commits are not part of the checked
+   diff and no rebase is needed (see *Choosing the base*).
 2. Selects the capabilities of the **fast tier** whose `pull-request` `paths:`
    filter in `ci/capabilities/` matches the changeset. A capability
    without a path filter always runs.
@@ -125,10 +129,18 @@ The other fast-tier capabilities without a `--test` line (`repository-scan`,
 
 ### Choosing the base
 
-The default base is `origin/main`. Override it with
-`CREWRIG_PRE_PUSH_BASE=<ref>`. When the base cannot be resolved locally the
-wrapper prints a notice and runs every capability of the fast tier; it never
-runs `git fetch` or any other network command.
+The target is `origin/main` by default. Override it with
+`CREWRIG_PRE_PUSH_BASE=<ref>`. The base the checks compare against is the
+merge-base of `HEAD` and the target, handed to every check as a commit SHA in
+`BASE_REF` (spec 0279 R8e). The wrapper prints one line naming it, for example
+`ci-pre-push: base: 2b111db9e2a1, merge-base of HEAD and origin/main`. A branch
+that is behind an advanced target therefore needs no rebase: the checks compare
+it with the commit it was cut from, not with the new tip of the target. When the
+target resolves but has no merge-base with `HEAD`, `BASE_REF` is the target name.
+When the base cannot be resolved locally the wrapper prints a notice and runs
+every capability of the fast tier; it never runs `git fetch` or any other
+network command. CI is unaffected: CI never runs the wrapper, and a pull request
+run passes its own `BASE_REF`.
 
 ### Draft pull requests and spec 0168 R1
 

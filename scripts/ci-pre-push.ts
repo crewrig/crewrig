@@ -7,6 +7,8 @@
 // Environment: CREWRIG_PRE_PUSH_REFS holds the git pre-push stdin lines (unset: a push of HEAD;
 //   ignored with --ready, which always checks HEAD); CREWRIG_PRE_PUSH_BASE overrides the target ref
 //   (default origin/main); FORCE=true lets `hooks install` replace a foreign core.hooksPath.
+//   Every check gets BASE_REF = the merge-base commit SHA of HEAD and the target (R8e), not the
+//   target name, so a target that advanced after the branch point is not part of the checked diff.
 // Checks: selects the fast-tier `ci:<id>` tasks the pushed changeset can affect and runs them. With
 //   --ready the selection is the same, but no task receives CREWRIG_PR_DRAFT=true (spec 0279 R23).
 // Exit: 0 all selected tasks passed or an explicit no-op notice, 1 a task failed, a fail-closed
@@ -87,6 +89,9 @@ async function main(argv: readonly string[]): Promise<number> {
     throw err;
   }
   for (const n of selection.notices) say(n);
+  const target = select.targetRef();
+  if (selection.baseRef !== null && selection.baseRef !== target)
+    say(`base: ${selection.baseRef.slice(0, 12)}, merge-base of HEAD and ${target}`);
   if (selection.ids.length === 0) {
     say("no fast-tier check selected for this changeset: nothing to run");
     return 0;
