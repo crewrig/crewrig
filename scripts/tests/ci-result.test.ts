@@ -826,17 +826,19 @@ describe("a deduplicated push cites the merge_group run (spec 0287 R34)", () => 
 });
 
 // Spec 0287 R28 (issue #2475): ratchet and lint-typescript skip only on a pull request at draft or ready, when pr-scope
-// succeeded and its `selected` names other paths; an empty, `all` or malformed selection and any other tier refuse it.
+// succeeded and its `selected` names other paths; an empty, `all` or malformed selection, any other tier and any other
+// event refuse it (R32).
 describe("ratchet and lint-typescript skip only when the path selection leaves them out (spec 0287 R28)", () => {
   const requiredSkip = (
     job: string,
     tier: string,
     selected: string | undefined,
     scope: "success" | "failure" = "success",
+    event = "pull_request",
   ): string[] => {
     const needs = needsOf({
       name: "",
-      event: "pull_request",
+      event,
       selected: "all",
       results: { [job]: "skipped", "pr-scope": scope },
       specOnly: "false",
@@ -845,10 +847,17 @@ describe("ratchet and lint-typescript skip only when the path selection leaves t
     });
     const outputs = needs["pr-scope"]?.outputs;
     if (outputs !== undefined && selected !== undefined) outputs["selected"] = selected;
-    return verdict({ event: "pull_request", needs, selected: "all", groupIds: GROUPS }).map(
-      (o) => o.job,
-    );
+    return verdict({ event, needs, selected: "all", groupIds: GROUPS }).map((o) => o.job);
   };
+  /** Every shape of the pr-scope `selected` output: other ids, the job's id, empty, all, malformed, absent. */
+  const selections = (job: string): (string | undefined)[] => [
+    ",other-job,",
+    `,${job},`,
+    "",
+    "all",
+    "not a list",
+    undefined,
+  ];
   for (const job of ["ratchet", "lint-typescript"]) {
     it(`${job}: a skip at draft or ready is permitted when the selection names other paths`, () => {
       assert.deepEqual(requiredSkip(job, "draft", ",other-job,"), [], job);
@@ -858,10 +867,25 @@ describe("ratchet and lint-typescript skip only when the path selection leaves t
       for (const selected of [`,${job},`, "", "all", "not a list"])
         assert.deepEqual(requiredSkip(job, "draft", selected), [job], `${job} ${selected}`);
     });
-    it(`${job}: a skip is refused at full, queue or with pr-scope failed, and a success is never refused`, () => {
+    it(`${job}: a skip is refused at full, with pr-scope failed, or without a selected output`, () => {
       assert.deepEqual(requiredSkip(job, "full", ",other-job,"), [job], job);
       assert.ok(requiredSkip(job, "draft", ",other-job,", "failure").includes(job), job);
       assert.deepEqual(requiredSkip(job, "draft", undefined), [job], `${job} without selected`);
     });
+    it(`${job}: a skip at tier full on a pull_request is refused whatever selected holds`, () => {
+      for (const selected of selections(job))
+        assert.deepEqual(requiredSkip(job, "full", selected), [job], `${job} ${String(selected)}`);
+    });
+    // The draft and ready rows isolate the event guard: on a pull_request, the narrow selection permits them.
+    for (const event of ["merge_group", "push"])
+      it(`${job}: a skip on ${event} is refused at every tier, whatever selected holds`, () => {
+        for (const tier of ["draft", "ready", "queue", "push", "full"])
+          for (const selected of selections(job))
+            assert.deepEqual(
+              requiredSkip(job, tier, selected, "success", event),
+              [job],
+              `${job} ${event} ${tier} ${String(selected)}`,
+            );
+      });
   }
 });
