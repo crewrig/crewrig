@@ -419,7 +419,10 @@ guarantees is broken or an engine-specific exception lacks its evidence.
     capability, with a path-bearing reference trigger: passing; the same job
     whose `contains` operand names another capability: failing (binding); a
     plain-step job with a path-bearing reference trigger and no `if:`: failing
-    (requirement 15).
+    (requirement 15); a plain-step job with a path-bearing reference trigger
+    whose `if:` carries a `contains` operand but lacks one fail-open operand
+    (for example `inputs.selected == ''`): not shape D, failing (requirement
+    15).
 
 <!-- markdownlint-enable MD029 -->
 
