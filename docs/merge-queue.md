@@ -101,10 +101,10 @@ never match a whole sentence. The ejection reason of step 1 only orients (the
 `checks_timed_out`); it proves nothing. A signature that matches none of the
 blocks below, or only in part, is "anything else": it goes to the owner.
 
-**1. A `git fetch` timeout** (the checkout, or the `ci-job` deepening fetch
-before PR #2456).
+**1. A `git fetch` timeout** (the `ci-job` deepening fetch before PR #2456; a
+timeout of the checkout fetch would read the same, none seen yet).
 
-- Read in: the **job log**. The annotations hold no network text, only `Process completed with exit code 128` for the git step (plus the `127` cascade and the cancel), and the failed step is `Run ./.github/actions/ci-job` (or `Run actions/checkout@v4`), which `gh run view --log` prints as `UNKNOWN STEP`.
+- Read in: the **job log**. The annotations hold no network text, only `Process completed with exit code 128` for the git step (plus the `127` cascade and the cancel), and the failed step is `Run ./.github/actions/ci-job`, which `gh run view --log` prints as `UNKNOWN STEP`.
 - Command: `gh run view <id> --attempt <n> --log --job <job id> | grep -i -B2 -A1 'timed out after'`
 - Match: `Connection timed out after` on a `fatal: unable to access` line, the first failure of the job, directly followed by `exit code 128`.
 - Seen in: run 50393454060 job 155478956176 (PR #2452, 300013 ms), run 50394961964 job 155484378693 (PR #2451, 300004 ms), run 50396780019 job 155489214524 (PR #2449, 300038 ms); spec 0264.
@@ -137,12 +137,13 @@ with the server", so the name sits inside it) and `received a shutdown signal`.
   the job reads `cancelled`, its step `Run ./.github/actions/ci-job` is still
   `in_progress` with no `completed_at`, the log was never written (`gh api repos/crewrig/crewrig/actions/jobs/<job id>/logs` answers 404 `BlobNotFound`)
   and the only annotation is `The run was canceled by @<login>.`, the cancel
-  that ended the run, not its cause. Three other jobs show the same step
-  shape: two were cancelled by something else (155772120820 by
-  `cancel-on-failure`, 155270454417 by a concurrency cancel, `Canceling since a
-  higher priority waiting request`), and 154360708721 ended with `The job has
-  exceeded the maximum execution time of 21m0s` on a stuck test step. A lost
-  runner and a hung suite leave the same trace, so the shape proves nothing.
+  that ended the run, not its cause. Three other jobs were also left
+  mid-step: 155772120820 and 155270454417 were cancelled by something else (the
+  first by `github-actions[bot]`, while a sibling job of its run had failed, the
+  second by a concurrency cancel, `Canceling since a higher priority waiting
+  request`), and 154360708721 ended with `The job has exceeded the maximum
+  execution time of 21m0s` on a stuck test step. A lost runner and a hung suite
+  leave the same trace, so the shape proves nothing.
   List the stuck step with
   `gh api repos/crewrig/crewrig/actions/jobs/<job id> --jq '[.steps[]|select(.status=="in_progress")|.name]'`
   and, when it names one, report the diagnosis to the owner, as for the first ejection of #2449.
