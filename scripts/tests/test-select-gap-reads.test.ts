@@ -101,7 +101,7 @@ test("class R adds a pending wildcard read as before, from the pending list of i
 
 test("class S: a wildcard read that a closure file declares in a scans directive gives no finding, and the scan adds it with its declaring file", () => {
   const docs = ["docs", "**"].join("/");
-  const text = { [ENTRY]: `// test-select: scans ${docs}\n`, ...TREE };
+  const text: Record<string, string> = { [ENTRY]: `// test-select: scans ${docs}\n`, ...TREE };
   const account = accountScans({
     files: Object.keys(text),
     caps: [{ id: "skill-scripts-ts", paths: [ENTRY], closure: [ENTRY] }],
