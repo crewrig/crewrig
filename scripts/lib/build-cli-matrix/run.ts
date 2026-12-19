@@ -11,6 +11,7 @@ import { assemble } from "./assemble.ts";
 import { readManifest, rowHeadingId } from "./manifest.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+// test-select: scans docs/cli-matrix/**
 const SOURCE_DIR = join(ROOT, "docs", "cli-matrix");
 const TARGET = join(ROOT, "docs", "cli-matrix.md");
 const FIX = "task cli-matrix:build";
