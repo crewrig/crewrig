@@ -72,9 +72,8 @@ jobs:
           cache: true
 
   # Issue #2321 step 8c, lane E2 head. Spec 0049 R33, spec 0287 R29: the seven members share node 24 and no yq. Install
-  # levels ascend (none, then omit-dev), and component-drift is the one member with a cache (R33 b). org-workspaces has no
-  # paths:, so the head carries no `if:` and runs on every event (spec 0287 R28). timeout-minutes: 10 is a hang guard
-  # (see extensions-yq); the members' maxima sum to 137 s.
+  # levels ascend (none, then omit-dev), and component-drift is the one member with a cache (R33 b). timeout-minutes: 10
+  # is a hang guard (see extensions-yq); the members' maxima sum to 137 s.
   # A lane head (spec 0287 R28, issue #2475): every member has a `paths:` filter, so the job runs on S alone.
   extensions-checks:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-manifest,') || contains(inputs.selected, ',cli-matrix-fresh,') || contains(inputs.selected, ',cli-matrix-fresh-selftest,') || contains(inputs.selected, ',org-workspaces,') || contains(inputs.selected, ',org-workspaces-selftest,') || contains(inputs.selected, ',setup-differential,') || contains(inputs.selected, ',component-drift,') }}
@@ -136,8 +135,8 @@ jobs:
           id: component-drift-selftest
           cache: true
 
-  # Lane E2 tail. The inline build runs no ci-job and has no path filter, so it is always selected; its condition lists
-  # it in the same form as a path-filtered member (spec 0287 R28: an always-selected member appears in `selected`).
+  # Lane E2 tail. The inline build runs no ci-job, so its `paths:` (issue #2475) act through this condition alone: it
+  # runs when `selected` lists `build` (spec 0287 R28).
   build:
     needs: component-drift-selftest
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',build,')) }}

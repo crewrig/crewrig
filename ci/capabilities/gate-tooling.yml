@@ -323,9 +323,9 @@ capabilities:
     command:
       - task ci:check-task-provisioning-selftest
 
-  # Spec 0238 R1-R3, R13: the shell / JavaScript / Python footprint ratchet. No `paths:` filter and not changeset-gated: any
-  # change may add a shell file. Its list-growth and Python arms diff against the merge-base with BASE_REF, hence
-  # `history-depth: full`. Standard library only, so no `npm ci`.
+  # Spec 0238 R1-R3, R13: the shell / JavaScript / Python footprint ratchet. Not changeset-gated; its `paths:` (spec 0287
+  # R28, issue #2475) hold those files, the script trees and its list files. Its list-growth and Python arms diff against
+  # the merge-base with BASE_REF, hence `history-depth: full`. Standard library only, so no `npm ci`.
   - id: ratchet
     group: gate
     name: "Shell, JavaScript and Python footprint ratchet"
@@ -387,8 +387,8 @@ capabilities:
       - task ci:ratchet-selftest
 
   # Spec 0238 R4-R8, R12, R13: type-check, erasable syntax, Oxlint type-aware strict typing and Oxfmt check on every
-  # tracked *.ts outside the built-copy trees (and the JavaScript in ci/js-exceptions.txt, spec 0266 R16). No `paths:`
-  # filter: a lockfile, tsconfig.json or lint-config change must re-run it.
+  # tracked *.ts outside the built-copy trees (and the JavaScript in ci/js-exceptions.txt, spec 0266 R16). Its `paths:`
+  # (spec 0287 R28, issue #2475) hold the sources, the lockfile, tsconfig.json and the lint configs.
   - id: lint-typescript
     group: gate
     name: "TypeScript type-check, erasable syntax, lint and format"

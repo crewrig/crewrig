@@ -169,7 +169,8 @@ capabilities:
         other supported engines (spec 0261 R17, R21).
 
   # Spec 0256 R40 (ticket #1335), PR B1, plan finding v1-F3: the Windows exercise of layer 1: the same unit suites as
-  # `setup-modules-ts` under pwsh; the POSIX-only ones skip on win32. No timing budget, no `paths:` filter, as above.
+  # `setup-modules-ts` under pwsh; the POSIX-only ones skip on win32. No timing budget. Its `paths:` (spec 0287 R28,
+  # issue #2475) filter it only at the ready tier of a pull request.
   - id: windows-setup-units
     group: windows
     name: "Windows setup module unit suites: production install, floor guard and the layer-1 suites"

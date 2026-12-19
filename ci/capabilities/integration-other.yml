@@ -272,8 +272,8 @@ capabilities:
       - task ci:e2e
 
   # Spec 0240 R4-R11, R13, R16: the Node.js floor guard, the production-dependency step and the shared scripts/lib/
-  # TypeScript modules with their node --test suites. No `paths:` filter, like `ratchet`: the suites are fast, and a
-  # lockfile or setup-script change must re-run them. production-dependencies.test.ts skips itself when `npm ping` fails.
+  # TypeScript modules with their node --test suites. Its `paths:` (spec 0287 R28, issue #2475) hold scripts/lib/,
+  # scripts/tests/ and the manifests. production-dependencies.test.ts skips itself when `npm ping` fails.
   - id: runtime-foundations
     group: integration
     name: "Node.js floor guard, production-dependency step and shared TS modules"
@@ -307,8 +307,8 @@ capabilities:
       # suites run in `windows-service-task`.
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-backend.test.ts scripts/tests/service-bundle-closure.test.ts scripts/tests/service-launcher-installed-wrapper.test.ts scripts/tests/service-exec.test.ts scripts/tests/service-program-lookup.test.ts scripts/tests/service-file-size.test.ts scripts/tests/service-install.test.ts scripts/tests/service-launchd-systemd.test.ts scripts/tests/service-launcher-child.test.ts scripts/tests/service-launcher-record.test.ts scripts/tests/service-launcher-token.test.ts scripts/tests/service-launcher-palace-path.test.ts scripts/tests/service-listener-pid.test.ts scripts/tests/service-names.test.ts scripts/tests/service-os-inspect.test.ts scripts/tests/service-owner-check.test.ts scripts/tests/service-probe.test.ts scripts/tests/service-process-tree.test.ts scripts/tests/service-program-install.test.ts scripts/tests/service-schtasks.test.ts scripts/tests/service-schtasks-uninstall.test.ts scripts/tests/service-snapshot-failure.test.ts scripts/tests/service-task-ownership.test.ts scripts/tests/service-task-snapshot.test.ts scripts/tests/service-task-state.test.ts scripts/tests/service-token-argv.test.ts scripts/tests/service-trust-wrapper.test.ts scripts/tests/service-unit-render.test.ts scripts/tests/service-windows-task-xml.test.ts scripts/tests/mcp-launcher-lifecycle.test.ts
       # Spec 0258 R15, R28, R34 (ticket #1337): the calendar-trigger renderers and backends of the service layer, the
-      # harness-curator differential (shell leg retired with the `.sh` shims, spec 0258 R32) and its callers guard. No `paths:`
-      # filter: the job already runs on every change, which covers the curator and schedule paths.
+      # harness-curator differential (shell leg retired with the `.sh` shims, spec 0258 R32) and its callers guard. The
+      # `paths:` above (issue #2475) hold the schedule modules but not the curator scripts under artifacts/.
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-schedule-launchd-systemd.test.ts scripts/tests/service-schedule-names.test.ts scripts/tests/service-schedule-render.test.ts scripts/tests/service-schedule-schtasks.test.ts scripts/tests/harness-curator-differential.test.ts scripts/tests/harness-curator-callers.test.ts
       # Spec 0252 PR C (issue #1330): the ChromaDB trio, black-box through the TypeScript entries, and the open-file floor
       # (needs python3; the Windows-capable parts also run in `windows-chroma-trio`).
@@ -365,7 +365,8 @@ capabilities:
     command:
       - task ci:worktree-guard
 
-  # Spec 0290: attestation check (no model call, no secret); unfiltered like check-skill-versions, it selects changed skills itself.
+  # Spec 0290: attestation check (no model call, no secret); path-selected like check-skill-versions (spec 0287 R28,
+  # issue #2475), it still selects changed skills itself.
   - id: skill-evals-attestation
     group: integration
     name: "Check that changed skills carry a fresh evals/results.json attestation"

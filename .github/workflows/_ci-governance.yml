@@ -357,7 +357,7 @@ jobs:
 
   # Spec 0147 R21, R23: the exhaustive run lives in its own scheduled
   # workflow (changeset-coverage.yml). Its script's regression test stays on the
-  # pull-request path here, with no path filter, like `ratchet`.
+  # pull-request path here, with no path filter.
   changeset-coverage-test:
     needs: governance-yq
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',changeset-coverage-test,')) }}

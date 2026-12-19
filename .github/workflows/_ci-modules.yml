@@ -86,7 +86,7 @@ jobs:
   # guards against a hung entry suite in any member holding one of the 20 concurrency slots until the six-hour default.
   # The former six jobs ran 12 to 21 s each on the runner (last eight green build runs, 2026-12-15), so 10 minutes is a
   # hang guard for the whole group; it is not the sum of member limits, since the former jobs had none.
-  # Lane M2 successor (issue #2321 step 8c). Every member is always selected, so the condition lists all six.
+  # Lane M2 successor (issue #2321 step 8c). Every member has `paths:` (issue #2475), so the condition lists all seven.
   node-24-0-floor:
     needs: modules-units-a
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',usage-capture-node-24-0,') || contains(inputs.selected, ',worktree-guard-node-24-0,') || contains(inputs.selected, ',mempalace-transcript-node-24-0,') || contains(inputs.selected, ',install-ts-node-24-0,') || contains(inputs.selected, ',build-components-ts-node-24-0,') || contains(inputs.selected, ',extension-builders-ts-node-24-0,') || contains(inputs.selected, ',crewrig-module-type-node-24-0,')) }}

@@ -3,8 +3,8 @@ capabilities:
 
   # Spec 0254 R23: the extension builders' copy of the Windows template (windows-build-components):
   # scripts/tests/lib/windows-extension-proof.ts builds every golden subject with the TypeScript entries from pwsh and
-  # compares each file with the committed golden tree. No timing budget and no `paths:` filter: the proof must not skip
-  # silently on a change it does not list.
+  # compares each file with the committed golden tree. No timing budget. Its `paths:` (spec 0287 R28, issue #2475)
+  # filter it only at the ready tier of a pull request.
   - id: windows-extension-builders
     group: windows
     name: "Windows extension and plugin builders: production install, floor guard, golden proof and unit suites"
