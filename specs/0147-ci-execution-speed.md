@@ -427,7 +427,8 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
       `ci-result`; spec 0287 R37). The owner maxima of decision O1 of #2466 are
       upper bounds: a class whose measured count is at or below its O1 maximum
       records that measured count, so it is never above O1, and a class still
-      above it records its measured count until a later slice lowers it.
+      above it records its measured count until a later slice lowers it. The
+      gap of each class still above its O1 maximum is tracked in issue #2484.
 
 ### Rationale: per-class job-count guard (requirement 47)
 
