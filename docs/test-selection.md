@@ -72,18 +72,20 @@ none. Narrowing the two capabilities is a follow-up to their select lines.
 
 A `select.reads` entry with a wildcard (`*`, `?`, `[` or `{`) names a set of
 files, so it does not show which files a suite reads. The planner accepts such
-an entry in two cases only: it is a class S scan, declared in
-`docs/test-selection/gap-declarations.json` under `patternScans` with the source
-line that performs the scan; or it is one of the frozen `pendingWildcardReads`
-pairs in the same file, which are the wildcard reads that predate this rule.
-Any other wildcard stops `--gap-globs --write` and `--check` with
+an entry in two cases only: a closure file declares the glob in a
+`// test-select: scans <glob>` directive, a class S scan (spec 0325 R15 (a)); or it
+is one of the frozen `pendingWildcardReads` pairs in
+`docs/test-selection/gap-declarations.json`, which are the wildcard reads that predate
+this rule. Any other wildcard stops `--gap-globs --write` and `--check` with
 `select.reads <glob> is a wildcard: list the files read, or declare a class S scan`.
 
 The pending list holds 69 pairs over 19 capabilities. It can only shrink: a pair
-leaves it when its capability lists the files it reads or declares a class S
-scan for the glob. No pair is under `docs/`, because the two `docs/**` scans, on
-`docs-index` and `skill-scripts-ts`, are class S. Draining the rest is #2477,
-which waits on #2453.
+leaves it when its capability lists the files it reads, or when a closure file
+declares that glob in `scans`; #2477 drains it and consumes only the `scans`
+directives and the `patternScanExemptions` and `scanCoverWaivers` tables (spec 0325
+R15 (f)). No pair is under `docs/`: the `docs/**` scans of `docs-index` and
+`skill-scripts-ts` are class S, declared by `scripts/lib/docs-index/walk.ts` and
+`scripts/tests/lib/callers-sweep.ts`.
 
 ## Reading the table
 
@@ -110,7 +112,7 @@ The edge rule: a static, dynamic or `require` import, a `test-select: loads` dec
 | R, declared read (`select.reads`, file coverage) | audit row of the capability in [docs/test-selection.md](#per-capability-audit) |
 | W, pattern read (rooted wildcard literal of a closure file) | source file and the number of its literals (no line number) |
 | H, input of a check (its own `paths:`) | the check reads it (the provenance names the check) |
-| S, pattern scan of a suite (`PATTERN_SCANS`) | the suite scans tracked files by pattern; the provenance names it and the run |
+| S, pattern scan (a `scans` directive of a closure file, spec 0325 R15) | the declaring file and the glob, with no line number |
 | T, own test of the gap listing (`OWN_TEST_WIRING`) | the PR wires the test into the job |
 | C, R17 companion of the root Taskfile | R17 (spec 0278): a capability that lists the root Taskfile lists its companions |
 
@@ -142,11 +144,24 @@ Class R leaves out these reads, which the audit marks over-declared (see [Over-d
 - `golden-regen-base`: `ci/task-pin.json`, `ci/yq-pin.json`, `ci/capabilities/**`
 - `golden-regen-skills`: `ci/task-pin.json`, `ci/yq-pin.json`, `ci/capabilities/**`
 
-### Known pattern-scan gaps, follow-up
+### Pattern scans (spec 0325 R15)
 
-Each test or helper below runs `git ls-files` and scans the tracked files by a directory or a pattern that no capability's `paths:` reach. The rule adds no glob for them: a suite that scans by pattern gets a class S declaration (docs/test-selection/gap-declarations.json, patternScans), as the release driver does. A row here (knownPatternScanGaps) adds no glob. A change to only those files can skip the job. Follow-up: issue #2453 (detect capability path gaps from suites that scan files by pattern) derives them, or declares each one, or narrows its scan.
+A suite or helper that lists tracked files by a pattern (`git ls-files`, `git ls-tree`, or a fixed
+directory it reads) declares the globs it reads with a `// test-select: scans <glob>` line beside the
+filter. The gap listing gives each capability whose closure holds the declaring file a class S path for
+each such glob that its `paths:` do not match, by file coverage (a shard group is one unit). The hand
+`patternScans` table is empty: its entries are these directives.
 
-`scripts/tests/build-components-references.test.ts` (`build-components-ts`: the whole tree (untracked list)); `scripts/tests/ci-cache-guard-scan.test.ts` (`path-ownership-selftest`: scripts/lib/governance and scripts/lib/ci-cache-guard, with two script files); `scripts/tests/ci-pre-push-replay.test.ts` (`ci-pre-push-replay`: the whole tree (cached and other files)); `scripts/tests/create-extension-skeleton-toolchain.test.ts` (`extension-builders-ts`: the whole tree); `scripts/tests/e2e-toml-subset.test.ts` (`e2e`: every tracked *.toml file); `scripts/tests/extension-references.test.ts` (`test-wiring-selftest`: the whole tree (untracked list)); `scripts/tests/install-references.test.ts` (`install-ts`: the whole tree (untracked list)); `scripts/tests/setup-references.test.ts` (`setup-modules-ts, windows-setup-units`: the whole tree (untracked list)); `scripts/tests/packaging-file-size.test.ts` (`packaging-modules-ts`: the packaging and docs-index directories and a regex list of scripts); `scripts/tests/test-select-decide.test.ts` (`ci-parity`: the whole tree); `scripts/tests/model-ci-tooling-agent-profiles.test.ts` (`model-ci-tooling-ts`: artifacts/*/agents/*/AGENT.md); `scripts/tests/lib/golden-regen-selftest.ts` (`golden-regen-setup, golden-regen-skills, golden-regen-base`: the whole tree (cached and other files)); `scripts/tests/lib/ci-parity-fixture.ts` (`ci-parity`: ci/, .github/ and .gitlab-ci.yml); `scripts/tests/lib/extension-trees.ts` (`extension-builders-ts-node-24-0, install-ts, windows-extension-builders`: extensions/core/hello-world); `scripts/tests/lib/windows-build-proof.ts` (`windows-build-components`: the agent and skill directories of .agents, .claude, .gemini and .github); `scripts/tests/lib/release-engine-fixture.ts` (`release-tests, build-components-ts, windows-build-components`: scripts/ except scripts/tests); `scripts/tests/lib/callers-sweep.ts` (`skill-scripts-ts`: the whole tree); `scripts/tests/lib/create-extension-sandbox.ts` (`extension-builders-ts`: the whole tree); `scripts/tests/lib/differential-sandbox.ts` (`check-taskfile-tree-selftest`: the whole tree); `scripts/tests/lib/governance-sandbox.ts` (`owners of its importers`: caller-supplied pathspecs (not expanded by the survey)); `scripts/tests/lib/mutation-copy.ts` (`owners of its importers`: caller-supplied pathspecs (not expanded by the survey)).
+Every enumerator of a closure (a `ls-files` or `ls-tree` token in code, never in a comment) is accounted
+for: it declares `scans`, or `patternScanExemptions` covers its file, with a kind and a reason. The kinds
+are `whole-tree-assert` (an assertion over every tracked file, decided by the merge queue only, since
+`merge_group` selects everything, ADR-0030), `whole-tree-copy` (a copy of the tree into a sandbox),
+`tooling` and `machinery`. The ledger lists them.
+
+`scanCoverWaivers` name the (capability, glob) pairs whose class S cover would push a `per_class_jobs` class
+above its maximum. A waived pair adds no path and is an open gap in the ledger. A waiver only shrinks: the
+gap listing and `task ci:ci-budget` raise `stale-waiver` when the glob is already covered or the class has
+headroom. A directory walk that no `scans` line declares is not detected (R15 (e), #2432).
 
 ### Override list
 
