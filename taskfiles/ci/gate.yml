@@ -93,7 +93,7 @@ tasks:
     desc: Run the CI time budget check and durations refresh self-tests (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
     cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-budget-check.test.ts {{.REPO_DIR}}/scripts/tests/ci-durations-refresh.test.ts'
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-budget-check.test.ts {{.REPO_DIR}}/scripts/tests/ci-budget-waivers.test.ts {{.REPO_DIR}}/scripts/tests/ci-durations-refresh.test.ts'
   check-agents-size:
     desc: Fail when the AGENTS.md size budget is exceeded (pre-push mirror of the CI job)
     cmds:

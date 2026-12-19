@@ -90,6 +90,22 @@ test("outcome fixed by declaration: a loads edge of the branch reaches the chang
   assert.match(v.evidence, /scripts\/lib\/a\.ts declares loads scripts\/plugins\/\*\.ts/);
 });
 
+test("R15 (a): the overlay of the branch carries the scans of a file as data reads, and the replay decides on them", () => {
+  const text = "// test-select: reads data/r/**\n// test-select: scans data/s/**\nexport {};\n";
+  const decl = currentDecls(
+    ["scripts/lib/a.ts", "scripts/lib/b.ts"],
+    (f) => (f === "scripts/lib/a.ts" ? text : "export {};\n"),
+    new Map(),
+  );
+
+  const v = decide({ "data/s/y.json": "{}\n" }, decl);
+
+  assert.deepEqual(decl.reads.get("scripts/lib/a.ts"), ["data/r/**", "data/s/**"]);
+  assert.equal(decl.reads.has("scripts/lib/b.ts"), false);
+  assert.equal(v.outcome, "fixed by declaration");
+  assert.match(v.evidence, /reads, data\/s\/y\.json matches data\/s\/\*\*/);
+});
+
 test("a change nothing selects, and a family absent from the head tree, are unclassified", () => {
   assert.equal(decide({ "docs/readme.md": "v2\n" }, noDecls).outcome, "unclassified");
   assert.equal(decide({ "docs/readme.md": "v2\n" }, noDecls, "gone").outcome, "unclassified");

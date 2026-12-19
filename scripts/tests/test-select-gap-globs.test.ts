@@ -8,12 +8,9 @@ import { test } from "node:test";
 
 import { createEdgeContext } from "../lib/test-select/gap-classes.ts";
 import { collapseGaps, matchedBy, trackedIndex } from "../lib/test-select/gap-collapse.ts";
-import {
-  A_MAX_LINES,
-  PATTERN_SCANS,
-  planGapGlobs,
-  type CapInput,
-} from "../lib/test-select/gap-globs.ts";
+import { A_MAX_LINES, planGapGlobs, type CapInput } from "../lib/test-select/gap-globs.ts";
+import { accountScans, scanFacts, type ScanAccount } from "../lib/test-select/gap-scans.ts";
+import type { ScanWaiver } from "../lib/test-select/gap-tables.ts";
 import { R17_COMPANIONS, ROOT_TASKFILE } from "../lib/test-select/gap-units.ts";
 import { globToRegExp } from "../lib/glob-engine.ts";
 
@@ -318,37 +315,74 @@ test("R17 companions: a list that names the root Taskfile gets the companions it
   );
 });
 
-test("class S: a suite's pattern scans are added unless the paths name the glob literally, each with its suite and run", () => {
-  // The declared scans are read from PATTERN_SCANS, not repeated here: a glob literal in this file would be a pattern read of
-  // the ci-parity job (gap-wild.ts). The monorepo directory is the one the paths name literally.
-  const declared = (PATTERN_SCANS["release-driver-modules-ts"] ?? []).map((p) => p.glob);
-  const named = declared.find((g) => g.startsWith("scripts/lib/monorepo-release/")) as string;
-  const files = [
-    "scripts/tests/e.test.ts",
-    "scripts/lib/framework-release/x.ts",
-    "scripts/tests/monorepo-release-a.test.ts",
-  ];
-  const ctx = createEdgeContext(files, () => "", []);
-  const cap: CapInput = {
-    id: "release-driver-modules-ts",
-    paths: ["scripts/tests/e.test.ts", named],
-    reads: [],
-    entries: ["scripts/tests/e.test.ts"],
+test("class S: a scans directive of a closure file is added unless the paths cover the glob by file, with the declaring file as provenance", () => {
+  // The globs are built from parts: a rooted wildcard literal in this file would be a pattern read of the ci-parity job
+  // (gap-wild.ts). The suite declares three scans; the paths already match the files of one, by another glob text.
+  const lib = ["scripts", "lib", "framework-release", "**"].join("/");
+  const driver = ["scripts", "framework-release-*.ts"].join("/");
+  const named = ["scripts", "lib", "monorepo-release", "**"].join("/");
+  const suite = "scripts/tests/e.test.ts";
+  const text: Record<string, string> = {
+    [suite]: `// test-select: scans ${lib}, ${driver}, ${named}\nexport {};\n`,
+    "scripts/lib/framework-release/x.ts": "export {};\n",
+    "scripts/framework-release-driver.ts": "export {};\n",
+    "scripts/lib/monorepo-release/y.ts": "export {};\n",
   };
+  const files = Object.keys(text);
+  const ctx = createEdgeContext(files, (f) => text[f], []);
+  const cap: CapInput = {
+    id: "scan-cap",
+    paths: [suite, "scripts/lib/monorepo-release/y.ts"],
+    reads: [],
+    entries: [suite],
+  };
+  const scans = accountScans({
+    files,
+    caps: [{ id: cap.id, paths: cap.paths, closure: [suite] }],
+    facts: (f) => scanFacts(f, text[f] ?? ""),
+    tables: { patternScanExemptions: {}, scanCoverWaivers: [] },
+  });
 
-  const [plan] = planGapGlobs({ files, ctx, caps: [cap] }).caps;
-  const scans = (plan?.added ?? []).filter((a) => a.cls === "S");
+  const [plan] = planGapGlobs({ files, ctx, caps: [cap], scans }).caps;
+  const added = (plan?.added ?? []).filter((a) => a.cls === "S");
 
   assert.deepEqual(
-    scans.map((a) => a.glob),
-    declared.filter((g) => g !== named),
-    "the monorepo directory is named literally by the paths, so it is skipped",
+    added.map((a) => a.glob),
+    [lib, driver],
+    "the monorepo glob matches only a file the paths already name, so it adds nothing",
   );
-  assert.match(
-    scans[0]?.provenance ?? "",
-    /^class S, suite scan: scripts\/tests\/monorepo-release-file-size\.test\.ts scans tracked files by pattern \(merge_group run 50385136465, PR #2452\)$/,
+  assert.equal(
+    added[0]?.provenance,
+    `class S, scan declared by ${suite} (spec 0325 R15)`,
+    "no line number and no file count",
   );
   assert.equal((plan?.added ?? []).filter((a) => a.glob === named).length, 0);
+});
+
+test("class S: a waived (capability, glob) pair adds no path, and a plan without the account adds no scan", () => {
+  const glob = ["docs", "**"].join("/");
+  const suite = "scripts/tests/e.test.ts";
+  const text: Record<string, string> = {
+    [suite]: `// test-select: scans ${glob}\nexport {};\n`,
+    "docs/a.md": "a\n",
+  };
+  const files = Object.keys(text);
+  const ctx = createEdgeContext(files, (f) => text[f], []);
+  const cap: CapInput = { id: "c", paths: [suite], reads: [], entries: [suite] };
+  const account = (waivers: ScanWaiver[]) =>
+    accountScans({
+      files,
+      caps: [{ id: "c", paths: cap.paths, closure: [suite] }],
+      facts: (f) => scanFacts(f, text[f] ?? ""),
+      tables: { patternScanExemptions: {}, scanCoverWaivers: waivers },
+    });
+  const globsOf = (scans?: ScanAccount): string[] =>
+    (planGapGlobs({ files, ctx, caps: [cap], scans }).caps[0]?.added ?? []).map((a) => a.glob);
+  const waiver: ScanWaiver = { capability: "c", glob, class: "k", reason: "r" };
+
+  assert.deepEqual(globsOf(account([])), [glob]);
+  assert.deepEqual(globsOf(account([waiver])), []);
+  assert.deepEqual(globsOf(undefined), []);
 });
 
 test("class B: a directory whose cover reaches 75% becomes `dir/**`; one below it lists its gap file exactly", () => {
