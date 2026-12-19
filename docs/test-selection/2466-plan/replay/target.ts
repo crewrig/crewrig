@@ -5,7 +5,11 @@
 // come from broad declared reads (artifacts/**, config/**, taskfiles/**, ci/capabilities/**, .claude/** ...): for those
 // the target replaces the closure by a fixed job set, reached once slice 1b narrows those reads. Union over the files.
 // v2: changeset-coverage-test is unconditional (spec 0147 R28, R23), so it joins the base set.
+import { BUDGET } from "./proposal.ts";
+
+// v3: gate / ci-budget is in the base set under the baseline placement (BUDGET_PLACEMENT=gate-job).
 export const BASE = [
+  ...(BUDGET === "gate-job" ? ["gate / ci-budget"] : []),
   "pr-scope",
   "gate / paths-plan",
   "governance / checks",

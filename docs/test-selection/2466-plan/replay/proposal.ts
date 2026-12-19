@@ -13,6 +13,13 @@ import { dump, load } from "js-yaml";
 import { durations, R } from "./lib.ts";
 
 const STAGE = Number(process.env.PROPOSAL_STAGE ?? "3");
+// Where ci-budget runs at stage 3 (BUDGET_PLACEMENT, env; v2-F1):
+//   gate-job   [default, the v3 baseline] its own classic job of the gate stage, `gate / ci-budget` (spec 0147 R42,
+//              ADR-0030 decision 11 as written);
+//   paths-plan a step of the gate-stage paths-plan job (evaluated and rejected: paths-plan is continue-on-error and
+//              carries no ci-job, spec 0287 R28, so a budget failure would no longer fail the run);
+//   checks     a member of governance / checks (v2; needs owner decision O8, an amendment of R42 and decision 11).
+export const BUDGET = process.env.BUDGET_PLACEMENT ?? "gate-job";
 
 // ---- point 3: docs/** replaced by the files the closure reads (proof in the plan, reads-audit.ts) -----------------
 const CLI = ["docs/cli-matrix.md", "docs/cli-matrix/**"];
@@ -311,13 +318,15 @@ export const MOVE_TO_CHECKS = new Set([
   "repository-scan",
   "path-ownership",
   "lint-specs",
-  "ci-budget",
+  ...(BUDGET === "checks" ? ["ci-budget"] : []),
   "lint-markdown",
   "docs-index",
   "check-agents-size",
   "check-rules-size",
   "check-comment-size",
 ]);
+// Every capability pulled out of its stage-2 job at stage 3: the checks members plus ci-budget wherever it goes.
+const PULLED = new Set([...MOVE_TO_CHECKS, "ci-budget"]);
 const unwrap = (s: string): string => s.replace(/^\$\{\{\s*/, "").replace(/\s*\}\}$/, "");
 function gated(job: Job, members: string[]): void {
   if (members.some((m) => ALWAYS.has(m))) return;
@@ -332,9 +341,9 @@ const gateAll = (jobs: Record<string, Job>): void => {
 };
 /** Removes the checks members from a job; drops the job and rewires its dependants when nothing is left. */
 function pull(jobs: Record<string, Job>, k: string, j: Job): void {
-  if (!membersOf(k, j).some((m) => MOVE_TO_CHECKS.has(m))) return;
-  const keep = (j.steps ?? []).filter((s) => !(isRun(s) && MOVE_TO_CHECKS.has(s.with?.id ?? "")));
-  if (keep.some(isRun) || !membersOf(k, j).every((m) => MOVE_TO_CHECKS.has(m))) {
+  if (!membersOf(k, j).some((m) => PULLED.has(m))) return;
+  const keep = (j.steps ?? []).filter((s) => !(isRun(s) && PULLED.has(s.with?.id ?? "")));
+  if (keep.some(isRun) || !membersOf(k, j).every((m) => PULLED.has(m))) {
     j.steps = keep;
     return;
   }
@@ -361,17 +370,28 @@ export function transformWorkflow(rel: string, text: string): string {
     // governance callee, where it reads `selected` (spec 0287 R3: a job the PLAN measures above 60 s leaves gate;
     // checks is 65 s p50). `checks` is a lane head with no needs; its predicate lists its members and is always true,
     // because its anchors have no paths. Inside it, docs-index keeps the default ci-job runtime gate.
-    if (rel.endsWith("_ci-gate.yml"))
+    if (rel.endsWith("_ci-gate.yml")) {
       for (const k of Object.keys(jobs)) if (k !== "paths-plan") delete jobs[k];
+      // v3 baseline: ci-budget stays in the gate stage as a classic job of one capability (no anchor needed, R3).
+      if (BUDGET === "gate-job")
+        jobs["ci-budget"] = {
+          "runs-on": "ubuntu-latest",
+          steps: [
+            { uses: "actions/checkout@v4", with: { "fetch-depth": "0" } },
+            {
+              uses: "./.github/actions/ci-job",
+              with: { id: "ci-budget", install: "omit-dev", gate: "false" },
+            },
+          ],
+        };
+    }
     if (rel.endsWith("_ci-governance.yml")) {
       const gate = (load(fs.readFileSync(R(".github/workflows/_ci-gate.yml"), "utf8")) as Workflow)
         .jobs;
       for (const [k, j] of Object.entries(gate)) {
-        if (k === "paths-plan" || k in jobs || membersOf(k, j).every((m) => MOVE_TO_CHECKS.has(m)))
+        if (k === "paths-plan" || k in jobs || membersOf(k, j).every((m) => PULLED.has(m)))
           continue;
-        j.steps = (j.steps ?? []).filter(
-          (st) => !(isRun(st) && MOVE_TO_CHECKS.has(st.with?.id ?? "")),
-        );
+        j.steps = (j.steps ?? []).filter((st) => !(isRun(st) && PULLED.has(st.with?.id ?? "")));
         delete j.needs;
         jobs[k] = j;
       }
@@ -399,12 +419,23 @@ export function transformWorkflow(rel: string, text: string): string {
 
 // governance / checks: the sum of its members' measured step times over the 10 latest green merge_group runs
 // (checks-cost.ts on the steps fetched by `fetch.ts steps`): setup 9 (1 + full checkout 3 + ci-job setup 5) +
-// repository-scan 2 + path-ownership 7 + lint-specs 14 + ci-budget 1 + lint-markdown 23 + docs-index 6 + three size
-// checks 3 = 65 s p50; the sum of the per-step maxima, 84 s, stands for p90. lint-markdown and docs-index are counted
-// with their own job setup (an upper bound). CHECKS_P90 (env) overrides p90 for the sensitivity run of critpath.ts.
+// repository-scan 2 + path-ownership 7 + lint-specs 14 + lint-markdown 23 + docs-index 6 + three size checks 3 = 64 s
+// p50; the sum of the per-step maxima, 83 s, stands for p90 (65 / 84 with ci-budget as a member, BUDGET=checks).
+// lint-markdown and docs-index are counted with their own job setup (an upper bound). CHECKS_P90 (env) overrides p90
+// for the sensitivity run of critpath.ts.
+const withBudget = BUDGET === "checks" ? 1 : 0;
 export const extraDurations: Record<string, { p50_s: number; p90_s: number }> = {
-  "governance / checks": { p50_s: 65, p90_s: Number(process.env.CHECKS_P90 ?? "84") },
+  "governance / checks": {
+    p50_s: 64 + withBudget,
+    p90_s: Number(process.env.CHECKS_P90 ?? String(83 + withBudget)),
+  },
 };
+// gate / ci-budget (BUDGET=gate-job), from the same measured steps of gate / repo-and-specs: setup job 1 (max 2),
+// full checkout 3 (5), ci-job setup 5 (12), ci-budget 1 (1) = 10 s p50, 20 s p90.
+if (BUDGET === "gate-job") extraDurations["gate / ci-budget"] = { p50_s: 10, p90_s: 20 };
+// paths-plan with ci-budget as a step (BUDGET=paths-plan), an estimate: + full history instead of depth 2 (checkout
+// max 5 against 3), + the task tool (1 s), + ci-budget (1 s): 13 -> 15 s p50, 19 -> 23 s p90.
+if (BUDGET === "paths-plan") extraDurations["gate / paths-plan"] = { p50_s: 15, p90_s: 23 };
 // A gate job moved to governance keeps its measured gate p50/p90 (not re-measured after it loses members).
 const DUR = durations();
 for (const k of [

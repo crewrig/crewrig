@@ -1,6 +1,8 @@
 // critpath.ts — the critical path (p90 model of spec 0147 R43) and the runner-minutes of a run with every Linux group
-// selected, today and at stage PROPOSAL_STAGE, per tier. The queue tier of the proposal is outside the evaluator: its
-// stage predicates AND an inputs.* value that is unknown on merge_group (stated in the plan).
+// selected, today and at stage PROPOSAL_STAGE (BUDGET_PLACEMENT for ci-budget), per tier. The committed QUEUE_CONTEXT
+// has no `inputs`, so gha-if.ts refuses any if: that reads inputs.* without being true (a pull-request-only job given
+// the predicate: v2-F2). The row `queue+selected` adds inputs.selected = 'all', which is what paths-plan publishes on
+// merge_group (planAll selects everything off pull_request): the context change slice 2 makes in tiers.ts.
 // Usage (repository root): PROPOSAL_STAGE=3 [CHECKS_P90=84] node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
 //   docs/test-selection/2466-plan/replay/critpath.ts
 import { loadGraph, project } from "../../../../scripts/lib/ci-budget/graph.ts";
@@ -21,12 +23,14 @@ const variants = [
   ["before", before, durations()],
   ["after", after, { ...durations(), ...extraDurations }],
 ] as const;
+const QUEUE_SELECTED = { ...QUEUE_CONTEXT, inputs: { selected: "all" } };
 for (const [name, read, dur] of variants) {
   const g = loadGraph(read);
   for (const [tier, ctx] of [
     ["draft", DRAFT_CONTEXT],
     ["ready", READY_CONTEXT],
     ["queue", QUEUE_CONTEXT],
+    ["queue+selected", QUEUE_SELECTED],
   ] as const) {
     try {
       const pj = project(g, ctx, dur);

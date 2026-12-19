@@ -53,4 +53,20 @@ for (const [job, step] of PARTS) {
   max += top;
   console.log(`${job} :: ${step}\tn=${a.length}\tp50=${m}\tmax=${top}`);
 }
-console.log(`governance / checks\tp50_s=${p50}\tp90_s(sum of maxima)=${max}`);
+const budget = (secs.get("gate / repo-and-specs :: ci-budget") ?? []).sort((x, y) => x - y);
+const b50 = budget[Math.floor(budget.length / 2)] ?? 0;
+const bMax = budget.at(-1) ?? 0;
+console.log(`governance / checks with ci-budget (O8)\tp50_s=${p50}\tp90_s(sum of maxima)=${max}`);
+console.log(
+  `governance / checks without ci-budget (baseline)\tp50_s=${p50 - b50}\tp90_s=${max - bMax}`,
+);
+// gate / ci-budget as its own gate job: setup job, full checkout, ci-job setup and the ci-budget step of repo-and-specs.
+const own = [
+  "Set up job",
+  "Run actions/checkout@v4",
+  "Run ./.github/actions/ci-job",
+  "ci-budget",
+].map((st) => (secs.get(`gate / repo-and-specs :: ${st}`) ?? []).sort((x, y) => x - y));
+const o50 = own.reduce((a, xs) => a + (xs[Math.floor(xs.length / 2)] ?? 0), 0);
+const oMax = own.reduce((a, xs) => a + (xs.at(-1) ?? 0), 0);
+console.log(`gate / ci-budget (baseline)\tp50_s=${o50}\tp90_s(sum of maxima)=${oMax}`);

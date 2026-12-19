@@ -34,9 +34,11 @@ interface Outcome extends FailRow {
 
 const jobOfCap = new Map(buildInventory().map((c) => [c.id, c.job]));
 const s3Job = (cap: string): string =>
-  MOVE_TO_CHECKS.has(cap)
-    ? "governance / checks"
-    : (jobOfCap.get(cap) ?? "").replace(/^gate \/ (?!paths-plan)/, "governance / ");
+  cap === "ci-budget" && !MOVE_TO_CHECKS.has(cap)
+    ? "gate / ci-budget"
+    : MOVE_TO_CHECKS.has(cap)
+      ? "governance / checks"
+      : (jobOfCap.get(cap) ?? "").replace(/^gate \/ (?!paths-plan)/, "governance / ");
 const refBefore = readReference(process.cwd());
 const refAfter = transformReference(refBefore.text);
 const ids = new Set(readCapabilities(refBefore.doc).map((c) => c.id));

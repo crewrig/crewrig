@@ -46,9 +46,12 @@ PROPOSAL_STAGE=3 n $P/replay.ts --variant after --files docs/merge-queue.md   # 
 n $P/matrix.ts                    # A1, the per-class matrix
 n $P/inventory.ts                 # A2, the capability inventory (JSON)
 n $P/reads-audit.ts --dir docs    # A3, the literal reads of docs/ per closure
-PROPOSAL_STAGE=3 n $P/critpath.ts # A4, the worst-case critical path; CHECKS_P90=<s> for the sensitivity run
+PROPOSAL_STAGE=3 n $P/critpath.ts # A4, the worst-case critical path per tier; CHECKS_P90=<s> for the sensitivity run
 PROPOSAL_STAGE=3 n $P/safety.ts   # A6, the failed steps kept or moved to the queue
 ```
+
+`BUDGET_PLACEMENT=gate-job|paths-plan|checks` (default `gate-job`, the v3 baseline) places
+`ci-budget` at stage 3 for `replay.ts`, `critpath.ts`, `safety.ts` and `matrix.ts` (A4).
 
 `fetch.ts failures` reads every run listed by `gh run list --workflow "Build & Validate" --status
 cancelled|failure --created ">=2026-11-13"`. A failing run usually ends as `cancelled`, because of
