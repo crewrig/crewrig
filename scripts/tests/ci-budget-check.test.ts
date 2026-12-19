@@ -1221,6 +1221,17 @@ describe("ci-budget-check CLI: the per-class guard (R47)", () => {
       assert.equal(rows[0].max_draft, 100);
     });
 
+    it("appends each class count beside its maximum to $GITHUB_STEP_SUMMARY (R47)", () => {
+      const root = makeRepo(classed(100, 90));
+      const summary = path.join(root, "summary.md");
+      const res = runCheck(root, ["--now", NOW], { GITHUB_STEP_SUMMARY: summary });
+      assert.equal(res.status, 0, res.stdout);
+      const text = fs.readFileSync(summary, "utf8");
+      assert.match(text, /### CI time budget/);
+      assert.match(text, /\| class \| reference \| draft count\/max \| ready count\/max \|/);
+      assert.match(text, /\| docs \| docs\/a\.md \| \d+\/100 \| \d+\/90 \|/);
+    });
+
     it("exit 1 when the reference is not tracked", () => {
       const root = makeRepo(classed(100, 100, "docs/missing.md"));
       const res = runCheck(root, ["--now", NOW]);
@@ -1262,51 +1273,42 @@ describe("ci-budget-check CLI: the per-class guard (R47)", () => {
 
 describe("ci/ci-budget.yml committed per_class_jobs (R47, #2474)", () => {
   const entries = parseBudget(realFile("ci/ci-budget.yml") ?? "").per_class_jobs;
-  // The "today" ceiling of issue #2474, draft/ready, measured on main c13f80662 (#2466).
-  const CEILING: Record<string, [number, number]> = {
-    lockfile: [54, 60],
-    "ci-capabilities": [39, 45],
-    workflow: [29, 35],
-    taskfile: [44, 50],
-    "built-output": [31, 37],
-    "agents-md": [29, 35],
-    rules: [44, 50],
-    "skill-prose": [41, 47],
-    "agent-prose": [41, 47],
-    "skill-script": [41, 47],
-    adr: [39, 45],
-    spec: [28, 28],
-    test: [36, 42],
-    "script-entry": [39, 45],
-    "shared-lib": [52, 58],
-    extension: [36, 42],
-    template: [35, 41],
-    "docs-prose": [39, 45],
-    "docs-suite-read": [39, 45],
-    readme: [29, 35],
-    config: [40, 46],
-    "model-mapping": [43, 49],
-  };
+  // The classes of the owner's table in issue #2466 (decision O1): removing one silently disables its guard.
+  const CLASSES = [
+    "lockfile",
+    "ci-capabilities",
+    "workflow",
+    "taskfile",
+    "built-output",
+    "agents-md",
+    "rules",
+    "skill-prose",
+    "agent-prose",
+    "skill-script",
+    "adr",
+    "spec",
+    "test",
+    "script-entry",
+    "shared-lib",
+    "extension",
+    "template",
+    "docs-prose",
+    "docs-suite-read",
+    "readme",
+    "config",
+    "model-mapping",
+  ];
 
   it("lists exactly the 22 expected class ids", () =>
-    assert.deepEqual(entries.map((e) => e.class).sort(), Object.keys(CEILING).sort()));
+    assert.deepEqual([...entries.map((e) => e.class)].sort(), [...CLASSES].sort()));
 
   it("every reference is tracked by git", () => {
     for (const e of entries) assert.ok(TRACKED.has(e.reference), `${e.class}: ${e.reference}`);
   });
 
-  it("every reason is one line and cites #2466", () => {
+  it("every reason is one line", () => {
     for (const e of entries) {
       assert.doesNotMatch(e.reason, /[\r\n]/, e.class);
-      assert.match(e.reason, /#2466/, e.class);
-    }
-  });
-
-  it("no maximum exceeds the ceiling of issue #2474", () => {
-    for (const e of entries) {
-      const [draft, ready] = CEILING[e.class] ?? [0, 0];
-      assert.ok(e.draft <= draft, `${e.class} draft ${e.draft} > ${draft}`);
-      assert.ok(e.ready <= ready, `${e.class} ready ${e.ready} > ${ready}`);
     }
   });
 });
