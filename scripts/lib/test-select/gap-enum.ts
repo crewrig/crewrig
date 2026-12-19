@@ -98,7 +98,11 @@ function rawSites(text: string, topDirs: ReadonlySet<string>): EnumSite[] {
       .map((value) => ({ line: i + 1, value })),
   );
   return code.flatMap((l, i) =>
-    [...l.matchAll(TOKEN)].map((m) => ({ line: i + 1, token: m[0], hint: hintAt(words, i + 1, topDirs) })),
+    [...l.matchAll(TOKEN)].map((m) => ({
+      line: i + 1,
+      token: m[0],
+      hint: hintAt(words, i + 1, topDirs),
+    })),
   );
 }
 

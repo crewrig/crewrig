@@ -13,7 +13,12 @@ import {
   planGapGlobs,
   type CapInput,
 } from "../lib/test-select/gap-globs.ts";
-import { accountScans, emptyScanAccount, scanFacts, type ScanAccount } from "../lib/test-select/gap-scans.ts";
+import {
+  accountScans,
+  emptyScanAccount,
+  scanFacts,
+  type ScanAccount,
+} from "../lib/test-select/gap-scans.ts";
 import { freezeDecisions, parseProof } from "../lib/test-select/gap-record.ts";
 import { renderProof } from "../lib/test-select/gap-render.ts";
 

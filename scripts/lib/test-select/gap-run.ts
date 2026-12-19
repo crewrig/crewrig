@@ -194,7 +194,9 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
     const tables = parseScanTables(JSON.parse(readOr(repo, DECLARATIONS_FILE) ?? "{}"));
     const factsOf = new Map<string, ScanFacts>();
     // The top-level directories of the tracked tree: a bare one given as a pathspec is a hint of an enumerator (gap-enum.ts).
-    const topDirs = new Set(files.filter((f) => f.includes("/")).map((f) => f.slice(0, f.indexOf("/"))));
+    const topDirs = new Set(
+      files.filter((f) => f.includes("/")).map((f) => f.slice(0, f.indexOf("/"))),
+    );
     const facts = (f: string): ScanFacts => {
       let hit = factsOf.get(f);
       if (hit === undefined) {
