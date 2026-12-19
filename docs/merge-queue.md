@@ -141,8 +141,33 @@ non-defect cause (ADR-0030 decision 6).
 
 ## Spec-PRs
 
-Interim (until #2462): run `task ci:lint-specs`, then enqueue as above.
-`node scripts/merge-spec-pr.ts` does not work on a queue base.
+Merge a spec-PR with `node scripts/merge-spec-pr.ts <pr> [--repo <owner/name>]
+[--match-head-commit <sha>]`. It replaces the hand-written mutation of
+*Enqueue* for spec-PRs. Run `task ci:lint-specs` first: it stays part of the
+checks of *Before you ask*, which still apply on a queue base, as does the
+ordinary precondition (ready PR, `ci-result` green on the ready head).
+
+The script reads the PR once (`gh pr view --json
+id,number,isDraft,baseRefName,headRefOid`) and picks the route from the base.
+If `gh` cannot read the PR, it refuses (it fails closed). On both routes it
+refuses a draft spec file and a draft PR; the PR refusal names the readiness
+step.
+
+- **Queue-protected base** (a base listed in `ci/queue-protected-bases.txt`,
+  today `main`): it enqueues with the GraphQL `enqueuePullRequest` mutation and
+  `expectedHeadOid`, then prints the queue position. There is no fallback to
+  `gh pr merge`, `--admin` or auto-merge, and only `--repo`/`-R` and
+  `--match-head-commit <sha>` are accepted. `--match-head-commit` is the head
+  SHA the owner authorised and becomes `expectedHeadOid`; without it the
+  script binds to the head it reads and prints that SHA. On a `spec/` branch
+  it refuses when the local `HEAD` differs from the PR head. GitHub refuses
+  the enqueue on a head mismatch.
+- **Any other base** (`release/**`): unchanged, `gh pr merge --squash` with
+  every argument passed through.
+
+The script authorises nothing. Running it still needs the user gate: the
+one-file spec-PR discharge, a standing authorisation or the just-before ask
+(`docs/interaction-modes.md`).
 
 ## Remote branch cleanup
 

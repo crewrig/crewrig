@@ -450,18 +450,16 @@ because the spec-PR squash-merges, so both routes collapse to the same single
 commit on `main` carrying `status: approved`; a new commit needs only a plain
 `git push`, whereas an amend would force `git push --force-with-lease` and
 risk clobbering a concurrent reviewer or CI push on the shared branch. On a
-queue-protected base `node scripts/merge-spec-pr.ts` does not work until #2462:
-run `task ci:lint-specs`, then enqueue as in
+queue-protected base the script enqueues the PR instead of merging it; see
 [`merge-queue.md`](merge-queue.md) → *Spec-PRs*.
 
 The spec-PR is opened as a Draft PR/MR; after the `git push`, run
 `task ci:pre-ready` first (see [`pre-push-guard.md`](pre-push-guard.md)
 → *Before a pull request is ready*), then mark it ready
 (`gh pr ready`, `glab mr update --ready`), wait for the run created by that
-ready transition, and only then run `node scripts/merge-spec-pr.ts` (on a
-queue-protected base, until #2462, run `task ci:lint-specs` and enqueue per
-[`merge-queue.md`](merge-queue.md) → *Spec-PRs* instead), which
-refuses a PR still in draft. Details and per-forge caveats:
+ready transition, and only then run `node scripts/merge-spec-pr.ts` (on every
+base, including a queue-protected one; see [`merge-queue.md`](merge-queue.md) →
+*Spec-PRs*), which refuses a PR still in draft. Details and per-forge caveats:
 [`spec-pr-workflow.md`](spec-pr-workflow.md) → *Draft-PR procedure*.
 
 No spec-PR is opened for an amendment (ADR-0029), so no delta spec-PR exists
