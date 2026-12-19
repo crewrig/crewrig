@@ -21,7 +21,7 @@ export interface FileFacts {
   undeclared: OpaqueSite[];
   /** Relative specifiers that name no tracked file, with their line (R2); not the specifiers inside a literal's text. */
   unresolved: { spec: string; line: number }[];
-  /** The globs of the `reads` declarations of this file (R4). */
+  /** The globs of the `reads` and `scans` declarations of this file (R4, R15 (a)): both are data reads. */
   reads: string[];
 }
 
@@ -72,7 +72,7 @@ export function buildGraph(
         for (const f of resolveLiteral(index, file, l.value)) facts.edges.add(f);
       for (const g of s.loads) for (const f of expandGlob(sorted, g)) facts.edges.add(f);
       facts.undeclared = s.opaque.filter((o) => !o.declared);
-      facts.reads = s.reads;
+      facts.reads = [...s.reads, ...s.scans];
     } else if (SHELL_PY.test(file)) {
       for (const l of scanRaw(text))
         for (const f of resolveLiteral(index, file, l.value)) facts.edges.add(f);

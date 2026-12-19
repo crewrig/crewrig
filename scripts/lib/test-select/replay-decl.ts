@@ -13,7 +13,7 @@ import { scanSource } from "./scan.ts";
 
 const SOURCE = /\.(?:ts|mts|cts|js|mjs|cjs)$/;
 
-/** What the current branch declares: its file-level `reads` and `loads`, and the `select.reads` of each capability. */
+/** What the current branch declares: its file-level `reads` and `scans` (both data reads), its `loads`, and the `select.reads` of each capability. */
 export interface CurrentDecls {
   files: readonly string[];
   reads: ReadonlyMap<string, readonly string[]>;
@@ -45,7 +45,9 @@ export function currentDecls(
     if (text === undefined) continue;
     try {
       const s = scanSource(text);
-      if (s.reads.length > 0) reads.set(f, s.reads);
+      // A scan is a data read like a reads glob (R15 (a)): the replay decides as decide.ts does.
+      const data = [...s.reads, ...s.scans];
+      if (data.length > 0) reads.set(f, data);
       if (s.loads.length > 0) loads.set(f, s.loads);
     } catch {
       // A malformed declaration is the guard's finding (check-test-select), not an overlay.
