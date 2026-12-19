@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1321
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Shell ratchet and TypeScript toolchain
@@ -146,7 +146,18 @@ the merge gate.
     through 8 SHALL run in both `.github/workflows/build.yml` and
     `.gitlab-ci.yml`, on the same triggering events already used by this
     repository's other lint jobs, and a failure in either platform's job
-    SHALL block that platform's own merge gate.
+    SHALL block that platform's own merge gate. On a pull request the
+    checks MAY be selected by the `paths:` of their capabilities (`ratchet`:
+    the shell, JavaScript and Python files, the script trees and the ratchet
+    lists; `lint-typescript`: every TypeScript and JavaScript source, every
+    JSON module a TypeScript source imports, the compiler, linter and
+    formatter configuration and the lockfile). On GitHub they skip only at
+    the tiers `draft` and `ready` of spec 0287 R35, so the merge-queue run,
+    every push and every pull request to `release/**` run them unfiltered
+    (spec 0309 R6); on GitLab, which has no tiers, they follow their `paths:`
+    on every merge request and run unfiltered on a push. The queue run is the
+    net for a file the `paths:` do not name (issue #2475, owner decision O3
+    of #2466, O-2475-2).
 
 14. **Reviewer parity.** A new script SHALL be added to
     `artifacts/core/skills/pr-reviewer/scripts/`, alongside the existing
@@ -260,6 +271,12 @@ When a pull request that would fail requirement 6 or requirement 8 in
 continuous integration is reviewed
 Then the reviewer pass reports the same finding, naming the same file and
 the same construct, independently of the continuous-integration job.
+
+**Scenario:** A shell file outside the triggers is caught by the queue
+
+Given a ready pull request that adds an extensionless file with a `bash` shebang under `bin/`
+When the pull-request run completes and the pull request enters the merge queue
+Then `ratchet` is skipped at pull-request time and fails the `merge_group` run, which ejects the pull request
 
 ## Out of scope
 
