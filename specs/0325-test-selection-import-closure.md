@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2415
-version: 2.0.1
+version: 2.1.0
 ---
 
 # Test selection by import closure
@@ -45,8 +45,16 @@ On a pull request, a suite should run when a change can reach it and not otherwi
 
 For `e2e`, `setup-modules-ts`, `install-ts`, `extension-builders-ts`, `packaging-modules-ts`, `release-*-modules-ts` and `model-ci-tooling-ts` the closure selects more often than today's globs, a sign that the globs miss transitive dependencies or that basename edges over-approximate: the PLAN SHALL classify each, and R14 repairs the gaps that fit this PR. Acceptance: the PR reports (a) and (b) with every failing step classified, and the glob gaps it measured.
 12. **R12 (rejected alternatives and the riskiest decision).** Rejected: an esbuild metafile, because esbuild is a devDependency, so `paths-plan` (installed `--omit-dev`) would need the full install (about 30 s more per run), a bundler metafile has no edge for spawned scripts or read data, and bundling fails on some non-literal imports; the TypeScript compiler API, because `typescript` is pinned at 7.0.2 (the native port), a second resolver with a heavier install adds no edge the lexical scan misses for erasable-syntax TypeScript with explicit `.ts` specifiers (spec 0238); narrowing the hand-written globs, the status quo that grew wide and carries no proof of completeness; a build system (Bazel, Nx, Turborepo), a new framework, rejected by spec 0283 R8. Devil's advocate: a computed graph that later has authority makes a wrong skip a silent hole. The residual risk is an undeclared data read, a test that reads a repository file no edge or `reads` glob covers: an under-approximation no static guard catches, which in this spec misleads only the shadow log, never a job decision. Mitigations: shadow only, so no coverage changes (`selected` stays the glob decision); `merge_group` (ADR-0030 queue) and `push` run everything; the undeclared-opaque guard of R3; the per-capability data-read audit and the warning heuristic of R4; and the replay of R11. Acceptance: the PR records the replay result and the shadow disagreements, each classified.
-13. **R13 (phasing).** This spec is delivered in one implementation PR (PR-1): the builder, library, guard, fixtures, the shadow decision beside the glob decision, the replay of R11 and the glob repairs of R14. Authority per ADR-0030 tier, the amendments of spec 0283 R6 and spec 0279 R8(c), file grain, job-level agreement, pre-push reuse and the miss metric are #2432 and are not amended here; specs 0287 and 0147 are not amended either (owned by #2420 and #2421), and the `selected` contract is unchanged. Disagreements between closure and glob are expected by design, so the shadow is not the zero-disagreement rule of spec 0283 R9; #2432 sets its own entry criteria. PR-1 is reversible by a revert and CI-green. Acceptance: the PR states which requirements it delivers and amends no other spec.
+13. **R13 (phasing).** This spec is delivered in one implementation PR (PR-1): the builder, library, guard, fixtures, the shadow decision beside the glob decision, the replay of R11 and the glob repairs of R14. Authority per ADR-0030 tier, the amendments of spec 0283 R6 and spec 0279 R8(c), file grain, job-level agreement, pre-push reuse and the miss metric are #2432 and are not amended here; specs 0287 and 0147 are not amended either (owned by #2420 and #2421), and the `selected` contract is unchanged. Disagreements between closure and glob are expected by design, so the shadow is not the zero-disagreement rule of spec 0283 R9; #2432 sets its own entry criteria. PR-1 is reversible by a revert and CI-green. R15 (#2453) is delivered by its own implementation PR and, like PR-1, amends only this spec. Acceptance: the PR states which requirements it delivers and amends no other spec.
 14. **R14 (glob gap repairs).** Where the evidence of R11 shows a capability's `paths:` missing a real static dependency of its tests, the PR SHALL add the missing paths to that capability's `paths:`, for `mempalace`, `e2e`, `extension-builders-ts` and `skill-scripts-ts`; the glob gaps of the other capabilities, including the spawn edges the lexical scan reads from string literals, are #2431. Acceptance: for each of the four capabilities a fixture or the committed gap listing shows each added path to be in the closure of an entry and absent from the former `paths:`.
+15. **R15 (pattern scans).** A suite that builds its own file list (`git ls-files`, then a directory or regex filter) is skipped at pull-request time when its capability `paths:` miss the scanned files, while `merge_group` selects everything and fails it (run 50385136465 ejected PR #2452 this way). The #2431 detector sees import edges, audited `select.reads` and wildcard literals, not this; #2453 closes the class, and #2477 (narrowing wildcard `select.reads`) depends on it.
+    - (a) **Directive.** A file MAY declare `// test-select: scans <glob>[, <glob>]`: the tracked files it enumerates by pattern (through `git ls-files`, `git ls-tree` or a tree walk) and whose existence, size or content a suite asserts or copies. Line-comment, placeholder, space and malformed-marker rules are those of `loads` and `reads` (R3, R4). For the shadow decision a `scans` glob is a data read exactly like a `reads` glob (R4, R5). The governance check of R3 SHALL reject a `scans` glob that `scripts/lib/glob-engine.ts` does not support or that matches no tracked file, as it does for `reads`.
+    - (b) **Authoritative cover.** For every capability that has a pull-request `paths:`, and every file of its closure (the closure of the glob gap listing of #2431, named targets included) that declares `scans`, the glob gap listing (`scripts/test-select-replay.ts --gap-globs`) SHALL plan a class S entry for each scanned glob that matches a tracked file the capability's `paths:` do not match. Cover is by file coverage, not glob text: a glob already covered adds nothing, and a shard group is one unit. The provenance names the declaring file and the glob, with no line number and no file count (the record rule of #2431). The class S entries of the hand-kept `patternScans` table of `docs/test-selection/gap-declarations.json` that name a source file are replaced by the directive in that file; the table keeps no entry a directive can express. `--write` records the plan; `--check` SHALL fail with the finding `uncovered-scan`, naming the capability, the declaring file and the glob, when a closure file declares a scan the `paths:` do not match and the proof holds no such entry.
+    - (c) **Accounting.** A closure file is an enumerator when its code (string and template literals, never comments) holds the token `ls-files` or `ls-tree`; for shell and Python files the raw token counts. In `--gap-globs`, in every mode (print, write, check), every enumerator of a capability closure SHALL be accounted for: it declares `scans`, or an entry of `patternScanExemptions` in `docs/test-selection/gap-declarations.json` covers it (key: a file path or a glob; value: a `kind` among `whole-tree-assert`, `whole-tree-copy`, `tooling`, `machinery`, and a non-empty `reason`). An unaccounted enumerator is the finding `undeclared-scan`, naming the file, the line, the capabilities and the literal pathspec arguments of the call when it has any, and the exit code is 1; `--write` SHALL refuse to write. An exemption that matches no enumerator of any closure, an unknown `kind` or an empty reason is the finding `stale-exemption`. A file MAY carry both `scans` and a `whole-tree-*` exemption: the globs stand and the exemption records the residual no glob expresses. The exemptions appear in the ledger of `docs/test-selection.md` as a generated table (file or glob, kind, reason, capabilities), with the statement that a `whole-tree-assert` suite is decided by the merge queue only (ADR-0030: `merge_group` selects everything).
+    - (d) **Budget waiver.** Closing a scan can start one more job for a file class and push a class of `per_class_jobs` (spec 0147 R47, `ci/ci-budget.yml`) above its maximum. This amendment never raises a maximum. A scan whose cover would do so MAY be waived by an entry of `scanCoverWaivers` in `docs/test-selection/gap-declarations.json` (`capability`, `glob`, `class`, and a `reason` naming the ci-budget class). A waived pair adds no path and is listed as an open gap in the ledger. A waiver the plan would not need (the glob is already covered, or the file class has headroom) is the finding `stale-waiver`, so waivers only shrink. Whether any waiver ships is an owner decision, not fixed here.
+    - (e) **Boundary.** The accounting recognises the `git ls-files` and `git ls-tree` class. A directory walk (`readdirSync` recursion or a hand-written walker) is recognised only through a `scans` declaration or a capability `select.reads` entry (R4) and is not detected: this is the residual, owned by #2432. A `scans` declaration is audited by review beside the filter it describes; the guard cannot prove that a declared glob equals the real filter. Rejected: a runtime file-access trace (costliest in CI, misses spawned children and platform differences); static extraction of the `git ls-files` arguments and regex literals (COVERED tables and regexes are built from constants and cannot be evaluated lexically; the extracted pathspec literals serve only as a hint in the `undeclared-scan` message); a `COVERED` export read by the planner (importing a test file runs it).
+    - (f) **Consumers.** #2477 (draining `pendingWildcardReads`) consumes exactly two inputs: the `scans` directives, and the `patternScanExemptions` and `scanCoverWaivers` tables. A `pendingWildcardReads` pair MAY leave the list when the capability lists the files it reads or when a closure file declares that glob in `scans`. Narrowing `select.reads` never removes a scan cover, because class S derives from the directives and not from `select.reads`.
+    - Acceptance, in `mkdtemp` git repositories unless noted: (i) a closure file with a `scans` directive whose glob the capability's paths miss makes `--check` fail with `uncovered-scan`, `--write` adds it as class S, and a second `--check` is green; (ii) a closure file with `ls-files` in code and neither directive nor exemption fails with `undeclared-scan` in print, write and check modes, and the same token inside a comment is not an enumerator; (iii) a stale exemption, a stale waiver, an unknown kind and an empty reason each fail; (iv) a `scans` glob that matches nothing fails the governance check; (v) a changed file under a `scans` glob selects the capability in the shadow decision; (vi) replay: a fixture shaped like run 50385136465 (a suite with a COVERED table filtering `git ls-files`, a capability whose `paths:` omit the framework-release globs) fails the pull-request check before the directive and the cover are added and passes after; (vii) on the real tree no closure enumerator is unaccounted and `--check` is green.
 
 ## Scenarios
 
@@ -98,10 +106,44 @@ When the shadow decision runs
 Then the shadow selected is all.
 ```
 
+**Scenario:** A scanning suite whose capability misses the scanned files
+
+```text
+Given a closure file of capability C declares scans scripts/lib/framework-release/**, and the paths of C match none of those files
+When the gap listing runs in check mode
+Then it fails with uncovered-scan naming C, the file and the glob; after --write records the class S entry, the next check is green.
+```
+
+**Scenario:** An enumerator nobody accounted for
+
+```text
+Given a file in the closure of C runs git ls-files in code and declares no scans and has no patternScanExemptions entry
+When the gap listing runs in print, write or check mode
+Then it reports undeclared-scan with the file, the line and C, exits 1, and write refuses to write; the same token in a comment is ignored.
+```
+
+**Scenario:** A scanned file changes
+
+```text
+Given a closure file of C declares scans scripts/tests/**/*.test.ts
+When a pull request changes only a file under that glob
+Then the shadow decision includes C.
+```
+
+**Scenario:** A stale waiver or exemption
+
+```text
+Given a scanCoverWaivers entry whose glob the paths of C already match, or an exemption that matches no enumerator
+When the gap listing runs in check mode
+Then it fails with stale-waiver or stale-exemption.
+```
+
 ## Out of scope
 
 - Authority of the closure decision, file grain, job-level agreement, pre-push reuse, the miss metric, the before and after measurement, and the amendments of specs 0283 R6 and 0279 R8(c): #2432. `windows-*` authority waits for the ADR-0030 tiers and is part of #2432.
-- The remaining glob gaps (a correctness gap): #2431.
+- The remaining glob gaps (a correctness gap): #2431; the pattern-scan class is R15 (#2453).
+- Directory-walker detection and closure authority per ADR-0030 tier stay #2432.
+- The content of any budget waiver (R15 (d)) is owned by the owner.
 - Selection on `push`, `merge_group`, `schedule` and `workflow_dispatch`; GitLab `changes:` and `cache.files` stay driven by `paths:`.
 - Amending specs 0287 and 0147 (#2420, #2421) and the schedule or budget of the Exhaustive Run; gate-stage anchors.
 - Offloading tests to workstations, rebalancing the Windows lanes, profiling the launcher suites.
