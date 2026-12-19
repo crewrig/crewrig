@@ -1947,7 +1947,7 @@ B scripts/tests/lib/workflow-union.ts | class B, 75% directory cover; code edge:
 B scripts/tests/lib/yaml-lib.ts | class B, 75% directory cover; code edge: entry scripts/tests/check-comment-size-ci-wiring.test.ts, chain scripts/tests/check-comment-size-ci-wiring.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## model-ci-tooling-ts
-closure b7a52921ca338481; paths 6 -> 54; class B
+closure 29abdad03335256f; paths 6 -> 54; class B
 B scripts/lib/build-ci/** | class B, 75% directory cover; code edge: entry scripts/tests/model-ci-tooling-ci-parity.test.ts, chain scripts/tests/model-ci-tooling-ci-parity.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/build-ci.ts -> scripts/lib/build-ci/entry.ts -> scripts/lib/build-ci/check.ts
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/model-ci-tooling-cache-guard.test.ts, chain scripts/tests/model-ci-tooling-cache-guard.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/governance-sandbox.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/ci-cache-guard/** | class B, 75% directory cover; code edge: entry scripts/tests/model-ci-tooling-cache-guard.test.ts, chain scripts/tests/model-ci-tooling-cache-guard.test.ts -> scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1339
-version: 1.7.1
+version: 1.8.0
 ---
 
 # Model, CI and spec-workflow tooling in TypeScript
@@ -74,7 +74,8 @@ sweep engine no longer exist.
    `head`, `tr`, `python3` or `sh` (parent requirement 23). JSON SHALL be read with the
    Node.js standard library, YAML and front matter with `js-yaml` or the reader of
    `scripts/lib/build-components/`, digests with `node:crypto`. The tools an entry MAY
-   spawn are exactly: Git; `gh` (only `merge-spec-pr`, as a pass-through); the current
+   spawn are exactly: Git; `gh` (only `merge-spec-pr`: the pull-request read, the enqueue and the
+   pass-through merge); the current
    Node.js interpreter (`process.execPath`); `aspell` for `sweep-en-us --aspell`
    (optional, as today); the commands that `ci-cache-guard` and `ci-changeset-coverage`
    exist to run, through the shell they use today (`bash -c`, including the
@@ -145,8 +146,12 @@ sweep engine no longer exist.
     through `scripts/lib/governance/base-ref.ts`.
 
 14. **`merge-spec-pr`.** The entry SHALL refuse a `status: draft` spec on a `spec/*`
-    branch with the same message and status and otherwise delegate to
-    `gh pr merge --squash` with every argument. Every proof SHALL use a stub `gh`.
+    branch with the same message and status. Otherwise it SHALL read the pull request
+    once and route by its base: on a base listed in `ci/queue-protected-bases.txt` it
+    SHALL enqueue the pull request, bound to its head SHA and with no fallback to
+    `gh pr merge`; on any other base it SHALL delegate to `gh pr merge --squash` with
+    every argument. When `gh` cannot read the pull request the entry SHALL refuse.
+    Every proof SHALL use a stub `gh`.
 
 15. **`sweep-en-us`.** The entry and the TypeScript replacement of `en_us_sweep.py` SHALL
     reproduce `--apply`, `--check`, `--scope-test`, `--list` and `--aspell` over the
