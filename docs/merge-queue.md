@@ -12,7 +12,8 @@ Strategy*; this page holds the procedure (ADR-0030, issue #2422).
 
 A base is **queue-protected** when it is listed in
 `ci/queue-protected-bases.txt` (today `main`). Every other base, `release/**`
-included, keeps the up-to-date merge precondition and `gh pr merge`.
+included, keeps the up-to-date merge precondition (up to date with its own base
+branch) and `gh pr merge`.
 
 The list and the queue rule change together. The list is the CI-tier selector,
 not the queue switch: emptying it does not disable the queue, and disabling the

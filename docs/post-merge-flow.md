@@ -12,7 +12,7 @@ After any merge, the agent MUST verify the merge target before closing the task.
    - The merge target is an intermediate integration branch that must eventually reach `main`.
 3. **Open or propose the downstream PR** before considering the task complete. If the downstream PR can be created automatically (fast-forward or trivial rebase), open it. Otherwise, surface the need to the user with a clear explanation of what remains.
 
-> **Pre-merge up-to-date requirement (any base that is not queue-protected, `release/**` included).** Before executing `gh pr merge`, the agent MUST verify that the feature branch is up-to-date with `main` (`git fetch crewrig main`, `git rebase crewrig/main` or `gh pr update-branch`) and that all test suites pass on the rebased state (`AGENTS.md` → *Branching Strategy*).
+> **Pre-merge up-to-date requirement (any base that is not queue-protected, `release/**` included).** Before executing `gh pr merge`, the agent MUST verify that the feature branch is up to date with its base: 0 commits behind `origin/<base>` (the release branch on `release/**`, not `main`; `git fetch origin <base>`, `git rebase origin/<base>` or `gh pr update-branch`) and that all test suites pass on the rebased state (`AGENTS.md` → *Branching Strategy*).
 >
 > **Merge-queue precondition (queue-protected base, today `main`).** The PR is ready, `ci-result` is green on its ready head, and it has no merge conflict. The agent enqueues it and does not rebase merely because `main` advanced ([`merge-queue.md`](merge-queue.md)).
 >

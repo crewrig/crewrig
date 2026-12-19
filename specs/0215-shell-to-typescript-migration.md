@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 1231
-version: 4.3.1
+version: 4.3.2
 ---
 
 # Shell-to-TypeScript migration (parent spec)
@@ -525,9 +525,9 @@ library in-process and for shell-only assertions such as syntax checks.
     to a merge into `main`.
 
 30. **New requirement (R30) — Up-to-date merge precondition.** For a row of epic #1231, the
-    up-to-date precondition of `AGENTS.md` → *Branching Strategy* (which names
-    `main`) reads: immediately before `gh pr merge`, the pull request's head
-    SHALL be 0 commits behind `origin/release/1231-ts-migration`, every check
+    up-to-date precondition of `AGENTS.md` → *Branching Strategy* reads:
+    immediately before `gh pr merge`, the pull request's head SHALL be 0 commits
+    behind `origin/release/1231-ts-migration`, every check
     SHALL be green on that head, and that head SHALL be the head the reviewer
     approved. When the release branch has advanced, the agent SHALL update the
     pull request's branch and re-verify before merging. A pull request's own
