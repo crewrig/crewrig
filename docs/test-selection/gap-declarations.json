@@ -1,5 +1,5 @@
 {
-  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)), a patternScans entry of its capability (class S, with a source line when one reads it), or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
+  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason; a file that declares scans may also carry a whole-tree exemption for the residual no glob expresses. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. The pattern scans themselves are `// test-select: scans <glob>` directives in the closure files (R15 (a)); patternScans is empty since #2453. A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)) or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
   "overDeclared": {
     "golden-regen-base": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"],
     "golden-regen-skills": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"]
@@ -23,49 +23,7 @@
       "scripts/tests/test-select-gap-run.test.ts"
     ]
   },
-  "patternScans": {
-    "docs-index": [
-      { "glob": "docs/**", "suite": "scripts/build-docs-index.ts", "source": "scripts/lib/docs-index/walk.ts:38" }
-    ],
-    "skill-scripts-ts": [
-      { "glob": "docs/**", "suite": "scripts/tests/callers-sweep.test.ts", "source": "scripts/tests/lib/callers-sweep.ts:44" }
-    ],
-    "build-components-ts": [
-      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
-    ],
-    "crewrig-launcher-ts": [
-      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
-    ],
-    "crewrig-launcher-ts-b": [
-      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
-    ],
-    "windows-crewrig-launcher": [
-      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
-    ],
-    "windows-crewrig-launcher-b": [
-      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
-    ],
-    "windows-crewrig-launcher-c": [
-      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
-    ],
-    "release-driver-modules-ts": [
-      { "glob": "scripts/lib/monorepo-release/**", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
-      { "glob": "scripts/lib/framework-release/**", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
-      { "glob": "scripts/monorepo-release.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
-      { "glob": "scripts/framework-release-*.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
-      { "glob": "scripts/tests/framework-release-*.test.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
-      { "glob": "scripts/tests/lib/framework-release-*.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
-      { "glob": "scripts/tests/monorepo-release-*.test.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
-      { "glob": "scripts/tests/lib/release-*.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" }
-    ],
-    "windows-build-components": [
-      { "glob": "ci/capabilities/**", "suite": "scripts/lib/ci-parity/reference-read.ts", "source": "scripts/lib/ci-parity/reference-read.ts:177" },
-      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
-    ],
-    "windows-setup-units": [
-      { "glob": "ci/capabilities/**", "suite": "scripts/tests/setup-references.test.ts", "source": "scripts/tests/setup-references.test.ts:33" }
-    ]
-  },
+  "patternScans": {},
   "pendingWildcardReads": {
     "setup-differential": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "model-mappings/**"],
     "golden-regen-setup": ["templates/org-repo/**", "model-mappings/**", "ci/capabilities/**"],
@@ -87,6 +45,182 @@
     "windows-crewrig-launcher-c": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
     "windows-crewrig-launcher": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"]
   },
-  "patternScanExemptions": {},
-  "scanCoverWaivers": []
+  "patternScanExemptions": {
+    "scripts/tests/build-components-references.test.ts": {
+      "kind": "whole-tree-assert",
+      "reason": "asserts that no live instruction names the old component-build invocation in any tracked or untracked text file; no glob names every text file, so the merge queue decides it (merge_group selects everything, ADR-0030)"
+    },
+    "scripts/tests/install-references.test.ts": {
+      "kind": "whole-tree-assert",
+      "reason": "asserts that no live instruction names a retired install, manage or link shell script in any tracked or untracked text file; the merge queue decides it (merge_group selects everything, ADR-0030)"
+    },
+    "scripts/tests/extension-references.test.ts": {
+      "kind": "whole-tree-assert",
+      "reason": "asserts that no live instruction names a retired extension builder shell script in any tracked or untracked text file; the merge queue decides it (merge_group selects everything, ADR-0030)"
+    },
+    "scripts/tests/setup-references.test.ts": {
+      "kind": "whole-tree-assert",
+      "reason": "asserts that no live instruction names a retired setup shell script in any tracked or untracked text file; its ci/capabilities/** directive covers the directory it reads, the merge queue decides the rest (ADR-0030)"
+    },
+    "scripts/tests/lib/callers-sweep.ts": {
+      "kind": "whole-tree-assert",
+      "reason": "the repository-wide scan of retired spellings over every tracked text file; its docs/** directive covers the hand entry it replaces, the merge queue decides the rest (ADR-0030)"
+    },
+    "scripts/tests/crewrig-init-e2e.test.ts": {
+      "kind": "whole-tree-assert",
+      "reason": "asserts that the launcher is the only tracked file named crewrig, a name property of every tracked file that no glob expresses; the merge queue decides it (ADR-0030). Its single-path index lookup reads one file"
+    },
+    "scripts/tests/create-extension-skeleton-toolchain.test.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies every tracked file of the checkout into a sandbox for the scaffold gates; the gates read what their closure reaches, not a pattern of the copy"
+    },
+    "scripts/tests/lib/create-extension-sandbox.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies every tracked file of the checkout into a throwaway repository root the scaffolder runs in (a sandbox, the assertion does not depend on which files exist)"
+    },
+    "scripts/tests/lib/differential-sandbox.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies every tracked file of the checkout into the sandbox of the shell and TypeScript differential (a sandbox, not a pattern filter)"
+    },
+    "scripts/tests/lib/golden-regen-selftest.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies every tracked and untracked file of the checkout into the throwaway tree each golden regeneration runs on (a sandbox)"
+    },
+    "scripts/tests/ci-pre-push-replay.test.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies every tracked and untracked file of the checkout into a scratch copy for the replay of the build.yml failure classes (a sandbox)"
+    },
+    "scripts/tests/lib/release-engine-fixture.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies the scripts tree of the checkout, minus scripts/tests, into the monorepo fixture the release engine runs in (a sandbox)"
+    },
+    "scripts/tests/lib/governance-sandbox.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies the git-tracked files under the pathspecs its callers pass into a sandbox; the callers choose the pathspecs, the copy is not a filter"
+    },
+    "scripts/tests/lib/mutation-copy.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies the git-tracked files under the pathspecs its callers pass into a mutation copy; the callers choose the pathspecs"
+    },
+    "scripts/tests/lib/build-sandbox.ts": {
+      "kind": "whole-tree-copy",
+      "reason": "copies the HEAD blobs under the pathspecs its callers pass into a fixture tree; the callers choose the pathspecs"
+    },
+    "scripts/check-test-select.ts": {
+      "kind": "machinery",
+      "reason": "the entry of the selection gate: it lists the tracked files its checker indexes (SELECTION_MACHINERY, spec 0325 R5)"
+    },
+    "scripts/lib/test-select/**": {
+      "kind": "machinery",
+      "reason": "the selection machinery: it lists the tracked files of the planner, the replay and the worker (SELECTION_MACHINERY, spec 0325 R5)"
+    },
+    "artifacts/core/skills/developer/scripts/pre-handoff.ts": {
+      "kind": "tooling",
+      "reason": "lists untracked files only (git ls-files --others) for the developer skill's handoff scope; no tracked file is enumerated"
+    },
+    "scripts/lib/crewrig-cli/author/versions.ts": {
+      "kind": "tooling",
+      "reason": "lists the whole organization tree at the base commit to compare each blob id (the author versions check); a library, not a suite"
+    },
+    "scripts/lib/framework-release/manifest.ts": {
+      "kind": "tooling",
+      "reason": "builds the set of tracked paths for the framework-release manifest check (membership, no pattern filter)"
+    },
+    "scripts/lib/governance/**": {
+      "kind": "tooling",
+      "reason": "governance checkers: the tracked markdown list of the link check and the model-mappings stems of the core-paths check, repository-wide tools of the governance gate, not suites"
+    },
+    "scripts/lib/skill-evals/hash.ts": {
+      "kind": "tooling",
+      "reason": "the content hash of one skill directory (a dynamic argument) and of the shared directory, read by the skill attestation; a library, its paths are not a fixed glob"
+    },
+    "scripts/lib/spec-ids/reserve-allocated.ts": {
+      "kind": "tooling",
+      "reason": "lists the specs tree at a reference ref to reserve spec ids; a spec tool, not a suite"
+    },
+    "scripts/lib/spec-linter.js": {
+      "kind": "tooling",
+      "reason": "the spec linter lists the spec paths of the base branch to check status changes; a tool of the spec gate"
+    },
+    "scripts/lib/spec-status-derivation.ts": {
+      "kind": "tooling",
+      "reason": "derives spec status from the history of specs/ at each ref; a git-history tool, not a suite"
+    },
+    "scripts/lib/sync-from-upstream/reconcile.ts": {
+      "kind": "tooling",
+      "reason": "lists one directory of the upstream FETCH_HEAD to reconcile an adopter's copy; a sync tool, not a suite"
+    },
+    "scripts/lib/ts-scope.ts": {
+      "kind": "tooling",
+      "reason": "the tracked-path list of the TypeScript scope of the ratchet and lint checks; a shared helper of the checks, not a suite"
+    },
+    "scripts/tests/build-components-built-trees.test.ts": {
+      "kind": "tooling",
+      "reason": "lists the git-tracked files of a throwaway repository the build wrote (a sandbox of its own, not the checkout)"
+    },
+    "scripts/tests/check-taskfile-commands.test.ts": {
+      "kind": "tooling",
+      "reason": "a quoted git command in a fixture string of the forbidden-utility checker; no enumeration happens"
+    },
+    "scripts/tests/check-test-select.test.ts": {
+      "kind": "tooling",
+      "reason": "a quoted git command in a test title, and a planted repository the test creates itself; no enumeration of the checkout"
+    },
+    "scripts/tests/e2e-defaults-config.test.ts": {
+      "kind": "tooling",
+      "reason": "single-path index lookups (git ls-files --error-unmatch) of two named files, not a pattern"
+    },
+    "scripts/tests/e2e-docs-lock.test.ts": {
+      "kind": "tooling",
+      "reason": "a single-path index lookup (git ls-files --error-unmatch) of one named file, not a pattern"
+    },
+    "scripts/tests/lib/author-rig.ts": {
+      "kind": "tooling",
+      "reason": "lists the HEAD tree of a sandbox repository the test created, to append one raw entry; not the checkout"
+    },
+    "scripts/tests/skill-evals-hash.test.ts": {
+      "kind": "tooling",
+      "reason": "a git command quoted in a test title; the revision reader it exercises reads one skill directory of a fixture repository"
+    },
+    "scripts/tests/usage-archive-scopes.test.ts": {
+      "kind": "tooling",
+      "reason": "the set of tracked names, used as a membership test of the hook closure (no pattern filter)"
+    },
+    "scripts/tests/crewrig-author-promote.test.ts": {
+      "kind": "tooling",
+      "reason": "git plumbing names in a read-only allow-list and a recorder check, quoted in string literals; no enumeration happens"
+    },
+    "scripts/tests/test-select-gap-enum.test.ts": {
+      "kind": "tooling",
+      "reason": "fixture source text of the enumerator recogniser's own test, held in string literals; the enumerator is tested over in-memory text, no listing runs"
+    },
+    "scripts/tests/test-select-gap-scans.test.ts": {
+      "kind": "tooling",
+      "reason": "fixture source text of the pure scan accounting's own test, held in string literals; the accounting is tested over in-memory files, no listing runs"
+    },
+    "scripts/tests/test-select-gap-scans-run.test.ts": {
+      "kind": "tooling",
+      "reason": "fixture suites of the gap listing's own test, written into mkdtemp repositories; the git commands are the fixtures' text, the test lists no checkout file"
+    }
+  },
+  "scanCoverWaivers": [
+    {
+      "capability": "ci-parity",
+      "glob": ".github/**",
+      "class": "workflow",
+      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the workflow class (ci-budget per_class_jobs, 17 of a maximum of 16 in draft and ready, measured on this branch against 16 at the merge-base); no maximum is raised"
+    },
+    {
+      "capability": "model-ci-tooling-ts",
+      "glob": "artifacts/*/agents/*/AGENT.md",
+      "class": "agent-prose",
+      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the agent-prose class (ci-budget per_class_jobs, 30 of a maximum of 29 in draft and 36 of 35 in ready, measured on this branch against 29 at the merge-base); no maximum is raised"
+    },
+    {
+      "capability": "install-ts",
+      "glob": "extensions/core/hello-world/**",
+      "class": "extension",
+      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the extension class (ci-budget per_class_jobs, 28 of a maximum of 27 in draft and 34 of 33 in ready, measured on this branch against 27 at the merge-base); no maximum is raised"
+    }
+  ]
 }
