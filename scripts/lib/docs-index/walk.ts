@@ -25,7 +25,6 @@ function collect(dir: string, rel: string, out: string[]): void {
   }
 }
 
-// test-select: scans docs/**
 /** Repository-relative paths (`docs/...`) of every page, in byte order. */
 export function listPages(repoRoot: string): string[] {
   const out: string[] = [];

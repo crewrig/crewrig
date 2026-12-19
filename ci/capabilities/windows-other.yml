@@ -211,6 +211,14 @@ capabilities:
       - "ci/task-pin.json"
       - "ci/capabilities/**"
       - "docs/cli-matrix/**"
+      - ".agents/agents/**"
+      - ".agents/skills/**"
+      - ".claude/agents/**"
+      - ".gemini/agents/**"
+      - ".gemini/commands/**"
+      - ".gemini/skills/**"
+      - ".github/agents/**"
+      - ".github/skills/**"
     portability: specific
     exception:
       engine: github-actions

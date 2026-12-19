@@ -211,6 +211,7 @@ capabilities:
       - "scripts/tests/lib/ci-reference-fixtures.ts"
       - "scripts/tests/lib/governance-sandbox.ts"
       - "scripts/tests/lib/yaml-lib.ts"
+      - "scripts/lib/governance/**"
     portability: portable
     changeset-gated: true
     requires:

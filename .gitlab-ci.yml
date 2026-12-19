@@ -1002,10 +1002,13 @@ ci-budget-selftest:
         - "scripts/lib/ci-paths-gate/reference.ts"
         - "scripts/lib/framework-release/vendor.ts"
         - "scripts/lib/governance/report.ts"
+        - "scripts/lib/test-select/gap-paths.ts"
+        - "scripts/lib/test-select/gap-tables.ts"
         - "scripts/lib/yq-accessors/index.ts"
         - "scripts/lib/yq-accessors/load.ts"
         - "scripts/lib/yq-accessors/render.ts"
         - "scripts/tests/lib/yaml-lib.ts"
+        - "scripts/tests/ci-budget-waivers.test.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 check-agents-size:
@@ -1343,6 +1346,18 @@ check-taskfile-tree-selftest:
         - "scripts/tests/spec-linter-structure.test.ts"
         - "scripts/tests/test-select-attribution.test.ts"
         - "scripts/*.ts"
+        - "ci/**"
+        - ".github/**"
+        - ".gitlab-ci.yml"
+        - ".agents/agents/**"
+        - ".agents/skills/**"
+        - ".claude/agents/**"
+        - ".claude/skills/**"
+        - ".gemini/agents/**"
+        - ".gemini/commands/**"
+        - ".gemini/skills/**"
+        - ".github/agents/**"
+        - ".github/skills/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 check-task-provisioning:
@@ -1807,7 +1822,9 @@ ci-parity:
         - "scripts/lib/worktree-claim/run.ts"
         - "scripts/lib/worktree-claim/types.ts"
         - "scripts/tests/ci-launcher-shards.test.ts"
+        - "scripts/tests/framework-release-vendor.test.ts"
         - "scripts/tests/mempalace-version-range.test.ts"
+        - "scripts/tests/monorepo-release-file-size.test.ts"
         - "scripts/tests/setup-transcript-claude.test.ts"
         - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/lib/ci-task-commands.ts"
@@ -1817,10 +1834,27 @@ ci-parity:
         - "scripts/*.ts"
         - "hooks/*.ts"
         - "scripts/lib/*.ts"
+        - "ci/**"
+        - "scripts/lib/monorepo-release/**"
+        - "scripts/lib/framework-release/**"
+        - "scripts/tests/monorepo-release-*.test.ts"
+        - "scripts/tests/lib/release-*.ts"
+        - "scripts/monorepo-release.ts"
+        - "scripts/framework-release-*.ts"
+        - "scripts/tests/framework-release-*.test.ts"
+        - "scripts/tests/lib/framework-release-*.ts"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/glob-engine.ts"
+        - "scripts/lib/yq-accessors/**"
         - "scripts/tests/test-select-gap-classes.test.ts"
         - "scripts/tests/test-select-gap-globs.test.ts"
         - "scripts/tests/test-select-gap-reads.test.ts"
         - "scripts/tests/test-select-gap-run.test.ts"
+        - "scripts/tests/test-select-gap-enum.test.ts"
+        - "scripts/tests/test-select-gap-scans.test.ts"
+        - "scripts/tests/test-select-gap-scans-run.test.ts"
+        - "scripts/tests/test-select-gap-libscans.test.ts"
     paths:
       - .ci-cache/
   script:
@@ -2012,6 +2046,7 @@ path-ownership-selftest:
         - "scripts/tests/lib/ci-reference-fixtures.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
         - "scripts/tests/lib/yaml-lib.ts"
+        - "scripts/lib/governance/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 host-safety:
@@ -3883,6 +3918,7 @@ e2e:
         - "scripts/lib/usage-store/validator/validate.js"
         - "scripts/lib/worktree-claim/run.ts"
         - "Taskfile.yml"
+        - "**/*.toml"
         - "taskfiles/**"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
@@ -5137,11 +5173,11 @@ release-driver-modules-ts:
         - "scripts/lib/rules-split-ab/scratch.ts"
         - "scripts/lib/usage-capture/index.js"
         - "scripts/lib/framework-release/**"
+        - "scripts/tests/monorepo-release-*.test.ts"
+        - "scripts/tests/lib/release-*.ts"
         - "scripts/framework-release-*.ts"
         - "scripts/tests/framework-release-*.test.ts"
         - "scripts/tests/lib/framework-release-*.ts"
-        - "scripts/tests/monorepo-release-*.test.ts"
-        - "scripts/tests/lib/release-*.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 release-framework-modules-ts:
@@ -5300,6 +5336,9 @@ packaging-modules-ts:
         - "scripts/lib/monorepo-release/releaserc-types.ts"
         - "scripts/lib/usage-capture/index.js"
         - "scripts/tests/lib/worktree-fixtures.ts"
+        - "scripts/tests/windows-packaging-entries.test.ts"
+        - "scripts/tests/lib/windows-packaging-*.ts"
+        - "scripts/monorepo-release.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 install-ts:
@@ -5479,6 +5518,11 @@ install-ts:
         - "Taskfile.yml"
         - "scripts/*.ts"
         - "scripts/tests/*.test.ts"
+        - "scripts/tests/install*.test.ts"
+        - "scripts/tests/manage*.test.ts"
+        - "scripts/tests/link-or-copy*.test.ts"
+        - "scripts/tests/component*.test.ts"
+        - "scripts/tests/lib/spawn-spy.ts"
         - "taskfiles/**"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
@@ -5855,10 +5899,10 @@ setup-modules-ts:
         - "config/**"
         - "model-mappings/**"
         - "hooks/**"
-        - "ci/capabilities/**"
         - "ci/task-pin.json"
         - ".gitlab-ci.yml"
         - "Taskfile.yml"
+        - "ci/capabilities/**"
         - "taskfiles/**"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'

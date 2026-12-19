@@ -175,6 +175,11 @@ capabilities:
       - "Taskfile.yml"
       - "scripts/*.ts"
       - "scripts/tests/*.test.ts"
+      - "scripts/tests/install*.test.ts"
+      - "scripts/tests/manage*.test.ts"
+      - "scripts/tests/link-or-copy*.test.ts"
+      - "scripts/tests/component*.test.ts"
+      - "scripts/tests/lib/spawn-spy.ts"
       - "taskfiles/**"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable

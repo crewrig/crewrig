@@ -1,5 +1,5 @@
 {
-  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason; a file that declares scans may also carry a whole-tree exemption for the residual no glob expresses. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. The pattern scans themselves are `// test-select: scans <glob>` directives in the closure files (R15 (a)); patternScans is empty since #2453. A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)) or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
+  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason; a file that declares scans may also carry a whole-tree exemption for the residual no glob expresses. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. The pattern scans themselves are `// test-select: scans <glob>` directives in the closure files (R15 (a)), except the readers of a tree their caller hands them (scripts/lib/ci-parity/reference-read.ts, scripts/lib/docs-index/walk.ts, scripts/lib/build-cli-matrix/run.ts): a directive in a library reaches every importer, so their scans are patternScans entries that name the suite and the source line (#2453). A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)) or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
   "overDeclared": {
     "golden-regen-base": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"],
     "golden-regen-skills": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"]
@@ -20,10 +20,73 @@
       "scripts/tests/test-select-gap-classes.test.ts",
       "scripts/tests/test-select-gap-globs.test.ts",
       "scripts/tests/test-select-gap-reads.test.ts",
-      "scripts/tests/test-select-gap-run.test.ts"
+      "scripts/tests/test-select-gap-run.test.ts",
+      "scripts/tests/test-select-gap-enum.test.ts",
+      "scripts/tests/test-select-gap-scans.test.ts",
+      "scripts/tests/test-select-gap-scans-run.test.ts",
+      "scripts/tests/test-select-gap-libscans.test.ts"
+    ],
+    "ci-budget-selftest": ["scripts/tests/ci-budget-waivers.test.ts"]
+  },
+  "patternScans": {
+    "docs-index": [
+      { "glob": "docs/**", "suite": "scripts/build-docs-index.ts", "source": "scripts/lib/docs-index/walk.ts:38" }
+    ],
+    "windows-build-components": [
+      {
+        "glob": "ci/capabilities/**",
+        "suite": "scripts/lib/ci-parity/reference-read.ts",
+        "source": "scripts/lib/ci-parity/reference-read.ts:177"
+      },
+      {
+        "glob": "docs/cli-matrix/**",
+        "suite": "scripts/build-cli-matrix.ts",
+        "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      }
+    ],
+    "build-components-ts": [
+      {
+        "glob": "docs/cli-matrix/**",
+        "suite": "scripts/build-cli-matrix.ts",
+        "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      }
+    ],
+    "crewrig-launcher-ts": [
+      {
+        "glob": "docs/cli-matrix/**",
+        "suite": "scripts/build-cli-matrix.ts",
+        "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      }
+    ],
+    "crewrig-launcher-ts-b": [
+      {
+        "glob": "docs/cli-matrix/**",
+        "suite": "scripts/build-cli-matrix.ts",
+        "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      }
+    ],
+    "windows-crewrig-launcher": [
+      {
+        "glob": "docs/cli-matrix/**",
+        "suite": "scripts/build-cli-matrix.ts",
+        "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      }
+    ],
+    "windows-crewrig-launcher-b": [
+      {
+        "glob": "docs/cli-matrix/**",
+        "suite": "scripts/build-cli-matrix.ts",
+        "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      }
+    ],
+    "windows-crewrig-launcher-c": [
+      {
+        "glob": "docs/cli-matrix/**",
+        "suite": "scripts/build-cli-matrix.ts",
+        "source": "scripts/lib/build-cli-matrix/run.ts:14"
+      }
     ]
   },
-  "patternScans": {},
   "pendingWildcardReads": {
     "setup-differential": ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "model-mappings/**"],
     "golden-regen-setup": ["templates/org-repo/**", "model-mappings/**", "ci/capabilities/**"],
@@ -201,6 +264,10 @@
     "scripts/tests/test-select-gap-scans-run.test.ts": {
       "kind": "tooling",
       "reason": "fixture suites of the gap listing's own test, written into mkdtemp repositories; the git commands are the fixtures' text, the test lists no checkout file"
+    },
+    "scripts/tests/test-select-gap-libscans.test.ts": {
+      "kind": "tooling",
+      "reason": "fixture library of the gap listing's own test, written into a mkdtemp repository; the git command is the fixture's text, the test lists no checkout file"
     }
   },
   "scanCoverWaivers": [
@@ -221,6 +288,12 @@
       "glob": "extensions/core/hello-world/**",
       "class": "extension",
       "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the extension class (ci-budget per_class_jobs, 28 of a maximum of 27 in draft and 34 of 33 in ready, measured on this branch against 27 at the merge-base); no maximum is raised"
+    },
+    {
+      "capability": "windows-build-components",
+      "glob": ".claude/skills/**",
+      "class": "built-output",
+      "reason": "owner decision, the orchestrator under the owner's standing authorisation (https://github.com/crewrig/crewrig/issues/2453#issuecomment-7875409637), option A of #2453: the cover adds one job to the built-output class (ci-budget per_class_jobs, 18 of a maximum of 17 in ready, 17 of 17 in draft, measured on this branch against 17 at the merge-base); windows-build-proof.ts asserts that the committed built trees equal the build, and component-drift already checks the same outputs; no maximum is raised"
     }
   ]
 }

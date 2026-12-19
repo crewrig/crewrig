@@ -174,7 +174,6 @@ export function readCapabilities(doc: YqNode): CapRecord[] {
 // Every consumer looks capabilities up by id, so the order decides nothing for them; the
 // generator alone emits jobs in it.
 
-// test-select: scans ci/capabilities/**
 export const REFERENCE_DIR = "ci/capabilities";
 /** The retired single file; a copy left beside the directory is a violation. */
 export const LEGACY_REFERENCE = "ci/ci-capabilities.yml";

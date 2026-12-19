@@ -256,6 +256,7 @@ capabilities:
       - "scripts/lib/usage-store/validator/validate.js"
       - "scripts/lib/worktree-claim/run.ts"
       - "Taskfile.yml"
+      - "**/*.toml"
       - "taskfiles/**"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable

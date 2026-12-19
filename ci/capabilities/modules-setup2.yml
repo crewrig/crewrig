@@ -352,10 +352,10 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "hooks/**"
-      - "ci/capabilities/**"
       - "ci/task-pin.json"
       - ".gitlab-ci.yml"
       - "Taskfile.yml"
+      - "ci/capabilities/**"
       - "taskfiles/**"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
