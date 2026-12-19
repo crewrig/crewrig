@@ -1,4 +1,4 @@
-// merge-spec-pr-harness.ts — shared scratch repo, stub `gh` and entry runner of the Linux
+// model-ci-tooling-merge-spec-pr-harness.ts — shared scratch repo, stub `gh` and entry runner of the Linux
 // merge-spec-pr tests (spec 0262 R14, R22; issue #2462). The stub is a POSIX sh script, the only `gh`
 // on the child PATH; git and node are symlinked from the parent PATH into a separate directory.
 
@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const entry = path.join(repoRoot, "scripts", "merge-spec-pr.ts");
 
 export const SKIP = process.platform === "win32";

@@ -1,6 +1,6 @@
 // model-ci-tooling-merge-spec-pr-enqueue.test.ts — the queue route of scripts/merge-spec-pr.ts
 // (spec 0262 R14, R22; issue #2462): head binding, accepted arguments and GraphQL failures. The
-// stub `gh` of ./lib/merge-spec-pr-harness.ts is the only gh; no network, no remote.
+// stub `gh` of ./model-ci-tooling-merge-spec-pr-harness.ts is the only gh; no network, no remote.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -14,8 +14,8 @@ import {
   viewJson,
   withBox,
   writeQueueList,
-} from "./lib/merge-spec-pr-harness.ts";
-import type { Box } from "./lib/merge-spec-pr-harness.ts";
+} from "./model-ci-tooling-merge-spec-pr-harness.ts";
+import type { Box } from "./model-ci-tooling-merge-spec-pr-harness.ts";
 
 const OK = '{"data":{"enqueuePullRequest":{"mergeQueueEntry":{"position":1,"state":"QUEUED"}}}}';
 const SHA = "b".repeat(40);

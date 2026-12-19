@@ -1,6 +1,6 @@
 // model-ci-tooling-merge-spec-pr.test.ts — routing of scripts/merge-spec-pr.ts (spec 0262 R14,
 // R22; issue #2462): queue base enqueues, other bases delegate, drafts and unreadable state fail
-// closed. The stub `gh` of ./lib/merge-spec-pr-harness.ts is the only gh; no network, no remote.
+// closed. The stub `gh` of ./model-ci-tooling-merge-spec-pr-harness.ts is the only gh; no network, no remote.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -13,7 +13,7 @@ import {
   viewJson,
   withBox,
   writeQueueList,
-} from "./lib/merge-spec-pr-harness.ts";
+} from "./model-ci-tooling-merge-spec-pr-harness.ts";
 
 describe("merge-spec-pr routing", { skip: SKIP }, () => {
   it("enqueues a PR whose base is queue-protected", () => {
