@@ -15,6 +15,8 @@
 //   changing only the entry's reference file starts under draft and ready (the real selection, planAll, with the
 //   graph and no durations). A count over its maximum fails, an untracked reference fails, a count under its maximum
 //   warns. Skipped when the list is empty.
+// Waivers (R15 (d), lib/ci-budget/waivers.ts): a scanCoverWaivers entry whose class stays within its maximum with its glob
+//   added to its capability's paths is stale, a FAIL line.
 // Output: a table on stdout (the tiers, then the classes), also appended to $GITHUB_STEP_SUMMARY when set, then one
 //   FAIL or WARN line per finding. Every line starts with `ci-budget-check: `.
 // Exit: 0 every checked tier within budget and every class within its maximum; 1 a tier over budget, a job with no
@@ -34,6 +36,7 @@ import {
   loadGraph,
   project,
 } from "./lib/ci-budget/graph.ts";
+import { staleWaivers, parseWaivers } from "./lib/ci-budget/waivers.ts";
 import { stale, WARN_AGE_DAYS } from "./lib/ci-budget/stats.ts";
 import { TIER_PLANS, tierGuard } from "./lib/ci-budget/tiers.ts";
 import {
@@ -45,6 +48,7 @@ import { repoRoot, resolveBase, showAt, trackedFiles, WiringError } from "./lib/
 
 const BUDGET_FILE = "ci/ci-budget.yml";
 const DURATIONS_FILE = "ci/ci-durations.json";
+const DECLARATIONS_FILE = "docs/test-selection/gap-declarations.json";
 const PREFIX = "ci-budget-check:";
 
 const USAGE = [
@@ -323,14 +327,26 @@ async function run(args: Args): Promise<number> {
   let classRows: readonly ClassRow[] = [];
   if (budget.per_class_jobs.length > 0) {
     const tracked = new Set(trackedFiles());
-    const report = await checkClasses(budget.per_class_jobs, {
+    const deps = {
       refText: readReference(root).text,
       graph,
-      isTracked: (rel) => tracked.has(rel),
-    });
+      isTracked: (rel: string) => tracked.has(rel),
+    };
+    const report = await checkClasses(budget.per_class_jobs, deps);
     classRows = report.rows;
     failures.push(...report.failures);
     for (const w of report.warnings) warnings.add(w);
+    // A scan-cover waiver whose class has headroom is stale (spec 0325 R15 (d), waivers.ts).
+    const declarations = read(DECLARATIONS_FILE);
+    if (declarations !== null) {
+      try {
+        failures.push(
+          ...(await staleWaivers(parseWaivers(declarations), budget.per_class_jobs, deps)),
+        );
+      } catch (error) {
+        failures.push(`${DECLARATIONS_FILE}: ${(error as Error).message.split("\n")[0]}`);
+      }
+    }
   }
   const rows = tierRows(results, base);
   const classes = classTable(classRows);
