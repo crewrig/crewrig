@@ -27,9 +27,6 @@
     "docs-index": [
       { "glob": "docs/**", "suite": "scripts/build-docs-index.ts", "source": "scripts/lib/docs-index/walk.ts:38" }
     ],
-    "skill-scripts-ts": [
-      { "glob": "docs/**", "suite": "scripts/tests/callers-sweep.test.ts", "source": "scripts/tests/lib/callers-sweep.ts:44" }
-    ],
     "build-components-ts": [
       { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
     ],
@@ -104,7 +101,7 @@
     { "test": "scripts/tests/lib/extension-trees.ts", "capability": "extension-builders-ts-node-24-0, install-ts, windows-extension-builders", "scans": "extensions/core/hello-world" },
     { "test": "scripts/tests/lib/windows-build-proof.ts", "capability": "windows-build-components", "scans": "the agent and skill directories of .agents, .claude, .gemini and .github" },
     { "test": "scripts/tests/lib/release-engine-fixture.ts", "capability": "release-tests, build-components-ts, windows-build-components", "scans": "scripts/ except scripts/tests" },
-    { "test": "scripts/tests/lib/callers-sweep.ts", "capability": "skill-scripts-ts", "scans": "the whole tree" },
+    { "test": "scripts/tests/lib/callers-sweep.ts", "capability": "callers-sweep", "scans": "the whole tree" },
     { "test": "scripts/tests/lib/create-extension-sandbox.ts", "capability": "extension-builders-ts", "scans": "the whole tree" },
     { "test": "scripts/tests/lib/differential-sandbox.ts", "capability": "check-taskfile-tree-selftest", "scans": "the whole tree" },
     { "test": "scripts/tests/lib/governance-sandbox.ts", "capability": "owners of its importers", "scans": "caller-supplied pathspecs (not expanded by the survey)" },

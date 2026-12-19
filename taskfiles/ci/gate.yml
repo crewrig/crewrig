@@ -1,65 +1,11 @@
 version: '3.54'
 
-# Stage group `gate` (spec 0278 R23): the fast lint and layout checks. Flattened under `ci:`
-# by taskfiles/ci.yml; an unanchored `- task:` call resolves to `ci:<name>` (R24), so calls
-# to other files stay colon-anchored. `{{.NODE_SCRIPTS}}` is declared in taskfiles/ci.yml.
+# Stage group `gate` (spec 0278 R23): the path plan and the two required checks. Since issue #2476 the other gate
+# checks are tasks of taskfiles/ci/governance-b.yml (spec 0287 R37). Flattened under `ci:` by taskfiles/ci.yml; an
+# unanchored `- task:` call resolves to `ci:<name>` (R24), so calls to other files stay colon-anchored.
+# `{{.NODE_SCRIPTS}}` is declared in taskfiles/ci.yml.
 
 tasks:
-  check-taskfile-tree:
-    desc: Check the Taskfile tree layout and contract (pre-push mirror of the CI job)
-    preconditions: &needs-js-yaml
-      - sh: "{{.NODE_SCRIPTS}}/check-tool-binaries.ts js-yaml"
-        msg: "Run: task lint-bootstrap"
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-taskfile-tree.ts'
-      - '{{.NODE_SCRIPTS}}/check-ci-pre-push-parity.ts'
-  check-taskfile-tree-selftest:
-    desc: Run the Taskfile tree self-tests (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/taskfile-tree.test.ts {{.REPO_DIR}}/scripts/tests/check-taskfile-tree-layout.test.ts {{.REPO_DIR}}/scripts/tests/check-taskfile-tree-contract.test.ts {{.REPO_DIR}}/scripts/tests/taskfile-tree-references.test.ts {{.REPO_DIR}}/scripts/tests/check-taskfile-tree-ci-wiring.test.ts {{.REPO_DIR}}/scripts/tests/ci-pre-push-parity.test.ts {{.REPO_DIR}}/scripts/tests/ci-pre-push-select.test.ts {{.REPO_DIR}}/scripts/tests/ci-pre-push-refs.test.ts {{.REPO_DIR}}/scripts/tests/ci-pre-push-hook.test.ts {{.REPO_DIR}}/scripts/tests/ci-pre-push-env-scrub.test.ts {{.REPO_DIR}}/scripts/tests/git-env-helpers.test.ts {{.REPO_DIR}}/scripts/tests/ci-pre-push-hooks-config.test.ts {{.REPO_DIR}}/scripts/tests/ci-selftest-split.test.ts {{.REPO_DIR}}/scripts/tests/ci-pre-push-parity-migrated.test.ts {{.REPO_DIR}}/scripts/tests/ci-taskfile-factorization.test.ts {{.REPO_DIR}}/scripts/tests/ci-taskfile-split.test.ts {{.REPO_DIR}}/scripts/tests/ci-task-group-location.test.ts {{.REPO_DIR}}/scripts/tests/ci-taskfile-dir.test.ts {{.REPO_DIR}}/scripts/tests/taskfile-tree-anchors.test.ts {{.REPO_DIR}}/scripts/tests/regen-taskfile-tree.test.ts'
-  check-task-provisioning:
-    desc: Check the pinned Task provisioning (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-task-provisioning.ts'
-  check-task-provisioning-selftest:
-    desc: Run the Task provisioning self-tests (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-task-provisioning.test.ts {{.REPO_DIR}}/scripts/tests/task-pin-provisioning.test.ts'
-  check-taskfile-commands:
-    desc: Check the Taskfile tree names no POSIX-only command (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - task: :check-taskfile-commands
-  check-taskfile-commands-selftest:
-    desc: Run the Taskfile command and tool-binary self-tests (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-taskfile-commands.test.ts {{.REPO_DIR}}/scripts/tests/check-tool-binaries.test.ts'
-  lint-specs:
-    desc: Lint the spec files (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - task: :spec:lint
-  lint-markdown:
-    desc: Lint every Markdown file (pre-push mirror of the CI job)
-    preconditions:
-      - sh: '{{.NODE_SCRIPTS}}/check-tool-binaries.ts markdownlint'
-        msg: "Run: task lint-bootstrap"
-    cmds:
-      - task: :lint-markdown
-  markdown-links:
-    desc: Run the Markdown link suite tests (pre-push mirror of the CI job)
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-markdown-links-shared-references.test.ts'
-  repository-scan:
-    desc: Scan the repository for machine paths, broken Markdown links and core-path drift (pre-push mirror of the CI job)
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-no-machine-paths.ts'
-      - '{{.NODE_SCRIPTS}}/check-markdown-links.ts'
-      - '{{.NODE_SCRIPTS}}/check-core-paths.ts'
   lint-typescript:
     desc: Run every TypeScript check (pre-push mirror of the CI job)
     preconditions:
@@ -67,80 +13,14 @@ tasks:
         msg: "Run: task lint-bootstrap"
     cmds:
       - task: :lint-ts
-  lint-typescript-selftest:
-    desc: Run the TypeScript lint self-tests (pre-push mirror of the CI job)
-    preconditions:
-      - sh: '{{.NODE_SCRIPTS}}/check-tool-binaries.ts tsc oxlint oxfmt'
-        msg: "Run: task lint-bootstrap"
-    cmds:
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-erasable-syntax.test.ts {{.REPO_DIR}}/scripts/tests/lint-typescript.test.ts {{.REPO_DIR}}/scripts/tests/check-typescript.test.ts {{.REPO_DIR}}/scripts/tests/check-launcher-types.test.ts
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-components-built-trees.test.ts {{.REPO_DIR}}/scripts/tests/build-components-package-field.test.ts {{.REPO_DIR}}/scripts/tests/provenance-marker.test.ts {{.REPO_DIR}}/scripts/tests/provenance-authored.test.ts
   ratchet:
     desc: Run the footprint ratchet (pre-push mirror of the CI job)
     cmds:
       - task: :ratchet
-  ratchet-selftest:
-    desc: Run the footprint ratchet self-tests (pre-push mirror of the CI job)
-    cmds:
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-ratchet.test.ts
-  ci-budget:
-    desc: Check the CI time budget of each checked tier against ci/ci-budget.yml (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - '{{.NODE_SCRIPTS}}/ci-budget-check.ts {{.CLI_ARGS}}'
-  ci-budget-selftest:
-    desc: Run the CI time budget check and durations refresh self-tests (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-budget-check.test.ts {{.REPO_DIR}}/scripts/tests/ci-durations-refresh.test.ts'
-  check-agents-size:
-    desc: Fail when the AGENTS.md size budget is exceeded (pre-push mirror of the CI job)
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-agents-size.ts'
-  check-rules-size:
-    desc: Fail when the rules size budget is exceeded (pre-push mirror of the CI job)
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-rules-size.ts'
-  check-setup-file-size:
-    desc: Fail when a setup module, entry or test file passes 300 lines (pre-push mirror of the CI job)
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-setup-file-size.ts'
-  check-comment-size:
-    desc: Check the comment-size guard on its under and over fixtures (pre-push mirror of the CI job)
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-comment-size.ts {{.REPO_DIR}}/scripts/tests/fixtures/comment-size/under.txt'
-      - "! {{.NODE_SCRIPTS}}/check-comment-size.ts {{.REPO_DIR}}/scripts/tests/fixtures/comment-size/over.txt"
-  frontmatter:
-    desc: Run the frontmatter, skill-version, routing, install-scope and tier-resolution suites (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-components-frontmatter-fence.test.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/build-install-scope-build.test.ts {{.REPO_DIR}}/scripts/tests/build-install-scope-gate.test.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/tier-resolution-collision.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-declarations.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-install.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-landing.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-taskfile.test.ts {{.REPO_DIR}}/scripts/tests/tier-resolution-three-tiers.test.ts'
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/pr-logbook-label-scope.test.ts'
-  # Issue #2321 step 5b: the scripting-conventions checks of the former scripting-conventions.yml, now a classic job of
-  # _ci-gate.yml. The check is a TypeScript script: the taskfile command guard forbids an inline grep. Rule 3 and
-  # Rule 1 of docs/scripting-conventions.md.
-  grep-anti-patterns:
-    desc: Flag the chained-test exit pattern and bare or broad excepts in scripts/ and hooks/ (pre-push mirror of the CI job)
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-scripting-conventions.ts'
   paths-plan:
     desc: Decide the path filters of every capability once, the leading job of the gate stage (spec 0287 R28; fails open)
-    preconditions: *needs-js-yaml
+    preconditions:
+      - sh: "{{.NODE_SCRIPTS}}/check-tool-binaries.ts js-yaml"
+        msg: "Run: task lint-bootstrap"
     cmds:
       - '{{.NODE_SCRIPTS}}/ci-paths-gate.ts --all --json'
-  # Spec 0325 R3, R4: the test-selection governance check and its self-test (the 0281 pattern). #2431: the glob gap
-  # proof and ledger must be current (test-select-replay.ts --gap-globs --check, after the graph check).
-  check-test-select:
-    desc: Check the test-selection graph has no undeclared opaque site, unresolvable import or empty declared glob (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/check-test-select.ts'
-      - '{{.NODE_SCRIPTS}}/test-select-replay.ts --gap-globs --check'
-  check-test-select-selftest:
-    desc: Run the test-selection governance check self-test on planted fixtures (pre-push mirror of the CI job)
-    preconditions: *needs-js-yaml
-    cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-test-select.test.ts'

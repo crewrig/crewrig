@@ -1,7 +1,7 @@
 {
   "gate": [
-    { "part": "tooling", "ids": ["check-task*", "ratchet*", "lint-typescript*"] },
-    { "part": "plan", "ids": ["paths-plan", "grep-anti-patterns", "check-test-select*"] },
+    { "part": "tooling", "ids": ["ratchet", "lint-typescript"] },
+    { "part": "plan", "ids": ["paths-plan"] },
     { "part": "other", "ids": ["*"] }
   ],
   "modules": [
@@ -17,6 +17,34 @@
   "governance": [
     { "part": "ci-shape", "ids": ["ci-file-limit", "ci-push-unfiltered"] },
     { "part": "ci", "ids": ["ci-parity"] },
+    {
+      "part": "checks",
+      "ids": [
+        "callers-sweep",
+        "repository-scan",
+        "lint-specs",
+        "ci-budget",
+        "lint-markdown",
+        "check-agents-size",
+        "check-rules-size",
+        "check-comment-size",
+        "docs-index"
+      ]
+    },
+    { "part": "taskfile", "ids": ["check-taskfile-*", "check-task-provisioning*"] },
+    {
+      "part": "former-gate",
+      "ids": [
+        "ci-budget-selftest",
+        "frontmatter",
+        "markdown-links",
+        "grep-anti-patterns",
+        "ratchet-selftest",
+        "lint-typescript-selftest",
+        "check-setup-file-size",
+        "check-test-select*"
+      ]
+    },
     {
       "part": "ci2",
       "ids": [
