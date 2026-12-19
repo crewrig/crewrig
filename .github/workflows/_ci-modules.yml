@@ -78,8 +78,8 @@ jobs:
 
   # Issue #2321 step 6 (spec 0049 R33, spec 0283 R5, spec 0287 R19): the six Node.js 24.0.0 floor checks as one grouped
   # job with six named steps. Each member runs the entry-form suite of its capability on the oldest Node.js 24 release
-  # (spec 0255 R3, 0250 R3, 0254 R4, 0243 R5, 0248 R10, 0247 R1). No member has a `paths:` filter, so each step runs with
-  # `gate: false`. The members share the setup exactly: node 24.0.0, no yq, python or apt. The setup step provisions Task
+  # (spec 0255 R3, 0250 R3, 0254 R4, 0243 R5, 0248 R10, 0247 R1). Each member has a `paths:` filter (issue #2475), so each
+  # step keeps its runtime path gate. The members share the setup exactly: node 24.0.0, no yq, python or apt. The setup step provisions Task
   # and the production install that the omit-dev members need; the install-none members run after it, as repo-checks does.
   # Install levels ascend: none, then omit-dev (spec 0049 R33 d).
   # timeout-minutes: Linux jobs have no calibrated limit (spec 0264 R15 covers windows-latest jobs only). This limit
@@ -100,39 +100,39 @@ jobs:
         id: usage-capture-node-24-0
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
-        with: {mode: run, id: usage-capture-node-24-0, install: none, gate: false}
+        with: {mode: run, id: usage-capture-node-24-0, install: none}
       - name: worktree-guard-node-24-0
         id: worktree-guard-node-24-0
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
-        with: {mode: run, id: worktree-guard-node-24-0, install: none, gate: false}
+        with: {mode: run, id: worktree-guard-node-24-0, install: none}
       - name: mempalace-transcript-node-24-0
         id: mempalace-transcript-node-24-0
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
-        with: {mode: run, id: mempalace-transcript-node-24-0, install: none, gate: false}
+        with: {mode: run, id: mempalace-transcript-node-24-0, install: none}
       - name: install-ts-node-24-0
         id: install-ts-node-24-0
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
-        with: {mode: run, id: install-ts-node-24-0, install: omit-dev, gate: false}
+        with: {mode: run, id: install-ts-node-24-0, install: omit-dev}
       - name: build-components-ts-node-24-0
         id: build-components-ts-node-24-0
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
-        with: {mode: run, id: build-components-ts-node-24-0, install: omit-dev, gate: false}
+        with: {mode: run, id: build-components-ts-node-24-0, install: omit-dev}
       - name: extension-builders-ts-node-24-0
         id: extension-builders-ts-node-24-0
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
-        with: {mode: run, id: extension-builders-ts-node-24-0, install: omit-dev, gate: false}
+        with: {mode: run, id: extension-builders-ts-node-24-0, install: omit-dev}
       - name: crewrig-module-type-node-24-0
         id: crewrig-module-type-node-24-0
         if: ${{ !cancelled() }}
         env:
           EXPECT_NODE_VERSION: "24.0.0"
         uses: ./.github/actions/ci-job
-        with: {mode: run, id: crewrig-module-type-node-24-0, install: omit-dev, gate: false}
+        with: {mode: run, id: crewrig-module-type-node-24-0, install: omit-dev}
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 

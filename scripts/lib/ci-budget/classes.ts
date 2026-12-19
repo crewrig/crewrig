@@ -44,13 +44,18 @@ export interface ClassReport {
   readonly warnings: readonly string[];
 }
 
-/** A copy of a pull-request context, with the selection and the spec-only output of the one-file change. */
+/**
+ * A copy of a pull-request context, with the selection and the spec-only output of the one-file change. The selection
+ * is written to pr-scope's `selected` output (spec 0287 R28, read by ratchet and lint-typescript) and to the selection
+ * input of the Windows callee.
+ */
 function withChange(base: IfContext, selected: string, specOnly: string): IfContext {
   const ctx = structuredClone(base);
   const scope = ctx.needs?.["pr-scope"];
   if (scope?.outputs === undefined)
     throw new Error("the pull-request context has no pr-scope outputs");
   scope.outputs["spec-only"] = specOnly;
+  scope.outputs["selected"] = selected;
   ctx.inputs = { ...ctx.inputs, selected };
   return ctx;
 }

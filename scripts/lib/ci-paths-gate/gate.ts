@@ -13,6 +13,16 @@ export interface Decision {
   changed: boolean;
   /** Fail-open reason; the entry prints it as a `::notice title=ci-paths-gate::` line. */
   failOpen?: string;
+  /** Set when the caller forced the run (spec 0287 R28, GATE_FORCE); no diff was read. */
+  forced?: boolean;
+}
+
+export interface DecideOptions {
+  /**
+   * The job runs whatever its paths say (spec 0287 R28): the tier is not draft or ready, or the selection
+   * failed open. Checked before any diff, so a forced run reads no git history.
+   */
+  force?: boolean;
 }
 
 async function git(args: string[]): Promise<string> {
@@ -68,8 +78,10 @@ export async function decide(
   before: string,
   globsByKind: Record<string, string[]>,
   gitFn?: (a: string[]) => Promise<string>,
+  opts: DecideOptions = {},
 ): Promise<Decision> {
   void id;
+  if (opts.force === true) return { changed: true, forced: true };
   const kind = event === "pull_request" ? "pull-request" : event === "push" ? "push" : "";
   if (kind === "") return { changed: true };
   const globs = globsByKind[kind] ?? [];

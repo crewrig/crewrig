@@ -28,10 +28,12 @@ permissions:
   actions: write
 
 jobs:
-  # Spec 0287 R22-R24 and R35: classify the pull request as spec-only and by tier (draft, ready, queue, push or full).
-  # A top-level job with its own `run:` step and no ci-job, so a failure never runs cancel-on-failure; no `needs`, no
-  # `if:`, no `continue-on-error`. `windows` reads both outputs (fail open: a failed pr-scope runs Windows, and an absent
-  # or unexpected tier reads as full). PR_DRAFT is the draft flag of the pull request, empty on the other events.
+  # Spec 0287 R22-R24, R28 and R35: classify the pull request as spec-only and by tier (draft, ready, queue, push or full),
+  # and decide the path selection of every capability (`selected`). A top-level job with its own `run:` steps and no
+  # ci-job, so a failure never runs cancel-on-failure; no `needs`, no `if:`. The two selection steps run on a pull request
+  # only and are continue-on-error: their failure leaves `selected` empty, which every consumer reads as all. The scope
+  # step is not continue-on-error: a failed pr-scope runs Windows and the required contexts (R24). PR_DRAFT is the draft
+  # flag of the pull request, empty on the other events.
   pr-scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -40,6 +42,7 @@ jobs:
     outputs:
       spec-only: ${{ steps.scope.outputs.spec-only }}
       tier: ${{ steps.scope.outputs.tier }}
+      selected: ${{ steps.plan.outputs.selected }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +50,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+      - if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: npm ci --omit=dev --workspaces=false
+      - id: plan
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-paths-gate.ts --all --json
       - id: scope
         env:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
@@ -83,15 +94,22 @@ jobs:
 
   # Spec 0287 R21: required status contexts `ratchet` and `lint-typescript`
   # stay top-level jobs so branch protection keeps matching their names.
-  # Spec 0238 R1-R3: shell / JavaScript / Python footprint ratchet. No path
-  # filter: any change may add a shell file. Full history for the merge-base.
+  # Spec 0238 R1-R3: shell / JavaScript / Python footprint ratchet. Its paths: filter is the selection of R28
+  # (issue #2475): on a pull request at tier draft or ready it runs when its files change, and otherwise it reports
+  # skipped, which satisfies the required context. GATE_FORCE makes the runtime gate run it whatever its paths say
+  # at the other tiers and when the selection failed open. Full history for the merge-base.
   ratchet:
+    needs: [pr-scope]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all' || contains(needs.pr-scope.outputs.selected, ',ratchet,')) }}
     runs-on: ubuntu-latest
     env:
       # The list-growth and Python arms diff against the PR's target
       # branch. On a push the empty value hands the check back to its own
       # default derivation (first `crewrig|origin` remote + /main).
       BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || '' }}
+      # Spec 0287 R28: read by ci-paths-gate.ts --capability. True exactly when the job runs for a reason other than
+      # the path selection (tier other than draft or ready, failed scope, selection empty or all).
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -102,9 +120,14 @@ jobs:
           install: none
 
   # Spec 0238 R4-R8: TypeScript type-check, erasable syntax, Oxlint
-  # type-aware strict typing and Oxfmt check mode. No path filter.
+  # type-aware strict typing and Oxfmt check mode. Path-selected like ratchet (spec 0287 R28, issue #2475).
   lint-typescript:
+    needs: [pr-scope]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all' || contains(needs.pr-scope.outputs.selected, ',lint-typescript,')) }}
     runs-on: ubuntu-latest
+    env:
+      # Spec 0287 R28: see ratchet.
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
@@ -112,33 +135,35 @@ jobs:
           id: lint-typescript
           install: ci
 
-  # Spec 0287 R34 (issue #2424): a job without a status function is skipped when any ancestor was skipped, and
-  # push-dedupe is skipped off a push, so these four callers need this condition or they skip with gate on every
-  # pull_request and merge_group run. Do not remove it as redundant.
+  # Spec 0287 R34 (issue #2424) and R4 (issue #2475): a job without a status function is skipped when any ancestor was
+  # skipped, and push-dedupe is skipped off a push, so these four callers keep this explicit condition or they skip
+  # with gate on every pull_request and merge_group run. Do not remove it as redundant. ratchet and lint-typescript are
+  # not in their needs: a failure of either stops them through cancel-on-failure, and a skip of either is permitted by
+  # ci-result (R32).
   modules:
-    needs: [gate, ratchet, lint-typescript]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.ratchet.result == 'success' && needs.lint-typescript.result == 'success' }}
+    needs: [gate]
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
     uses: ./.github/workflows/_ci-modules.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   governance:
-    needs: [gate, ratchet, lint-typescript]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.ratchet.result == 'success' && needs.lint-typescript.result == 'success' }}
+    needs: [gate]
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
     uses: ./.github/workflows/_ci-governance.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   extensions:
-    needs: [gate, ratchet, lint-typescript]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.ratchet.result == 'success' && needs.lint-typescript.result == 'success' }}
+    needs: [gate]
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
     uses: ./.github/workflows/_ci-extensions.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   integration:
-    needs: [gate, ratchet, lint-typescript]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.ratchet.result == 'success' && needs.lint-typescript.result == 'success' }}
+    needs: [gate]
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
     uses: ./.github/workflows/_ci-integration.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
@@ -146,13 +171,15 @@ jobs:
   # Spec 0287 R23, R35 and R36: skipped on a pull request whose pr-scope succeeded with spec-only true or with tier
   # draft, and on a deduplicated push (the last operand, R34). The tier operand sits inside the pull-request group, so a
   # push keeps the condition true whatever pr-scope holds (spec 0309 R6(c)). `tier` reaches _ci-windows.yml, where the
-  # five queue-only successors skip at ready; the windows caller itself reports success at ready.
+  # five queue-only successors skip at ready; the windows caller itself reports success at ready. `selected` (R28) reaches
+  # the ready-set Windows jobs, which filter by path at ready only (issue #2475).
   windows:
     needs: [pr-scope, push-dedupe]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.spec-only != 'true' && needs.pr-scope.outputs.tier != 'draft')) && (needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true') }}
     uses: ./.github/workflows/_ci-windows.yml
     with:
       tier: ${{ needs.pr-scope.outputs.tier }}
+      selected: ${{ needs.pr-scope.outputs.selected }}
 
   # Spec 0287 R32 (issue #2420): the aggregate required check. It runs after every other job (`always()`), and
   # scripts/ci-result.ts fails on any needed result that is neither success nor a skip its SKIP_RULES permit, since

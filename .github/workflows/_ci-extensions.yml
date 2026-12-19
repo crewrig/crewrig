@@ -75,7 +75,9 @@ jobs:
   # levels ascend (none, then omit-dev), and component-drift is the one member with a cache (R33 b). org-workspaces has no
   # paths:, so the head carries no `if:` and runs on every event (spec 0287 R28). timeout-minutes: 10 is a hang guard
   # (see extensions-yq); the members' maxima sum to 137 s.
+  # A lane head (spec 0287 R28, issue #2475): every member has a `paths:` filter, so the job runs on S alone.
   extensions-checks:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-manifest,') || contains(inputs.selected, ',cli-matrix-fresh,') || contains(inputs.selected, ',cli-matrix-fresh-selftest,') || contains(inputs.selected, ',org-workspaces,') || contains(inputs.selected, ',org-workspaces-selftest,') || contains(inputs.selected, ',setup-differential,') || contains(inputs.selected, ',component-drift,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -97,12 +99,11 @@ jobs:
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
         with: {mode: run, id: cli-matrix-fresh-selftest, install: none}
-      # gate: false because the capability declares no paths:, so the member always runs.
       - name: org-workspaces
         id: org-workspaces
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
-        with: {mode: run, id: org-workspaces, install: none, gate: false}
+        with: {mode: run, id: org-workspaces, install: none}
       - name: org-workspaces-selftest
         id: org-workspaces-selftest
         if: ${{ !cancelled() }}

@@ -66,7 +66,7 @@ jobs:
   check-skill-versions:
     needs: ci-parity
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-skill-versions,')) }}
     env:
       BASE_REF: origin/${{ github.event.pull_request.base.ref }}
     steps:
@@ -181,7 +181,6 @@ jobs:
           id: crewrig-launcher-floor
           node: 22
           install: none
-          gate: false
 
   # Issue #2321 step 5b (spec 0049 R33, spec 0283 R5): the three usage checks. They need the full dependency install
   # (ajv and the TypeScript toolchain are development dependencies), so each member is install ci, the top of the install
@@ -446,7 +445,7 @@ jobs:
   check-spec-id-reserved:
     needs: check-feedback-routing
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-spec-id-reserved,')) }}
     steps:
       - uses: actions/checkout@v4
         with:
