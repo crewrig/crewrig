@@ -64,11 +64,11 @@ capabilities:
       - "scripts/lib/rules-split-ab/scratch.ts"
       - "scripts/lib/usage-capture/index.js"
       - "scripts/lib/framework-release/**"
+      - "scripts/tests/monorepo-release-*.test.ts"
+      - "scripts/tests/lib/release-*.ts"
       - "scripts/framework-release-*.ts"
       - "scripts/tests/framework-release-*.test.ts"
       - "scripts/tests/lib/framework-release-*.ts"
-      - "scripts/tests/monorepo-release-*.test.ts"
-      - "scripts/tests/lib/release-*.ts"
     portability: portable
     requires:
       runtime: node@24
@@ -224,6 +224,9 @@ capabilities:
       - "scripts/tests/lib/packaging-release-*.ts"
       - "scripts/tests/lib/golden-normalize.ts"
       - "scripts/tests/lib/release-driver-sandbox.ts"
+      - "scripts/tests/windows-packaging-entries.test.ts"
+      - "scripts/tests/lib/windows-packaging-*.ts"
+      - "scripts/monorepo-release.ts"
       - "scripts/lib/build-components/**"
       - "scripts/lib/model-resolve/**"
       - "scripts/lib/skill-citations/**"

@@ -220,6 +220,7 @@ describe("independence from the emitter (R17)", () => {
 
 describe("the dist fixture is committable (R19, plan v2 v1-F2)", () => {
   test("the dist/library agent files of the pass root are tracked or staged, not ignored", () => {
+    // test-select: scans scripts/tests/fixtures/subagent-conventions/pass/dist/library/**/*.md
     const dist = "scripts/tests/fixtures/subagent-conventions/pass/dist/library";
     const ls = spawnSync("git", ["ls-files", "--cached", "--", dist], {
       cwd: REPO,

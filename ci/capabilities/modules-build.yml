@@ -361,6 +361,7 @@ capabilities:
       - "ci/*.txt"
       - "hooks/*.ts"
       - "scripts/*.ts"
+      - "extensions/core/hello-world/**"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/**", "model-mappings/**", "hooks/**", "templates/org-repo/**", "ci/*.txt"]}
     requires:

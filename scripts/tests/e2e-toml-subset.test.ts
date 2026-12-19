@@ -99,6 +99,7 @@ const yq = (file: string): unknown =>
 // yq v4.54 keeps a float token (`0.0`), the recorded yq printed it as a number (`0`): the fuzz
 // compares parsed JSON, so the number's value counts, not its spelling.
 describe("toml_subset: fuzz against yq", { skip }, () => {
+  // test-select: scans **/*.toml
   const tracked = execFileSync("git", ["ls-files", "*.toml"], { cwd: REPO, encoding: "utf8" })
     .split("\n")
     .filter((f) => f !== "");

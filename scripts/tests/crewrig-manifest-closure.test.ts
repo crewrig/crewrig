@@ -562,6 +562,7 @@ const R34_EXCLUDED: readonly string[] = [
   "tester",
 ];
 
+// test-select: scans artifacts/library/**
 /** The git-tracked sources of the `library` tier that `files` lacks. */
 function missingLibrarySources(files: ReadonlyMap<string, Buffer>): string[] {
   const listed = spawnSync("git", ["ls-files", "-z", "--", "artifacts/library"], {

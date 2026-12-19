@@ -14,7 +14,8 @@
 //   W  pattern read: a rooted wildcard literal of a closure file (gap-wild.ts), added as the glob itself, when it matches a
 //      tracked file the paths do not match. Provenance: the source file and the number of literals.
 //   H  input of a check: CHECK_INPUTS, the paths the check reads and must cover.
-//   S  pattern scan: PATTERN_SCANS, the directories and patterns a suite scans through `git ls-files`.
+//   S  pattern scan: PATTERN_SCANS, and the `scans` directives of the closure files (gap-scans.ts, spec 0325 R15): the
+//      directories and patterns a suite scans through `git ls-files`, added by file coverage, minus the waived pairs.
 //   T  own test: OWN_TEST_WIRING, the tests of the gap listing that the PR wires into a job.
 //   C  R17 companion: the companions of the root Taskfile, when the list names it (gap-units.ts).
 // The units (gap-unit.ts) decide the classes of a shard group and carry each capability's fingerprint (`digest`). The
@@ -42,6 +43,7 @@ import {
   declarationsOf,
 } from "./gap-decls.ts";
 import { digestOf } from "./gap-digest.ts";
+import { emptyScanAccount, type ScanAccount } from "./gap-scans.ts";
 import { type Draft, unitPlan } from "./gap-unit.ts";
 import { classifyWildcard, ROOT_RE, wildSitesOf } from "./gap-wild.ts";
 
@@ -125,6 +127,8 @@ export interface PlanInput {
   caps: readonly CapInput[];
   /** The planning rules' version (PLANNER_VERSION when omitted); a test plans with another to see the record go stale. */
   plannerVersion?: number;
+  /** The pattern-scan account of the closures (gap-scans.ts accountScans); none when omitted. */
+  scans?: ScanAccount;
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -134,6 +138,7 @@ export function planGapGlobs(input: PlanInput): GapPlan {
   const tracked = trackedIndex(input.files);
   const listed = tracked.files;
   const decl = declarationsOf(input.plannerVersion ?? PLANNER_VERSION);
+  const scans = input.scans ?? emptyScanAccount();
   const dropped = new Map<string, Dropped>();
   const wildcardReads: WildcardRead[] = [];
   const drafts: Draft[] = [];
@@ -152,6 +157,8 @@ export function planGapGlobs(input: PlanInput): GapPlan {
       seen.add(glob);
       rest.push({ glob, cls, provenance });
     };
+    const derived = scans.derived.get(c.id) ?? [];
+    const scanned = new Set(derived.map((s) => s.glob));
     for (const g of c.reads) {
       if ((OVER_DECLARED[c.id] ?? []).includes(g)) continue;
       const re = globToRegExp(g);
@@ -159,8 +166,9 @@ export function planGapGlobs(input: PlanInput): GapPlan {
       if (outside.length === 0) continue;
       const provenance = `declared read, audit row ${c.id} (docs/test-selection.md, Per-capability audit)`;
       if (!isWildcard(g)) add(g, "R", provenance);
-      // A wildcard the capability declares as a class S scan is added by that scan, below.
-      else if ((PATTERN_SCANS[c.id] ?? []).some((p) => p.glob === g)) continue;
+      // A wildcard the capability declares as a class S scan, by PATTERN_SCANS or by a closure file's `scans`, is added
+      // by that scan, below (spec 0325 R15 (f): narrowing select.reads never removes a scan cover).
+      else if ((PATTERN_SCANS[c.id] ?? []).some((p) => p.glob === g) || scanned.has(g)) continue;
       else if ((PENDING_WILDCARD_READS[c.id] ?? []).includes(g)) add(g, "R", provenance);
       else wildcardReads.push({ id: c.id, glob: g });
     }
@@ -189,12 +197,19 @@ export function planGapGlobs(input: PlanInput): GapPlan {
     }
     for (const h of CHECK_INPUTS[c.id] ?? []) add(h.glob, "H", `input of ${c.id}: ${h.why}`);
     for (const p of PATTERN_SCANS[c.id] ?? [])
-      if (!c.paths.includes(p.glob))
+      if (!c.paths.includes(p.glob) && !scans.waived(c.id, p.glob))
         add(
           p.glob,
           "S",
           `class S, suite scan: ${p.suite} scans tracked files by pattern (${p.source ?? S_RUN})`,
         );
+    // A `scans` glob of a closure file: by file coverage, so a glob the paths already match adds nothing (R15 (b)).
+    for (const s of derived) {
+      if (scans.waived(c.id, s.glob)) continue;
+      const re = globToRegExp(s.glob);
+      if (listed.some((f) => re.test(f) && !matched.has(f)))
+        add(s.glob, "S", `class S, scan declared by ${s.file} (spec 0325 R15)`);
+    }
     for (const g of OWN_TEST_WIRING[c.id] ?? []) add(g, "T", T_NOTE);
     drafts.push({
       id: c.id,
@@ -207,6 +222,8 @@ export function planGapGlobs(input: PlanInput): GapPlan {
         entries: c.entries,
         closure: cl.files,
         sites,
+        // The scans of the closure files and the waived pairs: a change to either re-plans the capability (spec 0325 R15).
+        scans: derived.map((s) => [s.glob, s.file, scans.waived(c.id, s.glob)]),
       }),
       gaps: gaps.length,
       gapFiles: gaps,

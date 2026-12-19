@@ -12,6 +12,7 @@ import type { Result } from "./worktree-fixtures.ts";
 
 const ENTRY_FILES = ["scripts/build-docs-index.ts", "scripts/lib/node-floor-guard.js"];
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 function trackedFiles(): string[] {
   const listed = spawnSync(
     "git",

@@ -40,6 +40,7 @@ process.on("exit", () => {
   }
 });
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 /** A fresh copy of the tracked `ci/`, `.github/` and `.gitlab-ci.yml`; returns its root. */
 export function makeFixture(): string {
   const listed = spawnSync("git", ["ls-files", "-z", "--", ...TRACKED], {

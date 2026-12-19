@@ -150,10 +150,13 @@ capabilities:
       - "scripts/lib/ci-paths-gate/reference.ts"
       - "scripts/lib/framework-release/vendor.ts"
       - "scripts/lib/governance/report.ts"
+      - "scripts/lib/test-select/gap-paths.ts"
+      - "scripts/lib/test-select/gap-tables.ts"
       - "scripts/lib/yq-accessors/index.ts"
       - "scripts/lib/yq-accessors/load.ts"
       - "scripts/lib/yq-accessors/render.ts"
       - "scripts/tests/lib/yaml-lib.ts"
+      - "scripts/tests/ci-budget-waivers.test.ts"
     portability: portable
     changeset-gated: true
     requires:

@@ -2,7 +2,7 @@
 // undeclared opaque site (`import(<arg>)` or `require(<arg>)` whose argument is not one string literal, with no
 // `test-select: loads` on its line or the line before), a relative import that names no tracked file, a
 // `loads` marker that sits on no opaque site (it would be a silent no-op), a declared glob (`loads`, `reads`,
-// or a capability `select.reads`) that matches no tracked file or is not a supported glob, and a source file
+// `scans`, or a capability `select.reads`) that matches no tracked file or is not a supported glob, and a source file
 // that cannot be read. It reads the same scanner and graph as the shadow decision (graph.ts, scan.ts), so the
 // guard and the shadow cannot disagree about what a file reaches. It warns, never fails, on a literal path of a
 // test file that names an existing repository path under a non-code tree while no `reads` glob covers it (R4).
@@ -35,7 +35,7 @@ export interface GuardOutcome {
   warnings: string[];
   /** The source files (JS and TS under scripts/, hooks/, artifacts/) that were checked. */
   sources: number;
-  /** The declared globs (`loads`, `reads`, capability `select.reads`) that were checked. */
+  /** The declared globs (`loads`, `reads`, `scans`, capability `select.reads`) that were checked. */
   declarations: number;
 }
 
@@ -112,6 +112,12 @@ export function checkTestSelect(repo: string, tracked: readonly string[]): Guard
     for (const g of scanned.loads) declared(f, lineOf(lines, g), "loads", g);
     for (const g of scanned.reads) {
       declared(f, lineOf(lines, g), "reads", g);
+      reads.push(g);
+    }
+    // A `scans` glob is checked like a `reads` glob (R15 (a)): it must be supported and match a tracked file. It is
+    // covered for uncovered-read below, so a suite that moves a read to a directive does not start to warn.
+    for (const g of scanned.scans) {
+      declared(f, lineOf(lines, g), "scans", g);
       reads.push(g);
     }
     if (TEST_FILE.test(f)) testReads.push({ file: f, text, scanned });

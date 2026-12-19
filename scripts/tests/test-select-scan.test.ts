@@ -217,6 +217,43 @@ test("R4: reads markers are file-level, from line comments only, whatever the li
   assert.deepEqual(scanSource(src).reads, ["artifacts/core/skills/**", "config/x.yml"]);
 });
 
+test("R15 (a): a scans marker is parsed like reads: file-level, comma-separated, line comments of the code only", () => {
+  const src = [
+    "// test-select: scans docs/**, scripts/lib/*.ts",
+    "const x = 1;",
+    "/* // test-select: scans ignored/** */",
+    "const t = `// test-select: scans ignored2/**`;",
+    'const s = "// test-select: scans ignored3/**";',
+  ].join("\n");
+
+  const s = scanSource(src);
+
+  assert.deepEqual(s.scans, ["docs/**", "scripts/lib/*.ts"]);
+  assert.deepEqual(
+    s.reads,
+    [],
+    "a scans glob is not a reads glob of the scanner: the graph merges them",
+  );
+});
+
+test("R15 (a): a doc line that quotes the syntax, with a placeholder or a space, is documentation, not a scans declaration", () => {
+  const src = [
+    "// test-select: scans <glob>[, <glob>]",
+    "// test-select: scans the tracked files that the filter keeps",
+    "export const x = 1;",
+  ].join("\n");
+
+  assert.deepEqual(scanSource(src).scans, []);
+});
+
+test("R15 (a): a scans marker that names no glob is malformed and throws", () => {
+  assert.throws(
+    () => scanSource("// test-select: scans\nexport {};"),
+    /scans at line 1 names no glob/,
+  );
+  assert.throws(() => scanSource("// test-select: scans   \n"), /names no glob/);
+});
+
 test("a marker that names no glob is a malformed declaration and throws", () => {
   assert.throws(() => scanSource("// test-select: loads\nawait import(x);"), /names no glob/);
   assert.throws(() => scanSource("// test-select: reads   \n"), /names no glob/);

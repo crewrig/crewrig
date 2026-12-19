@@ -27,6 +27,7 @@ export const TEMPLATE_FILES = ["README.md", "crewrig", "crewrig.pin.json"];
 const CATALOGS = ["config/expertise", "config/teams", "config/level"];
 const EMPTY_HOMES = ["artifacts/org/skills", "artifacts/org/agents", "artifacts/community/hooks"];
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 /** The files git tracks under the three catalogs of the checkout. */
 export function catalogFiles(): string[] {
   const listed = spawnSync("git", ["ls-files", "-z", "--", ...CATALOGS], {

@@ -4,9 +4,11 @@
 // `paths:` of the capability files (gap-paths.ts) so that they hold exactly the planned globs; it checks the edited
 // reference reads back as planned before it writes anything. `--check` compares the proof and the ledger with the committed
 // copies, and fails when a recorded glob is not in its capability's paths. A wildcard select.reads glob that is neither
-// pending nor class S is a finding in every mode (#2473), so `--write` refuses to write it. Exit: 0 current, 1 stale, an
-// override that no window meets or a wildcard read that is not listed, 2 an unreadable input or an edit that does not
-// read back.
+// pending nor class S is a finding in every mode (#2473), so `--write` refuses to write it. The pattern scans (spec 0325
+// R15, gap-scans.ts) are accounted in every mode: an undeclared enumerator, a stale exemption or a stale waiver is a finding
+// of every mode; check mode adds an uncovered scan. The exemptions and waivers are read from the repository's own
+// declarations file. Exit: 0 current, 1 stale, an override that no window meets, a wildcard read that is not listed or a
+// scan finding, 2 an unreadable input or an edit that does not read back.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -17,11 +19,18 @@ import { readSelectFields } from "../ci-parity/select-field.ts";
 import { parse } from "../yq-accessors/index.ts";
 import { loadTaskfileTree } from "../taskfile-tree.ts";
 import { entriesOf } from "./entries.ts";
-import { createEdgeContext, parseOverrides, type Override } from "./gap-classes.ts";
+import {
+  closureOfEntries,
+  createEdgeContext,
+  parseOverrides,
+  type Override,
+} from "./gap-classes.ts";
 import { OWN_TEST_WIRING, planGapGlobs, type CapInput, type GapPlan } from "./gap-globs.ts";
 import { freezeDecisions, parseProof } from "./gap-record.ts";
 import { editPaths, type PathEdit } from "./gap-paths.ts";
 import { recordedGlobs, renderLedger, renderProof, totalsOf } from "./gap-render.ts";
+import { accountScans, formatFinding, NO_FACTS, scanFacts, type ScanFacts } from "./gap-scans.ts";
+import { parseScanTables } from "./gap-tables.ts";
 
 export const PROOF_FILE = "docs/test-selection/glob-gap-proof.txt";
 export const OVERRIDE_FILE = "docs/test-selection/edge-overrides.txt";
@@ -181,8 +190,35 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
       };
     });
     const ctx = createEdgeContext(files, (f) => readOr(repo, f), overrides);
-    const plan = freezeDecisions(planGapGlobs({ files, ctx, caps }), record);
+    // The tables of the repository's own declarations file (spec 0325 R15); a repository without one has none.
+    const tables = parseScanTables(JSON.parse(readOr(repo, DECLARATIONS_FILE) ?? "{}"));
+    const factsOf = new Map<string, ScanFacts>();
+    // The top-level directories of the tracked tree: a bare one given as a pathspec is a hint of an enumerator (gap-enum.ts).
+    const topDirs = new Set(
+      files.filter((f) => f.includes("/")).map((f) => f.slice(0, f.indexOf("/"))),
+    );
+    const facts = (f: string): ScanFacts => {
+      let hit = factsOf.get(f);
+      if (hit === undefined) {
+        const text = readOr(repo, f);
+        hit = text === undefined ? NO_FACTS : scanFacts(f, text, topDirs);
+        factsOf.set(f, hit);
+      }
+      return hit;
+    };
+    const account = accountScans({
+      files,
+      caps: caps.map((c) => ({
+        id: c.id,
+        paths: current.get(c.id) ?? [],
+        closure: closureOfEntries(ctx, c.entries).files,
+      })),
+      facts,
+      tables,
+    });
+    const plan = freezeDecisions(planGapGlobs({ files, ctx, caps, scans: account }), record);
     const used = new Set(ctx.overridesUsed());
+    findings.push(...account.findings.map(formatFinding));
     findings.push(
       ...overrides
         .filter((o) => !used.has(`${o.source} -> ${o.target}`))
@@ -191,18 +227,22 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
             `${OVERRIDE_FILE}:${o.line}: ${o.source} -> ${o.target} meets no call window of the edge rule (a stale override)`,
         ),
     );
-    // A wildcard read is never widened into the paths: its capability lists the files it reads, or declares a class S scan.
+    // A wildcard read is never widened into the paths: its capability lists the files it reads, or a closure file declares it.
     findings.push(
       ...plan.wildcardReads.map(
         (w) =>
-          `${w.id}: select.reads ${w.glob} is a wildcard: list the files read, or declare a class S scan (${DECLARATIONS_FILE} patternScans)`,
+          `${w.id}: select.reads ${w.glob} is a wildcard: list the files read, or declare a class S scan (a // test-select: scans directive in a closure file, or a patternScans entry in ${DECLARATIONS_FILE})`,
       ),
     );
     const proof = renderProof(plan);
-    const ledger = renderLedger(plan, overrides, used);
+    const ledger = renderLedger(plan, overrides, used, account);
     const t = totalsOf(plan);
     process.stdout.write(
       `test-select-replay --gap-globs: gap files ${t.gapFiles} over ${t.gapCaps} capabilities; A ${t.aCaps} capabilities ${t.aLines} lines; R ${t.rLines} lines over ${t.rCaps}; W ${t.wLines} lines over ${t.wCaps}; H ${t.hLines} lines over ${t.hCaps}; S ${t.sLines} lines over ${t.sCaps}; T ${t.tLines} lines over ${t.tCaps}; C ${t.cLines} lines over ${t.cCaps}; B ${t.bLines} lines over ${t.bCaps}; dropped ${t.dropped} sites; overrides ${used.size} of ${overrides.length} used\n`,
+    );
+    const undeclared = account.findings.filter((f) => f.kind === "undeclared-scan").length;
+    process.stdout.write(
+      `test-select-replay --gap-globs: pattern scans ${account.declared.length} files declare scans; ${undeclared} undeclared enumerator(s); ${account.exemptions.length} exemption(s); ${account.waivers.length} waiver(s)\n`,
     );
     if (mode === "write") {
       if (findings.length === 0) {
@@ -217,6 +257,8 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
       const doc = readOr(repo, DOC_FILE);
       if (doc === undefined) throw new Error(`${DOC_FILE}: cannot be read`);
       if (recordError !== undefined) findings.push(`${PROOF_FILE}: not a record (${recordError})`);
+      // A derived scan that the current paths do not match, and no waiver excludes (spec 0325 R15 (b)).
+      findings.push(...account.uncovered.map(formatFinding));
       if (missing.length > 0)
         findings.push(
           `${PROOF_FILE}: ${missing.length} recorded path(s) are not in the pull-request paths of their capability, e.g. ${missing[0]}`,

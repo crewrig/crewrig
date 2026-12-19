@@ -113,6 +113,39 @@ test("a loads marker that sits on no opaque site is a finding, not a silent no-o
   assert.match(out.findings[0] ?? "", /^scripts\/planted\/stray\.ts:1: misplaced-loads: /);
 });
 
+test("R15 (a): a scans glob that matches no tracked file is a declared-glob finding", () => {
+  const out = guard({
+    "scripts/planted/scan.ts": "// test-select: scans scripts/nowhere/**\nexport const x = 1;\n",
+  });
+  assert.equal(out.code, 1);
+  assert.deepEqual(out.findings, [
+    "scripts/planted/scan.ts:1: declared-glob: scans matches-nothing: scripts/nowhere/**",
+  ]);
+});
+
+test("R15 (a): a scans glob the glob engine does not support is a declared-glob finding", () => {
+  const out = guard({
+    "scripts/planted/scan.ts": "// test-select: scans scripts/[\nexport const x = 1;\n",
+    "scripts/planted/target.ts": TARGET,
+  });
+  assert.equal(out.code, 1);
+  assert.match(
+    out.findings[0] ?? "",
+    /^scripts\/planted\/scan\.ts:1: declared-glob: scans .*: scripts\/\[$/,
+  );
+});
+
+test("R15 (a): a scans glob that matches a tracked file passes, and quiets the uncovered-read warning", () => {
+  const out = guard({
+    "scripts/tests/reader.test.ts":
+      '// test-select: scans docs/**\nimport fs from "node:fs";\nexport const t = fs.readFileSync("docs/present.md", "utf8");\n',
+    "docs/present.md": "# present\n",
+  });
+  assert.equal(out.code, 0, out.findings.join("\n"));
+  assert.deepEqual(out.findings, []);
+  assert.deepEqual(out.warnings, []);
+});
+
 test("an uncovered data read is a warning and never fails the check", () => {
   const out = guard({
     "scripts/tests/reader.test.ts":

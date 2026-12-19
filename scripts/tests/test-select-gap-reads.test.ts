@@ -13,16 +13,26 @@ import {
   planGapGlobs,
   type CapInput,
 } from "../lib/test-select/gap-globs.ts";
+import {
+  accountScans,
+  emptyScanAccount,
+  scanFacts,
+  type ScanAccount,
+} from "../lib/test-select/gap-scans.ts";
 import { freezeDecisions, parseProof } from "../lib/test-select/gap-record.ts";
 import { renderProof } from "../lib/test-select/gap-render.ts";
 
 const ENTRY = "scripts/tests/e.test.ts";
 
-function plan(text: Record<string, string>, cap: Partial<CapInput>) {
+function plan(
+  text: Record<string, string>,
+  cap: Partial<CapInput>,
+  scans: ScanAccount = emptyScanAccount(),
+) {
   const files = Object.keys(text);
   const ctx = createEdgeContext(files, (f) => text[f], []);
   const input: CapInput = { id: "cap", paths: [ENTRY], reads: [], entries: [ENTRY], ...cap };
-  return planGapGlobs({ files, ctx, caps: [input] });
+  return planGapGlobs({ files, ctx, caps: [input], scans });
 }
 
 const TREE = {
@@ -94,24 +104,23 @@ test("class R adds a pending wildcard read as before, from the pending list of i
   assert.deepEqual(p.wildcardReads, []);
 });
 
-test("class S: a wildcard read that the capability declares as a class S scan gives no finding, and the scan adds it with its source", () => {
+test("class S: a wildcard read that a closure file declares in a scans directive gives no finding, and the scan adds it with its declaring file", () => {
   const docs = ["docs", "**"].join("/");
-  const text = { [ENTRY]: "", ...TREE };
+  const text: Record<string, string> = { [ENTRY]: `// test-select: scans ${docs}\n`, ...TREE };
+  const account = accountScans({
+    files: Object.keys(text),
+    caps: [{ id: "skill-scripts-ts", paths: [ENTRY], closure: [ENTRY] }],
+    facts: (f) => scanFacts(f, text[f] ?? ""),
+    tables: { patternScanExemptions: {}, scanCoverWaivers: [] },
+  });
 
-  // docs-index declares the class S scan of docs/** (issue #2476 moved callers-sweep, the former fixture, out of
-  // skill-scripts-ts).
-  const p = plan(text, { id: "docs-index", reads: [docs] });
+  const p = plan(text, { id: "skill-scripts-ts", reads: [docs] }, account);
 
-  assert.deepEqual(p.wildcardReads, [], "declared by the capability: no finding");
+  assert.deepEqual(p.wildcardReads, [], "declared by a closure file: no finding");
   const scans = (p.caps[0]?.added ?? []).filter((a) => a.cls === "S");
   assert.deepEqual(
     scans.map((a) => [a.glob, a.provenance]),
-    [
-      [
-        docs,
-        "class S, suite scan: scripts/build-docs-index.ts scans tracked files by pattern (scripts/lib/docs-index/walk.ts:38)",
-      ],
-    ],
+    [[docs, `class S, scan declared by ${ENTRY} (spec 0325 R15)`]],
   );
 });
 

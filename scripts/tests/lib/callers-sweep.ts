@@ -43,6 +43,7 @@ export const ALLOWED: readonly Allowed[] = [
 
 const TEXT = /\.(md|ts|js|mjs|cjs|json|ya?ml|toml|sh|txt|py|cmd|ps1)$|Taskfile\.yml$/;
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 /** Every tracked text file outside the allow-list, as repo-relative paths. */
 export function scannedFiles(allowed: readonly Allowed[] = ALLOWED): string[] {
   const out = execFileSync("git", ["ls-files", "-z"], { cwd: REPO, encoding: "utf8" });

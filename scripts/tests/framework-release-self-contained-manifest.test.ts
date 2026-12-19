@@ -85,6 +85,7 @@ describe("self-contained check: the real manifest list", () => {
   });
 
   it("keeps the system-context store at its five files", () => {
+    // test-select: scans artifacts/core/system-context/**
     const dir = "artifacts/core/system-context";
     const tracked = spawnSync("git", ["ls-tree", "--name-only", "HEAD", `${dir}/`], {
       cwd: REPO,

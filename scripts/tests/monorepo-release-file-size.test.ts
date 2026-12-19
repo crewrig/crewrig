@@ -2,7 +2,7 @@
 // 300 raw lines (spec 0257, repo convention of spec 0255 R4). Oxlint's `eslint/max-lines` is only a
 // warning (.oxlintrc.json), so this suite turns the threshold into a gate for the covered files.
 
-// test-select: reads scripts/lib/monorepo-release/**, scripts/lib/framework-release/**, scripts/tests/monorepo-release-*.test.ts, scripts/tests/lib/release-*.ts, scripts/monorepo-release.ts, scripts/framework-release-*.ts, scripts/tests/framework-release-*.test.ts, scripts/tests/lib/framework-release-*.ts
+// test-select: scans scripts/lib/monorepo-release/**, scripts/lib/framework-release/**, scripts/tests/monorepo-release-*.test.ts, scripts/tests/lib/release-*.ts, scripts/monorepo-release.ts, scripts/framework-release-*.ts, scripts/tests/framework-release-*.test.ts, scripts/tests/lib/framework-release-*.ts
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

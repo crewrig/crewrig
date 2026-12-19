@@ -26,6 +26,7 @@ export function writeTree(dir: string, files: FileMap): void {
   }
 }
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 /** The tracked files of `extensions/core/hello-world` (the real extension), as a map. */
 export function realHelloWorld(): FileMap {
   const base = "extensions/core/hello-world";

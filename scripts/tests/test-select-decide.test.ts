@@ -178,6 +178,36 @@ test("R4: a file-level reads declaration selects only the suite whose closure ho
   assert.deepEqual(d?.reasons, ["reads"]);
 });
 
+test("R15 (a): a changed file under a scans glob selects the suite whose closure declares it, as a data read", () => {
+  const files = { ...FILES, "scripts/lib/x.ts": "// test-select: scans data/x/**\n" };
+
+  const hit = decide([cap()], ["data/x/f.json"], files)["c"];
+  const miss = decide([cap()], ["data/other/f.json"], files)["c"];
+
+  assert.deepEqual(hit?.files, ["scripts/tests/one.test.ts"]);
+  assert.deepEqual(hit?.reasons, ["reads"]);
+  assert.equal(hit?.selected, true);
+  assert.equal(miss?.selected, false);
+});
+
+test("R15 (a): facts.reads holds the reads and the scans of a file: a scan is a data read", () => {
+  const files: Record<string, string> = {
+    "scripts/a.ts":
+      "// test-select: reads data/one/**\n// test-select: scans data/two/**, data/three/*.json\n",
+    "scripts/b.ts": "// test-select: scans data/four/**\n",
+    "scripts/c.ts": "export {};\n",
+  };
+  const g = buildGraph(Object.keys(files), (f) => files[f]);
+
+  assert.deepEqual(g.facts("scripts/a.ts").reads, [
+    "data/one/**",
+    "data/two/**",
+    "data/three/*.json",
+  ]);
+  assert.deepEqual(g.facts("scripts/b.ts").reads, ["data/four/**"]);
+  assert.deepEqual(g.facts("scripts/c.ts").reads, []);
+});
+
 test("a capability without select is unaudited whether or not it is selected", () => {
   const out = decide([cap({ reads: undefined })], ["scripts/lib/x.ts"])["c"];
   const quiet = decide([cap({ reads: undefined })], ["README.md"])["c"];
@@ -233,6 +263,10 @@ test("R2: an unresolvable import selects the capabilities whose closure holds th
 });
 
 test("machinery.ts covers the library's own static imports (closure of the entry files)", () => {
+  // test-select: scans scripts/ci-paths-gate.ts, scripts/lib/ci-paths-gate/**, scripts/lib/test-select/**
+  // test-select: scans scripts/lib/ci-push/closure.ts, scripts/lib/taskfile-tree.ts, scripts/lib/taskfile-tree-parse.ts
+  // test-select: scans scripts/lib/glob-engine.ts, scripts/lib/ci-parity/reference-read.ts, scripts/lib/ci-parity/state.ts
+  // test-select: scans scripts/lib/ci-parity/select-field.ts, scripts/lib/yq-accessors/**
   const ls = spawnSync("git", ["ls-files"], { cwd: REPO, encoding: "utf8", env: plainEnv() });
   assert.equal(ls.status, 0, ls.stderr);
   const index = indexFiles(ls.stdout.split("\n").filter((f) => f !== ""));

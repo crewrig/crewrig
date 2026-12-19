@@ -90,6 +90,7 @@ function walk(root: string, dir: string, into: string[]): void {
   }
 }
 
+// The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
 /** The committed files under the declared directories (`git ls-files`; a walk where git is absent). */
 function committedFiles(): string[] {
   const res = spawnSync("git", ["ls-files", "-z", "--", ...DIRS], {

@@ -6,9 +6,9 @@
 // wildcard values. The ledger section of docs/test-selection.md summarises the same figures for a reader.
 
 import { A_MAX_LINES, B_FRACTION, OVER_DECLARED, type CapPlan, type GapPlan } from "./gap-globs.ts";
-import { KNOWN_PATTERN_SCAN_GAPS } from "./gap-decls.ts";
 import { R17_COMPANIONS, SHARD_GROUPS } from "./gap-units.ts";
 import type { Override } from "./gap-classes.ts";
+import type { ScanAccount } from "./gap-scans.ts";
 
 /** The figures of a plan, as the proof header and the ledger print them. */
 export interface Totals {
@@ -105,7 +105,7 @@ export function renderProof(plan: GapPlan): string {
     "# below stand, so a tracked file that the closure does not reach changes nothing here. A line is `class glob | provenance`:",
     "# A code edge (the entry and the shortest import chain to a gap file of the glob); R declared read (the audit row of the",
     "# capability in docs/test-selection.md); W pattern read (the source file and the number of literals); H an input the check",
-    "# reads (its own paths); S a pattern scan of a suite (gap-decls.ts PATTERN_SCANS); T an own test of the gap listing,",
+    "# reads (its own paths); S a pattern scan (a scans directive of a closure file, or a hand patternScans entry of gap-declarations.json, R15); T an own test of the gap listing,",
     "# wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion",
     `# of the root Taskfile. Class B (a unit above ${A_MAX_LINES} lossless lines): a directory cover of its gap files at ${B_FRACTION * 100}%, added like the others. A shard group takes`,
     "# the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.",
@@ -141,14 +141,68 @@ function droppedByReason(plan: GapPlan): [string, number, number][] {
     .map(([reason, e]) => [reason, e.sites, e.values.size]);
 }
 
+/** A markdown table of `head` and `rows`; an empty `rows` is the word None. */
+function mdTable(head: readonly string[], rows: readonly (readonly string[])[]): string {
+  if (rows.length === 0) return "None.";
+  const line = (cells: readonly string[]): string => `| ${cells.join(" | ")} |`;
+  return [line(head), line(head.map(() => "---")), ...rows.map(line)].join("\n");
+}
+
+/** The Pattern scans section of the ledger: the declared scans, the exemptions and the waivers (spec 0325 R15). */
+function renderPatternScans(scans: ScanAccount): string {
+  const code = (s: string): string => `\`${s}\``;
+  const declared = mdTable(
+    ["Declaring file", "Globs", "Capabilities whose closure holds it"],
+    scans.declared.map((d) => [
+      code(d.file),
+      d.globs.map(code).join(", "),
+      d.capabilities.map(code).join(", "),
+    ]),
+  );
+  const exempt = mdTable(
+    ["Key (file or glob)", "Kind", "Reason", "Capabilities"],
+    scans.exemptions.map((e) => [
+      code(e.key),
+      e.kind,
+      e.reason,
+      e.capabilities.map(code).join(", "),
+    ]),
+  );
+  const waived = mdTable(
+    ["Capability", "Glob", "Budget class", "Reason"],
+    scans.waivers.map((w) => [code(w.capability), code(w.glob), code(w.class), w.reason]),
+  );
+  return [
+    "### Pattern scans",
+    "",
+    "A suite that builds its own file list (`git ls-files`, `git ls-tree`) is skipped at pull-request time when the paths of its capability miss the files it scans (spec 0325 R15, #2453). A file a capability runs itself (a suite or a script entry point) declares what it scans with `// test-select: scans <glob>`: each glob becomes a class S path of every capability whose closure holds the file, by file coverage. A shared library that scans a tree is a hand `patternScans` entry of gap-declarations.json instead, for the capabilities whose suites call the scan, with the suite and the source line. A file that no glob expresses is an exemption, with its kind and its reason. A glob whose cover would push a budget class over its maximum is a waiver, an owner decision; it stays an open gap until the class has headroom, and `task ci:ci-budget` then reports it stale.",
+    "",
+    "A `whole-tree-assert` suite is decided by the merge queue only: `merge_group` selects everything (ADR-0030), so a pull request that breaks its assertion is not seen before the queue.",
+    "",
+    "Declared scans:",
+    "",
+    declared,
+    "",
+    "Exemptions (`patternScanExemptions`):",
+    "",
+    exempt,
+    "",
+    "Open gaps, waived covers (`scanCoverWaivers`):",
+    "",
+    waived,
+    "",
+  ].join("\n");
+}
+
 /**
  * The ledger section of docs/test-selection.md, from its heading to the line before the next `## ` section. `used` holds
- * the `source -> target` keys the rule downgraded.
+ * the `source -> target` keys the rule downgraded; `scans` is the pattern-scan account of the closures.
  */
 export function renderLedger(
   plan: GapPlan,
   overrides: readonly Override[],
   used: ReadonlySet<string>,
+  scans: ScanAccount,
 ): string {
   const classB = plan.caps.filter((c) => c.cls === "B");
   const reasons = droppedByReason(plan)
@@ -166,12 +220,6 @@ export function renderLedger(
   const code = (s: string): string => `\`${s}\``;
   const shards = SHARD_GROUPS.map((g) => g.map(code).join(", ")).join("; ");
   const companions = R17_COMPANIONS.map(code).join(", ");
-  const knownGaps =
-    KNOWN_PATTERN_SCAN_GAPS.length === 0
-      ? "None."
-      : KNOWN_PATTERN_SCAN_GAPS.map((g) => `\`${g.test}\` (\`${g.capability}\`: ${g.scans})`).join(
-          "; ",
-        ) + ".";
   return (
     [
       "## Glob gap ledger",
@@ -191,7 +239,7 @@ export function renderLedger(
       "| R, declared read (`select.reads`, file coverage) | audit row of the capability in [docs/test-selection.md](#per-capability-audit) |",
       "| W, pattern read (rooted wildcard literal of a closure file) | source file and the number of its literals (no line number) |",
       "| H, input of a check (its own `paths:`) | the check reads it (the provenance names the check) |",
-      "| S, pattern scan of a suite (`PATTERN_SCANS`) | the suite scans tracked files by pattern; the provenance names it and the run |",
+      "| S, pattern scan (a `scans` directive of a closure file, or a hand `patternScans` entry) | the suite scans tracked files by pattern; the provenance names the suite or the declaring file (spec 0325 R15) |",
       "| T, own test of the gap listing (`OWN_TEST_WIRING`) | the PR wires the test into the job |",
       "| C, R17 companion of the root Taskfile | R17 (spec 0278): a capability that lists the root Taskfile lists its companions |",
       "",
@@ -217,12 +265,7 @@ export function renderLedger(
       "",
       over,
       "",
-      "### Known pattern-scan gaps, follow-up",
-      "",
-      "Each test or helper below runs `git ls-files` and scans the tracked files by a directory or a pattern that no capability's `paths:` reach. The rule adds no glob for them: a suite that scans by pattern gets a class S declaration (docs/test-selection/gap-declarations.json, patternScans), as the release driver does. A row here (knownPatternScanGaps) adds no glob. A change to only those files can skip the job. Follow-up: issue #2453 (detect capability path gaps from suites that scan files by pattern) derives them, or declares each one, or narrows its scan.",
-      "",
-      `${knownGaps}`,
-      "",
+      renderPatternScans(scans),
       "### Override list",
       "",
       `The pairs in [docs/test-selection/edge-overrides.txt](test-selection/edge-overrides.txt), each with its reason in that file. A pair that no window meets is an error of \`--gap-globs\`.`,

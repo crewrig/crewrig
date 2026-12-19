@@ -216,6 +216,7 @@ capabilities:
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/usage-headless.ts"
       - "scripts/tests/lib/hermetic-env.ts"
+      - "**/*.toml"
       - "scripts/probe-antigravity-discovery.ts"
       - "scripts/usage-attribute.ts"
       - "scripts/usage-backfill.ts"

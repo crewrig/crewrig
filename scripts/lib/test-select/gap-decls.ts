@@ -1,7 +1,8 @@
 // gap-decls.ts — the declarations of the glob gap plan (#2431): the thresholds, the planner version, and the tables the
 // planner reads from docs/test-selection/gap-declarations.json (the reads the audit marks over-declared, the inputs of the
-// checks, the own tests of the gap listing, the pattern scans of suites, the known pattern-scan gaps). A change to any of
-// them changes the fingerprint of every unit (declarationsOf), so the record is re-planned (gap-record.ts).
+// checks, the own tests of the gap listing, the pattern scans of suites, the pattern-scan exemptions and the scan-cover
+// waivers of spec 0325 R15). A change to any of them changes the fingerprint of every unit (declarationsOf), so the record
+// is re-planned (gap-record.ts).
 //
 // The tables live in JSON, not here, on purpose: a wildcard or test-path literal in a .ts file is read by the closure scan
 // (gap-wild.ts, gap-classes.ts), so a declaration written here would add paths to every capability whose tests load this
@@ -11,6 +12,7 @@
 import declarations from "../../../docs/test-selection/gap-declarations.json" with { type: "json" };
 
 import { digestOf } from "./gap-digest.ts";
+import { parseScanTables, validateScanTables } from "./gap-tables.ts";
 import { ROOT_RE } from "./gap-wild.ts";
 import { R17_COMPANIONS, R17_NOTE, ROOT_TASKFILE, SHARD_GROUPS } from "./gap-units.ts";
 
@@ -23,8 +25,10 @@ import { R17_COMPANIONS, R17_NOTE, ROOT_TASKFILE, SHARD_GROUPS } from "./gap-uni
  * Version 3: the code-edge provenance drops its count of gap files (a tracked-file count the record must not hold).
  * Version 4: a wildcard select.reads glob is never copied into the paths as class R. It is added only when
  * PENDING_WILDCARD_READS names it or PATTERN_SCANS declares it (class S); any other one is a finding (gap-run.ts).
+ * Version 5: class S is also derived from the `scans` directives of the closure files, by file coverage, minus the waived
+ * pairs (gap-scans.ts, spec 0325 R15); the fingerprint of a capability holds its derived scans and the tables.
  */
-export const PLANNER_VERSION = 4;
+export const PLANNER_VERSION = 5;
 
 /** A capability whose lossless collapse has more lines than this is class B (D2). */
 export const A_MAX_LINES = 50;
@@ -44,7 +48,8 @@ interface Declarations {
   ownTestWiring: Record<string, string[]>;
   patternScans: Record<string, PatternScan[]>;
   pendingWildcardReads: Record<string, string[]>;
-  knownPatternScanGaps: { test: string; capability: string; scans: string }[];
+  patternScanExemptions: Record<string, unknown>;
+  scanCoverWaivers: unknown[];
 }
 
 const DATA = declarations as Declarations;
@@ -89,15 +94,18 @@ export const PENDING_WILDCARD_READS: Readonly<Record<string, readonly string[]>>
   DATA.pendingWildcardReads;
 
 /**
- * The tests that scan tracked files by a pattern no capability's paths reach, found by the survey of the test files that run
- * `git ls-files` (docs/test-selection.md, Known pattern-scan gaps). A follow-up, not a declaration: the rule adds no glob for
- * them, and a row is removed when its capability's paths reach the scan (#2453). The counts are not kept: they move with the tree.
+ * The pattern-scan exemptions of spec 0325 R15 (c): a file or a glob whose enumerator no `scans` glob expresses, with its kind
+ * and reason. Validated at load (gap-tables.ts). The gap listing reads the repository's own copy of the declarations file
+ * (gap-run.ts); this copy is the one the fingerprint of every unit holds.
  */
-export const KNOWN_PATTERN_SCAN_GAPS: readonly {
-  test: string;
-  capability: string;
-  scans: string;
-}[] = DATA.knownPatternScanGaps;
+const SCAN_TABLES = validateScanTables(parseScanTables(DATA));
+export const PATTERN_SCAN_EXEMPTIONS = SCAN_TABLES.patternScanExemptions;
+
+/**
+ * The scan-cover waivers of spec 0325 R15 (d): a (capability, glob) pair whose class S cover would push a per_class_jobs class
+ * over its maximum. A waiver only shrinks: the gap listing and `task ci:ci-budget` report it stale once it is not needed.
+ */
+export const SCAN_COVER_WAIVERS = SCAN_TABLES.scanCoverWaivers;
 
 /** The fingerprint of the declarations above and of the planner version: a change to either changes every unit. */
 export function declarationsOf(version: number): string {
@@ -109,11 +117,13 @@ export function declarationsOf(version: number): string {
     CHECK_INPUTS,
     OWN_TEST_WIRING,
     PATTERN_SCANS,
+    PATTERN_SCAN_EXEMPTIONS,
     PENDING_WILDCARD_READS,
     ROOT_RE: ROOT_RE.source,
     ROOT_TASKFILE,
     R17_COMPANIONS,
     R17_NOTE,
+    SCAN_COVER_WAIVERS,
     SHARD_GROUPS,
     S_RUN,
     T_NOTE,

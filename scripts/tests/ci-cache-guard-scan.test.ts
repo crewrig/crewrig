@@ -388,6 +388,7 @@ describe("stray-scan: exclusive with the cache options (exit 2)", () => {
  * directory (the entry copy is the guard copy; nothing else is touched).
  */
 function copyShimSupport(dir: string): void {
+  // test-select: scans scripts/ci-cache-guard.ts, scripts/lib/node-floor-guard.js, scripts/lib/ci-cache-guard/**, scripts/lib/governance/**
   const tracked = spawnSync(
     "git",
     [
