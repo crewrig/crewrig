@@ -439,10 +439,10 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
       reference of the class `workflow` becomes `.github/workflows/build.yml` and
       the reference of the class `taskfile` becomes `taskfiles/ci/modules.yml`.
       A change of reference SHALL record, in the same pull request, the count the
-      new reference measures as the maximum, with a `reason` that states the
-      change of reference; that maximum is not compared with the maximum of the
-      old reference, because the two count different files, so a change of
-      reference is not a raise under the first item of this requirement.
+      new reference measures, with a `reason` that states the change of
+      reference. When that count exceeds the maximum the class held, the change
+      is a raise under the first item of this requirement (requirement 41) and
+      needs the owner's decision before it merges.
 
 ### Rationale: per-class job-count guard (requirement 47)
 
