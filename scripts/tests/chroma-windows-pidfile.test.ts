@@ -13,6 +13,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import {
+  REUSE_DEADLINE_MS,
+  releaseOrphans,
+  reusePid,
+  runStopFromB0,
+  spawnOrphans,
+} from "./lib/windows-pid-reuse-fixture.ts";
 import { alive, freePort, measure, waitFor } from "./lib/windows-service-fixture.ts";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..");
@@ -86,7 +93,11 @@ test("stop: a PID file naming a live process tree ends parent and child", { skip
   fs.writeFileSync(pidFileOf(home), `${tree.parent}\n`);
 
   const stop = entry("stop-chroma-server", home, await freePort());
-  assert.equal(stop.status, 0, stop.stdout + stop.stderr);
+  assert.equal(
+    stop.status,
+    0,
+    `${stop.stdout}${stop.stderr} signal=${stop.signal} error=${stop.error}`,
+  );
   assert.match(stop.stdout, new RegExp(`chroma server force-stopped \\(was PID ${tree.parent}\\)`));
   assert.equal(fs.existsSync(pidFileOf(home)), false, "the PID file is removed");
   await waitFor("parent and child gone", () => !alive(tree.parent) && !alive(tree.child), 15_000);
@@ -172,7 +183,11 @@ test(
     assert.match(fs.readFileSync(path.join(scripts, "daemon.txt"), "utf8"), /--port \d+/);
 
     const status = entry("status-chroma-server", home, port, env);
-    assert.equal(status.status, 0, status.stdout + status.stderr);
+    assert.equal(
+      status.status,
+      0,
+      `${status.stdout}${status.stderr} signal=${status.signal} error=${status.error}`,
+    );
     assert.match(
       status.stdout,
       new RegExp(`chroma server: HEALTHY \\(PID ${pid}, 127\\.0\\.0\\.1:`),
@@ -192,3 +207,57 @@ function heartbeat(port: number): Promise<boolean> {
     .then((r) => r.status === 200)
     .catch(() => false);
 }
+
+// #2460: see lib/windows-pid-reuse-fixture.ts. The PID file names P, so a parent table that
+// trusts PPID sees B0..B3 as P's children and ends them (or the stop itself).
+test(
+  "stop: a reused pid never makes the stop end its own tree or unrelated bystanders",
+  { skip, timeout: 180_000 },
+  async (t) => {
+    const dir = fs.mkdtempSync(path.join(root, "reuse-"));
+    const home = path.join(dir, "home");
+    fs.mkdirSync(path.join(home, ".mempalace"), { recursive: true });
+    const pings: ReturnType<typeof spawn>[] = [];
+    let kids: number[] = [];
+    // Ended through their handles, never by pid number: pids are recycled within seconds.
+    // The orphans leave through the `exit` control file (see releaseOrphans).
+    killers.push(() => {
+      fs.writeFileSync(path.join(dir, "exit"), "", { flag: "a" });
+      for (const c of pings) c.kill();
+    });
+    try {
+      await body();
+    } finally {
+      for (const c of pings) c.kill();
+      await releaseOrphans(dir, kids);
+    }
+
+    async function body(): Promise<void> {
+      const rec = await spawnOrphans(dir);
+      kids = rec.kids;
+      const { target, batches } = await reusePid(rec.a, pings);
+      if (target === null || target.pid === undefined) {
+        measure(`pidfile-reuse not-reached batches=${batches}`);
+        t.skip(`pid reuse not reached in ${batches} batches / ${REUSE_DEADLINE_MS} ms`);
+        return;
+      }
+      const targetPid = target.pid;
+      measure(`pidfile-reuse reached batches=${batches}`);
+
+      fs.writeFileSync(pidFileOf(home), `${targetPid}\n`);
+      const stop = await runStopFromB0(dir);
+      assert.equal(
+        stop.status,
+        0,
+        `${stop.stdout}${stop.stderr} signal=${stop.signal} error=${stop.error}`,
+      );
+      assert.match(stop.stdout, new RegExp(`force-stopped \\(was PID ${targetPid}\\)`));
+      await waitFor("the target gone", () => !alive(targetPid), 15_000);
+      assert.deepEqual(
+        kids.map((k) => alive(k)),
+        [true, true, true, true],
+        "B0..B3 only recorded the dead parent's pid: none of them is ended",
+      );
+    }
+  },
+);

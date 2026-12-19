@@ -33,7 +33,9 @@ export type InspectRunner = (spec: InspectSpec) => InspectResult;
  * The constant PowerShell text. It reads its inputs from the environment and
  * prints one JSON object of numbers and booleans only (no localized text):
  * `{task: null | {present, hresult, state, lastResult, enginePid}, processes: [{pid, ppid, start?}]}`.
- * `start` (UTC epoch milliseconds) is emitted only for the PIDs of CREWRIG_PID_LIST.
+ * `start` (UTC epoch milliseconds) is emitted for every row when CREWRIG_PID_LIST is `*`, and
+ * otherwise only for the PIDs of CREWRIG_PID_LIST. A row whose creation date cannot be
+ * converted is printed without its `start`.
  */
 export const POWERSHELL_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
@@ -50,11 +52,12 @@ export const POWERSHELL_SCRIPT = [
   "    if ($r.Path -eq $env:CREWRIG_TASK_PATH) { $task.enginePid = [int]$r.EnginePID }",
   "  }",
   "}",
-  "$want = @(); if ($env:CREWRIG_PID_LIST) { $want = @($env:CREWRIG_PID_LIST -split ',' | ForEach-Object { [int]$_ }) }",
+  "$all = ($env:CREWRIG_PID_LIST -eq '*')",
+  "$want = @(); if (-not $all -and $env:CREWRIG_PID_LIST) { $want = @($env:CREWRIG_PID_LIST -split ',' | ForEach-Object { [int]$_ }) }",
   "$rows = @(Get-CimInstance -Query 'SELECT ProcessId, ParentProcessId, CreationDate FROM Win32_Process' | ForEach-Object {",
   "  $row = [ordered]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId }",
-  "  if ($want -contains [int]$_.ProcessId -and $_.CreationDate) {",
-  "    $row.start = [int64][DateTimeOffset]::new($_.CreationDate).ToUnixTimeMilliseconds()",
+  "  if (($all -or ($want -contains [int]$_.ProcessId)) -and $_.CreationDate) {",
+  "    try { $row.start = [int64][DateTimeOffset]::new($_.CreationDate).ToUnixTimeMilliseconds() } catch { }",
   "  }",
   "  $row",
   "})",
@@ -163,13 +166,20 @@ function run(spec: InspectSpec): InspectResult {
   return runner(spec);
 }
 
-function powershell(taskPath: string, pids: readonly number[]): InspectResult {
+/**
+ * `"all"` asks for the start time of every row (CREWRIG_PID_LIST `*`); a list asks for its pids.
+ */
+function powershell(taskPath: string, pids: readonly number[] | "all"): InspectResult {
   if (taskPath.includes("\0") || taskPath.length > 1024) return { ok: false, reason: "refused" };
-  if (!pids.every((p) => Number.isSafeInteger(p) && p > 0)) return { ok: false, reason: "refused" };
+  if (pids !== "all" && !pids.every((p) => Number.isSafeInteger(p) && p > 0))
+    return { ok: false, reason: "refused" };
   return run({
     file: windowsToolPaths().powershell,
     args: ["-NoProfile", "-NonInteractive", "-Command", POWERSHELL_SCRIPT],
-    env: baseEnv({ CREWRIG_TASK_PATH: taskPath, CREWRIG_PID_LIST: pids.join(",") }),
+    env: baseEnv({
+      CREWRIG_TASK_PATH: taskPath,
+      CREWRIG_PID_LIST: pids === "all" ? "*" : pids.join(","),
+    }),
     timeoutMs: POWERSHELL_TIMEOUT_MS,
   });
 }
@@ -206,12 +216,12 @@ export function listenerTable(platform: NodeJS.Platform): InspectResult {
 
 /**
  * The process table: macOS `ps -axo pid=,ppid=` (text); Windows the PowerShell
- * call (JSON, see POWERSHELL_SCRIPT; `pids` asks for their start times).
- * Linux and any other platform: `absent`.
+ * call (JSON, see POWERSHELL_SCRIPT; `pids` asks for their start times, `"all"`
+ * for the start time of every row). Linux and any other platform: `absent`.
  */
 export function processTable(
   platform: NodeJS.Platform,
-  pids: readonly number[] = [],
+  pids: readonly number[] | "all" = [],
 ): InspectResult {
   if (platform === "darwin") {
     return run({
@@ -224,8 +234,14 @@ export function processTable(
   return platform === "win32" ? powershell("", pids) : { ok: false, reason: "absent" };
 }
 
-/** Windows only: the Task Scheduler's view of one task plus the process table, as JSON text. */
-export function taskSnapshot(taskPath: string, pids: readonly number[] = []): InspectResult {
+/**
+ * Windows only: the Task Scheduler's view of one task plus the process table, as JSON text.
+ * `pids` or `"all"`: see processTable.
+ */
+export function taskSnapshot(
+  taskPath: string,
+  pids: readonly number[] | "all" = [],
+): InspectResult {
   return powershell(taskPath, pids);
 }
 

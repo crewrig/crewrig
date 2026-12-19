@@ -205,6 +205,7 @@ function snapshot(enginePid: number | null, rows: object[]): string {
 
 test("stop ends leftovers by pid AND start time, never a reused pid", { skip }, async () => {
   const ROOT = 2_000_000;
+  const STALE = 2_000_001;
   const spawnSleeper = (): ReturnType<typeof spawn> =>
     spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { stdio: "ignore" });
   const mine = spawnSleeper();
@@ -217,19 +218,30 @@ test("stop ends leftovers by pid AND start time, never a reused pid", { skip }, 
       call += 1;
       const list = spec.env["CREWRIG_PID_LIST"] ?? "";
       if (call === 1) {
-        assert.equal(list, "");
+        // #2460: the first read asks every row ("*") and carries every start, so a
+        // stale link (a recorded parent that started AFTER the child) can be cut.
+        assert.equal(list, "*");
         return {
           ok: true,
           stdout: snapshot(ROOT, [
-            { pid: ROOT, ppid: 1 },
-            { pid: a, ppid: ROOT },
-            { pid: b, ppid: a },
+            { pid: ROOT, ppid: 1, start: 1000 },
+            { pid: a, ppid: ROOT, start: 2000 },
+            { pid: b, ppid: a, start: 3000 },
+            // Records ROOT as its parent but started before ROOT: ROOT's pid was reused.
+            { pid: STALE, ppid: ROOT, start: 500 },
           ]),
         };
       }
       const start = (n: number, plus = 0): number => n + plus;
       if (call === 2) {
-        assert.deepEqual(list.split(",").map(Number).sort(), [ROOT, a, b].sort());
+        // The stale-link row is no descendant of ROOT: it is not in the sweep list.
+        assert.deepEqual(
+          list
+            .split(",")
+            .map(Number)
+            .sort((x, y) => x - y),
+          [ROOT, a, b].sort((x, y) => x - y),
+        );
         return {
           ok: true,
           stdout: snapshot(ROOT, [

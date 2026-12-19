@@ -25,7 +25,11 @@ export interface TaskInfo {
 export interface ProcessRow {
   pid: number;
   ppid: number;
-  /** UTC epoch milliseconds; only present for the PIDs the caller asked about. */
+  /**
+   * UTC epoch milliseconds: present for every row when every row was asked for (`"all"`),
+   * otherwise only for the PIDs the caller asked about; absent when the creation date could
+   * not be read.
+   */
   start?: number;
 }
 
@@ -92,8 +96,11 @@ export function parseSnapshot(stdout: string): Snapshot {
   return { ok: true, task, processes };
 }
 
-/** Ask the Task Scheduler about `taskPath` (for example `\CrewRig\mempalace-mcp-server`). */
-export function readTaskSnapshot(taskPath: string, pids: readonly number[] = []): Snapshot {
+/**
+ * Ask the Task Scheduler about `taskPath` (for example `\CrewRig\mempalace-mcp-server`).
+ * `pids` asks for the start times of those processes; `"all"` for every row's.
+ */
+export function readTaskSnapshot(taskPath: string, pids: readonly number[] | "all" = []): Snapshot {
   const r = taskSnapshot(taskPath, pids);
   if (!r.ok) return { ok: false, reason: r.reason };
   const snap = parseSnapshot(r.stdout);
