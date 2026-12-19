@@ -1,4 +1,4 @@
-// #2431 PR 1: classes R (declared reads by file coverage, minus the over-declared ones) and W (rooted wildcard
+// #2431: classes R (declared reads by file coverage, minus the over-declared ones) and W (rooted wildcard
 // literals), the dropped wildcard values with their ledger reasons, and the provenance line of every added path.
 
 import assert from "node:assert/strict";

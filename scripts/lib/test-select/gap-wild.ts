@@ -1,4 +1,4 @@
-// gap-wild.ts — the classes of the wildcard values of JS and TS literals (#2431, PR 1). Pure: a value goes in, its glob (class
+// gap-wild.ts — the classes of the wildcard values of JS and TS literals (#2431). Pure: a value goes in, its glob (class
 // W) or the reason it is dropped comes out. gap-globs.ts applies it to the literals of the closure files.
 
 import { globToRegExp } from "../glob-engine.ts";

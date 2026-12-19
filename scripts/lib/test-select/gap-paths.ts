@@ -1,4 +1,4 @@
-// gap-paths.ts — edits the pull-request `paths:` of one capability in the reference text (#2431, PR 1). Pure: the text,
+// gap-paths.ts — edits the pull-request `paths:` of one capability in the reference text (#2431). Pure: the text,
 // the capability id and the globs to add and to remove go in; the new text comes out, or undefined when the text holds
 // no such capability. The layouts are the generated ones: the capability's `paths:` at 4 spaces, or a pull-request
 // trigger's own `paths:` at 8 spaces. A list runs on past its comments and blank lines (the generated lists carry

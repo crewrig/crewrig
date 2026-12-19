@@ -5,9 +5,10 @@
 //
 // The tables live in JSON, not here, on purpose: a wildcard or test-path literal in a .ts file is read by the closure scan
 // (gap-wild.ts, gap-classes.ts), so a declaration written here would add paths to every capability whose tests load this
-// module (the ci-parity side effect of PR 1). The JSON file is data: no import reaches it.
+// module (the ci-parity side effect of the first declarations). The JSON file is data, imported statically below, so it is
+// an edge of this module: a change to it selects every capability whose tests load this module.
 
-import { readFileSync } from "node:fs";
+import declarations from "../../../docs/test-selection/gap-declarations.json" with { type: "json" };
 
 import { digestOf } from "./gap-digest.ts";
 import { ROOT_RE } from "./gap-wild.ts";
@@ -36,12 +37,7 @@ interface Declarations {
   knownPatternScanGaps: { test: string; capability: string; scans: string }[];
 }
 
-const DATA = JSON.parse(
-  readFileSync(
-    new URL("../../../docs/test-selection/gap-declarations.json", import.meta.url),
-    "utf8",
-  ),
-) as Declarations;
+const DATA = declarations as Declarations;
 
 /** The reads the audit marks over-declared: class R leaves them out (docs/test-selection.md, Over-declared reads). */
 export const OVER_DECLARED: Readonly<Record<string, readonly string[]>> = DATA.overDeclared;

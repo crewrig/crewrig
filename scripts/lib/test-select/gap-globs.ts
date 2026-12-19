@@ -1,4 +1,4 @@
-// gap-globs.ts — the glob gap plan of the capabilities (#2431, PR 1). Pure: the tracked files, the edge context and the
+// gap-globs.ts — the glob gap plan of the capabilities (#2431). Pure: the tracked files, the edge context and the
 // capability facts go in, the plan comes out; gap-run.ts reads the repository and writes or checks the result.
 //
 // For each capability with a pull-request `paths:`, the plan holds the paths it adds, each with its class and provenance:

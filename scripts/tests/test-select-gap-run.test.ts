@@ -1,4 +1,4 @@
-// #2431 PR 1: `test-select-replay.ts --gap-globs [--write|--check]` over a mkdtemp git repository (gap-run.ts): the
+// #2431: `test-select-replay.ts --gap-globs [--write|--check]` over a mkdtemp git repository (gap-run.ts): the
 // written proof and ledger, the fixed point once the YAML holds the recorded globs, and every way `--check` fails.
 
 import assert from "node:assert/strict";

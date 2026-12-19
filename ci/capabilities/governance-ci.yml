@@ -75,6 +75,7 @@ capabilities:
       - "scripts/tests/fixtures/agent-script-citations/sibling-script/scripts/**"
       - "scripts/tests/fixtures/skill-scripts-citations/resolving/scripts/**"
       - "package-lock.json"
+      - "docs/test-selection/gap-declarations.json"
       - "scripts/build-components.ts"
       - "scripts/check-ci-pre-push-parity.ts"
       - "scripts/ci-push-dedupe.ts"

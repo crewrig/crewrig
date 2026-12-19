@@ -1,4 +1,4 @@
-// gap-digest.ts — the fingerprint of the glob gap inputs (#2431, PR 1). Pure: a JSON-serialisable value goes in, a short
+// gap-digest.ts — the fingerprint of the glob gap inputs (#2431). Pure: a JSON-serialisable value goes in, a short
 // hash comes out. gap-globs.ts fingerprints each capability's closure, declarations and paths with it; the proof records
 // the fingerprint, and a record whose fingerprint still holds stands (gap-record.ts).
 

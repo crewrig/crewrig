@@ -1,4 +1,4 @@
-// gap-render.ts — the text of the glob gap proof and of the glob gap ledger (#2431, PR 1). Pure: a plan and the overrides
+// gap-render.ts — the text of the glob gap proof and of the glob gap ledger (#2431). Pure: a plan and the overrides
 // go in, the text comes out. gap-run.ts writes the text, or compares it with the committed copy for --check. Both texts
 // are records: they name the closure, the declarations and the decisions, never a count of tracked files outside the
 // paths, so an unrelated tracked file changes neither (gap-record.ts keeps the decisions while their fingerprint holds).
@@ -99,7 +99,7 @@ export function recordedGlobs(proof: string): Map<string, string[]> {
 export function renderProof(plan: GapPlan): string {
   const t = totalsOf(plan);
   const out: string[] = [
-    "# Glob gap proof (#2431, PR 1), written by scripts/test-select-replay.ts --gap-globs --write; --check fails when it is stale.",
+    "# Glob gap proof (#2431), written by scripts/test-select-replay.ts --gap-globs --write; --check fails when it is stale.",
     "# One section per capability with `paths:`. `closure` is the fingerprint of its gap inputs (its closure, its declared reads,",
     "# its wildcard literals, its entries and its paths without the recorded globs; gap-digest.ts). While it holds, the lines",
     "# below stand, so a tracked file that the closure does not reach changes nothing here. A line is `class glob | provenance`:",

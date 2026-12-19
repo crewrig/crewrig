@@ -1,4 +1,4 @@
-// #2431 PR 1: the collapse of closure gaps into `paths:` globs (gap-collapse.ts) and the plan of every capability
+// #2431: the collapse of closure gaps into `paths:` globs (gap-collapse.ts) and the plan of every capability
 // (gap-globs.ts): losslessness at fraction 1, the `dir/**` and `dir/*` conditions, the class A / B split at 50 lines.
 // Pure: the tracked files and their text are in memory.
 
@@ -411,5 +411,29 @@ test("the planner's declarations are data: gap-decls.ts holds no quoted wildcard
     quoted.filter((q) => q.includes("*")),
     [],
     "wildcard values are in docs/test-selection/gap-declarations.json",
+  );
+});
+
+test("gap-decls.ts loads its declarations file: the JSON is an edge of the module, and an entry importing the module reaches it", () => {
+  const declared = "scripts/lib/test-select/gap-decls.ts";
+  const json = "docs/test-selection/gap-declarations.json";
+  const entry = "scripts/tests/decl-entry.test.ts";
+  const text: Record<string, string> = {
+    [declared]: readFileSync(new URL("../lib/test-select/gap-decls.ts", import.meta.url), "utf8"),
+    [json]: readFileSync(
+      new URL("../../docs/test-selection/gap-declarations.json", import.meta.url),
+      "utf8",
+    ),
+    [entry]: 'import "../lib/test-select/gap-decls.ts";\n',
+  };
+  const ctx = createEdgeContext(Object.keys(text), (f) => text[f], []);
+
+  assert.ok(
+    ctx.edgesOf(declared).expand.has(json),
+    "the declarations file is an edge of gap-decls.ts",
+  );
+  assert.ok(
+    ctx.expandedFrom(entry).has(json),
+    "an entry that imports gap-decls.ts reaches the declarations file",
   );
 });

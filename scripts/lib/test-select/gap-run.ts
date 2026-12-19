@@ -1,4 +1,4 @@
-// gap-run.ts — the I/O of the glob gap listing (#2431, PR 1): `scripts/test-select-replay.ts --gap-globs [--write|--check]`.
+// gap-run.ts — the I/O of the glob gap listing (#2431): `scripts/test-select-replay.ts --gap-globs [--write|--check]`.
 // It reads the tracked files, the capability reference, the Taskfile tree and the override list of the repository, plans
 // the gaps (gap-globs.ts) and renders the proof and the ledger (gap-render.ts). `--write` also edits the pull-request
 // `paths:` of the capability files (gap-paths.ts) so that they hold exactly the planned globs; it checks the edited

@@ -1,4 +1,4 @@
-# Glob gap proof (#2431, PR 1), written by scripts/test-select-replay.ts --gap-globs --write; --check fails when it is stale.
+# Glob gap proof (#2431), written by scripts/test-select-replay.ts --gap-globs --write; --check fails when it is stale.
 # One section per capability with `paths:`. `closure` is the fingerprint of its gap inputs (its closure, its declared reads,
 # its wildcard literals, its entries and its paths without the recorded globs; gap-digest.ts). While it holds, the lines
 # below stand, so a tracked file that the closure does not reach changes nothing here. A line is `class glob | provenance`:
@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1225 lines over 59 capabilities; B 950 lines over 11 capabilities; R 106 lines over 20 capabilities; W 15 lines over 11 capabilities; H 4 lines over 1 capabilities; S 6 lines over 1 capabilities; T 4 lines over 1 capabilities; C 38 lines over 14 capabilities.
+# Added: A 1226 lines over 59 capabilities; B 951 lines over 11 capabilities; R 106 lines over 20 capabilities; W 15 lines over 11 capabilities; H 4 lines over 1 capabilities; S 6 lines over 1 capabilities; T 4 lines over 1 capabilities; C 38 lines over 14 capabilities.
 
 ## component-drift
 closure ba4d579d9198197e; paths 24 -> 25; class A
@@ -341,8 +341,9 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-budget-check
 closure 53bdb0c0dce2d756; paths 3 -> 3; class none
 
 ## check-test-select
-closure a900dd7f5ce8bbc5; paths 6 -> 14; class A
+closure a5018fa6d52f4355; paths 6 -> 15; class A
 A package-lock.json | code edge: entry scripts/test-select-replay.ts, chain scripts/test-select-replay.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
+A docs/test-selection/gap-declarations.json | code edge: entry scripts/test-select-replay.ts, chain scripts/test-select-replay.ts -> scripts/lib/test-select/gap-run.ts -> scripts/lib/test-select/gap-globs.ts -> scripts/lib/test-select/gap-decls.ts -> docs/test-selection/gap-declarations.json
 H Taskfile.yml | input of check-test-select: the entries of each closure come from the Taskfile tree
 H taskfiles/** | input of check-test-select: the entries of each closure come from the Taskfile tree
 H docs/test-selection.md | input of check-test-select: the glob gap ledger it checks is on this page
@@ -582,7 +583,7 @@ A scripts/tests/crewrig-launcher-floor.test.ts | code edge: entry scripts/tests/
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## ci-parity
-closure 260ac0c466130eaa; paths 52 -> 134; class B
+closure 072573a7fc91ab89; paths 52 -> 135; class B
 B scripts/lib/build-ci/** | class B, 75% directory cover; code edge: entry scripts/tests/build-ci-synthetic.test.ts, chain scripts/tests/build-ci-synthetic.test.ts -> scripts/lib/build-ci/entry.ts -> scripts/lib/build-ci/check.ts
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/build-ci-real-tree.test.ts, chain scripts/tests/build-ci-real-tree.test.ts -> scripts/tests/lib/ci-task-commands.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/ci-cache-guard/** | class B, 75% directory cover; code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
@@ -596,6 +597,7 @@ B scripts/lib/yq-accessors/** | class B, 75% directory cover; code edge: entry s
 B scripts/tests/fixtures/agent-script-citations/sibling-script/scripts/** | class B, 75% directory cover; code edge: entry scripts/tests/test-select-gap-classes.test.ts, chain scripts/tests/test-select-gap-classes.test.ts -> scripts/tests/fixtures/agent-script-citations/sibling-script/scripts/tool.ts
 B scripts/tests/fixtures/skill-scripts-citations/resolving/scripts/** | class B, 75% directory cover; code edge: entry scripts/tests/test-select-gap-classes.test.ts, chain scripts/tests/test-select-gap-classes.test.ts -> scripts/tests/fixtures/skill-scripts-citations/resolving/scripts/tool.ts
 B package-lock.json | class B, 75% directory cover; code edge: entry scripts/tests/ci-effective-paths.test.ts, chain scripts/tests/ci-effective-paths.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
+B docs/test-selection/gap-declarations.json | class B, 75% directory cover; code edge: entry scripts/tests/test-select-gap-globs.test.ts, chain scripts/tests/test-select-gap-globs.test.ts -> scripts/lib/test-select/gap-decls.ts -> docs/test-selection/gap-declarations.json
 B scripts/build-components.ts | class B, 75% directory cover; code edge: entry scripts/tests/ci-paths-push-trigger.test.ts, chain scripts/tests/ci-paths-push-trigger.test.ts -> scripts/build-components.ts
 B scripts/check-ci-pre-push-parity.ts | class B, 75% directory cover; code edge: entry scripts/tests/ci-reference-validity-block.test.ts, chain scripts/tests/ci-reference-validity-block.test.ts -> scripts/check-ci-pre-push-parity.ts
 B scripts/ci-push-dedupe.ts | class B, 75% directory cover; code edge: entry scripts/tests/ci-parity-ci-job.test.ts, chain scripts/tests/ci-parity-ci-job.test.ts -> scripts/ci-push-dedupe.ts

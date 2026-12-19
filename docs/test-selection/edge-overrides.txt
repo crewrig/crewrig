@@ -1,4 +1,4 @@
-# Edge overrides of the glob gap listing (#2431, PR 1). Read by scripts/test-select-replay.ts --gap-globs.
+# Edge overrides of the glob gap listing (#2431). Read by scripts/test-select-replay.ts --gap-globs.
 #
 # One pair per line: `source -> target # reason`. Blank lines and lines starting with `#` are skipped.
 # The window of a literal on 1-based line L is lines L-4 to L+3: 4 lines before and 3 after, both included
