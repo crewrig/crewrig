@@ -66,34 +66,6 @@
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
     },
-    "extensions / docs-index": {
-      "p50_s": 12,
-      "p90_s": 16,
-      "n": 20,
-      "runs": [
-        50341803174,
-        50335130078,
-        50327485606,
-        50321607558,
-        50313868945,
-        50312592078,
-        50308077233,
-        50287586393,
-        50281840192,
-        50278475500,
-        50270769658,
-        50265628200,
-        50247451405,
-        49784373620,
-        49630108558,
-        49622421140,
-        49616606523,
-        49613516683,
-        49608168519,
-        49603424546
-      ],
-      "measured_at": "2026-12-18T17:25:59.017Z"
-    },
     "extensions / docs-index-selftest": {
       "p50_s": 12,
       "p90_s": 15,
@@ -166,159 +138,9 @@
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
     },
-    "gate / docs-and-provisioning": {
-      "p50_s": 17,
-      "p90_s": 28,
-      "n": 14,
-      "runs": [
-        50341803174,
-        50335130078,
-        50327485606,
-        50321607558,
-        50313868945,
-        50312592078,
-        50308077233,
-        50287586393,
-        50281840192,
-        50278475500,
-        50270769658,
-        50265628200,
-        50247451405,
-        49784373620
-      ],
-      "measured_at": "2026-12-18T17:25:59.017Z"
-    },
-    "gate / frontmatter": {
-      "p50_s": 32,
-      "p90_s": 38,
-      "n": 20,
-      "runs": [
-        50341803174,
-        50335130078,
-        50327485606,
-        50321607558,
-        50313868945,
-        50312592078,
-        50308077233,
-        50287586393,
-        50281840192,
-        50278475500,
-        50270769658,
-        50265628200,
-        50247451405,
-        49784373620,
-        49630108558,
-        49622421140,
-        49616606523,
-        49613516683,
-        49608168519,
-        49603424546
-      ],
-      "measured_at": "2026-12-18T17:25:59.017Z"
-    },
-    "gate / grep-anti-patterns": {
-      "p50_s": 12,
-      "p90_s": 16,
-      "provisional": true,
-      "reason": "permanent: PR-only, never sampled by spec 0147 R39; provisional p50 and p90 read from green pull-request runs of 2026-12-18, run ids not recorded"
-    },
-    "gate / lint-markdown": {
-      "p50_s": 27,
-      "p90_s": 31,
-      "n": 20,
-      "runs": [
-        50341803174,
-        50335130078,
-        50327485606,
-        50321607558,
-        50313868945,
-        50312592078,
-        50308077233,
-        50287586393,
-        50281840192,
-        50278475500,
-        50270769658,
-        50265628200,
-        50247451405,
-        49784373620,
-        49630108558,
-        49622421140,
-        49616606523,
-        49613516683,
-        49608168519,
-        49603424546
-      ],
-      "measured_at": "2026-12-18T17:25:59.017Z"
-    },
     "gate / paths-plan": {
       "p50_s": 13,
       "p90_s": 19,
-      "n": 14,
-      "runs": [
-        50341803174,
-        50335130078,
-        50327485606,
-        50321607558,
-        50313868945,
-        50312592078,
-        50308077233,
-        50287586393,
-        50281840192,
-        50278475500,
-        50270769658,
-        50265628200,
-        50247451405,
-        49784373620
-      ],
-      "measured_at": "2026-12-18T17:25:59.017Z"
-    },
-    "gate / repo-and-specs": {
-      "p50_s": 34,
-      "p90_s": 41,
-      "n": 14,
-      "runs": [
-        50341803174,
-        50335130078,
-        50327485606,
-        50321607558,
-        50313868945,
-        50312592078,
-        50308077233,
-        50287586393,
-        50281840192,
-        50278475500,
-        50270769658,
-        50265628200,
-        50247451405,
-        49784373620
-      ],
-      "measured_at": "2026-12-18T17:25:59.017Z"
-    },
-    "gate / taskfile-commands": {
-      "p50_s": 36,
-      "p90_s": 40,
-      "n": 14,
-      "runs": [
-        50341803174,
-        50335130078,
-        50327485606,
-        50321607558,
-        50313868945,
-        50312592078,
-        50308077233,
-        50287586393,
-        50281840192,
-        50278475500,
-        50270769658,
-        50265628200,
-        50247451405,
-        49784373620
-      ],
-      "measured_at": "2026-12-18T17:25:59.017Z"
-    },
-    "gate / taskfile-tree": {
-      "p50_s": 34,
-      "p90_s": 41,
       "n": 14,
       "runs": [
         50341803174,
@@ -434,6 +256,12 @@
       "provisional": true,
       "reason": "permanent: PR-only, never sampled by spec 0147 R39; provisional p50 and p90 read from green pull-request runs of 2026-12-18, run ids not recorded"
     },
+    "governance / checks": {
+      "p50_s": 57,
+      "p90_s": 84,
+      "provisional": true,
+      "reason": "issue #2476 (spec 0287 R37), until sampled: the sum of the step medians (p50) and of the step maxima (p90) of the ten members over the green merge_group runs 50530934039 and the five before it (2026-12-19); lint-markdown and docs-index counted with their own former job setup, an upper bound"
+    },
     "governance / ci-parity": {
       "p50_s": 19,
       "p90_s": 63,
@@ -481,6 +309,18 @@
         50265628200
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
+    },
+    "governance / docs-and-provisioning": {
+      "p50_s": 16,
+      "p90_s": 27,
+      "provisional": true,
+      "reason": "issue #2476 (spec 0287 R37), until sampled: gate / docs-and-provisioning p50 17 and p90 28 (2026-12-18), less the step medians (p50) and maxima (p90) of check-comment-size (1 s, 1 s), now members of governance / checks, over the green merge_group runs 50530934039 and the five before it (2026-12-19)"
+    },
+    "governance / frontmatter": {
+      "p50_s": 32,
+      "p90_s": 38,
+      "provisional": true,
+      "reason": "issue #2476 (spec 0287 R37), until sampled: gate / frontmatter (2026-12-18), the same job moved to the governance stage"
     },
     "governance / gitlab-ci-check": {
       "p50_s": 12,
@@ -576,6 +416,12 @@
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
     },
+    "governance / grep-anti-patterns": {
+      "p50_s": 12,
+      "p90_s": 16,
+      "provisional": true,
+      "reason": "permanent: PR-only, never sampled by spec 0147 R39; provisional p50 and p90 read from green pull-request runs of 2026-12-18, run ids not recorded"
+    },
     "governance / host-safety": {
       "p50_s": 24,
       "p90_s": 27,
@@ -654,6 +500,12 @@
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
     },
+    "governance / repo-and-specs": {
+      "p50_s": 18,
+      "p90_s": 21,
+      "provisional": true,
+      "reason": "issue #2476 (spec 0287 R37), until sampled: gate / repo-and-specs p50 34 and p90 41 (2026-12-18), less the step medians (p50) and maxima (p90) of repository-scan (1.5 s, 2 s), ci-budget (1.5 s, 2 s) and lint-specs (13.5 s, 16 s), now members of governance / checks, over the green merge_group runs 50530934039 and the five before it (2026-12-19)"
+    },
     "governance / repo-checks": {
       "p50_s": 91,
       "p90_s": 105,
@@ -675,6 +527,18 @@
         49784373620
       ],
       "measured_at": "2026-12-18T17:25:59.017Z"
+    },
+    "governance / taskfile-commands": {
+      "p50_s": 35,
+      "p90_s": 39,
+      "provisional": true,
+      "reason": "issue #2476 (spec 0287 R37), until sampled: gate / taskfile-commands p50 36 and p90 40 (2026-12-18), less the step medians (p50) and maxima (p90) of check-rules-size (1 s, 1 s), now members of governance / checks, over the green merge_group runs 50530934039 and the five before it (2026-12-19)"
+    },
+    "governance / taskfile-tree": {
+      "p50_s": 33,
+      "p90_s": 40,
+      "provisional": true,
+      "reason": "issue #2476 (spec 0287 R37), until sampled: gate / taskfile-tree p50 34 and p90 41 (2026-12-18), less the step medians (p50) and maxima (p90) of check-agents-size (1 s, 1 s), now members of governance / checks, over the green merge_group runs 50530934039 and the five before it (2026-12-19)"
     },
     "governance / test-harness-curate": {
       "p50_s": 12,
