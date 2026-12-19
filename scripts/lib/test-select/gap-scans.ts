@@ -121,6 +121,11 @@ function matcherOf(key: string): ((file: string) => boolean) | undefined {
   }
 }
 
+/** True when an exemption key covers a file: the key is the file's path, or a glob that matches it (R15 (c)). */
+export function matchExemption(key: string, file: string): boolean {
+  return matcherOf(key)?.(file) === true;
+}
+
 const order = (a: ScanFinding, b: ScanFinding): number =>
   a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.detail < b.detail ? -1 : 1);
 
