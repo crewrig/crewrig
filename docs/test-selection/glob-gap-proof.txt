@@ -752,11 +752,11 @@ A scripts/tests/lib/differential-guard.ts | code edge: entry scripts/tests/check
 closure a95b73d49665d5a9; paths 2 -> 2; class none
 
 ## gitlab-ci-check
-closure df2cbbfa626b355f; paths 8 -> 9; class A
+closure db2c8e4b6081136a; paths 11 -> 12; class A
 A package-lock.json | code edge: entry scripts/build-ci.ts, chain scripts/build-ci.ts -> scripts/lib/build-ci/entry.ts -> scripts/lib/build-ci/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 
 ## check-ci-parity
-closure a47186134b11b423; paths 9 -> 10; class A
+closure 654d6eec6df13341; paths 12 -> 13; class A
 A package-lock.json | code edge: entry scripts/check-ci-parity.ts, chain scripts/check-ci-parity.ts -> scripts/lib/ci-parity/entry.ts -> scripts/lib/ci-parity/traceability.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 
 ## alert-scheduled-failure-selftest
@@ -2596,10 +2596,10 @@ A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-extension-e2e.t
 R artifacts/** | declared read, audit row windows-crewrig-extension (docs/test-selection.md, Per-capability audit)
 
 ## windows-governance-checks
-closure 17b51eddda4cc837; paths 16 -> 16; class none
+closure 6c421726e157bc4c; paths 19 -> 19; class none
 
 ## windows-model-ci-tooling
-closure 1ee510fb4beb88a9; paths 16 -> 16; class none
+closure 386d37b3d8731f10; paths 19 -> 19; class none
 
 ## windows-crewrig-launcher-b
 closure e8e7f67597c6059f; paths 45 -> 95; class A
@@ -2761,56 +2761,56 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## windows-node-floor-guard
-closure 5c83fe8f8997a519; paths 16 -> 16; class none
+closure 96331284a23aafbe; paths 19 -> 19; class none
 
 ## windows-usage-capture
-closure c0c307f9aa5d66da; paths 16 -> 16; class none
+closure 321aace5f9255085; paths 19 -> 19; class none
 
 ## windows-worktree-git-guard
-closure 1fe68d410fe7781f; paths 16 -> 16; class none
+closure 6b4dca3450ba8cff; paths 19 -> 19; class none
 
 ## windows-build-components
-closure 5ea03a8bbb3de706; paths 16 -> 20; class none
+closure eab44f5129d8c6fe; paths 19 -> 23; class none
 R docs/cli-matrix.md | declared read, audit row windows-build-components (docs/test-selection.md, Per-capability audit)
 R ci/task-pin.json | declared read, audit row windows-build-components (docs/test-selection.md, Per-capability audit)
 S ci/capabilities/** | class S, suite scan: scripts/lib/ci-parity/reference-read.ts scans tracked files by pattern (scripts/lib/ci-parity/reference-read.ts:177)
 S docs/cli-matrix/** | class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## windows-sync-from-upstream
-closure e1a814521b93ae46; paths 16 -> 16; class none
+closure 13d7ae942620503e; paths 19 -> 19; class none
 
 ## windows-history-import
-closure b01ec10d740bc049; paths 16 -> 16; class none
+closure 2ac46315d2f19885; paths 19 -> 19; class none
 
 ## windows-service-task
-closure f68bd2bdc0d84c86; paths 16 -> 16; class none
+closure aa7d00108fa8af5f; paths 19 -> 19; class none
 
 ## windows-chroma-trio
-closure 3ea4ae56456e7cb2; paths 16 -> 16; class none
+closure 060b7902779c47e9; paths 19 -> 19; class none
 
 ## windows-mcp-daemon
-closure fb46965f91eeee84; paths 16 -> 16; class none
+closure 382684bbad516f22; paths 19 -> 19; class none
 
 ## windows-doctor-repair
-closure d2306226409fdfc9; paths 16 -> 16; class none
+closure 980861bea2e9bc41; paths 19 -> 19; class none
 
 ## windows-task-residue
-closure 1eebb41d29811650; paths 16 -> 16; class none
+closure 3c3ccd4b9e6c5d0b; paths 19 -> 19; class none
 
 ## windows-usage-wrappers
-closure 38c506d1bd8f96b2; paths 16 -> 16; class none
+closure 4ba4a2580dc2df11; paths 19 -> 19; class none
 
 ## windows-mempalace-transcript
-closure c8969a936cee49d0; paths 16 -> 16; class none
+closure 2329360432b11f25; paths 19 -> 19; class none
 
 ## windows-create-extension
-closure c02936477fd1dfff; paths 16 -> 16; class none
+closure 2b3de1ddc4c8d717; paths 19 -> 19; class none
 
 ## windows-skill-scripts
-closure 45026190fcd32b22; paths 16 -> 16; class none
+closure 5e192ab64d123237; paths 19 -> 19; class none
 
 ## windows-e2e-harness
-closure 0a3ab171121e7f8d; paths 16 -> 24; class A
+closure 17cdeb63c95a6aa8; paths 19 -> 27; class A
 A tests/e2e/lib/assert.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts
 A tests/e2e/lib/ere.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts -> tests/e2e/lib/ere.ts
 A tests/e2e/lib/exec.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts -> tests/e2e/lib/exec.ts
@@ -2821,28 +2821,28 @@ A tests/e2e/lib/probe_c_resolve.ts | code edge: entry scripts/tests/windows-e2e-
 A tests/e2e/lib/toml_subset.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/toml_subset.ts
 
 ## windows-setup-units
-closure d678e56608a18afc; paths 16 -> 19; class none
+closure 0cee3f3273bb7bf6; paths 19 -> 22; class none
 R ci/task-pin.json | declared read, audit row windows-setup-units (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row windows-setup-units (docs/test-selection.md, Per-capability audit)
 S ci/capabilities/** | class S, suite scan: scripts/tests/setup-references.test.ts scans tracked files by pattern (scripts/tests/setup-references.test.ts:33)
 
 ## windows-setup-entries
-closure bc7493a1f6a13595; paths 16 -> 16; class none
+closure df69fe23311953a4; paths 19 -> 19; class none
 
 ## windows-extension-builders
-closure c9c7449f91477976; paths 16 -> 16; class none
+closure ca93ab260f8b75b1; paths 19 -> 19; class none
 
 ## windows-install-entries
-closure 600b569be2375305; paths 16 -> 16; class none
+closure 193586dca2fabefe; paths 19 -> 19; class none
 
 ## windows-packaging-entries
-closure 1b9b0c460a56ffbc; paths 16 -> 16; class none
+closure d65d4db45a4924ca; paths 19 -> 19; class none
 
 ## windows-extension-hooks
-closure 811be3858e71d829; paths 16 -> 16; class none
+closure 01d9f018d7afb793; paths 19 -> 19; class none
 
 ## windows-harness-curator
-closure e0f11672ac7fe848; paths 16 -> 16; class none
+closure 1b9747c8395cb68b; paths 19 -> 19; class none
 
 ## Dropped wildcard values (no edge, no glob)
 
