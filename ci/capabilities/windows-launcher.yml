@@ -117,6 +117,9 @@ capabilities:
       runtime: node@24
       tools: [task]
       install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-crewrig-launcher-b
     exception:
@@ -245,6 +248,9 @@ capabilities:
       runtime: node@24
       tools: [task]
       install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-crewrig-launcher-c
     exception:
@@ -380,6 +386,9 @@ capabilities:
       runtime: node@24
       tools: [task]
       install: omit-dev
+    env:
+      # GATE_FORCE is read only by ci-paths-gate.ts on GitHub (spec 0287 R28); "false" is the inert GitLab value.
+      GATE_FORCE: "false"
     command:
       - task ci:windows-crewrig-launcher
     exception:
