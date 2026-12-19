@@ -2471,7 +2471,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 > contract-described portable capability) and fails on any drift between the
 > committed `.gitlab-ci.yml` and a fresh derivation. `scripts/build-ci.ts` is a
 > `scripts/build-*` entry and therefore on the *CLI Matrix Maintenance*
-> trigger surface; this entry satisfies that obligation.
+> trigger surface; this entry satisfies that obligation. GitLab has no tier logic
+> (spec 0287 R26), so its `rules:changes` for `ratchet` and `lint-typescript` apply on every
+> merge request; the gap is recorded as a `[GAP]` of `parity-gaps.md` (issue #2475).
 >
 > **CI agentic surface (spec 0050).** The agentic layer over the CI machinery
 > — the new `gitlab-ci` knowledge skill (`artifacts/core/skills/gitlab-ci/`,
@@ -2619,6 +2621,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   files read in full, none naming a per-agent model field (spec 0197 Premise 1).
 
 - [GAP] CI workflow — missing for Gemini CLI, and for Claude Code since `.github/workflows/claude.yml` was removed by issue #2321.
+- [GAP] GitLab CI, `ratchet` and `lint-typescript` — GitLab filters both by `rules:changes` on every merge request, with no tier guard. GitHub runs them only where the change touches their `paths:` at the tiers `draft` and `ready` (spec 0287 R25, R28, R36) and unconditionally at `full`, `queue` and `push`; only the GitLab push pipeline runs them unfiltered. Recorded in spec 0238 R13 and in the ADR-0021 amendment of 2026-12-19 (issue #2475). The other portable Linux capabilities that gain `paths:` in the same change get `rules:changes` too; that is ordinary path parity, outside this gap.
 - [GAP, CLOSED — spec 0183, issue #1008] Plugin/extension build script — was present for Claude Code
   (`scripts/build-claude-plugin.ts`), missing for Gemini CLI. `node scripts/build-extension.ts --target gemini` (spec 0173)
   is the render-side symmetric counterpart (row 13); `scripts/release-package-extension.ts` (spec 0183;

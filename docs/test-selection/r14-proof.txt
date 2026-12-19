@@ -1,6 +1,6 @@
 # R14 acceptance proof (spec 0325 R14), written by scripts/test-select-replay.ts --write.
 # Former paths: the pull-request paths of origin/main.
-# Added paths: 8; proved: 0; missing: 8.
+# Added paths: 0; proved: 0; missing: 0.
 # A path is proved when a file it matches is in the closure of one of its capability's entries. The chain is the
 # shortest import chain from that entry, over the strict graph (no wildcard literal edge) when it exists there.
 
@@ -9,20 +9,13 @@ entries: 21, paths: 81 (origin/main: 81), added: 0
 added paths: none
 
 ## e2e
-entries: 40, paths: 58 (origin/main: 59), added: 0
+entries: 40, paths: 58 (origin/main: 58), added: 0
 added paths: none
 
 ## extension-builders-ts
-entries: 45, paths: 73 (origin/main: 74), added: 0
+entries: 45, paths: 73 (origin/main: 73), added: 0
 added paths: none
 
 ## skill-scripts-ts
-entries: 54, paths: 87 (origin/main: 79), added: 8
-- CLAUDE.md: MISSING: no file of any entry's closure matches it
-- CONTRIBUTING.md: MISSING: no file of any entry's closure matches it
-- DEVELOPMENT.md: MISSING: no file of any entry's closure matches it
-- .github/copilot-instructions.md: MISSING: no file of any entry's closure matches it
-- docker/e2e/README.md: MISSING: no file of any entry's closure matches it
-- tests/copilot-cli-integration.md: MISSING: no file of any entry's closure matches it
-- tests/extension-context-delivery-evidence.md: MISSING: no file of any entry's closure matches it
-- tests/gemini-extension-path-form.md: MISSING: no file of any entry's closure matches it
+entries: 54, paths: 87 (origin/main: 87), added: 0
+added paths: none

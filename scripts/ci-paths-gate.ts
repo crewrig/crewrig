@@ -8,7 +8,10 @@
 //   Defaults: --event $GITHUB_EVENT_NAME, --before $GATE_BEFORE. Reads ci/capabilities/
 //   (REPO_DIR overrides the root). The diff is `git diff --name-only HEAD^1 HEAD` for
 //   pull_request and `<before> HEAD` for push; any failure fails open.
-// Output, --capability: `changed=true|false` appended to $GITHUB_OUTPUT (stdout when unset).
+// Output, --capability: `changed=true|false` appended to $GITHUB_OUTPUT (stdout when unset). The environment
+//   variable GATE_FORCE=true forces `changed=true` with a notice and reads no diff (spec 0287 R28: a job that must
+//   run whatever its paths say, at tier full, queue, push, or when the selection failed open). Any other value
+//   does not force, and --all ignores the variable.
 // Output, --all: one JSON document on stdout ({selected, event, failOpen?, decisions}) and
 //   `selected=<value>` appended to $GITHUB_OUTPUT when set. `selected` is `all`, or a comma-delimited
 //   list framed by one leading and one trailing comma, `,<id>,<id>,` (lib/ci-paths-gate/plan.ts). The
@@ -58,7 +61,9 @@ async function main(argv: string[]): Promise<number> {
   let d;
   try {
     const eff = readEffective(readReference(repo).text, id);
-    d = await decide(id, event, before, eff.paths);
+    d = await decide(id, event, before, eff.paths, undefined, {
+      force: process.env["GATE_FORCE"] === "true",
+    });
   } catch (e) {
     if (e instanceof ReferenceReadError) return usage(e.format());
     if (e instanceof UnsupportedGlobError) return usage(e.message);
@@ -66,6 +71,10 @@ async function main(argv: string[]): Promise<number> {
   }
   if (d.failOpen !== undefined)
     process.stdout.write(`::notice title=ci-paths-gate::${id}: failing open, ${d.failOpen}\n`);
+  if (d.forced === true)
+    process.stdout.write(
+      `::notice title=ci-paths-gate::${id}: forced by tier or selection fallback\n`,
+    );
   const line = `changed=${d.changed}\n`;
   const out = process.env["GITHUB_OUTPUT"];
   if (out) fs.appendFileSync(out, line);

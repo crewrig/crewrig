@@ -56,7 +56,7 @@ jobs:
   skill-evals-attestation:
     needs: chroma-mcp
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',skill-evals-attestation,')) }}
     env:
       BASE_REF: origin/${{ github.event.pull_request.base.ref }}
       CREWRIG_PR_DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'true' || '' }}
@@ -127,7 +127,7 @@ jobs:
         if: failure()
 
   # Lane I4 successor. Spec 0240 R4-R11, R13, R16: floor guard, production-dependency step and shared scripts/lib/
-  # TypeScript modules. No path filter, like `ratchet`.
+  # TypeScript modules. No ci-job, so its `paths:` (issue #2475) act through this condition alone (spec 0287 R28).
   runtime-foundations:
     needs: integration-units
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',runtime-foundations,')) }}

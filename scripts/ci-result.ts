@@ -3,8 +3,9 @@
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
 // Reads NEEDS_JSON (`toJSON(needs)` of the job), GITHUB_EVENT_NAME and SELECTED (the `selected` output of
-// the gate stage). A needed job passes when it succeeded, or when it was skipped and SKIP_RULES permits that
-// skip: GitHub counts a skipped required check as passing, so only the skips named there are allowed.
+// the gate stage). The `selected` output of pr-scope (issue #2475) comes from NEEDS_JSON, with `tier`, for the
+// skips of ratchet and lint-typescript. A needed job passes when it succeeded, or when it was skipped and
+// SKIP_RULES permits that skip: GitHub counts a skipped required check as passing, so only the skips named there are allowed.
 // On a passing deduplicated push it cites the merge_group run id in GITHUB_STEP_SUMMARY (skipped when unset).
 // verdict() is pure. The capability reference is read lazily, and only when a Linux caller is skipped on a
 // pull request, so every other verdict runs without parsing YAML.
@@ -99,6 +100,24 @@ function linuxCallerSkipPermitted(job: string): (input: VerdictInput) => boolean
 }
 
 /**
+ * A required context of build.yml, `ratchet` or `lint-typescript` (spec 0287 R28, R32; issue #2475): skipped on a
+ * pull request whose pr-scope succeeded at tier `draft` or `ready`, when its `selected` output is a list that does not
+ * name the job's id. This is the complement of the job's own predicate, so a skip is permitted only where the
+ * predicate skipped it. A required skip satisfies the required check, which is why no other skip is allowed.
+ */
+function requiredSkipPermitted(job: string): (input: VerdictInput) => boolean {
+  return (input) => {
+    if (input.event !== "pull_request") return false;
+    const scope = own(input.needs, "pr-scope");
+    if (scope?.result !== "success") return false;
+    const tier = scope.outputs?.["tier"];
+    if (tier !== "draft" && tier !== "ready") return false;
+    const selected = parseSelected(scope.outputs?.["selected"] ?? "");
+    return selected instanceof Set && !selected.has(job);
+  };
+}
+
+/**
  * The run id of a deduplicated push (spec 0287 R34): on a push, `push-dedupe` succeeded with `deduped` `true`
  * and a non-empty `run-id`. Undefined on any other event or state.
  */
@@ -124,13 +143,15 @@ function either(
 
 /**
  * The permitted skips, by job. `windows` carries the spec-only and draft rows (R23, R35), and the dedupe rule of R34.
- * A job without a row never skips green.
+ * `ratchet` and `lint-typescript` carry the selection row of R32 (issue #2475). A job without a row never skips green.
  * `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push only through
- * the dedupe rule. `ratchet`, `lint-typescript` and `pr-scope` never skip (no row).
+ * the dedupe rule. `pr-scope` never skips (no row).
  */
 export const SKIP_RULES: Record<string, (input: VerdictInput) => boolean> = {
   "push-dedupe": (input) => input.event !== "push",
   gate: dedupeSkipPermitted,
+  ratchet: requiredSkipPermitted("ratchet"),
+  "lint-typescript": requiredSkipPermitted("lint-typescript"),
   windows: either(windowsSkipPermitted, dedupeSkipPermitted),
   modules: either(linuxCallerSkipPermitted("modules"), dedupeSkipPermitted),
   governance: either(linuxCallerSkipPermitted("governance"), dedupeSkipPermitted),

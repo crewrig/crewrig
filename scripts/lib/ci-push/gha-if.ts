@@ -15,9 +15,10 @@
 // `needs.*` and `inputs.*` value is UNKNOWN (the context carries neither). A comparison of an unknown
 // string is an unknown boolean, `!` of unknown is unknown, `&&` is false if either side is false, `||`
 // is true if either side is true. A lookup is an unknown STRING and `bool()` rejects every string, so
-// `needs.x.outputs.y` as a bare condition still throws. A condition that read a `needs.*` or `inputs.*`
-// value under an unknown context is accepted only if it is TRUE whatever those values are; false or
-// unknown throws. A condition with neither keeps the plain true/false result.
+// `needs.x.outputs.y` as a bare condition still throws. A condition that read a `needs.*` value under an
+// unknown context is accepted only if it is TRUE whatever those values are; false or unknown throws. One
+// that read an `inputs.*` value throws only if it stays unknown; a definite false is returned (see the
+// checks at the end of evalJobIf). A condition with neither keeps the plain true/false result.
 
 export class UnsupportedIfError extends Error {}
 
@@ -213,11 +214,17 @@ export function evalJobIf(expr: unknown, ctx: IfContext): boolean {
   if (pos !== toks.length) throw new UnsupportedIfError("trailing tokens after the expression");
   if (!toks.some((t) => t.t === "id" && STATUS_FNS.has(t.v)) && ctx.success === false)
     result = false;
+  // The asymmetry is the spec's. Spec 0309 R6(c): a condition true only through a needs.* value outside the
+  // evaluated state fails closed, so needs.* throws unless true. inputs.* is unknown so that the condition is true
+  // only through its `github.event_name != 'pull_request'` operand, and an accepted expression that evaluates
+  // false means the job does not run on a push (the caller then reports it unless exempt): inputs.* throws only
+  // while unknown. That false is the pull-request-only form of spec 0287 R28,
+  // `!cancelled() && github.event_name == 'pull_request' && (S)`.
   if (readNeeds && ctx.needs === undefined && result !== true)
     throw new UnsupportedIfError(
       "unsupported: a needs.* value is unknown on a push and the condition is not true without it",
     );
-  if (readInputs && ctx.inputs === undefined && result !== true)
+  if (readInputs && ctx.inputs === undefined && result === null)
     throw new UnsupportedIfError(
       "unsupported: an inputs.* value is unknown on a push and the condition is not true without it",
     );

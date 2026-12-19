@@ -222,17 +222,17 @@ capabilities:
       - "scripts/lib/release-pr.ts"
       - "scripts/lib/ci-push/gha-if.ts"
       - "scripts/lib/ci-run-outcomes/**"
+      - "scripts/ci-pr-scope.ts"
+      - "scripts/lib/ci-paths-gate/gate.ts"
+      - "scripts/lib/ci-paths-gate/plan.ts"
       - "scripts/lib/ci-cache-guard/**"
       - "package-lock.json"
       - "scripts/ci-cache-guard.ts"
-      - "scripts/ci-pr-scope.ts"
       - "scripts/lib/glob-engine.ts"
       - "scripts/lib/yaml-text.ts"
       - "scripts/lib/ci-parity/reference-read.ts"
       - "scripts/lib/ci-parity/select-field.ts"
       - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/gate.ts"
-      - "scripts/lib/ci-paths-gate/plan.ts"
       - "scripts/lib/ci-paths-gate/reference.ts"
       - "scripts/lib/framework-release/vendor.ts"
       - "scripts/lib/governance/report.ts"
@@ -302,6 +302,8 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
     portability: portable
     requires:
       runtime: node@24

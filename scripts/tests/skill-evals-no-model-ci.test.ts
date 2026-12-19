@@ -34,13 +34,17 @@ const byId = (id: string): Capability => {
   return c;
 };
 
-test("skill-evals-attestation: pull-request only, full history, no secret, BASE_REF and the draft signal in env (spec 0290 R52), command task ci:skill-evals-attestation", () => {
+test("skill-evals-attestation: pull-request only, any paths filter covers artifacts/** and the check (spec 0290 R18 3.5.0), full history, no secret, BASE_REF and the draft signal in env (spec 0290 R52), command task ci:skill-evals-attestation", () => {
   const c = byId("skill-evals-attestation");
   assert.deepEqual(
     c.trigger?.map((t) => t.on),
     ["pull-request"],
   );
-  assert.equal(c.paths, undefined, "unfiltered: the check selects changed skills itself");
+  for (const required of ["artifacts/**", "scripts/skill-evals-attestation.ts"])
+    assert.ok(
+      c.paths === undefined || c.paths.includes(required),
+      `a paths filter must include ${required}, so every skill change still runs the check (spec 0290 R18 3.5.0)`,
+    );
   assert.equal(c.requires?.["history-depth"], "full");
   assert.deepEqual(Object.keys(c.env ?? {}), ["BASE_REF", "CREWRIG_PR_DRAFT"]);
   assert.deepEqual(c.command, ["task ci:skill-evals-attestation"]);

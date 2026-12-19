@@ -44,6 +44,12 @@ build:
     - "npm run build --workspaces --if-present"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "extensions/**"
+        - "extension-skeleton/**"
+        - "package.json"
+        - "package-lock.json"
+        - "tsconfig.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 component-drift:
@@ -763,6 +769,11 @@ org-workspaces:
     - "task ci:org-workspaces"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "package.json"
+        - "package-lock.json"
+        - "extensions/**/package.json"
+        - "scripts/check-org-workspaces.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 org-workspaces-selftest:
@@ -977,17 +988,17 @@ ci-budget-selftest:
         - "scripts/lib/release-pr.ts"
         - "scripts/lib/ci-push/gha-if.ts"
         - "scripts/lib/ci-run-outcomes/**"
+        - "scripts/ci-pr-scope.ts"
+        - "scripts/lib/ci-paths-gate/gate.ts"
+        - "scripts/lib/ci-paths-gate/plan.ts"
         - "scripts/lib/ci-cache-guard/**"
         - "package-lock.json"
         - "scripts/ci-cache-guard.ts"
-        - "scripts/ci-pr-scope.ts"
         - "scripts/lib/glob-engine.ts"
         - "scripts/lib/yaml-text.ts"
         - "scripts/lib/ci-parity/reference-read.ts"
         - "scripts/lib/ci-parity/select-field.ts"
         - "scripts/lib/ci-parity/state.ts"
-        - "scripts/lib/ci-paths-gate/gate.ts"
-        - "scripts/lib/ci-paths-gate/plan.ts"
         - "scripts/lib/ci-paths-gate/reference.ts"
         - "scripts/lib/framework-release/vendor.ts"
         - "scripts/lib/governance/report.ts"
@@ -1039,6 +1050,8 @@ check-setup-file-size:
     - "task ci:check-setup-file-size"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 grep-anti-patterns:
@@ -1429,6 +1442,7 @@ ratchet:
   image: node:24
   variables:
     GIT_DEPTH: "0"
+    GATE_FORCE: "false"
     BASE_REF: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
   before_script:
     - !reference [.task-install, script]
@@ -1436,6 +1450,22 @@ ratchet:
     - "task ci:ratchet"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "**/*.sh"
+        - "**/*.js"
+        - "**/*.mjs"
+        - "**/*.cjs"
+        - "**/*.py"
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - ".githooks/**"
+        - "docker/**"
+        - "extensions/**"
+        - "extension-skeleton/**"
+        - "templates/**"
+        - "ci/shell-allowlist.txt"
+        - "ci/js-*.txt"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 ratchet-selftest:
@@ -1460,6 +1490,8 @@ ratchet-selftest:
 lint-typescript:
   stage: gate
   image: node:24
+  variables:
+    GATE_FORCE: "false"
   before_script:
     - !reference [.task-install, script]
     - npm ci
@@ -1467,6 +1499,21 @@ lint-typescript:
     - "task ci:lint-typescript"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "**/*.ts"
+        - "**/*.mts"
+        - "**/*.cts"
+        - "**/*.js"
+        - "**/*.mjs"
+        - "**/*.cjs"
+        - "tsconfig.json"
+        - "package.json"
+        - "package-lock.json"
+        - ".oxlintrc.json"
+        - ".oxfmtrc.json"
+        - "ci/js-exceptions.txt"
+        - "taskfiles/lint.yml"
+        - "docs/test-selection/gap-declarations.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 lint-typescript-selftest:
@@ -1980,6 +2027,14 @@ host-safety:
     - "task ci:host-safety"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - "extensions/**"
+        - "package.json"
+        - "package-lock.json"
+        - "ci/host-safety-allowlist.txt"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 host-safety-selftest:
@@ -2021,6 +2076,9 @@ node-floor-guard:
     - "if grep -E \"SyntaxError|ERR_|Cannot find module\" guard.out; then exit 1; fi"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/lib/node-floor-guard.js"
+        - "package.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 gitlab-ci-check:
@@ -2037,6 +2095,19 @@ gitlab-ci-check:
     - "task ci:gitlab-ci-check"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - ".github/workflows/**"
+        - ".github/actions/**"
+        - ".gitlab-ci.yml"
+        - "ci/**"
+        - "Taskfile.yml"
+        - "taskfiles/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
+        - "scripts/build-ci.ts"
+        - "scripts/lib/**"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 check-ci-parity:
@@ -2053,6 +2124,20 @@ check-ci-parity:
     - "task ci:check-ci-parity"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - ".github/workflows/**"
+        - ".github/actions/**"
+        - ".gitlab-ci.yml"
+        - "ci/**"
+        - "Taskfile.yml"
+        - "taskfiles/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
+        - "scripts/build-ci.ts"
+        - "scripts/lib/**"
+        - "scripts/check-ci-parity.ts"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 alert-scheduled-failure-selftest:
@@ -2829,6 +2914,16 @@ check-skill-versions:
     - "task ci:check-skill-versions"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "artifacts/**"
+        - ".claude/**"
+        - ".gemini/**"
+        - ".agents/**"
+        - ".github/skills/**"
+        - ".github/agents/**"
+        - "scripts/check-skill-versions.ts"
+        - "scripts/lib/governance/**"
+        - "hooks/*.ts"
 
 check-description-length:
   stage: governance
@@ -2916,6 +3011,9 @@ check-spec-id-reserved:
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-spec-id-reserved.ts"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "specs/**"
+        - "scripts/check-spec-id-reserved.ts"
 
 check-seat-brief:
   stage: governance
@@ -2963,6 +3061,11 @@ check-feedback-routing:
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-feedback-routing.ts"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "artifacts/**"
+        - "extensions/**"
+        - "scripts/check-feedback-routing.ts"
+        - "scripts/lib/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 agent-profile-migration:
@@ -3080,6 +3183,10 @@ test-harness-curate:
     - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/harness-curator-curate-fixture.test.ts scripts/tests/harness-curator-curate-units.test.ts scripts/tests/harness-curator-apply-dry-run.test.ts scripts/tests/harness-curator-apply-units.test.ts scripts/tests/harness-curator-setup-schedule.test.ts scripts/tests/harness-curator-real-palace.test.ts"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "artifacts/library/skills/harness-curator/**"
+        - "scripts/tests/harness-curator-*"
+        - "scripts/tests/lib/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 crewrig-launcher-floor:
@@ -3091,6 +3198,11 @@ crewrig-launcher-floor:
     - "task ci:crewrig-launcher-floor"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/tests/crewrig-launcher-floor.test.ts"
+        - "templates/org-repo/**"
+        - "scripts/crewrig-cli.ts"
+        - "scripts/lib/crewrig-cli/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 lint-specs-selftest:
@@ -3133,6 +3245,59 @@ lint-specs-selftest:
         - "scripts/lib/yq-accessors/load.ts"
         - "scripts/lib/yq-accessors/render.ts"
         - "scripts/tests/lib/workflow-union.ts"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
+
+runtime-foundations:
+  stage: integration
+  image: node:24
+  script:
+    - "npm ci"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/node-floor-guard.test.ts scripts/tests/paths.test.ts scripts/tests/line-endings.test.ts scripts/tests/tmp-file.test.ts scripts/tests/require-dependency.test.ts scripts/tests/check-timing-budget.test.ts scripts/tests/with-stub-daemon.test.ts scripts/tests/setup-dependency-step.test.ts scripts/tests/production-dependencies.test.ts scripts/tests/fixed-context-probe.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/prune-transcripts-oracle.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/history-import.test.ts scripts/tests/prune-transcripts-ts.test.ts scripts/tests/prune-transcripts-ts-run.test.ts scripts/tests/history-import-python.test.ts scripts/tests/history-import-prune-python.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/stop-mcp-server-oracle.test.ts scripts/tests/uninstall-mcp-daemon-oracle.test.ts scripts/tests/switch-mempalace-http-args-oracle.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/mempalace-python.test.ts scripts/tests/mempalace-python-shebang.test.ts scripts/tests/mempalace-pin.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/launchd-program.test.ts scripts/tests/service-launchd-reload.test.ts scripts/tests/switch-chroma.test.ts scripts/tests/status-chroma-definition.test.ts scripts/tests/mempalace-install-plan.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-backend.test.ts scripts/tests/service-bundle-closure.test.ts scripts/tests/service-launcher-installed-wrapper.test.ts scripts/tests/service-exec.test.ts scripts/tests/service-program-lookup.test.ts scripts/tests/service-file-size.test.ts scripts/tests/service-install.test.ts scripts/tests/service-launchd-systemd.test.ts scripts/tests/service-launcher-child.test.ts scripts/tests/service-launcher-record.test.ts scripts/tests/service-launcher-token.test.ts scripts/tests/service-launcher-palace-path.test.ts scripts/tests/service-listener-pid.test.ts scripts/tests/service-names.test.ts scripts/tests/service-os-inspect.test.ts scripts/tests/service-owner-check.test.ts scripts/tests/service-probe.test.ts scripts/tests/service-process-tree.test.ts scripts/tests/service-program-install.test.ts scripts/tests/service-schtasks.test.ts scripts/tests/service-schtasks-uninstall.test.ts scripts/tests/service-snapshot-failure.test.ts scripts/tests/service-task-ownership.test.ts scripts/tests/service-task-snapshot.test.ts scripts/tests/service-task-state.test.ts scripts/tests/service-token-argv.test.ts scripts/tests/service-trust-wrapper.test.ts scripts/tests/service-unit-render.test.ts scripts/tests/service-windows-task-xml.test.ts scripts/tests/mcp-launcher-lifecycle.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-schedule-launchd-systemd.test.ts scripts/tests/service-schedule-names.test.ts scripts/tests/service-schedule-render.test.ts scripts/tests/service-schedule-schtasks.test.ts scripts/tests/harness-curator-differential.test.ts scripts/tests/harness-curator-callers.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/chroma-lifecycle.test.ts scripts/tests/chroma-launch.test.ts scripts/tests/chroma-launch-env.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/status-mcp-lifecycle.test.ts scripts/tests/status-mcp-lifecycle-windows.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-token.test.ts scripts/tests/switch-transaction.test.ts scripts/tests/switch-replace.test.ts scripts/tests/service-backup-config.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/repair-verbs.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/repair-windows.test.ts"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/doctor-sections.test.ts scripts/tests/doctor-sections-windows.test.ts"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/lib/**"
+        - "scripts/tests/**"
+        - "package.json"
+        - "package-lock.json"
+        - "scripts/*-chroma-server.ts"
+        - "scripts/*-mcp-*.ts"
+        - "scripts/*mempalace*.ts"
+        - "scripts/import-*-history.ts"
+        - "scripts/prune-transcripts.ts"
+        - "scripts/tls-exec.ts"
+        - "scripts/check-timing-budget.ts"
+        - "scripts/fixed-context-*"
+        - "extensions/**/package.json"
+        - "config/launchd/**"
+        - "config/systemd/**"
+        - "config/windows/**"
+        - "artifacts/library/skills/harness-curator/**"
+        - "artifacts/library/skills/harness-report/**"
+        - "artifacts/FORMAT.md"
+        - "CONTRIBUTING.md"
+        - ".github/workflows/**"
+        - ".gitlab-ci.yml"
+        - "ci/capabilities/**"
+        - "ci/pre-push-tier.json"
+        - "Taskfile.yml"
+        - "taskfiles/**"
+        - "scripts/lib/taskfile-tree.ts"
+        - "scripts/lib/taskfile-tree-parse.ts"
+        - "scripts/lib/governance/taskfile-tree-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 golden-regen-setup:
@@ -3723,29 +3888,6 @@ e2e:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
     - when: manual
 
-runtime-foundations:
-  stage: integration
-  image: node:24
-  script:
-    - "npm ci"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/node-floor-guard.test.ts scripts/tests/paths.test.ts scripts/tests/line-endings.test.ts scripts/tests/tmp-file.test.ts scripts/tests/require-dependency.test.ts scripts/tests/check-timing-budget.test.ts scripts/tests/with-stub-daemon.test.ts scripts/tests/setup-dependency-step.test.ts scripts/tests/production-dependencies.test.ts scripts/tests/fixed-context-probe.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/prune-transcripts-oracle.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/history-import.test.ts scripts/tests/prune-transcripts-ts.test.ts scripts/tests/prune-transcripts-ts-run.test.ts scripts/tests/history-import-python.test.ts scripts/tests/history-import-prune-python.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/stop-mcp-server-oracle.test.ts scripts/tests/uninstall-mcp-daemon-oracle.test.ts scripts/tests/switch-mempalace-http-args-oracle.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/mempalace-python.test.ts scripts/tests/mempalace-python-shebang.test.ts scripts/tests/mempalace-pin.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/launchd-program.test.ts scripts/tests/service-launchd-reload.test.ts scripts/tests/switch-chroma.test.ts scripts/tests/status-chroma-definition.test.ts scripts/tests/mempalace-install-plan.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-backend.test.ts scripts/tests/service-bundle-closure.test.ts scripts/tests/service-launcher-installed-wrapper.test.ts scripts/tests/service-exec.test.ts scripts/tests/service-program-lookup.test.ts scripts/tests/service-file-size.test.ts scripts/tests/service-install.test.ts scripts/tests/service-launchd-systemd.test.ts scripts/tests/service-launcher-child.test.ts scripts/tests/service-launcher-record.test.ts scripts/tests/service-launcher-token.test.ts scripts/tests/service-launcher-palace-path.test.ts scripts/tests/service-listener-pid.test.ts scripts/tests/service-names.test.ts scripts/tests/service-os-inspect.test.ts scripts/tests/service-owner-check.test.ts scripts/tests/service-probe.test.ts scripts/tests/service-process-tree.test.ts scripts/tests/service-program-install.test.ts scripts/tests/service-schtasks.test.ts scripts/tests/service-schtasks-uninstall.test.ts scripts/tests/service-snapshot-failure.test.ts scripts/tests/service-task-ownership.test.ts scripts/tests/service-task-snapshot.test.ts scripts/tests/service-task-state.test.ts scripts/tests/service-token-argv.test.ts scripts/tests/service-trust-wrapper.test.ts scripts/tests/service-unit-render.test.ts scripts/tests/service-windows-task-xml.test.ts scripts/tests/mcp-launcher-lifecycle.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-schedule-launchd-systemd.test.ts scripts/tests/service-schedule-names.test.ts scripts/tests/service-schedule-render.test.ts scripts/tests/service-schedule-schtasks.test.ts scripts/tests/harness-curator-differential.test.ts scripts/tests/harness-curator-callers.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/chroma-lifecycle.test.ts scripts/tests/chroma-launch.test.ts scripts/tests/chroma-launch-env.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/status-mcp-lifecycle.test.ts scripts/tests/status-mcp-lifecycle-windows.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-token.test.ts scripts/tests/switch-transaction.test.ts scripts/tests/switch-replace.test.ts scripts/tests/service-backup-config.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/repair-verbs.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/repair-windows.test.ts"
-    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/doctor-sections.test.ts scripts/tests/doctor-sections-windows.test.ts"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
 worktree-guard:
   stage: integration
   image: node:24
@@ -3796,6 +3938,30 @@ skill-evals-attestation:
     - "task ci:skill-evals-attestation"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "artifacts/**"
+        - "scripts/skill-evals-attestation.ts"
+        - "taskfiles/ci/integration.yml"
+        - "scripts/lib/skill-evals/**"
+        - "scripts/lib/skill-citations/**"
+        - "scripts/lib/escape-control.ts"
+        - "scripts/lib/line-endings.ts"
+        - "scripts/lib/node-floor-guard.js"
+        - "scripts/lib/provenance-marker.ts"
+        - "scripts/lib/render-command.ts"
+        - "scripts/lib/tmp-file.ts"
+        - "scripts/lib/yaml-text.ts"
+        - "scripts/lib/build-components/args.ts"
+        - "scripts/lib/build-components/config.ts"
+        - "scripts/lib/build-components/conventions-block.ts"
+        - "scripts/lib/build-components/diagnostics.ts"
+        - "scripts/lib/build-components/field-inventory.ts"
+        - "scripts/lib/build-components/provenance.ts"
+        - "scripts/lib/build-components/shared-references.ts"
+        - "scripts/lib/build-components/types.ts"
+        - "scripts/lib/build-components/write.ts"
+        - "scripts/lib/governance/base-ref.ts"
+        - "scripts/lib/governance/git-run.ts"
 
 skill-evals-tests:
   stage: integration
@@ -4113,6 +4279,13 @@ build-components-ts-node-24-0:
     - "task ci:build-components-ts-node-24-0"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - "extensions/**"
+        - "package.json"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 extension-builders-ts:
@@ -4219,6 +4392,13 @@ extension-builders-ts-node-24-0:
     - "task ci:extension-builders-ts-node-24-0"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - "extensions/**"
+        - "package.json"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 crewrig-extension-ts:
@@ -4721,6 +4901,13 @@ usage-capture-node-24-0:
     - "task ci:usage-capture-node-24-0"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - "extensions/**"
+        - "package.json"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 worktree-guard-node-24-0:
@@ -4732,6 +4919,13 @@ worktree-guard-node-24-0:
     - "task ci:worktree-guard-node-24-0"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - "extensions/**"
+        - "package.json"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 mempalace-transcript-node-24-0:
@@ -4743,6 +4937,13 @@ mempalace-transcript-node-24-0:
     - "task ci:mempalace-transcript-node-24-0"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - "extensions/**"
+        - "package.json"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 crewrig-module-type-node-24-0:
@@ -4757,6 +4958,13 @@ crewrig-module-type-node-24-0:
     - "task ci:crewrig-module-type-node-24-0"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - "extensions/**"
+        - "package.json"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 crewrig-launcher-ts:
@@ -5285,6 +5493,13 @@ install-ts-node-24-0:
     - "task ci:install-ts-node-24-0"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
+      changes:
+        - "scripts/**"
+        - "hooks/**"
+        - "artifacts/**/scripts/**"
+        - "extensions/**"
+        - "package.json"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 setup-modules-ts:

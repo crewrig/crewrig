@@ -55,27 +55,28 @@
   "integration": [
     { "part": "golden", "ids": ["golden-regen-*"] },
     { "part": "mempalace", "ids": ["mempalace*"] },
+    { "part": "foundations", "ids": ["runtime-foundations"] },
     { "part": "other", "ids": ["*"] }
   ],
   "windows": [
-    {
-      "part": "tooling",
-      "ids": [
-        "windows-extension-*",
-        "windows-install-*",
-        "windows-packaging-*",
-        "windows-harness-*",
-        "windows-create-*",
-        "windows-skill-*",
-        "windows-e2e-*",
-        "windows-governance-*",
-        "windows-model-*",
-        "windows-setup-*"
-      ]
-    },
+    { "part": "tooling", "ids": ["windows-extension-*", "windows-install-*", "windows-packaging-*", "windows-harness-*"] },
+    { "part": "setup", "ids": ["windows-setup-*", "windows-create-*", "windows-skill-*", "windows-e2e-*"] },
+    { "part": "governance", "ids": ["windows-governance-*", "windows-model-*"] },
     { "part": "author", "ids": ["windows-crewrig-author"] },
     { "part": "extension", "ids": ["windows-crewrig-extension"] },
     { "part": "launcher", "ids": ["windows-crewrig-launcher", "windows-crewrig-launcher-*"] },
+    {
+      "part": "services",
+      "ids": [
+        "windows-doctor-repair",
+        "windows-mcp-daemon",
+        "windows-chroma-trio",
+        "windows-usage-wrappers",
+        "windows-mempalace-transcript",
+        "windows-task-residue",
+        "windows-service-task"
+      ]
+    },
     { "part": "other", "ids": ["*"] }
   ],
   "standalone": [

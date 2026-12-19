@@ -59,6 +59,10 @@ const DATA: Record<string, string> = {
   "test-wiring": "ci/test-wiring-exemptions.txt",
   "check-taskfile-commands": "taskfiles/lint.yml",
   "check-taskfile-tree": ".githooks/pre-push",
+  // Spec 0287 R28 (issue #2475): these checks are path-selected now, so their data file is one of their own paths.
+  ratchet: "ci/js-baseline.txt",
+  "lint-typescript": "ci/js-exceptions.txt",
+  "host-safety": "ci/host-safety-allowlist.txt",
 };
 /** Spec 0283 R1: a migrated capability is the single `task ci:<id>`; its commands live in the task. */
 function resolvedCommands(c: Cap): string[] {

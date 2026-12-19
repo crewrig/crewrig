@@ -502,19 +502,20 @@ function linuxRuns(cond: string, results: Record<string, string>, cancelled: boo
 }
 
 describe("Linux caller condition truth table (R34 d, issue #2424)", () => {
+  // Spec 0287 R4 (issue #2475): the Linux callers need gate alone, so ratchet and lint-typescript change no row.
   const rows = combinations(UPSTREAM).flatMap((results) =>
     [false, true].map((cancelled) => ({ results, cancelled })),
   );
   const expectSkip = (r: (typeof rows)[number]): boolean =>
-    r.cancelled || UPSTREAM.some((k) => r.results[k] !== "success");
+    r.cancelled || r.results["gate"] !== "success";
 
-  it("generates the 64 result combinations, each with cancelled() true and false", () => {
+  it("generates the 64 result combinations of the three upstream jobs, each with cancelled() true and false", () => {
     assert.equal(combinations(UPSTREAM).length, 64);
     assert.equal(rows.length, 128);
-    assert.equal(rows.filter((r) => !expectSkip(r)).length, 1, "exactly one row runs");
+    assert.equal(rows.filter((r) => !expectSkip(r)).length, 16, "gate success and not cancelled");
   });
   for (const job of LINUX)
-    it(`${job}: skips exactly when cancelled() is true or one of gate, ratchet, lint-typescript is not success`, () => {
+    it(`${job}: skips exactly when cancelled() is true or gate is not success, whatever ratchet and lint-typescript hold`, () => {
       const cond = String(buildDoc.jobs[job]?.["if"]);
       const wrong = rows.filter((r) => linuxRuns(cond, r.results, r.cancelled) === expectSkip(r));
       assert.deepEqual(
@@ -530,10 +531,15 @@ describe("Linux caller condition truth table (R34 d, issue #2424)", () => {
     }
   });
   const mutants: [string, (c: string) => string][] = [
-    ...UPSTREAM.map((n): [string, (c: string) => string] => [
-      `drop the ${n} operand`,
-      (c) => c.replace(` && needs.${n}.result == 'success'`, ""),
-    ]),
+    ["drop the gate operand", (c) => c.replace(" && needs.gate.result == 'success'", "")],
+    [
+      "add the ratchet operand",
+      (c) => c.replace(" }}", " && needs.ratchet.result == 'success' }}"),
+    ],
+    [
+      "add the lint-typescript operand",
+      (c) => c.replace(" }}", " && needs.lint-typescript.result == 'success' }}"),
+    ],
     [
       "success to failure",
       (c) => c.replace("gate.result == 'success'", "gate.result == 'failure'"),

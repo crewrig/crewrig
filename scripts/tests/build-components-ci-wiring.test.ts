@@ -205,15 +205,15 @@ describe("the CI reference wires the TypeScript component build", () => {
 });
 
 describe("mutation check: each assertion goes red on a broken reference", () => {
-  test("dropping the entry from every paths list leaves the entry change unselected", () => {
+  test("dropping every glob that selects the entry leaves the entry change unselected", () => {
     const copy = mutableCopy(REF);
+    // Every glob the engine matches against ENTRY, not only its literal names: a broad glob such
+    // as `scripts/**` selects the entry too, and keeping it would leave the assertion green.
+    const drop = (l: string[]): string[] => l.filter((p) => !globToRegExp(p).test(ENTRY));
     for (const cap of copy.capabilities) {
-      const drop = (l: string[]): string[] =>
-        l.filter((p) => p !== ENTRY && p !== "scripts/build-components.*");
       if (Array.isArray(cap.paths)) cap.paths = drop(cap.paths as string[]);
       for (const t of (cap.trigger as { paths?: string[] }[]) ?? []) {
-        if (t.paths !== undefined)
-          t.paths = t.paths.filter((p) => p !== ENTRY && p !== "scripts/build-components.*");
+        if (t.paths !== undefined) t.paths = drop(t.paths);
       }
     }
     assert.deepEqual(assemblySelectedBy(copy as unknown as Reference, ENTRY), []);

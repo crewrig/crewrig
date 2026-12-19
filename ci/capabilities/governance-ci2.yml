@@ -220,9 +220,10 @@ capabilities:
     command:
       - task ci:path-ownership-selftest
 
-  # Spec 0267 R12, R13, R16-R19: the test-harness host-safety check. No `paths:` filter: any scripts/** change can add a
-  # destructive call. Its growth arm diffs ci/host-safety-allowlist.txt against the merge-base with BASE_REF, hence
-  # `history-depth: full`. Unlike `ratchet` it imports `typescript` (the TS 7 programmatic API), so it needs `npm ci`.
+  # Spec 0267 R12, R13, R16-R19: the test-harness host-safety check. Its `paths:` (spec 0287 R28, issue #2475) hold the
+  # script trees, the manifests and the allowlist. Its growth arm diffs ci/host-safety-allowlist.txt against the
+  # merge-base with BASE_REF, hence `history-depth: full`. Unlike `ratchet` it imports `typescript` (the TS 7
+  # programmatic API), so it needs `npm ci`.
   - id: host-safety
     group: governance
     name: "Test-harness host-safety check"
@@ -231,6 +232,14 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
+      - "ci/host-safety-allowlist.txt"
     portability: portable
     requires:
       runtime: node@24
@@ -286,6 +295,9 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/lib/node-floor-guard.js"
+      - "package.json"
     portability: portable
     requires:
       runtime: node@20
@@ -307,6 +319,19 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".gitlab-ci.yml"
+      - "ci/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
+      - "scripts/build-ci.ts"
+      - "scripts/lib/**"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24
@@ -326,6 +351,20 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".gitlab-ci.yml"
+      - "ci/**"
+      - "Taskfile.yml"
+      - "taskfiles/**"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
+      - "scripts/lib/governance/taskfile-tree-guard.ts"
+      - "scripts/build-ci.ts"
+      - "scripts/lib/**"
+      - "scripts/check-ci-parity.ts"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24

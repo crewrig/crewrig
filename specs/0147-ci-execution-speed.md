@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 3.1.0
+version: 3.2.0
 ---
 
 # CI execution speed
@@ -52,7 +52,7 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
 7. A cache hit SHALL NOT skip a check whose inputs changed.
 8. Heavy or non-blocking jobs SHALL be triggerable manually.
 9. The pipeline SHALL preserve the symmetry contract enforced by `check-ci-parity` (spec 0049): the GitHub Actions pipeline and the generated GitLab pipeline SHALL agree.
-10. The optimization SHALL NOT remove, rename or unschedule any check currently performed, except the pull-request-time full-suite branch of the fail-safe that requirements 11 to 18 replace (requirement 23). It SHALL NOT narrow the set of files a check examines. Running a check on a file that no `paths:` set declares it exercises is redundancy, not coverage; the only narrowing of such redundancy is the one stated in the *Coverage argument (requirement 10)* (population 3), and it is bounded by requirements 19, 21 and 23.
+10. The optimization SHALL NOT remove, rename or unschedule any check currently performed, except the pull-request-time full-suite branch of the fail-safe that requirements 11 to 18 replace (requirement 23). It SHALL NOT narrow the set of files a check examines. Running a check on a file that no `paths:` set declares it exercises is redundancy, not coverage; the only narrowings of such redundancy are the ones stated in the *Coverage argument (requirement 10)* (populations 3 and 4), bounded by requirements 19, 21 and 23 and, for population 4, by the unfiltered merge-queue run.
 11. The pipeline SHALL include a **path-ownership check** that runs on every
     change, on both engines, with no `paths:` filter, so that it can never be
     skipped by the very mechanism it polices. It SHALL complete in seconds,
@@ -500,10 +500,26 @@ argued, not assumed, over the three populations of pull request:
    merged tree instead of a cost paid on every touch.
 3. **A changed file is unowned today but exists** (the 191). Today the
    whole suite runs. After this amendment only its declared owners run, plus
-   every capability with no `paths:` filter (`lint-markdown`, `ratchet`,
-   `lint-typescript` and the rest of the always-run set), which is unchanged.
-   This is a **real narrowing** of pre-merge redundancy for those files, and
-   this amendment states it as such.
+   every capability with no `paths:` filter (`lint-markdown`,
+   `repository-scan`, `path-ownership` and the rest of the always-run set,
+   which no longer includes `ratchet`, `lint-typescript` or the `windows-*`
+   jobs; population 4). This is a **real narrowing** of pre-merge redundancy
+   for those files, and this amendment states it as such.
+4. **A capability that ran on every change gains `paths:`** (issue #2475: the
+   A2 set of #2466, the required contexts `ratchet` and `lint-typescript`, and
+   the Windows ready set; owner decisions O3 and O4 of #2466, O-2475-1 and
+   O-2475-2 of #2475, 2026-12-19). On a pull request to a queue-protected base
+   (spec 0287 R35) its check still executes before merge: the `merge_group`
+   run selects every capability (tier `queue`), so the effective pre-merge
+   coverage is unchanged and only the pull-request-time redundancy narrows.
+   `ratchet`, `lint-typescript` and the Windows jobs skip only at the tiers
+   `draft` and `ready`, so a pull request to `release/**` (no queue, tier
+   `full`) still runs them. The other Linux capabilities of the set follow the
+   path selection on every pull request, as every path-filtered capability
+   does today; on `release/**` they are bounded by the unfiltered push of spec
+   0309 R6 and by requirement 21. On GitLab, which cannot express the tiers
+   (spec 0287 R26), `ratchet` and `lint-typescript` follow their `paths:` on
+   every merge request (accepted gap, ADR-0021 amendment of 2026-12-19).
 
 The narrowing is bounded by three things. First, requirement 19 requires each
 assignment to name an owner that exercises the file, and the assignment is
@@ -1142,6 +1158,12 @@ Given the dispatched Exhaustive Run is red for a check that does not depend on t
 When the implementer reads the result
 Then the failure is reported on issue #1825 before any fix is attempted
 And requirement 38's green run is still required before merge
+
+**Scenario:** A docs change does not start the shell ratchet before the queue
+
+Given a ready pull request to `main` that changes only `docs/merge-queue.md`
+When the pull-request run completes
+Then `ratchet` is skipped at pull-request time and runs in the `merge_group` run
 
 ## Out of scope
 

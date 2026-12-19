@@ -588,3 +588,9 @@ pull request body.
   dedupe operands; `gate` and the four Linux callers carry the explicit conditions
   of R34; `push-dedupe` carries its own `if:`. The rest of the third amendment
   stands, including the spec-only skip, the accepted gap and the GitLab section.
+
+## Amendment (2026-12-19): GitLab filters the two lint contexts on every merge request
+
+Issue #2475, slice 2 of #2466, [spec 0287](../../specs/0287-staged-reusable-workflows.md) 4.4.0 (R26) and [ADR-0030](0030-tier-the-pull-request-ci-by-lifecycle-behind-a.md), amendment of 2026-12-19 (owner decisions O3, O-2475-1 and O-2475-2).
+
+GitHub skips `ratchet` and `lint-typescript` only at the tiers `draft` and `ready`, and runs them on `merge_group`, on a push and on a pull request to `release/**`. GitLab cannot express the tiers (fourth amendment, *GitLab: an accepted, non-silent gap*), so the generated `.gitlab-ci.yml` gives both jobs their `paths:` as `rules:changes` on every merge request, with no tier guard; only the GitLab push pipeline runs them unfiltered. The gap widens by that one point and is accepted and recorded here; the CLI-matrix row that lists the platform differences is updated with the implementation, not by this amendment. A reference flag that keeps the two jobs unconditional on GitLab is out of scope and open for the owner to ask.

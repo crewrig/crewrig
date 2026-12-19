@@ -39,6 +39,8 @@ export const QUEUE_CONTEXT: IfContext = {
     ratchet: { result: "success" },
     "lint-typescript": { result: "success" },
   },
+  // Spec 0287 R28 (issue #2475): the selection input of the Windows callee, `all` on the queue (every job runs).
+  inputs: { selected: "all" },
 };
 
 /**
@@ -53,7 +55,7 @@ function pullRequestContext(tier: "draft" | "ready"): IfContext {
     ref_name: "1/merge",
     repository: CANONICAL_REPOSITORY,
     needs: {
-      "pr-scope": { result: "success", outputs: { "spec-only": "false", tier } },
+      "pr-scope": { result: "success", outputs: { "spec-only": "false", tier, selected: "all" } },
       "push-dedupe": { result: "skipped" },
       gate: { result: "success" },
       ratchet: { result: "success" },

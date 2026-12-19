@@ -247,9 +247,10 @@ capabilities:
       - task ci:build-components-ts
 
   # Spec 0250 R3, R27: the build entry prints nothing on the oldest Node.js 24 release, where type stripping still emits an
-  # ExperimentalWarning. No `paths:` filter, like mempalace-transcript-node-24-0 below: any shared-module change can
-  # reintroduce a warning. The production install is `requires.install: omit-dev`, as the entry-form suite runs a build that
-  # loads js-yaml. The command is `task ci:<id>` so that the grouped job node-24-0-floor can run it (spec 0049 R33).
+  # ExperimentalWarning. Its `paths:` (spec 0287 R28, issue #2475) span the script trees and the manifests, as any
+  # shared-module change can reintroduce a warning. The production install is `requires.install: omit-dev`, as the
+  # entry-form suite runs a build that loads js-yaml. The command is `task ci:<id>` so that the grouped job
+  # node-24-0-floor can run it (spec 0049 R33).
   - id: build-components-ts-node-24-0
     group: modules
     name: "Component build entry is silent on Node.js 24.0.0"
@@ -258,6 +259,13 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24.0.0
@@ -362,9 +370,10 @@ capabilities:
     command:
       - task ci:extension-builders-ts
 
-  # Spec 0254 R4: the extension entries print nothing on the oldest Node.js 24 release. No `paths:` filter, like
-  # build-components-ts-node-24-0: any shared-module change can reintroduce a warning. The production install is
-  # `requires.install: omit-dev`; the command is `task ci:<id>` for the grouped job node-24-0-floor (spec 0049 R33).
+  # Spec 0254 R4: the extension entries print nothing on the oldest Node.js 24 release. Same `paths:` as
+  # build-components-ts-node-24-0 (issue #2475): any shared-module change can reintroduce a warning. The production
+  # install is `requires.install: omit-dev`; the command is `task ci:<id>` for the grouped job node-24-0-floor (spec
+  # 0049 R33).
   - id: extension-builders-ts-node-24-0
     group: modules
     name: "Extension and plugin builder entries are silent on Node.js 24.0.0"
@@ -373,6 +382,13 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "scripts/**"
+      - "hooks/**"
+      - "artifacts/**/scripts/**"
+      - "extensions/**"
+      - "package.json"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24.0.0

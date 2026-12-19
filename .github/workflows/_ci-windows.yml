@@ -5,8 +5,12 @@
 # windows-history-import, windows-service-task, windows-services, windows-build, windows-governance and windows-tooling.
 # Five are queue-only lane successors: windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c,
 # windows-crewrig-author and windows-crewrig-extension (spec 0321 step 9, ticket #2156, spec 0320).
-# The input `tier` (spec 0287 R35) is the tier of the run, passed by build.yml from pr-scope; only the five successors
-# read it. Their condition (R36) skips them at `ready`, on a pull request only, so a ready run is green without them.
+# The input `tier` (spec 0287 R35) is the tier of the run, passed by build.yml from pr-scope. The five successors read
+# it: their condition (R36) skips them at `ready`, on a pull request only, so a ready run is green without them.
+# The input `selected` (spec 0287 R28) is the path selection of pr-scope. The six ready-set jobs (the five lane heads and
+# windows-service-task) run on the predicate W of R28 at ready, and at the other tiers they run whatever the paths say:
+# GATE_FORCE (job or member step env, issue #2475) makes the runtime gate of ci-job agree with that. The five successors
+# carry the same job env, so at tier full their gate runs every step too (R36).
 # The event guard in that condition is not redundant: on a push the offline check of spec 0309 R6(c) cannot read an
 # input, and accepts an `inputs.*` operand only when the condition holds whatever its value. An empty tier (a failed
 # pr-scope) and every tier but ready run the successors, as full does.
@@ -25,13 +29,14 @@ name: CI windows
 on:
   workflow_call:
     # Spec 0287 R35 and R36: the tier of the run, from pr-scope (build.yml). Read by the five queue-only successors only.
-    inputs: {tier: {type: string, required: false, default: 'full'}}
+    # Spec 0287 R28 (issue #2475): the path selection of pr-scope, read by the ready-set jobs at tier ready only.
+    inputs: {tier: {type: string, required: false, default: 'full'}, selected: {type: string, required: false, default: 'all'}}
 
 jobs:
   # Issue #2321, step 8c, lane W successor (spec 0287 R29, R30, R33): this job needs windows-history-import, so the Windows
   # stage holds five slots at the stage boundary, not six. The 15 Linux lanes of the later stage plus these 5 make 20,
-  # the concurrency cap. The condition is `!cancelled()` alone, because Windows jobs carry no path predicate: a job with
-  # `needs` and no status function is skipped when its predecessor fails, and a failed import must not hide this suite.
+  # the concurrency cap. The condition is `!cancelled()` and the predicate W of R28 (issue #2475): a job with `needs` and no
+  # status function is skipped when its predecessor fails, and a failed import must not hide this suite.
   # Spec 0252 R24: the real Task Scheduler suite keeps a job of its own (the critical path of the stage). Its last
   # capability step is the Task Scheduler residue check: it fails the job when a task remains under \CrewRig\ (issue
   # #2321, step 8a). The check is a plain step, not a grouped member: the staged-layout test (spec 0287) counts each
@@ -42,15 +47,17 @@ jobs:
   # first recalibration after 20 green runs replaces the 383 s maximum measured before that change.
   windows-service-task:
     needs: windows-history-import
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',windows-service-task,')) }}
     runs-on: windows-latest
     timeout-minutes: 16
+    env:
+      # Spec 0287 R28 (issue #2475): read by the gate of ci-job. True whenever the job runs for a reason other than the path selection.
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
           id: windows-service-task
-          gate: false
       - name: windows-task-residue
         if: ${{ !cancelled() }}
         shell: pwsh
@@ -62,14 +69,17 @@ jobs:
   # exactly (spec 0049 R33 a), so no other member may join it: it stays a single job with the 10-minute floor (spec 0264 R15).
   # Lane head of the ready set (spec 0287 R33; issue #2321 step 8c): windows-service-task runs after it, see that job.
   windows-history-import:
+    if: ${{ github.event_name != 'pull_request' || inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',windows-history-import,') }}
     runs-on: windows-latest
     timeout-minutes: 10
+    env:
+      # Spec 0287 R28 (issue #2475): see windows-service-task.
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with:
           id: windows-history-import
-          gate: false
           python: "3.12"
 
   # The three Task Scheduler suites (doctor-repair, mcp-daemon, chroma-trio) and the members that bring the job to about
@@ -81,6 +91,7 @@ jobs:
   # 30 s, plus 96 s for windows-setup-units) minus 30 s for each of the 9 absorbed jobs. Replaced by the measured W after
   # 20 green runs of this job (spec 0264 R15).
   windows-services:
+    if: ${{ github.event_name != 'pull_request' || inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',windows-doctor-repair,') || contains(inputs.selected, ',windows-mcp-daemon,') || contains(inputs.selected, ',windows-chroma-trio,') || contains(inputs.selected, ',windows-usage-wrappers,') || contains(inputs.selected, ',windows-mempalace-transcript,') || contains(inputs.selected, ',windows-skill-scripts,') || contains(inputs.selected, ',windows-e2e-harness,') || contains(inputs.selected, ',windows-harness-curator,') || contains(inputs.selected, ',windows-setup-units,') || contains(inputs.selected, ',windows-task-residue,') }}
     runs-on: windows-latest
     timeout-minutes: 21
     steps:
@@ -91,83 +102,93 @@ jobs:
       - name: windows-doctor-repair
         id: windows-doctor-repair
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-doctor-repair
-          gate: false
       - name: windows-mcp-daemon
         id: windows-mcp-daemon
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-mcp-daemon
-          gate: false
       - name: windows-chroma-trio
         id: windows-chroma-trio
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-chroma-trio
-          gate: false
       - name: windows-usage-wrappers
         id: windows-usage-wrappers
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-usage-wrappers
-          gate: false
       - name: windows-mempalace-transcript
         id: windows-mempalace-transcript
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-mempalace-transcript
-          gate: false
       - name: windows-skill-scripts
         id: windows-skill-scripts
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-skill-scripts
-          gate: false
       - name: windows-e2e-harness
         id: windows-e2e-harness
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-e2e-harness
-          gate: false
       - name: windows-harness-curator
         id: windows-harness-curator
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-harness-curator
-          gate: false
       - name: windows-setup-units
         id: windows-setup-units
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-setup-units
-          gate: false
       - name: windows-task-residue
         id: windows-task-residue
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-task-residue
-          gate: false
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
@@ -175,6 +196,7 @@ jobs:
   # timeout-minutes: 17 guards against a hung step in any member. W = 326 s, from the member maxima (416 s) minus 30 s
   # for each of the 3 absorbed jobs. Provisional until 20 green runs of this job are measured (spec 0264 R15).
   windows-build:
+    if: ${{ github.event_name != 'pull_request' || inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',windows-build-components,') || contains(inputs.selected, ',windows-packaging-entries,') || contains(inputs.selected, ',windows-setup-entries,') || contains(inputs.selected, ',windows-create-extension,') }}
     runs-on: windows-latest
     timeout-minutes: 17
     steps:
@@ -185,35 +207,39 @@ jobs:
       - name: windows-build-components
         id: windows-build-components
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-build-components
-          gate: false
       - name: windows-packaging-entries
         id: windows-packaging-entries
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-packaging-entries
-          gate: false
       - name: windows-setup-entries
         id: windows-setup-entries
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-setup-entries
-          gate: false
       - name: windows-create-extension
         id: windows-create-extension
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-create-extension
-          gate: false
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
@@ -222,6 +248,7 @@ jobs:
   # timeout-minutes: 24 guards against a hung step in any member. W = 468 s, from the member maxima (528 s) minus 30 s
   # for each of the 2 absorbed jobs. Provisional until 20 green runs of this job are measured (spec 0264 R15).
   windows-governance:
+    if: ${{ github.event_name != 'pull_request' || inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',windows-governance-checks,') || contains(inputs.selected, ',windows-sync-from-upstream,') || contains(inputs.selected, ',windows-worktree-git-guard,') }}
     runs-on: windows-latest
     timeout-minutes: 24
     steps:
@@ -232,27 +259,30 @@ jobs:
       - name: windows-governance-checks
         id: windows-governance-checks
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-governance-checks
-          gate: false
       - name: windows-sync-from-upstream
         id: windows-sync-from-upstream
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-sync-from-upstream
-          gate: false
       - name: windows-worktree-git-guard
         id: windows-worktree-git-guard
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-worktree-git-guard
-          gate: false
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
@@ -263,6 +293,7 @@ jobs:
   # seven members before, less 96 s for windows-setup-units, which moved out) minus 30 s for each of the 5 absorbed jobs.
   # Provisional until 20 green runs of this job are measured (spec 0264 R15).
   windows-tooling:
+    if: ${{ github.event_name != 'pull_request' || inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',windows-extension-builders,') || contains(inputs.selected, ',windows-install-entries,') || contains(inputs.selected, ',windows-extension-hooks,') || contains(inputs.selected, ',windows-node-floor-guard,') || contains(inputs.selected, ',windows-model-ci-tooling,') || contains(inputs.selected, ',windows-usage-capture,') }}
     runs-on: windows-latest
     timeout-minutes: 18
     steps:
@@ -273,61 +304,67 @@ jobs:
       - name: windows-extension-builders
         id: windows-extension-builders
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-extension-builders
-          gate: false
       - name: windows-install-entries
         id: windows-install-entries
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-install-entries
-          gate: false
       - name: windows-extension-hooks
         id: windows-extension-hooks
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-extension-hooks
-          gate: false
       - name: windows-node-floor-guard
         id: windows-node-floor-guard
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-node-floor-guard
-          gate: false
       - name: windows-model-ci-tooling
         id: windows-model-ci-tooling
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-model-ci-tooling
-          gate: false
       - name: windows-usage-capture
         id: windows-usage-capture
         if: ${{ !cancelled() }}
+        env:
+          GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
         uses: ./.github/actions/ci-job
         with:
           mode: run
           id: windows-usage-capture
           install: ci
-          gate: false
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
   # Spec 0314 (ticket #2101) and spec 0315 (ticket #2114): the organization launcher, `crewrig init`, `build`, `setup` and
   # `update` suites (each runs a launcher, a setup and a git clone). Path-gated like the Linux leg
-  # (ci/capabilities/windows-other.yml, `windows-crewrig-launcher`), so the gate input stays at its default. Lane successor
-  # of windows-governance (spec 0287 R29, R30, R33): a successor holds no slot of its own, so the stage keeps its five slots. The
-  # condition is `!cancelled()` plus the tier guard of spec 0287 R36 (skipped at the ready tier): a failed predecessor must not hide this suite. Ticket #2156:
-  # the suites run in three shards of about the same test time, on three lanes, this job being the first (windows-crewrig-launcher-b
+  # (ci/capabilities/windows-launcher.yml, `windows-crewrig-launcher`), so the gate input stays at its default, and GATE_FORCE
+  # forces that gate at tier full (R36). Lane successor of windows-governance (spec 0287 R29, R30, R33): a successor holds
+  # no slot of its own, so the stage keeps its five slots. The condition is `!cancelled()` plus the tier guard of spec 0287
+  # R36 (skipped at the ready tier): a failed predecessor must not hide this suite. Ticket #2156: the suites run in three shards of about the same test time, on three lanes, this job being the first (windows-crewrig-launcher-b
   # and -c run the other files).
   # timeout-minutes: 16 guards against a hung step in any shard. W = 619 s, the largest shard maximum (467 s here, 619 s for -b,
   # 507 s for -c), over the green jobs of at least 100 s of the main and merge_group runs 2026-12-18 09:26-21:49 UTC and the
@@ -339,6 +376,9 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 16
+    env:
+      # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
@@ -358,6 +398,9 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 16
+    env:
+      # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
@@ -376,6 +419,9 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 16
+    env:
+      # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
@@ -384,8 +430,8 @@ jobs:
 
   # Spec 0320 (ticket #2237): the author check, evals and promote suites, moved out of `windows-crewrig-launcher`
   # (ci/capabilities/windows-author.yml, `windows-crewrig-author`). Path-gated like the Linux leg, so the gate input stays
-  # at its default. The three suites run one after another. Lane successor of windows-tooling (spec 0287 R29,
-  # R30, R33), with the same `!cancelled()` condition as windows-crewrig-launcher.
+  # at its default, and GATE_FORCE forces that gate at tier full (R36). The three suites run one after another. Lane successor
+  # of windows-tooling (spec 0287 R29, R30, R33), with the same `!cancelled()` condition as windows-crewrig-launcher.
   # timeout-minutes: 14 guards against a hung step in one of the three suites. W = 485 s, the longest green job, over the green
   # jobs of at least 100 s of the main and merge_group runs 2026-12-18 09:26-21:49 UTC and the pull_request runs 2026-12-17 09:34
   # to 2026-12-18 21:33 UTC. 14 = ceil((485 + 300) / 60), where 300 s is one network stall (run 50393454060). The factor 3 of spec
@@ -396,6 +442,9 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 14
+    env:
+      # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
@@ -416,6 +465,9 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 10
+    env:
+      # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
+      GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job

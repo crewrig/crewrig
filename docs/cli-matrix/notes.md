@@ -22,7 +22,9 @@
 > contract-described portable capability) and fails on any drift between the
 > committed `.gitlab-ci.yml` and a fresh derivation. `scripts/build-ci.ts` is a
 > `scripts/build-*` entry and therefore on the *CLI Matrix Maintenance*
-> trigger surface; this entry satisfies that obligation.
+> trigger surface; this entry satisfies that obligation. GitLab has no tier logic
+> (spec 0287 R26), so its `rules:changes` for `ratchet` and `lint-typescript` apply on every
+> merge request; the gap is recorded as a `[GAP]` of `parity-gaps.md` (issue #2475).
 >
 > **CI agentic surface (spec 0050).** The agentic layer over the CI machinery
 > — the new `gitlab-ci` knowledge skill (`artifacts/core/skills/gitlab-ci/`,

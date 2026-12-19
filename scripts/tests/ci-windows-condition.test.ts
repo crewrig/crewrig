@@ -338,17 +338,21 @@ describe("the tier wiring of _ci-windows.yml and build.yml (spec 0287 R1, R36)",
     assert.equal(tier?.["type"], "string");
     assert.equal(tier?.["default"], "full");
   });
-  it("the lane heads and windows-service-task carry no tier operand", () => {
+  // Spec 0287 R28 (issue #2475): the lane heads and the two single jobs read the tier only inside the pull-request
+  // group of their selection predicate, so a push or a ready run is never narrowed by the tier.
+  it("the lane heads and the two single jobs read inputs.tier only in the pull-request group of their predicate", () => {
+    const group =
+      "github.event_name != 'pull_request' || inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all'";
     for (const id of [...HEADS, "windows-service-task"]) {
       assert.ok(windowsDoc.jobs[id], id);
-      assert.doesNotMatch(String(windowsDoc.jobs[id]?.["if"] ?? ""), /tier/, id);
+      assert.ok(String(windowsDoc.jobs[id]?.["if"] ?? "").includes(group), id);
     }
   });
-  it("only the five successors read inputs.tier in the whole file's jobs", () => {
+  it("the five successors and the selected jobs are the only readers of inputs.tier in the file's jobs", () => {
     const readers = Object.entries(windowsDoc.jobs)
       .filter(([, j]) => JSON.stringify(j).includes("inputs.tier"))
       .map(([id]) => id);
-    assert.deepEqual(readers.sort(), [...SUCCESSORS].sort());
+    assert.deepEqual(readers.sort(), [...SUCCESSORS, ...HEADS, "windows-service-task"].sort());
   });
   it("the windows caller passes with: tier from pr-scope and no other caller passes tier", () => {
     const callers = Object.entries(buildDoc.jobs).filter(([, j]) => typeof j["uses"] === "string");

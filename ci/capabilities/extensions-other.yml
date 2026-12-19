@@ -429,8 +429,8 @@ capabilities:
     command:
       - task ci:cli-matrix-fresh-selftest
 
-  # Spec 0311 (issue #2073): the root workspace set stays narrowed to the upstream tiers. No `paths:`
-  # and no `changeset-gated`: it runs on every change, before any root `npm ci`.
+  # Spec 0311 (issue #2073): the root workspace set stays narrowed to the upstream tiers. Not changeset-gated; its
+  # `paths:` (the manifests and the check, spec 0287 R28, issue #2475) select it, and it runs before any root `npm ci`.
   - id: org-workspaces
     group: extensions
     name: "Check org extensions stay outside the root workspace set"
@@ -439,6 +439,11 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "extensions/**/package.json"
+      - "scripts/check-org-workspaces.ts"
     portability: portable
     requires:
       runtime: node@24

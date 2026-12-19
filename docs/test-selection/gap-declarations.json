@@ -57,6 +57,13 @@
       { "glob": "scripts/tests/lib/framework-release-*.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
       { "glob": "scripts/tests/monorepo-release-*.test.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" },
       { "glob": "scripts/tests/lib/release-*.ts", "suite": "scripts/tests/monorepo-release-file-size.test.ts" }
+    ],
+    "windows-build-components": [
+      { "glob": "ci/capabilities/**", "suite": "scripts/lib/ci-parity/reference-read.ts", "source": "scripts/lib/ci-parity/reference-read.ts:177" },
+      { "glob": "docs/cli-matrix/**", "suite": "scripts/build-cli-matrix.ts", "source": "scripts/lib/build-cli-matrix/run.ts:14" }
+    ],
+    "windows-setup-units": [
+      { "glob": "ci/capabilities/**", "suite": "scripts/tests/setup-references.test.ts", "source": "scripts/tests/setup-references.test.ts:33" }
     ]
   },
   "pendingWildcardReads": {
