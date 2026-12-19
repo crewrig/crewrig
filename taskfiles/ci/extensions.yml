@@ -4,11 +4,6 @@ version: '3.54'
 # under `ci:` by taskfiles/ci.yml; `{{.NODE_SCRIPTS}}` is declared there.
 
 tasks:
-  docs-index:
-    desc: Check docs/index.json is fresh (cached by the ci-cache-guard capability key)
-    cmds:
-      - node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --capability docs-index -- node {{.REPO_DIR}}/scripts/build-docs-index.ts --check'
   docs-index-selftest:
     desc: Run the docs index entry test (cached by the ci-cache-guard capability key)
     cmds:

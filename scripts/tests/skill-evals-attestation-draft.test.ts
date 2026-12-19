@@ -148,13 +148,13 @@ test("CI wiring: the GitHub job and the GitLab capability map the PR draft state
     wf.jobs["skill-evals-attestation"]?.env?.["CREWRIG_PR_DRAFT"] ?? "",
     /github\.event\.pull_request\.draft && 'true' \|\| ''/,
   );
-  // lint-specs is a named step of the grouped job repo-and-specs (issue #2321 step 8b), so its env is the step's.
-  const gate = yaml.load(
-    fs.readFileSync(path.join(ROOT, ".github/workflows/_ci-gate.yml"), "utf8"),
+  // lint-specs is a named step of the grouped job checks (spec 0287 R37, issue #2476), so its env is the step's.
+  const governance = yaml.load(
+    fs.readFileSync(path.join(ROOT, ".github/workflows/_ci-governance.yml"), "utf8"),
   ) as {
     jobs: Record<string, { steps?: { name?: string; env?: Record<string, string> }[] }>;
   };
-  const lintSpecs = gate.jobs["repo-and-specs"]?.steps?.find((s) => s.name === "lint-specs");
+  const lintSpecs = governance.jobs["checks"]?.steps?.find((s) => s.name === "lint-specs");
   assert.equal(
     wf.jobs["skill-evals-attestation"]?.env?.["CREWRIG_PR_DRAFT"],
     lintSpecs?.env?.["CREWRIG_PR_DRAFT"],

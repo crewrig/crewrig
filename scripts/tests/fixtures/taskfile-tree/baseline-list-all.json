@@ -124,6 +124,10 @@
     "desc": "Run the build-components-ts-node-24-0 CI capability (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:callers-sweep",
+    "desc": "Sweep the repository for retired skill and curator script spellings (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:check-agent-profiles",
     "desc": "Run the check-agent-profiles CI capability (pre-push mirror of the CI job)"
   },

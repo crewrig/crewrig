@@ -1,12 +1,13 @@
 # Reusable workflow: the `governance` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here verbatim.
-# Issue #2321 step 8c: 16 jobs in four lanes (spec 0287 R29, R30). Each lane is a chain in which a job `needs` the one
-# before it: G1 governance-installs > ci-parity > check-skill-versions; G2 governance-checks > lint-specs-selftest;
-# G3 usage-checks > host-safety > gitlab-ci-check > check-ci-parity > test-harness-curate; G4 repo-checks >
-# governance-yq > changeset-coverage-test > node-floor-guard > check-feedback-routing > check-spec-id-reserved.
-# A lane head runs on S (spec 0287 R28), or has no `if:` when a member is always selected. A successor runs on
-# `!cancelled() && (S)`. A pull-request-only job ends its lane and runs on `!cancelled() && github.event_name ==
-# 'pull_request'`: no job needs it, so a push never leaves a needed job skipped.
+# Issue #2321 step 8c, issue #2476: 24 jobs in four lanes (spec 0287 R29, R30, R37), each a chain in which a job `needs`
+# the one before it: G1 governance-installs > ci-parity > taskfile-tree > taskfile-commands > check-skill-versions; G2
+# checks > governance-checks > lint-specs-selftest > crewrig-launcher-floor > grep-anti-patterns; G3 usage-checks >
+# host-safety > gitlab-ci-check > check-ci-parity > test-harness-curate > docs-and-provisioning > frontmatter; G4
+# repo-checks > governance-yq > changeset-coverage-test > node-floor-guard > check-feedback-routing > repo-and-specs >
+# check-spec-id-reserved. A lane head runs on S (spec 0287 R28), or has no `if:` when a member is always selected; a
+# successor on `!cancelled() && (S)`. A pull-request-only job ends its lane and runs on `!cancelled() && github.event_name
+# == 'pull_request'`: no job needs it, so a push never leaves a needed job skipped. A member step is one line (R13 LIMIT).
 name: CI governance
 
 on:
@@ -15,38 +16,19 @@ on:
     inputs: {selected: {type: string, default: 'all'}}
 
 jobs:
-  # Lane G1 head. Spec 0049 R33, spec 0287 R29: the members share node 24 and no yq, and all install ci.
-  # path-ownership has no paths: and runs always, so the head has no `if:`. timeout-minutes: a hang guard for the lane
-  # (see the note on governance-checks); the members had none, and the group holds a slot of the 20-job cap.
+  # Lane G1 head. Spec 0049 R33, spec 0287 R29: the members share node 24 and no yq, and all install ci. timeout-minutes:
+  # a hang guard for the lane (see the note on checks); the members had none, and the group holds a slot of the 20-job cap.
   governance-installs:
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-pre-push-replay,') || contains(inputs.selected, ',path-ownership-selftest,') || contains(inputs.selected, ',host-safety-selftest,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
-      - name: ci-pre-push-replay
-        id: ci-pre-push-replay
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: ci-pre-push-replay, install: ci}
-      # Spec 0147 R11-R18: static path-ownership check. No path filter and no base ref: every tracked file is owned
-      # or exempted, on every change. gate: false because the capability has no paths:.
-      - name: path-ownership
-        id: path-ownership
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: path-ownership, install: ci, gate: false}
-      - name: path-ownership-selftest
-        id: path-ownership-selftest
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: path-ownership-selftest, install: ci}
-      - name: host-safety-selftest
-        id: host-safety-selftest
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: host-safety-selftest, install: ci}
+      - {name: ci-pre-push-replay, id: ci-pre-push-replay, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ci-pre-push-replay, install: ci}}
+      - {name: path-ownership-selftest, id: path-ownership-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: path-ownership-selftest, install: ci}}
+      - {name: host-safety-selftest, id: host-safety-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: host-safety-selftest, install: ci}}
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
@@ -62,9 +44,41 @@ jobs:
           yq: "4.54.1"
           cache: true
 
+  # Lane G1 successors: two grouped jobs that left the gate stage with issue #2476 (spec 0287 R37), less their members
+  # without `paths:`, which run in checks. lint-typescript-selftest is the one `ci` member: the group runs one full install.
+  taskfile-tree:
+    needs: ci-parity
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-taskfile-tree-selftest,') || contains(inputs.selected, ',check-taskfile-tree,') || contains(inputs.selected, ',check-test-select-selftest,') || contains(inputs.selected, ',check-test-select,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      - {name: check-taskfile-tree-selftest, id: check-taskfile-tree-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-taskfile-tree-selftest, install: omit-dev}}
+      - {name: check-taskfile-tree, id: check-taskfile-tree, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-taskfile-tree, install: omit-dev}}
+      - {name: check-test-select-selftest, id: check-test-select-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-test-select-selftest, install: omit-dev}}
+      - {name: check-test-select, id: check-test-select, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-test-select, install: omit-dev}}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  taskfile-commands:
+    needs: taskfile-tree
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-setup-file-size,') || contains(inputs.selected, ',check-taskfile-commands-selftest,') || contains(inputs.selected, ',check-taskfile-commands,') || contains(inputs.selected, ',lint-typescript-selftest,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      - {name: check-setup-file-size, id: check-setup-file-size, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-setup-file-size, install: none}}
+      - {name: check-taskfile-commands-selftest, id: check-taskfile-commands-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-taskfile-commands-selftest, install: omit-dev}}
+      - {name: check-taskfile-commands, id: check-taskfile-commands, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-taskfile-commands, install: omit-dev}}
+      - {name: lint-typescript-selftest, id: lint-typescript-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: lint-typescript-selftest, install: ci}}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
   # Lane G1 tail, pull-request only (spec 0287 R28: the job keeps its event guard and its base ref).
   check-skill-versions:
-    needs: ci-parity
+    needs: taskfile-commands
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-skill-versions,')) }}
     env:
@@ -78,83 +92,61 @@ jobs:
           id: check-skill-versions
           install: none
 
-  # Lane G2 head. Spec 0049 R33, spec 0287 R29: the twelve members share node 24 and no yq. Install levels ascend
-  # (none, then omit-dev). Every member has paths:, so the head runs on S. timeout-minutes: 10 is a hang guard, since
-  # a hung member would hold the lane's slot for the six-hour default; the members' maxima sum to 250 s (measured).
+  # Lane G2 head. Spec 0287 R37 (issue #2476): the ten checks every change needs. The nine without `paths:` run with the
+  # runtime path gate off; docs-index keeps it. A member without `paths:` is always selected, so the job has no `if:`
+  # (R28, SPECS-gate v1-F3). Spec 0049 R33: node 24, no yq, installs ascending none, omit-dev, ci, one cache
+  # (docs-index). lint-specs and ci-budget need the full history and the pull request's base ref (empty on a push: each
+  # derives its own); CREWRIG_PR_DRAFT is 'true' only on a draft (spec 0168 R9-R11). timeout-minutes: 10 is a hang guard.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      - {name: repository-scan, id: repository-scan, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: repository-scan, install: none, gate: false}}
+      - {name: check-agents-size, id: check-agents-size, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-agents-size, install: none, gate: false}}
+      - {name: check-rules-size, id: check-rules-size, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-rules-size, install: none, gate: false}}
+      - {name: check-comment-size, id: check-comment-size, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-comment-size, install: none, gate: false}}
+      - {name: callers-sweep, id: callers-sweep, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: callers-sweep, install: omit-dev, gate: false}}
+      - {name: ci-budget, id: ci-budget, if: "${{ !cancelled() }}", env: {BASE_REF: "${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || '' }}"}, uses: ./.github/actions/ci-job, with: {mode: run, id: ci-budget, install: omit-dev, gate: false}}
+      - {name: docs-index, id: docs-index, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: docs-index, install: omit-dev, cache: true}}
+      - {name: path-ownership, id: path-ownership, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: path-ownership, install: ci, gate: false}}
+      - {name: lint-specs, id: lint-specs, if: "${{ !cancelled() }}", env: {BASE_REF: "${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || '' }}", CREWRIG_PR_DRAFT: "${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'true' || '' }}"}, uses: ./.github/actions/ci-job, with: {mode: run, id: lint-specs, install: ci, gate: false}}
+      - {name: lint-markdown, id: lint-markdown, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: lint-markdown, install: ci, gate: false}}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Lane G2 successor. Spec 0049 R33, spec 0287 R29: the twelve members share node 24 and no yq; installs ascend (none,
+  # then omit-dev). timeout-minutes: 10 is a hang guard; the members' maxima sum to 250 s (measured). check-seat-brief and
+  # check-plan-review check their script on committed fixtures, never a live brief or plan (spec 0276 R10, 0277 R19).
   governance-checks:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',test-wiring,') || contains(inputs.selected, ',check-claude-agent-layout,') || contains(inputs.selected, ',check-seat-brief,') || contains(inputs.selected, ',test-wiring-selftest,') || contains(inputs.selected, ',check-metadata-keys,') || contains(inputs.selected, ',misc,') || contains(inputs.selected, ',check-description-length,') || contains(inputs.selected, ',check-plan-review,') || contains(inputs.selected, ',alert-scheduled-failure-selftest,') || contains(inputs.selected, ',alert-scheduled-failure-check,') || contains(inputs.selected, ',ci-file-limit,') || contains(inputs.selected, ',ci-push-unfiltered,') }}
+    needs: checks
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',test-wiring,') || contains(inputs.selected, ',check-claude-agent-layout,') || contains(inputs.selected, ',check-seat-brief,') || contains(inputs.selected, ',test-wiring-selftest,') || contains(inputs.selected, ',check-metadata-keys,') || contains(inputs.selected, ',misc,') || contains(inputs.selected, ',check-description-length,') || contains(inputs.selected, ',check-plan-review,') || contains(inputs.selected, ',alert-scheduled-failure-selftest,') || contains(inputs.selected, ',alert-scheduled-failure-check,') || contains(inputs.selected, ',ci-file-limit,') || contains(inputs.selected, ',ci-push-unfiltered,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
-      - name: test-wiring
-        id: test-wiring
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: test-wiring, install: none}
-      - name: check-claude-agent-layout
-        id: check-claude-agent-layout
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: check-claude-agent-layout, install: none}
-      # Spec 0276 R10-R11: author-side brief linter; CI only checks the script against committed fixtures, never a live brief.
-      - name: check-seat-brief
-        id: check-seat-brief
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: check-seat-brief, install: none}
-      - name: test-wiring-selftest
-        id: test-wiring-selftest
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: test-wiring-selftest, install: omit-dev}
-      - name: check-metadata-keys
-        id: check-metadata-keys
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: check-metadata-keys, install: omit-dev}
-      - name: misc
-        id: misc
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: misc, install: omit-dev}
-      - name: check-description-length
-        id: check-description-length
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: check-description-length, install: omit-dev}
-      # Spec 0277 R19-R20: author-side plan review gate; CI only checks the script against committed fixtures, never a live plan.
-      - name: check-plan-review
-        id: check-plan-review
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: check-plan-review, install: omit-dev}
-      - name: alert-scheduled-failure-selftest
-        id: alert-scheduled-failure-selftest
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: alert-scheduled-failure-selftest, install: omit-dev}
-      - name: alert-scheduled-failure-check
-        id: alert-scheduled-failure-check
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: alert-scheduled-failure-check, install: omit-dev}
-      - name: ci-file-limit
-        id: ci-file-limit
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: ci-file-limit, install: omit-dev}
-      - name: ci-push-unfiltered
-        id: ci-push-unfiltered
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: ci-push-unfiltered, install: omit-dev}
+      - {name: test-wiring, id: test-wiring, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: test-wiring, install: none}}
+      - {name: check-claude-agent-layout, id: check-claude-agent-layout, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-claude-agent-layout, install: none}}
+      - {name: check-seat-brief, id: check-seat-brief, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-seat-brief, install: none}}
+      - {name: test-wiring-selftest, id: test-wiring-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: test-wiring-selftest, install: omit-dev}}
+      - {name: check-metadata-keys, id: check-metadata-keys, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-metadata-keys, install: omit-dev}}
+      - {name: misc, id: misc, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: misc, install: omit-dev}}
+      - {name: check-description-length, id: check-description-length, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-description-length, install: omit-dev}}
+      - {name: check-plan-review, id: check-plan-review, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-plan-review, install: omit-dev}}
+      - {name: alert-scheduled-failure-selftest, id: alert-scheduled-failure-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: alert-scheduled-failure-selftest, install: omit-dev}}
+      - {name: alert-scheduled-failure-check, id: alert-scheduled-failure-check, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: alert-scheduled-failure-check, install: omit-dev}}
+      - {name: ci-file-limit, id: ci-file-limit, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ci-file-limit, install: omit-dev}}
+      - {name: ci-push-unfiltered, id: ci-push-unfiltered, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ci-push-unfiltered, install: omit-dev}}
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Lane G2 tail. Keeps install: install: the reference requires install (scripts/check-ci-parity.ts), and changing it
+  # Lane G2 successor. Keeps install: install: the reference requires install (scripts/check-ci-parity.ts), and changing it
   # would change the generated GitLab job, which step 8c does not do.
   lint-specs-selftest:
     needs: governance-checks
@@ -182,10 +174,24 @@ jobs:
           node: 22
           install: none
 
+  # Lane G2 tail, pull-request only (spec 0287 R28). The scripting-conventions greps (docs/scripting-conventions.md, Rules
+  # 1 and 3), folded from the former scripting-conventions.yml (issue #2321 step 5b), a job of the gate stage until issue
+  # #2476. Its `if:` keeps it off a push (ci/push-main-exemptions.txt, no-push), so it starts no runner there.
+  grep-anti-patterns:
+    needs: crewrig-launcher-floor
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',grep-anti-patterns,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: grep-anti-patterns
+          install: none
+
   # Issue #2321 step 5b (spec 0049 R33, spec 0283 R5): the three usage checks. They need the full dependency install
   # (ajv and the TypeScript toolchain are development dependencies), so each member is install ci, the top of the install
   # ladder; they sit in their own job, not in repo-checks, so that the nine checks do not form one group of about 275 s
-  # on the critical path. Lane G3 head. timeout-minutes: 10 is a hang guard (see governance-checks).
+  # on the critical path. Lane G3 head. timeout-minutes: 10 is a hang guard (see checks).
   usage-checks:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',usage-record-schema,') || contains(inputs.selected, ',usage-attribution,') || contains(inputs.selected, ',usage-dashboard,') }}
     runs-on: ubuntu-latest
@@ -194,21 +200,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
-      - name: usage-record-schema
-        id: usage-record-schema
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: usage-record-schema, install: ci}
-      - name: usage-attribution
-        id: usage-attribution
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: usage-attribution, install: ci}
-      - name: usage-dashboard
-        id: usage-dashboard
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: usage-dashboard, install: ci}
+      - {name: usage-record-schema, id: usage-record-schema, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: usage-record-schema, install: ci}}
+      - {name: usage-attribution, id: usage-attribution, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: usage-attribution, install: ci}}
+      - {name: usage-dashboard, id: usage-dashboard, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: usage-dashboard, install: ci}}
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
@@ -280,11 +274,41 @@ jobs:
         if: failure()
         uses: ./.github/actions/cancel-on-failure
 
+  # Lane G3 successor: a grouped job that left the gate stage with issue #2476 (spec 0287 R37), less check-comment-size.
+  docs-and-provisioning:
+    needs: test-harness-curate
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',markdown-links,') || contains(inputs.selected, ',check-task-provisioning-selftest,') || contains(inputs.selected, ',check-task-provisioning,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      - {name: markdown-links, id: markdown-links, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: markdown-links, install: none}}
+      - {name: check-task-provisioning-selftest, id: check-task-provisioning-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-task-provisioning-selftest, install: omit-dev}}
+      - {name: check-task-provisioning, id: check-task-provisioning, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-task-provisioning, install: omit-dev}}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
+  # Lane G3 tail, a job of the gate stage until issue #2476. A classic job: its pinned yq differs from every group's
+  # setup (spec 0049 R33).
+  frontmatter:
+    needs: docs-and-provisioning
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',frontmatter,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with:
+          id: frontmatter
+          yq: "4.54.1"
+
   # Issue #2321 step 5b (spec 0049 R33, spec 0283 R5): six single-job workflows of the repository checks, folded into one
   # grouped job. Their members share the setup exactly: node 24, no yq, no python, no apt (jq is preinstalled on
   # ubuntu-latest and needs no apt step), and every member is install none, so the single setup step is the whole
   # provisioning. Each member keeps its own path gate (ci-paths-gate.ts --capability <id>) and runs `task ci:<id>`.
-  # Lane G4 head. timeout-minutes: 10 is a hang guard (see governance-checks).
+  # Lane G4 head. timeout-minutes: 10 is a hang guard (see checks).
   repo-checks:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',derive-spec-status,') || contains(inputs.selected, ',doctor-shell,') || contains(inputs.selected, ',ticket-pickup,') || contains(inputs.selected, ',playwright-mcp,') || contains(inputs.selected, ',windows-hook-probe,') || contains(inputs.selected, ',mempalace-session-check,') }}
     runs-on: ubuntu-latest
@@ -293,41 +317,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
-      - name: derive-spec-status
-        id: derive-spec-status
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: derive-spec-status, install: none}
-      - name: doctor-shell
-        id: doctor-shell
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: doctor-shell, install: none}
-      - name: ticket-pickup
-        id: ticket-pickup
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: ticket-pickup, install: none}
-      - name: playwright-mcp
-        id: playwright-mcp
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: playwright-mcp, install: none}
-      - name: windows-hook-probe
-        id: windows-hook-probe
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: windows-hook-probe, install: none}
-      - name: mempalace-session-check
-        id: mempalace-session-check
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: mempalace-session-check, install: none}
+      - {name: derive-spec-status, id: derive-spec-status, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: derive-spec-status, install: none}}
+      - {name: doctor-shell, id: doctor-shell, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: doctor-shell, install: none}}
+      - {name: ticket-pickup, id: ticket-pickup, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ticket-pickup, install: none}}
+      - {name: playwright-mcp, id: playwright-mcp, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: playwright-mcp, install: none}}
+      - {name: windows-hook-probe, id: windows-hook-probe, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: windows-hook-probe, install: none}}
+      - {name: mempalace-session-check, id: mempalace-session-check, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: mempalace-session-check, install: none}}
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
   # Lane G4 successor. Spec 0049 R33: node 24 with yq 4.54.1 for the three members; one cache, on agent-profile-migration.
-  # timeout-minutes: 10 is a hang guard (see governance-checks).
+  # timeout-minutes: 10 is a hang guard (see checks).
   governance-yq:
     needs: repo-checks
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',agent-profile-migration,') || contains(inputs.selected, ',check-model-mappings,') || contains(inputs.selected, ',check-agent-profiles,')) }}
@@ -337,21 +337,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ci-job
         with: {mode: setup, yq: "4.54.1"}
-      - name: agent-profile-migration
-        id: agent-profile-migration
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: agent-profile-migration, install: omit-dev, cache: true}
-      - name: check-model-mappings
-        id: check-model-mappings
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: check-model-mappings, install: omit-dev}
-      - name: check-agent-profiles
-        id: check-agent-profiles
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: check-agent-profiles, install: omit-dev}
+      - {name: agent-profile-migration, id: agent-profile-migration, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: agent-profile-migration, install: omit-dev, cache: true}}
+      - {name: check-model-mappings, id: check-model-mappings, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-model-mappings, install: omit-dev}}
+      - {name: check-agent-profiles, id: check-agent-profiles, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-agent-profiles, install: omit-dev}}
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
@@ -441,9 +429,23 @@ jobs:
         if: failure()
         uses: ./.github/actions/cancel-on-failure
 
+  # Lane G4 successor: the rest of a grouped job that left the gate stage with issue #2476 (spec 0287 R37).
+  repo-and-specs:
+    needs: check-feedback-routing
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ratchet-selftest,') || contains(inputs.selected, ',ci-budget-selftest,')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-job
+        with: {mode: setup}
+      - {name: ratchet-selftest, id: ratchet-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ratchet-selftest, install: none}}
+      - {name: ci-budget-selftest, id: ci-budget-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ci-budget-selftest, install: omit-dev}}
+      - uses: ./.github/actions/cancel-on-failure
+        if: failure()
+
   # Lane G4 tail, pull-request only (spec 0287 R28: the job keeps its event guard).
   check-spec-id-reserved:
-    needs: check-feedback-routing
+    needs: repo-and-specs
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-spec-id-reserved,')) }}
     steps:

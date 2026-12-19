@@ -5,7 +5,10 @@
 // Asserted here: in each callee a job names at most one sibling in `needs`, no job is named by two siblings and no chain
 // loops (R29); the lanes of each callee (a lane is a chain, so it is a job with no sibling `needs`); the slots at the
 // stage start and at the later boundary are at most CONCURRENCY_CAP (R30); every lane successor starts its condition with
-// `!cancelled() &&` (R28); every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3); the
+// `!cancelled() &&` (R28); every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3; since issue
+// #2476 the file holds no grouped job, so the rule binds only a group that returns there); `governance / checks` heads a
+// lane of _ci-governance.yml, its `mode: run` steps are exactly the ten members of R37, and only its docs-index step keeps
+// the runtime path gate (R37); the
 // caller graph R30 counts on (the later callers need gate only; ratchet and lint-typescript need pr-scope only and still
 // count at the stage start; pr-scope and push-dedupe have no `needs`; gate needs push-dedupe; windows needs pr-scope and
 // push-dedupe, R34); every capability of the six groups runs in exactly one job (R2), so no
@@ -35,9 +38,12 @@ const CONCURRENCY_CAP = 20;
 const STANDALONE_T0 = 3;
 /** Standalone-workflow jobs at the later boundary: 0, decision D4 of the step 8c lane allocation (issue #2321). */
 const STANDALONE_LATER = 0;
-/** The lanes each callee holds on the final tree (the step 8c lane allocation). Changing one is an explicit edit. */
+/**
+ * The lanes each callee holds on the final tree (the step 8c lane allocation). Changing one is an explicit edit. The
+ * gate stage holds one lane, paths-plan, since issue #2476 (spec 0287 R1, R37).
+ */
 const EXPECTED_LANES: Record<string, number> = {
-  gate: 8,
+  gate: 1,
   windows: 5,
   modules: 4,
   governance: 4,
@@ -79,8 +85,8 @@ const WINDOWS_OLD_CHAINS: string[][] = [
 ];
 
 /**
- * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 4 top-level.
- * Before `release/1822-distribution` was integrated into `main` (#2402), `main` ran 57; the release branch added four
+ * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 4 top-level
+ * until issue #2476 (its split is the last paragraph). Before `release/1822-distribution` was integrated into `main` (#2402), `main` ran 57; the release branch added four
  * lane successors to that (crewrig-launcher-ts, crewrig-launcher-floor, windows-crewrig-launcher,
  * windows-crewrig-author); none adds a lane, so the slot counts below are unchanged.
  * Spec 0321 step 9 adds two more lane successors, crewrig-extension-ts (modules) and windows-crewrig-extension (windows), so
@@ -89,8 +95,27 @@ const WINDOWS_OLD_CHAINS: string[][] = [
  * suites in three too: windows-crewrig-launcher-b and windows-crewrig-launcher-c are two more lane successors, so the
  * total is 66; again no lane is added. Their lanes are fixed by spec 0287 R33 (issue #2427), not by this comment.
  * Spec 0287 R34 (issue #2424) adds the top-level job `push-dedupe`: the total is 67, and it takes the last stage-start slot (20).
+ * Spec 0287 R37 (issue #2476) moves the seven jobs of the gate stage other than paths-plan to the governance lanes and
+ * replaces the classic jobs lint-markdown and docs-index with the grouped job `checks`: 1 gate + 10 modules + 24
+ * governance + 5 extensions + 11 integration + 11 windows + 4 top-level = 66. The stage start drops to 13 slots (one gate
+ * lane instead of eight), and no later lane is added.
  */
-const JOB_CEILING = 67;
+const JOB_CEILING = 66;
+/** The ten members of `governance / checks` (spec 0287 R37). */
+const CHECKS_MEMBERS = [
+  "callers-sweep",
+  "repository-scan",
+  "path-ownership",
+  "lint-specs",
+  "ci-budget",
+  "lint-markdown",
+  "check-agents-size",
+  "check-rules-size",
+  "check-comment-size",
+  "docs-index",
+];
+/** The one member of `checks` that keeps its `paths:` and its runtime path gate (spec 0287 R37). */
+const CHECKS_GATED = "docs-index";
 /** The jobs of build.yml that have steps, so that `needs` on any of them would shrink the stage-start count. */
 const TOP_LEVEL = ["lint-typescript", "pr-scope", "push-dedupe", "ratchet"];
 /** Spec 0287 R32: the aggregate job of build.yml. It needs every other job, starts last and holds no job slot. */
@@ -111,7 +136,7 @@ const LATER = ["modules", "governance", "extensions", "integration"];
 
 interface Step {
   uses?: string;
-  with?: { id?: string; mode?: string };
+  with?: { id?: string; mode?: string; gate?: unknown };
 }
 interface Job {
   needs?: unknown;
@@ -151,6 +176,8 @@ interface Analysis {
   /** How many grouped jobs of _ci-gate.yml the R3 rule read, and how many lane successors the R28 rule read. */
   gateGroupCount: number;
   successorCount: number;
+  /** Every way `governance / checks` deviates from R37 (lane head, ten members, the gate of each). Empty when it conforms. */
+  checks: string[];
   /** Every capability of the six groups that runs in no job, in two jobs, or that the reference does not know (R2). */
   coverage: string[];
   /** Jobs of build.yml (the three top-level ones) and of the six callees: the count JOB_CEILING bounds. */
@@ -317,6 +344,29 @@ function analyse(root: string): Analysis {
       gateGroups.push(`${key} (${members.join(", ")})`);
   }
 
+  // R37 (issue #2476): `checks` is a grouped lane head of _ci-governance.yml whose `mode: run` steps are exactly the ten
+  // members, the nine without `paths:` with the runtime path gate off (`gate: false`) and docs-index with it on.
+  const checks: string[] = [];
+  const checksJob = callees.governance?.["checks"];
+  if (checksJob === undefined || !isGrouped(checksJob))
+    checks.push("_ci-governance.yml has no grouped job checks");
+  else {
+    if ((shapes["governance"]?.siblings.get("checks") ?? []).length > 0)
+      checks.push(`checks needs ${needsOf(checksJob).join(", ")}, so it heads no lane`);
+    const runSteps = (checksJob.steps ?? []).filter(
+      (s) => (s.uses ?? "").includes("ci-job") && s.with?.mode === "run",
+    );
+    const ids = runSteps.map((s) => s.with?.id ?? "").sort();
+    if (ids.join() !== [...CHECKS_MEMBERS].sort().join())
+      checks.push(`checks runs ${ids.join(", ")}, not the ten members of R37`);
+    for (const s of runSteps) {
+      const off = s.with?.gate === false || s.with?.gate === "false";
+      const id = s.with?.id ?? "";
+      if (id === CHECKS_GATED && off) checks.push(`checks/${id} turns its runtime path gate off`);
+      if (id !== CHECKS_GATED && !off) checks.push(`checks/${id} keeps the runtime path gate on`);
+    }
+  }
+
   // R2: each capability of the six groups runs in one job. A grouped job runs its `mode: run` step ids; any other job
   // stands for its own key. A caller job (`uses:`) runs nothing itself.
   const runners = new Map<string, string[]>();
@@ -412,6 +462,7 @@ function analyse(root: string): Analysis {
     gateGroups,
     gateGroupCount,
     successorCount,
+    checks,
     coverage,
     jobTotal,
     stage,
@@ -527,9 +578,16 @@ describe("successor and gate-group rules of the real tree (spec 0287 R28, R3)", 
     assert.ok(real.successorCount >= 20, `only ${real.successorCount} lane successors were read`);
   });
 
+  // Since issue #2476 _ci-gate.yml holds no grouped job (spec 0287 R1, R37), so the rule may read none; the mutation
+  // below proves it still binds a grouped job that returns to the gate stage.
   it("every grouped job of _ci-gate.yml holds a capability without pull-request paths (R3)", () => {
-    assert.deepEqual(real.gateGroups, []);
-    assert.ok(real.gateGroupCount >= 4, `only ${real.gateGroupCount} grouped gate jobs were read`);
+    assert.deepEqual(real.gateGroups, [], `${real.gateGroupCount} grouped gate jobs were read`);
+  });
+});
+
+describe("governance / checks of the real tree (spec 0287 R37, R9)", () => {
+  it("checks heads a lane of _ci-governance.yml, runs exactly the ten members, and only docs-index keeps the path gate", () => {
+    assert.deepEqual(real.checks, []);
   });
 });
 
@@ -539,7 +597,7 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
       [
         "_ci-extensions.yml",
         "  component-drift-selftest:\n    needs: extensions-checks\n",
-        "  component-drift-selftest:\n    needs: [extensions-checks, docs-index]\n",
+        "  component-drift-selftest:\n    needs: [extensions-checks, docs-index-selftest]\n",
       ],
     ]);
     assert.ok(
@@ -615,19 +673,18 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     assert.ok(m.later.total > CONCURRENCY_CAP, formatBoundary(m.later));
   });
 
-  it("one head more at the stage start (21 slots, push-dedupe holds the 20th) fails R30", () => {
-    const m = analyseMutant([
-      [
-        "_ci-gate.yml",
-        "  grep-anti-patterns:\n",
-        "  fixture-a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo a\n  grep-anti-patterns:\n",
-      ],
-    ]);
-    assert.ok(m.t0.total > CONCURRENCY_CAP, formatBoundary(m.t0));
+  // Issue #2476: the stage start holds 13 slots (one gate lane), so the fixture adds the 8 gate lanes that reach 21.
+  it("the gate lanes that take the stage start to 21 slots fail R30", () => {
+    const heads = Array.from(
+      { length: CONCURRENCY_CAP + 1 - real.t0.total },
+      (_, i) => `  fixture-${i}:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ${i}\n`,
+    ).join("");
+    const m = analyseMutant([["_ci-gate.yml", "  paths-plan:\n", `${heads}  paths-plan:\n`]]);
+    assert.equal(m.t0.total, CONCURRENCY_CAP + 1, formatBoundary(m.t0));
   });
 
-  it("the stage start of the real tree is full: push-dedupe holds the last of the 20 slots (spec 0287 R34)", () => {
-    assert.equal(real.t0.total, CONCURRENCY_CAP, formatBoundary(real.t0));
+  it("the stage start of the real tree holds 13 slots: push-dedupe and one gate lane (spec 0287 R30, R34, R37)", () => {
+    assert.equal(real.t0.total, 13, formatBoundary(real.t0));
   });
 
   it("a push-dedupe with a needs frees a stage-start slot and fails the stage facts", () => {
@@ -734,8 +791,8 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     const m = analyseMutant([
       [
         "_ci-extensions.yml",
-        "        if: failure()\n\n  # Lane E1 successor.",
-        "        if: failure()\n\n  fixture-successor:\n    needs: extensions-yq\n    if: ${{ !cancelled() }}\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo fixture\n\n  # Lane E1 successor.",
+        "        if: failure()\n\n  # Lane E1 tail.",
+        "        if: failure()\n\n  fixture-successor:\n    needs: extensions-yq\n    if: ${{ !cancelled() }}\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo fixture\n\n  # Lane E1 tail.",
       ],
     ]);
     assert.ok(m.jobTotal > JOB_CEILING, `${m.jobTotal} jobs, ceiling ${JOB_CEILING}`);
@@ -834,13 +891,58 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     const m = analyseMutant([
       [
         "_ci-gate.yml",
-        "  grep-anti-patterns:\n",
-        "  fixture-group:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/ci-job\n        with: {mode: setup}\n      - uses: ./.github/actions/ci-job\n        with: {mode: run, id: grep-anti-patterns, install: none}\n  grep-anti-patterns:\n",
+        "  paths-plan:\n",
+        "  fixture-group:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/ci-job\n        with: {mode: setup}\n      - uses: ./.github/actions/ci-job\n        with: {mode: run, id: grep-anti-patterns, install: none}\n  paths-plan:\n",
       ],
     ]);
     assert.ok(
       m.gateGroups.some((g) => g.startsWith("fixture-group")),
       m.gateGroups.join("; "),
+    );
+  });
+
+  // Spec 0287 R37 (issue #2476): the four ways governance / checks can drift from its requirement.
+  /** A member step of a grouped job as _ci-governance.yml writes it: one flow mapping on one line. */
+  const memberStep = (id: string, inputs: string): string =>
+    `      - {name: ${id}, id: ${id}, if: "\${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ${id}, ${inputs}}}\n`;
+  const SWEEP = memberStep("callers-sweep", "install: omit-dev, gate: false");
+
+  it("a member of R37 removed from checks fails R37", () => {
+    const m = analyseMutant([["_ci-governance.yml", SWEEP, ""]]);
+    assert.ok(
+      m.checks.some((c) => c.startsWith("checks runs") && !c.includes("callers-sweep")),
+      m.checks.join("; "),
+    );
+  });
+
+  it("another capability added to checks fails R37", () => {
+    const extra = memberStep("markdown-links", "install: none, gate: false");
+    const m = analyseMutant([["_ci-governance.yml", SWEEP, `${SWEEP}${extra}`]]);
+    assert.ok(
+      m.checks.some((c) => c.startsWith("checks runs") && c.includes("markdown-links")),
+      m.checks.join("; "),
+    );
+  });
+
+  it("the runtime path gate turned off on the docs-index step fails R37", () => {
+    const on = "with: {mode: run, id: docs-index, install: omit-dev, cache: true}";
+    const m = analyseMutant([
+      ["_ci-governance.yml", on, on.replace("cache: true}", "cache: true, gate: false}")],
+    ]);
+    assert.deepEqual(m.checks, ["checks/docs-index turns its runtime path gate off"]);
+  });
+
+  it("checks made a lane successor fails R37", () => {
+    const m = analyseMutant([
+      [
+        "_ci-governance.yml",
+        "  checks:\n    runs-on: ubuntu-latest\n",
+        "  checks:\n    needs: frontmatter\n    runs-on: ubuntu-latest\n",
+      ],
+    ]);
+    assert.ok(
+      m.checks.some((c) => c === "checks needs frontmatter, so it heads no lane"),
+      m.checks.join("; "),
     );
   });
 });
