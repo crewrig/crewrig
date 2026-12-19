@@ -107,10 +107,7 @@ test("provisioning guard: ci-job provides Task unless task is false", () => {
   // this test used before issue #2476, is a member of governance / checks now (spec 0287 R37).
   const ci = "          id: grep-anti-patterns\n          install: none\n";
   const good = checkTaskProvisioning(root);
-  assert.ok(
-    !good.findings.some((f) => f.includes("grep-anti-patterns")),
-    good.findings.join("\n"),
-  );
+  assert.ok(!good.findings.some((f) => f.includes("grep-anti-patterns")), good.findings.join("\n"));
   replaceOnce(wf(root), ci, `${ci}          task: false\n      - run: task grep-anti-patterns\n`);
   const bad = checkTaskProvisioning(root);
   assert.ok(
@@ -256,7 +253,10 @@ test("gate: false on ratchet, a capability that declares paths:, fails (spec 028
 test("install: none with gate: false on a capability without paths: passes", () => {
   const root = makeFixture();
   // Spec 0287 R37 (issue #2476): check-agents-size is a member of governance / checks, committed with the gate off.
-  const text = fs.readFileSync(path.join(root, ".github", "workflows", "_ci-governance.yml"), "utf8");
+  const text = fs.readFileSync(
+    path.join(root, ".github", "workflows", "_ci-governance.yml"),
+    "utf8",
+  );
   assert.ok(text.includes("with: {mode: run, id: check-agents-size, install: none, gate: false}"));
   const r = runCheck(root);
   assert.ok(!r.stderr.includes(GATE_MSG), r.stderr);
