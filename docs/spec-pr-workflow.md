@@ -260,7 +260,10 @@ approval. The procedure is identical on every CLI.
    → *Before a pull request is ready*), then mark ready with `gh pr ready` or
    `glab mr update --ready`; (d) wait
    for the CI run created by the ready transition to be green; (e) only then
-   merge (`node scripts/merge-spec-pr.ts`).
+   merge (`node scripts/merge-spec-pr.ts`). On a queue-protected base
+   (`main`) that script does not work until #2462: interim, run
+   `task ci:lint-specs`, then enqueue as in
+   [`merge-queue.md`](merge-queue.md) → *Spec-PRs*.
 
 **The signal.** `scripts/lib/spec-linter.js` reads `CREWRIG_PR_DRAFT`. Only the
 exact value `true` skips requirement 1 of spec 0168 (the `newDraftOffenders`
@@ -296,7 +299,10 @@ Draft path is documented as unavailable there and requirement 1 applies
 unchanged: the spec must already be `approved` when the PR opens. No WIP-title
 heuristic is used.
 
-**Merge wrapper.** `scripts/merge-spec-pr.ts` refuses a PR that is still a draft
+**Merge wrapper.** On a queue-protected base the wrapper does not work until
+issue #2462 is done: run `task ci:lint-specs`, then enqueue per
+[`merge-queue.md`](merge-queue.md) → *Spec-PRs*. On any other base
+`scripts/merge-spec-pr.ts` refuses a PR that is still a draft
 (`gh pr view --json isDraft`), naming the readiness step. It fails open if
 `gh` fails, GitHub itself refuses to merge a draft PR, and the wrapper does not
 check that the run post-dates the ready transition (R15 timestamp check not

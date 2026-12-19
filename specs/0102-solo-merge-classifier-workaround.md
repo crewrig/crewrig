@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 636
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Document the solo-maintainer `gh pr merge` classifier-block workaround
@@ -46,7 +46,12 @@ author-and-reviewer identity blocks an agent from posting its own verdict.
 3. For the transient manifestation, the documentation SHALL direct the
    merging agent to re-attempt the same `gh pr merge` command once itself
    before escalating to the user, so that a self-clearing classifier error
-   does not become an unnecessary user interruption.
+   does not become an unnecessary user interruption. The same retry-once-then-user
+   rule SHALL apply unchanged to the enqueue on a queue-protected base (a
+   base listed in `ci/queue-protected-bases.txt`, where the enqueue replaces
+   `gh pr merge`; procedure in `docs/merge-queue.md`), and the documentation
+   SHALL name *Merge when ready* in the pull request's web UI as the user's
+   hand-off for a denied enqueue.
 4. For the hard-block manifestation — a denial that persists after the
    single self re-attempt of Requirement 3 — the documentation SHALL direct
    that the merge be carried out by the user (for example through the host
@@ -60,9 +65,10 @@ author-and-reviewer identity blocks an agent from posting its own verdict.
    verdict-posting ladder in
    `artifacts/core/skills/pr-reviewer/SKILL.md` → *Post the review*.
 6. The normative guidance of this specification SHALL be scoped to the
-   `gh pr merge` action. The documentation MAY note that other `gh`
+   `gh pr merge` action and, on a queue-protected base, to the enqueue that
+   replaces it (Requirement 3). The documentation MAY note that other `gh`
    invocations can transiently encounter the same classifier flakiness, but
-   SHALL NOT impose requirements on those other invocations.
+   SHALL NOT impose requirements on any other invocation.
 7. `docs/post-merge-flow.md`, whose scope begins after a merge command has
    already executed, SHALL carry a cross-reference to the new
    *Branching Strategy* guidance, so an agent that reaches the post-merge
@@ -150,6 +156,19 @@ Then  the merge is handed to the user for in-session `!`-prefixed execution,
 And   the agent does not record the denial as a lifecycle failure
 And   the agent does not ask a sibling agent to execute the merge on its
       behalf
+```
+
+**Scenario:** A denied enqueue on a queue-protected base follows the same rule
+
+```text
+Given a pull request on a queue-protected base (main) that the owner
+      authorised, and the session that holds the authorisation enqueues it
+And   the enqueue is denied by the auto-mode classifier
+When  the session re-attempts the same enqueue once and it is denied again
+Then  the session hands the enqueue to the user, who uses Merge when ready
+      in the pull request's web UI
+And   the session does not ask a sibling agent to enqueue on its behalf
+And   the denial is not recorded as a lifecycle failure
 ```
 
 **Scenario:** Delegating a denied merge to a sibling is forbidden

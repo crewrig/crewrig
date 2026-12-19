@@ -42,16 +42,23 @@ pastes their bullets here verbatim; no paraphrase.
 
 ## Merge: report merge-ready, never merge
 
-You do not merge. When ALL hold, report the PR as merge-ready and stop:
+You do not merge and you do not enqueue. When ALL hold, report the PR as
+merge-ready and stop:
 
 - the latest review pass has no blocking finding;
 - every required check is green (a ghost check counts as resolved);
 - the branch is up to date with <target branch>, re-verified in CI.
 
+On a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the
+three conditions become exactly: no blocking finding in the latest review
+pass, `ci-result` green on the ready head, and the queue run green
+(forge-enforced). You report "enqueue-ready" with the head SHA instead of "merge-ready"
+(`docs/merge-queue.md`). Any other base keeps "merge-ready".
+
 If CI is still pending when your longest foreground wait ends, report "merge-ready
 pending CI" with the head SHA; the coordinator takes the wait and the merge.
 
-The coordinator asks the owner for permission, then executes the merge. After
+The coordinator, the session that holds the owner's authorisation, asks the owner for permission, then executes the merge or the enqueue. After
 the merge, follow `docs/post-merge-flow.md` and close the issue only if the
 coordinator asks you to.
 

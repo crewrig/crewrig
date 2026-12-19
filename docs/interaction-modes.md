@@ -38,7 +38,11 @@ A **user gate** is defined narrowly as one of two actions:
    gate.
 2. The pre-merge authorization request mandated by *Branching
    Strategy* — the explicit "may I merge?" question the agent MUST
-   ask JUST BEFORE every `gh pr merge` invocation. This is a distinct
+   ask JUST BEFORE every merge: `gh pr merge` on a base without a queue,
+   the enqueue on a queue-protected base, where the answer binds to the
+   head SHA asked about (`expectedHeadOid`); a new commit needs a new ask
+   unless a standing authorisation applies (a same-SHA re-enqueue follows
+   [`merge-queue.md`](merge-queue.md) → *Re-enqueue rule*). This is a distinct
    action-authorization, NOT an artifact-validation gate, and is NOT
    realised through the `user-validate` skill.
 
@@ -104,8 +108,15 @@ merge authorisation** naming the tickets or batch it covers, for the current
 run only. It is never implied, never carries to another run, and never covers
 a ticket the owner did not name. Three conditions always apply, whether or
 not the owner restates them: the latest review pass has no blocking finding,
-every required check is green, and the branch is up to date with `main`. The
-owner MAY add conditions, never remove one. The merge proceeds only when
+every required check is green, and the branch is up to date with `main`. On
+a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the
+three become exactly: no blocking finding in the latest review pass,
+`ci-result` green on the ready head, and the queue run green (forge-enforced);
+`release/**` and every other base keep the three conditions above. The authorisation binds to the head SHA, and the
+gated act is the enqueue; a same-SHA re-enqueue after an ejection follows
+[`merge-queue.md`](merge-queue.md) → *Re-enqueue rule*, and a standing
+authorisation MAY name re-enqueues after ejection. The owner MAY add
+conditions, never remove one. The merge proceeds only when
 every condition holds at merge time; if any is unmet, the just-before ask
 applies to that merge. The coordinator relays the authorisation verbatim in
 the worker brief, without widening or adding to it; the owner authored the
@@ -151,7 +162,7 @@ Notes on the matrix:
 
 - The merge-authorization gate is **mandatory and un-waived for every
   merge the two carve-outs do not cover**: in every mode, including AUTO,
-  the agent MUST ask the user before any `gh pr merge` of an
+  the agent MUST ask the user before any merge or enqueue of an
   implementation-PR (a shared-contract amendment inside one included), or any
   other non-spec-PR — *Branching Strategy* is not
   waivable for those merges. Only two carve-outs, both defined under

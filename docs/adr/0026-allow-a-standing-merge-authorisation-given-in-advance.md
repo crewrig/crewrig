@@ -45,3 +45,7 @@ in every mode, `AUTO` included. The normative text lives in
 - **Batched just-before permission.** One ask per group of merge-ready PRs
   still blocks the run on the owner each time, and does not let the owner
   decide once, up front, for the whole run.
+
+## Addendum — 2026-12-19: the conditions on a queue-protected base (issue #2422)
+
+Since [ADR-0030](0030-tier-the-pull-request-ci-by-lifecycle-behind-a.md) decision 6, on a queue-protected base the conditions read: no blocking finding, `ci-result` green on the ready head, and the queue run green (GitHub enforces it). The authorisation binds to the head SHA. `release/**` keeps the conditions above. The Decision above is unchanged.
