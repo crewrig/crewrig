@@ -1,4 +1,4 @@
-// data.ts — the two budget files of spec 0147 (R39, R40): ci/ci-durations.json and ci/ci-budget.yml.
+// data.ts — the two budget files of spec 0147 (R39, R40, R47): ci/ci-durations.json and ci/ci-budget.yml.
 //
 // Usage: imported by scripts/ci-budget-check.ts and scripts/lib/ci-budget/refresh.ts (never run directly).
 // parseDurations() and parseBudget() validate by hand and throw SchemaError, naming the offending key.
@@ -9,6 +9,9 @@
 //     holds one run id per sample. A provisional entry is {p50_s, p90_s, provisional: true, reason}.
 //   budget: per_merged_pr_runner_minutes, and tiers.{draft,ready,queue}.{critical_path_s, runner_minutes,
 //     slo_p90_s, slo_target_s}. Each value is {value, reason, issue}; reason is one line, issue a number.
+//     per_class_jobs is a list (may be empty) of {class, reference, draft, ready, reason, issue}: class unique
+//     and non-empty, reference a repository-relative path with no leading slash and no "..", draft and ready
+//     integers of 1 or more, reason one line, issue a number (spec 0147 R47).
 // Finding format: none; errors are thrown as SchemaError.
 
 import { load } from "js-yaml";
@@ -48,9 +51,20 @@ export interface TierBudget {
   readonly slo_target_s: BudgetValue;
 }
 
+/** One per_class_jobs entry (spec 0147 R47): the job maxima of the file class that `reference` stands for. */
+export interface ClassBudget {
+  readonly class: string;
+  readonly reference: string;
+  readonly draft: number;
+  readonly ready: number;
+  readonly reason: string;
+  readonly issue: number;
+}
+
 export interface BudgetFile {
   readonly per_merged_pr_runner_minutes: BudgetValue;
   readonly tiers: Readonly<Record<TierName, TierBudget>>;
+  readonly per_class_jobs: readonly ClassBudget[];
 }
 
 /** The most runs one job sample may draw from (spec 0147 R39). */
@@ -155,6 +169,45 @@ function parseTier(value: unknown, path: string): TierBudget {
   };
 }
 
+function parseClassBudget(value: unknown, index: number): ClassBudget {
+  const o = asObj(value, `per_class_jobs[${index}]`);
+  const cls = asText(o.class, `per_class_jobs[${index}].class`);
+  const path = `per_class_jobs[${JSON.stringify(cls)}]`;
+  const reference = asText(o.reference, `${path}.reference`);
+  if (reference.startsWith("/") || reference.split("/").includes(".."))
+    fail(
+      `${path}.reference`,
+      "must be a repository-relative path with no leading slash and no '..'",
+    );
+  return {
+    class: cls,
+    reference,
+    draft: asInteger(o.draft, `${path}.draft`, 1, Number.MAX_SAFE_INTEGER),
+    ready: asInteger(o.ready, `${path}.ready`, 1, Number.MAX_SAFE_INTEGER),
+    reason: asText(o.reason, `${path}.reason`),
+    issue: asInteger(o.issue, `${path}.issue`, 1, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+/** Validates the per_class_jobs list: required, possibly empty, one entry per class. */
+function parseClassBudgets(value: unknown): ClassBudget[] {
+  if (!Array.isArray(value)) fail("ci/ci-budget.yml: per_class_jobs", "must be a list");
+  const list = value as readonly unknown[];
+  const seen = new Set<string>();
+  const entries: ClassBudget[] = [];
+  list.forEach((item, index) => {
+    const entry = parseClassBudget(item, index);
+    if (seen.has(entry.class))
+      fail(
+        `per_class_jobs[${JSON.stringify(entry.class)}].class`,
+        "is listed twice, one entry per class",
+      );
+    seen.add(entry.class);
+    entries.push(entry);
+  });
+  return entries;
+}
+
 /** Validates the text of ci/ci-budget.yml. */
 export function parseBudget(text: string): BudgetFile {
   let loaded: unknown;
@@ -175,6 +228,7 @@ export function parseBudget(text: string): BudgetFile {
       ready: parseTier(tiers.ready, "tiers.ready"),
       queue: parseTier(tiers.queue, "tiers.queue"),
     },
+    per_class_jobs: parseClassBudgets(root.per_class_jobs),
   };
 }
 

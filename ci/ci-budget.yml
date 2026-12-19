@@ -1,7 +1,9 @@
-# ci/ci-budget.yml — the CI time budget of spec 0147 R1 and R40 (ADR-0030 decisions 9 to 11).
+# ci/ci-budget.yml — the CI time budget of spec 0147 R1, R40 and R47 (ADR-0030 decisions 9 to 11).
 # Every value carries a one-line reason and the issue that set it. A value is raised only by a reviewed edit
 # of this file in the pull request that raises the cost, with its reason (R41). scripts/ci-budget-check.ts
 # reads this file at check time and embeds no copy of a value.
+# per_class_jobs (R47) bounds the jobs that a change to one file of a class starts, under draft and ready:
+# each entry names the reference file that stands for its class. docs/ci-budget.md documents the fields.
 
 per_merged_pr_runner_minutes:
   value: 240
@@ -60,3 +62,137 @@ tiers:
       value: 720
       reason: "ADR-0030 decision 9: queue target of 12 minutes, tightened with the Windows-lane rebalance (#2427)"
       issue: 2421
+
+per_class_jobs:
+  - class: lockfile
+    reference: package-lock.json
+    draft: 54
+    ready: 60
+    reason: "dependency manifest and lockfile, package.json and package-lock.json; #2466 measurement on main c13f80662: 54/60; owner end value 42/48 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: ci-capabilities
+    reference: ci/capabilities/gate-other.yml
+    draft: 39
+    ready: 45
+    reason: "CI capability reference, ci/capabilities/** and ci/ci-capabilities.yml; #2466 measurement on main c13f80662: 39/45; owner end value 11 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: workflow
+    reference: .github/workflows/_ci-gate.yml
+    draft: 29
+    ready: 35
+    reason: "CI workflow and action files, .github/workflows, .github/actions, ci/** and .gitlab-ci.yml; #2466 measurement on main c13f80662: 29/35; owner end value 9 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: taskfile
+    reference: taskfiles/ci/gate.yml
+    draft: 44
+    ready: 50
+    reason: "task definitions, Taskfile.yml and taskfiles/**; #2466 measurement on main c13f80662: 44/50; owner end value 9 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: built-output
+    reference: .claude/skills/architect/SKILL.md
+    draft: 31
+    ready: 37
+    reason: "built output copies of skills, agents and prompts under .claude, .gemini, .agents and .github, and docs/index.json; #2466 measurement on main c13f80662: 31/37; owner end value 7 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: agents-md
+    reference: AGENTS.md
+    draft: 29
+    ready: 35
+    reason: "agent instruction files AGENTS.md, AGENTS.org.md, CLAUDE.md and GEMINI.md; #2466 measurement on main c13f80662: 29/35; owner end value 6 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: rules
+    reference: artifacts/core/rules/60-tools.md
+    draft: 44
+    ready: 50
+    reason: "core rules, artifacts/core/rules/**; #2466 measurement on main c13f80662: 44/50; owner end value 8 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: skill-prose
+    reference: artifacts/core/skills/architect/SKILL.md
+    draft: 41
+    ready: 47
+    reason: "skill prose, other artifacts Markdown of the skills tree (SKILL.md); #2466 measurement on main c13f80662: 41/47; owner end value 10 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: agent-prose
+    reference: artifacts/core/agents/architect/AGENT.md
+    draft: 41
+    ready: 47
+    reason: "agent prose, other artifacts Markdown of the agents tree (AGENT.md); #2466 measurement on main c13f80662: 41/47; owner end value 10 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: skill-script
+    reference: artifacts/core/skills/architect/scripts/measure-span.ts
+    draft: 41
+    ready: 47
+    reason: "skill code, other artifacts code of the skills tree; #2466 measurement on main c13f80662: 41/47; owner end value 29/35 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: adr
+    reference: docs/adr/0026-allow-a-standing-merge-authorisation-given-in-advance.md
+    draft: 39
+    ready: 45
+    reason: "architecture decision records, docs/adr/**; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: spec
+    reference: specs/0287-staged-reusable-workflows.md
+    draft: 28
+    ready: 28
+    reason: "specifications, specs/**; #2466 measurement on main c13f80662: 28/28; owner end value 6 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: test
+    reference: scripts/tests/ci-paths-gate.test.ts
+    draft: 36
+    ready: 42
+    reason: "test files, scripts/tests/**, tests/** and *.test.ts; #2466 measurement on main c13f80662: 36/42; owner end value 23/29 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: script-entry
+    reference: scripts/check-agents-size.ts
+    draft: 39
+    ready: 45
+    reason: "script entry points, scripts/*.ts and hooks/**; #2466 measurement on main c13f80662: 39/45; owner end value 25/31 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: shared-lib
+    reference: scripts/lib/glob-engine.ts
+    draft: 52
+    ready: 58
+    reason: "shared library modules, scripts/lib/**; #2466 measurement on main c13f80662: 52/58; owner end value 44/50 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: extension
+    reference: extensions/core/hello-world/hooks/prompt-logger.ts
+    draft: 36
+    ready: 42
+    reason: "extension sources, extensions/** and extension-skeleton/**; #2466 measurement on main c13f80662: 36/42; owner end value 20/26 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: template
+    reference: templates/org-repo/README.md
+    draft: 35
+    ready: 41
+    reason: "templates, templates/** and *.template; #2466 measurement on main c13f80662: 35/41; owner end value 14/20 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: docs-prose
+    reference: docs/merge-queue.md
+    draft: 39
+    ready: 45
+    reason: "documentation prose, docs/**/*.md, top-level Markdown and communication/**/*.md; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: docs-suite-read
+    reference: docs/plan-format.md
+    draft: 39
+    ready: 45
+    reason: "documentation prose that a contract suite reads by name; #2466 measurement on main c13f80662: 39/45; owner end value 6 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: readme
+    reference: README.md
+    draft: 29
+    ready: 35
+    reason: "README.md; #2466 measurement on main c13f80662: 29/35; owner end value 5 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: config
+    reference: config/expertise/BACKEND-JAVA.md
+    draft: 40
+    ready: 46
+    reason: "config and schemas, config/**, schemas/**, .crewrig/** and top-level json, yml and toml files; #2466 measurement on main c13f80662: 40/46; owner end value 18/24 reached by #2473/#2475/#2476"
+    issue: 2474
+  - class: model-mapping
+    reference: model-mappings/antigravity.yml
+    draft: 43
+    ready: 49
+    reason: "model mappings, model-mappings/**; #2466 measurement on main c13f80662: 43/49; owner end value 21/27 reached by #2473/#2475/#2476"
+    issue: 2474

@@ -11,7 +11,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { checkClasses, countClass, type ClassDeps } from "../lib/ci-budget/classes.ts";
 import {
+  type ClassBudget,
   parseBudget,
   parseDurations,
   SchemaError,
@@ -37,6 +39,8 @@ import {
   type TierPlan,
 } from "../lib/ci-budget/tiers.ts";
 import { evalJobIf, type IfContext } from "../lib/ci-push/gha-if.ts";
+import { readReference } from "../lib/ci-parity/reference-read.ts";
+import { trackedFiles } from "../lib/ts-scope.ts";
 import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 import {
   branchOff,
@@ -912,5 +916,397 @@ describe("the real build.yml under every context of the budget (spec 0287 R34, s
         (c) => c.needs?.["push-dedupe"]?.outputs?.["deduped"] === "true",
       ),
     );
+  });
+});
+
+// Spec 0147 R47 (issue #2474): the per-class job-count guard. The unit tests run the real repository inputs (the
+// capability reference, the committed needs graph, git ls-files) offline; counts are measured with countClass, never
+// hard-coded.
+const realFile = (rel: string): string | null => {
+  const file = path.join(REPO, rel);
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+};
+const TRACKED = new Set(trackedFiles());
+const realDeps = (refText = readReference(REPO).text): ClassDeps => ({
+  refText,
+  graph: loadGraph(realFile),
+  isTracked: (rel) => TRACKED.has(rel),
+});
+const entryFor = (cls: string, reference: string, draft: number, ready: number): ClassBudget => ({
+  class: cls,
+  reference,
+  draft,
+  ready,
+  reason: "test",
+  issue: 2474,
+});
+const LOCKFILE = "package-lock.json";
+
+describe("checkClasses: the per-class job maxima on the real repository (R47)", () => {
+  const deps = realDeps();
+
+  it("a count over its maximum fails, naming class, tier, count and maximum", async () => {
+    const measured = await countClass(LOCKFILE, deps);
+    const report = await checkClasses(
+      [entryFor("lockfile", LOCKFILE, measured.draft - 1, measured.ready)],
+      deps,
+    );
+    assert.deepEqual(report.failures, [
+      `class 'lockfile' draft tier starts ${measured.draft} jobs, exceeding its maximum of ${measured.draft - 1} (per_class_jobs)`,
+    ]);
+    assert.deepEqual(report.warnings, []);
+    assert.equal(report.rows.length, 1);
+  });
+
+  it("a ready count over its maximum fails the same way", async () => {
+    const measured = await countClass(LOCKFILE, deps);
+    const report = await checkClasses(
+      [entryFor("lockfile", LOCKFILE, measured.draft, measured.ready - 1)],
+      deps,
+    );
+    assert.equal(report.failures.length, 1);
+    assert.match(
+      report.failures[0],
+      new RegExp(
+        `class 'lockfile' ready tier starts ${measured.ready} jobs, exceeding its maximum of ${measured.ready - 1}`,
+      ),
+    );
+  });
+
+  it("a count equal to its maximum passes with no finding", async () => {
+    const measured = await countClass(LOCKFILE, deps);
+    const report = await checkClasses(
+      [entryFor("lockfile", LOCKFILE, measured.draft, measured.ready)],
+      deps,
+    );
+    assert.deepEqual(report.failures, []);
+    assert.deepEqual(report.warnings, []);
+    assert.deepEqual(report.rows, [
+      {
+        class: "lockfile",
+        reference: LOCKFILE,
+        draft: measured.draft,
+        ready: measured.ready,
+        maxDraft: measured.draft,
+        maxReady: measured.ready,
+      },
+    ]);
+  });
+
+  it("a count below its maximum warns with the lowered value and does not fail", async () => {
+    const measured = await countClass(LOCKFILE, deps);
+    const report = await checkClasses(
+      [entryFor("lockfile", LOCKFILE, measured.draft + 3, measured.ready)],
+      deps,
+    );
+    assert.deepEqual(report.failures, []);
+    assert.deepEqual(report.warnings, [
+      `class 'lockfile' draft tier starts ${measured.draft} jobs, below its maximum of ${measured.draft + 3}: the maximum can be lowered to ${measured.draft} (per_class_jobs)`,
+    ]);
+  });
+
+  it("an untracked reference fails and yields no row", async () => {
+    const report = await checkClasses([entryFor("ghost", "no/such/file.md", 99, 99)], deps);
+    assert.deepEqual(report.rows, []);
+    assert.deepEqual(report.warnings, []);
+    assert.deepEqual(report.failures, [
+      "class 'ghost' reference 'no/such/file.md' is not tracked by git (per_class_jobs)",
+    ]);
+  });
+
+  it("an untracked entry does not hide the findings of the entries after it", async () => {
+    const report = await checkClasses(
+      [entryFor("ghost", "no/such/file.md", 99, 99), entryFor("lockfile", LOCKFILE, 1, 1)],
+      deps,
+    );
+    assert.deepEqual(
+      report.rows.map((r) => r.class),
+      ["lockfile"],
+    );
+    assert.equal(report.failures.length, 3);
+  });
+
+  it("reports the entries in the order given", async () => {
+    const report = await checkClasses(
+      [
+        entryFor("spec", "specs/0147-ci-execution-speed.md", 99, 99),
+        entryFor("lockfile", LOCKFILE, 99, 99),
+        entryFor("agents-md", "AGENTS.md", 99, 99),
+      ],
+      deps,
+    );
+    assert.deepEqual(
+      report.rows.map((r) => r.class),
+      ["spec", "lockfile", "agents-md"],
+    );
+  });
+});
+
+describe("checkClasses: regression #2465, a widened docs/** filter regrows the docs-prose class (R47)", () => {
+  // Adds `docs/**` to every capability-level `paths:` list (four-space key, the layout of ci/capabilities/*.yml), the
+  // regrowth of #2465 where a docs glob reached many capabilities. Capabilities with no `paths:` already always run.
+  const widen = (text: string): string =>
+    text.replace(/^ {4}paths:\n/gm, '    paths:\n      - "docs/**"\n');
+  const DOCS = "docs/merge-queue.md";
+  const committed = (): ClassBudget => {
+    const found = parseBudget(realFile("ci/ci-budget.yml") ?? "").per_class_jobs.find(
+      (e) => e.class === "docs-prose",
+    );
+    assert.ok(found, "ci/ci-budget.yml has a docs-prose entry");
+    assert.equal(found.reference, DOCS);
+    return found;
+  };
+
+  it("the widening transformation changes the reference (the test is not vacuous)", () => {
+    const text = readReference(REPO).text;
+    assert.notEqual(widen(text), text);
+    assert.ok((widen(text).match(/- "docs\/\*\*"/g)?.length ?? 0) > 10);
+  });
+
+  it("the unwidened reference passes the committed docs-prose entry", async () => {
+    const report = await checkClasses([committed()], realDeps());
+    assert.deepEqual(report.failures, []);
+  });
+
+  it("the widened reference exceeds the committed docs-prose maximum, naming class, count and maximum", async () => {
+    const entry = committed();
+    const wide = realDeps(widen(readReference(REPO).text));
+    const measured = await countClass(DOCS, wide);
+    assert.ok(measured.draft > entry.draft, `${measured.draft} > ${entry.draft}`);
+    const report = await checkClasses([entry], wide);
+    assert.ok(
+      report.failures.includes(
+        `class 'docs-prose' draft tier starts ${measured.draft} jobs, exceeding its maximum of ${entry.draft} (per_class_jobs)`,
+      ),
+      report.failures.join("\n"),
+    );
+  });
+});
+
+describe("ci/ci-budget.yml per_class_jobs schema (R47)", () => {
+  const goodEntry = (): Obj => ({
+    class: "docs",
+    reference: "docs/a.md",
+    draft: 5,
+    ready: 6,
+    reason: "one line",
+    issue: 2474,
+  });
+  const withClasses = (classes: unknown): string => {
+    const root = obj(JSON.stringify(parseBudget(fixture("ci-budget.yml"))));
+    return JSON.stringify({ ...root, per_class_jobs: classes });
+  };
+  const entry = (patch: Obj): string => withClasses([{ ...goodEntry(), ...patch }]);
+  const without = (key: string): string => {
+    const e = goodEntry();
+    delete e[key];
+    return withClasses([e]);
+  };
+  const bad: [string, string, RegExp][] = [
+    [
+      "a missing per_class_jobs",
+      JSON.stringify({ ...obj(withClasses([])), per_class_jobs: undefined }),
+      /per_class_jobs/,
+    ],
+    ["per_class_jobs that is not a list", withClasses({}), /per_class_jobs.*must be a list/],
+    ["an entry that is not a mapping", withClasses([3]), /per_class_jobs\[0\]/],
+    [
+      "a class listed twice",
+      withClasses([goodEntry(), { ...goodEntry(), reference: "docs/b.md" }]),
+      /"docs"\]\.class.*listed twice/,
+    ],
+    ["an empty class", entry({ class: "" }), /per_class_jobs\[0\]\.class/],
+    ["a missing class", without("class"), /per_class_jobs\[0\]\.class/],
+    ["a missing reference", without("reference"), /"docs"\]\.reference/],
+    ["an empty reference", entry({ reference: "" }), /"docs"\]\.reference/],
+    [
+      "a reference with a leading slash",
+      entry({ reference: "/docs/a.md" }),
+      /\.reference.*no leading slash/,
+    ],
+    ["a reference with ..", entry({ reference: "docs/../a.md" }), /\.reference.*no '\.\.'/],
+    ["a draft of 0", entry({ draft: 0 }), /"docs"\]\.draft/],
+    ["a fractional draft", entry({ draft: 1.5 }), /"docs"\]\.draft/],
+    ["a string draft", entry({ draft: "5" }), /"docs"\]\.draft/],
+    ["a ready of 0", entry({ ready: 0 }), /"docs"\]\.ready/],
+    ["a fractional ready", entry({ ready: 2.5 }), /"docs"\]\.ready/],
+    ["a missing ready", without("ready"), /"docs"\]\.ready/],
+    ["a multi-line reason", entry({ reason: "a\nb" }), /"docs"\]\.reason.*one line/],
+    ["an empty reason", entry({ reason: "" }), /"docs"\]\.reason/],
+    ["an issue of 0", entry({ issue: 0 }), /"docs"\]\.issue/],
+    ["a fractional issue", entry({ issue: 1.5 }), /"docs"\]\.issue/],
+    ["a missing issue", without("issue"), /"docs"\]\.issue/],
+  ];
+  for (const [what, text, message] of bad)
+    it(`rejects ${what}`, () =>
+      assert.throws(
+        () => parseBudget(text),
+        (e) => e instanceof SchemaError && message.test(e.message),
+      ));
+
+  it("accepts an empty list", () =>
+    assert.deepEqual(parseBudget(withClasses([])).per_class_jobs, []));
+
+  it("accepts a valid entry, and a reference with a dot segment that is not ..", () => {
+    const parsed = parseBudget(entry({ reference: "docs/.hidden/a..b.md" })).per_class_jobs;
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].reference, "docs/.hidden/a..b.md");
+  });
+});
+
+describe("ci-budget-check CLI: the per-class guard (R47)", () => {
+  it("with per_class_jobs empty (the fixture budget) no per-class row prints and the exit code is unchanged", () => {
+    const root = makeRepo();
+    const res = runCheck(root, ["--now", NOW]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.doesNotMatch(res.stdout, /draft count\/max/);
+    const doc = obj(runCheck(root, ["--json", "--now", NOW]).stdout);
+    assert.deepEqual(doc.classes, []);
+  });
+
+  describe("a throwaway repository with one capability and one entry", () => {
+    const capability = [
+      "capabilities:",
+      "  - id: docs-check",
+      '    name: "Check docs"',
+      "    trigger:",
+      "      - on: pull-request",
+      "        branches: [main]",
+      "    paths:",
+      '      - "docs/**"',
+      "    portability: portable",
+      "    requires:",
+      "      runtime: node@24",
+      "    command:",
+      "      - true",
+      "",
+    ].join("\n");
+    const classed = (
+      draft: number,
+      ready: number,
+      reference = "docs/a.md",
+    ): Record<string, string> => ({
+      "ci/capabilities/standalone-docs.yml": capability,
+      "docs/a.md": "# a\n",
+      "ci/ci-budget.yml": fixture("ci-budget.yml").replace(
+        "per_class_jobs: []",
+        `per_class_jobs:\n  - {class: docs, reference: ${reference}, draft: ${draft}, ready: ${ready}, reason: "test", issue: 2474}`,
+      ),
+    });
+
+    it("exit 1 with a FAIL line naming class, tier, count and maximum when the maximum is 1", () => {
+      const root = makeRepo(classed(1, 1));
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 1, res.stderr);
+      assert.match(res.stdout, /docs\s+docs\/a\.md\s+\d+\/1\s+\d+\/1/);
+      assert.match(
+        res.stdout,
+        /FAIL class 'docs' draft tier starts \d+ jobs, exceeding its maximum of 1 \(per_class_jobs\)/,
+      );
+    });
+
+    it("exit 0 with a WARN line naming the lowered value when the maximum is above the count", () => {
+      const root = makeRepo(classed(100, 100));
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 0, res.stdout);
+      assert.doesNotMatch(res.stdout, /FAIL/);
+      assert.match(
+        res.stdout,
+        /WARN class 'docs' draft tier starts \d+ jobs, below its maximum of 100: the maximum can be lowered to \d+/,
+      );
+      const doc = obj(runCheck(root, ["--json", "--now", NOW]).stdout);
+      const rows = doc.classes as Obj[];
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].class, "docs");
+      assert.equal(rows[0].max_draft, 100);
+    });
+
+    it("exit 1 when the reference is not tracked", () => {
+      const root = makeRepo(classed(100, 100, "docs/missing.md"));
+      const res = runCheck(root, ["--now", NOW]);
+      assert.equal(res.status, 1);
+      assert.match(
+        res.stdout,
+        /FAIL class 'docs' reference 'docs\/missing\.md' is not tracked by git/,
+      );
+    });
+  });
+
+  describe("against the committed repository", () => {
+    const res = runCheck(REPO, ["--json", "--now", NOW]);
+    const doc = res.status === null ? {} : obj(res.stdout);
+    const rows = (doc.classes ?? []) as Obj[];
+
+    it("exits 0 and reports one row per committed class, each count within its maximum", () => {
+      assert.equal(res.status, 0, res.stdout + res.stderr);
+      assert.equal(rows.length, 22);
+      for (const r of rows) {
+        assert.ok(Number(r.draft) <= Number(r.max_draft), `${String(r.class)} draft`);
+        assert.ok(Number(r.ready) <= Number(r.max_ready), `${String(r.class)} ready`);
+      }
+    });
+
+    it("the table output has a row per class", () => {
+      const text = runCheck(REPO, ["--now", NOW]).stdout;
+      assert.match(text, /class\s+reference\s+draft count\/max\s+ready count\/max/);
+      for (const r of rows)
+        assert.match(
+          text,
+          new RegExp(
+            `${String(r.class)}\\s+${String(r.reference).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+${String(r.draft)}/${String(r.max_draft)}\\s+${String(r.ready)}/${String(r.max_ready)}`,
+          ),
+        );
+    });
+  });
+});
+
+describe("ci/ci-budget.yml committed per_class_jobs (R47, #2474)", () => {
+  const entries = parseBudget(realFile("ci/ci-budget.yml") ?? "").per_class_jobs;
+  // The "today" ceiling of issue #2474, draft/ready, measured on main c13f80662 (#2466).
+  const CEILING: Record<string, [number, number]> = {
+    lockfile: [54, 60],
+    "ci-capabilities": [39, 45],
+    workflow: [29, 35],
+    taskfile: [44, 50],
+    "built-output": [31, 37],
+    "agents-md": [29, 35],
+    rules: [44, 50],
+    "skill-prose": [41, 47],
+    "agent-prose": [41, 47],
+    "skill-script": [41, 47],
+    adr: [39, 45],
+    spec: [28, 28],
+    test: [36, 42],
+    "script-entry": [39, 45],
+    "shared-lib": [52, 58],
+    extension: [36, 42],
+    template: [35, 41],
+    "docs-prose": [39, 45],
+    "docs-suite-read": [39, 45],
+    readme: [29, 35],
+    config: [40, 46],
+    "model-mapping": [43, 49],
+  };
+
+  it("lists exactly the 22 expected class ids", () =>
+    assert.deepEqual(entries.map((e) => e.class).sort(), Object.keys(CEILING).sort()));
+
+  it("every reference is tracked by git", () => {
+    for (const e of entries) assert.ok(TRACKED.has(e.reference), `${e.class}: ${e.reference}`);
+  });
+
+  it("every reason is one line and cites #2466", () => {
+    for (const e of entries) {
+      assert.doesNotMatch(e.reason, /[\r\n]/, e.class);
+      assert.match(e.reason, /#2466/, e.class);
+    }
+  });
+
+  it("no maximum exceeds the ceiling of issue #2474", () => {
+    for (const e of entries) {
+      const [draft, ready] = CEILING[e.class] ?? [0, 0];
+      assert.ok(e.draft <= draft, `${e.class} draft ${e.draft} > ${draft}`);
+      assert.ok(e.ready <= ready, `${e.class} ready ${e.ready} > ${ready}`);
+    }
   });
 });

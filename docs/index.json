@@ -245,6 +245,11 @@
           "title": "CI run outcomes",
           "path": "docs/ci-run-outcomes.md",
           "nav_order": 170
+        },
+        {
+          "title": "CI time budget",
+          "path": "docs/ci-budget.md",
+          "nav_order": 180
         }
       ]
     },

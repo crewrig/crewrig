@@ -20,3 +20,4 @@ tiers:
     runner_minutes: {value: 3, reason: "fixture queue minutes", issue: 2421}
     slo_p90_s: {value: 780, reason: "fixture queue slo", issue: 2421}
     slo_target_s: {value: 720, reason: "fixture queue target", issue: 2421}
+per_class_jobs: []

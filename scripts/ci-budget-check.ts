@@ -1,7 +1,8 @@
-// ci-budget-check.ts — the CI time budget check of spec 0147 R42 to R45 (ADR-0030 decision 11).
+// ci-budget-check.ts — the CI time budget check of spec 0147 R42 to R45 and the per-class job-count guard of R47
+// (ADR-0030 decision 11).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-budget-check.ts [--json] [--now <ISO-8601>]
-//   --json   one JSON document on stdout instead of the lines (shape: tiers, base, failures, warnings)
+//   --json   one JSON document on stdout instead of the lines (shape: tiers, base, classes, failures, warnings)
 //   --now    the clock of the 30-day warning (default: the current time)
 // Method (R43): the committed needs graph of build.yml and its reusable workflows (lib/ci-budget/graph.ts), for
 //   each tier of lib/ci-budget/tiers.ts (draft, ready, queue: spec 0287 R36): the critical path on the p90 durations
@@ -10,15 +11,21 @@
 // Delta (R44): the same projection at the merge-base (resolveBase, showAt). When no base resolves, or its
 //   projection is not possible, the delta reads `not available (<reason>)`, and the exit code does not change.
 // Warning (R44): a job whose measured_at is over 30 days old warns and never fails.
-// Output: a table on stdout, also appended to $GITHUB_STEP_SUMMARY when set, then one FAIL or WARN line per
-//   finding. Every line starts with `ci-budget-check: `.
-// Exit: 0 every checked tier within budget; 1 a tier over budget, a job with no duration, an invalid budget or
-//   durations file, or a tier guard finding; 2 a usage error, a repository outside a work tree, or a graph the
-//   projection cannot read (named by job).
+// Classes (R47, lib/ci-budget/classes.ts): for each ci/ci-budget.yml per_class_jobs entry, the jobs that a pull request
+//   changing only the entry's reference file starts under draft and ready (the real selection, planAll, with the
+//   graph and no durations). A count over its maximum fails, an untracked reference fails, a count under its maximum
+//   warns. Skipped when the list is empty.
+// Output: a table on stdout (the tiers, then the classes), also appended to $GITHUB_STEP_SUMMARY when set, then one
+//   FAIL or WARN line per finding. Every line starts with `ci-budget-check: `.
+// Exit: 0 every checked tier within budget and every class within its maximum; 1 a tier over budget, a job with no
+//   duration, an invalid budget or durations file, an unreadable capability reference, a class over its maximum or
+//   untracked, or a tier guard finding; 2 a usage error, a repository outside a work tree, or a graph the projection
+//   cannot read (named by job).
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkClasses, type ClassRow } from "./lib/ci-budget/classes.ts";
 import { parseBudget, parseDurations, SchemaError, type TierName } from "./lib/ci-budget/data.ts";
 import {
   type Projection,
@@ -29,7 +36,12 @@ import {
 } from "./lib/ci-budget/graph.ts";
 import { stale, WARN_AGE_DAYS } from "./lib/ci-budget/stats.ts";
 import { TIER_PLANS, tierGuard } from "./lib/ci-budget/tiers.ts";
-import { repoRoot, resolveBase, showAt, WiringError } from "./lib/ts-scope.ts";
+import {
+  ReferenceNotFoundError,
+  ReferenceReadError,
+  readReference,
+} from "./lib/ci-parity/reference-read.ts";
+import { repoRoot, resolveBase, showAt, trackedFiles, WiringError } from "./lib/ts-scope.ts";
 
 const BUDGET_FILE = "ci/ci-budget.yml";
 const DURATIONS_FILE = "ci/ci-durations.json";
@@ -37,7 +49,7 @@ const PREFIX = "ci-budget-check:";
 
 const USAGE = [
   "usage: ci-budget-check.ts [--json] [--now <ISO-8601>] [--help]",
-  "  --json   one JSON document on stdout (tiers, base, failures, warnings)",
+  "  --json   one JSON document on stdout (tiers, base, classes, failures, warnings)",
   "  --now    the clock of the 30-day warning (default: now)",
 ].join("\n");
 
@@ -199,9 +211,19 @@ function markdownTable(rows: readonly string[][]): string {
   ].join("\n");
 }
 
+/** The per-class rows: each count beside its maximum (R47). Empty when no class is checked. */
+function classTable(classRows: readonly ClassRow[]): string[][] {
+  if (classRows.length === 0) return [];
+  const rows: string[][] = [["class", "reference", "draft count/max", "ready count/max"]];
+  for (const r of classRows)
+    rows.push([r.class, r.reference, `${r.draft}/${r.maxDraft}`, `${r.ready}/${r.maxReady}`]);
+  return rows;
+}
+
 function jsonDocument(
   results: readonly TierResult[],
   base: BaseState,
+  classRows: readonly ClassRow[],
   failures: readonly string[],
   warnings: readonly string[],
 ): string {
@@ -229,10 +251,18 @@ function jsonDocument(
   const baseJson = base.available
     ? { available: true, ref: base.ref, merge_base: base.mergeBase }
     : { available: false, reason: base.reason };
-  return `${JSON.stringify({ tiers, base: baseJson, failures, warnings }, null, 2)}\n`;
+  const classes = classRows.map((r) => ({
+    class: r.class,
+    reference: r.reference,
+    draft: r.draft,
+    ready: r.ready,
+    max_draft: r.maxDraft,
+    max_ready: r.maxReady,
+  }));
+  return `${JSON.stringify({ tiers, base: baseJson, classes, failures, warnings }, null, 2)}\n`;
 }
 
-function run(args: Args): number {
+async function run(args: Args): Promise<number> {
   const root = repoRoot();
   const read = (rel: string): string | null => {
     const file = path.join(root, rel);
@@ -290,28 +320,47 @@ function run(args: Args): number {
       );
     results.push({ tier: plan.tier, criticalPath: cp, runnerMinutes: rm });
   }
+  let classRows: readonly ClassRow[] = [];
+  if (budget.per_class_jobs.length > 0) {
+    const tracked = new Set(trackedFiles());
+    const report = await checkClasses(budget.per_class_jobs, {
+      refText: readReference(root).text,
+      graph,
+      isTracked: (rel) => tracked.has(rel),
+    });
+    classRows = report.rows;
+    failures.push(...report.failures);
+    for (const w of report.warnings) warnings.add(w);
+  }
   const rows = tierRows(results, base);
+  const classes = classTable(classRows);
   if (args.json) {
-    process.stdout.write(jsonDocument(results, base, failures, [...warnings]));
+    process.stdout.write(jsonDocument(results, base, classRows, failures, [...warnings]));
   } else {
     const lines = [
       baseLine(base),
       ...printTable(rows),
+      ...(classes.length > 0 ? ["", ...printTable(classes)] : []),
       ...failures.map((f) => `FAIL ${f}`),
       ...[...warnings].map((w) => `WARN ${w}`),
     ];
     for (const line of lines) process.stdout.write(`${PREFIX} ${line}\n`);
     const summary = process.env.GITHUB_STEP_SUMMARY;
-    if (summary !== undefined && summary !== "")
+    if (summary !== undefined && summary !== "") {
+      const classSection =
+        classes.length === 0
+          ? ""
+          : `\nJobs started per file class, count/max (per_class_jobs):\n\n${markdownTable(classes)}\n`;
       appendFileSync(
         summary,
-        `### CI time budget\n\n${baseLine(base)}\n\n${markdownTable(rows)}\n`,
+        `### CI time budget\n\n${baseLine(base)}\n\n${markdownTable(rows)}\n${classSection}`,
       );
+    }
   }
   return failures.length > 0 ? 1 : 0;
 }
 
-function main(argv: readonly string[]): number {
+async function main(argv: readonly string[]): Promise<number> {
   let args: Args | "help";
   try {
     args = parseArgs(argv);
@@ -324,13 +373,17 @@ function main(argv: readonly string[]): number {
     return 0;
   }
   try {
-    return run(args);
+    return await run(args);
   } catch (error) {
     if (error instanceof GraphError || error instanceof WiringError) {
       process.stderr.write(`${PREFIX} ${error.message}\n`);
       return 2;
     }
-    if (error instanceof SchemaError) {
+    if (
+      error instanceof SchemaError ||
+      error instanceof ReferenceNotFoundError ||
+      error instanceof ReferenceReadError
+    ) {
       process.stderr.write(`${PREFIX} FAIL ${error.message}\n`);
       return 1;
     }
@@ -339,12 +392,14 @@ function main(argv: readonly string[]): number {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  try {
-    process.exitCode = main(process.argv.slice(2));
-  } catch (error) {
-    process.stderr.write(
-      `${PREFIX} internal error: ${error instanceof Error ? error.message : String(error)}\n`,
-    );
-    process.exitCode = 1;
-  }
+  main(process.argv.slice(2))
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch((error: unknown) => {
+      process.stderr.write(
+        `${PREFIX} internal error: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      process.exitCode = 1;
+    });
 }
