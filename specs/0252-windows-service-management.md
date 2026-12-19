@@ -434,8 +434,10 @@ Node.js is too old is told so before anything is written.
     process the PID file names and its descendants in the table of requirement 16.
     The entry SHALL NOT end a process outside that tree, nor itself or any of its
     ancestors. When the PID file names the entry itself or one of its ancestors, the
-    entry ends nothing, keeps the PID file, says so in a `WARN:` line and exits 1. The
-    heartbeat probe uses the bounded HTTP primitive of requirement 4, with the shell's
+    entry ends nothing, keeps the PID file, says so in a `WARN:` line and exits 1. When
+    the table of requirement 16 cannot be obtained, the entry ends the process the PID
+    file names and nothing else, unless that process is the entry itself, which it
+    refuses as above. The heartbeat probe uses the bounded HTTP primitive of requirement 4, with the shell's
     `MEMPALACE_CHROMA_HOST` and `MEMPALACE_CHROMA_PORT`, and no `curl`.
 
 15. **`status-mcp-server`.** The entry SHALL keep `scripts/status-mcp-server.sh`
@@ -995,6 +997,13 @@ Given a PID file naming P, and live processes recording a dead parent whose
 When  `stop-chroma-server` runs on Windows
 Then  P and its real descendants are ended, the recording processes and the `stop`
       itself are not, and the entry prints "force-stopped" and exits 0.
+
+**Scenario:** stop on Windows refuses a PID file that names the stop or one of its ancestors
+
+Given a PID file naming a process that is the `stop` itself or one of its ancestors
+When  `stop-chroma-server` runs on Windows
+Then  no process is ended, the PID file is kept, standard error holds one `WARN:` line
+      saying so, and the exit status is 1.
 
 **Scenario:** Node.js is too old
 

@@ -7,7 +7,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { waitFor } from "./windows-service-fixture.ts";
+import { alive, waitFor } from "./windows-service-fixture.ts";
 
 type Child = ReturnType<typeof spawn>;
 
@@ -43,14 +43,6 @@ const PING = path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "
 
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function killPid(pid: number): void {
-  try {
-    process.kill(pid);
-  } catch {
-    /* already gone */
-  }
-}
-
 /** Write the drivers into `dir`, run A to completion and return A's pid and its orphans' pids. */
 export async function spawnOrphans(dir: string): Promise<{ a: number; kids: number[] }> {
   fs.writeFileSync(path.join(dir, "a.js"), A_SCRIPT);
@@ -78,31 +70,51 @@ export async function spawnOrphans(dir: string): Promise<{ a: number; kids: numb
   return rec;
 }
 
+/** The wall-clock bound of the reuse loop: it must end in the skip path well before the test timeout. */
+export const REUSE_DEADLINE_MS = 45_000;
+
 /**
- * Batches of simultaneously alive cheap processes until one owns `pid`. Every spawned pid is
- * pushed to `pings` (the caller kills them); the target, when reached, is returned.
+ * Batches of simultaneously alive cheap processes until one owns `pid`, the batch budget or the
+ * wall-clock deadline is spent. Every spawned handle is pushed to `children`: the caller ends
+ * them through the handle (`child.kill()` is a no-op on an exited child), never by a pid number,
+ * because Windows recycles pids within seconds. The target, when reached, is returned.
  */
 export async function reusePid(
   pid: number,
-  pings: number[],
+  children: Child[],
 ): Promise<{ target: Child | null; batches: number }> {
+  const end = Date.now() + REUSE_DEADLINE_MS;
   let target: Child | null = null;
   let batches = 0;
-  while (target === null && batches < REUSE_BATCHES) {
+  while (target === null && batches < REUSE_BATCHES && Date.now() < end) {
     batches += 1;
     const batch: Child[] = [];
     for (let i = 0; i < REUSE_BATCH_SIZE; i++) {
       const c = spawn(PING, ["-n", "900", "127.0.0.1"], { stdio: "ignore", windowsHide: true });
       c.on("error", () => {});
       batch.push(c);
-      if (c.pid !== undefined) pings.push(c.pid);
+      children.push(c);
     }
     await nap(150);
     target = batch.find((c) => c.pid === pid) ?? null;
-    for (const c of batch) if (c !== target && c.pid !== undefined) killPid(c.pid);
+    for (const c of batch) if (c !== target) c.kill();
     if (target === null) await nap(100);
   }
   return { target, batches };
+}
+
+/**
+ * Release B0..B3: they poll the `exit` control file and leave on their own, so none is ended by
+ * pid number. Waits (bounded, never throws) until they are gone; call it before the directory
+ * holding the control file is removed.
+ */
+export async function releaseOrphans(dir: string, kids: readonly number[]): Promise<void> {
+  fs.writeFileSync(path.join(dir, "exit"), "");
+  try {
+    await waitFor("the orphans gone", () => kids.every((k) => !alive(k)), 15_000, 200);
+  } catch {
+    /* bounded: a straggler is not a failure of the test */
+  }
 }
 
 export interface StopResult {

@@ -14,7 +14,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import {
-  REUSE_BATCHES,
+  REUSE_DEADLINE_MS,
+  releaseOrphans,
   reusePid,
   runStopFromB0,
   spawnOrphans,
@@ -216,38 +217,47 @@ test(
     const dir = fs.mkdtempSync(path.join(root, "reuse-"));
     const home = path.join(dir, "home");
     fs.mkdirSync(path.join(home, ".mempalace"), { recursive: true });
-    const pings: number[] = [];
+    const pings: ReturnType<typeof spawn>[] = [];
     let kids: number[] = [];
+    // Ended through their handles, never by pid number: pids are recycled within seconds.
+    // The orphans leave through the `exit` control file (see releaseOrphans).
     killers.push(() => {
-      fs.writeFileSync(path.join(dir, "exit"), "");
-      for (const k of kids) kill(k);
-      for (const p of pings) kill(p);
+      fs.writeFileSync(path.join(dir, "exit"), "", { flag: "a" });
+      for (const c of pings) c.kill();
     });
-
-    const rec = await spawnOrphans(dir);
-    kids = rec.kids;
-    const { target, batches } = await reusePid(rec.a, pings);
-    if (target === null || target.pid === undefined) {
-      measure(`pidfile-reuse not-reached batches=${batches}`);
-      t.skip(`pid reuse not reached in ${REUSE_BATCHES} batches`);
-      return;
+    try {
+      await body();
+    } finally {
+      for (const c of pings) c.kill();
+      await releaseOrphans(dir, kids);
     }
-    const targetPid = target.pid;
-    measure(`pidfile-reuse reached batches=${batches}`);
 
-    fs.writeFileSync(pidFileOf(home), `${targetPid}\n`);
-    const stop = await runStopFromB0(dir);
-    assert.equal(
-      stop.status,
-      0,
-      `${stop.stdout}${stop.stderr} signal=${stop.signal} error=${stop.error}`,
-    );
-    assert.match(stop.stdout, new RegExp(`force-stopped \\(was PID ${targetPid}\\)`));
-    await waitFor("the target gone", () => !alive(targetPid), 15_000);
-    assert.deepEqual(
-      kids.map((k) => alive(k)),
-      [true, true, true, true],
-      "B0..B3 only recorded the dead parent's pid: none of them is ended",
-    );
+    async function body(): Promise<void> {
+      const rec = await spawnOrphans(dir);
+      kids = rec.kids;
+      const { target, batches } = await reusePid(rec.a, pings);
+      if (target === null || target.pid === undefined) {
+        measure(`pidfile-reuse not-reached batches=${batches}`);
+        t.skip(`pid reuse not reached in ${batches} batches / ${REUSE_DEADLINE_MS} ms`);
+        return;
+      }
+      const targetPid = target.pid;
+      measure(`pidfile-reuse reached batches=${batches}`);
+
+      fs.writeFileSync(pidFileOf(home), `${targetPid}\n`);
+      const stop = await runStopFromB0(dir);
+      assert.equal(
+        stop.status,
+        0,
+        `${stop.stdout}${stop.stderr} signal=${stop.signal} error=${stop.error}`,
+      );
+      assert.match(stop.stdout, new RegExp(`force-stopped \\(was PID ${targetPid}\\)`));
+      await waitFor("the target gone", () => !alive(targetPid), 15_000);
+      assert.deepEqual(
+        kids.map((k) => alive(k)),
+        [true, true, true, true],
+        "B0..B3 only recorded the dead parent's pid: none of them is ended",
+      );
+    }
   },
 );

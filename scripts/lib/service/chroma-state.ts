@@ -169,6 +169,7 @@ function depthBelow(table: ReadonlyMap<number, number>, pid: number, root: numbe
  * Invariant: `keep` is {self} and the ancestors of self. When `pid` is not in `keep`, no member
  * of `keep` is a descendant of `pid`: such a member would make `pid` an ancestor of self, hence
  * a member of `keep`. So `descendants` never reaches the stop command or its ancestors.
+ * When the table cannot be obtained, `keep` is {self}: only the target is ended, and only when it is not self.
  */
 function endTree(pid: number, self: number, kill: (target: number) => void): boolean {
   const table = parentTable({ platform: "win32" });

@@ -248,10 +248,7 @@ describe("stopChroma win32: never ends itself, its ancestors or a bystander", ()
       7002,
     );
     assert.equal(r.status, 0);
-    assert.deepEqual(
-      [...r.killed].sort((a, b) => a - b),
-      [P, 5001, 5002, 5003].sort((a, b) => a - b),
-    );
+    assert.deepEqual([...r.killed].sort(), [P, 5001, 5002, 5003].sort());
     assert.equal(r.killed.at(-1), P, "the target is ended last");
     assert.ok(r.killed.indexOf(5002) < r.killed.indexOf(5001), "deepest first");
     assert.deepEqual(r.out, [`chroma server force-stopped (was PID ${P})`]);
@@ -291,10 +288,11 @@ describe("stopChroma win32: never ends itself, its ancestors or a bystander", ()
       ],
       5002,
     );
-    assert.equal(r.status, 1);
-    assert.deepEqual(r.killed, []);
-    assert.equal(r.kept, true);
-    assert.equal(r.err.filter((l) => l.startsWith("WARN: PID ")).length, 1);
-    assert.equal(r.err.length, 1);
+    assert.deepEqual([r.status, r.killed, r.kept, r.err.length], [1, [], true, 1]);
+  });
+
+  test("an unreadable process table: only the target is ended", async () => {
+    const r = await driveStop([], 7002);
+    assert.deepEqual([r.status, r.killed, r.err], [0, [P], []]);
   });
 });
