@@ -3861,6 +3861,23 @@ runtime-foundations:
         - "scripts/tests/**"
         - "package.json"
         - "package-lock.json"
+        - "scripts/*-chroma-server.ts"
+        - "scripts/*-mcp-*.ts"
+        - "scripts/*mempalace*.ts"
+        - "scripts/import-*-history.ts"
+        - "scripts/prune-transcripts.ts"
+        - "scripts/tls-exec.ts"
+        - "scripts/check-timing-budget.ts"
+        - "scripts/fixed-context-*"
+        - "extensions/**/package.json"
+        - "config/launchd/**"
+        - "config/systemd/**"
+        - "config/windows/**"
+        - "artifacts/library/skills/harness-curator/**"
+        - "artifacts/library/skills/harness-report/**"
+        - "artifacts/FORMAT.md"
+        - "CONTRIBUTING.md"
+        - "taskfiles/harness.yml"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 worktree-guard:

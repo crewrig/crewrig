@@ -76,8 +76,8 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Issue #2321 step 6 (spec 0049 R33, spec 0283 R5, spec 0287 R19): the six Node.js 24.0.0 floor checks as one grouped
-  # job with six named steps. Each member runs the entry-form suite of its capability on the oldest Node.js 24 release
+  # Issue #2321 step 6 (spec 0049 R33, spec 0283 R5, spec 0287 R19): the seven Node.js 24.0.0 floor checks as one grouped
+  # job with seven named steps. Each member runs the entry-form suite of its capability on the oldest Node.js 24 release
   # (spec 0255 R3, 0250 R3, 0254 R4, 0243 R5, 0248 R10, 0247 R1). Each member has a `paths:` filter (issue #2475), so each
   # step keeps its runtime path gate. The members share the setup exactly: node 24.0.0, no yq, python or apt. The setup step provisions Task
   # and the production install that the omit-dev members need; the install-none members run after it, as repo-checks does.

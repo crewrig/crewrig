@@ -1523,7 +1523,7 @@ C taskfiles/** | R17 companions of the root Taskfile (spec 0278 R17): the job li
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## runtime-foundations
-closure 2192941e5ad22c0f; paths 4 -> 4; class none
+closure 733ea0e3eb1a44a1; paths 21 -> 21; class none
 
 ## worktree-guard
 closure c60816d84fc9e022; paths 12 -> 21; class A

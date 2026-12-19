@@ -182,8 +182,8 @@ capabilities:
     command:
       - task ci:check-claude-agent-layout
 
-  # check-skill-versions compares the change against its base ref; the workflow gates it
-  # on `if: github.event_name == 'pull_request'` (.github/workflows/build.yml lines 173, 186), so the trigger is
+  # check-skill-versions compares the change against its base ref; its job in .github/workflows/_ci-governance.yml
+  # keeps the `github.event_name == 'pull_request'` guard in its `if:` (spec 0287 R28), so the trigger is
   # pull-request only. It needs `history-depth: full` (GHA `fetch-depth: 0`) to resolve the base ref (spec 0047 R12).
   - id: check-skill-versions
     group: governance
