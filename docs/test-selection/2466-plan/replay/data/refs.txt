@@ -1,0 +1,22 @@
+docs-prose	docs/merge-queue.md
+docs-prose (suite-read)	docs/plan-format.md
+README	README.md
+adr	docs/adr/0026-allow-a-standing-merge-authorisation-given-in-advance.md
+spec	specs/0287-staged-reusable-workflows.md
+rules (AGENTS.md)	AGENTS.md
+rules (artifacts/core/rules)	artifacts/core/rules/60-tools.md
+skill prose	artifacts/core/skills/architect/SKILL.md
+skill script	artifacts/core/skills/architect/scripts/measure-span.ts
+agent source	artifacts/core/agents/architect/AGENT.md
+built output	.claude/skills/architect/SKILL.md
+workflow	.github/workflows/_ci-gate.yml
+ci capabilities	ci/capabilities/gate-other.yml
+script (entry)	scripts/check-agents-size.ts
+script (shared lib)	scripts/lib/glob-engine.ts
+test	scripts/tests/ci-paths-gate.test.ts
+taskfile	taskfiles/ci/gate.yml
+config	config/expertise/BACKEND-JAVA.md
+model mapping	model-mappings/antigravity.yml
+template	templates/org-repo/README.md
+extension	extensions/core/hello-world/hooks/prompt-logger.ts
+lockfile	package-lock.json
