@@ -86,6 +86,62 @@ function ciJobId(jobs: YqNode, key: string, step?: string): string | null {
   return null;
 }
 
+/** The job-level `if:` text of the job: null when absent or not a string. */
+function jobIf(jobs: YqNode, key: string): string | null {
+  const job = jobs instanceof YqMap ? (jobs.entries.find(([k]) => k === key)?.[1] ?? null) : null;
+  const n = job instanceof YqMap ? get(job, ["if"]) : null;
+  return n !== null && tag(n) === "!!str" ? String(n) : null;
+}
+
+/** Spec 0287 R1: the four later-stage callees, the only workflows a shape D job sits in (spec 0049 R34). */
+const CALLEES = [
+  "_ci-modules.yml",
+  "_ci-governance.yml",
+  "_ci-extensions.yml",
+  "_ci-integration.yml",
+];
+/** The three fail-open operands of the selection predicate S of spec 0287 R28. */
+const FAIL_OPEN = [
+  "github.event_name != 'pull_request'",
+  "inputs.selected == ''",
+  "inputs.selected == 'all'",
+];
+const CONTAINS = /contains\(inputs\.selected, ',([^']*),'\)/g;
+
+/** The `<x>` of each `contains` operand when the job-level `if:` carries S (spec 0049 R34), else null. */
+function selection(workflow: string, ifExpr: string | null): string[] | null {
+  if (ifExpr === null || !CALLEES.includes(path.basename(workflow))) return null;
+  const t = ifExpr.replace(/\s+/g, " ");
+  if (!FAIL_OPEN.every((o) => t.includes(o))) return null;
+  const xs = [...t.matchAll(CONTAINS)].map((m) => m[1] ?? "");
+  return xs.length > 0 ? xs : null;
+}
+
+/** R27(b), and R34(b) for shape D: every glob of the capability's effective sets is supported by the glob engine. */
+function globChecks(s: ParityState, c: CapRecord): void {
+  for (const t of c.triggers)
+    for (const g of t.paths)
+      try {
+        globToRegExp(g);
+      } catch (e) {
+        if (!(e instanceof UnsupportedGlobError)) throw e;
+        fail(
+          s,
+          `capability '${c.id}' (reference): trigger '${t.kind}' path '${g}' is not supported by the glob engine: ${e.why} (R27b)`,
+        );
+      }
+}
+
+/** R34 for a shape D job: (a) exactly one `contains` operand, naming the capability; (b) the supported globs. */
+function shapeD(s: ParityState, c: CapRecord, jobKey: string, xs: string[]): void {
+  if (xs.length !== 1 || xs[0] !== c.id)
+    fail(
+      s,
+      `capability '${c.id}' (github-actions): job '${jobKey}' selection predicate names ${xs.map((x) => `'${x}'`).join(", ")} but its key names capability '${c.id}', which must be its only contains operand (R34a)`,
+    );
+  globChecks(s, c);
+}
+
 /** R27(a) and (b): the id binding and the supported globs, for a job (or a member step of one) that uses `ci-job`. */
 function ciJobChecks(
   s: ParityState,
@@ -102,24 +158,19 @@ function ciJobChecks(
       `capability '${c.id}' (github-actions): ${where} passes ci-job id '${declared || "(missing)"}' but ${named} names capability '${c.id}' (R27a)`,
     );
   }
-  for (const t of c.triggers)
-    for (const g of t.paths)
-      try {
-        globToRegExp(g);
-      } catch (e) {
-        if (!(e instanceof UnsupportedGlobError)) throw e;
-        fail(
-          s,
-          `capability '${c.id}' (reference): trigger '${t.kind}' path '${g}' is not supported by the glob engine: ${e.why} (R27b)`,
-        );
-      }
+  globChecks(s, c);
 }
 
-function loadWf(file: string, jobKey: string, step?: string): WfDoc & { ciId: string | null } {
+function loadWf(
+  file: string,
+  jobKey: string,
+  step?: string,
+): WfDoc & { ciId: string | null; ifExpr: string | null } {
   const doc = parse(fs.readFileSync(file, "utf8"));
   const ciId = ciJobId(get(doc, ["jobs"]), jobKey, step);
   const on = readOn(get(doc, ["on"]));
-  return { ...on, nFilters: dornySteps(get(doc, ["jobs"]), jobKey), ciId };
+  const ifExpr = jobIf(get(doc, ["jobs"]), jobKey);
+  return { ...on, nFilters: dornySteps(get(doc, ["jobs"]), jobKey), ciId, ifExpr };
 }
 
 const undet = (s: ParityState, id: string, why: string): void =>
@@ -197,7 +248,7 @@ function dedicated(s: ParityState, c: CapRecord, d: WfDoc): void {
   }
 }
 
-/** R12-R18 for one portable capability with an attributed GitHub job (or its member step, spec 0049 R33). */
+/** R12-R18 (R34 for a shape D job) for one portable capability with an attributed GitHub job (or its member step, spec 0049 R33). */
 export function checkGhaPaths(
   state: ParityState,
   c: CapRecord,
@@ -227,6 +278,10 @@ export function checkGhaPaths(
       `capability '${c.id}' (github-actions): job '${jobKey}' carries ${d.nFilters} dorny/paths-filter step(s); the runtime path gate replaced them (spec 0283 R6, spec 0285 R4)`,
     );
   if (d.ciId !== null && !wfPaths) return; // shape A: no GitHub-side list
+  // Shape D (R34): a whole plain-step job with no filter, selected by the planner instead of R12-R18.
+  const xs =
+    step === undefined && d.ciId === null && !wfPaths ? selection(workflow, d.ifExpr) : null;
+  if (xs !== null) return shapeD(state, c, jobKey, xs);
   dedicated(state, c, d);
 }
 

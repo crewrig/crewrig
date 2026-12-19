@@ -113,8 +113,10 @@ function buildYml(doc: YMap): void {
   // FX13: lint-specs-selftest is a classic `ci-job` job with a path filter in the reference (a grouped member
   // cannot be unrolled: parity then reads its group as malformed, spec 0049 R33). A job without a filter is the
   // legitimate shape A, so the mutation unrolls the `ci-job` step into its plain provisioning steps: a bare
-  // filterless GitHub job against a filtered reference, as FX13 always meant.
+  // filterless GitHub job against a filtered reference, as FX13 always meant. Its selection predicate goes too:
+  // a plain-step callee job that keeps S is shape D, which R34 exempts from the comparison.
   const bare = jobOf(doc, "lint-specs-selftest");
+  delete bare["if"];
   bare["steps"] = list(bare["steps"]).flatMap((s) =>
     String(map(s)["uses"] ?? "").endsWith("/ci-job")
       ? [

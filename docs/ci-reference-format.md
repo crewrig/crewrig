@@ -663,7 +663,13 @@ silent gap.
 workflow file that holds the job, each compared separately with the `paths` of
 the matching reference trigger (dedicated-workflow filter). A job that uses
 `ci-job` with its own id and whose workflow declares no `paths` has no
-GitHub-side list: the runtime path gate reads the reference. A job that carries
+GitHub-side list: the runtime path gate reads the reference. A plain-step job of
+one of the four later-stage callees (`_ci-modules.yml`, `_ci-governance.yml`,
+`_ci-extensions.yml`, `_ci-integration.yml`) whose job-level `if:` carries the
+selection predicate of spec 0287 R28 has none either, since the planner selects
+it from the reference: the check requires its single
+`contains(inputs.selected, ',<id>,')` operand to name the job's own capability
+and the capability's globs to be supported (spec 0049 R34, shape D). A job that carries
 a `dorny/paths-filter` step fails (spec 0285 R4): the runtime gate replaced
 every such step, so a re-added one would be a second, unchecked filter.
 

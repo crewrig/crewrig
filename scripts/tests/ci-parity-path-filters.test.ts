@@ -2,13 +2,16 @@
 // R12-R18). One shared run of the mutated GHA-only matrix (lib/ci-parity-matrix.ts); expected lists
 // of FX12/FX13/FX17 are derived from the REAL reference, never hard-coded. FX6 and FX14 read the
 // fixture hosts' own lists (FX6_PATHS, FX14_PATHS), which the matrix writes into the temp copy.
+// The shape D cases (spec 0049 R34) run each on its own mkdtemp copy, outside the matrix.
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { before, test } from "node:test";
 
 import { expectNBlocks, expectSide, needBlock } from "./lib/ci-parity-blocks.ts";
 import { FX14_HOST, FX14_PATHS, FX6_HOST, FX6_PATHS, matrixRun } from "./lib/ci-parity-matrix.ts";
-import { refPaths } from "./lib/ci-parity-fixture.ts";
+import { makeFixture, refPaths, replaceOnce, runCheck } from "./lib/ci-parity-fixture.ts";
 
 let err = "";
 before(() => {
@@ -122,4 +125,69 @@ test("DF1: a dorny/paths-filter step re-added to a job is rejected (spec 0285 R4
   const b = block("figure-labels", "dorny/paths-filter step", "DF1: dorny step reported");
   has(b, "job 'figure-labels'", "DF1: names the job");
   nb("figure-labels", 0, "DF1: the capability is compared no further (no set divergence)");
+});
+
+// Spec 0049 R34, shape D: the plain-step `build` job of `_ci-extensions.yml` carries the lane-successor
+// form of the selection predicate S of spec 0287 R28; its capability has a path-bearing pull-request trigger.
+const EXT = ".github/workflows/_ci-extensions.yml";
+const BUILD_IF =
+  "    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',build,')) }}\n";
+const OWN = "contains(inputs.selected, ',build,')";
+const OTHER = "contains(inputs.selected, ',lint-specs,')";
+
+/** Run the harness on a fixture whose `build` job `if:` line becomes `to` (the unmutated copy when undefined). */
+function runBuild(to?: string): { status: number; err: string } {
+  const root = makeFixture();
+  const file = path.join(root, EXT);
+  assert.ok(fs.readFileSync(file, "utf8").includes(BUILD_IF), "R34 fixture: build carries S");
+  assert.notDeepEqual(refPaths("build", "pull-request"), [], "R34 fixture: a path-bearing trigger");
+  if (to !== undefined) replaceOnce(file, BUILD_IF, to);
+  const r = runCheck(root);
+  return { status: r.status, err: r.stderr };
+}
+
+/** Not shape D: the filtered reference faces an unfiltered job (R15), one R14 block on pull_request. */
+function expectUnfiltered(err: string, label: string): void {
+  const b = needBlock(err, "build", "event 'pull_request'", label);
+  has(b, "reference trigger 'pull-request'", `${label}: names the reference trigger`);
+  expectSide(b, "ref", `${label}: lists the reference paths`, refPaths("build", "pull-request"));
+  expectSide(b, "gh", `${label}: GitHub-only list is empty`, []);
+  expectNBlocks(err, "build", 1, label);
+}
+
+test("R34: a shape D job whose contains operand names its own capability passes", () => {
+  const r = runBuild();
+  assert.equal(r.status, 0, r.err);
+  assert.ok(!r.err.includes("capability 'build' ("), r.err);
+});
+
+test("R34a: a shape D job whose contains operand names another capability fails", () => {
+  const r = runBuild(BUILD_IF.replace(OWN, OTHER));
+  assert.equal(r.status, 1, r.err);
+  assert.match(
+    r.err,
+    /capability 'build' \(github-actions\): job 'build' selection predicate names 'lint-specs' but its key names capability 'build'.*\(R34a\)/,
+  );
+  expectNBlocks(r.err, "build", 0, "R34a: a shape D job gets no R14 comparison");
+});
+
+test("R34a: two contains operands fail, even when one names the capability", () => {
+  const r = runBuild(BUILD_IF.replace(OWN, `${OWN} || ${OTHER}`));
+  assert.equal(r.status, 1, r.err);
+  assert.match(
+    r.err,
+    /job 'build' selection predicate names 'build', 'lint-specs' but its key names capability 'build'.*\(R34a\)/,
+  );
+});
+
+test("R34: a plain-step job with no if: keeps the filtered-versus-unfiltered verdict (R15)", () => {
+  const r = runBuild("");
+  assert.equal(r.status, 1, r.err);
+  expectUnfiltered(r.err, "R34, no if:");
+});
+
+test("R34: an if: that lacks a fail-open operand is not shape D (R15)", () => {
+  const r = runBuild(BUILD_IF.replace("inputs.selected == '' || ", ""));
+  assert.equal(r.status, 1, r.err);
+  expectUnfiltered(r.err, "R34, no inputs.selected == ''");
 });
