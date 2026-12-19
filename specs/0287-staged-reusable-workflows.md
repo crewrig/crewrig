@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1828
-version: 4.5.1
+version: 4.6.0
 ---
 
 # Staged reusable workflows for the GitHub CI
