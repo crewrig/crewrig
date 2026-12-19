@@ -21,19 +21,29 @@ import { R17_COMPANIONS, R17_NOTE, ROOT_TASKFILE, SHARD_GROUPS } from "./gap-uni
  * re-planned and `--check` turns stale until `--write` records the new decisions. A change that keeps every plan and every
  * text the same needs no bump. Version 2: class B is added to the paths (directory covers), and the record keeps no count.
  * Version 3: the code-edge provenance drops its count of gap files (a tracked-file count the record must not hold).
+ * Version 4: a wildcard select.reads glob is never copied into the paths as class R. It is added only when
+ * PENDING_WILDCARD_READS names it or PATTERN_SCANS declares it (class S); any other one is a finding (gap-run.ts).
  */
-export const PLANNER_VERSION = 3;
+export const PLANNER_VERSION = 4;
 
 /** A capability whose lossless collapse has more lines than this is class B (D2). */
 export const A_MAX_LINES = 50;
 /** The cover of class B: the fraction of a directory's tracked files that must be covered (D1, O2). */
 export const B_FRACTION = 0.75;
 
+/** A class S entry: the glob a suite scans by pattern, the suite, and the source line that reads it when there is one. */
+interface PatternScan {
+  glob: string;
+  suite: string;
+  source?: string;
+}
+
 interface Declarations {
   overDeclared: Record<string, string[]>;
   checkInputs: Record<string, { glob: string; why: string }[]>;
   ownTestWiring: Record<string, string[]>;
-  patternScans: Record<string, { glob: string; suite: string }[]>;
+  patternScans: Record<string, PatternScan[]>;
+  pendingWildcardReads: Record<string, string[]>;
   knownPatternScanGaps: { test: string; capability: string; scans: string }[];
 }
 
@@ -65,10 +75,18 @@ export const S_RUN = "merge_group run 50385136465, PR #2452";
 /**
  * The directories and file patterns a suite scans through `git ls-files` by pattern (class S): the suite's covered set is a
  * function of the tracked files, so the job's paths must reach each one. A glob the paths already name literally is skipped.
- * Each entry names the suite that scans the glob; the provenance cites it and the run that showed the gap.
+ * Each entry names the suite that scans the glob; the provenance cites it and the run that showed the gap, or the source
+ * line that reads the tracked files when the entry has one (#2473).
  */
-export const PATTERN_SCANS: Readonly<Record<string, readonly { glob: string; suite: string }[]>> =
-  DATA.patternScans;
+export const PATTERN_SCANS: Readonly<Record<string, readonly PatternScan[]>> = DATA.patternScans;
+
+/**
+ * The wildcard select.reads globs that class R still adds, by capability: the pairs the proof recorded before PLANNER_VERSION
+ * 4 (a transitional list, #2473). It only shrinks: #2477 drains it, and a pair leaves it when its capability lists the files
+ * the glob reads, or declares a class S scan of it. A pair not listed here is a finding, not a path.
+ */
+export const PENDING_WILDCARD_READS: Readonly<Record<string, readonly string[]>> =
+  DATA.pendingWildcardReads;
 
 /**
  * The tests that scan tracked files by a pattern no capability's paths reach, found by the survey of the test files that run
@@ -91,6 +109,7 @@ export function declarationsOf(version: number): string {
     CHECK_INPUTS,
     OWN_TEST_WIRING,
     PATTERN_SCANS,
+    PENDING_WILDCARD_READS,
     ROOT_RE: ROOT_RE.source,
     ROOT_TASKFILE,
     R17_COMPANIONS,

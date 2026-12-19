@@ -7,6 +7,8 @@ import { test } from "node:test";
 import { createEdgeContext } from "../lib/test-select/gap-classes.ts";
 import {
   classifyWildcard,
+  isWildcard,
+  PENDING_WILDCARD_READS,
   PLANNER_VERSION,
   planGapGlobs,
   type CapInput,
@@ -31,20 +33,21 @@ const TREE = {
   "hooks/h.ts": "x",
 };
 
-test("class R is by file coverage: a read glob that paths already fully match adds nothing, even spelled differently", () => {
+test("class R is by file coverage: a read that paths already fully match adds nothing, even spelled differently", () => {
   const text = { [ENTRY]: "", ...TREE };
 
   const covered = plan(text, {
     paths: [ENTRY, "config/**"],
     reads: ["config/*.json", "config/**"],
   });
-  const open = plan(text, { reads: ["config/*.json"] });
+  const open = plan(text, { reads: ["config/a.json"] });
 
   assert.deepEqual(covered.caps[0]?.added, []);
+  assert.deepEqual(covered.wildcardReads, [], "every wildcard read is matched: no finding either");
   const added = open.caps[0]?.added ?? [];
   assert.deepEqual(
     added.map((a) => [a.cls, a.glob]),
-    [["R", "config/*.json"]],
+    [["R", "config/a.json"]],
   );
   assert.match(
     added[0]?.provenance ?? "",
@@ -54,14 +57,73 @@ test("class R is by file coverage: a read glob that paths already fully match ad
 
 test("the over-declared reads of golden-regen-base and golden-regen-skills are left out; another capability keeps them", () => {
   const text = { [ENTRY]: "", ...TREE };
-  const reads = ["ci/task-pin.json", "docs/**"];
+  const reads = ["ci/task-pin.json", "docs/x.md"];
   const ids = ["golden-regen-base", "golden-regen-skills", "golden-regen-setup"];
 
   const added = ids.map((id) =>
     (plan(text, { id, reads }).caps[0]?.added ?? []).map((a) => a.glob),
   );
 
-  assert.deepEqual(added, [["docs/**"], ["docs/**"], ["ci/task-pin.json", "docs/**"]]);
+  assert.deepEqual(added, [["docs/x.md"], ["docs/x.md"], ["ci/task-pin.json", "docs/x.md"]]);
+});
+
+test("class R refuses a wildcard read that lists no file and declares no class S scan: no path widens the trigger, and the read is listed", () => {
+  // The glob is joined here, so this file holds no wildcard literal of its own (the closure scan would read it).
+  const docs = ["docs", "**"].join("/");
+  const text = { [ENTRY]: "", ...TREE };
+
+  const p = plan(text, { reads: [docs] });
+
+  assert.deepEqual(p.caps[0]?.added, [], "docs/** matches unmatched files, yet adds no path");
+  assert.deepEqual(p.wildcardReads, [{ id: "cap", glob: docs }]);
+});
+
+test("class R adds a pending wildcard read as before, from the pending list of its capability", () => {
+  // The pair is read from the pending list, so this test follows the data and holds no wildcard literal of its own.
+  const glob = PENDING_WILDCARD_READS["skill-scripts-ts"]?.[0] ?? "";
+  assert.notEqual(glob, "", "skill-scripts-ts has a pending wildcard read");
+  const text = { [ENTRY]: "", ...TREE };
+
+  const p = plan(text, { id: "skill-scripts-ts", reads: [glob] });
+
+  // The capability's own class S scan of docs/** is added too; only the R lines are compared here.
+  assert.deepEqual(
+    (p.caps[0]?.added ?? []).filter((a) => a.cls === "R").map((a) => [a.cls, a.glob]),
+    [["R", glob]],
+  );
+  assert.deepEqual(p.wildcardReads, []);
+});
+
+test("class S: a wildcard read that the capability declares as a class S scan gives no finding, and the scan adds it with its source", () => {
+  const docs = ["docs", "**"].join("/");
+  const text = { [ENTRY]: "", ...TREE };
+
+  const p = plan(text, { id: "skill-scripts-ts", reads: [docs] });
+
+  assert.deepEqual(p.wildcardReads, [], "declared by the capability: no finding");
+  const scans = (p.caps[0]?.added ?? []).filter((a) => a.cls === "S");
+  assert.deepEqual(
+    scans.map((a) => [a.glob, a.provenance]),
+    [
+      [
+        docs,
+        "class S, suite scan: scripts/tests/callers-sweep.test.ts scans tracked files by pattern (scripts/tests/lib/callers-sweep.ts:44)",
+      ],
+    ],
+  );
+});
+
+test("the pending list only shrinks: at most the 69 pairs the proof recorded before version 4, each a wildcard and none of them docs/**", () => {
+  const docs = ["docs", "**"].join("/");
+  const pairs = Object.entries(PENDING_WILDCARD_READS).flatMap(([id, globs]) =>
+    globs.map((g): [string, string] => [id, g]),
+  );
+
+  assert.ok(pairs.length <= 69, `${pairs.length} pending pairs`);
+  for (const [id, g] of pairs) {
+    assert.ok(isWildcard(g), `${id} ${g} is a wildcard`);
+    assert.notEqual(g, docs, `${id}: docs/** is class S, not pending`);
+  }
 });
 
 test("a rooted wildcard literal of a closure file becomes a class W glob, with its source file and literal count", () => {
@@ -87,15 +149,15 @@ test("a rooted wildcard literal of a closure file becomes a class W glob, with i
 
 test("a recorded decision stands while its fingerprint holds: a tracked file no closure reaches changes no R line", () => {
   const text = { [ENTRY]: "", "config/a.json": "{}" };
-  const input = { paths: [ENTRY, "config/a.json"], reads: ["config/*.json"] };
+  const input = { paths: [ENTRY, "config/a.json"], reads: ["config/b.json"] };
   const before = plan(text, input);
-  assert.deepEqual(before.caps[0]?.added, [], "config/a.json is matched: no R line");
+  assert.deepEqual(before.caps[0]?.added, [], "config/b.json is not tracked yet: no R line");
 
-  // config/b.json is unrelated (no closure reaches it), yet it turns the fresh R line on.
+  // config/b.json is read by declaration, no closure reaches it, and it turns the fresh R line on.
   const after = plan({ ...text, "config/b.json": "{}" }, input);
   assert.deepEqual(
     after.caps[0]?.added.map((a) => a.glob),
-    ["config/*.json"],
+    ["config/b.json"],
     "fresh planning sees the new file",
   );
   const record = parseProof(renderProof(before));
@@ -127,7 +189,7 @@ test("the proof round-trips: the parsed decisions render the same text, and ever
     "scripts/lib/x.ts": "export {};\n",
     ...TREE,
   };
-  const p = plan(text, { paths: [ENTRY], reads: ["config/*.json"] });
+  const p = plan(text, { paths: [ENTRY], reads: ["config/a.json"] });
   const proof = renderProof(p);
 
   const record = parseProof(proof);
@@ -273,7 +335,7 @@ test("the proof gives every added path a provenance line of its class and lists 
   const p = plan(text, {
     paths: [ENTRY, "scripts/tests/w.ts"],
     entries: [ENTRY, "scripts/tests/w.ts"],
-    reads: ["config/**"],
+    reads: ["config/a.json"],
   });
 
   const proof = renderProof(p);
@@ -287,7 +349,7 @@ test("the proof gives every added path a provenance line of its class and lists 
       ),
     ),
   );
-  assert.ok(lines.some((l) => l.startsWith("R config/** | declared read, audit row cap")));
+  assert.ok(lines.some((l) => l.startsWith("R config/a.json | declared read, audit row cap")));
   assert.ok(lines.includes("W hooks/*.ts | pattern read, scripts/tests/w.ts; 1 literal(s)"));
   assert.ok(
     lines.includes(

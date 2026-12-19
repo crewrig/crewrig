@@ -228,17 +228,38 @@ test("editPaths adds after the last item, keeps the list's comments in place, an
 
 test("--check stays green when an unrelated tracked file appears, also under the directory of a recorded read", () => {
   const repo = fixture();
-  write(repo, CAPS, read(repo, CAPS).replaceAll("reads: []", 'reads: ["config/**"]'));
+  write(repo, CAPS, read(repo, CAPS).replaceAll("reads: []", 'reads: ["config/a.json"]'));
   fs.mkdirSync(path.join(repo, "config"));
   write(repo, "config/a.json", "{}\n");
   assert.equal(run(repo, "--write").status, 0);
-  assert.match(read(repo, PROOF), /^R config\/\*\* \| /m, "config/** is a recorded read");
+  assert.match(read(repo, PROOF), /^R config\/a\.json \| /m, "config/a.json is a recorded read");
 
   write(repo, "config/b.json", "{}\n");
   write(repo, "docs/unrelated.md", "unrelated\n");
   const r = run(repo, "--check");
 
   assert.equal(r.status, 0, r.err);
+});
+
+test("--write and --check refuse a wildcard select.reads glob that lists no file and declares no class S scan", () => {
+  const repo = fixture();
+  // The glob is joined at run time: a wildcard literal in this file would be a pattern read of the ci-parity job (gap-wild.ts).
+  const glob = ["hooks", "*.ts"].join("/");
+  fs.mkdirSync(path.join(repo, "hooks"));
+  write(repo, "hooks/h.ts", "export {};\n");
+  write(repo, CAPS, read(repo, CAPS).replace("reads: []", `reads: ["${glob}"]`));
+
+  const w = run(repo, "--write");
+  const c = run(repo, "--check");
+
+  assert.equal(w.status, 1, w.err);
+  assert.match(
+    w.err,
+    /lin-a: select\.reads hooks\/\*\.ts is a wildcard: list the files read, or declare a class S scan/,
+  );
+  assert.ok(!fs.existsSync(path.join(repo, PROOF)), "nothing is written while the finding stands");
+  assert.equal(c.status, 1, c.err);
+  assert.match(c.err, /lin-a: select\.reads hooks\/\*\.ts is a wildcard/);
 });
 
 test("--check fails when the closure of a capability changes: its fingerprint moves and its proof is stale", () => {
@@ -255,7 +276,8 @@ test("--check fails when the closure of a capability changes: its fingerprint mo
 
 test("--check ignores a comment inserted above a wildcard literal, and goes stale when the literal changes", () => {
   const repo = fixture();
-  const body = 'import "../lib/a.ts";\nconst g = "hooks/*.ts";\n';
+  const wild = ["hooks", "*.ts"].join("/");
+  const body = `import "../lib/a.ts";\nconst g = "${wild}";\n`;
   fs.mkdirSync(path.join(repo, "hooks"));
   write(repo, "hooks/h.ts", "export {};\n");
   write(repo, "scripts/tests/a.test.ts", body);
@@ -268,7 +290,7 @@ test("--check ignores a comment inserted above a wildcard literal, and goes stal
   write(repo, "scripts/tests/a.test.ts", `// a comment above the literal\n${body}`);
   assert.equal(run(repo, "--check").status, 0, "a line shift alone changes no record line");
 
-  write(repo, "scripts/tests/a.test.ts", body.replace("hooks/*.ts", "hooks/*.js"));
+  write(repo, "scripts/tests/a.test.ts", body.replace(wild, ["hooks", "*.js"].join("/")));
   const r = run(repo, "--check");
   assert.equal(r.status, 1, r.err);
   assert.match(r.err, /glob-gap-proof\.txt is stale/);

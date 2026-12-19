@@ -73,8 +73,10 @@ export function parseProof(text: string): Map<string, RecordedCap> {
  * come from the record; the gaps and the fingerprint come from the plan.
  */
 export function freezeDecisions(plan: GapPlan, record: ReadonlyMap<string, RecordedCap>): GapPlan {
+  // The wildcard reads are never frozen: they follow the reads, which are part of every fingerprint, and the tracked files.
   return {
     dropped: plan.dropped,
+    wildcardReads: plan.wildcardReads,
     caps: plan.caps.map((c): CapPlan => {
       const r = record.get(c.id);
       if (r === undefined || r.digest !== c.digest || r.paths !== c.paths) return c;

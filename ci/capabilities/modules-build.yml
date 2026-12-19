@@ -229,15 +229,16 @@ capabilities:
       - "scripts/tests/lib/release-engine-fixture.ts"
       - "config/**"
       - "hooks/**"
-      - "docs/**"
+      - "docs/cli-matrix.md"
       - "taskfiles/**"
       - "Taskfile.yml"
       - "ci/capabilities/**"
       - "ci/task-pin.json"
       - "scripts/tests/**/*.ts"
+      - "docs/cli-matrix/**"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json"]}
+    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**", "docs/cli-matrix.md", "docs/cli-matrix/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json"]}
     requires:
       runtime: node@24
       tools: [yq, task]
@@ -348,13 +349,12 @@ capabilities:
       - "artifacts/**"
       - "model-mappings/**"
       - "hooks/**"
-      - "docs/**"
       - "templates/org-repo/**"
       - "ci/*.txt"
       - "hooks/*.ts"
       - "scripts/*.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "model-mappings/**", "hooks/**", "docs/**", "templates/org-repo/**", "ci/*.txt"]}
+    select: {mode: shadow, reads: ["artifacts/**", "model-mappings/**", "hooks/**", "templates/org-repo/**", "ci/*.txt"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]

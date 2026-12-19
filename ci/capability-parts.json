@@ -11,6 +11,7 @@
     { "part": "extension", "ids": ["crewrig-extension-*"] },
     { "part": "launcher", "ids": ["crewrig-launcher-ts-*"] },
     { "part": "build", "ids": ["build-components*", "extension-builders*"] },
+    { "part": "governance", "ids": ["governance-checks-ts"] },
     { "part": "other", "ids": ["*"] }
   ],
   "governance": [

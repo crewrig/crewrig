@@ -513,7 +513,7 @@ describe("agent-team-protocol split guards (spec 0274)", () => {
     );
   });
 
-  test("CI wiring: governance-checks-ts runs on docs and AGENTS.md edits", () => {
+  test("CI wiring: governance-checks-ts runs on the docs it reads and on AGENTS.md edits", () => {
     const text = readReferenceText(REPO);
     const caps = (
       yamlLib.load(text) as {
@@ -523,8 +523,25 @@ describe("agent-team-protocol split guards (spec 0274)", () => {
     const cap = caps?.find((c) => c.id === "governance-checks-ts");
     assert.ok(cap, "capability governance-checks-ts exists");
     assert.ok(cap.trigger.length >= 2);
+    // The docs the governance suites read, named one by one (#2473): the job no longer runs on every docs edit.
+    const docs = [
+      "docs/adoption-guide.md",
+      "docs/spec-format.md",
+      "docs/plan-format.md",
+      "docs/agent-team-protocol.md",
+      "docs/agent-team-protocol/**",
+      "docs/logbook-issues.md",
+      "docs/reviewer-seat.md",
+      "docs/ticket-ownership.md",
+      "docs/host-safety-check.md",
+      "docs/adr/0018-forge-assignment-ownership.md",
+      "docs/cli-matrix.md",
+      "docs/retroactive-loop.md",
+      "docs/authoring.md",
+      "docs/extension-hook-events.md",
+    ];
     for (const t of cap.trigger) {
-      for (const p of ["docs/**", "AGENTS.md", "scripts/tests/fixtures/agent-team-protocol/**"]) {
+      for (const p of [...docs, "AGENTS.md", "scripts/tests/fixtures/agent-team-protocol/**"]) {
         assert.ok(effectivePaths(cap, t).includes(p), `trigger path ${p}`);
       }
     }

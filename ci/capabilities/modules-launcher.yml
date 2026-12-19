@@ -99,14 +99,20 @@ capabilities:
       - "scripts/setup-playwright-mcp.ts"
       - "artifacts/community/**"
       - "artifacts/org/**"
-      - "docs/**"
+      - "docs/cli-matrix.md"
+      - "docs/usage-storage.md"
+      - "docs/usage-attribution.md"
+      - "docs/usage-organization.md"
+      - "docs/usage-pricing.md"
+      - "docs/agent-shell-environment.md"
       - "taskfiles/**"
       - "Taskfile.yml"
+      - "docs/cli-matrix/**"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
+    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/cli-matrix.md", "docs/usage-storage.md", "docs/usage-attribution.md", "docs/usage-organization.md", "docs/usage-pricing.md", "docs/agent-shell-environment.md", "docs/cli-matrix/**", "taskfiles/**", "Taskfile.yml", "crewrig.entry.json"]}
     requires:
       runtime: node@24
       tools: [task]

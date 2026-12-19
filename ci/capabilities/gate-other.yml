@@ -113,10 +113,8 @@ capabilities:
     paths:
       - "scripts/tests/check-markdown-links-shared-references.test.ts"
       - "scripts/tests/lib/governance-*.ts"
-      - "docs/**"
       - "README.md"
       - "AGENTS.md"
-      - "**/*.md"
       - "scripts/check-markdown-links.ts"
       - "scripts/lib/governance/**"
       - "scripts/lib/ci-cache-guard/**"

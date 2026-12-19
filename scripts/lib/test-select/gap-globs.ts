@@ -7,7 +7,10 @@
 //   B  directory cover: for a unit above A_MAX_LINES, the gap files collapsed at B_FRACTION (gap-collapse.ts). Provenance:
 //      the cover and the entry and the shortest chain to a gap file of the glob.
 //   R  declared read: a select.reads glob that matches a tracked file the paths do not match (file coverage, not glob
-//      text), minus OVER_DECLARED. Provenance: the audit row of the capability in docs/test-selection.md.
+//      text), minus OVER_DECLARED. A wildcard glob (isWildcard) is added only when PENDING_WILDCARD_READS names it; a
+//      wildcard glob that PATTERN_SCANS declares is class S instead; any other wildcard glob is not added and is listed
+//      in `wildcardReads` (a finding: the capability must list the files it reads). Provenance: the audit row of the
+//      capability in docs/test-selection.md.
 //   W  pattern read: a rooted wildcard literal of a closure file (gap-wild.ts), added as the glob itself, when it matches a
 //      tracked file the paths do not match. Provenance: the source file and the number of literals.
 //   H  input of a check: CHECK_INPUTS, the paths the check reads and must cover.
@@ -32,6 +35,7 @@ import {
   OVER_DECLARED,
   OWN_TEST_WIRING,
   PATTERN_SCANS,
+  PENDING_WILDCARD_READS,
   PLANNER_VERSION,
   S_RUN,
   T_NOTE,
@@ -49,10 +53,14 @@ export {
   OVER_DECLARED,
   OWN_TEST_WIRING,
   PATTERN_SCANS,
+  PENDING_WILDCARD_READS,
   PLANNER_VERSION,
   ROOT_RE,
   T_NOTE,
 };
+
+/** A select.reads glob with a pattern character (`*`, `?`, `[` or `{`): the glob engine reads it as a pattern. */
+export const isWildcard = (glob: string): boolean => /[*?[{]/.test(glob);
 
 /** What the plan reads of one capability: its id, its `paths:`, its declared reads and its entries. */
 export interface CapInput {
@@ -95,11 +103,19 @@ export interface Dropped {
   count: number;
 }
 
+/** A wildcard select.reads glob of a capability that class R does not add: a finding until the capability lists its reads. */
+export interface WildcardRead {
+  id: string;
+  glob: string;
+}
+
 export interface GapPlan {
   /** The capabilities with `paths:`, in the order given. */
   caps: CapPlan[];
   /** The dropped wildcard values of the closures of those capabilities, sorted by source and value. */
   dropped: Dropped[];
+  /** The wildcard reads that are neither pending nor class S, sorted by capability and glob. */
+  wildcardReads: WildcardRead[];
 }
 
 export interface PlanInput {
@@ -119,6 +135,7 @@ export function planGapGlobs(input: PlanInput): GapPlan {
   const listed = tracked.files;
   const decl = declarationsOf(input.plannerVersion ?? PLANNER_VERSION);
   const dropped = new Map<string, Dropped>();
+  const wildcardReads: WildcardRead[] = [];
   const drafts: Draft[] = [];
   for (const c of input.caps) {
     // Every closure is computed, so the overrides of the rule are seen by every capability (EdgeContext).
@@ -139,12 +156,13 @@ export function planGapGlobs(input: PlanInput): GapPlan {
       if ((OVER_DECLARED[c.id] ?? []).includes(g)) continue;
       const re = globToRegExp(g);
       const outside = listed.filter((f) => re.test(f) && !matched.has(f));
-      if (outside.length > 0)
-        add(
-          g,
-          "R",
-          `declared read, audit row ${c.id} (docs/test-selection.md, Per-capability audit)`,
-        );
+      if (outside.length === 0) continue;
+      const provenance = `declared read, audit row ${c.id} (docs/test-selection.md, Per-capability audit)`;
+      if (!isWildcard(g)) add(g, "R", provenance);
+      // A wildcard the capability declares as a class S scan is added by that scan, below.
+      else if ((PATTERN_SCANS[c.id] ?? []).some((p) => p.glob === g)) continue;
+      else if ((PENDING_WILDCARD_READS[c.id] ?? []).includes(g)) add(g, "R", provenance);
+      else wildcardReads.push({ id: c.id, glob: g });
     }
     const sites = wildSitesOf(cl.files, (f) => input.ctx.edgesOf(f).wild);
     const wild = new Map<string, { source: string; n: number }>();
@@ -175,7 +193,7 @@ export function planGapGlobs(input: PlanInput): GapPlan {
         add(
           p.glob,
           "S",
-          `class S, suite scan: ${p.suite} scans tracked files by pattern (${S_RUN})`,
+          `class S, suite scan: ${p.suite} scans tracked files by pattern (${p.source ?? S_RUN})`,
         );
     for (const g of OWN_TEST_WIRING[c.id] ?? []) add(g, "T", T_NOTE);
     drafts.push({
@@ -207,5 +225,6 @@ export function planGapGlobs(input: PlanInput): GapPlan {
   const list = [...dropped.values()].sort(
     (a, b) => cmp(a.source, b.source) || cmp(a.value, b.value),
   );
-  return { caps, dropped: list };
+  const refused = wildcardReads.sort((a, b) => cmp(a.id, b.id) || cmp(a.glob, b.glob));
+  return { caps, dropped: list, wildcardReads: refused };
 }

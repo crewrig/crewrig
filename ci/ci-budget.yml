@@ -126,9 +126,9 @@ per_class_jobs:
     issue: 2474
   - class: adr
     reference: docs/adr/0026-allow-a-standing-merge-authorisation-given-in-advance.md
-    draft: 39
-    ready: 45
-    reason: "architecture decision records, docs/adr/**; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476"
+    draft: 30
+    ready: 36
+    reason: "architecture decision records, docs/adr/**; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476; lowered from 39/45 to 30/36 by #2473 (class R docs/** narrowed)"
     issue: 2474
   - class: spec
     reference: specs/0287-staged-reusable-workflows.md
@@ -168,15 +168,15 @@ per_class_jobs:
     issue: 2474
   - class: docs-prose
     reference: docs/merge-queue.md
-    draft: 39
-    ready: 45
-    reason: "documentation prose, docs/**/*.md, top-level Markdown and communication/**/*.md; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476"
+    draft: 30
+    ready: 36
+    reason: "documentation prose, docs/**/*.md, top-level Markdown and communication/**/*.md; #2466 measurement on main c13f80662: 39/45; owner end value 5 reached by #2473/#2475/#2476; lowered from 39/45 to 30/36 by #2473 (class R docs/** narrowed)"
     issue: 2474
   - class: docs-suite-read
     reference: docs/plan-format.md
-    draft: 39
-    ready: 45
-    reason: "documentation prose that a contract suite reads by name; #2466 measurement on main c13f80662: 39/45; owner end value 6 reached by #2473/#2475/#2476"
+    draft: 31
+    ready: 37
+    reason: "documentation prose that a contract suite reads by name; #2466 measurement on main c13f80662: 39/45; owner end value 6 reached by #2473/#2475/#2476; lowered from 39/45 to 31/37 by #2473 (class R docs/** narrowed)"
     issue: 2474
   - class: readme
     reference: README.md

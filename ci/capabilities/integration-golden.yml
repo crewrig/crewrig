@@ -28,7 +28,6 @@ capabilities:
       - "crewrig.config.toml"
       - "templates/org-repo/**"
       - "model-mappings/**"
-      - "docs/**"
       - "Taskfile.yml"
       - "ci/capabilities/**"
       - "ci/task-pin.json"
@@ -38,7 +37,7 @@ capabilities:
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
+    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -70,14 +69,13 @@ capabilities:
       - "crewrig.config.toml"
       - "templates/org-repo/**"
       - "model-mappings/**"
-      - "docs/**"
       - "Taskfile.yml"
       - ".gitlab-ci.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
+    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -109,14 +107,13 @@ capabilities:
       - "crewrig.config.toml"
       - "templates/org-repo/**"
       - "model-mappings/**"
-      - "docs/**"
       - "Taskfile.yml"
       - ".gitlab-ci.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "docs/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
+    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
