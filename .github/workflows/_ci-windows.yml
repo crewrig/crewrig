@@ -5,6 +5,11 @@
 # windows-history-import, windows-service-task, windows-services, windows-build, windows-governance and windows-tooling.
 # Five are queue-only lane successors: windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c,
 # windows-crewrig-author and windows-crewrig-extension (spec 0321 step 9, ticket #2156, spec 0320).
+# The input `tier` (spec 0287 R35) is the tier of the run, passed by build.yml from pr-scope; only the five successors
+# read it. Their condition (R36) skips them at `ready`, on a pull request only, so a ready run is green without them.
+# The event guard in that condition is not redundant: on a push the offline check of spec 0309 R6(c) cannot read an
+# input, and accepts an `inputs.*` operand only when the condition holds whatever its value. An empty tier (a failed
+# pr-scope) and every tier but ready run the successors, as full does.
 # Five lanes (spec 0287 R29, R30, R33), chained as:
 #   windows-history-import > windows-service-task > windows-crewrig-launcher-b
 #   windows-services > windows-crewrig-launcher-c
@@ -19,6 +24,8 @@ name: CI windows
 
 on:
   workflow_call:
+    # Spec 0287 R35 and R36: the tier of the run, from pr-scope (build.yml). Read by the five queue-only successors only.
+    inputs: {tier: {type: string, required: false, default: 'full'}}
 
 jobs:
   # Issue #2321, step 8c, lane W successor (spec 0287 R29, R30, R33): this job needs windows-history-import, so the Windows
@@ -319,7 +326,7 @@ jobs:
   # `update` suites (each runs a launcher, a setup and a git clone). Path-gated like the Linux leg
   # (ci/capabilities/windows-other.yml, `windows-crewrig-launcher`), so the gate input stays at its default. Lane successor
   # of windows-governance (spec 0287 R29, R30, R33): a successor holds no slot of its own, so the stage keeps its five slots. The
-  # condition is `!cancelled()` alone, like windows-service-task: a failed predecessor must not hide this suite. Ticket #2156:
+  # condition is `!cancelled()` plus the tier guard of spec 0287 R36 (skipped at the ready tier): a failed predecessor must not hide this suite. Ticket #2156:
   # the suites run in three shards of about the same test time, on three lanes, this job being the first (windows-crewrig-launcher-b
   # and -c run the other files).
   # timeout-minutes: 16 guards against a hung step in any shard. W = 619 s, the largest shard maximum (467 s here, 619 s for -b,
@@ -329,7 +336,7 @@ jobs:
   # 3 x 619 s is 31 minutes, above the 30-minute merge-queue status-check timeout (ADR-0030 decision 4). See spec 0264 R26.
   windows-crewrig-launcher:
     needs: windows-governance
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 16
     steps:
@@ -340,7 +347,7 @@ jobs:
 
   # Ticket #2156: the second shard of the launcher suites (ci/capabilities/windows-launcher.yml), a lane successor of
   # windows-service-task (spec 0287 R29, R30, R33): it holds no slot of its own, so the stage keeps its five. The condition is
-  # `!cancelled()` alone, like windows-crewrig-launcher.
+  # `!cancelled()` plus the R36 tier guard, like windows-crewrig-launcher.
   # timeout-minutes: 16 guards against a hung step in any shard. W = 619 s, this shard's own maximum and the largest of the three,
   # over the green jobs of at least 100 s of the main and merge_group runs 2026-12-18 09:26-21:49 UTC and the pull_request runs
   # 2026-12-17 09:34 to 2026-12-18 21:33 UTC. Shared with the other shards: 16 = ceil((619 + 300) / 60), where 300 s is one network
@@ -348,7 +355,7 @@ jobs:
   # status-check timeout (ADR-0030 decision 4).
   windows-crewrig-launcher-b:
     needs: windows-service-task
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 16
     steps:
@@ -366,7 +373,7 @@ jobs:
   # 30-minute merge-queue status-check timeout (ADR-0030 decision 4).
   windows-crewrig-launcher-c:
     needs: windows-services
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 16
     steps:
@@ -386,7 +393,7 @@ jobs:
   # merge-queue status-check timeout (ADR-0030 decision 4).
   windows-crewrig-author:
     needs: windows-tooling
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 14
     steps:
@@ -397,7 +404,7 @@ jobs:
 
   # Spec 0321 (ticket #2156), steps 9 and 11: the extension family suites on windows-latest (ci/capabilities/windows-extension.yml),
   # with the full install that esbuild needs (`install: ci`). Lane successor of windows-build (spec 0287 R29, R30, R33): it
-  # holds no slot of its own, so the stage keeps its five. The condition is `!cancelled()` alone, like the other lane
+  # holds no slot of its own, so the stage keeps its five. The condition is `!cancelled()` plus the R36 tier guard, like the other lane
   # successors. Its lane, windows-build > windows-crewrig-extension, is the shortest of the five (308 s p50, 358 s p90
   # replayed on 46 green runs, issue #2427).
   # timeout-minutes: 10 (the floor) guards against a hung step in the full install or one of the five suites. W = 154 s, the
@@ -406,7 +413,7 @@ jobs:
   # stall (run 50393454060). Spec 0264 R26 applies to this lane successor as to the others (R15 would give the same floor, 10).
   windows-crewrig-extension:
     needs: windows-build
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:

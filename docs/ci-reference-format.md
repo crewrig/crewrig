@@ -1002,7 +1002,10 @@ whose `command:` is absent or is not `task ci:<id>`:
 - `integration-inertness`: the R39 check of spec 0288 (issue #2360), whose own `run:` step
   posts on epic #1822 and gates itself, with no `task` command.
 - `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 R22), whose own `run:` step
-  must not go through `ci-job` because a failure there runs `cancel-on-failure`.
+  must not go through `ci-job` because a failure there runs `cancel-on-failure`. Its second
+  output is `tier` (spec 0287 R35), one of `draft`, `ready`, `queue`, `push` or `full`. The tiers
+  are GitHub-only run conditions with no GitLab equivalent (spec 0287 R26; ADR-0021, fourth
+  amendment).
 - `paths-plan`: the path decision of every capability, the leading job of `_ci-gate.yml` (spec 0287 R28),
   whose own `run:` step must not go through `ci-job` for the same reason: a failure there would run
   `cancel-on-failure` and cancel the run that the fail-open rule keeps alive.

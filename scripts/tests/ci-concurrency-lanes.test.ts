@@ -839,3 +839,54 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     );
   });
 });
+
+// Spec 0287 R36 (issue #2423): the `tier` operand belongs to the five queue-only successors and to no other job of
+// `_ci-windows.yml`: not to a lane head, not to windows-service-task (they are the ready set, which runs at ready).
+describe("the tier operand sits on the five queue-only Windows successors only (spec 0287 R36, R33)", () => {
+  const FILE = path.join(REPO, ".github", "workflows", "_ci-windows.yml");
+  /** The keys of the jobs whose `if:` reads `inputs.tier` in a `_ci-windows.yml` text, sorted. */
+  const tierJobs = (text: string): string[] =>
+    Object.entries((yaml.load(text) as { jobs: Jobs }).jobs)
+      .filter(([, j]) => String(j.if ?? "").includes("inputs.tier"))
+      .map(([k]) => k)
+      .sort();
+  const text = fs.readFileSync(FILE, "utf8");
+
+  it("the real file: the five successors read inputs.tier, the ready set does not", () => {
+    assert.deepEqual(tierJobs(text), [...WINDOWS_QUEUE_ONLY].sort());
+    for (const k of WINDOWS_READY) assert.ok(!tierJobs(text).includes(k), k);
+  });
+  it("a lane head given a tier operand is caught", () => {
+    const mutated = text.replace(
+      "  windows-services:\n",
+      "  windows-services:\n    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}\n",
+    );
+    assert.notEqual(mutated, text);
+    assert.deepEqual(tierJobs(mutated), [...WINDOWS_QUEUE_ONLY, "windows-services"].sort());
+    assert.notDeepEqual(tierJobs(mutated), [...WINDOWS_QUEUE_ONLY].sort());
+  });
+  it("windows-service-task given a tier operand is caught", () => {
+    const mutated = text.replace(
+      "    needs: windows-history-import\n    if: ${{ !cancelled() }}",
+      "    needs: windows-history-import\n    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}",
+    );
+    assert.notEqual(mutated, text);
+    assert.ok(tierJobs(mutated).includes("windows-service-task"));
+  });
+  it("a successor that lost its tier operand is caught", () => {
+    const mutated = text.replace(
+      /(windows-crewrig-author:\n {4}needs: windows-tooling\n {4}if: )\$\{\{[^\n]*\}\}/,
+      "$1${{ !cancelled() }}",
+    );
+    assert.notEqual(mutated, text);
+    assert.ok(!tierJobs(mutated).includes("windows-crewrig-author"));
+  });
+  it("the successor conditions keep the !cancelled() prefix of R28 (the lane rule reads them)", () => {
+    for (const k of WINDOWS_QUEUE_ONLY)
+      assert.ok(
+        String((yaml.load(text) as { jobs: Jobs }).jobs[k]?.if).startsWith("${{ !cancelled() && "),
+        k,
+      );
+    assert.deepEqual(real.successors, []);
+  });
+});

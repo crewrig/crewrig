@@ -571,7 +571,7 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-split-p
 W scripts/*.ts | pattern read, scripts/tests/ci-split-proof.test.ts; 1 literal(s)
 
 ## ci-push-unfiltered
-closure c00a7e3ad73c3006; paths 31 -> 40; class A
+closure 539a71b5e0601717; paths 32 -> 41; class A
 A package-lock.json | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/lib/yaml-text.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts -> scripts/lib/yaml-text.ts
 A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts
@@ -583,7 +583,7 @@ A scripts/tests/crewrig-launcher-floor.test.ts | code edge: entry scripts/tests/
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## ci-parity
-closure 072573a7fc91ab89; paths 52 -> 135; class B
+closure e600e17e1025a4a6; paths 54 -> 137; class B
 B scripts/lib/build-ci/** | class B, 75% directory cover; code edge: entry scripts/tests/build-ci-synthetic.test.ts, chain scripts/tests/build-ci-synthetic.test.ts -> scripts/lib/build-ci/entry.ts -> scripts/lib/build-ci/check.ts
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/build-ci-real-tree.test.ts, chain scripts/tests/build-ci-real-tree.test.ts -> scripts/tests/lib/ci-task-commands.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/ci-cache-guard/** | class B, 75% directory cover; code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts

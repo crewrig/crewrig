@@ -13,6 +13,8 @@ const REPO = path.resolve(import.meta.dirname, "..", "..");
 // Composed so the root-reader guard stays quiet: the fixture root gets a copy, nothing is read here.
 const ROOT_FILES = [["Task", "file.yml"].join(""), "taskfiles"];
 
+import { readQueueBases } from "../ci-pr-scope.ts";
+import { SKIP_RULES, verdict } from "../ci-result.ts";
 import { checkTaskProvisioning } from "../lib/task-provisioning/index.ts";
 import { readWorkflowUnionYaml } from "./lib/workflow-union.ts";
 import {
@@ -293,7 +295,7 @@ const DEDUPE_OPERAND =
   "(needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true')";
 const GATE_IF = `\${{ !cancelled() && ${DEDUPE_OPERAND} }}`;
 // Spec 0287 R23, D4 and R34: the `if:` of `windows`; the result clause makes it fail open.
-const WINDOWS_IF = `\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') && ${DEDUPE_OPERAND} }}`;
+const WINDOWS_IF = `\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.spec-only != 'true' && needs.pr-scope.outputs.tier != 'draft')) && ${DEDUPE_OPERAND} }}`;
 // Spec 0287 R34 (issue #2424): the one explicit condition of the four Linux callers. A job without a status function
 // is skipped when an indirect ancestor (push-dedupe, off a push) is skipped, so each caller states its own.
 const LINUX_OPERANDS = LINUX_NEEDS.map((n) => `needs.${n}.result == 'success'`);
@@ -308,6 +310,26 @@ const AGGREGATE_STEP_ORDER = [
   "scripts/ci-result.ts",
 ];
 const norm = (v: unknown): string => String(v).replace(/\s+/g, " ").trim();
+// Spec 0287 R36: the five queue-only successors of _ci-windows.yml skip at the ready tier, on a pull request only; the
+// event guard keeps spec 0309 R6(c) true on a push. The lane heads and windows-service-task carry no tier operand.
+const SUCCESSOR_IF =
+  "${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}";
+const SUCCESSORS = [
+  "windows-crewrig-launcher",
+  "windows-crewrig-launcher-b",
+  "windows-crewrig-launcher-c",
+  "windows-crewrig-author",
+  "windows-crewrig-extension",
+];
+const NO_TIER_JOBS = [
+  "windows-history-import",
+  "windows-service-task",
+  "windows-services",
+  "windows-build",
+  "windows-governance",
+  "windows-tooling",
+];
+const QUEUE_LIST = path.join("ci", "queue-protected-bases.txt");
 
 type Doc = Record<string, unknown>;
 const asMap = (v: unknown): Doc => (typeof v === "object" && v !== null ? (v as Doc) : {});
@@ -543,6 +565,69 @@ function assertStagedLayout(root: string): void {
     "_ci-gate.yml holds the reference gate capabilities other than the top-level ones",
   );
   for (const k of ALL_TOP) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
+  assertTierWiring(root);
+}
+
+/** Spec 0287 R1, R35, R36 and R9: where `tier` is produced, passed, read and refused. Throws on a violation. */
+function assertTierWiring(root: string): void {
+  const dir = path.join(root, ".github", "workflows");
+  const callerJobs = asMap(loadYaml(path.join(dir, "build.yml"))["jobs"]);
+  // R35 (c): pr-scope exposes both outputs.
+  assert.deepEqual(
+    Object.keys(asMap(asMap(callerJobs["pr-scope"])["outputs"])).sort(),
+    ["spec-only", "tier"],
+    "pr-scope exposes spec-only and tier",
+  );
+  // R1: the windows caller passes `with: tier` from pr-scope, and no other caller passes tier.
+  assert.deepEqual(
+    asMap(asMap(callerJobs["windows"])["with"]),
+    { tier: "${{ needs.pr-scope.outputs.tier }}" },
+    "windows passes with: tier",
+  );
+  for (const [k, v] of Object.entries(callerJobs))
+    if (k !== "windows")
+      assert.ok(!("tier" in asMap(asMap(v)["with"])), `${k}: no caller but windows passes tier`);
+  // R23: the tier operand sits inside the pull-request-guarded group of the one `if:` of windows.
+  const winIf = norm(asMap(callerJobs["windows"])["if"]);
+  assert.match(
+    winIf,
+    /^\$\{\{ !cancelled\(\) && \(github\.event_name != 'pull_request' \|\| .*outputs\.tier != 'draft'\)\) && /,
+    "windows if: the tier operand is inside the pull-request-guarded group",
+  );
+  assert.equal(winIf.split("outputs.tier").length - 1, 1, "windows if: one tier operand");
+  // R1, R36: the callee declares inputs.tier with default 'full'; the five successors carry the one condition.
+  const win = loadYaml(path.join(dir, "_ci-windows.yml"));
+  const input = asMap(asMap(asMap(asMap(win["on"])["workflow_call"])["inputs"])["tier"]);
+  assert.equal(input["type"], "string", "_ci-windows.yml inputs.tier type");
+  assert.equal(input["default"], "full", "_ci-windows.yml inputs.tier default");
+  const winJobs = asMap(win["jobs"]);
+  for (const k of SUCCESSORS)
+    assert.equal(norm(asMap(winJobs[k])["if"]), SUCCESSOR_IF, `${k}: successor if`);
+  for (const k of NO_TIER_JOBS)
+    assert.ok(!JSON.stringify(asMap(winJobs[k])).includes("inputs.tier"), `${k}: no tier operand`);
+  // R35 (c): the list exists, is readable, non-empty, holds main, and is non-empty only with its recorded evidence.
+  assertQueueList(root);
+}
+
+/** Spec 0287 R35 (c): ci/queue-protected-bases.txt, the offline pieces of the evidence rule. Throws on a violation. */
+function assertQueueList(root: string): void {
+  const file = path.join(root, QUEUE_LIST);
+  assert.ok(fs.existsSync(file), "ci/queue-protected-bases.txt exists");
+  const text = fs.readFileSync(file, "utf8");
+  const bases = readQueueBases(text);
+  assert.notEqual(bases, null, "the list is readable (no release/ line)");
+  assert.ok((bases ?? []).length > 0, "the list is non-empty");
+  assert.ok((bases ?? []).includes("main"), "the list contains main");
+  assert.ok(
+    (bases ?? []).every((b) => !b.startsWith("release/")),
+    "no release/ line",
+  );
+  const comments = text
+    .split(/\r?\n/)
+    .filter((l) => l.trim().startsWith("#"))
+    .join("\n");
+  assert.match(comments, /Evidence \(read-only, \d{4}-\d{2}-\d{2}\)/, "the recorded evidence");
+  assert.match(comments, /`ci-result`/, "the evidence names ci-result");
 }
 
 test("the committed layout is the seven-file staged layout of spec 0287 (R1-R4, R9)", () => {
@@ -1005,4 +1090,174 @@ test("docs/ci-reference-format.md lists exactly the own-command capabilities (D2
     "release-framework-stable",
   ]);
   assert.deepEqual(ownCommandCapabilities(), listed);
+});
+
+test("spec 0287 R9: the tier wiring (windows with: tier, inputs.tier, the successor condition, the list)", () => {
+  assertTierWiring(REPO);
+});
+
+test("spec 0287 R9: each mutation of the tier wiring fails the assertion function", () => {
+  const roots: string[] = [];
+  const mutate = (file: string, edit: (doc: Doc) => void) => {
+    const r = mutated(file, edit);
+    roots.push(r);
+    return r;
+  };
+  const job = (d: Doc, k: string): Doc => asMap(asMap(d["jobs"])[k]);
+  /** A mutated copy whose list file text is `edit(text)`, or removed when `edit` returns undefined. */
+  const withList = (edit: (text: string) => string | undefined) => {
+    const r = mutate("build.yml", () => undefined);
+    const f = path.join(r, QUEUE_LIST);
+    const next = edit(fs.readFileSync(f, "utf8"));
+    if (next === undefined) fs.rmSync(f);
+    else fs.writeFileSync(f, next);
+    return r;
+  };
+  try {
+    assert.doesNotThrow(() => assertTierWiring(mutate("build.yml", () => undefined)));
+    const cases: [string, string, string, (d: Doc) => void][] = [
+      [
+        "with: tier dropped from windows",
+        "build.yml",
+        "windows passes with: tier",
+        (d) => void delete job(d, "windows")["with"],
+      ],
+      [
+        "tier passed by another caller",
+        "build.yml",
+        "no caller but windows passes tier",
+        (d) =>
+          void (job(d, "modules")["with"] = { ...asMap(job(d, "modules")["with"]), tier: "x" }),
+      ],
+      [
+        "the tier operand lifted out of the pull-request group",
+        "build.yml",
+        "windows if|the tier operand is inside the pull-request-guarded group",
+        (d) => {
+          const w = job(d, "windows");
+          w["if"] = String(w["if"])
+            .replace(" && needs.pr-scope.outputs.tier != 'draft'", "")
+            .replace(
+              ") && (needs.push-dedupe",
+              ") && needs.pr-scope.outputs.tier != 'draft' && (needs.push-dedupe",
+            );
+        },
+      ],
+      [
+        "pr-scope without the tier output",
+        "build.yml",
+        "pr-scope exposes spec-only and tier",
+        (d) => void delete asMap(job(d, "pr-scope")["outputs"])["tier"],
+      ],
+      [
+        "inputs.tier dropped from the callee",
+        "_ci-windows.yml",
+        "inputs.tier|Cannot|undefined",
+        (d) => void delete asMap(asMap(d["on"])["workflow_call"])["inputs"],
+      ],
+      [
+        "inputs.tier default changed",
+        "_ci-windows.yml",
+        "inputs.tier default",
+        (d) =>
+          void (asMap(asMap(asMap(asMap(d["on"])["workflow_call"])["inputs"])["tier"])["default"] =
+            "ready"),
+      ],
+      [
+        "a successor without the pull-request guard",
+        "_ci-windows.yml",
+        "successor if",
+        (d) =>
+          void (job(d, "windows-crewrig-author")["if"] =
+            "${{ !cancelled() && inputs.tier != 'ready' }}"),
+      ],
+      [
+        "a successor without the tier operand",
+        "_ci-windows.yml",
+        "successor if",
+        (d) => void (job(d, "windows-crewrig-launcher")["if"] = "${{ !cancelled() }}"),
+      ],
+      [
+        "a successor without !cancelled()",
+        "_ci-windows.yml",
+        "successor if",
+        (d) =>
+          void (job(d, "windows-crewrig-extension")["if"] =
+            "${{ github.event_name != 'pull_request' || inputs.tier != 'ready' }}"),
+      ],
+      [
+        "a successor with another operand",
+        "_ci-windows.yml",
+        "successor if",
+        (d) =>
+          void (job(d, "windows-crewrig-launcher-c")["if"] =
+            "${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') && needs.windows-services.result == 'success' }}"),
+      ],
+      ...NO_TIER_JOBS.map((k): [string, string, string, (d: Doc) => void] => [
+        `${k} given a tier operand`,
+        "_ci-windows.yml",
+        `${k}: no tier operand`,
+        (d) =>
+          void (job(d, k)["if"] =
+            "${{ !cancelled() && (github.event_name != 'pull_request' || inputs.tier != 'ready') }}"),
+      ]),
+    ];
+    for (const [name, file, pattern, edit] of cases)
+      assert.throws(() => assertStagedLayout(mutate(file, edit)), new RegExp(pattern), name);
+    // The layout assertion reaches the exact text of the windows if: first; the tier assertion bites on its own too.
+    const lifted = cases.find(([name]) => name.includes("lifted"));
+    assert.ok(lifted);
+    assert.throws(
+      () => assertTierWiring(mutate(lifted[1], lifted[3])),
+      /the tier operand is inside the pull-request-guarded group/,
+    );
+
+    const listCases: [string, (text: string) => string | undefined, string][] = [
+      ["a missing list", () => undefined, "exists"],
+      ["an empty list", () => "", "non-empty"],
+      ["a list of comments only", (t) => t.replace(/^main$/m, ""), "non-empty"],
+      ["a list without main", (t) => t.replace(/^main$/m, "develop"), "contains main"],
+      ["a release/ line", (t) => `${t}release/1.0\n`, "readable"],
+      [
+        "a list with no recorded evidence",
+        (t) => t.replace(/Evidence \(read-only/, "Notes (read-only"),
+        "the recorded evidence",
+      ],
+    ];
+    for (const [name, edit, pattern] of listCases)
+      assert.throws(() => assertTierWiring(withList(edit)), new RegExp(pattern), name);
+  } finally {
+    for (const r of roots) fs.rmSync(r, { recursive: true, force: true });
+  }
+});
+
+test("spec 0287 R32, R35: ci-result keeps its shape and the draft skip row of windows", () => {
+  const callerJobs = asMap(loadYaml(path.join(REPO, ".github", "workflows", "build.yml"))["jobs"]);
+  assertAggregate(loadYaml(path.join(REPO, ".github", "workflows", "build.yml")), callerJobs);
+  const j = asMap(callerJobs["ci-result"]);
+  assert.equal(norm(j["if"]), "${{ always() }}");
+  assert.deepEqual(
+    [...(j["needs"] as string[])].sort(),
+    Object.keys(callerJobs)
+      .filter((k) => k !== "ci-result")
+      .sort(),
+  );
+  const draft = {
+    event: "pull_request",
+    needs: { "pr-scope": { result: "success", outputs: { "spec-only": "false", tier: "draft" } } },
+    selected: "all",
+    groupIds: {},
+  };
+  assert.equal(SKIP_RULES["windows"]?.(draft), true, "a windows skip at draft is permitted");
+  const ready = {
+    ...draft,
+    needs: { "pr-scope": { result: "success", outputs: { "spec-only": "false", tier: "ready" } } },
+  };
+  assert.equal(SKIP_RULES["windows"]?.(ready), false, "and refused at ready");
+  assert.equal(
+    verdict({ ...ready, needs: { ...ready.needs, windows: { result: "skipped" } } }).some(
+      (o) => o.job === "windows",
+    ),
+    true,
+  );
 });

@@ -11,12 +11,12 @@ per_merged_pr_runner_minutes:
 tiers:
   draft:
     critical_path_s:
-      value: 240
-      reason: "ADR-0030 decision 9: the draft p90 SLO of 4 minutes at adoption, in seconds; checked once tier detection lands (#2423)"
-      issue: 2421
+      value: 720
+      reason: "Exceeds the 240 s of the 4-minute adoption SLO: the p90-sum path model with worst-case selection (every Linux group selected) projects 689 s for a draft run, rounded up to 720 s with 31 s of headroom; tighten by 2027-01-15, after the SLO alert of #2425 and the model fix tracked in #2444 (set by #2423, owner decision 2026-12-19)"
+      issue: 2423
     runner_minutes:
       value: 55
-      reason: "ADR-0030 decision 10: runner-minutes of a typical draft run, the sum of per-job p50 (R1); checked once tier detection lands (#2423)"
+      reason: "ADR-0030 decision 10: runner-minutes of a typical draft run, the sum of per-job p50 (R1): 52.8 projected, kept at 55 with 2.2 minutes of headroom (set by #2423, owner decision 2026-12-19)"
       issue: 2421
     slo_p90_s:
       value: 240
@@ -28,12 +28,12 @@ tiers:
       issue: 2421
   ready:
     critical_path_s:
-      value: 420
-      reason: "ADR-0030 decision 9: the ready p90 SLO of 7 minutes at adoption, in seconds; checked once tier detection lands (#2423)"
-      issue: 2421
+      value: 720
+      reason: "Exceeds the 420 s of the 7-minute adoption SLO: the p90-sum path model with worst-case selection (every Linux group selected) projects 689 s for a ready run, rounded up to 720 s with 31 s of headroom; tighten by 2027-01-15, after the SLO alert of #2425 and the model fix tracked in #2444 (set by #2423, owner decision 2026-12-19)"
+      issue: 2423
     runner_minutes:
       value: 71
-      reason: "ADR-0030 decision 10: runner-minutes of a typical ready run, never above today's median pull-request run (R1); checked once tier detection lands (#2423)"
+      reason: "ADR-0030 decision 10: runner-minutes of a typical ready run, never above today's median pull-request run (R1): 67.6 projected, kept at 71 with 3.4 minutes of headroom (set by #2423, owner decision 2026-12-19)"
       issue: 2421
     slo_p90_s:
       value: 420

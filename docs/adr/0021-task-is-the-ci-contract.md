@@ -9,7 +9,9 @@
 *Amendment: shared stage taxonomy*. Amended again by
 [spec 0287](../../specs/0287-staged-reusable-workflows.md)
 (issue #1933): see *Third amendment: the Windows group on spec-only pull
-requests*.
+requests*. Amended a fourth time by
+[spec 0287](../../specs/0287-staged-reusable-workflows.md) (issue #2423): see
+*Fourth amendment: the pull-request tiers, the merge queue and the push dedupe*.
 
 ## Context
 
@@ -415,3 +417,174 @@ The evidence (R24(c), R25 and R27) is recorded in the pull request body: two
 probe runs before the merge, and the first real spec-only pull request to `main`
 after it, whose merge box is checked by the coordinator. Until that evidence
 exists, the time goal is not measured.
+
+## Fourth amendment: the pull-request tiers, the merge queue and the push dedupe
+
+Dated 2026-12-19. Issue #2423, epic #2413. It records decisions 1 to 3 and 8 of
+[ADR-0030](0030-tier-the-pull-request-ci-by-lifecycle-behind-a.md), as spec
+[0287](../../specs/0287-staged-reusable-workflows.md) 4.3.0 realises them (R22
+to R26, R32, R34 to R36). The earlier amendments keep their text. Where this one
+supersedes a statement, it says so, in the section below.
+
+### Decision: five tiers for the pull-request run
+
+`pr-scope` (R22) exposes a second output, `tier`, beside `spec-only`. It takes
+one of five values (R35). An absent or empty value, any other value and a
+detection error are all read as `full` (fail-open, R24).
+
+| `tier` | Event | Runs |
+|---|---|---|
+| `draft` | `pull_request` with the draft flag true (`opened`, `synchronize`, `reopened`, `converted_to_draft`) | gate, `ratchet`, `lint-typescript` and the Linux jobs that R28 selects; no Windows |
+| `ready` | `pull_request` with the draft flag false (`ready_for_review` included) | the draft set, plus the five Windows lane heads and `windows-service-task`; the five queue-only successors skip |
+| `queue` | `merge_group` | everything, unfiltered, as on a push to `main` (spec 0309 R6) |
+| `push` | push to `main` | everything, unless the push dedupe skips it (below) |
+| `full` | push to `release/**`, `workflow_dispatch`, a `pull_request` whose base is not in the committed list, a detection error | everything, as before |
+
+- `tier` and `spec-only` are computed independently. A spec-only pull request
+  still skips Windows at `draft` and at `ready`, and `queue` runs everything
+  whatever `spec-only` holds (R35, R23).
+- The `windows` caller keeps one `if:` (R23). With `pr-scope` successful, it is
+  skipped on a pull request when `spec-only` is `true` or `tier` is `draft`. At
+  `ready` it runs, and the five queue-only successors inside it skip on their own
+  condition (R36).
+- The successors read `inputs.tier` under a pull-request guard,
+  `github.event_name != 'pull_request' || inputs.tier != 'ready'` (R36). The
+  guard is not redundant: the offline check of spec 0309 R6(c) cannot know an
+  input on a push, so a plain `inputs.*` test would fail it.
+- Hard ordering (decision 2). The `ready` tier skips five Windows jobs before the
+  merge. A base is in the list only when the ruleset that guards it requires
+  `ci-result` and has an active merge queue rule (R35, R5). Only a listed base
+  gets `draft` and `ready`; every other base is `full`. The reading of
+  2026-12-18 found both on `main-protected` (ruleset 16466901), and `main` is
+  the only entry.
+
+### The committed list of queue-protected bases
+
+`ci/queue-protected-bases.txt` holds one branch name per line. Blank lines and
+lines starting with `#` are ignored (R35). It holds `main`. An empty list, and a
+list that cannot be read, make `ready` behave as `full` (decision 2). A line
+that names a `release/` branch makes the list unreadable, and `release/**` is
+never listed: `release-protected` gets no queue, and its pull requests stay
+`full`.
+
+The owner accepted an offline structural assertion plus one recorded evidence
+line for the ruleset condition (spec 0287, open question). CI does not re-read
+the ruleset, so a later removal of `ci-result` from it is not detected by CI.
+
+### The merge queue and `ci-result` (#2420)
+
+- `build.yml` runs on `merge_group` with `types: [checks_requested]` (R32). Every
+  capability runs there, as on a push to `main`, so the queue run is the
+  unfiltered set on the exact merge result.
+- `ci-result` (R32) is the aggregate required check. It is a top-level job with
+  `if: always()` and a `needs` on every other job, and it reports on
+  `pull_request`, `merge_group` and `push`. It fails, naming each offending job,
+  when a needed result is neither `success` nor a permitted `skipped`. It is
+  required on `main-protected` next to `ratchet` and `lint-typescript` (R5, R21).
+- The pre-merge invariant of ADR-0030 (before any merge into `main`, the full
+  unfiltered set runs on the exact merge result) is enforced by the queue run and
+  `ci-result`, not by the tiers. A draft cannot merge, and the queue run is
+  required through `ci-result`, so the draft and ready tiers never weaken it. The
+  ready run is the agent's precondition before the enqueue (ADR-0030 decision 6);
+  the merge queue is the enforced gate.
+- The permitted skips are those of R32: `windows` on a pull request when
+  `pr-scope` succeeded and `spec-only` is `true` or `tier` is `draft`, and
+  `gate`, the four Linux callers and `windows` on a deduplicated push (R34). At
+  `ready` the `windows` caller reports success, because the successors skipped
+  inside it do not fail it.
+
+### The push dedupe (#2424)
+
+On a push to `main`, `push-dedupe` (R34) looks for a run of `Build & Validate`
+whose event is `merge_group`, whose conclusion is `success` and whose tree SHA
+equals the pushed commit's tree (`HEAD^{tree}`). The tree SHA is the identity,
+not the commit SHA. If such a run exists, `gate`, `modules`, `governance`,
+`extensions`, `integration` and `windows` are skipped, and `ci-result` reports
+success and cites the run id in its job summary. Otherwise, or on any error,
+every job runs. `ratchet`, `lint-typescript` and `pr-scope` keep running on a
+deduplicated push. A push to `release/**` is always a full run. The daily
+exhaustive run is unchanged.
+
+### The budget contexts
+
+`scripts/ci-budget-check.ts` (ADR-0030 decision 11, #2421) evaluates the `if:`
+conditions of the draft and ready tiers in the contexts that R36 gives:
+`pr-scope` `success` with the `tier` of that tier, and `push-dedupe` `skipped`
+(R34). Both tiers are checked tiers. The queue projection is unchanged. The
+per-tier figures stay in `ci/ci-budget.yml`, and this section restates none.
+
+### GitLab: an accepted, non-silent gap
+
+The tiers, the list reader, the `tier` operand and the push dedupe are GitHub run
+conditions, of the same kind as `pr-scope` (R26). `.gitlab-ci.yml` gains no tier
+logic, no list reader and no `push-dedupe` job. `ci-budget` is the only addition
+GitLab receives (ADR-0030, Neutral). The gap is that GitLab runs one set on every
+merge request, while GitHub runs a tier for each stage of a pull request's
+lifecycle. It
+is accepted, and it is not silent: the `pr-scope` capability's `exception.evidence`
+and this section state it.
+
+The accepted gap of the third amendment, between the unfiltered reference and the
+GitHub run, now also covers draft and ready pull requests. At `draft` the
+`windows` caller reports as skipped, and at `ready` the five queue-only successors
+report as skipped inside a successful `windows` caller. The third amendment's
+terms apply to both.
+
+### Consequences of the tiers
+
+- Positive: a draft push and a review fix pass no longer run Windows (ADR-0030,
+  Consequences). A ready pull request runs the five Windows lane heads and
+  `windows-service-task`. The pre-merge set does not shrink, because the queue run
+  is unfiltered.
+- Negative: `ci-result` reads the caller jobs only, so it cannot see a ready-set
+  job skipped inside a green `windows` caller. The wiring test of R9 and the first
+  real ready run cover that; whether a later ticket reads the jobs of a run through
+  the API is open (spec 0287). Windows successor failures (launcher, author,
+  extension) surface at the queue, where an ejection costs the entries behind it,
+  until #2428 brings them under the ready budget (ADR-0030, Negative). A pull
+  request can change the list it is classified by. R35 does not name the ref the
+  list is read from; the plan reads the merge ref, so the ordering of decision 2
+  rests on review of a change to the list until the spec names the ref.
+- Neutral: the GitLab gap above. The daily exhaustive run, the side workflows on
+  `push` and the CLI matrix are unchanged (ADR-0030, Neutral).
+
+The tiers are not measured by this amendment, and it records no run id. The
+evidence is the first real run of each tier (R36 (d)), with its run ids in the
+pull request body.
+
+### Rejected alternatives (this amendment)
+
+- **The draft flag read in the `windows` `if:`** (`github.event.pull_request.draft`).
+  It has no base list (decision 2), it moves the classification out of `pr-scope`
+  (R22), and it is outside the closed `if:` grammar that spec 0309 R6(c) accepts
+  (`scripts/lib/ci-push/gha-if.ts`), so it would need an evaluator change.
+- **Two `windows` callers.** The six-caller layout of R1 and the lanes would
+  break, and a successor could not `needs` a job of another callee.
+- **A plain `inputs.tier` test on the successors** (the first form of R36). It
+  fails spec 0309 R6(c): on a push an `inputs.*` value is unknown, and the offline
+  check reported five findings on the real tree. The pull-request guard is the
+  form that passes; its runtime result is the same, since `ready` exists only on a
+  pull request.
+- **A tier-agnostic filter applied to the queue run.** One filter for every run,
+  the merge queue included, would make the queue set smaller than the push set,
+  which decision 1 forbids before a merge. The saving comes from the pull-request
+  tiers, not from the queue.
+- **The list read from the base ref.** A pull request controls the workflow and
+  the script that read the list in any case, and release entries are refused
+  either way.
+- **Teaching `evaluate.ts` the callee inputs.** It would change the contract of
+  spec 0309 R6, which this ticket does not amend.
+
+### Earlier statements superseded by this amendment
+
+- The note in the *Consequence on branch protection* section of the amendment of
+  2026-10-25, that the executing account holds the `maintain` role, is superseded
+  on that point by ADR-0030 decision 5. The repository owner, a repository admin,
+  applies ruleset changes by hand after explicit authorisation, and no agent edits
+  a ruleset or branch protection (spec 0287 R5). The rest of that section stands.
+- The statement of the third amendment that no other caller job and no other
+  top-level job carries an `if:`, and its `windows` condition block, are superseded
+  by R23 and R34 of spec 0287 4.3.0. The `windows` caller carries the tier and
+  dedupe operands; `gate` and the four Linux callers carry the explicit conditions
+  of R34; `push-dedupe` carries its own `if:`. The rest of the third amendment
+  stands, including the spec-only skip, the accepted gap and the GitLab section.

@@ -28,9 +28,10 @@ permissions:
   actions: write
 
 jobs:
-  # Spec 0287 R22-R24: classify the pull request as spec-only. A top-level job with its own
-  # `run:` step and no ci-job, so a failure never runs cancel-on-failure; no `needs`, no `if:`, no
-  # `continue-on-error`. `windows` reads its output (fail open: a failed pr-scope runs Windows).
+  # Spec 0287 R22-R24 and R35: classify the pull request as spec-only and by tier (draft, ready, queue, push or full).
+  # A top-level job with its own `run:` step and no ci-job, so a failure never runs cancel-on-failure; no `needs`, no
+  # `if:`, no `continue-on-error`. `windows` reads both outputs (fail open: a failed pr-scope runs Windows, and an absent
+  # or unexpected tier reads as full). PR_DRAFT is the draft flag of the pull request, empty on the other events.
   pr-scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -38,6 +39,7 @@ jobs:
       contents: read
     outputs:
       spec-only: ${{ steps.scope.outputs.spec-only }}
+      tier: ${{ steps.scope.outputs.tier }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,6 +48,8 @@ jobs:
         with:
           node-version: 24
       - id: scope
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
 
   # Spec 0287 R34 (issue #2424): on a push, looks for a green merge_group run of this tree and feeds the `if:` of
@@ -139,12 +143,16 @@ jobs:
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
-  # Spec 0287 R23 and D4: skipped only for a pull request whose pr-scope succeeded with spec-only true, or on a
-  # deduplicated push (the last operand, R34).
+  # Spec 0287 R23, R35 and R36: skipped on a pull request whose pr-scope succeeded with spec-only true or with tier
+  # draft, and on a deduplicated push (the last operand, R34). The tier operand sits inside the pull-request group, so a
+  # push keeps the condition true whatever pr-scope holds (spec 0309 R6(c)). `tier` reaches _ci-windows.yml, where the
+  # five queue-only successors skip at ready; the windows caller itself reports success at ready.
   windows:
     needs: [pr-scope, push-dedupe]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.spec-only != 'true') && (needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true') }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.spec-only != 'true' && needs.pr-scope.outputs.tier != 'draft')) && (needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true') }}
     uses: ./.github/workflows/_ci-windows.yml
+    with:
+      tier: ${{ needs.pr-scope.outputs.tier }}
 
   # Spec 0287 R32 (issue #2420): the aggregate required check. It runs after every other job (`always()`), and
   # scripts/ci-result.ts fails on any needed result that is neither success nor a skip its SKIP_RULES permit, since

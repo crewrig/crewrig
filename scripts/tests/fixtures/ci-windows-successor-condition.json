@@ -1,0 +1,290 @@
+[
+  {
+    "event": "pull_request",
+    "tier": "draft",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "tier": "draft",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "tier": "ready",
+    "cancelled": false,
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "tier": "ready",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "tier": "queue",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "tier": "queue",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "tier": "push",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "tier": "push",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "tier": "full",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "tier": "full",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "pull_request",
+    "tier": "",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "pull_request",
+    "tier": "",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "merge_group",
+    "tier": "draft",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "tier": "draft",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "merge_group",
+    "tier": "ready",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "tier": "ready",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "merge_group",
+    "tier": "queue",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "tier": "queue",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "merge_group",
+    "tier": "push",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "tier": "push",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "merge_group",
+    "tier": "full",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "tier": "full",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "merge_group",
+    "tier": "",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "merge_group",
+    "tier": "",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "push",
+    "tier": "draft",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "tier": "draft",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "push",
+    "tier": "ready",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "tier": "ready",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "push",
+    "tier": "queue",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "tier": "queue",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "push",
+    "tier": "push",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "tier": "push",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "push",
+    "tier": "full",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "tier": "full",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "push",
+    "tier": "",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "push",
+    "tier": "",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "draft",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "draft",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "ready",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "ready",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "queue",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "queue",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "push",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "push",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "full",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "full",
+    "cancelled": true,
+    "expected": "skip"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "",
+    "cancelled": false,
+    "expected": "run"
+  },
+  {
+    "event": "workflow_dispatch",
+    "tier": "",
+    "cancelled": true,
+    "expected": "skip"
+  }
+]
