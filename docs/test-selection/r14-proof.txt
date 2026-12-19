@@ -1,44 +1,28 @@
 # R14 acceptance proof (spec 0325 R14), written by scripts/test-select-replay.ts --write.
 # Former paths: the pull-request paths of origin/main.
-# Added paths: 27; proved: 27; missing: 0.
+# Added paths: 8; proved: 0; missing: 8.
 # A path is proved when a file it matches is in the closure of one of its capability's entries. The chain is the
 # shortest import chain from that entry, over the strict graph (no wildcard literal edge) when it exists there.
 
 ## mempalace
-entries: 21, paths: 43 (origin/main: 41), added: 2
-- scripts/ci-cache-guard.ts: scripts/ci-cache-guard.ts in the closure of scripts/ci-cache-guard.ts (strict): scripts/ci-cache-guard.ts
-- scripts/tests/lib/capability.ts: scripts/tests/lib/capability.ts in the closure of scripts/tests/mempalace-pin-compare.test.ts (strict): scripts/tests/mempalace-pin-compare.test.ts -> scripts/tests/lib/capability.ts
+entries: 21, paths: 81 (origin/main: 81), added: 0
+added paths: none
 
 ## e2e
-entries: 40, paths: 16 (origin/main: 11), added: 5
-- scripts/lib/skill-evals/**: scripts/lib/skill-evals/claude-child.ts in the closure of scripts/tests/e2e-judge-differential.test.ts (strict): scripts/tests/e2e-judge-differential.test.ts -> scripts/tests/lib/e2e-judge-ts.ts -> tests/e2e/lib/llm_judge.ts -> tests/e2e/lib/llm_judge_drivers/claude-cli.ts -> scripts/lib/skill-evals/claude-child.ts
-- scripts/lib/taskfile-tree-parse.ts: scripts/lib/taskfile-tree-parse.ts in the closure of scripts/tests/e2e-report.test.ts (strict): scripts/tests/e2e-report.test.ts -> scripts/lib/taskfile-tree.ts -> scripts/lib/taskfile-tree-parse.ts
-- scripts/lib/taskfile-tree.ts: scripts/lib/taskfile-tree.ts in the closure of scripts/tests/e2e-report.test.ts (strict): scripts/tests/e2e-report.test.ts -> scripts/lib/taskfile-tree.ts
-- scripts/lib/usage-headless.ts: scripts/lib/usage-headless.ts in the closure of scripts/tests/e2e-oracle-scenarios.test.ts (strict): scripts/tests/e2e-oracle-scenarios.test.ts -> scripts/lib/probe-antigravity/run.ts -> scripts/lib/probe-antigravity/usage-adapter.ts -> scripts/lib/usage-headless.ts
-- scripts/tests/lib/hermetic-env.ts: scripts/tests/lib/hermetic-env.ts in the closure of scripts/tests/e2e-auth-differential.test.ts (strict): scripts/tests/e2e-auth-differential.test.ts -> scripts/tests/lib/e2e-entry-diff.ts -> scripts/tests/lib/hermetic-env.ts
+entries: 40, paths: 58 (origin/main: 59), added: 0
+added paths: none
 
 ## extension-builders-ts
-entries: 45, paths: 43 (origin/main: 33), added: 10
-- scripts/lib/escape-control.ts: scripts/lib/escape-control.ts in the closure of scripts/build-extension.ts (strict): scripts/build-extension.ts -> scripts/lib/extension/build-main.ts -> scripts/lib/extension/render-extension.ts -> scripts/lib/extension/validate.ts -> scripts/lib/org-mcp.ts -> scripts/lib/escape-control.ts
-- scripts/lib/git-env.ts: scripts/lib/git-env.ts in the closure of scripts/tests/extension-hook-static-reads.test.ts (strict): scripts/tests/extension-hook-static-reads.test.ts -> scripts/tests/lib/extension-sandbox.ts -> scripts/lib/git-env.ts
-- scripts/lib/hook-command.ts: scripts/lib/hook-command.ts in the closure of scripts/build-extension.ts (strict): scripts/build-extension.ts -> scripts/lib/extension/build-main.ts -> scripts/lib/extension/render-extension.ts -> scripts/lib/extension/gemini-render.ts -> scripts/lib/extension/hooks-emit.ts -> scripts/lib/hook-command.ts
-- scripts/lib/hook-descriptor.ts: scripts/lib/hook-descriptor.ts in the closure of scripts/build-extension.ts (strict): scripts/build-extension.ts -> scripts/lib/extension/build-main.ts -> scripts/lib/extension/render-extension.ts -> scripts/lib/extension/gemini-render.ts -> scripts/lib/extension/hooks-emit.ts -> scripts/lib/hook-command.ts -> scripts/lib/hook-descriptor.ts
-- scripts/lib/provenance-marker.ts: scripts/lib/provenance-marker.ts in the closure of scripts/build-extension.ts (strict): scripts/build-extension.ts -> scripts/lib/extension/build-main.ts -> scripts/lib/extension/check-arms.ts -> scripts/lib/extension/provenance-stamp.ts -> scripts/lib/provenance-marker.ts
-- scripts/tests/lib/component-resolve-golden.ts: scripts/tests/lib/component-resolve-golden.ts in the closure of scripts/tests/extension-check-scan.test.ts (strict): scripts/tests/extension-check-scan.test.ts -> scripts/tests/lib/shell-extension-harness.ts -> scripts/tests/lib/component-resolve-golden.ts
-- scripts/tests/lib/golden-reconcile.ts: scripts/tests/lib/golden-reconcile.ts in the closure of scripts/tests/extension-check-scan.test.ts (strict): scripts/tests/extension-check-scan.test.ts -> scripts/tests/lib/shell-extension-harness.ts -> scripts/tests/lib/component-resolve-golden.ts -> scripts/tests/lib/golden-reconcile.ts
-- scripts/tests/lib/path-scrub.ts: scripts/tests/lib/path-scrub.ts in the closure of scripts/tests/extension-check-scan.test.ts (strict): scripts/tests/extension-check-scan.test.ts -> scripts/tests/lib/shell-extension-harness.ts -> scripts/tests/lib/component-resolve-golden.ts -> scripts/tests/lib/path-scrub.ts
-- scripts/tests/lib/setup-source-scan.ts: scripts/tests/lib/setup-source-scan.ts in the closure of scripts/tests/extension-hooks-entry-form.test.ts (strict): scripts/tests/extension-hooks-entry-form.test.ts -> scripts/tests/lib/setup-source-scan.ts
-- scripts/tests/lib/yaml-lib.ts: scripts/tests/lib/yaml-lib.ts in the closure of scripts/tests/extension-check.test.ts (strict): scripts/tests/extension-check.test.ts -> scripts/tests/lib/plugin-ctx.ts -> scripts/tests/lib/yaml-lib.ts
+entries: 45, paths: 73 (origin/main: 74), added: 0
+added paths: none
 
 ## skill-scripts-ts
-entries: 54, paths: 25 (origin/main: 15), added: 10
-- scripts/lib/forge-detect.ts: scripts/lib/forge-detect.ts in the closure of scripts/tests/skill-scripts-pr-reviewer-forges.test.ts (strict): scripts/tests/skill-scripts-pr-reviewer-forges.test.ts -> scripts/lib/forge-detect.ts
-- scripts/lib/git-env.ts: scripts/lib/git-env.ts in the closure of scripts/tests/skill-scripts-copied-skill.test.ts (strict): scripts/tests/skill-scripts-copied-skill.test.ts -> scripts/tests/lib/skill-scripts-observe.ts -> scripts/tests/lib/golden-normalize.ts -> scripts/tests/lib/worktree-fixtures.ts -> scripts/lib/git-env.ts
-- scripts/lib/governance/**: scripts/lib/governance/agent-profiles-tuning.ts in the closure of scripts/tests/skill-scripts-pr-logbook-check-references.test.ts (strict): scripts/tests/skill-scripts-pr-logbook-check-references.test.ts -> scripts/lib/crewrig-cli/author/check.ts -> scripts/lib/crewrig-cli/author/metadata.ts -> scripts/lib/governance/agent-profiles.ts -> scripts/lib/governance/agent-profiles-tuning.ts
-- scripts/lib/ticket-ownership.ts: scripts/lib/ticket-ownership.ts in the closure of scripts/tests/skill-scripts-pr-reviewer-forges.test.ts (strict): scripts/tests/skill-scripts-pr-reviewer-forges.test.ts -> scripts/lib/forge-detect.ts -> scripts/lib/ticket-ownership.ts
-- scripts/lib/ts-scope.ts: scripts/lib/ts-scope.ts in the closure of scripts/tests/callers-sweep.test.ts (strict): scripts/tests/callers-sweep.test.ts -> scripts/lib/ts-scope.ts
-- scripts/tests/harness-curator-check-summary.test.ts: scripts/tests/harness-curator-check-summary.test.ts in the closure of scripts/tests/harness-curator-check-summary.test.ts (strict): scripts/tests/harness-curator-check-summary.test.ts
-- scripts/tests/lib/golden-normalize.ts: scripts/tests/lib/golden-normalize.ts in the closure of scripts/tests/skill-scripts-copied-skill.test.ts (strict): scripts/tests/skill-scripts-copied-skill.test.ts -> scripts/tests/lib/skill-scripts-observe.ts -> scripts/tests/lib/golden-normalize.ts
-- scripts/tests/lib/harness-curator-callers.ts: scripts/tests/lib/harness-curator-callers.ts in the closure of scripts/tests/callers-sweep.test.ts (strict): scripts/tests/callers-sweep.test.ts -> scripts/tests/lib/callers-sweep.ts -> scripts/tests/lib/harness-curator-callers.ts
-- scripts/tests/lib/hermetic-env.ts: scripts/tests/lib/hermetic-env.ts in the closure of scripts/tests/skill-scripts-copied-skill.test.ts (strict): scripts/tests/skill-scripts-copied-skill.test.ts -> scripts/tests/lib/skill-scripts-observe.ts -> scripts/tests/lib/hermetic-env.ts
-- scripts/tests/lib/worktree-fixtures.ts: scripts/tests/lib/worktree-fixtures.ts in the closure of scripts/tests/skill-scripts-copied-skill.test.ts (strict): scripts/tests/skill-scripts-copied-skill.test.ts -> scripts/tests/lib/skill-scripts-observe.ts -> scripts/tests/lib/golden-normalize.ts -> scripts/tests/lib/worktree-fixtures.ts
+entries: 54, paths: 87 (origin/main: 79), added: 8
+- CLAUDE.md: MISSING: no file of any entry's closure matches it
+- CONTRIBUTING.md: MISSING: no file of any entry's closure matches it
+- DEVELOPMENT.md: MISSING: no file of any entry's closure matches it
+- .github/copilot-instructions.md: MISSING: no file of any entry's closure matches it
+- docker/e2e/README.md: MISSING: no file of any entry's closure matches it
+- tests/copilot-cli-integration.md: MISSING: no file of any entry's closure matches it
+- tests/extension-context-delivery-evidence.md: MISSING: no file of any entry's closure matches it
+- tests/gemini-extension-path-form.md: MISSING: no file of any entry's closure matches it
