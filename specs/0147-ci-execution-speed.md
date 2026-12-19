@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 3.3.0
+version: 3.4.0
 ---
 
 # CI execution speed
@@ -428,7 +428,21 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
       upper bounds: a class whose measured count is at or below its O1 maximum
       records that measured count, so it is never above O1, and a class still
       above it records its measured count until a later slice lowers it. The
-      gap of each class still above its O1 maximum is closed by issue #2477.
+      gap of each class still above its O1 maximum is addressed by issue #2477
+      (next item).
+    - On the tree of issue #2477 (slice 1b of #2466), the change SHALL record in
+      each entry the count it measures there, at draft and at ready (the replayed
+      value), and no entry SHALL rise above the value it held before. These
+      replayed values replace the hand-set targets of the PLAN of #2466 (its
+      appendix A1, `target.ts`). A class still above its O1 maximum records its
+      measured count, with a `reason` that names what keeps it above. The
+      reference of the class `workflow` becomes `.github/workflows/build.yml` and
+      the reference of the class `taskfile` becomes `taskfiles/ci/modules.yml`.
+      A change of reference SHALL record, in the same pull request, the count the
+      new reference measures as the maximum, with a `reason` that states the
+      change of reference; that maximum is not compared with the maximum of the
+      old reference, because the two count different files, so a change of
+      reference is not a raise under the first item of this requirement.
 
 ### Rationale: per-class job-count guard (requirement 47)
 
@@ -440,6 +454,17 @@ quietly. The maxima only go down as the follow-up slices (#2473, #2475, #2476)
 land. As with requirement 40, `ci/ci-budget.yml` is the authority for the values;
 the spec states the rule. The owner's end values are recorded in issue #2466, not
 here.
+
+The references of the classes `workflow` and `taskfile` were chosen before the
+split of the gate stage by issue #2476. Since that split,
+`.github/workflows/_ci-gate.yml` hosts only `paths-plan` and
+`taskfiles/ci/gate.yml` hosts only three tasks, so a change to either no longer
+stands for a change to its class. Issue #2477 moves each reference to the
+most-changed file of its class on `main` since 2026-10-01:
+`.github/workflows/build.yml`, changed by 143 of the 191 commits that touch a
+workflow file, and `taskfiles/ci/modules.yml`, changed by 71 commits. A count
+taken on the new reference measures a different file from the old one, which is
+why the new count is recorded as it is and not held to the old maximum.
 
 ### Rationale: path ownership (requirements 5, 10 and 11 to 24)
 
