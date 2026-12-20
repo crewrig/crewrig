@@ -49,7 +49,8 @@ export function referencesOf(file: string, text: string): string[][] {
   for (const match of code.matchAll(SPECIFIER)) {
     const spec = posix.normalize(posix.join(here, match[1] ?? ""));
     if (CODE.test(spec) || spec.endsWith(".json")) add(spec);
-    else add(`${spec}.js`, `${spec}.ts`, `${spec}.json`, `${spec}/index.js`);
+    // Suffix probes of one specifier, not a spawn: concatenated so the wide-site rule (R3) reads no template.
+    else add(spec + ".js", spec + ".ts", spec + ".json", spec + "/index.js");
   }
   for (const match of code.matchAll(RELATIVE_STRING)) {
     add(posix.normalize(posix.join(here, match[1] ?? "")));

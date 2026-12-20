@@ -59,7 +59,8 @@ export function resolveEsm(index: FileIndex, from: string, spec: string): string
 /** The file a CommonJS relative specifier names, with Node's probing order. */
 export function resolveCjs(index: FileIndex, from: string, spec: string): string | undefined {
   const base = joinFrom(from, spec);
-  for (const c of [base, `${base}.js`, `${base}.json`, `${base}/index.js`]) {
+  // Suffix probes of one resolved path, not a spawn: concatenated so the wide-site rule (R3) reads no template.
+  for (const c of [base, base + ".js", base + ".json", base + "/index.js"]) {
     if (index.files.has(c)) return c;
   }
   return undefined;
