@@ -1,11 +1,12 @@
-// crewrig-launcher-floor.test.ts — the runtime floor of the organization launcher (spec 0314 R4 and
-// R10; spec 0288 R3): on a Node.js major version below 24 the launcher prints one sentence naming Node.js
-// 24 and the runtime it found, exits with code 10, and reads neither the pin nor the network.
+// crewrig-launcher-floor.test.ts — the runtime floor of the organization launcher (spec 0314 R4, R10 and
+// R19 as amended by #2494; spec 0288 R3): on a Node.js major version below 24 the launcher prints one sentence
+// naming Node.js 24 and the runtime it found, exits with code 10, and reads neither the pin nor the network.
 //
-// Two legs. The real case runs only on a Node.js 22 runtime (the `node@22` leg of CI, governance-ci) and
-// is skipped, with the runtime named, anywhere else. The simulated cases run on every runtime: a preload
-// makes `process.versions.node` report another version, which is all the launcher consults. This file
-// imports nothing from the repository, so it loads on Node.js 22 as well.
+// No continuous-integration job runs a real Node.js below 24 (spec 0314 R19: every job runs Node.js 24 or later),
+// so every case below 24 is simulated: a preload makes `process.versions.node` report another version, which is
+// all the launcher consults. The cases at or above 24 run the launcher past the floor under the same preload, and
+// the pin is then read (code 11 for a malformed one). This file imports nothing from the repository, so the job
+// needs no install.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -17,7 +18,6 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 
 const LAUNCHER = path.resolve(import.meta.dirname, "..", "..", "templates", "org-repo", "crewrig");
-const RUNTIME_MAJOR = Number(process.versions.node.split(".")[0]);
 const roots: string[] = [];
 
 after(() => {
@@ -106,40 +106,7 @@ function assertFloorRefusal(outcome: Outcome, runtime: string): void {
   assert.ok(outcome.out.includes(runtime), `names the runtime ${runtime}: ${outcome.out}`);
 }
 
-describe("the real floor, on a Node.js 22 runtime (scenario: the runtime floor is not met)", () => {
-  const onNode22 = RUNTIME_MAJOR === 22;
-  const skip = onNode22
-    ? false
-    : `the runtime is Node.js ${process.versions.node}, not 22: this case runs on the node@22 leg of CI (governance-ci, crewrig-launcher-floor)`;
-
-  test(
-    "exits 10 with one sentence naming Node.js 24 and 22, and reads neither the pin nor the network",
-    { skip },
-    async () => {
-      const world = await setup(VALID_PIN);
-      try {
-        const outcome = await launch(world, []);
-
-        assertFloorRefusal(outcome, "22");
-        assert.deepEqual(world.requests, []);
-        assert.deepEqual(fs.readdirSync(world.home), [], "nothing is written under the home");
-      } finally {
-        await world.stop();
-      }
-    },
-  );
-
-  test("exits 10 in a directory with no pin file at all", { skip }, async () => {
-    const world = await setup(undefined);
-    try {
-      assertFloorRefusal(await launch(world, []), "22");
-    } finally {
-      await world.stop();
-    }
-  });
-});
-
-describe("the floor under a pretended runtime version (every runtime)", () => {
+describe("the floor under a simulated runtime version (scenario: the runtime floor is not met)", () => {
   for (const version of ["22.12.0", "23.5.0", "20.19.0", "18.0.0", "9.11.2", "23.9.9"]) {
     test(`Node.js ${version} exits 10, naming Node.js 24 and ${version}, before the pin and the network`, async () => {
       const world = await setup(VALID_PIN);
@@ -164,24 +131,26 @@ describe("the floor under a pretended runtime version (every runtime)", () => {
     }
   });
 
-  const above = RUNTIME_MAJOR >= 24;
-  for (const version of ["24.0.0", "25.1.0", "30.0.0"]) {
-    test(
-      `Node.js ${version} is not refused: the pin is read next (code 11 for a malformed pin)`,
-      {
-        skip: above ? false : "needs a Node.js 24 runtime to run the launcher past the floor",
-      },
-      async () => {
-        const world = await setup("{not json");
-        try {
-          const outcome = await launch(world, pretend(version));
+  test("exits 10 in a directory with no pin file at all", async () => {
+    const world = await setup(undefined);
+    try {
+      assertFloorRefusal(await launch(world, pretend("22.12.0")), "22.12.0");
+    } finally {
+      await world.stop();
+    }
+  });
 
-          assert.equal(outcome.code, 11, outcome.out);
-          assert.match(outcome.out, /crewrig\.pin\.json/);
-        } finally {
-          await world.stop();
-        }
-      },
-    );
+  for (const version of ["24.0.0", "25.1.0", "30.0.0"]) {
+    test(`Node.js ${version} is not refused: the pin is read next (code 11 for a malformed pin)`, async () => {
+      const world = await setup("{not json");
+      try {
+        const outcome = await launch(world, pretend(version));
+
+        assert.equal(outcome.code, 11, outcome.out);
+        assert.match(outcome.out, /crewrig\.pin\.json/);
+      } finally {
+        await world.stop();
+      }
+    });
   }
 });

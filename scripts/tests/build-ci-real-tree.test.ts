@@ -59,8 +59,8 @@ describe("build-ci real tree (group R)", () => {
   it("B1: build job script carries the command (delta-01 R10)", () => {
     assert.ok(build.includes("npm run build --workspaces --if-present"));
   });
-  it("B2: build runtime node@22 becomes image node:22 (delta-02 R12)", () => {
-    assert.ok(build.includes("node:22"));
+  it("B2: build runtime node@24 becomes image node:24 (delta-02 R12, #2494)", () => {
+    assert.ok(build.includes("node:24"));
   });
   it("B3: build job has the merge-request rule (trigger mapping)", () => {
     assert.ok(build.includes("merge_request_event"));

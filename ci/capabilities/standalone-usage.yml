@@ -71,7 +71,7 @@ capabilities:
 
   # usage-storage validates the usage-record storage contract (spec 0207): the journal write path, wing derivation,
   # drain/sweep, mirror gating and catch-up against a fake daemon, and the ajv-precompiled standalone validator's own
-  # drift gate. NOT changeset-gated, as usage-record-schema above (node@22 rule).
+  # drift gate. NOT changeset-gated, as usage-record-schema above (historical node@22 rule).
   - id: usage-storage
     name: "Validate the usage-record storage contract"
     trigger:

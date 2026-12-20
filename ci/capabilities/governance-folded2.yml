@@ -23,7 +23,7 @@ capabilities:
     command:
       - task ci:derive-spec-status
 
-  # usage-record-schema validates the usage record contract (spec 0205). Deliberately NOT changeset-gated (node@22 rule,
+  # usage-record-schema validates the usage record contract (spec 0205). Deliberately NOT changeset-gated (historical node@22 rule,
   # see `changeset-coverage`): the fail-safe job (ci-changeset-coverage.ts) provisions python@3.12 + yq + node@24.
   - id: usage-record-schema
     group: governance

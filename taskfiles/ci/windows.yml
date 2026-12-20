@@ -125,8 +125,8 @@ tasks:
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 2000 --expect-exit 1 --stdin-file "$TIMING_REFUSED_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 2000 --stdin-file "$TIMING_ALLOWED_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
   # Spec 0314 (ticket #2101): the organization launcher and `crewrig init` suites on windows-latest, the Linux tasks
-  # `crewrig-launcher-ts` and `crewrig-launcher-ts-b` without the floor case (the floor runs on Node.js 22, task
-  # `crewrig-launcher-floor`). The author suites run in `windows-crewrig-author` (spec 0320, ticket #2237). Ticket #2156:
+  # `crewrig-launcher-ts` and `crewrig-launcher-ts-b` without the floor case (the floor runs on Node.js 24 with simulated
+  # versions below it, task `crewrig-launcher-floor`). The author suites run in `windows-crewrig-author` (spec 0320, ticket #2237). Ticket #2156:
   # the suites run in three shards of about the same test time, three jobs on three lanes of _ci-windows.yml, with the flags
   # of the single task they came from (none, so the files of a shard run at the default test concurrency, as before). This
   # task is the first shard; `windows-crewrig-launcher-b` and `-c` hold the other files, each file in exactly one of the

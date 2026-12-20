@@ -38,7 +38,7 @@ workflow:
 
 build:
   stage: extensions
-  image: node:22
+  image: node:24
   script:
     - "npm install"
     - "npm run build --workspaces --if-present"
@@ -1020,7 +1020,7 @@ ci-push-unfiltered:
         - "ci/capabilities/**"
         - ".gitlab-ci.yml"
         - ".github/workflows/**"
-        - ".github/actions/ci-job/**"
+        - ".github/actions/**"
         - "Taskfile.yml"
         - "taskfiles/**"
         - "scripts/lib/ci-paths-gate/**"
@@ -1032,6 +1032,8 @@ ci-push-unfiltered:
         - "scripts/lib/yq-accessors/**"
         - "scripts/lib/glob-engine.ts"
         - "scripts/tests/skill-size-budgets.test.ts"
+        - "scripts/tests/ci-node-floor.test.ts"
+        - "scripts/lib/node-floor-guard.js"
         - "package-lock.json"
         - "scripts/lib/yaml-text.ts"
         - "scripts/lib/framework-release/vendor.ts"
@@ -1460,17 +1462,15 @@ host-safety-selftest:
 
 node-floor-guard:
   stage: governance
-  image: node:20
+  image: node:24
   script:
-    - "if node scripts/lib/node-floor-guard.js >guard.out 2>&1; then echo \"guard accepted Node $(node -v)\"; exit 1; fi"
-    - "grep -F \"$(node -v) detected\" guard.out"
-    - "grep -F \"requires Node.js >= 24\" guard.out"
-    - "grep -F \"https://nodejs.org/en/download\" guard.out"
-    - "if grep -E \"SyntaxError|ERR_|Cannot find module\" guard.out; then exit 1; fi"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/node-floor-guard.test.ts"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/lib/node-floor-guard.js"
+        - "scripts/tests/node-floor-guard.test.ts"
+        - "scripts/tests/lib/es5-scan.ts"
         - "package.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -2954,7 +2954,7 @@ test-harness-curate:
 
 crewrig-launcher-floor:
   stage: governance
-  image: node:22
+  image: node:24
   before_script:
     - !reference [.task-install, script]
   script:
@@ -5940,7 +5940,7 @@ changeset-coverage:
     - when: manual
 
 audit:
-  image: node:22
+  image: node:24
   script:
     - "npm install"
     - "npm audit --audit-level=critical"

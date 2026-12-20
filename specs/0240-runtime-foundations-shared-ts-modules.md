@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1324
-version: 2.0.1
+version: 2.1.0
 ---
 
 # Runtime foundations and shared TypeScript modules
@@ -64,12 +64,25 @@ moment a change makes it slow enough to miss that budget.
    requirement 3) reserves for it, so the ratchet check permits this file
    without treating it as a disallowed new JavaScript source.
 
-3. **Node.js floor guard — verification on a pre-24 release.** A
-   continuous-integration job SHALL install a Node.js release older than 24,
-   invoke the guard directly, and assert both the non-zero exit code and
-   that the diagnostic names the detected version and the required floor,
-   so the guard's failure path is proven on a release that cannot execute
-   TypeScript, not merely asserted in prose.
+3. **Node.js floor guard — verification of the refusal.** Since #2494 (owner
+   decision of 2026-12-20: the minimum Node.js is 24, so no continuous-integration
+   job runs a Node.js release older than 24), the guard's failure path SHALL be
+   proven by tests that run on the supported Node.js, in two parts, neither of
+   which needs a release older than 24:
+   (a) a test SHALL run the guard in a child process whose `process.version` a
+   preload overrides with each of several versions below the floor (`v20.19.5`,
+   `v22.12.0`, `v23.9.9`), and assert the non-zero exit code, that the
+   diagnostic names the detected version, the required floor and where to obtain
+   a supported release, and that no module-loading or syntax error appears
+   instead;
+   (b) a test SHALL assert that the guard source holds none of the constructs an
+   old release cannot parse (no `const`/`let`, arrow function, template literal,
+   `class`, `import`, `async`, optional chaining, nullish coalescing or spread),
+   which is the property that lets it print its diagnostic on a release that
+   cannot strip types.
+   The proof no longer executes the file on a real release below 24; the
+   residual risk, a behaviour specific to an old runtime that neither part
+   reproduces, is accepted by the owner decision above.
 
 4. **Production-dependency step — command and verification.** The dependency
    step SHALL run `npm ci --omit=dev --workspaces=false` at the repository
@@ -201,11 +214,11 @@ Then it exits zero, prints nothing, and leaves the filesystem unmodified.
 
 **Scenario:** The floor guard rejects an unsupported Node.js release
 
-Given the continuous-integration job of requirement 3, running on Node.js 20
+Given a child process that reports a Node.js version below 24, for example 20.19.5
 When it invokes `scripts/lib/node-floor-guard.js`
-Then the guard exits non-zero, its diagnostic names version 20, the required
-floor 24, and where to obtain a supported release, no module-loading or
-syntax error appears instead, and the job asserts all of this.
+Then the guard exits non-zero, its diagnostic names the version found, the
+required floor 24, and where to obtain a supported release, no module-loading or
+syntax error appears instead, and a test asserts all of this on Node.js 24.
 
 **Scenario:** The dependency step installs production dependencies only
 

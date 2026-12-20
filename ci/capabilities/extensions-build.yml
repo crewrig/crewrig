@@ -18,7 +18,7 @@ capabilities:
       - "tsconfig.json"
     portability: portable
     requires:
-      runtime: node@22
+      runtime: node@24
     command:
       - npm install
       - npm run build --workspaces --if-present
