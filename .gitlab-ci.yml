@@ -38,7 +38,7 @@ workflow:
 
 build:
   stage: extensions
-  image: node:22
+  image: node:24
   script:
     - "npm install"
     - "npm run build --workspaces --if-present"
@@ -1009,15 +1009,6 @@ ci-push-unfiltered:
         - "scripts/ci-push-dedupe.ts"
         - "scripts/tests/ci-push-dedupe.test.ts"
         - "scripts/tests/fixtures/ci-push-dedupe-condition.json"
-        - "scripts/ci-draft-reuse.ts"
-        - "scripts/lib/ci-draft-reuse/**"
-        - "scripts/tests/ci-draft-reuse.test.ts"
-        - "scripts/tests/ci-draft-reuse-condition.test.ts"
-        - "scripts/tests/fixtures/ci-draft-reuse-condition.json"
-        - "scripts/tests/fixtures/ci-draft-reuse/annotations-evidence.json"
-        - "scripts/tests/fixtures/ci-draft-reuse/evidence-line.txt"
-        - "scripts/tests/fixtures/ci-draft-reuse/jobs-draft-success.json"
-        - "scripts/tests/fixtures/ci-draft-reuse/runs-listing.json"
         - "docs/cli-matrix/rows/39.md"
         - "scripts/tests/ci-paths-plan-condition.test.ts"
         - "scripts/tests/ci-concurrency-lanes.test.ts"
@@ -1029,7 +1020,7 @@ ci-push-unfiltered:
         - "ci/capabilities/**"
         - ".gitlab-ci.yml"
         - ".github/workflows/**"
-        - ".github/actions/ci-job/**"
+        - ".github/actions/**"
         - "Taskfile.yml"
         - "taskfiles/**"
         - "scripts/lib/ci-paths-gate/**"
@@ -1041,22 +1032,29 @@ ci-push-unfiltered:
         - "scripts/lib/yq-accessors/**"
         - "scripts/lib/glob-engine.ts"
         - "scripts/tests/skill-size-budgets.test.ts"
+        - "scripts/tests/ci-node-floor.test.ts"
+        - "scripts/lib/node-floor-guard.js"
+        - "scripts/lib/ci-draft-reuse/**"
+        - "package-lock.json"
+        - "scripts/ci-draft-reuse.ts"
         - "scripts/ci-pr-scope.ts"
         - "scripts/ci-pre-push.ts"
         - "scripts/lib/spec-linter.js"
+        - "scripts/lib/yaml-text.ts"
         - "scripts/lib/ci-pre-push/run.ts"
+        - "scripts/lib/framework-release/vendor.ts"
         - "scripts/lib/skill-evals/attest-cli.ts"
-        - ".github/actions/**"
-        - "scripts/*"
-        - "scripts/e2e/**"
-        - "scripts/lib/**"
-        - "package-lock.json"
+        - "scripts/tests/ci-draft-reuse-condition.test.ts"
+        - "scripts/tests/ci-draft-reuse.test.ts"
         - "scripts/tests/crewrig-author-check.test.ts"
         - "scripts/tests/crewrig-author-evals.test.ts"
         - "scripts/tests/crewrig-author-promote.test.ts"
         - "scripts/tests/crewrig-feedback-routing.test.ts"
         - "scripts/tests/crewrig-launcher-floor.test.ts"
         - "scripts/tests/lib/yaml-lib.ts"
+        - "scripts/*"
+        - "scripts/e2e/**"
+        - "scripts/lib/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 ci-parity:
@@ -1476,17 +1474,15 @@ host-safety-selftest:
 
 node-floor-guard:
   stage: governance
-  image: node:20
+  image: node:24
   script:
-    - "if node scripts/lib/node-floor-guard.js >guard.out 2>&1; then echo \"guard accepted Node $(node -v)\"; exit 1; fi"
-    - "grep -F \"$(node -v) detected\" guard.out"
-    - "grep -F \"requires Node.js >= 24\" guard.out"
-    - "grep -F \"https://nodejs.org/en/download\" guard.out"
-    - "if grep -E \"SyntaxError|ERR_|Cannot find module\" guard.out; then exit 1; fi"
+    - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/node-floor-guard.test.ts"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "scripts/lib/node-floor-guard.js"
+        - "scripts/tests/node-floor-guard.test.ts"
+        - "scripts/tests/lib/es5-scan.ts"
         - "package.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -2970,7 +2966,7 @@ test-harness-curate:
 
 crewrig-launcher-floor:
   stage: governance
-  image: node:22
+  image: node:24
   before_script:
     - !reference [.task-install, script]
   script:
@@ -5956,7 +5952,7 @@ changeset-coverage:
     - when: manual
 
 audit:
-  image: node:22
+  image: node:24
   script:
     - "npm install"
     - "npm audit --audit-level=critical"

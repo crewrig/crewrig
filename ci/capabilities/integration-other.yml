@@ -268,7 +268,7 @@ capabilities:
   # Spec 0248 R36: the TypeScript worktree git guard and worktree claim tool have their own black-box suites, which the
   # two Bash oracles (run through the shims in test-wiring, mempalace and chroma-mcp) do not replace. `jq` is declared for
   # the differential test of the payload chain (R5), skipped with an explicit line where `jq` is absent. Deliberately NOT
-  # changeset-gated (node@22 rule, see `changeset-coverage`): the fail-safe job carries no `jq`.
+  # changeset-gated (historical node@22 rule, see `changeset-coverage`): the fail-safe job carries no `jq`.
   - id: worktree-guard
     group: integration
     name: "Validate the worktree git guard and worktree claim tool (TypeScript)"

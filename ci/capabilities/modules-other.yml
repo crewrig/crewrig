@@ -299,7 +299,7 @@ capabilities:
   # localhost server and a temporary HOME; no network, no real release. Linux only here: `windows-crewrig-launcher`
   # runs the same suites on windows-latest, except the author suites (crewrig-author-check, crewrig-author-evals and
   # crewrig-author-promote), which run on Linux here and in their own Windows job `windows-crewrig-author`
-  # (ci/capabilities/windows-author.yml). `crewrig-launcher-floor` runs the Node.js 22 floor case. The launcher is
+  # (ci/capabilities/windows-author.yml). `crewrig-launcher-floor` runs the floor cases below Node.js 24, simulated. The launcher is
   # type-checked by `lint-typescript` (scripts/check-launcher-types.ts), its suite is `lint-typescript-selftest`.
   # Ticket #2156: the suites run in two shards of about the same test time, so the lane's wall-clock is half of the single
   # job's. This capability is the first shard (lane M1, after skill-scripts-ts); `crewrig-launcher-ts-b` (ci/capabilities/

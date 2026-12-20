@@ -8,9 +8,8 @@ version: '3.54'
 
 tasks:
   crewrig-launcher-floor:
-    desc: Run the crewrig-launcher-floor CI capability on Node.js 22 (pre-push mirror; needs a Node.js 22 runtime)
+    desc: Run the crewrig-launcher-floor CI capability (pre-push mirror)
     cmds:
-      - node -e 'if (!process.versions.node.startsWith("22.")) process.exit(1)'
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/crewrig-launcher-floor.test.ts
   ci-durations-refresh:
     desc: Measure the CI job durations and refresh ci/ci-durations.json (pass -- --seed, --check-only or --pr; spec 0147 R46)

@@ -1,21 +1,27 @@
-// node-floor-guard.test.ts — tests for scripts/lib/node-floor-guard.js (spec 0240 R1-R3).
+// node-floor-guard.test.ts — tests for scripts/lib/node-floor-guard.js (spec 0240 R1-R3, as amended by #2494).
 //
-// The pre-24 failure path itself runs in the `node-floor-guard` CI capability
-// on a real Node.js 20; here `evaluate` is exercised directly for the version
-// matrix, and the file is executed on the running (>= 24) Node.js.
+// No continuous-integration job runs a Node.js release below 24, so the refusal is proven here without one:
+//   (a) a child process runs the guard under a simulated `process.version` below 24 (a preload overrides it), and
+//       the diagnostic is asserted: exit 1, empty stdout, one stderr line naming the version found, the floor and the
+//       download page, and no module-loading or syntax error instead;
+//   (b) an ES5-only scanner (scripts/tests/lib/es5-scan.ts) reads the guard source and reports every construct an old
+//       release cannot parse. The guard is plain ES5 so that it can print its diagnostic on such a release; the
+//       scanner keeps it that way.
+// `evaluate` is exercised directly for the version matrix, and the opt-in `--deps` mode is covered two ways:
+// `evaluateDeps` as a pure function, and the file itself, copied into a scratch repository root with no node_modules.
 //
-// The opt-in `--deps` mode is covered two ways: `evaluateDeps` as a pure
-// function, and the file itself, copied into a scratch repository root so the
-// check runs against a tree with no node_modules.
+// Built-in modules only (`node:*`), plus the scanner module that imports none: the `node-floor-guard` job runs this
+// file without an install.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { findEs5Violations } from "./lib/es5-scan.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const GUARD = path.join(REPO, "scripts", "lib", "node-floor-guard.js");
@@ -62,6 +68,36 @@ describe("evaluate", () => {
 describe("direct execution on the running Node.js", () => {
   test("exits 0 with empty stdout and stderr", () => {
     const res = spawnSync(process.execPath, [GUARD], { encoding: "utf8" });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stdout, "");
+    assert.equal(res.stderr, "");
+  });
+});
+
+/** Runs the guard in a child process whose `process.version` a preload overrides with `version`. */
+function runWithVersion(version: string) {
+  const preload = `Object.defineProperty(process,"version",{value:${JSON.stringify(version)}});`;
+  return spawnSync(process.execPath, ["-e", `${preload}require(${JSON.stringify(GUARD)})`], {
+    encoding: "utf8",
+  });
+}
+
+describe("refusal under a simulated version, in a child process (part a)", () => {
+  for (const version of ["v20.19.5", "v22.12.0", "v23.9.9", "v18.0.0"]) {
+    test(`${version} exits 1 with one stderr line and no module-loading or syntax error`, () => {
+      const res = runWithVersion(version);
+      assert.equal(res.status, 1, res.stderr);
+      assert.equal(res.stdout, "");
+      assert.equal(res.stderr.trimEnd().split("\n").length, 1, res.stderr);
+      assert.ok(res.stderr.includes(`${version} detected`), res.stderr);
+      assert.ok(res.stderr.includes("requires Node.js >= 24"), res.stderr);
+      assert.ok(res.stderr.includes("https://nodejs.org/en/download"), res.stderr);
+      assert.doesNotMatch(res.stderr, /SyntaxError|ERR_|Cannot find module/);
+    });
+  }
+
+  test("the same preload with v24.0.0 exits 0 with empty stdout and stderr (the preload is the only variable)", () => {
+    const res = runWithVersion("v24.0.0");
     assert.equal(res.status, 0, res.stderr);
     assert.equal(res.stdout, "");
     assert.equal(res.stderr, "");
@@ -145,5 +181,119 @@ describe("default mode on a scratch root with no node_modules", () => {
       assert.equal(res.stdout, "");
       assert.equal(res.stderr, "");
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// ES5-only scanner (part b): the scanner itself is scripts/tests/lib/es5-scan.ts. The cases below pin its behaviour.
+
+describe("ES5-only scanner (part b): each construct is flagged", () => {
+  const cases: [string, string][] = [
+    ["const", "const a = 1;"],
+    ["let", "let a = 1;"],
+    ["class", "class A {}"],
+    ["async", "async function f() {}"],
+    ["await", "function f() { await g(); }"],
+    ["import", "import x from 'y';"],
+    ["yield", "function* g() { yield 1; }"],
+    ["=>", "var f = (x) => x;"],
+    ["`", "var s = `a`;"],
+    ["?.", "var v = a?.b;"],
+    ["??", "var v = a ?? b;"],
+    ["...", "var f = function (...args) { return args; };"],
+  ];
+  for (const [construct, source] of cases) {
+    test(`flags ${construct} in ${JSON.stringify(source)}`, () => {
+      const found = findEs5Violations(source).map((f) => f.construct);
+      assert.ok(found.includes(construct), `found ${JSON.stringify(found)}`);
+    });
+  }
+});
+
+describe("ES5-only scanner (part b): comments, strings and regex literals do not hide code", () => {
+  test("https:// inside a string does not break the scan: the const after it is flagged on its line", () => {
+    assert.deepEqual(findEs5Violations('var u = "https://x";\nconst z = 1;\n'), [
+      { line: 2, construct: "const" },
+    ]);
+  });
+
+  test("a // comment ends at the line feed: a construct in it is not flagged, the next line is scanned", () => {
+    assert.deepEqual(findEs5Violations("// const x = () => 1;\nvar a = 1;\n"), []);
+    assert.deepEqual(findEs5Violations("var a = 1; // trailing let\nlet b = 2;\n"), [
+      { line: 2, construct: "let" },
+    ]);
+  });
+
+  test("a block comment and a string holding a quote are skipped", () => {
+    assert.deepEqual(findEs5Violations("/* class A {} */ var s = 'it\\'s async';\n"), []);
+  });
+
+  test("a regex literal holding // or a quote is skipped, a character class holding a slash too", () => {
+    assert.deepEqual(findEs5Violations("var r = /a\\/\\/b['\"]/;\nvar q = /[/]x/;\n"), []);
+  });
+
+  test("a division is not taken for a regex literal", () => {
+    assert.deepEqual(findEs5Violations("var d = a / b / c; var e = d / 2;\n"), []);
+  });
+
+  test("a division after a parenthesised operand is not taken for a regex literal: the const after it is flagged", () => {
+    assert.deepEqual(findEs5Violations("var r = (a) / 2; const z = 1;\n"), [
+      { line: 1, construct: "const" },
+    ]);
+  });
+
+  test("a ? followed by a digit is the conditional operator, not optional chaining", () => {
+    assert.deepEqual(findEs5Violations("var v = a ? .5 : 1;\n"), []);
+  });
+
+  test("plain ES5 holding a comment with a URL and a backtick, a string and a regex is not flagged", () => {
+    const sample = [
+      '"use strict";',
+      "// header, with https://x and a backtick ` in a comment",
+      "var FLOOR = 24;",
+      "function evaluate(v) {",
+      "  var match = /^v?(\\d+)\\./.exec(String(v));",
+      "  return match ? parseInt(match[1], 10) : NaN;",
+      "}",
+    ].join("\n");
+    assert.deepEqual(findEs5Violations(sample), []);
+  });
+});
+
+describe("ES5-only scanner (part b): a regex literal after a block or a control header is not read as division", () => {
+  test("a regex literal after an if header is skipped: the const after it is flagged", () => {
+    assert.deepEqual(findEs5Violations("if (a) /'/.test(b); const c = 1;\n"), [
+      { line: 1, construct: "const" },
+    ]);
+  });
+
+  test("a regex literal after a while header is skipped: the let after it is flagged", () => {
+    assert.deepEqual(findEs5Violations('while (n--) /"/.exec(s); let z = 1;\n'), [
+      { line: 1, construct: "let" },
+    ]);
+  });
+
+  test("a regex literal after a closing brace is skipped: the const on a later line is flagged", () => {
+    assert.deepEqual(findEs5Violations("function f() {}\n/'/.test(x);\nconst c = 1;\n"), [
+      { line: 3, construct: "const" },
+    ]);
+  });
+
+  test("a regex literal after a block then a planted const on the same line is flagged", () => {
+    assert.deepEqual(findEs5Violations("if (ok) { run(); } /'/.test(s); const c = 1;\n"), [
+      { line: 1, construct: "const" },
+    ]);
+  });
+
+  test("a call's closing parenthesis still ends an operand: a slash after it is a division", () => {
+    assert.deepEqual(findEs5Violations("var n = f(a) / 2; var m = g(b) / 3 / 4; const z = 1;\n"), [
+      { line: 1, construct: "const" },
+    ]);
+  });
+});
+
+describe("ES5-only scanner (part b): the real guard source", () => {
+  test("the guard source holds no construct an old release cannot parse", () => {
+    assert.deepEqual(findEs5Violations(readFileSync(GUARD, "utf8")), []);
   });
 });

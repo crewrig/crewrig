@@ -149,7 +149,7 @@ capabilities:
 
   # Spec 0247 R31, plan step 22(a): the black-box suites of the TypeScript MemPalace transcript hook and of its wiring
   # (hook-transcript-* suites). The Bash oracle keeps running through the shim in the `mempalace` capability above.
-  # Deliberately NOT changeset-gated (node@22 rule, see `changeset-coverage`).
+  # Deliberately NOT changeset-gated (historical node@22 rule, see `changeset-coverage`).
   - id: mempalace-transcript
     group: integration
     name: "Validate the MemPalace transcript hook and its wiring (TypeScript)"

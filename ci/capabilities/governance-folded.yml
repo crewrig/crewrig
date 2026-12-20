@@ -8,7 +8,7 @@ capabilities:
   # Spec 0237 (issue #1322): the Windows hook command-line parsing probe's install / restore contract, root resolution and
   # wmic parser; the probe itself only runs on a real Windows host (docs/runbooks/windows-hook-parsing-probe.md). The test
   # reads the four committed transcript manifests, hence their place in the paths filter. Deliberately NOT changeset-gated
-  # (node@22 rule, see `changeset-coverage`).
+  # (historical node@22 rule, see `changeset-coverage`).
   - id: windows-hook-probe
     group: governance
     name: "Windows hook command-line parsing probe (spec 0237)"

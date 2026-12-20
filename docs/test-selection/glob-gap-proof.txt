@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1267 lines over 63 capabilities; B 938 lines over 11 capabilities; R 62 lines over 17 capabilities; W 15 lines over 12 capabilities; H 4 lines over 1 capabilities; S 24 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
+# Added: A 1278 lines over 63 capabilities; B 938 lines over 11 capabilities; R 62 lines over 17 capabilities; W 15 lines over 12 capabilities; H 4 lines over 1 capabilities; S 27 lines over 14 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
 
 ## build
 closure 6b500f13e275f97f; paths 5 -> 5; class none
@@ -287,14 +287,28 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-split-p
 W scripts/*.ts | pattern read, scripts/tests/ci-split-proof.test.ts; 1 literal(s)
 
 ## ci-push-unfiltered
-closure ab778e025e77ed58; paths 50 -> 57; class A
+closure e9b3e86a3fc69953; paths 34 -> 55; class A
+A scripts/lib/ci-draft-reuse/** | code edge: entry scripts/tests/ci-draft-reuse.test.ts, chain scripts/tests/ci-draft-reuse.test.ts -> scripts/lib/ci-draft-reuse/evidence.ts
 A package-lock.json | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
+A scripts/ci-draft-reuse.ts | code edge: entry scripts/tests/ci-draft-reuse-condition.test.ts, chain scripts/tests/ci-draft-reuse-condition.test.ts -> scripts/ci-draft-reuse.ts
+A scripts/ci-pr-scope.ts | code edge: entry scripts/tests/ci-draft-reuse-condition.test.ts, chain scripts/tests/ci-draft-reuse-condition.test.ts -> scripts/ci-pr-scope.ts
+A scripts/ci-pre-push.ts | code edge: entry scripts/tests/ci-draft-reuse-condition.test.ts, chain scripts/tests/ci-draft-reuse-condition.test.ts -> scripts/ci-pre-push.ts
+A scripts/lib/spec-linter.js | code edge: entry scripts/tests/ci-draft-reuse-condition.test.ts, chain scripts/tests/ci-draft-reuse-condition.test.ts -> scripts/lib/spec-linter.js
+A scripts/lib/yaml-text.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts -> scripts/lib/yaml-text.ts
+A scripts/lib/ci-pre-push/run.ts | code edge: entry scripts/tests/ci-draft-reuse-condition.test.ts, chain scripts/tests/ci-draft-reuse-condition.test.ts -> scripts/lib/ci-pre-push/run.ts
+A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts
+A scripts/lib/skill-evals/attest-cli.ts | code edge: entry scripts/tests/ci-draft-reuse-condition.test.ts, chain scripts/tests/ci-draft-reuse-condition.test.ts -> scripts/lib/skill-evals/attest-cli.ts
+A scripts/tests/ci-draft-reuse-condition.test.ts | code edge: entry scripts/tests/ci-draft-reuse-condition.test.ts, chain scripts/tests/ci-draft-reuse-condition.test.ts
+A scripts/tests/ci-draft-reuse.test.ts | code edge: entry scripts/tests/ci-draft-reuse.test.ts, chain scripts/tests/ci-draft-reuse.test.ts
 A scripts/tests/crewrig-author-check.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-author-check.test.ts
 A scripts/tests/crewrig-author-evals.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-author-evals.test.ts
 A scripts/tests/crewrig-author-promote.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-author-promote.test.ts
 A scripts/tests/crewrig-feedback-routing.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-feedback-routing.test.ts
 A scripts/tests/crewrig-launcher-floor.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-launcher-floor.test.ts
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts
+S scripts/* | class S, scan declared by scripts/tests/ci-draft-reuse-condition.test.ts (spec 0325 R15)
+S scripts/e2e/** | class S, scan declared by scripts/tests/ci-draft-reuse-condition.test.ts (spec 0325 R15)
+S scripts/lib/** | class S, scan declared by scripts/tests/ci-draft-reuse-condition.test.ts (spec 0325 R15)
 
 ## ci-parity
 closure a0e5bb0c5ad3e355; paths 65 -> 156; class B
@@ -455,7 +469,7 @@ A scripts/lib/rules-split-ab/scratch.ts | code edge: entry scripts/tests/check-h
 A scripts/tests/lib/differential-guard.ts | code edge: entry scripts/tests/check-host-safety.test.ts, chain scripts/tests/check-host-safety.test.ts -> scripts/tests/lib/host-safety-fixtures.ts -> scripts/tests/lib/differential-guard.ts
 
 ## node-floor-guard
-closure b43c07660b9bc2af; paths 2 -> 2; class none
+closure 5172e67e1ea8b91d; paths 4 -> 4; class none
 
 ## gitlab-ci-check
 closure c1a57b82c75958cd; paths 12 -> 13; class A
@@ -2679,7 +2693,7 @@ R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windo
 S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## windows-node-floor-guard
-closure e21b91f9fd0bd906; paths 18 -> 18; class none
+closure 4bfd55941677332c; paths 18 -> 18; class none
 
 ## windows-usage-capture
 closure 8c677e008f05c22e; paths 18 -> 18; class none

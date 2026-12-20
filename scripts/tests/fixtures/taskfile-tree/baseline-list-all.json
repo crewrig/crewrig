@@ -269,7 +269,7 @@
   },
   {
     "name": "ci:crewrig-launcher-floor",
-    "desc": "Run the crewrig-launcher-floor CI capability on Node.js 22 (pre-push mirror; needs a Node.js 22 runtime)"
+    "desc": "Run the crewrig-launcher-floor CI capability (pre-push mirror)"
   },
   {
     "name": "ci:crewrig-launcher-ts",
