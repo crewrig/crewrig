@@ -150,3 +150,14 @@ tasks:
     preconditions: *needs-js-yaml
     cmds:
       - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/callers-sweep.test.ts'
+  # #2498 (spec 0279 R24): queue members that had no task; the provisioning `npm ci` is left to the install step (R5).
+  node-floor-guard:
+    desc: Run the node-floor-guard CI capability (pre-push mirror of the CI job)
+    cmds:
+      - 'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/node-floor-guard.test.ts'
+  changeset-coverage-test:
+    desc: Run the changeset-coverage-test CI capability (pre-push mirror of the CI job)
+    cmds:
+      - 'node {{.REPO_DIR}}/scripts/lib/node-floor-guard.js'
+      - 'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-changeset-coverage.test.ts'
+      - 'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/ci-changeset-coverage-tools.test.ts'

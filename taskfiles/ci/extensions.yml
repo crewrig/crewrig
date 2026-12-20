@@ -81,3 +81,8 @@ tasks:
     desc: Run the org-workspaces-selftest CI capability (pre-push mirror of the CI job)
     cmds:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/check-org-workspaces.test.ts {{.REPO_DIR}}/scripts/tests/org-extensions.test.ts
+  # #2498 (spec 0279 R24): a queue member that had no task; the provisioning `npm install` is left to the install step (R5).
+  build:
+    desc: Run the build CI capability (pre-push mirror of the CI job)
+    cmds:
+      - 'npm run build --workspaces --if-present'

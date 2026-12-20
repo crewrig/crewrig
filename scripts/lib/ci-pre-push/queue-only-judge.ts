@@ -62,6 +62,29 @@ export const NETWORK_SKIPS: Readonly<Record<string, string>> = {
     "its task runs `python3 -m pip install`, which changes the developer's own Python environment",
 };
 
+/**
+ * Queue members that have no `ci:<id>` task by decision (R24d2), each with its reason: the job reads GitHub Actions
+ * context (the run, its `needs`, the event, the forge API) that a checkout does not have, so a local task would run
+ * nothing of what the job checks (the same fact is the `exception.evidence` of the capability), or a task would widen
+ * the member's `paths:` through the spec 0325 proof and breach a budget class (#2506). Every other queue member has a
+ * task (a test pins that closure).
+ */
+export const NO_TASK_REASONS: Readonly<Record<string, string>> = {
+  "pr-scope":
+    "it classifies the pull request from the GitHub event and looks up a draft run through the forge API: nothing of it runs from a checkout",
+  "ci-result":
+    "it aggregates the `needs` context of the build.yml run, which only a GitHub Actions run has",
+  "push-dedupe":
+    "it looks for a green merge_group run of the pushed tree through the forge API and fails open: nothing of it runs from a checkout",
+  // A task would put the member into the spec 0325 closure proof, widen its `paths:` and breach per_class_jobs (#2506).
+  "check-feedback-routing":
+    "a task would widen its paths: by 1 (package-lock.json) and breach the lockfile budget class, tracked in #2506",
+  "test-harness-curate":
+    "a task would widen its paths: by 33 script paths and breach the script-entry budget class, tracked in #2506",
+  "runtime-foundations":
+    "a task would widen its paths: by 19 script paths and breach the script-entry budget class, tracked in #2506",
+};
+
 /** The executable behind a `requires.tools` name, where the two differ. */
 const TOOL_BINARY: Readonly<Record<string, string>> = { "markdownlint-cli": "markdownlint" };
 
@@ -130,7 +153,9 @@ export function judge(cap: CapRecord, p: Probes, mode: Mode): Skip | null {
   if (!p.tasks.has(cap.id))
     return skip(
       "no-task",
-      `no task ci:${cap.id} is listed by task --list-all --json: the queue runs it, this checkout cannot`,
+      Object.hasOwn(NO_TASK_REASONS, cap.id)
+        ? `no task by decision, only the queue run covers it: ${NO_TASK_REASONS[cap.id] ?? ""}`
+        : `no task ci:${cap.id} is listed by task --list-all --json: the queue runs it, this checkout cannot`,
     );
   const missing = missingTool(cap, p, mode);
   if (missing !== null) return skip("missing-tool", missing);

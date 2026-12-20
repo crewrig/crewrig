@@ -214,7 +214,7 @@ capability ends `passed`, `failed` or `skipped`, and a skip names its reason:
 | Reason | A capability is skipped when |
 |---|---|
 | `windows-only` | Its id starts with `windows-`: only the queue runs it, from a Windows host. |
-| `no-task` | `task --list-all --json` lists no `ci:<id>` task for it. |
+| `no-task` | `task --list-all --json` lists no `ci:<id>` task for it. `pr-scope`, `ci-result` and `push-dedupe` are in that state by decision (they read GitHub Actions context), and `check-feedback-routing`, `test-harness-curate` and `runtime-foundations` until #2506 (a task would widen their `paths:`); the detail line states the reason (`NO_TASK_REASONS` in `queue-only-judge.ts`). |
 | `missing-tool` | A `requires.tools` entry is not on the `PATH` the task sees, or `yq` is not mikefarah's. With `--linux`, the image toolset is the reference. |
 | `tool-version` | Host mode only: it declares a non-default `requires.yq` that differs from the host `yq`. `--linux` carries every pinned `yq`. |
 | `runtime-version` | The `requires.runtime` is not met: a `node@M` below the Node floor needs exactly Node M, otherwise Node M or later; `python@X.Y` needs python3 X.Y or later. |
