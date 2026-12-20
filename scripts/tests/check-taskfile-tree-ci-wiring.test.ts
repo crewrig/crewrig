@@ -38,7 +38,10 @@ const COMPANIONS = [
   "scripts/lib/taskfile-tree-parse.ts",
   "scripts/lib/governance/taskfile-tree-guard.ts",
 ];
-const LISTING_JOBS = ["skill-scripts-ts", "extension-render", "check-taskfile-commands"];
+// Issue #2477 (spec 0325 R16 (b)(iii)): a capability whose `task ci:<id>` reaches only taskfiles/ci.yml and one
+// taskfiles/ci/*.yml, with no root var but REPO_DIR, records the root Taskfile as a wholeTreeReads covered-by entry
+// (docs/test-selection/gap-declarations.json) and no longer lists it.
+const LISTING_JOBS = ["extension-render", "check-taskfile-commands"];
 /**
  * The capabilities that list the root Taskfile through the glob gap ledger (#2431, docs/test-selection.md, Glob gap ledger):
  * class R declared reads and class H check inputs. Each one also lists the R17 companions the ledger adds with it (class C).
@@ -46,47 +49,18 @@ const LISTING_JOBS = ["skill-scripts-ts", "extension-render", "check-taskfile-co
 const GAP_LISTING_JOBS = [
   "build-components-ts",
   "check-test-select",
-  "crewrig-launcher-ts",
-  "crewrig-launcher-ts-b",
   "e2e",
   "golden-regen-base",
   "golden-regen-setup",
   "golden-regen-skills",
   "install-ts",
   "setup-modules-ts",
-  "setup-oracle",
-  "windows-crewrig-launcher",
-  "windows-crewrig-launcher-b",
-  "windows-crewrig-launcher-c",
   // Spec 0287 R28 (issue #2475): the capabilities that gained path triggers list the root Taskfile too, since their
   // `task ci:<id>` command reads it; each lists the same companions as the rest (class C).
-  "check-ci-parity",
-  "gitlab-ci-check",
   "windows-build-components",
-  "windows-chroma-trio",
   "windows-create-extension",
-  "windows-doctor-repair",
-  "windows-e2e-harness",
   "windows-extension-builders",
-  "windows-extension-hooks",
-  "windows-governance-checks",
-  "windows-harness-curator",
-  "windows-history-import",
-  "windows-install-entries",
-  "windows-mcp-daemon",
-  "windows-mempalace-transcript",
-  "windows-model-ci-tooling",
-  "windows-node-floor-guard",
-  "windows-packaging-entries",
-  "windows-service-task",
-  "windows-setup-entries",
   "windows-setup-units",
-  "windows-skill-scripts",
-  "windows-sync-from-upstream",
-  "windows-task-residue",
-  "windows-usage-capture",
-  "windows-usage-wrappers",
-  "windows-worktree-git-guard",
   // Issue #2475: the harness-curator callers guard of runtime-foundations parses the Taskfile tree.
   "runtime-foundations",
 ];

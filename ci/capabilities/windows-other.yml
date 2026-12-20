@@ -30,8 +30,8 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "extension-skeleton/**"
-      - "Taskfile.yml"
-      - "taskfiles/**"
+      - "taskfiles/ci.yml"
+      - "taskfiles/ci/windows.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
@@ -41,7 +41,6 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions
@@ -84,8 +83,8 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "extension-skeleton/**"
-      - "Taskfile.yml"
-      - "taskfiles/**"
+      - "taskfiles/ci.yml"
+      - "taskfiles/ci/windows.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
@@ -95,7 +94,6 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions
@@ -138,8 +136,8 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "extension-skeleton/**"
-      - "Taskfile.yml"
-      - "taskfiles/**"
+      - "taskfiles/ci.yml"
+      - "taskfiles/ci/windows.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
@@ -149,7 +147,6 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions
@@ -219,6 +216,7 @@ capabilities:
       - "ci/task-pin.json"
       - "ci/capabilities/**"
       - "docs/cli-matrix/**"
+      - ".claude/skills/**"
     portability: specific
     exception:
       engine: github-actions
@@ -261,8 +259,8 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "extension-skeleton/**"
-      - "Taskfile.yml"
-      - "taskfiles/**"
+      - "taskfiles/ci.yml"
+      - "taskfiles/ci/windows-b.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
@@ -272,7 +270,6 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions
@@ -312,8 +309,8 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "extension-skeleton/**"
-      - "Taskfile.yml"
-      - "taskfiles/**"
+      - "taskfiles/ci.yml"
+      - "taskfiles/ci/windows-b.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
@@ -323,7 +320,6 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions

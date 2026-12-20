@@ -111,9 +111,12 @@ function assertJob(text: string): void {
     "production install before the check (the setup step)",
   );
   assert.equal(member?.inputs.task ?? "true", "true", "runs task ci:<id> (the ci-job default)");
+  // A compiled tree is in the filter when a gate glob selects its description file (#2477 narrowed `.claude/skills/**`
+  // to `.claude/skills/*/SKILL.md`, the files the check reads; spec 0325 R16 (a)).
+  const selects = (file: string): boolean => gatePaths(ID).some((g) => globToRegExp(g).test(file));
   for (const dir of [".claude", ".gemini", ".github", ".agents"]) {
-    assert.ok(gatePaths(ID).includes(`${dir}/skills/**`), `${dir}/skills in the filter`);
-    assert.ok(gatePaths(ID).includes(`${dir}/agents/**`), `${dir}/agents in the filter`);
+    assert.ok(selects(`${dir}/skills/spec-author/SKILL.md`), `${dir}/skills in the filter`);
+    assert.ok(selects(`${dir}/agents/spec-author.md`), `${dir}/agents in the filter`);
   }
   assert.ok(gatePaths(ID).includes("artifacts/**"));
 }
