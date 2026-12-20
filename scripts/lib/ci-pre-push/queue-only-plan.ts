@@ -141,7 +141,7 @@ export function resolveBase(top: string, env: NodeJS.ProcessEnv = process.env): 
     throw new QueueOnlyError(
       `no merge-base between HEAD and '${target}': fix: rebase the branch on '${target}' (a shallow clone needs git fetch --unshallow)`,
     );
-  const changed = committedChanges(top, target, "HEAD");
+  const changed = committedChanges(top, target, "HEAD", true);
   if (changed.reason !== null) throw new QueueOnlyError(`${changed.reason}; ${FETCH_FIX}`);
   return {
     target,
