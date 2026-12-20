@@ -264,6 +264,7 @@ capabilities:
       - "ci/capabilities/governance-former-gate.yml"
       - "taskfiles/ci/governance-b.yml"
       - ".github/workflows/_ci-governance.yml"
+      - "scripts/lib/usage-capture/index.js"
       - "scripts/lib/ci-cache-guard/**"
       - "package-lock.json"
       - "scripts/ci-cache-guard.ts"
@@ -291,7 +292,6 @@ capabilities:
       - "scripts/lib/sync-from-upstream/run.ts"
       - "scripts/lib/sync-from-upstream/types.ts"
       - "scripts/lib/tls-exec/run.ts"
-      - "scripts/lib/usage-capture/index.js"
       - "scripts/lib/worktree-claim/run.ts"
       - "scripts/lib/worktree-claim/types.ts"
     portability: portable
