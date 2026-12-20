@@ -52,6 +52,7 @@ import {
   type RunResult,
   type TestServer,
 } from "./launcher-rig.ts";
+import { DEFAULT_DAEMON_PORTS } from "./production-ports.ts";
 
 export { assertIsolatedEnvironment };
 export type { RunResult, World };
@@ -387,9 +388,6 @@ const NETWORK_USAGE_OPTIONS: readonly string[] = [
   "--fx-mirror",
   "--cross-check",
 ];
-
-/** The ports of the account's own daemon and Chroma: a usage run must never dial them. */
-const DEFAULT_DAEMON_PORTS: readonly string[] = ["41893", "8001", "8021"];
 
 /**
  * `usage <subcommand>` through the launcher (the third allowance of PR C). The usage modules write records, the journal

@@ -7,3 +7,9 @@
  * moved from (docs/cli-matrix.md). A port drawn from the OS that equals one of them is refused.
  */
 export const PROD_PORTS: readonly string[] = ["8021", "41893"];
+
+/**
+ * The ports of the account's own daemon and Chroma: a usage run must never dial them (runtime-rig
+ * refuses them), and a closed-port draw must never land on one (launcher-rig `closedPort`).
+ */
+export const DEFAULT_DAEMON_PORTS: readonly string[] = ["41893", "8001", "8021"];

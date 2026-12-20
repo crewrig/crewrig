@@ -36,6 +36,7 @@ import {
 } from "../../lib/framework-release/manifest.ts";
 import { stageJsYaml } from "../../lib/framework-release/vendor.ts";
 import { buildTar, file, writeTgz } from "./hostile-tar.ts";
+import { DEFAULT_DAEMON_PORTS } from "./production-ports.ts";
 
 export const REPO = path.resolve(import.meta.dirname, "..", "..", "..");
 export const TEMPLATE_DIR = path.join(REPO, "templates", "org-repo");
@@ -275,12 +276,30 @@ export function trackServers(): { start(): Promise<TestServer> } {
   };
 }
 
-/** A port on 127.0.0.1 where nothing listens (a connection is refused at once). */
-export async function closedPort(): Promise<number> {
-  const server = await startServer();
-  const { port } = server;
-  await server.close();
-  return port;
+/** Draws `closedPort` spends on refused ports before it gives up. */
+export const CLOSED_PORT_DRAWS = 50;
+
+/**
+ * A port on 127.0.0.1 where nothing listens (a connection is refused at once). An OS-assigned port
+ * that is one of the account's own daemon ports (`DEFAULT_DAEMON_PORTS`) is redrawn: runtime-rig
+ * refuses a run that names one. `draw` is the test seam for the OS draw.
+ */
+export async function closedPort(
+  draw: () => Promise<number> = async () => {
+    const server = await startServer();
+    const { port } = server;
+    await server.close();
+    return port;
+  },
+  refused: readonly string[] = DEFAULT_DAEMON_PORTS,
+): Promise<number> {
+  for (let n = 1; n <= CLOSED_PORT_DRAWS; n++) {
+    const port = await draw();
+    if (!refused.includes(String(port))) return port;
+  }
+  throw new Error(
+    `no OS-assigned port outside ${refused.join(", ")} in ${CLOSED_PORT_DRAWS} draws`,
+  );
 }
 
 /** The path the launcher requests for a version (spec 0288 R6, spec 0314 R8). */
