@@ -14,7 +14,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { before, describe, test } from "node:test";
 import { USAGE_SUBCOMMANDS } from "../lib/crewrig-cli/runtime/usage-table.ts";
-import { REPO, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import {
+  CLOSED_PORT_DRAWS,
+  REPO,
+  closedPort,
+  trackRigs,
+  trackServers,
+} from "./lib/launcher-rig.ts";
+import { DEFAULT_DAEMON_PORTS } from "./lib/production-ports.ts";
 import {
   NO_POSIX_FIXTURES,
   RLO,
@@ -913,3 +920,32 @@ describe(
 
 // The write-time mirror catch-up from an archive (it spawns the shipped mirror.js, not scripts/usage-mirror.ts) is tested in
 // crewrig-runtime-usage-security.test.ts, with the mirror left enabled and a fake daemon: the former `todo` is gone.
+
+// #2501: closedPort() never hands out a default daemon port that runtime-rig refuses.
+test("closedPort redraws past every default daemon port", async () => {
+  const drawn = [41893, 8001, 8021, 52000];
+  let calls = 0;
+  const port = await closedPort(async () => drawn[calls++] as number);
+  assert.equal(port, 52000);
+  assert.equal(calls, 4, "each refused port is redrawn, none is returned");
+});
+
+test("closedPort keeps a port that is not a default daemon port, on the first draw", async () => {
+  let calls = 0;
+  assert.equal(await closedPort(async () => (calls++, 52001)), 52001);
+  assert.equal(calls, 1);
+});
+
+test("closedPort gives up after CLOSED_PORT_DRAWS refused draws", async () => {
+  let calls = 0;
+  await assert.rejects(
+    closedPort(async () => (calls++, 41893)),
+    /no OS-assigned port outside/,
+  );
+  assert.equal(calls, CLOSED_PORT_DRAWS);
+});
+
+test("the default draw never returns a default daemon port", async () => {
+  for (let i = 0; i < 20; i++)
+    assert.ok(!DEFAULT_DAEMON_PORTS.includes(String(await closedPort())));
+});
