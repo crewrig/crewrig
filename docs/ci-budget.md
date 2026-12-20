@@ -12,6 +12,21 @@
 
 Every value carries `value`, a one-line `reason` and the `issue` that set it.
 
+## The ready tier and the reuse delta
+
+The `ready` budget stays the worst case: the full ready set, which runs whenever the ready run cannot reuse a draft result. The check projects that set and nothing else for `ready`.
+
+When `gh pr ready` follows a green draft run of the same head SHA, merge-ref tree and selection, the ready run reuses that result (spec 0287 R38 to R41, ADR-0030 amendment of 2026-12-20): the six Linux jobs skip, and only `pr-scope`, `gate / paths-plan`, `ci-result` and the Windows jobs that the selection picks start. The run cites the draft run id. A change under `specs/`, a selection that names `skill-evals-attestation`, a fork and any doubt run the full set.
+
+The architect measured the two ends of the delta on a scratch copy. They are not budget values and no file holds them as limits:
+
+| Ready run | Critical path | Runner-minutes |
+| --- | --- | --- |
+| Worst case of the delta (the selected Windows heads run) | 299 s | 15.13 |
+| Empty delta (no Windows head selected) | 68 s | 0.48 |
+
+The four Linux callers need `[gate, pr-scope]`, so the end-time skew of `pr-scope` can lengthen the path to them (median 4 s, maximum 19 s in 15 of 24 runs); the model of the critical path does not see it. Lowering the `ready` budget to the delta is a later option, not part of this change.
+
 ## Per-class job maxima
 
 `per_class_jobs` bounds the number of jobs that a change to one file of a class starts. A class is a kind of file, such as a lockfile, a workflow or documentation prose. Each entry names one tracked file of its class as the `reference`.

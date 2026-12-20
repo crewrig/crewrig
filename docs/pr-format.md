@@ -47,7 +47,10 @@ first; see [`pre-push-guard.md`](pre-push-guard.md) → *Before a pull request i
 
 An implementation PR opens as a draft (`gh pr create --draft`,
 `glab mr create --draft`); REVIEW runs at draft tier; then `task ci:pre-ready`
-and `gh pr ready` (`glab mr update --ready`). A red ready run is a fix pass.
+and `gh pr ready` (`glab mr update --ready`). Let the draft run go green before
+`gh pr ready`: on GitHub the ready run then reuses it instead of repeating the
+draft set, and cites its run id (a change under `specs/` never reuses; see
+[`ci-budget.md`](ci-budget.md)). A red ready run is a fix pass.
 
 ## Continuous Integration directives
 

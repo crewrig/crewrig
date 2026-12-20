@@ -31,10 +31,15 @@ their builder, never by hand-merging them.
 
 1. `gh pr view <N> --json isDraft,mergeable,headRefOid` gives `false`,
    `MERGEABLE` and the head SHA to ask about.
-2. The last `pull_request` run of that SHA after `gh pr ready` is green.
+2. The last `pull_request` run of that SHA after `gh pr ready` is green. Let
+   the draft run of that SHA finish green before `gh pr ready`: the
+   concurrency group of the pull request cancels an in-flight draft run, and
+   the ready run then finds nothing to reuse and runs the full ready set.
 3. `task ci:ci-budget` and `task ci:pre-ready` pass.
 4. `task ci:<id>` passes for each non-Windows job the ready run skipped that
-   has a task. Three jobs have no task, `usage-checks`, `repo-checks` and
+   has a task, except a job that reuse skipped: the draft run that the ready
+   run cites (`ci-result` and the `pr-scope` summary name its id) covers it.
+   Three jobs have no task, `usage-checks`, `repo-checks` and
    `integration-units`: only the queue covers them.
 
 ## Why `gh pr merge` cannot be used
