@@ -205,7 +205,7 @@ Then it exits 1 naming the missing base and the fix, and runs no capability
 
 Given `task ci:queue-only -- --linux` on a host where the Docker daemon is unreachable
 When the task runs
-Then it exits 1 naming the cause and the fix, and starts no `task` process on the host
+Then it exits 1 naming the cause and the fix, and starts no `ci:<id>` capability process on the host
 
 **Scenario:** a conflicting target fails closed in container mode
 
