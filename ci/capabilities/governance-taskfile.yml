@@ -54,7 +54,7 @@ capabilities:
       - "taskfiles/**"
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-governance.yml"
-      - "ci/capabilities/**"
+      - "ci/capabilities/governance-taskfile.yml"
       - "package-lock.json"
       - "scripts/check-skill-mirrors.ts"
       - "scripts/lib/glob-engine.ts"

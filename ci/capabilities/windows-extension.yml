@@ -48,7 +48,11 @@ capabilities:
       - "tests/e2e/lib/**"
       - "hooks/**"
       - "config/**"
-      - "artifacts/core/**"
+      - "artifacts/core/rules/**"
+      - "artifacts/core/system-context/**"
+      - "artifacts/core/claude-profiles/**"
+      - "artifacts/core/fragments/**"
+      - "artifacts/core/shared/**"
       - "artifacts/library/**"
       - "model-mappings/**"
       - ".claude/skills/init-*/**"
@@ -88,9 +92,8 @@ capabilities:
       - "scripts/usage-prune.ts"
       - "scripts/usage-query.ts"
       - "scripts/usage-task.ts"
-      - "artifacts/**"
     portability: specific
-    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**", "hooks/**"]}
+    select: {mode: shadow, reads: ["artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/claude-profiles/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/library/**", "config/**", "model-mappings/**", "hooks/**"]}
     requires:
       runtime: node@24
       tools: [task]

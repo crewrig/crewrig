@@ -91,6 +91,8 @@ An ejection is a real defect unless proven otherwise.
 | Conflict | Reported by GitHub | Rebase, regenerate outputs with their builder, fresh ask |
 | Anything else, a queue-only job included | None | Real defect: fix, `task ci:pre-ready`, push, green ready run, fresh ask unless a standing authorisation applies. If you find no defect to fix (a bare timeout, like the first ejection of #2449), report the diagnosis to the owner, who may authorise a same-SHA re-enqueue |
 
+**A narrowed read.** When the failed job's capability has a `wholeTreeReads` entry (`docs/test-selection/gap-declarations.json`) whose glob matches a file of the pull request, the diagnosis names that entry, and the fix that re-enqueues removes it (spec 0325 R16 (b)(iii)).
+
 ### Infrastructure signatures
 
 GitHub records each failure in a different place, so a signature is proof only

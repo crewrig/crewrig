@@ -1,5 +1,5 @@
 {
-  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason; a file that declares scans may also carry a whole-tree exemption for the residual no glob expresses. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. The pattern scans are `// test-select: scans <glob>` directives in the files a capability runs itself (a suite or a script entry point, R15 (a)); a shared library that scans a tree (the readers of a tree their caller hands them, and the fixture libraries a few suites call) is a patternScans entry per capability whose suites call the scan, naming the suite and the source line, and the file that entry names as its source is accounted for (R15 (b), #2453). A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)) or a pendingWildcardReads entry, which only shrinks (#2477 drains it).",
+  "_comment": "The declarations of the glob gap plan (#2431), read by scripts/lib/test-select/gap-decls.ts. Data, not code: the wildcard and test-path literals here are not read by the closure scan, so they add no path to a capability through the planner's own tests. A change to this file changes the fingerprint of every unit (declarationsOf), so --check turns stale until --write records it. patternScanExemptions (spec 0325 R15 (c)): a file or glob key whose closure file runs git ls-files or ls-tree and declares no scans, with a kind (whole-tree-assert, whole-tree-copy, tooling or machinery) and a non-empty reason; a file that declares scans may also carry a whole-tree exemption for the residual no glob expresses. scanCoverWaivers (R15 (d)): a capability, a glob, the budget class and a reason; a waiver only shrinks. The pattern scans are `// test-select: scans <glob>` directives in the files a capability runs itself (a suite or a script entry point, R15 (a)); a shared library that scans a tree (the readers of a tree their caller hands them, and the fixture libraries a few suites call) is a patternScans entry per capability whose suites call the scan, naming the suite and the source line, and the file that entry names as its source is accounted for (R15 (b), #2453). A wildcard select.reads glob is never copied into the paths (#2473): it needs a scans directive in a closure file (R15 (a)), or it stays a hand path as a walk asserted on content (spec 0325 R16 (b)(ii)). wholeTreeReads (R16 (b)(iii), #2477): per capability and glob, a whole-tree read that needs no trigger, with a kind (fixture-copy or covered-by), a non-empty reason and, for covered-by, the capability that runs the same code on the real tree and selects every tracked file of the glob; its glob is not in the capability's paths, and the merge queue decides the read.",
   "overDeclared": {
     "golden-regen-base": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"],
     "golden-regen-skills": ["ci/task-pin.json", "ci/yq-pin.json", "ci/capabilities/**"]
@@ -29,6 +29,7 @@
       "scripts/tests/test-select-gap-classes.test.ts",
       "scripts/tests/test-select-gap-globs.test.ts",
       "scripts/tests/test-select-gap-reads.test.ts",
+      "scripts/tests/test-select-gap-whole.test.ts",
       "scripts/tests/test-select-gap-run.test.ts",
       "scripts/tests/test-select-gap-enum.test.ts",
       "scripts/tests/test-select-gap-scans.test.ts",
@@ -298,68 +299,423 @@
       }
     ]
   },
-  "pendingWildcardReads": {
-    "setup-differential": [
-      "artifacts/library/**",
-      "artifacts/community/**",
-      "artifacts/org/**",
-      "model-mappings/**"
-    ],
-    "golden-regen-setup": ["templates/org-repo/**", "model-mappings/**", "ci/capabilities/**"],
-    "golden-regen-skills": ["templates/org-repo/**", "model-mappings/**"],
-    "golden-regen-base": ["templates/org-repo/**", "model-mappings/**"],
-    "mempalace": [
-      "artifacts/library/**",
-      "artifacts/community/**",
-      "artifacts/org/**",
-      "artifacts/core/rules/**",
-      "artifacts/core/system-context/**",
-      "artifacts/core/fragments/**",
-      "config/**",
-      "model-mappings/**",
-      "hooks/**",
-      "ci/capabilities/**"
-    ],
-    "setup-oracle": [
-      "artifacts/library/**",
-      "artifacts/community/**",
-      "artifacts/org/**",
-      "model-mappings/**",
-      "ci/capabilities/**"
-    ],
-    "build-components-ts": ["config/**", "hooks/**", "taskfiles/**", "ci/capabilities/**"],
-    "extension-builders-ts": [
-      "artifacts/**",
-      "model-mappings/**",
-      "hooks/**",
-      "templates/org-repo/**",
-      "ci/*.txt"
-    ],
-    "crewrig-extension-ts": ["artifacts/**"],
-    "crewrig-launcher-ts-b": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
-    "skill-scripts-ts": ["config/**", "hooks/**", "ci/*.txt"],
-    "crewrig-launcher-ts": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
-    "install-ts": [
-      "artifacts/**",
-      "config/**",
-      "model-mappings/**",
-      "hooks/**",
-      "ci/capabilities/**"
-    ],
-    "setup-modules-ts": [
-      "artifacts/library/**",
-      "artifacts/community/**",
-      "artifacts/org/**",
-      "config/**",
-      "model-mappings/**",
-      "hooks/**",
-      "ci/capabilities/**"
-    ],
-    "windows-crewrig-author": ["artifacts/community/**", "artifacts/org/**"],
-    "windows-crewrig-extension": ["artifacts/**"],
-    "windows-crewrig-launcher-b": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
-    "windows-crewrig-launcher-c": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"],
-    "windows-crewrig-launcher": ["artifacts/community/**", "artifacts/org/**", "taskfiles/**"]
+  "wholeTreeReads": {
+    "check-ci-parity": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:check-ci-parity`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:check-ci-parity`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/governance.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "cli-matrix-fresh-selftest": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:cli-matrix-fresh-selftest`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "component-drift-selftest": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:component-drift-selftest`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "crewrig-launcher-ts": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:crewrig-launcher-ts`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:crewrig-launcher-ts`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/modules.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "crewrig-launcher-ts-b": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:crewrig-launcher-ts-b`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:crewrig-launcher-ts-b`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/modules.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "docs-index-selftest": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:docs-index-selftest`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "gitlab-ci-check": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:gitlab-ci-check`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:gitlab-ci-check`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/governance.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "host-safety-selftest": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:host-safety-selftest`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "lint-specs-selftest": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:lint-specs-selftest`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "lint-typescript-selftest": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:lint-typescript-selftest`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "path-ownership-selftest": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:path-ownership-selftest`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "ratchet-selftest": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:ratchet-selftest`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "setup-oracle": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:setup-oracle`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:setup-oracle`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/integration.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "skill-scripts-ts": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:skill-scripts-ts`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:skill-scripts-ts`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/modules.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-chroma-trio": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-chroma-trio`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-chroma-trio`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-crewrig-launcher": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-crewrig-launcher`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-crewrig-launcher`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-crewrig-launcher-b": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-crewrig-launcher-b`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-crewrig-launcher-b`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-crewrig-launcher-c": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-crewrig-launcher-c`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-crewrig-launcher-c`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-doctor-repair": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-doctor-repair`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-doctor-repair`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-e2e-harness": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-e2e-harness`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-e2e-harness`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-extension-hooks": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-extension-hooks`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-extension-hooks`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-governance-checks": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-governance-checks`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-governance-checks`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-harness-curator": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-harness-curator`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-harness-curator`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-history-import": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-history-import`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-history-import`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-install-entries": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-install-entries`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-install-entries`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-mcp-daemon": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-mcp-daemon`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-mcp-daemon`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-mempalace-transcript": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-mempalace-transcript`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-mempalace-transcript`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-model-ci-tooling": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-model-ci-tooling`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-model-ci-tooling`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-node-floor-guard": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-node-floor-guard`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-node-floor-guard`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-packaging-entries": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-packaging-entries`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-packaging-entries`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-service-task": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-service-task`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-service-task`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-setup-entries": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-setup-entries`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-setup-entries`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-skill-scripts": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-skill-scripts`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-skill-scripts`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-sync-from-upstream": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-sync-from-upstream`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-sync-from-upstream`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows-b.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-task-residue": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-task-residue`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-task-residue`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-usage-capture": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-usage-capture`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-usage-capture`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-usage-wrappers": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-usage-wrappers`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-usage-wrappers`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    },
+    "windows-worktree-git-guard": {
+      "taskfiles/**": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-worktree-git-guard`, whose loader parses Taskfile.yml and every file under taskfiles/ before it runs the task; the Node trace of the suites reads none of them; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      },
+      "Taskfile.yml": {
+        "kind": "covered-by",
+        "coveredBy": "check-taskfile-tree",
+        "reason": "the job runs `task ci:windows-worktree-git-guard`, whose loader parses the root Taskfile.yml and resolves its vars before it runs the task; the task files it reaches (taskfiles/ci.yml, taskfiles/ci/windows.yml) use no root var but REPO_DIR, no GEMINI_HOME and no E2E_* (#2477 gate c1), and check-taskfile-tree's own command resolves REPO_DIR; the Node trace of the suites reads no Taskfile.yml; check-taskfile-tree parses the real tree the same way (task --list-all --json)"
+      }
+    }
   },
   "patternScanExemptions": {
     "scripts/tests/build-components-references.test.ts": {
@@ -523,24 +879,5 @@
       "reason": "fixture library of the gap listing's own test, written into a mkdtemp repository; the git command is the fixture's text, the test lists no checkout file"
     }
   },
-  "scanCoverWaivers": [
-    {
-      "capability": "ci-parity",
-      "glob": ".github/**",
-      "class": "workflow",
-      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the workflow class, which stands at its per_class_jobs maximum of 10 after the waivers (maxima set by #2485); the capability really calls the scan (spec 0325 R15 (b)); no maximum is raised"
-    },
-    {
-      "capability": "model-ci-tooling-ts",
-      "glob": "artifacts/*/agents/*/AGENT.md",
-      "class": "agent-prose",
-      "reason": "owner decision, the orchestrator under the owner's standing authorisation, option A of #2453: the cover adds one job to the agent-prose class, which stands at its per_class_jobs maximum of 25 after the waivers (maxima set by #2485); the capability really calls the scan (spec 0325 R15 (b)); no maximum is raised"
-    },
-    {
-      "capability": "windows-build-components",
-      "glob": ".claude/skills/**",
-      "class": "built-output",
-      "reason": "owner decision, the orchestrator under the owner's standing authorisation (https://github.com/crewrig/crewrig/issues/2453#issuecomment-7875409637), option A of #2453: the cover adds one job to the built-output class, which stands at its per_class_jobs maximum of 10 after the waivers (maxima set by #2485); the capability really calls the scan (spec 0325 R15 (b)); windows-build-proof.ts asserts that the committed built trees equal the build, and component-drift already checks the same outputs; no maximum is raised"
-    }
-  ]
+  "scanCoverWaivers": []
 }

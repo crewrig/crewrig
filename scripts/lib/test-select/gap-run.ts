@@ -3,12 +3,11 @@
 // the gaps (gap-globs.ts) and renders the proof and the ledger (gap-render.ts). `--write` also edits the pull-request
 // `paths:` of the capability files (gap-paths.ts) so that they hold exactly the planned globs; it checks the edited
 // reference reads back as planned before it writes anything. `--check` compares the proof and the ledger with the committed
-// copies, and fails when a recorded glob is not in its capability's paths. A wildcard select.reads glob that is neither
-// pending nor class S is a finding in every mode (#2473), so `--write` refuses to write it. The pattern scans (spec 0325
-// R15, gap-scans.ts) are accounted in every mode: an undeclared enumerator, a stale exemption or a stale waiver is a finding
-// of every mode; check mode adds an uncovered scan. The exemptions and waivers are read from the repository's own
-// declarations file. Exit: 0 current, 1 stale, an override that no window meets, a wildcard read that is not listed or a
-// scan finding, 2 an unreadable input or an edit that does not read back.
+// copies, and fails when a recorded glob is not in its capability's paths. A wildcard select.reads glob that is not class S
+// is a finding in every mode (#2473, #2477), so `--write` refuses to write it. Every mode accounts the pattern scans (spec
+// 0325 R15, gap-scans.ts): an undeclared enumerator, a stale exemption or waiver; check mode adds an uncovered scan, a
+// pending wildcard pair and a stale whole-tree read (R16 (c), gap-whole.ts). Exit: 0 current, 1 stale or a finding, 2 an
+// unreadable input or an edit that does not read back.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -31,6 +30,7 @@ import { editPaths, type PathEdit } from "./gap-paths.ts";
 import { recordedGlobs, renderLedger, renderProof, totalsOf } from "./gap-render.ts";
 import { accountScans, formatFinding, NO_FACTS, scanFacts, type ScanFacts } from "./gap-scans.ts";
 import { parseScanTables } from "./gap-tables.ts";
+import { checkWholeTreeReads, parseWholeTreeReads, pendingPairsOf } from "./gap-whole.ts";
 
 export const PROOF_FILE = "docs/test-selection/glob-gap-proof.txt";
 export const OVERRIDE_FILE = "docs/test-selection/edge-overrides.txt";
@@ -191,7 +191,10 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
     });
     const ctx = createEdgeContext(files, (f) => readOr(repo, f), overrides);
     // The tables of the repository's own declarations file (spec 0325 R15); a repository without one has none.
-    const tables = parseScanTables(JSON.parse(readOr(repo, DECLARATIONS_FILE) ?? "{}"));
+    const declared = JSON.parse(readOr(repo, DECLARATIONS_FILE) ?? "{}") as unknown;
+    const tables = parseScanTables(declared);
+    // The whole-tree reads of spec 0325 R16 (b)(iii), and the retired pending list of R16 (c).
+    const whole = parseWholeTreeReads(declared);
     const factsOf = new Map<string, ScanFacts>();
     // The top-level directories of the tracked tree: a bare one given as a pathspec is a hint of an enumerator (gap-enum.ts).
     const topDirs = new Set(
@@ -235,7 +238,7 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
       ),
     );
     const proof = renderProof(plan);
-    const ledger = renderLedger(plan, overrides, used, account);
+    const ledger = renderLedger(plan, overrides, used, account, whole);
     const t = totalsOf(plan);
     process.stdout.write(
       `test-select-replay --gap-globs: gap files ${t.gapFiles} over ${t.gapCaps} capabilities; A ${t.aCaps} capabilities ${t.aLines} lines; R ${t.rLines} lines over ${t.rCaps}; W ${t.wLines} lines over ${t.wCaps}; H ${t.hLines} lines over ${t.hCaps}; S ${t.sLines} lines over ${t.sCaps}; T ${t.tLines} lines over ${t.tCaps}; C ${t.cLines} lines over ${t.cCaps}; B ${t.bLines} lines over ${t.bCaps}; dropped ${t.dropped} sites; overrides ${used.size} of ${overrides.length} used\n`,
@@ -257,6 +260,14 @@ export function runGapGlobs(repo: string, mode: GapMode): number {
       const doc = readOr(repo, DOC_FILE);
       if (doc === undefined) throw new Error(`${DOC_FILE}: cannot be read`);
       if (recordError !== undefined) findings.push(`${PROOF_FILE}: not a record (${recordError})`);
+      // A pending wildcard pair, or a stale whole-tree read (spec 0325 R16 (c)).
+      const wholeFindings = checkWholeTreeReads({
+        reads: whole,
+        pending: pendingPairsOf(declared),
+        paths: current,
+        files,
+      });
+      findings.push(...wholeFindings.map(formatFinding));
       // A derived scan that the current paths do not match, and no waiver excludes (spec 0325 R15 (b)).
       findings.push(...account.uncovered.map(formatFinding));
       if (missing.length > 0)

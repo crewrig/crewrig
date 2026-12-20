@@ -9,13 +9,13 @@ entries: 21, paths: 81 (origin/main: 81), added: 0
 added paths: none
 
 ## e2e
-entries: 40, paths: 58 (origin/main: 58), added: 0
+entries: 40, paths: 59 (origin/main: 59), added: 0
 added paths: none
 
 ## extension-builders-ts
-entries: 45, paths: 73 (origin/main: 73), added: 0
+entries: 45, paths: 74 (origin/main: 74), added: 0
 added paths: none
 
 ## skill-scripts-ts
-entries: 54, paths: 87 (origin/main: 87), added: 0
+entries: 53, paths: 84 (origin/main: 84), added: 0
 added paths: none

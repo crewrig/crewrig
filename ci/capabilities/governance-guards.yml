@@ -74,7 +74,8 @@ capabilities:
       - on: push
         branches: [main, "release/**"]
     paths:
-      - "artifacts/**"
+      - "artifacts/*/agents/**"
+      - "artifacts/core/fragments/**"
       - "scripts/check-agent-profiles.ts"
       - "scripts/tests/check-agent-profiles-rejections.test.ts"
       - "scripts/tests/check-agent-profiles-green.test.ts"
@@ -136,7 +137,9 @@ capabilities:
       - on: push
         branches: [main, "release/**"]
     paths:
-      - "artifacts/**"
+      - "artifacts/*/skills/*/SKILL.md"
+      - "artifacts/*/agents/**"
+      - "artifacts/*/commands/**"
       - "scripts/check-component-metadata-keys.ts"
       - "scripts/lib/governance/**"
       - "scripts/lib/build-components/**"
@@ -192,8 +195,13 @@ capabilities:
       - on: pull-request
         branches: [main, "release/**"]
     paths:
-      - "artifacts/**"
-      - ".claude/**"
+      - "artifacts/core/skills/*/SKILL.md"
+      - "artifacts/library/skills/*/SKILL.md"
+      - "artifacts/community/skills/*/SKILL.md"
+      - "artifacts/*/commands/*.md"
+      - "artifacts/*/agents/*/AGENT.md"
+      - "artifacts/core/rules/*.md"
+      - "artifacts/core/system-context/*.md"
       - ".gemini/**"
       - ".agents/**"
       - ".github/skills/**"
@@ -223,7 +231,7 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "artifacts/**"
-      - ".claude/skills/**"
+      - ".claude/skills/*/SKILL.md"
       - ".claude/agents/**"
       - ".gemini/skills/**"
       - ".gemini/agents/**"
@@ -379,7 +387,9 @@ capabilities:
       - on: push
         branches: [main, "release/**"]
     paths:
-      - "artifacts/**"
+      - "artifacts/*/skills/*/SKILL.md"
+      - "artifacts/*/agents/**"
+      - "artifacts/*/commands/**"
       - "extensions/**"
       - "scripts/check-feedback-routing.ts"
       - "scripts/lib/**"
