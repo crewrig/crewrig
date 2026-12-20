@@ -13,7 +13,7 @@ entries: 40, paths: 59 (origin/main: 59), added: 0
 added paths: none
 
 ## extension-builders-ts
-entries: 45, paths: 74 (origin/main: 74), added: 0
+entries: 45, paths: 72 (origin/main: 72), added: 0
 added paths: none
 
 ## skill-scripts-ts

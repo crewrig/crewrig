@@ -304,8 +304,25 @@ const DEDUPE = "push-dedupe";
 // Spec 0287 R32: the aggregate `ci-result` is the fifth top-level job, but it is no leaf: it needs every other job.
 const AGGREGATE = ["ci-result"];
 const ALL_TOP = [...TOP_LEVEL, DEDUPE, ...AGGREGATE];
-// Spec 0287 R28 (issue #2475): the Linux groups need gate only; the two required contexts gate the merge on their own.
-const LINUX_NEEDS = ["gate"];
+// Spec 0287 R28 (issue #2475): the required contexts gate the merge on their own. Spec 0287 R39 (issue #2492): the
+// Linux groups need gate and pr-scope, whose `reuse` output the last operand of their `if:` reads.
+const LINUX_NEEDS = ["gate", "pr-scope"];
+// The needs of a Linux caller that its `if:` reads as an `== 'success'` operand (pr-scope is read by the reuse operand).
+const LINUX_RESULT_NEEDS = ["gate"];
+// Spec 0287 R39: the reuse operand, ANDed after the existing condition of ratchet, lint-typescript and the four Linux
+// callers. It sits inside a pull-request-guarded group (spec 0309 R6(c)); every other pr-scope state leaves the job to run.
+const REUSE_OPERAND =
+  "(github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true')";
+// The six jobs that carry it, and the jobs that need pr-scope since issue #2492.
+const REUSE_READERS = [
+  "ratchet",
+  "lint-typescript",
+  "modules",
+  "governance",
+  "extensions",
+  "integration",
+];
+const PR_SCOPE_DEPENDENTS = [...REUSE_READERS, "windows", "ci-result"].sort();
 // Spec 0287 R34: the dedupe operand, on `gate` and (as its last operand) on `windows`; the result clause makes it
 // fail open (a failed or skipped push-dedupe never skips a caller).
 const DEDUPE_OPERAND =
@@ -315,8 +332,8 @@ const GATE_IF = `\${{ !cancelled() && ${DEDUPE_OPERAND} }}`;
 const WINDOWS_IF = `\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.spec-only != 'true' && needs.pr-scope.outputs.tier != 'draft')) && ${DEDUPE_OPERAND} }}`;
 // Spec 0287 R34 (issue #2424): the one explicit condition of the four Linux callers. A job without a status function
 // is skipped when an indirect ancestor (push-dedupe, off a push) is skipped, so each caller states its own.
-const LINUX_OPERANDS = LINUX_NEEDS.map((n) => `needs.${n}.result == 'success'`);
-const LINUX_IF = `\${{ !cancelled() && ${LINUX_OPERANDS.join(" && ")} }}`;
+const LINUX_OPERANDS = LINUX_RESULT_NEEDS.map((n) => `needs.${n}.result == 'success'`);
+const LINUX_IF = `\${{ !cancelled() && ${LINUX_OPERANDS.join(" && ")} && ${REUSE_OPERAND} }}`;
 const LINUX_FOUR = [...LINUX_MIDDLE, "integration"];
 // Spec 0287 R34: the callers whose needs name push-dedupe.
 const DEDUPE_READERS = ["gate", "windows", ...AGGREGATE];
@@ -349,7 +366,7 @@ const containsSelected = (ids: string[]): string =>
 const WINDOWS_SELECT_IF = (ids: string[]): string =>
   `\${{ ${SELECT_WINDOWS}${containsSelected(ids)} }}`;
 const REQUIRED_IF = (id: string): string =>
-  `\${{ !cancelled() && (${SELECT_SCOPE} || contains(needs.pr-scope.outputs.selected, ',${id},')) }}`;
+  `\${{ !cancelled() && (${SELECT_SCOPE} || contains(needs.pr-scope.outputs.selected, ',${id},')) && ${REUSE_OPERAND} }}`;
 // Spec 0287 R28: the two GATE_FORCE expressions (read only by ci-paths-gate.ts --capability on GitHub).
 const GATE_FORCE_SCOPE =
   "${{ github.event_name == 'pull_request' && (needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all') }}";
@@ -508,7 +525,7 @@ function assertStagedLayout(root: string): void {
   for (const k of LINUX_FOUR) {
     const cond = norm(asMap(callerJobs[k])["if"]);
     assert.ok(cond.includes("!cancelled()"), `${k} if: lacks !cancelled()`);
-    for (const n of LINUX_NEEDS)
+    for (const n of LINUX_RESULT_NEEDS)
       assert.ok(
         cond.includes(`needs.${n}.result == 'success'`),
         `${k} if: lacks the needs.${n}.result operand`,
@@ -614,17 +631,55 @@ function assertStagedLayout(root: string): void {
   for (const k of ALL_TOP) assert.equal(groupOf.get(k), "gate", `${k} stays in group gate`);
   assertGateForce(root);
   assertTierWiring(root);
+  assertReuseWiring(root);
+}
+
+/**
+ * Spec 0287 R9, R38 and R39 (issue #2492): the wiring of the reuse in build.yml that is not the text of an `if:`
+ * (those are asserted above, character for character): the permissions of pr-scope, no secret in it, the jobs that
+ * need it, and that no job but the six reads `reuse`. The step groups of pr-scope are pinned in
+ * ci-draft-reuse-condition.test.ts. Throws on a violation.
+ */
+function assertReuseWiring(root: string): void {
+  const dir = path.join(root, ".github", "workflows");
+  const callerJobs = asMap(loadYaml(path.join(dir, "build.yml"))["jobs"]);
+  const scope = asMap(callerJobs["pr-scope"]);
+  assert.deepEqual(
+    scope["permissions"],
+    { contents: "read", actions: "read", checks: "read" },
+    "pr-scope: permissions",
+  );
+  assert.ok(!JSON.stringify(scope).includes("secrets."), "pr-scope: no secrets");
+  const dependents = Object.entries(callerJobs)
+    .filter(([, v]) => [asMap(v)["needs"]].flat().includes("pr-scope"))
+    .map(([k]) => k)
+    .sort();
+  assert.deepEqual(dependents, PR_SCOPE_DEPENDENTS, "the jobs that need pr-scope");
+  for (const [k, v] of Object.entries(callerJobs)) {
+    const reads = /needs\.pr-scope\.outputs\.reuse/.test(JSON.stringify(v));
+    assert.equal(
+      reads,
+      REUSE_READERS.includes(k),
+      `${k}: reads the reuse output only if it is one of the six`,
+    );
+  }
 }
 
 /** Spec 0287 R1, R35, R36 and R9: where `tier` is produced, passed, read and refused. Throws on a violation. */
 function assertTierWiring(root: string): void {
   const dir = path.join(root, ".github", "workflows");
   const callerJobs = asMap(loadYaml(path.join(dir, "build.yml"))["jobs"]);
-  // R35 (c) and R28 (issue #2475): pr-scope exposes spec-only, tier and selected.
+  // R35 (c), R28 (issue #2475) and R38 (issue #2492): pr-scope exposes spec-only, tier, selected, reuse and reuse-run-id.
   assert.deepEqual(
-    Object.keys(asMap(asMap(callerJobs["pr-scope"])["outputs"])).sort(),
-    ["selected", "spec-only", "tier"],
-    "pr-scope exposes spec-only, tier and selected",
+    asMap(asMap(callerJobs["pr-scope"])["outputs"]),
+    {
+      "spec-only": "${{ steps.scope.outputs.spec-only }}",
+      tier: "${{ steps.scope.outputs.tier }}",
+      selected: "${{ steps.plan.outputs.selected }}",
+      reuse: "${{ steps.reuse.outputs.reuse }}",
+      "reuse-run-id": "${{ steps.reuse.outputs.reuse-run-id }}",
+    },
+    "pr-scope exposes spec-only, tier, selected, reuse and reuse-run-id",
   );
   // R1, R28: the windows caller passes `with: tier` and `with: selected` from pr-scope, and no other caller passes tier.
   assert.deepEqual(
@@ -845,12 +900,21 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       assert.throws(() => assertStagedLayout(added), /modules: needs/);
     }
 
-    // Spec 0287 R22-R24: pr-scope in a Linux group's needs, and every edit of the windows `if:`.
-    const prNeeds = mutate("build.yml", (d) => {
-      const m = asMap(asMap(d["jobs"])["modules"]);
-      m["needs"] = [...(m["needs"] as string[]), "pr-scope"];
-    });
-    assert.throws(() => assertStagedLayout(prNeeds), /modules: needs/);
+    // Spec 0287 R39 (issue #2492): a Linux group needs gate and pr-scope, so losing pr-scope (the reuse operand would
+    // read an output of a job it does not need) fails, and so does a duplicated one. Before #2492 this mutation was the
+    // inverse: pr-scope in a Linux group's needs failed the layout.
+    for (const k of LINUX_FOUR) {
+      const noPrScope = mutate("build.yml", (d) => {
+        const m = asMap(asMap(d["jobs"])[k]);
+        m["needs"] = (m["needs"] as string[]).filter((n) => n !== "pr-scope");
+      });
+      assert.throws(
+        () => assertStagedLayout(noPrScope),
+        new RegExp(`${k}: needs|integration needs`),
+        k,
+      );
+    }
+    // Every edit of the windows `if:`.
     const winIf = (edit: (c: string) => string | undefined) =>
       mutate("build.yml", (d) => {
         const w = asMap(asMap(d["jobs"])["windows"]);
@@ -957,6 +1021,12 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
         "ratchet",
         "ratchet: needs pr-scope only",
         (j) => void (j["needs"] = [DEDUPE]),
+      ],
+      [
+        "ratchet needs gate too",
+        "ratchet",
+        "ratchet: needs pr-scope only",
+        (j) => void (j["needs"] = ["pr-scope", "gate"]),
       ],
       [
         "pr-scope needs push-dedupe",
@@ -1171,6 +1241,38 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
         "if: text differs from the R34 condition",
         (c) => c.replace(" }}", " && github.event_name == 'push' }}"),
       ],
+      // Spec 0287 R9, R39 (issue #2492): every edit of the reuse operand of a Linux caller.
+      [
+        "reuse operand dropped",
+        "if: text differs from the R34 condition",
+        (c) => c.replace(` && ${REUSE_OPERAND}`, ""),
+      ],
+      [
+        "reuse operand moved out of its pull-request-guarded group",
+        "if: text differs from the R34 condition",
+        (c) =>
+          c
+            .replace(
+              "github.event_name != 'pull_request' || needs.pr-scope.result",
+              "needs.pr-scope.result",
+            )
+            .replace(" }}", " && github.event_name != 'pull_request' }}"),
+      ],
+      [
+        "reuse operand reading another tier",
+        "if: text differs from the R34 condition",
+        (c) => c.replace("outputs.tier != 'ready'", "outputs.tier != 'draft'"),
+      ],
+      [
+        "reuse operand written with == on the output",
+        "if: text differs from the R34 condition",
+        (c) => c.replace("outputs.reuse != 'true'", "outputs.reuse == 'true'"),
+      ],
+      [
+        "reuse operand without its result clause",
+        "if: text differs from the R34 condition",
+        (c) => c.replace("needs.pr-scope.result != 'success' || ", ""),
+      ],
     ];
     for (const job of LINUX_FOUR)
       for (const [name, pattern, edit] of linuxEdits)
@@ -1179,6 +1281,79 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
           new RegExp(`${name === "Linux if removed" ? "" : `${job} `}${pattern}`),
           `${job}: ${name}`,
         );
+    // Spec 0287 R39: the required contexts carry the reuse operand after the selection predicate, after !cancelled().
+    for (const job of REQUIRED) {
+      const edits: [string, (c: string) => string][] = [
+        ["reuse operand dropped", (c) => c.replace(` && ${REUSE_OPERAND}`, "")],
+        ["written without !cancelled()", (c) => c.replace("!cancelled() && ", "")],
+        [
+          "moved out of its pull-request-guarded group",
+          (c) =>
+            c.replace(
+              REUSE_OPERAND,
+              REUSE_OPERAND.replace("github.event_name != 'pull_request' || ", ""),
+            ),
+        ],
+        [
+          "a reuse operand reading the draft tier",
+          (c) =>
+            c.replace(
+              "outputs.tier != 'ready' || needs.pr-scope.outputs.reuse",
+              "outputs.tier != 'draft' || needs.pr-scope.outputs.reuse",
+            ),
+        ],
+      ];
+      for (const [name, edit] of edits)
+        assert.throws(
+          () => assertStagedLayout(linuxIf(job, edit)),
+          new RegExp(`${job}: selection predicate`),
+          `${job}: ${name}`,
+        );
+    }
+    // The operand on a job that must not carry it, or a read of `reuse` by another job, fails.
+    const reuseIf = `\${{ ${REUSE_OPERAND} }}`;
+    for (const [job, pattern] of [
+      ["gate", "gate if"],
+      ["windows", "windows if"],
+      ["pr-scope", "pr-scope: a top-level job has no if"],
+      ["push-dedupe", "push-dedupe: if"],
+      ["ci-result", "ci-result: if"],
+    ] as const)
+      assert.throws(
+        () => assertStagedLayout(jobEdit(job, (j) => void (j["if"] = reuseIf))),
+        new RegExp(pattern),
+        `${job}: the reuse operand`,
+      );
+    // (ci-result pins its whole env, asserted by assertAggregate.)
+    for (const job of ["gate", "windows", "push-dedupe"])
+      assert.throws(
+        () =>
+          assertStagedLayout(
+            jobEdit(job, (j) => void (j["env"] = { REUSE: "${{ needs.pr-scope.outputs.reuse }}" })),
+          ),
+        /reads the reuse output only if it is one of the six/,
+        `${job}: reads reuse`,
+      );
+    // R38: pr-scope keeps contents, actions and checks read, and holds no secret.
+    for (const [name, permissions] of [
+      ["actions: write", { contents: "read", actions: "write", checks: "read" }],
+      ["checks: write", { contents: "read", actions: "read", checks: "write" }],
+      ["no checks", { contents: "read", actions: "read" }],
+      ["contents: write", { contents: "write", actions: "read", checks: "read" }],
+    ] as const)
+      assert.throws(
+        () => assertStagedLayout(jobEdit("pr-scope", (j) => void (j["permissions"] = permissions))),
+        /pr-scope: permissions/,
+        name,
+      );
+    assert.throws(
+      () =>
+        assertStagedLayout(
+          jobEdit("pr-scope", (j) => void (j["env"] = { TOKEN: "${{ secrets.GH_PAT }}" })),
+        ),
+      /pr-scope: no secrets/,
+      "pr-scope given a secret",
+    );
     for (const job of TOP_LEVEL)
       assert.throws(
         () => assertStagedLayout(jobEdit(job, (j) => void (j["if"] = LINUX_IF))),
@@ -1284,8 +1459,20 @@ test("spec 0287 R9: each mutation of the tier wiring fails the assertion functio
       [
         "pr-scope without the tier output",
         "build.yml",
-        "pr-scope exposes spec-only, tier and selected",
+        "pr-scope exposes spec-only, tier, selected, reuse and reuse-run-id",
         (d) => void delete asMap(job(d, "pr-scope")["outputs"])["tier"],
+      ],
+      [
+        "pr-scope without the reuse output (R38)",
+        "build.yml",
+        "pr-scope exposes spec-only, tier, selected, reuse and reuse-run-id",
+        (d) => void delete asMap(job(d, "pr-scope")["outputs"])["reuse"],
+      ],
+      [
+        "pr-scope without the reuse-run-id output (R38)",
+        "build.yml",
+        "pr-scope exposes spec-only, tier, selected, reuse and reuse-run-id",
+        (d) => void delete asMap(job(d, "pr-scope")["outputs"])["reuse-run-id"],
       ],
       [
         "inputs.tier dropped from the callee",

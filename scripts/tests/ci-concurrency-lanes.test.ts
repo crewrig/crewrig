@@ -9,7 +9,7 @@
 // #2476 the file holds no grouped job, so the rule binds only a group that returns there); `governance / checks` heads a
 // lane of _ci-governance.yml, its `mode: run` steps are exactly the ten members of R37, and only its docs-index step keeps
 // the runtime path gate (R37); the
-// caller graph R30 counts on (the later callers need gate only; ratchet and lint-typescript need pr-scope only and still
+// caller graph R30 counts on (the later callers need gate and pr-scope, R39 and issue #2492; ratchet and lint-typescript need pr-scope only and still
 // count at the stage start; pr-scope and push-dedupe have no `needs`; gate needs push-dedupe; windows needs pr-scope and
 // push-dedupe, R34); every capability of the six groups runs in exactly one job (R2), so no
 // capability sits in two Linux jobs; the job total of the workflow stays under JOB_CEILING (issue #2321: a future change
@@ -120,8 +120,12 @@ const CHECKS_GATED = "docs-index";
 const TOP_LEVEL = ["lint-typescript", "pr-scope", "push-dedupe", "ratchet"];
 /** Spec 0287 R32: the aggregate job of build.yml. It needs every other job, starts last and holds no job slot. */
 const AGGREGATE = ["ci-result"];
-/** The `needs` of each later caller (spec 0287 R4, R21, issue #2475: the required contexts leave the Linux callers). */
-const LATER_NEEDS = ["gate"];
+/**
+ * The `needs` of each later caller (spec 0287 R4, R21, issue #2475: the required contexts leave the Linux callers).
+ * Since issue #2492 (R39) each also needs pr-scope, whose `reuse` output its `if:` reads; pr-scope starts at the stage
+ * start, so the edge moves no slot (R30), and it is the only job of the stage start the callers wait for beside gate.
+ */
+const LATER_NEEDS = ["gate", "pr-scope"];
 /** The groups of the capabilities that build.yml and its six callees run (the empty group is standalone workflows). */
 const BUILD_GROUPS = new Set([
   "gate",
@@ -502,7 +506,7 @@ describe("lane shape of the real tree (spec 0287 R29)", () => {
     assert.deepEqual(real.defects, []);
   });
 
-  it("the stage facts R30 counts on hold: the later callers need gate, gate needs push-dedupe, and windows needs pr-scope and push-dedupe", () => {
+  it("the stage facts R30 counts on hold: the later callers need gate and pr-scope, gate needs push-dedupe, and windows needs pr-scope and push-dedupe", () => {
     assert.deepEqual(real.stage, []);
   });
 
@@ -721,7 +725,21 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
 
   it("a later caller that takes a required context into its needs fails the stage facts (R4, issue #2475)", () => {
     const m = analyseMutant([
-      ["build.yml", "  modules:\n    needs: [gate]", "  modules:\n    needs: [gate, ratchet]"],
+      [
+        "build.yml",
+        "  modules:\n    needs: [gate, pr-scope]",
+        "  modules:\n    needs: [gate, pr-scope, ratchet]",
+      ],
+    ]);
+    assert.ok(
+      m.stage.some((s) => s.startsWith("modules needs")),
+      m.stage.join("; "),
+    );
+  });
+
+  it("a later caller that loses its needs on pr-scope fails the stage facts (R39, issue #2492)", () => {
+    const m = analyseMutant([
+      ["build.yml", "  modules:\n    needs: [gate, pr-scope]", "  modules:\n    needs: [gate]"],
     ]);
     assert.ok(
       m.stage.some((s) => s.startsWith("modules needs")),

@@ -34,19 +34,29 @@ jobs:
   # only and are continue-on-error: their failure leaves `selected` empty, which every consumer reads as all. The scope
   # step is not continue-on-error: a failed pr-scope runs Windows and the required contexts (R24). PR_DRAFT is the draft
   # flag of the pull request, empty on the other events.
+  # Spec 0287 R38 (issue #2492): at tier draft, the ci-draft-evidence step writes the evidence of this tree and selection;
+  # at tier ready, the reuse step looks for a green draft run that carries it. Both are continue-on-error and time-boxed,
+  # and the outputs of the reuse step are read only through the reuse operand of R39. The checkout does not persist the
+  # job token (persist-credentials: false), so the steps before the lookup run without it in .git/config or in their
+  # environment; GITHUB_TOKEN is in the environment of the lookup step alone, with the actions and checks read it needs.
   pr-scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
+      checks: read
     outputs:
       spec-only: ${{ steps.scope.outputs.spec-only }}
       tier: ${{ steps.scope.outputs.tier }}
       selected: ${{ steps.plan.outputs.selected }}
+      reuse: ${{ steps.reuse.outputs.reuse }}
+      reuse-run-id: ${{ steps.reuse.outputs.reuse-run-id }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -62,6 +72,29 @@ jobs:
         env:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
+      # Spec 0287 R38: the evidence of a draft run, one notice annotation on this job (its name is the anchor the lookup reads).
+      - name: ci-draft-evidence
+        if: github.event_name == 'pull_request' && steps.scope.outputs.tier == 'draft'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SELECTED: ${{ steps.plan.outputs.selected }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts --evidence
+      # Spec 0287 R38: the lookup of a green draft run with the same tree and selection, at tier ready. GITHUB_TOKEN is
+      # given to this step alone (persist-credentials: false above). The outputs are empty unless the lookup accepts a run.
+      - id: reuse
+        if: github.event_name == 'pull_request' && steps.scope.outputs.tier == 'ready'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SELECTED: ${{ steps.plan.outputs.selected }}
+          TIER: ${{ steps.scope.outputs.tier }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts
 
   # Spec 0287 R34 (issue #2424): on a push, looks for a green merge_group run of this tree and feeds the `if:` of
   # gate and windows. A top-level job with its own `run:` step and no ci-job, for the reason of pr-scope (R22). It
@@ -97,10 +130,11 @@ jobs:
   # Spec 0238 R1-R3: shell / JavaScript / Python footprint ratchet. Its paths: filter is the selection of R28
   # (issue #2475): on a pull request at tier draft or ready it runs when its files change, and otherwise it reports
   # skipped, which satisfies the required context. GATE_FORCE makes the runtime gate run it whatever its paths say
-  # at the other tiers and when the selection failed open. Full history for the merge-base.
+  # at the other tiers and when the selection failed open. Full history for the merge-base. Spec 0287 R39 (issue #2492):
+  # the last operand of its if: skips it on a reused ready run, whose draft run already ran it on the same tree.
   ratchet:
     needs: [pr-scope]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all' || contains(needs.pr-scope.outputs.selected, ',ratchet,')) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all' || contains(needs.pr-scope.outputs.selected, ',ratchet,')) && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true') }}
     runs-on: ubuntu-latest
     env:
       # The list-growth and Python arms diff against the PR's target
@@ -120,10 +154,11 @@ jobs:
           install: none
 
   # Spec 0238 R4-R8: TypeScript type-check, erasable syntax, Oxlint
-  # type-aware strict typing and Oxfmt check mode. Path-selected like ratchet (spec 0287 R28, issue #2475).
+  # type-aware strict typing and Oxfmt check mode. Path-selected like ratchet (spec 0287 R28, issue #2475), and skipped on a
+  # reused ready run (R39, issue #2492), by the same last operand of its if:.
   lint-typescript:
     needs: [pr-scope]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all' || contains(needs.pr-scope.outputs.selected, ',lint-typescript,')) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all' || contains(needs.pr-scope.outputs.selected, ',lint-typescript,')) && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true') }}
     runs-on: ubuntu-latest
     env:
       # Spec 0287 R28: see ratchet.
@@ -139,31 +174,32 @@ jobs:
   # skipped, and push-dedupe is skipped off a push, so these four callers keep this explicit condition or they skip
   # with gate on every pull_request and merge_group run. Do not remove it as redundant. ratchet and lint-typescript are
   # not in their needs: a failure of either stops them through cancel-on-failure, and a skip of either is permitted by
-  # ci-result (R32).
+  # ci-result (R32). Spec 0287 R39 (issue #2492): they also need pr-scope, whose `reuse` output is read by the last operand of
+  # their if:, which skips them on a reused ready run. Any other pr-scope result or reuse value leaves them to run (fail open).
   modules:
-    needs: [gate]
-    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    needs: [gate, pr-scope]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true') }}
     uses: ./.github/workflows/_ci-modules.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   governance:
-    needs: [gate]
-    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    needs: [gate, pr-scope]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true') }}
     uses: ./.github/workflows/_ci-governance.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   extensions:
-    needs: [gate]
-    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    needs: [gate, pr-scope]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true') }}
     uses: ./.github/workflows/_ci-extensions.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
   integration:
-    needs: [gate]
-    if: ${{ !cancelled() && needs.gate.result == 'success' }}
+    needs: [gate, pr-scope]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true') }}
     uses: ./.github/workflows/_ci-integration.yml
     with:
       selected: ${{ needs.gate.outputs.selected }}

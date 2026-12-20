@@ -1,12 +1,15 @@
 // ci-result.ts: the aggregate required check `ci-result` of .github/workflows/build.yml (spec 0287
-// R32, issue #2420; the push dedupe of R34, issue #2424; the draft skip of `windows` under R35, issue #2423).
+// R32, issue #2420; the push dedupe of R34, issue #2424; the draft skip of `windows` under R35, issue #2423;
+// the reuse of a green draft result by a ready run, R39, issue #2492).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
 // Reads NEEDS_JSON (`toJSON(needs)` of the job), GITHUB_EVENT_NAME and SELECTED (the `selected` output of
-// the gate stage). The `selected` output of pr-scope (issue #2475) comes from NEEDS_JSON, with `tier`, for the
-// skips of ratchet and lint-typescript. A needed job passes when it succeeded, or when it was skipped and
-// SKIP_RULES permits that skip: GitHub counts a skipped required check as passing, so only the skips named there are allowed.
-// On a passing deduplicated push it cites the merge_group run id in GITHUB_STEP_SUMMARY (skipped when unset).
+// the gate stage). The `selected`, `tier`, `reuse` and `reuse-run-id` outputs of pr-scope come from NEEDS_JSON, for the
+// skips of ratchet, lint-typescript and the four Linux callers. A needed job passes when it succeeded, or when it was
+// skipped and SKIP_RULES permits that skip: GitHub counts a skipped required check as passing, so only the skips named
+// there are allowed. A reused ready run (R39) permits the skip of those six jobs, and a Linux caller also needs gate
+// to succeed. On a passing deduplicated push, or a passing reused ready run, it cites the run id on its standard output
+// and in GITHUB_STEP_SUMMARY (the summary is skipped when unset).
 // verdict() is pure. The capability reference is read lazily, and only when a Linux caller is skipped on a
 // pull request, so every other verdict runs without parsing YAML.
 // Exit: 0 pass; 1 at least one offender (listed on stderr); 2 bad input or an unreadable reference.
@@ -134,6 +137,31 @@ function dedupeSkipPermitted(input: VerdictInput): boolean {
   return dedupeRunId(input) !== undefined;
 }
 
+/**
+ * The run id of a reused ready run (spec 0287 R39, issue #2492): on a pull request whose pr-scope succeeded at tier
+ * `ready` with `reuse` `true` and a `reuse-run-id` of the digits grammar. Undefined on any other state.
+ */
+export function reuseRunId(input: VerdictInput): string | undefined {
+  if (input.event !== "pull_request") return undefined;
+  const scope = own(input.needs, "pr-scope");
+  if (scope?.result !== "success" || scope.outputs?.["tier"] !== "ready") return undefined;
+  if (scope.outputs?.["reuse"] !== "true") return undefined;
+  const runId = scope.outputs?.["reuse-run-id"] ?? "";
+  return /^[1-9][0-9]*$/.test(runId) ? runId : undefined;
+}
+
+/**
+ * The reuse skip of ratchet, lint-typescript and the four Linux callers (spec 0287 R39): a reused ready run. A Linux
+ * caller also needs gate to have succeeded, because its reuse operand is ANDed to the gate condition.
+ */
+function reuseSkipPermitted(job: string): (input: VerdictInput) => boolean {
+  return (input) => {
+    if (reuseRunId(input) === undefined) return false;
+    if (!LINUX_CALLERS.includes(job)) return true;
+    return own(input.needs, "gate")?.result === "success";
+  };
+}
+
 /** Permits a skip when either rule does. */
 function either(
   ...rules: Array<(input: VerdictInput) => boolean>
@@ -143,20 +171,40 @@ function either(
 
 /**
  * The permitted skips, by job. `windows` carries the spec-only and draft rows (R23, R35), and the dedupe rule of R34.
- * `ratchet` and `lint-typescript` carry the selection row of R32 (issue #2475). A job without a row never skips green.
- * `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push only through
+ * `ratchet` and `lint-typescript` carry the selection row of R32 (issue #2475) and the reuse rule of R39 (issue
+ * #2492). The four Linux callers carry the selection row, the dedupe rule and the reuse rule. A job without a row never
+ * skips green. `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push only through
  * the dedupe rule. `pr-scope` never skips (no row).
  */
 export const SKIP_RULES: Record<string, (input: VerdictInput) => boolean> = {
   "push-dedupe": (input) => input.event !== "push",
   gate: dedupeSkipPermitted,
-  ratchet: requiredSkipPermitted("ratchet"),
-  "lint-typescript": requiredSkipPermitted("lint-typescript"),
+  ratchet: either(requiredSkipPermitted("ratchet"), reuseSkipPermitted("ratchet")),
+  "lint-typescript": either(
+    requiredSkipPermitted("lint-typescript"),
+    reuseSkipPermitted("lint-typescript"),
+  ),
   windows: either(windowsSkipPermitted, dedupeSkipPermitted),
-  modules: either(linuxCallerSkipPermitted("modules"), dedupeSkipPermitted),
-  governance: either(linuxCallerSkipPermitted("governance"), dedupeSkipPermitted),
-  extensions: either(linuxCallerSkipPermitted("extensions"), dedupeSkipPermitted),
-  integration: either(linuxCallerSkipPermitted("integration"), dedupeSkipPermitted),
+  modules: either(
+    linuxCallerSkipPermitted("modules"),
+    dedupeSkipPermitted,
+    reuseSkipPermitted("modules"),
+  ),
+  governance: either(
+    linuxCallerSkipPermitted("governance"),
+    dedupeSkipPermitted,
+    reuseSkipPermitted("governance"),
+  ),
+  extensions: either(
+    linuxCallerSkipPermitted("extensions"),
+    dedupeSkipPermitted,
+    reuseSkipPermitted("extensions"),
+  ),
+  integration: either(
+    linuxCallerSkipPermitted("integration"),
+    dedupeSkipPermitted,
+    reuseSkipPermitted("integration"),
+  ),
 };
 
 /** One offender per needed job that is neither `success` nor a permitted `skipped`. Empty means pass. */
@@ -232,6 +280,17 @@ async function groupIdsOf(repo: string): Promise<Record<string, string[]>> {
   return groups;
 }
 
+/** The run a passing run cites: the merge_group run of a deduplicated push (R34), or the draft run a reused ready run took (R39). */
+function citationOf(input: VerdictInput): string | undefined {
+  const deduped = dedupeRunId(input);
+  if (deduped !== undefined)
+    return `this push was deduplicated: its tree passed merge_group run ${deduped} (spec 0287 R34)`;
+  const reused = reuseRunId(input);
+  if (reused !== undefined)
+    return `this ready run reused draft run ${reused}: its tree and selection are those of that run (spec 0287 R38, R39)`;
+  return undefined;
+}
+
 async function main(env: NodeJS.ProcessEnv): Promise<number> {
   let needs: Record<string, NeedResult>;
   try {
@@ -263,9 +322,8 @@ async function main(env: NodeJS.ProcessEnv): Promise<number> {
   for (const o of offenders) process.stderr.write(`ci-result: ${o.job} ${o.result}: ${o.reason}\n`);
   if (offenders.length > 0) return 1;
   process.stdout.write("ci-result: pass\n");
-  const runId = dedupeRunId({ event, needs, selected, groupIds });
-  if (runId !== undefined) {
-    const cite = `this push was deduplicated: its tree passed merge_group run ${runId} (spec 0287 R34)`;
+  const cite = citationOf({ event, needs, selected, groupIds });
+  if (cite !== undefined) {
     process.stdout.write(`ci-result: ${cite}\n`);
     const summary = env["GITHUB_STEP_SUMMARY"];
     if (summary !== undefined && summary !== "") {

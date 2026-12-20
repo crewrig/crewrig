@@ -6,7 +6,9 @@
 //   succeeded with the tier output and spec-only false, push-dedupe is skipped, gate, ratchet and lint-typescript
 //   succeeded, and every Linux group is selected (`selected: all`).
 //   draft and ready are pull-request contexts. The windows caller is skipped under draft, and under ready it runs and
-//   its five queue-only successors skip (R36). queue is a merge_group context: its jobs are the full unfiltered set.
+//   its five queue-only successors skip (R36). The reuse of a draft result (spec 0287 R38, issue #2492) is not projected:
+//   the pr-scope output `reuse` is the empty string, so every job of the ready set is projected, as R41 requires.
+//   queue is a merge_group context: its jobs are the full unfiltered set.
 // The four pull-request-only jobs (governance / grep-anti-patterns, governance / check-skill-versions, governance /
 //   check-spec-id-reserved, integration / skill-evals-attestation) run under draft and ready only. Their durations are
 //   provisional entries of ci/ci-durations.json: spec 0147 R39 never samples them.
@@ -45,8 +47,9 @@ export const QUEUE_CONTEXT: IfContext = {
 
 /**
  * The context of a pull request whose tier is `tier` (spec 0287 R35, R36): a PR merge ref, pr-scope succeeded with
- * a tier output and spec-only false (so the windows condition of R23 is decided by the tier alone), and every Linux
- * group selected, the worst case of the tier.
+ * a tier output and spec-only false (so the windows condition of R23 is decided by the tier alone), every Linux
+ * group selected, the worst case of the tier, and no reuse (`reuse` the empty string, R41: the fallback that runs
+ * the full ready set is the projected run).
  */
 function pullRequestContext(tier: "draft" | "ready"): IfContext {
   return {
@@ -55,7 +58,10 @@ function pullRequestContext(tier: "draft" | "ready"): IfContext {
     ref_name: "1/merge",
     repository: CANONICAL_REPOSITORY,
     needs: {
-      "pr-scope": { result: "success", outputs: { "spec-only": "false", tier, selected: "all" } },
+      "pr-scope": {
+        result: "success",
+        outputs: { "spec-only": "false", tier, selected: "all", reuse: "" },
+      },
       "push-dedupe": { result: "skipped" },
       gate: { result: "success" },
       ratchet: { result: "success" },
