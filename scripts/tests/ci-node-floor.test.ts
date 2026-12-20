@@ -115,7 +115,10 @@ export function findPins(files: RepoFile[]): Pin[] {
 export function findBelowFloor(files: RepoFile[], floor: number): string[] {
   return findPins(files)
     .filter((pin) => pin.major < floor)
-    .map((pin) => `${pin.path}:${pin.line}: "${pin.text}" pins Node.js ${pin.major}, below the floor ${floor}`);
+    .map(
+      (pin) =>
+        `${pin.path}:${pin.line}: "${pin.text}" pins Node.js ${pin.major}, below the floor ${floor}`,
+    );
 }
 
 function listed(dir: string): string[] {
@@ -144,9 +147,7 @@ function collectRepoFiles(): RepoFile[] {
   for (const name of listed("scripts/lib/build-ci")) {
     if (name.endsWith(".ts")) rel.push(`scripts/lib/build-ci/${name}`);
   }
-  return rel
-    .sort()
-    .map((p) => ({ path: p, text: readFileSync(path.join(REPO, p), "utf8") }));
+  return rel.sort().map((p) => ({ path: p, text: readFileSync(path.join(REPO, p), "utf8") }));
 }
 
 const WORKFLOW = ".github/workflows/fixture.yml";
@@ -171,7 +172,7 @@ const BELOW_FLOOR: [string, string][] = [
   [GITLAB, "  image: node:22"],
   [GITLAB, "  name: node:20"],
   [GITLAB, "  image: node:18.20.0"],
-  [ACTION, "  node:\n    description: Node.js major version.\n    default: \"22\""],
+  [ACTION, '  node:\n    description: Node.js major version.\n    default: "22"'],
   [BUILD, "/** `node@22` -> `node:22`, a doc comment */"],
   [BUILD, 'export const IMAGE = "node:22";'],
 ];
@@ -192,7 +193,7 @@ const NOT_BELOW_FLOOR: [string, string][] = [
   [GITLAB, "  image: node:24"],
   [GITLAB, "  image: node:24-alpine"],
   [GITLAB, "# image: node:22"],
-  [ACTION, "  node:\n    description: Node.js major version.\n    default: \"24\""],
+  [ACTION, '  node:\n    description: Node.js major version.\n    default: "24"'],
   [BUILD, "const image = `node:${major}`;"],
   [BUILD, "// the floor is node@24"],
   ["docs/fixture.md", "runtime: node@22"],
@@ -214,7 +215,10 @@ describe("findBelowFloor: pins below the floor are flagged", () => {
   });
 
   test("a problem line names the file, the line, the pin and the floor", () => {
-    const problems = findBelowFloor([{ path: WORKFLOW, text: "name: ci\nnode-version: 22\n" }], FLOOR);
+    const problems = findBelowFloor(
+      [{ path: WORKFLOW, text: "name: ci\nnode-version: 22\n" }],
+      FLOOR,
+    );
     assert.equal(problems.length, 1);
     assert.ok(problems[0].startsWith(`${WORKFLOW}:2: `), problems[0]);
     assert.ok(problems[0].includes("node-version: 22"), problems[0]);
