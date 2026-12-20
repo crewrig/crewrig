@@ -56,11 +56,14 @@ test("reads: [] is accepted and reads as an empty list", () => {
   assert.deepEqual(selectOf("    select: {mode: shadow, reads: []}\n"), { reads: [] });
 });
 
-test("mode: closure is refused with a message that cites #2432", () => {
+test("mode: closure is refused with a message that cites spec 0325 R17 and R18", () => {
   const got = problems("    select: {mode: closure, reads: []}\n");
 
   assert.equal(got.length, 1);
-  assert.match(got[0] ?? "", /select\.mode closure is refused until #2432/);
+  assert.match(
+    got[0] ?? "",
+    /select\.mode closure is refused: .*\(spec 0325 R17\); a grant is an amendment under R18/,
+  );
 });
 
 test("a missing mode, another mode and an unknown key are rejected", () => {

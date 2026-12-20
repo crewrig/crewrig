@@ -1,0 +1,100 @@
+# Shadow evidence of #2432 (spec 0325 R17): every pull_request run of build.yml with a shadow block, 2026-12-18T18:27Z to 2026-12-20.
+# Columns: run id; PR number or head branch; changed files (compare base...head); shadow selected all by the fail-safe set (trigger); audited capabilities selected by the globs and not by the closure; and the reverse.
+run	pr_or_branch	changed_files	shadow_all(fail-safe trigger)	glob_yes_shadow_no(audited)	glob_no_shadow_yes(audited)
+50364300068	#2440	47	yes (workflow)	-	e2e,extension-builders-ts,install-ts,setup-modules-ts
+50364496319	#2446	5	yes (workflow)	-	mempalace,e2e,crewrig-extension-ts,crewrig-launcher-ts-b,build-components-ts,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,install-ts,setup-modules-ts,windows-crewrig-author,windows-crewrig-extension,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50365479155	#2446	5	yes (workflow)	-	mempalace,e2e,crewrig-extension-ts,crewrig-launcher-ts-b,build-components-ts,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,install-ts,setup-modules-ts,windows-crewrig-author,windows-crewrig-extension,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50366533524	#2440	47	yes (workflow)	-	e2e,extension-builders-ts,install-ts,setup-modules-ts
+50371886363	fix/2445-journal-flake-windows	4	no	-	e2e,build-components-ts,extension-builders-ts,skill-scripts-ts,install-ts,setup-modules-ts
+50374716183	fix/2445-journal-flake-windows	4	no	-	e2e,build-components-ts,extension-builders-ts,skill-scripts-ts,install-ts,setup-modules-ts
+50377378085	#2449	4	no	-	e2e,build-components-ts,extension-builders-ts,skill-scripts-ts,install-ts,setup-modules-ts
+50378796591	fix/2431-capability-glob-gaps	44	yes (machinery)	-	-
+50380704218	#2451	23	yes (workflow)	-	e2e,build-components-ts,extension-builders-ts,install-ts,setup-modules-ts
+50381289300	#2452	3	no	-	e2e,build-components-ts,extension-builders-ts,skill-scripts-ts,setup-modules-ts
+50385182416	fix/2431-capability-glob-gaps	48	yes (machinery)	-	-
+50386500258	#2451	23	yes (workflow)	-	e2e,build-components-ts,extension-builders-ts,install-ts,setup-modules-ts
+50386979151	#2452	4	no	-	e2e,build-components-ts,extension-builders-ts,setup-modules-ts
+50390153484	#2451	23	yes (workflow)	-	e2e,build-components-ts,extension-builders-ts,install-ts,setup-modules-ts
+50391642553	fix/2431-capability-glob-gaps	49	yes (machinery)	-	-
+50392102364	fix/2431-capability-glob-gaps	49	yes (machinery)	-	-
+50396055903	fix/2431-capability-glob-gaps	49	yes (machinery)	-	-
+50404314230	#2456	7	yes (workflow)	-	mempalace,e2e,crewrig-extension-ts,crewrig-launcher-ts-b,build-components-ts,extension-builders-ts,crewrig-launcher-ts,install-ts,setup-modules-ts,windows-crewrig-author,windows-crewrig-extension,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50404518241	fix/2431-capability-glob-gaps	50	yes (machinery)	-	-
+50405048643	#2457	3	yes (workflow)	-	mempalace,e2e,crewrig-extension-ts,crewrig-launcher-ts-b,build-components-ts,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,install-ts,setup-modules-ts,windows-crewrig-author,windows-crewrig-extension,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50406212945	#2456	7	yes (workflow)	-	mempalace,e2e,crewrig-extension-ts,crewrig-launcher-ts-b,build-components-ts,extension-builders-ts,crewrig-launcher-ts,install-ts,setup-modules-ts,windows-crewrig-author,windows-crewrig-extension,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50406786100	#2457	3	yes (workflow)	-	mempalace,e2e,crewrig-extension-ts,crewrig-launcher-ts-b,build-components-ts,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,install-ts,setup-modules-ts,windows-crewrig-author,windows-crewrig-extension,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50407495055	#2456	7	yes (workflow)	-	mempalace,e2e,crewrig-extension-ts,crewrig-launcher-ts-b,build-components-ts,extension-builders-ts,crewrig-launcher-ts,install-ts,setup-modules-ts,windows-crewrig-author,windows-crewrig-extension,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50408513124	fix/2431-capability-glob-gaps	50	yes (machinery)	-	-
+50411126616	#2450	50	yes (machinery)	-	-
+50413083568	ci/2423-tier-pr-ci-by-lifecycle	31	yes (workflow)	-	e2e,build-components-ts,extension-builders-ts,skill-scripts-ts,install-ts,setup-modules-ts
+50415084770	ci/2423-tier-pr-ci-by-lifecycle	31	yes (workflow)	-	-
+50415600528	ci/2423-tier-pr-ci-by-lifecycle	32	yes (workflow)	-	-
+50418561010	#2459	25	yes (machinery)	-	-
+50420560016	#2458	32	yes (workflow)	-	-
+50421480163	#2459	35	yes (machinery)	-	-
+50423055484	#2459	35	yes (machinery)	-	-
+50425218476	#2459	35	yes (machinery)	-	-
+50478678406	#2465	19	no	setup-differential	mempalace,setup-modules-ts
+50480261121	#2465	19	no	setup-differential	mempalace,setup-modules-ts
+50480640730	#2467	12	no	-	e2e,extension-builders-ts,skill-scripts-ts
+50481396741	#2465	19	no	setup-differential	mempalace,setup-modules-ts
+50481890086	#2467	12	no	-	e2e,extension-builders-ts,skill-scripts-ts
+50483731431	#2467	12	no	-	e2e,extension-builders-ts,skill-scripts-ts
+50486155427	#2469	5	no	windows-setup-units,windows-setup-entries	-
+50487168823	#2469	5	no	windows-setup-units,windows-setup-entries	-
+50487461170	#2471	11	no	setup-differential	setup-modules-ts
+50487710636	#2471	11	no	setup-differential	setup-modules-ts
+50488038254	#2471	12	no	setup-differential	setup-modules-ts
+50489829118	#2471	12	no	setup-differential	setup-modules-ts
+50490224583	infra/2468-ejection-signatures	1	no	windows-setup-units,windows-setup-entries	-
+50490697524	infra/2468-ejection-signatures	1	no	windows-setup-units,windows-setup-entries	-
+50490925153	#2472	1	no	windows-setup-units,windows-setup-entries	-
+50492923860	#2479	8	no	setup-differential	-
+50493514293	#2479	9	no	setup-differential	-
+50493879955	#2480	12	no	setup-differential	-
+50494798241	#2479	9	no	setup-differential	-
+50495204910	#2480	12	no	setup-differential	-
+50496611306	#2480	12	no	setup-differential	-
+50501903647	#2481	25	yes (machinery)	-	e2e,extension-builders-ts
+50503613886	#2481	25	yes (machinery)	-	e2e,extension-builders-ts
+50517714886	#2482	58	yes (machinery+workflow)	-	-
+50521499400	#2482	60	yes (machinery+workflow)	-	-
+50522243953	#2482	61	yes (machinery+workflow)	-	-
+50522266731	#2482	61	yes (machinery+workflow)	-	-
+50525043386	#2482	64	yes (machinery+workflow)	-	-
+50525044561	#2482	64	yes (machinery+workflow)	-	-
+50528627089	#2482	66	yes (machinery+workflow)	-	-
+50528729235	#2482	66	yes (machinery+workflow)	-	-
+50542820309	#2485	45	yes (workflow)	-	-
+50544157677	#2485	45	yes (workflow)	-	-
+50544818721	#2485	45	yes (workflow)	-	-
+50546396015	#2486	60	yes (machinery)	-	-
+50549038890	#2486	58	yes (machinery)	-	-
+50550443392	#2486	58	yes (machinery)	-	-
+50566100260	#2488	46	yes (machinery)	-	extension-builders-ts,skill-scripts-ts
+50567301225	#2488	46	yes (machinery)	-	extension-builders-ts,skill-scripts-ts
+50609686340	#2489	3	no	setup-differential	mempalace,e2e,crewrig-launcher-ts-b,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,setup-modules-ts,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50609882017	#2490	3	no	setup-differential	e2e,extension-builders-ts,skill-scripts-ts,setup-modules-ts
+50610264944	#2489	3	no	setup-differential	mempalace,e2e,crewrig-launcher-ts-b,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,setup-modules-ts,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50612852703	#2490	3	no	setup-differential	e2e,extension-builders-ts,skill-scripts-ts,setup-modules-ts
+50614303901	#2491	10	no	setup-differential	e2e
+50616121298	#2491	10	no	setup-differential	e2e
+50616194425	#2491	10	no	setup-differential	e2e
+50618599894	infra/2487-trace-and-group	15	no	-	e2e,crewrig-launcher-ts-b,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50621509713	#2496	15	no	-	e2e,crewrig-launcher-ts-b,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50621877255	infra/2494-node24-everywhere	27	yes (workflow)	-	-
+50622146054	#2496	15	no	-	e2e,crewrig-launcher-ts-b,extension-builders-ts,skill-scripts-ts,crewrig-launcher-ts,windows-crewrig-launcher-b,windows-crewrig-launcher-c,windows-crewrig-launcher
+50624193694	infra/2494-node24-everywhere	34	yes (workflow)	-	-
+50625076966	#2497	34	yes (workflow)	-	-
+50626431605	tool/2493-queue-only-task	36	no	setup-differential	-
+50626879388	#2497	34	yes (workflow)	-	-
+50628946379	#2500	30	yes (workflow)	-	skill-scripts-ts
+50629623273	#2499	42	no	setup-differential	-
+50631098717	#2500	31	yes (workflow)	-	skill-scripts-ts
+50631675243	#2499	42	no	setup-differential	-
+50632612402	#2499	42	no	setup-differential	-
+50634611350	#2500	31	yes (workflow)	-	skill-scripts-ts
+50636799352	#2500	31	yes (workflow)	-	skill-scripts-ts
+50638196959	probe/2492-reuse-proof	30	yes (workflow)	-	skill-scripts-ts
+50639582064	probe/2492-reuse-proof	30	yes (workflow)	-	skill-scripts-ts
+50640676808	#2500	31	yes (workflow)	-	skill-scripts-ts
