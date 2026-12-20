@@ -255,7 +255,7 @@ toolset of CI.
 - The first build and `npm ci` need the network. An `amd64` image on an arm64
   engine is emulated: it is slow and gives false reds (the `packaging-modules-ts`
   golden fails under emulation and passes natively), so it is no longer the
-  default (#2502).
+  default (#2502). On an Apple-silicon Mac where the Node.js running the task is an x64 build under Rosetta, the host looks like x64 and gets the emulated image: set `CREWRIG_QUEUE_ONLY_PLATFORM=linux/arm64`. An unknown value of that variable is ignored with a warning.
 - The Node.js of the image is pinned (`NODE_PIN`), and the queue resolves
   `node-version: 24` from the runner image, so the two can drift. To realign,
   read the `setup-node` lines (`Found in cache @ .../node/<version>`) of a green

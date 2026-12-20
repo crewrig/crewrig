@@ -204,6 +204,32 @@ describe("the notices (R24c, R24f)", () => {
     assert.doesNotMatch(text(r), /notice: removed/);
   });
 
+  it("keeps an ignored file listed by name after the run when its directory was one entry before (#2502)", async () => {
+    const repo = makeRepo({ caps: caps("a") });
+    const put = (rel: string, body: string): void => {
+      fs.mkdirSync(path.dirname(path.join(repo.top, rel)), { recursive: true });
+      fs.writeFileSync(path.join(repo.top, rel), body);
+    };
+    put(".gitignore", "*.log\n");
+    put("foo/keep.log", "k");
+    const r = await runQ(repo.top, [], {
+      deps: {
+        hostRunner: (o) => async (_id, logPath) => {
+          fs.writeFileSync(logPath, "");
+          // An untracked file beside the ignored one: the status now lists `foo/keep.log` by name.
+          fs.writeFileSync(path.join(o.cwd, "foo/new.txt"), "n");
+          return { code: 0, timedOut: false };
+        },
+      },
+    });
+    const kept = fs.existsSync(path.join(repo.top, "foo/keep.log"));
+    fs.rmSync(path.join(repo.top, "foo"), { recursive: true, force: true });
+
+    assert.equal(r.code, 0);
+    assert.equal(kept, true);
+    assert.doesNotMatch(text(r), /notice: removed/);
+  });
+
   it("(26) writes no file under the repository: the status, ignored files included, is unchanged", async () => {
     const repo = sharedRepo({ caps: caps("a", "b") });
     const status = (): string =>

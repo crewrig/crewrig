@@ -251,6 +251,10 @@ export function removeNewIgnored(
     // A directory entry is a whole ignored directory: when anything ignored in it existed before the run (the
     // status listed it file by file because an untracked file was beside it), the directory is not the run's.
     if (rel.endsWith("/") && [...before].some((b) => b.startsWith(rel))) continue;
+    // The reverse: `before` held the whole directory as one entry and the run added an untracked file beside the
+    // ignored one, so the status now lists the ignored file by name. A path under a directory entry of `before`
+    // existed before the run.
+    if ([...before].some((b) => b.endsWith("/") && rel.startsWith(b))) continue;
     const target = path.resolve(root, rel);
     if (target === root || !target.startsWith(`${root}${path.sep}`)) continue;
     try {
