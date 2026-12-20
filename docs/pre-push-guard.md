@@ -229,7 +229,7 @@ bad option, or a Docker failure with `--linux`.
 Budget minutes. A docs-only diff still yields about 86 capabilities to run in
 host mode, so run `--list` first to see the plan and its counts. Parallel
 capabilities share one worktree, where CI gives each job its own checkout: the
-task prints a notice, not a failure, for files a run changed.
+task prints a notice, not a failure, for files a run changed. Ignored paths a host run creates (`build/`, `dist-*`) are removed at the end, with a notice, so they do not fail `lint-markdown` in the next `ci:pre-push`; `node_modules` and ignored paths that existed before are kept.
 
 ### Container mode
 

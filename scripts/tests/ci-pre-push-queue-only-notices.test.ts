@@ -136,6 +136,38 @@ describe("the notices (R24c, R24f)", () => {
     );
   });
 
+  it("removes the ignored paths a host run created, keeps what existed and node_modules (#2502)", async () => {
+    const repo = makeRepo({ caps: caps("a") });
+    const put = (rel: string, body: string): void => {
+      fs.mkdirSync(path.dirname(path.join(repo.top, rel)), { recursive: true });
+      fs.writeFileSync(path.join(repo.top, rel), body);
+    };
+    put(".gitignore", "build/\ndist-*/\nold-cache/\nnode_modules/\n");
+    put("old-cache/keep.txt", "k");
+    const r = await runQ(repo.top, [], {
+      deps: {
+        hostRunner: (o) => async (_id, logPath) => {
+          fs.writeFileSync(logPath, "");
+          for (const rel of ["build/x.txt", "dist-plugin/y.txt", "node_modules/m/i.js"]) {
+            fs.mkdirSync(path.dirname(path.join(o.cwd, rel)), { recursive: true });
+            fs.writeFileSync(path.join(o.cwd, rel), "z");
+          }
+          return { code: 0, timedOut: false };
+        },
+      },
+    });
+    const exists = (rel: string): boolean => fs.existsSync(path.join(repo.top, rel));
+    const gone = { build: !exists("build"), dist: !exists("dist-plugin") };
+    const kept = { old: exists("old-cache/keep.txt"), modules: exists("node_modules/m/i.js") };
+    fs.rmSync(path.join(repo.top, "old-cache"), { recursive: true, force: true });
+    fs.rmSync(path.join(repo.top, "node_modules"), { recursive: true, force: true });
+
+    assert.equal(r.code, 0);
+    assert.deepEqual(gone, { build: true, dist: true });
+    assert.deepEqual(kept, { old: true, modules: true });
+    assert.match(text(r), /notice: removed 2 ignored path\(s\).*build\/, dist-plugin\//);
+  });
+
   it("(26) writes no file under the repository: the status, ignored files included, is unchanged", async () => {
     const repo = sharedRepo({ caps: caps("a", "b") });
     const status = (): string =>
