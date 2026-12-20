@@ -32,6 +32,7 @@ after(() => {
 });
 
 const entry = (name: string, home: string, port: number, extra: NodeJS.ProcessEnv = {}) =>
+  // test-select: loads scripts/*-chroma-server.ts
   spawnSync(process.execPath, [`scripts/${name}.ts`], {
     cwd: REPO,
     encoding: "utf8",

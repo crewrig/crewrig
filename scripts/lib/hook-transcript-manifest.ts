@@ -132,6 +132,7 @@ export function transcriptRenderFile(
     warn(`  ERROR: manifest not found at ${request.manifest}.`);
     return 1;
   }
+  // test-select: loads hooks/*.ts
   const script = path.join(request.repo, "hooks", `${MEMPALACE_TRANSCRIPT.basename}.ts`);
   const exists = fs.existsSync(script);
   const result = renderTranscriptManifest(manifest, {

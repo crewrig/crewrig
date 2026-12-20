@@ -71,6 +71,7 @@ function sandbox(m: Mutation, mutate: boolean): string {
     "scripts/lib/git-env.ts", // imported by the shared helpers of scripts/tests/lib (spec 0279 R21)
     "scripts/tests/skill-scripts-oracle.test.ts",
     `scripts/tests/fixtures/skill-scripts/${m.script}`,
+    // test-select: loads artifacts/core/skills/github-actions/scripts/check-pinned-actions.ts, artifacts/core/skills/github-actions/scripts/check-secrets-exposure.ts
     `${scriptDir}/${name}.ts`,
   ].flatMap((rel) => files(rel));
   for (const rel of [...tracked, "package.json"]) {
@@ -84,6 +85,7 @@ function sandbox(m: Mutation, mutate: boolean): string {
   git(["init", "-q"], root);
   if (mutate) {
     const [from, to] = m.entry;
+    // test-select: loads artifacts/core/skills/github-actions/scripts/check-pinned-actions.ts, artifacts/core/skills/github-actions/scripts/check-secrets-exposure.ts
     const file = path.join(root, scriptDir, `${name}.ts`);
     const text = fs.readFileSync(file, "utf8");
     assert.equal(text.split(from).length, 2, `the rule text occurs once: ${from}`);

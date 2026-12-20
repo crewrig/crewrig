@@ -213,6 +213,7 @@ export function rewriteStatusline(target: StatuslineTarget, log: (line: string) 
     if (built.command === current) return keepDirect();
     return rewriteTo(target, settings, marker, current, built.command, log);
   }
+  // test-select: loads hooks/*.ts
   if (!fs.existsSync(`${parse.path.slice(0, -".sh".length)}.ts`)) {
     log(
       "  Antigravity usage capture: left statusLine.command (no .ts next to the registered .sh; it still works through its shell script).",

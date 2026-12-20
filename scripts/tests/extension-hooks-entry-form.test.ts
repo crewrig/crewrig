@@ -23,6 +23,7 @@ describe("the comment stripper keeps strings and drops comments", () => {
 });
 
 for (const hook of HOOKS) {
+  // test-select: loads extensions/core/hello-world/hooks/prompt-logger.ts, extensions/core/hello-world/hooks/shell-logger.ts, extension-skeleton/hook/hooks/logger.ts
   const file = `${hook}.ts`;
   const text = fs.readFileSync(path.join(REPO, file), "utf8");
   const lines = text.split("\n");

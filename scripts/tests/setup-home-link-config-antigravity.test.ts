@@ -48,6 +48,7 @@ function agy() {
     path.join(repo, "hooks", "antigravity-transcript-hooks.json"),
   );
   for (const name of ["worktree-git-guard", "mempalace-transcript", "antigravity-statusline-shim"])
+    // test-select: loads hooks/*.ts
     put(path.join(repo, "hooks", `${name}.ts`), "");
   const s = sink();
   const ctx: AgyCtx = { io: s.io, env: {}, platform: "linux", home, repoDir: repo };

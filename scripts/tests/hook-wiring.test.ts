@@ -42,6 +42,7 @@ function fixtureRepo(name = "co"): string {
     );
   }
   for (const stub of ["usage-capture", "antigravity-statusline-shim"]) {
+    // test-select: loads hooks/*.ts
     fs.writeFileSync(path.join(repo, "hooks", `${stub}.ts`), "// entry\n");
     fs.writeFileSync(path.join(repo, "hooks", `${stub}.sh`), "#!/bin/bash\n");
   }

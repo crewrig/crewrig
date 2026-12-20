@@ -78,6 +78,7 @@ beforeEach(() => {
     "mempalace-transcript",
     "antigravity-statusline-shim",
   ]) {
+    // test-select: loads hooks/*.ts
     fs.writeFileSync(path.join(repo, "hooks", `${name}.ts`), "");
   }
   fs.mkdirSync(path.join(root, "home"), { recursive: true });

@@ -219,6 +219,7 @@ describe("R2: each row of the table is pinned against the usage text of the entr
   /** The `--option` tokens of the header comment of the task-form entry `scripts/usage-<name>.ts` (its usage text). */
   function usageTextOptions(name: string): Set<string> {
     const text = fs
+      // test-select: loads scripts/usage-*.ts
       .readFileSync(path.join(REPO, "scripts", `usage-${name}.ts`), "utf8")
       .split("\n")
       .filter((line) => line.startsWith("//"))
@@ -236,6 +237,7 @@ describe("R2: each row of the table is pinned against the usage text of the entr
     );
 
   for (const sub of USAGE_SUBCOMMANDS) {
+    // test-select: loads scripts/usage-*.ts
     test(`${sub.name}: the options of the table are exactly the options of the usage text of scripts/usage-${sub.name}.ts`, () => {
       assert.deepEqual([...tableOptions(sub)].sort(), [...usageTextOptions(sub.name)].sort());
     });

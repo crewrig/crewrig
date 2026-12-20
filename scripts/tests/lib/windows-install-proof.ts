@@ -77,6 +77,7 @@ function attempt(name: string, fn: () => void): void {
 /** Run `scripts/<entry>.ts` through `shell` (POSIX: directly), timing the step. */
 function run(entry: string, args: string[], shell: Shell, env: Record<string, string> = {}): Run {
   covered.add(entry);
+  // test-select: loads scripts/install-antigravity-extension.ts, scripts/install-claude-plugin.ts, scripts/install-copilot-plugin.ts, scripts/install-extension.ts, scripts/install-extension-all.ts, scripts/install-workspace.ts, scripts/link-extensions.ts, scripts/unlink-component.ts, scripts/unlink-extensions.ts
   const script = path.join(tree?.root ?? "", "scripts", `${entry}.ts`);
   const res = spawnEntry({ entry, script, args, shell, env, home, bin, interpreters });
   console.log(`windows-install-proof: ${entry} ${args.join(" ")} [${shell}]: ${res.ms} ms`);

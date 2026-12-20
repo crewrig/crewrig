@@ -54,6 +54,7 @@ const run = (
 ): Run => {
   const r = spawnSync(
     process.execPath,
+    // test-select: loads artifacts/core/skills/idea/scripts/*.ts
     [path.join(SKILL_DIR, "scripts", `${script}.ts`), ...args],
     {
       cwd: root,

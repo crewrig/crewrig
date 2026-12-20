@@ -81,6 +81,7 @@ function run(
   try {
     return spawnEntry({
       entry,
+      // test-select: loads scripts/check-claude-agent-layout.ts, scripts/check-component-metadata-keys.ts, scripts/check-core-paths.ts, scripts/check-feedback-routing.ts, scripts/check-gemini-overlay-enrollment.ts
       script: path.join(repo, "scripts", `${entry}.ts`),
       args: [],
       shell: "pwsh",

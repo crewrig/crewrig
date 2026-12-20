@@ -70,6 +70,7 @@ function run(entry: string, tree: string, home: string, bin: string): Run {
   try {
     return spawnEntry({
       entry,
+      // test-select: loads scripts/check-extension-hook-map.ts, scripts/check-extension-hook-tokens.ts, scripts/check-extension-manifest-version.ts
       script: path.join(tree, "scripts", `${entry}.ts`),
       args: [],
       shell: "pwsh",

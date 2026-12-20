@@ -22,6 +22,7 @@ export interface Result {
 
 export type Entry = (name: string) => [string, string[]];
 export const ENTRIES: Array<[string, Entry, string | false]> = [
+  // test-select: loads scripts/status-mcp-server.ts, scripts/uninstall-mcp-daemon.ts
   ["TypeScript entry", (n) => [process.execPath, [`scripts/${n}.ts`]], false],
 ];
 

@@ -32,6 +32,7 @@ const canSpawn = posix && python !== null;
 const SKIP_SPAWN = canSpawn ? false : "needs a POSIX host with python3 on PATH";
 
 const ENTRIES: Array<[string, Entry, boolean]> = [
+  // test-select: loads scripts/*-chroma-server.ts
   ["TypeScript entries", (n) => [process.execPath, [`scripts/${n}.ts`]], false],
 ];
 

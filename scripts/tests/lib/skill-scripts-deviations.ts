@@ -32,6 +32,7 @@ export const TAGS: readonly Tag[] = [
     why: "the script name token ends in .ts, not .sh (the observer already strips it)",
     keys: ["stdout.", "stderr."],
     fold: (text, script) =>
+      // test-select: loads artifacts/core/skills/github-actions/scripts/check-pinned-actions.ts, artifacts/core/skills/github-actions/scripts/check-secrets-exposure.ts, artifacts/core/skills/github-actions/scripts/lint-workflow.ts, artifacts/core/skills/github-actions/scripts/simulate-job.ts, artifacts/core/skills/github-actions/scripts/simulate-workflow.ts, artifacts/core/skills/gitlab-ci/scripts/check-pinned-images.ts, artifacts/core/skills/gitlab-ci/scripts/check-secrets-exposure.ts, artifacts/core/skills/pr-reviewer/scripts/lint-json.ts, artifacts/core/skills/pr-reviewer/scripts/lint-markdown.ts, artifacts/core/skills/pr-reviewer/scripts/lint-python.ts, artifacts/core/skills/pr-reviewer/scripts/lint-skill.ts
       text.replaceAll(`${script}.sh`, script).replaceAll(`${script}.ts`, script),
   },
   {

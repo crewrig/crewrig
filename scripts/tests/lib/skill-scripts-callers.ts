@@ -31,6 +31,7 @@ export interface Caller {
   readonly required: readonly string[];
 }
 
+// test-select: loads artifacts/core/skills/github-actions/scripts/check-pinned-actions.ts, artifacts/core/skills/github-actions/scripts/check-secrets-exposure.ts, artifacts/core/skills/github-actions/scripts/lint-workflow.ts, artifacts/core/skills/github-actions/scripts/simulate-job.ts, artifacts/core/skills/github-actions/scripts/simulate-workflow.ts, artifacts/core/skills/gitlab-ci/scripts/check-pinned-images.ts, artifacts/core/skills/gitlab-ci/scripts/check-secrets-exposure.ts, artifacts/core/skills/pr-reviewer/scripts/lint-json.ts, artifacts/core/skills/pr-reviewer/scripts/lint-markdown.ts, artifacts/core/skills/pr-reviewer/scripts/lint-python.ts, artifacts/core/skills/pr-reviewer/scripts/lint-skill.ts
 const run = (...names: string[]): string[] => names.map((n) => `node scripts/${n}.ts`);
 
 export const CALLERS: readonly Caller[] = [

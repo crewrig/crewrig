@@ -79,6 +79,7 @@ for (const [cli, d] of CELLS) {
       const file = { claudeMcp: "mcp-claude-step", geminiMcp: "mcp-gemini-step" } as const;
       // test-select: loads scripts/lib/setup/mcp-claude-step.ts, scripts/lib/setup/mcp-gemini-step.ts
       const loaded: unknown = await import(
+        // test-select: loads scripts/lib/setup/mcp-claude-step.ts, scripts/lib/setup/mcp-gemini-step.ts
         `../lib/setup/${file[d.strategies.mcp as "claudeMcp" | "geminiMcp"]}.ts`
       );
       assert.equal(typeof (loaded as { run?: unknown }).run, "function");

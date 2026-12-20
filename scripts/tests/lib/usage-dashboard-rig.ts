@@ -147,6 +147,7 @@ export function runEntry(
   sb: Sandbox,
   timeout = 60000,
 ): Result {
+  // test-select: loads scripts/usage-attribute.ts, scripts/usage-dashboard.ts, scripts/usage-price.ts, scripts/usage-prune.ts, scripts/usage-query.ts
   const r = spawnSync(process.execPath, [FLAG, path.join(REPO, "scripts", `${name}.ts`), ...args], {
     encoding: "utf8",
     env: sb.env,

@@ -150,6 +150,7 @@ export function run(
   args: readonly string[],
   opts: { input?: string; cwd?: string; path?: string; env?: Record<string, string> } = {},
 ): Run {
+  // test-select: loads artifacts/core/skills/pr-reviewer/scripts/*.ts
   const entry = path.join(skillDir, "scripts", `${script}.ts`);
   const res = spawnSync(process.execPath, [entry, ...args], {
     cwd: opts.cwd ?? os.tmpdir(),

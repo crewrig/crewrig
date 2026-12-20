@@ -87,6 +87,7 @@ function env(c: Cases, extra: Record<string, string> = {}): Record<string, strin
 
 function run(c: Cases, root: string, entry: string, args: string[], shell: Shell, extra = {}): Run {
   return runEntry({
+    // test-select: loads scripts/build-docs-index.ts, scripts/package-extension.ts, scripts/package-extensions.ts, scripts/release-package-extension.ts
     script: path.join(root, "scripts", `${entry}.ts`),
     args,
     cwd: root,

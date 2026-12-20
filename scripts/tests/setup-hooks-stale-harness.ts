@@ -54,6 +54,7 @@ beforeEach(() => {
     fs.copyFileSync(path.join(real, f), path.join(repo, "hooks", f));
   }
   for (const s of [...SCRIPTS, "antigravity-statusline-shim"]) {
+    // test-select: loads hooks/*.ts
     fs.writeFileSync(path.join(repo, "hooks", `${s}.ts`), "");
   }
 });

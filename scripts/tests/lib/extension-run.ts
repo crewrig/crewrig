@@ -29,6 +29,7 @@ export function withSkeleton(tree: FixtureTree): void {
 
 /** `node scripts/<script>.ts <args>` in the root (the TypeScript entry). */
 export function runTs(tree: FixtureTree, script: string, args: readonly string[]): RunResult {
+  // test-select: loads scripts/build-extension.ts, scripts/migrate-extension.ts
   return tree.run(args, { entry: `scripts/${script}.ts` });
 }
 

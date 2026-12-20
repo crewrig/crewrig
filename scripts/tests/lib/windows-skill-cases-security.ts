@@ -13,6 +13,7 @@ import type { Ctx } from "./windows-skill-proof.ts";
 import { expectStatus, why } from "./windows-proof-support.ts";
 
 const SKILLS = path.resolve(import.meta.dirname, "..", "..", "..", "artifacts", "core", "skills");
+// test-select: loads artifacts/core/skills/security/scripts/*.ts
 const SEC = (name: string): string => path.join(SKILLS, "security", "scripts", `${name}.ts`);
 
 export function securityCases(c: Ctx): void {
