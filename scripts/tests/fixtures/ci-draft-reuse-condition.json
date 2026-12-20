@@ -353,6 +353,12 @@
       "reason": "the local pre-push hook: no CI job runs it, so no reused job reads the flag through it (spec 0279 R23). A comment in its header names the variable"
     },
     {
+      "file": "scripts/lib/ci-pre-push/queue-only-docker.ts",
+      "pattern": "CREWRIG_PR_DRAFT",
+      "category": "not-run-by-a-reused-job",
+      "reason": "the local queue-only runner: a comment states that the container gets no CREWRIG_PR_DRAFT; no CI job runs it (spec 0279)"
+    },
+    {
       "file": "scripts/lib/ci-pre-push/run.ts",
       "pattern": "CREWRIG_PR_DRAFT",
       "category": "not-run-by-a-reused-job",
