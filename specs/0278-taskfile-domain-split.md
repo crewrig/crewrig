@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1764
-version: 1.2.1
+version: 1.2.2
 ---
 
 # Taskfile domain split
@@ -84,7 +84,7 @@ Today the root `Taskfile.yml` is an 802-line file holding all 129 tasks of every
     | `taskfiles/ci/gate.yml` | `check-taskfile-tree`, `check-taskfile-tree-selftest`, `check-task-provisioning`, `check-task-provisioning-selftest`, `check-taskfile-commands`, `check-taskfile-commands-selftest`, `lint-specs`, `lint-specs-selftest`, `lint-markdown`, `markdown-links`, `repository-scan`, `lint-typescript`, `lint-typescript-selftest`, `ratchet`, `ratchet-selftest`, `check-agents-size`, `check-rules-size`, `check-comment-size`, `frontmatter` (19) |
     | `taskfiles/ci/modules.yml` | `install-ts`, `setup-modules-ts`, `release-driver-modules-ts`, `packaging-modules-ts`, `governance-checks-ts`, `build-components-ts`, `extension-builders-ts`, `skill-scripts-ts`, `model-ci-tooling-ts`, and since issue #2321 the six `*-node-24-0` tasks of the grouped job `node-24-0-floor` (`install-ts-node-24-0`, `build-components-ts-node-24-0`, `extension-builders-ts-node-24-0`, `usage-capture-node-24-0`, `worktree-guard-node-24-0`, `mempalace-transcript-node-24-0`) (15) |
     | `taskfiles/ci/governance.yml` | `host-safety`, `host-safety-selftest`, `path-ownership`, `path-ownership-selftest`, `check-skill-versions`, `check-description-length`, `test-wiring`, `test-wiring-selftest`, `check-seat-brief`, `check-plan-review`, `check-model-mappings`, `check-agent-profiles`, `agent-profile-migration`, `check-metadata-keys`, `check-claude-agent-layout`, `check-ci-parity`, `ci-parity`, `gitlab-ci-check`, `alert-scheduled-failure`, `alert-scheduled-failure-selftest`, `alert-scheduled-failure-check`, `ci-pre-push-replay`, `misc` (23) |
-    | `taskfiles/ci/extensions.yml` | `component-drift`, `component-drift-selftest`, `docs-index`, `docs-index-selftest`, `cli-matrix-fresh`, `cli-matrix-fresh-selftest`, `extension-provenance`, `extension-manifest`, `extension-render`, `extension-install`, `setup`, `setup-differential`, `core-paths` (13) |
+    | `taskfiles/ci/extensions.yml` | `component-drift`, `component-drift-selftest`, `docs-index`, `docs-index-selftest`, `cli-matrix-fresh`, `cli-matrix-fresh-selftest`, `extension-provenance`, `extension-manifest`, `extension-render`, `extension-install`, `setup`, `core-paths` (12) |
     | `taskfiles/ci/integration.yml` | `setup-oracle`, `figure-labels`, `mempalace`, `chroma-mcp`, `e2e`, `worktree-guard`, `mempalace-transcript` (7) |
     | `taskfiles/ci/windows.yml` | the `windows-*` tasks, `windows-node-floor-guard` through `windows-setup-entries` (24) |
 

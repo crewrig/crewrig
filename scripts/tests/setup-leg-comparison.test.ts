@@ -1,16 +1,16 @@
-// setup-differential.test.ts — the comparison function of the forwarding-parity proof (spec 0256
-// requirement 10: `bash <shim>` against `node <entry>`) is itself tested on the host: an untagged
-// difference fails and names the cell, a tagged one does not.
-// The per-CLI proofs are setup-differential-<cli>.test.ts (Linux only; see lib/setup-differential-suite.ts).
+// setup-leg-comparison.test.ts — the comparison function of the setup legs (lib/setup-leg-comparison.ts,
+// used by setup-golden-evidence.test.ts) is itself tested on the host: an untagged difference fails and
+// names the cell, a tagged one does not. The per-CLI forwarding-parity suites it once served were retired
+// with the shell shims (#2495).
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { legDifference } from "./lib/setup-differential.ts";
+import { legDifference } from "./lib/setup-leg-comparison.ts";
 import type { CaseResult } from "./lib/setup-golden-regen.ts";
 import type { GoldenCase } from "./lib/setup-golden-types.ts";
 
-describe("setup differential: the comparison itself (host-runnable)", () => {
+describe("setup leg comparison: the comparison itself (host-runnable)", () => {
   const c: GoldenCase = { id: "cell", cli: "claude", note: "a unit cell" };
   const opted: GoldenCase = { ...c, deviations: ["s"] };
   const base = {

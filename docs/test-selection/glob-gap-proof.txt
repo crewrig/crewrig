@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1268 lines over 63 capabilities; B 955 lines over 11 capabilities; R 62 lines over 17 capabilities; W 15 lines over 12 capabilities; H 4 lines over 1 capabilities; S 24 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
+# Added: A 1268 lines over 63 capabilities; B 955 lines over 11 capabilities; R 61 lines over 16 capabilities; W 15 lines over 12 capabilities; H 4 lines over 1 capabilities; S 24 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
 
 ## build
 closure 6b500f13e275f97f; paths 5 -> 5; class none
@@ -22,10 +22,6 @@ closure 9819e73ede3d602a; paths 15 -> 18; class A
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
 A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/build-assembly-routing.test.ts, chain scripts/tests/build-assembly-routing.test.ts -> scripts/tests/lib/build-sandbox.ts -> scripts/tests/lib/mutation-copy.ts
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/build-assembly-routing.test.ts, chain scripts/tests/build-assembly-routing.test.ts -> scripts/tests/lib/build-sandbox.ts -> scripts/tests/lib/yaml-lib.ts
-
-## setup-differential
-closure ff212d86e23fb650; paths 17 -> 18; class none
-R artifacts/FORMAT.md | declared read, audit row setup-differential (docs/test-selection.md, Per-capability audit)
 
 ## core-paths
 closure 8b0548f8fa5967bc; paths 17 -> 45; class A
@@ -2289,7 +2285,7 @@ C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Tas
 closure e3cad14b74a82e70; paths 6 -> 6; class none
 
 ## setup-modules-ts
-closure 1e89d46171a8996a; paths 152 -> 344; class B
+closure 3ec7659988a1f465; paths 154 -> 346; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-build.test.ts, chain scripts/tests/setup-tier-build.test.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/crewrig-cli/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/args.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/extension.ts -> scripts/lib/extension/build-main.ts -> scripts/lib/extension/args.ts
@@ -2470,7 +2466,7 @@ B scripts/tests/lib/mcp-neutral-rig.ts | class B, 75% directory cover; code edge
 B scripts/tests/lib/org-checkout-steps.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-org-mcp-shape-steps.test.ts, chain scripts/tests/setup-org-mcp-shape-steps.test.ts -> scripts/tests/lib/org-checkout-steps.ts
 B scripts/tests/lib/org-rig.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/org-rig.ts
 B scripts/tests/lib/org-toolchain.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/org-rig.ts -> scripts/tests/lib/org-toolchain.ts
-B scripts/tests/lib/production-ports.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-golden-evidence.test.ts, chain scripts/tests/setup-golden-evidence.test.ts -> scripts/tests/lib/setup-golden-daemon.ts -> scripts/tests/lib/golden-port-guard.ts -> scripts/tests/lib/production-ports.ts
+B scripts/tests/lib/production-ports.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/tests/lib/production-ports.ts
 B scripts/tests/lib/service-bin-stub.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-mcp-agy-step.test.ts, chain scripts/tests/setup-mcp-agy-step.test.ts -> scripts/tests/lib/service-bin-stub.ts
 B scripts/tests/lib/shim-env.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-lib-usage-entry-form.test.ts, chain scripts/tests/setup-lib-usage-entry-form.test.ts -> scripts/tests/lib/shim-env.ts
 B scripts/tests/lib/transcript-fixtures.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-hooks-rewrite.test.ts, chain scripts/tests/setup-hooks-rewrite.test.ts -> scripts/tests/lib/transcript-fixtures.ts
@@ -2758,7 +2754,7 @@ A tests/e2e/lib/probe_c_resolve.ts | code edge: entry scripts/tests/windows-e2e-
 A tests/e2e/lib/toml_subset.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/toml_subset.ts
 
 ## windows-setup-units
-closure 10ac37127c9db44a; paths 19 -> 22; class none
+closure 59c293c5e9cb443e; paths 19 -> 22; class none
 R ci/task-pin.json | declared read, audit row windows-setup-units (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row windows-setup-units (docs/test-selection.md, Per-capability audit)
 S ci/capabilities/** | class S, scan declared by scripts/tests/setup-references.test.ts (spec 0325 R15)

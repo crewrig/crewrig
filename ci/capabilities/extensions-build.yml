@@ -151,48 +151,6 @@ capabilities:
     command:
       - task ci:component-drift-selftest
 
-  # Spec 0256 R40 (ticket #1335), PR B1: the portable unit suites of the TypeScript setup modules (scripts/lib/setup/**).
-  # Dark modules until the entries switch over (rows B2 to B5), so no Node.js 24.0.0 twin yet. POSIX-shell suites skip on
-  # win32; the Windows exercise of the same list is `windows-setup-units`.
-  # Spec 0256 requirement 10 (ticket #1335), PR C: the parity proof: every golden cell that runs on both legs is run on
-  # the shell setup and the TypeScript entry and compared through the tagged deviations, and each TypeScript twin of a
-  # shell library function against its original. Linux only; retired with the shell setups.
-  - id: setup-differential
-    group: extensions
-    name: "Run the shell-against-TypeScript parity proof of the four setups and the twin differential suites"
-    trigger:
-      - on: pull-request
-        branches: [main, "release/**"]
-      - on: push
-        branches: [main, "release/**"]
-    paths:
-      - "scripts/**"
-      - "mcp-servers.org.json"
-      - "AGENTS.org.md"
-      - "package.json"
-      - "package-lock.json"
-      - "scripts/tests/setup-differential.test.ts"
-      - "scripts/tests/setup-differential-claude.test.ts"
-      - "scripts/tests/setup-differential-gemini.test.ts"
-      - "scripts/tests/setup-differential-copilot.test.ts"
-      - "scripts/tests/setup-differential-antigravity.test.ts"
-      - "scripts/tests/setup-twins-differential-usage.test.ts"
-      - "scripts/tests/lib/setup-*.ts"
-      - "scripts/tests/lib/real-home-guard.ts"
-      - "scripts/tests/fixtures/setup-golden/**"
-      - "config/**"
-      - "hooks/**"
-      - "artifacts/core/system-context/**"
-      - "artifacts/FORMAT.md"
-    portability: portable
-    select: {mode: shadow, reads: ["config/**", "hooks/**", "artifacts/FORMAT.md"]}
-    requires:
-      runtime: node@24
-      tools: [jq, task]
-      install: omit-dev
-    command:
-      - task ci:setup-differential
-
   - id: core-paths
     group: extensions
     name: "Check core-paths resolve and sync-from-upstream"

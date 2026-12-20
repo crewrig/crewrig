@@ -138,16 +138,16 @@ per_class_jobs:
     issue: 2476
   - class: test
     reference: scripts/tests/ci-paths-gate.test.ts
-    draft: 23
-    ready: 29
-    reason: "test files, scripts/tests/**, tests/** and *.test.ts; #2466 measurement on main c13f80662: 36/42; owner end value 23/29 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 26 draft and 32 ready on the tree of that change, lowered from 36 and 42; #2476 (governance / checks, spec 0287 R37): measured 23 draft and 29 ready on the tree of that change, lowered from 26 and 32"
-    issue: 2476
+    draft: 22
+    ready: 28
+    reason: "#2495 (setup-differential retired, its per-capability paths left this class): measured 22 draft and 28 ready, lowered from 23 and 29; test files, scripts/tests/**, tests/** and *.test.ts; #2466 measurement on main c13f80662: 36/42; owner end value 23/29 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 26 draft and 32 ready on the tree of that change, lowered from 36 and 42; #2476 (governance / checks, spec 0287 R37): measured 23 draft and 29 ready on the tree of that change, lowered from 26 and 32"
+    issue: 2495
   - class: script-entry
     reference: scripts/check-agents-size.ts
-    draft: 25
-    ready: 31
-    reason: "script entry points, scripts/*.ts and hooks/**; #2466 measurement on main c13f80662: 39/45; owner end value 25/31 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 28 draft and 34 ready on the tree of that change, lowered from 39 and 45; #2476 (governance / checks, spec 0287 R37): measured 25 draft and 31 ready on the tree of that change, lowered from 28 and 34"
-    issue: 2476
+    draft: 24
+    ready: 30
+    reason: "#2495 (setup-differential retired, its per-capability paths left this class): measured 24 draft and 30 ready, lowered from 25 and 31; script entry points, scripts/*.ts and hooks/**; #2466 measurement on main c13f80662: 39/45; owner end value 25/31 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 28 draft and 34 ready on the tree of that change, lowered from 39 and 45; #2476 (governance / checks, spec 0287 R37): measured 25 draft and 31 ready on the tree of that change, lowered from 28 and 34"
+    issue: 2495
   - class: shared-lib
     reference: scripts/lib/glob-engine.ts
     draft: 44
@@ -186,10 +186,10 @@ per_class_jobs:
     issue: 2476
   - class: config
     reference: config/expertise/BACKEND-JAVA.md
-    draft: 16
-    ready: 22
-    reason: "config and schemas, config/**, schemas/**, .crewrig/** and top-level json, yml and toml files; #2466 measurement on main c13f80662: 40/46; owner end value 18/24 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 25 draft and 31 ready on the tree of that change, lowered from 40 and 46; #2476 (governance / checks, spec 0287 R37): measured 18 draft and 24 ready on the tree of that change, lowered from 25 and 31; #2477 (narrowed reads, spec 0325 R16): measured 17 draft and 23 ready on the tree of that change, lowered from 18 and 24; #2487 (Linux pair verdicts, spec 0325 R16): measured 16 draft and 22 ready on the tree of that change, lowered from 17 and 23; the mempalace capability narrows config/** to config/gemini/settings.json"
-    issue: 2487
+    draft: 15
+    ready: 21
+    reason: "#2495 (setup-differential retired, its per-capability paths left this class): measured 15 draft and 21 ready, lowered from 16 and 22; config and schemas, config/**, schemas/**, .crewrig/** and top-level json, yml and toml files; #2466 measurement on main c13f80662: 40/46; owner end value 18/24 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 25 draft and 31 ready on the tree of that change, lowered from 40 and 46; #2476 (governance / checks, spec 0287 R37): measured 18 draft and 24 ready on the tree of that change, lowered from 25 and 31; #2477 (narrowed reads, spec 0325 R16): measured 17 draft and 23 ready on the tree of that change, lowered from 18 and 24; #2487 (Linux pair verdicts, spec 0325 R16): measured 16 draft and 22 ready on the tree of that change, lowered from 17 and 23; the mempalace capability narrows config/** to config/gemini/settings.json"
+    issue: 2495
   - class: model-mapping
     reference: model-mappings/antigravity.yml
     draft: 17
@@ -216,10 +216,10 @@ per_class_jobs:
     issue: 2487
   - class: agents-md-org
     reference: AGENTS.org.md
-    draft: 10
-    ready: 10
-    reason: "worst file of the agents-md class (i1-F2, #2487, annex section 5): AGENTS.org.md starts 10 draft and 10 ready, above the class maximum of 7 and 7; bounded at its replayed count on the tree of #2487"
-    issue: 2487
+    draft: 9
+    ready: 9
+    reason: "#2495 (setup-differential retired, its per-capability paths left this class): measured 9 draft and 9 ready, lowered from 10 and 10; worst file of the agents-md class (i1-F2, #2487, annex section 5): AGENTS.org.md starts 10 draft and 10 ready, above the class maximum of 7 and 7; bounded at its replayed count on the tree of #2487"
+    issue: 2495
   - class: adr-0018
     reference: docs/adr/0018-forge-assignment-ownership.md
     draft: 6
@@ -234,16 +234,16 @@ per_class_jobs:
     issue: 2487
   - class: config-plist-chroma
     reference: config/launchd/com.mempalace.chroma-server.plist
-    draft: 18
-    ready: 24
-    reason: "worst file of the config class (i1-F2, #2487, annex section 5): config/launchd/com.mempalace.chroma-server.plist starts 18 draft and 24 ready, above the class maximum of 16 and 22; bounded at its replayed count on the tree of #2487 (the mcp-server plist has the same count)"
-    issue: 2487
+    draft: 17
+    ready: 23
+    reason: "#2495 (setup-differential retired, its per-capability paths left this class): measured 17 draft and 23 ready, lowered from 18 and 24; worst file of the config class (i1-F2, #2487, annex section 5): config/launchd/com.mempalace.chroma-server.plist starts 18 draft and 24 ready, above the class maximum of 16 and 22; bounded at its replayed count on the tree of #2487 (the mcp-server plist has the same count)"
+    issue: 2495
   - class: config-plist-mcp
     reference: config/launchd/com.mempalace.mcp-server.plist
-    draft: 18
-    ready: 24
-    reason: "worst file of the config class (i1-F2, #2487, annex section 5): config/launchd/com.mempalace.mcp-server.plist starts 18 draft and 24 ready, above the class maximum of 16 and 22; bounded at its replayed count on the tree of #2487 (the chroma-server plist has the same count)"
-    issue: 2487
+    draft: 17
+    ready: 23
+    reason: "#2495 (setup-differential retired, its per-capability paths left this class): measured 17 draft and 23 ready, lowered from 18 and 24; worst file of the config class (i1-F2, #2487, annex section 5): config/launchd/com.mempalace.mcp-server.plist starts 18 draft and 24 ready, above the class maximum of 16 and 22; bounded at its replayed count on the tree of #2487 (the chroma-server plist has the same count)"
+    issue: 2495
   - class: template-crewrig
     reference: templates/org-repo/crewrig
     draft: 12

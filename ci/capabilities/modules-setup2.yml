@@ -1,6 +1,9 @@
 # CI capabilities: group modules, part setup2 (format: docs/ci-reference-format.md, spec 0309).
 capabilities:
 
+  # Spec 0256 R40 (ticket #1335), PR B1: the portable unit suites of the TypeScript setup modules (scripts/lib/setup/**).
+  # Dark modules until the entries switch over (rows B2 to B5), so no Node.js 24.0.0 twin yet. POSIX-shell suites skip on
+  # win32; the Windows exercise of the same list is `windows-setup-units`.
   - id: setup-modules-ts
     group: modules
     name: "Run the TypeScript setup module, TLS quoting and confirm remainder unit suites"
@@ -56,6 +59,7 @@ capabilities:
       - "scripts/tests/setup-gemini-settings-rc.test.ts"
       - "scripts/tests/setup-gemini-settings-write.test.ts"
       - "scripts/tests/setup-golden-evidence.test.ts"
+      - "scripts/tests/setup-leg-comparison.test.ts"
       - "scripts/tests/setup-hint-strings.test.ts"
       - "scripts/tests/setup-home-link-config-antigravity.test.ts"
       - "scripts/tests/setup-home-link-config-callsites.test.ts"
@@ -134,6 +138,7 @@ capabilities:
       - "scripts/tests/setup-trust-wrapper-install.test.ts"
       - "scripts/tests/setup-usage-capture.test.ts"
       - "scripts/tests/setup-usage-capture-keep.test.ts"
+      - "scripts/tests/setup-usage-capture-node-floor.test.ts"
       - "scripts/tests/setup-usage-capture-rank.test.ts"
       - "scripts/tests/setup-usage-capture-state.test.ts"
       - "scripts/tests/setup-usage-capture-wire-path.test.ts"

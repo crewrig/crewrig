@@ -126,7 +126,6 @@
   "ci:release-framework-modules-ts": "taskfiles/ci/modules.yml",
   "ci:repository-scan": "taskfiles/ci/governance-b.yml",
   "ci:setup": "taskfiles/ci/extensions.yml",
-  "ci:setup-differential": "taskfiles/ci/extensions.yml",
   "ci:setup-modules-ts": "taskfiles/ci/modules.yml",
   "ci:setup-oracle": "taskfiles/ci/integration.yml",
   "ci:skill-evals-attestation": "taskfiles/ci/integration.yml",

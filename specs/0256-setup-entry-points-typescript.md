@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.4.0
+version: 1.5.0
 ---
 
 # Setup entry points in TypeScript
@@ -239,7 +239,17 @@ again.
     twin of a shell library function (`tls-env` writer against the shell writer,
     the settings merge against `gemini-settings.sh`, the usage-capture functions
     against `usage-capture-optin.sh`) over a fixture matrix, Linux only and retired
-    with the shell libraries.
+    with the shell libraries. The shell setups are retired too (amendment of issue #2495):
+    the four `scripts/setup-*.sh` shims are gone and `AVAILABLE` in
+    `scripts/tests/lib/setup-sandbox.ts` is `["ts"]`, so no Linux differential capability
+    can run this proof, and the capability `setup-differential`, which carried it on every
+    pull request, is removed. The proof is the one-time check of the pull request that shipped
+    the entries; the absolute behaviour of the setups is asserted by the TypeScript golden
+    suites. The usage-twin clause is now the node-floor suite
+    `scripts/tests/setup-usage-capture-node-floor.test.ts`, and the comparison of two results
+    of one setup cell is pinned by `scripts/tests/setup-leg-comparison.test.ts`. Re-arming: if `AVAILABLE`
+    gains an entry, a differential capability SHALL read `config/**`, `hooks/**`,
+    `artifacts/FORMAT.md` and `artifacts/core/system-context/**` again.
 
 ### Prompt layer
 

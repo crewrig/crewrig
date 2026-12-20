@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 
-import { legDifference } from "./lib/setup-differential.ts";
+import { legDifference } from "./lib/setup-leg-comparison.ts";
 import { startGoldenDaemon } from "./lib/setup-golden-daemon.ts";
 import { checkGolden, writeGolden } from "./lib/setup-golden-regen.ts";
 import type { CaseResult } from "./lib/setup-golden-regen.ts";

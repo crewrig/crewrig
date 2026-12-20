@@ -166,41 +166,6 @@ component-drift-selftest:
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
-setup-differential:
-  stage: extensions
-  image: node:24
-  before_script:
-    - apt-get update && apt-get install -y --no-install-recommends wget ca-certificates
-    - wget -qO /usr/local/bin/jq https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64
-    - echo "5942c9b0934e510ee61eb3e30273f1b3fe2590df93933a93d7c58b81d19c8ff5  /usr/local/bin/jq" | sha256sum -c -
-    - chmod +x /usr/local/bin/jq
-    - !reference [.task-install, script]
-    - npm ci --omit=dev --workspaces=false
-  script:
-    - "task ci:setup-differential"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
-      changes:
-        - "scripts/**"
-        - "mcp-servers.org.json"
-        - "AGENTS.org.md"
-        - "package.json"
-        - "package-lock.json"
-        - "scripts/tests/setup-differential.test.ts"
-        - "scripts/tests/setup-differential-claude.test.ts"
-        - "scripts/tests/setup-differential-gemini.test.ts"
-        - "scripts/tests/setup-differential-copilot.test.ts"
-        - "scripts/tests/setup-differential-antigravity.test.ts"
-        - "scripts/tests/setup-twins-differential-usage.test.ts"
-        - "scripts/tests/lib/setup-*.ts"
-        - "scripts/tests/lib/real-home-guard.ts"
-        - "scripts/tests/fixtures/setup-golden/**"
-        - "config/**"
-        - "hooks/**"
-        - "artifacts/core/system-context/**"
-        - "artifacts/FORMAT.md"
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
-
 core-paths:
   stage: extensions
   image: node:24
@@ -5642,6 +5607,7 @@ setup-modules-ts:
         - "scripts/tests/setup-gemini-settings-rc.test.ts"
         - "scripts/tests/setup-gemini-settings-write.test.ts"
         - "scripts/tests/setup-golden-evidence.test.ts"
+        - "scripts/tests/setup-leg-comparison.test.ts"
         - "scripts/tests/setup-hint-strings.test.ts"
         - "scripts/tests/setup-home-link-config-antigravity.test.ts"
         - "scripts/tests/setup-home-link-config-callsites.test.ts"
@@ -5720,6 +5686,7 @@ setup-modules-ts:
         - "scripts/tests/setup-trust-wrapper-install.test.ts"
         - "scripts/tests/setup-usage-capture.test.ts"
         - "scripts/tests/setup-usage-capture-keep.test.ts"
+        - "scripts/tests/setup-usage-capture-node-floor.test.ts"
         - "scripts/tests/setup-usage-capture-rank.test.ts"
         - "scripts/tests/setup-usage-capture-state.test.ts"
         - "scripts/tests/setup-usage-capture-wire-path.test.ts"

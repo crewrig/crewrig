@@ -1,8 +1,8 @@
-// setup-twins-differential-usage.test.ts — spec 0256 requirement 10 (last clause), the usage-capture twins.
-// The shell-versus-twin comparison against the retired scripts/lib/usage-capture-optin.sh is gone with the
-// library (spec 0266); the node-floor function keeps its outcomes as literal values. The other usage-capture
-// twins are covered by setup-usage-capture.test.ts, setup-usage-capture-keep.test.ts and
-// setup-lib-usage-entry.test.ts. Linux only.
+// setup-usage-capture-node-floor.test.ts — the node-floor outcomes of usageCaptureRequireNodeFloor, the
+// TypeScript twin of a shell function (spec 0256 requirement 10, last clause). It compares no two legs:
+// the shell-versus-twin comparison went with scripts/lib/usage-capture-optin.sh (spec 0266), and the
+// outcomes are pinned here as literal values. The other usage-capture twins are covered by
+// setup-usage-capture.test.ts, setup-usage-capture-keep.test.ts and setup-lib-usage-entry.test.ts. Linux only.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
