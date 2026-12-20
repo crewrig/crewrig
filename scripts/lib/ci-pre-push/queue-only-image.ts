@@ -138,6 +138,16 @@ export const TOOLSET: readonly AptPackage[] = [
         "its suite runs the setup-task shell of the pinned action, which calls curl: without it the suite fails in the image (#2502)",
     },
   },
+  {
+    name: "unzip",
+    why: {
+      from: "capability",
+      id: "check-task-provisioning-selftest",
+      needle: "task-pin-provisioning",
+      reason:
+        "its suite runs the windows branch of the setup-task shell, which unpacks a zip: without unzip the suite fails in the image (#2502)",
+    },
+  },
   { name: "python3-pip", why: MEMPALACE_PIP },
   { name: "python3-venv", why: MEMPALACE_PIP },
   {

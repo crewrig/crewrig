@@ -39,9 +39,9 @@ their builder, never by hand-merging them.
 4. `task ci:queue-only` passes: it runs each Linux capability the queue adds
    over the ready run of this changeset. Off Linux, run
    `task ci:queue-only -- --linux`: it runs them in a disposable Ubuntu 24.04
-   linux/amd64 container, on the merge result of `HEAD` and the target. The
-   Windows capabilities and the ones reported `skipped` are covered only by the
-   queue. Every skip is printed with an explicit reason, never silently. Nine
+   Linux container (native `arm64` on Apple silicon, so nothing is emulated), on
+   the merge result of `HEAD` and the target. The Windows capabilities and the
+   ones reported `skipped` are covered only by the queue. Every skip is printed with an explicit reason, never silently. Nine
    jobs have no task, only the queue covers them: `usage-checks`,
    `repo-checks` and `integration-units` (grouped, their member capabilities
    have tasks), `pr-scope`, `ci-result` and `push-dedupe`, which read GitHub
