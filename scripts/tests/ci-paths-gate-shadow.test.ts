@@ -138,6 +138,18 @@ test("selected and $GITHUB_OUTPUT are byte-identical with the shadow, without it
   assert.deepEqual(cut.doc.decisions, withShadow.doc.decisions);
 });
 
+test("R17: selected stays the glob decision when the shadow differs, and $GITHUB_OUTPUT carries it", () => {
+  const dir = fixture({ "scripts/lib/a.ts": 'import "./shared.ts";\nexport const a = 2;\n' });
+
+  const r = runGate(dir, "pull_request");
+
+  assert.equal(r.status, 0);
+  assert.equal(r.doc.shadow?.decisions["lin-a"], true, "the closure selects lin-a");
+  assert.equal(r.doc.decisions["lin-a"], false, "the glob does not");
+  assert.equal(r.doc.selected, ",");
+  assert.equal(r.output, "selected=,\n");
+});
+
 test("a timeout sets shadow.error to timeout with an empty block, exit 0, selected unchanged", () => {
   const r = runGate(fixture(), "pull_request", { TEST_SELECT_TIMEOUT_MS: "1" });
 

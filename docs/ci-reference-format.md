@@ -398,8 +398,8 @@ not change because of it.
 
 - `reads:` is required. `reads: []` is allowed for a capability that reads no
   repository data beyond its imports. No default is inherited from `paths:`.
-- `mode:` must be `shadow`. `mode: closure` is refused until #2432 decides the
-  authority of the closure decision.
+- `mode:` must be `shadow`. `mode: closure` is refused: no tier grants the
+  closure authority (spec 0325 R17); a grant is an amendment under R18.
 - The keys are `mode` and `reads` only, and the key is declared once. Each
   `reads` entry is a glob that `scripts/lib/glob-engine.ts` supports.
 - A capability without `select` is still shadowed, with the reason `unaudited`.

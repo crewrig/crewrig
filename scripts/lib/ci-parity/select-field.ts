@@ -3,8 +3,8 @@
 // A capability may carry `select: {mode: shadow, reads: [<glob>, ...]}`. The reference reader (reference-read.ts,
 // readReference) refuses a `select` that is not a mapping, carries a key other than mode and reads, has no `reads:`
 // key (`reads: []` is allowed; no default is inherited from `paths:`), has a mode other than shadow (`closure` is
-// refused until #2432), or has a glob glob-engine does not support. The build ignores the key. Flow style
-// (`select: {mode: shadow, reads: []}`) parses like the block form.
+// refused, spec 0325 R17; a grant is an amendment under R18), or has a glob glob-engine does not support. The build
+// ignores the key. Flow style (`select: {mode: shadow, reads: []}`) parses like the block form.
 
 import { globToRegExp } from "../glob-engine.ts";
 import { get, keys, render, resolve, YqMap, YqSeq, type YqNode } from "../yq-accessors/index.ts";
@@ -64,7 +64,7 @@ export function selectProblems(cap: YqNode): string[] {
     const mode = scalarText(get(sel, ["mode"]));
     if (mode === "closure")
       problems.push(
-        "select.mode closure is refused until #2432 (the closure decision is not authoritative yet); use mode: shadow",
+        "select.mode closure is refused: no tier grants the closure authority (spec 0325 R17); a grant is an amendment under R18; use mode: shadow",
       );
     else if (mode !== "shadow") problems.push(`select.mode must be shadow, not '${mode}'`);
   }

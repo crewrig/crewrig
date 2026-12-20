@@ -452,7 +452,41 @@ Rows that declare `artifacts/**` or the manifest sources are broad: a change to
 any shipped artifact or framework source selects them. The breadth is what
 their suites read, so it is recorded here rather than narrowed. What the
 shadow keeps is what the R11(b) replay measures (section below); the decision
-to give the closure authority is #2432 (spec 0325, R13).
+on the closure authority is in the next section (#2432, spec 0325 R17 to R19).
+
+## Authority per tier (#2432)
+
+Decision (spec 0325 R17 to R19): no ADR-0030 tier grants authority to the
+closure decision. On `draft`, `ready`, `queue`, `push` and `full`, `selected`
+stays the glob decision of the capability `paths:`; the shadow block stays
+shadow-only on `pull_request`; `mode: closure` stays refused by the reference
+validation; the queue keeps running everything before merge. A later grant
+needs the entry criteria of spec 0325 R18 and the same decision at the draft
+and ready tiers (R19).
+
+Evidence, from the `shadow` block of `gate / paths-plan` on `pull_request` runs
+of `build.yml` from 2026-12-18T18:27Z to 2026-12-20: 97 runs over 37 pull
+requests or branches, 0 shadow errors. The per-run table (run id, PR, changed
+files, fail-safe trigger, disagreements) is
+`docs/test-selection/authority-evidence.tsv`.
+
+- The fail-safe set fires on 57 of 97 runs (59 %), and on 34 of the 150 newest
+  `main` commits (23 %).
+- On the other 40 runs the closure selects more than the globs for 20 of the 23
+  audited capabilities (launcher pair: globs 35 of 40, closure 40 of 40; `e2e`
+  +18, `setup-modules-ts` +16, `extension-builders-ts` +15, `skill-scripts-ts`
+  +14).
+- The import graph is saturated: one component of 2,566 files is reached from
+  at least one entry of every heavy suite, through the `${...}`-as-`*` literal
+  rule (`scripts/tests/lib/install-sandbox.ts:116`, `extension-run.ts:32`,
+  `usage-dashboard-rig.ts:150`) and the declared reads of
+  `scripts/tests/lib/launcher-rig.ts:16`.
+- Counterfactual on 150 `main` commits, closure authoritative for the audited
+  Linux capabilities at the draft tier: Linux runner-seconds per run, median
+  2,098 to 2,433 (+16 %), launcher pair selected 88 to 108 of 150. With every
+  `${...}` edge removed (an unsafe upper bound): mean -3 %, launcher pair still
+  99 of 150.
+- The draft critical path is the lane chain (run 50638196959), not selection.
 
 ## Pattern scans: three inputs (spec 0325 R15)
 
