@@ -1,6 +1,7 @@
 // production-ports.ts — the loopback ports of the production MCP daemon, which no test stand-in may
 // take. Shared by the MCP daemon rig (mcp-daemon-rig.ts) and the setup golden heartbeat
-// (setup-golden-common.ts), so neither harness keeps its own copy. API: PROD_PORTS.
+// (setup-golden-common.ts), so neither harness keeps its own copy, and the default daemon ports that
+// runtime-rig refuses and launcher-rig's closedPort never draws. API: PROD_PORTS, DEFAULT_DAEMON_PORTS.
 
 /**
  * 41893 is the MCP daemon default (scripts/lib/usage-store/mcp.js); 8021 is the port that default
