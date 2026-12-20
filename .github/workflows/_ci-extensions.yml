@@ -61,8 +61,8 @@ jobs:
 
   # Issue #2321 step 8c, lane E2 head. Spec 0049 R33, spec 0287 R29: the six members share node 24 and no yq. Install
   # levels ascend (none, then omit-dev), and component-drift is the one member with a cache (R33 b). timeout-minutes: 10
-  # is a hang guard (see extensions-yq); the members' maxima sum to at most 137 s (setup-differential, removed by #2495,
-  # was a member of this lane).
+  # is a hang guard (see extensions-yq); the six members sum to 13 s in the merge-queue run 50673406736 (the job
+  # lasts 23 s there and 35 s at p90, ci/ci-durations.json); setup-differential, a member until #2495, is gone.
   # A lane head (spec 0287 R28, issue #2475): every member has a `paths:` filter, so the job runs on S alone.
   extensions-checks:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-manifest,') || contains(inputs.selected, ',cli-matrix-fresh,') || contains(inputs.selected, ',cli-matrix-fresh-selftest,') || contains(inputs.selected, ',org-workspaces,') || contains(inputs.selected, ',org-workspaces-selftest,') || contains(inputs.selected, ',component-drift,') }}

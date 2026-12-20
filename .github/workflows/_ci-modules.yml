@@ -151,7 +151,8 @@ jobs:
 
   # Issue #2321 step 8c, lane M4 head (spec 0287 R42). Spec 0049 R33, spec 0287 R29: the three members share node 24 and no
   # yq. Install levels ascend (none, then omit-dev, then ci). Every member has paths:, so the job runs on S. timeout-minutes:
-  # 10 is a hang guard (see modules-units-a); the members' maxima sum to 166 s.
+  # 10 is a hang guard (see modules-units-a); the members sum to 122 s in the merge-queue run 50673406736
+  # (setup-modules-ts 47 s, 57 s in a pull-request run, with the two tests of #2495; job p90 138 s, ci/ci-durations.json).
   modules-units-b:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',governance-checks-ts,') || contains(inputs.selected, ',setup-modules-ts,') || contains(inputs.selected, ',packaging-modules-ts,') }}
     runs-on: ubuntu-latest
