@@ -207,7 +207,8 @@ See [`docs/agent-team-protocol.md`](docs/agent-team-protocol.md) for the full pr
 - **Idle notification non-completion.** `idle_notification` events indicate thread status at event emission time and are NOT request completion signals; never abandon subagents on an idle event while a request is pending.
 
 ```sh
-git worktree add -b <branch-name> .worktrees/<ticket-id> crewrig/main
+# <base> is the PR's base: main, or the release branch on release/**
+git fetch origin <base> && git worktree add -b <branch-name> .worktrees/<ticket-id> origin/<base>
 ```
 
 ## Interaction modes

@@ -10,8 +10,10 @@
 Parallel agent teams operating on the same git working directory collide on branch checkout and the staging index, corrupting each other's work. To prevent this, the orchestrating agent **MUST** create a dedicated git worktree **before** issuing the `Agent` spawn for the ticket — and before any `TaskCreate` call too, when the harness exposes it:
 
 ```sh
-git worktree add -b <branch-name> .worktrees/<ticket-id> crewrig/main
+git fetch origin <base> && git worktree add -b <branch-name> .worktrees/<ticket-id> origin/<base>
 ```
+
+**Remote and base.** `<base>` is the PR's base (`main` unless the ticket targets a `release/**` branch, spec 0288 R23); `origin` is the remote named in AGENTS.md *Branching Strategy*; a clone that names it otherwise substitutes its own name.
 
 **Ticket pickup check first.** Before that `git worktree add` — and before any branch or spec-id reservation for the ticket — the orchestrator runs the cross-contributor ownership check from the shared checkout, `task -x ticket-pickup -- --issue <N>`, and stops on any non-zero exit ([`docs/ticket-ownership.md`](../ticket-ownership.md), spec 0244 R2/R11). The check coordinates different contributors; the worktree claim below still coordinates the sessions of one contributor (spec 0244 R17).
 
@@ -25,7 +27,7 @@ All file edits performed by the team — by every specialist, without exception 
 
 This is a distinct, actionable check from the "treat the main directory as read-only" expectation above: that sentence states the constraint, this is the step that catches a session whose working directory silently defaulted to the main checkout before any file lands there.
 
-**Per-command cwd anchoring.** Every Bash command that operates on worktree content, or names a repository-relative path, SHALL begin with `cd <abs-worktree> &&`; no repository-relative path SHALL be used without that prefix. The rule binds every agent issuing Bash commands against a ticket worktree — every specialist and the orchestrating session alike; the failure it closes was observed in both roles in the originating incident (the developer session and the team-lead's DEV brief). The Tier 1 ref-based inspection recipes above (`git fetch` / `git log` / `git show` / `git diff` against `crewrig/<branch>`) are exempt: they deliberately run from the shared checkout on ref-scoped paths, not repository-relative filesystem paths. Embed the following instruction verbatim in every spawned sub-agent brief that targets a worktree:
+**Per-command cwd anchoring.** Every Bash command that operates on worktree content, or names a repository-relative path, SHALL begin with `cd <abs-worktree> &&`; no repository-relative path SHALL be used without that prefix. The rule binds every agent issuing Bash commands against a ticket worktree — every specialist and the orchestrating session alike; the failure it closes was observed in both roles in the originating incident (the developer session and the team-lead's DEV brief). The Tier 1 ref-based inspection recipes above (`git fetch` / `git log` / `git show` / `git diff` against `origin/<branch>`) are exempt: they deliberately run from the shared checkout on ref-scoped paths, not repository-relative filesystem paths. Embed the following instruction verbatim in every spawned sub-agent brief that targets a worktree:
 
 > Begin every Bash command that operates on worktree content, or names a repository-relative path, with `cd <abs-worktree> &&` — never use a repository-relative path without that prefix.
 
@@ -75,18 +77,18 @@ Exit `4` names the current holder; `5` prints the uncommitted changes that close
 **Verification without touching a shared worktree — the default.** Reserve the claim for operations that must act on the shared tree itself; observe everything else from outside. `git fetch` writes only into `.git`, never into a working tree, so Tier 1 — inspection — destroys nothing:
 
 ```sh
-git fetch crewrig <branch>
-git --no-pager log --oneline -5 crewrig/<branch>
-git --no-pager show "crewrig/<branch>:<path>"
-git --no-pager diff crewrig/main...crewrig/<branch>
+git fetch origin <base> <branch>
+git --no-pager log --oneline -5 origin/<branch>
+git --no-pager show "origin/<branch>:<path>"
+git --no-pager diff origin/<base>...origin/<branch>
 ```
 
 Tier 2, when a check must *execute* against a clean state, extracts it instead of cleaning a shared one:
 
 ```sh
 scratch="$(mktemp -d)"
-git fetch crewrig <branch>
-git archive "crewrig/<branch>" | tar -x -C "$scratch"
+git fetch origin <branch>
+git archive "origin/<branch>" | tar -x -C "$scratch"
 ( cd "$scratch" && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/<suite>.test.ts )
 rm -rf "$scratch"
 ```
@@ -99,10 +101,10 @@ Tier 2b, when the check needs git metadata or dependencies: `git worktree add --
 
 **Enforcement.** A REVIEW pass that audits a session in which a whole-tree git operation ran in a shared worktree without a recorded claim SHALL emit a `class: tech` finding citing this section.
 
-Before pushing to a base that is not queue-protected, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files; on a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the precondition is the merge-queue one (the PR is ready, `ci-result` is green on its ready head and it has no merge conflict), so rebase only on a conflict GitHub reports or to fix an ejection, and regenerate generated outputs with their builder, never by hand-merging them (`docs/merge-queue.md`). The rebase command:
+Before pushing to a base that is not queue-protected, always rebase the worktree branch onto its own base (`origin/<base>`: the release branch on `release/**`, never `main`) to avoid merge conflicts on shared files; on a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the precondition is the merge-queue one (the PR is ready, `ci-result` is green on its ready head and it has no merge conflict), so rebase only on a conflict GitHub reports or to fix an ejection, and regenerate generated outputs with their builder, never by hand-merging them (`docs/merge-queue.md`). The rebase command:
 
 ```sh
-git fetch crewrig && git rebase crewrig/main
+git fetch origin <base> && git rebase origin/<base>
 ```
 
 If the rebase raises conflicts, resolve them, then `git rebase --continue`. Record the conflict as a bullet in the next logbook transition comment (Rule B).
