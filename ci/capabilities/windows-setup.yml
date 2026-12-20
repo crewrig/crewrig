@@ -145,7 +145,6 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
       - "tests/e2e/lib/assert.ts"
       - "tests/e2e/lib/ere.ts"
       - "tests/e2e/lib/exec.ts"
@@ -237,7 +236,7 @@ capabilities:
         branches: [main, "release/**"]
       - on: push
         branches: [main, "release/**"]
-    select: {mode: shadow, reads: ["artifacts/**", "config/**", "model-mappings/**"]}
+    select: {mode: shadow, reads: ["artifacts/core/fragments/subagent-conventions.md", "config/**", "model-mappings/**"]}
     requires:
       runtime: node@24
       tools: [task]
@@ -266,7 +265,7 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
+      - "artifacts/core/fragments/subagent-conventions.md"
     portability: specific
     exception:
       engine: github-actions

@@ -37,17 +37,13 @@ capabilities:
       - "scripts/tests/lib/setup-*.ts"
       - "scripts/tests/lib/real-home-guard.ts"
       - "scripts/tests/fixtures/setup-golden/**"
-      - "artifacts/library/**"
-      - "artifacts/community/**"
-      - "artifacts/org/**"
-      - "model-mappings/**"
       - "ci/capabilities/**"
       - "taskfiles/ci.yml"
       - "taskfiles/ci/integration.yml"
       - "ci/task-pin.json"
       - ".gitlab-ci.yml"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml"]}
+    select: {mode: shadow, reads: ["config/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml"]}
     requires:
       runtime: node@24
       tools: [jq, task]

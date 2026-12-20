@@ -167,10 +167,6 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/**"
-      - "config/**"
-      - "hooks/**"
-      - "artifacts/core/rules/**"
-      - "artifacts/core/system-context/**"
       - "mcp-servers.org.json"
       - "AGENTS.org.md"
       - "package.json"
@@ -184,13 +180,12 @@ capabilities:
       - "scripts/tests/lib/setup-*.ts"
       - "scripts/tests/lib/real-home-guard.ts"
       - "scripts/tests/fixtures/setup-golden/**"
-      - "artifacts/library/**"
-      - "artifacts/community/**"
-      - "artifacts/org/**"
-      - "model-mappings/**"
+      - "config/**"
+      - "hooks/**"
+      - "artifacts/core/system-context/**"
       - "artifacts/FORMAT.md"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "artifacts/FORMAT.md"]}
+    select: {mode: shadow, reads: ["config/**", "hooks/**", "artifacts/FORMAT.md"]}
     requires:
       runtime: node@24
       tools: [jq, task]

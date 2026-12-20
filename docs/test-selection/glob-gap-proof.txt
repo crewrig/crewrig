@@ -24,7 +24,7 @@ A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/build-asse
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/build-assembly-routing.test.ts, chain scripts/tests/build-assembly-routing.test.ts -> scripts/tests/lib/build-sandbox.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## setup-differential
-closure ecbdbfe490fd23a0; paths 22 -> 23; class none
+closure ff212d86e23fb650; paths 17 -> 18; class none
 R artifacts/FORMAT.md | declared read, audit row setup-differential (docs/test-selection.md, Per-capability audit)
 
 ## core-paths
@@ -1314,7 +1314,7 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-task-prov
 closure 637110628fc88bfa; paths 29 -> 29; class none
 
 ## golden-regen-setup
-closure b60c05662925403f; paths 14 -> 21; class none
+closure d98ac38deef3f49e; paths 14 -> 21; class none
 R Taskfile.yml | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
 R ci/task-pin.json | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
 R ci/yq-pin.json | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
@@ -1324,7 +1324,7 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## golden-regen-skills
-closure 1d8c0f76466ed1eb; paths 13 -> 18; class none
+closure 1037606da8af9ac0; paths 16 -> 21; class none
 R Taskfile.yml | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -1332,7 +1332,7 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## golden-regen-base
-closure e983784dc92bdafc; paths 13 -> 18; class none
+closure e1a3513533581527; paths 14 -> 19; class none
 R Taskfile.yml | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -1340,7 +1340,7 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## mempalace
-closure 6d3e27d7f34feea8; paths 53 -> 80; class A
+closure 2edd996fd4905063; paths 54 -> 81; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/build-components.ts | code edge: entry scripts/tests/antigravity-tier-twin.test.ts, chain scripts/tests/antigravity-tier-twin.test.ts -> scripts/lib/setup/tier-install.ts -> scripts/build-components.ts
 A scripts/doctor-mempalace.ts | code edge: entry scripts/tests/mempalace-doctor-launch.test.ts, chain scripts/tests/mempalace-doctor-launch.test.ts -> scripts/doctor-mempalace.ts
@@ -1397,7 +1397,7 @@ A scripts/tests/lib/guard-wiring-fixtures.ts | code edge: entry scripts/tests/ho
 A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/mempalace-transcript-hook.test.ts, chain scripts/tests/mempalace-transcript-hook.test.ts -> scripts/tests/lib/mutation-copy.ts
 
 ## setup-oracle
-closure ccd78d6ea9418653; paths 31 -> 33; class none
+closure 9ff39116c603deba; paths 27 -> 29; class none
 R ci/task-pin.json | declared read, audit row setup-oracle (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row setup-oracle (docs/test-selection.md, Per-capability audit)
 
@@ -2528,7 +2528,7 @@ A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-extension-e2e.t
 closure 46c7c862f7d8a528; paths 18 -> 18; class none
 
 ## windows-model-ci-tooling
-closure 63994d8bde652cbc; paths 19 -> 19; class none
+closure 483aa808c75f1a37; paths 19 -> 19; class none
 
 ## windows-crewrig-launcher-b
 closure 1c8be5a5b65f8a5a; paths 51 -> 98; class A
@@ -2704,7 +2704,7 @@ closure 88d7a049136bff10; paths 18 -> 18; class none
 closure 43cd4432cc09de0e; paths 18 -> 18; class none
 
 ## windows-service-task
-closure c9b51ba60bc671b0; paths 19 -> 19; class none
+closure 7bc444fe374dfaf9; paths 18 -> 18; class none
 
 ## windows-chroma-trio
 closure 8af8d53fdf035641; paths 18 -> 18; class none
@@ -2731,7 +2731,7 @@ closure 3bee4dfd9ab02f84; paths 19 -> 19; class none
 closure 68f0318f39e1ca6b; paths 19 -> 19; class none
 
 ## windows-e2e-harness
-closure 73a5b8542806ed91; paths 19 -> 27; class A
+closure 9fa002dc2f6bf2c4; paths 18 -> 26; class A
 A tests/e2e/lib/assert.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts
 A tests/e2e/lib/ere.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts -> tests/e2e/lib/ere.ts
 A tests/e2e/lib/exec.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts -> tests/e2e/lib/exec.ts
@@ -2748,13 +2748,13 @@ R .gitlab-ci.yml | declared read, audit row windows-setup-units (docs/test-selec
 S ci/capabilities/** | class S, scan declared by scripts/tests/setup-references.test.ts (spec 0325 R15)
 
 ## windows-setup-entries
-closure 699017aaaab40e94; paths 19 -> 19; class none
+closure 706a3a05246625a7; paths 19 -> 19; class none
 
 ## windows-extension-builders
 closure 34500caa0be83ce3; paths 19 -> 19; class none
 
 ## windows-install-entries
-closure b4f35bb28278bfee; paths 19 -> 19; class none
+closure 270c1db57fee7abe; paths 19 -> 19; class none
 
 ## windows-packaging-entries
 closure f678f10edd2f8601; paths 18 -> 18; class none

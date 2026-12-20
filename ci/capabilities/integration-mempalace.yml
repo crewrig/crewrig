@@ -53,16 +53,17 @@ capabilities:
       - "scripts/tests/fixtures/setup-declarations/**"
       - "scripts/ci-cache-guard.ts"
       - "scripts/tests/lib/capability.ts"
-      - "artifacts/library/**"
-      - "artifacts/community/**"
-      - "artifacts/org/**"
-      - "artifacts/core/rules/**"
       - "artifacts/core/system-context/**"
-      - "artifacts/core/fragments/**"
-      - "config/**"
-      - "model-mappings/**"
-      - "hooks/**"
-      - "ci/capabilities/**"
+      - "artifacts/core/rules/60-memory.md"
+      - "artifacts/core/rules/60-tools.md"
+      - "artifacts/core/fragments/subagent-conventions.md"
+      - "config/gemini/settings.json"
+      - "hooks/claude-transcript-hooks.json"
+      - "hooks/copilot-transcript-hooks.json"
+      - "hooks/antigravity-transcript-hooks.json"
+      - "hooks/gemini-transcript-hooks.json"
+      - "hooks/antigravity-statusline-shim.ts"
+      - "ci/capabilities/integration-mempalace.yml"
       - "package-lock.json"
       - "scripts/build-components.ts"
       - "scripts/doctor-mempalace.ts"
@@ -92,7 +93,7 @@ capabilities:
       - "scripts/*.ts"
     portability: portable
     changeset-gated: true
-    select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**"]}
+    select: {mode: shadow, reads: ["artifacts/core/system-context/**", "artifacts/core/rules/60-memory.md", "artifacts/core/rules/60-tools.md", "artifacts/core/fragments/subagent-conventions.md", "config/gemini/settings.json", "hooks/claude-transcript-hooks.json", "hooks/copilot-transcript-hooks.json", "hooks/antigravity-transcript-hooks.json", "hooks/gemini-transcript-hooks.json", "hooks/antigravity-statusline-shim.ts", "ci/capabilities/integration-mempalace.yml"]}
     requires:
       # python@3.12 is the primary/image runtime (unchanged); node@24 is a SECONDARY runtime this job also needs for its
       # TypeScript test (mempalace-http-client-reuse.test.ts), installed alongside the image (spec 0242, issue #1370).

@@ -96,7 +96,7 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
+      - "artifacts/core/fragments/subagent-conventions.md"
     portability: specific
     exception:
       engine: github-actions

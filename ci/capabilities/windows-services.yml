@@ -38,7 +38,6 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
     portability: specific
     exception:
       engine: github-actions

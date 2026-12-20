@@ -16,7 +16,6 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/**"
-      - "artifacts/**"
       - "extensions/**"
       - "hooks/**"
       - "config/**"
@@ -26,9 +25,10 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "crewrig.config.toml"
-      - "templates/org-repo/**"
-      - "model-mappings/**"
       - "ci/capabilities/**"
+      - "artifacts/core/rules/**"
+      - "artifacts/core/system-context/**"
+      - "artifacts/core/fragments/subagent-conventions.md"
       - "Taskfile.yml"
       - "ci/task-pin.json"
       - "ci/yq-pin.json"
@@ -37,7 +37,7 @@ capabilities:
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
+    select: {mode: shadow, reads: ["hooks/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/subagent-conventions.md"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -57,25 +57,28 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/**"
-      - "artifacts/**"
       - "extensions/**"
       - "hooks/**"
       - "config/**"
-      - "taskfiles/**"
       - "mcp-servers.org.json"
       - "AGENTS.org.md"
       - "package.json"
       - "package-lock.json"
       - "crewrig.config.toml"
-      - "templates/org-repo/**"
       - "model-mappings/**"
+      - "artifacts/core/**"
+      - "artifacts/library/agents/harness-curator/**"
+      - "artifacts/library/skills/harness-curator/**"
+      - "artifacts/library/skills/harness-report/**"
+      - "artifacts/library/skills/user-validate/**"
+      - "taskfiles/**"
       - "Taskfile.yml"
       - ".gitlab-ci.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
+    select: {mode: shadow, reads: ["model-mappings/**", "hooks/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/**", "artifacts/library/agents/harness-curator/**", "artifacts/library/skills/harness-curator/**", "artifacts/library/skills/harness-report/**", "artifacts/library/skills/user-validate/**", "taskfiles/**"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
@@ -95,25 +98,26 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "scripts/**"
-      - "artifacts/**"
       - "extensions/**"
       - "hooks/**"
       - "config/**"
-      - "taskfiles/**"
       - "mcp-servers.org.json"
       - "AGENTS.org.md"
       - "package.json"
       - "package-lock.json"
       - "crewrig.config.toml"
-      - "templates/org-repo/**"
-      - "model-mappings/**"
+      - "artifacts/core/fragments/subagent-conventions.md"
+      - "artifacts/core/skills/github-actions/scripts/**"
+      - "artifacts/core/skills/gitlab-ci/scripts/**"
+      - "artifacts/core/skills/pr-reviewer/scripts/**"
+      - "taskfiles/**"
       - "Taskfile.yml"
       - ".gitlab-ci.yml"
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/**", "templates/org-repo/**", "model-mappings/**", "hooks/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml"]}
+    select: {mode: shadow, reads: ["hooks/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/fragments/subagent-conventions.md", "artifacts/core/skills/github-actions/scripts/**", "artifacts/core/skills/gitlab-ci/scripts/**", "artifacts/core/skills/pr-reviewer/scripts/**"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]
