@@ -1188,7 +1188,7 @@ closure a1f31279fd0d6f8f; paths 6 -> 7; class A
 A package-lock.json | code edge: entry scripts/check-ci-pre-push-parity.ts, chain scripts/check-ci-pre-push-parity.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 
 ## check-taskfile-tree-selftest
-closure 069caa175128a80c; paths 29 -> 113; class B
+closure a028e0a59115a144; paths 29 -> 113; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/check-taskfile-tree-ci-wiring.test.ts, chain scripts/tests/check-taskfile-tree-ci-wiring.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/ci-paths-gate/** | class B, 75% directory cover; code edge: entry scripts/tests/ci-pre-push-queue-only-plan.test.ts, chain scripts/tests/ci-pre-push-queue-only-plan.test.ts -> scripts/ci-paths-gate.ts -> scripts/lib/ci-paths-gate/gate.ts
 B scripts/lib/format-reference/** | class B, 75% directory cover; code edge: entry scripts/tests/check-taskfile-tree-ci-wiring.test.ts, chain scripts/tests/check-taskfile-tree-ci-wiring.test.ts -> scripts/tests/lib/build-fixture-tree.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/format-reference.ts -> scripts/lib/format-reference/generate.ts
@@ -2780,6 +2780,8 @@ closure d9a87f2fc281a82c; paths 19 -> 19; class none
 ## Dropped wildcard values (no edge, no glob)
 
 scripts/hook-wiring.ts | *.ts | unrooted: no repository directory at the root | sites 1
+scripts/lib/ci-pre-push/queue-only-image.ts | ci-queue-only: ci/task-pin.json pins task *, the linux/arm64 digest is for *; add the arm64 digest of the new version to ARM64_PINS in queue-only-image.ts | prose: the value holds a space | sites 1
+scripts/lib/ci-pre-push/queue-only-image.ts | ci-queue-only: yq * has no linux/arm64 digest; add it to ARM64_PINS in queue-only-image.ts | prose: the value holds a space | sites 1
 scripts/lib/component-overlay.ts | */scripts/build-components.ts | repository-dir template, target in closure / not read | sites 1
 scripts/lib/framework-release/extensions.ts | *.ts | unrooted: no repository directory at the root | sites 1
 scripts/lib/governance/gemini-overlay.ts | */scripts/tests/lib/print-setup-declarations.ts | repository-dir template, target in closure / not read | sites 1
