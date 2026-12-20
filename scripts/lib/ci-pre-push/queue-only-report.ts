@@ -210,7 +210,29 @@ export function snapshotIgnored(top: string): Set<string> {
 }
 
 /** Ignored paths a run must keep: the installed dependencies, which the next task needs. */
-const KEPT_IGNORED = /^(node_modules|\.git)(\/|$)/;
+const KEPT_IGNORED = /(^|\/)(node_modules|\.git)(\/|$)/;
+
+/**
+ * Remove `target` and what it holds, except a `node_modules` or `.git` directory at any depth, which stays.
+ * Returns whether anything was removed.
+ */
+function removeKeeping(target: string): boolean {
+  const st = fs.lstatSync(target);
+  if (!st.isDirectory()) {
+    fs.rmSync(target, { force: true });
+    return true;
+  }
+  let any = false;
+  for (const name of fs.readdirSync(target)) {
+    if (name === "node_modules" || name === ".git") continue;
+    if (removeKeeping(path.join(target, name))) any = true;
+  }
+  if (fs.readdirSync(target).length === 0) {
+    fs.rmdirSync(target);
+    any = true;
+  }
+  return any;
+}
 
 /**
  * Remove the ignored paths that appeared during the run (present in `after`, absent from `before`), and return
@@ -226,11 +248,13 @@ export function removeNewIgnored(
   const root = path.resolve(top);
   for (const rel of [...after].sort()) {
     if (before.has(rel) || KEPT_IGNORED.test(rel) || path.isAbsolute(rel)) continue;
+    // A directory entry is a whole ignored directory: when anything ignored in it existed before the run (the
+    // status listed it file by file because an untracked file was beside it), the directory is not the run's.
+    if (rel.endsWith("/") && [...before].some((b) => b.startsWith(rel))) continue;
     const target = path.resolve(root, rel);
     if (target === root || !target.startsWith(`${root}${path.sep}`)) continue;
     try {
-      fs.rmSync(target, { recursive: true, force: true });
-      removed.push(rel);
+      if (removeKeeping(target)) removed.push(rel);
     } catch {
       // A path that cannot be removed stays and is not reported as cleaned.
     }

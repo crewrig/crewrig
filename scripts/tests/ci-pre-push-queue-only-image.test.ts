@@ -77,6 +77,21 @@ describe("the native platform (#2502)", () => {
     );
   });
 
+  it("says so on stderr when the override is not one of the two platforms", () => {
+    const written: string[] = [];
+    const real = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string | Uint8Array): boolean => {
+      written.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      nativePlatform("x64", { CREWRIG_QUEUE_ONLY_PLATFORM: "nonsense" });
+    } finally {
+      process.stderr.write = real;
+    }
+    assert.match(written.join(""), /CREWRIG_QUEUE_ONLY_PLATFORM=nonsense is not .*ignored/);
+  });
+
   it("writes two linux/arm64 stages that download and verify the arm64 artifacts", () => {
     assert.deepEqual(
       arm.split("\n").filter((l) => /^FROM /.test(l)),

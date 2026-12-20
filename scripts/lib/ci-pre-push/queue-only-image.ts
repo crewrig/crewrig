@@ -62,6 +62,10 @@ export function nativePlatform(
 ): Platform {
   const forced = env["CREWRIG_QUEUE_ONLY_PLATFORM"];
   if (forced === "linux/amd64" || forced === "linux/arm64") return forced;
+  if (forced !== undefined && forced !== "")
+    process.stderr.write(
+      `ci-queue-only: CREWRIG_QUEUE_ONLY_PLATFORM=${forced} is not linux/amd64 or linux/arm64: ignored\n`,
+    );
   return arch === "arm64" ? "linux/arm64" : "linux/amd64";
 }
 

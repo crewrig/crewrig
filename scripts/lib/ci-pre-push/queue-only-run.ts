@@ -56,7 +56,7 @@ export type ContainerApi = Pick<
   | "containerRunner"
   | "removeContainer"
 > &
-  Pick<typeof ImageMod, "readPins" | "dockerfileText" | "imageTag" | "imageToolset">;
+  Pick<typeof ImageMod, "readPins" | "dockerfileText" | "imageTag" | "imageToolset" | "NODE_PIN">;
 
 export interface RunDeps {
   out: (line: string) => void;
