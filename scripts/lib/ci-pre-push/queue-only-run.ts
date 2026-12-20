@@ -46,6 +46,7 @@ export type ContainerApi = Pick<
   | "dockerCli"
   | "preflight"
   | "ensureImage"
+  | "containerName"
   | "startContainer"
   | "prepareTree"
   | "containerRunner"
@@ -102,10 +103,14 @@ export async function executeRun(x: RunArgs): Promise<number> {
     finished += 1;
     d.out(progressLine(finished, ordered.length, r.id, r.code === 0 && !r.timedOut, r.seconds));
   };
+  // The name is set before `docker run` starts, so a failed or interrupted start is removed too (R24i5).
   let name: string | undefined;
+  let starting: Promise<void> = Promise.resolve();
   const cleanup = async (): Promise<void> => {
-    if (container !== undefined && dk !== undefined && name !== undefined)
-      await container.removeContainer(dk, name);
+    if (container === undefined || dk === undefined || name === undefined) return;
+    // a `docker run` in flight settles first, so the removal never races the create
+    await starting.catch(() => undefined);
+    await container.removeContainer(dk, name);
   };
   const started = Date.now();
   const uninstall = installSignalHandlers(cleanup, d.out);
@@ -116,7 +121,10 @@ export async function executeRun(x: RunArgs): Promise<number> {
       const built = await container.ensureImage(dk, pins);
       const how = built.built ? `built in ${built.seconds.toFixed(0)}s` : "present, reused";
       d.out(line(`image: ${built.tag} ${how}`));
-      name = await container.startContainer(dk, { tag: built.tag, gitCommonDir: x.gitCommon });
+      name = container.containerName();
+      starting = container.startContainer(dk, { tag: built.tag, gitCommonDir: x.gitCommon, name });
+      await starting;
+      if (isStopping()) return 1;
       await container.prepareTree(dk, name, {
         targetSha: base.targetSha,
         headSha: base.headSha,
@@ -137,8 +145,9 @@ export async function executeRun(x: RunArgs): Promise<number> {
     }
     results = await runPool(ordered, x.jobs, runner, onDone, logDir);
   } finally {
-    uninstall();
+    // the handlers stay installed until the removal ends: a signal during it still removes and exits 1
     await cleanup();
+    uninstall();
   }
   if (isStopping()) return 1;
   const wallS = (Date.now() - started) / 1000;

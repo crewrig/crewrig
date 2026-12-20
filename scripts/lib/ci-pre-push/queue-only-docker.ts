@@ -111,15 +111,20 @@ export async function ensureImage(d: Docker, pins: QueueOnlyPins): Promise<Ensur
   return { tag, built: true, seconds };
 }
 
+/** A container name unique per process and per run (R24(i)5). The caller registers it for removal before the start. */
+export function containerName(): string {
+  return `crewrig-queue-only-${process.pid}-${randomBytes(4).toString("hex")}`;
+}
+
 /**
- * Starts the container of one run: named per process and per run, with the host git common directory
- * mounted read-only (R24(i)5). `sleep infinity` keeps it alive for the exec calls.
+ * Starts the container of one run under `name` (from containerName), with the host git common directory mounted
+ * read-only (R24(i)5). `sleep infinity` keeps it alive for the exec calls. A failed run may still have created the
+ * container, so the caller removes `name` on every path.
  */
 export async function startContainer(
   d: Docker,
-  opts: { tag: string; gitCommonDir: string },
-): Promise<string> {
-  const name = `crewrig-queue-only-${process.pid}-${randomBytes(4).toString("hex")}`;
+  opts: { tag: string; gitCommonDir: string; name: string },
+): Promise<void> {
   const r = await d([
     "run",
     "-d",
@@ -127,7 +132,7 @@ export async function startContainer(
     "--platform",
     PLATFORM,
     "--name",
-    name,
+    opts.name,
     "-v",
     `${opts.gitCommonDir}:${SOURCE_DIR}:ro`,
     opts.tag,
@@ -138,7 +143,6 @@ export async function startContainer(
     throw new QueueOnlyError(
       `ci-queue-only: the container did not start (docker run exited ${r.code}: ${tail(r.out)}); check the image with docker image inspect ${opts.tag}, then run again`,
     );
-  return name;
 }
 
 /**

@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { queueOnlyMain } from "../../lib/ci-pre-push/queue-only.ts";
 import type { Probes } from "../../lib/ci-pre-push/queue-only-judge.ts";
+import { FAKE } from "./queue-only-fake-docker-bin.ts";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..", "..");
 
@@ -24,6 +25,8 @@ export interface Scenario {
   /** The output of `git diff --name-only --diff-filter=U`. */
   conflictFiles?: string[];
   npmExit?: number;
+  /** `docker run` stays in flight (after its call is logged) until the file `release` exists, 15 s at most. */
+  runHold?: boolean;
 }
 
 export interface Call {
@@ -32,49 +35,6 @@ export interface Call {
   time: number;
   stdin?: string;
 }
-
-const FAKE = String.raw`#!/usr/bin/env node
-const fs = require("node:fs");
-const path = require("node:path");
-const root = path.join(__dirname, "..");
-const sc = JSON.parse(fs.readFileSync(path.join(root, "scenario.json"), "utf8"));
-const log = path.join(root, "calls.jsonl");
-const a = process.argv.slice(2);
-const env = {};
-for (const k of Object.keys(process.env))
-  if (k === "DOCKER_DEFAULT_PLATFORM" || k.startsWith("GIT_") || k.startsWith("CREWRIG_")) env[k] = process.env[k];
-const rec = { argv: a, env, time: Date.now() };
-if (a[0] === "build") rec.stdin = fs.readFileSync(0, "utf8");
-fs.appendFileSync(log, JSON.stringify(rec) + "\n");
-const reply = (code, out) => { if (out) process.stdout.write(out); process.exit(code); };
-const sub = a[0] === "image" ? "image" : a[0];
-if (sub === "info") reply(sc.infoExit ?? 0, sc.infoExit ? "Cannot connect to the Docker daemon\n" : "");
-if (sub === "image") reply(sc.imagePresent ? 0 : 1, "");
-if (sub === "build") reply(sc.buildExit ?? 0, sc.buildExit ? "ERROR: failed to solve\n" : "");
-if (sub === "run") reply(sc.runExit ?? 0, sc.runExit ? "docker: image cannot start\n" : "");
-if (sub !== "exec") reply(0, "");
-let i = 1;
-while (a[i].startsWith("-")) i += 2;
-const cmd = a.slice(i + 1);
-if (cmd[0] === "git") {
-  let j = 1;
-  while (cmd[j] === "-c") j += 2;
-  const g = (sc.git ?? {})[cmd[j]] ?? {};
-  if (cmd[j] === "diff") reply(0, (sc.conflictFiles ?? []).join("\n") + "\n");
-  reply(g.code ?? 0, g.out ?? "");
-}
-if (cmd.includes("npm")) reply(sc.npmExit ?? 0, "");
-const id = cmd[cmd.length - 1].replace(/^ci:/, "");
-const r = (sc.exec ?? {})[id] ?? {};
-if (r.hang) {
-  fs.writeFileSync(path.join(root, "hang-started"), id);
-  const end = Date.now() + 15000;
-  const timer = setInterval(() => {
-    const seen = fs.readFileSync(log, "utf8").split("\n").some((l) => l.includes('"argv":["rm"'));
-    if (seen || Date.now() > end) { clearInterval(timer); process.exit(137); }
-  }, 30);
-} else reply(r.code ?? 0, r.out ?? "");
-`;
 
 export interface FakeDocker {
   /** The directory to put alone on PATH: the fake `docker` (unless withDocker is false), `task` and `node`. */
@@ -86,6 +46,7 @@ export interface FakeDocker {
   /** One entry per `task` process the host started. */
   hostTasks(): string[];
   hangStarted(): boolean;
+  runStarted(): boolean;
 }
 
 /** Creates the fake under `root` (a mkdtemp directory of the caller, who removes it). */
@@ -119,6 +80,7 @@ export function fakeDocker(
     calls: () => lines(path.join(root, "calls.jsonl")).map((l) => JSON.parse(l) as Call),
     hostTasks: () => lines(tasks),
     hangStarted: () => fs.existsSync(path.join(root, "hang-started")),
+    runStarted: () => fs.existsSync(path.join(root, "run-started")),
   };
 }
 

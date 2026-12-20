@@ -2,8 +2,8 @@
 //
 // Usage: imported by scripts/lib/ci-pre-push/queue-only.ts (never run directly).
 // Exit: none. runPool resolves one PoolResult per started capability, in finish order. An interruption (SIGINT,
-//   SIGTERM) kills every running process group, stops the pool from starting more, and runs the cleanup, then the
-//   caller exits 1.
+//   SIGTERM, SIGHUP: a closed terminal) kills every running process group, stops the pool from starting more, and
+//   runs the cleanup, then the caller exits 1.
 // Finding format: none. The output of a capability goes to its log file only (R24f); the console lines are
 //   printed by queue-only.ts through queue-only-report.ts.
 //
@@ -177,8 +177,11 @@ export function hostRunner(o: HostRunnerOptions): Runner {
     });
 }
 
+/** The signals that stop `ci:queue-only`; SIGHUP is a closed terminal, which leaves detached groups running otherwise. */
+const STOP_SIGNALS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
 /**
- * Installs SIGINT and SIGTERM handlers: kills every running group, runs `cleanup` (the container removal of
+ * Installs the handlers of STOP_SIGNALS: kills every running group, runs `cleanup` (the container removal of
  * --linux), then exits 1. Returns the function that removes the handlers.
  */
 export function installSignalHandlers(
@@ -192,12 +195,12 @@ export function installSignalHandlers(
       .catch(() => undefined)
       .then(() => process.exit(1));
   };
-  const onInt = (): void => onSignal("SIGINT");
-  const onTerm = (): void => onSignal("SIGTERM");
-  process.on("SIGINT", onInt);
-  process.on("SIGTERM", onTerm);
+  const listeners = STOP_SIGNALS.map((sig) => {
+    const listener = (): void => onSignal(sig);
+    process.on(sig, listener);
+    return { sig, listener };
+  });
   return () => {
-    process.off("SIGINT", onInt);
-    process.off("SIGTERM", onTerm);
+    for (const { sig, listener } of listeners) process.off(sig, listener);
   };
 }

@@ -1,7 +1,8 @@
-// Tests the Docker side of `ci:queue-only --linux` (spec 0279 R24(i), acceptance 17, 19 to 24, 29, 30 and the
-// container side of 22, 31 and 32). `queueOnlyMain` runs in this process over a mkdtemp fixture repository with a fake
-// `docker` executable alone on PATH (scripts/tests/lib/queue-only-fake-docker.ts): no real Docker, no network, and a
-// fake `task` that records any host capability process, which must never start.
+// Tests the image, the plan and the tree of `ci:queue-only --linux` (spec 0279 R24(i), acceptance 17, 19, 22 to 24, 29,
+// 30 and the container side of 22, 31 and 32). The container lifecycle and the fail-closed starts are in
+// ci-pre-push-queue-only-container.test.ts. `queueOnlyMain` runs in this process over a mkdtemp fixture repository with
+// a fake `docker` executable alone on PATH (scripts/tests/lib/queue-only-fake-docker.ts): no real Docker, no network,
+// and a fake `task` that records any host capability process, which must never start.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,7 +12,6 @@ import { after, before, describe, it } from "node:test";
 import { WORK_DIR } from "../lib/ci-pre-push/queue-only-docker.ts";
 import { dockerfileText, imageTag, readPins } from "../lib/ci-pre-push/queue-only-image.ts";
 import {
-  CAP_IDS,
   capOf,
   execOf,
   fakeDocker,
@@ -23,12 +23,7 @@ import {
   type QueueRepo,
   type Scenario,
 } from "./lib/queue-only-fake-docker.ts";
-import { execs, gitCmds, hasCmd, indexOf, interrupted, subs } from "./lib/queue-only-docker-rig.ts";
-
-const NOTICE = "NOTICE: task ci:cap-notice checked no golden on darwin: Linux only.\n";
-const MIXED: Scenario = {
-  exec: { "cap-fail": { code: 1, out: "boom\n" }, "cap-notice": { out: NOTICE } },
-};
+import { execs, gitCmds, hasCmd, indexOf, MIXED, subs } from "./lib/queue-only-docker-rig.ts";
 
 let root = "";
 let repo: QueueRepo;
@@ -70,15 +65,6 @@ before(async () => {
       git: { merge: { code: 1, out: "CONFLICT" } },
       conflictFiles: ["a.md", "b.md"],
     }),
-    start("nodocker", {}, [], {}, false),
-    start("info", { infoExit: 1 }),
-    start("build", { buildExit: 1 }),
-    start("start", { runExit: 125 }),
-    (async () => {
-      const fd = fake({ exec: { "cap-plain": { hang: true } } });
-      const code = await interrupted(fd, repo.dir);
-      cases["sigint"] = { fd, run: { code: code ?? -1, out: [], err: [], hostRuns: [] } };
-    })(),
   ]);
 });
 
@@ -121,64 +107,6 @@ describe("image build and platform (acceptance 17, 19)", () => {
     for (const call of calls)
       assert.equal(call.env["DOCKER_DEFAULT_PLATFORM"], "linux/amd64", call.argv.join(" "));
   });
-});
-
-describe("one container per run, removed on every path (acceptance 20)", () => {
-  it("records one run -d --init and one exec per runnable capability, then rm -f after a failed capability", () => {
-    const { fd, run } = c("merge");
-    const calls = fd.calls();
-    const runs = calls.filter((x) => x.argv[0] === "run");
-    const ran = execs(calls).map((x) => capOf(x));
-
-    assert.equal(run.code, 1);
-    assert.equal(runs.length, 1);
-    assert.deepEqual(runs[0]?.argv.slice(0, 3), ["run", "-d", "--init"]);
-    assert.deepEqual([...ran].sort(), CAP_IDS.filter((id) => id !== "cap-yq-absent").sort());
-    assert.deepEqual(calls[calls.length - 1]?.argv.slice(0, 2), ["rm", "-f"]);
-    assert.equal(calls[calls.length - 1]?.argv[2], execOf(execs(calls)[0] as Call)?.name);
-    assert.equal(subs(calls).filter((s) => s === "rm").length, 1);
-  });
-
-  it("removes the container after success", () => {
-    const calls = c("ancestor").fd.calls();
-
-    assert.equal(c("ancestor").run.code, 0);
-    assert.deepEqual(calls[calls.length - 1]?.argv.slice(0, 2), ["rm", "-f"]);
-  });
-
-  it("removes the container after SIGINT and exits 1", () => {
-    const calls = c("sigint").fd.calls();
-
-    assert.equal(c("sigint").run.code, 1);
-    assert.ok(c("sigint").fd.hangStarted());
-    assert.deepEqual(calls[calls.length - 1]?.argv.slice(0, 2), ["rm", "-f"]);
-  });
-});
-
-describe("fail closed with no fallback to the host (acceptance 21)", () => {
-  const closed: [string, string[], string[]][] = [
-    ["nodocker", ["docker is not on PATH", "install Docker"], []],
-    ["info", ["Docker daemon is unreachable", "start Docker"], ["info"]],
-    ["build", ["image build failed", "check the network"], ["info", "image", "build"]],
-    [
-      "start",
-      ["container did not start", "docker image inspect"],
-      ["info", "image", "build", "run"],
-    ],
-  ];
-  for (const [name, words, expected] of closed)
-    it(`${name}: exit 1 naming the cause and the fix, no capability run on the host`, () => {
-      const { fd, run } = c(name);
-
-      assert.equal(run.code, 1);
-      for (const w of words)
-        assert.ok(run.err.join("\n").includes(w), `${w} in ${run.err.join("|")}`);
-      assert.ok(run.err.every((l) => l.startsWith("ci-queue-only: ")));
-      assert.deepEqual(subs(fd.calls()).slice(0, expected.length), expected);
-      assert.deepEqual(execs(fd.calls()), []);
-      assert.deepEqual(run.hostRuns, []);
-      assert.deepEqual(fd.hostTasks(), []);
-    });
 });
 
 describe("--list --linux (acceptance 23)", () => {
