@@ -82,6 +82,7 @@ export function overlayGraph(
       undeclared: [],
       unresolved: base.unresolved,
       reads: opts.withReads ? [...(decl.reads.get(file) ?? [])] : [],
+      misplaced: [],
     };
     memo.set(file, out);
     return out;

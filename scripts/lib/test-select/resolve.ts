@@ -13,6 +13,12 @@ import path from "node:path";
 /** The trees the literal edges (R2(b)) name files in. */
 export const SOURCE_ROOTS = ["scripts/", "hooks/", "artifacts/"] as const;
 
+/**
+ * A template substitution whose expansion names this many files or more is a wide site (R3): it adds no edge and
+ * needs a `loads` declaration of its own. Below it the expansion is an edge (R2(b)).
+ */
+export const WIDE_SITE_LIMIT = 50;
+
 export interface FileIndex {
   /** Every tracked file, repository-relative and POSIX. */
   files: ReadonlySet<string>;

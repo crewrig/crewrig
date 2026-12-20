@@ -35,6 +35,7 @@ capabilities:
       - "scripts/tests/test-select-lex.test.ts"
       - "scripts/tests/test-select-scan.test.ts"
       - "scripts/tests/test-select-graph.test.ts"
+      - "scripts/tests/test-select-graph-wide.test.ts"
       - "scripts/tests/test-select-decide.test.ts"
       - "scripts/tests/test-select-attribution.test.ts"
       - "scripts/tests/test-select-select-field.test.ts"

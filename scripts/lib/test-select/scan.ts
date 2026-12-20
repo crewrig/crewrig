@@ -2,18 +2,21 @@
 // facts out. graph.ts resolves the facts to files; this module only reads them off the lexed text.
 //
 // scanSource(text) for a JS or TS file: the relative specifiers of its static, side-effect, `import()`
-// and `require()` statements (a single string literal argument), the candidate file literals, the opaque
-// sites (an `import()` or `require()` whose argument is not a single string literal, in executable
-// position), and the declarations of its `test-select:` markers. A marker is read only from a line comment
-// of the code (lex.ts lineComments), so a marker in a string, a template, a block comment or a doc line that
-// quotes the syntax is not one. A declaration is `test-select: loads <glob>[, <glob>]`, whose globs are edges
-// of the file only when the marker sits on an opaque site's line or the line before it (R3), or
-// `test-select: reads <glob>[, <glob>]` and `test-select: scans <glob>[, <glob>]`, file-level data reads (R4, R15 (a)),
-// read by scan-decl.ts. A glob list with a placeholder (`<`, `>`) or a space is documentation, not a declaration.
+// and `require()` statements (a single string literal argument), the candidate file literals with their origin
+// (a template with a `${...}` is `subst`, any other top-level string is `plain`, the text inside a literal is
+// `inner`), the opaque sites (an `import()` or `require()` whose argument is not a single string literal, in
+// executable position), and the declarations of its `test-select:` markers. A marker is read only from a line
+// comment of the code (lex.ts lineComments), so a marker in a string, a template, a block comment or a doc line
+// that quotes the syntax is not one. A `loads` marker attaches to the opaque site or the subst literal on its
+// own line or on the line after it (R3); the globs of every attached marker are `loads`, flat, for the consumers
+// that read declarations, and each site carries its own marks. `test-select: reads <glob>[, <glob>]` and
+// `test-select: scans <glob>[, <glob>]` are file-level data reads (R4, R15 (a)), read by scan-decl.ts. A glob list
+// with a placeholder (`<`, `>`) or a space is documentation, not a declaration.
 // The text inside a string or template literal (the source of a child process, for one) is scanned for relative
 // specifiers and candidate literals, never for opaque
 // sites: that is an over-approximation of the edges, not a site. scanRaw(text) for a shell or Python file:
 // the path-like tokens (R2(b) only). findOpaqueSites(text) is the list the step-6 guard reports.
+// The literal rule (which literal adds an edge, which is a wide site) is graph.ts literalEdges, not here.
 //
 // Over-approximation is the safe direction: a relative specifier in a comment, line or block, is an edge (its
 // quoted paths are not read, and a comment is never an opaque site); a specifier in a string that looks like a
@@ -34,6 +37,15 @@ export interface SpecEdge {
   inner?: boolean;
 }
 
+/** A `test-select: loads` marker: its 1-based line and its globs (R3). */
+export interface Mark {
+  line: number;
+  globs: string[];
+}
+
+/** The kind of an undeclared site: an opaque call, a wide template (R3), or a wide template whose declaration is itself wide. */
+export type SiteKind = "opaque" | "wide" | "wide-declaration";
+
 export interface OpaqueSite {
   /** 1-based line of the `import(` or `require(` call. */
   line: number;
@@ -41,17 +53,39 @@ export interface OpaqueSite {
   text: string;
   /** True when a `test-select: loads` declaration is on the site's line or the line before. */
   declared: boolean;
+  /** The `loads` markers attached to the site: on its line or on the line before it. */
+  marks: Mark[];
+  /** From the scanner always `opaque`; graph.ts reports its wide sites in the same list with their own kind. */
+  kind: SiteKind;
+}
+
+/** Where a candidate literal stands: a template with a substitution, another top-level string, or the text of a literal. */
+export type LiteralOrigin = "subst" | "plain" | "inner";
+
+export interface LiteralFact {
+  /** The unescaped value; a template substitution is `*`. */
+  value: string;
+  /** 1-based line of the literal's opening quote. */
+  line: number;
+  origin: LiteralOrigin;
+  /** The `loads` markers attached to a `subst` literal (its line or the line before); empty for the other origins. */
+  marks: Mark[];
 }
 
 export interface Scan {
   /** Relative specifiers (R2(a)); bare specifiers are external and are not listed. */
   specs: SpecEdge[];
-  /** String values that end in a candidate extension (R2(b)); a template substitution is `*`. */
-  literals: { value: string; line: number }[];
+  /** String values that end in a candidate extension (R2(b)), with their origin and attached markers. */
+  literals: LiteralFact[];
   /** Every opaque site of the file, declared or not (R3). */
   opaque: OpaqueSite[];
-  /** The globs of every `test-select: loads` declaration of the file (file-level edges). */
+  /**
+   * The globs of every `test-select: loads` marker attached to an opaque site or to a subst literal (a wide candidate):
+   * the flat list the consumers of declarations read (replay-decl.ts, gap-classes.ts, the guard's glob check).
+   */
   loads: string[];
+  /** The 1-based line of every `test-select: loads` marker of the file, attached or not (the misplaced check, R3). */
+  loadLines: number[];
   /** The globs of every `test-select: reads` declaration of the file (R4). */
   reads: string[];
   /** The globs of every `test-select: scans` declaration of the file (R15 (a)): a data read, like `reads`. */
@@ -185,16 +219,32 @@ export function scanSource(text: string): Scan {
   const lineOf = lineIndex(text);
   const lines = text.split("\n");
   const specs: SpecEdge[] = [];
-  const literals: { value: string; line: number }[] = [];
+  const literals: LiteralFact[] = [];
+  const decls = declarationsOf(lineComments, lineOf);
+  const loadDecls = decls.filter((d) => d.kind === "loads");
+  /** The `loads` markers on `line` or on the line before it (R3): the markers of a site on that line. */
+  const marksAt = (line: number): Mark[] =>
+    loadDecls
+      .filter((d) => d.line === line || d.line === line - 1)
+      .map((d) => ({ line: d.line, globs: d.globs }));
   for (const s of strings.values()) {
     const line = lineOf(s.at);
-    if (candidateValue(s.value)) literals.push({ value: s.value, line });
+    if (candidateValue(s.value)) {
+      const origin: LiteralOrigin = s.subst ? "subst" : "plain";
+      literals.push({
+        value: s.value,
+        line,
+        origin,
+        marks: origin === "subst" ? marksAt(line) : [],
+      });
+    }
     const kind = importKind(code, s);
     if (kind !== undefined && !s.subst && /^\.\.?\//.test(s.value))
       specs.push({ spec: s.value, kind, line });
     const inner: InnerFacts = { literals: [], specs: [] };
     innerFacts(s.value, 0, inner, true);
-    for (const l of inner.literals) if (candidateValue(l)) literals.push({ value: l, line });
+    for (const l of inner.literals)
+      if (candidateValue(l)) literals.push({ value: l, line, origin: "inner", marks: [] });
     for (const sp of inner.specs) specs.push({ ...sp, line, inner: true });
   }
   // A comment adds the edges of its relative specifiers (R2(a), over-approximate). Its quoted paths are not read:
@@ -211,7 +261,8 @@ export function scanSource(text: string): Scan {
     const line = lineOf(c.at);
     const inner: InnerFacts = { literals: [], specs: [] };
     innerFacts(c.body, 0, inner, false);
-    for (const l of inner.literals) if (candidateValue(l)) literals.push({ value: l, line });
+    for (const l of inner.literals)
+      if (candidateValue(l)) literals.push({ value: l, line, origin: "inner", marks: [] });
     for (const sp of inner.specs) specs.push({ ...sp, line, inner: true });
   }
   const opaque: OpaqueSite[] = [];
@@ -225,22 +276,33 @@ export function scanSource(text: string): Scan {
     const w = wordEndingAt(code, prevNonSpace(code, (m.index ?? 0) - 1));
     if (w?.word === "typeof") continue;
     const line = lineOf(m.index ?? 0);
-    opaque.push({ line, text: (lines[line - 1] ?? "").trim(), declared: false });
+    opaque.push({
+      line,
+      text: (lines[line - 1] ?? "").trim(),
+      declared: false,
+      marks: [],
+      kind: "opaque",
+    });
   }
-  const decls = declarationsOf(lineComments, lineOf);
-  const loadLines = new Set(decls.filter((d) => d.kind === "loads").map((d) => d.line));
-  for (const site of opaque)
-    site.declared = loadLines.has(site.line) || loadLines.has(site.line - 1);
-  // A loads marker is an edge of the file only on an opaque site's line or the line before it (R3).
-  const siteLines = new Set(opaque.map((o) => o.line));
+  for (const site of opaque) {
+    site.marks = marksAt(site.line);
+    site.declared = site.marks.length > 0;
+  }
+  // A loads marker is an edge of the file only on a site's line or the line before it (R3). The flat list holds the
+  // markers attached to an opaque site or to a subst literal (a wide candidate); graph.ts decides which are edges.
+  const siteLines = new Set([
+    ...opaque.map((o) => o.line),
+    ...literals.filter((l) => l.origin === "subst").map((l) => l.line),
+  ]);
   const attached = (d: Decl): boolean => siteLines.has(d.line) || siteLines.has(d.line + 1);
   // The text of a comment or literal is read by two patterns, and both can find the same specifier: each edge is
   // kept once, keyed by line, kind, inner flag and value (the kind picks the resolver, so it is part of the key).
   return {
     specs: once(specs, (s) => JSON.stringify([s.line, s.kind, s.inner === true, s.spec])),
-    literals: once(literals, (l) => JSON.stringify([l.line, l.value])),
+    literals: once(literals, (l) => JSON.stringify([l.line, l.origin, l.value])),
     opaque,
-    loads: decls.filter((d) => d.kind === "loads" && attached(d)).flatMap((d) => d.globs),
+    loads: loadDecls.filter(attached).flatMap((d) => d.globs),
+    loadLines: loadDecls.map((d) => d.line),
     reads: decls.filter((d) => d.kind === "reads").flatMap((d) => d.globs),
     scans: decls.filter((d) => d.kind === "scans").flatMap((d) => d.globs),
   };

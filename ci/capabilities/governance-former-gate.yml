@@ -204,9 +204,9 @@ capabilities:
     command:
       - task ci:grep-anti-patterns
 
-  # Spec 0325 R3 and R4: the test-selection governance check (scripts/check-test-select.ts). It fails on an undeclared
-  # opaque site, a relative import that names no file, or a declared glob that names nothing, in scripts/, hooks/ and
-  # artifacts/. Its paths are the trees it scans and the capability reference it reads. Its self-test is a separate
+  # Spec 0325 R3, R4 and R20: the test-selection governance check (scripts/check-test-select.ts). It fails on an undeclared
+  # opaque or wide site, a relative import that names no file, a declared glob that names nothing, or a capability closure
+  # above half the code files, in scripts/, hooks/ and artifacts/. Its paths are the trees it scans and the capability reference it reads. Its self-test is a separate
   # capability (spec 0281 pattern), a node --test file on mkdtemp fixtures.
   - id: check-test-select
     group: governance
@@ -257,6 +257,9 @@ capabilities:
       - "scripts/lib/ci-parity/**"
       - "scripts/lib/yq-accessors/**"
       - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/ci-push/closure.ts"
+      - "scripts/lib/taskfile-tree.ts"
+      - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/tests/check-test-select.test.ts"
       - "ci/capabilities/governance-former-gate.yml"
       - "taskfiles/ci/governance-b.yml"

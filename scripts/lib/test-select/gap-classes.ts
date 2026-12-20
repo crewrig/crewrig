@@ -207,6 +207,7 @@ const facts = (edges: Set<string>): FileFacts => ({
   undeclared: [],
   unresolved: [],
   reads: [],
+  misplaced: [],
 });
 
 /** The closure of a capability's entries: `files` (sorted) and the shortest chain to any of them. */
