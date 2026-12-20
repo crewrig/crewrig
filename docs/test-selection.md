@@ -100,7 +100,7 @@ traced run (an `fs` tracer preloaded in every Node process; the reads of the
 made by `git`, `cp` or the `task` binary, and the Linux-only or Windows legs that skip on
 macOS read nothing: those globs are decided from the source. A reader that only
 such a blind spot hides is a "kept (b)(iv)" row, an unproven keep: its glob stays, the
-row names the blind spot, and #2487 owns the proof. "Whole-tree covered-by" rows are
+row names the blind spot, and #TBD (a follow-up to be named) owns the proof. "Whole-tree covered-by" rows are
 the `wholeTreeReads` entries; their paths keep the task files the job's own task
 reaches. A capability that lost the root `Taskfile.yml` has its own `covered-by` entry
 for it. That route holds for the root file only while the task files the job reaches
@@ -109,11 +109,26 @@ too (#2477 gate c1). A task file that uses `GEMINI_HOME` or an `E2E_*` var (toda
 `taskfiles/e2e.yml` alone) keeps `Taskfile.yml` in the paths of every capability that
 reaches it; none of the 30 does.
 
-Rows: 255. Narrowed (a) 37, removed (a) 31, kept (b)(i) 1, kept (b)(ii) 82, kept (b)(iv)
-35, whole-tree (b)(iii) covered-by 68 (38 `taskfiles/**` and 30 `Taskfile.yml`, the
+Rows: 255. Narrowed (a) 45, removed (a) 49, kept (b)(i) 1, kept (b)(ii) 85, kept (b)(iv)
+5, kept by an R17 companion 1, whole-tree (b)(iii) covered-by 68 (38 `taskfiles/**` and 30 `Taskfile.yml`, the
 generated "Whole-tree reads" table below), `fixture-copy` 0, and one row kept by spec
 0290 R18 (`skill-evals-attestation` `artifacts/**`), whose narrowing waits for an owner
-decision.
+decision. The 5 Windows rows stay kept (b)(iv) under #TBD; the 30 Linux pairs decided in #2487 are
+in the table "#2487 Linux pair verdicts" below the main table.
+
+The 30 Linux pairs of #2487 were traced on Linux (Docker, Debian arm64, the image of CI) with two
+tracers: `strace -f` (every process, `git`, `cp`, `task`) and a Node `fs` preload, propagated through
+`NODE_OPTIONS`, that gives the caller `file:line`. A read is *opened* when any process opens the file
+and *consumed* when a non-copy consumer reads its content; only consumed reads keep a glob. A fixture
+copy, the `ci-cache-guard` hashing and the `ci-parity` reference parse are opened, not consumed, unless
+a suite reads the content. A run that did not exit 0 is not used for a verdict: the Node run of `golden-regen-base`
+(exit 201) serves only for the callers of its reads. The run outcome of each row is in the verdict table.
+
+R17 note: `golden-regen-base` keeps `taskfiles/**` in its `paths:`. The job still lists `Taskfile.yml`,
+and spec 0278 R17 makes the tree a companion of the root file: `--gap-globs --write` re-adds it. Its
+`wholeTreeReads` (iii) route needs `Taskfile.yml` to leave that job too, with its own covered-by proof;
+that is not decided here, so the row is `kept (R17 companion)`, and its reads are narrowed to
+`taskfiles/ci.yml` and `taskfiles/ci/integration.yml`.
 
 | Capability | Glob | Decision | Now in paths | Evidence |
 |---|---|---|---|---|
@@ -200,19 +215,19 @@ decision.
 | `gitlab-ci-check` | `ci/**` | narrowed (a) | `ci/capabilities/**` `ci/task-pin.json` `ci/yq-pin.json` | scripts/lib/ci-parity/reference-read.ts:177 ; trace 40/52 ; paths ci/capabilities/governance-ci2.yml:326 |
 | `gitlab-ci-check` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:gitlab-ci-check` reaches `taskfiles/ci.yml` `taskfiles/ci/governance.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/governance-ci2.yml:327 |
 | `gitlab-ci-check` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/governance.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/governance-ci2.yml:328 |
-| `golden-regen-base` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:98 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
-| `golden-regen-base` | `model-mappings/**` | kept (b)(iv) | `model-mappings/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:109 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
-| `golden-regen-base` | `taskfiles/**` | kept (b)(iv) | `taskfiles/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:102 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
-| `golden-regen-base` | `templates/org-repo/**` | kept (b)(iv) | `templates/org-repo/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:108 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
-| `golden-regen-setup` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:19 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
+| `golden-regen-base` | `artifacts/**` | narrowed (a) | `artifacts/core/fragments/subagent-conventions.md` `artifacts/core/skills/github-actions/scripts/**` `artifacts/core/skills/gitlab-ci/scripts/**` `artifacts/core/skills/pr-reviewer/scripts/**` | #2487 verdict below ; paths ci/capabilities/integration-golden.yml:109-112 |
+| `golden-regen-base` | `model-mappings/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-golden.yml:122 |
+| `golden-regen-base` | `taskfiles/**` | kept (R17 companion) | `taskfiles/**` (kept by R17, see the note above; reads narrowed to `taskfiles/ci.yml` `taskfiles/ci/integration.yml`) | #2487 verdict below ; paths ci/capabilities/integration-golden.yml:113-114, :117 |
+| `golden-regen-base` | `templates/org-repo/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-golden.yml:122 |
+| `golden-regen-setup` | `artifacts/**` | narrowed (a) | `artifacts/core/rules/**` `artifacts/core/system-context/**` `artifacts/core/fragments/subagent-conventions.md` | #2487 verdict below ; paths ci/capabilities/integration-golden.yml:29-31 |
 | `golden-regen-setup` | `ci/capabilities/**` | kept (b)(ii) | `ci/capabilities/**` | scripts/lib/ci-parity/reference-read.ts:177 ; trace 38/38 ; paths ci/capabilities/integration-golden.yml:32 |
-| `golden-regen-setup` | `model-mappings/**` | kept (b)(iv) | `model-mappings/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:30 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
+| `golden-regen-setup` | `model-mappings/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-golden.yml:40 |
 | `golden-regen-setup` | `taskfiles/**` | kept (b)(ii) | `taskfiles/**` | scripts/lib/taskfile-tree.ts:119 ; trace 21/21 ; paths ci/capabilities/integration-golden.yml:23 |
-| `golden-regen-setup` | `templates/org-repo/**` | kept (b)(iv) | `templates/org-repo/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:29 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
-| `golden-regen-skills` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:60 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
-| `golden-regen-skills` | `model-mappings/**` | kept (b)(iv) | `model-mappings/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:71 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
-| `golden-regen-skills` | `taskfiles/**` | kept (b)(iv) | `taskfiles/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:64 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
-| `golden-regen-skills` | `templates/org-repo/**` | kept (b)(iv) | `templates/org-repo/**` | scripts/tests/lib/golden-regen-selftest.ts:13 ; paths ci/capabilities/integration-golden.yml:70 ; unproven keep (R16 (b)(iv)); blind spot: a Linux-only leg the audit host (macOS) skips; proof owned by #2487 |
+| `golden-regen-setup` | `templates/org-repo/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-golden.yml:40 |
+| `golden-regen-skills` | `artifacts/**` | narrowed (a) | `artifacts/core/**` and the four `artifacts/library/` subtrees (harness-curator agent and skill, harness-report, user-validate) | #2487 verdict below ; paths ci/capabilities/integration-golden.yml:69-73 |
+| `golden-regen-skills` | `model-mappings/**` | kept (b)(ii) | `model-mappings/**` | scripts/lib/model-resolve/yaml-nodes.ts:114 ; scripts/lib/model-resolve/merge-root.ts:73 ; paths ci/capabilities/integration-golden.yml:68 |
+| `golden-regen-skills` | `taskfiles/**` | kept (b)(ii) | `taskfiles/**` | scripts/tests/lib/golden-regen-selftest.ts:51 ; paths ci/capabilities/integration-golden.yml:74 |
+| `golden-regen-skills` | `templates/org-repo/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-golden.yml:81 |
 | `host-safety-selftest` | `ci/capabilities/**` | narrowed (a) | `ci/capabilities/governance-ci2.yml` | trace 0/38 ; paths ci/capabilities/governance-ci2.yml:272 |
 | `host-safety-selftest` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/governance.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/governance-ci2.yml:269 |
 | `install-ts` | `artifacts/**` | kept (b)(ii) | `artifacts/**` | scripts/lib/build-components/resources.ts:49 ; trace 262/262 ; paths ci/capabilities/modules-setup.yml:170 |
@@ -225,16 +240,16 @@ decision.
 | `lint-specs-selftest` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/governance.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/governance-other.yml:184 |
 | `lint-typescript-selftest` | `ci/capabilities/**` | narrowed (a) | `ci/capabilities/governance-former-gate.yml` | trace 0/38 ; paths ci/capabilities/governance-former-gate.yml:361 |
 | `lint-typescript-selftest` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/governance-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/governance-former-gate.yml:358 |
-| `mempalace` | `artifacts/community/**` | kept (b)(iv) | `artifacts/community/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:84 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `artifacts/core/fragments/**` | kept (b)(iv) | `artifacts/core/fragments/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:88 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `artifacts/core/rules/**` | kept (b)(iv) | `artifacts/core/rules/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:86 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `artifacts/core/system-context/**` | kept (b)(iv) | `artifacts/core/system-context/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:87 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `artifacts/library/**` | kept (b)(iv) | `artifacts/library/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:83 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `artifacts/org/**` | kept (b)(iv) | `artifacts/org/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:85 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `ci/capabilities/**` | kept (b)(iv) | `ci/capabilities/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:92 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `config/**` | kept (b)(iv) | `config/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:89 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `hooks/**` | kept (b)(iv) | `hooks/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:91 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
-| `mempalace` | `model-mappings/**` | kept (b)(iv) | `model-mappings/**` | scripts/hook-wiring.ts:126, scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-mempalace.yml:90 ; unproven keep (R16 (b)(iv)); blind spot: a leg the audit host skips (the mempalace run stopped at pip, PEP 668); proof owned by #2487 |
+| `mempalace` | `artifacts/community/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-mempalace.yml:96 |
+| `mempalace` | `artifacts/core/fragments/**` | narrowed (a) | `artifacts/core/fragments/subagent-conventions.md` | #2487 verdict below ; paths ci/capabilities/integration-mempalace.yml:59 |
+| `mempalace` | `artifacts/core/rules/**` | narrowed (a) | `artifacts/core/rules/60-memory.md` `artifacts/core/rules/60-tools.md` | #2487 verdict below ; paths ci/capabilities/integration-mempalace.yml:57-58 |
+| `mempalace` | `artifacts/core/system-context/**` | kept (b)(ii) | `artifacts/core/system-context/**` | scripts/tests/system-context-store.test.ts:22 (readdirSync), :31, :46 (statSync) ; paths ci/capabilities/integration-mempalace.yml:56 |
+| `mempalace` | `artifacts/library/**` | removed (a) | - | #2487 verdict below ; paths ci/capabilities/integration-mempalace.yml:41-42 (cache-guard only) |
+| `mempalace` | `artifacts/org/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-mempalace.yml:96 |
+| `mempalace` | `ci/capabilities/**` | narrowed (a) | `ci/capabilities/integration-mempalace.yml` | #2487 verdict below ; paths ci/capabilities/integration-mempalace.yml:66 |
+| `mempalace` | `config/**` | narrowed (a) | `config/gemini/settings.json` (`config/copilot/*.json.template` already listed) | #2487 verdict below ; paths ci/capabilities/integration-mempalace.yml:60 |
+| `mempalace` | `hooks/**` | narrowed (a) | `hooks/{claude,copilot,antigravity,gemini}-transcript-hooks.json` `hooks/antigravity-statusline-shim.ts` (the two `.ts` hooks already listed) | #2487 verdict below ; paths ci/capabilities/integration-mempalace.yml:61-65 |
+| `mempalace` | `model-mappings/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-mempalace.yml:96 |
 | `org-workspaces-selftest` | `taskfiles/**` | kept (b)(ii) | `taskfiles/**` | scripts/lib/taskfile-tree.ts:119 ; trace 21/21 ; paths ci/capabilities/extensions-other.yml:416 |
 | `path-ownership-selftest` | `ci/capabilities/**` | kept (b)(ii) | `ci/capabilities/**` | scripts/lib/ci-parity/reference-read.ts:177 ; trace 38/38 ; paths ci/capabilities/governance-ci2.yml:177 |
 | `path-ownership-selftest` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/governance.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/governance-ci2.yml:174 |
@@ -244,11 +259,11 @@ decision.
 | `runtime-foundations` | `.github/workflows/**` | kept (b)(ii) | `.github/workflows/**` | scripts/lib/ci-parity/state.ts:85 ; trace 19/19 ; paths ci/capabilities/integration-foundations.yml:38 |
 | `runtime-foundations` | `ci/capabilities/**` | kept (b)(ii) | `ci/capabilities/**` | scripts/lib/ci-parity/reference-read.ts:177 ; trace 38/38 ; paths ci/capabilities/integration-foundations.yml:40 |
 | `runtime-foundations` | `taskfiles/**` | kept (b)(ii) | `taskfiles/**` | scripts/lib/taskfile-tree.ts:119 ; trace 21/21 ; paths ci/capabilities/integration-foundations.yml:43 |
-| `setup-differential` | `artifacts/community/**` | kept (b)(iv) | `artifacts/community/**` | scripts/tests/lib/differential-sandbox.ts:34 ; paths ci/capabilities/extensions-build.yml:186 ; unproven keep (R16 (b)(iv)); blind spot: a subprocess cp (scripts/tests/lib/differential-sandbox.ts:57); proof owned by #2487 |
-| `setup-differential` | `artifacts/core/rules/**` | kept (b)(iv) | `artifacts/core/rules/**` | scripts/tests/lib/differential-sandbox.ts:34 ; paths ci/capabilities/extensions-build.yml:170 ; unproven keep (R16 (b)(iv)); blind spot: a subprocess cp (scripts/tests/lib/differential-sandbox.ts:57); proof owned by #2487 |
-| `setup-differential` | `artifacts/library/**` | kept (b)(iv) | `artifacts/library/**` | scripts/tests/lib/differential-sandbox.ts:34 ; paths ci/capabilities/extensions-build.yml:185 ; unproven keep (R16 (b)(iv)); blind spot: a subprocess cp (scripts/tests/lib/differential-sandbox.ts:57); proof owned by #2487 |
-| `setup-differential` | `artifacts/org/**` | kept (b)(iv) | `artifacts/org/**` | scripts/tests/lib/differential-sandbox.ts:34 ; paths ci/capabilities/extensions-build.yml:187 ; unproven keep (R16 (b)(iv)); blind spot: a subprocess cp (scripts/tests/lib/differential-sandbox.ts:57); proof owned by #2487 |
-| `setup-differential` | `model-mappings/**` | kept (b)(iv) | `model-mappings/**` | scripts/tests/lib/differential-sandbox.ts:34 ; paths ci/capabilities/extensions-build.yml:188 ; unproven keep (R16 (b)(iv)); blind spot: a subprocess cp (scripts/tests/lib/differential-sandbox.ts:57); proof owned by #2487 |
+| `setup-differential` | `artifacts/community/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/extensions-build.yml:188 |
+| `setup-differential` | `artifacts/core/rules/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/extensions-build.yml:188 |
+| `setup-differential` | `artifacts/library/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/extensions-build.yml:188 |
+| `setup-differential` | `artifacts/org/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/extensions-build.yml:188 |
+| `setup-differential` | `model-mappings/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/extensions-build.yml:188 |
 | `setup-modules-ts` | `artifacts/community/**` | kept (b)(ii) | `artifacts/community/**` | scripts/lib/build-components/resources.ts:49 ; trace 7/7 ; paths ci/capabilities/modules-setup2.yml:350 |
 | `setup-modules-ts` | `artifacts/library/**` | kept (b)(ii) | `artifacts/library/**` | scripts/lib/build-components/resources.ts:49 ; trace 34/34 ; paths ci/capabilities/modules-setup2.yml:349 |
 | `setup-modules-ts` | `artifacts/org/**` | kept (b)(ii) | `artifacts/org/**` | scripts/lib/build-components/resources.ts:49 ; trace 2/2 ; paths ci/capabilities/modules-setup2.yml:351 |
@@ -257,12 +272,12 @@ decision.
 | `setup-modules-ts` | `hooks/**` | kept (b)(ii) | `hooks/**` | scripts/lib/build-components/resources.ts:49 ; trace 11/11 ; paths ci/capabilities/modules-setup2.yml:354 |
 | `setup-modules-ts` | `model-mappings/**` | kept (b)(ii) | `model-mappings/**` | scripts/lib/build-components/resources.ts:49 ; trace 8/8 ; paths ci/capabilities/modules-setup2.yml:353 |
 | `setup-modules-ts` | `taskfiles/**` | kept (b)(ii) | `taskfiles/**` | scripts/lib/taskfile-tree.ts:119 ; trace 21/21 ; paths ci/capabilities/modules-setup2.yml:359 |
-| `setup-oracle` | `artifacts/community/**` | kept (b)(iv) | `artifacts/community/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-other.yml:41 ; unproven keep (R16 (b)(iv)); blind spot: the oracle legs the audit host (macOS) skips; proof owned by #2487 |
+| `setup-oracle` | `artifacts/community/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-other.yml:46 |
 | `setup-oracle` | `artifacts/core/rules/**` | kept (b)(ii) | `artifacts/core/rules/**` | scripts/lib/setup/cli-antigravity.ts:78 ; trace 2/2 ; paths ci/capabilities/integration-other.yml:19 |
-| `setup-oracle` | `artifacts/library/**` | kept (b)(iv) | `artifacts/library/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-other.yml:40 ; unproven keep (R16 (b)(iv)); blind spot: the oracle legs the audit host (macOS) skips; proof owned by #2487 |
-| `setup-oracle` | `artifacts/org/**` | kept (b)(iv) | `artifacts/org/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-other.yml:42 ; unproven keep (R16 (b)(iv)); blind spot: the oracle legs the audit host (macOS) skips; proof owned by #2487 |
+| `setup-oracle` | `artifacts/library/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-other.yml:46 |
+| `setup-oracle` | `artifacts/org/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-other.yml:46 |
 | `setup-oracle` | `ci/capabilities/**` | kept (b)(ii) | `ci/capabilities/**` | scripts/lib/ci-parity/reference-read.ts:177 ; trace 38/38 ; paths ci/capabilities/integration-other.yml:44 |
-| `setup-oracle` | `model-mappings/**` | kept (b)(iv) | `model-mappings/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/integration-other.yml:43 ; unproven keep (R16 (b)(iv)); blind spot: the oracle legs the audit host (macOS) skips; proof owned by #2487 |
+| `setup-oracle` | `model-mappings/**` | removed (a) | - | #2487 verdict below ; select ci/capabilities/integration-other.yml:46 |
 | `setup-oracle` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:setup-oracle` reaches `taskfiles/ci.yml` `taskfiles/ci/integration.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/integration-other.yml:47 ; select.reads ci/capabilities/integration-other.yml:53 |
 | `setup-oracle` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/integration.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/integration-other.yml:48 |
 | `skill-evals-attestation` | `artifacts/**` | kept (spec 0290 R18) | `artifacts/**` | scripts/lib/skill-evals/select.ts:59, hash.ts:47 ; trace 125/262 ; paths ci/capabilities/integration-other.yml:325 ; the closure reads only `artifacts/*/skills/**` and `artifacts/core/shared/references/**`, but the acceptance of spec 0290 R18 requires a paths filter of this capability to include `artifacts/**` (scripts/tests/skill-evals-no-model-ci.test.ts:43), and #2477 amends no spec but 0147 and 0287: the narrowing waits for an owner decision |
@@ -310,7 +325,7 @@ decision.
 | `windows-doctor-repair` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-services.yml:197 |
 | `windows-doctor-repair` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-doctor-repair` reaches `taskfiles/ci.yml` `taskfiles/ci/windows.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-services.yml:186 |
 | `windows-doctor-repair` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-services.yml:187 |
-| `windows-e2e-harness` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/skill-quality/run.ts:37 ; paths ci/capabilities/windows-setup.yml:148 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #2487 |
+| `windows-e2e-harness` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/skill-quality/run.ts:37 ; paths ci/capabilities/windows-setup.yml:148 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
 | `windows-e2e-harness` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-e2e-harness` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-setup.yml:137 |
 | `windows-e2e-harness` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-setup.yml:138 |
 | `windows-extension-builders` | `artifacts/**` | kept (b)(ii) | `artifacts/**` | scripts/tests/lib/create-extension-sandbox.ts:51 ; paths ci/capabilities/windows-tooling.yml:44 ; entries are extension-builders-ts entries |
@@ -327,7 +342,7 @@ decision.
 | `windows-history-import` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-other.yml:326 |
 | `windows-history-import` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-history-import` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-other.yml:315 |
 | `windows-history-import` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-other.yml:316 |
-| `windows-install-entries` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/windows-install-proof.ts:1 ; paths ci/capabilities/windows-tooling.yml:99 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #2487 |
+| `windows-install-entries` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/windows-install-proof.ts:1 ; paths ci/capabilities/windows-tooling.yml:99 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
 | `windows-install-entries` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-install-entries` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-tooling.yml:88 |
 | `windows-install-entries` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-tooling.yml:89 |
 | `windows-mcp-daemon` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-services.yml:145 |
@@ -336,7 +351,7 @@ decision.
 | `windows-mempalace-transcript` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-services.yml:356 |
 | `windows-mempalace-transcript` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-mempalace-transcript` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-services.yml:345 |
 | `windows-mempalace-transcript` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-services.yml:346 |
-| `windows-model-ci-tooling` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/windows-governance.yml:95 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #2487 |
+| `windows-model-ci-tooling` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/windows-governance.yml:95 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
 | `windows-model-ci-tooling` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-model-ci-tooling` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-governance.yml:84 |
 | `windows-model-ci-tooling` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-governance.yml:85 |
 | `windows-node-floor-guard` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-other.yml:44 |
@@ -345,10 +360,10 @@ decision.
 | `windows-packaging-entries` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-tooling.yml:152 |
 | `windows-packaging-entries` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-packaging-entries` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-tooling.yml:141 |
 | `windows-packaging-entries` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-tooling.yml:142 |
-| `windows-service-task` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/setup/cli-antigravity.ts:27 ; paths ci/capabilities/windows-services.yml:41 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #2487 |
+| `windows-service-task` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/setup/cli-antigravity.ts:27 ; paths ci/capabilities/windows-services.yml:41 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
 | `windows-service-task` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-service-task` reaches `taskfiles/ci.yml` `taskfiles/ci/windows.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-services.yml:30 |
 | `windows-service-task` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-services.yml:31 |
-| `windows-setup-entries` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/windows-setup-proof.ts:1 ; paths ci/capabilities/windows-setup.yml:269 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #2487 |
+| `windows-setup-entries` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/windows-setup-proof.ts:1 ; paths ci/capabilities/windows-setup.yml:269 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
 | `windows-setup-entries` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-setup-entries` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-setup.yml:258 |
 | `windows-setup-entries` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-setup.yml:259 |
 | `windows-setup-units` | `artifacts/**` | kept (b)(ii) | `artifacts/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/windows-setup.yml:211 ; entries are setup-modules-ts entries, which read the whole tree |
@@ -372,6 +387,41 @@ decision.
 | `windows-worktree-git-guard` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-other.yml:152 |
 | `windows-worktree-git-guard` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-worktree-git-guard` reaches `taskfiles/ci.yml` `taskfiles/ci/windows.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-other.yml:141 |
 | `windows-worktree-git-guard` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-other.yml:142 |
+
+### #2487 Linux pair verdicts
+
+| Capability | Glob | Verdict | Consumed on Linux (file:line) | Tracer | Run outcome | Paths or select (file:line) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mempalace` | `artifacts/community/**` | removed (a) | none; the one directory stat, `scripts/lib/component-roots.ts:53`, reads no content | both | exit 0 both | select ci/capabilities/integration-mempalace.yml:96 |
+| `mempalace` | `artifacts/org/**` | removed (a) | none | both | exit 0 both | select ci/capabilities/integration-mempalace.yml:96 |
+| `mempalace` | `model-mappings/**` | removed (a) | none | both | exit 0 both | select ci/capabilities/integration-mempalace.yml:96 |
+| `mempalace` | `artifacts/library/**` | removed (a) | cache-guard hashing only, `scripts/lib/ci-cache-guard/key.ts:48`, of `skills/mempalace/**` and `skills/harness-report/**`, both already listed | both | exit 0 both | paths ci/capabilities/integration-mempalace.yml:41-42 |
+| `mempalace` | `ci/capabilities/**` | narrowed (a) to `integration-mempalace.yml` | the suite reads its own entry: `scripts/lib/ci-parity/reference-read.ts:317`; the strace opens all 37 part files three times (cache guard and reference parse) | both | exit 0 both | paths ci/capabilities/integration-mempalace.yml:66 |
+| `mempalace` | `artifacts/core/rules/**` | narrowed (a) to 2 files | `scripts/tests/system-context-store.test.ts:19` (`60-memory.md`, `60-tools.md`) | both | exit 0 both | paths ci/capabilities/integration-mempalace.yml:57-58 |
+| `mempalace` | `artifacts/core/fragments/**` | narrowed (a) to 1 file | `scripts/tests/lib/build-fixture-tree.ts:55` (`subagent-conventions.md`) | both | exit 0 both | paths ci/capabilities/integration-mempalace.yml:59 |
+| `mempalace` | `config/**` | narrowed (a) to `config/gemini/settings.json` | `scripts/tests/mempalace-doctor-launch.test.ts:50`; the copilot templates are already listed | both | exit 0 both | paths ci/capabilities/integration-mempalace.yml:60 |
+| `mempalace` | `hooks/**` | narrowed (a) to 5 files | `scripts/lib/hook-config.ts:95` (the four `*-transcript-hooks.json`); `scripts/lib/hook-statusline.ts:70` (`antigravity-statusline-shim.ts`, a stat only) | both | exit 0 both | paths ci/capabilities/integration-mempalace.yml:61-65 |
+| `mempalace` | `artifacts/core/system-context/**` | kept (b)(ii) | `scripts/tests/system-context-store.test.ts:22` (`readdirSync`), `:31` and `:46` (`statSync`): the suite enumerates the directory | both | exit 0 both | paths ci/capabilities/integration-mempalace.yml:56 |
+| `golden-regen-base` | `artifacts/**` | narrowed (a) to 4 globs | `scripts/tests/lib/build-fixture-tree.ts:55` and `scripts/tests/lib/packaging-release-observe.ts:160` (`subagent-conventions.md`); the 11 `.ts` of the three skills are run by the skill oracle that `scripts/tests/lib/skill-scripts-observe.ts:186` builds; the lstat and copy at `scripts/tests/lib/golden-regen-selftest.ts:173,178` are not reads | strace (callers from the Node trace) | strace exit 0; the Node run exited 201 and serves only for callers | paths ci/capabilities/integration-golden.yml:109-112 |
+| `golden-regen-base` | `model-mappings/**` | removed (a) | none; copy and lstat only, `scripts/tests/lib/golden-regen-selftest.ts:173,178` | strace | exit 0 | select ci/capabilities/integration-golden.yml:122 |
+| `golden-regen-base` | `templates/org-repo/**` | removed (a) | none; copy only, `scripts/tests/lib/golden-regen-selftest.ts:178` | strace | exit 0 | select ci/capabilities/integration-golden.yml:122 |
+| `golden-regen-base` | `taskfiles/**` | kept (R17 companion); reads narrowed to `taskfiles/ci.yml` and `taskfiles/ci/integration.yml` | the only `execve` of `task` is `task ci:golden-regen-base`, the job's own loader (`ci/capabilities/integration-golden.yml:129`); no suite reads the tree | strace | exit 0 | paths ci/capabilities/integration-golden.yml:113-114, :117 |
+| `golden-regen-setup` | `artifacts/**` | narrowed (a) to `core/rules/**`, `core/system-context/**`, the fragment | `scripts/lib/setup/files.ts:87` (`60-memory.md`, 127 reads), `scripts/tests/lib/setup-golden-tree.ts:138` (`subagent-conventions.md`), `scripts/tests/lib/golden-port-guard.ts:41` (system-context files) | Node (strace truncated, no exit) | Node exit 0 | paths ci/capabilities/integration-golden.yml:29-31 |
+| `golden-regen-setup` | `model-mappings/**` | removed (a) | none; copy only, `scripts/tests/lib/golden-regen-selftest.ts:178` | Node | exit 0 | select ci/capabilities/integration-golden.yml:40 |
+| `golden-regen-setup` | `templates/org-repo/**` | removed (a) | none; copy only, `scripts/tests/lib/golden-regen-selftest.ts:178` | Node | exit 0 | select ci/capabilities/integration-golden.yml:40 |
+| `golden-regen-skills` | `artifacts/**` | narrowed (a) to `artifacts/core/**` and 4 library subtrees | `scripts/lib/component-resolve.ts:92` (`SKILL.md`, `AGENT.md`), `scripts/lib/line-endings.ts:22` | Node | exit 0 | paths ci/capabilities/integration-golden.yml:69-73 |
+| `golden-regen-skills` | `model-mappings/**` | kept (b)(ii) | `scripts/lib/model-resolve/yaml-nodes.ts:114`, `scripts/lib/model-resolve/merge-root.ts:73` | Node | exit 0 | paths ci/capabilities/integration-golden.yml:68 |
+| `golden-regen-skills` | `taskfiles/**` | kept (b)(ii) | `scripts/tests/lib/golden-regen-selftest.ts:51`: the taskfile-tree family runs `scripts/regen-taskfile-tree.ts` and `task --list-all` on the copy and asserts the baseline | strace | exit 0 | paths ci/capabilities/integration-golden.yml:74 |
+| `golden-regen-skills` | `templates/org-repo/**` | removed (a) | none; copy only, `scripts/tests/lib/golden-regen-selftest.ts:178` | Node | exit 0 | select ci/capabilities/integration-golden.yml:81 |
+| `setup-oracle` | `artifacts/community/**` | removed (a) | none; the listings are of synthesized `/tmp/build-fixture-*` trees: `scripts/lib/build-components/tiers.ts:48`, `scripts/lib/component-resolve.ts:80`, `scripts/lib/antigravity-migrate.ts:67`, `scripts/tests/lib/setup-golden-tree.ts:146` | Node | exit 0 | select ci/capabilities/integration-other.yml:46 |
+| `setup-oracle` | `artifacts/library/**` | removed (a) | none; the same synthesized listings | Node | exit 0 | select ci/capabilities/integration-other.yml:46 |
+| `setup-oracle` | `artifacts/org/**` | removed (a) | none; the same synthesized listings | Node | exit 0 | select ci/capabilities/integration-other.yml:46 |
+| `setup-oracle` | `model-mappings/**` | removed (a) | none; the same synthesized listings | Node | exit 0 | select ci/capabilities/integration-other.yml:46 |
+| `setup-differential` | `artifacts/community/**` | removed (a) | zero reads: the per-CLI legs skip (`scripts/tests/lib/setup-differential-suite.ts:24`, `scripts/tests/lib/setup-sandbox.ts:23`); the `cp` at `scripts/tests/lib/differential-sandbox.ts:57` is a copy | both | exit 0 both | select ci/capabilities/extensions-build.yml:188 |
+| `setup-differential` | `artifacts/core/rules/**` | removed (a) | zero reads, as above | both | exit 0 both | select ci/capabilities/extensions-build.yml:188 |
+| `setup-differential` | `artifacts/library/**` | removed (a) | zero reads, as above | both | exit 0 both | select ci/capabilities/extensions-build.yml:188 |
+| `setup-differential` | `artifacts/org/**` | removed (a) | zero reads, as above | both | exit 0 both | select ci/capabilities/extensions-build.yml:188 |
+| `setup-differential` | `model-mappings/**` | removed (a) | zero reads, as above | both | exit 0 both | select ci/capabilities/extensions-build.yml:188 |
 
 ## Reading the table
 

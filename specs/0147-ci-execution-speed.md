@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 3.4.0
+version: 3.5.0
 ---
 
 # CI execution speed
@@ -443,6 +443,18 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
       reference. When that count exceeds the maximum the class held, the change
       is a raise under the first item of this requirement (requirement 41) and
       needs the owner's decision before it merges.
+    - On the tree of issue #2487 (the Linux pair verdicts of spec 0325 R16), the change SHALL record
+      in each entry the count it measures there, at draft and at ready, and no existing maximum
+      SHALL rise. The maxima of the classes `ci-capabilities`, `rules`, `skill-prose`,
+      `agent-prose`, `skill-script`, `template`, `config` and `model-mapping` are lowered to the
+      replayed counts. The classes still above their O1 maximum are not closed by grouping, which
+      #2487 declined (its decision D1, option c); the remaining gap is handed to selection (#2432)
+      and to tier placement (#2466). Where the reference of a class undercounts its worst file, the
+      change SHALL add one entry per such file, with a unique class name, a one-file `reference`, a
+      `reason` that names the file, and maxima bounded at its replayed count: `taskfile-ci`,
+      `ci-capabilities-extensions-other`, `workflow-governance-former-gate`, `agents-md-org`,
+      `adr-0018`, `docs-prose-cli-matrix`, `config-plist-chroma`, `config-plist-mcp` and
+      `template-crewrig`.
 
 ### Rationale: per-class job-count guard (requirement 47)
 

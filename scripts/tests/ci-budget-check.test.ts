@@ -1250,7 +1250,7 @@ describe("ci-budget-check CLI: the per-class guard (R47)", () => {
 
     it("exits 0 and reports one row per committed class, each count within its maximum", () => {
       assert.equal(res.status, 0, res.stdout + res.stderr);
-      assert.equal(rows.length, 22);
+      assert.equal(rows.length, 31);
       for (const r of rows) {
         assert.ok(Number(r.draft) <= Number(r.max_draft), `${String(r.class)} draft`);
         assert.ok(Number(r.ready) <= Number(r.max_ready), `${String(r.class)} ready`);
@@ -1297,9 +1297,19 @@ describe("ci/ci-budget.yml committed per_class_jobs (R47, #2474)", () => {
     "readme",
     "config",
     "model-mapping",
+    // Worst-file entries of #2487 (spec 0147 R47): one per file that undercounts its class reference.
+    "taskfile-ci",
+    "ci-capabilities-extensions-other",
+    "workflow-governance-former-gate",
+    "agents-md-org",
+    "adr-0018",
+    "docs-prose-cli-matrix",
+    "config-plist-chroma",
+    "config-plist-mcp",
+    "template-crewrig",
   ];
 
-  it("lists exactly the 22 expected class ids", () =>
+  it("lists exactly the 31 expected class ids", () =>
     assert.deepEqual([...entries.map((e) => e.class)].sort(), [...CLASSES].sort()));
 
   it("every reference is tracked by git", () => {

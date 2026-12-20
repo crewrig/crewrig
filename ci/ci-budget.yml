@@ -72,10 +72,10 @@ per_class_jobs:
     issue: 2476
   - class: ci-capabilities
     reference: ci/capabilities/gate-other.yml
-    draft: 19
-    ready: 21
-    reason: "CI capability reference, ci/capabilities/** and ci/ci-capabilities.yml; #2466 measurement on main c13f80662: 39/45; owner end value (O1 of #2466) 11; #2475 (path triggers on the formerly unconditional capabilities): measured 26 draft and 28 ready on the tree of that change, lowered from 39 and 45; 27 draft and 29 ready with the runtime-foundations reads, #2475; #2476 (governance / checks, spec 0287 R37): measured 25 draft and 27 ready on the tree of that change, lowered from 27 and 29; #2477 (narrowed reads, spec 0325 R16): measured 19 draft and 21 ready on the tree of that change, lowered from 25 and 27; O1 gap: 8 at draft, held by the CI-reference parsers that read every part file (ci-parity, check-ci-parity, gitlab-ci-check and the taskfile-tree job), the readers that walk the part files and assert on them (spec 0325 R16 (b)(ii): install-ts, setup-modules-ts, runtime-foundations, golden-regen-setup and setup-oracle) and the unproven keep of mempalace (R16 (b)(iv)), whose proof issue #2487 owns; the lever is grouping, issue #2487"
-    issue: 2477
+    draft: 18
+    ready: 20
+    reason: "CI capability reference, ci/capabilities/** and ci/ci-capabilities.yml; #2466 measurement on main c13f80662: 39/45; owner end value (O1 of #2466) 11; #2475 (path triggers on the formerly unconditional capabilities): measured 26 draft and 28 ready on the tree of that change, lowered from 39 and 45; 27 draft and 29 ready with the runtime-foundations reads, #2475; #2476 (governance / checks, spec 0287 R37): measured 25 draft and 27 ready on the tree of that change, lowered from 27 and 29; #2477 (narrowed reads, spec 0325 R16): measured 19 draft and 21 ready on the tree of that change, lowered from 25 and 27; #2487 (Linux pair verdicts, spec 0325 R16): measured 18 draft and 20 ready on the tree of that change, lowered from 19 and 21; the mempalace (R16 (b)(iv)) keeps are narrowed or kept (ii); O1 gap: 7 at draft, held by the CI-reference parsers that read every part file (ci-parity, check-ci-parity, gitlab-ci-check and the taskfile-tree job) and the walks that assert on the part files (spec 0325 R16 (b)(ii): install-ts, setup-modules-ts, runtime-foundations, golden-regen-setup and setup-oracle); grouping was declined in #2487 (D1 (c)), so the lever is selection (#2432) and tier placement (#2466)"
+    issue: 2487
   - class: workflow
     reference: .github/workflows/build.yml
     draft: 18
@@ -102,28 +102,28 @@ per_class_jobs:
     issue: 2476
   - class: rules
     reference: artifacts/core/rules/60-tools.md
-    draft: 24
-    ready: 28
-    reason: "core rules, artifacts/core/rules/**; #2466 measurement on main c13f80662: 44/50; owner end value (O1 of #2466) 8; #2475 (path triggers on the formerly unconditional capabilities): measured 32 draft and 38 ready on the tree of that change, lowered from 44 and 50; #2476 (governance / checks, spec 0287 R37): measured 28 draft and 34 ready on the tree of that change, lowered from 32 and 38; #2477 (narrowed reads, spec 0325 R16): measured 24 draft and 28 ready on the tree of that change, lowered from 28 and 34; O1 gap: 16 at draft, held by the suites that run, build, lint or regenerate from the artifacts (walks asserted on content, spec 0325 R16 (b)(ii)), the unproven keeps of R16 (b)(iv), whose proof issue #2487 owns, and skill-evals-attestation, whose artifacts/** spec 0290 R18 keeps; the lever is grouping, issue #2487"
-    issue: 2477
+    draft: 23
+    ready: 27
+    reason: "core rules, artifacts/core/rules/**; #2466 measurement on main c13f80662: 44/50; owner end value (O1 of #2466) 8; #2475 (path triggers on the formerly unconditional capabilities): measured 32 draft and 38 ready on the tree of that change, lowered from 44 and 50; #2476 (governance / checks, spec 0287 R37): measured 28 draft and 34 ready on the tree of that change, lowered from 32 and 38; #2477 (narrowed reads, spec 0325 R16): measured 24 draft and 28 ready on the tree of that change, lowered from 28 and 34; #2487 (Linux pair verdicts, spec 0325 R16): measured 23 draft and 27 ready on the tree of that change, lowered from 24 and 28; O1 gap: 15 at draft, held by the suites that run, build, lint or regenerate from the artifacts (walks asserted on content, spec 0325 R16 (b)(ii)), by the 5 Windows (R16 (b)(iv)) keeps, owned by #TBD, and by skill-evals-attestation, whose artifacts/** spec 0290 R18 keeps; grouping was declined in #2487 (D1 (c)), so the lever is selection (#2432) and tier placement (#2466)"
+    issue: 2487
   - class: skill-prose
     reference: artifacts/core/skills/architect/SKILL.md
-    draft: 20
-    ready: 24
-    reason: "skill prose, other artifacts Markdown of the skills tree (SKILL.md); #2466 measurement on main c13f80662: 41/47; owner end value (O1 of #2466) 10; #2475 (path triggers on the formerly unconditional capabilities): measured 29 draft and 35 ready on the tree of that change, lowered from 41 and 47; #2476 (governance / checks, spec 0287 R37): measured 25 draft and 31 ready on the tree of that change, lowered from 29 and 35; #2477 (narrowed reads, spec 0325 R16): measured 20 draft and 24 ready on the tree of that change, lowered from 25 and 31; O1 gap: 10 at draft, held by the suites that run, build, lint or regenerate from the artifacts (walks asserted on content, spec 0325 R16 (b)(ii)), plus the unproven keeps of R16 (b)(iv), whose proof issue #2487 owns; the lever is grouping, issue #2487"
-    issue: 2477
+    draft: 18
+    ready: 22
+    reason: "skill prose, other artifacts Markdown of the skills tree (SKILL.md); #2466 measurement on main c13f80662: 41/47; owner end value (O1 of #2466) 10; #2475 (path triggers on the formerly unconditional capabilities): measured 29 draft and 35 ready on the tree of that change, lowered from 41 and 47; #2476 (governance / checks, spec 0287 R37): measured 25 draft and 31 ready on the tree of that change, lowered from 29 and 35; #2477 (narrowed reads, spec 0325 R16): measured 20 draft and 24 ready on the tree of that change, lowered from 25 and 31; #2487 (Linux pair verdicts, spec 0325 R16): measured 18 draft and 22 ready on the tree of that change, lowered from 20 and 24; O1 gap: 8 at draft, held by the suites that run, build, lint or regenerate from the artifacts (walks asserted on content, spec 0325 R16 (b)(ii)); the Linux (R16 (b)(iv)) keeps are resolved and the Windows ones are owned by #TBD; grouping was declined in #2487 (D1 (c)), so the lever is selection (#2432) and tier placement (#2466)"
+    issue: 2487
   - class: agent-prose
     reference: artifacts/core/agents/architect/AGENT.md
-    draft: 22
-    ready: 26
-    reason: "agent prose, other artifacts Markdown of the agents tree (AGENT.md); #2466 measurement on main c13f80662: 41/47; owner end value (O1 of #2466) 10; #2475 (path triggers on the formerly unconditional capabilities): measured 29 draft and 35 ready on the tree of that change, lowered from 41 and 47; #2476 (governance / checks, spec 0287 R37): measured 25 draft and 31 ready on the tree of that change, lowered from 29 and 35; #2477 (narrowed reads, spec 0325 R16): measured 22 draft and 26 ready on the tree of that change, lowered from 25 and 31; O1 gap: 12 at draft, held by the suites that run, build, lint or regenerate from the artifacts (walks asserted on content, spec 0325 R16 (b)(ii)), the unproven keeps of R16 (b)(iv), whose proof issue #2487 owns, and skill-evals-attestation, whose artifacts/** spec 0290 R18 keeps; the lever is grouping, issue #2487"
-    issue: 2477
+    draft: 20
+    ready: 24
+    reason: "agent prose, other artifacts Markdown of the agents tree (AGENT.md); #2466 measurement on main c13f80662: 41/47; owner end value (O1 of #2466) 10; #2475 (path triggers on the formerly unconditional capabilities): measured 29 draft and 35 ready on the tree of that change, lowered from 41 and 47; #2476 (governance / checks, spec 0287 R37): measured 25 draft and 31 ready on the tree of that change, lowered from 29 and 35; #2477 (narrowed reads, spec 0325 R16): measured 22 draft and 26 ready on the tree of that change, lowered from 25 and 31; #2487 (Linux pair verdicts, spec 0325 R16): measured 20 draft and 24 ready on the tree of that change, lowered from 22 and 26; O1 gap: 10 at draft, held by the suites that run, build, lint or regenerate from the artifacts (walks asserted on content, spec 0325 R16 (b)(ii)), by skill-evals-attestation, whose artifacts/** spec 0290 R18 keeps, and by the Windows (R16 (b)(iv)) keeps, owned by #TBD; grouping was declined in #2487 (D1 (c)), so the lever is selection (#2432) and tier placement (#2466)"
+    issue: 2487
   - class: skill-script
     reference: artifacts/core/skills/architect/scripts/measure-span.ts
-    draft: 23
-    ready: 29
-    reason: "skill code, other artifacts code of the skills tree; #2466 measurement on main c13f80662: 41/47; owner end value 29/35 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 33 draft and 39 ready on the tree of that change, lowered from 41 and 47; #2476 (governance / checks, spec 0287 R37): measured 29 draft and 35 ready on the tree of that change, lowered from 33 and 39; #2477 (narrowed reads, spec 0325 R16): measured 23 draft and 29 ready on the tree of that change, lowered from 29 and 35"
-    issue: 2477
+    draft: 21
+    ready: 27
+    reason: "skill code, other artifacts code of the skills tree; #2466 measurement on main c13f80662: 41/47; owner end value 29/35 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 33 draft and 39 ready on the tree of that change, lowered from 41 and 47; #2476 (governance / checks, spec 0287 R37): measured 29 draft and 35 ready on the tree of that change, lowered from 33 and 39; #2477 (narrowed reads, spec 0325 R16): measured 23 draft and 29 ready on the tree of that change, lowered from 29 and 35; #2487 (Linux pair verdicts, spec 0325 R16): measured 21 draft and 27 ready on the tree of that change, lowered from 23 and 29"
+    issue: 2487
   - class: adr
     reference: docs/adr/0026-allow-a-standing-merge-authorisation-given-in-advance.md
     draft: 5
@@ -162,10 +162,10 @@ per_class_jobs:
     issue: 2476
   - class: template
     reference: templates/org-repo/README.md
-    draft: 14
-    ready: 20
-    reason: "templates, templates/** and *.template; #2466 measurement on main c13f80662: 35/41; owner end value 14/20 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 21 draft and 27 ready on the tree of that change, lowered from 35 and 41; #2476 (governance / checks, spec 0287 R37): measured 14 draft and 20 ready on the tree of that change, lowered from 21 and 27"
-    issue: 2476
+    draft: 11
+    ready: 17
+    reason: "templates, templates/** and *.template; #2466 measurement on main c13f80662: 35/41; owner end value 14/20 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 21 draft and 27 ready on the tree of that change, lowered from 35 and 41; #2476 (governance / checks, spec 0287 R37): measured 14 draft and 20 ready on the tree of that change, lowered from 21 and 27; #2487 (Linux pair verdicts, spec 0325 R16): measured 11 draft and 17 ready on the tree of that change, lowered from 14 and 20; the golden-regen capabilities no longer read templates/org-repo/**"
+    issue: 2487
   - class: docs-prose
     reference: docs/merge-queue.md
     draft: 5
@@ -186,13 +186,67 @@ per_class_jobs:
     issue: 2476
   - class: config
     reference: config/expertise/BACKEND-JAVA.md
-    draft: 17
-    ready: 23
-    reason: "config and schemas, config/**, schemas/**, .crewrig/** and top-level json, yml and toml files; #2466 measurement on main c13f80662: 40/46; owner end value 18/24 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 25 draft and 31 ready on the tree of that change, lowered from 40 and 46; #2476 (governance / checks, spec 0287 R37): measured 18 draft and 24 ready on the tree of that change, lowered from 25 and 31; #2477 (narrowed reads, spec 0325 R16): measured 17 draft and 23 ready on the tree of that change, lowered from 18 and 24"
-    issue: 2477
+    draft: 16
+    ready: 22
+    reason: "config and schemas, config/**, schemas/**, .crewrig/** and top-level json, yml and toml files; #2466 measurement on main c13f80662: 40/46; owner end value 18/24 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 25 draft and 31 ready on the tree of that change, lowered from 40 and 46; #2476 (governance / checks, spec 0287 R37): measured 18 draft and 24 ready on the tree of that change, lowered from 25 and 31; #2477 (narrowed reads, spec 0325 R16): measured 17 draft and 23 ready on the tree of that change, lowered from 18 and 24; #2487 (Linux pair verdicts, spec 0325 R16): measured 16 draft and 22 ready on the tree of that change, lowered from 17 and 23; the mempalace capability narrows config/** to config/gemini/settings.json"
+    issue: 2487
   - class: model-mapping
     reference: model-mappings/antigravity.yml
-    draft: 21
-    ready: 27
-    reason: "model mappings, model-mappings/**; #2466 measurement on main c13f80662: 43/49; owner end value 21/27 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 28 draft and 34 ready on the tree of that change, lowered from 43 and 49; #2476 (governance / checks, spec 0287 R37): measured 21 draft and 27 ready on the tree of that change, lowered from 28 and 34"
-    issue: 2476
+    draft: 17
+    ready: 23
+    reason: "model mappings, model-mappings/**; #2466 measurement on main c13f80662: 43/49; owner end value 21/27 reached by #2473/#2475/#2476; #2475 (path triggers on the formerly unconditional capabilities): measured 28 draft and 34 ready on the tree of that change, lowered from 43 and 49; #2476 (governance / checks, spec 0287 R37): measured 21 draft and 27 ready on the tree of that change, lowered from 28 and 34; #2487 (Linux pair verdicts, spec 0325 R16): measured 17 draft and 23 ready on the tree of that change, lowered from 21 and 27; the Linux capabilities that copied model-mappings/** no longer list it, golden-regen-skills keeps it (R16 (b)(ii))"
+    issue: 2487
+  - class: taskfile-ci
+    reference: taskfiles/ci.yml
+    draft: 30
+    ready: 36
+    reason: "worst file of the taskfile class (i1-F2, #2487, annex section 5): taskfiles/ci.yml starts 30 draft and 36 ready, above the class maximum of 23 and 26; bounded at its replayed count on the tree of #2487, no class maximum raised"
+    issue: 2487
+  - class: ci-capabilities-extensions-other
+    reference: ci/capabilities/extensions-other.yml
+    draft: 20
+    ready: 22
+    reason: "worst file of the ci-capabilities class (i1-F2, #2487, annex section 5): ci/capabilities/extensions-other.yml starts 20 draft and 22 ready, above the class maximum of 18 and 20; bounded at its replayed count on the tree of #2487; the class reference stays gate-other.yml"
+    issue: 2487
+  - class: workflow-governance-former-gate
+    reference: ci/capabilities/governance-former-gate.yml
+    draft: 20
+    ready: 22
+    reason: "worst ci/** part of the workflow class (i1-F2, #2487, annex section 5): ci/capabilities/governance-former-gate.yml starts 20 draft and 22 ready, above the class maximum of 18 and 18; bounded at its replayed count on the tree of #2487"
+    issue: 2487
+  - class: agents-md-org
+    reference: AGENTS.org.md
+    draft: 10
+    ready: 10
+    reason: "worst file of the agents-md class (i1-F2, #2487, annex section 5): AGENTS.org.md starts 10 draft and 10 ready, above the class maximum of 7 and 7; bounded at its replayed count on the tree of #2487"
+    issue: 2487
+  - class: adr-0018
+    reference: docs/adr/0018-forge-assignment-ownership.md
+    draft: 6
+    ready: 6
+    reason: "worst file of the adr class (i1-F2, #2487, annex section 5): docs/adr/0018-forge-assignment-ownership.md starts 6 draft and 6 ready, above the class maximum of 5 and 5; bounded at its replayed count on the tree of #2487"
+    issue: 2487
+  - class: docs-prose-cli-matrix
+    reference: docs/cli-matrix.md
+    draft: 11
+    ready: 12
+    reason: "worst file of the docs-prose class (i1-F2, #2487, annex section 5): docs/cli-matrix.md starts 11 draft and 12 ready, above the class maximum of 5 and 5; bounded at its replayed count on the tree of #2487; docs/cli-matrix/rows/39.md ties and is not measured here"
+    issue: 2487
+  - class: config-plist-chroma
+    reference: config/launchd/com.mempalace.chroma-server.plist
+    draft: 18
+    ready: 24
+    reason: "worst file of the config class (i1-F2, #2487, annex section 5): config/launchd/com.mempalace.chroma-server.plist starts 18 draft and 24 ready, above the class maximum of 16 and 22; bounded at its replayed count on the tree of #2487 (the mcp-server plist has the same count)"
+    issue: 2487
+  - class: config-plist-mcp
+    reference: config/launchd/com.mempalace.mcp-server.plist
+    draft: 18
+    ready: 24
+    reason: "worst file of the config class (i1-F2, #2487, annex section 5): config/launchd/com.mempalace.mcp-server.plist starts 18 draft and 24 ready, above the class maximum of 16 and 22; bounded at its replayed count on the tree of #2487 (the chroma-server plist has the same count)"
+    issue: 2487
+  - class: template-crewrig
+    reference: templates/org-repo/crewrig
+    draft: 12
+    ready: 18
+    reason: "worst file of the template class (i1-F2, #2487, annex section 5): templates/org-repo/crewrig starts 12 draft and 18 ready, above the class maximum of 11 and 17; bounded at its replayed count on the tree of #2487"
+    issue: 2487
