@@ -50,3 +50,5 @@ export function escapeControlKeepTab(text: string): string {
   }
   return out;
 }
+
+// probe #2510 (throwaway, never merged)
