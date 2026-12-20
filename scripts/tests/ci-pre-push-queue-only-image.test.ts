@@ -11,9 +11,11 @@ import { describe, it } from "node:test";
 import { docOf, readCapabilities, readReference } from "../lib/ci-parity/reference-read.ts";
 import type { CapRecord } from "../lib/ci-parity/state.ts";
 import {
-  NODE_PIN,
   TOOLSET,
+  ARM64_PINS,
+  NODE_PIN,
   dockerfileText,
+  nativePlatform,
   imageTag,
   readPins,
   type AptPackage,
@@ -56,6 +58,78 @@ describe("the tag follows the text (acceptance 18)", () => {
     ];
 
     assert.equal(new Set(tags).size, 4);
+  });
+});
+
+describe("the native platform (#2502)", () => {
+  const arm = dockerfileText(pins.task, pins.yq, "linux/arm64");
+
+  it("picks linux/arm64 on an arm64 host and linux/amd64 elsewhere, and honours an override", () => {
+    assert.equal(nativePlatform("arm64", {}), "linux/arm64");
+    assert.equal(nativePlatform("x64", {}), "linux/amd64");
+    assert.equal(
+      nativePlatform("x64", { CREWRIG_QUEUE_ONLY_PLATFORM: "linux/arm64" }),
+      "linux/arm64",
+    );
+    assert.equal(
+      nativePlatform("arm64", { CREWRIG_QUEUE_ONLY_PLATFORM: "nonsense" }),
+      "linux/arm64",
+    );
+  });
+
+  it("says so on stderr when the override is not one of the two platforms", () => {
+    const written: string[] = [];
+    const real = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string | Uint8Array): boolean => {
+      written.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      nativePlatform("x64", { CREWRIG_QUEUE_ONLY_PLATFORM: "nonsense" });
+    } finally {
+      process.stderr.write = real;
+    }
+    assert.match(written.join(""), /CREWRIG_QUEUE_ONLY_PLATFORM=nonsense is not .*ignored/);
+  });
+
+  it("writes two linux/arm64 stages that download and verify the arm64 artifacts", () => {
+    assert.deepEqual(
+      arm.split("\n").filter((l) => /^FROM /.test(l)),
+      [
+        "FROM --platform=linux/arm64 ubuntu:24.04 AS fetch",
+        "FROM --platform=linux/arm64 ubuntu:24.04",
+      ],
+    );
+    assert.ok(arm.includes(`node-v${NODE_PIN.version}-linux-arm64.tar.xz`));
+    assert.ok(
+      arm.includes(
+        `echo "${NODE_PIN.sha256Arm64}  /tmp/node-v${NODE_PIN.version}-linux-arm64.tar.xz"`,
+      ),
+    );
+    assert.ok(arm.includes(`echo "${ARM64_PINS.task.sha256}  /tmp/task_linux_arm64.tar.gz"`));
+    for (const [v, sum] of Object.entries(ARM64_PINS.yq).filter(([v]) => v in pins.yq))
+      assert.ok(
+        arm.includes(`echo "${sum}  /opt/yq/${v}/yq"`) && arm.includes(`/v${v}/yq_linux_arm64`),
+      );
+    assert.ok(!/amd64|linux-x64/.test(arm.replace(/linux\/amd64/g, "")), "no amd64 artifact left");
+    assert.notEqual(imageTag(arm), imageTag(text));
+  });
+
+  it("carries an arm64 digest for every pinned yq version and the pinned task version", () => {
+    assert.equal(ARM64_PINS.task.version, pins.task.version);
+    for (const v of Object.keys(pins.yq)) assert.match(ARM64_PINS.yq[v] ?? "", /^[0-9a-f]{64}$/, v);
+  });
+
+  it("fails closed naming the file to complete when a pin has no arm64 digest", () => {
+    assert.throws(
+      () => dockerfileText({ ...pins.task, version: "9.9.9" }, pins.yq, "linux/arm64"),
+      /task 9\.9\.9.*ARM64_PINS/,
+    );
+    assert.throws(
+      () => dockerfileText(pins.task, { ...pins.yq, "9.9.9": hex("c") }, "linux/arm64"),
+      /yq 9\.9\.9.*ARM64_PINS/,
+    );
+    assert.doesNotThrow(() => dockerfileText({ ...pins.task, version: "9.9.9" }, pins.yq));
   });
 });
 
@@ -102,7 +176,12 @@ describe("the text of the real pins (acceptance 25, 27)", () => {
     assert.equal(apt.length, 1);
     assert.ok(apt[0]?.includes("apt-get install -y --no-install-recommends "));
     assert.ok(apt[0]?.endsWith("&& rm -rf /var/lib/apt/lists/*"));
-    assert.ok(!/build-essential|gcc|curl|wget/.test(last));
+    assert.ok(!/build-essential|gcc|wget/.test(last));
+    assert.equal(
+      count(last, "curl"),
+      1,
+      "curl only as the justified package of the task-pin suite",
+    );
     for (const p of new Set(TOOLSET.map((x) => x.name))) assert.ok(apt[0]?.includes(` ${p}`), p);
   });
 });

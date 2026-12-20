@@ -26,8 +26,48 @@ import { QueueOnlyError } from "./queue-only-types.ts";
  */
 export const NODE_PIN = {
   version: "24.24.0",
+  /** The linux-x64 tarball. */
   sha256: "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17",
+  /** The linux-arm64 tarball, from the same SHASUMS256.txt (#2502). */
+  sha256Arm64: "1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31",
 } as const;
+
+/** The platform of the image (#2502): the one the Docker engine runs natively, so nothing is emulated. */
+export type Platform = "linux/amd64" | "linux/arm64";
+
+/**
+ * The linux/arm64 digests of the `task` and `yq` pins (#2502). The pin files of CI carry the linux_amd64 digests
+ * only, and CI reads nothing else, so these live here, beside the Node ones, each tied to the pinned version: a
+ * bump of ci/task-pin.json or ci/yq-pin.json without its arm64 digest fails closed on an arm64 host.
+ */
+export const ARM64_PINS = {
+  task: {
+    version: "3.54.0",
+    sha256: "d7189d439d4a6058e39e1b2acd7c8b27acd4856691b408f23b242e4294e1df5b",
+  },
+  yq: {
+    "4.44.3": "0e7e1524f68d91b3ff9b089872d185940ab0fa020a5a9052046ef10547023156",
+    "4.54.1": "189088da0c6429ec5178dfaab1a114805f6cab0b61b165ab236efedf1d57a71b",
+  } as Readonly<Record<string, string>>,
+} as const;
+
+/**
+ * The platform of the Docker engine: linux/arm64 on an arm64 host (Docker Desktop on Apple silicon runs an arm64
+ * VM, where linux/amd64 is emulated and gives false reds, #2502), else linux/amd64. `CREWRIG_QUEUE_ONLY_PLATFORM`
+ * overrides it with one of the two values; any other value is ignored.
+ */
+export function nativePlatform(
+  arch: string = process.arch,
+  env: NodeJS.ProcessEnv = process.env,
+): Platform {
+  const forced = env["CREWRIG_QUEUE_ONLY_PLATFORM"];
+  if (forced === "linux/amd64" || forced === "linux/arm64") return forced;
+  if (forced !== undefined && forced !== "")
+    process.stderr.write(
+      `ci-queue-only: CREWRIG_QUEUE_ONLY_PLATFORM=${forced} is not linux/amd64 or linux/arm64: ignored\n`,
+    );
+  return arch === "arm64" ? "linux/arm64" : "linux/amd64";
+}
 
 /** The Python of the image: the python3 of Ubuntu 24.04, the runtime `python@3.12` of the capabilities. */
 export const PYTHON_VERSION = "3.12";
@@ -92,6 +132,26 @@ export const TOOLSET: readonly AptPackage[] = [
     name: "python3",
     why: { from: "runtime", runtime: `python@${PYTHON_VERSION}`, tool: "python3" },
   },
+  {
+    name: "curl",
+    why: {
+      from: "capability",
+      id: "check-task-provisioning-selftest",
+      needle: "task-pin-provisioning",
+      reason:
+        "its suite runs the setup-task shell of the pinned action, which calls curl: without it the suite fails in the image (#2502)",
+    },
+  },
+  {
+    name: "unzip",
+    why: {
+      from: "capability",
+      id: "check-task-provisioning-selftest",
+      needle: "task-pin-provisioning",
+      reason:
+        "its suite runs the windows branch of the setup-task shell, which unpacks a zip: without unzip the suite fails in the image (#2502)",
+    },
+  },
   { name: "python3-pip", why: MEMPALACE_PIP },
   { name: "python3-venv", why: MEMPALACE_PIP },
   {
@@ -130,6 +190,19 @@ function checkPins(task: TaskPin, yq: YqPin): void {
   for (const v of versions) if (!VERSION.test(v) || !HEX64.test(yq[v] ?? "")) bad(`yq ${v}`);
 }
 
+/** On linux/arm64 the pins need their arm64 digests (ARM64_PINS): fail closed naming the pin to complete. */
+function checkArm64Pins(task: TaskPin, yq: YqPin): void {
+  if (task.version !== ARM64_PINS.task.version)
+    throw new QueueOnlyError(
+      `ci-queue-only: ci/task-pin.json pins task ${task.version}, the linux/arm64 digest is for ${ARM64_PINS.task.version}; add the arm64 digest of the new version to ARM64_PINS in queue-only-image.ts`,
+    );
+  for (const v of sortedYq(yq))
+    if (!HEX64.test(ARM64_PINS.yq[v] ?? ""))
+      throw new QueueOnlyError(
+        `ci-queue-only: yq ${v} has no linux/arm64 digest; add it to ARM64_PINS in queue-only-image.ts`,
+      );
+}
+
 /** Read ci/task-pin.json and ci/yq-pin.json of `repoDir`; a missing or malformed file fails closed. */
 export function readPins(repoDir: string): QueueOnlyPins {
   return {
@@ -162,20 +235,29 @@ function readPinFile<T>(repoDir: string, name: string, parse: (text: string) => 
  * those three artifacts and installs the apt packages of TOOLSET in one RUN that ends with the removal
  * of the apt lists.
  */
-export function dockerfileText(task: TaskPin, yq: YqPin): string {
+export function dockerfileText(
+  task: TaskPin,
+  yq: YqPin,
+  platform: Platform = "linux/amd64",
+): string {
   checkPins(task, yq);
-  const nodeFile = `node-v${NODE_PIN.version}-linux-x64.tar.xz`;
-  const taskFile = "task_linux_amd64.tar.gz";
-  const taskSum = task.sha256["linux_amd64"] ?? "";
+  const arm = platform === "linux/arm64";
+  const arch = arm ? "arm64" : "amd64";
+  if (arm) checkArm64Pins(task, yq);
+  const nodeFile = `node-v${NODE_PIN.version}-linux-${arm ? "arm64" : "x64"}.tar.xz`;
+  const nodeSum = arm ? NODE_PIN.sha256Arm64 : NODE_PIN.sha256;
+  const taskFile = `task_linux_${arch}.tar.gz`;
+  const taskSum = arm ? ARM64_PINS.task.sha256 : (task.sha256["linux_amd64"] ?? "");
+  const yqSum = (v: string): string => (arm ? (ARM64_PINS.yq[v] ?? "") : (yq[v] ?? ""));
   // share, include and the two Markdown files of the Node tarball are dropped: no docs, and no headers
   // without a compiler (R24(i)3).
   const lines: string[] = [
     "# Generated by scripts/lib/ci-pre-push/queue-only-image.ts (spec 0279 R24(i)3). Not committed.",
     "",
-    "FROM --platform=linux/amd64 ubuntu:24.04 AS fetch",
+    `FROM --platform=${platform} ubuntu:24.04 AS fetch`,
     "RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils && rm -rf /var/lib/apt/lists/*",
     `RUN curl --fail --silent --show-error --location --retry 3 -o /tmp/${nodeFile} https://nodejs.org/dist/v${NODE_PIN.version}/${nodeFile} \\`,
-    `  && echo "${NODE_PIN.sha256}  /tmp/${nodeFile}" | sha256sum -c - \\`,
+    `  && echo "${nodeSum}  /tmp/${nodeFile}" | sha256sum -c - \\`,
     `  && mkdir -p /opt/node && tar -xJf /tmp/${nodeFile} -C /opt/node --strip-components=1 \\`,
     `  && rm -rf /opt/node/share /opt/node/include /opt/node/CHANGELOG.md /opt/node/README.md /tmp/${nodeFile}`,
     `RUN curl --fail --silent --show-error --location --retry 3 -o /tmp/${taskFile} https://github.com/go-task/task/releases/download/v${task.version}/${taskFile} \\`,
@@ -184,14 +266,14 @@ export function dockerfileText(task: TaskPin, yq: YqPin): string {
   ];
   for (const v of sortedYq(yq)) {
     lines.push(
-      `RUN mkdir -p /opt/yq/${v} && curl --fail --silent --show-error --location --retry 3 -o /opt/yq/${v}/yq https://github.com/mikefarah/yq/releases/download/v${v}/yq_linux_amd64 \\`,
-      `  && echo "${yq[v] ?? ""}  /opt/yq/${v}/yq" | sha256sum -c - && chmod 0755 /opt/yq/${v}/yq`,
+      `RUN mkdir -p /opt/yq/${v} && curl --fail --silent --show-error --location --retry 3 -o /opt/yq/${v}/yq https://github.com/mikefarah/yq/releases/download/v${v}/yq_linux_${arch} \\`,
+      `  && echo "${yqSum(v)}  /opt/yq/${v}/yq" | sha256sum -c - && chmod 0755 /opt/yq/${v}/yq`,
     );
   }
   const packages = [...new Set(TOOLSET.map((p) => p.name))].join(" ");
   lines.push(
     "",
-    "FROM --platform=linux/amd64 ubuntu:24.04",
+    `FROM --platform=${platform} ubuntu:24.04`,
     "COPY --from=fetch /opt/node /opt/node",
     "COPY --from=fetch /usr/local/bin/task /usr/local/bin/task",
     "COPY --from=fetch /opt/yq /opt/yq",

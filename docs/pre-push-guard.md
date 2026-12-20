@@ -229,15 +229,18 @@ bad option, or a Docker failure with `--linux`.
 Budget minutes. A docs-only diff still yields about 86 capabilities to run in
 host mode, so run `--list` first to see the plan and its counts. Parallel
 capabilities share one worktree, where CI gives each job its own checkout: the
-task prints a notice, not a failure, for files a run changed.
+task prints a notice, not a failure, for files a run changed. Ignored paths a host run creates (`build/`, `dist-*`) are removed at the end, with a notice, so they do not fail `lint-markdown` in the next `ci:pre-push`; `node_modules` and ignored paths that existed before are kept.
 
 ### Container mode
 
 `--linux` works from any host with Docker, including a Linux one, and gives the
 toolset of CI.
 
-- The image is light: Ubuntu 24.04 `linux/amd64` with Node, `task`, every pinned
-  `yq` and a short list of packages, built in two stages.
+- The image is light: Ubuntu 24.04 with Node, `task`, every pinned `yq` and a
+  short list of packages, built in two stages. Its platform is the Docker
+  engine's native one: `linux/arm64` on Apple silicon, `linux/amd64` elsewhere.
+  `CREWRIG_QUEUE_ONLY_PLATFORM=linux/amd64` (or `linux/arm64`) forces the other.
+  The plan block prints `node: image <platform>, Node <version>`.
 - Its tag, `crewrig-queue-only:<12 hex>`, derives from the text of the generated
   Dockerfile, so a changed pin is a new image. The image is built once per tag,
   never at `--list`.
@@ -249,8 +252,17 @@ toolset of CI.
 - There is never a host fallback: no `docker`, an unreachable daemon, a failed
   build or a merge conflict exits 1 naming the cause. In this mode a golden suite
   that still skips itself is `failed` (`not-linux`), not skipped.
-- The first build and `npm ci` need the network. Emulation of `linux/amd64` is
-  slow on Apple silicon.
+- The first build and `npm ci` need the network. An `amd64` image on an arm64
+  engine is emulated: it is slow and gives false reds (the `packaging-modules-ts`
+  golden fails under emulation and passes natively), so it is no longer the
+  default (#2502). On an Apple-silicon Mac where the Node.js running the task is an x64 build under Rosetta, the host looks like x64 and gets the emulated image: set `CREWRIG_QUEUE_ONLY_PLATFORM=linux/arm64`. An unknown value of that variable is ignored with a warning.
+- The Node.js of the image is pinned (`NODE_PIN`), and the queue resolves
+  `node-version: 24` from the runner image, so the two can drift. To realign,
+  read the `setup-node` lines (`Found in cache @ .../node/<version>`) of a green
+  `merge_group` job log and copy that version, with its two digests from
+  nodejs.org `SHASUMS256.txt`, into `NODE_PIN`. A native `arm64` run uses the
+  same Node.js version as the queue, not the same CPU: it is evidence, not
+  proof, and the queue remains the authority.
 
 A green run is evidence, not proof. A host run on a host that is not Linux
 cannot check the golden suites, and a container run differs from the queue in

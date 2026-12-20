@@ -30,6 +30,9 @@ import {
   line,
   progressLine,
   skipLine,
+  ignoredNotice,
+  removeNewIgnored,
+  snapshotIgnored,
   snapshotTree,
   summaryLine,
   treeChanges,
@@ -46,13 +49,14 @@ export type ContainerApi = Pick<
   | "dockerCli"
   | "preflight"
   | "ensureImage"
+  | "PLATFORM"
   | "containerName"
   | "startContainer"
   | "prepareTree"
   | "containerRunner"
   | "removeContainer"
 > &
-  Pick<typeof ImageMod, "readPins" | "dockerfileText" | "imageTag" | "imageToolset">;
+  Pick<typeof ImageMod, "readPins" | "dockerfileText" | "imageTag" | "imageToolset" | "NODE_PIN">;
 
 export interface RunDeps {
   out: (line: string) => void;
@@ -98,6 +102,7 @@ export async function executeRun(x: RunArgs): Promise<number> {
   const { d, top, base, mode, ordered, container, dk, pins } = x;
   const logDir = (d.logDir ?? newLogDir)();
   const before = mode === "host" ? snapshotTree(top) : undefined;
+  const ignoredBefore = mode === "host" ? snapshotIgnored(top) : undefined;
   let finished = 0;
   const onDone = (r: PoolResult): void => {
     finished += 1;
@@ -170,5 +175,8 @@ export async function executeRun(x: RunArgs): Promise<number> {
   if (failed.length > 0) d.out(line(`failed: ${failed.map((o) => o.id).join(", ")}`));
   if (before !== undefined)
     for (const l of treeNotice(treeChanges(before, snapshotTree(top)))) d.out(l);
+  if (ignoredBefore !== undefined)
+    for (const l of ignoredNotice(removeNewIgnored(top, ignoredBefore, snapshotIgnored(top))))
+      d.out(l);
   return failed.length > 0 ? 1 : 0;
 }

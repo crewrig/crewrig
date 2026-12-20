@@ -15,11 +15,14 @@ import {
   IMAGE_PATH,
   dockerfileText,
   imageTag,
+  nativePlatform,
+  type Platform,
   type QueueOnlyPins,
 } from "./queue-only-image.ts";
 import { QueueOnlyError, type Runner } from "./queue-only-types.ts";
 
-export const PLATFORM = "linux/amd64";
+/** The platform of the image and the container: the engine's native one (#2502), computed once per process. */
+export const PLATFORM: Platform = nativePlatform();
 /** The clone the container works in (R24(i)4); the user of the image is `ci`, whose home holds it. */
 export const WORK_DIR = `${CI_HOME}/w`;
 /** The read-only mount of the host git common directory (R24(i)4). */
@@ -62,7 +65,7 @@ function tail(out: string, n = 5): string {
 
 /**
  * The real `docker` CLI: an argument array, never a shell; `GIT_*` removed; DOCKER_DEFAULT_PLATFORM set on
- * every call, so the subcommands with no `--platform` flag (exec, rm, info, image inspect) resolve linux/amd64.
+ * every call, so the subcommands with no `--platform` flag (exec, rm, info, image inspect) resolve the same platform.
  */
 export function dockerCli(env: NodeJS.ProcessEnv = process.env): Docker {
   return (args, opts) =>
@@ -98,7 +101,7 @@ export async function preflight(d: Docker): Promise<void> {
  * piped on stdin, so no file is written under the repository.
  */
 export async function ensureImage(d: Docker, pins: QueueOnlyPins): Promise<EnsuredImage> {
-  const text = dockerfileText(pins.task, pins.yq);
+  const text = dockerfileText(pins.task, pins.yq, PLATFORM);
   const tag = imageTag(text);
   if ((await d(["image", "inspect", tag])).code === 0) return { tag, built: false, seconds: 0 };
   const started = Date.now();

@@ -91,6 +91,11 @@ export function imageYqLine(versions: readonly string[], pin: string): string {
   return line(`yq: image carries ${versions.join(", ")}, default pin ${pin}`);
 }
 
+/** The node line of container mode (#2502): the platform and the Node release the image carries, the queue's to compare. */
+export function imageNodeLine(platform: string, nodeVersion: string): string {
+  return line(`node: image ${platform}, Node ${nodeVersion}`);
+}
+
 /** The `tree:` text (R24i4): the working tree in host mode; the merge result, or HEAD alone, in container mode. */
 export function treeLine(
   mode: Mode,
@@ -181,6 +186,96 @@ export function snapshotTree(top: string): Map<string, string> {
     }
   }
   return snap;
+}
+
+/**
+ * The gitignored paths of the working copy (`git status --ignored=traditional`: a wholly ignored directory is one
+ * entry, with its trailing slash). Host runs of the capabilities leave some behind (`build/`, `dist-*`), and
+ * `lint-markdown` reads them (#2502).
+ */
+export function snapshotIgnored(top: string): Set<string> {
+  const out = execFileSync(
+    "git",
+    ["status", "--porcelain=v1", "-z", "--ignored=traditional", "--no-renames"],
+    {
+      cwd: top,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 256 * 1024 * 1024,
+    },
+  );
+  const found = new Set<string>();
+  for (const entry of out.split("\0")) if (entry.startsWith("!! ")) found.add(entry.slice(3));
+  return found;
+}
+
+/** Ignored paths a run must keep: the installed dependencies, which the next task needs. */
+const KEPT_IGNORED = /(^|\/)(node_modules|\.git)(\/|$)/;
+
+/**
+ * Remove `target` and what it holds, except a `node_modules` or `.git` directory at any depth, which stays.
+ * Returns whether anything was removed.
+ */
+function removeKeeping(target: string): boolean {
+  const st = fs.lstatSync(target);
+  if (!st.isDirectory()) {
+    fs.rmSync(target, { force: true });
+    return true;
+  }
+  let any = false;
+  for (const name of fs.readdirSync(target)) {
+    if (name === "node_modules" || name === ".git") continue;
+    if (removeKeeping(path.join(target, name))) any = true;
+  }
+  if (fs.readdirSync(target).length === 0) {
+    fs.rmdirSync(target);
+    any = true;
+  }
+  return any;
+}
+
+/**
+ * Remove the ignored paths that appeared during the run (present in `after`, absent from `before`), and return
+ * those removed. Only a relative path that stays inside `top` is touched, and `node_modules` is kept: nothing the
+ * run did not create is ever removed (#2502; scripts/check-host-safety.ts).
+ */
+export function removeNewIgnored(
+  top: string,
+  before: ReadonlySet<string>,
+  after: ReadonlySet<string>,
+): string[] {
+  const removed: string[] = [];
+  const root = path.resolve(top);
+  for (const rel of [...after].sort()) {
+    if (before.has(rel) || KEPT_IGNORED.test(rel) || path.isAbsolute(rel)) continue;
+    // A directory entry is a whole ignored directory: when anything ignored in it existed before the run (the
+    // status listed it file by file because an untracked file was beside it), the directory is not the run's.
+    if (rel.endsWith("/") && [...before].some((b) => b.startsWith(rel))) continue;
+    // The reverse: `before` held the whole directory as one entry and the run added an untracked file beside the
+    // ignored one, so the status now lists the ignored file by name. A path under a directory entry of `before`
+    // existed before the run.
+    if ([...before].some((b) => b.endsWith("/") && rel.startsWith(b))) continue;
+    const target = path.resolve(root, rel);
+    if (target === root || !target.startsWith(`${root}${path.sep}`)) continue;
+    try {
+      if (removeKeeping(target)) removed.push(rel);
+    } catch {
+      // A path that cannot be removed stays and is not reported as cleaned.
+    }
+  }
+  return removed;
+}
+
+/** The notice for the ignored paths the run created and this task removed. */
+export function ignoredNotice(removed: readonly string[]): string[] {
+  if (removed.length === 0) return [];
+  const shown = removed.slice(0, 10).join(", ");
+  const more = removed.length > 10 ? ` and ${removed.length - 10} more` : "";
+  return [
+    line(
+      `notice: removed ${removed.length} ignored path(s) the capability runs created in the shared working tree: ${shown}${more}`,
+    ),
+  ];
 }
 
 /** The paths whose state differs between two snapshots, sorted. */

@@ -31,6 +31,7 @@ import {
 import { executeRun, type ContainerApi } from "./queue-only-run.ts";
 import {
   hintLine,
+  imageNodeLine,
   imageYqLine,
   line,
   linuxDirtyLine,
@@ -178,8 +179,11 @@ async function run(argv: readonly string[], d: Resolved): Promise<number> {
   if (container !== undefined && pins !== undefined) {
     const toolset = container.imageToolset();
     probes = containerProbes(host, toolset);
-    tag = container.imageTag(container.dockerfileText(pins.task, pins.yq));
-    yq = [imageYqLine(toolset.yqVersions, DEFAULT_YQ_VERSION)];
+    tag = container.imageTag(container.dockerfileText(pins.task, pins.yq, container.PLATFORM));
+    yq = [
+      imageYqLine(toolset.yqVersions, DEFAULT_YQ_VERSION),
+      imageNodeLine(container.PLATFORM, container.NODE_PIN.version),
+    ];
   }
 
   const qp = await plan.planQueueOnly(ref.text, base.files);
