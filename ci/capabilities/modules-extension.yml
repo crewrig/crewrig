@@ -2,7 +2,7 @@
 capabilities:
 
   # Spec 0321 (ticket #2156), step 9: the extension family suites (the install, list, trees and end-to-end suites, the input
-  # injection suites and the staging and bundle suite). A lane successor of crewrig-launcher-ts (.github/workflows/_ci-modules.yml):
+  # injection suites and the staging and bundle suite). A lane successor of build-components-ts (lane M4, spec 0287 R42):
   # it holds no slot of its own (spec 0287 R29, R30). `install: ci`, not the `omit-dev` of its predecessor: the bundle suite
   # runs esbuild, a devDependency of the build host (spec 0321 R12). The install is plain `npm ci` (ci-job action, line 175):
   # the action has no `--ignore-scripts` option, and the release workflows install with that flag (spec 0310 R16). So the

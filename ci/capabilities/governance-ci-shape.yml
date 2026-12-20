@@ -68,6 +68,7 @@ capabilities:
           - "scripts/lib/ci-push/**"
           - "ci/push-main-exemptions.txt"
           - "ci/capabilities/**"
+          - "ci/ci-durations.json"
           - ".gitlab-ci.yml"
           - ".github/workflows/**"
           - ".github/actions/**"

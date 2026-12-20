@@ -41,7 +41,7 @@ ci/js-exceptions.txt	Read by capability `ratchet` (no `paths:` filter) through `
 ci/shell-allowlist.txt	Read by capability `ratchet` (no `paths:` filter) through `scripts/check-ratchet.ts`, on every change.
 ci/host-safety-allowlist.txt	Read by capability `host-safety` (no `paths:` filter) through `scripts/check-host-safety.ts`, on every change.
 ci/ci-budget.yml	Read by capability `ci-budget` (no `paths:` filter) through `scripts/ci-budget-check.ts`, on every change: the budget of each checked tier (spec 0147 R40).
-ci/ci-durations.json	Read by capability `ci-budget` (no `paths:` filter) through `scripts/ci-budget-check.ts`, on every change: the measured durations of the projection (spec 0147 R39, R43).
+ci/ci-durations.json	Read by capability `ci-budget` (no `paths:` filter) through `scripts/ci-budget-check.ts`, on every change: the measured durations of the projection (spec 0147 R39, R43). Also read by `scripts/tests/ci-concurrency-lanes.test.ts` (the p90 bound of the modules lanes, spec 0287 R42), run by capability `ci-push-unfiltered`, whose `paths:` list it.
 docker/e2e/*.Dockerfile	Built only locally (`task e2e:build`); the image-contract test inspects built images and skips when none exists, so no CI check builds or reads the Dockerfiles.
 docker/e2e/.dockerignore	Consumed only by the local e2e image build; no CI check reads it.
 .github/actions/cancel-on-failure/action.yml	Composite action run only from a failing job's `if: failure()` step; no check exercises it.
