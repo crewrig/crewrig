@@ -108,18 +108,29 @@ export function loadTier(repoDir: string): Record<string, number> {
   return out;
 }
 
-/** Committed changes of `sha` against its merge-base with `target`; `reason` set when unresolved. */
+/**
+ * Committed changes of `sha` against its merge-base with `target`; `reason` set when unresolved.
+ * Renames are split into both paths by default (the safe side for the hook); `collapseRenames`
+ * reports the new path only, as the pull-request run's `git diff --name-only` does (R24).
+ */
 export function changedFiles(
   repoDir: string,
   target: string,
   sha: string,
+  collapseRenames = false,
 ): { files: string[]; reason: string | null } {
   if (!refResolves(repoDir, target))
     return { files: [], reason: `target ref '${target}' does not resolve locally` };
   const mb = git(repoDir, ["merge-base", sha, target]);
   if (mb === null || mb.trim() === "")
     return { files: [], reason: `no merge-base between ${sha.slice(0, 12)} and '${target}'` };
-  const out = git(repoDir, ["diff", "--name-only", "--no-renames", "-z", `${mb.trim()}..${sha}`]);
+  const out = git(repoDir, [
+    "diff",
+    "--name-only",
+    ...(collapseRenames ? [] : ["--no-renames"]),
+    "-z",
+    `${mb.trim()}..${sha}`,
+  ]);
   if (out === null)
     return { files: [], reason: `git diff failed from merge-base ${mb.trim().slice(0, 12)}` };
   return { files: out.split("\0").filter((f) => f !== ""), reason: null };

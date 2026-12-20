@@ -4,6 +4,9 @@
 //        node ... scripts/ci-pre-push.ts hooks install|uninstall|status
 //        node ... scripts/ci-pre-push.ts --ready   (task ci:pre-ready: run before a pull request is
 //                                                   marked ready or pushed to once ready, R23)
+//        node ... scripts/ci-pre-push.ts queue-only [--list] [--linux] [--jobs N] [--timeout S]
+//                                                  (task ci:queue-only: the Linux capabilities the
+//                                                   merge queue adds over the pull request run, R24)
 // Environment: CREWRIG_PRE_PUSH_REFS holds the git pre-push stdin lines (unset: a push of HEAD;
 //   ignored with --ready, which always checks HEAD); CREWRIG_PRE_PUSH_BASE overrides the target ref
 //   (default origin/main); FORCE=true lets `hooks install` replace a foreign core.hooksPath.
@@ -37,6 +40,16 @@ function gitOut(args: readonly string[]): string {
 }
 
 async function main(argv: readonly string[]): Promise<number> {
+  // `queue-only` (task ci:queue-only, R24) is recognised only as the first argument followed by options or nothing,
+  // and never when the hook runs (it always sets CREWRIG_PRE_PUSH_REFS): a remote named `queue-only` is a push.
+  if (
+    argv[0] === "queue-only" &&
+    (argv[1] === undefined || argv[1].startsWith("--")) &&
+    process.env["CREWRIG_PRE_PUSH_REFS"] === undefined
+  ) {
+    const { queueOnlyMain } = await import("./lib/ci-pre-push/queue-only.ts");
+    return queueOnlyMain(argv.slice(1));
+  }
   // `--ready` comes first (task ci:pre-ready); the optional `--` and the remote/url follow it.
   const ready = argv[0] === "--ready";
   const rest = ready ? argv.slice(1) : argv;

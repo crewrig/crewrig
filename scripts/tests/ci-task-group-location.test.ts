@@ -21,6 +21,7 @@ const CONTROL = new Set([
   "hooks-install",
   "hooks-uninstall",
   "hooks-status",
+  "queue-only",
 ]);
 const GROUP_FILES: Record<string, string[]> = {
   windows: ["taskfiles/ci/windows.yml", "taskfiles/ci/windows-b.yml"],
