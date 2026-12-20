@@ -408,9 +408,27 @@ function assertStepWiring(doc: { jobs: Record<string, Obj> }): void {
       HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
       SELECTED: "${{ steps.plan.outputs.selected }}",
       TIER: "${{ steps.scope.outputs.tier }}",
+      PR_NUMBER: "${{ github.event.pull_request.number }}",
+      BASE_REF: "${{ github.event.pull_request.base.ref }}",
     },
     "lookup: env",
   );
+  // The checkout does not persist the job token, so the steps before the lookup hold no credential in .git/config.
+  const checkout = steps[0] as Obj;
+  assert.equal(checkout["uses"], "actions/checkout@v4", "the first step is the checkout");
+  assert.deepEqual(
+    checkout["with"],
+    { "fetch-depth": 2, "persist-credentials": false },
+    "checkout: persist-credentials false, no token",
+  );
+  // PR_NUMBER and BASE_REF (and the token) are in the environment of the lookup step alone.
+  for (const s of steps)
+    if (s !== lk)
+      for (const name of ["PR_NUMBER", "BASE_REF", "GITHUB_TOKEN"])
+        assert.ok(
+          !JSON.stringify(s["env"] ?? {}).includes(name),
+          `${name} only on the lookup step`,
+        );
   // Values reach the scripts through env only: no `run:` of the job interpolates an expression, and no secret appears.
   for (const s of steps)
     assert.ok(!String(s["run"] ?? "").includes("${{"), "no expression in a run:");
@@ -541,13 +559,73 @@ describe("the step wiring of pr-scope (R38, R9)", () => {
       /evidence: env/,
     ],
     [
+      "persist-credentials removed from the checkout",
+      (t) => t.replace("          persist-credentials: false\n", ""),
+      /checkout: persist-credentials false/,
+    ],
+    [
+      "persist-credentials true on the checkout",
+      (t) =>
+        t.replace(
+          "          persist-credentials: false\n",
+          "          persist-credentials: true\n",
+        ),
+      /checkout: persist-credentials false/,
+    ],
+    [
+      "a token given to the checkout",
+      (t) =>
+        t.replace(
+          "          persist-credentials: false\n",
+          "          persist-credentials: false\n          token: ${{ github.token }}\n",
+        ),
+      /checkout: persist-credentials false/,
+    ],
+    [
+      "PR_NUMBER removed from the lookup step",
+      (t) => t.replace("          PR_NUMBER: ${{ github.event.pull_request.number }}\n", ""),
+      /lookup: env/,
+    ],
+    [
+      "BASE_REF removed from the lookup step",
+      (t) => t.replace("          BASE_REF: ${{ github.event.pull_request.base.ref }}\n", ""),
+      /lookup: env/,
+    ],
+    [
+      "BASE_REF read from the head ref",
+      (t) =>
+        t.replace(
+          "BASE_REF: ${{ github.event.pull_request.base.ref }}",
+          "BASE_REF: ${{ github.event.pull_request.head.ref }}",
+        ),
+      /lookup: env/,
+    ],
+    [
+      "PR_NUMBER given to the evidence step",
+      (t) =>
+        t.replace(
+          "          SELECTED: ${{ steps.plan.outputs.selected }}\n        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts --evidence",
+          "          SELECTED: ${{ steps.plan.outputs.selected }}\n          PR_NUMBER: ${{ github.event.pull_request.number }}\n        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts --evidence",
+        ),
+      /evidence: env/,
+    ],
+    [
+      "BASE_REF given to the scope step",
+      (t) =>
+        t.replace(
+          "          PR_DRAFT: ${{ github.event.pull_request.draft }}",
+          "          PR_DRAFT: ${{ github.event.pull_request.draft }}\n          BASE_REF: ${{ github.event.pull_request.base.ref }}",
+        ),
+      /BASE_REF only on the lookup step/,
+    ],
+    [
       "the token given to another step of pr-scope",
       (t) =>
         t.replace(
           "          PR_DRAFT: ${{ github.event.pull_request.draft }}",
           "          PR_DRAFT: ${{ github.event.pull_request.draft }}\n          GITHUB_TOKEN: ${{ github.token }}",
         ),
-      /the token is read once/,
+      /GITHUB_TOKEN only on the lookup step|the token is read once/,
     ],
     [
       "a secret given to the lookup step",

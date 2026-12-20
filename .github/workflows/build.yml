@@ -36,8 +36,9 @@ jobs:
   # flag of the pull request, empty on the other events.
   # Spec 0287 R38 (issue #2492): at tier draft, the ci-draft-evidence step writes the evidence of this tree and selection;
   # at tier ready, the reuse step looks for a green draft run that carries it. Both are continue-on-error and time-boxed,
-  # and the outputs of the reuse step are read only through the reuse operand of R39. checks and actions read are for
-  # the lookup alone.
+  # and the outputs of the reuse step are read only through the reuse operand of R39. The checkout does not persist the
+  # job token (persist-credentials: false), so the steps before the lookup run without it in .git/config or in their
+  # environment; GITHUB_TOKEN is in the environment of the lookup step alone, with the actions and checks read it needs.
   pr-scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -55,6 +56,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -79,8 +81,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SELECTED: ${{ steps.plan.outputs.selected }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts --evidence
-      # Spec 0287 R38: the lookup of a green draft run with the same tree and selection, at tier ready. Its token is read by
-      # this step alone. The outputs are empty unless the lookup accepts a run.
+      # Spec 0287 R38: the lookup of a green draft run with the same tree and selection, at tier ready. GITHUB_TOKEN is
+      # given to this step alone (persist-credentials: false above). The outputs are empty unless the lookup accepts a run.
       - id: reuse
         if: github.event_name == 'pull_request' && steps.scope.outputs.tier == 'ready'
         continue-on-error: true
@@ -90,6 +92,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SELECTED: ${{ steps.plan.outputs.selected }}
           TIER: ${{ steps.scope.outputs.tier }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts
 
   # Spec 0287 R34 (issue #2424): on a push, looks for a green merge_group run of this tree and feeds the `if:` of

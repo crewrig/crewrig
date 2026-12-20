@@ -6,16 +6,21 @@
 // --evidence reads HEAD_SHA (the head SHA of the pull request) and SELECTED (the `selected` output of pr-scope), takes
 // the tree of HEAD, and writes the one line `::notice title=ci-draft-evidence::<json>` to stdout. Exit 0 written, 1
 // refused (the step is continue-on-error: the draft run stays green and only a later reuse is forgone).
-// The lookup reads TIER, HEAD_SHA, SELECTED, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_API_URL,
-// GITHUB_OUTPUT and GITHUB_STEP_SUMMARY. It refuses before any API call when its tier is not ready, when `selected` is
-// empty, `all` or names skill-evals-attestation, and when a changed file is under specs/ or the changed files cannot be
-// read (R40 items 12, 13, 18 and 19). Otherwise it lists the newest runs of build.yml for this head SHA (one page), keeps
-// the runs of this repository, this workflow file and this head, and for at most EXAMINED of them reads the jobs (the
-// anchor of R40 item 16: the pr-scope job and its ci-draft-evidence step, both `success`), then the annotations of that
-// job. It accepts the first run whose one evidence annotation matches this head, this tree and this selection.
-// Bounds: 3 s per request, 6 s for the whole lookup, at most 7 requests. decide() is pure: it names the next request,
-// and main() makes it. The job summary is written first; `reuse=<true|false>` and `reuse-run-id=<id or empty>` are
-// appended to GITHUB_OUTPUT once, as the last act. Fail open: every error is a miss, with the cause on stderr.
+// The lookup reads TIER, HEAD_SHA, SELECTED, PR_NUMBER, BASE_REF, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN,
+// GITHUB_API_URL, GITHUB_OUTPUT and GITHUB_STEP_SUMMARY. It refuses before any request when its tier is not ready, when
+// `selected` is empty, `all` or names skill-evals-attestation, when a changed file is under specs/ or the changed files
+// cannot be read, and when PR_NUMBER or BASE_REF is malformed (R40 items 12, 13, 18 and 19). Otherwise it lists the
+// newest runs of build.yml for this head SHA (one page), and keeps the runs of this repository, this workflow file, this
+// head and this pull request: GitHub lists the run in pull_requests[] with this number and this base. For at most
+// EXAMINED of them, in listing order, it binds the run to its tree through what GitHub wrote, not through the run's own
+// evidence: the merge commit is the one sha that referenced_workflows pins to refs/pull/<PR_NUMBER>/merge, and
+// GET git/commits/{sha} must give that commit the tree of this run. Only then it reads the jobs (the anchor of R40 item
+// 16: the pr-scope job and its ci-draft-evidence step, both `success`) and the annotations of that job. It accepts the
+// first run whose one evidence annotation matches this head, this tree and this selection; the evidence is a consistency
+// check, the binding is the merge commit. Bounds: 3 s per request, 6 s for the whole lookup, at most 10 requests (one
+// listing, and a commit, a jobs and an annotations request per examined run). decide() is pure: it names the next
+// request, and main() makes it. The job summary is written first; `reuse=<true|false>` and `reuse-run-id=<id or empty>`
+// are appended to GITHUB_OUTPUT once, as the last act. Fail open: every error is a miss, with the cause on stderr.
 // Exit: 0 in lookup mode, always.
 
 import { execFileSync } from "node:child_process";
@@ -43,8 +48,10 @@ export const ANNOTATIONS_PER_PAGE = 100;
 export const REQUEST_MS = 3_000;
 /** The deadline of the whole lookup, the script included (R38: at most 10 s; PLAN v2 chose 6 s). */
 export const DEADLINE_MS = 6_000;
-/** The requests of one lookup: one listing, and a job page and an annotation page per examined run. */
-export const MAX_CALLS = 1 + 2 * EXAMINED;
+/** The requests per examined run: the merge commit (its tree), the jobs (the anchor) and the annotations (the evidence). */
+export const PER_CANDIDATE_CALLS = 3;
+/** The requests of one lookup: one listing, then PER_CANDIDATE_CALLS per examined run. */
+export const MAX_CALLS = 1 + PER_CANDIDATE_CALLS * EXAMINED;
 
 const WORKFLOW_FILE = "build.yml";
 const WORKFLOW_PATH = `.github/workflows/${WORKFLOW_FILE}`;
@@ -52,6 +59,8 @@ const ANCHOR_JOB = "pr-scope";
 const EVIDENCE_STEP = "ci-draft-evidence";
 const DRAFT_RELAXED_ID = "skill-evals-attestation";
 const REPO_GRAMMAR = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const PR_NUMBER_GRAMMAR = /^[1-9][0-9]*$/;
+const BASE_REF_GRAMMAR = /^[A-Za-z0-9._/-]+$/;
 
 export interface Decision {
   reuse: boolean;
@@ -70,18 +79,36 @@ export interface Self {
   readonly headSha: string;
   readonly tree: string | null;
   readonly selected: string;
+  /** PR_NUMBER: the number of the pull request of this run, as digits. */
+  readonly prNumber: string;
+  /** BASE_REF: the base branch of the pull request of this run. */
+  readonly baseRef: string;
 }
 
-/** The next request: the listing, the jobs of the candidate `index`, or the annotations of that candidate's job. */
+/**
+ * The next request: the merge commit of the candidate `index` (GET git/commits/{sha}), its jobs, or the annotations of
+ * its pr-scope job. The commit comes first, so a candidate whose tree does not match costs one request.
+ */
 export type Call =
   | { readonly kind: "runs" }
+  | { readonly kind: "commit"; readonly index: number; readonly sha: string }
   | { readonly kind: "jobs"; readonly index: number; readonly runId: number }
   | { readonly kind: "annotations"; readonly index: number; readonly jobId: number };
 
-/** A candidate run in examined order. `annotations` is set once read, which happens only when the anchor passed. */
+/**
+ * A candidate run, by its position among the kept runs. Each field is set once its request has been answered; `jobs`
+ * and `annotations` are read only when the candidate's commit has the tree of this run.
+ */
 export interface Candidate {
-  readonly jobs: unknown;
+  readonly commit?: unknown;
+  readonly jobs?: unknown;
   readonly annotations?: unknown;
+}
+
+/** A run kept by the listing: its id, and the run object for the merge commit and the pull request checks. */
+export interface KeptRun {
+  readonly id: number;
+  readonly run: Record<string, unknown>;
 }
 
 export interface DecideInput {
@@ -90,7 +117,8 @@ export interface DecideInput {
   readonly changed: readonly string[] | null;
   /** The listing response; undefined until it has been read. */
   readonly runs?: unknown;
-  readonly candidates: readonly Candidate[];
+  /** Indexed by the position among the kept runs; a position not yet requested is undefined. */
+  readonly candidates: readonly (Candidate | undefined)[];
 }
 
 /** Either the decision, or the request that the next step needs. */
@@ -113,6 +141,11 @@ export interface Deps {
 /** The listing of the newest runs of build.yml for this head SHA, one page (R38). */
 export function listingUrl(self: Self): string {
   return `/repos/${self.repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=pull_request&status=success&head_sha=${self.headSha}&per_page=${PER_PAGE}`;
+}
+
+/** The commit a candidate was merged into, as the API names it (R38: the merge commit GitHub recorded). */
+export function commitUrl(self: Self, sha: string): string {
+  return `/repos/${self.repo}/git/commits/${sha}`;
 }
 
 /** The jobs of a run, the latest attempt, one page (R38). */
@@ -150,6 +183,8 @@ function refusal(input: DecideInput): string | undefined {
   if (!SHA_GRAMMAR.test(self.headSha)) return "the head SHA is not a 40 to 64 hexadecimal SHA";
   if (!REPO_GRAMMAR.test(self.repo)) return "GITHUB_REPOSITORY is not owner/name";
   if (!RUN_ID_GRAMMAR.test(self.runId)) return "GITHUB_RUN_ID is not a run id";
+  if (!PR_NUMBER_GRAMMAR.test(self.prNumber)) return "PR_NUMBER is not a pull request number";
+  if (!BASE_REF_GRAMMAR.test(self.baseRef)) return "BASE_REF is not a branch name";
   return undefined;
 }
 
@@ -165,9 +200,23 @@ function workflowRuns(runs: unknown): unknown[] | undefined {
   return isList(list) ? list : undefined;
 }
 
+/**
+ * Whether GitHub lists the run in pull_requests[] under this pull request number and base branch. The list is filled
+ * while the pull request is open: a run of a closed or merged pull request has it empty (observed, spec 0287 R38).
+ */
+function namesThisPullRequest(run: Record<string, unknown>, self: Self): boolean {
+  const prs = run["pull_requests"];
+  if (!isList(prs)) return false;
+  return prs.some((pr) => {
+    if (!isRecord(pr) || idOf(pr["number"]) !== Number(self.prNumber)) return false;
+    const base = pr["base"];
+    return isRecord(base) && base["ref"] === self.baseRef;
+  });
+}
+
 /** The runs of the listing that may be reused, in listing order (newest first): R38 and R40 items 1 to 3, 7 to 9, 15. */
-export function keptRuns(list: readonly unknown[], self: Self): number[] {
-  const ids: number[] = [];
+export function keptRuns(list: readonly unknown[], self: Self): KeptRun[] {
+  const kept: KeptRun[] = [];
   for (const run of list) {
     if (!isRecord(run)) continue;
     if (run["event"] !== "pull_request" || run["conclusion"] !== "success") continue;
@@ -175,11 +224,44 @@ export function keptRuns(list: readonly unknown[], self: Self): number[] {
     const head = run["head_repository"];
     if (!isRecord(head) || head["full_name"] !== self.repo) continue;
     if (run["head_sha"] !== self.headSha) continue;
+    if (!namesThisPullRequest(run, self)) continue;
     const id = idOf(run["id"]);
     if (id === undefined || String(id) === self.runId) continue;
-    ids.push(id);
+    kept.push({ id, run });
   }
-  return ids;
+  return kept;
+}
+
+/**
+ * The merge commit of a candidate, as GitHub recorded it (spec 0287 R38): the one sha that every entry of
+ * referenced_workflows pinned to refs/pull/<PR_NUMBER>/merge carries. An entry of that ref must name a workflow of this
+ * repository and carry the same sha in its path. Undefined when there is no such entry, when the entries disagree, or
+ * when one of them is malformed. The workflow files of the run are resolved at the commit the run was started on.
+ */
+export function mergeShaOf(run: Record<string, unknown>, self: Self): string | undefined {
+  const refs = run["referenced_workflows"];
+  if (!isList(refs)) return undefined;
+  const pinned = `refs/pull/${self.prNumber}/merge`;
+  const shas = new Set<string>();
+  for (const entry of refs) {
+    if (!isRecord(entry) || entry["ref"] !== pinned) continue;
+    const path = entry["path"];
+    const sha = entry["sha"];
+    if (typeof path !== "string" || typeof sha !== "string" || !SHA_GRAMMAR.test(sha))
+      return undefined;
+    if (!path.startsWith(`${self.repo}/.github/workflows/`) || !path.endsWith(`@${sha}`))
+      return undefined;
+    shas.add(sha);
+  }
+  return shas.size === 1 ? [...shas][0] : undefined;
+}
+
+/** The tree of a commit answered by GET git/commits/{sha}, when the answer names that commit and carries a tree sha. */
+export function treeOfCommit(body: unknown, sha: string): string | undefined {
+  if (!isRecord(body) || body["sha"] !== sha) return undefined;
+  const tree = body["tree"];
+  const treeSha = isRecord(tree) ? tree["sha"] : undefined;
+  return typeof treeSha === "string" && SHA_GRAMMAR.test(treeSha) ? treeSha : undefined;
 }
 
 /**
@@ -220,7 +302,9 @@ function evidenceOf(annotations: unknown): Evidence | undefined {
 /**
  * The decision of this run, or the next request it needs (spec 0287 R38, R40). Pure: it reads only its input. The
  * refusals come first, so an excluded run makes no request. Candidates are examined in listing order, at most
- * EXAMINED; a candidate that cannot be read or does not match is skipped, and the first match is accepted.
+ * EXAMINED. A candidate is bound to this run's tree before anything else is read: its merge commit, as GitHub recorded
+ * it, must have this run's tree. A candidate that cannot be bound, read or matched is skipped; the first match is
+ * accepted.
  */
 export function decide(input: DecideInput): Verdict {
   const refused = refusal(input);
@@ -232,10 +316,16 @@ export function decide(input: DecideInput): Verdict {
   const kept = keptRuns(list, self);
   const examined = Math.min(kept.length, EXAMINED);
   for (let index = 0; index < examined; index++) {
-    const runId = kept[index];
-    if (runId === undefined) break;
+    const run = kept[index];
+    if (run === undefined) break;
+    const mergeSha = mergeShaOf(run.run, self);
+    if (mergeSha === undefined) continue;
     const candidate: Candidate | undefined = input.candidates[index];
-    if (candidate === undefined) return { done: false, call: { kind: "jobs", index, runId } };
+    if (candidate === undefined || candidate.commit === undefined)
+      return { done: false, call: { kind: "commit", index, sha: mergeSha } };
+    if (treeOfCommit(candidate.commit, mergeSha) !== self.tree) continue;
+    if (candidate.jobs === undefined)
+      return { done: false, call: { kind: "jobs", index, runId: run.id } };
     const jobId = anchorJobId(candidate.jobs);
     if (jobId === undefined) continue;
     if (candidate.annotations === undefined)
@@ -247,19 +337,21 @@ export function decide(input: DecideInput): Verdict {
       done: true,
       decision: {
         reuse: true,
-        runId: String(runId),
+        runId: String(run.id),
         tree: ev.tree,
-        reason: `draft run ${runId} passed on tree ${ev.tree} with the same selection`,
+        reason: `draft run ${run.id} built merge commit ${mergeSha}, tree ${ev.tree}, with the same selection`,
       },
     };
   }
   if (kept.length === 0)
     return miss(
-      `no successful pull_request run of ${WORKFLOW_PATH} for this head SHA, other than this run`,
+      `no successful pull_request run of ${WORKFLOW_PATH} for this head SHA and this pull request, other than this run`,
     );
   if (kept.length > EXAMINED)
     return miss(`no match among the ${EXAMINED} newest candidate runs, the examined bound (R38)`);
-  return miss(`no candidate run carries one matching ${EVIDENCE_TITLE} annotation`);
+  return miss(
+    `no candidate run has a merge commit of this tree, with one matching ${EVIDENCE_TITLE} annotation`,
+  );
 }
 
 /** The default dependencies: git for the trees and the changed files, the REST API with the job token for the rest. */
@@ -311,20 +403,20 @@ function tryRead<T>(read: () => T): T | null {
 
 function urlOf(self: Self, call: Call): string {
   if (call.kind === "runs") return listingUrl(self);
+  if (call.kind === "commit") return commitUrl(self, call.sha);
   if (call.kind === "jobs") return jobsUrl(self, call.runId);
   return annotationsUrl(self, call.jobId);
 }
 
-/** Folds the response of `call` into the input of the next decide(). */
+/** Folds the response of `call` into the input of the next decide(), in the slot of its candidate. */
 function absorb(input: DecideInput, call: Call, body: unknown): DecideInput {
   if (call.kind === "runs") return { ...input, runs: body };
-  if (call.kind === "jobs") return { ...input, candidates: [...input.candidates, { jobs: body }] };
-  return {
-    ...input,
-    candidates: input.candidates.map((c, i) =>
-      i === call.index ? { ...c, annotations: body } : c,
-    ),
-  };
+  const candidates = [...input.candidates];
+  const current: Candidate = candidates[call.index] ?? {};
+  if (call.kind === "commit") candidates[call.index] = { ...current, commit: body };
+  else if (call.kind === "jobs") candidates[call.index] = { ...current, jobs: body };
+  else candidates[call.index] = { ...current, annotations: body };
+  return { ...input, candidates };
 }
 
 /** The lookup: reads this run's inputs, then makes the requests decide() names, one at a time, within the deadline. */
@@ -337,6 +429,8 @@ async function lookup(env: NodeJS.ProcessEnv, deps: Deps): Promise<Decision> {
     headSha: env["HEAD_SHA"] ?? "",
     tree: tryRead(() => deps.readTree()),
     selected: env["SELECTED"] ?? "",
+    prNumber: env["PR_NUMBER"] ?? "",
+    baseRef: env["BASE_REF"] ?? "",
   };
   let input: DecideInput = { self, changed: tryRead(() => deps.readChanged()), candidates: [] };
   let calls = 0;
@@ -355,7 +449,7 @@ async function lookup(env: NodeJS.ProcessEnv, deps: Deps): Promise<Decision> {
 
 function summaryText(decision: Decision): string {
   if (decision.reuse)
-    return `### Draft reuse\n\nReused: draft run \`${decision.runId}\` passed on tree \`${decision.tree}\` with the same selection (spec 0287 R38). The jobs of R39 are skipped, and ci-result cites the run.\n`;
+    return `### Draft reuse\n\nReused: draft run \`${decision.runId}\` built the merge commit of this pull request, whose tree is \`${decision.tree}\`, with the same selection (spec 0287 R38: the commit is the one GitHub recorded for the run, and its tree is this tree). The jobs of R39 are skipped, and ci-result cites the run.\n`;
   return `### Draft reuse\n\nNot reused: ${decision.reason}. Every job of the ready set runs (spec 0287 R40).\n`;
 }
 

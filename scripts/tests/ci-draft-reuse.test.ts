@@ -20,6 +20,7 @@ import { describe, it, mock } from "node:test";
 import {
   annotationsUrl,
   ANNOTATIONS_PER_PAGE,
+  commitUrl,
   decide,
   DEADLINE_MS,
   defaultDeps,
@@ -27,15 +28,18 @@ import {
   JOBS_PER_PAGE,
   jobsUrl,
   keptRuns,
+  mergeShaOf,
   listingUrl,
   main,
   MAX_CALLS,
+  PER_CANDIDATE_CALLS,
   PER_PAGE,
   REQUEST_MS,
   type DecideInput,
   type Decision,
   type Deps,
   type Self,
+  treeOfCommit,
   type Verdict,
 } from "../ci-draft-reuse.ts";
 import {
@@ -56,6 +60,7 @@ const readJson = (name: string): unknown =>
 const LISTING = readJson("runs-listing.json") as { workflow_runs: Obj[] };
 const JOBS = readJson("jobs-draft-success.json") as { jobs: Obj[] };
 const ANNOTATIONS = readJson("annotations-evidence.json") as Obj[];
+const COMMIT = readJson("commit-merge.json") as Obj;
 const GOLDEN = fs.readFileSync(path.join(FIX, "evidence-line.txt"), "utf8");
 
 const DRAFT_RUN = LISTING.workflow_runs[0] as Obj;
@@ -68,6 +73,10 @@ const OTHER_TREE = "0123456789abcdef0123456789abcdef01234567";
 const OTHER_HEAD = "f".repeat(40);
 const SELECTED = ",docs-index,lint-markdown,";
 const SELF_RUN = "50700000001";
+// The pull request of the run: the fixture lists it in pull_requests[] and pins its merge ref in referenced_workflows[].
+const PR_NUMBER = "2489";
+const BASE_REF = "main";
+const MERGE_SHA = "97ad0149ba205131ff16cc3bd2ed8348d16cb658";
 const REPO = "crewrig/crewrig";
 const WORKFLOW = ".github/workflows/build.yml";
 
@@ -79,6 +88,8 @@ const self = (over: Partial<Self> = {}): Self => ({
   headSha: HEAD,
   tree: TREE,
   selected: SELECTED,
+  prNumber: PR_NUMBER,
+  baseRef: BASE_REF,
   ...over,
 });
 const evidence = (over: Obj = {}): Obj => ({
@@ -94,6 +105,26 @@ const runOf = (id: number = DRAFT_ID, over: Obj = {}): Obj => ({
   ...clone(DRAFT_RUN),
   id,
   ...over,
+});
+/** The referenced_workflows[] of a run that was started on the merge commit `sha` of pull request `pr`. */
+const refsOf = (sha: string, pr: string = PR_NUMBER, repo: string = REPO): Obj[] =>
+  ["_ci-gate.yml", "_ci-modules.yml"].map((f) => ({
+    path: `${repo}/.github/workflows/${f}@${sha}`,
+    sha,
+    ref: `refs/pull/${pr}/merge`,
+  }));
+/** The pull_requests[] of an open pull request, in the shape of the fixture. */
+const prOf = (number: unknown = Number(PR_NUMBER), baseRef: unknown = BASE_REF): Obj => {
+  const pr = clone((DRAFT_RUN["pull_requests"] as Obj[])[0] as Obj);
+  pr["number"] = number;
+  (pr["base"] as Obj)["ref"] = baseRef;
+  return pr;
+};
+/** The answer of GET git/commits/{sha}: the fixture, naming `sha` and carrying `tree`. */
+const commitOf = (sha: string = MERGE_SHA, tree: unknown = TREE): Obj => ({
+  ...clone(COMMIT),
+  sha,
+  tree: { ...(clone(COMMIT["tree"]) as Obj), sha: tree },
 });
 const listing = (...runs: unknown[]): unknown => ({
   total_count: runs.length,
@@ -120,7 +151,8 @@ const annotationsOf = (...messages: unknown[]): unknown[] => {
   ];
 };
 /** A candidate that matches `self()`, `over` replacing parts of it. */
-const candidate = (over: { jobs?: unknown; annotations?: unknown } = {}) => ({
+const candidate = (over: { commit?: unknown; jobs?: unknown; annotations?: unknown } = {}) => ({
+  commit: commitOf(),
   jobs: jobsOf(),
   annotations: annotationsOf(evidence()),
   ...over,
@@ -177,7 +209,7 @@ describe("the fixtures and the helpers are consistent", () => {
       selected: SELECTED,
     });
   });
-  it("the bounds exported by the script are the ones of the spec: 3 s a request, 6 s in all (cap 10 s), 3 runs, 7 requests", () => {
+  it("the bounds exported by the script are the ones of the spec: 3 s a request, 6 s in all (cap 10 s), 3 runs, 10 requests", () => {
     assert.equal(REQUEST_MS, 3_000);
     assert.equal(DEADLINE_MS, 6_000);
     assert.ok(REQUEST_MS <= 3_000 && DEADLINE_MS <= 10_000, "the caps of R38");
@@ -185,7 +217,8 @@ describe("the fixtures and the helpers are consistent", () => {
     assert.equal(EXAMINED, 3);
     assert.equal(JOBS_PER_PAGE, 100);
     assert.equal(ANNOTATIONS_PER_PAGE, 100);
-    assert.equal(MAX_CALLS, 7);
+    assert.equal(PER_CANDIDATE_CALLS, 3);
+    assert.equal(MAX_CALLS, 10);
   });
   it("the three request URLs name the repository, the workflow file and the one-page bounds", () => {
     const s = self();
@@ -198,6 +231,7 @@ describe("the fixtures and the helpers are consistent", () => {
       per_page: "10",
     });
     assert.equal(list.searchParams.get("page"), null, "the newest page only");
+    assert.equal(commitUrl(s, MERGE_SHA), `/repos/crewrig/crewrig/git/commits/${MERGE_SHA}`);
     const jobs = new URL(jobsUrl(s, DRAFT_ID), "https://api.github.com");
     assert.equal(jobs.pathname, `/repos/crewrig/crewrig/actions/runs/${DRAFT_ID}/jobs`);
     assert.deepEqual(Object.fromEntries(jobs.searchParams), { filter: "latest", per_page: "100" });
@@ -237,6 +271,11 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
       assertMiss(d);
     }
     assert.deepEqual(keptRuns([runOf(DRAFT_ID, { conclusion: null })], self()), []);
+    assert.deepEqual(
+      keptRuns([runOf()], self()).map((k) => k.id),
+      [DRAFT_ID],
+      "a kept run carries its id and the run object",
+    );
   });
 
   it("R40 item 3: a run whose head_sha differs is a miss", () => {
@@ -394,7 +433,7 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
   });
 
   it("R40 item 10: an API error or a timeout on the listing, the jobs or the annotations is a miss (main), a malformed body one too (decide)", async () => {
-    for (const failing of ["listing", "jobs", "annotations"] as const)
+    for (const failing of ["listing", "commit", "jobs", "annotations"] as const)
       for (const error of [
         new Error("a request answered HTTP 502"),
         new DOMException("The operation was aborted due to timeout", "TimeoutError"),
@@ -428,9 +467,9 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
       candidate({ annotations: annotationsOf(evidence({ tree: OTHER_TREE })) });
     // Three candidates read and none matches: the fourth, matching, is never asked for.
     assert.deepEqual(nextCall(input({ runs, candidates: [unmatched(), unmatched()] })), {
-      kind: "jobs",
+      kind: "commit",
       index: 2,
-      runId: 103,
+      sha: MERGE_SHA,
     });
     const three = [unmatched(), unmatched(), unmatched()];
     assertMiss(decided(input({ runs, candidates: three })), /examined bound/);
@@ -440,7 +479,7 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
       decided(
         input({ runs: listing(...ids.slice(0, 3).map((id) => runOf(id))), candidates: three }),
       ),
-      /no candidate run carries/,
+      /no candidate run has a merge commit of this tree/,
     );
     // A match in third place is within the bound.
     assert.equal(
@@ -524,19 +563,28 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
       );
     // An anchor that fails stops the read before the annotations: no annotation request is named.
     const failedAnchor = input({
-      candidates: [{ jobs: jobsOf((j) => void (j["conclusion"] = "failure")) }],
+      candidates: [
+        candidate({
+          jobs: jobsOf((j) => void (j["conclusion"] = "failure")),
+          annotations: undefined,
+        }),
+      ],
     });
     assertMiss(decided(failedAnchor));
     // pr-scope absent from the page, as when a run has more than 100 jobs (R38): a miss.
     const noScope = clone(JOBS);
     noScope.jobs = noScope.jobs.filter((j) => j["name"] !== "pr-scope");
-    assertMiss(decided(input({ candidates: [{ jobs: noScope }] })));
+    assertMiss(
+      decided(input({ candidates: [candidate({ jobs: noScope, annotations: undefined })] })),
+    );
     // Two jobs named pr-scope (a matrix, say): ambiguous, a miss.
     const twice = clone(JOBS);
     twice.jobs.push({ ...clone(PR_SCOPE_JOB), id: JOB_ID + 1 });
-    assertMiss(decided(input({ candidates: [{ jobs: twice }] })));
+    assertMiss(
+      decided(input({ candidates: [candidate({ jobs: twice, annotations: undefined })] })),
+    );
     // The anchor passes: the next request is the annotations of that very job.
-    assert.deepEqual(nextCall(input({ candidates: [{ jobs: jobsOf() }] })), {
+    assert.deepEqual(nextCall(input({ candidates: [candidate({ annotations: undefined })] })), {
       kind: "annotations",
       index: 0,
       jobId: JOB_ID,
@@ -545,7 +593,13 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
     const d = decided(
       input({
         runs: listing(runOf(201), runOf(202)),
-        candidates: [{ jobs: jobsOf((j) => void (j["conclusion"] = "failure")) }, candidate()],
+        candidates: [
+          candidate({
+            jobs: jobsOf((j) => void (j["conclusion"] = "failure")),
+            annotations: undefined,
+          }),
+          candidate(),
+        ],
       }),
     );
     assert.equal(d.runId, "202");
@@ -624,6 +678,332 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
         { kind: "runs" },
         selected,
       );
+  });
+});
+
+describe("R40 items 20 and 21 and the request order: the binding of a candidate to its pull request and its merge commit", () => {
+  const other = "a".repeat(40);
+  it("R40 item 20: a merge commit whose tree differs while the evidence tree matches, or a referenced_workflows entry that is absent, disagreeing or naming another pull request, is skipped", () => {
+    // (a) The tree GitHub recorded for the merge commit differs from this run's tree: skipped after the one commit request,
+    // even though the evidence annotation (which would be read next) names this tree.
+    const mismatch = input({
+      candidates: [candidate({ commit: commitOf(MERGE_SHA, OTHER_TREE) })],
+    });
+    assertMiss(decided(mismatch), /no candidate run has a merge commit of this tree/);
+    // The candidate carries no jobs: a decision was reached without asking for them.
+    // With a second candidate, the skip moves on to it: its commit is the next request.
+    const two = input({
+      runs: listing(runOf(401), runOf(402)),
+      candidates: [{ commit: commitOf(MERGE_SHA, OTHER_TREE) }],
+    });
+    assert.deepEqual(nextCall(two), { kind: "commit", index: 1, sha: MERGE_SHA });
+    // (b) The entry of this pull request's merge ref is absent: nothing is requested for the candidate.
+    const noEntry: unknown[] = [
+      undefined,
+      [],
+      "x",
+      null,
+      {},
+      [
+        {
+          path: `${REPO}/.github/workflows/_ci-gate.yml@${MERGE_SHA}`,
+          sha: MERGE_SHA,
+          ref: "refs/heads/main",
+        },
+      ],
+      [
+        {
+          path: `${REPO}/.github/workflows/_ci-gate.yml@${MERGE_SHA}`,
+          sha: MERGE_SHA,
+          ref: `refs/pull/${PR_NUMBER}/head`,
+        },
+      ],
+      [null, 3, "x"],
+    ];
+    for (const referenced_workflows of noEntry)
+      assertMiss(
+        decided(
+          input({ runs: listing(runOf(DRAFT_ID, { referenced_workflows })), candidates: [] }),
+        ),
+        /no candidate run has a merge commit/,
+      );
+    // (c) Entries that disagree on the sha, or that name another pull request, are not a merge commit of this one.
+    const disagree = [...refsOf(MERGE_SHA), ...refsOf(other)];
+    assertMiss(
+      decided(
+        input({
+          runs: listing(runOf(DRAFT_ID, { referenced_workflows: disagree })),
+          candidates: [],
+        }),
+      ),
+    );
+    const anotherPr = refsOf(MERGE_SHA, "9999");
+    assertMiss(
+      decided(
+        input({
+          runs: listing(runOf(DRAFT_ID, { referenced_workflows: anotherPr })),
+          candidates: [],
+        }),
+      ),
+    );
+    for (const ref of [
+      `refs/pull/${PR_NUMBER}0/merge`,
+      `refs/pull/1${PR_NUMBER}/merge`,
+      `refs/pull/${PR_NUMBER}/merge/`,
+      `REFS/PULL/${PR_NUMBER}/MERGE`,
+    ])
+      assertMiss(
+        decided(
+          input({
+            runs: listing(
+              runOf(DRAFT_ID, {
+                referenced_workflows: refsOf(MERGE_SHA).map((e) => ({ ...e, ref })),
+              }),
+            ),
+            candidates: [],
+          }),
+        ),
+        undefined,
+      );
+    // Malformed entries of this pull request: a sha that is not hex, a path that does not end @<sha>, another repository.
+    const bad: Obj[][] = [
+      refsOf(MERGE_SHA).map((e) => ({
+        ...e,
+        sha: "xyz",
+        path: `${REPO}/.github/workflows/_ci-gate.yml@xyz`,
+      })),
+      refsOf(MERGE_SHA).map((e) => ({
+        ...e,
+        path: `${REPO}/.github/workflows/_ci-gate.yml@${other}`,
+      })),
+      refsOf(MERGE_SHA).map((e) => ({ ...e, path: `${REPO}/.github/workflows/_ci-gate.yml` })),
+      refsOf(MERGE_SHA, PR_NUMBER, "someone/else"),
+      refsOf(MERGE_SHA).map((e) => ({ ...e, sha: MERGE_SHA.toUpperCase() })),
+      refsOf(MERGE_SHA).map((e) => ({ ...e, sha: 12 })),
+      [...refsOf(MERGE_SHA), { ref: `refs/pull/${PR_NUMBER}/merge`, sha: MERGE_SHA }],
+    ];
+    for (const referenced_workflows of bad)
+      assertMiss(
+        decided(
+          input({ runs: listing(runOf(DRAFT_ID, { referenced_workflows })), candidates: [] }),
+        ),
+      );
+    // The entries of other refs are ignored: one entry of this merge ref is enough.
+    const mixed = [...refsOf(other, "9999"), ...refsOf(MERGE_SHA)];
+    assert.deepEqual(
+      nextCall(
+        input({ runs: listing(runOf(DRAFT_ID, { referenced_workflows: mixed })), candidates: [] }),
+      ),
+      {
+        kind: "commit",
+        index: 0,
+        sha: MERGE_SHA,
+      },
+    );
+    // (d) A commit answer that is not this commit's, or has no usable tree, binds nothing.
+    for (const commit of [
+      null,
+      "x",
+      {},
+      commitOf(other, TREE),
+      { ...commitOf(), tree: null },
+      { ...commitOf(), tree: {} },
+      commitOf(MERGE_SHA, 12),
+      commitOf(MERGE_SHA, TREE.toUpperCase()),
+      commitOf(MERGE_SHA, ""),
+    ])
+      assertMiss(decided(input({ candidates: [candidate({ commit })] })), undefined);
+    // The bound candidate is accepted, and the merge commit is named in the reason.
+    assert.match(decided(input()).reason, new RegExp(MERGE_SHA));
+  });
+
+  it("R40 item 20, the commit read fails: an HTTP error, a 404 or a timeout on git/commits ends the lookup as a miss after two requests", async () => {
+    for (const error of [
+      new Error("a request answered HTTP 404 (Not Found)"),
+      new Error("a request answered HTTP 500"),
+      new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+    ]) {
+      const h = await drive(
+        worldOf({
+          listing: listing(runOf(301), runOf(302)),
+          commits: { [MERGE_SHA]: commitOf() },
+        }),
+        {},
+        { fetchJson: failOn("commit", error) },
+      );
+      assert.equal(h.code, 0);
+      assert.deepEqual(h.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
+      assert.match(h.stderr, new RegExp(error.message.slice(0, 20)));
+    }
+    // The lookup ends: the second candidate is not tried. The listing and the one failed commit request are the only two.
+    const urls: string[] = [];
+    const h = await drive(
+      worldOf({ listing: listing(runOf(301), runOf(302)) }),
+      {},
+      {
+        fetchJson: async (url) => {
+          urls.push(url);
+          if (url.includes("/git/commits/")) throw new Error("a request answered HTTP 404");
+          return listing(runOf(301), runOf(302));
+        },
+      },
+    );
+    assert.equal(urls.length, 2);
+    assert.ok(!urls.some((u) => u.includes("/jobs?") || u.includes("/annotations")));
+    assert.deepEqual(h.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
+    // A commit that the world does not hold is an HTTP 404 of the fake: the same end.
+    const missing = await drive(worldOf({ commits: {} }));
+    assert.equal(missing.urls.length, 2);
+    assert.deepEqual(missing.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
+  });
+
+  it("R40 item 21: pull_requests[] empty, absent, of another pull request or of another base ref is a miss", () => {
+    const cases: [string, unknown][] = [
+      ["empty (a closed or merged pull request, or a fork)", []],
+      ["absent", undefined],
+      ["null", null],
+      ["not a list", { number: Number(PR_NUMBER) }],
+      ["another pull request", [prOf(9999)]],
+      ["the number as a string", [prOf(PR_NUMBER)]],
+      ["another base ref", [prOf(Number(PR_NUMBER), "release/1.0")]],
+      ["a base ref of another case", [prOf(Number(PR_NUMBER), "Main")]],
+      ["no base", [{ ...prOf(), base: undefined }]],
+      ["a base with no ref", [{ ...prOf(), base: {} }]],
+      [
+        "entries of other pull requests and bases only",
+        [prOf(9999), prOf(Number(PR_NUMBER), "other"), null, 3],
+      ],
+    ];
+    for (const [, pull_requests] of cases)
+      assertMiss(
+        decided(input({ runs: listing(runOf(DRAFT_ID, { pull_requests })), candidates: [] })),
+        /no successful pull_request run/,
+      );
+    assert.deepEqual(keptRuns([runOf(DRAFT_ID, { pull_requests: [] })], self()), []);
+    // One entry that names this pull request and this base is enough, among others.
+    const among = [prOf(9999), prOf(), prOf(Number(PR_NUMBER), "other")];
+    assert.equal(
+      decided(input({ runs: listing(runOf(DRAFT_ID, { pull_requests: among })) })).reuse,
+      true,
+    );
+    // A candidate of another pull request is skipped for the next one; nothing is requested for it.
+    const next = input({
+      runs: listing(runOf(401, { pull_requests: [prOf(9999)] }), runOf(402)),
+      candidates: [],
+    });
+    assert.deepEqual(nextCall(next), { kind: "commit", index: 0, sha: MERGE_SHA });
+    assert.deepEqual(
+      keptRuns((next.runs as { workflow_runs: unknown[] }).workflow_runs, self()).map((k) => k.id),
+      [402],
+    );
+  });
+
+  it("a malformed PR_NUMBER or BASE_REF is a miss before any request", async () => {
+    for (const self_ of [
+      self({ prNumber: "" }),
+      self({ prNumber: "0" }),
+      self({ prNumber: "012" }),
+      self({ prNumber: "12a" }),
+      self({ prNumber: "-1" }),
+      self({ prNumber: " 12" }),
+      self({ baseRef: "" }),
+      self({ baseRef: "a b" }),
+      self({ baseRef: "x;y" }),
+      self({ baseRef: "x\ny" }),
+      self({ baseRef: "$(id)" }),
+    ])
+      assertMiss(
+        decided(input({ self: self_, runs: undefined, candidates: [] })),
+        /PR_NUMBER|BASE_REF/,
+      );
+    for (const baseRef of ["main", "release/1.0", "release/x_y-z", "feature.1"])
+      assert.deepEqual(
+        nextCall(input({ self: self({ baseRef }), runs: undefined, candidates: [] })),
+        { kind: "runs" },
+        baseRef,
+      );
+    for (const env of [
+      { PR_NUMBER: undefined },
+      { PR_NUMBER: "" },
+      { PR_NUMBER: "abc" },
+      { BASE_REF: undefined },
+      { BASE_REF: "a b" },
+    ]) {
+      const h = await drive(worldOf(), env);
+      assert.deepEqual(h.urls, [], JSON.stringify(env));
+      assert.deepEqual(h.outputWrites, ["reuse=false\nreuse-run-id=\n"], JSON.stringify(env));
+    }
+  });
+
+  it("the request order is the listing, then the commit, then the jobs, then the annotations of each candidate", () => {
+    const first = input({ runs: listing(runOf()), candidates: [] });
+    assert.deepEqual(nextCall({ ...first, runs: undefined }), { kind: "runs" });
+    assert.deepEqual(nextCall(first), { kind: "commit", index: 0, sha: MERGE_SHA });
+    assert.deepEqual(nextCall({ ...first, candidates: [{ commit: commitOf() }] }), {
+      kind: "jobs",
+      index: 0,
+      runId: DRAFT_ID,
+    });
+    assert.deepEqual(nextCall({ ...first, candidates: [{ commit: commitOf(), jobs: jobsOf() }] }), {
+      kind: "annotations",
+      index: 0,
+      jobId: JOB_ID,
+    });
+    // A candidate whose commit has another tree never costs a jobs or an annotations request.
+    const second = input({
+      runs: listing(runOf(401), runOf(402)),
+      candidates: [{ commit: commitOf(MERGE_SHA, OTHER_TREE) }],
+    });
+    assert.deepEqual(nextCall(second), { kind: "commit", index: 1, sha: MERGE_SHA });
+  });
+
+  it("the worst case through decide() is 10 requests: a commit tree that matches, an anchor that passes and evidence that differs, three times", async () => {
+    const ids = [501, 502, 503, 504];
+    const jobIds = [21, 22, 23, 24];
+    const world = worldOf({
+      listing: listing(...ids.map((id) => runOf(id))),
+      jobs: Object.fromEntries(ids.map((id, i) => [id, jobsOf(undefined, jobIds[i])])),
+      annotations: Object.fromEntries(
+        jobIds.map((j) => [j, annotationsOf(evidence({ tree: OTHER_TREE }))]),
+      ),
+    });
+    const h = await drive(world);
+    const kinds = h.urls.map((u) =>
+      u.includes("/git/commits/")
+        ? "c"
+        : u.includes("/jobs?")
+          ? "j"
+          : u.includes("/annotations")
+            ? "a"
+            : "l",
+    );
+    assert.equal(kinds.join(""), "lcjacjacja");
+    assert.equal(h.urls.length, MAX_CALLS);
+    // Three commits that differ cost the listing and three commit requests only.
+    const tree = await drive(
+      worldOf({
+        listing: listing(...ids.map((id) => runOf(id))),
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, OTHER_TREE) },
+      }),
+    );
+    assert.equal(tree.urls.length, 4);
+    assert.deepEqual(tree.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
+  });
+
+  it("mergeShaOf() and treeOfCommit() read what GitHub wrote, and nothing else", () => {
+    assert.equal(mergeShaOf(runOf(), self()), MERGE_SHA);
+    assert.equal(
+      mergeShaOf(runOf(DRAFT_ID, { referenced_workflows: refsOf(other) }), self()),
+      other,
+    );
+    assert.equal(
+      mergeShaOf(runOf(DRAFT_ID, { referenced_workflows: refsOf(MERGE_SHA, "1") }), self()),
+      undefined,
+    );
+    assert.equal(mergeShaOf({}, self()), undefined);
+    assert.equal(treeOfCommit(commitOf(), MERGE_SHA), TREE);
+    assert.equal(treeOfCommit(commitOf(), other), undefined, "an answer for another commit");
+    assert.equal(treeOfCommit(undefined, MERGE_SHA), undefined);
   });
 });
 
@@ -728,6 +1108,8 @@ describe("a bare `,` selection (a selection that names nothing)", () => {
 
 interface World {
   listing: unknown;
+  /** The answers of GET git/commits/{sha}, by sha. */
+  commits: Record<string, unknown>;
   jobs: Record<number, unknown>;
   annotations: Record<number, unknown>;
 }
@@ -735,6 +1117,7 @@ interface World {
 function worldOf(over: Partial<World> = {}): World {
   return {
     listing: listing(runOf()),
+    commits: { [MERGE_SHA]: commitOf() },
     jobs: { [DRAFT_ID]: jobsOf() },
     annotations: { [JOB_ID]: annotationsOf(evidence()) },
     ...over,
@@ -749,6 +1132,8 @@ const ENV: Record<string, string | undefined> = {
   HEAD_SHA: HEAD,
   SELECTED,
   TIER: "ready",
+  PR_NUMBER,
+  BASE_REF,
 };
 interface Harness {
   code: number;
@@ -767,6 +1152,9 @@ function answerFrom(world: World, urls: string[]): Deps["fetchJson"] {
   return async (url) => {
     urls.push(url);
     if (url === listingUrl(self())) return world.listing;
+    const commit = /\/git\/commits\/([0-9a-f]+)$/.exec(url);
+    if (commit !== null && world.commits[commit[1] ?? ""] !== undefined)
+      return world.commits[commit[1] ?? ""];
     const jobs = /\/actions\/runs\/(\d+)\/jobs\?/.exec(url);
     if (jobs !== null && world.jobs[Number(jobs[1])] !== undefined)
       return world.jobs[Number(jobs[1])];
@@ -778,13 +1166,15 @@ function answerFrom(world: World, urls: string[]): Deps["fetchJson"] {
 }
 /** A fetch that answers from the world but throws `error` on the request of the named kind. */
 const failOn =
-  (kind: "listing" | "jobs" | "annotations", error: Error): Deps["fetchJson"] =>
+  (kind: "listing" | "commit" | "jobs" | "annotations", error: Error): Deps["fetchJson"] =>
   async (url) => {
     const is = url.includes("/workflows/")
       ? "listing"
-      : url.includes("/jobs?")
-        ? "jobs"
-        : "annotations";
+      : url.includes("/git/commits/")
+        ? "commit"
+        : url.includes("/jobs?")
+          ? "jobs"
+          : "annotations";
     if (is === kind) throw error;
     return answerFrom(worldOf(), [])(url, new AbortController().signal);
   };
@@ -849,11 +1239,12 @@ async function drive(
 const lastIsOutput = (h: Harness): boolean => h.writes.at(-1)?.path === "/out/github_output";
 
 describe("main(): the lookup end to end under injected dependencies", () => {
-  it("the happy path: three requests in order, reuse=true and the run id written once and last, the summary first", async () => {
+  it("the happy path: four requests in order (listing, commit, jobs, annotations), reuse=true and the run id written once and last, the summary first", async () => {
     const h = await drive(worldOf());
     assert.equal(h.code, 0);
     assert.deepEqual(h.urls, [
       listingUrl(self()),
+      commitUrl(self(), MERGE_SHA),
       jobsUrl(self(), DRAFT_ID),
       annotationsUrl(self(), JOB_ID),
     ]);
@@ -875,7 +1266,7 @@ describe("main(): the lookup end to end under injected dependencies", () => {
     });
     const h = await drive(world);
     assert.deepEqual(h.outputWrites, [`reuse=true\nreuse-run-id=${newer}\n`]);
-    assert.equal(h.urls.length, 3);
+    assert.equal(h.urls.length, 4);
     assert.ok(!h.urls.some((u) => u.includes(`/runs/${DRAFT_ID}/`)), "the older run is not read");
   });
 
@@ -891,10 +1282,10 @@ describe("main(): the lookup end to end under injected dependencies", () => {
     });
     const h = await drive(world);
     assert.deepEqual(h.outputWrites, [`reuse=true\nreuse-run-id=${DRAFT_ID}\n`]);
-    assert.equal(h.urls.length, 5);
+    assert.equal(h.urls.length, 7);
   });
 
-  it("the worst case is 7 requests: one listing, then jobs and annotations of three candidates, and the fourth is never read", async () => {
+  it("the worst case is 10 requests: one listing, then commit, jobs and annotations of three candidates, and the fourth is never read", async () => {
     const ids = [301, 302, 303, 304];
     const jobIds = [11, 12, 13, 14];
     const world = worldOf({
@@ -906,20 +1297,21 @@ describe("main(): the lookup end to end under injected dependencies", () => {
     });
     const h = await drive(world);
     assert.equal(h.code, 0);
-    assert.equal(h.urls.length, 7);
+    assert.equal(h.urls.length, 10);
     assert.equal(h.urls.length, MAX_CALLS);
     assert.ok(!h.urls.some((u) => u.includes("/runs/304/") || u.includes("/check-runs/14/")));
     assert.deepEqual(h.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
     assert.match(h.summary, /examined bound/);
   });
 
-  it("a candidate whose anchor fails costs one request, not two", async () => {
+  it("a candidate whose anchor fails costs its commit and its jobs, and no annotations request", async () => {
     const world = worldOf({
       listing: listing(runOf(301), runOf(302)),
       jobs: { 301: jobsOf((j) => void (j["conclusion"] = "failure")), 302: jobsOf() },
     });
     const h = await drive(world);
-    assert.equal(h.urls.length, 4);
+    assert.equal(h.urls.length, 6);
+    assert.equal(h.urls.filter((u) => u.includes("/annotations")).length, 1);
     assert.deepEqual(h.outputWrites, [`reuse=true\nreuse-run-id=302\n`]);
   });
 
@@ -1098,8 +1490,8 @@ describe("main(): the lookup end to end under injected dependencies", () => {
 
   it("the timers: one deadline of 6 s, then a request timeout of 3 s per request, each request signal joined to the deadline", async () => {
     const h = await drive(worldOf());
-    assert.deepEqual(h.timers, [DEADLINE_MS, REQUEST_MS, REQUEST_MS, REQUEST_MS]);
-    assert.equal(h.signals.length, 3);
+    assert.deepEqual(h.timers, [DEADLINE_MS, REQUEST_MS, REQUEST_MS, REQUEST_MS, REQUEST_MS]);
+    assert.equal(h.signals.length, 4);
     // Aborting the deadline aborts the signal of the request in flight (AbortSignal.any), and the lookup is a miss.
     const h2 = await drive(worldOf(), {}, (self) => ({
       fetchJson: (_url, signal) =>
@@ -1255,6 +1647,8 @@ async function serve(world: World, status = 200) {
     let body: unknown = { message: "Not Found" };
     let code = status;
     if (url.includes("/actions/workflows/build.yml/runs")) body = world.listing;
+    else if (/\/git\/commits\/[0-9a-f]+$/.test(url))
+      body = world.commits[/commits\/([0-9a-f]+)$/.exec(url)?.[1] ?? ""];
     else if (/\/actions\/runs\/\d+\/jobs/.test(url))
       body = world.jobs[Number(/runs\/(\d+)\//.exec(url)?.[1])];
     else if (/\/check-runs\/\d+\/annotations/.test(url))
@@ -1281,6 +1675,8 @@ const scriptEnv = (dir: string, extra: Record<string, string | undefined>): Node
     HEAD_SHA: HEAD,
     SELECTED,
     TIER: "ready",
+    PR_NUMBER,
+    BASE_REF,
     ...extra,
   });
 const NODE = [process.execPath, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT];
@@ -1315,7 +1711,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
   it("the lookup accepts a draft run of the same tree over real HTTP, with the token only in the Authorization header", async () => {
     const { dir, tree } = await repoWith({ "docs/a.md": "a\n" });
     const api = await serve(
-      worldOf({ annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) } }),
+      worldOf({
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
+      }),
     );
     try {
       const r = await exec(
@@ -1329,7 +1728,7 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
         fs.readFileSync(path.join(dir, "out.txt"), "utf8"),
         `reuse=true\nreuse-run-id=${DRAFT_ID}\n`,
       );
-      assert.equal(api.seen.length, 3);
+      assert.equal(api.seen.length, 4);
       for (const s of api.seen) {
         assert.equal(s.auth, "Bearer ghs_not_a_real_token");
         assert.equal(s.accept, "application/vnd.github+json");
@@ -1346,7 +1745,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
   it("R40 item 18 with real git: a commit that changes a file under specs/ is refused and the API is never called", async () => {
     const { dir, tree } = await repoWith({ "specs/0001-x.md": "spec\n", "docs/a.md": "a\n" });
     const api = await serve(
-      worldOf({ annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) } }),
+      worldOf({
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
+      }),
     );
     try {
       const r = await exec(
@@ -1391,7 +1793,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
     await git("commit", "-q", "-m", "only");
     const tree = (await git("rev-parse", "HEAD^{tree}")).stdout.trim();
     const api = await serve(
-      worldOf({ annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) } }),
+      worldOf({
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
+      }),
     );
     try {
       const r = await exec(
@@ -1418,7 +1823,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
 
   it("an HTTP error, a missing token and a refused connection are misses with exit 0 and no secret in the output", async () => {
     const { dir, tree } = await repoWith({ "docs/a.md": "a\n" });
-    const world = worldOf({ annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) } });
+    const world = worldOf({
+      commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+      annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
+    });
     const bad = await serve(world, 500);
     try {
       const r = await exec(
