@@ -492,6 +492,19 @@ files, fail-safe trigger, disagreements) is
   `${...}` edge removed (an unsafe upper bound): mean -3 %, launcher pair still
   99 of 150.
 - The draft critical path is the lane chain (run 50638196959), not selection.
+- Detail moved from spec 0325 R17 (#2511, ledger #961 i1-F1): the fail-safe set
+  fires on a workflow or action change on 30 runs, the selection machinery on
+  19, both on 8; 29 of the 37 pull requests or branches map to a number (#2440
+  to #2500); 0 timeouts. The closure selects more than the globs, never less,
+  and would skip only `setup-differential` (24 runs; retired by #2495),
+  `windows-setup-units` and `windows-setup-entries` (5 docs-only runs each).
+- Fate of the four options the ticket held (their numbers R7 to R10 stay
+  tombstoned): file grain is not opened (median share of entries a commit would
+  run: launcher 0.84 and 0.86, `skill-scripts-ts` 0.83, `setup-oracle` 0.03,
+  `setup-modules-ts` 0.06, `e2e` 0.05; it does not shorten the launcher chain);
+  job-level agreement is R18 (b) and (c); pre-push reuse is the amendment of
+  spec 0279 R8(c); the miss metric is not opened (no authority, no skip to
+  measure; R18 (c) defines a miss for a future grant).
 
 ## Pattern scans: three inputs (spec 0325 R15)
 
