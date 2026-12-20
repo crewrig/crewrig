@@ -1,9 +1,9 @@
-// setup-differential.ts — the forwarding-parity comparison of one setup cell (spec 0256 requirement
-// 10, plan v2 step C4, reworded when the shell scripts became shims): the result of `bash
-// scripts/<entry>.sh` (the forwarding shim, leg `shell`) and the result of `node
-// scripts/<entry>.ts` (leg `ts`) are compared with each other, never with the fixture, through the
-// same tagged-deviation function the golden comparison uses (setup-golden-deviations.ts). An
-// untagged difference is returned as a message naming the cell and the first differing lines.
+// setup-leg-comparison.ts — the comparison of two runs of one setup cell, kept after the forwarding-parity
+// proof of spec 0256 requirement 10 was retired (#2495). The parameters keep the names `shim` and `entry`
+// for history: both are runs of the TypeScript entry (setup-golden-evidence.test.ts), since the shell
+// shims are gone. The two results are compared with each other, never with the fixture, through the same
+// tagged-deviation function the golden comparison uses (setup-golden-deviations.ts). An untagged
+// difference is returned as a message naming the cell and the first differing lines.
 // API: legDifference(c, shim, entry) -> string | undefined.
 
 import { comparable } from "./setup-golden-deviations.ts";

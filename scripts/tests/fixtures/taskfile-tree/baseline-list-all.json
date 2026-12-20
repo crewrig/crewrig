@@ -508,10 +508,6 @@
     "desc": "Run the setup CI capability (pre-push mirror of the CI job)"
   },
   {
-    "name": "ci:setup-differential",
-    "desc": "Run the setup-differential CI capability (pre-push mirror of the CI job)"
-  },
-  {
     "name": "ci:setup-modules-ts",
     "desc": "Run the setup-modules-ts CI capability (pre-push mirror of the CI job)"
   },

@@ -59,12 +59,13 @@ jobs:
           id: docs-index-selftest
           cache: true
 
-  # Issue #2321 step 8c, lane E2 head. Spec 0049 R33, spec 0287 R29: the seven members share node 24 and no yq. Install
+  # Issue #2321 step 8c, lane E2 head. Spec 0049 R33, spec 0287 R29: the six members share node 24 and no yq. Install
   # levels ascend (none, then omit-dev), and component-drift is the one member with a cache (R33 b). timeout-minutes: 10
-  # is a hang guard (see extensions-yq); the members' maxima sum to 137 s.
+  # is a hang guard (see extensions-yq); the members' maxima sum to at most 137 s (setup-differential, removed by #2495,
+  # was a member of this lane).
   # A lane head (spec 0287 R28, issue #2475): every member has a `paths:` filter, so the job runs on S alone.
   extensions-checks:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-manifest,') || contains(inputs.selected, ',cli-matrix-fresh,') || contains(inputs.selected, ',cli-matrix-fresh-selftest,') || contains(inputs.selected, ',org-workspaces,') || contains(inputs.selected, ',org-workspaces-selftest,') || contains(inputs.selected, ',setup-differential,') || contains(inputs.selected, ',component-drift,') }}
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-manifest,') || contains(inputs.selected, ',cli-matrix-fresh,') || contains(inputs.selected, ',cli-matrix-fresh-selftest,') || contains(inputs.selected, ',org-workspaces,') || contains(inputs.selected, ',org-workspaces-selftest,') || contains(inputs.selected, ',component-drift,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -96,13 +97,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: ./.github/actions/ci-job
         with: {mode: run, id: org-workspaces-selftest, install: none}
-      # Spec 0256 requirement 10 (ticket #1335), PR C: the shell-against-TypeScript parity proof, one shard file per CLI,
-      # and the twin differential suites. Linux only; retired with the shell setups.
-      - name: setup-differential
-        id: setup-differential
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/ci-job
-        with: {mode: run, id: setup-differential, install: omit-dev}
       - name: component-drift
         id: component-drift
         if: ${{ !cancelled() }}
