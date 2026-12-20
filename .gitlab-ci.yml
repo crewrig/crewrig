@@ -4602,6 +4602,7 @@ governance-checks-ts:
         - "package-lock.json"
         - "scripts/build-ci.ts"
         - "scripts/build-components.ts"
+        - "scripts/ci-budget-check.ts"
         - "scripts/rules-split-ab.ts"
         - "scripts/setup-claude-interactive.ts"
         - "scripts/usage-task.ts"

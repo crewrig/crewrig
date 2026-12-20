@@ -9,6 +9,9 @@
 // second parent is an ancestor of the named ref, so the post-merge run on `main` ignores
 // every push that is not an integration. `--report-file` writes the #1822 comment body.
 // `CREWRIG_REPO_DIR` overrides the repository (default: the parent of scripts/).
+// `CREWRIG_CI_BUDGET_SCRIPT` overrides the budget program behind the report's "CI cost" section
+// (default: scripts/ci-budget-check.ts). A missing or failing program reads `not available (<reason>)`.
+// The section is informative: it never changes the verdict or the exit code.
 //
 // Exit: 0 pass (or skipped), 1 open finding or problem, 2 usage or git error.
 // Finding lines (stdout): `  FINDING <path> [<surfaces>] — <reason>`.
@@ -17,6 +20,11 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluateInertness, renderReport } from "./lib/governance/integration-inertness.ts";
+import {
+  readCiCost,
+  renderCiCostSection,
+  resolveBudgetScript,
+} from "./lib/governance/inertness-ci-cost.ts";
 import { runGit } from "./lib/governance/git-run.ts";
 import { fail, fatal, ok } from "./lib/governance/report.ts";
 
@@ -62,10 +70,32 @@ if (result.problems.some((p) => p.startsWith("git diff"))) {
   fatal(`Error: ${result.problems[0]}`);
   process.exit(2);
 }
+const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
+const baseShort = runGit(["rev-parse", "--short", base], { cwd: repoDir }).stdout.toString().trim();
+// The section is informative: an unforeseen failure while reading it reads `not available`, and
+// neither the verdict, the exit code nor the report is lost.
+let costSection: string;
+try {
+  costSection = renderCiCostSection(
+    readCiCost({
+      repoDir,
+      base,
+      head,
+      budgetScript: path.resolve(resolveBudgetScript(scriptsDir, process.env)),
+    }),
+    { baseShort, headShort: sha },
+  );
+} catch (e) {
+  costSection = renderCiCostSection(
+    { available: false, reason: e instanceof Error ? e.message : String(e) },
+    { baseShort, headShort: sha },
+  );
+}
 for (const f of result.findings)
   fail(`  FINDING ${f.path} [${f.surfaces.join(",")}] — ${f.reason}`);
 for (const p of result.problems) fail(`  PROBLEM ${p}`);
-const report = renderReport(result, label);
+for (const line of costSection.split("\n")) ok(line);
+const report = renderReport(result, label, [costSection]);
 const reportFile = opt("--report-file");
 if (reportFile !== undefined) writeFileSync(reportFile, `${report}\n`);
 if (result.findings.length === 0 && result.problems.length === 0) {

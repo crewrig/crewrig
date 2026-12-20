@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1269 lines over 63 capabilities; B 937 lines over 11 capabilities; R 62 lines over 17 capabilities; W 15 lines over 12 capabilities; H 4 lines over 1 capabilities; S 24 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
+# Added: A 1269 lines over 63 capabilities; B 938 lines over 11 capabilities; R 62 lines over 17 capabilities; W 15 lines over 12 capabilities; H 4 lines over 1 capabilities; S 24 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
 
 ## build
 closure 6b500f13e275f97f; paths 5 -> 5; class none
@@ -1814,7 +1814,7 @@ A scripts/usage-query.ts | code edge: entry scripts/tests/crewrig-extension-e2e.
 A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-extension-e2e.test.ts, chain scripts/tests/crewrig-extension-e2e.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/usage-store/layout.js -> scripts/usage-task.ts
 
 ## governance-checks-ts
-closure 65b4c0177505ddbc; paths 44 -> 107; class B
+closure 879d3c72840bf54a; paths 44 -> 108; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/governance-core-paths-builder.test.ts, chain scripts/tests/governance-core-paths-builder.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/governance-check-extension-hook-tokens.test.ts, chain scripts/tests/governance-check-extension-hook-tokens.test.ts -> scripts/check-extension-hook-tokens.ts -> scripts/lib/governance/hook-tokens.ts -> scripts/lib/extension/check-arms.ts
 B scripts/lib/format-reference/** | class B, 75% directory cover; code edge: entry scripts/tests/governance-core-paths-builder.test.ts, chain scripts/tests/governance-core-paths-builder.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/format-reference.ts -> scripts/lib/format-reference/generate.ts
@@ -1825,6 +1825,7 @@ B scripts/lib/yq-accessors/** | class B, 75% directory cover; code edge: entry s
 B package-lock.json | class B, 75% directory cover; code edge: entry scripts/tests/governance-core-paths-builder.test.ts, chain scripts/tests/governance-core-paths-builder.test.ts -> scripts/build-components.ts -> scripts/lib/build-components/main.ts -> scripts/lib/require-dependency.ts -> package-lock.json
 B scripts/build-ci.ts | class B, 75% directory cover; code edge: entry scripts/tests/check-comment-size-ci-wiring.test.ts, chain scripts/tests/check-comment-size-ci-wiring.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/build-ci.ts
 B scripts/build-components.ts | class B, 75% directory cover; code edge: entry scripts/tests/governance-check-core-paths.test.ts, chain scripts/tests/governance-check-core-paths.test.ts -> scripts/build-components.ts
+B scripts/ci-budget-check.ts | class B, 75% directory cover; code edge: entry scripts/tests/governance-inertness-ci-cost.test.ts, chain scripts/tests/governance-inertness-ci-cost.test.ts -> scripts/lib/governance/inertness-ci-cost.ts -> scripts/ci-budget-check.ts
 B scripts/rules-split-ab.ts | class B, 75% directory cover; code edge: entry scripts/tests/rules-split-ab-rescore.test.ts, chain scripts/tests/rules-split-ab-rescore.test.ts -> scripts/rules-split-ab.ts
 B scripts/setup-claude-interactive.ts | class B, 75% directory cover; code edge: entry scripts/tests/check-setup-file-size.test.ts, chain scripts/tests/check-setup-file-size.test.ts -> scripts/setup-claude-interactive.ts
 B scripts/usage-task.ts | class B, 75% directory cover; code edge: entry scripts/tests/rules-split-ab-criteria.test.ts, chain scripts/tests/rules-split-ab-criteria.test.ts -> scripts/usage-task.ts
@@ -2860,6 +2861,7 @@ scripts/tests/framework-release-self-contained-paths.test.ts | */scripts/run.sh 
 scripts/tests/framework-release-self-contained-paths.test.ts | */scripts/slash.ts | repository-dir template, target in closure / not read | sites 1
 scripts/tests/framework-release-self-contained-paths.test.ts | */scripts/str.ts | repository-dir template, target in closure / not read | sites 1
 scripts/tests/framework-release-self-contained-paths.test.ts | */scripts/tpl.ts | repository-dir template, target in closure / not read | sites 1
+scripts/tests/governance-check-integration-inertness-ci-cost.test.ts | probe-*.cjs | unrooted: no repository directory at the root | sites 1
 scripts/tests/history-import-python.test.ts | import-*-history.ts | unrooted: no repository directory at the root | sites 1
 scripts/tests/hook-entry-form.test.ts | capture step that lazily loads scripts/lib/*.ts | prose: the value holds a space | sites 1
 scripts/tests/install-antigravity-extension.test.ts | */dist/index.js | unrooted: no repository directory at the root | sites 1
