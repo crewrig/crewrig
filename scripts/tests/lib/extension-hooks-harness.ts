@@ -121,6 +121,7 @@ function finish(done: ReturnType<typeof spawnSync>): Result {
 
 /** The TypeScript entry, run as the hook command line does: plain `node <file>`, no flag. */
 export function runEntry(hook: string, feed: Feed, entryPath?: string): Result {
+  // test-select: loads extensions/core/hello-world/hooks/prompt-logger.ts, extensions/core/hello-world/hooks/shell-logger.ts, extension-skeleton/hook/hooks/logger.ts
   return spawn(process.execPath, [entryPath ?? path.join(REPO, `${hook}.ts`)], feed, REPO);
 }
 

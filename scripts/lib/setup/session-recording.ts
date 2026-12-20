@@ -118,6 +118,7 @@ function renderTranscript(
   cli: WiredCli,
   manifest: JsonObject,
 ): JsonObject {
+  // test-select: loads hooks/*.ts
   const script = path.join(repo, "hooks", `${MEMPALACE_TRANSCRIPT.basename}.ts`);
   const exists = fs.existsSync(script);
   const result = renderTranscriptManifest(manifest, {

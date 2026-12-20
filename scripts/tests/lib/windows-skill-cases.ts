@@ -16,6 +16,7 @@ import type { Run } from "./windows-proof-support.ts";
 
 const SKILLS = path.resolve(import.meta.dirname, "..", "..", "..", "artifacts", "core", "skills");
 export const entry = (skill: string, name: string): string =>
+  // test-select: loads artifacts/core/skills/github-actions/scripts/*.ts, artifacts/core/skills/gitlab-ci/scripts/*.ts, artifacts/core/skills/pr-reviewer/scripts/*.ts
   path.join(SKILLS, skill, "scripts", `${name}.ts`);
 const GHA = (name: string): string => entry("github-actions", name);
 const GLC = (name: string): string => entry("gitlab-ci", name);

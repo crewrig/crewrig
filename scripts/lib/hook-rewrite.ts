@@ -211,6 +211,7 @@ function rewriteOne(
   }
   if (rank(registered, exists) === 1)
     return left("its path cannot be resolved (variable or relative)");
+  // test-select: loads hooks/*.ts
   const target = `${registered.slice(0, -".sh".length)}.ts`;
   if (!exists(target)) {
     return left(

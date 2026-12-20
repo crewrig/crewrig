@@ -248,6 +248,7 @@ export function setMarkerMtime(file: string, epochMs: number): void {
 
 /** The command line of `<repo>/scripts/<name>`: the TypeScript entry through this Node.js, else the shim. */
 function entryCommand(repo: string, name: string, args: string[]): [string, string[]] {
+  // test-select: loads scripts/usage-mirror.ts, scripts/usage-prune.ts
   const ts = path.join(repo, "scripts", `${name}.ts`);
   if (fs.existsSync(ts)) {
     return [process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", ts, ...args]];

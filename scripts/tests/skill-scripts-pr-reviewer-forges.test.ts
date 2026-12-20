@@ -619,6 +619,7 @@ describe("R3 host to forge mapping equals forge-detect.ts detectForge", () => {
   test("each script documents that a GitHub Enterprise host is declared with --forge github", () => {
     for (const s of ["ci-preflight", "iter-label", "post-verdict"])
       assert.match(
+        // test-select: loads artifacts/core/skills/pr-reviewer/scripts/ci-preflight.ts, artifacts/core/skills/pr-reviewer/scripts/iter-label.ts, artifacts/core/skills/pr-reviewer/scripts/post-verdict.ts
         fs.readFileSync(path.join(SKILL_SOURCE, "scripts", `${s}.ts`), "utf8"),
         /GitHub Enterprise[^\n]*--forge github/,
         s,
@@ -658,6 +659,7 @@ describe("R15 the forge-resolution block is identical in the three scripts", () 
     Object.fromEntries(
       SCRIPTS.map((s) => [
         s,
+        // test-select: loads artifacts/core/skills/pr-reviewer/scripts/ci-preflight.ts, artifacts/core/skills/pr-reviewer/scripts/iter-label.ts, artifacts/core/skills/pr-reviewer/scripts/post-verdict.ts
         fs.readFileSync(path.join(SKILL_SOURCE, "scripts", `${s}.ts`), "utf8"),
       ]),
     );

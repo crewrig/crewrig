@@ -272,3 +272,65 @@ test("scanRaw: path-like tokens of a shell or Python file, ${...} as *", () => {
     ],
   );
 });
+
+test("R2(b): a template with a substitution is subst, a typed * in another string is plain, a literal's text is inner", () => {
+  const src = [
+    "const a = `scripts/${n}/x.ts`;",
+    "const b = `scripts/x/*.ts`;",
+    "const c = `scripts/${n}/*.ts`;",
+    'const d = "scripts/*.ts";',
+    `const e = "node -e \\"import './lib/*.ts'\\"";`,
+  ].join("\n");
+
+  assert.deepEqual(
+    scanSource(src).literals.map((l) => [l.value, l.origin]),
+    [
+      ["scripts/*/x.ts", "subst"],
+      ["scripts/x/*.ts", "plain"],
+      ["scripts/*/*.ts", "subst"],
+      ["scripts/*.ts", "plain"],
+      ["./lib/*.ts", "inner"],
+    ],
+  );
+});
+
+test("R3: a loads marker on a subst literal's line or the line before attaches to it; a plain literal takes none", () => {
+  const src = [
+    "// test-select: loads scripts/plugins/*.ts",
+    "const p = `scripts/${n}/x.ts`;",
+    'const q = "scripts/q.ts";',
+  ].join("\n");
+
+  const s = scanSource(src);
+
+  assert.deepEqual(
+    s.literals.map((l) => [l.value, l.origin, l.marks]),
+    [
+      ["scripts/*/x.ts", "subst", [{ line: 1, globs: ["scripts/plugins/*.ts"] }]],
+      ["scripts/q.ts", "plain", []],
+    ],
+  );
+  assert.deepEqual(s.loads, ["scripts/plugins/*.ts"]);
+  assert.deepEqual(s.loadLines, [1]);
+});
+
+test("R3: a loads marker beside a plain literal is attached to no site: the flat list is empty and its line is kept", () => {
+  const s = scanSource(
+    ["// test-select: loads scripts/a/*.ts", 'const q = "scripts/q.ts";'].join("\n"),
+  );
+
+  assert.deepEqual(s.loads, []);
+  assert.deepEqual(s.loadLines, [1]);
+});
+
+test("R3: an opaque call and its template argument on one line share one marker", () => {
+  const s = scanSource(
+    ["// test-select: loads x/*.ts", "await import(`./gen/${n}.ts`);"].join("\n"),
+  );
+
+  assert.equal(s.opaque.length, 1);
+  assert.equal(s.opaque[0]?.declared, true);
+  assert.deepEqual(s.opaque[0]?.marks, [{ line: 1, globs: ["x/*.ts"] }]);
+  assert.deepEqual(s.literals[0]?.marks, [{ line: 1, globs: ["x/*.ts"] }]);
+  assert.deepEqual(s.loads, ["x/*.ts"]);
+});

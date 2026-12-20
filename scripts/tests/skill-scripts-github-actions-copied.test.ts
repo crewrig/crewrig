@@ -107,6 +107,7 @@ describe("github-actions scripts from a copy of the whole skill directory", () =
       });
       test("every script is one file that imports nothing from the repository", () => {
         for (const s of ALL_SCRIPTS) {
+          // test-select: loads artifacts/core/skills/github-actions/scripts/*.ts
           const src = fs.readFileSync(path.join(dir, "scripts", `${s}.ts`), "utf8");
           assert.doesNotMatch(src, /^\s*import\s[^(]*from\s/m, `${s} has a static import`);
           assert.doesNotMatch(

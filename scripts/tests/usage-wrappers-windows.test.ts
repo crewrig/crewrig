@@ -55,6 +55,7 @@ function withSandbox(fn: (box: Sandbox) => void): void {
 
 /** Spawn `node [flag] scripts/usage-<name>.ts ...args` with no shell; print its wall time. */
 function runEntry(box: Sandbox, name: string, args: readonly string[], withFlag: boolean): Run {
+  // test-select: loads scripts/usage-*.ts
   const entry = path.join(SCRIPTS, `usage-${name}.ts`);
   const argv = [...(withFlag ? [FLAG] : []), entry, ...args];
   const started = performance.now();

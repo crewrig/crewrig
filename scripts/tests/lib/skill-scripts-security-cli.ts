@@ -68,6 +68,7 @@ export function run(
 ): Run {
   const res = spawnSync(
     process.execPath,
+    // test-select: loads artifacts/core/skills/security/scripts/*.ts
     [path.join(skillDir, "scripts", `${script}.ts`), ...args],
     {
       cwd: opts.cwd,

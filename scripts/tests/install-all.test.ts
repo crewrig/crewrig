@@ -25,6 +25,7 @@ function makeSandbox(clis: readonly string[]): { sandbox: InstallSandbox; log: s
   const log = path.join(sandbox.hermetic.root, "child-calls");
   for (const child of CHILDREN) {
     sandbox.tree.write(
+      // test-select: loads scripts/install-extension.ts, scripts/install-claude-plugin.ts, scripts/install-copilot-plugin.ts, scripts/install-antigravity-extension.ts
       `scripts/${child}.ts`,
       [
         'import fs from "node:fs";',

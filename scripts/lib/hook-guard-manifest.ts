@@ -166,6 +166,7 @@ export function guardRenderFile(
     warn(`  ERROR: manifest not found at ${request.manifest}.`);
     return 1;
   }
+  // test-select: loads hooks/*.ts
   const script = path.join(request.repo, "hooks", `${WORKTREE_GIT_GUARD.basename}.ts`);
   if (!fs.existsSync(script)) {
     warn(`  ERROR: guard script not found at ${script}; no guard command is written.`);

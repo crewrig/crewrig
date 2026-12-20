@@ -40,6 +40,7 @@ export function run(
   args: readonly string[],
   opts: { cwd: string; skillDir?: string; input?: string },
 ): Run {
+  // test-select: loads artifacts/core/skills/doc-writer/scripts/*.ts
   const entry = path.join(opts.skillDir ?? SKILL_DIR, "scripts", `${script}.ts`);
   const res = spawnSync(process.execPath, [entry, ...args], {
     cwd: opts.cwd,

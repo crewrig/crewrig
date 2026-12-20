@@ -155,6 +155,7 @@ describe("tier resolution: task entry points (R19)", { skip }, () => {
       const cmds = taskCmds(loadTaskfileTree(t.root), e.task);
       assert.ok(cmds.length > 0, `${e.task}: no such entry point (or it declares no command)`);
       assert.ok(
+        // test-select: loads scripts/install-workspace.ts, scripts/manage-*-component.ts
         cmds.some((c) => c.includes(`${e.script}.sh`) || c.includes(`${e.script}.ts`)),
         `${e.task}: no longer drives ${e.script} (${cmds.join("; ")})`,
       );

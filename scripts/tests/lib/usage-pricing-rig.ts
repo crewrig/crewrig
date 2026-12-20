@@ -151,6 +151,7 @@ export function entry(
   args: readonly string[] = [],
   extra: Record<string, string | undefined> = {},
 ): Result {
+  // test-select: loads scripts/usage-attribute.ts, scripts/usage-dashboard.ts, scripts/usage-price.ts, scripts/usage-prune.ts, scripts/usage-query.ts
   return run([path.join(co.root, "scripts", `${name}.ts`), ...args], c.env(extra));
 }
 

@@ -94,6 +94,7 @@ export interface RunOpts {
 }
 
 export function run(script: ScriptName, args: readonly string[], opts: RunOpts): Run {
+  // test-select: loads artifacts/core/skills/github-actions/scripts/*.ts
   const entry = path.join(opts.skillDir ?? SKILL_DIR, "scripts", `${script}.ts`);
   const res = spawnSync(process.execPath, [entry, ...args], {
     cwd: opts.cwd,

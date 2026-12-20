@@ -215,6 +215,7 @@ describe("measured surfaces (R18, R31, R32, R33)", () => {
   };
   const ROOTS = ["C:/Users/ana/crewrig", "C:/Users/Ana Diaz/crewrig", "C:/a&b/c", "C:/a$b/c"];
   const SCRIPT = (root: string, surface: Surface): string =>
+    // test-select: loads hooks/*.ts
     `${root}/hooks/${surface === "statusline" ? "antigravity-statusline-shim" : "fixture-guard"}.ts`;
   const forState = (state: AgyState, surface: Surface, root: string) => {
     const e = STATES[state](surface);

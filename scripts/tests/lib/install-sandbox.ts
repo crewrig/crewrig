@@ -113,6 +113,7 @@ export function runEntry(
   }
   const merged: NodeJS.ProcessEnv = { ...sandbox.hermetic.env, ...env };
   delete merged["REPO_DIR"];
+  // test-select: loads scripts/install-antigravity-extension.ts, scripts/install-claude-plugin.ts, scripts/install-copilot-plugin.ts, scripts/install-extension.ts, scripts/install-extension-all.ts, scripts/install-workspace.ts, scripts/link-extensions.ts, scripts/manage-*-component.ts, scripts/unlink-component.ts, scripts/unlink-extensions.ts
   const argv = [sandbox.tree.resolve(`scripts/${name}.ts`), ...args];
   const res = spawnSync(process.execPath, argv, { encoding: "utf8", env: merged, cwd });
   return { status: res.status, stdout: res.stdout, stderr: res.stderr };

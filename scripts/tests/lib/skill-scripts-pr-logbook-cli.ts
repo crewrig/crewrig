@@ -54,6 +54,7 @@ export function run(
     env?: Record<string, string>;
   } = {},
 ): Run {
+  // test-select: loads artifacts/core/skills/pr-logbook/scripts/*.ts
   const entry = path.join(opts.skillDir ?? SKILL_DIR, "scripts", `${script}.ts`);
   const res = spawnSync(process.execPath, [entry, ...args], {
     cwd: opts.cwd ?? os.tmpdir(),

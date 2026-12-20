@@ -113,4 +113,5 @@ describe("status-mcp-server and uninstall-mcp-daemon against the installed MCP t
   );
 });
 
+// test-select: loads scripts/status-mcp-server.ts, scripts/uninstall-mcp-daemon.ts
 const entry0: Entry = (n) => [process.execPath, [`scripts/${n}.ts`]];

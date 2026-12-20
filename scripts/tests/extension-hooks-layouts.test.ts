@@ -44,6 +44,7 @@ for (const hook of HOOKS) {
         if (packageJson !== undefined)
           fs.writeFileSync(path.join(dir, "package.json"), packageJson);
         const copy = path.join(dir, "hook.ts");
+        // test-select: loads extensions/core/hello-world/hooks/prompt-logger.ts, extensions/core/hello-world/hooks/shell-logger.ts, extension-skeleton/hook/hooks/logger.ts
         fs.copyFileSync(path.join(REPO, `${hook}.ts`), copy);
         const result = runEntry(hook, { kind: "pipe", data: PAYLOAD }, copy);
         outcomes.push({

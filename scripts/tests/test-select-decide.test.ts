@@ -249,6 +249,30 @@ test("R3: a declared opaque site does not select", () => {
   assert.equal(decide([cap()], ["README.md"], files)["c"]?.selected, false);
 });
 
+const WIDE_GEN: Record<string, string> = Object.fromEntries(
+  Array.from({ length: 50 }, (_, i) => ["scripts/gen/f" + i + ".ts", ""]),
+);
+
+test("R3: an undeclared wide site (50 files or more) in a closure selects that capability on any change", () => {
+  const files = { ...FILES, ...WIDE_GEN, "scripts/lib/y.ts": "const p = `scripts/gen/${n}.ts`;\n" };
+
+  const d = decide([cap()], ["README.md"], files)["c"];
+
+  assert.deepEqual(d?.files, ["scripts/tests/two.test.ts"]);
+  assert.deepEqual(d?.reasons, ["opaque"]);
+});
+
+test("R3: a wide site declared by a glob under the limit does not select", () => {
+  const files = {
+    ...FILES,
+    ...WIDE_GEN,
+    "scripts/lib/y.ts":
+      "// test-select: loads scripts/gen/f1*.ts\nconst p = `scripts/gen/${n}.ts`;\n",
+  };
+
+  assert.equal(decide([cap()], ["README.md"], files)["c"]?.selected, false);
+});
+
 test("R2: an unresolvable import selects the capabilities whose closure holds the file, not the others", () => {
   const files = { ...FILES, "scripts/lib/y.ts": 'import "./gone.ts";\n' };
   const caps = [

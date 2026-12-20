@@ -57,6 +57,7 @@ export interface RecognitionOptions {
  * sibling `.ts` of the same directory and basename exists (spec 0266 R9).
  */
 export function orDirectSibling(exists: (path: string) => boolean): (path: string) => boolean {
+  // test-select: loads hooks/*.ts
   return (p) => exists(p) || (p.endsWith(".sh") && exists(`${p.slice(0, -".sh".length)}.ts`));
 }
 

@@ -28,6 +28,7 @@ import {
 } from "./lib/oracle-ts-runner.ts";
 
 const named = (names: readonly string[]): string[] =>
+  // test-select: loads scripts/tests/tier-resolution-*.test.ts, scripts/tests/antigravity-manage-sandbox.test.ts, scripts/tests/antigravity-tier-twin.test.ts, scripts/tests/print-manage-declarations.test.ts
   names.map((n) => `scripts/tests/${n}.test.ts`);
 const TIER = named([
   "tier-resolution-collision",

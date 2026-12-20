@@ -40,6 +40,7 @@ function code(text: string): string {
 
 describe("entry form", () => {
   for (const name of NAMES) {
+    // test-select: loads scripts/install-antigravity-extension.ts, scripts/install-claude-plugin.ts, scripts/install-copilot-plugin.ts, scripts/install-extension.ts, scripts/install-extension-all.ts, scripts/install-workspace.ts, scripts/link-extensions.ts, scripts/manage-*-component.ts, scripts/unlink-component.ts, scripts/unlink-extensions.ts
     const entry = `scripts/${name}.ts`;
     const text = fs.readFileSync(path.join(REPO, entry), "utf8");
     const lines = text.split("\n");

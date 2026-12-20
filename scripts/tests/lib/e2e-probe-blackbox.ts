@@ -71,6 +71,7 @@ export function shellLegUnavailable(script: string): string | false {
 
 /** The subject by file presence: the `.ts` twin when it exists, else the `.sh`. */
 export function subjectOf(script: string, leg?: "shell" | "entry"): Subject {
+  // test-select: loads scripts/probe-extension-hooks.ts, scripts/probe-extension-mcp-token.ts
   const ts = path.join(SCRIPTS, `${script}.ts`);
   const sh = path.join(SCRIPTS, `${script}.sh`);
   const forced = leg ?? process.env["PROBE_BLACKBOX_LEG"];

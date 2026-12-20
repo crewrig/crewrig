@@ -137,6 +137,7 @@ function render(
   platform: NodeJS.Platform,
 ): number {
   const fragment = readFragment(repo, hook, cli);
+  // test-select: loads hooks/*.ts
   const script = path.join(repo, "hooks", `${hook.descriptor.basename}.ts`);
   if (!fs.existsSync(script)) {
     err(`  ERROR: capture script not found at ${script}.`);

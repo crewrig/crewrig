@@ -72,6 +72,7 @@ function hermetic(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
 
 /** Run an entry unflagged on the runner's Node.js. */
 function runEntry(name: string, args: string[], env: NodeJS.ProcessEnv) {
+  // test-select: loads scripts/usage-*.ts
   return spawnSync(process.execPath, [path.join(SCRIPTS, `usage-${name}.ts`), ...args], {
     env,
     encoding: "utf8",
@@ -190,10 +191,12 @@ describe("runJs (R7)", () => {
 
 describe("entry form and mapping (R1, R7)", () => {
   for (const [name, target] of ENTRIES) {
+    // test-select: loads scripts/usage-*.ts
     const file = path.join(SCRIPTS, `usage-${name}.ts`);
     const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
     const lines = text.split("\n");
 
+    // test-select: loads scripts/usage-*.ts
     describe(`usage-${name}.ts`, () => {
       test("no module syntax or global declaration at column 0", () => {
         assert.ok(text !== "", "the entry exists");

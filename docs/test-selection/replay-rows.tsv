@@ -3,7 +3,7 @@
 # each run. The manual outcomes are committed here, not computed (R11(b)); see the note of each row.
 run	role	family	event	branch	head	created_at	pr	base_ref	failing_jobs	manual	manual_runs	note
 48402335285	fail	crewrig-launcher-ts	push	release/1822-distribution	a9596a2bc7de007e4a184ce2c66db03a352b8ecb	2026-12-09T20:50:54Z	-	-	modules / crewrig-launcher-ts		-	-
-48566809392	fail	golden-regen	push	release/1822-distribution	0e64002e10607d7d69b133cbf384b9ae49fdf3d2	2026-12-10T14:21:36Z	-	-	integration / golden-regen		-	-
+48566809392	fail	golden-regen	push	release/1822-distribution	0e64002e10607d7d69b133cbf384b9ae49fdf3d2	2026-12-10T14:21:36Z	-	-	integration / golden-regen	not-reproducible	fail=48566809392;pass=50262629121	push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (the golden-regen jobs of run 50262629121 are green). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today
 48649652998	fail	golden-regen	pull_request	fix/2265-mcp-claude-env	8593a2ccf39c46c9a905e960ef3c86844dc1d94e	2026-12-10T21:17:25Z	2267	release/1822-distribution	integration / golden-regen		-	-
 48731960466	fail	install-ts	pull_request	fix/2270-manage-reserved-mcp-names	eed2215559973aec609e258dc5d994e6e23c0c74	2026-12-11T06:54:17Z	2279	release/1822-distribution	modules / install-ts		-	-
 48833819531	fail	setup-modules-ts	pull_request	fix/2288-config-toml-escaping-link	1bbc9b32f63c7a312f97b5b1467c6eadbd959572	2026-12-11T17:13:29Z	2297	release/1822-distribution	modules / setup-modules-ts		-	-
@@ -32,3 +32,4 @@ run	role	family	event	branch	head	created_at	pr	base_ref	failing_jobs	manual	man
 50033714751	fail	golden-regen-setup	pull_request	fix/2236-dead-instructions	50bd62ea4a311769eaa5a10c3df58f728beb26b7	2026-12-17T10:39:54Z	2388	release/1822-distribution	integration / golden-regen-setup		-	-
 48896877257	pass	golden-regen	push	release/1822-distribution	0e9ee2d78366b136bc3ad74d56eaccd6a495b951	2026-12-11T23:19:41Z	-	-	-		-	-
 49608739396	pass	golden-regen	pull_request	fix/2362-inertness-prose	2f730435277fe6a425fa0a314faae401de92a699	2026-12-15T17:56:54Z	2363	main	-		-	pass of PR #2363 (base main) on the later head 2f7304352
+50262629121	pass	golden-regen	push	release/1822-distribution	9eedc713b480f3d5b43bdb229e3c5d91f42340d5	2026-12-18T09:04:43Z	-	-	-		-	pass of the golden-regen families on a descendant of the failing head 0e64002e1 (same branch)

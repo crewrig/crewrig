@@ -58,6 +58,7 @@ const CHAINS: readonly (readonly string[])[] = [
   ["component-twins-conformance", "component-twins-conformance-migrate"],
   ["component-resolve"],
   ["extension-conformance"],
+  // test-select: loads scripts/tests/build-components-conformance*.test.ts, scripts/tests/component-twins-conformance*.test.ts, scripts/tests/component-resolve.test.ts, scripts/tests/extension-conformance.test.ts
 ].map((chain) => chain.map((name) => path.join(TESTS, `${name}.test.ts`)));
 
 interface Run {

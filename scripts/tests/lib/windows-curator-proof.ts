@@ -32,6 +32,7 @@ export const golden = (name: string, file: "stdout" | "stderr"): string =>
 export const sampleFrictions = (): Buffer =>
   fs.readFileSync(path.join(SCRIPTS_DIR, "..", "assets", "sample-frictions.json"));
 
+// test-select: loads artifacts/library/skills/harness-curator/scripts/curate.ts
 export const entryPath = (name: string): string => path.join(SCRIPTS_DIR, `${name}.ts`);
 
 // A CommonJS stub: logs its argv, `auth status` exits GH_AUTH_EXIT (0), the label named by

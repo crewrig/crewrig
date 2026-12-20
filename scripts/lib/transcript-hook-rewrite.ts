@@ -94,6 +94,7 @@ function unconsentedReason(ctx: Context): string {
 function directCommand(
   ctx: Context,
 ): { ok: true; command: string; target: string } | { ok: false; reason: string } {
+  // test-select: loads hooks/*.ts
   const script = path.join(ctx.transcript.repo, "hooks", `${MEMPALACE_TRANSCRIPT.basename}.ts`);
   if (!fs.existsSync(script)) return { ok: false, reason: `the hook is not found at ${script}` };
   const target = physicalPath(script);

@@ -26,6 +26,7 @@ export function checkout(name: string, options: { ts?: boolean; basename?: strin
   const dir = path.join(root, name, "hooks");
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${base}.sh`), "#!/bin/bash\n");
+  // test-select: loads hooks/*.ts
   if (options.ts !== false) fs.writeFileSync(path.join(dir, `${base}.ts`), "// entry\n");
   return dir;
 }

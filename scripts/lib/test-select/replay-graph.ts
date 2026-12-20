@@ -1,27 +1,28 @@
 // replay-graph.ts — the import graphs of the R11(b) replay (spec 0325). Two graphs of one tree, built with the shadow's
-// resolvers (resolve.ts, scan.ts) and graph.ts's edge rules, minus two things. The `loads` declarations are not edges
-// here: the replay adds each stage's declarations itself (replay-decl.ts), so a stage without them has none. In the
-// strict graph, a literal whose value holds `*` (a `${...}` substitution, scan.ts) makes no edge, the basename fallback
-// of its resolution included. The strict graph is the diagnostic input of the wildcard policy (#2432); the spec outcome
-// is decided on the full graph.
+// resolvers (resolve.ts, scan.ts) and the literal rule of graph.ts (literalEdges), minus the declarations. A historical
+// tree carries no `loads` marker: the replay builds the raw graph with none, so a wide template (R3) adds no edge here,
+// and the replay adds each stage's declarations of the current branch itself (replay-decl.ts overlayGraph). In the strict
+// graph a subst literal (a template substitution under the limit, its basename fallback included) makes no edge; a
+// plain or inner literal with a `*` makes none in either graph. The strict graph is the diagnostic input of the
+// wildcard policy (#2432); the spec outcome is decided on the full graph.
 
-import type { FileFacts, Graph } from "./graph.ts";
-import { indexFiles, resolveCjs, resolveEsm, resolveLiteral, type FileIndex } from "./resolve.ts";
-import { scanRaw, scanSource } from "./scan.ts";
+import { literalEdges, shellLiteral, type FileFacts, type Graph } from "./graph.ts";
+import { indexFiles, resolveCjs, resolveEsm, type FileIndex } from "./resolve.ts";
+import { scanRaw, scanSource, type LiteralFact } from "./scan.ts";
 
 type Spec = ReturnType<typeof scanSource>["specs"][number];
 interface Parsed {
   specs: readonly Spec[];
-  literals: readonly string[];
+  literals: readonly LiteralFact[];
 }
 
 const JS_TS = /\.(?:ts|mts|cts|js|mjs|cjs)$/;
 const SHELL_PY = /\.(?:sh|py)$/;
 
 export interface ReplayGraphs {
-  /** Every literal edge: the shadow's edges, without the `loads` declarations. */
+  /** Every literal edge of the shadow's rule, without the `loads` declarations. */
   all: Graph;
-  /** The same, without the literal edges of a value that holds `*`. */
+  /** The same, without the subst literal edges (the wildcard diagnostic). */
   strict: Graph;
 }
 
@@ -39,9 +40,9 @@ export function replayGraphs(
       let out: Parsed | undefined;
       if (text !== undefined && JS_TS.test(file)) {
         const s = scanSource(text);
-        out = { specs: s.specs, literals: s.literals.map((l) => l.value) };
+        out = { specs: s.specs, literals: s.literals };
       } else if (text !== undefined && SHELL_PY.test(file)) {
-        out = { specs: [], literals: scanRaw(text).map((l) => l.value) };
+        out = { specs: [], literals: scanRaw(text).map(shellLiteral) };
       }
       parsed.set(file, out);
     }
@@ -63,7 +64,13 @@ function graphOver(
   const facts = (file: string): FileFacts => {
     const hit = memo.get(file);
     if (hit !== undefined) return hit;
-    const out: FileFacts = { edges: new Set(), undeclared: [], unresolved: [], reads: [] };
+    const out: FileFacts = {
+      edges: new Set(),
+      undeclared: [],
+      unresolved: [],
+      reads: [],
+      misplaced: [],
+    };
     const p = parse(file);
     if (p !== undefined) {
       for (const e of p.specs) {
@@ -72,10 +79,8 @@ function graphOver(
         if (target !== undefined) out.edges.add(target);
         else if (e.inner !== true) out.unresolved.push({ spec: e.spec, line: e.line });
       }
-      for (const value of p.literals) {
-        if (!wildcards && value.includes("*")) continue;
-        for (const f of resolveLiteral(index, file, value)) out.edges.add(f);
-      }
+      // The literal rule of graph.ts, with no marker: a wide site adds nothing here (replay-decl.ts overlays them).
+      for (const f of literalEdges(index, file, p.literals, wildcards).edges) out.edges.add(f);
     }
     memo.set(file, out);
     return out;

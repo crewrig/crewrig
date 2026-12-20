@@ -24,6 +24,7 @@ import {
 import type { Run } from "./lib/windows-proof-support.ts";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+// test-select: loads scripts/check-markdown-links.ts, scripts/check-no-machine-paths.ts, scripts/check-test-strays.ts, scripts/check-test-wiring.ts
 const entryPath = (name: string): string => path.join(repo, "scripts", `${name}.ts`);
 const lf = (text: string): string => text.replaceAll("\r\n", "\n");
 // A home-directory path literal, assembled at runtime so this file stays clean for the guard.

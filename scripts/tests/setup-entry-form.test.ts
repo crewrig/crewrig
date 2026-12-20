@@ -31,6 +31,7 @@ function code(text: string): string {
 
 describe("entry form", () => {
   for (const name of NAMES) {
+    // test-select: loads scripts/setup-*-interactive.ts
     const entry = `scripts/${name}.ts`;
     const text = fs.readFileSync(path.join(REPO, entry), "utf8");
     const lines = text.split("\n");

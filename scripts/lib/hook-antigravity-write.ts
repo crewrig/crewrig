@@ -136,6 +136,7 @@ export function rewriteAntigravityGuard(
       leave(at, registered, "its path cannot be resolved (variable or relative)");
       continue;
     }
+    // test-select: loads hooks/*.ts
     const target = parse.ext === "ts" ? registered : `${registered.slice(0, -".sh".length)}.ts`;
     if (!exists(target)) {
       leave(at, registered, "no .ts next to the registered .sh (an older checkout)");

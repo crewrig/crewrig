@@ -85,6 +85,7 @@ function run(tool: string, args: string[], work: string, root: string): Run {
   fs.mkdirSync(bin, { recursive: true });
   return spawnEntry({
     entry: `${tool} ${args.join(" ")}`,
+    // test-select: loads scripts/check-spec-id-reserved.ts, scripts/reserve-spec-id.ts
     script: path.join(repo, "scripts", `${tool}.ts`),
     args,
     shell: "pwsh",

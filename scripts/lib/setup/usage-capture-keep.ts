@@ -60,6 +60,7 @@ function readConfig(ctx: Pick<UcCtx, "io">, file: string): JsonObject | null | u
 
 /** The directory-less `${target%.*}.ts` of a live registered path, when it exists and can be spliced. */
 function targetTs(abs: string, target: string): string {
+  // test-select: loads hooks/*.ts
   const sibling = `${target.slice(0, target.lastIndexOf("."))}.ts`;
   return target !== abs && isRegularFile(sibling) && !isUnsafePath(sibling) ? sibling : abs;
 }

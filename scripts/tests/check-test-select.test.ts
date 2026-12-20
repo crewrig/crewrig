@@ -160,6 +160,137 @@ test("an uncovered data read is a warning and never fails the check", () => {
   );
 });
 
+/** `count` tracked files named scripts/gen/f<i>.ts: a template over them, scripts/gen/${n}.ts, names `count` files. */
+const gen = (count: number): Record<string, string> =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, i) => ["scripts/gen/f" + i + ".ts", TARGET]),
+  );
+
+test("R3: an undeclared wide site (an expansion of 50 files or more) is a finding named undeclared-wide-site", () => {
+  const out = guard({
+    ...gen(50),
+    "scripts/planted/wide.ts": "export const p = `scripts/gen/${n}.ts`;\n",
+  });
+  assert.equal(out.code, 1);
+  assert.deepEqual(out.findings, [
+    "scripts/planted/wide.ts:1: undeclared-wide-site: export const p = `scripts/gen/${n}.ts`;",
+  ]);
+});
+
+test("R3: a template over 49 files is an edge and not a finding", () => {
+  const out = guard({
+    ...gen(49),
+    "scripts/planted/under.ts": "export const p = `scripts/gen/${n}.ts`;\n",
+  });
+  assert.equal(out.code, 0, out.findings.join("\n"));
+});
+
+test("R3: a wide site declared by a glob under the limit passes; a glob that names nothing fails", () => {
+  const ok = guard({
+    ...gen(50),
+    "scripts/planted/decl.ts":
+      "// test-select: loads scripts/gen/f1*.ts\nexport const p = `scripts/gen/${n}.ts`;\n",
+  });
+  assert.equal(ok.code, 0, ok.findings.join("\n"));
+  assert.equal(ok.declarations, 1);
+
+  const none = guard({
+    ...gen(50),
+    "scripts/planted/decl.ts":
+      "// test-select: loads scripts/gen/zz*.ts\nexport const p = `scripts/gen/${n}.ts`;\n",
+  });
+  assert.deepEqual(none.findings, [
+    "scripts/planted/decl.ts:1: declared-glob: loads matches-nothing: scripts/gen/zz*.ts",
+  ]);
+});
+
+test("R3: a wide declaration (a glob of 50 files or more) is a finding named wide-declaration", () => {
+  const out = guard({
+    ...gen(50),
+    "scripts/planted/big.ts":
+      "// test-select: loads scripts/gen/*.ts\nexport const p = `scripts/gen/${n}.ts`;\n",
+  });
+  assert.deepEqual(out.findings, [
+    "scripts/planted/big.ts:2: wide-declaration: export const p = `scripts/gen/${n}.ts`;",
+  ]);
+});
+
+test("R3: a loads marker beside an under-limit template is a misplaced-loads finding", () => {
+  const out = guard({
+    ...gen(3),
+    "scripts/planted/beside.ts":
+      "// test-select: loads scripts/gen/*.ts\nexport const p = `scripts/gen/${n}.ts`;\n",
+  });
+  assert.deepEqual(out.findings, [
+    "scripts/planted/beside.ts:1: misplaced-loads: no opaque or wide site on this line or the next",
+  ]);
+});
+
+test("R2(b): a wide ${...} token of a shell file is wide-site-unsupported, it has no declaration syntax", () => {
+  const out = guard({
+    ...gen(50),
+    "scripts/planted/run.sh": 'bash "scripts/gen/${NAME}.ts"\n',
+  });
+  assert.deepEqual(out.findings, [
+    'scripts/planted/run.sh:1: wide-site-unsupported: bash "scripts/gen/${NAME}.ts"',
+  ]);
+});
+
+test("R2(b): a typed * in a plain string is glob text: no edge and no finding, even over 50 files", () => {
+  const out = guard({
+    ...gen(50),
+    "scripts/planted/glob.ts": 'export const g = "scripts/gen/*.ts";\n',
+  });
+  assert.equal(out.code, 0, out.findings.join("\n"));
+});
+
+/**
+ * A repository whose one capability (hub-a) runs scripts/tests/hub.test.ts, which imports `reach` modules through
+ * scripts/lib/hub.ts, next to `unused` modules nothing imports. The code files are the test, the hub and the modules.
+ */
+function hubRepo(reach: number, unused: number): Record<string, string> {
+  const m = (prefix: string, n: number): Record<string, string> =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => ["scripts/lib/" + prefix + i + ".ts", "export {};\n"]),
+    );
+  return {
+    "Taskfile.yml": "version: '3'\nincludes:\n  ci: ./taskfiles/ci.yml\n",
+    "taskfiles/ci.yml":
+      "version: '3'\nincludes:\n  gate: { taskfile: ./ci/gate.yml, flatten: true }\n",
+    "taskfiles/ci/gate.yml":
+      "version: '3'\ntasks:\n  hub-a:\n    cmds:\n      - node scripts/tests/hub.test.ts\n",
+    "ci/capabilities/standalone.yml":
+      'capabilities:\n  - id: hub-a\n    name: "hub-a"\n    trigger:\n      - on: pull-request\n        branches: [main]\n' +
+      '    portability: portable\n    paths:\n      - "scripts/tests/hub.test.ts"\n    command:\n      - task ci:hub-a\n',
+    "scripts/tests/hub.test.ts": 'import "../lib/hub.ts";\n',
+    "scripts/lib/hub.ts":
+      Array.from({ length: reach }, (_, i) => `import "./m${i}.ts";`).join("\n") + "\n",
+    ...m("m", reach),
+    ...m("u", unused),
+  };
+}
+
+test("R20: a capability whose entry closure holds more than half the code files is a saturated-closure finding", () => {
+  const out = guard(hubRepo(40, 10));
+  assert.equal(out.code, 1);
+  // 42 of 52 code files (80.8 %); the first file past the half in breadth-first order is index 26: scripts/lib/m24.ts.
+  assert.deepEqual(out.findings, [
+    "ci/capabilities/standalone.yml:1: saturated-closure: hub-a scripts/tests/hub.test.ts reaches 42 of 52 (80.8 %), first past the half: scripts/lib/m24.ts",
+  ]);
+});
+
+test("R20: a closure at or below half the code files passes", () => {
+  const out = guard(hubRepo(3, 40));
+  assert.equal(out.code, 0, out.findings.join("\n"));
+});
+
+test("R20: without a Taskfile.yml the bound is skipped, as it is without a capability reference", () => {
+  const files = hubRepo(40, 10);
+  delete files["Taskfile.yml"];
+  const out = guard(files);
+  assert.equal(out.code, 0, out.findings.join("\n"));
+});
+
 test("the CLI exits 1 on a planted site in a repository listed by git ls-files", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-test-select-cli-"));
   try {

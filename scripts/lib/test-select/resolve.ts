@@ -13,6 +13,12 @@ import path from "node:path";
 /** The trees the literal edges (R2(b)) name files in. */
 export const SOURCE_ROOTS = ["scripts/", "hooks/", "artifacts/"] as const;
 
+/**
+ * A template substitution whose expansion names this many files or more is a wide site (R3): it adds no edge and
+ * needs a `loads` declaration of its own. Below it the expansion is an edge (R2(b)).
+ */
+export const WIDE_SITE_LIMIT = 50;
+
 export interface FileIndex {
   /** Every tracked file, repository-relative and POSIX. */
   files: ReadonlySet<string>;
@@ -53,7 +59,8 @@ export function resolveEsm(index: FileIndex, from: string, spec: string): string
 /** The file a CommonJS relative specifier names, with Node's probing order. */
 export function resolveCjs(index: FileIndex, from: string, spec: string): string | undefined {
   const base = joinFrom(from, spec);
-  for (const c of [base, `${base}.js`, `${base}.json`, `${base}/index.js`]) {
+  // Suffix probes of one resolved path, not a spawn: concatenated so the wide-site rule (R3) reads no template.
+  for (const c of [base, base + ".js", base + ".json", base + "/index.js"]) {
     if (index.files.has(c)) return c;
   }
   return undefined;
