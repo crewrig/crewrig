@@ -22,7 +22,8 @@
 // `<path><TAB><blob-sha|deleted><TAB><#1822 comment URL>` matching the head content, so
 // any later edit of the accepted file re-opens the finding.
 //
-// Usage: evaluateInertness({ repoDir, base, head }); renderReport(result, label).
+// Usage: evaluateInertness({ repoDir, base, head }); renderReport(result, label, sections?).
+// The CI cost section (inertness-ci-cost.ts) is one of the optional `sections`.
 // Exit codes: not applicable (library); scripts/check-integration-inertness.ts maps them.
 // Finding-line format: `  FINDING <path> [<surface>[,<surface>]] — <reason>`.
 
@@ -242,8 +243,8 @@ export function evaluateInertness(opts: {
   return { changed: changes.length, findings, accepted: waived, problems };
 }
 
-/** The Markdown comment posted on epic #1822. */
-export function renderReport(r: InertnessResult, label: string): string {
+/** The Markdown comment posted on epic #1822; `sections` are Markdown blocks before the footer. */
+export function renderReport(r: InertnessResult, label: string, sections: string[] = []): string {
   const ok = r.findings.length === 0 && r.problems.length === 0;
   const lines = [`**R39 inertness check — ${ok ? "PASS" : "FINDINGS"}** — ${label}`, ""];
   lines.push(
@@ -255,6 +256,7 @@ export function renderReport(r: InertnessResult, label: string): string {
     lines.push(`- \`${f.path}\` (${f.status}) [${f.surfaces.join(", ")}] — ${f.reason}`);
   }
   for (const p of r.problems) lines.push(`- problem: ${p}`);
+  for (const s of sections) lines.push("", s);
   if (!ok) {
     lines.push(
       "",
