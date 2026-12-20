@@ -116,6 +116,7 @@
   "ci:playwright-mcp": "taskfiles/ci/governance.yml",
   "ci:pre-push": "taskfiles/ci.yml",
   "ci:pre-ready": "taskfiles/ci.yml",
+  "ci:queue-only": "taskfiles/ci.yml",
   "ci:ratchet": "taskfiles/ci/gate.yml",
   "ci:ratchet-selftest": "taskfiles/ci/governance-b.yml",
   "ci:release-driver-modules-ts": "taskfiles/ci/modules.yml",

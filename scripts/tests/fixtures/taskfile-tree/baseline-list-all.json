@@ -468,6 +468,10 @@
     "desc": "Run the fast subset of the CI checks on HEAD with no draft relaxation, before a pull request is marked ready, opened as non-draft or pushed to once ready (spec 0279 R23). Usage: task ci:pre-ready"
   },
   {
+    "name": "ci:queue-only",
+    "desc": "Run locally the Linux capabilities the merge queue adds over the pull_request run of this changeset, before an enqueue; --list prints the plan, --linux runs them in a Linux container (spec 0279 R24). Usage: task ci:queue-only -- [--list] [--linux] [--jobs N] [--timeout S]"
+  },
+  {
     "name": "ci:ratchet",
     "desc": "Run the footprint ratchet (pre-push mirror of the CI job)"
   },
