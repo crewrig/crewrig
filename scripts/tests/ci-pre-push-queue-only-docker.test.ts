@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { WORK_DIR } from "../lib/ci-pre-push/queue-only-docker.ts";
+import { PLATFORM } from "../lib/ci-pre-push/queue-only-docker.ts";
 import { dockerfileText, imageTag, readPins } from "../lib/ci-pre-push/queue-only-image.ts";
 import {
   capOf,
@@ -73,7 +74,7 @@ after(() => fs.rmSync(root, { recursive: true, force: true }));
 const c = (name: string): Case => cases[name] as Case;
 const tagOf = (): string => {
   const pins = readPins(repo.dir);
-  return imageTag(dockerfileText(pins.task, pins.yq));
+  return imageTag(dockerfileText(pins.task, pins.yq, PLATFORM));
 };
 
 describe("image build and platform (acceptance 17, 19)", () => {
@@ -86,7 +87,10 @@ describe("image build and platform (acceptance 17, 19)", () => {
       indexOf(calls, (x) => x.argv[0] === "image") < indexOf(calls, (x) => x.argv[0] === "build"),
     );
     assert.deepEqual(calls[1]?.argv, ["image", "inspect", tagOf()]);
-    assert.equal(build[0]?.stdin, dockerfileText(readPins(repo.dir).task, readPins(repo.dir).yq));
+    assert.equal(
+      build[0]?.stdin,
+      dockerfileText(readPins(repo.dir).task, readPins(repo.dir).yq, PLATFORM),
+    );
     assert.ok(c("merge").run.out.includes(`ci-queue-only: image: ${tagOf()} built in 0s`));
   });
 
@@ -97,15 +101,15 @@ describe("image build and platform (acceptance 17, 19)", () => {
     assert.ok(c("ancestor").run.out.some((l) => l.endsWith(`image: ${tagOf()} present, reused`)));
   });
 
-  it("passes --platform linux/amd64 to build and run, and DOCKER_DEFAULT_PLATFORM to every call", () => {
+  it("passes the native --platform to build and run, and DOCKER_DEFAULT_PLATFORM to every call", () => {
     const calls = c("merge").fd.calls();
     const platformOf = (a: string[]): string | undefined => a[a.indexOf("--platform") + 1];
 
-    assert.equal(platformOf(calls.find((x) => x.argv[0] === "build")?.argv ?? []), "linux/amd64");
-    assert.equal(platformOf(calls.find((x) => x.argv[0] === "run")?.argv ?? []), "linux/amd64");
+    assert.equal(platformOf(calls.find((x) => x.argv[0] === "build")?.argv ?? []), PLATFORM);
+    assert.equal(platformOf(calls.find((x) => x.argv[0] === "run")?.argv ?? []), PLATFORM);
     assert.ok(calls.length > 8);
     for (const call of calls)
-      assert.equal(call.env["DOCKER_DEFAULT_PLATFORM"], "linux/amd64", call.argv.join(" "));
+      assert.equal(call.env["DOCKER_DEFAULT_PLATFORM"], PLATFORM, call.argv.join(" "));
   });
 });
 

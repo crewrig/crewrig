@@ -91,6 +91,11 @@ export function imageYqLine(versions: readonly string[], pin: string): string {
   return line(`yq: image carries ${versions.join(", ")}, default pin ${pin}`);
 }
 
+/** The node line of container mode (#2502): the platform and the Node release the image carries, the queue's to compare. */
+export function imageNodeLine(platform: string, nodeVersion: string): string {
+  return line(`node: image ${platform}, Node ${nodeVersion}`);
+}
+
 /** The `tree:` text (R24i4): the working tree in host mode; the merge result, or HEAD alone, in container mode. */
 export function treeLine(
   mode: Mode,

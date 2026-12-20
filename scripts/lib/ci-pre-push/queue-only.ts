@@ -18,6 +18,7 @@ import path from "node:path";
 import { DEFAULT_YQ_VERSION } from "../build-ci/tools.ts";
 import type { CapRecord } from "../ci-parity/state.ts";
 import { dirtyNotice } from "./hooks.ts";
+import { NODE_PIN } from "./queue-only-image.ts";
 import type { Base } from "./queue-only-plan.ts";
 import type { HostRunnerOptions } from "./queue-only-pool.ts";
 import {
@@ -31,6 +32,7 @@ import {
 import { executeRun, type ContainerApi } from "./queue-only-run.ts";
 import {
   hintLine,
+  imageNodeLine,
   imageYqLine,
   line,
   linuxDirtyLine,
@@ -178,8 +180,11 @@ async function run(argv: readonly string[], d: Resolved): Promise<number> {
   if (container !== undefined && pins !== undefined) {
     const toolset = container.imageToolset();
     probes = containerProbes(host, toolset);
-    tag = container.imageTag(container.dockerfileText(pins.task, pins.yq));
-    yq = [imageYqLine(toolset.yqVersions, DEFAULT_YQ_VERSION)];
+    tag = container.imageTag(container.dockerfileText(pins.task, pins.yq, container.PLATFORM));
+    yq = [
+      imageYqLine(toolset.yqVersions, DEFAULT_YQ_VERSION),
+      imageNodeLine(container.PLATFORM, NODE_PIN.version),
+    ];
   }
 
   const qp = await plan.planQueueOnly(ref.text, base.files);

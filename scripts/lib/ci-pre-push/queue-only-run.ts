@@ -46,6 +46,7 @@ export type ContainerApi = Pick<
   | "dockerCli"
   | "preflight"
   | "ensureImage"
+  | "PLATFORM"
   | "containerName"
   | "startContainer"
   | "prepareTree"
