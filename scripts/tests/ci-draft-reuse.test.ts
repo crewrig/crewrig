@@ -68,7 +68,7 @@ const DRAFT_ID = DRAFT_RUN["id"] as number;
 const PR_SCOPE_JOB = JOBS.jobs.find((j) => j["name"] === "pr-scope") as Obj;
 const JOB_ID = PR_SCOPE_JOB["id"] as number;
 const HEAD = String(DRAFT_RUN["head_sha"]);
-const TREE = "7c1d5a3f0b9e4d2a8f6c1e0b3a5d7f9c2e4b6a80";
+const TREE = "f7b67ad05cf2b5b889a741602985f475c1bafb93";
 const OTHER_TREE = "0123456789abcdef0123456789abcdef01234567";
 const OTHER_HEAD = "f".repeat(40);
 const SELECTED = ",docs-index,lint-markdown,";
@@ -188,7 +188,7 @@ describe("the fixtures and the helpers are consistent", () => {
     assert.deepEqual([d.reuse, d.runId, d.tree], [true, String(DRAFT_ID), TREE]);
     assert.match(d.reason, new RegExp(String(DRAFT_ID)));
   });
-  it("the fixtures are the real shapes: a pr-scope job whose steps end in the evidence step, a real warning beside the notice", () => {
+  it("the fixtures are real data (run 50609686340, its merge commit 97ad0149 and that commit's tree) with the added evidence step and annotation in the shape of their neighbours: a pr-scope job whose steps end in the evidence step, a real warning beside the notice", () => {
     assert.equal(DRAFT_RUN["path"], WORKFLOW);
     assert.equal(DRAFT_RUN["event"], "pull_request");
     assert.deepEqual(
@@ -1764,6 +1764,77 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
       );
       assert.deepEqual(api.seen, [], "zero API calls");
       assert.match(fs.readFileSync(path.join(dir, "summary.md"), "utf8"), /under specs\//);
+    } finally {
+      await api.close();
+      cleanup(dir);
+    }
+  });
+
+  it("R40 item 18, a rename out of specs/ with real git: the old path under specs/ still counts, so the lookup is refused with zero API calls", async () => {
+    // A spec file renamed to docs/: with rename detection `git diff --name-only` lists the destination only, which is
+    // outside specs/. The script passes --no-renames, so both paths are listed and the old one refuses (R40 item 18).
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-draft-reuse-"));
+    const git = (...args: string[]) =>
+      exec(
+        "git",
+        [
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.com",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        dir,
+        cleanEnv({}),
+      );
+    await git("init", "-q", "-b", "main");
+    fs.mkdirSync(path.join(dir, "specs"));
+    fs.writeFileSync(path.join(dir, "specs", "0001-x.md"), "# a spec\n".repeat(40));
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "base");
+    fs.mkdirSync(path.join(dir, "docs"));
+    await git("mv", "specs/0001-x.md", "docs/0001-x.md");
+    await git("commit", "-q", "-m", "move the spec out of specs/");
+    // The premise of the case: with rename detection on, the old path is not listed.
+    const detected = (await git("diff", "--name-only", "HEAD^1", "HEAD")).stdout.trim();
+    assert.equal(detected, "docs/0001-x.md");
+    const tree = (await git("rev-parse", "HEAD^{tree}")).stdout.trim();
+    const api = await serve(
+      worldOf({
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
+      }),
+    );
+    try {
+      const r = await exec(
+        NODE[0] as string,
+        NODE.slice(1),
+        dir,
+        scriptEnv(dir, { GITHUB_API_URL: api.root }),
+      );
+      assert.equal(r.code, 0, r.stderr);
+      assert.equal(
+        fs.readFileSync(path.join(dir, "out.txt"), "utf8"),
+        "reuse=false\nreuse-run-id=\n",
+      );
+      assert.deepEqual(api.seen, [], "zero API calls");
+      assert.match(fs.readFileSync(path.join(dir, "summary.md"), "utf8"), /under specs\//);
+      // defaultDeps lists both paths of the rename.
+      const probe = `
+        import { defaultDeps } from ${JSON.stringify(SCRIPT)};
+        console.log(JSON.stringify(defaultDeps({}).readChanged()));`;
+      const listed = await exec(
+        process.execPath,
+        ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--input-type=module", "-e", probe],
+        dir,
+        cleanEnv({}),
+      );
+      assert.deepEqual((JSON.parse(listed.stdout) as string[]).sort(), [
+        "docs/0001-x.md",
+        "specs/0001-x.md",
+      ]);
     } finally {
       await api.close();
       cleanup(dir);
