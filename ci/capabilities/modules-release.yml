@@ -158,6 +158,7 @@ capabilities:
       - "scripts/tests/lib/fast-clock.ts"
       - "scripts/tests/lib/hostile-tar.ts"
       - "scripts/tests/lib/launcher-rig.ts"
+      - "scripts/tests/lib/production-ports.ts"
     portability: portable
     requires:
       runtime: node@24

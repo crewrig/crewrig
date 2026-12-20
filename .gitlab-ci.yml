@@ -4336,6 +4336,7 @@ build-components-ts:
         - "scripts/tests/lib/org-rig.ts"
         - "scripts/tests/lib/org-toolchain.ts"
         - "scripts/tests/lib/path-scrub.ts"
+        - "scripts/tests/lib/production-ports.ts"
         - "scripts/tests/lib/release-engine-fixture.ts"
         - "docs/cli-matrix.md"
         - "Taskfile.yml"
@@ -5302,6 +5303,7 @@ release-framework-modules-ts:
         - "scripts/tests/lib/fast-clock.ts"
         - "scripts/tests/lib/hostile-tar.ts"
         - "scripts/tests/lib/launcher-rig.ts"
+        - "scripts/tests/lib/production-ports.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 packaging-modules-ts:

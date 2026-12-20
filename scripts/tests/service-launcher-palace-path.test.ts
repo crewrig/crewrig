@@ -75,10 +75,26 @@ test("A3 custom palace path is substituted into the launcher", () => {
 interface Run {
   readonly code: number | null;
   readonly dumped: string | undefined;
+  /** The launcher's stdout and stderr, so a failure names its own cause. */
+  readonly output: string;
 }
+
+// The launcher refuses fast on a taken port (spec 0252 R11(e)) and exits 1 with this text.
+// A port probed free and released can be taken by a parallel test process before the launcher
+// binds it, so that one exit is retried on a fresh port; any other exit is a real result.
+const PORT_TAKEN = /port \d+ on \S+ is already in use/;
+const MAX_ATTEMPTS = 5;
 
 /** Run the installed launcher against a stand-in daemon that dumps its own palace env. */
 async function runLauncher(name: string, palace: string, ambient?: string): Promise<Run> {
+  let run = await runLauncherOnce(name, palace, ambient);
+  for (let n = 1; n < MAX_ATTEMPTS && run.code === 1 && PORT_TAKEN.test(run.output); n++) {
+    run = await runLauncherOnce(name, palace, ambient);
+  }
+  return run;
+}
+
+async function runLauncherOnce(name: string, palace: string, ambient?: string): Promise<Run> {
   const chroma = http.createServer((_q, res) => res.end("{}"));
   await new Promise<void>((r) => chroma.listen(0, "127.0.0.1", r));
   const free = net.createServer();
@@ -111,9 +127,19 @@ async function runLauncher(name: string, palace: string, ambient?: string): Prom
   };
   if (ambient !== undefined) env.MEMPALACE_PALACE_PATH = ambient;
   try {
-    const child = spawn(process.execPath, [paths.launcher], { env, stdio: "ignore" });
+    const child = spawn(process.execPath, [paths.launcher], {
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (output += d));
     const code = await new Promise<number | null>((r) => child.on("close", r));
-    return { code, dumped: existsSync(dump) ? readFileSync(dump, "utf8") : undefined };
+    return {
+      code,
+      dumped: existsSync(dump) ? readFileSync(dump, "utf8") : undefined,
+      output,
+    };
   } finally {
     chroma.close();
   }
@@ -122,14 +148,22 @@ async function runLauncher(name: string, palace: string, ambient?: string): Prom
 // A4: the launcher exports the configured path to the daemon env (behavioural)
 test("A4 child env carries the configured MEMPALACE_PALACE_PATH", { skip: !posix }, async () => {
   const set = await runLauncher("a4-set", CUSTOM, "/ambient/ignored");
-  assert.equal(set.dumped, CUSTOM, "configured value reaches the daemon, over the ambient one");
+  assert.equal(
+    set.dumped,
+    CUSTOM,
+    `configured value reaches the daemon, over the ambient one (exit ${set.code}: ${set.output})`,
+  );
   const none = await runLauncher("a4-empty", "");
-  assert.equal(none.dumped, "<unset>", "empty configuration leaves the variable unset");
+  assert.equal(
+    none.dumped,
+    "<unset>",
+    `empty configuration leaves the variable unset (exit ${none.code}: ${none.output})`,
+  );
   const kept = await runLauncher("a4-ambient", "", "/ambient/kept");
   assert.equal(
     kept.dumped,
     "/ambient/kept",
-    "empty configuration does not clobber the ambient value",
+    `empty configuration does not clobber the ambient value (exit ${kept.code}: ${kept.output})`,
   );
 });
 
