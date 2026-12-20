@@ -110,8 +110,6 @@ capabilities:
       - "artifacts/core/skills/github-actions/scripts/**"
       - "artifacts/core/skills/gitlab-ci/scripts/**"
       - "artifacts/core/skills/pr-reviewer/scripts/**"
-      - "taskfiles/ci.yml"
-      - "taskfiles/ci/integration.yml"
       - "Taskfile.yml"
       - ".gitlab-ci.yml"
       - "taskfiles/**"
@@ -119,7 +117,7 @@ capabilities:
       - "scripts/lib/taskfile-tree-parse.ts"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable
-    select: {mode: shadow, reads: ["hooks/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/fragments/subagent-conventions.md", "artifacts/core/skills/github-actions/scripts/**", "artifacts/core/skills/gitlab-ci/scripts/**", "artifacts/core/skills/pr-reviewer/scripts/**", "taskfiles/ci.yml", "taskfiles/ci/integration.yml"]}
+    select: {mode: shadow, reads: ["hooks/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/fragments/subagent-conventions.md", "artifacts/core/skills/github-actions/scripts/**", "artifacts/core/skills/gitlab-ci/scripts/**", "artifacts/core/skills/pr-reviewer/scripts/**"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]

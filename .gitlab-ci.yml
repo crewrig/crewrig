@@ -3470,8 +3470,6 @@ golden-regen-base:
         - "artifacts/core/skills/github-actions/scripts/**"
         - "artifacts/core/skills/gitlab-ci/scripts/**"
         - "artifacts/core/skills/pr-reviewer/scripts/**"
-        - "taskfiles/ci.yml"
-        - "taskfiles/ci/integration.yml"
         - "Taskfile.yml"
         - ".gitlab-ci.yml"
         - "taskfiles/**"
