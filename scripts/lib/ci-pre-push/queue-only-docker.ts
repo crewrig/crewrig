@@ -10,12 +10,18 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { scrubGitEnv } from "../git-env.ts";
-import { IMAGE_PATH, dockerfileText, imageTag, type QueueOnlyPins } from "./queue-only-image.ts";
+import {
+  CI_HOME,
+  IMAGE_PATH,
+  dockerfileText,
+  imageTag,
+  type QueueOnlyPins,
+} from "./queue-only-image.ts";
 import { QueueOnlyError, type Runner } from "./queue-only-types.ts";
 
 export const PLATFORM = "linux/amd64";
 /** The clone the container works in (R24(i)4); the user of the image is `ci`, whose home holds it. */
-export const WORK_DIR = "/home/ci/w";
+export const WORK_DIR = `${CI_HOME}/w`;
 /** The read-only mount of the host git common directory (R24(i)4). */
 export const SOURCE_DIR = "/src.git";
 
@@ -144,7 +150,7 @@ export async function startContainer(
 export async function prepareTree(d: Docker, name: string, t: TreeSpec): Promise<void> {
   const exec = (cwd: string, argv: string[]): Promise<{ code: number; out: string }> =>
     d(["exec", "-e", `PWD=${cwd}`, "-w", cwd, name, ...argv]);
-  let r = await exec("/home/ci", ["git", "clone", "--no-checkout", SOURCE_DIR, WORK_DIR]);
+  let r = await exec(CI_HOME, ["git", "clone", "--no-checkout", SOURCE_DIR, WORK_DIR]);
   if (r.code !== 0)
     throw new QueueOnlyError(
       `ci-queue-only: the clone of the repository into the container failed (exit ${r.code}: ${tail(r.out)}); check the repository and run again`,

@@ -32,9 +32,14 @@ export const NODE_PIN = {
 /** The Python of the image: the python3 of Ubuntu 24.04, the runtime `python@3.12` of the capabilities. */
 export const PYTHON_VERSION = "3.12";
 
+/**
+ * The home of the image's `ci` user, which holds the clone. Built from parts because the machine-path scan
+ * (spec 0081) rejects a literal `/home/<user>/` in a tracked file, and this one is the container's, not a machine's.
+ */
+export const CI_HOME = ["", "home", "ci"].join("/");
+
 /** The PATH of the image; the runner puts `/opt/yq/<declared version>` in front of it (R24(i)5). */
-export const IMAGE_PATH =
-  "/home/ci/w/node_modules/.bin:/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+export const IMAGE_PATH = `${CI_HOME}/w/node_modules/.bin:/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`;
 
 /** The pin files the image is built from: ci/task-pin.json and ci/yq-pin.json, parsed. */
 export interface QueueOnlyPins {

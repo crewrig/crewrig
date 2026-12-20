@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { WORK_DIR } from "../lib/ci-pre-push/queue-only-docker.ts";
 import { dockerfileText, imageTag, readPins } from "../lib/ci-pre-push/queue-only-image.ts";
 import {
   CAP_IDS,
@@ -200,8 +201,8 @@ describe("the environment of every exec (acceptance 24)", () => {
       const e = execOf(call);
       assert.equal(e?.env["BASE_REF"], repo.mergeBase);
       assert.equal(e?.env["PIP_BREAK_SYSTEM_PACKAGES"], "1");
-      assert.equal(e?.env["PWD"], "/home/ci/w");
-      assert.equal(e?.cwd, "/home/ci/w");
+      assert.equal(e?.env["PWD"], WORK_DIR);
+      assert.equal(e?.cwd, WORK_DIR);
       assert.deepEqual(e?.cmd.slice(0, 3), ["timeout", "--kill-after=10", "77"]);
       assert.ok(
         Object.keys(e?.env ?? {}).every((k) => k !== "CREWRIG_PR_DRAFT" && !k.startsWith("GIT_")),
@@ -224,7 +225,7 @@ describe("the tree of a run (acceptance 29, 30)", () => {
     const merge = at("merge", repo.headSha);
 
     assert.deepEqual(gitCmds(calls).slice(0, 3), [
-      "git clone --no-checkout /src.git /home/ci/w",
+      `git clone --no-checkout /src.git ${WORK_DIR}`,
       `git checkout --detach ${repo.targetSha}`,
       `git merge --no-edit ${repo.headSha}`,
     ]);
