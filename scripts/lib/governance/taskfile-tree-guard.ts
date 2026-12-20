@@ -39,6 +39,10 @@ export const ROOT_READER_ALLOW: ReadonlyMap<string, string> = new Map([
   ],
   ["scripts/tests/taskfile-tree.test.ts", "builds fixture roots for the loader"],
   [
+    "scripts/lib/test-select/saturation.ts",
+    "tests that the root Taskfile exists to skip the R20 bound on a tree without one; the tree itself loads through taskfile-tree.ts",
+  ],
+  [
     "scripts/tests/check-test-select.test.ts",
     "writes its own root Taskfile into a mkdtemp fixture tree (the R20 saturation fixtures)",
   ],
