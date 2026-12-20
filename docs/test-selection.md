@@ -521,8 +521,9 @@ importing file and then the whole tree by basename.
 The rule now: a typed `*` is glob text and adds no edge; a `${...}` template
 adds its expansion when it names fewer than 50 files (`WIDE_SITE_LIMIT`), and
 otherwise is a wide site that needs a `// test-select: loads <glob>` marker
-naming the files the site is really called with (72 markers, none matching 50
-files or more). An undeclared wide site is a finding of
+naming the files the site is really called with (of the 72 wide sites on `main`,
+70 now carry a marker, none matching 50 files or more, and the 2 suffix probes of
+`resolve.ts` and `closure-walk.ts` are written as concatenation, being no spawn). An undeclared wide site is a finding of
 `scripts/check-test-select.ts` and puts the capability in the shadow
 selection (fail safe). R20 fails the same check when any entry closure exceeds
 50 % of the code files.
@@ -743,7 +744,7 @@ Exemptions (`patternScanExemptions`):
 | `scripts/lib/ts-scope.ts` | tooling | the tracked-path list of the TypeScript scope of the ratchet and lint checks; a shared helper of the checks, not a suite | `ratchet`, `lint-typescript`, `callers-sweep`, `ci-budget`, `test-wiring-selftest`, `path-ownership`, `host-safety`, `ci-budget-selftest`, `lint-typescript-selftest`, `build-components-ts`, `extension-builders-ts`, `skill-scripts-ts`, `install-ts`, `setup-modules-ts`, `ci-durations-refresh`, `windows-setup-units` |
 | `scripts/tests/build-components-built-trees.test.ts` | tooling | lists the git-tracked files of a throwaway repository the build wrote (a sandbox of its own, not the checkout) | `lint-typescript-selftest` |
 | `scripts/tests/check-taskfile-commands.test.ts` | tooling | a quoted git command in a fixture string of the forbidden-utility checker; no enumeration happens | `check-taskfile-commands-selftest`, `check-taskfile-tree`, `check-taskfile-tree-selftest` |
-| `scripts/tests/check-test-select.test.ts` | tooling | a quoted git command in a test title, and a planted repository the test creates itself; no enumeration of the checkout | `check-test-select-selftest` |
+| `scripts/tests/check-test-select.test.ts` | tooling | a quoted git command in a test title, and a planted repository the test creates itself; no enumeration of the checkout | `check-test-select-selftest`, `check-taskfile-tree`, `check-taskfile-tree-selftest` |
 | `scripts/tests/e2e-defaults-config.test.ts` | tooling | single-path index lookups (git ls-files --error-unmatch) of two named files, not a pattern | `e2e` |
 | `scripts/tests/e2e-docs-lock.test.ts` | tooling | a single-path index lookup (git ls-files --error-unmatch) of one named file, not a pattern | `e2e` |
 | `scripts/tests/lib/author-rig.ts` | tooling | lists the HEAD tree of a sandbox repository the test created, to append one raw entry; not the checkout | `crewrig-launcher-ts-b`, `crewrig-launcher-ts`, `windows-crewrig-author` |
