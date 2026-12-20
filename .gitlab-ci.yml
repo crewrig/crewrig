@@ -1470,6 +1470,7 @@ node-floor-guard:
       changes:
         - "scripts/lib/node-floor-guard.js"
         - "scripts/tests/node-floor-guard.test.ts"
+        - "scripts/tests/lib/es5-scan.ts"
         - "package.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 

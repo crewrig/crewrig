@@ -1,20 +1,14 @@
 // ci-node-floor.test.ts — the regression guard of the Node.js floor (spec 0240 R3, ticket #2494): no repository CI
 // file pins a Node.js major below FLOOR. The single source of the floor is scripts/lib/node-floor-guard.js.
 //
-// findPins(files) and findBelowFloor(files, floor) are pure. Each file's scope is decided by its path:
-//   - .github/workflows/*.yml: `node-version:`, the `node:` input of a ci-job call, `node:N` image references;
-//   - .github/actions/**/action.yml: the same, and the default of the `node` input;
-//   - ci/capabilities/*.yml: `runtime: node@N`, in scalar, list and flow forms;
-//   - .gitlab-ci.yml: `image: node:N` and `name: node:N` (the same `node:N` pattern);
-//   - scripts/lib/build-ci/*.ts: literal `node:N` and `node@N` pins.
-// Any other path is out of scope: the skill references under .github/skills/**, the test fixtures and the docs
-// hold examples of pins, not repository CI.
-//
-// Comments: in YAML a line whose first non-space character is `#` is ignored, and so is the text from a ` #` on.
-// In TypeScript every line counts, comments included: a doc comment that quotes a pin is a pin someone may copy.
-// A version may be quoted or dotted ('24.0.0'). An expression (`${{ inputs.node }}`) is not a version: not flagged.
-//
-// The real-tree case reads the files with readdirSync, not `git ls-files`, so a file not yet tracked is checked too.
+// findPins(files) and findBelowFloor(files, floor) are pure. A file's scope is its path: workflows, composite actions
+// (and the default of their `node` input), capabilities (`runtime: node@N`), .gitlab-ci.yml (`node:N`) and the generator
+// sources scripts/lib/build-ci/*.ts (literal `node:N`, `node@N`). The skill references, test fixtures and docs are out.
+// A version may be quoted, dotted, `v`-prefixed or ranged (">=20", '~20'). A listed version counts in a flow list
+// (`node: [20, 22]`), a block list or `default:` under a valueless `node:` or `node-version:` key. An expression
+// (`${{ inputs.node }}`) is not a version. In YAML a `#` line, and the text from a ` #` on, is ignored; in TypeScript
+// every line counts, since a doc comment quoting a pin is a pin someone may copy. The real-tree case reads the files
+// with readdirSync, not `git ls-files`, so a file not yet tracked is checked too.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -49,11 +43,18 @@ const SCOPES: [RegExp, Kind][] = [
   [/^scripts\/lib\/build-ci\/[^/]+\.ts$/, "typescript"],
 ];
 
+/** A version as a pin writes it: an optional quote, an optional range or `v` prefix, then the major and the rest. */
+const VERSION = String.raw`['"]?\s*(?:[v~^<>=]+\s*)?(\d+(?:\.\d+)*)`;
+
 const PIN_PATTERNS: RegExp[] = [
-  /\bnode-version:\s*['"]?(\d+(?:\.\d+)*)/g,
-  /\bnode:\s*['"]?(\d+(?:\.\d+)*)/g,
-  /(?<![\w@/.-])node@(\d+(?:\.\d+)*)/g,
+  new RegExp(String.raw`\bnode-version:\s*${VERSION}`, "g"),
+  new RegExp(String.raw`\bnode:\s*${VERSION}`, "g"),
+  new RegExp(String.raw`(?<![\w@/.-])node@(?:[v~^<>=]+)?(\d+(?:\.\d+)*)`, "g"),
 ];
+/** A flow list after a `node:` or `node-version:` key: `node: [20, 22]`, `node-version: [ "22.x" ]`. */
+const FLOW_LIST = /\bnode(?:-version)?:\s*\[([^\]]*)\]/g;
+/** One list item or value, anchored, in the VERSION form. */
+const ITEM = new RegExp(`^\\s*${VERSION}`);
 
 function kindOf(filePath: string): Kind | null {
   for (const [pattern, kind] of SCOPES) {
@@ -73,18 +74,22 @@ function pinOf(filePath: string, line: number, text: string, version: string): P
   return { path: filePath, line, text, major: Number(version.split(".")[0]) };
 }
 
-/** The default of a `node:` input of a composite action: the `default:` lines nested under the `node:` key. */
-function nodeInputDefaults(filePath: string, lines: string[]): Pin[] {
+/**
+ * The versions listed under a `node:` or `node-version:` key with no value on its line: the `- N` items of a block
+ * list and the `default:` value of a composite input. Lines nested under the key are read until one dedents to it.
+ */
+function blockVersions(filePath: string, lines: string[]): Pin[] {
   const found: Pin[] = [];
   lines.forEach((raw, index) => {
-    const head = /^(\s*)node:\s*$/.exec(codeOf(raw, "yaml"));
+    const head = /^(\s*)(?:node|node-version):\s*$/.exec(codeOf(raw, "yaml"));
     if (head === null) return;
     const indent = head[1].length;
     for (let j = index + 1; j < lines.length; j++) {
       const body = codeOf(lines[j], "yaml");
       if (body.trim() === "") continue;
       if (body.length - body.trimStart().length <= indent) break;
-      const version = /^\s*default:\s*['"]?(\d+(?:\.\d+)*)/.exec(body);
+      const item = /^\s*(?:-|default:)(.*)$/.exec(body);
+      const version = item === null ? null : ITEM.exec(item[1]);
       if (version !== null) found.push(pinOf(filePath, j + 1, body.trim(), version[1]));
     }
   });
@@ -105,8 +110,14 @@ export function findPins(files: RepoFile[]): Pin[] {
           pins.push(pinOf(file.path, index + 1, raw.trim(), match[1]));
         }
       }
+      for (const flow of code.matchAll(FLOW_LIST)) {
+        for (const item of flow[1].split(",")) {
+          const version = ITEM.exec(item);
+          if (version !== null) pins.push(pinOf(file.path, index + 1, raw.trim(), version[1]));
+        }
+      }
     });
-    if (kind === "action") pins.push(...nodeInputDefaults(file.path, lines));
+    if (kind !== "typescript") pins.push(...blockVersions(file.path, lines));
   }
   return pins;
 }
@@ -163,10 +174,20 @@ const BELOW_FLOOR: [string, string][] = [
   [WORKFLOW, "node-version: '22.12.0'"],
   [WORKFLOW, 'node-version: "22"'],
   [WORKFLOW, "node-version: 22 # the minimum"],
+  [WORKFLOW, "node-version: v22"],
+  [WORKFLOW, 'node-version: ">=20"'],
+  [WORKFLOW, "node-version: '~20'"],
+  [WORKFLOW, "node-version: ^20.11"],
   [WORKFLOW, "      with: {mode: run, id: x, node: 22, install: none}"],
   [WORKFLOW, "        node: 20"],
+  [WORKFLOW, "        node-version: [20, 24]"],
+  [WORKFLOW, '        node-version: [ "22.x" ]'],
+  [WORKFLOW, "      matrix: {node: [20, 22]}"],
+  [WORKFLOW, "    node-version:\n      - 24\n      - 20"],
+  [WORKFLOW, "    node:\n      - 22"],
   [WORKFLOW, "    container: node:22-bookworm"],
   [CAPABILITY, "      runtime: node@22"],
+  [CAPABILITY, "      runtime: node@v22"],
   [CAPABILITY, "      runtime: [python@3.12, node@22]"],
   [CAPABILITY, '      runtime: "node@22.12.0"'],
   [GITLAB, "  image: node:22"],
@@ -181,10 +202,16 @@ const BELOW_FLOOR: [string, string][] = [
 const NOT_BELOW_FLOOR: [string, string][] = [
   [WORKFLOW, "node-version: 24"],
   [WORKFLOW, 'node-version: "24.0.0"'],
+  [WORKFLOW, "node-version: v24"],
+  [WORKFLOW, 'node-version: ">=24"'],
   [WORKFLOW, "node-version: ${{ inputs.node }}"],
   [WORKFLOW, "        node: ${{ inputs.node }}"],
+  [WORKFLOW, "        node-version: [${{ inputs.node }}]"],
+  [WORKFLOW, 'node-version: [ "24.x", 26 ]'],
+  [WORKFLOW, "    node-version:\n      - ${{ inputs.node }}\n      - 24"],
   [WORKFLOW, "# node-version: 22"],
   [WORKFLOW, "node-version: 24 # was 22"],
+  [WORKFLOW, "node-version: [24, 26] # was [20, 22]"],
   [CAPABILITY, "      runtime: node@24"],
   [CAPABILITY, "      runtime: [python@3.12, node@24]"],
   [CAPABILITY, "# runtime: node@22 (historical)"],
@@ -212,6 +239,12 @@ describe("findBelowFloor: pins below the floor are flagged", () => {
   test("each versioned form is listed: node@20, node@22 and '22.12.0' each give one problem", () => {
     const text = "      runtime: [node@20, node@22]\n";
     assert.equal(findBelowFloor([{ path: CAPABILITY, text }], FLOOR).length, 2);
+  });
+
+  test("each item of a flow list is listed: [20, 22] gives two problems, [24, 20] one", () => {
+    const flow = (text: string) => findBelowFloor([{ path: WORKFLOW, text }], FLOOR).length;
+    assert.equal(flow("node-version: [20, 22]"), 2);
+    assert.equal(flow("node-version: [24, 20]"), 1);
   });
 
   test("a problem line names the file, the line, the pin and the floor", () => {

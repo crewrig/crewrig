@@ -300,6 +300,7 @@ capabilities:
     paths:
       - "scripts/lib/node-floor-guard.js"
       - "scripts/tests/node-floor-guard.test.ts"
+      - "scripts/tests/lib/es5-scan.ts"
       - "package.json"
     portability: portable
     requires:

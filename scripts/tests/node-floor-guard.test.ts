@@ -4,12 +4,14 @@
 //   (a) a child process runs the guard under a simulated `process.version` below 24 (a preload overrides it), and
 //       the diagnostic is asserted: exit 1, empty stdout, one stderr line naming the version found, the floor and the
 //       download page, and no module-loading or syntax error instead;
-//   (b) an ES5-only scanner reads the guard source and reports every construct an old release cannot parse. The
-//       guard is plain ES5 so that it can print its diagnostic on such a release; the scanner keeps it that way.
+//   (b) an ES5-only scanner (scripts/tests/lib/es5-scan.ts) reads the guard source and reports every construct an old
+//       release cannot parse. The guard is plain ES5 so that it can print its diagnostic on such a release; the
+//       scanner keeps it that way.
 // `evaluate` is exercised directly for the version matrix, and the opt-in `--deps` mode is covered two ways:
 // `evaluateDeps` as a pure function, and the file itself, copied into a scratch repository root with no node_modules.
 //
-// Built-in modules only (`node:*`): the `node-floor-guard` job runs this file without an install.
+// Built-in modules only (`node:*`), plus the scanner module that imports none: the `node-floor-guard` job runs this
+// file without an install.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -19,6 +21,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { findEs5Violations } from "./lib/es5-scan.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const GUARD = path.join(REPO, "scripts", "lib", "node-floor-guard.js");
@@ -182,160 +185,7 @@ describe("default mode on a scratch root with no node_modules", () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// ES5-only scanner (part b). A tokenizer, not a parser. It skips comments, quoted strings and regex literals, and
-// flags each construct of FLAGGED_WORDS and the punctuators below wherever it occurs as code. A template literal is
-// flagged at its opening backtick, and its body is skipped up to the next unescaped backtick (a backtick nested in
-// `${}` is not followed). A `/` starts a regex literal unless the previous code token can end an expression; a
-// closing `)`, `]` or `}` is taken to end one, so a regex literal directly after a block is not recognised.
-
-interface Es5Finding {
-  line: number;
-  construct: string;
-}
-
-const FLAGGED_WORDS = new Set(["const", "let", "class", "async", "await", "import", "yield"]);
-const WORDS_BEFORE_EXPRESSION = new Set([
-  "return",
-  "typeof",
-  "instanceof",
-  "in",
-  "of",
-  "new",
-  "delete",
-  "void",
-  "throw",
-  "case",
-  "do",
-  "else",
-  "yield",
-  "await",
-]);
-
-type Previous =
-  | { kind: "none" }
-  | { kind: "value" }
-  | { kind: "word"; text: string }
-  | { kind: "punct"; text: string };
-
-/** The index just past a quoted string starting at `start`; stops before a raw line feed (unterminated). */
-function skipQuoted(source: string, start: number): number {
-  const quote = source.charAt(start);
-  let i = start + 1;
-  while (i < source.length) {
-    const ch = source.charAt(i);
-    if (ch === quote) return i + 1;
-    if (ch === "\n") return i;
-    i += ch === "\\" ? 2 : 1;
-  }
-  return source.length;
-}
-
-/** The index just past the template literal whose opening backtick is at `start`. */
-function skipTemplate(source: string, start: number): number {
-  let i = start + 1;
-  while (i < source.length) {
-    const ch = source.charAt(i);
-    if (ch === "`") return i + 1;
-    i += ch === "\\" ? 2 : 1;
-  }
-  return source.length;
-}
-
-/** The index just past the regex literal (with its flags) whose opening slash is at `start`. */
-function skipRegex(source: string, start: number): number {
-  let i = start + 1;
-  let inClass = false;
-  while (i < source.length) {
-    const ch = source.charAt(i);
-    if (ch === "\n") return i;
-    if (ch === "\\") {
-      i += 2;
-      continue;
-    }
-    if (inClass) {
-      if (ch === "]") inClass = false;
-    } else if (ch === "[") {
-      inClass = true;
-    } else if (ch === "/") {
-      i++;
-      while (i < source.length && /[A-Za-z]/.test(source.charAt(i))) i++;
-      return i;
-    }
-    i++;
-  }
-  return source.length;
-}
-
-function regexMayStart(previous: Previous): boolean {
-  if (previous.kind === "none") return true;
-  if (previous.kind === "value") return false;
-  if (previous.kind === "word") return WORDS_BEFORE_EXPRESSION.has(previous.text);
-  return ![")", "]", "}"].includes(previous.text);
-}
-
-function findEs5Violations(source: string): Es5Finding[] {
-  const findings: Es5Finding[] = [];
-  const flag = (pos: number, construct: string): void => {
-    findings.push({ line: source.slice(0, pos).split("\n").length, construct });
-  };
-  let previous: Previous = { kind: "none" };
-  let i = 0;
-  while (i < source.length) {
-    const c = source.charAt(i);
-    const next = source.charAt(i + 1);
-    if (/\s/.test(c)) {
-      i++;
-    } else if (c === "/" && next === "/") {
-      const end = source.indexOf("\n", i);
-      i = end === -1 ? source.length : end;
-    } else if (c === "/" && next === "*") {
-      const end = source.indexOf("*/", i + 2);
-      i = end === -1 ? source.length : end + 2;
-    } else if (c === '"' || c === "'") {
-      i = skipQuoted(source, i);
-      previous = { kind: "value" };
-    } else if (c === "`") {
-      flag(i, "`");
-      i = skipTemplate(source, i);
-      previous = { kind: "value" };
-    } else if (c === "/" && regexMayStart(previous)) {
-      i = skipRegex(source, i);
-      previous = { kind: "value" };
-    } else if (/[A-Za-z_$]/.test(c)) {
-      let end = i + 1;
-      while (end < source.length && /[A-Za-z0-9_$]/.test(source.charAt(end))) end++;
-      const word = source.slice(i, end);
-      if (FLAGGED_WORDS.has(word)) flag(i, word);
-      previous = { kind: "word", text: word };
-      i = end;
-    } else if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(next))) {
-      let end = i + 1;
-      while (end < source.length && /[0-9A-Za-z_.]/.test(source.charAt(end))) end++;
-      previous = { kind: "value" };
-      i = end;
-    } else if (c === "=" && next === ">") {
-      flag(i, "=>");
-      previous = { kind: "punct", text: "=>" };
-      i += 2;
-    } else if (c === "?" && next === "?") {
-      flag(i, "??");
-      previous = { kind: "punct", text: "??" };
-      i += 2;
-    } else if (c === "?" && next === "." && !/[0-9]/.test(source.charAt(i + 2))) {
-      flag(i, "?.");
-      previous = { kind: "punct", text: "?." };
-      i += 2;
-    } else if (c === "." && next === "." && source.charAt(i + 2) === ".") {
-      flag(i, "...");
-      previous = { kind: "punct", text: "..." };
-      i += 3;
-    } else {
-      previous = { kind: "punct", text: c };
-      i++;
-    }
-  }
-  return findings;
-}
+// ES5-only scanner (part b): the scanner itself is scripts/tests/lib/es5-scan.ts. The cases below pin its behaviour.
 
 describe("ES5-only scanner (part b): each construct is flagged", () => {
   const cases: [string, string][] = [
@@ -386,6 +236,12 @@ describe("ES5-only scanner (part b): comments, strings and regex literals do not
     assert.deepEqual(findEs5Violations("var d = a / b / c; var e = d / 2;\n"), []);
   });
 
+  test("a division after a parenthesised operand is not taken for a regex literal: the const after it is flagged", () => {
+    assert.deepEqual(findEs5Violations("var r = (a) / 2; const z = 1;\n"), [
+      { line: 1, construct: "const" },
+    ]);
+  });
+
   test("a ? followed by a digit is the conditional operator, not optional chaining", () => {
     assert.deepEqual(findEs5Violations("var v = a ? .5 : 1;\n"), []);
   });
@@ -401,6 +257,38 @@ describe("ES5-only scanner (part b): comments, strings and regex literals do not
       "}",
     ].join("\n");
     assert.deepEqual(findEs5Violations(sample), []);
+  });
+});
+
+describe("ES5-only scanner (part b): a regex literal after a block or a control header is not read as division", () => {
+  test("a regex literal after an if header is skipped: the const after it is flagged", () => {
+    assert.deepEqual(findEs5Violations("if (a) /'/.test(b); const c = 1;\n"), [
+      { line: 1, construct: "const" },
+    ]);
+  });
+
+  test("a regex literal after a while header is skipped: the let after it is flagged", () => {
+    assert.deepEqual(findEs5Violations('while (n--) /"/.exec(s); let z = 1;\n'), [
+      { line: 1, construct: "let" },
+    ]);
+  });
+
+  test("a regex literal after a closing brace is skipped: the const on a later line is flagged", () => {
+    assert.deepEqual(findEs5Violations("function f() {}\n/'/.test(x);\nconst c = 1;\n"), [
+      { line: 3, construct: "const" },
+    ]);
+  });
+
+  test("a regex literal after a block then a planted const on the same line is flagged", () => {
+    assert.deepEqual(findEs5Violations("if (ok) { run(); } /'/.test(s); const c = 1;\n"), [
+      { line: 1, construct: "const" },
+    ]);
+  });
+
+  test("a call's closing parenthesis still ends an operand: a slash after it is a division", () => {
+    assert.deepEqual(findEs5Violations("var n = f(a) / 2; var m = g(b) / 3 / 4; const z = 1;\n"), [
+      { line: 1, construct: "const" },
+    ]);
   });
 });
 
