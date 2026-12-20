@@ -122,8 +122,41 @@ const AMENDMENTS: readonly Amendment[] = [
   {
     prefix: "Before pushing, always rebase the worktree branch against th",
     from: "Before pushing, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files:",
-    to: "Before pushing to a base that is not queue-protected, always rebase the worktree branch against the upstream main to avoid merge conflicts on shared files; on a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the precondition is the merge-queue one (the PR is ready, `ci-result` is green on its ready head and it has no merge conflict), so rebase only on a conflict GitHub reports or to fix an ejection, and regenerate generated outputs with their builder, never by hand-merging them (`docs/merge-queue.md`). The rebase command:",
+    to: "Before pushing to a base that is not queue-protected, always rebase the worktree branch onto its own base (`origin/<base>`: the release branch on `release/**`, never `main`) to avoid merge conflicts on shared files; on a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the precondition is the merge-queue one (the PR is ready, `ci-result` is green on its ready head and it has no merge conflict), so rebase only on a conflict GitHub reports or to fix an ejection, and regenerate generated outputs with their builder, never by hand-merging them (`docs/merge-queue.md`). The rebase command:",
     requirement: "0155 R1, ADR-0030 d.6",
+  },
+  // #2470: the creation, verification and rebase fences name origin/<base> (spec 0288 R23 bases),
+  // and the cwd-anchoring sentence names the Tier 1 ref as origin/<branch>. Each prefix is the
+  // first 60 characters of its baseline paragraph.
+  {
+    prefix: "```sh\ngit worktree add -b <branch-name> .worktrees/<ticket-i",
+    from: "git worktree add -b <branch-name> .worktrees/<ticket-id> crewrig/main",
+    to: "git fetch origin <base> && git worktree add -b <branch-name> .worktrees/<ticket-id> origin/<base>",
+    requirement: "0155 R1, #2470",
+  },
+  {
+    prefix: "**Per-command cwd anchoring.** Every Bash command that opera",
+    from: "against `crewrig/<branch>`)",
+    to: "against `origin/<branch>`)",
+    requirement: "#2470",
+  },
+  {
+    prefix: "```sh\ngit fetch crewrig <branch>\ngit --no-pager log --onelin",
+    from: 'git fetch crewrig <branch>\ngit --no-pager log --oneline -5 crewrig/<branch>\ngit --no-pager show "crewrig/<branch>:<path>"\ngit --no-pager diff crewrig/main...crewrig/<branch>',
+    to: 'git fetch origin <base> <branch>\ngit --no-pager log --oneline -5 origin/<branch>\ngit --no-pager show "origin/<branch>:<path>"\ngit --no-pager diff origin/<base>...origin/<branch>',
+    requirement: "0155 R1, #2470",
+  },
+  {
+    prefix: '```sh\nscratch="$(mktemp -d)"\ngit fetch crewrig <branch>\ngit ',
+    from: 'git fetch crewrig <branch>\ngit archive "crewrig/<branch>"',
+    to: 'git fetch origin <branch>\ngit archive "origin/<branch>"',
+    requirement: "0155 R1, #2470",
+  },
+  {
+    prefix: "```sh\ngit fetch crewrig && git rebase crewrig/main\n```",
+    from: "git fetch crewrig && git rebase crewrig/main",
+    to: "git fetch origin <base> && git rebase origin/<base>",
+    requirement: "0155 R1, #2470",
   },
   // Spec 0155 R1, ADR-0030 d.6: cleanup step 3. The 1-4 list is one paragraph for this guard, so
   // `from` is step 3 alone, which occurs once in it; steps 1, 2 and 4 are unchanged.
@@ -545,5 +578,15 @@ describe("agent-team-protocol split guards (spec 0274)", () => {
         assert.ok(effectivePaths(cap, t).includes(p), `trigger path ${p}`);
       }
     }
+  });
+});
+
+describe("worktree remote naming (#2470)", () => {
+  test("AGENTS.md and worktree-isolation.md name origin, never a crewrig remote", () => {
+    const stale = ["git fetch crewrig", "crewrig/main", "crewrig/<"];
+    const found = ["AGENTS.md", `${ROLE_DIR}/worktree-isolation.md`].flatMap((rel) =>
+      stale.filter((s) => read(REPO, rel).includes(s)).map((s) => `${rel}: ${s}`),
+    );
+    assert.deepEqual(found, []);
   });
 });
