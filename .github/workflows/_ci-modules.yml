@@ -1,11 +1,11 @@
 # Reusable workflow: the `modules` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here verbatim.
-# Issue #2321 step 8c: 7 jobs in four lanes (spec 0287 R29, R30), plus the release-only successor crewrig-launcher-ts
-# (8 jobs, still four lanes), plus the lane successor crewrig-extension-ts of spec 0321 step 9 (9 jobs, still four lanes),
-# plus crewrig-launcher-ts-b, the second shard of the launcher suites (ticket #2156: 10 jobs, still four lanes). M1
-# skill-scripts-ts > crewrig-launcher-ts; M2 modules-units-a > node-24-0-floor > crewrig-launcher-ts-b; M3 modules-units-b >
-# model-ci-tooling-ts; M4 extension-builders-ts > build-components-ts > crewrig-extension-ts. A lane head runs on S (spec
-# 0287 R28); a successor runs on `!cancelled() && (S)`, so a skipped or failed predecessor does not hide it.
+# Issue #2321 step 8c: 7 jobs in four lanes (spec 0287 R29, R30), then the launcher suites crewrig-launcher-ts (8 jobs), the
+# extension suites crewrig-extension-ts of spec 0321 step 9 (9 jobs) and the second launcher shard crewrig-launcher-ts-b of
+# ticket #2156 (10 jobs), still in four lanes. Packed by spec 0287 R42 (issue #2510), head first: M1 crewrig-launcher-ts >
+# model-ci-tooling-ts; M2 crewrig-launcher-ts-b > node-24-0-floor; M3 skill-scripts-ts > modules-units-a; M4 modules-units-b >
+# extension-builders-ts > build-components-ts > crewrig-extension-ts. A lane head runs on S (spec 0287 R28); a successor runs
+# on `!cancelled() && (S)`, so a skipped or failed predecessor does not hide it.
 name: CI modules
 
 on:
@@ -16,7 +16,7 @@ on:
 jobs:
   # Spec 0258 R27-R29 (ticket #1337), PR A: the skill-script oracle and its YAML leg. Linux only: the
   # goldens are Linux bytes. `jq` and `git` come with the runner image; `yq` is pinned to v4.44.3 (the
-  # version the goldens were generated with) and its sha256 is checked. Lane M1 on its own: a floor (181 s).
+  # version the goldens were generated with) and its sha256 is checked. Lane M3 head (spec 0287 R42).
   skill-scripts-ts:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',skill-scripts-ts,') }}
     runs-on: ubuntu-latest
@@ -28,13 +28,11 @@ jobs:
           yq: "4.44.3"
 
   # Spec 0314 (ticket #2101): the organization launcher and `crewrig init` suites. Linux only; localhost servers and a
-  # temporary HOME, no network. Runs without devDependencies, like the launcher's users. Lane successor of
-  # skill-scripts-ts (spec 0287 R29, R30): the suites are too long for the 10-minute bound of a grouped job, and a
-  # successor holds no slot of its own. First of two shards (ticket #2156): crewrig-launcher-ts-b runs the other files, after
-  # node-24-0-floor on lane M2.
+  # temporary HOME, no network. Runs without devDependencies, like the launcher's users. Lane head of M1 (spec 0287 R42):
+  # the suites are too long for the 10-minute bound of a grouped job, and a head starts with the stage, so it does not
+  # wait for skill-scripts-ts. First of two shards (ticket #2156): crewrig-launcher-ts-b runs the other files, on lane M2.
   crewrig-launcher-ts:
-    needs: skill-scripts-ts
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-launcher-ts,')) }}
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-launcher-ts,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,11 +40,13 @@ jobs:
         with:
           id: crewrig-launcher-ts
 
-  # Issue #2321 step 8c, lane M2 head. Spec 0049 R33, spec 0287 R29: the two members share node 24 and no yq. Install
-  # levels ascend (none, then omit-dev). Every member has paths:, so the head runs on S. timeout-minutes: 10 is a hang
-  # guard, since a hung member would hold the lane's slot for the six-hour default; the members' maxima sum to 183 s.
+  # Issue #2321 step 8c; lane M3 successor of skill-scripts-ts (spec 0287 R42). Spec 0049 R33, spec 0287 R29: the two
+  # members share node 24 and no yq. Install levels ascend (none, then omit-dev). Every member has paths:, so the job runs
+  # on S. timeout-minutes: 10 is a hang guard, since a hung member would hold the lane's slot for the six-hour default; the
+  # members' maxima sum to 183 s.
   modules-units-a:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',install-ts,') || contains(inputs.selected, ',release-driver-modules-ts,') || contains(inputs.selected, ',release-framework-modules-ts,') }}
+    needs: skill-scripts-ts
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',install-ts,') || contains(inputs.selected, ',release-driver-modules-ts,') || contains(inputs.selected, ',release-framework-modules-ts,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -86,9 +86,10 @@ jobs:
   # guards against a hung entry suite in any member holding one of the 20 concurrency slots until the six-hour default.
   # The former six jobs ran 12 to 21 s each on the runner (last eight green build runs, 2026-12-15), so 10 minutes is a
   # hang guard for the whole group; it is not the sum of member limits, since the former jobs had none.
-  # Lane M2 successor (issue #2321 step 8c). Every member has `paths:` (issue #2475), so the condition lists all seven.
+  # Lane M2 successor of crewrig-launcher-ts-b (issue #2321 step 8c, spec 0287 R42). Every member has `paths:` (issue #2475),
+  # so the condition lists all seven.
   node-24-0-floor:
-    needs: modules-units-a
+    needs: crewrig-launcher-ts-b
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',usage-capture-node-24-0,') || contains(inputs.selected, ',worktree-guard-node-24-0,') || contains(inputs.selected, ',mempalace-transcript-node-24-0,') || contains(inputs.selected, ',install-ts-node-24-0,') || contains(inputs.selected, ',build-components-ts-node-24-0,') || contains(inputs.selected, ',extension-builders-ts-node-24-0,') || contains(inputs.selected, ',crewrig-module-type-node-24-0,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -137,12 +138,10 @@ jobs:
         if: failure()
 
   # Ticket #2156: the second shard of the organization launcher suites (crewrig-launcher-ts holds the first; the two task
-  # file lists are disjoint, ci-launcher-shards.test.ts). Linux only, no devDependencies, like the first shard. A lane
-  # successor of node-24-0-floor (spec 0287 R29, R30): it holds no slot of its own. It starts after 216 s of lane M2
-  # (modules-units-a 136 s, node-24-0-floor 80 s); the first shard starts after 135 s of lane M1 (skill-scripts-ts).
+  # file lists are disjoint, ci-launcher-shards.test.ts). Linux only, no devDependencies, like the first shard. Lane head of
+  # M2 (spec 0287 R42): it starts with the stage, and node-24-0-floor follows it on the lane.
   crewrig-launcher-ts-b:
-    needs: node-24-0-floor
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-launcher-ts-b,')) }}
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-launcher-ts-b,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -150,9 +149,9 @@ jobs:
         with:
           id: crewrig-launcher-ts-b
 
-  # Issue #2321 step 8c, lane M3 head. Spec 0049 R33, spec 0287 R29: the three members share node 24 and no yq. Install
-  # levels ascend (none, then omit-dev, then ci). Every member has paths:, so the head runs on S. timeout-minutes: 10 is a
-  # hang guard (see modules-units-a); the members' maxima sum to 166 s.
+  # Issue #2321 step 8c, lane M4 head (spec 0287 R42). Spec 0049 R33, spec 0287 R29: the three members share node 24 and no
+  # yq. Install levels ascend (none, then omit-dev, then ci). Every member has paths:, so the job runs on S. timeout-minutes:
+  # 10 is a hang guard (see modules-units-a); the members' maxima sum to 166 s.
   modules-units-b:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',governance-checks-ts,') || contains(inputs.selected, ',setup-modules-ts,') || contains(inputs.selected, ',packaging-modules-ts,') }}
     runs-on: ubuntu-latest
@@ -190,9 +189,9 @@ jobs:
   # Spec 0262 R21-R23 (ticket #1339): the model-CI-tooling suites and their shell differential legs.
   # Linux only. `jq` comes with the runner image; `yq` is pinned to v4.44.3 and its sha256 is checked.
   # Glob discovery: later PRs add scripts/tests/model-ci-tooling-*.test.ts files without editing this job.
-  # Lane M3 successor.
+  # Lane M1 successor of crewrig-launcher-ts (spec 0287 R42).
   model-ci-tooling-ts:
-    needs: modules-units-b
+    needs: crewrig-launcher-ts
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',model-ci-tooling-ts,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -203,9 +202,11 @@ jobs:
           yq: "4.44.3"
 
   # Spec 0254 R22, R27: the TypeScript extension and plugin builder suites, the golden proof and the real-tree check.
-  # Lane M4 head. A classic job: `install: install` is outside the install ladder of spec 0049 R33 (none, omit-dev, ci).
+  # Lane M4 successor of modules-units-b (spec 0287 R42). A classic job: `install: install` is outside the install ladder of
+  # spec 0049 R33 (none, omit-dev, ci).
   extension-builders-ts:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-builders-ts,') }}
+    needs: modules-units-b
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',extension-builders-ts,')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -230,8 +231,8 @@ jobs:
           yq: "4.54.1"
 
   # Spec 0321 (ticket #2156), step 9: the extension family suites with the full install (devDependencies, esbuild for the
-  # bundle suite). Lane M4 successor of build-components-ts (spec 0287 R29, R30): a successor holds no slot of its own. It
-  # follows the short lane M4 (175 s), not the launcher shard of lane M1, so the lane that ends the stage is not made longer.
+  # bundle suite). Lane M4 successor of build-components-ts (spec 0287 R29, R30, R42): a successor holds no slot of its own.
+  # It is the last job of lane M4.
   crewrig-extension-ts:
     needs: build-components-ts
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-extension-ts,')) }}

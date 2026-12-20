@@ -4,9 +4,9 @@ capabilities:
   # Ticket #2156: the second shard of the organization launcher suites. The suites of `crewrig-launcher-ts`
   # (ci/capabilities/modules-other.yml) run in two jobs of about the same test time; this capability runs the files that
   # `task ci:crewrig-launcher-ts-b` names, and no file of the task `ci:crewrig-launcher-ts` (ci-launcher-shards.test.ts). The
-  # `paths:` and `requires` are those of the first shard, so a change that starts one starts both. A lane successor of
-  # node-24-0-floor (.github/workflows/_ci-modules.yml, spec 0287 R29, R30): it holds no slot of its own. It lives in a part
-  # file of its own because ci/capabilities/modules-other.yml is near the per-file limit (spec 0309 R1).
+  # `paths:` and `requires` are those of the first shard, so a change that starts one starts both. A lane head (lane M2,
+  # spec 0287 R42): it holds one of the four slots of the stage (R30), and node-24-0-floor follows it on the lane. It lives
+  # in a part file of its own because ci/capabilities/modules-other.yml is near the per-file limit (spec 0309 R1).
   - id: crewrig-launcher-ts-b
     group: modules
     name: "Run the organization launcher, crewrig init, build, setup and update suites (second shard)"
