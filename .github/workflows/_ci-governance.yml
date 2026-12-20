@@ -159,9 +159,9 @@ jobs:
           id: lint-specs-selftest
           install: install
 
-  # Spec 0314 R4, R10 (ticket #2101): the organization launcher's runtime floor, on Node.js 22 (the real case of the floor
-  # suite). No install and no path gate: the suite imports nothing from the repository, and node-floor-guard.js refuses
-  # Node.js 22. Lane G2 successor of lint-specs-selftest (spec 0287 R29, R30): a successor holds no slot of its own.
+  # Spec 0314 R4, R10 (ticket #2101) and R19 as amended by #2494: the organization launcher's runtime floor, on Node.js 24;
+  # the floor cases below 24 run under a simulated version. No install and no path gate: the suite imports nothing from
+  # the repository. Lane G2 successor of lint-specs-selftest (spec 0287 R29, R30): a successor holds no slot of its own.
   crewrig-launcher-floor:
     needs: lint-specs-selftest
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-launcher-floor,')) }}
@@ -171,7 +171,7 @@ jobs:
       - uses: ./.github/actions/ci-job
         with:
           id: crewrig-launcher-floor
-          node: 22
+          node: 24
           install: none
 
   # Lane G2 tail, pull-request only (spec 0287 R28). The scripting-conventions greps (docs/scripting-conventions.md, Rules
@@ -377,7 +377,8 @@ jobs:
         if: failure()
         uses: ./.github/actions/cancel-on-failure
 
-  # Spec 0240 R3: the floor guard's failure path on a real pre-24 Node.js.
+  # Spec 0240 R3 (#2494): the floor guard's refusal, proven on Node.js 24 by a child process under a simulated version
+  # below 24 and by an ES5-only scan of the guard source. Built-ins only: no install.
   node-floor-guard:
     needs: changeset-coverage-test
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',node-floor-guard,')) }}
@@ -387,22 +388,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
-      - name: Run the guard and expect a rejection
-        run: 'if node scripts/lib/node-floor-guard.js >guard.out 2>&1; then echo "guard accepted Node $(node -v)"; exit 1; fi'
-
-      - name: Diagnostic names the detected version
-        run: 'grep -F "$(node -v) detected" guard.out'
-
-      - name: Diagnostic names the required floor
-        run: 'grep -F "requires Node.js >= 24" guard.out'
-
-      - name: Diagnostic names where to obtain Node.js
-        run: 'grep -F "https://nodejs.org/en/download" guard.out'
-
-      - name: No module-loading or syntax error instead
-        run: 'if grep -E "SyntaxError|ERR_|Cannot find module" guard.out; then exit 1; fi'
+      - name: Test the floor guard refusal and its ES5 source
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/node-floor-guard.test.ts
       - name: Cancel workflow on job failure
         if: failure()
         uses: ./.github/actions/cancel-on-failure

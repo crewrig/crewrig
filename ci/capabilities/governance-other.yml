@@ -137,14 +137,14 @@ capabilities:
     command:
       - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/harness-curator-curate-fixture.test.ts scripts/tests/harness-curator-curate-units.test.ts scripts/tests/harness-curator-apply-dry-run.test.ts scripts/tests/harness-curator-apply-units.test.ts scripts/tests/harness-curator-setup-schedule.test.ts scripts/tests/harness-curator-real-palace.test.ts"
 
-  # Spec 0314 R4, R10 (ticket #2101): the organization launcher's runtime floor on Node.js 22. On a runtime below 24 the
-  # launcher prints one sentence naming Node.js 24, exits 10 and reads neither the pin nor the network. The real case runs
-  # only on this Node.js 22 leg; the simulated cases run on every runtime. The suite imports nothing from the repository,
-  # so the job needs no install and no floor guard (node-floor-guard.js refuses Node.js 22). Never gated, like every
-  # node@22 capability (see `changeset-coverage`).
+  # Spec 0314 R4, R10 (ticket #2101) and R19 as amended by #2494: the organization launcher's runtime floor, on Node.js 24.
+  # On a runtime below 24 the launcher prints one sentence naming Node.js 24, exits 10 and reads neither the pin nor the
+  # network. Every case below 24 is simulated (a preload sets the version the launcher sees); no job runs a real Node.js
+  # below 24. The suite imports nothing from the repository, so the job needs no install and no floor guard. Not
+  # changeset-gated.
   - id: crewrig-launcher-floor
     group: governance
-    name: "Organization launcher runtime floor on Node.js 22"
+    name: "Organization launcher runtime floor on Node.js 24"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]
@@ -157,7 +157,7 @@ capabilities:
       - "scripts/lib/crewrig-cli/**"
     portability: portable
     requires:
-      runtime: node@22
+      runtime: node@24
       tools: [task]
     command:
       - task ci:crewrig-launcher-floor

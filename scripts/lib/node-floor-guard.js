@@ -31,9 +31,9 @@
 // change.
 //
 // Stable tokens: the floor diagnostic always contains `requires Node.js >= 24`.
-// Two assertions depend on it — the `node-floor-guard` CI capability
-// (ci/capabilities/) and scripts/tests/node-floor-guard.test.ts. Change
-// the wording only together with both. The dependency diagnostic always
+// The assertions that depend on it live in scripts/tests/node-floor-guard.test.ts,
+// run by the `node-floor-guard` CI capability (ci/capabilities/). Change the
+// wording only together with that test. The dependency diagnostic always
 // contains `run: task lint-bootstrap`, asserted by the same test file.
 //
 // Admitted to the JavaScript ratchet through ci/js-exceptions.txt, category

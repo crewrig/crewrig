@@ -17,7 +17,7 @@ export class BuildCiError extends Error {
 
 export const DEFAULT_IMAGE = "debian:stable-slim";
 
-/** `runtime_to_image`: `node@22` -> `node:22`, `python@3.12` -> `python:3.12`, "" -> default. */
+/** `runtime_to_image`: `node@24` -> `node:24`, `python@3.12` -> `python:3.12`, "" -> default. */
 export function runtimeToImage(runtime: string): string {
   if (runtime.startsWith("node@")) return `node:${runtime.slice(5)}`;
   if (runtime.startsWith("python@")) return `python:${runtime.slice(7)}`;

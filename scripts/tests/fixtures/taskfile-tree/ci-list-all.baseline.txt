@@ -135,7 +135,7 @@ task: Available tasks for this project:
 * ci:component-drift-selftest:               Run the assembly and canonical-repo build tests (cached by the ci-cache-guard capability key)
 * ci:core-paths:                             Run the core-paths CI capability (pre-push mirror of the CI job)
 * ci:crewrig-extension-ts:                   Run the crewrig-extension-ts CI capability (pre-push mirror of the CI job)
-* ci:crewrig-launcher-floor:                 Run the crewrig-launcher-floor CI capability on Node.js 22 (pre-push mirror; needs a Node.js 22 runtime)
+* ci:crewrig-launcher-floor:                 Run the crewrig-launcher-floor CI capability (pre-push mirror)
 * ci:crewrig-launcher-ts:                    Run the crewrig-launcher-ts CI capability (pre-push mirror of the CI job)
 * ci:crewrig-launcher-ts-b:                  Run the crewrig-launcher-ts-b CI capability (pre-push mirror of the CI job)
 * ci:crewrig-module-type-node-24-0:          Run the crewrig-module-type-node-24-0 CI capability (pre-push mirror of the CI job)
