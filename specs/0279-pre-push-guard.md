@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1763
-version: 1.7.0
+version: 1.8.0
 ---
 
 # Pre-push guard
