@@ -621,7 +621,7 @@ classified here, and no authority is granted (R17).
 blocked R18 (a), so a later grant can be judged on the other criteria. It gives
 no draft-tier gain on the launcher pair, and the draft critical path stays the
 lane chain, not selection (see above). The glob gap listing (`--gap-globs`) keeps
-reading a wide template site as a wildcard: feeding the 72 declared globs to it
+reading a wide template site as a wildcard: feeding the declared globs of the 70 markers to it
 would add 499 `paths:` entries and push the classes `lockfile` and
 `shared-lib` one job over their `per_class_jobs` maximum, so that decision stays
 with #2431. A declaration names a helper's current callers: a new caller with a
