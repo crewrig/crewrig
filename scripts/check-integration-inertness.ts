@@ -72,15 +72,25 @@ if (result.problems.some((p) => p.startsWith("git diff"))) {
 }
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const baseShort = runGit(["rev-parse", "--short", base], { cwd: repoDir }).stdout.toString().trim();
-const costSection = renderCiCostSection(
-  readCiCost({
-    repoDir,
-    base,
-    head,
-    budgetScript: path.resolve(resolveBudgetScript(scriptsDir, process.env)),
-  }),
-  { baseShort, headShort: sha },
-);
+// The section is informative: an unforeseen failure while reading it reads `not available`, and
+// neither the verdict, the exit code nor the report is lost.
+let costSection: string;
+try {
+  costSection = renderCiCostSection(
+    readCiCost({
+      repoDir,
+      base,
+      head,
+      budgetScript: path.resolve(resolveBudgetScript(scriptsDir, process.env)),
+    }),
+    { baseShort, headShort: sha },
+  );
+} catch (e) {
+  costSection = renderCiCostSection(
+    { available: false, reason: e instanceof Error ? e.message : String(e) },
+    { baseShort, headShort: sha },
+  );
+}
 for (const f of result.findings)
   fail(`  FINDING ${f.path} [${f.surfaces.join(",")}] — ${f.reason}`);
 for (const p of result.problems) fail(`  PROBLEM ${p}`);

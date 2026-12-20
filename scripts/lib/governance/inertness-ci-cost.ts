@@ -175,6 +175,9 @@ export function readCiCost(o: {
   return { available: true, tiers, baseRef };
 }
 
+/** A program-supplied text on one Markdown line or table cell: newlines become spaces, pipes are escaped. */
+const inline = (s: string): string => s.replace(/[\r\n]+/g, " ").replace(/\|/g, "\\|");
+
 const seconds = (n: number): string => String(n);
 const minutes = (n: number): string => String(Math.round(n * 100) / 100);
 
@@ -194,7 +197,7 @@ function pair(f: Figures, fmt: (x: number) => string): string {
 function tierRow(t: TierCost): string {
   const { criticalPath: cp, runnerMinutes: rm } = t;
   if (cp === undefined || rm === undefined) {
-    const skipped = `skipped (${t.skipped ?? "no figures"})`;
+    const skipped = `skipped (${inline(t.skipped ?? "no figures")})`;
     return `| ${t.tier} | ${skipped} | ${skipped} | n/a |`;
   }
   const mark = t.withinBudget === false ? " **over budget**" : "";
@@ -207,11 +210,11 @@ export function renderCiCostSection(
   cost: CiCost,
   o: { baseShort: string; headShort: string },
 ): string {
-  if (!cost.available) return `### CI cost\n\nnot available (${cost.reason})`;
+  if (!cost.available) return `### CI cost\n\nnot available (${inline(cost.reason)})`;
   return [
     "### CI cost",
     "",
-    `Before \`${o.baseShort}\` (first parent), after \`${o.headShort}\`; figures from \`ci:ci-budget\` (the model's projection, not measured run times).`,
+    `Before \`${o.baseShort}\` (base), after \`${o.headShort}\`; figures from \`ci:ci-budget\` (the model's projection, not measured run times).`,
     "",
     "| tier | critical path (s): before → after (delta) | runner-minutes: before → after (delta) | budget (critical path s / runner-min) |",
     "| --- | --- | --- | --- |",

@@ -12,6 +12,7 @@ import { after, before, describe, it } from "node:test";
 import {
   BUDGET_SCRIPT,
   BUDGET_TIMEOUT_MS,
+  defaultRunner,
   readCiCost,
   renderCiCostSection,
   resolveBudgetScript,
@@ -103,7 +104,7 @@ describe("CI cost section: figures", () => {
       }),
     );
     assert.match(text, /^### CI cost\n/);
-    assert.match(text, /Before `aaa1111` \(first parent\), after `bbb2222`/);
+    assert.match(text, /Before `aaa1111` \(base\), after `bbb2222`/);
     assert.match(text, /\| ready \| 300 → 312 \(\+12\) \| 10 → 9\.5 \(-0\.5\) \| 600 \/ 20 \|/);
     assert.match(
       text,
@@ -217,6 +218,23 @@ describe("CI cost section: not available", () => {
   });
 });
 
+describe("CI cost section: program-supplied text", () => {
+  it("keeps a reason on one line and escapes its pipes", () => {
+    assert.equal(
+      section({ available: false, reason: "shallow\nclone | x" }),
+      "### CI cost\n\nnot available (shallow clone \\| x)",
+    );
+  });
+  it("keeps a tier reason in one table cell", () => {
+    const text = section({
+      available: true,
+      baseRef: first,
+      tiers: [{ tier: "full", skipped: "a | b\nc" }],
+    });
+    assert.match(text, /^\| full \| skipped \(a \\\| b c\) \| skipped \(a \\\| b c\) \| n\/a \|$/m);
+  });
+});
+
 describe("CI cost: the budget program call", () => {
   it("passes the full base SHA, the repository, the arguments, cwd and timeout", () => {
     let seen: Parameters<Runner> | undefined;
@@ -246,6 +264,17 @@ describe("CI cost: the budget program call", () => {
     assert.match(opts.env.BASE_REF ?? "", /^[0-9a-f]{40}$/);
     assert.equal(opts.env.CREWRIG_REPO_DIR, repo);
     assert.notEqual(second, first);
+  });
+});
+
+describe("CI cost: defaultRunner", () => {
+  it("reports a child that outlives its timeout as timed out", () => {
+    const res = defaultRunner(process.execPath, ["-e", "setTimeout(() => {}, 5000)"], {
+      cwd: tmp,
+      env: process.env,
+      timeoutMs: 100,
+    });
+    assert.match(res.error ?? "", /timed out/);
   });
 });
 

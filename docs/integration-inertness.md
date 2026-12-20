@@ -54,10 +54,11 @@ finding.
 
 The report on #1822, a pass or a finding, carries a `### CI cost` section. For
 each tier that `task ci:ci-budget` checks (draft, ready, queue) it gives the
-critical path (s) and the runner-minutes before the integration (the first
-parent) and after it, with the delta, the tier budget and an `over budget`
-mark. The figures are the `--json` output of `scripts/ci-budget-check.ts`, run
-with `BASE_REF` set to the first parent; the check computes nothing itself.
+critical path (s) and the runner-minutes before the integration and after it,
+with the delta, the tier budget and an `over budget` mark. "Before" is the base,
+which defaults to the first parent of the integration (`HEAD^1`). The figures
+are the `--json` output of `scripts/ci-budget-check.ts`, run with `BASE_REF` set
+to the base; the check computes nothing itself.
 
 The section is informative only: the verdict and the exit code never depend on
 it. An over-budget pull request is blocked by the `ci-budget` check, not by
@@ -68,21 +69,28 @@ not the checked-out HEAD) the section reads `not available (<reason>)`.
 
 ## Merging an integration (owner bypass of the queue)
 
-ADR-0030 decision 12. `main` is queue-protected (ruleset `main-protected`, id
-16466901, whose rules include `merge_queue`; verified with
+ADR-0030 decision 12 allows a one-off owner bypass of the queue with a `full`
+PR run. A pull request into `main` is never `full` (`scripts/ci-pr-scope.ts`),
+so that phrase is read here as the `push` run of `release/1822-distribution`.
+`main` is queue-protected (ruleset `main-protected`, id 16466901, whose rules
+include `merge_queue`; verified with
 `gh api repos/crewrig/crewrig/rulesets/16466901`, no bypass actor today) with
 the squash method. An integration, which spec 0288 R29 merges with a merge
-commit, cannot go through the queue: it is merged by a one-off owner bypass of
-the queue. The full run must be green on the exact commit that merges, and the
-ruleset is restored and verified identical (before/after diff) right after the
-merge; owner act only, never `--admin`.
+commit, cannot go through the queue, so it is merged by the one-off bypass. The
+bypass changes one thing: the integration lands without passing through the
+queue, so neither the queue nor its required checks are satisfied by the merge
+itself, and the green `full` run on the exact commit stands in as the evidence.
+The ruleset is restored and verified identical (before/after diff) right after
+the merge; owner act only, never `--admin`. The before/after-diff requirement is
+the owner's decision on #2426 (SPECS gate,
+https://github.com/crewrig/crewrig/issues/2426#issuecomment-7884447110), not
+part of ADR-0030 decision 12.
 
 Requirements:
 
 1. A `full` run is green on the exact commit that merges. The `full` tier is
    selected by a `push` to `release/1822-distribution` or by
-   `workflow_dispatch` (see `scripts/ci-pr-scope.ts`); the pull request run
-   into `main` is `draft` or `ready`, never `full`. The exact commit is the
+   `workflow_dispatch` (see `scripts/ci-pr-scope.ts`). The exact commit is the
    pull request head SHA. R29 (c) makes the branch 0 commits behind `main`, so
    its tree equals the merge result. If `main` moves, sync again, rerun `full`
    on the new head and re-check.
