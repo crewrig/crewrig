@@ -1,6 +1,6 @@
 // governance-check-integration-inertness-ci-cost.test.ts — the "CI cost" section of the R39
 // report through the CLI (spec 0288 R39, issue #2426): a stub budget program, named by
-// CREWRIG_CI_BUDGET_SCRIPT, stands in for ci-budget-check.ts. The section shows in stdout and in
+// CREWRIG_CI_BUDGET_SCRIPT, stands in for the budget program. The section shows in stdout and in
 // the report file, on a pass and on a finding, and never changes the verdict or the exit code.
 
 import assert from "node:assert/strict";
@@ -171,7 +171,7 @@ process.stdout.write(JSON.stringify({ base: {}, tiers: [] }));`,
     assert.equal(existsSync(marker), true);
   });
   it("reports not available for a missing budget program, the verdict unchanged", () => {
-    const missing = path.join(tmp, "no-such-budget.ts");
+    const missing = path.join(tmp, "no-such-prog.ts");
     const pass = run(integration(PASS), { CREWRIG_CI_BUDGET_SCRIPT: missing });
     assert.equal(pass.code, 0, pass.out);
     assert.match(pass.out, /not available \(/);

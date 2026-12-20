@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
+  BUDGET_SCRIPT,
   BUDGET_TIMEOUT_MS,
   readCiCost,
   renderCiCostSection,
@@ -74,7 +75,7 @@ function read(res: RunResult, o: { base?: string; head?: string } = {}): CiCost 
     repoDir: repo,
     base: o.base ?? first,
     head: o.head ?? "HEAD",
-    budgetScript: "/x/budget.ts",
+    budgetScript: "/x/stub-prog.ts",
     run: fake(res),
   });
 }
@@ -104,7 +105,10 @@ describe("CI cost section: figures", () => {
     assert.match(text, /^### CI cost\n/);
     assert.match(text, /Before `aaa1111` \(first parent\), after `bbb2222`/);
     assert.match(text, /\| ready \| 300 → 312 \(\+12\) \| 10 → 9\.5 \(-0\.5\) \| 600 \/ 20 \|/);
-    assert.match(text, /\| full \| 900 → 900 \(0\) \| 30\.13 → 31\.4 \(\+1\.25\) \| 1200 \/ 45\.5 \|/);
+    assert.match(
+      text,
+      /\| full \| 900 → 900 \(0\) \| 30\.13 → 31\.4 \(\+1\.25\) \| 1200 \/ 45\.5 \|/,
+    );
     assert.doesNotMatch(text, /over budget/);
   });
   it("marks an over-budget tier and still reads the JSON on exit 1", () => {
@@ -139,7 +143,10 @@ describe("CI cost section: figures", () => {
         stderr: "",
       }),
     );
-    assert.match(text, /\| full \| skipped \(no durations\) \| skipped \(no durations\) \| n\/a \|/);
+    assert.match(
+      text,
+      /\| full \| skipped \(no durations\) \| skipped \(no durations\) \| n\/a \|/,
+    );
   });
   it("is deterministic", () => {
     const res = { status: 0, stdout: json([tierDoc()]), stderr: "" };
@@ -153,16 +160,25 @@ describe("CI cost section: not available", () => {
     assert.match(section(c), /^### CI cost\n\nnot available \(.+\)$/);
   };
   it("reports exit 2 with no JSON and the first stderr line", () => {
-    expectUnavailable(read({ status: 2, stdout: "", stderr: "usage: bad\nmore\n" }), /^exit 2: usage: bad$/);
+    expectUnavailable(
+      read({ status: 2, stdout: "", stderr: "usage: bad\nmore\n" }),
+      /^exit 2: usage: bad$/,
+    );
   });
   it("reports stdout that is not JSON", () => {
-    expectUnavailable(read({ status: 0, stdout: "hello", stderr: "" }), /^exit 0: no JSON on stdout$/);
+    expectUnavailable(
+      read({ status: 0, stdout: "hello", stderr: "" }),
+      /^exit 0: no JSON on stdout$/,
+    );
   });
   it("reports a JSON document without tiers", () => {
     expectUnavailable(read({ status: 0, stdout: '{"base":{}}', stderr: "" }), /^exit 0: /);
   });
   it("reports a malformed tier", () => {
-    expectUnavailable(read({ status: 0, stdout: json([{ tier: "x", checked: true }]), stderr: "" }), /malformed tier/);
+    expectUnavailable(
+      read({ status: 0, stdout: json([{ tier: "x", checked: true }]), stderr: "" }),
+      /malformed tier/,
+    );
   });
   it("reports the reason of a base that is not available", () => {
     const c = read({
@@ -181,17 +197,23 @@ describe("CI cost section: not available", () => {
       status: 1,
       stdout: "",
       stderr:
-        "node:internal/modules/cjs/loader:1607\n  throw err;\nError: Cannot find module '/x/budget.ts'\n",
+        "node:internal/modules/cjs/loader:1607\n  throw err;\nError: Cannot find module '/x/stub-prog.ts'\n",
     });
-    assert.equal(reasonOf(c), "exit 1: Error: Cannot find module '/x/budget.ts'");
+    assert.equal(reasonOf(c), "exit 1: Error: Cannot find module '/x/stub-prog.ts'");
   });
   it("refuses a head that is not the checked-out HEAD", () => {
     const c = read({ status: 0, stdout: json([]), stderr: "" }, { head: first });
     assert.equal(reasonOf(c), `head ${first.slice(0, 7)} is not the checked-out HEAD`);
   });
   it("refuses an unresolvable base and head", () => {
-    assert.equal(reasonOf(read({ status: 0, stdout: "", stderr: "" }, { base: "nope" })), "base nope is not a commit");
-    assert.equal(reasonOf(read({ status: 0, stdout: "", stderr: "" }, { head: "nope" })), "head nope is not a commit");
+    assert.equal(
+      reasonOf(read({ status: 0, stdout: "", stderr: "" }, { base: "nope" })),
+      "base nope is not a commit",
+    );
+    assert.equal(
+      reasonOf(read({ status: 0, stdout: "", stderr: "" }, { head: "nope" })),
+      "head nope is not a commit",
+    );
   });
 });
 
@@ -203,11 +225,21 @@ describe("CI cost: the budget program call", () => {
       return { status: 0, stdout: json([]), stderr: "" };
     };
     // A symbolic base must reach the program as a full SHA.
-    readCiCost({ repoDir: repo, base: "HEAD~1", head: "HEAD", budgetScript: "/x/budget.ts", run });
+    readCiCost({
+      repoDir: repo,
+      base: "HEAD~1",
+      head: "HEAD",
+      budgetScript: "/x/stub-prog.ts",
+      run,
+    });
     assert.ok(seen);
     const [cmd, args, opts] = seen;
     assert.equal(cmd, process.execPath);
-    assert.deepEqual(args, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "/x/budget.ts", "--json"]);
+    assert.deepEqual(args, [
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+      "/x/stub-prog.ts",
+      "--json",
+    ]);
     assert.equal(opts.cwd, repo);
     assert.equal(opts.timeoutMs, BUDGET_TIMEOUT_MS);
     assert.equal(opts.env.BASE_REF, first);
@@ -218,13 +250,16 @@ describe("CI cost: the budget program call", () => {
 });
 
 describe("CI cost: resolveBudgetScript", () => {
-  it("defaults to the sibling ci-budget-check.ts", () => {
-    assert.equal(resolveBudgetScript("/s", {}), path.join("/s", "ci-budget-check.ts"));
+  it("defaults to the sibling budget program", () => {
+    assert.equal(resolveBudgetScript("/s", {}), path.join("/s", BUDGET_SCRIPT));
   });
   it("honours CREWRIG_CI_BUDGET_SCRIPT", () => {
     assert.equal(resolveBudgetScript("/s", { CREWRIG_CI_BUDGET_SCRIPT: "/o/b.ts" }), "/o/b.ts");
   });
   it("treats an empty override as unset", () => {
-    assert.equal(resolveBudgetScript("/s", { CREWRIG_CI_BUDGET_SCRIPT: "" }), path.join("/s", "ci-budget-check.ts"));
+    assert.equal(
+      resolveBudgetScript("/s", { CREWRIG_CI_BUDGET_SCRIPT: "" }),
+      path.join("/s", BUDGET_SCRIPT),
+    );
   });
 });

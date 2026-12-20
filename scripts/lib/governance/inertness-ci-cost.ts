@@ -20,7 +20,7 @@ import path from "node:path";
 import { runGit } from "./git-run.ts";
 
 export const BUDGET_TIMEOUT_MS = 120_000;
-const BUDGET_SCRIPT = "ci-budget-check.ts";
+export const BUDGET_SCRIPT = "ci-budget-check.ts";
 const NODE_FLAGS = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"];
 
 export interface RunResult {
