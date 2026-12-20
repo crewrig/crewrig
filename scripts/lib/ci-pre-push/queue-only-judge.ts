@@ -71,11 +71,11 @@ export const NETWORK_SKIPS: Readonly<Record<string, string>> = {
  */
 export const NO_TASK_REASONS: Readonly<Record<string, string>> = {
   "pr-scope":
-    "it classifies the pull request from the GitHub event and looks up a draft run through the forge API: nothing of it runs from a checkout",
+    "it classifies the pull request from the GitHub event and looks up a draft run through the forge API, and feeds the `if:` of the build.yml callers: a checkout has none of that context",
   "ci-result":
     "it aggregates the `needs` context of the build.yml run, which only a GitHub Actions run has",
   "push-dedupe":
-    "it looks for a green merge_group run of the pushed tree through the forge API and fails open: nothing of it runs from a checkout",
+    "it looks for a green merge_group run of the pushed tree through the forge API and feeds the `if:` of the build.yml callers: a checkout has none of that context",
   // A task would put the member into the spec 0325 closure proof, widen its `paths:` and breach per_class_jobs (#2506).
   "check-feedback-routing":
     "a task would widen its paths: by 1 (package-lock.json) and breach the lockfile budget class, tracked in #2506",
