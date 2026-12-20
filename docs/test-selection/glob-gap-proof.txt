@@ -2681,7 +2681,7 @@ R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windo
 S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## windows-node-floor-guard
-closure e21b91f9fd0bd906; paths 18 -> 18; class none
+closure 4bfd55941677332c; paths 18 -> 18; class none
 
 ## windows-usage-capture
 closure 8c677e008f05c22e; paths 18 -> 18; class none
