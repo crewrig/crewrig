@@ -17,6 +17,7 @@ import { evalJobIf, pushContext } from "../lib/ci-push/gha-if.ts";
 import {
   dedupeRunId,
   parseSelected,
+  reuseRunId,
   REQUIRED_JOBS,
   SKIP_RULES,
   verdict,
@@ -40,6 +41,9 @@ interface Row {
   specOnly?: string;
   /** The `tier` output of `pr-scope` (spec 0287 R35); absent means none. */
   tier?: string;
+  /** The `reuse` and `reuse-run-id` outputs of `pr-scope` (spec 0287 R38, R39); absent means the output is not set. */
+  reuse?: string;
+  reuseRunId?: string;
   /** The outputs of `push-dedupe` (spec 0287 R34); absent means none. */
   dedupe?: Record<string, string>;
   offenders: string[];
@@ -61,12 +65,20 @@ function needsOf(row: Row): Record<string, NeedResult> {
     else needs[job] = { result };
   }
   const scope = needs["pr-scope"];
-  if (scope !== undefined && (row.specOnly !== undefined || row.tier !== undefined))
+  if (
+    scope !== undefined &&
+    (row.specOnly !== undefined ||
+      row.tier !== undefined ||
+      row.reuse !== undefined ||
+      row.reuseRunId !== undefined)
+  )
     needs["pr-scope"] = {
       ...scope,
       outputs: {
         ...(row.specOnly === undefined ? {} : { "spec-only": row.specOnly }),
         ...(row.tier === undefined ? {} : { tier: row.tier }),
+        ...(row.reuse === undefined ? {} : { reuse: row.reuse }),
+        ...(row.reuseRunId === undefined ? {} : { "reuse-run-id": row.reuseRunId }),
       },
     };
   const dedupe = needs["push-dedupe"];
@@ -92,6 +104,10 @@ const wrong = (run: (i: VerdictInput) => string[]): string[] =>
 describe("verdict(): the truth table of the fixture", () => {
   it("holds the rows the contract names", () => {
     assert.ok(TABLE.rows.length >= 70);
+    assert.ok(
+      TABLE.rows.filter((r) => r.name.startsWith("reuse R39:")).length >= 150,
+      "the R39 rows",
+    );
     for (const g of LINUX) assert.ok((GROUPS[g] ?? []).length > 0, `${g} has ids`);
     const names = TABLE.rows.map((r) => r.name);
     assert.equal(new Set(names).size, names.length, "row names are unique");
@@ -194,6 +210,8 @@ function linuxRule(
 ): Rule {
   return (i) => {
     if (dedupeRunId(i) !== undefined) return true;
+    // Spec 0287 R39 (issue #2492): the reuse rule, which a Linux caller permits only with gate green.
+    if (reuseRunId(i) !== undefined && i.needs["gate"]?.result === "success") return true;
     if (!prGateOk(i)) return false;
     const set = selectedOf(i.selected);
     if (set === null) return false;
@@ -888,4 +906,237 @@ describe("ratchet and lint-typescript skip only when the path selection leaves t
             );
       });
   }
+});
+
+// ---- Spec 0287 R39 (b), issue #2492: the skip rule of a reused ready run ----
+
+const SIX = ["ratchet", "lint-typescript", ...LINUX];
+const reuseRows = TABLE.rows.filter((r) => r.name.startsWith("reuse R39:"));
+
+describe("the reuse skip rule of R39 (b): the table rows", () => {
+  it("accepts each of the six jobs skipped on a reused ready run, and refuses every row that differs by one part", () => {
+    for (const job of SIX) {
+      const accept = reuseRows.filter(
+        (r) => r.name === `reuse R39: ${job} skipped on a reused ready run passes`,
+      );
+      assert.equal(accept.length, 1, job);
+      assert.deepEqual(accept[0]?.offenders, [], job);
+      assert.equal(accept[0]?.reuse, "true");
+      assert.match(accept[0]?.reuseRunId ?? "", /^[1-9][0-9]*$/);
+      const refused = reuseRows.filter(
+        (r) => r.name.startsWith(`reuse R39: ${job} skipped `) && r.offenders.length > 0,
+      );
+      assert.ok(refused.length >= 18, `${job}: ${refused.length} refusals`);
+    }
+  });
+  it("covers an empty and a non-digit run id, draft, queue, full, push, merge_group, reuse false or empty, pr-scope failed, gate failed or skipped", () => {
+    const names = reuseRows.map((r) => r.name).join("\n");
+    for (const part of [
+      "an empty run id",
+      "a non-digit run id",
+      "at tier draft",
+      "at tier queue",
+      "at tier full",
+      "on push",
+      "on merge_group",
+      "with reuse false",
+      "with an empty reuse",
+      "with pr-scope failed",
+      "with gate failed",
+      "with gate skipped",
+    ])
+      assert.ok(names.includes(part), part);
+  });
+  for (const row of reuseRows)
+    it(row.name, () => {
+      assert.deepEqual(offendersOf(inputOf(row)), [...row.offenders].sort());
+    });
+});
+
+describe("reuseRunId(): the run id of a reused ready run (R39)", () => {
+  const input = (
+    outputs: Record<string, string>,
+    event = "pull_request",
+    result = "success",
+  ): VerdictInput => ({
+    event,
+    needs: { "pr-scope": { result, outputs } },
+    selected: "all",
+    groupIds: {},
+  });
+  const ok = { tier: "ready", reuse: "true", "reuse-run-id": "50609686340" };
+  it("is the run id when every part holds", () => {
+    assert.equal(reuseRunId(input(ok)), "50609686340");
+  });
+  it("is undefined when one part differs", () => {
+    assert.equal(reuseRunId(input(ok, "push")), undefined);
+    assert.equal(reuseRunId(input(ok, "merge_group")), undefined);
+    assert.equal(reuseRunId(input(ok, "pull_request", "failure")), undefined);
+    assert.equal(reuseRunId(input({ ...ok, tier: "draft" })), undefined);
+    assert.equal(reuseRunId(input({ ...ok, reuse: "false" })), undefined);
+    assert.equal(reuseRunId(input({ ...ok, reuse: "" })), undefined);
+    for (const id of ["", "abc", "0", "01", "1.5", " 12", "12 ", "12\n", "1e3", "-4"])
+      assert.equal(reuseRunId(input({ ...ok, "reuse-run-id": id })), undefined, JSON.stringify(id));
+    assert.equal(reuseRunId({ ...input(ok), needs: {} }), undefined, "no pr-scope");
+  });
+});
+
+describe("mutants of the reuse rule are caught by the R39 rows", () => {
+  type Transform = (i: VerdictInput) => VerdictInput;
+  const scopeOutputs = (i: VerdictInput, over: Record<string, string>): VerdictInput => ({
+    ...i,
+    needs: {
+      ...i.needs,
+      "pr-scope": {
+        ...(i.needs["pr-scope"] as NeedResult),
+        outputs: { ...i.needs["pr-scope"]?.outputs, ...over },
+      },
+    },
+  });
+  /** Every skip rule of the six jobs, evaluated on `transform(input)` in place of the input. */
+  const via = (transform: Transform): Record<string, Rule> => ({
+    ...original,
+    ...Object.fromEntries(
+      SIX.map((j) => [j, (i: VerdictInput) => (original[j] as Rule)(transform(i))]),
+    ),
+  });
+  const mutants: [string, Transform][] = [
+    ["ignores the tier (reads ready)", (i) => scopeOutputs(i, { tier: "ready" })],
+    ["ignores the event (reads pull_request)", (i) => ({ ...i, event: "pull_request" })],
+    ["ignores an empty or malformed run id", (i) => scopeOutputs(i, { "reuse-run-id": "1" })],
+    ["ignores the reuse value (reads true)", (i) => scopeOutputs(i, { reuse: "true" })],
+    [
+      "ignores the pr-scope result",
+      (i) => ({
+        ...i,
+        needs: {
+          ...i.needs,
+          "pr-scope": { ...(i.needs["pr-scope"] as NeedResult), result: "success" },
+        },
+      }),
+    ],
+    [
+      "ignores the gate result of a Linux caller",
+      (i) => ({ ...i, needs: { ...i.needs, gate: { result: "success" } } }),
+    ],
+  ];
+  it("the unmutated rules agree with every row", () => {
+    assert.deepEqual(wrong(offendersOf), []);
+  });
+  for (const [name, transform] of mutants)
+    it(`mutant: the rule ${name} turns a row red`, () => {
+      const red = withRules(via(transform), () => wrong(offendersOf));
+      assert.ok(
+        red.some((n) => n.startsWith("reuse R39:")),
+        name,
+      );
+    });
+  it("mutant: the reuse rule dropped turns the accept rows red", () => {
+    const red = withRules(
+      via((i) => scopeOutputs(i, { reuse: "false" })),
+      () => wrong(offendersOf),
+    );
+    assert.ok(red.includes("reuse R39: ratchet skipped on a reused ready run passes"));
+    assert.ok(red.includes("reuse R39: integration skipped on a reused ready run passes"));
+  });
+});
+
+describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
+  const RUN_ID = "50609686340";
+  /** NEEDS_JSON of a reused ready run: the six jobs skipped, pr-scope carrying the reuse outputs. */
+  const reusedNeeds = (
+    outputs: Record<string, string>,
+    over: Record<string, string> = {},
+  ): string =>
+    JSON.stringify(
+      Object.fromEntries(
+        REQUIRED_JOBS.map((j) => [
+          j,
+          j === "pr-scope"
+            ? {
+                result: over[j] ?? "success",
+                outputs: { "spec-only": "false", tier: "ready", ...outputs },
+              }
+            : {
+                result:
+                  over[j] ??
+                  (SIX.includes(j) ? "skipped" : j === "push-dedupe" ? "skipped" : "success"),
+              },
+        ]),
+      ),
+    );
+  const prEnv = (
+    outputs: Record<string, string>,
+    summary?: string,
+    over: Record<string, string> = {},
+  ) => ({
+    NEEDS_JSON: reusedNeeds(outputs, over),
+    GITHUB_EVENT_NAME: "pull_request",
+    SELECTED: "all",
+    GITHUB_STEP_SUMMARY: summary,
+  });
+  const reused = { reuse: "true", "reuse-run-id": RUN_ID };
+  it("0: the run id is printed and written to the file named by GITHUB_STEP_SUMMARY", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const r = run(prEnv(reused, summary));
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.out, /ci-result: pass/);
+      assert.match(r.out, new RegExp(`reused draft run ${RUN_ID}`));
+      assert.match(fs.readFileSync(summary, "utf8"), new RegExp(`reused draft run ${RUN_ID}`));
+    }));
+  it("0: an unset GITHUB_STEP_SUMMARY does not fail the pass", () => {
+    const r = run(prEnv(reused));
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, new RegExp(RUN_ID));
+  });
+  it("0: an unwritable GITHUB_STEP_SUMMARY is reported on stderr and does not turn the pass red", () =>
+    withTmp((dir) => {
+      const r = run(prEnv(reused, path.join(dir, "no", "such")));
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.err, /the job summary is not written/);
+    }));
+  it("the Linux callers are skipped on a pull_request, so the real reference is read and the verdict still passes", () => {
+    const r = run(prEnv(reused));
+    assert.match(r.out, /reader: loaded/);
+    assert.equal(r.code, 0, r.err);
+  });
+  for (const [name, outputs] of [
+    ["an empty run id", { reuse: "true", "reuse-run-id": "" }],
+    ["a non-digit run id", { reuse: "true", "reuse-run-id": "abc" }],
+    ["reuse false", { reuse: "false", "reuse-run-id": RUN_ID }],
+    ["an empty reuse", { reuse: "", "reuse-run-id": RUN_ID }],
+    ["tier draft", { ...reused, tier: "draft" }],
+    ["tier queue", { ...reused, tier: "queue" }],
+    ["tier full", { ...reused, tier: "full" }],
+  ] as const)
+    it(`1: ${name} is red, names the skipped jobs and writes no summary`, () =>
+      withTmp((dir) => {
+        const summary = path.join(dir, "summary.md");
+        const r = run(prEnv(outputs, summary));
+        assert.equal(r.code, 1);
+        assert.match(r.err, /ci-result: ratchet skipped/);
+        assert.ok(!fs.existsSync(summary));
+        assert.ok(!/reused draft run/.test(r.out));
+      }));
+  it("1: gate failed is red even with a reuse output (the Linux callers need it)", () => {
+    const r = run(prEnv(reused, undefined, { gate: "failure" }));
+    assert.equal(r.code, 1);
+    assert.match(r.err, /ci-result: gate failure/);
+    assert.match(r.err, /ci-result: modules skipped/);
+    assert.match(r.err, /ci-result: integration skipped/);
+  });
+  it("1: the same outputs on a push are refused and cite nothing", () => {
+    const r = run({ ...prEnv(reused), GITHUB_EVENT_NAME: "push" });
+    assert.equal(r.code, 1);
+    assert.ok(!/reused draft run/.test(r.out));
+  });
+  it("a pull_request that ran every job passes without citing a run", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const r = run({ ...envOf("pull_request", "all"), GITHUB_STEP_SUMMARY: summary });
+      assert.equal(r.code, 0, r.err);
+      assert.ok(!/reused draft run/.test(r.out));
+      assert.ok(!fs.existsSync(summary));
+    }));
 });

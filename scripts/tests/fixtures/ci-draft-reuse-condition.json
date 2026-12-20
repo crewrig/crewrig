@@ -1,0 +1,442 @@
+{
+  "rows": [
+    {
+      "name": "the single skipping row: pull_request, pr-scope success, ready, reuse true",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": false
+    },
+    {
+      "name": "the same row on a cancelled workflow skips through !cancelled(), not through the operand",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": true,
+      "run": false
+    },
+    {
+      "name": "ready with reuse false runs",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "false",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "ready with an empty reuse runs (the lookup step did not run or found nothing)",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "ready with a reuse value other than true runs: yes",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "yes",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "ready with a reuse value other than true runs: 1",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "1",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "ready with a reuse value other than true runs: truee",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "truee",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "R40 item 12: tier draft with reuse true runs (the lookup step does not run at this tier, and no consumer reads reuse)",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "draft",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 12
+    },
+    {
+      "name": "R40 item 12: tier queue with reuse true runs (the lookup step does not run at this tier, and no consumer reads reuse)",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "queue",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 12
+    },
+    {
+      "name": "R40 item 12: tier push with reuse true runs (the lookup step does not run at this tier, and no consumer reads reuse)",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "push",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 12
+    },
+    {
+      "name": "R40 item 12: tier full with reuse true runs (the lookup step does not run at this tier, and no consumer reads reuse)",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "full",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 12
+    },
+    {
+      "name": "R40 item 12: tier empty with reuse true runs (the lookup step does not run at this tier, and no consumer reads reuse)",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 12
+    },
+    {
+      "name": "R40 item 12: a release/** pull request is tier full, so it runs whatever reuse holds",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "full",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 12
+    },
+    {
+      "name": "R40 item 12: tier draft with reuse false runs",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "draft",
+      "reuse": "false",
+      "cancelled": false,
+      "run": true,
+      "item": 12
+    },
+    {
+      "name": "R40 item 14: pr-scope failure with tier ready and reuse true runs (the consumers read pr-scope as not successful)",
+      "event": "pull_request",
+      "scope": "failure",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 14
+    },
+    {
+      "name": "R40 item 14: pr-scope failure with empty outputs runs",
+      "event": "pull_request",
+      "scope": "failure",
+      "tier": "",
+      "reuse": "",
+      "cancelled": false,
+      "run": true,
+      "item": 14
+    },
+    {
+      "name": "R40 item 14: pr-scope cancelled with tier ready and reuse true runs (the consumers read pr-scope as not successful)",
+      "event": "pull_request",
+      "scope": "cancelled",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 14
+    },
+    {
+      "name": "R40 item 14: pr-scope cancelled with empty outputs runs",
+      "event": "pull_request",
+      "scope": "cancelled",
+      "tier": "",
+      "reuse": "",
+      "cancelled": false,
+      "run": true,
+      "item": 14
+    },
+    {
+      "name": "R40 item 14: pr-scope skipped with tier ready and reuse true runs (the consumers read pr-scope as not successful)",
+      "event": "pull_request",
+      "scope": "skipped",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true,
+      "item": 14
+    },
+    {
+      "name": "R40 item 14: pr-scope skipped with empty outputs runs",
+      "event": "pull_request",
+      "scope": "skipped",
+      "tier": "",
+      "reuse": "",
+      "cancelled": false,
+      "run": true,
+      "item": 14
+    },
+    {
+      "name": "push with a ready reuse output runs (the operand sits inside the pull-request group)",
+      "event": "push",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "push with pr-scope failed runs",
+      "event": "push",
+      "scope": "failure",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "push with empty outputs runs",
+      "event": "push",
+      "scope": "success",
+      "tier": "",
+      "reuse": "",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "merge_group with a ready reuse output runs (the operand sits inside the pull-request group)",
+      "event": "merge_group",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "merge_group with pr-scope failed runs",
+      "event": "merge_group",
+      "scope": "failure",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "merge_group with empty outputs runs",
+      "event": "merge_group",
+      "scope": "success",
+      "tier": "",
+      "reuse": "",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "workflow_dispatch with a ready reuse output runs (the operand sits inside the pull-request group)",
+      "event": "workflow_dispatch",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "workflow_dispatch with pr-scope failed runs",
+      "event": "workflow_dispatch",
+      "scope": "failure",
+      "tier": "ready",
+      "reuse": "true",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "workflow_dispatch with empty outputs runs",
+      "event": "workflow_dispatch",
+      "scope": "success",
+      "tier": "",
+      "reuse": "",
+      "cancelled": false,
+      "run": true
+    },
+    {
+      "name": "a cancelled pull_request run with reuse false skips through !cancelled()",
+      "event": "pull_request",
+      "scope": "success",
+      "tier": "ready",
+      "reuse": "false",
+      "cancelled": true,
+      "run": false
+    },
+    {
+      "name": "a cancelled push run skips through !cancelled()",
+      "event": "push",
+      "scope": "success",
+      "tier": "",
+      "reuse": "",
+      "cancelled": true,
+      "run": false
+    }
+  ],
+  "readers": [
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "pull_request.draft",
+      "job": "pr-scope",
+      "step": "scope",
+      "category": "pr-scope-exempt",
+      "reason": "pr-scope is the classifier: its scope step turns the draft flag into the tier (R35), which the evidence and the lookup then key on, so it reads the flag by design"
+    },
+    {
+      "file": ".github/workflows/_ci-governance.yml",
+      "pattern": "pull_request.draft",
+      "job": "checks",
+      "step": "lint-specs",
+      "category": "item-18",
+      "reason": "lint-specs relaxes on a draft (spec 0168 R9-R11); the lookup refuses a changed file under specs/ (R40 item 18)"
+    },
+    {
+      "file": ".github/workflows/_ci-governance.yml",
+      "pattern": "CREWRIG_PR_DRAFT",
+      "job": "checks",
+      "step": "lint-specs",
+      "category": "item-18",
+      "reason": "lint-specs relaxes on a draft (spec 0168 R9-R11); the lookup refuses a changed file under specs/ (R40 item 18)"
+    },
+    {
+      "file": ".github/workflows/_ci-integration.yml",
+      "pattern": "pull_request.draft",
+      "job": "skill-evals-attestation",
+      "site": "env.CREWRIG_PR_DRAFT",
+      "category": "item-19",
+      "reason": "skill-evals-attestation tolerates a stale attestation on a draft; the lookup refuses a selection that names it (R40 item 19)"
+    },
+    {
+      "file": ".github/workflows/_ci-integration.yml",
+      "pattern": "CREWRIG_PR_DRAFT",
+      "job": "skill-evals-attestation",
+      "site": "env.CREWRIG_PR_DRAFT",
+      "category": "item-19",
+      "reason": "skill-evals-attestation tolerates a stale attestation on a draft; the lookup refuses a selection that names it (R40 item 19)"
+    },
+    {
+      "file": "scripts/lib/spec-linter.js",
+      "pattern": "CREWRIG_PR_DRAFT",
+      "category": "item-18",
+      "reason": "the reader of lint-specs: a draft relaxes it (spec 0168); the lookup refuses a changed file under specs/ (R40 item 18)"
+    },
+    {
+      "file": "scripts/lib/skill-evals/attest-cli.ts",
+      "pattern": "CREWRIG_PR_DRAFT",
+      "category": "item-19",
+      "reason": "the reader of skill-evals-attestation: a draft makes a stale attestation non-blocking; the lookup refuses a selection that names it (R40 item 19)"
+    },
+    {
+      "file": "scripts/ci-pre-push.ts",
+      "pattern": "CREWRIG_PR_DRAFT",
+      "category": "not-run-by-a-reused-job",
+      "reason": "the local pre-push hook: no CI job runs it, so no reused job reads the flag through it (spec 0279 R23). A comment in its header names the variable"
+    },
+    {
+      "file": "scripts/lib/ci-pre-push/run.ts",
+      "pattern": "CREWRIG_PR_DRAFT",
+      "category": "not-run-by-a-reused-job",
+      "reason": "the local pre-push runner sets the variable for the tasks of a draft push; no CI job runs it (spec 0279, spec 0290 R52)"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "ratchet",
+      "site": "if",
+      "category": "tier-symmetric",
+      "reason": "the R28 selection predicate treats draft and ready alike: it reads the tier only to leave the selection to the runtime gate at the other tiers"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "ratchet",
+      "site": "env.GATE_FORCE",
+      "category": "tier-symmetric",
+      "reason": "GATE_FORCE is true exactly at a tier other than draft or ready, so draft and ready read it alike (R28)"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "ratchet",
+      "site": "if:reuse-operand",
+      "category": "reuse-operand",
+      "reason": "the R39 reuse operand skips the job at ready only, when pr-scope accepted a draft run, and never relaxes it at draft"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "lint-typescript",
+      "site": "if",
+      "category": "tier-symmetric",
+      "reason": "the R28 selection predicate treats draft and ready alike: it reads the tier only to leave the selection to the runtime gate at the other tiers"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "lint-typescript",
+      "site": "env.GATE_FORCE",
+      "category": "tier-symmetric",
+      "reason": "GATE_FORCE is true exactly at a tier other than draft or ready, so draft and ready read it alike (R28)"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "lint-typescript",
+      "site": "if:reuse-operand",
+      "category": "reuse-operand",
+      "reason": "the R39 reuse operand skips the job at ready only, when pr-scope accepted a draft run, and never relaxes it at draft"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "modules",
+      "site": "if:reuse-operand",
+      "category": "reuse-operand",
+      "reason": "the R39 reuse operand skips the caller at ready only, when pr-scope accepted a draft run, and never relaxes it at draft"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "governance",
+      "site": "if:reuse-operand",
+      "category": "reuse-operand",
+      "reason": "the R39 reuse operand skips the caller at ready only, when pr-scope accepted a draft run, and never relaxes it at draft"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "extensions",
+      "site": "if:reuse-operand",
+      "category": "reuse-operand",
+      "reason": "the R39 reuse operand skips the caller at ready only, when pr-scope accepted a draft run, and never relaxes it at draft"
+    },
+    {
+      "file": ".github/workflows/build.yml",
+      "pattern": "needs.pr-scope.outputs.tier",
+      "job": "integration",
+      "site": "if:reuse-operand",
+      "category": "reuse-operand",
+      "reason": "the R39 reuse operand skips the caller at ready only, when pr-scope accepted a draft run, and never relaxes it at draft"
+    }
+  ]
+}
