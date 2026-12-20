@@ -134,7 +134,12 @@ function computeEdges(
           : resolveEsm(env.index, file, e.spec);
       if (t !== undefined) out.expand.add(t);
     }
-    for (const g of s.loads) for (const f of globFiles(env.files, g)) out.expand.add(f);
+    // Only the markers of opaque sites are edges here. A marker on a wide template site (spec 0325 R3, #2511) is a
+    // shadow edge: this listing keeps reading that site as a wildcard (`wild` below), as before, because feeding the
+    // 72 declared globs would add 499 `paths:` and breach two ci-budget classes. Widening is #2431's decision.
+    for (const site of s.opaque)
+      for (const m of site.marks)
+        for (const g of m.globs) for (const f of globFiles(env.files, g)) out.expand.add(f);
     for (const l of s.literals) {
       if (l.value.includes("*")) {
         out.wild.push({ value: l.value, line: l.line, kind: "js" });

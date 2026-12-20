@@ -291,6 +291,7 @@ capabilities:
       - "scripts/lib/sync-from-upstream/run.ts"
       - "scripts/lib/sync-from-upstream/types.ts"
       - "scripts/lib/tls-exec/run.ts"
+      - "scripts/lib/usage-capture/index.js"
       - "scripts/lib/worktree-claim/run.ts"
       - "scripts/lib/worktree-claim/types.ts"
     portability: portable

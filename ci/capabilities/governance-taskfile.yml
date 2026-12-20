@@ -211,6 +211,7 @@ capabilities:
       - "scripts/lib/test-select/scan.ts"
       - "scripts/lib/test-select/worker.ts"
       - "scripts/lib/tls-exec/run.ts"
+      - "scripts/lib/usage-capture/index.js"
       - "scripts/lib/usage-store/layout.js"
       - "scripts/lib/worktree-claim/run.ts"
       - "scripts/tests/check-host-safety.test.ts"

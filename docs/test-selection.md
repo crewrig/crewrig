@@ -506,6 +506,127 @@ files, fail-safe trigger, disagreements) is
   spec 0279 R8(c); the miss metric is not opened (no authority, no skip to
   measure; R18 (c) defines a miss for a future grant).
 
+## Saturation bound (#2511, spec 0325 R2 (b), R3, R20)
+
+Before #2511, 51 of the 138 capabilities that have entries reached all 2,543
+code files (the JS, TS, shell and Python files under `scripts/`, `hooks/` and
+`artifacts/**`) from at least one entry, so R18 (a) failed for every heavy
+suite. The cause was the `${...}`-as-`*` literal rule: 180 literals expanded to
+8 files or more and 76 to 50 or more (72 template literals, 30 typed `*` in
+plain strings, 10 in fixture text). A template such as `scripts/${name}.ts`
+named the 158 top-level scripts, and a bare `*.ts` (a `path.join` whose
+directory sits in another argument) was read against the directory of the
+importing file and then the whole tree by basename.
+
+The rule now: a typed `*` is glob text and adds no edge; a `${...}` template
+adds its expansion when it names fewer than 50 files (`WIDE_SITE_LIMIT`), and
+otherwise is a wide site that needs a `// test-select: loads <glob>` marker
+naming the files the site is really called with (72 markers, none matching 50
+files or more). An undeclared wide site is a finding of
+`scripts/check-test-select.ts` and puts the capability in the shadow
+selection (fail safe). R20 fails the same check when any entry closure exceeds
+50 % of the code files.
+
+**R18 (a) check, after the change** (`scripts/lib/test-select/saturation.ts`,
+2,545 code files): 0 of 140 capabilities with entries above 50 %; the largest
+entry closure is 735 files (28.9 %, `ci-parity` through
+`scripts/tests/test-select-gap-scans-run.test.ts`). The 87 capabilities that
+were not saturated before keep a mean largest closure of 174 files (202
+before). The 51 saturated capabilities:
+
+| Capability | Entries | Largest entry closure before | % | after | % |
+|---|---|---|---|---|---|
+| `ci-parity` | 39 | 2543 | 100 | 735 | 28.9 |
+| `check-taskfile-tree-selftest` | 29 | 2543 | 100 | 710 | 27.9 |
+| `build-components-ts` | 57 | 2543 | 100 | 705 | 27.7 |
+| `golden-regen-setup` | 4 | 2543 | 100 | 680 | 26.7 |
+| `usage-attribution` | 6 | 2543 | 100 | 669 | 26.3 |
+| `windows-usage-capture` | 29 | 2543 | 100 | 669 | 26.3 |
+| `golden-regen-skills` | 3 | 2543 | 100 | 665 | 26.1 |
+| `golden-regen-base` | 4 | 2543 | 100 | 665 | 26.1 |
+| `crewrig-launcher-ts-b` | 37 | 2543 | 100 | 654 | 25.7 |
+| `windows-crewrig-launcher-c` | 23 | 2543 | 100 | 654 | 25.7 |
+| `windows-crewrig-launcher-b` | 19 | 2543 | 100 | 642 | 25.2 |
+| `crewrig-launcher-ts` | 31 | 2543 | 100 | 640 | 25.1 |
+| `windows-crewrig-launcher` | 19 | 2543 | 100 | 640 | 25.1 |
+| `windows-build-components` | 43 | 2543 | 100 | 599 | 23.5 |
+| `skill-scripts-ts` | 53 | 2543 | 100 | 580 | 22.8 |
+| `mempalace-transcript` | 15 | 2543 | 100 | 576 | 22.6 |
+| `governance-checks-ts` | 65 | 2543 | 100 | 574 | 22.6 |
+| `e2e` | 40 | 2543 | 100 | 572 | 22.5 |
+| `setup-modules-ts` | 127 | 2543 | 100 | 564 | 22.2 |
+| `windows-setup-units` | 114 | 2543 | 100 | 564 | 22.2 |
+| `crewrig-module-type-node-24-0` | 2 | 2543 | 100 | 554 | 21.8 |
+| `packaging-modules-ts` | 13 | 2543 | 100 | 551 | 21.7 |
+| `worktree-guard` | 19 | 2543 | 100 | 543 | 21.3 |
+| `install-ts` | 41 | 2543 | 100 | 529 | 20.8 |
+| `extension-builders-ts` | 45 | 2543 | 100 | 520 | 20.4 |
+| `mempalace` | 21 | 2543 | 100 | 510 | 20.0 |
+| `extension-install` | 11 | 2543 | 100 | 509 | 20.0 |
+| `setup-oracle` | 32 | 2543 | 100 | 509 | 20.0 |
+| `install-ts-node-24-0` | 1 | 2543 | 100 | 509 | 20.0 |
+| `windows-install-entries` | 1 | 2543 | 100 | 501 | 19.7 |
+| `frontmatter` | 11 | 2543 | 100 | 496 | 19.5 |
+| `windows-packaging-entries` | 1 | 2543 | 100 | 463 | 18.2 |
+| `callers-sweep` | 2 | 2543 | 100 | 407 | 16.0 |
+| `windows-setup-entries` | 1 | 2543 | 100 | 407 | 16.0 |
+| `windows-extension-builders` | 17 | 2543 | 100 | 405 | 15.9 |
+| `usage-dashboard` | 12 | 2543 | 100 | 403 | 15.8 |
+| `chroma-mcp` | 10 | 2543 | 100 | 389 | 15.3 |
+| `windows-governance-checks` | 6 | 2543 | 100 | 387 | 15.2 |
+| `windows-usage-wrappers` | 2 | 2543 | 100 | 386 | 15.2 |
+| `host-safety-selftest` | 1 | 2543 | 100 | 385 | 15.1 |
+| `windows-harness-curator` | 1 | 2543 | 100 | 378 | 14.9 |
+| `windows-chroma-trio` | 6 | 2543 | 100 | 373 | 14.7 |
+| `windows-mcp-daemon` | 2 | 2543 | 100 | 371 | 14.6 |
+| `test-wiring-selftest` | 13 | 2543 | 100 | 370 | 14.5 |
+| `usage-capture-node-24-0` | 1 | 2543 | 100 | 370 | 14.5 |
+| `path-ownership-selftest` | 4 | 2543 | 100 | 179 | 7.0 |
+| `windows-model-ci-tooling` | 7 | 2543 | 100 | 92 | 3.6 |
+| `check-description-length` | 11 | 2543 | 100 | 87 | 3.4 |
+| `repository-scan` | 3 | 2543 | 100 | 59 | 2.3 |
+| `windows-skill-scripts` | 1 | 2543 | 100 | 37 | 1.5 |
+| `ci-file-limit` | 2 | 2543 | 100 | 16 | 0.6 |
+
+**Shadow agreement** (counterfactual, today's graph, the 150 newest first-parent
+commits of `main` up to 2067ab3b1, the changed files of each commit; 33 of them
+fall in the fail-safe set, which selects everything; the table counts the 117
+others, then the 150). Share of commits that select the capability:
+
+| Capability | globs (117) | closure before | closure after | closure-only after | glob-only after |
+|---|---|---|---|---|---|
+| `crewrig-launcher-ts` / `-b` | 59 | 75 | 65 | 10 | 4 |
+| `setup-oracle` | 61 | 71 | 25 | 0 | 36 |
+| `golden-regen-base` | 61 | 71 | 35 | 0 | 26 |
+| `e2e` | 32 | 75 | 26 | 5 | 11 |
+| `setup-modules-ts` | 44 | 71 | 61 | 20 | 3 |
+| `install-ts` | 68 | 71 | 49 | 0 | 19 |
+| `extension-builders-ts` | 47 | 71 | 46 | 7 | 8 |
+| `skill-scripts-ts` | 45 | 72 | 49 | 9 | 5 |
+| `build-components-ts` | 73 | 75 | 68 | 2 | 7 |
+| `mempalace` | 35 | 71 | 18 | 1 | 18 |
+
+On the 150 commits the launcher pair is selected 98 times (globs 88, closure
+before 108): the saturation is gone but the pair stays on about two commits in
+three, because `scripts/tests/lib/launcher-rig.ts:16` declares real reads of
+`scripts/lib/**`, `scripts/*.ts`, `hooks/**`, `artifacts/core/**` and `config/**`.
+Summed over the capabilities with a decision, closure selections fall from
+11,339 to 9,058 against 8,565 for the globs. Each glob-yes, closure-no pair
+(`setup-oracle` 36, `golden-regen-base` 26, `install-ts` 19, `mempalace` 18) is
+a disagreement that R18 (c) requires to be classified before any grant; none is
+classified here, and no authority is granted (R17).
+
+**What this unlocks, and what it does not.** It removes the saturation that
+blocked R18 (a), so a later grant can be judged on the other criteria. It gives
+no draft-tier gain on the launcher pair, and the draft critical path stays the
+lane chain, not selection (see above). The glob gap listing (`--gap-globs`) keeps
+reading a wide template site as a wildcard: feeding the 72 declared globs to it
+would add 499 `paths:` entries and push the classes `lockfile` and
+`shared-lib` one job over their `per_class_jobs` maximum, so that decision stays
+with #2431. A declaration names a helper's current callers: a new caller with a
+new script name is an under-approximation until declared, which R18 (c) would
+reveal as a miss.
+
 ## Pattern scans: three inputs (spec 0325 R15)
 
 A suite that lists tracked files by a pattern (`git ls-files`, `git ls-tree`, or a walk of a tree) reads the planner through three inputs; class S derives from these alone (spec 0325 R15 (f)):
@@ -633,6 +754,7 @@ Exemptions (`patternScanExemptions`):
 | `scripts/tests/test-select-gap-scans.test.ts` | tooling | fixture source text of the pure scan accounting's own test, held in string literals; the accounting is tested over in-memory files, no listing runs | `ci-parity` |
 | `scripts/tests/test-select-gap-scans-run.test.ts` | tooling | fixture suites of the gap listing's own test, written into mkdtemp repositories; the git commands are the fixtures' text, the test lists no checkout file | `ci-parity` |
 | `scripts/tests/test-select-gap-libscans.test.ts` | tooling | fixture library of the gap listing's own test, written into a mkdtemp repository; the git command is the fixture's text, the test lists no checkout file | `ci-parity` |
+| `scripts/tests/test-select-graph-wide.test.ts` | tooling | lists the files of a mkdtemp fixture repository that the test creates itself; it reads no tracked file of this repository | `ci-parity` |
 
 Open gaps, waived covers (`scanCoverWaivers`):
 
@@ -727,45 +849,46 @@ The pairs in [docs/test-selection/edge-overrides.txt](test-selection/edge-overri
 
 ## R11(b) replay evidence
 
-Generated by `scripts/test-select-replay.ts --write` from `docs/test-selection/replay-rows.tsv`; rerun it after a change to the rows or to a declaration. For each failing row the head tree is read with the current library, and the diff base..head is decided for the failing capability in three stages, with opaque sites ignored (the delivered tree declares them all, R3). Stage 1 has no declaration: a selection by a fail-safe, definition, closure, unresolvable import or no-entry glob is selected. Stage 2 adds the reads and select declarations of this branch, stage 3 its loads edges: a selection that needs one of them is fixed by declaration. A row that no stage selects takes its committed manual outcome, not attributable (a reproduction on the base) or not reproducible (a failing and a passing run on a tree that still holds the diff), or it fails --check; a manual outcome on a row the shadow selects is a note. The strict column reruns the three stages without the literal edges of a value that holds `*` (a template substitution, its basename fallback included): miss when no stage selects. A golden-regen row is the historical golden-regen capability, or the three golden-regen-* capabilities of the head tree where those exist; its job ran them as one.
+Generated by `scripts/test-select-replay.ts --write` from `docs/test-selection/replay-rows.tsv`; rerun it after a change to the rows or to a declaration. For each failing row the head tree is read with the current library, and the diff base..head is decided for the failing capability in three stages, with opaque sites ignored (the delivered tree declares them all, R3). Stage 1 has no declaration: a selection by a fail-safe, definition, closure, unresolvable import or no-entry glob is selected. Stage 2 adds the reads and select declarations of this branch, stage 3 its loads edges: a selection that needs one of them is fixed by declaration. A row that no stage selects takes its committed manual outcome, not attributable (a reproduction on the base) or not reproducible (a failing and a passing run on a tree that still holds the diff), or it fails --check; a manual outcome on a row the shadow selects is a note. The strict column reruns the three stages without the subst literal edges (a template substitution under the 50-file limit, its basename fallback included): miss when no stage selects. In both columns a plain or inner literal holding a typed `*` adds no edge (glob text), and a wide template (50 files or more, R3) adds none: its `loads` line of this branch is added at stage 3, not in the historical tree. A golden-regen row is the historical golden-regen capability, or the three golden-regen-* capabilities of the head tree where those exist; its job ran them as one.
 
-Outcomes of the 28 failing steps, spec outcome (first column): selected 24, fixed by declaration 3, not attributable 0, not reproducible 1, unclassified 0. Strict, wildcard literal edges excluded (diagnostic, #2432): selected 21, fixed by declaration 4, miss 3.
+Outcomes of the 28 failing steps, spec outcome (first column): selected 22, fixed by declaration 3, not attributable 0, not reproducible 3, unclassified 0. Strict, wildcard literal edges excluded (diagnostic, #2432): selected 21, fixed by declaration 4, miss 3.
 
 The base of each pull_request row is the merge base with the tip of the PR's own base branch at run creation (v3-F1, generalised to the PR's base branch); the main tip is kept in its own column.
 
 | Run | Event | Head | Base | Main tip | Capability | Outcome | Reason and evidence | Strict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 48402335285 | push | a9596a2bc | 086a31ac9 | - | crewrig-launcher-ts | fixed by declaration | crewrig-launcher-ts: declared reads or select: reads, templates/org-repo/crewrig.pin.json matches templates/org-repo/** | fixed by declaration: crewrig-launcher-ts: declared reads or select: reads, templates/org-repo/crewrig.pin.json matches templates/org-repo/** |
-| 48566809392 | push | 0e64002e1 | 8e4e50bcb | - | golden-regen | fixed by declaration | golden-regen: declared reads or select: reads, templates/org-repo/README.md matches templates/org-repo/** | miss |
+| 48566809392 | push | 0e64002e1 | 8e4e50bcb | - | golden-regen | not reproducible | failed 48566809392, passed 50262629121 on 9eedc713b (push); push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (jobs golden-regen-skills and golden-regen-setup, run 50262629121). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today | miss: manual evidence, not reproducible: failed 48566809392, passed 50262629121 on 9eedc713b (push); push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (jobs golden-regen-skills and golden-regen-setup, run 50262629121). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today |
 | 48649652998 | pull_request #2267 into release/1822-distribution | 8593a2ccf | 5d6570a1c | e081ee054 | golden-regen | selected | golden-regen: closure, scripts/lib/manage/mcp-claude.ts reaches scripts/tests/lib/golden-regen-selftest.ts | fixed by declaration: golden-regen: declared reads or select: reads, ci/capabilities/modules-setup.yml matches ci/capabilities/** |
-| 48731960466 | pull_request #2279 into release/1822-distribution | eed221555 | 9d532874e | e081ee054 | install-ts | selected | install-ts: closure, scripts/lib/manage/mcp-claude.ts reaches scripts/tests/install-all.test.ts | selected: install-ts: closure, scripts/lib/org-mcp.ts reaches scripts/tests/install-extension-reentrancy.test.ts |
+| 48731960466 | pull_request #2279 into release/1822-distribution | eed221555 | 9d532874e | e081ee054 | install-ts | selected | install-ts: closure, scripts/lib/org-mcp.ts reaches scripts/tests/install-extension-reentrancy.test.ts | selected: install-ts: closure, scripts/lib/org-mcp.ts reaches scripts/tests/install-extension-reentrancy.test.ts |
 | 48833819531 | pull_request #2297 into release/1822-distribution | 1bbc9b32f | 74cc2d92c | e081ee054 | setup-modules-ts | selected | setup-modules-ts: closure, scripts/lib/setup/org-roots.ts reaches scripts/tests/claude-profiles.test.ts | selected: setup-modules-ts: closure, scripts/lib/setup/org-roots.ts reaches scripts/tests/claude-profiles.test.ts |
-| 48882989545 | pull_request #2307 into release/1822-distribution | 47cce736c | 1a8d5998a | e081ee054 | setup-modules-ts | selected | setup-modules-ts: closure, scripts/crewrig-cli.ts reaches scripts/tests/setup-antigravity-hooks.test.ts | selected: setup-modules-ts: closure, scripts/lib/setup/catalogue.ts reaches scripts/tests/setup-catalogue.test.ts |
+| 48882989545 | pull_request #2307 into release/1822-distribution | 47cce736c | 1a8d5998a | e081ee054 | setup-modules-ts | selected | setup-modules-ts: closure, scripts/lib/setup/catalogue.ts reaches scripts/tests/setup-catalogue.test.ts | selected: setup-modules-ts: closure, scripts/lib/setup/catalogue.ts reaches scripts/tests/setup-catalogue.test.ts |
 | 48892304356 | push | 9796a2c61 | 980508b25 | - | golden-regen | not reproducible | failed 48892304356, passed 48896877257 on 0e9ee2d78 (push); push to release/1822-distribution; the child 0e9ee2d78 (adds one spec file) passed | miss: manual evidence, not reproducible: failed 48892304356, passed 48896877257 on 0e9ee2d78 (push); push to release/1822-distribution; the child 0e9ee2d78 (adds one spec file) passed |
-| 48903702949 | pull_request #2309 into release/1822-distribution | 3c2deaa07 | 0e9ee2d78 | e081ee054 | setup-oracle | selected | setup-oracle: closure, scripts/crewrig-cli.ts reaches scripts/tests/setup-entry-form.test.ts | selected: setup-oracle: closure, scripts/lib/mempalace-registration.ts reaches scripts/tests/setup-golden-antigravity.test.ts |
+| 48903702949 | pull_request #2309 into release/1822-distribution | 3c2deaa07 | 0e9ee2d78 | e081ee054 | setup-oracle | selected | setup-oracle: closure, scripts/lib/mempalace-registration.ts reaches scripts/tests/setup-golden-antigravity.test.ts | selected: setup-oracle: closure, scripts/lib/mempalace-registration.ts reaches scripts/tests/setup-golden-antigravity.test.ts |
 | 48921235815 | pull_request #2311 into release/1822-distribution | a4264d847 | cfff95d91 | e081ee054 | crewrig-launcher-ts | selected | crewrig-launcher-ts: closure, scripts/lib/crewrig-cli/author/check-args.ts reaches scripts/tests/crewrig-author-check.test.ts; definition of crewrig-launcher-ts changed | selected: crewrig-launcher-ts: closure, scripts/lib/crewrig-cli/author/check-args.ts reaches scripts/tests/crewrig-author-check.test.ts; definition of crewrig-launcher-ts changed |
 | 48921326596 | pull_request #2309 into release/1822-distribution | c64009c68 | cfff95d91 | e081ee054 | setup-modules-ts | selected | setup-modules-ts: fail-safe, .github/workflows/_ci-integration.yml | selected: setup-modules-ts: fail-safe, .github/workflows/_ci-integration.yml |
 | 48924321969 | pull_request #2311 into release/1822-distribution | 2e2e06857 | cfff95d91 | e081ee054 | crewrig-launcher-ts | selected | crewrig-launcher-ts: closure, scripts/lib/crewrig-cli/author/check-args.ts reaches scripts/tests/crewrig-author-check.test.ts; definition of crewrig-launcher-ts changed | selected: crewrig-launcher-ts: closure, scripts/lib/crewrig-cli/author/check-args.ts reaches scripts/tests/crewrig-author-check.test.ts; definition of crewrig-launcher-ts changed |
 | 48953247769 | pull_request #2319 into release/1822-distribution | 76ddbf7a0 | e6d712d37 | e081ee054 | release-framework-modules-ts | selected | release-framework-modules-ts: closure, scripts/lib/framework-release/build-main.ts reaches scripts/tests/framework-release-build.test.ts; definition of release-framework-modules-ts changed | selected: release-framework-modules-ts: closure, scripts/lib/framework-release/build-main.ts reaches scripts/tests/framework-release-build.test.ts; definition of release-framework-modules-ts changed |
-| 48957009195 | pull_request #2319 into release/1822-distribution | 6fbe9b869 | e6d712d37 | e081ee054 | setup-oracle | selected | setup-oracle: closure, scripts/lib/framework-release/build-main.ts reaches scripts/tests/setup-entry-form.test.ts | fixed by declaration: setup-oracle: declared reads or select: reads, artifacts/core/rules/60-memory.md matches artifacts/core/rules/** |
+| 48957009195 | pull_request #2319 into release/1822-distribution | 6fbe9b869 | e6d712d37 | e081ee054 | setup-oracle | fixed by declaration | setup-oracle: declared reads or select: reads, artifacts/core/rules/60-memory.md matches artifacts/core/rules/** | fixed by declaration: setup-oracle: declared reads or select: reads, artifacts/core/rules/60-memory.md matches artifacts/core/rules/** |
 | 48965373400 | push | 22c0a5009 | 277baefd9 | - | crewrig-launcher-ts | selected | crewrig-launcher-ts: fail-safe, scripts/lib/usage-dashboard/package.json | selected: crewrig-launcher-ts: fail-safe, scripts/lib/usage-dashboard/package.json |
 | 48974952120 | push | 80c3f9a60 | c35fcc37e | - | release-driver-modules-ts | fixed by declaration | release-driver-modules-ts: declared reads or select: reads, scripts/lib/framework-release/build-main.ts matches scripts/lib/framework-release/** | fixed by declaration: release-driver-modules-ts: declared reads or select: reads, scripts/lib/framework-release/build-main.ts matches scripts/lib/framework-release/** |
-| 49347039378 | pull_request #2342 into release/1822-distribution | 014f15666 | ab0378a9f | 9c2eadd13 | mempalace | selected | mempalace: closure, scripts/lib/manage/descriptors.ts reaches scripts/tests/antigravity-manage-sandbox.test.ts | selected: mempalace: closure, scripts/lib/manage/descriptors.ts reaches scripts/tests/antigravity-tier-twin.test.ts |
-| 49371448607 | pull_request #2348 into main | 0242f6642 | 9c2eadd13 | 9c2eadd13 | setup-modules-ts | selected | setup-modules-ts: closure, artifacts/library/skills/harness-curator/scripts/curate.py reaches scripts/tests/setup-antigravity-hooks.test.ts | selected: setup-modules-ts: closure, scripts/lib/usage-store/mcp.js reaches scripts/tests/setup-antigravity-statusline.test.ts |
+| 49347039378 | pull_request #2342 into release/1822-distribution | 014f15666 | ab0378a9f | 9c2eadd13 | mempalace | selected | mempalace: closure, scripts/lib/manage/descriptors.ts reaches scripts/tests/antigravity-tier-twin.test.ts | selected: mempalace: closure, scripts/lib/manage/descriptors.ts reaches scripts/tests/antigravity-tier-twin.test.ts |
+| 49371448607 | pull_request #2348 into main | 0242f6642 | 9c2eadd13 | 9c2eadd13 | setup-modules-ts | selected | setup-modules-ts: closure, scripts/lib/usage-store/mcp.js reaches scripts/tests/setup-antigravity-hooks.test.ts | selected: setup-modules-ts: closure, scripts/lib/usage-store/mcp.js reaches scripts/tests/setup-antigravity-statusline.test.ts |
 | 49556689648 | pull_request #2357 into main | f857270dc | b9e63dc06 | b9e63dc06 | packaging-modules-ts | selected | packaging-modules-ts: fail-safe, .github/workflows/_ci-gate.yml | selected: packaging-modules-ts: fail-safe, .github/workflows/_ci-gate.yml |
 | 49568851566 | pull_request #2359 into release/1822-distribution | 098a82224 | c589be9fd | 5c4dee68d | release-framework-modules-ts | selected | release-framework-modules-ts: fail-safe, .github/workflows/_ci-gate.yml | selected: release-framework-modules-ts: fail-safe, .github/workflows/_ci-gate.yml |
 | 49572419179 | pull_request #2359 into release/1822-distribution | cf4ceac34 | c589be9fd | 5c4dee68d | mempalace | selected | mempalace: fail-safe, .github/workflows/_ci-gate.yml | selected: mempalace: fail-safe, .github/workflows/_ci-gate.yml |
 | 49574736068 | pull_request #2359 into release/1822-distribution | 3bba33548 | c589be9fd | 5c4dee68d | crewrig-launcher-ts | selected | crewrig-launcher-ts: fail-safe, .github/workflows/_ci-gate.yml | selected: crewrig-launcher-ts: fail-safe, .github/workflows/_ci-gate.yml |
-| 49604833524 | pull_request #2363 into main | 01ff5dad3 | e3a42484f | e3a42484f | golden-regen | selected | golden-regen: closure, scripts/lib/governance/integration-inertness.ts reaches scripts/tests/lib/golden-regen-selftest.ts; note: manual evidence, not reproducible: failed 49604833524, passed 49608739396 on 2f7304352 (pull_request); PR #2363 (base main): head 01ff5dad3 failed, the later head 2f7304352 passed; the true base e3a42484f leaves a 3-file diff (v3-F1) | miss: manual evidence, not reproducible: failed 49604833524, passed 49608739396 on 2f7304352 (pull_request); PR #2363 (base main): head 01ff5dad3 failed, the later head 2f7304352 passed; the true base e3a42484f leaves a 3-file diff (v3-F1) |
+| 49604833524 | pull_request #2363 into main | 01ff5dad3 | e3a42484f | e3a42484f | golden-regen | not reproducible | failed 49604833524, passed 49608739396 on 2f7304352 (pull_request); PR #2363 (base main): head 01ff5dad3 failed, the later head 2f7304352 passed; the true base e3a42484f leaves a 3-file diff (v3-F1) | miss: manual evidence, not reproducible: failed 49604833524, passed 49608739396 on 2f7304352 (pull_request); PR #2363 (base main): head 01ff5dad3 failed, the later head 2f7304352 passed; the true base e3a42484f leaves a 3-file diff (v3-F1) |
 | 49887008730 | pull_request #2381 into release/1822-distribution | 284fde839 | 35819ae16 | 8eaba7f94 | golden-regen-base | selected | golden-regen-base: fail-safe, .github/workflows/_ci-modules.yml | selected: golden-regen-base: fail-safe, .github/workflows/_ci-modules.yml |
-| 50024658982 | pull_request #2385 into release/1822-distribution | f8d23bf51 | 6d9a0b3e7 | 8eaba7f94 | setup-modules-ts | selected | setup-modules-ts: closure, scripts/lib/crewrig-cli/env.ts reaches scripts/tests/setup-antigravity-hooks.test.ts | selected: setup-modules-ts: closure, scripts/lib/setup/tls-detect.ts reaches scripts/tests/setup-antigravity-statusline.test.ts |
-| 50025807484 | pull_request #2385 into release/1822-distribution | 95dd969d3 | 6d9a0b3e7 | 8eaba7f94 | setup-oracle | selected | setup-oracle: closure, scripts/lib/crewrig-cli/env.ts reaches scripts/tests/setup-entry-form.test.ts | selected: setup-oracle: closure, scripts/lib/setup/tls-detect.ts reaches scripts/tests/setup-golden-antigravity.test.ts |
+| 50024658982 | pull_request #2385 into release/1822-distribution | f8d23bf51 | 6d9a0b3e7 | 8eaba7f94 | setup-modules-ts | selected | setup-modules-ts: closure, scripts/lib/setup/tls-detect.ts reaches scripts/tests/setup-antigravity-statusline.test.ts | selected: setup-modules-ts: closure, scripts/lib/setup/tls-detect.ts reaches scripts/tests/setup-antigravity-statusline.test.ts |
+| 50025807484 | pull_request #2385 into release/1822-distribution | 95dd969d3 | 6d9a0b3e7 | 8eaba7f94 | setup-oracle | selected | setup-oracle: closure, scripts/lib/setup/tls-detect.ts reaches scripts/tests/setup-golden-antigravity.test.ts | selected: setup-oracle: closure, scripts/lib/setup/tls-detect.ts reaches scripts/tests/setup-golden-antigravity.test.ts |
 | 50026940647 | pull_request #2388 into release/1822-distribution | a2e20aefb | 6d9a0b3e7 | 8eaba7f94 | golden-regen-setup | selected | golden-regen-setup: closure, hooks/worktree-git-guard.ts reaches scripts/tests/golden-regen-shards.test.ts | selected: golden-regen-setup: closure, hooks/worktree-git-guard.ts reaches scripts/tests/golden-regen-shards.test.ts |
 | 50030803267 | pull_request #2388 into release/1822-distribution | 2319f1e5e | 628c428c7 | 8eaba7f94 | golden-regen-setup | selected | golden-regen-setup: closure, hooks/worktree-git-guard.ts reaches scripts/tests/golden-regen-shards.test.ts | selected: golden-regen-setup: closure, hooks/worktree-git-guard.ts reaches scripts/tests/golden-regen-shards.test.ts |
 | 50033714751 | pull_request #2388 into release/1822-distribution | 50bd62ea4 | 628c428c7 | 8eaba7f94 | golden-regen-setup | selected | golden-regen-setup: closure, hooks/worktree-git-guard.ts reaches scripts/tests/golden-regen-shards.test.ts | selected: golden-regen-setup: closure, hooks/worktree-git-guard.ts reaches scripts/tests/golden-regen-shards.test.ts |
 
 ### Manual evidence: the failing and passing runs
 
+- Failing 48566809392 (head 0e64002e1, base 8e4e50bcb, main tip -) and passing 50262629121 (push, head 9eedc713b, base f29829379, main tip -): the failing head is an ancestor of the passing head: yes; failing diff files 2, identical in the passing tree 0, differing templates/org-repo/README.md, templates/org-repo/crewrig.pin.json. push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (jobs golden-regen-skills and golden-regen-setup, run 50262629121). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today
 - Failing 48892304356 (head 9796a2c61, base 980508b25, main tip -) and passing 48896877257 (push, head 0e9ee2d78, base 9796a2c61, main tip -): the failing head is an ancestor of the passing head: yes; failing diff files 1, identical in the passing tree 1. push to release/1822-distribution; the child 0e9ee2d78 (adds one spec file) passed
 - Failing 49604833524 (head 01ff5dad3, base e3a42484f, main tip e3a42484f) and passing 49608739396 (pull_request, head 2f7304352, base e3a42484f, main tip 03859aebb): the failing head is an ancestor of the passing head: yes; failing diff files 3, identical in the passing tree 1, differing docs/integration-inertness.md, scripts/lib/governance/integration-inertness.ts. PR #2363 (base main): head 01ff5dad3 failed, the later head 2f7304352 passed; the true base e3a42484f leaves a 3-file diff (v3-F1)
 
