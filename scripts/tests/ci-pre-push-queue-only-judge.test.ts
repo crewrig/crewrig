@@ -10,11 +10,13 @@ import {
   hostProbes,
   judge,
   NETWORK_SKIPS,
+  NO_TASK_REASONS,
   type Mode,
   type Probes,
 } from "../lib/ci-pre-push/queue-only-judge.ts";
 import { settle } from "../lib/ci-pre-push/queue-only-pool.ts";
-import { loadReference } from "../lib/ci-pre-push/queue-only-plan.ts";
+import { loadReference, queueSet } from "../lib/ci-pre-push/queue-only-plan.ts";
+import { loadTaskfileTree } from "../lib/ci-pre-push/normalize.ts";
 import type { CapRecord } from "../lib/ci-parity/state.ts";
 import { linuxOnlyNotice } from "./lib/linux-only-notice.ts";
 import { makeSandbox, REPO } from "./lib/governance-sandbox.ts";
@@ -115,6 +117,45 @@ describe("the network table (acceptance 5)", () => {
       assert.ok(ids.has(id), `${id} is a capability of ci/capabilities`);
       assert.ok(why.trim().length > 0, `${id} has a reason`);
     }
+  });
+});
+
+describe("the queue members without a task (#2498)", () => {
+  const real = loadReference(REPO).caps;
+  const ids = new Set(real.map((c) => c.id));
+  const tree = loadTaskfileTree(REPO);
+
+  it("records a non-empty reason only for real capabilities that have no task", () => {
+    assert.ok(Object.keys(NO_TASK_REASONS).length > 0);
+    for (const [id, why] of Object.entries(NO_TASK_REASONS)) {
+      assert.ok(ids.has(id), `${id} is a capability of ci/capabilities`);
+      assert.ok(why.trim().length > 0, `${id} has a reason`);
+      assert.ok(!tree.byName.has(`ci:${id}`), `${id} has a task: drop its entry`);
+    }
+  });
+
+  it("gives every Linux queue member a ci task or a recorded reason", () => {
+    const bare = queueSet(real).filter(
+      (id) =>
+        !id.startsWith("windows-") &&
+        !tree.byName.has(`ci:${id}`) &&
+        !Object.hasOwn(NO_TASK_REASONS, id),
+    );
+    // The grouped jobs `usage-checks`, `repo-checks` and `integration-units` hold member capabilities, not a command.
+    const grouped = new Set(["usage-checks", "repo-checks", "integration-units"]);
+    assert.deepEqual(
+      bare.filter((id) => !grouped.has(id)),
+      [],
+    );
+  });
+
+  it("states the recorded reason in the no-task skip detail", () => {
+    const cap = real.find((c) => c.id === "ci-result");
+    assert.ok(cap !== undefined);
+    const p = { ...fullProbes(), tasks: new Set<string>() };
+    const skip = judge(cap, p, "host");
+    assert.equal(skip?.reason, "no-task");
+    assert.match(skip?.detail ?? "", /by decision.*GitHub Actions run/);
   });
 });
 

@@ -97,9 +97,11 @@ task: Available tasks for this project:
 * ci:alert-scheduled-failure:                Open or comment on the issue for a red scheduled run (pass -- --result <value> [--dry-run])
 * ci:alert-scheduled-failure-check:          Check the alert job wiring in the exhaustive-run and durations refresh workflows
 * ci:alert-scheduled-failure-selftest:       Run the scheduled-failure alert self-test against a fake gh
+* ci:build:                                  Run the build CI capability (pre-push mirror of the CI job)
 * ci:build-components-ts:                    Run the build-components-ts CI capability (pre-push mirror of the CI job)
 * ci:build-components-ts-node-24-0:          Run the build-components-ts-node-24-0 CI capability (pre-push mirror of the CI job)
 * ci:callers-sweep:                          Sweep the repository for retired skill and curator script spellings (pre-push mirror of the CI job)
+* ci:changeset-coverage-test:                Run the changeset-coverage-test CI capability (pre-push mirror of the CI job)
 * ci:check-agent-profiles:                   Run the check-agent-profiles CI capability (pre-push mirror of the CI job)
 * ci:check-agents-size:                      Fail when the AGENTS.md size budget is exceeded (pre-push mirror of the CI job)
 * ci:check-ci-parity:                        Check the CI reference, workflow and GitLab outputs agree (pre-push mirror of the CI job)
@@ -176,6 +178,7 @@ task: Available tasks for this project:
 * ci:mempalace-transcript-node-24-0:         Run the mempalace-transcript-node-24-0 CI capability (pre-push mirror of the CI job)
 * ci:misc:                                   Run the misc CI capability (pre-push mirror of the CI job)
 * ci:model-ci-tooling-ts:                    Run the model-ci-tooling-ts CI capability (pre-push mirror of the CI job)
+* ci:node-floor-guard:                       Run the node-floor-guard CI capability (pre-push mirror of the CI job)
 * ci:org-workspaces:                         Run the org-workspaces CI capability (pre-push mirror of the CI job)
 * ci:org-workspaces-selftest:                Run the org-workspaces-selftest CI capability (pre-push mirror of the CI job)
 * ci:packaging-modules-ts:                   Run the packaging-modules-ts CI capability (pre-push mirror of the CI job)

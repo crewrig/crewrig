@@ -116,6 +116,10 @@
     "desc": "Run the scheduled-failure alert self-test against a fake gh"
   },
   {
+    "name": "ci:build",
+    "desc": "Run the build CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:build-components-ts",
     "desc": "Run the build-components-ts CI capability (pre-push mirror of the CI job)"
   },
@@ -126,6 +130,10 @@
   {
     "name": "ci:callers-sweep",
     "desc": "Sweep the repository for retired skill and curator script spellings (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:changeset-coverage-test",
+    "desc": "Run the changeset-coverage-test CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:check-agent-profiles",
@@ -430,6 +438,10 @@
   {
     "name": "ci:model-ci-tooling-ts",
     "desc": "Run the model-ci-tooling-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:node-floor-guard",
+    "desc": "Run the node-floor-guard CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:org-workspaces",

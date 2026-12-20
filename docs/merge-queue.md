@@ -41,9 +41,12 @@ their builder, never by hand-merging them.
    `task ci:queue-only -- --linux`: it runs them in a disposable Ubuntu 24.04
    linux/amd64 container, on the merge result of `HEAD` and the target. The
    Windows capabilities and the ones reported `skipped` are covered only by the
-   queue. Every skip is printed with an explicit reason, never silently. Three
-   jobs have no task, `usage-checks`, `repo-checks` and `integration-units`:
-   only the queue covers them. See *Before an enqueue* in
+   queue. Every skip is printed with an explicit reason, never silently. Nine
+   jobs have no task, only the queue covers them: `usage-checks`,
+   `repo-checks` and `integration-units` (grouped, their member capabilities
+   have tasks), `pr-scope`, `ci-result` and `push-dedupe`, which read GitHub
+   Actions context only, and, until #2506, `check-feedback-routing`,
+   `test-harness-curate` and `runtime-foundations`. See *Before an enqueue* in
    [`pre-push-guard.md`](pre-push-guard.md).
 
 ## Why `gh pr merge` cannot be used
@@ -254,11 +257,6 @@ the list.
 - The `governance-checks-ts` `paths:` omit `docs/agent-team-protocol/**` and
   `rules-split-ab` check `c8` detects only `gh pr merge` (#2463).
 - The release precondition wording is tracked in #2464.
-- Nine queue members have no `ci:<id>` task: `build`, `node-floor-guard`,
-  `check-feedback-routing`, `test-harness-curate`, `runtime-foundations`,
-  `pr-scope`, `ci-result`, `push-dedupe` and `changeset-coverage-test`.
-  `ci:queue-only` reports each `skipped` with `no-task`, so only the queue
-  covers them (#2498).
 - `requires.yq`: in host mode, a capability that declares a non-default
   `requires.yq` different from the host `yq` is skipped `tool-version`.
   `--linux` carries every pinned `yq`, so it runs them.

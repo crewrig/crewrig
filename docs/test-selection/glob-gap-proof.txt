@@ -455,7 +455,7 @@ A scripts/lib/rules-split-ab/scratch.ts | code edge: entry scripts/tests/check-h
 A scripts/tests/lib/differential-guard.ts | code edge: entry scripts/tests/check-host-safety.test.ts, chain scripts/tests/check-host-safety.test.ts -> scripts/tests/lib/host-safety-fixtures.ts -> scripts/tests/lib/differential-guard.ts
 
 ## node-floor-guard
-closure 5172e67e1ea8b91d; paths 4 -> 4; class none
+closure 410b1e89ad243fc2; paths 4 -> 4; class none
 
 ## gitlab-ci-check
 closure c1a57b82c75958cd; paths 12 -> 13; class A
