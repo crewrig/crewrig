@@ -246,8 +246,8 @@ again.
     pull request, is removed. The proof is the one-time check of the pull request that shipped
     the entries; the absolute behaviour of the setups is asserted by the TypeScript golden
     suites. The usage-twin clause is now the node-floor suite
-    `scripts/tests/setup-usage-capture-node-floor.test.ts`, and the comparison of two setup
-    runs is pinned by `scripts/tests/setup-leg-comparison.test.ts`. Re-arming: if `AVAILABLE`
+    `scripts/tests/setup-usage-capture-node-floor.test.ts`, and the comparison of two results
+    of one setup cell is pinned by `scripts/tests/setup-leg-comparison.test.ts`. Re-arming: if `AVAILABLE`
     gains an entry, a differential capability SHALL read `config/**`, `hooks/**`,
     `artifacts/FORMAT.md` and `artifacts/core/system-context/**` again.
 
