@@ -15,7 +15,9 @@
 // capability sits in two Linux jobs; the job total of the workflow stays under JOB_CEILING (issue #2321: a future change
 // cannot re-inflate the job count unnoticed); the Windows lane layout (R33, issue #2427): the five chains of
 // `_ci-windows.yml`, every lane head in the ready set of ADR-0030 decision 1 (the five heads plus windows-service-task,
-// which follows windows-history-import), and the queue-only successors neither a lane head nor before a ready-set job.
+// which follows windows-history-import), and the queue-only successors neither a lane head nor before a ready-set job;
+// the Linux modules lanes (R42, issue #2510): the four chains of `_ci-modules.yml`, and a p90 sum of each lane of at most
+// 400 s in `ci/ci-durations.json`.
 // Asserted elsewhere, so not repeated here: the head and successor predicates and the pull-request tails
 // (ci-paths-plan-condition.test.ts, ci-paths-gate.test.ts), `default: 'all'` on the callee inputs (ci-paths-gate.test.ts),
 // and the Windows condition and job shape (ci-windows-condition.test.ts, ci-windows-job-shape.test.ts).
@@ -83,6 +85,22 @@ const WINDOWS_OLD_CHAINS: string[][] = [
   ["windows-governance", "windows-crewrig-launcher-b"],
   ["windows-tooling", "windows-crewrig-launcher"],
 ];
+/** The Linux lanes of the `modules` callee, head first (spec 0287 R42). Changing one is an amendment of R42 with a new measurement. */
+const MODULES_CHAINS: string[][] = [
+  ["crewrig-launcher-ts", "model-ci-tooling-ts"],
+  ["crewrig-launcher-ts-b", "node-24-0-floor"],
+  ["skill-scripts-ts", "modules-units-a"],
+  ["modules-units-b", "extension-builders-ts", "build-components-ts", "crewrig-extension-ts"],
+];
+/** The lanes of `modules` before issue #2510, kept as a fixture: R42 must report them as deviating. */
+const MODULES_OLD_CHAINS: string[][] = [
+  ["skill-scripts-ts", "crewrig-launcher-ts"],
+  ["modules-units-a", "node-24-0-floor", "crewrig-launcher-ts-b"],
+  ["modules-units-b", "model-ci-tooling-ts"],
+  ["extension-builders-ts", "build-components-ts", "crewrig-extension-ts"],
+];
+/** The bound on the sum of the p90 durations of the jobs of one `modules` lane (spec 0287 R42, `ci/ci-durations.json`). */
+const MODULES_LANE_P90_BOUND = 400;
 
 /**
  * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 4 top-level
@@ -91,7 +109,7 @@ const WINDOWS_OLD_CHAINS: string[][] = [
  * windows-crewrig-author); none adds a lane, so the slot counts below are unchanged.
  * Spec 0321 step 9 adds two more lane successors, crewrig-extension-ts (modules) and windows-crewrig-extension (windows), so
  * the total is 63; again no lane is added. Ticket #2156 shards the launcher suites to shorten the run: crewrig-launcher-ts-b
- * is a lane successor of node-24-0-floor (modules), so the total is 64 and no lane is added. It shards the Windows launcher
+ * is a lane member of modules (a lane head since spec 0287 R42), so the total is 64 and no lane is added. It shards the Windows launcher
  * suites in three too: windows-crewrig-launcher-b and windows-crewrig-launcher-c are two more lane successors, so the
  * total is 66; again no lane is added. Their lanes are fixed by spec 0287 R33 (issue #2427), not by this comment.
  * Spec 0287 R34 (issue #2424) adds the top-level job `push-dedupe`: the total is 67, and it takes the last stage-start slot (20).
@@ -171,6 +189,10 @@ interface Analysis {
   lanes: Record<string, number>;
   /** The Windows lane layout (R33). */
   windows: WindowsLayout;
+  /** The lanes of _ci-modules.yml, head first and formatted (R42). */
+  modulesChains: string[];
+  /** The lanes of _ci-modules.yml whose p90 sum breaks MODULES_LANE_P90_BOUND, or has a job without a p90 (R42). */
+  modulesOver: string[];
   /** Every way a callee's `needs` breaks R29. Empty on a conforming tree. */
   defects: string[];
   /** Lane successors whose `if:` does not start with `!cancelled()` (R28). */
@@ -258,12 +280,12 @@ function laneShape(
 
 const formatChains = (chains: string[][]): string[] => chains.map((c) => c.join(" > ")).sort();
 
-/** The R33 layout of the Windows callee: its chains (head first, following the sole successor) and what they break. */
-function windowsLayout(siblings: Map<string, string[]>): WindowsLayout {
+/** The lanes of a callee, head first: each job with no sibling `needs` heads a lane followed by the jobs that chain behind it. */
+function laneChains(siblings: Map<string, string[]>): string[][] {
   const successor = new Map<string, string>();
   for (const [key, local] of siblings) if (local[0] !== undefined) successor.set(local[0], key);
   const heads = [...siblings].filter(([, local]) => local.length === 0).map(([key]) => key);
-  const chains = heads.map((head) => {
+  return heads.map((head) => {
     const chain = [head];
     for (
       let at = successor.get(head);
@@ -273,6 +295,12 @@ function windowsLayout(siblings: Map<string, string[]>): WindowsLayout {
       chain.push(at);
     return chain;
   });
+}
+
+/** The R33 layout of the Windows callee: its chains (head first, following the sole successor) and what they break. */
+function windowsLayout(siblings: Map<string, string[]>): WindowsLayout {
+  const chains = laneChains(siblings);
+  const heads = [...siblings].filter(([, local]) => local.length === 0).map(([key]) => key);
   const readyAfterQueue = chains.flatMap((chain) => {
     const firstQueue = chain.findIndex((j) => WINDOWS_QUEUE_ONLY.includes(j));
     return firstQueue < 0
@@ -313,6 +341,28 @@ function analyse(root: string): Analysis {
   const defects = Object.values(shapes).flatMap((s) => s.defects);
 
   const windowsShape = windowsLayout(shapes["windows"]?.siblings ?? new Map());
+
+  // R42 (issue #2510): the lanes of _ci-modules.yml, and the p90 sum of each lane from the durations file of the tree.
+  const modulesLanes = laneChains(shapes["modules"]?.siblings ?? new Map());
+  const durations = (
+    JSON.parse(fs.readFileSync(path.join(root, "ci", "ci-durations.json"), "utf8")) as {
+      jobs: Record<string, { p90_s?: number }>;
+    }
+  ).jobs;
+  const modulesOver: string[] = [];
+  for (const lane of modulesLanes) {
+    const label = lane.join(" > ");
+    const p90 = lane.map((job) => durations[`modules / ${job}`]?.p90_s);
+    if (p90.some((s) => s === undefined)) {
+      modulesOver.push(`${label}: a job of the lane has no p90 in ci/ci-durations.json`);
+      continue;
+    }
+    const sum = p90.reduce<number>((total, s) => total + (s ?? 0), 0);
+    if (sum > MODULES_LANE_P90_BOUND)
+      modulesOver.push(
+        `${label} sums to ${sum} s, over the ${MODULES_LANE_P90_BOUND} s bound of R42 (repack the lanes under R42, or amend the bound of R42 with a measurement)`,
+      );
+  }
 
   const successors: string[] = [];
   let successorCount = 0;
@@ -461,6 +511,8 @@ function analyse(root: string): Analysis {
   return {
     lanes,
     windows: windowsShape,
+    modulesChains: formatChains(modulesLanes),
+    modulesOver,
     defects,
     successors,
     gateGroups,
@@ -480,7 +532,10 @@ const lanesText = Object.entries(real.lanes)
   .map(([k, n]) => `${k} ${n}`)
   .join(", ");
 
-/** Analyse a copy of the tree in which each `from` anchor of a workflow file is replaced by its `to` text. */
+/**
+ * Analyse a copy of the tree in which each `from` anchor is replaced by its `to` text. A name starting with `ci/` is a path
+ * from the tree root (the durations file); any other name is a workflow file.
+ */
 function analyseMutant(edits: [file: string, from: string | RegExp, to: string][]): Analysis {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ci-concurrency-lanes-"));
   try {
@@ -489,7 +544,9 @@ function analyseMutant(edits: [file: string, from: string | RegExp, to: string][
     });
     fs.cpSync(path.join(REPO, "ci"), path.join(root, "ci"), { recursive: true });
     for (const [file, from, to] of edits) {
-      const target = path.join(root, ".github", "workflows", file);
+      const target = file.startsWith("ci/")
+        ? path.join(root, file)
+        : path.join(root, ".github", "workflows", file);
       const body = fs.readFileSync(target, "utf8");
       const present = typeof from === "string" ? body.includes(from) : from.test(body);
       assert.ok(present, `${file}: the anchor of the mutation is present`);
@@ -553,6 +610,22 @@ describe("Windows lane layout of the real tree (spec 0287 R33, ADR-0030 decision
       [],
       `ready-set jobs after a queue-only job: ${real.windows.readyAfterQueue.join(", ")}`,
     );
+  });
+});
+
+const R42_TEXT = MODULES_CHAINS.map((c) => c.join(" > ")).join("; ");
+
+describe("modules lane layout of the real tree (spec 0287 R42, issue #2510)", () => {
+  it("the lanes of _ci-modules.yml are the four chains of R42", () => {
+    assert.deepEqual(
+      real.modulesChains,
+      formatChains(MODULES_CHAINS),
+      `a modules chain deviates from R42; found: ${real.modulesChains.join("; ")}; expected: ${R42_TEXT}`,
+    );
+  });
+
+  it(`each modules lane sums to at most ${MODULES_LANE_P90_BOUND} s of p90 (ci/ci-durations.json)`, () => {
+    assert.deepEqual(real.modulesOver, [], real.modulesOver.join("; "));
   });
 });
 
@@ -642,8 +715,8 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     const m = analyseMutant([
       [
         "_ci-modules.yml",
-        "    needs: modules-units-b\n    if: ${{ !cancelled() && (",
-        "    needs: modules-units-b\n    if: ${{ (",
+        "    needs: crewrig-launcher-ts\n    if: ${{ !cancelled() && (",
+        "    needs: crewrig-launcher-ts\n    if: ${{ (",
       ],
     ]);
     assert.ok(
@@ -816,15 +889,17 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     assert.ok(m.jobTotal > JOB_CEILING, `${m.jobTotal} jobs, ceiling ${JOB_CEILING}`);
   });
 
-  /** Edits that give each Windows job the `needs` of `chains` (a job with no predecessor gets none), whatever it has now. */
-  const rewireWindows = (chains: string[][]): [string, RegExp, string][] =>
+  /** Edits that give each job of `file` the `needs` of `chains` (a job with no predecessor gets none), whatever it has now. */
+  const rewireLanes = (file: string, chains: string[][]): [string, RegExp, string][] =>
     chains.flatMap((chain) =>
       chain.map((job, i): [string, RegExp, string] => [
-        "_ci-windows.yml",
+        file,
         new RegExp(`^  ${job}:\\n(?:    needs: [^\\n]*\\n)?`, "m"),
         `  ${job}:\n${i > 0 ? `    needs: ${chain[i - 1]}\n` : ""}`,
       ]),
     );
+  const rewireWindows = (chains: string[][]): [string, RegExp, string][] =>
+    rewireLanes("_ci-windows.yml", chains);
 
   it("the rewiring helper rebuilds the R33 layout: no R29 defect and no R33 deviation (control)", () => {
     const m = analyseMutant(rewireWindows(WINDOWS_CHAINS));
@@ -903,6 +978,43 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
     );
     assert.deepEqual(m.windows.strayHeads, []);
     assert.equal(m.windows.serviceTaskAfter, "windows-history-import");
+  });
+
+  it("the lanes of modules before issue #2510 are reported as deviating from R42 (and nothing else)", () => {
+    const m = analyseMutant(rewireLanes("_ci-modules.yml", MODULES_OLD_CHAINS));
+    assert.deepEqual(m.defects, [], "the old layout is valid under R29");
+    assert.deepEqual(m.modulesChains, formatChains(MODULES_OLD_CHAINS));
+    assert.notDeepEqual(m.modulesChains, formatChains(MODULES_CHAINS), m.modulesChains.join("; "));
+    // The former M1 and M2 lanes sum to 495 s and 547 s of p90, both over the bound of R42.
+    for (const lane of [
+      "skill-scripts-ts > crewrig-launcher-ts sums to 495 s",
+      "modules-units-a > node-24-0-floor > crewrig-launcher-ts-b sums to 547 s",
+    ])
+      assert.ok(
+        m.modulesOver.some((s) => s.startsWith(lane)),
+        `${lane}; found: ${m.modulesOver.join("; ")}`,
+      );
+  });
+
+  it("a modules lane whose p90 sum exceeds 400 s fails R42, and the message names the lane, its sum and the remedies", () => {
+    const m = analyseMutant([
+      [
+        "ci/ci-durations.json",
+        '"modules / model-ci-tooling-ts": {\n      "p50_s": 74,\n      "p90_s": 85,',
+        '"modules / model-ci-tooling-ts": {\n      "p50_s": 74,\n      "p90_s": 110,',
+      ],
+    ]);
+    assert.deepEqual(m.modulesChains, formatChains(MODULES_CHAINS), "the chains are unchanged");
+    assert.ok(
+      m.modulesOver.some(
+        (s) =>
+          s.includes("crewrig-launcher-ts > model-ci-tooling-ts sums to 407 s") &&
+          s.includes("repack the lanes under R42") &&
+          s.includes("amend the bound of R42"),
+      ),
+      m.modulesOver.join("; "),
+    );
+    assert.equal(m.modulesOver.length, 1, m.modulesOver.join("; "));
   });
 
   it("a grouped gate job of path-filtered members alone fails R3", () => {

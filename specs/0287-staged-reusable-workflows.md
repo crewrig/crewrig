@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1828
-version: 4.7.0
+version: 4.8.0
 ---
 
 # Staged reusable workflows for the GitHub CI
@@ -95,6 +95,9 @@ A maintainer reading the GitHub CI notices that the single 1,352-line workflow f
 <!-- markdownlint-disable-next-line MD029 -->
 41. **R41 (budget: the worst case stays the model).** Basis: spec 0147 (R1, R43, R47), issue #2492. The `ready` tier of `ci/ci-budget.yml` SHALL keep projecting the worst case, the fallback that runs the full ready set, so no `per_class_jobs` maximum, no `budget_seconds`, no `critical_path_s`, no `runner_minutes` and no tier value moves with this requirement, and none is raised or lowered by it. The evaluation context of the ready tier (R36) carries `reuse` as the empty string. The new edge from `pr-scope` to the four Linux callers (R39) is part of the projected `needs` graph; the implementation pull request SHALL report that the projected critical path of `draft` and `ready` is unchanged, that is, `task ci:ci-budget` on the tree reports the same critical path for those tiers as the same task on the rebased base (672 s on aa21df4e2, the value at the time of writing), and, on its proof runs (R40), the measured duration of `pr-scope` at `ready` and the observed end-time skew of `pr-scope` after `gate / paths-plan` (R4). The per-class guard of spec 0147 R47 counts the worst case, so a reused run starting fewer jobs never makes it pass a class it would fail on the fallback. Whether the delta run is projected as well is an owner decision (Open questions); this spec amends no budget value and does not amend spec 0147. Acceptance: `ci-budget-check` on the tree reports the same figures per tier as on `main` before the change, and the report shows the new edge, the measured `pr-scope` duration and the observed skew.
 
+<!-- markdownlint-disable-next-line MD029 -->
+42. **R42 (the modules lanes: the two launcher shards head their lanes).** Basis: issue #2510, epic #2413, spec 0147 (R43, R47), ADR-0030 decision 1. **The problem.** Probe draft run 50638196959 (8 min 53 s) ended its `modules` stage on lane M2, `modules-units-a` (160 s) > `node-24-0-floor` (65 s) > `crewrig-launcher-ts-b` (232 s), 7.6 minutes after the run start, while no other `modules` job lasted more than 229 s. A lane is a slot-bookkeeping device (R29, R30): its successors wait for their head although nothing depends on it. **The decision (tier-independent packing).** A static `needs` cannot differ by tier, and a draft-only copy of a job would hold a capability in two jobs (R2), change a job name that the ready reuse and `ci-result` read (R38, R39) and add a lane head to the static count of R30. So the cure is the packing of the lanes, not a tier condition: the four lanes of `_ci-modules.yml` SHALL be, head first, M1 `crewrig-launcher-ts` > `model-ci-tooling-ts`; M2 `crewrig-launcher-ts-b` > `node-24-0-floor`; M3 `skill-scripts-ts` > `modules-units-a`; M4 `modules-units-b` > `extension-builders-ts` > `build-components-ts` > `crewrig-extension-ts`. The two launcher shards, the longest jobs of the stage (p90 297 s and 293 s in `ci/ci-durations.json`), are lane heads, so they start with the stage at every tier; the sum of the p90 durations of a lane SHALL NOT exceed 400 s (the layout gives 382, 375, 370 and 395, against 547 for the former M2). The lane count stays 4 and no job is added, removed or renamed, so R30, the job ceiling, the per-class maxima of spec 0147 R47 and the reuse of R38 to R41 are unaffected. A lane head carries the head condition of R28 and a successor the `!cancelled() &&` form; moving a job between head and successor changes that form with it. **`node-24-0-floor`.** The job stays, on exactly Node.js 24.0.0, and is a successor in M2. Since issue #2497 every other job runs the `24` of `actions/setup-node`, that is the newest 24.x, so this job is the only proof that the entry forms are silent on the oldest release of the supported major (specs 0255 R3, 0250 R3, 0254 R4, 0243 R5, 0248 R10 and 0247 R1); the owner floor of 24 does not retire it. Retiring or moving it to the queue tier was rejected: the first amends six specs and drops the proof, the second leaves the draft and ready Linux sets unequal (R38) and adds a capability set that `ci:queue-only` (spec 0279 R24) would have to know. **Budget.** No value of `ci/ci-budget.yml` is raised by this requirement; the implementation pull request SHALL report `task ci:ci-budget` before and after for the three tiers (the draft and ready critical path may only fall; the queue figure SHALL NOT rise), and SHALL correct the reason of the `per_class_jobs` entries that still name the closure selection of issue #2432 as a lever (spec 0325 R17: no closure authority on any tier). **Evidence.** The pull request body SHALL give the run ids and the per-job timeline of a draft run before (50638196959) and after, the end of the `modules` stage in each, and the stage that ends the after run (the probe run shows `governance / taskfile-commands`, the end of the chain `governance-installs` > `ci-parity` > `taskfile-tree` > `taskfile-commands`, at 326 s, behind the modules chain; repacking those governance lanes is outside this requirement). Acceptance: (a) `scripts/tests/ci-concurrency-lanes.test.ts` holds the four chains above as a fixture, fails the former layout as a deviation (as it does for the Windows chains of R33) and fails a lane whose p90 sum exceeds 400 s; (b) the head and successor conditions of the moved jobs are asserted where those of the others are (`scripts/tests/ci-paths-plan-condition.test.ts`); (c) `task ci:ci-budget` reports the draft and ready critical path below the 672 s of the base and the queue figure not above 785 s; (d) the real draft run of the implementation pull request shows `crewrig-launcher-ts-b` starting within seconds of the `modules` stage start.
+
 ## Scenarios
 
 **Scenario:** Fast failure stops the Linux stages
@@ -120,6 +123,12 @@ Then it fails naming `governance`, because a member of its group was selected.
 Given three consecutive green runs of the implementation pull request
 When their median duration is computed from the jobs timing
 Then it lies between 375 s and 435 s and the Windows jobs started within 60 s of the run start.
+
+**Scenario:** A launcher shard does not wait for a short job
+
+Given a draft run whose selection picks `modules-units-a`, `node-24-0-floor` and both launcher shards
+When the `modules` stage starts
+Then `crewrig-launcher-ts` and `crewrig-launcher-ts-b` start with it, `node-24-0-floor` starts after `crewrig-launcher-ts-b` and the stage ends with the longest lane, not with the sum of `modules-units-a`, `node-24-0-floor` and the shard.
 
 **Scenario:** Required contexts keep their names
 
@@ -523,7 +532,7 @@ Then it fails naming the job.
 - Any other group skipped on a spec-only pull request, and any other pull-request kind (documentation-only, markdown-only): the `windows` group is the only group that may be skipped as a whole (R23); the per-capability skips of `ratchet`, `lint-typescript` and the Windows jobs follow R28 and R32.
 - Per-pull-request-kind reporting (`kinds.ts`, `ci-pr-kinds.ts`) and any "PR kind" field in the capability format of specs 0047 and 0049.
 - A GitLab equivalent (`rules:changes`) (R26).
-- Shortening the Linux critical path to reach the target (R27 raises it as a new ticket).
+- Shortening the Linux critical path to reach the target (R27 raises it as a new ticket), except the packing of the `modules` lanes of R42; the lanes of the other stages stay as R37 and R33 set them.
 - Reverting the unfiltered push to `main` and release branches of #2034 and #2035.
 - The daily exhaustive run (`changeset-coverage.yml`), the `merge_group` concurrency, the other workflows that run on a push, and any GitLab equivalent of `push-dedupe` (R34).
 - Any tier logic or reading of `ci/queue-protected-bases.txt` in `.gitlab-ci.yml` (R26), and the ADR-0021 fourth amendment (written with the implementation, R14).
