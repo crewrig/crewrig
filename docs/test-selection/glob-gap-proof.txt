@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1269 lines over 63 capabilities; B 938 lines over 11 capabilities; R 62 lines over 17 capabilities; W 15 lines over 12 capabilities; H 4 lines over 1 capabilities; S 24 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
+# Added: A 1267 lines over 63 capabilities; B 938 lines over 11 capabilities; R 62 lines over 17 capabilities; W 15 lines over 12 capabilities; H 4 lines over 1 capabilities; S 24 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
 
 ## build
 closure 6b500f13e275f97f; paths 5 -> 5; class none
@@ -287,10 +287,8 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-split-p
 W scripts/*.ts | pattern read, scripts/tests/ci-split-proof.test.ts; 1 literal(s)
 
 ## ci-push-unfiltered
-closure 50ded2b69844cbd6; paths 32 -> 41; class A
+closure ab778e025e77ed58; paths 50 -> 57; class A
 A package-lock.json | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
-A scripts/lib/yaml-text.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/tests/lib/yaml-lib.ts -> scripts/lib/yaml-text.ts
-A scripts/lib/framework-release/vendor.ts | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> scripts/lib/framework-release/vendor.ts
 A scripts/tests/crewrig-author-check.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-author-check.test.ts
 A scripts/tests/crewrig-author-evals.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-author-evals.test.ts
 A scripts/tests/crewrig-author-promote.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-author-promote.test.ts

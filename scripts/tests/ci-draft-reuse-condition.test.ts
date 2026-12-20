@@ -1,4 +1,5 @@
 // Spec 0287 R9, R38, R39 and R40 (issue #2492): the reuse operand and the wiring of the lookup in build.yml.
+// test-select: scans .github/workflows/build.yml, .github/workflows/_ci-*.yml, .github/actions/**, scripts/*, scripts/e2e/**, scripts/lib/**
 // (a) R39 (a): a hand-written truth table (fixtures/ci-draft-reuse-condition.json, rows) and the generated product
 // event x pr-scope result x tier x reuse x cancelled() over the six `if:` texts read from the committed build.yml, the
 // single skipping row being pull_request, success, ready, true, not cancelled; with mutants that each change a row.

@@ -2,13 +2,14 @@
 capabilities:
 
   # Spec 0287 R22-R26: classifies a pull request as spec-only so build.yml can skip the Windows group. It is a
-  # top-level job of build.yml with its own `run:` step and NO ci-job: ci-job's failure path runs cancel-on-failure
+  # top-level job of build.yml with its own `run:` steps and NO ci-job: ci-job's failure path runs cancel-on-failure
   # (.github/actions/ci-job/action.yml, .github/actions/cancel-on-failure/action.yml), which would cancel the whole run,
-  # Windows included. Accepted gap (R26): GitLab keeps no Windows group on a merge-request pipeline, so there is nothing to
-  # skip there, and a spec-only push to main still runs every group.
+  # Windows included. Its steps of spec 0287 R38 (the draft evidence, the ready reuse lookup) are `run:` steps too.
+  # Accepted gap (R26): GitLab keeps no Windows group on a merge-request pipeline, so there is nothing to skip there,
+  # and a spec-only push to main still runs every group.
   - id: pr-scope
     group: gate
-    name: "Classify a pull request as spec-only and by tier (draft, ready, queue, push, full) to skip the Windows group"
+    name: "Classify a pull request as spec-only and by tier, look up a reusable green draft run at ready, skip the Windows group"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]
@@ -20,14 +21,17 @@ capabilities:
       evidence: >
         A failure of this job must not cancel the run, so it cannot go through the ci-job thin job, whose failure path
         runs cancel-on-failure (.github/actions/ci-job/action.yml, .github/actions/cancel-on-failure/action.yml). Its
-        outputs `spec-only` and `tier` (spec 0287 R35) are consumed only by the job-level `if:` and `with:` of the `windows`
-        caller job of build.yml, GitHub Actions constructs; a GitLab merge-request pipeline has no Windows group to skip
-        (spec 0287 R26). GitLab runs one set of jobs on every merge request and has no draft or ready tier: it reads
-        neither the tier nor ci/queue-protected-bases.txt, an accepted gap recorded in ADR-0021 (spec 0287 R26).
+        outputs `spec-only`, `tier` (spec 0287 R35), `reuse` and `reuse-run-id` (spec 0287 R38, R39) are consumed by the
+        job-level `if:` and `with:` of the caller jobs of build.yml, GitHub Actions constructs; a GitLab merge-request
+        pipeline has no Windows group to skip (spec 0287 R26). GitLab runs one set of jobs on every merge request and has
+        no draft or ready tier and no draft run to reuse: it reads neither the tier, nor the reuse, nor
+        ci/queue-protected-bases.txt, an accepted gap recorded in ADR-0021 (spec 0287 R26).
     requires:
       runtime: node@24
     command:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts --evidence
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts
 
   # Spec 0287 R32 (issue #2420): the aggregate required check, the top-level job `ci-result` of build.yml. It runs after
   # every other job (`if: always()`, `needs` on all ten) and fails when one of them is neither success nor a skip that
