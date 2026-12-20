@@ -128,6 +128,16 @@ export const TOOLSET: readonly AptPackage[] = [
     name: "python3",
     why: { from: "runtime", runtime: `python@${PYTHON_VERSION}`, tool: "python3" },
   },
+  {
+    name: "curl",
+    why: {
+      from: "capability",
+      id: "check-task-provisioning-selftest",
+      needle: "task-pin-provisioning",
+      reason:
+        "its suite runs the setup-task shell of the pinned action, which calls curl: without it the suite fails in the image (#2502)",
+    },
+  },
   { name: "python3-pip", why: MEMPALACE_PIP },
   { name: "python3-venv", why: MEMPALACE_PIP },
   {

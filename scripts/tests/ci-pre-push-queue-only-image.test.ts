@@ -161,7 +161,12 @@ describe("the text of the real pins (acceptance 25, 27)", () => {
     assert.equal(apt.length, 1);
     assert.ok(apt[0]?.includes("apt-get install -y --no-install-recommends "));
     assert.ok(apt[0]?.endsWith("&& rm -rf /var/lib/apt/lists/*"));
-    assert.ok(!/build-essential|gcc|curl|wget/.test(last));
+    assert.ok(!/build-essential|gcc|wget/.test(last));
+    assert.equal(
+      count(last, "curl"),
+      1,
+      "curl only as the justified package of the task-pin suite",
+    );
     for (const p of new Set(TOOLSET.map((x) => x.name))) assert.ok(apt[0]?.includes(` ${p}`), p);
   });
 });
