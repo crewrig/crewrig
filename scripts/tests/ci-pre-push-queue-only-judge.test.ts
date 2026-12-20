@@ -136,11 +136,17 @@ describe("the queue members without a task (#2498)", () => {
 
   it("gives every Linux queue member a ci task or a recorded reason", () => {
     const bare = queueSet(real).filter(
-      (id) => !id.startsWith("windows-") && !tree.byName.has(`ci:${id}`) && !Object.hasOwn(NO_TASK_REASONS, id),
+      (id) =>
+        !id.startsWith("windows-") &&
+        !tree.byName.has(`ci:${id}`) &&
+        !Object.hasOwn(NO_TASK_REASONS, id),
     );
     // The grouped jobs `usage-checks`, `repo-checks` and `integration-units` hold member capabilities, not a command.
     const grouped = new Set(["usage-checks", "repo-checks", "integration-units"]);
-    assert.deepEqual(bare.filter((id) => !grouped.has(id)), []);
+    assert.deepEqual(
+      bare.filter((id) => !grouped.has(id)),
+      [],
+    );
   });
 
   it("states the recorded reason in the no-task skip detail", () => {
