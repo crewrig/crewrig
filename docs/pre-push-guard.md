@@ -177,6 +177,85 @@ Evidence (#2414): 20 of the 21 fast-tier failures of 2026-12-01 to 2026-12-18
 hit a pull request that was already ready for review; one hit the draft to
 ready transition.
 
+## Before an enqueue
+
+The merge queue runs every Linux capability, while a pull request run skips
+those its changed paths do not select. `task ci:queue-only` runs locally what
+the queue adds (spec 0279 R24). `docs/merge-queue.md` (*Before you ask*) tells
+an agent to run it before asking to enqueue.
+
+It computes the queue members minus what the pull-request run selects for the
+changeset, on the same merge-base basis as `ci:pre-ready` (the merge-base of
+`HEAD` and the target, see *Choosing the base*). It reuses the selector CI
+calls and adds no second one. An unresolved base fails closed: the complement
+has no meaning without a diff.
+
+```sh
+task ci:queue-only -- --list      # print the plan, run nothing
+task ci:queue-only                # run on the host
+task ci:queue-only -- --linux     # run in a Linux container
+```
+
+| Option | Effect |
+|---|---|
+| `--list` | Prints the plan block (base, mode, tree, counts, one line per skip) and exits 0 without running a capability. With `--linux` it builds no image and starts no container. |
+| `--linux` | Runs the capabilities in a Linux container (see below). Never chosen automatically: on a host that is not Linux with `docker` on the `PATH`, the plan prints a hint line. |
+| `--jobs N` | Size of the pool. Default `min(4, available cores)`. |
+| `--timeout S` | Seconds allowed to one capability. Default 900. At expiry it is `failed` with the reason `timeout`. |
+
+Every line starts with `ci-queue-only:`. The plan block comes first. Then one
+line per finished capability, `[<done>/<total>] ok <id> <s>s` or
+`FAILED <id> <s>s`. A capability's full output goes to a log file under the
+temporary directory, never to the console. For each failure, the task prints the
+last 40 lines of its log and the log path. The summary reads
+`<n> passed, <n> failed, <n> skipped, wall-clock <s>s (sum <s>s)`. Each
+capability ends `passed`, `failed` or `skipped`, and a skip names its reason:
+
+| Reason | A capability is skipped when |
+|---|---|
+| `windows-only` | Its id starts with `windows-`: only the queue runs it, from a Windows host. |
+| `no-task` | `task --list-all --json` lists no `ci:<id>` task for it. |
+| `missing-tool` | A `requires.tools` entry is not on the `PATH` the task sees, or `yq` is not mikefarah's. With `--linux`, the image toolset is the reference. |
+| `tool-version` | Host mode only: it declares a non-default `requires.yq` that differs from the host `yq`. `--linux` carries every pinned `yq`. |
+| `runtime-version` | The `requires.runtime` is not met: a `node@M` below the Node floor needs exactly Node M, otherwise Node M or later; `python@X.Y` needs python3 X.Y or later. |
+| `network` | Host mode only: its task needs the network or changes your own environment (`mempalace`, whose task runs `pip install`). |
+| `shallow-history` | It needs `requires.history-depth: full` and the checkout is shallow. |
+| `linux-only-suites` | Decided after the run: it exited 0 but printed the `NOTICE:` block of a golden suite that skipped itself off Linux, so a green exit checked nothing. |
+
+Skips never fail the task. Exit 1 means a capability failed, or a fail-closed
+case: an unresolved base, a missing `node_modules`, `task` not on the `PATH`, a
+bad option, or a Docker failure with `--linux`.
+
+Budget minutes. A docs-only diff still yields about 86 capabilities to run in
+host mode, so run `--list` first to see the plan and its counts. Parallel
+capabilities share one worktree, where CI gives each job its own checkout: the
+task prints a notice, not a failure, for files a run changed.
+
+### Container mode
+
+`--linux` works from any host with Docker, including a Linux one, and gives the
+toolset of CI.
+
+- The image is light: Ubuntu 24.04 `linux/amd64` with Node, `task`, every pinned
+  `yq` and a short list of packages, built in two stages.
+- Its tag, `crewrig-queue-only:<12 hex>`, derives from the text of the generated
+  Dockerfile, so a changed pin is a new image. The image is built once per tag,
+  never at `--list`.
+- The container works on a private clone of the merge result of `HEAD` and the
+  target (`HEAD` alone when the target is an ancestor), and runs `npm ci` at each
+  run. Uncommitted changes are not in it, and the host tree is never written.
+- One container serves the run, with one `docker exec` per capability, and it is
+  removed on every exit path (success, failure, error, interruption).
+- There is never a host fallback: no `docker`, an unreachable daemon, a failed
+  build or a merge conflict exits 1 naming the cause. In this mode a golden suite
+  that still skips itself is `failed` (`not-linux`), not skipped.
+- The first build and `npm ci` need the network. Emulation of `linux/amd64` is
+  slow on Apple silicon.
+
+A green run is evidence, not proof. A host run on a host that is not Linux
+cannot check the golden suites, and a container run differs from the queue in
+some details. The queue remains the authority.
+
 ## Worktrees
 
 `core.hooksPath` is shared by every worktree of a repository. The hook never
@@ -242,6 +321,7 @@ per-CLI script, hook file or wiring (see row 45 of the
 | Base override | `CREWRIG_PRE_PUSH_BASE` |
 | Hook management | `node scripts/ci-pre-push.ts hooks install\|uninstall\|status` |
 | Entry tasks | `task ci:pre-push` (the push), `task ci:pre-ready` (before a pull request is ready, R23) |
+| Queue-only run | `task ci:queue-only -- [--list] [--linux] [--jobs N] [--timeout S]` (before an enqueue, R24); the hook never runs it |
 
 ## Add a `ci:<id>` task
 

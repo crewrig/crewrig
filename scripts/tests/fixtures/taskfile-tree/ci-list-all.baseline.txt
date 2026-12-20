@@ -185,6 +185,7 @@ task: Available tasks for this project:
 * ci:playwright-mcp:                         Run the playwright-mcp CI capability (pre-push mirror of the CI job)
 * ci:pre-push:                               Run the fast subset of the CI checks the pushed changeset can affect, concurrently (spec 0279). Usage: task ci:pre-push [-- <wrapper args>]
 * ci:pre-ready:                              Run the fast subset of the CI checks on HEAD with no draft relaxation, before a pull request is marked ready, opened as non-draft or pushed to once ready (spec 0279 R23). Usage: task ci:pre-ready
+* ci:queue-only:                             Run locally the Linux capabilities the merge queue adds over the pull_request run of this changeset, before an enqueue; --list prints the plan, --linux runs them in a Linux container (spec 0279 R24). Usage: task ci:queue-only -- [--list] [--linux] [--jobs N] [--timeout S]
 * ci:ratchet:                                Run the footprint ratchet (pre-push mirror of the CI job)
 * ci:ratchet-selftest:                       Run the footprint ratchet self-tests (pre-push mirror of the CI job)
 * ci:release-driver-modules-ts:              Run the release-driver-modules-ts CI capability (pre-push mirror of the CI job)

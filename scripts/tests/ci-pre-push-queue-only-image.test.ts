@@ -1,0 +1,232 @@
+// Tests the generated image of `ci:queue-only --linux` (spec 0279 R24(i)2, R24(i)3; acceptance 18, 25, 26, 27, 28, 32):
+// the Dockerfile text and its tag for the real pins and for fixture pins, and the justification of every apt package
+// against the real CI reference and the real task bodies. Pure functions plus one fake-docker run: no real Docker.
+
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { docOf, readCapabilities, readReference } from "../lib/ci-parity/reference-read.ts";
+import type { CapRecord } from "../lib/ci-parity/state.ts";
+import {
+  NODE_PIN,
+  TOOLSET,
+  dockerfileText,
+  imageTag,
+  readPins,
+  type AptPackage,
+} from "../lib/ci-pre-push/queue-only-image.ts";
+import { fakeDocker, makeQueueRepo, runLinux } from "./lib/queue-only-fake-docker.ts";
+
+const REPO = path.resolve(import.meta.dirname, "..", "..");
+const pins = readPins(REPO);
+const text = dockerfileText(pins.task, pins.yq);
+const hex = (c: string): string => c.repeat(64);
+
+/** The two stages of a text: the lines from each `FROM`. */
+const stages = (t: string): string[][] => {
+  const lines = t.split("\n");
+  const at = lines.flatMap((l, i) => (l.startsWith("FROM ") ? [i] : []));
+  return at.map((from, i) => lines.slice(from, at[i + 1] ?? lines.length));
+};
+const finalStage = (t: string): string => (stages(t).at(-1) ?? []).join("\n");
+const count = (haystack: string, needle: string): number => haystack.split(needle).length - 1;
+
+describe("the tag follows the text (acceptance 18)", () => {
+  it("is crewrig-queue-only: plus the first 12 hex of the sha256 of the Dockerfile text", () => {
+    const sha = createHash("sha256").update(text).digest("hex");
+
+    assert.equal(imageTag(text), `crewrig-queue-only:${sha.slice(0, 12)}`);
+    assert.match(imageTag(text), /^crewrig-queue-only:[0-9a-f]{12}$/);
+    assert.equal(imageTag(dockerfileText(pins.task, pins.yq)), imageTag(text));
+  });
+
+  it("changes when the task pin or a yq pin changes, and not otherwise", () => {
+    const [yqVersion = ""] = Object.keys(pins.yq);
+    const taskDigest = { ...pins.task, sha256: { ...pins.task.sha256, linux_amd64: hex("a") } };
+    const taskVersion = { ...pins.task, version: "9.9.9" };
+    const yqDigest = { ...pins.yq, [yqVersion]: hex("b") };
+    const tags = [
+      imageTag(text),
+      imageTag(dockerfileText(taskDigest, pins.yq)),
+      imageTag(dockerfileText(taskVersion, pins.yq)),
+      imageTag(dockerfileText(pins.task, yqDigest)),
+    ];
+
+    assert.equal(new Set(tags).size, 4);
+  });
+});
+
+describe("the text of the real pins (acceptance 25, 27)", () => {
+  it("has exactly two stages, each FROM --platform=linux/amd64 ubuntu:24.04", () => {
+    const froms = text.split("\n").filter((l) => /^FROM /.test(l));
+
+    assert.deepEqual(froms, [
+      "FROM --platform=linux/amd64 ubuntu:24.04 AS fetch",
+      "FROM --platform=linux/amd64 ubuntu:24.04",
+    ]);
+  });
+
+  it("verifies Node from the constant, task and every yq from the pin files, each with sha256sum -c", () => {
+    const taskPin = JSON.parse(fs.readFileSync(path.join(REPO, "ci", "task-pin.json"), "utf8")) as {
+      sha256: Record<string, string>;
+    };
+    const yqPin = JSON.parse(
+      fs.readFileSync(path.join(REPO, "ci", "yq-pin.json"), "utf8"),
+    ) as Record<string, string>;
+    const first = (stages(text)[0] ?? []).join("\n");
+
+    assert.ok(
+      first.includes(
+        `echo "${NODE_PIN.sha256}  /tmp/node-v${NODE_PIN.version}-linux-x64.tar.xz" | sha256sum -c -`,
+      ),
+    );
+    assert.ok(
+      first.includes(
+        `echo "${taskPin.sha256["linux_amd64"]}  /tmp/task_linux_amd64.tar.gz" | sha256sum -c -`,
+      ),
+    );
+    for (const [v, sum] of Object.entries(yqPin))
+      assert.ok(first.includes(`echo "${sum}  /opt/yq/${v}/yq" | sha256sum -c -`), `yq ${v}`);
+    assert.equal(count(first, "sha256sum -c"), 2 + Object.keys(yqPin).length);
+  });
+
+  it("installs the final-stage apt packages in one RUN with --no-install-recommends, ending with the lists removal", () => {
+    const last = finalStage(text);
+    const runs = last.split("\n").filter((l) => l.startsWith("RUN "));
+    const apt = runs.filter((l) => l.includes("apt-get install"));
+
+    assert.equal(runs.length, 1);
+    assert.equal(apt.length, 1);
+    assert.ok(apt[0]?.includes("apt-get install -y --no-install-recommends "));
+    assert.ok(apt[0]?.endsWith("&& rm -rf /var/lib/apt/lists/*"));
+    assert.ok(!/build-essential|gcc|curl|wget/.test(last));
+    for (const p of new Set(TOOLSET.map((x) => x.name))) assert.ok(apt[0]?.includes(` ${p}`), p);
+  });
+});
+
+/** The text of the task `id`: its key at the indent of a task under `tasks:` up to the next sibling key. */
+function taskBody(files: readonly string[], id: string): string | null {
+  for (const file of files) {
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    const start = lines.findIndex((l) => l === `  ${id}:`);
+    if (start < 0) continue;
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((l) => /^ {2}[A-Za-z0-9_-]+:/.test(l));
+    return rest.slice(0, end < 0 ? rest.length : end).join("\n");
+  }
+  return null;
+}
+
+/** The packages with no justification (R24(i)2): a capability declaration, the clone, or a source-(c) entry that holds. */
+function unjustified(
+  packages: readonly AptPackage[],
+  caps: readonly CapRecord[],
+  files: readonly string[],
+): string[] {
+  const holds = (p: AptPackage): boolean => {
+    const why = p.why;
+    if (why.from === "clone") return p.name === "git";
+    if (why.from === "tool") return caps.some((c) => c.tools.includes(why.tool));
+    if (why.from === "runtime") return caps.some((c) => c.runtime.includes(why.runtime));
+    if (why.reason.trim() === "" || why.needle === "" || !caps.some((c) => c.id === why.id))
+      return false;
+    return taskBody(files, why.id)?.includes(why.needle) === true;
+  };
+  return packages.filter((p) => !holds(p)).map((p) => p.name);
+}
+
+describe("every apt package is justified (acceptance 28)", () => {
+  const caps = readCapabilities(docOf(readReference(REPO)));
+  const files = [
+    path.join(REPO, "taskfiles", "ci.yml"),
+    ...fs
+      .readdirSync(path.join(REPO, "taskfiles", "ci"))
+      .filter((f) => f.endsWith(".yml"))
+      .map((f) => path.join(REPO, "taskfiles", "ci", f)),
+  ];
+
+  it("leaves no package of the toolset without a declaration, the clone or a holding source-(c) entry", () => {
+    assert.deepEqual(unjustified(TOOLSET, caps, files), []);
+    assert.ok(TOOLSET.some((p) => p.why.from === "capability"));
+    for (const p of TOOLSET)
+      if (p.why.from === "capability") assert.ok(p.why.reason.length > 0, p.name);
+  });
+
+  it("fails a package nothing justifies, and a source-(c) entry whose id, needle or reason does not hold", () => {
+    const cap = (needle: string, id = "mempalace", reason = "because"): AptPackage => ({
+      name: "p",
+      why: { from: "capability", id, needle, reason },
+    });
+    const bad: AptPackage[] = [
+      { name: "gcc", why: { from: "tool", tool: "gcc" } },
+      { name: "curl", why: { from: "runtime", runtime: "python@2.7", tool: "python3" } },
+      { name: "not-git", why: { from: "clone" } },
+      cap("needle-absent-from-the-task-body"),
+      cap("pip", "no-such-capability"),
+      cap("pip", "mempalace", " "),
+    ];
+
+    assert.deepEqual(unjustified(bad, caps, files), ["gcc", "curl", "not-git", "p", "p", "p"]);
+    assert.deepEqual(unjustified([cap("pip")], caps, files), []);
+  });
+});
+
+describe("one download and one check per yq version (acceptance 32)", () => {
+  const fixture: Record<string, string> = { "4.10.0": hex("1"), "4.20.0": hex("2") };
+
+  it("holds one download and one sha256sum -c per version of a fixture pin file", () => {
+    const t = dockerfileText(pins.task, fixture);
+
+    for (const [v, sum] of Object.entries(fixture)) {
+      assert.equal(count(t, `/releases/download/v${v}/yq_linux_amd64`), 1, v);
+      assert.equal(count(t, `echo "${sum}  /opt/yq/${v}/yq" | sha256sum -c -`), 1, v);
+    }
+    assert.equal(count(t, "yq_linux_amd64"), 2);
+  });
+
+  it("changes the text and the tag when a version is added", () => {
+    const before = dockerfileText(pins.task, fixture);
+    const after = dockerfileText(pins.task, { ...fixture, "4.30.0": hex("3") });
+
+    assert.notEqual(after, before);
+    assert.notEqual(imageTag(after), imageTag(before));
+    assert.equal(count(after, "yq_linux_amd64"), 3);
+    assert.equal(count(after, "sha256sum -c"), count(before, "sha256sum -c") + 1);
+  });
+});
+
+/** Every path under `dir` except .git and the node_modules link, relative and sorted. */
+function walk(dir: string, rel = ""): string[] {
+  return fs
+    .readdirSync(path.join(dir, rel), { withFileTypes: true })
+    .flatMap((e) => {
+      const r = path.join(rel, e.name);
+      if (e.name === ".git" || e.name === "node_modules") return [];
+      return e.isDirectory() ? [r, ...walk(dir, r)] : [r];
+    })
+    .sort();
+}
+
+describe("no file is written under the repository (acceptance 26)", () => {
+  it("leaves the fixture tree unchanged across a whole --linux run that builds the image", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "queue-only-image-"));
+    try {
+      fs.mkdirSync(path.join(root, "repo"));
+      const repo = makeQueueRepo(path.join(root, "repo"));
+      const fd = fakeDocker(path.join(root, "fd"), {});
+      const before = walk(repo.dir);
+
+      const run = await runLinux(repo, fd, []);
+
+      assert.equal(run.code, 0, run.err.join("\n"));
+      assert.ok(fd.calls().some((c) => c.argv[0] === "build"));
+      assert.deepEqual(walk(repo.dir), before);
+      assert.ok(!walk(repo.dir).some((f) => /dockerfile/i.test(f)));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
