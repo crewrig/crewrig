@@ -8,7 +8,6 @@ import { createEdgeContext } from "../lib/test-select/gap-classes.ts";
 import {
   classifyWildcard,
   isWildcard,
-  PENDING_WILDCARD_READS,
   PLANNER_VERSION,
   planGapGlobs,
   type CapInput,
@@ -88,20 +87,18 @@ test("class R refuses a wildcard read that lists no file and declares no class S
   assert.deepEqual(p.wildcardReads, [{ id: "cap", glob: docs }]);
 });
 
-test("class R adds a pending wildcard read as before, from the pending list of its capability", () => {
-  // The pair is read from the pending list, so this test follows the data and holds no wildcard literal of its own.
-  const glob = PENDING_WILDCARD_READS["skill-scripts-ts"]?.[0] ?? "";
-  assert.notEqual(glob, "", "skill-scripts-ts has a pending wildcard read");
-  const text = { [ENTRY]: "", ...TREE };
+test("class R adds no wildcard read even for a capability the drained pending list held (spec 0325 R16 (c)): it is a finding", () => {
+  // The glob is joined here, so this file holds no wildcard literal of its own (the closure scan would read it).
+  const glob = ["artifacts", "**"].join("/");
+  const text = { [ENTRY]: "", "artifacts/a.md": "", ...TREE };
 
-  const p = plan(text, { id: "skill-scripts-ts", reads: [glob] });
+  const p = plan(text, { id: "install-ts", reads: [glob] });
 
-  // Only the R lines are compared here.
   assert.deepEqual(
-    (p.caps[0]?.added ?? []).filter((a) => a.cls === "R").map((a) => [a.cls, a.glob]),
-    [["R", glob]],
+    (p.caps[0]?.added ?? []).filter((a) => a.cls === "R"),
+    [],
   );
-  assert.deepEqual(p.wildcardReads, []);
+  assert.deepEqual(p.wildcardReads, [{ id: "install-ts", glob }]);
 });
 
 test("class S: a wildcard read that a closure file declares in a scans directive gives no finding, and the scan adds it with its declaring file", () => {
@@ -124,17 +121,12 @@ test("class S: a wildcard read that a closure file declares in a scans directive
   );
 });
 
-test("the pending list only shrinks: at most the 69 pairs the proof recorded before version 4, each a wildcard and none of them docs/**", () => {
-  const docs = ["docs", "**"].join("/");
-  const pairs = Object.entries(PENDING_WILDCARD_READS).flatMap(([id, globs]) =>
-    globs.map((g): [string, string] => [id, g]),
-  );
+test("the pending list is drained: the declarations file holds no pendingWildcardReads key (spec 0325 R16 (c))", async () => {
+  const { default: data } = await import("../../docs/test-selection/gap-declarations.json", {
+    with: { type: "json" },
+  });
 
-  assert.ok(pairs.length <= 69, `${pairs.length} pending pairs`);
-  for (const [id, g] of pairs) {
-    assert.ok(isWildcard(g), `${id} ${g} is a wildcard`);
-    assert.notEqual(g, docs, `${id}: docs/** is class S, not pending`);
-  }
+  assert.equal("pendingWildcardReads" in data, false);
 });
 
 test("a rooted wildcard literal of a closure file becomes a class W glob, with its source file and literal count", () => {

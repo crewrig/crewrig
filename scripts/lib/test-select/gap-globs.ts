@@ -7,7 +7,7 @@
 //   B  directory cover: for a unit above A_MAX_LINES, the gap files collapsed at B_FRACTION (gap-collapse.ts). Provenance:
 //      the cover and the entry and the shortest chain to a gap file of the glob.
 //   R  declared read: a select.reads glob that matches a tracked file the paths do not match (file coverage, not glob
-//      text), minus OVER_DECLARED. A wildcard glob (isWildcard) is added only when PENDING_WILDCARD_READS names it; a
+//      text), minus OVER_DECLARED. A wildcard glob (isWildcard) is never added as class R (#2477 drained the pending list); a
 //      wildcard glob that PATTERN_SCANS declares is class S instead; any other wildcard glob is not added and is listed
 //      in `wildcardReads` (a finding: the capability must list the files it reads). Provenance: the audit row of the
 //      capability in docs/test-selection.md.
@@ -36,7 +36,6 @@ import {
   OVER_DECLARED,
   OWN_TEST_WIRING,
   PATTERN_SCANS,
-  PENDING_WILDCARD_READS,
   PLANNER_VERSION,
   S_RUN,
   T_NOTE,
@@ -55,7 +54,6 @@ export {
   OVER_DECLARED,
   OWN_TEST_WIRING,
   PATTERN_SCANS,
-  PENDING_WILDCARD_READS,
   PLANNER_VERSION,
   ROOT_RE,
   T_NOTE,
@@ -116,7 +114,7 @@ export interface GapPlan {
   caps: CapPlan[];
   /** The dropped wildcard values of the closures of those capabilities, sorted by source and value. */
   dropped: Dropped[];
-  /** The wildcard reads that are neither pending nor class S, sorted by capability and glob. */
+  /** The wildcard reads that are not class S, sorted by capability and glob. */
   wildcardReads: WildcardRead[];
 }
 
@@ -169,7 +167,6 @@ export function planGapGlobs(input: PlanInput): GapPlan {
       // A wildcard the capability declares as a class S scan, by PATTERN_SCANS or by a closure file's `scans`, is added
       // by that scan, below (spec 0325 R15 (f): narrowing select.reads never removes a scan cover).
       else if ((PATTERN_SCANS[c.id] ?? []).some((p) => p.glob === g) || scanned.has(g)) continue;
-      else if ((PENDING_WILDCARD_READS[c.id] ?? []).includes(g)) add(g, "R", provenance);
       else wildcardReads.push({ id: c.id, glob: g });
     }
     const sites = wildSitesOf(cl.files, (f) => input.ctx.edgesOf(f).wild);

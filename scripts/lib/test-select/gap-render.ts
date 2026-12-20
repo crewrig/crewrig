@@ -9,6 +9,12 @@ import { A_MAX_LINES, B_FRACTION, OVER_DECLARED, type CapPlan, type GapPlan } fr
 import { R17_COMPANIONS, SHARD_GROUPS } from "./gap-units.ts";
 import type { Override } from "./gap-classes.ts";
 import type { ScanAccount } from "./gap-scans.ts";
+import {
+  WHOLE_TREE_HEAD,
+  WHOLE_TREE_PROSE,
+  wholeTreeRows,
+  type WholeTreeRead,
+} from "./gap-whole.ts";
 
 /** The figures of a plan, as the proof header and the ledger print them. */
 export interface Totals {
@@ -203,6 +209,7 @@ export function renderLedger(
   overrides: readonly Override[],
   used: ReadonlySet<string>,
   scans: ScanAccount,
+  whole: readonly WholeTreeRead[] = [],
 ): string {
   const classB = plan.caps.filter((c) => c.cls === "B");
   const reasons = droppedByReason(plan)
@@ -266,6 +273,12 @@ export function renderLedger(
       over,
       "",
       renderPatternScans(scans),
+      "### Whole-tree reads",
+      "",
+      WHOLE_TREE_PROSE,
+      "",
+      mdTable(WHOLE_TREE_HEAD, wholeTreeRows(whole)),
+      "",
       "### Override list",
       "",
       `The pairs in [docs/test-selection/edge-overrides.txt](test-selection/edge-overrides.txt), each with its reason in that file. A pair that no window meets is an error of \`--gap-globs\`.`,

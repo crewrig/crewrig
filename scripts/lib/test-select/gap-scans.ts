@@ -109,7 +109,7 @@ export function emptyScanAccount(): ScanAccount {
 }
 
 /** A finding as one line: `<file>:<line>: <kind>: <detail>`, or without the line for a table entry or a glob. */
-export function formatFinding(f: ScanFinding): string {
+export function formatFinding(f: Omit<ScanFinding, "kind"> & { kind: string }): string {
   return `${f.line > 0 ? `${f.file}:${f.line}` : f.file}: ${f.kind}: ${f.detail}`;
 }
 

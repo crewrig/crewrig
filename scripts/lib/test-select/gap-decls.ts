@@ -1,7 +1,7 @@
 // gap-decls.ts — the declarations of the glob gap plan (#2431): the thresholds, the planner version, and the tables the
 // planner reads from docs/test-selection/gap-declarations.json (the reads the audit marks over-declared, the inputs of the
 // checks, the own tests of the gap listing, the pattern scans of suites, the pattern-scan exemptions and the scan-cover
-// waivers of spec 0325 R15). A change to any of them changes the fingerprint of every unit (declarationsOf), so the record
+// waivers of spec 0325 R15). The whole-tree reads of R16 (b)(iii) are read by the gap listing (gap-whole.ts), not here. A change to any of them changes the fingerprint of every unit (declarationsOf), so the record
 // is re-planned (gap-record.ts).
 //
 // The tables live in JSON, not here, on purpose: a wildcard or test-path literal in a .ts file is read by the closure scan
@@ -27,8 +27,10 @@ import { R17_COMPANIONS, R17_NOTE, ROOT_TASKFILE, SHARD_GROUPS } from "./gap-uni
  * PENDING_WILDCARD_READS names it or PATTERN_SCANS declares it (class S); any other one is a finding (gap-run.ts).
  * Version 5: class S is also derived from the `scans` directives of the closure files, by file coverage, minus the waived
  * pairs (gap-scans.ts, spec 0325 R15); the fingerprint of a capability holds its derived scans and the tables.
+ * Version 6: the pending list is drained (spec 0325 R16, #2477): a wildcard select.reads glob is never class R; it is class
+ * S when PATTERN_SCANS or a `scans` directive declares it, and a finding otherwise.
  */
-export const PLANNER_VERSION = 5;
+export const PLANNER_VERSION = 6;
 
 /** A capability whose lossless collapse has more lines than this is class B (D2). */
 export const A_MAX_LINES = 50;
@@ -47,7 +49,6 @@ interface Declarations {
   checkInputs: Record<string, { glob: string; why: string }[]>;
   ownTestWiring: Record<string, string[]>;
   patternScans: Record<string, PatternScan[]>;
-  pendingWildcardReads: Record<string, string[]>;
   patternScanExemptions: Record<string, unknown>;
   scanCoverWaivers: unknown[];
 }
@@ -86,14 +87,6 @@ export const S_RUN = "merge_group run 50385136465, PR #2452";
 export const PATTERN_SCANS: Readonly<Record<string, readonly PatternScan[]>> = DATA.patternScans;
 
 /**
- * The wildcard select.reads globs that class R still adds, by capability: the pairs the proof recorded before PLANNER_VERSION
- * 4 (a transitional list, #2473). It only shrinks: #2477 drains it, and a pair leaves it when its capability lists the files
- * the glob reads, or declares a class S scan of it. A pair not listed here is a finding, not a path.
- */
-export const PENDING_WILDCARD_READS: Readonly<Record<string, readonly string[]>> =
-  DATA.pendingWildcardReads;
-
-/**
  * The pattern-scan exemptions of spec 0325 R15 (c): a file or a glob whose enumerator no `scans` glob expresses, with its kind
  * and reason. Validated at load (gap-tables.ts). The gap listing reads the repository's own copy of the declarations file
  * (gap-run.ts); this copy is the one the fingerprint of every unit holds.
@@ -118,7 +111,6 @@ export function declarationsOf(version: number): string {
     OWN_TEST_WIRING,
     PATTERN_SCANS,
     PATTERN_SCAN_EXEMPTIONS,
-    PENDING_WILDCARD_READS,
     ROOT_RE: ROOT_RE.source,
     ROOT_TASKFILE,
     R17_COMPANIONS,

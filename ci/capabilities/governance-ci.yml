@@ -159,6 +159,7 @@ capabilities:
       - "scripts/tests/test-select-gap-classes.test.ts"
       - "scripts/tests/test-select-gap-globs.test.ts"
       - "scripts/tests/test-select-gap-reads.test.ts"
+      - "scripts/tests/test-select-gap-whole.test.ts"
       - "scripts/tests/test-select-gap-run.test.ts"
       - "scripts/tests/test-select-gap-enum.test.ts"
       - "scripts/tests/test-select-gap-scans.test.ts"
