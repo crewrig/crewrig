@@ -443,7 +443,7 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
       reference. When that count exceeds the maximum the class held, the change
       is a raise under the first item of this requirement (requirement 41) and
       needs the owner's decision before it merges.
-    - On the tree of issue #2487 (the Linux pair verdicts of spec 0325 R16), the change SHALL record
+    - On the tree of issue #2487 (the Linux and Windows pair verdicts of spec 0325 R16), the change SHALL record
       in each entry the count it measures there, at draft and at ready, and no existing maximum
       SHALL rise. The maxima of the classes `ci-capabilities`, `rules`, `skill-prose`,
       `agent-prose`, `skill-script`, `template`, `config` and `model-mapping` are lowered to the

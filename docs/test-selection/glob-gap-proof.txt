@@ -2528,7 +2528,7 @@ A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-extension-e2e.t
 closure 46c7c862f7d8a528; paths 18 -> 18; class none
 
 ## windows-model-ci-tooling
-closure 63994d8bde652cbc; paths 19 -> 19; class none
+closure 483aa808c75f1a37; paths 19 -> 19; class none
 
 ## windows-crewrig-launcher-b
 closure 1c8be5a5b65f8a5a; paths 51 -> 98; class A
@@ -2704,7 +2704,7 @@ closure 88d7a049136bff10; paths 18 -> 18; class none
 closure 43cd4432cc09de0e; paths 18 -> 18; class none
 
 ## windows-service-task
-closure c9b51ba60bc671b0; paths 19 -> 19; class none
+closure 7bc444fe374dfaf9; paths 18 -> 18; class none
 
 ## windows-chroma-trio
 closure 8af8d53fdf035641; paths 18 -> 18; class none
@@ -2731,7 +2731,7 @@ closure 3bee4dfd9ab02f84; paths 19 -> 19; class none
 closure 68f0318f39e1ca6b; paths 19 -> 19; class none
 
 ## windows-e2e-harness
-closure 73a5b8542806ed91; paths 19 -> 27; class A
+closure 9fa002dc2f6bf2c4; paths 18 -> 26; class A
 A tests/e2e/lib/assert.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts
 A tests/e2e/lib/ere.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts -> tests/e2e/lib/ere.ts
 A tests/e2e/lib/exec.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/assert.ts -> tests/e2e/lib/exec.ts
@@ -2748,13 +2748,13 @@ R .gitlab-ci.yml | declared read, audit row windows-setup-units (docs/test-selec
 S ci/capabilities/** | class S, scan declared by scripts/tests/setup-references.test.ts (spec 0325 R15)
 
 ## windows-setup-entries
-closure 699017aaaab40e94; paths 19 -> 19; class none
+closure 706a3a05246625a7; paths 19 -> 19; class none
 
 ## windows-extension-builders
 closure 34500caa0be83ce3; paths 19 -> 19; class none
 
 ## windows-install-entries
-closure b4f35bb28278bfee; paths 19 -> 19; class none
+closure 270c1db57fee7abe; paths 19 -> 19; class none
 
 ## windows-packaging-entries
 closure f678f10edd2f8601; paths 18 -> 18; class none

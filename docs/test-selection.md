@@ -58,7 +58,7 @@ The golden-regeneration capabilities declare `templates/org-repo/**` in their
 | `skill-scripts-ts` | `artifacts/core/skills/**`, `artifacts/core/agents/**`, `artifacts/library/skills/**`, `config/**`, `docs/**` (class S), `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `DEVELOPMENT.md`, `.github/copilot-instructions.md`, `docker/e2e/README.md`, `tests/copilot-cli-integration.md`, `tests/extension-context-delivery-evidence.md`, `tests/gemini-extension-path-form.md`, `hooks/**`, `taskfiles/**`, `ci/*.txt` | The skill suites run the shipped skills (`scripts/tests/skill-scripts-mutation.test.ts`, `scripts/tests/skill-scripts-architect-measure-span.test.ts`); agent sources (`scripts/tests/callers-sweep.test.ts`); the harness-curator callers (`scripts/tests/lib/harness-curator-callers.ts`); the init templates (`scripts/tests/skill-scripts-init-config.test.ts`); `docs/pr-format.md` (`scripts/tests/skill-scripts-pr-logbook-copied.test.ts`); the ratchet lists (`scripts/tests/lib/callers-sweep.ts`); the sweep reads every tracked text file outside its allow list (`scripts/tests/lib/callers-sweep.ts`, `scannedFiles`, lines 46-53), so the nine markdown files above are literal reads, not exemptions (spec 0147 R17), and `docs/**` is its class S scan; hook friction (`scripts/tests/skill-scripts-harness-report-friction.test.ts`); the CI task file (`scripts/tests/lib/skill-scripts-pr-logbook-git-fixture.ts`). |
 | `e2e` | `tests/e2e/**`, `Taskfile.yml`, `docs/cli-matrix.md` | The docs lock reads `tests/e2e/README.md` (`scripts/tests/e2e-docs-lock.test.ts`); the Taskfile tree (`scripts/lib/taskfile-tree.ts`); the defaults test reads `docs/cli-matrix.md` (`scripts/tests/e2e-defaults-config.test.ts`, line 122). Most e2e suites run on fixtures, so this row has the thinnest evidence. |
 | `windows-crewrig-author` | `artifacts/library/**`, `artifacts/community/**`, `artifacts/org/**`, `artifacts/core/rules/**`, `artifacts/core/system-context/**`, `artifacts/core/fragments/**`, `artifacts/core/shared/**`, `artifacts/core/skills/**`, `config/**`, `model-mappings/**` | The author check reads the org and library artifacts, the model mappings (`scripts/tests/crewrig-author-check.test.ts`) and the shared references (`scripts/lib/crewrig-cli/author/check.ts`); the promote tests read the community tier and write a fixture into the sandbox org's `docs/` (`scripts/tests/crewrig-author-promote.test.ts`, line 2015); the setup writers read the core rules and system context (`scripts/lib/setup/cli-antigravity.ts`). |
-| `windows-setup-entries` | `artifacts/**`, `config/**`, `model-mappings/**` | The fixture trees copy the artifacts and model mappings (`scripts/tests/lib/build-fixture-tree.ts`); the windows setup case table reads `config/` and `artifacts/core` (`scripts/tests/lib/windows-setup-cases.ts`). |
+| `windows-setup-entries` | `artifacts/core/fragments/subagent-conventions.md`, `config/**`, `model-mappings/**` | The fixture trees read the fragment (`scripts/tests/lib/build-fixture-tree.ts`, line 55) and copy the model mappings; the windows setup case table reads `config/` and copies `artifacts/core` into the sandbox (`scripts/tests/lib/windows-setup-cases.ts`, line 73), a copy that no Node process reads on `windows-latest` (#2487). |
 | `windows-build-components` | `artifacts/**`, `config/**`, `model-mappings/**`, `docs/cli-matrix.md`, `docs/cli-matrix/**` (class S), `taskfiles/**`, `Taskfile.yml`, `ci/capabilities/**`, `ci/task-pin.json` | The windows build proof reads the artifacts and model mappings (`scripts/tests/lib/windows-build-proof.ts`); the cli-matrix literal and scan follow the build-components-ts row, which reaches the builder (`scripts/lib/build-cli-matrix/run.ts`, lines 14-15), and the capability has no `paths:`, so its own closure is not computed; the release engine fixture writes its own `docs/NOTE.md` into a temp repo (`scripts/tests/lib/release-engine-fixture.ts`, lines 205-206); the CI task commands (`scripts/tests/lib/ci-task-commands.ts`); the capability files and pins (`scripts/tests/lib/ci-reference-fixtures.ts`); the Taskfile tree (`scripts/lib/taskfile-tree.ts`). |
 
 ## Over-declared reads
@@ -99,8 +99,9 @@ traced run (an `fs` tracer preloaded in every Node process; the reads of the
 `ci-cache-guard.ts --capability` hashing are left out). A Node trace cannot see a read
 made by `git`, `cp` or the `task` binary, and the Linux-only or Windows legs that skip on
 macOS read nothing: those globs are decided from the source. A reader that only
-such a blind spot hides is a "kept (b)(iv)" row, an unproven keep: its glob stays, the
-row names the blind spot, and #TBD (a follow-up to be named) owns the proof. "Whole-tree covered-by" rows are
+such a blind spot hides was a "kept (b)(iv)" row, an unproven keep. #2487 decided all 35 such
+pairs with a trace of the leg that runs them (30 on Linux, 5 on `windows-latest`), so route (iv)
+is retired and no row keeps a glob on it. "Whole-tree covered-by" rows are
 the `wholeTreeReads` entries; their paths keep the task files the job's own task
 reaches. A capability that lost the root `Taskfile.yml` has its own `covered-by` entry
 for it. That route holds for the root file only while the task files the job reaches
@@ -109,12 +110,13 @@ too (#2477 gate c1). A task file that uses `GEMINI_HOME` or an `E2E_*` var (toda
 `taskfiles/e2e.yml` alone) keeps `Taskfile.yml` in the paths of every capability that
 reaches it; none of the 30 does.
 
-Rows: 255. Narrowed (a) 45, removed (a) 49, kept (b)(i) 1, kept (b)(ii) 85, kept (b)(iv)
-5, kept by an R17 companion 1, whole-tree (b)(iii) covered-by 68 (38 `taskfiles/**` and 30 `Taskfile.yml`, the
+Rows: 255. Narrowed (a) 48, removed (a) 51, kept (b)(i) 1, kept (b)(ii) 85, kept (b)(iv)
+0, kept by an R17 companion 1, whole-tree (b)(iii) covered-by 68 (38 `taskfiles/**` and 30 `Taskfile.yml`, the
 generated "Whole-tree reads" table below), `fixture-copy` 0, and one row kept by spec
 0290 R18 (`skill-evals-attestation` `artifacts/**`), whose narrowing waits for an owner
-decision. The 5 Windows rows stay kept (b)(iv) under #TBD; the 30 Linux pairs decided in #2487 are
-in the table "#2487 Linux pair verdicts" below the main table.
+decision. The 5 Windows pairs of #2487 were decided on `windows-latest` (narrowed or removed in the
+table below); the 30 Linux pairs decided in #2487 are in the table "#2487 Linux pair verdicts" below
+the main table.
 
 The 30 Linux pairs of #2487 were traced on Linux (Docker, Debian arm64, the image of CI) with two
 tracers: `strace -f` (every process, `git`, `cp`, `task`) and a Node `fs` preload, propagated through
@@ -123,6 +125,11 @@ and *consumed* when a non-copy consumer reads its content; only consumed reads k
 copy, the `ci-cache-guard` hashing and the `ci-parity` reference parse are opened, not consumed, unless
 a suite reads the content. A run that did not exit 0 is not used for a verdict: the Node run of `golden-regen-base`
 (exit 201) serves only for the callers of its reads. The run outcome of each row is in the verdict table.
+
+The 5 Windows pairs of #2487 were traced on `windows-latest` by a throwaway run of the real `task ci:<id>`
+of each leg, with the same Node `fs` preload beside a headless Procmon capture (the branch and its runs
+were deleted). Procmon confirmed that only `node.exe` reads these trees: `pwsh.exe` read none of the files
+of the five pairs.
 
 R17 note: `golden-regen-base` keeps `taskfiles/**` in its `paths:`. The job still lists `Taskfile.yml`,
 and spec 0278 R17 makes the tree a companion of the root file: `--gap-globs --write` re-adds it. Its
@@ -325,7 +332,7 @@ that is not decided here, so the row is `kept (R17 companion)`, and its reads ar
 | `windows-doctor-repair` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-services.yml:197 |
 | `windows-doctor-repair` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-doctor-repair` reaches `taskfiles/ci.yml` `taskfiles/ci/windows.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-services.yml:186 |
 | `windows-doctor-repair` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-services.yml:187 |
-| `windows-e2e-harness` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/skill-quality/run.ts:37 ; paths ci/capabilities/windows-setup.yml:148 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
+| `windows-e2e-harness` | `artifacts/**` | removed (a) | - | no read on `windows-latest`: the Node `fs` preload and Procmon saw none under the workspace, and the 7 tests pass with 0 skipped (entry `scripts/tests/windows-e2e-harness.test.ts`); paths ci/capabilities/windows-setup.yml:148 |
 | `windows-e2e-harness` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-e2e-harness` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-setup.yml:137 |
 | `windows-e2e-harness` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-setup.yml:138 |
 | `windows-extension-builders` | `artifacts/**` | kept (b)(ii) | `artifacts/**` | scripts/tests/lib/create-extension-sandbox.ts:51 ; paths ci/capabilities/windows-tooling.yml:44 ; entries are extension-builders-ts entries |
@@ -342,7 +349,7 @@ that is not decided here, so the row is `kept (R17 companion)`, and its reads ar
 | `windows-history-import` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-other.yml:326 |
 | `windows-history-import` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-history-import` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-other.yml:315 |
 | `windows-history-import` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-other.yml:316 |
-| `windows-install-entries` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/windows-install-proof.ts:1 ; paths ci/capabilities/windows-tooling.yml:99 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
+| `windows-install-entries` | `artifacts/**` | narrowed (a) | `artifacts/core/fragments/subagent-conventions.md` | `scripts/tests/lib/build-fixture-tree.ts:55` reads the fragment (Node `fs` preload on `windows-latest`); Procmon: only `node.exe` reads; paths ci/capabilities/windows-tooling.yml:99 |
 | `windows-install-entries` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-install-entries` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-tooling.yml:88 |
 | `windows-install-entries` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-tooling.yml:89 |
 | `windows-mcp-daemon` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-services.yml:145 |
@@ -351,7 +358,7 @@ that is not decided here, so the row is `kept (R17 companion)`, and its reads ar
 | `windows-mempalace-transcript` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-services.yml:356 |
 | `windows-mempalace-transcript` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-mempalace-transcript` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-services.yml:345 |
 | `windows-mempalace-transcript` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-services.yml:346 |
-| `windows-model-ci-tooling` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/windows-governance.yml:95 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
+| `windows-model-ci-tooling` | `artifacts/**` | narrowed (a) | `artifacts/*/agents/**` | `scripts/lib/governance/agent-profiles.ts:239` reads 12 `AGENT.md` of `artifacts/core/agents/*` and `artifacts/library/agents/*`, and `:188` lists 6 directories (Node `fs` preload on `windows-latest`); Procmon: only `node.exe` reads, `pwsh.exe` none; paths ci/capabilities/windows-governance.yml:94 |
 | `windows-model-ci-tooling` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-model-ci-tooling` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-governance.yml:84 |
 | `windows-model-ci-tooling` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-governance.yml:85 |
 | `windows-node-floor-guard` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-other.yml:44 |
@@ -360,10 +367,10 @@ that is not decided here, so the row is `kept (R17 companion)`, and its reads ar
 | `windows-packaging-entries` | `artifacts/**` | removed (a) | - | paths ci/capabilities/windows-tooling.yml:152 |
 | `windows-packaging-entries` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-packaging-entries` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-tooling.yml:141 |
 | `windows-packaging-entries` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; paths ci/capabilities/windows-tooling.yml:142 |
-| `windows-service-task` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/lib/setup/cli-antigravity.ts:27 ; paths ci/capabilities/windows-services.yml:41 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
+| `windows-service-task` | `artifacts/**` | removed (a) | - | no read under `artifacts/`: on `windows-latest` the Node `fs` preload saw none, and Procmon saw `node.exe` read 6 `config/` files only; paths ci/capabilities/windows-services.yml:41 |
 | `windows-service-task` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-service-task` reaches `taskfiles/ci.yml` `taskfiles/ci/windows.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-services.yml:30 |
 | `windows-service-task` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-services.yml:31 |
-| `windows-setup-entries` | `artifacts/**` | kept (b)(iv) | `artifacts/**` | scripts/tests/lib/windows-setup-proof.ts:1 ; paths ci/capabilities/windows-setup.yml:269 ; unproven keep (R16 (b)(iv)); blind spot: a Windows leg the audit host (macOS) skips; proof owned by #TBD |
+| `windows-setup-entries` | `artifacts/**` | narrowed (a) | `artifacts/core/fragments/subagent-conventions.md` | `scripts/tests/lib/build-fixture-tree.ts:55` reads the fragment; `artifacts/core` is copied into the sandbox (`scripts/tests/lib/windows-setup-cases.ts:73`), and no Node process, children through `pwsh` or `cmd` included, reads the copy (Procmon: `node.exe` only, 218 reads of the tree, all in the copy); paths ci/capabilities/windows-setup.yml:269, select.reads :240 |
 | `windows-setup-entries` | `Taskfile.yml` | whole-tree (b)(iii) covered-by | - (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; `task ci:windows-setup-entries` reaches `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml`: no root var but `REPO_DIR` (gate c1) ; paths ci/capabilities/windows-setup.yml:258 |
 | `windows-setup-entries` | `taskfiles/**` | whole-tree (b)(iii) covered-by | `taskfiles/ci.yml` `taskfiles/ci/windows-b.yml` (tree: `check-taskfile-tree`) | scripts/lib/governance/taskfile-tree-guard.ts:265 ; trace 0/21 ; paths ci/capabilities/windows-setup.yml:259 |
 | `windows-setup-units` | `artifacts/**` | kept (b)(ii) | `artifacts/**` | scripts/lib/build-components/resources.ts:49 ; paths ci/capabilities/windows-setup.yml:211 ; entries are setup-modules-ts entries, which read the whole tree |

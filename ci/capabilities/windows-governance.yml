@@ -91,7 +91,7 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "artifacts/**"
+      - "artifacts/*/agents/**"
     portability: specific
     exception:
       engine: github-actions
