@@ -529,40 +529,41 @@ selection (fail safe). R20 fails the same check when any entry closure exceeds
 50 % of the code files.
 
 **R18 (a) check, after the change** (`scripts/lib/test-select/saturation.ts`,
-2,545 code files): 0 of 140 capabilities with entries above 50 %; the largest
-entry closure is 735 files (28.9 %, `ci-parity` through
-`scripts/tests/test-select-gap-scans-run.test.ts`). The 87 capabilities that
-were not saturated before keep a mean largest closure of 174 files (202
-before). The 51 saturated capabilities:
+2,540 code files): 0 of 139 capabilities with entries above 50 %; the largest
+entry closure is 743 files (29.3 %, `ci-parity` through
+`scripts/tests/test-select-gap-scans-run.test.ts`). The 86 capabilities that
+were not saturated before (and still exist) have a mean largest closure of 172
+files (199 before). The 51 saturated capabilities (a row marked retired names a
+capability that #2495 removed since the baseline):
 
 | Capability | Entries | Largest entry closure before | % | after | % |
 |---|---|---|---|---|---|
-| `ci-parity` | 39 | 2543 | 100 | 735 | 28.9 |
-| `check-taskfile-tree-selftest` | 29 | 2543 | 100 | 710 | 27.9 |
-| `build-components-ts` | 57 | 2543 | 100 | 705 | 27.7 |
-| `golden-regen-setup` | 4 | 2543 | 100 | 680 | 26.7 |
+| `ci-parity` | 39 | 2543 | 100 | 743 | 29.3 |
+| `check-taskfile-tree-selftest` | 29 | 2543 | 100 | 718 | 28.3 |
+| `build-components-ts` | 57 | 2543 | 100 | 705 | 27.8 |
+| `golden-regen-setup` | 4 | 2543 | 100 | 680 | 26.8 |
 | `usage-attribution` | 6 | 2543 | 100 | 669 | 26.3 |
 | `windows-usage-capture` | 29 | 2543 | 100 | 669 | 26.3 |
-| `golden-regen-skills` | 3 | 2543 | 100 | 665 | 26.1 |
-| `golden-regen-base` | 4 | 2543 | 100 | 665 | 26.1 |
+| `golden-regen-skills` | 3 | 2543 | 100 | 665 | 26.2 |
+| `golden-regen-base` | 4 | 2543 | 100 | 665 | 26.2 |
 | `crewrig-launcher-ts-b` | 37 | 2543 | 100 | 654 | 25.7 |
 | `windows-crewrig-launcher-c` | 23 | 2543 | 100 | 654 | 25.7 |
-| `windows-crewrig-launcher-b` | 19 | 2543 | 100 | 642 | 25.2 |
-| `crewrig-launcher-ts` | 31 | 2543 | 100 | 640 | 25.1 |
-| `windows-crewrig-launcher` | 19 | 2543 | 100 | 640 | 25.1 |
-| `windows-build-components` | 43 | 2543 | 100 | 599 | 23.5 |
+| `windows-crewrig-launcher-b` | 19 | 2543 | 100 | 642 | 25.3 |
+| `crewrig-launcher-ts` | 31 | 2543 | 100 | 640 | 25.2 |
+| `windows-crewrig-launcher` | 19 | 2543 | 100 | 640 | 25.2 |
+| `windows-build-components` | 43 | 2543 | 100 | 599 | 23.6 |
 | `skill-scripts-ts` | 53 | 2543 | 100 | 580 | 22.8 |
-| `mempalace-transcript` | 15 | 2543 | 100 | 576 | 22.6 |
+| `mempalace-transcript` | 15 | 2543 | 100 | 576 | 22.7 |
 | `governance-checks-ts` | 65 | 2543 | 100 | 574 | 22.6 |
 | `e2e` | 40 | 2543 | 100 | 572 | 22.5 |
 | `setup-modules-ts` | 127 | 2543 | 100 | 564 | 22.2 |
 | `windows-setup-units` | 114 | 2543 | 100 | 564 | 22.2 |
 | `crewrig-module-type-node-24-0` | 2 | 2543 | 100 | 554 | 21.8 |
 | `packaging-modules-ts` | 13 | 2543 | 100 | 551 | 21.7 |
-| `worktree-guard` | 19 | 2543 | 100 | 543 | 21.3 |
+| `worktree-guard` | 19 | 2543 | 100 | 543 | 21.4 |
 | `install-ts` | 41 | 2543 | 100 | 529 | 20.8 |
-| `extension-builders-ts` | 45 | 2543 | 100 | 520 | 20.4 |
-| `mempalace` | 21 | 2543 | 100 | 510 | 20.0 |
+| `extension-builders-ts` | 45 | 2543 | 100 | 520 | 20.5 |
+| `mempalace` | 21 | 2543 | 100 | 510 | 20.1 |
 | `extension-install` | 11 | 2543 | 100 | 509 | 20.0 |
 | `setup-oracle` | 32 | 2543 | 100 | 509 | 20.0 |
 | `install-ts-node-24-0` | 1 | 2543 | 100 | 509 | 20.0 |
@@ -572,16 +573,16 @@ before). The 51 saturated capabilities:
 | `callers-sweep` | 2 | 2543 | 100 | 407 | 16.0 |
 | `windows-setup-entries` | 1 | 2543 | 100 | 407 | 16.0 |
 | `windows-extension-builders` | 17 | 2543 | 100 | 405 | 15.9 |
-| `usage-dashboard` | 12 | 2543 | 100 | 403 | 15.8 |
+| `usage-dashboard` | 12 | 2543 | 100 | 403 | 15.9 |
 | `chroma-mcp` | 10 | 2543 | 100 | 389 | 15.3 |
 | `windows-governance-checks` | 6 | 2543 | 100 | 387 | 15.2 |
 | `windows-usage-wrappers` | 2 | 2543 | 100 | 386 | 15.2 |
-| `host-safety-selftest` | 1 | 2543 | 100 | 385 | 15.1 |
+| `host-safety-selftest` | 1 | 2543 | 100 | 385 | 15.2 |
 | `windows-harness-curator` | 1 | 2543 | 100 | 378 | 14.9 |
 | `windows-chroma-trio` | 6 | 2543 | 100 | 373 | 14.7 |
 | `windows-mcp-daemon` | 2 | 2543 | 100 | 371 | 14.6 |
-| `test-wiring-selftest` | 13 | 2543 | 100 | 370 | 14.5 |
-| `usage-capture-node-24-0` | 1 | 2543 | 100 | 370 | 14.5 |
+| `test-wiring-selftest` | 13 | 2543 | 100 | 370 | 14.6 |
+| `usage-capture-node-24-0` | 1 | 2543 | 100 | 370 | 14.6 |
 | `path-ownership-selftest` | 4 | 2543 | 100 | 179 | 7.0 |
 | `windows-model-ci-tooling` | 7 | 2543 | 100 | 92 | 3.6 |
 | `check-description-length` | 11 | 2543 | 100 | 87 | 3.4 |
@@ -615,7 +616,11 @@ Summed over the capabilities with a decision, closure selections fall from
 11,339 to 9,058 against 8,565 for the globs. Each glob-yes, closure-no pair
 (`setup-oracle` 36, `golden-regen-base` 26, `install-ts` 19, `mempalace` 18) is
 a disagreement that R18 (c) requires to be classified before any grant; none is
-classified here, and no authority is granted (R17).
+classified here, and no authority is granted (R17). R18 (b) does not hold yet for
+most heavy suites either: the closure still selects more often than the globs for
+`setup-modules-ts` (61 against 44 of 117), the launcher pair (65 against 59),
+`extension-builders-ts`, `skill-scripts-ts` and `e2e`, so no grant is ready after
+this change.
 
 **What this unlocks, and what it does not.** It removes the saturation that
 blocked R18 (a), so a later grant can be judged on the other criteria. It gives
@@ -859,7 +864,7 @@ The base of each pull_request row is the merge base with the tip of the PR's own
 | Run | Event | Head | Base | Main tip | Capability | Outcome | Reason and evidence | Strict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 48402335285 | push | a9596a2bc | 086a31ac9 | - | crewrig-launcher-ts | fixed by declaration | crewrig-launcher-ts: declared reads or select: reads, templates/org-repo/crewrig.pin.json matches templates/org-repo/** | fixed by declaration: crewrig-launcher-ts: declared reads or select: reads, templates/org-repo/crewrig.pin.json matches templates/org-repo/** |
-| 48566809392 | push | 0e64002e1 | 8e4e50bcb | - | golden-regen | not reproducible | failed 48566809392, passed 50262629121 on 9eedc713b (push); push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (jobs golden-regen-skills and golden-regen-setup, run 50262629121). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today | miss: manual evidence, not reproducible: failed 48566809392, passed 50262629121 on 9eedc713b (push); push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (jobs golden-regen-skills and golden-regen-setup, run 50262629121). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today |
+| 48566809392 | push | 0e64002e1 | 8e4e50bcb | - | golden-regen | not reproducible | failed 48566809392, passed 50262629121 on 9eedc713b (push); push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (run 50262629121 lists two golden-regen jobs, golden-regen-skills and golden-regen-setup, both green). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today | miss: manual evidence, not reproducible: failed 48566809392, passed 50262629121 on 9eedc713b (push); push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (run 50262629121 lists two golden-regen jobs, golden-regen-skills and golden-regen-setup, both green). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today |
 | 48649652998 | pull_request #2267 into release/1822-distribution | 8593a2ccf | 5d6570a1c | e081ee054 | golden-regen | selected | golden-regen: closure, scripts/lib/manage/mcp-claude.ts reaches scripts/tests/lib/golden-regen-selftest.ts | fixed by declaration: golden-regen: declared reads or select: reads, ci/capabilities/modules-setup.yml matches ci/capabilities/** |
 | 48731960466 | pull_request #2279 into release/1822-distribution | eed221555 | 9d532874e | e081ee054 | install-ts | selected | install-ts: closure, scripts/lib/org-mcp.ts reaches scripts/tests/install-extension-reentrancy.test.ts | selected: install-ts: closure, scripts/lib/org-mcp.ts reaches scripts/tests/install-extension-reentrancy.test.ts |
 | 48833819531 | pull_request #2297 into release/1822-distribution | 1bbc9b32f | 74cc2d92c | e081ee054 | setup-modules-ts | selected | setup-modules-ts: closure, scripts/lib/setup/org-roots.ts reaches scripts/tests/claude-profiles.test.ts | selected: setup-modules-ts: closure, scripts/lib/setup/org-roots.ts reaches scripts/tests/claude-profiles.test.ts |
@@ -889,7 +894,7 @@ The base of each pull_request row is the merge base with the tip of the PR's own
 
 ### Manual evidence: the failing and passing runs
 
-- Failing 48566809392 (head 0e64002e1, base 8e4e50bcb, main tip -) and passing 50262629121 (push, head 9eedc713b, base f29829379, main tip -): the failing head is an ancestor of the passing head: yes; failing diff files 2, identical in the passing tree 0, differing templates/org-repo/README.md, templates/org-repo/crewrig.pin.json. push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (jobs golden-regen-skills and golden-regen-setup, run 50262629121). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today
+- Failing 48566809392 (head 0e64002e1, base 8e4e50bcb, main tip -) and passing 50262629121 (push, head 9eedc713b, base f29829379, main tip -): the failing head is an ancestor of the passing head: yes; failing diff files 2, identical in the passing tree 0, differing templates/org-repo/README.md, templates/org-repo/crewrig.pin.json. push to release/1822-distribution: the pin bump 0e64002e1 touched templates/org-repo/README.md and crewrig.pin.json; a later push on the same branch, 9eedc713b (a descendant, so its tree holds the diff), passed the golden-regen families (run 50262629121 lists two golden-regen jobs, golden-regen-skills and golden-regen-setup, both green). The former outcome 'fixed by declaration' came from the launcher-rig reads, reached through a wildcard spawn edge that the #2511 narrowing removed; no golden-regen suite declares a read of templates/org-repo today
 - Failing 48892304356 (head 9796a2c61, base 980508b25, main tip -) and passing 48896877257 (push, head 0e9ee2d78, base 9796a2c61, main tip -): the failing head is an ancestor of the passing head: yes; failing diff files 1, identical in the passing tree 1. push to release/1822-distribution; the child 0e9ee2d78 (adds one spec file) passed
 - Failing 49604833524 (head 01ff5dad3, base e3a42484f, main tip e3a42484f) and passing 49608739396 (pull_request, head 2f7304352, base e3a42484f, main tip 03859aebb): the failing head is an ancestor of the passing head: yes; failing diff files 3, identical in the passing tree 1, differing docs/integration-inertness.md, scripts/lib/governance/integration-inertness.ts. PR #2363 (base main): head 01ff5dad3 failed, the later head 2f7304352 passed; the true base e3a42484f leaves a 3-file diff (v3-F1)
 

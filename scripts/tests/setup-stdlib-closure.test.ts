@@ -49,7 +49,8 @@ const thirdParty = (c: Closure): Finding[] => c.bare.filter((f) => !isBuiltin(f.
 const MIN_CLOSURE = 20;
 
 const SETUP_DIR = path.join(REPO, "scripts/lib/setup");
-// test-select: loads scripts/lib/setup/argv.ts, scripts/lib/setup/answers.ts, scripts/lib/setup/prompt-ids.ts, scripts/lib/setup/prompt-queue.ts, scripts/lib/setup/prompt.ts, scripts/lib/setup/link-key.ts, scripts/lib/setup/catalogue.ts, scripts/lib/setup/validation-backend.ts, scripts/lib/setup/files.ts, scripts/lib/setup/backup.ts, scripts/lib/setup/worktree-warning.ts, scripts/lib/setup/tls-detect.ts, scripts/lib/setup/tls-offer.ts, scripts/lib/setup/trust-wrapper.ts, scripts/lib/setup/deps-step.ts, scripts/lib/setup/prerequisites.ts, scripts/lib/setup/spawner.ts, scripts/lib/setup/context.ts, scripts/lib/setup/exit.ts
+// The test reads every module of scripts/lib/setup/ (readdirSync below), 103 files: one glob per initial, each under the wide-site limit.
+// test-select: loads scripts/lib/setup/a*.ts, scripts/lib/setup/b*.ts, scripts/lib/setup/c*.ts, scripts/lib/setup/d*.ts, scripts/lib/setup/e*.ts, scripts/lib/setup/f*.ts, scripts/lib/setup/g*.ts, scripts/lib/setup/h*.ts, scripts/lib/setup/i*.ts, scripts/lib/setup/j*.ts, scripts/lib/setup/l*.ts, scripts/lib/setup/m*.ts, scripts/lib/setup/o*.ts, scripts/lib/setup/p*.ts, scripts/lib/setup/r*.ts, scripts/lib/setup/s*.ts, scripts/lib/setup/t*.ts, scripts/lib/setup/u*.ts, scripts/lib/setup/v*.ts, scripts/lib/setup/w*.ts
 const rel = (name: string): string => `scripts/lib/setup/${name}.ts`;
 const onDisk = new Set(
   fs
