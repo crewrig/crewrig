@@ -39,6 +39,10 @@ export const ROOT_READER_ALLOW: ReadonlyMap<string, string> = new Map([
   ],
   ["scripts/tests/taskfile-tree.test.ts", "builds fixture roots for the loader"],
   [
+    "scripts/tests/check-test-select.test.ts",
+    "writes its own root Taskfile into a mkdtemp fixture tree (the R20 saturation fixtures)",
+  ],
+  [
     "scripts/tests/lib/skill-scripts-pr-logbook-git-fixture.ts",
     "writes a root Taskfile into a mkdtemp git fixture for check-references.ts",
   ],
