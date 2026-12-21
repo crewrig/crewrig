@@ -78,18 +78,39 @@ const oracle = (event: string, selected: string, members: string[]): boolean =>
   selected === "all" ||
   members.some((m) => selected.includes(`,${m},`));
 
-// Real jobs: a one-member classic job, a 6-member and a 3-member grouped job. All three are lane heads, so their
-// `if:` is the selection predicate itself (skill-scripts-ts stays a head in every layout of step 8c).
+// Real jobs (spec 0287 R43). The heads: skill-scripts-ts (one member, modules; a head in every layout of step 8c),
+// ci-parity (one member) and taskfile-tree (four members) of governance. Their `if:` is the selection predicate itself.
+// The two former heads of governance, usage-checks (three members) and repo-checks (six members), are successors now,
+// of ci-parity and taskfile-tree: their `if:` is the lane form. They stay in the truth table with that form.
 const modulesJobs = load(calleeFile("modules")).jobs;
 const governanceJobs = load(calleeFile("governance")).jobs;
-const SAMPLES: [string, string, Job][] = [
+type Role = "head" | "successor";
+const SAMPLES: [string, string, Job, Role][] = [
   [
     "modules/skill-scripts-ts (one member)",
     "skill-scripts-ts",
     must(modulesJobs, "skill-scripts-ts"),
+    "head",
   ],
-  ["governance/repo-checks (six members)", "repo-checks", must(governanceJobs, "repo-checks")],
-  ["governance/usage-checks (three members)", "usage-checks", must(governanceJobs, "usage-checks")],
+  ["governance/ci-parity (one member)", "ci-parity", must(governanceJobs, "ci-parity"), "head"],
+  [
+    "governance/taskfile-tree (four members)",
+    "taskfile-tree",
+    must(governanceJobs, "taskfile-tree"),
+    "head",
+  ],
+  [
+    "governance/usage-checks (three members)",
+    "usage-checks",
+    must(governanceJobs, "usage-checks"),
+    "successor",
+  ],
+  [
+    "governance/repo-checks (six members)",
+    "repo-checks",
+    must(governanceJobs, "repo-checks"),
+    "successor",
+  ],
 ];
 function must(jobs: Record<string, Job>, key: string): Job {
   const j = jobs[key];
@@ -98,9 +119,11 @@ function must(jobs: Record<string, Job>, key: string): Job {
 }
 
 describe("the real predicate: truth table over event x selected", () => {
-  it("the grouped samples really have 6 and 3 members, and the classic one has 1", () => {
+  it("the samples have the member counts the rows assume: taskfile-tree 4, repo-checks 6, usage-checks 3; ci-parity and skill-scripts-ts 1", () => {
+    assert.equal(membersOf("taskfile-tree", must(governanceJobs, "taskfile-tree")).length, 4);
     assert.equal(membersOf("repo-checks", must(governanceJobs, "repo-checks")).length, 6);
     assert.equal(membersOf("usage-checks", must(governanceJobs, "usage-checks")).length, 3);
+    assert.deepEqual(membersOf("ci-parity", must(governanceJobs, "ci-parity")), ["ci-parity"]);
     assert.deepEqual(membersOf("skill-scripts-ts", must(modulesJobs, "skill-scripts-ts")), [
       "skill-scripts-ts",
     ]);
@@ -144,13 +167,18 @@ describe("the real predicate: truth table over event x selected", () => {
 });
 
 describe("the lane-successor form: !cancelled() && (S)", () => {
-  for (const [label, key, job] of SAMPLES) {
+  for (const [label, key, job, role] of SAMPLES) {
     const members = membersOf(key, job);
     const first = members[0] ?? "";
     const lane = `\${{ ${laneCondition(members)} }}`;
-    it(`${label}: the lane form wraps the committed predicate unchanged`, () => {
-      assert.equal(laneCondition(members), `!cancelled() && (${bare(job)})`);
-    });
+    if (role === "head")
+      it(`${label}: the lane form wraps the committed predicate unchanged`, () => {
+        assert.equal(laneCondition(members), `!cancelled() && (${bare(job)})`);
+      });
+    else
+      it(`${label}: a successor's committed if: is the lane form of its members (spec 0287 R43)`, () => {
+        assert.equal(job.if, lane);
+      });
     it(`${label}: (a) predecessor skipped, successor selected -> runs`, () => {
       // success() is false for a skipped predecessor; the status function removes the implicit success().
       for (const selected of ["", "all", `,${first},`])
