@@ -451,7 +451,7 @@ and its `select` were removed. They stay as the evidence of that audit and are n
 | `setup-differential` (historical: retired by #2495) | `artifacts/org/**` | removed (a) | zero reads, as above | both | exit 0 both | select ci/capabilities/extensions-build.yml:188 |
 | `setup-differential` (historical: retired by #2495) | `model-mappings/**` | removed (a) | zero reads, as above | both | exit 0 both | select ci/capabilities/extensions-build.yml:188 |
 
-### #2466 close-out verdicts (owner decision of 2026-12-21, D-A)
+## #2466 close-out verdicts (owner decision of 2026-12-21, D-A)
 
 The owner asked to narrow the doc-adjacent triggers whose read is not real: `README.md`, `AGENTS.md` and `specs/**`, the three gaps of the classes `readme`, `agents-md` and `spec` (spec 0147 R47). One row per pair that held a class above its O1 maximum. A suite that really reads the file keeps it; a trigger is narrowed only where the traced run shows no consumed read, or where the verdict can change only through a check that already runs on every change.
 
