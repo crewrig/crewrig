@@ -5,11 +5,14 @@
 // and a fake `task` that records any host capability process, which must never start.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { WORK_DIR } from "../lib/ci-pre-push/queue-only-docker.ts";
+import { PYTHON_USER_BASE, WORK_DIR } from "../lib/ci-pre-push/queue-only-docker.ts";
+import { CI_HOME } from "../lib/ci-pre-push/queue-only-image.ts";
+import { requireOrSkip } from "./lib/capability.ts";
 import { PLATFORM } from "../lib/ci-pre-push/queue-only-docker.ts";
 import { dockerfileText, imageTag, readPins } from "../lib/ci-pre-push/queue-only-image.ts";
 import {
@@ -133,6 +136,7 @@ describe("the environment of every exec (acceptance 24)", () => {
       const e = execOf(call);
       assert.equal(e?.env["BASE_REF"], repo.mergeBase);
       assert.equal(e?.env["PIP_BREAK_SYSTEM_PACKAGES"], "1");
+      assert.equal(e?.env["PYTHONUSERBASE"], PYTHON_USER_BASE);
       assert.equal(e?.env["PWD"], WORK_DIR);
       assert.equal(e?.cwd, WORK_DIR);
       assert.deepEqual(e?.cmd.slice(0, 3), ["timeout", "--kill-after=10", "77"]);
@@ -145,6 +149,42 @@ describe("the environment of every exec (acceptance 24)", () => {
         [],
       );
     }
+  });
+});
+
+describe("the Python user site of every exec (acceptance 24a, #2531)", () => {
+  const PROBE = "crewrig_userbase_probe";
+  const python = process.platform === "win32" ? "python" : "python3";
+  const hasPython = spawnSync(python, ["-c", "pass"], { stdio: "ignore" }).status === 0;
+
+  it("pins the user base to the home of `ci`, so that it does not follow a scratch HOME", () => {
+    assert.equal(PYTHON_USER_BASE, `${CI_HOME}/.local`);
+  });
+
+  it("makes a package of the user site visible under a scratch HOME, and only through that variable", (t) => {
+    if (!requireOrSkip(t, hasPython, `no ${python} on PATH`)) return;
+    const base = fs.mkdtempSync(path.join(root, "userbase-"));
+    const scratchHome = fs.mkdtempSync(path.join(root, "scratch-home-"));
+    const site = spawnSync(python, ["-c", "import site; print(site.getusersitepackages())"], {
+      env: { ...process.env, PYTHONUSERBASE: base, HOME: scratchHome, USERPROFILE: scratchHome },
+      encoding: "utf8",
+    }).stdout.trim();
+    fs.mkdirSync(path.join(site, PROBE), { recursive: true });
+    fs.writeFileSync(path.join(site, PROBE, "__init__.py"), "");
+
+    // the environment of a real exec of the run, with only the (host-unwritable) base redirected to the fixture
+    const exec = execOf(execs(c("merge").fd.calls())[0] as Call);
+    const withVar = { ...process.env, ...exec?.env, PYTHONUSERBASE: base };
+    const { PYTHONUSERBASE: _unset, ...without } = withVar;
+    const probe = (env: NodeJS.ProcessEnv): number | null =>
+      spawnSync(python, ["-c", `import ${PROBE}`], {
+        env: { ...env, HOME: scratchHome, USERPROFILE: scratchHome },
+        stdio: "ignore",
+      }).status;
+
+    assert.ok(exec !== null && "PYTHONUSERBASE" in exec.env, "the exec carries PYTHONUSERBASE");
+    assert.equal(probe(withVar), 0, "visible under a scratch HOME with the variable");
+    assert.notEqual(probe(without), 0, "invisible under a scratch HOME without it");
   });
 });
 
