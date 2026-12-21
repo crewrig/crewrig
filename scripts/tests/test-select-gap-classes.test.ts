@@ -123,7 +123,8 @@ test("a wildcard literal is no edge: it is listed as wild and expands nothing", 
 function wideTree(source: string): ReturnType<typeof createEdgeContext> {
   const text: Record<string, string> = { [SRC]: source, [DEP]: "export const dep = 1;\n" };
   for (let i = 0; i < 60; i++)
-    text[`scripts/s${String(i).padStart(2, "0")}.ts`] = i === 0 ? 'import "./lib/dep.ts";\n' : "export {};\n";
+    text[`scripts/s${String(i).padStart(2, "0")}.ts`] =
+      i === 0 ? 'import "./lib/dep.ts";\n' : "export {};\n";
   return createEdgeContext(Object.keys(text), (f) => text[f], []);
 }
 
@@ -136,7 +137,10 @@ test("a declared wide site contributes its declared globs as expanding edges and
 
   assert.deepEqual([...edges.expand].sort(), ["scripts/s00.ts", "scripts/s01.ts"]);
   assert.deepEqual(edges.wild, []);
-  assert.ok(closureOfEntries(ctx, [SRC]).files.includes(DEP), "the declared script's own imports are followed");
+  assert.ok(
+    closureOfEntries(ctx, [SRC]).files.includes(DEP),
+    "the declared script's own imports are followed",
+  );
 });
 
 test("an undeclared wide site stays a wildcard value and expands nothing", () => {

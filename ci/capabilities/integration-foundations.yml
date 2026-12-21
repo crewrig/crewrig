@@ -6,6 +6,8 @@ capabilities:
   # scripts/tests/, the manifests, and the entries, unit templates and curator files the suites read, the CI files
   # fixed-context-probe.test.ts scans and the root Taskfile tree with its spec 0278 R17 companions.
   # production-dependencies.test.ts skips itself when `npm ping` fails.
+  # node-floor-guard.test.ts runs in the dedicated `node-floor-guard` capability only (issue #2321 step 3c: a test file runs in one
+  # Linux job); the `ci:runtime-foundations` task of #2506 made this capability's list visible to that guard.
   - id: runtime-foundations
     group: integration
     name: "Node.js floor guard, production-dependency step and shared TS modules"
@@ -67,7 +69,7 @@ capabilities:
       runtime: node@24
     command:
       - npm ci
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/node-floor-guard.test.ts scripts/tests/paths.test.ts scripts/tests/line-endings.test.ts scripts/tests/tmp-file.test.ts scripts/tests/require-dependency.test.ts scripts/tests/check-timing-budget.test.ts scripts/tests/with-stub-daemon.test.ts scripts/tests/setup-dependency-step.test.ts scripts/tests/production-dependencies.test.ts scripts/tests/fixed-context-probe.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/paths.test.ts scripts/tests/line-endings.test.ts scripts/tests/tmp-file.test.ts scripts/tests/require-dependency.test.ts scripts/tests/check-timing-budget.test.ts scripts/tests/with-stub-daemon.test.ts scripts/tests/setup-dependency-step.test.ts scripts/tests/production-dependencies.test.ts scripts/tests/fixed-context-probe.test.ts
       # Spec 0253 PLAN v3 A4: the history-import and prune oracles (POSIX only: they drive the shell originals through bash).
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/prune-transcripts-oracle.test.ts
       # Spec 0253 PLAN v3 C7: the cross-platform unit tests of the TypeScript history-import and prune entries.
