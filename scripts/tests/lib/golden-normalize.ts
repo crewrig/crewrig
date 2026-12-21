@@ -98,8 +98,7 @@ export function skillPlaceholder(text: string, ctx: SkillPlaceholderContext): st
     .replace(/<TMP>\/[A-Za-z0-9._-]+/g, "<TMP>/<RAND>")
     .replace(ISO, "<ISO>")
     .replaceAll(`${ctx.script}.sh`, ctx.script)
-    // test-select: loads artifacts/library/skills/harness-curator/scripts/schedule-curator.ts, artifacts/library/skills/harness-curator/scripts/setup-labels.ts, artifacts/library/skills/harness-curator/scripts/curate.ts, scripts/release-sync-manifests.ts, scripts/build-docs-index.ts, scripts/package-extension.ts, scripts/package-extensions.ts, scripts/release-package-extension.ts, scripts/install-workspace.ts, scripts/manage-*-component.ts
-    .replaceAll(`${ctx.script}.ts`, ctx.script);
+    .replaceAll(ctx.script + ".ts", ctx.script);
   // The observed text is latin1: the em dash arrives as its three UTF-8 bytes, so match both forms.
   return ctx.jsonMessage === true
     ? out.replace(/(invalid JSON (?:—|\u00e2\u0080\u0094) ).*/g, "$1<JSON-MSG>")

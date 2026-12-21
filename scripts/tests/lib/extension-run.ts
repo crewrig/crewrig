@@ -27,12 +27,6 @@ export function withSkeleton(tree: FixtureTree): void {
   fs.mkdirSync(path.join(tree.root, "extension-skeleton"), { recursive: true });
 }
 
-/** `node scripts/<script>.ts <args>` in the root (the TypeScript entry). */
-export function runTs(tree: FixtureTree, script: string, args: readonly string[]): RunResult {
-  // test-select: loads scripts/build-extension.ts, scripts/migrate-extension.ts
-  return tree.run(args, { entry: `scripts/${script}.ts` });
-}
-
 /**
  * `build-extension <args>` in the root, in THIS process, on a build host reporting `platform` (the
  * `ctx.platform` the entry fills from `process.platform`). The only way a POSIX host exercises the

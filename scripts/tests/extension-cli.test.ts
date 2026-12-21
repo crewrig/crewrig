@@ -5,7 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 
-import { extensionRoot, runTs } from "./lib/extension-run.ts";
+import { extensionRoot } from "./lib/extension-run.ts";
+import { runTs } from "./lib/extension-run-ts.ts";
 import type { FixtureTree } from "./lib/extension-run.ts";
 import { fullTree, invalidTree, minimalTree } from "./lib/extension-trees.ts";
 import type { FileMap } from "./lib/extension-trees.ts";

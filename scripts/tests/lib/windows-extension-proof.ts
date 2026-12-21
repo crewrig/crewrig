@@ -34,9 +34,9 @@ import {
   expectedGolden,
   extensionRoot,
   outputDirs,
-  runTs,
   withSkeleton,
 } from "./extension-run.ts";
+import { runTs } from "./extension-run-ts.ts";
 
 const GOLDEN = path.resolve(import.meta.dirname, "..", "fixtures", "extension-golden");
 const CLOSING =
