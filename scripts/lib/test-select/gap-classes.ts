@@ -9,14 +9,16 @@
 // literal's line to 3 after it (1-based lines L-4 to L+3, both included, lines L-5..L+2 of the array). Any other
 // literal NAMES its target: the target is in the closure, its own edges are not followed. A pair written in
 // edge-overrides.txt (`source -> target`) is named even when the window holds a call. A literal whose value holds `*`
-// is no edge: it is a wildcard value (class W when rooted at a repository directory, the ledger otherwise).
+// is no edge: it is a wildcard value (class W when rooted at a repository directory, the ledger otherwise), except a
+// declared wide site (a template naming 50 files or more with a `// test-select: loads` marker, spec 0325 R3): its
+// declared globs are expanding edges and it is no wildcard value (#2506).
 //
 // closureOfEntries(ctx, entries) is the closure of a capability's entries: the expanded files, and the named targets of
 // the expanded files. chain(file) is the shortest chain from an entry to the file over expanding edges, the named
 // last hop included (replay-graph.ts chainTo, over facts that expose a file's edges only once it is expanded).
 
 import { globToRegExp } from "../glob-engine.ts";
-import type { FileFacts } from "./graph.ts";
+import { literalEdges, type FileFacts } from "./graph.ts";
 import { chainTo, closureFrom } from "./replay-graph.ts";
 import { indexFiles, resolveCjs, resolveEsm, resolveLiteral, type FileIndex } from "./resolve.ts";
 import { scanRaw, scanSource } from "./scan.ts";
@@ -134,14 +136,25 @@ function computeEdges(
           : resolveEsm(env.index, file, e.spec);
       if (t !== undefined) out.expand.add(t);
     }
-    // Only the markers of opaque sites are edges here. A marker on a wide template site (spec 0325 R3, #2511) is a
-    // shadow edge: this listing keeps reading that site as a wildcard (`wild` below), as before, because feeding the
-    // 72 declared globs would add 499 `paths:` and breach two ci-budget classes. Widening is #2431's decision.
+    // The markers of opaque sites are edges here, and so are the markers of a declared wide site (the literal loop
+    // below, spec 0325 R3, #2506): the declared globs replace the wide template's expansion, as in the shadow graph.
     for (const site of s.opaque)
       for (const m of site.marks)
         for (const g of m.globs) for (const f of globFiles(env.files, g)) out.expand.add(f);
     for (const l of s.literals) {
       if (l.value.includes("*")) {
+        // A declared wide site (spec 0325 R3, #2506): its `loads` globs replace the expansion, exactly as the shadow
+        // graph reads it, so they are expanding edges here and the site is no wildcard value. An undeclared wide
+        // site and a template under the limit stay wildcard values.
+        if (
+          l.origin === "subst" &&
+          l.marks.length > 0 &&
+          literalEdges(env.index, file, [l]).wide.length > 0
+        ) {
+          for (const m of l.marks)
+            for (const g of m.globs) for (const f of globFiles(env.files, g)) out.expand.add(f);
+          continue;
+        }
         out.wild.push({ value: l.value, line: l.line, kind: "js" });
         continue;
       }

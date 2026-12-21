@@ -645,11 +645,13 @@ this change.
 **What this unlocks, and what it does not.** It removes the saturation that
 blocked R18 (a), so a later grant can be judged on the other criteria. It gives
 no draft-tier gain on the launcher pair, and the draft critical path stays the
-lane chain, not selection (see above). The glob gap listing (`--gap-globs`) keeps
-reading a wide template site as a wildcard: feeding the declared globs of the 70 markers to it
-would add 499 `paths:` entries and push the classes `lockfile` and
-`shared-lib` one job over their `per_class_jobs` maximum, so that decision stays
-with #2431. A declaration names a helper's current callers: a new caller with a
+lane chain, not selection (see above). The glob gap listing (`--gap-globs`) now reads a declared wide template site by its declared
+globs, as the shadow graph does (spec 0325 R3, #2506): the declared files and their imports join the closure and
+the site adds no `scripts/*.ts` wildcard path. Measured on `main` 62c514dce, feeding the 70 markers moves the
+classes `lockfile` and `shared-lib` one job over their `per_class_jobs` maximum, through two sites that are not
+real reads for the suites that reach them (a suffix strip in `golden-normalize.ts`, now a concatenation, and the
+helper `extension-run.ts`, which no longer holds the spawning `runTs`); `script-entry` falls from 24 to 20 and
+`test` from 22 to 21. A declaration names a helper's current callers: a new caller with a
 new script name is an under-approximation until declared, which R18 (c) would
 reveal as a miss.
 
@@ -692,7 +694,7 @@ R17 companions: a capability whose `paths:` list the root Taskfile also lists `t
 
 A unit whose lossless collapse has more than 50 lines takes a directory cover of its gap files instead: a directory glob where at least 75% of its tracked files are covered, the gap files themselves elsewhere. The proof lists each glob with its class B provenance. A shard group is one unit, so its members share the same globs.
 
-The class B capabilities: `extension-install`, `ci-parity`, `test-wiring-selftest`, `playwright-mcp`, `mempalace-session-check`, `check-taskfile-tree-selftest`, `build-components-ts`, `governance-checks-ts`, `model-ci-tooling-ts`, `install-ts`, `setup-modules-ts`. Their paths before and after are in the `## <id>` sections of the proof.
+The class B capabilities: `extension-install`, `ci-parity`, `test-wiring-selftest`, `playwright-mcp`, `mempalace-session-check`, `check-taskfile-tree-selftest`, `mempalace-transcript`, `build-components-ts`, `governance-checks-ts`, `model-ci-tooling-ts`, `install-ts`, `setup-modules-ts`. Their paths before and after are in the `## <id>` sections of the proof.
 
 ### Wildcard values dropped
 
@@ -752,17 +754,18 @@ Exemptions (`patternScanExemptions`):
 | `scripts/tests/lib/golden-regen-selftest.ts` | whole-tree-copy | copies every tracked and untracked file of the checkout into the throwaway tree each golden regeneration runs on (a sandbox) | `golden-regen-setup`, `golden-regen-skills`, `golden-regen-base` |
 | `scripts/tests/ci-pre-push-replay.test.ts` | whole-tree-copy | copies every tracked and untracked file of the checkout into a scratch copy for the replay of the build.yml failure classes (a sandbox) | `ci-pre-push-replay` |
 | `scripts/tests/lib/release-engine-fixture.ts` | whole-tree-copy | copies the scripts tree of the checkout, minus scripts/tests, into the monorepo fixture the release engine runs in (a sandbox) | `build-components-ts`, `windows-build-components` |
-| `scripts/tests/lib/governance-sandbox.ts` | whole-tree-copy | copies the git-tracked files under the pathspecs its callers pass into a sandbox; the callers choose the pathspecs, the copy is not a filter | `ci-parity`, `test-wiring-selftest`, `ci-pre-push-replay`, `changeset-coverage-test`, `path-ownership-selftest`, `check-model-mappings`, `check-agent-profiles`, `check-description-length`, `agent-profile-migration`, `check-taskfile-tree-selftest`, `check-task-provisioning-selftest`, `golden-regen-setup`, `setup-oracle`, `skill-evals-tests`, `build-components-ts`, `governance-checks-ts`, `model-ci-tooling-ts`, `setup-modules-ts`, `windows-model-ci-tooling`, `windows-build-components`, `windows-setup-units` |
+| `scripts/tests/lib/governance-sandbox.ts` | whole-tree-copy | copies the git-tracked files under the pathspecs its callers pass into a sandbox; the callers choose the pathspecs, the copy is not a filter | `ci-parity`, `test-wiring-selftest`, `ci-pre-push-replay`, `changeset-coverage-test`, `path-ownership-selftest`, `check-model-mappings`, `check-agent-profiles`, `check-description-length`, `agent-profile-migration`, `check-taskfile-tree-selftest`, `check-task-provisioning-selftest`, `runtime-foundations`, `golden-regen-setup`, `setup-oracle`, `skill-evals-tests`, `build-components-ts`, `governance-checks-ts`, `model-ci-tooling-ts`, `setup-modules-ts`, `windows-model-ci-tooling`, `windows-build-components`, `windows-setup-units` |
 | `scripts/tests/lib/mutation-copy.ts` | whole-tree-copy | copies the git-tracked files under the pathspecs its callers pass into a mutation copy; the callers choose the pathspecs | `component-drift-selftest`, `test-wiring-selftest`, `usage-record-schema`, `usage-attribution`, `usage-dashboard`, `frontmatter`, `agent-profile-migration`, `mempalace-transcript`, `worktree-guard`, `build-components-ts`, `windows-usage-capture`, `windows-build-components` |
 | `scripts/tests/lib/build-sandbox.ts` | whole-tree-copy | copies the HEAD blobs under the pathspecs its callers pass into a fixture tree; the callers choose the pathspecs | `component-drift-selftest`, `test-wiring-selftest`, `frontmatter`, `agent-profile-migration`, `build-components-ts`, `windows-build-components` |
 | `scripts/check-test-select.ts` | machinery | the entry of the selection gate: it lists the tracked files its checker indexes (SELECTION_MACHINERY, spec 0325 R5) | `check-test-select`, `check-test-select-selftest` |
 | `scripts/lib/test-select/**` | machinery | the selection machinery: it lists the tracked files of the planner, the replay and the worker (SELECTION_MACHINERY, spec 0325 R5) | `paths-plan`, `ci-parity`, `check-test-select`, `check-taskfile-tree`, `check-taskfile-tree-selftest`, `crewrig-extension-ts`, `crewrig-launcher-ts-b`, `crewrig-launcher-ts`, `windows-crewrig-extension`, `windows-crewrig-launcher-b`, `windows-crewrig-launcher-c`, `windows-crewrig-launcher` |
+| `artifacts/core/skills/pr-logbook/scripts/check-references.ts` | tooling | lists the tree of a revision passed as an argument (git ls-tree -r at that revision) to resolve the references of a pull request body; a skill script, not a suite, reached through the declared wide site of skill-scripts-pr-logbook-cli.ts (#2506) | `skill-scripts-ts` |
 | `artifacts/core/skills/developer/scripts/pre-handoff.ts` | tooling | lists untracked files only (git ls-files --others) for the developer skill's handoff scope; no tracked file is enumerated | `skill-scripts-ts` |
 | `scripts/lib/crewrig-cli/author/versions.ts` | tooling | lists the whole organization tree at the base commit to compare each blob id (the author versions check); a library, not a suite | `crewrig-launcher-ts-b`, `crewrig-launcher-ts`, `windows-crewrig-author` |
 | `scripts/lib/framework-release/manifest.ts` | tooling | builds the set of tracked paths for the framework-release manifest check (membership, no pattern filter) | `build-components-ts`, `crewrig-extension-ts`, `crewrig-launcher-ts-b`, `crewrig-module-type-node-24-0`, `crewrig-launcher-ts`, `release-framework-modules-ts`, `setup-modules-ts`, `windows-crewrig-author`, `windows-crewrig-extension`, `windows-crewrig-launcher-b`, `windows-crewrig-launcher-c`, `windows-crewrig-launcher`, `windows-build-components`, `windows-setup-units` |
-| `scripts/lib/governance/**` | tooling | governance checkers: the tracked markdown list of the link check and the model-mappings stems of the core-paths check, repository-wide tools of the governance gate, not suites | `repository-scan`, `check-taskfile-tree-selftest`, `governance-checks-ts` |
+| `scripts/lib/governance/**` | tooling | governance checkers: the tracked markdown list of the link check and the model-mappings stems of the core-paths check, repository-wide tools of the governance gate, not suites | `repository-scan`, `check-taskfile-tree-selftest`, `governance-checks-ts`, `windows-governance-checks` |
 | `scripts/lib/skill-evals/hash.ts` | tooling | the content hash of one skill directory (a dynamic argument) and of the shared directory, read by the skill attestation; a library, its paths are not a fixed glob | `skill-evals-attestation`, `skill-evals-tests`, `crewrig-launcher-ts`, `windows-crewrig-author` |
-| `scripts/lib/spec-ids/reserve-allocated.ts` | tooling | lists the specs tree at a reference ref to reserve spec ids; a spec tool, not a suite | `skill-scripts-ts` |
+| `scripts/lib/spec-ids/reserve-allocated.ts` | tooling | lists the specs tree at a reference ref to reserve spec ids; a spec tool, not a suite | `skill-scripts-ts`, `windows-model-ci-tooling` |
 | `scripts/lib/spec-linter.js` | tooling | the spec linter lists the spec paths of the base branch to check status changes; a tool of the spec gate | `lint-specs`, `ci-push-unfiltered`, `ci-pre-push-replay`, `lint-specs-selftest`, `check-taskfile-tree-selftest` |
 | `scripts/lib/spec-status-derivation.ts` | tooling | derives spec status from the history of specs/ at each ref; a git-history tool, not a suite | `derive-spec-status` |
 | `scripts/lib/sync-from-upstream/reconcile.ts` | tooling | lists one directory of the upstream FETCH_HEAD to reconcile an adopter's copy; a sync tool, not a suite | `core-paths` |

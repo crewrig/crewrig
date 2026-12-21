@@ -134,6 +134,7 @@ capabilities:
       - "scripts/lib/taskfile-tree.ts"
       - "scripts/lib/ts-scope.ts"
       - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/setup/antigravity-tier.ts"
       - "scripts/lib/setup/backup.ts"
       - "scripts/lib/setup/cli-antigravity.ts"
       - "scripts/lib/setup/cli-claude.ts"
@@ -171,9 +172,8 @@ capabilities:
       - "scripts/tests/lib/mcp-neutral-rig.ts"
       - "scripts/tests/lib/oracle-ts-runner.ts"
       - "scripts/tests/lib/path-scrub.ts"
+      - "scripts/tests/lib/print-setup-declarations.ts"
       - "Taskfile.yml"
-      - "scripts/*.ts"
-      - "scripts/tests/*.test.ts"
       - "taskfiles/**"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable

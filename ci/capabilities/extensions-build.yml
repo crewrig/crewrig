@@ -255,6 +255,8 @@ capabilities:
       - "scripts/tests/setup-flow-fixtures.ts"
       - "package-lock.json"
       - "hooks/antigravity-statusline-shim.ts"
+      - "hooks/mempalace-transcript.ts"
+      - "hooks/usage-capture.ts"
       - "hooks/worktree-git-guard.ts"
       - "scripts/build-components.ts"
       - "scripts/ci-cache-guard.ts"

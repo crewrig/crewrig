@@ -201,11 +201,14 @@ capabilities:
       - "scripts/build-components.ts"
       - "scripts/build-copilot-plugin.ts"
       - "scripts/ci-cache-guard.ts"
+      - "scripts/crewrig-cli.ts"
       - "scripts/worktree-claim.ts"
       - "scripts/lib/component-resolve.ts"
       - "scripts/lib/escape-control.ts"
       - "scripts/lib/git-env.ts"
       - "scripts/lib/glob-engine.ts"
+      - "scripts/lib/hook-command.ts"
+      - "scripts/lib/hook-descriptor.ts"
       - "scripts/lib/line-endings.ts"
       - "scripts/lib/mempalace-python.ts"
       - "scripts/lib/model-resolve.ts"
@@ -253,7 +256,6 @@ capabilities:
       - "scripts/lib/setup/tier-preflight.ts"
       - "scripts/lib/worktree-claim/launch-windows.ts"
       - "scripts/lib/worktree-claim/types.ts"
-      - "scripts/*.ts"
     portability: portable
     changeset-gated: true
     requires:

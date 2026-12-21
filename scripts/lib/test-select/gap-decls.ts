@@ -29,8 +29,10 @@ import { R17_COMPANIONS, R17_NOTE, ROOT_TASKFILE, SHARD_GROUPS } from "./gap-uni
  * pairs (gap-scans.ts, spec 0325 R15); the fingerprint of a capability holds its derived scans and the tables.
  * Version 6: the pending list is drained (spec 0325 R16, #2477): a wildcard select.reads glob is never class R; it is class
  * S when PATTERN_SCANS or a `scans` directive declares it, and a finding otherwise.
+ * Version 7: a declared wide template site (spec 0325 R3) contributes its declared `loads` globs as expanding edges and
+ * no wildcard value (#2506); an undeclared one, and a template under 50 files, stay wildcard values.
  */
-export const PLANNER_VERSION = 6;
+export const PLANNER_VERSION = 7;
 
 /** A capability whose lossless collapse has more lines than this is class B (D2). */
 export const A_MAX_LINES = 50;
