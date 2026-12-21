@@ -1,3 +1,4 @@
+// Throwaway base probe for #2517 (never merged).
 // ci-concurrency-lanes.test.ts: the lanes of the Linux and Windows callees and the slots they hold at each stage
 // boundary (issue #2321, step 8c; spec 0287 R9, R28, R29, R30, R33). The test reads the committed workflow files with the
 // YAML loader of the other suites; its fixtures are copies of those files in mkdtemp directories.

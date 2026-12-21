@@ -1,3 +1,4 @@
+// Throwaway base probe for #2517 (never merged).
 // Spec 0287 R28-R30 (issue #2321, step 7): the job-run predicate of the later-stage callees, as committed.
 // The predicate text is read from the callee workflow YAMLs (not a copy of it) and evaluated by the one closed
 // evaluator of the push check (scripts/lib/ci-push/gha-if.ts), in the style of ci-windows-condition.test.ts.

@@ -8,6 +8,7 @@
 # check-spec-id-reserved. A lane head runs on S (spec 0287 R28), or has no `if:` when a member is always selected; a
 # successor on `!cancelled() && (S)`. A pull-request-only job ends its lane and runs on `!cancelled() && github.event_name
 # == 'pull_request'`: no job needs it, so a push never leaves a needed job skipped. A member step is one line (R13 LIMIT).
+# Throwaway base probe for #2517 (never merged).
 name: CI governance
 
 on:
