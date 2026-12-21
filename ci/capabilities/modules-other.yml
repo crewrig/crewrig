@@ -22,7 +22,6 @@ capabilities:
       - "scripts/tests/fixtures/skill-scripts-citations/**"
       - "artifacts/*/skills/**"
       - "artifacts/core/agents/**"
-      - "README.md"
       - "taskfiles/ci.yml"
       - "taskfiles/ci/modules.yml"
       - "scripts/lib/taskfile-tree.ts"
@@ -67,7 +66,7 @@ capabilities:
       - "tests/extension-context-delivery-evidence.md"
       - "tests/gemini-extension-path-form.md"
     portability: portable
-    select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/PROFILE.md.template", "config/SOUL.md.template", "docs/skill-authoring-standard.md", "taskfiles/ci.yml", "taskfiles/ci/modules.yml", "README.md", "CLAUDE.md", "CONTRIBUTING.md", "DEVELOPMENT.md", ".github/copilot-instructions.md", "docker/e2e/README.md", "tests/copilot-cli-integration.md", "tests/extension-context-delivery-evidence.md", "tests/gemini-extension-path-form.md"]}
+    select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/PROFILE.md.template", "config/SOUL.md.template", "docs/skill-authoring-standard.md", "taskfiles/ci.yml", "taskfiles/ci/modules.yml", "CLAUDE.md", "CONTRIBUTING.md", "DEVELOPMENT.md", ".github/copilot-instructions.md", "docker/e2e/README.md", "tests/copilot-cli-integration.md", "tests/extension-context-delivery-evidence.md", "tests/gemini-extension-path-form.md"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]

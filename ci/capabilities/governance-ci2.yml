@@ -99,7 +99,7 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "docs/what-is-crewrig.md"
-      - "specs/**"
+      - "specs/0279-pre-push-guard.md"
       - "artifacts/**"
     portability: portable
     requires:

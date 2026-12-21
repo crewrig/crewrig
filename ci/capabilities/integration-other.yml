@@ -19,7 +19,6 @@ capabilities:
       - "artifacts/core/rules/**"
       - "artifacts/core/system-context/**"
       - "mcp-servers.org.json"
-      - "AGENTS.org.md"
       - "package.json"
       - "package-lock.json"
       - "scripts/tests/setup-sandbox.test.ts"
