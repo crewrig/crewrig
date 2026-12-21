@@ -2787,6 +2787,7 @@ check-feedback-routing:
         - "extensions/**"
         - "scripts/check-feedback-routing.ts"
         - "scripts/lib/**"
+        - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 agent-profile-migration:
@@ -2910,6 +2911,7 @@ test-harness-curate:
         - "artifacts/library/skills/harness-curator/**"
         - "scripts/tests/harness-curator-*"
         - "scripts/tests/lib/**"
+        - "scripts/lib/mempalace-python.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 crewrig-launcher-floor:

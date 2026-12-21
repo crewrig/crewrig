@@ -66,10 +66,10 @@ tiers:
 per_class_jobs:
   - class: lockfile
     reference: package-lock.json
-    draft: 44
-    ready: 50
-    reason: "dependency manifest and lockfile, package.json and package-lock.json; #2466 measurement on main c13f80662: 54/60; owner end value (O1 of #2466) 42/48; #2475 (path triggers on the formerly unconditional capabilities): measured 46 draft and 52 ready on the tree of that change, lowered from 54 and 60; #2476 (governance / checks, spec 0287 R37): measured 44 draft and 50 ready on the tree of that change, lowered from 46 and 52; #2477: outside spec 0325 R16 (decision d2), measured 44 draft and 50 ready, unchanged; O1 gap: 2, held by the capabilities that install the locked dependencies and list `package-lock.json` as their own input (lint-typescript and the modules, governance, extensions and integration suites); the lever is grouping, issue #2487"
-    issue: 2476
+    draft: 45
+    ready: 51
+    reason: "dependency manifest and lockfile, package.json and package-lock.json; #2466 measurement on main c13f80662: 54/60; owner end value (O1 of #2466) 42/48; #2475 (path triggers on the formerly unconditional capabilities): measured 46 draft and 52 ready on the tree of that change, lowered from 54 and 60; #2476 (governance / checks, spec 0287 R37): measured 44 draft and 50 ready on the tree of that change, lowered from 46 and 52; #2477: outside spec 0325 R16 (decision d2), measured 44 draft and 50 ready, unchanged; O1 gap: 2, held by the capabilities that install the locked dependencies and list `package-lock.json` as their own input (lint-typescript and the modules, governance, extensions and integration suites); the lever is grouping, issue #2487; #2506 (owner decision 2026-12-21): check-feedback-routing gets its ci task and its package-lock.json read is real (npm ci --omit=dev, js-yaml loaded through loadDependency, spec 0325 R2), measured 45 draft and 51 ready on the tree of that change, raised from 44 and 50 by exactly 1"
+    issue: 2506
   - class: ci-capabilities
     reference: ci/capabilities/gate-other.yml
     draft: 18

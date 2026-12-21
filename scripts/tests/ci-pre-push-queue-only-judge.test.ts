@@ -134,6 +134,22 @@ describe("the queue members without a task (#2498)", () => {
     }
   });
 
+  it("pins the members without a task to pr-scope, ci-result, push-dedupe and runtime-foundations (#2506)", () => {
+    assert.deepEqual(Object.keys(NO_TASK_REASONS).sort(), [
+      "ci-result",
+      "pr-scope",
+      "push-dedupe",
+      "runtime-foundations",
+    ]);
+  });
+
+  it("gives the two members shipped by #2506 their ci task, and no table entry", () => {
+    for (const id of ["check-feedback-routing", "test-harness-curate"]) {
+      assert.ok(tree.byName.has(`ci:${id}`), `ci:${id} is listed by the Taskfile tree`);
+      assert.ok(!Object.hasOwn(NO_TASK_REASONS, id), `${id} is not in NO_TASK_REASONS`);
+    }
+  });
+
   it("gives every Linux queue member a ci task or a recorded reason", () => {
     const bare = queueSet(real).filter(
       (id) =>

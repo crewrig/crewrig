@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1236 lines over 63 capabilities; B 934 lines over 11 capabilities; R 61 lines over 16 capabilities; W 14 lines over 12 capabilities; H 4 lines over 1 capabilities; S 21 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
+# Added: A 1238 lines over 65 capabilities; B 934 lines over 11 capabilities; R 61 lines over 16 capabilities; W 14 lines over 12 capabilities; H 4 lines over 1 capabilities; S 21 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
 
 ## build
 closure 4855ecca5a582c57; paths 5 -> 5; class none
@@ -1092,7 +1092,8 @@ closure 2fd75f0f01911673; paths 6 -> 7; class A
 A scripts/lib/governance/report.ts | code edge: entry scripts/check-plan-review.ts, chain scripts/check-plan-review.ts -> scripts/lib/governance/report.ts
 
 ## check-feedback-routing
-closure de0b79be3197bcb3; paths 6 -> 6; class none
+closure b0976bf7268ebf90; paths 6 -> 7; class A
+A package-lock.json | code edge: entry scripts/check-feedback-routing.ts, chain scripts/check-feedback-routing.ts -> scripts/lib/require-dependency.ts -> package-lock.json
 
 ## agent-profile-migration
 closure 00fded4cde42c01f; paths 19 -> 30; class A
@@ -1114,7 +1115,8 @@ A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
 
 ## test-harness-curate
-closure bd70e231aefca60b; paths 3 -> 3; class none
+closure 83edb6f980d93dba; paths 3 -> 4; class A
+A scripts/lib/mempalace-python.ts | code edge: entry scripts/tests/harness-curator-real-palace.test.ts, chain scripts/tests/harness-curator-real-palace.test.ts -> scripts/lib/mempalace-python.ts
 
 ## crewrig-launcher-floor
 closure d4f9540adc37ad27; paths 4 -> 4; class none
