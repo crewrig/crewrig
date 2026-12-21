@@ -358,8 +358,8 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     `s` squared. For each job the projection SHALL keep every chain that reaches
     it and is not dominated, a chain being dominated when another chain reaching
     the job has a sum of `o + mu` and a sum of `s` squared that are both at least
-    as large; the figure grows with both sums, so a dominated chain stays
-    dominated after any extension. The projected critical path of a tier is the
+    as large (two chains with the same two sums are kept once); the figure grows
+    with both sums, so a dominated chain stays dominated after any extension. The projected critical path of a tier is the
     largest chain figure over all its jobs, rounded up to a whole second, so it is
     the largest figure over all chains of the graph and the order of `needs` does
     not matter. The figure SHALL NOT grow linearly with the number of
