@@ -172,9 +172,10 @@ describe("the Python user site of every exec (acceptance 24a, #2531)", () => {
     fs.mkdirSync(path.join(site, PROBE), { recursive: true });
     fs.writeFileSync(path.join(site, PROBE, "__init__.py"), "");
 
-    // the environment of a real exec of the run, with only the (host-unwritable) base redirected to the fixture
+    // a real exec of the run must carry the variable; its value (a container path) is redirected to the fixture
     const exec = execOf(execs(c("merge").fd.calls())[0] as Call);
-    const withVar = { ...process.env, ...exec?.env, PYTHONUSERBASE: base };
+    // the rest is the host environment: the container PATH of the exec would hide the host `python3`
+    const withVar = { ...process.env, PYTHONUSERBASE: base };
     const { PYTHONUSERBASE: _unset, ...without } = withVar;
     const probe = (env: NodeJS.ProcessEnv): number | null =>
       spawnSync(python, ["-c", `import ${PROBE}`], {
