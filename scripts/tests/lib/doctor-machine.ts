@@ -10,7 +10,8 @@
 //               (= PIN.min), SECOND_GOOD_VERSION (= `${PIN.min}.1`, inside the pin),
 //               PYTHON_ABS (absolute python3, or CREWRIG_TEST_PYTHON resolved; throws if
 //               none: a missing interpreter FAILS, never skips), COMPARATOR /
-//               HAS_PACKAGING (what PYTHON_ABS answers for the doctor's verdict lines),
+//               HAS_PACKAGING (what PYTHON_ABS answers under a scratch HOME, as the
+//               doctor's child env runs it: the parent's user site is not seen),
 //               WRAPPER, PIN_MODULE, PIN_FILE, TLS_EXEC (paths in the repository).
 //   Scratch     scratchDir(label): real-path mkdtemp dir (fs.realpathSync).
 //               freePortSync(): an OS-assigned loopback port nothing listens on.
@@ -73,9 +74,28 @@ if (POSIX && resolved === null) throw new Error(`interpreter not found: ${wanted
 /** Absolute interpreter: a relative one would loop on a shim named `python3`. */
 export const PYTHON_ABS: string = resolved ?? "";
 
-const hasPackaging =
-  POSIX &&
-  spawnSync(PYTHON_ABS, ["-c", "import packaging.version"], { stdio: "ignore" }).status === 0;
+/**
+ * `packaging` as the doctor's child env sees it: HOME and USERPROFILE on a fresh empty
+ * scratch dir (see `childEnv`), the rest inherited. A `packaging` in the parent's user
+ * site is invisible to the doctor, so it must not decide the verdict lines. The probe also
+ * runs from that scratch dir, so the repository root cannot shadow `packaging` on sys.path.
+ */
+function packagingUnderScratchHome(): boolean {
+  if (!POSIX) return false;
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "doctor-probe-home-"));
+  try {
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
+    const probe = spawnSync(PYTHON_ABS, ["-c", "import packaging.version"], {
+      cwd: home,
+      env,
+      stdio: "ignore",
+    });
+    return probe.status === 0;
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+}
+const hasPackaging = packagingUnderScratchHome();
 export const HAS_PACKAGING = hasPackaging ? "yes" : "no";
 export const COMPARATOR = hasPackaging ? "packaging" : "stdlib-whitelist";
 

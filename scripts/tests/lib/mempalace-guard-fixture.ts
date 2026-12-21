@@ -70,9 +70,42 @@ export function interpreterAvailable(): boolean {
   return spawnSync(PYTHON_BIN, ["-c", "pass"], { stdio: "ignore" }).status === 0;
 }
 
-/** `packaging.version` importable under this interpreter decides the comparator. */
+/**
+ * The child environment of every guard launch on a fixture: HOME and USERPROFILE on the
+ * fixture's scratch home (so a user site under the parent's home is invisible), PYTHONPATH
+ * on the fixture's own site (plus its shield, when planted). `runGuard` and
+ * `expectedComparator` both build their env here, so a probe answers for the interpreter
+ * state the guard actually runs in.
+ */
+function guardEnv(root: string, base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const shield = path.join(root, "shield");
+  const pythonpath = [fs.existsSync(shield) ? shield : "", path.join(root, "site")]
+    .filter(Boolean)
+    .join(path.delimiter);
+  const home = path.join(root, "home");
+  fs.mkdirSync(home, { recursive: true });
+  return {
+    ...base,
+    HOME: home,
+    USERPROFILE: home,
+    PYTHONPATH: pythonpath,
+    PYTHONDONTWRITEBYTECODE: "1",
+  };
+}
+
+/**
+ * `packaging.version` importable under a guard launch decides the comparator. Probed in a
+ * plain fixture tree, from its `lib/` directory (the wrapper's own sys.path[0]) and under
+ * the guard's env, never the caller's HOME: a `packaging` in the parent's user site must
+ * not decide a verdict the guard cannot see.
+ */
 export function expectedComparator(): string {
-  const probe = spawnSync(PYTHON_BIN, ["-c", "import packaging.version"], { stdio: "ignore" });
+  const root = buildFixture({ name: "comparator-probe", dist: null, attr: null });
+  const probe = spawnSync(PYTHON_BIN, ["-c", "import packaging.version"], {
+    cwd: path.join(root, "lib"),
+    env: guardEnv(root, { ...process.env }),
+    stdio: "ignore",
+  });
   return probe.status === 0 ? "packaging" : "stdlib-whitelist";
 }
 
@@ -202,20 +235,7 @@ export function runGuard(root: string, o: RunOptions = {}): GuardRun {
   const exe = spawnSync(python, [...flags, "-c", "import sys; print(sys.executable)"], {
     encoding: "utf8",
   });
-  const shield = path.join(root, "shield");
-  const pythonpath = [fs.existsSync(shield) ? shield : "", path.join(root, "site")]
-    .filter(Boolean)
-    .join(path.delimiter);
-  const home = path.join(root, "home");
-  fs.mkdirSync(home, { recursive: true });
-  const base: NodeJS.ProcessEnv = o.env ?? { ...process.env };
-  const env: NodeJS.ProcessEnv = {
-    ...base,
-    HOME: home,
-    USERPROFILE: home,
-    PYTHONPATH: pythonpath,
-    PYTHONDONTWRITEBYTECODE: "1",
-  };
+  const env = guardEnv(root, o.env ?? { ...process.env });
   const r = spawnSync(python, [...flags, path.join(root, "lib", "mempalace-http-wrapper.py")], {
     encoding: "utf8",
     env,
