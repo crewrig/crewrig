@@ -7,12 +7,20 @@
 //   working tree, or a merge-base through showAt().
 // Ids are the names the jobs API reports: `<caller> / <job>` for a job that a reusable workflow runs, and
 //   the job's own name for a job of build.yml (pr-scope, ratchet, lint-typescript, ...).
-// Method, per job, in seconds (R43):
-//   start  = the latest finish of the jobs it needs; a called job also needs its caller's needs;
-//   finish = start + START_OFFSET_S + p90 when it runs, and start when it is skipped (a skipped job passes
-//            its start through);
-//   a caller runs no job of its own and finishes when its last called job has.
-// The critical path is the latest finish. Runner-minutes are the sum of the p50 of the jobs that run, / 60.
+// Method (R43, the p50 chain plus the root sum of squares of the spreads). A chain carries m, the sum over its
+//   jobs of START_OFFSET_S + p50, and v, the sum of the squared spreads (p90 - p50, floored at 0); its figure is
+//   m + sqrt(v), in seconds. The figure rises with m and with v, so a chain that another chain matches or beats
+//   on both stays beaten after any extension. Each node keeps the Pareto set of the chains that reach it (its
+//   frontier), which makes the join exact. Per job:
+//   start  = the union of the frontiers that finish the jobs it needs (a called job also needs its caller's
+//            needs; no needs: the empty chain, m 0 and v 0);
+//   finish = start with the job appended when it runs (every chain moves by START_OFFSET_S + p50 in m and by the
+//            squared spread in v), and start when it is skipped (a skipped job passes its start through);
+//   a caller runs no job of its own; when it runs, its finish is the union of its start and of its called jobs'
+//            finishes.
+// The critical path is the ceiling of the largest figure over every node and every chain of its frontier. A
+//   removed `needs:` edge removes chains, so it cannot raise the figure, and the order of `needs:` is irrelevant.
+//   Runner-minutes are the sum of the p50 of the jobs that run, / 60.
 // A job runs when its caller runs and its `if:` holds under the tier context (gha-if.ts, fail closed). A
 //   needed job counts as succeeded: the projection does not model a failure.
 // Errors: GraphError (exit 2 in the entries), naming the job: a non-local `uses:`, a nested call, a
@@ -56,7 +64,7 @@ export type DurationSource = Readonly<
 >;
 
 export interface Projection {
-  /** The latest finish, in seconds, on the p90 durations. */
+  /** The projected critical path, in whole seconds: the ceiling of the largest chain figure (R43). */
   readonly criticalPathS: number;
   /** The sum of the p50 durations of the jobs that run, in minutes. */
   readonly runnerMinutes: number;
@@ -227,17 +235,46 @@ export function runningIds(graph: Graph, ctx: IfContext): string[] {
   return graph.nodes.filter((n) => !n.caller && ran(n.key)).map((n) => n.id);
 }
 
+/** A chain of the R43 model: `m` sums START_OFFSET_S + p50 over its jobs, `v` the squared spreads. */
+interface Chain {
+  readonly m: number;
+  readonly v: number;
+}
+
+/** The Pareto set of the chains that reach a node: no chain is matched or beaten on both m and v by another. */
+type Frontier = readonly Chain[];
+
+const EMPTY_FRONTIER: Frontier = [{ m: 0, v: 0 }];
+
+const figureOf = (chain: Chain): number => chain.m + Math.sqrt(chain.v);
+
+/**
+ * The Pareto set of `chains`. Sorted by m, then v, both descending, a chain is kept when its v is above the v of
+ * every chain kept before it: an equal pair is kept once, and a chain that another matches or beats is dropped.
+ */
+function pareto(chains: readonly Chain[]): Frontier {
+  const sorted = [...chains].sort((a, b) => b.m - a.m || b.v - a.v);
+  const kept: Chain[] = [];
+  let best = -Infinity;
+  for (const chain of sorted) {
+    if (chain.v <= best) continue;
+    kept.push(chain);
+    best = chain.v;
+  }
+  return kept;
+}
+
 /** Projects the critical path and runner-minutes of the jobs that run under `ctx` (spec 0147 R43). */
 export function project(graph: Graph, ctx: IfContext, durations: DurationSource): Projection {
   const ran = ranOf(graph, ctx);
-  const memo = new Map<string, number>();
+  const memo = new Map<string, Frontier>();
   const open = new Set<string>();
-  const startOf = (node: GraphNode): number => {
+  const startOf = (node: GraphNode): Frontier => {
     const deps =
       node.parent === undefined ? node.needs : [...node.needs, ...nodeOf(graph, node.parent).needs];
-    return deps.reduce((latest, dep) => Math.max(latest, finish(dep)), 0);
+    return deps.length === 0 ? EMPTY_FRONTIER : pareto(deps.flatMap((dep) => finish(dep)));
   };
-  const finish = (key: string): number => {
+  const finish = (key: string): Frontier => {
     const known = memo.get(key);
     if (known !== undefined) return known;
     const node = nodeOf(graph, key);
@@ -247,25 +284,33 @@ export function project(graph: Graph, ctx: IfContext, durations: DurationSource)
     let value = start;
     if (node.caller) {
       const kids = graph.children.get(key) ?? [];
-      if (ran(key)) value = kids.reduce((latest, kid) => Math.max(latest, finish(kid)), start);
+      if (ran(key)) value = pareto([...start, ...kids.flatMap((kid) => finish(kid))]);
     } else if (ran(key)) {
-      value = start + START_OFFSET_S + (durations[node.id]?.p90_s ?? 0);
+      // A missing entry contributes 0 s, as it always has; the job is still listed as missing.
+      const entry = durations[node.id];
+      const p50 = entry?.p50_s ?? 0;
+      const spread = Math.max((entry?.p90_s ?? 0) - p50, 0);
+      // One shift for every chain keeps the set Pareto, so the result needs no prune.
+      value = start.map((chain) => ({
+        m: chain.m + START_OFFSET_S + p50,
+        v: chain.v + spread * spread,
+      }));
     }
     open.delete(key);
     memo.set(key, value);
     return value;
   };
-  let criticalPathS = 0;
+  let peak = 0;
   let p50Sum = 0;
   const running: string[] = [];
   const missing: string[] = [];
   for (const node of graph.nodes) {
-    criticalPathS = Math.max(criticalPathS, finish(node.key));
+    for (const chain of finish(node.key)) peak = Math.max(peak, figureOf(chain));
     if (node.caller || !ran(node.key)) continue;
     running.push(node.id);
     const entry = durations[node.id];
     if (entry === undefined) missing.push(node.id);
     else p50Sum += entry.p50_s;
   }
-  return { criticalPathS, runnerMinutes: p50Sum / 60, running, missing };
+  return { criticalPathS: Math.ceil(peak), runnerMinutes: p50Sum / 60, running, missing };
 }

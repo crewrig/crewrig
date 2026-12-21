@@ -126,8 +126,9 @@ integration pull request.
   #1822 instead of updating one in place.
 - A `*` in a `branches` filter is treated as admitting `main`, a conservative
   false positive that only the acceptance file can absorb.
-- The CI cost figures are the model's projection (p90 critical path, p50
-  runner-minutes from `ci/ci-durations.json`, spec 0147 R43), not measured run
-  times, and the "before" and "after" projections use the durations file of
-  their own commit. Issue #2444 will change how the critical path is computed;
-  the section follows without a change of the check.
+- The CI cost figures are the model's projection (the critical path as the p50
+  chain plus the root sum of squares of the spreads, p50 runner-minutes, both
+  from `ci/ci-durations.json`, spec 0147 R43), not measured run times, and the
+  "before" and "after" projections use the durations file of their own commit.
+  The critical path follows the model of spec 0147 4.0.0 (issue #2444) without
+  a change of the check.

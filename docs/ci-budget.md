@@ -6,7 +6,7 @@
 
 ## Tier budgets
 
-`tiers.draft`, `tiers.ready` and `tiers.queue` each hold `critical_path_s` and `runner_minutes`. The check projects both from the committed needs graph of `build.yml` and its reusable workflows: the critical path on the p90 durations of `ci/ci-durations.json` (with a 19 s start per job), and the runner-minutes on the p50 durations. It fails when a projection is over its value.
+`tiers.draft`, `tiers.ready` and `tiers.queue` each hold `critical_path_s` and `runner_minutes`. The check projects both from the committed needs graph of `build.yml` and its reusable workflows. The critical path is the p50 chain of the jobs plus the root sum of squares of their spreads (p90 minus p50, from `ci/ci-durations.json`), with a 19 s start per job; the runner-minutes are the sum of the p50 durations. It fails when a projection is over its value. The model is spec 0147 R43.
 
 `slo_p90_s`, `slo_target_s` and `per_merged_pr_runner_minutes` are validated and carried with their reasons. This check compares only `critical_path_s` and `runner_minutes`.
 
