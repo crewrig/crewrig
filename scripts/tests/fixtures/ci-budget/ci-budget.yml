@@ -1,5 +1,5 @@
-# Fixture budget: the queue tier holds a 400 s path and 3 runner-minutes (the projection is 396 s and 3). Draft and ready
-# run the PR-only job too: the same 396 s path (it is off the critical path) and 3.17 runner-minutes, budgeted 400 s and 4.
+# Fixture budget: the queue tier holds a 400 s path and 3 runner-minutes (the projection is 349 s and 3). Draft and ready
+# run the PR-only job too: the same 349 s path (it is off the critical path) and 3.17 runner-minutes, budgeted 400 s and 4.
 per_merged_pr_runner_minutes:
   value: 240
   reason: "fixture: per merged pull request"

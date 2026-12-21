@@ -2,9 +2,11 @@
 // trigger rules, the two data files, the critical-path projection and the CLI exit codes. Offline: the CLI runs in
 // throwaway git repositories that hold the fixture tree of scripts/tests/fixtures/ci-budget/.
 //
-// Fixture projection (queue, merge_group): pr-scope 10 s, gate / a 100, gate / b 200 (needs a), gate / c 50,
-// ci-result 10. Critical path = (19 + 10) + (19 + 100) + (19 + 200) + (19 + 10) = 396 s; runner-minutes =
-// (5 + 50 + 100 + 20 + 5) / 60 = 3. The fixture budget is 400 s and 3 minutes.
+// Fixture projection (queue, merge_group): pr-scope p50 5 s and p90 10, gate / a 50 and 100, gate / b 100 and 200
+// (needs a), gate / c 20 and 50, ci-result 5 and 10. Critical path (spec 0147 R43): the chain pr-scope, gate / a,
+// gate / b, ci-result has m = (19 + 5) + (19 + 50) + (19 + 100) + (19 + 5) = 236 and v = 5^2 + 50^2 + 100^2 + 5^2
+// = 12550, so 236 + sqrt(12550) = 348.0, rounded up to 349 s; runner-minutes = (5 + 50 + 100 + 20 + 5) / 60 = 3.
+// The fixture budget is 400 s and 3 minutes.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -313,10 +315,13 @@ describe("graph: the committed needs graph and the projection (R43)", () => {
     assert.ok(runningIds(graph, PR_CONTEXT).includes("pr-only"));
   });
 
-  it("projects the critical path on p90 plus 19 s a job, and runner-minutes on the p50 sum", () => {
+  it("projects the p50 chain plus the root sum of squares of the spreads, and runner-minutes on the p50 sum", () => {
     const proj = project(graph, QUEUE_CONTEXT, fixtureDurations());
     assert.equal(START_OFFSET_S, 19);
-    assert.equal(proj.criticalPathS, 29 + 119 + 219 + 29);
+    // The chain pr-scope -> gate / a -> gate / b -> ci-result (the largest figure at each join). Per job (p50,
+    // spread): (5, 5), (50, 50), (100, 100), (5, 5). m = (19+5) + (19+50) + (19+100) + (19+5) = 236,
+    // v = 5^2 + 50^2 + 100^2 + 5^2 = 12550, and 236 + sqrt(12550) = 348.03, rounded up to 349.
+    assert.equal(proj.criticalPathS, 349);
     assert.equal(proj.runnerMinutes, 3);
     assert.deepEqual(proj.missing, []);
   });
@@ -329,22 +334,26 @@ describe("graph: the committed needs graph and the projection (R43)", () => {
       for (const [id, p90] of Object.entries(patch)) jobs[id] = { p50_s: 0, p90_s: p90 };
       return project(graph, QUEUE_CONTEXT, jobs).criticalPathS;
     };
-    assert.equal(at({ "pr-scope": 20 }), 406);
-    assert.equal(at({ "gate / a": 110 }), 406);
-    assert.equal(at({ "gate / c": 60 }), 396);
-    assert.equal(at({ "gate / c": 400 }), 29 + 19 + 400 + 29);
+    // A patched job is {p50 0, p90 X}: it adds 19 s and a spread of X. Figures are rounded up.
+    // pr-scope 20: the chain is 19 + 69 + 119 + 24 = 231 s, spreads 20, 50, 100, 5: 231 + sqrt(12925) = 344.7.
+    assert.equal(at({ "pr-scope": 20 }), 345);
+    // gate / a 110: 24 + 19 + 119 + 24 = 186 s, spreads 5, 110, 100, 5: 186 + sqrt(22150) = 334.8.
+    assert.equal(at({ "gate / a": 110 }), 335);
+    // gate / c 60: its chain (43 s, spread 60) is shorter than gate / b's (212 s), so the path stays at 349.
+    assert.equal(at({ "gate / c": 60 }), 349);
+    // gate / c 400: 43 + sqrt(160025) = 443.0 beats gate / b's 323.9, so ci-result follows c:
+    // 67 + sqrt(160050) = 467.06.
+    assert.equal(at({ "gate / c": 400 }), 468);
   });
 
-  it("the `if: always()` aggregate extends the path by its own p90 + 19 s", () => {
+  it("the `if: always()` aggregate extends the path by its own p50 + 19 s and its spread in quadrature", () => {
     const without = project(graph, QUEUE_CONTEXT, {
       ...fixtureDurations(),
       "ci-result": { p50_s: 0, p90_s: 0 },
     });
-    assert.equal(without.criticalPathS, 29 + 119 + 219 + 19);
-    assert.equal(
-      project(graph, QUEUE_CONTEXT, fixtureDurations()).criticalPathS - without.criticalPathS,
-      10,
-    );
+    // Without ci-result the path ends at gate / b: 231 + sqrt(12525) = 342.9, rounded up to 343.
+    assert.equal(without.criticalPathS, 343);
+    assert.equal(project(graph, QUEUE_CONTEXT, fixtureDurations()).criticalPathS, 349);
   });
 
   it("a skipped job passes its start through to the job after it", () => {
@@ -352,7 +361,8 @@ describe("graph: the committed needs graph and the projection (R43)", () => {
       .replace("  pr-only:\n", "  pr-only:\n    needs: [gate]\n")
       .replace("needs: [gate, pr-only]", "needs: [pr-only]");
     const g = loadGraph(withBuild(build));
-    assert.equal(project(g, QUEUE_CONTEXT, fixtureDurations()).criticalPathS, 396);
+    // pr-only is skipped under the queue context, so ci-result starts from gate's chain: 349 as before.
+    assert.equal(project(g, QUEUE_CONTEXT, fixtureDurations()).criticalPathS, 349);
   });
 
   it("a job that needs a skipped job without always() is skipped with it", () => {
@@ -360,14 +370,16 @@ describe("graph: the committed needs graph and the projection (R43)", () => {
     const g = loadGraph(withBuild(build));
     const proj = project(g, QUEUE_CONTEXT, fixtureDurations());
     assert.ok(!proj.running.includes("ci-result"));
-    assert.equal(proj.criticalPathS, 29 + 119 + 219);
+    // The path ends at gate / b: 212 + sqrt(12525) = 323.9, rounded up to 324.
+    assert.equal(proj.criticalPathS, 324);
   });
 
   it("lists a running job with no entry as missing and still projects it with 0 s", () => {
     const { "ci-result": _drop, ...rest } = fixtureDurations();
     const proj = project(graph, QUEUE_CONTEXT, rest);
     assert.deepEqual(proj.missing, ["ci-result"]);
-    assert.equal(proj.criticalPathS, 29 + 119 + 219 + 19);
+    // ci-result adds 19 s and no spread: 231 + sqrt(12525) = 342.9, rounded up to 343.
+    assert.equal(proj.criticalPathS, 343);
   });
 
   describe("fails closed, naming the job", () => {
@@ -425,6 +437,94 @@ describe("graph: the committed needs graph and the projection (R43)", () => {
       );
     });
     it("an absent build.yml", () => assert.throws(() => loadGraph(memRead({})), GraphError));
+  });
+});
+
+/** Durations from [p50, p90] pairs by job id. */
+const timed = (pairs: Readonly<Record<string, readonly [number, number]>>): DurationSource =>
+  Object.fromEntries(
+    Object.entries(pairs).map(
+      ([id, [p50_s, p90_s]]): [string, { p50_s: number; p90_s: number }] => [id, { p50_s, p90_s }],
+    ),
+  );
+/** Every job of `ids` with the same [p50, p90] pair. */
+const uniform = (ids: readonly string[], pair: readonly [number, number]): DurationSource =>
+  timed(Object.fromEntries(ids.map((id): [string, readonly [number, number]] => [id, pair])));
+/** A build.yml of plain jobs (no `if:`, no caller, so each one runs under every context), `needs` by job. */
+const plainGraph = (needs: Readonly<Record<string, readonly string[]>>) =>
+  loadGraph(
+    withBuild(
+      `jobs:\n${Object.entries(needs)
+        .map(([id, deps]) => `  ${id}:\n    needs: [${deps.join(", ")}]\n    runs-on: u\n`)
+        .join("")}`,
+    ),
+  );
+/** A chain c1 -> c2 -> ... -> cn. */
+const chainNeeds = (n: number): Record<string, string[]> =>
+  Object.fromEntries(
+    Array.from({ length: n }, (_, i): [string, string[]] => [
+      `c${i + 1}`,
+      i === 0 ? [] : [`c${i}`],
+    ]),
+  );
+
+describe("the critical-path model on purpose-built graphs (spec 0147 R43)", () => {
+  const graph = loadGraph(treeRead);
+
+  it("a chain of n equal jobs (p50 100, p90 130) projects n * 119 + 30 * sqrt(n), rounded up", () => {
+    // Per job 19 + 100 = 119 s and a spread of 30 s. For n = 4: 476 + 60 = 536, against 596 (4 * 149) for the
+    // sum of the p90 plus 19 s a job. Only the p50 part grows with n; the spreads add in quadrature, so they grow
+    // with sqrt(n).
+    for (const [n, expected] of [
+      [1, 149],
+      [2, 281],
+      [3, 409],
+      [4, 536],
+      [9, 1161],
+      [16, 2024],
+    ] as const) {
+      const needs = chainNeeds(n);
+      const proj = project(
+        plainGraph(needs),
+        QUEUE_CONTEXT,
+        uniform(Object.keys(needs), [100, 130]),
+      );
+      assert.equal(proj.criticalPathS, expected, `a chain of ${n}`);
+    }
+  });
+
+  it("running B beside A (C needs both) never raises the figure, with every p50 and p90 fixed", () => {
+    const times = uniform(["a", "b", "c"], [100, 130]);
+    // A -> B -> C: 3 * 119 + 30 * sqrt(3) = 408.96, rounded up to 409.
+    const chain = plainGraph({ a: [], b: ["a"], c: ["b"] });
+    assert.equal(project(chain, QUEUE_CONTEXT, times).criticalPathS, 409);
+    // B beside A, C needs both: 2 * 119 + 30 * sqrt(2) = 280.43, rounded up to 281.
+    const beside = plainGraph({ a: [], b: [], c: ["a", "b"] });
+    assert.equal(project(beside, QUEUE_CONTEXT, times).criticalPathS, 281);
+  });
+
+  it("p50 equal to p90 for every job keeps the sum of the p90 plus 19 s a job along the longest chain", () => {
+    const equal = timed({
+      "pr-scope": [10, 10],
+      "gate / a": [100, 100],
+      "gate / b": [200, 200],
+      "gate / c": [50, 50],
+      "ci-result": [10, 10],
+      "pr-only": [20, 20],
+    });
+    // pr-scope 10 + gate / a 100 + gate / b 200 + ci-result 10 = 320 s, plus 4 * 19 s = 396 s.
+    assert.equal(project(graph, QUEUE_CONTEXT, equal).criticalPathS, 396);
+  });
+
+  it("a tie goes to the first need in declaration order, and the job after the join sees it", () => {
+    // x: 119 + sqrt(900) = 149 and y: 149 + sqrt(0) = 149, a tie of figures with another split of m and v.
+    // z adds 19 s; w adds 19 s and a spread of 100. Through x: 157 + sqrt(10900) = 261.4, rounded up to 262.
+    // Through y: 187 + sqrt(10000) = 287.
+    const times = timed({ x: [100, 130], y: [130, 130], z: [0, 0], w: [0, 100] });
+    const xFirst = plainGraph({ x: [], y: [], z: ["x", "y"], w: ["z"] });
+    assert.equal(project(xFirst, QUEUE_CONTEXT, times).criticalPathS, 262);
+    const yFirst = plainGraph({ x: [], y: [], z: ["y", "x"], w: ["z"] });
+    assert.equal(project(yFirst, QUEUE_CONTEXT, times).criticalPathS, 287);
   });
 });
 
@@ -500,11 +600,11 @@ describe("ci-budget-check CLI", () => {
     withRepo({}, (root) => {
       const res = runCheck(root, ["--now", NOW]);
       assert.equal(res.status, 0, res.stderr);
-      assert.match(res.stdout, /queue\s+critical path \(s\)\s+396\s+400/);
+      assert.match(res.stdout, /queue\s+critical path \(s\)\s+349\s+400/);
       assert.match(res.stdout, /queue\s+runner-minutes\s+3\s+3/);
-      assert.match(res.stdout, /draft\s+critical path \(s\)\s+396\s+400/);
+      assert.match(res.stdout, /draft\s+critical path \(s\)\s+349\s+400/);
       assert.match(res.stdout, /draft\s+runner-minutes\s+3\.17\s+4/);
-      assert.match(res.stdout, /ready\s+critical path \(s\)\s+396\s+400/);
+      assert.match(res.stdout, /ready\s+critical path \(s\)\s+349\s+400/);
       assert.match(res.stdout, /ready\s+runner-minutes\s+3\.17\s+4/);
       assert.doesNotMatch(res.stdout, /skipped/);
     }));
@@ -517,17 +617,17 @@ describe("ci-budget-check CLI", () => {
     }));
 
   it("fails over budget on the critical path, naming tier, measure, projection and budget (R43)", () =>
-    withRepo({ "ci/ci-budget.yml": budgetText({ cp: 395 }) }, (root) => {
+    withRepo({ "ci/ci-budget.yml": budgetText({ cp: 348 }) }, (root) => {
       const res = runCheck(root, ["--now", NOW]);
       assert.equal(res.status, 1);
       assert.match(
         res.stdout,
-        /FAIL queue critical path 396 s exceeds its budget of 395 s \(critical_path_s\)/,
+        /FAIL queue critical path 349 s exceeds its budget of 348 s \(critical_path_s\)/,
       );
       assert.doesNotMatch(res.stdout, /runner-minutes 3 exceed/);
     }));
 
-  it("fails over budget on runner-minutes alone when only the p50 sum grows (p50 drives minutes, p90 the path)", () =>
+  it("fails over budget on runner-minutes alone when only the p50 sum grows (the path is unchanged)", () =>
     withRepo({ "ci/ci-durations.json": durationsText({ "gate / c": { p50_s: 50 } }) }, (root) => {
       const res = runCheck(root, ["--now", NOW]);
       assert.equal(res.status, 1);
@@ -544,9 +644,10 @@ describe("ci-budget-check CLI", () => {
     ));
 
   it("passes against a raised budget with no flag (a reviewed edit is the only lever)", () =>
+    // gate / a at p90 200 (spread 150): 236 + sqrt(32550) = 416.4, rounded up to 417, over the 400 s budget.
     withRepo(
       {
-        "ci/ci-durations.json": durationsText({ "gate / a": { p90_s: 130 } }),
+        "ci/ci-durations.json": durationsText({ "gate / a": { p90_s: 200 } }),
         "ci/ci-budget.yml": budgetText({ cp: 500 }, true),
       },
       (root) => assert.equal(runCheck(root, ["--now", NOW]).status, 0),
@@ -578,7 +679,7 @@ describe("ci-budget-check CLI", () => {
       (root) => {
         const res = runCheck(root, ["--now", NOW]);
         assert.equal(res.status, 0, res.stdout);
-        assert.match(res.stdout, /critical path \(s\)\s+396/);
+        assert.match(res.stdout, /critical path \(s\)\s+349/);
       },
     ));
 
@@ -634,10 +735,10 @@ describe("ci-budget-check CLI", () => {
         tiers.map((t) => t.checked),
         [true, true, true],
       );
-      assert.equal((tiers[0].critical_path_s as Obj).projected, 396);
+      assert.equal((tiers[0].critical_path_s as Obj).projected, 349);
       assert.equal(tiers[0].within_budget, true);
-      assert.equal((tiers[1].critical_path_s as Obj).projected, 396);
-      assert.equal((tiers[2].critical_path_s as Obj).projected, 396);
+      assert.equal((tiers[1].critical_path_s as Obj).projected, 349);
+      assert.equal((tiers[2].critical_path_s as Obj).projected, 349);
       assert.equal(tiers[2].within_budget, true);
       assert.equal((doc.base as Obj).available, false);
       assert.deepEqual(doc.failures, []);
@@ -649,10 +750,13 @@ describe("ci-budget-check CLI", () => {
       runCheck(root, ["--now", NOW], { GITHUB_STEP_SUMMARY: summary });
       const text = fs.readFileSync(summary, "utf8");
       assert.match(text, /### CI time budget/);
-      assert.match(text, /\| queue \| critical path \(s\) \| 396 \| 400 \|/);
+      assert.match(text, /\| queue \| critical path \(s\) \| 349 \| 400 \|/);
     }));
 
   describe("delta against the merge-base (R44)", () => {
+    // gate / b at p50 160, p90 230 (spread 70). The chain pr-scope -> gate / a -> gate / b has m = 24 + 69 + 179 = 272
+    // and v = 25 + 2500 + 4900 = 7425: 272 + sqrt(7425) = 358.2. ci-result adds 24 to m and 25 to v:
+    // 296 + sqrt(7450) = 382.3, so 383. The base is 349, so the delta is +34 s on draft and queue.
     const feature = {
       "ci/ci-durations.json": durationsText({ "gate / b": { p50_s: 160, p90_s: 230 } }),
       "ci/ci-budget.yml": budgetText({ cp: 500, rm: 5 }, true),
@@ -663,9 +767,9 @@ describe("ci-budget-check CLI", () => {
       branchOff(root, feature);
       const res = runCheck(root, ["--now", NOW]);
       assert.equal(res.status, 0, res.stdout);
-      assert.match(res.stdout, /queue\s+critical path \(s\)\s+426\s+500\s+\+30 s/);
+      assert.match(res.stdout, /queue\s+critical path \(s\)\s+383\s+500\s+\+34 s/);
       assert.match(res.stdout, /queue\s+runner-minutes\s+4\s+5\s+\+1 min/);
-      assert.match(res.stdout, /draft\s+critical path \(s\)\s+426\s+500\s+\+30 s/);
+      assert.match(res.stdout, /draft\s+critical path \(s\)\s+383\s+500\s+\+34 s/);
       assert.match(res.stdout, /ready\s+runner-minutes\s+4\.17\s+5\s+\+1 min/);
       assert.match(res.stdout, /base origin\/main/);
     });

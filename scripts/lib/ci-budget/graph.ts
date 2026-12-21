@@ -7,12 +7,16 @@
 //   working tree, or a merge-base through showAt().
 // Ids are the names the jobs API reports: `<caller> / <job>` for a job that a reusable workflow runs, and
 //   the job's own name for a job of build.yml (pr-scope, ratchet, lint-typescript, ...).
-// Method, per job, in seconds (R43):
-//   start  = the latest finish of the jobs it needs; a called job also needs its caller's needs;
-//   finish = start + START_OFFSET_S + p90 when it runs, and start when it is skipped (a skipped job passes
-//            its start through);
-//   a caller runs no job of its own and finishes when its last called job has.
-// The critical path is the latest finish. Runner-minutes are the sum of the p50 of the jobs that run, / 60.
+// Method (R43, the p50 chain plus the root sum of squares of the spreads). A chain carries m, the sum over its
+//   jobs of START_OFFSET_S + p50, and v, the sum of the squared spreads (p90 - p50, floored at 0); its figure is
+//   m + sqrt(v), in seconds. Per job:
+//   start  = the chain of largest figure among the chains that finish the jobs it needs (a called job also needs
+//            its caller's needs, in that order; the first of a tie wins; no needs: an empty chain);
+//   finish = start extended by the job when it runs, and start when it is skipped (a skipped job passes its
+//            start through);
+//   a caller runs no job of its own; when it runs it takes the largest figure of its start and of its called jobs.
+// The critical path is the ceiling of the largest figure. Runner-minutes are the sum of the p50 of the jobs that
+//   run, / 60.
 // A job runs when its caller runs and its `if:` holds under the tier context (gha-if.ts, fail closed). A
 //   needed job counts as succeeded: the projection does not model a failure.
 // Errors: GraphError (exit 2 in the entries), naming the job: a non-local `uses:`, a nested call, a
@@ -56,7 +60,7 @@ export type DurationSource = Readonly<
 >;
 
 export interface Projection {
-  /** The latest finish, in seconds, on the p90 durations. */
+  /** The projected critical path, in whole seconds: the ceiling of the largest chain figure (R43). */
   readonly criticalPathS: number;
   /** The sum of the p50 durations of the jobs that run, in minutes. */
   readonly runnerMinutes: number;
@@ -227,17 +231,31 @@ export function runningIds(graph: Graph, ctx: IfContext): string[] {
   return graph.nodes.filter((n) => !n.caller && ran(n.key)).map((n) => n.id);
 }
 
+/** A chain of the R43 model: `m` sums START_OFFSET_S + p50 over its jobs, `v` the squared spreads. */
+interface Chain {
+  readonly m: number;
+  readonly v: number;
+}
+
+const EMPTY_CHAIN: Chain = { m: 0, v: 0 };
+
+const figureOf = (chain: Chain): number => chain.m + Math.sqrt(chain.v);
+
+/** The chain of larger figure; on a tie `kept` stays, so the first of two equal chains wins (strict `>`). */
+const longer = (kept: Chain, challenger: Chain): Chain =>
+  figureOf(challenger) > figureOf(kept) ? challenger : kept;
+
 /** Projects the critical path and runner-minutes of the jobs that run under `ctx` (spec 0147 R43). */
 export function project(graph: Graph, ctx: IfContext, durations: DurationSource): Projection {
   const ran = ranOf(graph, ctx);
-  const memo = new Map<string, number>();
+  const memo = new Map<string, Chain>();
   const open = new Set<string>();
-  const startOf = (node: GraphNode): number => {
+  const startOf = (node: GraphNode): Chain => {
     const deps =
       node.parent === undefined ? node.needs : [...node.needs, ...nodeOf(graph, node.parent).needs];
-    return deps.reduce((latest, dep) => Math.max(latest, finish(dep)), 0);
+    return deps.reduce((kept, dep) => longer(kept, finish(dep)), EMPTY_CHAIN);
   };
-  const finish = (key: string): number => {
+  const finish = (key: string): Chain => {
     const known = memo.get(key);
     if (known !== undefined) return known;
     const node = nodeOf(graph, key);
@@ -247,25 +265,29 @@ export function project(graph: Graph, ctx: IfContext, durations: DurationSource)
     let value = start;
     if (node.caller) {
       const kids = graph.children.get(key) ?? [];
-      if (ran(key)) value = kids.reduce((latest, kid) => Math.max(latest, finish(kid)), start);
+      if (ran(key)) value = kids.reduce((kept, kid) => longer(kept, finish(kid)), start);
     } else if (ran(key)) {
-      value = start + START_OFFSET_S + (durations[node.id]?.p90_s ?? 0);
+      // A missing entry contributes 0 s, as it always has; the job is still listed as missing.
+      const entry = durations[node.id];
+      const p50 = entry?.p50_s ?? 0;
+      const spread = Math.max((entry?.p90_s ?? 0) - p50, 0);
+      value = { m: start.m + START_OFFSET_S + p50, v: start.v + spread * spread };
     }
     open.delete(key);
     memo.set(key, value);
     return value;
   };
-  let criticalPathS = 0;
+  let peak = 0;
   let p50Sum = 0;
   const running: string[] = [];
   const missing: string[] = [];
   for (const node of graph.nodes) {
-    criticalPathS = Math.max(criticalPathS, finish(node.key));
+    peak = Math.max(peak, figureOf(finish(node.key)));
     if (node.caller || !ran(node.key)) continue;
     running.push(node.id);
     const entry = durations[node.id];
     if (entry === undefined) missing.push(node.id);
     else p50Sum += entry.p50_s;
   }
-  return { criticalPathS, runnerMinutes: p50Sum / 60, running, missing };
+  return { criticalPathS: Math.ceil(peak), runnerMinutes: p50Sum / 60, running, missing };
 }
