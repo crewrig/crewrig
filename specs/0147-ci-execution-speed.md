@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 3.5.0
+version: 4.0.0
 ---
 
 # CI execution speed
@@ -312,13 +312,10 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     number of the issue that set it. The initial `runner_minutes` and
     `per_merged_pr_runner_minutes` are the values of requirement 1; the
     initial `critical_path_s` of `queue` is the seeded projection of requirement
-    43 (the p90 durations along the path), rounded up to the next 30 seconds
-    (930 seconds on the seed of 2026-12-18, which already holds the `ci-result` aggregate and the rebalanced Windows lanes; the exact figure is set at seeding in the file). The
-    `reason` of that value SHALL state plainly that it exceeds the 780 seconds of
-    the 13 minute adoption SLO, that the projection sums per-job p90 durations
-    along the path and so overstates the p90 of the path, and that it is to be
-    tightened by a date stated in the reason, after the launcher profile (issue
-    #2428) and the path model fix (issue #2444). The initial
+    43, rounded up to the next 30 seconds
+    (930 seconds on the seed of 2026-12-18, which already holds the `ci-result` aggregate and the rebalanced Windows lanes; the exact figure is set at seeding in the file). A
+    `critical_path_s` above the p90 SLO of its tier SHALL carry a `reason` that
+    says so plainly and names who or what lowers it. The initial
     `critical_path_s` of `draft` and `ready` is their SLO at adoption in seconds
     (240 and 420) until tier detection makes them checkable. The SLO values of
     requirement 1 stay unchanged.
@@ -346,15 +343,36 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
 43. The budget check SHALL project the critical path of each tier from the
     committed `needs` graph (the caller jobs, the lanes of the reusable
     workflows they call and the stage boundary) and the durations of
-    requirement 39, using the p90 durations plus a fixed start offset of 19 seconds
-    for each job on the path. It SHALL sum, for each tier, the p50 durations of
+    requirement 39, by the model "p50 chain plus the root sum of squares of the
+    spreads". For each job that runs under the tier context it SHALL take a fixed
+    start offset `o` of 19 seconds, the median `mu` (the p50 of the job) and the
+    spread `s` (the p90 minus the p50 of the job; a provisional entry is used the
+    same way). A chain is a sequence of jobs along `needs` edges, with the skip
+    semantics of the graph (a skipped job passes its start through, a caller job
+    adds nothing and finishes when its last called job does, a called job also
+    waits for the needs of its caller, an `if:` is evaluated under the tier
+    context and every Linux group is selected). The figure of a chain is the sum
+    over its jobs of `o + mu`, plus the square root of the sum over its jobs of
+    `s` squared. At each job the projection SHALL keep, among the chains that
+    reach it through the jobs it needs, the one of largest figure (a tie goes to
+    the first need in declaration order) and extend it with the job. The projected
+    critical path of a tier is the largest figure over all its jobs, rounded up
+    to a whole second. The figure SHALL NOT grow linearly with the number of
+    jobs on a chain of equal real run time, and it SHALL NOT rise when a layout
+    shortens the real path with the p50 and the p90 of every job held fixed.
+    When the p50 equals the p90 for every job the figure SHALL equal the sum of
+    the p90 durations plus 19 seconds a job.
+    The budget check SHALL sum, for each tier, the p50 durations of
     the jobs the tier runs into a runner-minute figure, and it SHALL fail, naming the tier and the measure,
     when a projected critical path exceeds `critical_path_s` or a projected sum
     exceeds `runner_minutes`. It SHALL read `ci/ci-budget.yml` and
     `ci/ci-durations.json` at check time and SHALL embed no copy of a value.
     Projected runner-minutes are the sum of recorded p50 durations, a typical-run
     figure comparable with the runner-minutes of one measured run; they are a
-    projection, not a measurement.
+    projection, not a measurement. The command line, the summary table, the
+    `--json` shape and the exit codes of the budget check SHALL NOT change with
+    the model, and the lane bounds of spec 0287 R42 and R43, which read the p90
+    of each job, are not affected.
     A tier that the pipeline cannot yet distinguish (requirement 1) SHALL NOT
     be checked, and the check SHALL say that it skipped it and why.
 44. The budget check SHALL print, in the job summary, the projected critical path
@@ -477,6 +495,51 @@ most-changed file of its class on `main` since 2026-10-01:
 workflow file, and `taskfiles/ci/modules.yml`, changed by 71 commits. A count
 taken on the new reference measures a different file from the old one, which is
 why the new count is recorded as it is and not held to the old maximum.
+
+### Rationale: critical-path model (requirement 43)
+
+The earlier model summed the p90 of every job along the longest chain, plus 19
+seconds a job. The p90 of a sum of independent durations is below the sum of
+their p90s, and the figure grew linearly with the number of jobs on the chain
+for the same real run time. The back-test of issue #2444
+(https://github.com/crewrig/crewrig/issues/2444#issuecomment-7909566019, 147
+runs of `build.yml` on `main`) measured the mean pairwise correlation of job
+durations within a run at -0.00, -0.00 and -0.01 over 496, 528 and 528 pairs, so
+independence holds on this data. The chosen model adds the p50 parts and adds
+the spreads in quadrature, which is the p90 offset of a sum of independent
+durations, with no fitted constant and no change to `ci/ci-durations.json`.
+
+Alternatives considered:
+
+- **p50 sum plus a constant margin.** The constant is not identifiable: about
+  100 seconds on the current layout against about 185 seconds on the layout
+  before #2435. Rejected.
+- **Measured p90 of the per-run path wall-clock.** It is a measurement, not a
+  projection of the committed graph, so a pull request that adds a job would not
+  move it before the next weekly refresh; it carries slot contention; and the
+  draft and ready worst-case sets are never observed on a real run. Kept as the
+  weekly SLO measurement of issue #2425, not as the budget model.
+- **Monte Carlo or bootstrap.** Best calibrated (a mean gap of 2.5 % to the
+  replay p90, against 4.0 % for the old model and 4.9 % for the chosen one), but
+  the file holds p50, p90, `n` and run ids, not samples, so it needs a schema
+  change (requirement 39, the refresh, the parser, the fixtures). Kept as the
+  upgrade path if lane-level modelling is ever needed.
+
+Back-test, on cells B0 (before #2435), B1 (after #2435), B2 (the `push-dedupe`
+layout) and C (the current layout): the replay p90 of the critical path was 799,
+975, 871 and 726 seconds (queue), against 762, 992, 806 and 736 for the old model
+and 742, 963, 763 and 707 for the chosen one. None of the models is separable
+from the others at these sample sizes; the structural property (no linear growth
+with the chain) is the reason for the change. On the committed file of the
+back-test, the queue figure moves from 785 to 745 seconds, and draft and ready
+from 539 to 506. Runner-minutes and the lane bounds do not move.
+
+Known blind spots, not normative. The model does not see that a stage ends when
+the slowest of its parallel lanes ends: on the Windows stage of the current
+layout the p90 is 700 seconds against 667 for its slowest lane (33 seconds, 5 %).
+It assumes independent durations and a normal sum. Both are inside the 30 second
+granularity of the budget values and the 50 to 100 second noise of the window;
+the measured check is the weekly SLO alert of issue #2425.
 
 ### Rationale: path ownership (requirements 5, 10 and 11 to 24)
 
@@ -943,13 +1006,39 @@ Given a pull request that raises a value of `ci/ci-budget.yml` and leaves its `r
 When pr-reviewer reviews the pull request
 Then it reports a blocking finding of class `arch`
 
-**Scenario:** the seeded queue critical path states its excess
+**Scenario:** a critical path above its SLO states its excess
 
-Given the seeded `critical_path_s` of `queue` is above 780 seconds
+Given the `critical_path_s` of a tier is above the p90 SLO of that tier
 When a reviewer reads `ci/ci-budget.yml`
-Then its `reason` says that it exceeds the 780 seconds of the 13 minute SLO
-And that the projection overstates the p90 of the path
-And that it is to be tightened by a stated date, after issues #2428 and #2444
+Then its `reason` says plainly that it exceeds the SLO
+And it names who or what lowers it
+
+**Scenario:** a chain of equal jobs does not grow linearly
+
+Given a chain of n jobs that each have a p50 of 100 seconds and a p90 of 130 seconds
+When the budget check projects the tier
+Then the figure is n times 119 plus 30 times the square root of n, rounded up to a whole second
+And for n equal to 4 the figure is 536 seconds, not the 596 seconds of the sum of p90 durations plus 19 seconds a job
+
+**Scenario:** a shorter real path never raises the figure
+
+Given a graph where job A (p50 100, p90 130) is followed by job B (p50 100, p90 130) and job C (p50 100, p90 130), in one chain, B needing A and C needing B
+When a change runs B beside A, so that C needs both A and B, with every p50 and p90 unchanged
+Then the figure of the tier is not higher than before
+And the budget check does not fail for a change that only shortened the path
+
+**Scenario:** equal p50 and p90 keep the sum
+
+Given a tier in which every job has a p50 equal to its p90
+When the budget check projects the tier
+Then the figure equals the sum of the p90 durations plus 19 seconds a job along the longest chain
+
+**Scenario:** the command-line contract does not change with the model
+
+Given the budget check before and after the model of requirement 43
+When it runs with the same options
+Then its table, its `--json` shape and its exit codes are those of before
+And only the projected figure differs
 
 **Scenario:** the budget check fails over budget
 
