@@ -1,13 +1,13 @@
 # Reusable workflow: the `governance` stage of Build & Validate (spec 0287).
 # Called by .github/workflows/build.yml; job bodies live here verbatim.
-# Issue #2321 step 8c, issue #2476: 24 jobs in four lanes (spec 0287 R29, R30, R37), each a chain in which a job `needs`
-# the one before it: G1 governance-installs > ci-parity > taskfile-tree > taskfile-commands > check-skill-versions; G2
-# checks > governance-checks > lint-specs-selftest > crewrig-launcher-floor > grep-anti-patterns; G3 usage-checks >
-# host-safety > gitlab-ci-check > check-ci-parity > test-harness-curate > docs-and-provisioning > frontmatter; G4
-# repo-checks > governance-yq > changeset-coverage-test > node-floor-guard > check-feedback-routing > repo-and-specs >
-# check-spec-id-reserved. A lane head runs on S (spec 0287 R28), or has no `if:` when a member is always selected; a
-# successor on `!cancelled() && (S)`. A pull-request-only job ends its lane and runs on `!cancelled() && github.event_name
-# == 'pull_request'`: no job needs it, so a push never leaves a needed job skipped. A member step is one line (R13 LIMIT).
+# Issue #2321 step 8c, issue #2476, issue #2517: 24 jobs in four lanes (spec 0287 R29, R30, R37, R43), each a chain in
+# which a job `needs` the one before it: G1 governance-installs > repo-and-specs > governance-yq > check-feedback-routing >
+# check-ci-parity > gitlab-ci-check > crewrig-launcher-floor; G2 checks > lint-specs-selftest > governance-checks >
+# test-harness-curate > node-floor-guard > check-skill-versions; G3 ci-parity > usage-checks > host-safety >
+# changeset-coverage-test > grep-anti-patterns; G4 taskfile-tree > repo-checks > frontmatter > taskfile-commands >
+# docs-and-provisioning > check-spec-id-reserved. A lane head runs on S (spec 0287 R28), or has no `if:` when a member is
+# always selected; a successor on `!cancelled() && (S)`. A pull-request-only job ends its lane and runs on
+# `!cancelled() && github.event_name == 'pull_request'`: no job needs it, so a push never leaves a needed job skipped. A member step is one line (R13 LIMIT).
 name: CI governance
 
 on:
@@ -16,7 +16,7 @@ on:
     inputs: {selected: {type: string, default: 'all'}}
 
 jobs:
-  # Lane G1 head. Spec 0049 R33, spec 0287 R29: the members share node 24 and no yq, and all install ci. timeout-minutes:
+  # Lane G1 head (spec 0287 R43, issue #2517). Spec 0049 R33, spec 0287 R29: the members share node 24 and no yq, and all install ci. timeout-minutes:
   # a hang guard for the lane (see the note on checks); the members had none, and the group holds a slot of the 20-job cap.
   governance-installs:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-pre-push-replay,') || contains(inputs.selected, ',path-ownership-selftest,') || contains(inputs.selected, ',host-safety-selftest,') }}
@@ -33,8 +33,7 @@ jobs:
         if: failure()
 
   ci-parity:
-    needs: governance-installs
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-parity,')) }}
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-parity,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,11 +43,10 @@ jobs:
           yq: "4.54.1"
           cache: true
 
-  # Lane G1 successors: two grouped jobs that left the gate stage with issue #2476 (spec 0287 R37), less their members
-  # without `paths:`, which run in checks. lint-typescript-selftest is the one `ci` member: the group runs one full install.
+  # Lane G4 head (spec 0287 R43, issue #2517). Two grouped jobs that left the gate stage with issue #2476 (spec 0287 R37), less
+  # their members without `paths:`, which run in checks; taskfile-commands is its successor. lint-typescript-selftest is the one `ci` member: the group runs one full install.
   taskfile-tree:
-    needs: ci-parity
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-taskfile-tree-selftest,') || contains(inputs.selected, ',check-taskfile-tree,') || contains(inputs.selected, ',check-test-select-selftest,') || contains(inputs.selected, ',check-test-select,')) }}
+    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-taskfile-tree-selftest,') || contains(inputs.selected, ',check-taskfile-tree,') || contains(inputs.selected, ',check-test-select-selftest,') || contains(inputs.selected, ',check-test-select,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +60,7 @@ jobs:
         if: failure()
 
   taskfile-commands:
-    needs: taskfile-tree
+    needs: frontmatter
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-setup-file-size,') || contains(inputs.selected, ',check-taskfile-commands-selftest,') || contains(inputs.selected, ',check-taskfile-commands,') || contains(inputs.selected, ',lint-typescript-selftest,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -76,9 +74,9 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Lane G1 tail, pull-request only (spec 0287 R28: the job keeps its event guard and its base ref).
+  # Lane G2 tail, pull-request only (spec 0287 R28, R43: the job keeps its event guard and its base ref).
   check-skill-versions:
-    needs: taskfile-commands
+    needs: node-floor-guard
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-skill-versions,')) }}
     env:
@@ -92,7 +90,7 @@ jobs:
           id: check-skill-versions
           install: none
 
-  # Lane G2 head. Spec 0287 R37 (issue #2476): the ten checks every change needs. The nine without `paths:` run with the
+  # Lane G2 head (spec 0287 R43, issue #2517). Spec 0287 R37 (issue #2476): the ten checks every change needs. The nine without `paths:` run with the
   # runtime path gate off; docs-index keeps it. A member without `paths:` is always selected, so the job has no `if:`
   # (R28, SPECS-gate v1-F3). Spec 0049 R33: node 24, no yq, installs ascending none, omit-dev, ci, one cache
   # (docs-index). lint-specs and ci-budget need the full history and the pull request's base ref (empty on a push: each
@@ -119,11 +117,11 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Lane G2 successor. Spec 0049 R33, spec 0287 R29: the twelve members share node 24 and no yq; installs ascend (none,
+  # Lane G2 successor (spec 0287 R43). Spec 0049 R33, spec 0287 R29: the twelve members share node 24 and no yq; installs ascend (none,
   # then omit-dev). timeout-minutes: 10 is a hang guard; the members' maxima sum to 250 s (measured). check-seat-brief and
   # check-plan-review check their script on committed fixtures, never a live brief or plan (spec 0276 R10, 0277 R19).
   governance-checks:
-    needs: checks
+    needs: lint-specs-selftest
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',test-wiring,') || contains(inputs.selected, ',check-claude-agent-layout,') || contains(inputs.selected, ',check-seat-brief,') || contains(inputs.selected, ',test-wiring-selftest,') || contains(inputs.selected, ',check-metadata-keys,') || contains(inputs.selected, ',misc,') || contains(inputs.selected, ',check-description-length,') || contains(inputs.selected, ',check-plan-review,') || contains(inputs.selected, ',alert-scheduled-failure-selftest,') || contains(inputs.selected, ',alert-scheduled-failure-check,') || contains(inputs.selected, ',ci-file-limit,') || contains(inputs.selected, ',ci-push-unfiltered,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -146,10 +144,10 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Lane G2 successor. Keeps install: install: the reference requires install (scripts/check-ci-parity.ts), and changing it
+  # Lane G2 successor (spec 0287 R43). Keeps install: install: the reference requires install (scripts/check-ci-parity.ts), and changing it
   # would change the generated GitLab job, which step 8c does not do.
   lint-specs-selftest:
-    needs: governance-checks
+    needs: checks
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',lint-specs-selftest,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -161,9 +159,9 @@ jobs:
 
   # Spec 0314 R4, R10 (ticket #2101) and R19 as amended by #2494: the organization launcher's runtime floor, on Node.js 24;
   # the floor cases below 24 run under a simulated version. No install and no path gate: the suite imports nothing from
-  # the repository. Lane G2 successor of lint-specs-selftest (spec 0287 R29, R30): a successor holds no slot of its own.
+  # the repository. Lane G1 successor of gitlab-ci-check (spec 0287 R29, R30, R43): a successor holds no slot of its own.
   crewrig-launcher-floor:
-    needs: lint-specs-selftest
+    needs: gitlab-ci-check
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-launcher-floor,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -174,11 +172,11 @@ jobs:
           node: 24
           install: none
 
-  # Lane G2 tail, pull-request only (spec 0287 R28). The scripting-conventions greps (docs/scripting-conventions.md, Rules
+  # Lane G3 tail, pull-request only (spec 0287 R28, R43). The scripting-conventions greps (docs/scripting-conventions.md, Rules
   # 1 and 3), folded from the former scripting-conventions.yml (issue #2321 step 5b), a job of the gate stage until issue
   # #2476. Its `if:` keeps it off a push (ci/push-main-exemptions.txt, no-push), so it starts no runner there.
   grep-anti-patterns:
-    needs: crewrig-launcher-floor
+    needs: changeset-coverage-test
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',grep-anti-patterns,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -191,9 +189,10 @@ jobs:
   # Issue #2321 step 5b (spec 0049 R33, spec 0283 R5): the three usage checks. They need the full dependency install
   # (ajv and the TypeScript toolchain are development dependencies), so each member is install ci, the top of the install
   # ladder; they sit in their own job, not in repo-checks, so that the nine checks do not form one group of about 275 s
-  # on the critical path. Lane G3 head. timeout-minutes: 10 is a hang guard (see checks).
+  # on the critical path. Lane G3 successor of ci-parity (spec 0287 R43). timeout-minutes: 10 is a hang guard (see checks).
   usage-checks:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',usage-record-schema,') || contains(inputs.selected, ',usage-attribution,') || contains(inputs.selected, ',usage-dashboard,') }}
+    needs: ci-parity
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',usage-record-schema,') || contains(inputs.selected, ',usage-attribution,') || contains(inputs.selected, ',usage-dashboard,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -228,7 +227,7 @@ jobs:
           install: ci
 
   gitlab-ci-check:
-    needs: host-safety
+    needs: check-ci-parity
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',gitlab-ci-check,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -243,7 +242,7 @@ jobs:
           id: gitlab-ci-check
 
   check-ci-parity:
-    needs: gitlab-ci-check
+    needs: check-feedback-routing
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-ci-parity,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -258,7 +257,7 @@ jobs:
           id: check-ci-parity
 
   test-harness-curate:
-    needs: check-ci-parity
+    needs: governance-checks
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',test-harness-curate,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -274,9 +273,9 @@ jobs:
         if: failure()
         uses: ./.github/actions/cancel-on-failure
 
-  # Lane G3 successor: a grouped job that left the gate stage with issue #2476 (spec 0287 R37), less check-comment-size.
+  # Lane G4 successor (spec 0287 R43): a grouped job that left the gate stage with issue #2476 (spec 0287 R37), less check-comment-size.
   docs-and-provisioning:
-    needs: test-harness-curate
+    needs: taskfile-commands
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',markdown-links,') || contains(inputs.selected, ',check-task-provisioning-selftest,') || contains(inputs.selected, ',check-task-provisioning,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -291,10 +290,10 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Lane G3 tail, a job of the gate stage until issue #2476. A classic job: its pinned yq differs from every group's
-  # setup (spec 0049 R33).
+  # Lane G4 successor (spec 0287 R43), a job of the gate stage until issue #2476. A classic job: its pinned yq differs from
+  # every group's setup (spec 0049 R33).
   frontmatter:
-    needs: docs-and-provisioning
+    needs: repo-checks
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',frontmatter,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -308,9 +307,10 @@ jobs:
   # grouped job. Their members share the setup exactly: node 24, no yq, no python, no apt (jq is preinstalled on
   # ubuntu-latest and needs no apt step), and every member is install none, so the single setup step is the whole
   # provisioning. Each member keeps its own path gate (ci-paths-gate.ts --capability <id>) and runs `task ci:<id>`.
-  # Lane G4 head. timeout-minutes: 10 is a hang guard (see checks).
+  # Lane G4 successor of taskfile-tree (spec 0287 R43). timeout-minutes: 10 is a hang guard (see checks).
   repo-checks:
-    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',derive-spec-status,') || contains(inputs.selected, ',doctor-shell,') || contains(inputs.selected, ',ticket-pickup,') || contains(inputs.selected, ',playwright-mcp,') || contains(inputs.selected, ',windows-hook-probe,') || contains(inputs.selected, ',mempalace-session-check,') }}
+    needs: taskfile-tree
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',derive-spec-status,') || contains(inputs.selected, ',doctor-shell,') || contains(inputs.selected, ',ticket-pickup,') || contains(inputs.selected, ',playwright-mcp,') || contains(inputs.selected, ',windows-hook-probe,') || contains(inputs.selected, ',mempalace-session-check,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -326,10 +326,10 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Lane G4 successor. Spec 0049 R33: node 24 with yq 4.54.1 for the three members; one cache, on agent-profile-migration.
+  # Lane G1 successor (spec 0287 R43). Spec 0049 R33: node 24 with yq 4.54.1 for the three members; one cache, on agent-profile-migration.
   # timeout-minutes: 10 is a hang guard (see checks).
   governance-yq:
-    needs: repo-checks
+    needs: repo-and-specs
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',agent-profile-migration,') || contains(inputs.selected, ',check-model-mappings,') || contains(inputs.selected, ',check-agent-profiles,')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -347,7 +347,7 @@ jobs:
   # workflow (changeset-coverage.yml). Its script's regression test stays on the
   # pull-request path here, with no path filter.
   changeset-coverage-test:
-    needs: governance-yq
+    needs: host-safety
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',changeset-coverage-test,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -380,7 +380,7 @@ jobs:
   # Spec 0240 R3 (#2494): the floor guard's refusal, proven on Node.js 24 by a child process under a simulated version
   # below 24 and by an ES5-only scan of the guard source. Built-ins only: no install.
   node-floor-guard:
-    needs: changeset-coverage-test
+    needs: test-harness-curate
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',node-floor-guard,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -397,7 +397,7 @@ jobs:
         uses: ./.github/actions/cancel-on-failure
 
   check-feedback-routing:
-    needs: node-floor-guard
+    needs: governance-yq
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-feedback-routing,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -418,9 +418,9 @@ jobs:
         if: failure()
         uses: ./.github/actions/cancel-on-failure
 
-  # Lane G4 successor: the rest of a grouped job that left the gate stage with issue #2476 (spec 0287 R37).
+  # Lane G1 successor (spec 0287 R43): the rest of a grouped job that left the gate stage with issue #2476 (spec 0287 R37).
   repo-and-specs:
-    needs: check-feedback-routing
+    needs: governance-installs
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ratchet-selftest,') || contains(inputs.selected, ',ci-budget-selftest,')) }}
     runs-on: ubuntu-latest
     steps:
@@ -432,9 +432,9 @@ jobs:
       - uses: ./.github/actions/cancel-on-failure
         if: failure()
 
-  # Lane G4 tail, pull-request only (spec 0287 R28: the job keeps its event guard).
+  # Lane G4 tail, pull-request only (spec 0287 R28, R43: the job keeps its event guard).
   check-spec-id-reserved:
-    needs: repo-and-specs
+    needs: docs-and-provisioning
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-spec-id-reserved,')) }}
     steps:

@@ -17,7 +17,9 @@
 // `_ci-windows.yml`, every lane head in the ready set of ADR-0030 decision 1 (the five heads plus windows-service-task,
 // which follows windows-history-import), and the queue-only successors neither a lane head nor before a ready-set job;
 // the Linux modules lanes (R42, issue #2510): the four chains of `_ci-modules.yml`, and a p90 sum of each lane of at most
-// 400 s in `ci/ci-durations.json`.
+// 400 s in `ci/ci-durations.json`; the Linux governance lanes (R43, issue #2517): the four chains of `_ci-governance.yml`
+// (the pull-request-only jobs check-skill-versions, grep-anti-patterns and check-spec-id-reserved end a lane), and a p90
+// sum of each lane of at most 300 s in `ci/ci-durations.json`.
 // Asserted elsewhere, so not repeated here: the head and successor predicates and the pull-request tails
 // (ci-paths-plan-condition.test.ts, ci-paths-gate.test.ts), `default: 'all'` on the callee inputs (ci-paths-gate.test.ts),
 // and the Windows condition and job shape (ci-windows-condition.test.ts, ci-windows-job-shape.test.ts).
@@ -101,6 +103,72 @@ const MODULES_OLD_CHAINS: string[][] = [
 ];
 /** The bound on the sum of the p90 durations of the jobs of one `modules` lane (spec 0287 R42, `ci/ci-durations.json`). */
 const MODULES_LANE_P90_BOUND = 400;
+/** The Linux lanes of the `governance` callee, head first (spec 0287 R43, issue #2517). Changing one is an amendment of R43 with a new measurement. */
+const GOVERNANCE_CHAINS: string[][] = [
+  [
+    "governance-installs",
+    "repo-and-specs",
+    "governance-yq",
+    "check-feedback-routing",
+    "check-ci-parity",
+    "gitlab-ci-check",
+    "crewrig-launcher-floor",
+  ],
+  [
+    "checks",
+    "lint-specs-selftest",
+    "governance-checks",
+    "test-harness-curate",
+    "node-floor-guard",
+    "check-skill-versions",
+  ],
+  ["ci-parity", "usage-checks", "host-safety", "changeset-coverage-test", "grep-anti-patterns"],
+  [
+    "taskfile-tree",
+    "repo-checks",
+    "frontmatter",
+    "taskfile-commands",
+    "docs-and-provisioning",
+    "check-spec-id-reserved",
+  ],
+];
+/** The lanes of `governance` before issue #2517, kept as a fixture: R43 must report them as deviating. */
+const GOVERNANCE_OLD_CHAINS: string[][] = [
+  [
+    "governance-installs",
+    "ci-parity",
+    "taskfile-tree",
+    "taskfile-commands",
+    "check-skill-versions",
+  ],
+  [
+    "checks",
+    "governance-checks",
+    "lint-specs-selftest",
+    "crewrig-launcher-floor",
+    "grep-anti-patterns",
+  ],
+  [
+    "usage-checks",
+    "host-safety",
+    "gitlab-ci-check",
+    "check-ci-parity",
+    "test-harness-curate",
+    "docs-and-provisioning",
+    "frontmatter",
+  ],
+  [
+    "repo-checks",
+    "governance-yq",
+    "changeset-coverage-test",
+    "node-floor-guard",
+    "check-feedback-routing",
+    "repo-and-specs",
+    "check-spec-id-reserved",
+  ],
+];
+/** The bound on the sum of the p90 durations of the jobs of one `governance` lane (spec 0287 R43, `ci/ci-durations.json`). */
+const GOVERNANCE_LANE_P90_BOUND = 300;
 
 /**
  * The jobs of a full run: 8 gate + 10 modules + 17 governance + 6 extensions + 11 integration + 11 windows + 4 top-level
@@ -193,6 +261,10 @@ interface Analysis {
   modulesChains: string[];
   /** The lanes of _ci-modules.yml whose p90 sum breaks MODULES_LANE_P90_BOUND, or has a job without a p90 (R42). */
   modulesOver: string[];
+  /** The lanes of _ci-governance.yml, head first and formatted (R43). */
+  governanceChains: string[];
+  /** The lanes of _ci-governance.yml whose p90 sum breaks GOVERNANCE_LANE_P90_BOUND, or has a job without a p90 (R43). */
+  governanceOver: string[];
   /** Every way a callee's `needs` breaks R29. Empty on a conforming tree. */
   defects: string[];
   /** Lane successors whose `if:` does not start with `!cancelled()` (R28). */
@@ -349,20 +421,27 @@ function analyse(root: string): Analysis {
       jobs: Record<string, { p90_s?: number }>;
     }
   ).jobs;
-  const modulesOver: string[] = [];
-  for (const lane of modulesLanes) {
-    const label = lane.join(" > ");
-    const p90 = lane.map((job) => durations[`modules / ${job}`]?.p90_s);
-    if (p90.some((s) => s === undefined)) {
-      modulesOver.push(`${label}: a job of the lane has no p90 in ci/ci-durations.json`);
-      continue;
+  const overBound = (callee: string, lanes: string[][], rule: string, bound: number): string[] => {
+    const over: string[] = [];
+    for (const lane of lanes) {
+      const label = lane.join(" > ");
+      const p90 = lane.map((job) => durations[`${callee} / ${job}`]?.p90_s);
+      if (p90.some((s) => s === undefined)) {
+        over.push(`${label}: a job of the lane has no p90 in ci/ci-durations.json`);
+        continue;
+      }
+      const sum = p90.reduce<number>((total, s) => total + (s ?? 0), 0);
+      if (sum > bound)
+        over.push(
+          `${label} sums to ${sum} s, over the ${bound} s bound of ${rule} (repack the lanes under ${rule}, or amend the bound of ${rule} with a measurement)`,
+        );
     }
-    const sum = p90.reduce<number>((total, s) => total + (s ?? 0), 0);
-    if (sum > MODULES_LANE_P90_BOUND)
-      modulesOver.push(
-        `${label} sums to ${sum} s, over the ${MODULES_LANE_P90_BOUND} s bound of R42 (repack the lanes under R42, or amend the bound of R42 with a measurement)`,
-      );
-  }
+    return over;
+  };
+  const modulesOver = overBound("modules", modulesLanes, "R42", MODULES_LANE_P90_BOUND);
+  // R43 (issue #2517): the same for the lanes of _ci-governance.yml.
+  const governanceLanes = laneChains(shapes["governance"]?.siblings ?? new Map());
+  const governanceOver = overBound("governance", governanceLanes, "R43", GOVERNANCE_LANE_P90_BOUND);
 
   const successors: string[] = [];
   let successorCount = 0;
@@ -513,6 +592,8 @@ function analyse(root: string): Analysis {
     windows: windowsShape,
     modulesChains: formatChains(modulesLanes),
     modulesOver,
+    governanceChains: formatChains(governanceLanes),
+    governanceOver,
     defects,
     successors,
     gateGroups,
@@ -626,6 +707,22 @@ describe("modules lane layout of the real tree (spec 0287 R42, issue #2510)", ()
 
   it(`each modules lane sums to at most ${MODULES_LANE_P90_BOUND} s of p90 (ci/ci-durations.json)`, () => {
     assert.deepEqual(real.modulesOver, [], real.modulesOver.join("; "));
+  });
+});
+
+const R43_TEXT = GOVERNANCE_CHAINS.map((c) => c.join(" > ")).join("; ");
+
+describe("governance lane layout of the real tree (spec 0287 R43, issue #2517)", () => {
+  it("the lanes of _ci-governance.yml are the four chains of R43", () => {
+    assert.deepEqual(
+      real.governanceChains,
+      formatChains(GOVERNANCE_CHAINS),
+      `a governance chain deviates from R43; found: ${real.governanceChains.join("; ")}; expected: ${R43_TEXT}`,
+    );
+  });
+
+  it(`each governance lane sums to at most ${GOVERNANCE_LANE_P90_BOUND} s of p90 (ci/ci-durations.json): ${GOVERNANCE_CHAINS.map((c) => c[0]).join(", ")} lanes sum to 257, 270, 275 and 274 s`, () => {
+    assert.deepEqual(real.governanceOver, [], real.governanceOver.join("; "));
   });
 });
 
@@ -1015,6 +1112,51 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
       m.modulesOver.join("; "),
     );
     assert.equal(m.modulesOver.length, 1, m.modulesOver.join("; "));
+  });
+
+  it("the lanes of governance before issue #2517 are reported as deviating from R43 (and nothing else)", () => {
+    const m = analyseMutant(rewireLanes("_ci-governance.yml", GOVERNANCE_OLD_CHAINS));
+    assert.deepEqual(m.defects, [], "the old layout is valid under R29");
+    assert.deepEqual(m.governanceChains, formatChains(GOVERNANCE_OLD_CHAINS));
+    assert.notDeepEqual(
+      m.governanceChains,
+      formatChains(GOVERNANCE_CHAINS),
+      m.governanceChains.join("; "),
+    );
+    // The former G1 lane sums to 339 s of p90, over the bound of R43; the other three were at most 255 s.
+    const lane =
+      "governance-installs > ci-parity > taskfile-tree > taskfile-commands > check-skill-versions sums to 339 s";
+    assert.ok(
+      m.governanceOver.some((s) => s.startsWith(lane)),
+      `${lane}; found: ${m.governanceOver.join("; ")}`,
+    );
+  });
+
+  it("a governance lane whose p90 sum exceeds 300 s fails R43, and the message names the lane, its sum and the remedies", () => {
+    const m = analyseMutant([
+      [
+        "ci/ci-durations.json",
+        '"governance / ci-parity": {\n      "p50_s": 81,\n      "p90_s": 97,',
+        '"governance / ci-parity": {\n      "p50_s": 81,\n      "p90_s": 126,',
+      ],
+    ]);
+    assert.deepEqual(
+      m.governanceChains,
+      formatChains(GOVERNANCE_CHAINS),
+      "the chains are unchanged",
+    );
+    assert.ok(
+      m.governanceOver.some(
+        (s) =>
+          s.includes(
+            "ci-parity > usage-checks > host-safety > changeset-coverage-test > grep-anti-patterns sums to 304 s",
+          ) &&
+          s.includes("repack the lanes under R43") &&
+          s.includes("amend the bound of R43"),
+      ),
+      m.governanceOver.join("; "),
+    );
+    assert.equal(m.governanceOver.length, 1, m.governanceOver.join("; "));
   });
 
   it("a grouped gate job of path-filtered members alone fails R3", () => {
