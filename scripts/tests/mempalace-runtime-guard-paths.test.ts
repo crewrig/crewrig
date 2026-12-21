@@ -1,12 +1,14 @@
 // mempalace-runtime-guard-paths.test.ts — the remaining paths of the launch-time
 // version guard in scripts/lib/mempalace-http-wrapper.py (spec 0108, issue #623):
 // Phase B disagreement, the stdlib fallback comparator, R2 (no out-of-process
-// source decides), sys.path neutrality and the structural scans (G8-G13 of spec
-// 0263). The wrapper runs for real under Python; see lib/mempalace-guard-fixture.ts.
+// source decides), sys.path neutrality, the structural scans (G8-G13 of spec 0263) and
+// the comparator probes' independence from the parent's HOME (G14). The wrapper runs for
+// real under Python; see lib/mempalace-guard-fixture.ts.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
@@ -153,4 +155,112 @@ describe("G13 structural assertions on the wrapper", () => {
     const a = lineOf(/^ {4}import mempalace_pin/);
     assert.ok(def > 0 && a > 0 && def < a, `def=${String(def)} import=${String(a)}`);
   });
+});
+
+// G14: the comparator probes (expectedComparator, doctor-machine's COMPARATOR and
+// HAS_PACKAGING) must not depend on the parent's HOME, because the guard runs under a
+// scratch HOME. A `packaging` in the parent's user site is what `pip install --user` leaves
+// in a non-root CI container. It is planted twice: importable, then poisoned, so that it
+// shadows the interpreter's own `packaging` with an ImportError. Whichever way the
+// interpreter's own `packaging` answers, one plant disagrees with a probe that follows HOME.
+const WIN_SKIP =
+  process.platform === "win32"
+    ? "a Windows user site follows APPDATA, which a HOME override does not reach"
+    : false;
+
+interface Probes {
+  expected: string;
+  doctor: string;
+  hasPackaging: string;
+}
+
+describe("G14 the comparator probes do not depend on the parent's HOME", { skip: WIN_SKIP }, () => {
+  const FIXTURE_URL = new URL("./lib/mempalace-guard-fixture.ts", import.meta.url).href;
+  const DOCTOR_URL = new URL("./lib/doctor-machine.ts", import.meta.url).href;
+  const parentHomes: string[] = [];
+  after(() => {
+    for (const dir of parentHomes) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** The child env, where HOME is the only input that varies: the user site follows it. */
+  function parentEnv(home: string): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home };
+    for (const key of ["PYTHONUSERBASE", "PYTHONNOUSERSITE", "PYTHONPATH", "NODE_TEST_CONTEXT"]) {
+      delete env[key];
+    }
+    return env;
+  }
+
+  function userSite(home: string): { enabled: boolean; dir: string } {
+    const code = "import site; print(site.ENABLE_USER_SITE); print(site.getusersitepackages())";
+    const r = spawnSync(PYTHON_BIN, ["-c", code], { encoding: "utf8", env: parentEnv(home) });
+    assert.equal(r.status, 0, r.stderr);
+    const [enabled, dir = ""] = r.stdout.trim().split("\n");
+    return { enabled: enabled === "True", dir };
+  }
+
+  function plantPackaging(userSiteDir: string, poisoned: boolean): void {
+    const pkg = path.join(userSiteDir, "packaging");
+    fs.mkdirSync(pkg, { recursive: true });
+    fs.writeFileSync(path.join(pkg, "__init__.py"), "");
+    const version = poisoned ? 'raise ImportError("poisoned by the G14 test")\n' : "";
+    fs.writeFileSync(path.join(pkg, "version.py"), version);
+  }
+
+  /** The comparator the real guard prints for a below-floor refusal (under its scratch HOME). */
+  function guardComparator(): string {
+    const fixture = buildFixture({ name: "g14-truth", dist: BELOW_FLOOR, attr: PIN.min });
+    const run = runGuard(fixture);
+    assert.notEqual(run.rc, 0, "the below-floor fixture was served");
+    const printed = /^ {2}Comparator: +(\S+)$/m.exec(run.stderr)?.[1];
+    assert.ok(printed, `no Comparator line in:\n${run.stderr}`);
+    return printed;
+  }
+
+  /** The three probes, computed in a child process whose HOME is the parent's. */
+  function probesUnder(home: string): Probes {
+    const code = [
+      `const fixture = await import(${JSON.stringify(FIXTURE_URL)});`,
+      "const expected = fixture.expectedComparator();",
+      "fixture.cleanupScratch();",
+      `const doctor = await import(${JSON.stringify(DOCTOR_URL)});`,
+      "console.log(JSON.stringify({ expected, doctor: doctor.COMPARATOR,",
+      "  hasPackaging: doctor.HAS_PACKAGING }));",
+    ].join("\n");
+    const flags = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--input-type=module"];
+    const r = spawnSync(process.execPath, [...flags, "--eval", code], {
+      encoding: "utf8",
+      env: parentEnv(home),
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout.trim()) as Probes;
+  }
+
+  for (const poisoned of [false, true]) {
+    const kind = poisoned ? "a poisoned" : "an importable";
+    test(`the probes match the guard with ${kind} packaging in the parent's user site`, (t) => {
+      const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "g14-parent-")));
+      parentHomes.push(home);
+      const site = userSite(home);
+      if (!site.enabled) {
+        t.skip("the interpreter has no user site (ENABLE_USER_SITE is false, e.g. a venv)");
+        return;
+      }
+      plantPackaging(site.dir, poisoned);
+      const seen = spawnSync(PYTHON_BIN, ["-c", "import packaging; print(packaging.__file__)"], {
+        encoding: "utf8",
+        env: parentEnv(home),
+      });
+      assert.ok(
+        seen.stdout.trim().startsWith(site.dir),
+        `the parent HOME does not import the plant:\n${seen.stdout}${seen.stderr}`,
+      );
+      const truth = guardComparator();
+      const probes = probesUnder(home);
+      assert.equal(probes.expected, truth, "expectedComparator() follows the parent's HOME");
+      assert.equal(probes.doctor, truth, "the doctor's COMPARATOR follows the parent's HOME");
+      const hasPackaging = truth === "packaging" ? "yes" : "no";
+      assert.equal(probes.hasPackaging, hasPackaging, "HAS_PACKAGING follows the parent's HOME");
+    });
+  }
 });
