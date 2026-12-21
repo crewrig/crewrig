@@ -856,9 +856,12 @@ export { gitIn };
 /**
  * The fixture worker: it reads a plan from `FIXTURE_PLAN` (a JSON array) and runs it step by step. A step is
  * `{out}` or `{err}` (written to the worker's own pipe), `{gc: {out?, err?}}` (a GRANDCHILD process that inherits the
- * worker's pipes and writes), `{sleep: ms}`, `{exit: n}` or `{kill: signal}`.
+ * worker's pipes and writes), `{sleep: ms}`, `{waitFile: path}` (block until the file exists: the test's acknowledgement, so
+ * a step is sequenced on an event, not on a timer; it gives up with exit 9 after 30 s so a bug fails rather than hangs),
+ * `{exit: n}` or `{kill: signal}`.
  */
 const FIXTURE_WORKER = `import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 const plan = JSON.parse(process.env.FIXTURE_PLAN ?? "[]");
 const grandchild = "const [o, e] = process.argv.slice(1).map((x) => Buffer.from(x, 'base64').toString());" +
   "if (o) process.stdout.write(o); if (e) process.stderr.write(e);";
@@ -868,6 +871,13 @@ for (const step of plan) {
   else if ("err" in step) process.stderr.write(step.err);
   else if ("gc" in step) spawnSync(process.execPath, ["-e", grandchild, b64(step.gc.out), b64(step.gc.err)], { stdio: "inherit" });
   else if ("sleep" in step) await new Promise((resolve) => setTimeout(resolve, step.sleep));
+  else if ("waitFile" in step) {
+    const stop = Date.now() + 30000;
+    while (!fs.existsSync(step.waitFile)) {
+      if (Date.now() > stop) process.exit(9);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
   else if ("exit" in step) process.exitCode = step.exit;
   else if ("kill" in step) process.kill(process.pid, step.kill);
 }
@@ -878,6 +888,7 @@ export type FixtureStep =
   | { err: string }
   | { gc: { out?: string; err?: string } }
   | { sleep: number }
+  | { waitFile: string }
   | { exit: number }
   | { kill: string };
 

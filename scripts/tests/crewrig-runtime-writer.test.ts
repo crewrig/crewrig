@@ -4,6 +4,8 @@
 // environment value that a module prints (`mempalace status` writes `MEMPALACE_MCP_HOST` into its endpoint line).
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { before, describe, test } from "node:test";
 import {
   createWriter,
@@ -176,25 +178,27 @@ describe("R8, a prompt without a line feed is flushed as it arrives", () => {
   test("through a child: the prompt reaches the sink while the child is still waiting for an answer", async () => {
     const world = rigs.make();
     const fixture = await childFixture(world);
-    const arrivals: Array<{ text: string; at: number }> = [];
-    const started = performance.now();
+    const ack = path.join(world.newDir("prompt-ack"), "prompt-seen");
+    const seen: string[] = [];
 
+    // The child holds at `waitFile` until the sink has the prompt, so the prompt can only have arrived
+    // while the child was still running: the order is the proof, not a time threshold. A writer that
+    // held the prompt back until the child ended would deadlock the child, which gives up with exit 9.
     const result = await fixture.runChild(
-      [{ out: "Continue? [y/N] " }, { sleep: 1200 }, { exit: 0 }],
+      [{ out: "Continue? [y/N] " }, { waitFile: ack }, { exit: 0 }],
       {
-        out: (text) => arrivals.push({ text, at: performance.now() - started }),
+        out: (text) => {
+          seen.push(text);
+          if (text.includes("Continue?")) fs.writeFileSync(ack, "");
+        },
         err: () => undefined,
       },
     );
 
-    const prompt = arrivals.find((a) => a.text.includes("Continue?"));
-    assert.equal(result, 0);
+    const prompt = seen.find((text) => text.includes("Continue?"));
+    assert.equal(result, 0, "the prompt was not handed over before the child ended");
     assert.ok(prompt !== undefined, "the prompt never arrived");
-    assert.ok(
-      prompt.at < 1000,
-      `the prompt waited ${Math.round(prompt.at)} ms for the child to end`,
-    );
-    assert.ok(!prompt.text.includes("\n"));
+    assert.ok(!prompt.includes("\n"));
   });
 });
 
