@@ -29,7 +29,8 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
    - `draft`: p90 SLO 4 minutes (target 3 minutes); runner-minute budget 55 per run.
    - `ready`: p90 SLO 7 minutes (target 6 minutes); runner-minute budget 71 per run.
    - `queue`: p90 SLO 13 minutes (target 12 minutes); runner-minute budget 100 per run.
-   - Per merged pull request: a runner-minute budget of 240, as a weekly mean.
+   - Per merged pull request: a runner-minute budget of 240, as a weekly mean; no check
+     measures it today.
 
    The numeric values live in `ci/ci-budget.yml` (requirement 40). This
    requirement states the rule and the initial values as of adoption; once the
@@ -38,8 +39,9 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
    `draft` and `ready` tiers distinguishable), every pull request runs the queue
    set, so only the `queue` budget is meaningful: the `draft` and `ready` budgets
    are declared in the file and are checked, by requirement 43, once tier
-   detection lands. The SLO is measured on completed runs; the weekly measurement
-   and its alert are out of scope (see *Out of scope*).
+   detection lands. The SLO applies to completed runs; the weekly measurement of the
+   SLO and its alert were decided against (owner decision, 2026-12-21; see
+   *Out of scope*).
 2. The `check-components` job SHALL be decomposed into multiple focused jobs, each responsible for a single concern.
 3. Each focused job SHALL run independently and in parallel with the other focused jobs.
 4. A focused job SHALL run only when the changeset touches a path that the job's checks exercise; a changeset that touches no such path SHALL NOT trigger the job.

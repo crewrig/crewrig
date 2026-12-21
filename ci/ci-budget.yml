@@ -7,7 +7,7 @@
 
 per_merged_pr_runner_minutes:
   value: 240
-  reason: "ADR-0030 decision 10: runner-minutes per merged pull request, a weekly mean; measured weekly, not projected by the check"
+  reason: "ADR-0030 decision 10: runner-minutes per merged pull request, a weekly mean; no check measures or projects it today"
   issue: 2421
 
 tiers:
