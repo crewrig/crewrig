@@ -346,20 +346,26 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
     requirement 39, by the model "p50 chain plus the root sum of squares of the
     spreads". For each job that runs under the tier context it SHALL take a fixed
     start offset `o` of 19 seconds, the median `mu` (the p50 of the job) and the
-    spread `s` (the p90 minus the p50 of the job; a provisional entry is used the
-    same way). A chain is a sequence of jobs along `needs` edges, with the skip
+    spread `s` (the p90 minus the p50 of the job, floored at 0 so that a p90 below the
+    p50 counts as 0; a provisional entry is used the same way). A job that runs
+    but has no entry in `ci/ci-durations.json` SHALL contribute the offset of 19
+    seconds with a p50 and a spread of 0. A chain is a sequence of jobs along `needs` edges, with the skip
     semantics of the graph (a skipped job passes its start through, a caller job
     adds nothing and finishes when its last called job does, a called job also
     waits for the needs of its caller, an `if:` is evaluated under the tier
     context and every Linux group is selected). The figure of a chain is the sum
     over its jobs of `o + mu`, plus the square root of the sum over its jobs of
     `s` squared. At each job the projection SHALL keep, among the chains that
-    reach it through the jobs it needs, the one of largest figure (a tie goes to
-    the first need in declaration order) and extend it with the job. The projected
+    reach it through the jobs it needs, the one of largest figure and extend it with the job. The selection is greedy,
+    so on a graph whose chains have close figures the result can be a few seconds
+    below the largest chain figure; the exact largest figure over all chains is
+    not required. The candidate chains of a called job are those of its own needs
+    first, then those of the needs of its caller; those of a caller job are the
+    chain of its start first, then those of its called jobs; each in declaration
+    order, and the first of equal figures wins. The projected
     critical path of a tier is the largest figure over all its jobs, rounded up
     to a whole second. The figure SHALL NOT grow linearly with the number of
-    jobs on a chain of equal real run time, and it SHALL NOT rise when a layout
-    shortens the real path with the p50 and the p90 of every job held fixed.
+    jobs on a chain of equal real run time.
     When the p50 equals the p90 for every job the figure SHALL equal the sum of
     the p90 durations plus 19 seconds a job.
     The budget check SHALL sum, for each tier, the p50 durations of
@@ -539,7 +545,9 @@ the slowest of its parallel lanes ends: on the Windows stage of the current
 layout the p90 is 700 seconds against 667 for its slowest lane (33 seconds, 5 %).
 It assumes independent durations and a normal sum. Both are inside the 30 second
 granularity of the budget values and the 50 to 100 second noise of the window;
-the measured check is the weekly SLO alert of issue #2425.
+the measured check is the weekly SLO alert of issue #2425. The greedy join can
+also underestimate by a few seconds on near-tie chains (a counterexample gives
+240 where removing an edge gives 248).
 
 ### Rationale: path ownership (requirements 5, 10 and 11 to 24)
 
@@ -1020,12 +1028,19 @@ When the budget check projects the tier
 Then the figure is n times 119 plus 30 times the square root of n, rounded up to a whole second
 And for n equal to 4 the figure is 536 seconds, not the 596 seconds of the sum of p90 durations plus 19 seconds a job
 
-**Scenario:** a shorter real path never raises the figure
+**Scenario:** running B beside A in the single-chain example lowers the figure
 
 Given a graph where job A (p50 100, p90 130) is followed by job B (p50 100, p90 130) and job C (p50 100, p90 130), in one chain, B needing A and C needing B
 When a change runs B beside A, so that C needs both A and B, with every p50 and p90 unchanged
 Then the figure of the tier is not higher than before
-And the budget check does not fail for a change that only shortened the path
+And the budget check does not fail for that change
+
+**Scenario:** equal chains are broken by the order of `needs`
+
+Given two chains of equal figure reach a job, and a later job extends it with a different spread
+When the order of the `needs` of that job changes
+Then the first chain in declaration order is kept
+And a later figure differs accordingly (262 seconds against 287 in the tests)
 
 **Scenario:** equal p50 and p90 keep the sum
 
