@@ -318,9 +318,10 @@ describe("graph: the committed needs graph and the projection (R43)", () => {
   it("projects the p50 chain plus the root sum of squares of the spreads, and runner-minutes on the p50 sum", () => {
     const proj = project(graph, QUEUE_CONTEXT, fixtureDurations());
     assert.equal(START_OFFSET_S, 19);
-    // The chain pr-scope -> gate / a -> gate / b -> ci-result (the largest figure at each join). Per job (p50,
-    // spread): (5, 5), (50, 50), (100, 100), (5, 5). m = (19+5) + (19+50) + (19+100) + (19+5) = 236,
-    // v = 5^2 + 50^2 + 100^2 + 5^2 = 12550, and 236 + sqrt(12550) = 348.03, rounded up to 349.
+    // The chain pr-scope -> gate / a -> gate / b -> ci-result is the only chain on the frontier of ci-result.
+    // Per job (p50, spread): (5, 5), (50, 50), (100, 100), (5, 5).
+    // m = (19+5) + (19+50) + (19+100) + (19+5) = 236, v = 5^2 + 50^2 + 100^2 + 5^2 = 12550, and
+    // 236 + sqrt(12550) = 348.03, rounded up to 349.
     assert.equal(proj.criticalPathS, 349);
     assert.equal(proj.runnerMinutes, 3);
     assert.deepEqual(proj.missing, []);
@@ -516,15 +517,33 @@ describe("the critical-path model on purpose-built graphs (spec 0147 R43)", () =
     assert.equal(project(graph, QUEUE_CONTEXT, equal).criticalPathS, 396);
   });
 
-  it("a tie goes to the first need in declaration order, and the job after the join sees it", () => {
-    // x: 119 + sqrt(900) = 149 and y: 149 + sqrt(0) = 149, a tie of figures with another split of m and v.
-    // z adds 19 s; w adds 19 s and a spread of 100. Through x: 157 + sqrt(10900) = 261.4, rounded up to 262.
-    // Through y: 187 + sqrt(10000) = 287.
+  it("the order of needs does not change the figure: both chains into a join reach the job after it", () => {
+    // x: m 119, v 900 (p50 100, spread 30); y: m 149, v 0 (p50 130, spread 0). Neither matches the other on both
+    // m and v, so z keeps both. z (p50 0, spread 0) adds 19 s: (138, 900) and (168, 0). w (p50 0, spread 100) adds
+    // 19 s and a spread of 100: (157, 10900) and (187, 10000). Figures 157 + sqrt(10900) = 261.4 and 187 + 100 = 287,
+    // so the path is 287 for either order of z's needs.
     const times = timed({ x: [100, 130], y: [130, 130], z: [0, 0], w: [0, 100] });
     const xFirst = plainGraph({ x: [], y: [], z: ["x", "y"], w: ["z"] });
-    assert.equal(project(xFirst, QUEUE_CONTEXT, times).criticalPathS, 262);
     const yFirst = plainGraph({ x: [], y: [], z: ["y", "x"], w: ["z"] });
-    assert.equal(project(yFirst, QUEUE_CONTEXT, times).criticalPathS, 287);
+    const figure = project(xFirst, QUEUE_CONTEXT, times).criticalPathS;
+    assert.equal(figure, 287);
+    assert.equal(project(yFirst, QUEUE_CONTEXT, times).criticalPathS, figure);
+  });
+
+  it("the join is exact: keeping one chain per node under-reports 248 as 240, and removing a needs edge cannot raise it", () => {
+    // a: m 100, v 400 (p50 81, spread 20); b: m 110, v 0 (p50 91, spread 0). c needs [a, b] with (0, 0) and keeps
+    // both chains: (119, 400) and (129, 0). d (p50 0, spread 100) adds 19 s and the spread: (138, 10400) and
+    // (148, 10000). Figures 138 + sqrt(10400) = 239.98 and 148 + 100 = 248, so the path is 248. Keeping only the
+    // larger chain at c (139 against 129) gives 240, which is the error this test guards against.
+    const times = timed({ a: [81, 101], b: [91, 91], c: [0, 0], d: [0, 100] });
+    const withEdge = plainGraph({ a: [], b: [], c: ["a", "b"], d: ["c"] });
+    const withoutEdge = plainGraph({ a: [], b: [], c: ["b"], d: ["c"] });
+    const figure = project(withEdge, QUEUE_CONTEXT, times).criticalPathS;
+    const without = project(withoutEdge, QUEUE_CONTEXT, times).criticalPathS;
+    // Without the a -> c edge the chains are b -> c -> d only: (148, 10000), 248 again.
+    assert.equal(figure, 248);
+    assert.equal(without, 248);
+    assert.ok(figure >= without);
   });
 });
 
