@@ -3,7 +3,8 @@
 // the committed `jobs.windows.if` on every row of ci-windows-condition.json (spec R24), the group map read from the
 // REAL capability reference, and the exit codes of the script (0 pass, 1 offender, 2 bad input or unreadable
 // reference). The reference reader is loaded lazily: the spawn tests pin that it is read only when a Linux caller
-// is skipped on a pull_request.
+// is skipped on a pull_request. The last block pins the ready-tier `windows` skip under the path selection (spec 0287
+// R32, R36 as of 4.10.0, issue #2522).
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -17,6 +18,7 @@ import { evalJobIf, pushContext } from "../lib/ci-push/gha-if.ts";
 import {
   dedupeRunId,
   parseSelected,
+  QUEUE_ONLY_WINDOWS,
   reuseRunId,
   REQUIRED_JOBS,
   SKIP_RULES,
@@ -1139,4 +1141,217 @@ describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
       assert.ok(!/reused draft run/.test(r.out));
       assert.ok(!fs.existsSync(summary));
     }));
+});
+
+// ---- the ready-tier windows skip under the path selection (spec 0287 R32, R36 as of 4.10.0, issue #2522) ----
+
+describe("a skipped windows caller at tier ready, under the path selection (spec 0287 R32, R36)", () => {
+  /** The ready-set capabilities: group `windows` minus the five queue-only successors of R33. */
+  const readySet = realGroups("windows").filter((id) => !QUEUE_ONLY_WINDOWS.includes(id));
+  const SUCCESSORS = [
+    "windows-crewrig-launcher",
+    "windows-crewrig-launcher-b",
+    "windows-crewrig-launcher-c",
+    "windows-crewrig-author",
+    "windows-crewrig-extension",
+  ];
+  interface ReadyRow {
+    name: string;
+    event?: string;
+    prScope?: string;
+    tier?: string | null;
+    selected: string | null;
+    specOnly?: string;
+    members?: string[] | null;
+    permitted: boolean;
+  }
+  /** Every needed job succeeded except `windows`, skipped; pr-scope carries tier, selected and spec-only. */
+  function windowsVerdict(row: ReadyRow): string[] {
+    const needs: Record<string, NeedResult> = Object.fromEntries(
+      REQUIRED_JOBS.map((j) => [j, { result: "success" }]),
+    );
+    const event = row.event ?? "pull_request";
+    needs["push-dedupe"] = { result: event === "push" ? "success" : "skipped" };
+    needs["pr-scope"] = {
+      result: row.prScope ?? "success",
+      outputs: {
+        "spec-only": row.specOnly ?? "false",
+        ...(row.tier === null ? {} : { tier: row.tier ?? "ready" }),
+        ...(row.selected === null ? {} : { selected: row.selected }),
+      },
+    };
+    needs["windows"] = { result: "skipped" };
+    const groupIds: Record<string, string[]> =
+      row.members === null ? {} : { windows: row.members ?? readySet };
+    return verdict({ event, needs, selected: "all", groupIds })
+      .filter((o) => o.job === "windows")
+      .map((o) => o.job);
+  }
+  const ROWS: ReadyRow[] = [
+    {
+      name: "run 50815152566: ready, not spec-only, a list that names no windows id",
+      selected: ",pr-scope,ci-result,push-dedupe,paths-plan,docs-index,lint-specs,ci-budget,",
+      permitted: true,
+    },
+    { name: "the empty list (a lone comma)", selected: ",", permitted: true },
+    {
+      name: "a list naming only a queue-only successor",
+      selected: ",windows-crewrig-launcher-b,",
+      permitted: true,
+    },
+    {
+      name: "a list naming the five queue-only successors and Linux ids",
+      selected: `,${SUCCESSORS.join(",")},ci-result,`,
+      permitted: true,
+    },
+    { name: "selected all", selected: "all", permitted: false },
+    { name: "selected empty", selected: "", permitted: false },
+    { name: "selected absent from pr-scope", selected: null, permitted: false },
+    {
+      name: "selected malformed: no framing commas",
+      selected: "windows-tooling",
+      permitted: false,
+    },
+    { name: "selected malformed: a capital letter", selected: ",Docs-Index,", permitted: false },
+    {
+      name: "a ready-set id among others",
+      selected: ",docs-index,windows-service-task,lint-specs,",
+      permitted: false,
+    },
+    { name: "pr-scope failed", prScope: "failure", selected: ",ci-result,", permitted: false },
+    { name: "pr-scope cancelled", prScope: "cancelled", selected: ",ci-result,", permitted: false },
+    { name: "tier queue", tier: "queue", selected: ",ci-result,", permitted: false },
+    { name: "tier push", tier: "push", selected: ",ci-result,", permitted: false },
+    { name: "tier full", tier: "full", selected: ",ci-result,", permitted: false },
+    { name: "tier absent", tier: null, selected: ",ci-result,", permitted: false },
+    { name: "tier empty", tier: "", selected: ",ci-result,", permitted: false },
+    { name: "event merge_group", event: "merge_group", selected: ",ci-result,", permitted: false },
+    { name: "event push", event: "push", selected: ",ci-result,", permitted: false },
+    {
+      name: "event workflow_dispatch",
+      event: "workflow_dispatch",
+      selected: ",ci-result,",
+      permitted: false,
+    },
+    { name: "no windows group map", selected: ",ci-result,", members: null, permitted: false },
+    { name: "an empty windows group map", selected: ",ci-result,", members: [], permitted: false },
+  ];
+  for (const id of readySet)
+    ROWS.push({ name: `the ready-set id ${id} alone`, selected: `,${id},`, permitted: false });
+
+  it("accepts and refuses each row of the table", () => {
+    for (const row of ROWS) assert.equal(windowsVerdict(row).length === 0, row.permitted, row.name);
+  });
+  it("the ready set is the 25 capabilities of group windows that the five successors leave out", () => {
+    assert.deepEqual([...QUEUE_ONLY_WINDOWS].sort(), [...SUCCESSORS].sort());
+    assert.equal(readySet.length, realGroups("windows").length - 5);
+    assert.ok(
+      readySet.includes("windows-service-task") && readySet.includes("windows-history-import"),
+    );
+  });
+  it("the ready set equals the ids that `_ci-windows.yml` reads through `contains(inputs.selected, ...)`", () => {
+    const yml = fs.readFileSync(path.join(REPO, ".github", "workflows", "_ci-windows.yml"), "utf8");
+    const read = new Set(
+      [...yml.matchAll(/contains\(inputs\.selected, ',([a-z0-9-]+),'\)/g)].map((m) => m[1] ?? ""),
+    );
+    assert.deepEqual([...read].sort(), [...readySet].sort());
+    for (const id of SUCCESSORS) assert.ok(!read.has(id), `${id} is not read by a ready predicate`);
+  });
+  it("spec-only and draft keep their own permission, whatever the selection", () => {
+    assert.equal(
+      windowsVerdict({ specOnly: "true", selected: "all", permitted: true, name: "" }).length,
+      0,
+    );
+    assert.equal(
+      windowsVerdict({
+        tier: "draft",
+        selected: ",windows-service-task,",
+        permitted: true,
+        name: "",
+      }).length,
+      0,
+    );
+  });
+
+  describe("mutants of the rule are caught by the table", () => {
+    /** The rule rebuilt from its parts, one of which a mutant drops. */
+    const rebuilt = (row: ReadyRow, drop: string): boolean => {
+      const event = row.event ?? "pull_request";
+      if (drop !== "event" && event !== "pull_request") return false;
+      if (drop !== "scope" && (row.prScope ?? "success") !== "success") return false;
+      if (drop !== "tier" && row.tier !== undefined && row.tier !== "ready") return false;
+      const selected = row.selected === null ? "" : row.selected;
+      const parsed = parseSelected(selected);
+      const members = row.members === null ? undefined : (row.members ?? readySet);
+      if (drop !== "list" && !(parsed instanceof Set)) return false;
+      if (drop !== "members" && (members === undefined || members.length === 0)) return false;
+      if (parsed instanceof Set && members !== undefined && members.some((id) => parsed.has(id)))
+        return false;
+      return true;
+    };
+    it("the unmutated rebuilt rule agrees with every row where the skip is not otherwise permitted", () => {
+      for (const row of ROWS) assert.equal(rebuilt(row, "none"), row.permitted, row.name);
+    });
+    for (const part of ["event", "scope", "tier", "list", "members"])
+      it(`mutant: the ${part} check dropped turns at least one refuse row green`, () => {
+        assert.ok(
+          ROWS.some((row) => rebuilt(row, part) !== row.permitted),
+          part,
+        );
+      });
+  });
+
+  describe("the script on the real capability reference", () => {
+    const readyEnv = (
+      selected: string,
+      results: Record<string, string> = { windows: "skipped" },
+    ) => {
+      const needs = JSON.parse(needsJson(results)) as Record<string, Obj>;
+      needs["pr-scope"] = {
+        result: "success",
+        outputs: { "spec-only": "false", tier: "ready", selected },
+      };
+      return {
+        NEEDS_JSON: JSON.stringify(needs),
+        GITHUB_EVENT_NAME: "pull_request",
+        SELECTED: selected,
+      };
+    };
+    it("0: the case of run 50815152566 passes and the reference is read", () => {
+      const r = run(readyEnv(",pr-scope,ci-result,docs-index,lint-specs,ci-budget,"));
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.out, /reader: loaded/);
+      assert.match(r.out, /ci-result: pass/);
+    });
+    it("0: a list naming only a queue-only successor passes", () => {
+      const r = run(readyEnv(",windows-crewrig-launcher-b,"));
+      assert.equal(r.code, 0, r.err);
+    });
+    it("1: selected all is red and names windows", () => {
+      const r = run(readyEnv("all"));
+      assert.equal(r.code, 1);
+      assert.match(r.err, /ci-result: windows skipped/);
+    });
+    it("1: a list naming a ready-set id is red and names windows", () => {
+      const r = run(readyEnv(",docs-index,windows-service-task,"));
+      assert.equal(r.code, 1);
+      assert.match(r.err, /ci-result: windows skipped/);
+    });
+    it("1: a failed Linux caller beside the permitted windows skip is still red", () => {
+      const r = run(readyEnv(",ci-result,", { windows: "skipped", modules: "failure" }));
+      assert.equal(r.code, 1);
+      assert.match(r.err, /ci-result: modules failure/);
+      assert.ok(!/ci-result: windows/.test(r.err));
+    });
+    it("the reference is not read at tier draft or on a spec-only run (the cheap rules apply first)", () => {
+      const needs = JSON.parse(needsJson({ windows: "skipped" })) as Record<string, Obj>;
+      needs["pr-scope"] = { result: "success", outputs: { "spec-only": "false", tier: "draft" } };
+      const r = run(
+        { NEEDS_JSON: JSON.stringify(needs), GITHUB_EVENT_NAME: "pull_request", SELECTED: "all" },
+        path.join(os.tmpdir(), "no-such-repo-ci-result"),
+      );
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.out, /reader: not loaded/);
+    });
+  });
 });

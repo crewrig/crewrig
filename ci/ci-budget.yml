@@ -7,14 +7,14 @@
 
 per_merged_pr_runner_minutes:
   value: 240
-  reason: "ADR-0030 decision 10: runner-minutes per merged pull request, a weekly mean; measured weekly, not projected by the check"
+  reason: "ADR-0030 decision 10: runner-minutes per merged pull request, a weekly mean; no check measures or projects it today"
   issue: 2421
 
 tiers:
   draft:
     critical_path_s:
       value: 540
-      reason: "Exceeds the 240 s of the 4-minute adoption SLO: the p50 chain plus root sum of squares of spreads (spec 0147 R43) projects 506 s for a draft run on the committed durations, rounded up to 540 s with 34 s of headroom; lowered from 720 s by #2444 (owner decision 2026-12-21); what lowers it is the lane layout of spec 0287 (the modules lane M4 is on the draft and ready path), re-measured by the weekly SLO alert of #2425"
+      reason: "Exceeds the 240 s of the 4-minute adoption SLO: the p50 chain plus root sum of squares of spreads (spec 0147 R43) projects 506 s for a draft run on the committed durations, rounded up to 540 s with 34 s of headroom; lowered from 720 s by #2444 (owner decision 2026-12-21); what lowers it is the lane layout of spec 0287 (the modules lane M4 is on the draft and ready path)"
       issue: 2444
     runner_minutes:
       value: 55
@@ -31,7 +31,7 @@ tiers:
   ready:
     critical_path_s:
       value: 540
-      reason: "Exceeds the 420 s of the 7-minute adoption SLO: the p50 chain plus root sum of squares of spreads (spec 0147 R43) projects 506 s for a ready run on the committed durations, rounded up to 540 s with 34 s of headroom; lowered from 720 s by #2444 (owner decision 2026-12-21); what lowers it is the lane layout of spec 0287 (the modules lane M4 is on the draft and ready path), re-measured by the weekly SLO alert of #2425"
+      reason: "Exceeds the 420 s of the 7-minute adoption SLO: the p50 chain plus root sum of squares of spreads (spec 0147 R43) projects 506 s for a ready run on the committed durations, rounded up to 540 s with 34 s of headroom; lowered from 720 s by #2444 (owner decision 2026-12-21); what lowers it is the lane layout of spec 0287 (the modules lane M4 is on the draft and ready path)"
       issue: 2444
     runner_minutes:
       value: 71

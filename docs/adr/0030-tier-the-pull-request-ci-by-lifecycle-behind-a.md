@@ -46,7 +46,7 @@ The pull-request CI is tiered by lifecycle behind a GitHub merge queue, and a CI
 
 8. **Push dedupe.** On `push` to `main`, `push-dedupe` skips every caller job, and `ci-result` reports success citing the run id, when a `Build & Validate` run with event `merge_group`, conclusion `success` and the same tree SHA (`git rev-parse HEAD^{tree}`) exists. Otherwise everything runs. The daily exhaustive run is unchanged. Spec 0309 R6 reads "unfiltered on the push, or on a green `merge_group` run of the same tree".
 
-9. **SLOs.** Per-tier p90 SLOs replace spec 0147 R1, measured weekly on completed runs, with superseded runs excluded and cancel-on-failure counted as failed (needs #2414):
+9. **SLOs.** Per-tier p90 SLOs replace spec 0147 R1, measured weekly on completed runs, with superseded runs excluded and cancel-on-failure counted as failed (needs #2414; the weekly measurement was closed not planned by owner decision on 2026-12-21, see #2425 below):
 
    | Tier | SLO at adoption | Target | Tightened when |
    |---|---|---|---|
@@ -56,7 +56,7 @@ The pull-request CI is tiered by lifecycle behind a GitHub merge queue, and a CI
 
 10. **Runner-minute budgets** (worst case per run): draft 55, ready 71 (never above today's median PR run), queue 100 (measured 99.3, held flat). Per merged PR, weekly mean: 240.
 
-11. **Budget as code.** `ci/ci-durations.json` holds the p90 green duration per job (seeded from the last 20 green runs). `ci/ci-budget.yml` holds, per tier, the critical-path and runner-minute budgets, the per-merged-PR budget and the SLOs, each with a one-line `reason` and the issue that set it. `scripts/ci-budget-check.ts`, run as task `ci:ci-budget` in the gate stage with no `paths:` filter and on both engines, projects each tier's critical path from the committed `needs` graph plus recorded durations and fails over budget; it prints a per-tier delta against the merge-base in the job summary. A budget is raised only by a reviewed edit of `ci/ci-budget.yml` in the same PR, with its `reason`; no label, bot or override flag exists, and pr-reviewer treats an unexplained budget edit as a blocking `arch` finding. A weekly scheduled job refreshes the durations file by PR when a job drifts by more than 15 % or 30 s, and computes the measured p90 per tier over 7 days; a breached SLO or per-merged-PR budget opens or updates one issue through `ci:alert-scheduled-failure` (spec 0284). The PR-time check warns, and does not fail, when `measured_at` is older than 30 days.
+11. **Budget as code.** `ci/ci-durations.json` holds the p90 green duration per job (seeded from the last 20 green runs). `ci/ci-budget.yml` holds, per tier, the critical-path and runner-minute budgets, the per-merged-PR budget and the SLOs, each with a one-line `reason` and the issue that set it. `scripts/ci-budget-check.ts`, run as task `ci:ci-budget` in the gate stage with no `paths:` filter and on both engines, projects each tier's critical path from the committed `needs` graph plus recorded durations and fails over budget; it prints a per-tier delta against the merge-base in the job summary. A budget is raised only by a reviewed edit of `ci/ci-budget.yml` in the same PR, with its `reason`; no label, bot or override flag exists, and pr-reviewer treats an unexplained budget edit as a blocking `arch` finding. A weekly scheduled job refreshes the durations file by PR when a job drifts by more than 15 % or 30 s, and computes the measured p90 per tier over 7 days; a breached SLO or per-merged-PR budget opens or updates one issue through `ci:alert-scheduled-failure` (spec 0284). (The measured p90 per tier and its alert, #2425, were closed not planned by owner decision on 2026-12-21; the durations refresh stays.) The PR-time check warns, and does not fail, when `measured_at` is older than 30 days.
 
 12. **Release integrations.** The budget check runs on an integration PR like on any PR. The inertness report (spec 0288 R39) gains the per-tier critical-path and runner-minute delta from `ci:ci-budget`. A future integration into `main` (merge commit, not squash) uses a one-off owner bypass of the queue with a `full` PR run.
 
@@ -92,14 +92,14 @@ Tickets (all part of epic #2413):
 | #2422 | Retire the up-to-date precondition on `main` and gate the enqueue | #2419 |
 | #2423 | Tier Build & Validate by PR lifecycle | #2419, #2420, #2422 |
 | #2424 | Skip the `main` push when the merge queue ran the same tree | #2419, #2420 |
-| #2425 | Add a weekly per-tier p90 SLO alert | #2414, #2421, #2423 |
+| #2425 (closed not planned, owner decision 2026-12-21) | Add a weekly per-tier p90 SLO alert | #2414, #2421, #2423 |
 | #2426 | Report the critical-path delta in the R39 inertness check | #2421 |
 | #2427 | Rebalance the Windows lanes and launcher shards | gates the 12 min queue target |
 | #2428 | Profile the launcher suites | gates the 6 min ready target and moving successors to ready |
 
 This ADR's pull request carries the ADR only and edits no spec. **Spec 0147 R1 (two-minute critical path) stays the normative text until #2421 merges**, when #2421 amends it in place. Each later amendment ships in place, with a SemVer `version` bump and a logbook trace ([ADR-0029](0029-retire-delta-specs-amend-specs-in-place.md); `docs/spec-format.md`, *Amending a spec*, rule 4), in the implementation PR that realises it. Expected bump levels: MAJOR for 0147 R1 and for the 0287 R5 change; MINOR for additive requirements.
 
-- spec 0147 R1 becomes per-tier SLOs and runner-minute budgets, with new budget-check requirements (#2421, MAJOR for R1, the new requirements MINOR; the alert, #2425, MINOR);
+- spec 0147 R1 becomes per-tier SLOs and runner-minute budgets, with new budget-check requirements (#2421, MAJOR for R1, the new requirements MINOR; the alert, #2425, MINOR; #2425 was closed not planned by owner decision on 2026-12-21);
 - spec 0287 R1, R4, R5 and R21 (#2420, MAJOR because of R5); R22 to R26 and R30 (#2423, MINOR where additive, confirmed at amendment);
 - spec 0309 R6, the dedupe clause (#2424, MINOR);
 - spec 0288 R39, the critical-path delta (#2426, MINOR);

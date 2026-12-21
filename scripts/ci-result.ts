@@ -1,6 +1,7 @@
 // ci-result.ts: the aggregate required check `ci-result` of .github/workflows/build.yml (spec 0287
 // R32, issue #2420; the push dedupe of R34, issue #2424; the draft skip of `windows` under R35, issue #2423;
-// the reuse of a green draft result by a ready run, R39, issue #2492).
+// the reuse of a green draft result by a ready run, R39, issue #2492; the skip of `windows` at tier `ready` when the
+// path selection picks no ready-set Windows job, R32 and R36 as of 4.10.0, issue #2522).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
 // Reads NEEDS_JSON (`toJSON(needs)` of the job), GITHUB_EVENT_NAME and SELECTED (the `selected` output of
@@ -11,7 +12,7 @@
 // to succeed. On a passing deduplicated push, or a passing reused ready run, it cites the run id on its standard output
 // and in GITHUB_STEP_SUMMARY (the summary is skipped when unset).
 // verdict() is pure. The capability reference is read lazily, and only when a Linux caller is skipped on a
-// pull request, so every other verdict runs without parsing YAML.
+// pull request, or `windows` is skipped at tier `ready`, so every other verdict runs without parsing YAML.
 // Exit: 0 pass; 1 at least one offender (listed on stderr); 2 bad input or an unreadable reference.
 
 import fs from "node:fs";
@@ -74,16 +75,46 @@ export function parseSelected(s: string): "all" | "empty" | "malformed" | Set<st
 }
 
 /**
+ * The five queue-only successors of the Windows lanes (spec 0287 R33). At tier `ready` their own condition skips them
+ * (R36), and no ready-set predicate reads their capability ids, so a selection that names only them runs no Windows job.
+ */
+export const QUEUE_ONLY_WINDOWS = [
+  "windows-crewrig-launcher",
+  "windows-crewrig-launcher-b",
+  "windows-crewrig-launcher-c",
+  "windows-crewrig-author",
+  "windows-crewrig-extension",
+];
+
+/**
  * The windows skips of build.yml (R23, R35): on a pull request whose pr-scope succeeded, with spec-only `true` or
  * with tier exactly `draft`. That is the negation of the pull-request operands of the windows condition. The
  * `cancelled()` term is not read here: a cancelled run is refused by the `cancelled` or `skipped` results of the
- * other needed jobs. At `ready` no skip is permitted: the windows caller reports success, its queue-only successors
- * skipped inside it (R36).
+ * other needed jobs. At `ready` this rule permits nothing; the one skip permitted there is the selection rule below.
  */
 function windowsSkipPermitted(input: VerdictInput): boolean {
   const scope = own(input.needs, "pr-scope");
   if (input.event !== "pull_request" || scope?.result !== "success") return false;
   return scope.outputs?.["spec-only"] === "true" || scope.outputs?.["tier"] === "draft";
+}
+
+/**
+ * The `windows` caller skipped at tier `ready` (spec 0287 R32, R36 as of 4.10.0; issue #2522): on a pull request whose
+ * pr-scope succeeded at tier exactly `ready`, when pr-scope's `selected` output is a comma list (neither empty, `all`
+ * nor malformed) that names no ready-set capability, that is no capability of group `windows` but the five queue-only
+ * successors. The predicate of each ready-set job is then false and the successors skip by R36, so all eleven jobs of
+ * `_ci-windows.yml` skip and the caller reports `skipped`. Fail closed: a missing or empty group map refuses the skip,
+ * and a ready-set id in the list refuses it too, because a job should have run.
+ */
+function windowsReadySelectionSkipPermitted(input: VerdictInput): boolean {
+  if (input.event !== "pull_request") return false;
+  const scope = own(input.needs, "pr-scope");
+  if (scope?.result !== "success" || scope.outputs?.["tier"] !== "ready") return false;
+  const selected = parseSelected(scope.outputs?.["selected"] ?? "");
+  if (!(selected instanceof Set)) return false;
+  const members = own(input.groupIds, "windows");
+  if (members === undefined || members.length === 0) return false;
+  return members.every((id) => !selected.has(id));
 }
 
 /**
@@ -170,7 +201,8 @@ function either(
 }
 
 /**
- * The permitted skips, by job. `windows` carries the spec-only and draft rows (R23, R35), and the dedupe rule of R34.
+ * The permitted skips, by job. `windows` carries the spec-only and draft rows (R23, R35), the ready selection row
+ * (R32, R36) and the dedupe rule of R34.
  * `ratchet` and `lint-typescript` carry the selection row of R32 (issue #2475) and the reuse rule of R39 (issue
  * #2492). The four Linux callers carry the selection row, the dedupe rule and the reuse rule. A job without a row never
  * skips green. `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push only through
@@ -184,7 +216,7 @@ export const SKIP_RULES: Record<string, (input: VerdictInput) => boolean> = {
     requiredSkipPermitted("lint-typescript"),
     reuseSkipPermitted("lint-typescript"),
   ),
-  windows: either(windowsSkipPermitted, dedupeSkipPermitted),
+  windows: either(windowsSkipPermitted, windowsReadySelectionSkipPermitted, dedupeSkipPermitted),
   modules: either(
     linuxCallerSkipPermitted("modules"),
     dedupeSkipPermitted,
@@ -269,13 +301,18 @@ function parseNeeds(raw: string | undefined): Record<string, NeedResult> {
   return needs;
 }
 
-/** The capability ids of each Linux caller's group, read from the reference (spec 0287 R11). */
+/**
+ * The capability ids of each Linux caller's group, read from the reference (spec 0287 R11), and under `windows` the
+ * ready-set capabilities: group `windows` without the five queue-only successors (R33, R36).
+ */
 async function groupIdsOf(repo: string): Promise<Record<string, string[]>> {
   const { readCapabilities, readReference } = await import("./lib/ci-parity/reference-read.ts");
-  const groups: Record<string, string[]> = {};
+  const groups: Record<string, string[]> = { windows: [] };
   for (const caller of LINUX_CALLERS) groups[caller] = [];
   for (const cap of readCapabilities(readReference(repo).doc)) {
     if (LINUX_CALLERS.includes(cap.group)) groups[cap.group]?.push(cap.id);
+    else if (cap.group === "windows" && !QUEUE_ONLY_WINDOWS.includes(cap.id))
+      groups["windows"]?.push(cap.id);
   }
   return groups;
 }
@@ -306,7 +343,11 @@ async function main(env: NodeJS.ProcessEnv): Promise<number> {
   let groupIds: Record<string, string[]> = {};
   let loaded = false;
   const linuxSkipped = LINUX_CALLERS.some((j) => own(needs, j)?.result === "skipped");
-  if (event === "pull_request" && linuxSkipped) {
+  const windowsReadySkipped =
+    own(needs, "windows")?.result === "skipped" &&
+    own(needs, "pr-scope")?.result === "success" &&
+    own(needs, "pr-scope")?.outputs?.["tier"] === "ready";
+  if (event === "pull_request" && (linuxSkipped || windowsReadySkipped)) {
     try {
       groupIds = await groupIdsOf(env["REPO_DIR"] || path.resolve(import.meta.dirname, ".."));
       loaded = true;

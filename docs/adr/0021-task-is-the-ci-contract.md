@@ -491,7 +491,9 @@ the ruleset, so a later removal of `ci-result` from it is not detected by CI.
   `pr-scope` succeeded and `spec-only` is `true` or `tier` is `draft`, and
   `gate`, the four Linux callers and `windows` on a deduplicated push (R34). At
   `ready` the `windows` caller reports success, because the successors skipped
-  inside it do not fail it.
+  inside it do not fail it. (Corrected by spec 0287 4.10.0, issue #2522: when the path selection
+  picks no ready-set Windows job, all eleven jobs skip and the caller reports
+  `skipped`, which `ci-result` permits under the selection rule of R32.)
 
 ### The push dedupe (#2424)
 
