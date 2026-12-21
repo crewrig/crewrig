@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 4.0.0
+version: 4.0.1
 ---
 
 # CI execution speed
@@ -522,8 +522,9 @@ Alternatives considered:
 - **Measured p90 of the per-run path wall-clock.** It is a measurement, not a
   projection of the committed graph, so a pull request that adds a job would not
   move it before the next weekly refresh; it carries slot contention; and the
-  draft and ready worst-case sets are never observed on a real run. Kept as the
-  weekly SLO measurement of issue #2425, not as the budget model.
+  draft and ready worst-case sets are never observed on a real run. Not adopted
+  as the budget model; the weekly measurement that would have run it was decided
+  against by the owner on 2026-12-21, so it is not planned.
 - **Monte Carlo or bootstrap.** Best calibrated (a mean gap of 2.5 % to the
   replay p90, against 4.0 % for the old model and 4.9 % for the chosen one), but
   the file holds p50, p90, `n` and run ids, not samples, so it needs a schema
@@ -544,7 +545,10 @@ the slowest of its parallel lanes ends: on the Windows stage of the current
 layout the p90 is 700 seconds against 667 for its slowest lane (33 seconds, 5 %).
 It assumes independent durations and a normal sum. Both are inside the 30 second
 granularity of the budget values and the 50 to 100 second noise of the window;
-the measured check is the weekly SLO alert of issue #2425.
+no measured check covers them today. The weekly durations refresh
+(requirement 46) keeps the inputs of the model current; nothing compares a
+projection with measured runs, and the weekly per-tier alert that would have
+done so was decided against by the owner on 2026-12-21.
 
 The join is exact over the Pareto set of chains (those not dominated on the sum
 of `o + mu` and the sum of `s` squared), and that set is small on the committed
@@ -1384,7 +1388,7 @@ Then `ratchet` is skipped at pull-request time and runs in the `merge_group` run
 - Fixing any unrelated check that the dispatch run reveals (requirement 38).
 - Changing the schedule, the triggers, the alerting or the visibility rules of the exhaustive run.
 - The weekly measured p90 per tier against the SLOs of requirement 1, the per-merged-pull-request
-  runner-minute measurement and the alert that either breach raises (issue #2425). Requirements 39 to 46
+  runner-minute measurement and the alert that either breach raises (decided against by the owner on 2026-12-21; not planned). Requirements 39 to 46
   declare and project the budget; they measure no run.
 - Detecting the tier of a pull request and tiering Build & Validate (issue #2423), the `ci-result`
   aggregate and the merge queue (issues #2419 and #2420). Requirement 1 states the tiers' budgets;

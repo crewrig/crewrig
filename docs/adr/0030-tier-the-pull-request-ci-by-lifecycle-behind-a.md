@@ -92,14 +92,14 @@ Tickets (all part of epic #2413):
 | #2422 | Retire the up-to-date precondition on `main` and gate the enqueue | #2419 |
 | #2423 | Tier Build & Validate by PR lifecycle | #2419, #2420, #2422 |
 | #2424 | Skip the `main` push when the merge queue ran the same tree | #2419, #2420 |
-| #2425 | Add a weekly per-tier p90 SLO alert | #2414, #2421, #2423 |
+| #2425 (closed not planned, owner decision 2026-12-21) | Add a weekly per-tier p90 SLO alert | #2414, #2421, #2423 |
 | #2426 | Report the critical-path delta in the R39 inertness check | #2421 |
 | #2427 | Rebalance the Windows lanes and launcher shards | gates the 12 min queue target |
 | #2428 | Profile the launcher suites | gates the 6 min ready target and moving successors to ready |
 
 This ADR's pull request carries the ADR only and edits no spec. **Spec 0147 R1 (two-minute critical path) stays the normative text until #2421 merges**, when #2421 amends it in place. Each later amendment ships in place, with a SemVer `version` bump and a logbook trace ([ADR-0029](0029-retire-delta-specs-amend-specs-in-place.md); `docs/spec-format.md`, *Amending a spec*, rule 4), in the implementation PR that realises it. Expected bump levels: MAJOR for 0147 R1 and for the 0287 R5 change; MINOR for additive requirements.
 
-- spec 0147 R1 becomes per-tier SLOs and runner-minute budgets, with new budget-check requirements (#2421, MAJOR for R1, the new requirements MINOR; the alert, #2425, MINOR);
+- spec 0147 R1 becomes per-tier SLOs and runner-minute budgets, with new budget-check requirements (#2421, MAJOR for R1, the new requirements MINOR; the alert, #2425, MINOR; #2425 was closed not planned by owner decision on 2026-12-21);
 - spec 0287 R1, R4, R5 and R21 (#2420, MAJOR because of R5); R22 to R26 and R30 (#2423, MINOR where additive, confirmed at amendment);
 - spec 0309 R6, the dedupe clause (#2424, MINOR);
 - spec 0288 R39, the critical-path delta (#2426, MINOR);
