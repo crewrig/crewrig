@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 4.0.1
+version: 4.1.0
 ---
 
 # CI execution speed
@@ -473,13 +473,27 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
       SHALL rise. The maxima of the classes `ci-capabilities`, `rules`, `skill-prose`,
       `agent-prose`, `skill-script`, `template`, `config` and `model-mapping` are lowered to the
       replayed counts. The classes still above their O1 maximum are not closed by grouping, which
-      #2487 declined (its decision D1, option c); the remaining gap is handed to selection (#2432)
-      and to tier placement (#2466). Where the reference of a class undercounts its worst file, the
+      #2487 declined (its decision D1, option c); the remaining gap is settled by the owner decision
+      of 2026-12-21 on #2466, recorded in the next item. Where the reference of a class undercounts its worst file, the
       change SHALL add one entry per such file, with a unique class name, a one-file `reference`, a
       `reason` that names the file, and maxima bounded at its replayed count: `taskfile-ci`,
       `ci-capabilities-extensions-other`, `workflow-governance-former-gate`, `agents-md-org`,
       `adr-0018`, `docs-prose-cli-matrix`, `config-plist-chroma`, `config-plist-mcp` and
       `template-crewrig`.
+    - On the tree of the close-out of #2466 (owner decision of 2026-12-21), the change SHALL record in
+      each entry the count it measures there, at draft and at ready, and no existing maximum SHALL
+      rise. The classes `lockfile`, `shared-lib`, `script-entry`, `test`, `taskfile`, `rules`,
+      `skill-script`, `skill-prose`, `agent-prose`, `extension`, `ci-capabilities`, `workflow`,
+      `model-mapping`, `config`, `template` and `built-output` keep their measured counts as their end
+      values, replacing the O1 maxima that assumed a grouping lever #2487 declined; tier placement of
+      `golden-regen-*`, `setup-oracle` and the artifact-reading suites is not a lever (it breaks the
+      draft/ready reuse of spec 0287 R38, and spec 0287 R43 rejected the queue-only placement), and
+      selection by import closure has no authority on any tier (spec 0325 R17). The `reason` of each of
+      these entries SHALL state the accepted end value, its holders and that owner decision, and no
+      `reason` SHALL name a lever that no open issue owns. The classes `readme`, `agents-md` and `spec`
+      are lowered to 5, 6 and 6 at both tiers, and the entry `agents-md-org` to 5 and 5, equal to their O1
+      maxima, where the trigger that held the gap read no file of the class; a trigger whose read is real
+      stays.
 
 ### Rationale: per-class job-count guard (requirement 47)
 
@@ -490,7 +504,10 @@ file class starts, so that such a widening fails in CI instead of costing runs
 quietly. The maxima only go down as the follow-up slices (#2473, #2475, #2476)
 land. As with requirement 40, `ci/ci-budget.yml` is the authority for the values;
 the spec states the rule. The owner's end values are recorded in issue #2466, not
-here.
+here. The close-out of #2466 (owner decision of 2026-12-21) accepts the measured counts of the
+code and artifact classes as their end values, because the lever that the O1 maxima assumed,
+grouping, was declined in #2487 and the other two candidates are closed (spec 0287 R38 and R43,
+spec 0325 R17).
 
 The references of the classes `workflow` and `taskfile` were chosen before the
 split of the gate stage by issue #2476. Since that split,

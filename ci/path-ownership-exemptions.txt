@@ -28,6 +28,8 @@
 **/.gitkeep	Empty-directory placeholders; they contain no code or configuration.
 .gitattributes	Git line-ending attributes; no script or test reads the file.
 LICENSE	Licence text; no check reads it.
+README.md	No `paths:`-filtered suite reads it; `repository-scan` (no `paths:` filter, member of `governance / checks`) checks its links on every change, and the merge queue runs everything (#2466 owner decision of 2026-12-21, spec 0147 R17).
+AGENTS.org.md	No `paths:`-filtered suite reads the repository's copy (the org-rules suites build their own organization directories, and the golden and oracle suites only copy the tree); `repository-scan` (no `paths:` filter, member of `governance / checks`) checks its links on every change, and the merge queue runs everything (#2466 owner decision of 2026-12-21, spec 0147 R17).
 renovate.json	Configuration of the external Renovate service, consumed outside CI.
 crewrig.config.toml.template	Adopter copy-to-activate template (`docs/adoption-guide.md`); no script or test reads it.
 config/.env.example	Reference listing of environment variables; no script or test reads it.

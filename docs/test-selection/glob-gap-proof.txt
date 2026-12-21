@@ -374,7 +374,7 @@ B hooks/antigravity-statusline-shim.ts | class B, 75% directory cover; code edge
 B hooks/worktree-git-guard.ts | class B, 75% directory cover; code edge: entry scripts/tests/setup-hooks-stale-migration.test.ts, chain scripts/tests/setup-hooks-stale-migration.test.ts -> scripts/tests/setup-hooks-stale-harness.ts -> scripts/lib/setup/flow.ts -> scripts/lib/setup/steps-agy.ts -> scripts/lib/setup/antigravity-hooks.ts -> hooks/worktree-git-guard.ts
 
 ## ci-pre-push-replay
-closure 9f29f30d345d2ece; paths 13 -> 13; class none
+closure bdfa6eec3dd48e7f; paths 13 -> 13; class none
 
 ## path-ownership-selftest
 closure 239ef27b1fe4c676; paths 19 -> 54; class A
@@ -828,7 +828,7 @@ A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/build-comp
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/build-components-frontmatter-fence.test.ts, chain scripts/tests/build-components-frontmatter-fence.test.ts -> scripts/tests/lib/build-sandbox.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## markdown-links
-closure 67329649803030a0; paths 6 -> 18; class A
+closure c2dbbaec00692162; paths 4 -> 16; class A
 A scripts/lib/ci-cache-guard/** | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -1301,7 +1301,7 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-task-prov
 closure 95e06ac1fa93ba70; paths 29 -> 29; class none
 
 ## golden-regen-setup
-closure b1316daa33a931e7; paths 14 -> 21; class none
+closure cf01879c2b6db471; paths 13 -> 20; class none
 R Taskfile.yml | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
 R ci/task-pin.json | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
 R ci/yq-pin.json | declared read, audit row golden-regen-setup (docs/test-selection.md, Per-capability audit)
@@ -1311,7 +1311,7 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## golden-regen-skills
-closure 2fde65bbbef93ed6; paths 16 -> 21; class none
+closure 09c34634312589a8; paths 15 -> 20; class none
 R Taskfile.yml | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row golden-regen-skills (docs/test-selection.md, Per-capability audit)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -1319,7 +1319,7 @@ C scripts/lib/taskfile-tree-parse.ts | R17 companions of the root Taskfile (spec
 C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
 
 ## golden-regen-base
-closure 5940e4f05484dadb; paths 14 -> 19; class none
+closure d01c7036ebf56cd5; paths 13 -> 18; class none
 R Taskfile.yml | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row golden-regen-base (docs/test-selection.md, Per-capability audit)
 C scripts/lib/taskfile-tree.ts | R17 companions of the root Taskfile (spec 0278 R17): the job lists Taskfile.yml, so it lists the tree and its companions
@@ -1384,7 +1384,7 @@ A scripts/tests/lib/guard-wiring-fixtures.ts | code edge: entry scripts/tests/ho
 A scripts/tests/lib/mutation-copy.ts | code edge: entry scripts/tests/mempalace-transcript-hook.test.ts, chain scripts/tests/mempalace-transcript-hook.test.ts -> scripts/tests/lib/mutation-copy.ts
 
 ## setup-oracle
-closure df1e9b584afeed3d; paths 27 -> 29; class none
+closure 1b0440598f9308ee; paths 26 -> 28; class none
 R ci/task-pin.json | declared read, audit row setup-oracle (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row setup-oracle (docs/test-selection.md, Per-capability audit)
 
@@ -1917,7 +1917,7 @@ R docs/agent-shell-environment.md | shard group (crewrig-launcher-ts, crewrig-la
 S docs/cli-matrix/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## skill-scripts-ts
-closure 913f5814e4ed9673; paths 26 -> 52; class A
+closure 34bfcccd7836656d; paths 25 -> 51; class A
 A hooks/worktree-git-guard.ts | code edge: entry scripts/tests/skill-scripts-copied-skill.test.ts, chain scripts/tests/skill-scripts-copied-skill.test.ts -> scripts/tests/lib/skill-scripts-observe.ts -> scripts/tests/lib/golden-normalize.ts -> scripts/tests/lib/worktree-fixtures.ts -> hooks/worktree-git-guard.ts
 A scripts/check-comment-size.ts | code edge: entry scripts/tests/skill-script-citations.test.ts, chain scripts/tests/skill-script-citations.test.ts -> scripts/check-comment-size.ts
 A scripts/reserve-spec-id.ts | code edge: entry scripts/tests/skill-scripts-spec-author-copied.test.ts, chain scripts/tests/skill-scripts-spec-author-copied.test.ts -> scripts/tests/lib/skill-scripts-spec-author-cli.ts -> scripts/reserve-spec-id.ts
