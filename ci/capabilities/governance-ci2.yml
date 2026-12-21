@@ -63,11 +63,11 @@ capabilities:
       - "ci/capabilities/**"
       - "artifacts/*/skills/**/*.md"
       - "scripts/tests/**"
+      - "hooks/mempalace-transcript.ts"
+      - "hooks/usage-capture.ts"
       - "scripts/**"
       - "package-lock.json"
       - "hooks/antigravity-statusline-shim.ts"
-      - "hooks/mempalace-transcript.ts"
-      - "hooks/usage-capture.ts"
       - "hooks/worktree-git-guard.ts"
     portability: portable
     changeset-gated: true
