@@ -42,12 +42,10 @@ their builder, never by hand-merging them.
    Linux container (native `arm64` on Apple silicon, so nothing is emulated), on
    the merge result of `HEAD` and the target. The Windows capabilities and the
    ones reported `skipped` are covered only by the queue. Every skip is printed
-   with an explicit reason, never silently. Seven jobs have no task, only the
+   with an explicit reason, never silently. Six jobs have no task, only the
    queue covers them: `usage-checks`, `repo-checks` and `integration-units`
-   (grouped, their member capabilities have tasks), `pr-scope`, `ci-result` and
-   `push-dedupe`, which read GitHub Actions context only, and, until #2506,
-   `runtime-foundations`, whose task would widen its `paths:` through the
-   wildcard `scripts/*.ts` and breach the `script-entry` budget class. See
+   (grouped, their member capabilities have tasks), and `pr-scope`, `ci-result`
+   and `push-dedupe`, which read GitHub Actions context only. See
    *Before an enqueue* in
    [`pre-push-guard.md`](pre-push-guard.md).
 

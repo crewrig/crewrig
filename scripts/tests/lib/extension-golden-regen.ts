@@ -23,9 +23,9 @@ import {
   goldenBytes,
   outputDirs,
   runBuildOn,
-  runTs,
   WIN32_OVERLAY,
 } from "./extension-run.ts";
+import { runTs } from "./extension-run-ts.ts";
 
 const GOLDEN = path.resolve(import.meta.dirname, "..", "fixtures", "extension-golden");
 

@@ -108,6 +108,8 @@ capabilities:
       - "model-mappings/**"
       - "hooks/**"
       - "ci/capabilities/**"
+      - "scripts/lib/setup/antigravity-tier.ts"
+      - "scripts/tests/lib/print-setup-declarations.ts"
       - "scripts/lib/build-components/**"
       - "scripts/lib/format-reference/**"
       - "scripts/lib/model-resolve/**"
@@ -172,8 +174,6 @@ capabilities:
       - "scripts/tests/lib/oracle-ts-runner.ts"
       - "scripts/tests/lib/path-scrub.ts"
       - "Taskfile.yml"
-      - "scripts/*.ts"
-      - "scripts/tests/*.test.ts"
       - "taskfiles/**"
       - "scripts/lib/governance/taskfile-tree-guard.ts"
     portability: portable

@@ -796,6 +796,10 @@
       "kind": "machinery",
       "reason": "the selection machinery: it lists the tracked files of the planner, the replay and the worker (SELECTION_MACHINERY, spec 0325 R5)"
     },
+    "artifacts/core/skills/pr-logbook/scripts/check-references.ts": {
+      "kind": "tooling",
+      "reason": "lists the tree of a revision passed as an argument (git ls-tree -r at that revision) to resolve the references of a pull request body; a skill script, not a suite, reached through the declared wide site of skill-scripts-pr-logbook-cli.ts (#2506)"
+    },
     "artifacts/core/skills/developer/scripts/pre-handoff.ts": {
       "kind": "tooling",
       "reason": "lists untracked files only (git ls-files --others) for the developer skill's handoff scope; no tracked file is enumerated"

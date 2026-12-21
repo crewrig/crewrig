@@ -126,6 +126,7 @@
   "ci:release-driver-modules-ts": "taskfiles/ci/modules.yml",
   "ci:release-framework-modules-ts": "taskfiles/ci/modules.yml",
   "ci:repository-scan": "taskfiles/ci/governance-b.yml",
+  "ci:runtime-foundations": "taskfiles/ci/integration.yml",
   "ci:setup": "taskfiles/ci/extensions.yml",
   "ci:setup-modules-ts": "taskfiles/ci/modules.yml",
   "ci:setup-oracle": "taskfiles/ci/integration.yml",

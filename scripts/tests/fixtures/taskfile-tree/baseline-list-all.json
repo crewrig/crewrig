@@ -508,6 +508,10 @@
     "desc": "Scan the repository for machine paths, broken Markdown links and core-path drift (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:runtime-foundations",
+    "desc": "Run the runtime-foundations CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:setup",
     "desc": "Run the setup CI capability (pre-push mirror of the CI job)"
   },

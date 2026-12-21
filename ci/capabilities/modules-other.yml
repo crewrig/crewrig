@@ -331,6 +331,7 @@ capabilities:
       - "scripts/tests/lib/**"
       - "taskfiles/ci.yml"
       - "taskfiles/ci/modules.yml"
+      - "scripts/usage-capture-optin.ts"
       - "artifacts/core/skills/init-expertise/scripts/**"
       - "artifacts/core/skills/init-team/scripts/**"
       - "scripts/build-antigravity-extension.ts"

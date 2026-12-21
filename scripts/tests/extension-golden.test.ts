@@ -23,8 +23,8 @@ import {
   extensionRoot,
   outputDirs,
   runBuildOn,
-  runTs,
 } from "./lib/extension-run.ts";
+import { runTs } from "./lib/extension-run-ts.ts";
 
 const GOLDEN = path.resolve(import.meta.dirname, "fixtures", "extension-golden");
 

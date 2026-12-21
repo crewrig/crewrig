@@ -189,6 +189,9 @@ capabilities:
       - "scripts/lib/antigravity-migrate.ts"
       - "extensions/**"
       - "artifacts/core/fragments/subagent-conventions.md"
+      - "scripts/crewrig-cli.ts"
+      - "scripts/lib/hook-command.ts"
+      - "scripts/lib/hook-descriptor.ts"
       - "scripts/lib/build-components/**"
       - "scripts/lib/ci-cache-guard/**"
       - "scripts/lib/format-reference/**"
@@ -253,7 +256,6 @@ capabilities:
       - "scripts/lib/setup/tier-preflight.ts"
       - "scripts/lib/worktree-claim/launch-windows.ts"
       - "scripts/lib/worktree-claim/types.ts"
-      - "scripts/*.ts"
     portability: portable
     changeset-gated: true
     requires:

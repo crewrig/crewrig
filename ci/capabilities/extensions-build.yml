@@ -253,6 +253,8 @@ capabilities:
       - "scripts/tests/fixtures/setup-golden/**"
       - "scripts/tests/fixtures/setup-declarations/**"
       - "scripts/tests/setup-flow-fixtures.ts"
+      - "hooks/mempalace-transcript.ts"
+      - "hooks/usage-capture.ts"
       - "package-lock.json"
       - "hooks/antigravity-statusline-shim.ts"
       - "hooks/worktree-git-guard.ts"

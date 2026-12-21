@@ -147,9 +147,7 @@ describe("never runs in CI", () => {
   test("the unit suite runs inside the runtime-foundations capability, without the paid script", () => {
     const cap = readReferenceText(repo);
     const block = cap.slice(cap.indexOf("  - id: runtime-foundations"));
-    const line = block
-      .split("\n")
-      .find((l) => l.includes("scripts/tests/node-floor-guard.test.ts"));
+    const line = block.split("\n").find((l) => l.includes("scripts/tests/paths.test.ts"));
     assert.match(line ?? "", /--test .* scripts\/tests\/fixed-context-probe\.test\.ts/);
   });
 });
