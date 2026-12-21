@@ -5,12 +5,14 @@
 # windows-history-import, windows-service-task, windows-services, windows-build, windows-governance and windows-tooling.
 # Five are queue-only lane successors: windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c,
 # windows-crewrig-author and windows-crewrig-extension (spec 0321 step 9, ticket #2156, spec 0320).
-# The input `tier` (spec 0287 R35) is the tier of the run, passed by build.yml from pr-scope. The five successors read
-# it: their condition (R36) skips them at `ready`, on a pull request only, so a ready run is green without them.
-# The input `selected` (spec 0287 R28) is the path selection of pr-scope. The six ready-set jobs (the five lane heads and
-# windows-service-task) run on the predicate W of R28 at ready, and at the other tiers they run whatever the paths say:
-# GATE_FORCE (job or member step env, issue #2475) makes the runtime gate of ci-job agree with that. The five successors
-# carry the same job env, so at tier full their gate runs every step too (R36).
+# The input `tier` (spec 0287 R35, spec 0328) is the tier of the run, passed by build.yml from pr-scope. The five
+# successors read it: their condition (R36) skips them at `ready` on a pull request, so a ready run has only the six
+# ready-set jobs (the five lane heads and windows-service-task). The input `selected` (spec 0287 R28, spec 0327) is the
+# path selection of pr-scope: at `ready` a ready-set job runs only when the predicate W of R28 holds for it. When it
+# holds for none, every job of this workflow skips and the caller ends `skipped`, which scripts/ci-result.ts permits at
+# `ready`. At the other tiers the six ignore `selected`: on a pull request GATE_FORCE (job or member step env, issue
+# #2475) makes the runtime gate of ci-job run every step, and on a push the gate reads the paths of the diff. The five
+# successors carry the same job env, so on a pull request at any tier but `ready` their gate runs every step too (R36).
 # The event guard in that condition is not redundant: on a push the offline check of spec 0309 R6(c) cannot read an
 # input, and accepts an `inputs.*` operand only when the condition holds whatever its value. An empty tier (a failed
 # pr-scope) and every tier but ready run the successors, as full does.

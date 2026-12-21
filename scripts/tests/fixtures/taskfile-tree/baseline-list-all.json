@@ -1061,7 +1061,7 @@
   },
   {
     "name": "test-runtime-foundations",
-    "desc": "Run the floor guard, dependency-step and shared-module suites, as CI does (spec 0240)"
+    "desc": "Run the runtime-foundations capability's suites, as CI does (spec 0240)"
   },
   {
     "name": "test-skill-evals",

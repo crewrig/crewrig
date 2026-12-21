@@ -204,11 +204,13 @@ jobs:
     with:
       selected: ${{ needs.gate.outputs.selected }}
 
-  # Spec 0287 R23, R35 and R36: skipped on a pull request whose pr-scope succeeded with spec-only true or with tier
-  # draft, and on a deduplicated push (the last operand, R34). The tier operand sits inside the pull-request group, so a
-  # push keeps the condition true whatever pr-scope holds (spec 0309 R6(c)). `tier` reaches _ci-windows.yml, where the
-  # five queue-only successors skip at ready; the windows caller itself reports success at ready. `selected` (R28) reaches
-  # the ready-set Windows jobs, which filter by path at ready only (issue #2475).
+  # Spec 0287 R23 (spec 0327), R35 and R36 (spec 0328): skipped on a pull request whose pr-scope succeeded with spec-only
+  # true or with tier draft, and on a deduplicated push (the last operand, R34). The tier operand sits inside the
+  # pull-request group, so a push keeps the condition true whatever pr-scope holds (spec 0309 R6(c)). At tier ready, not
+  # spec-only, the caller runs and its five queue-only successors skip, so the ready run is the six ready-set jobs only:
+  # the caller reports success when one of them runs and passes, and `skipped` when the path selection (`selected`, R28)
+  # picks none of them, which scripts/ci-result.ts permits at ready. `selected` reaches those jobs, which filter by path at
+  # ready only (issue #2475).
   windows:
     needs: [pr-scope, push-dedupe]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.spec-only != 'true' && needs.pr-scope.outputs.tier != 'draft')) && (needs.push-dedupe.result != 'success' || needs.push-dedupe.outputs.deduped != 'true') }}
