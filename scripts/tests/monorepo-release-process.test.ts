@@ -10,6 +10,7 @@ import { describe, it } from "node:test";
 
 import { runRehearse, runSemanticRelease } from "../lib/monorepo-release/engine.ts";
 import { killAll, spawnCapture, spawnInherit, spawnTee } from "../lib/monorepo-release/spawn.ts";
+import { ACK_SEQUENCED_CHILD } from "./lib/ack-sequenced-child.ts";
 
 const NODE = process.execPath;
 const env = { ...process.env };
@@ -25,38 +26,19 @@ function node(script: string, ...args: string[]): string[] {
 
 describe("spawnTee", () => {
   it("forwards both streams in arrival order and returns the merged output and status", async () => {
-    // Two different pipes have no cross-pipe order of their own: whichever is readable first in an
-    // event-loop turn is delivered first, whatever the child wrote first. So the child never relies
-    // on a timer to separate its writes: it writes a piece only after the parent has acknowledged
-    // the previous one (the `out` callback creates an ack file), which makes the arrival order the
-    // write order under any host load. The deadline is only a hang guard (exit 9), not a property.
+    // The child writes each piece after the parent acknowledged the previous one (see the helper).
     const dir = tmpDir();
     try {
       const chunks: string[] = [];
       const ack = (n: number): string => path.join(dir, `ack-${n}`);
-      const script =
-        "const fs=require('node:fs');" +
-        "const waitFor=(file,then)=>{const stop=Date.now()+30000;" +
-        "const tick=()=>{if(fs.existsSync(file))return then();" +
-        "if(Date.now()>stop)process.exit(9);setTimeout(tick,5)};tick()};" +
-        "process.stdout.write('one\\n');" +
-        "waitFor(process.argv[1],()=>{process.stderr.write('two\\n');" +
-        "waitFor(process.argv[2],()=>{process.stdout.write('three\\n');process.exitCode=3})})";
-      const result = await spawnTee(node(script, ack(1), ack(2)), {
+      const result = await spawnTee(node(ACK_SEQUENCED_CHILD, ack(1), ack(2)), {
         cwd: os.tmpdir(),
         env,
-        out: (chunk) => {
-          chunks.push(chunk);
-          fs.writeFileSync(ack(chunks.length), "");
-        },
+        out: (chunk) => fs.writeFileSync(ack(chunks.push(chunk)), ""), // acknowledge each piece
       });
       assert.equal(result.status, 3);
       assert.equal(result.output, "one\ntwo\nthree\n");
-      assert.deepEqual(
-        chunks,
-        ["one\n", "two\n", "three\n"],
-        "one piece per write, in write order",
-      );
+      assert.deepEqual(chunks, ["one\n", "two\n", "three\n"], "one piece per write, in order");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
