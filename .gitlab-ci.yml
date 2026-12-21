@@ -5249,6 +5249,7 @@ release-driver-modules-ts:
         - "scripts/lib/install/spawn.ts"
         - "scripts/lib/rules-split-ab/scratch.ts"
         - "scripts/lib/usage-capture/index.js"
+        - "scripts/tests/lib/ack-sequenced-child.ts"
         - "scripts/lib/framework-release/**"
         - "scripts/tests/monorepo-release-*.test.ts"
         - "scripts/tests/lib/release-*.ts"

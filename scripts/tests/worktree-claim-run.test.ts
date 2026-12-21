@@ -176,8 +176,17 @@ interface Live {
   readonly stderr: () => string;
 }
 
-/** Start `run` as a child and wait until its claim exists, so a signal lands while the command runs. */
-async function startRun(fx: Fixture, command: string[], detached: boolean): Promise<Live> {
+/**
+ * Start `run` as a child and wait until the wrapped command says it is running (its `ready` marker), so a
+ * signal lands while the command runs: the claim file alone only proves the claim was taken, not that
+ * `run` installed its listeners or spawned the command yet.
+ */
+async function startRun(
+  fx: Fixture,
+  command: string[],
+  detached: boolean,
+  ready: string,
+): Promise<Live> {
   const child = spawn(process.execPath, [CLAIM_TS, "run", "--agent", "alice", "--", ...command], {
     cwd: fx.wt,
     env: cleanEnv(),
@@ -191,58 +200,90 @@ async function startRun(fx: Fixture, command: string[], detached: boolean): Prom
   const closed = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
     child.on("exit", (code, signal) => resolve({ code, signal }));
   });
-  for (let i = 0; i < 200 && !fs.existsSync(path.join(fx.claimDir, "holder")); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  // Hang guard only (a command that never starts): not a time property of the code under test.
+  const stop = Date.now() + 60_000;
+  while (!fs.existsSync(ready) && Date.now() < stop) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
   }
+  assert.ok(fs.existsSync(ready), `the command never started: ${stderr}`);
   assert.ok(fs.existsSync(fx.claimDir), "the claim was taken");
-  await new Promise((resolve) => setTimeout(resolve, 150));
   return { pid: child.pid ?? 0, closed, stderr: () => stderr };
 }
 
-const sleeper = (marker: string, ms: number): string[] =>
-  node(
-    `setTimeout(() => { require("node:fs").writeFileSync(${JSON.stringify(marker)}, "done"); }, ${ms})`,
+/**
+ * A command that says it is running (`ready`), then ends only when the test releases it (`go`), writing
+ * `done` as its last act. No timer decides when it ends, so a slow host cannot end it before the
+ * assertions ran; the 60 s bound only stops an orphan from outliving a failed test.
+ */
+interface Blocker {
+  readonly command: string[];
+  readonly done: string;
+  readonly ready: string;
+  readonly release: () => void;
+}
+const blocker = (): Blocker => {
+  const dir = realTmp("crewrig-marker-");
+  const done = path.join(dir, "done");
+  const ready = path.join(dir, "ready");
+  const go = path.join(dir, "go");
+  const j = JSON.stringify;
+  const command = node(
+    `const fs = require("node:fs"); fs.writeFileSync(${j(ready)}, "ready"); ` +
+      `const stop = Date.now() + 60000; ` +
+      `const tick = () => { if (fs.existsSync(${j(go)})) fs.writeFileSync(${j(done)}, "done"); ` +
+      `else if (Date.now() < stop) setTimeout(tick, 10); }; tick();`,
   );
+  return { command, done, ready, release: () => fs.writeFileSync(go, "") };
+};
 
 describe("interrupt and termination (R21, POSIX)", { skip: SKIP_POSIX }, () => {
   test("SIGTERM to run alone: the command is untouched, the claim is held until it ends, then released; the code is the command's", async () => {
     const fx = makeFixture();
-    const marker = path.join(realTmp("crewrig-marker-"), "done");
-    const live = await startRun(fx, sleeper(marker, 1500), false);
+    const cmd = blocker();
+    const live = await startRun(fx, cmd.command, false, cmd.ready);
     process.kill(live.pid, "SIGTERM");
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // Absence of a reaction cannot be awaited as an event: give run a grace period. The command
+    // ends only on `release`, so a slow host cannot let it finish inside that window.
+    await new Promise((resolve) => setTimeout(resolve, 300));
     assert.equal(fs.existsSync(fx.claimDir), true, "not released while the command still runs");
-    assert.equal(fs.existsSync(marker), false, "the command was not interrupted");
+    assert.equal(fs.existsSync(cmd.done), false, "the command was not interrupted");
+    cmd.release();
     const end = await live.closed;
     assert.equal(end.signal, null, "run did not die of the signal");
     assert.equal(end.code, 0, live.stderr());
-    assert.equal(fs.existsSync(marker), true);
+    assert.equal(fs.existsSync(cmd.done), true);
     assert.equal(fs.existsSync(fx.claimDir), false, "released after the command ended");
     assert.deepEqual(actions(fx), ["take", "release"]);
   });
 
   test("SIGINT to the whole process group: the command dies of it, run exits 130 and releases the claim", async () => {
     const fx = makeFixture();
-    const marker = path.join(realTmp("crewrig-marker-"), "done");
-    const live = await startRun(fx, sleeper(marker, 5000), true);
+    const cmd = blocker();
+    const live = await startRun(fx, cmd.command, true, cmd.ready);
     process.kill(-live.pid, "SIGINT");
     const end = await live.closed;
     assert.equal(end.code, 130, `${end.signal} ${live.stderr()}`);
-    assert.equal(fs.existsSync(marker), false);
+    assert.equal(fs.existsSync(cmd.done), false);
     assert.equal(fs.existsSync(fx.claimDir), false, "released once the command ended");
     assert.deepEqual(actions(fx), ["take", "release"]);
   });
 
   test("SIGHUP is not handled: run is ended by it at once (v1-F7), as the shell tool's INT/TERM-only trap left it", async () => {
     const fx = makeFixture();
-    const marker = path.join(realTmp("crewrig-marker-"), "done");
-    const live = await startRun(fx, sleeper(marker, 1500), true);
-    process.kill(live.pid, "SIGHUP");
-    const started = Date.now();
-    const end = await live.closed;
-    assert.equal(end.signal, "SIGHUP", `code ${end.code}`);
-    assert.ok(Date.now() - started < 1000, "run did not wait for the command");
-    // The orphaned command finishes by itself; the claim it leaves is the shell tool's too.
-    process.kill(-live.pid, "SIGKILL");
+    const cmd = blocker();
+    // `ready` proves the command is running in run's own process group, so the group still exists
+    // for the final SIGKILL, and that run installed its listeners and spawned before the signal.
+    const live = await startRun(fx, cmd.command, true, cmd.ready);
+    try {
+      process.kill(live.pid, "SIGHUP");
+      const end = await live.closed;
+      assert.equal(end.signal, "SIGHUP", `code ${end.code}`);
+      // run ended while the command is still blocked: it did not wait for the command.
+      assert.equal(fs.existsSync(cmd.done), false, "run did not wait for the command");
+      assert.equal(fs.existsSync(fx.claimDir), true, "the claim it leaves is the shell tool's too");
+    } finally {
+      // The orphaned command would otherwise run on until its own bound.
+      process.kill(-live.pid, "SIGKILL");
+    }
   });
 });

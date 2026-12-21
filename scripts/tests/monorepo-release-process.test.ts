@@ -10,6 +10,7 @@ import { describe, it } from "node:test";
 
 import { runRehearse, runSemanticRelease } from "../lib/monorepo-release/engine.ts";
 import { killAll, spawnCapture, spawnInherit, spawnTee } from "../lib/monorepo-release/spawn.ts";
+import { ACK_SEQUENCED_CHILD } from "./lib/ack-sequenced-child.ts";
 
 const NODE = process.execPath;
 const env = { ...process.env };
@@ -25,20 +26,22 @@ function node(script: string, ...args: string[]): string[] {
 
 describe("spawnTee", () => {
   it("forwards both streams in arrival order and returns the merged output and status", async () => {
-    const chunks: string[] = [];
-    const script =
-      "process.stdout.write('one\\n');" +
-      "setTimeout(()=>{process.stderr.write('two\\n');" +
-      "setTimeout(()=>{process.stdout.write('three\\n');process.exitCode=3},60)},60)";
-    const result = await spawnTee(node(script), {
-      cwd: os.tmpdir(),
-      env,
-      out: (chunk) => chunks.push(chunk),
-    });
-    assert.equal(result.status, 3);
-    assert.equal(result.output, "one\ntwo\nthree\n");
-    assert.equal(chunks.join(""), "one\ntwo\nthree\n");
-    assert.ok(chunks.length >= 2, "the output arrived in more than one piece, not at the end");
+    // The child writes each piece after the parent acknowledged the previous one (see the helper).
+    const dir = tmpDir();
+    try {
+      const chunks: string[] = [];
+      const ack = (n: number): string => path.join(dir, `ack-${n}`);
+      const result = await spawnTee(node(ACK_SEQUENCED_CHILD, ack(1), ack(2)), {
+        cwd: os.tmpdir(),
+        env,
+        out: (chunk) => fs.writeFileSync(ack(chunks.push(chunk)), ""), // acknowledge each piece
+      });
+      assert.equal(result.status, 3);
+      assert.equal(result.output, "one\ntwo\nthree\n");
+      assert.deepEqual(chunks, ["one\n", "two\n", "three\n"], "one piece per write, in order");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("appends the output to the log file", async () => {

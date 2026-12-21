@@ -435,8 +435,13 @@ process.stdout.write(JSON.stringify({ wing: mirror.resolveWing(args[0]), cwd: pr
 });
 
 describe("a record written from an archive with the mirror enabled is drained by the shipped mirror.js, not by scripts/usage-mirror.ts", () => {
-  /** Poll until `done()` holds, for at most `ms`: the catch-up is a detached process that outlives the write. */
-  async function until(done: () => boolean, ms = 25_000): Promise<boolean> {
+  /**
+   * Poll until `done()` holds: the catch-up is a detached process that outlives the write, so there is no
+   * handle to await and the state is the only event. `ms` is a hang guard, not a property of the code: it
+   * is wide because it must outlast the start of a detached Node.js process on a host that runs several
+   * suites at once; a passing run returns as soon as the marker moves.
+   */
+  async function until(done: () => boolean, ms = 120_000): Promise<boolean> {
     const stop = Date.now() + ms;
     while (Date.now() < stop) {
       if (done()) return true;

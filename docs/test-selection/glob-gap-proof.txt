@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1236 lines over 65 capabilities; B 931 lines over 11 capabilities; R 61 lines over 16 capabilities; W 9 lines over 8 capabilities; H 4 lines over 1 capabilities; S 21 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
+# Added: A 1237 lines over 65 capabilities; B 931 lines over 11 capabilities; R 61 lines over 16 capabilities; W 9 lines over 8 capabilities; H 4 lines over 1 capabilities; S 21 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
 
 ## build
 closure c1df7627c2b28b78; paths 5 -> 5; class none
@@ -2052,7 +2052,7 @@ R docs/agent-shell-environment.md | shard group (crewrig-launcher-ts, crewrig-la
 S docs/cli-matrix/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## release-driver-modules-ts
-closure e6c4fb3da1d14af3; paths 34 -> 56; class A
+closure c2c9707748d023af; paths 34 -> 57; class A
 A scripts/release-package-extension.ts | code edge: entry scripts/tests/monorepo-release-config.test.ts, chain scripts/tests/monorepo-release-config.test.ts -> scripts/release-package-extension.ts
 A scripts/release-pr.ts | code edge: entry scripts/tests/monorepo-release-flows-publish.test.ts, chain scripts/tests/monorepo-release-flows-publish.test.ts -> scripts/lib/monorepo-release/flow-deps.ts -> scripts/release-pr.ts
 A scripts/release-sync-manifests.ts | code edge: entry scripts/tests/monorepo-release-config.test.ts, chain scripts/tests/monorepo-release-config.test.ts -> scripts/release-sync-manifests.ts
@@ -2069,6 +2069,7 @@ A scripts/lib/extension/json-write.ts | code edge: entry scripts/tests/monorepo-
 A scripts/lib/install/spawn.ts | code edge: entry scripts/tests/monorepo-release-scratch.test.ts, chain scripts/tests/monorepo-release-scratch.test.ts -> scripts/lib/install/spawn.ts
 A scripts/lib/rules-split-ab/scratch.ts | code edge: entry scripts/tests/monorepo-release-scratch.test.ts, chain scripts/tests/monorepo-release-scratch.test.ts -> scripts/lib/rules-split-ab/scratch.ts
 A scripts/lib/usage-capture/index.js | code edge: entry scripts/tests/monorepo-release-clone-modules.test.ts, chain scripts/tests/monorepo-release-clone-modules.test.ts -> scripts/lib/usage-capture/index.js
+A scripts/tests/lib/ack-sequenced-child.ts | code edge: entry scripts/tests/monorepo-release-process.test.ts, chain scripts/tests/monorepo-release-process.test.ts -> scripts/tests/lib/ack-sequenced-child.ts
 S scripts/lib/framework-release/** | class S, scan declared by scripts/tests/monorepo-release-file-size.test.ts (spec 0325 R15)
 S scripts/tests/monorepo-release-*.test.ts | class S, scan declared by scripts/tests/monorepo-release-file-size.test.ts (spec 0325 R15)
 S scripts/tests/lib/release-*.ts | class S, scan declared by scripts/tests/monorepo-release-file-size.test.ts (spec 0325 R15)
