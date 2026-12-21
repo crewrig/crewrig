@@ -160,6 +160,10 @@
     "desc": "Fail when a skill or agent description exceeds the length cap (pre-push mirror of the CI job)"
   },
   {
+    "name": "ci:check-feedback-routing",
+    "desc": "Run the check-feedback-routing CI capability (pre-push mirror of the CI job)"
+  },
+  {
     "name": "ci:check-metadata-keys",
     "desc": "Run the check-metadata-keys CI capability (pre-push mirror of the CI job)"
   },
@@ -526,6 +530,10 @@
   {
     "name": "ci:skill-scripts-ts",
     "desc": "Run the skill-scripts-ts CI capability (pre-push mirror of the CI job)"
+  },
+  {
+    "name": "ci:test-harness-curate",
+    "desc": "Run the test-harness-curate CI capability (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:test-wiring",

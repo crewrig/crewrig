@@ -393,6 +393,7 @@ capabilities:
       - "extensions/**"
       - "scripts/check-feedback-routing.ts"
       - "scripts/lib/**"
+      - "package-lock.json"
     portability: portable
     requires:
       runtime: node@24

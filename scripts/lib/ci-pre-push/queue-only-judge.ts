@@ -63,11 +63,12 @@ export const NETWORK_SKIPS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Queue members that have no `ci:<id>` task by decision (R24d2), each with its reason: the job reads GitHub Actions
- * context (the run, its `needs`, the event, the forge API) that a checkout does not have, so a local task would run
- * nothing of what the job checks (the same fact is the `exception.evidence` of the capability), or a task would widen
- * the member's `paths:` through the spec 0325 proof and breach a budget class (#2506). Every other queue member has a
- * task (a test pins that closure).
+ * Queue members that have no `ci:<id>` task by decision (R24d2), each with its reason. `pr-scope`, `ci-result` and
+ * `push-dedupe` read GitHub Actions context (the run, its `needs`, the event, the forge API) that a checkout does not
+ * have, so a local task would run nothing of what the job checks (the same fact is the `exception.evidence` of the
+ * capability). `runtime-foundations` is different: its task would run real checks, but it would widen the member's
+ * `paths:` through the spec 0325 proof and breach the script-entry budget class, so no task ships until the wide-site
+ * decision of #2431 (tracked in #2506). Every other queue member has a task (a test pins that closure).
  */
 export const NO_TASK_REASONS: Readonly<Record<string, string>> = {
   "pr-scope":
@@ -76,13 +77,8 @@ export const NO_TASK_REASONS: Readonly<Record<string, string>> = {
     "it aggregates the `needs` context of the build.yml run, which only a GitHub Actions run has",
   "push-dedupe":
     "it looks for a green merge_group run of the pushed tree through the forge API and feeds the `if:` of the build.yml callers: a checkout has none of that context",
-  // A task would put the member into the spec 0325 closure proof, widen its `paths:` and breach per_class_jobs (#2506).
-  "check-feedback-routing":
-    "a task would widen its paths: by 1 (package-lock.json) and breach the lockfile budget class, tracked in #2506",
-  "test-harness-curate":
-    "a task would widen its paths: by 33 script paths and breach the script-entry budget class, tracked in #2506",
   "runtime-foundations":
-    "a task would widen its paths: by 19 script paths and breach the script-entry budget class, tracked in #2506",
+    "a task would widen its paths: through the wildcard scripts/*.ts that the glob gap listing reads from wide template sites (declared `test-select: loads`, read as wildcard by design) and breach the script-entry budget class (25 > 24 draft, 31 > 30 ready), pending the wide-site decision left open by #2431, tracked in #2506",
 };
 
 /** The executable behind a `requires.tools` name, where the two differ. */

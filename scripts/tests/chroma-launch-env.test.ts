@@ -25,7 +25,8 @@ async function child(unscrubbedEnv: boolean): Promise<string> {
       ["-e", "require('fs').writeFileSync(process.env.OUT, process.env.HF_TOKEN ?? 'absent')"],
       { env: { PATH: process.env["PATH"], HF_TOKEN: "kept", OUT: out }, unscrubbedEnv },
     );
-    for (let i = 0; i < 100 && !fs.existsSync(out); i++)
+    // The child creates the file, then writes it: wait for content, not only for the file, or the read races the write.
+    for (let i = 0; i < 100 && !(fs.existsSync(out) && fs.statSync(out).size > 0); i++)
       await new Promise((r) => setTimeout(r, 50));
     return fs.readFileSync(out, "utf8");
   } finally {

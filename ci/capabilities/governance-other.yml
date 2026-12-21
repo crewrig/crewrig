@@ -131,6 +131,7 @@ capabilities:
       - "artifacts/library/skills/harness-curator/**"
       - "scripts/tests/harness-curator-*"
       - "scripts/tests/lib/**"
+      - "scripts/lib/mempalace-python.ts"
     portability: portable
     requires:
       runtime: node@24
