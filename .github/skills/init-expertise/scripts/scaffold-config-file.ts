@@ -13,8 +13,8 @@ process.removeAllListeners("warning");
 void (() => {
   const DEFAULT_PREAMBLE = `> **Mutual growth.** Help me keep my own skills current as we work: point out
 > what I should learn, and leave me able to do the work without you.`;
-  const DEFAULT_CLOSING = `_Refine this document as the user's preferences and the project's direction
-become clear._`;
+  const DEFAULT_CLOSING = `_Keep these configuration files aligned with the user's preferences and the
+project's direction as they become clear._`;
 
   const fs = process.getBuiltinModule("node:fs");
   const path = process.getBuiltinModule("node:path");

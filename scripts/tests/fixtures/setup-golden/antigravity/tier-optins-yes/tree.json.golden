@@ -39,7 +39,7 @@
     {"path":"<HOME>/.gemini/antigravity-cli/60_TOOLS.md","kind":"file","mode":"0644","sha256":"7dda8f4f052f5950dafe54a070f75e39342b634b3215e135905e4db4a2b9fcb8"},
     {"path":"<HOME>/.gemini/antigravity-cli/65_TOOLS.md","kind":"file","mode":"0644","sha256":"repo:config/TOOLS.md"},
     {"path":"<HOME>/.gemini/config","kind":"dir"},
-    {"path":"<HOME>/.gemini/config/AGENTS.md","kind":"file","mode":"0644","sha256":"dce0c11ccd59c5923f122e6ea2445207077481b8eb39cdc44b26de61cd0ebf8b"},
+    {"path":"<HOME>/.gemini/config/AGENTS.md","kind":"file","mode":"0644","sha256":"8323b77872204a23b4c3711ca75d3aba505f9804074fa9c18dba4ab47b7392a7"},
     {"path":"<HOME>/.gemini/config/agents","kind":"dir"},
     {"path":"<HOME>/.gemini/config/agents/demo-community.md","kind":"file","mode":"0644","sha256":"repo:dist/community/.agents/agents/demo-community.md"},
     {"path":"<HOME>/.gemini/config/agents/demo-org.md","kind":"file","mode":"0644","sha256":"repo:dist/org/.agents/agents/demo-org.md"},
