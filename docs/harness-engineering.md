@@ -37,7 +37,7 @@ the friction wing is the curator's job, not the working agent's.
 ## Recognition signals — when to tag
 
 A friction is tagged when one of a fixed set of recognition signals fires.
-Tagging is mandatory the moment a signal fires, not optional or deferred:
+The agent tags it before it resumes work:
 
 - **User pushback** — the user contests, corrects, or reverts the agent's
   action, or reformulates the same intent because the previous response was
@@ -51,9 +51,6 @@ Tagging is mandatory the moment a signal fires, not optional or deferred:
   ambiguous, contradictory, or out of date.
 - **Safeguard friction** — a rule or guard blocks a legitimate action and forces
   a workaround the agent had to explain to the user.
-
-When in doubt, tag. Over-reporting is curatable; an un-reported friction that
-bites the next agent is the failure mode the loop exists to prevent.
 
 ## The friction taxonomy
 
@@ -73,8 +70,8 @@ Each friction carries a structured payload — at minimum a non-empty
 `writer_agent` and one `evidence:` entry, plus optional `canonical`, `severity`,
 and `suggestion` fields. The full payload schema, the recognition-signal
 definitions, and the rules for what *not* to tag are specified normatively in
-the system-context store (`~/.crewrig/system-context/friction-logging.md`,
-source: `artifacts/core/system-context/friction-logging.md`), which the
+the system-context store (`~/.crewrig/system-context/friction-reporting-reference.md`,
+source: `artifacts/core/system-context/friction-reporting-reference.md`), which the
 `harness-report` skill operationalizes.
 
 ## What not to tag
