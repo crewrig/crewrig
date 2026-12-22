@@ -22,7 +22,7 @@ describe("validateManifest", () => {
     assert.deepEqual(validateManifest(P, m, { libDir: LIB_DIR }), []);
   });
 
-  test("lines come in the shell's pass order: shape, per-CLI key, hooks, MCP", () => {
+  const assertPassOrder = (libDir: string): void => {
     const m = parseJson(
       JSON.stringify({
         name: "e",
@@ -34,12 +34,28 @@ describe("validateManifest", () => {
       P,
     );
     assert.ok(m instanceof Map);
-    const lines = validateManifest(P, m, { libDir: LIB_DIR });
+    const lines = validateManifest(P, m, { libDir });
+    // Needles carry message text: a line embeds absolute paths, so a bare word can match one (#2535).
     const at = (needle: string): number => lines.findIndex((l) => l.includes(needle));
     assert.ok(at("retired 'components'") >= 0);
     assert.ok(at("retired 'components'") < at("inadmissible per-CLI key"));
     assert.ok(at("inadmissible per-CLI key") < at("generic 'hooks' section"));
-    assert.ok(at("generic 'hooks' section") < at("mempalace"));
+    assert.ok(at("generic 'hooks' section") < at("MCP server 'mempalace'"));
+  };
+
+  test("lines come in the shell's pass order: shape, per-CLI key, hooks, MCP", () => {
+    assertPassOrder(LIB_DIR);
+  });
+
+  test("the pass-order needles ignore the words of an embedded path", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ext-validate-all-"));
+    try {
+      const libDir = path.join(dir, "mempalace");
+      fs.symlinkSync(LIB_DIR, libDir, "junction");
+      assertPassOrder(libDir);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("an unreadable allowlist admits no per-CLI key (fail-closed)", () => {
