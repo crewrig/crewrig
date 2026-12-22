@@ -142,7 +142,7 @@ Gaps, by design of the mappings:
 
 - GitHub Copilot CLI emits nothing for any agent: both `intelligence` and `reasoning` are `unsupported-on-cli`, so the column is omitted.
 - Gemini CLI drops `reasoning` (`model-drop ... unsupported-on-cli`) and resolves from `intelligence` alone.
-- Antigravity CLI encodes the `reasoning` rung in the model name: every rung has `-low`, `-medium` and `-high` variants. A declared rung with no exact variant (`xhigh`, `max`) selects the nearest lower one, with a `reasoning-rung-substituted` note. A source that declares no `reasoning` gets `-medium`, the lowest-ranked variant of each rung (spec 0197 requirement 23).
+- Antigravity CLI encodes the `reasoning` rung in the model name. Helium and Neon each declare `-low`, `-medium`, `-high` and `-xhigh` variants, so every reasoning rung a core agent declares has an exact variant. Of the rungs a profile can declare, only `max` (nearest lower: `xhigh`) and `none` (nearest higher: `low`) have none; each selects that neighbour with a `reasoning-rung-substituted` note. A source that declares no `reasoning` gets `-medium`, the lowest-ranked variant of each rung (spec 0197 requirement 23).
 
 `artifacts/library/agents/harness-curator/AGENT.md` carries no
 `metadata.model:` block — the **profile-less** case: all four targets emit

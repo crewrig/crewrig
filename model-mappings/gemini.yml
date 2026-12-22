@@ -194,9 +194,10 @@ offerings:
         assumption: >-
           Dated 2026-12-22: the model code is listed by
           https://aistudio.google.com/docs/models (fetched 2026-12-22). The
-          Gemini CLI documentation states that it "has not been optimized for
-          Gemini 4 Neon" and points to Antigravity. Acceptance of the concrete
-          identifier `gemini-4-neon` by Gemini CLI is not verified.
+          Gemini CLI documentation (https://geminicli.com/docs/cli/model/,
+          fetched 2026-12-22) states that Gemini CLI "has not been optimized
+          for Gemini 4 Neon" and points to Antigravity. Acceptance of the
+          concrete identifier `gemini-4-neon` by Gemini CLI is not verified.
       - declares: provides.intelligence
         assumption: >-
           Dated 2026-12-22: the owner's decision of 2026-12-22 maps
