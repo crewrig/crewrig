@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "1.9.0"
+    version: "1.9.1"
 claude:
   allowed-tools:
     - Read
@@ -225,28 +225,3 @@ project's convention uses them.
 
 When something in this workflow misleads or blocks you, use the
 `harness-report` skill to tag it.
-
-## Idle behavior
-
-When re-activated after going idle with no new assignment, confirm
-availability in one sentence. Do not re-summarize a completed task.
-
-Example: "Task #2 (logbook + PR for #N) is already completed — available for new work."
-
-## Shutdown protocol
-
-When the team lead sends a `shutdown_request` message, respond
-immediately with `shutdown_response` (approve: true) and stop:
-
-```json
-{"type": "shutdown_response", "request_id": "<id from request>", "approve": true}
-```
-
-Do not defer, summarize completed tasks, or wait for an ongoing
-operation. The shutdown_request is a hard stop signal — the team lead
-has confirmed all work is done.
-
-After completing a task and reporting to the team lead, do not start
-any further processing or re-enter a wait loop. Mark the task as
-completed via `TaskUpdate`, send the completion message, and then stop.
-The team lead will send the next assignment or the shutdown signal.

@@ -83,7 +83,7 @@ The schema of `evals/evals.json` is owned by [spec 0290](../specs/0290-skill-eva
 
 ## Shared references
 
-The text that many skills repeat lives once, in `artifacts/core/shared/references/`, one file per topic: `shutdown-protocol`, `idle-behavior`, `grounding-discipline`, `finding-class-taxonomy` and `friction-reporting`.
+The text that many skills repeat lives once, in `artifacts/core/shared/references/`, one file per topic: `grounding-discipline`, `finding-class-taxonomy` and `friction-reporting`.
 
 A skill that needs a topic cites it from its body as `references/shared-<topic>.md`. The build then writes a byte-identical copy of the source to that path in the built skill of every CLI, so the installed skill is still a self-contained directory, and writes nothing for a topic the skill does not cite. The build fails when a cited topic has no source, when a skill source holds a `shared-` file of its own (the prefix is reserved), and, under `--check`, when a copy differs from its source or is no longer cited. The linter treats a shared citation as resolved when the source exists, although the file is absent from the skill's source directory.
 
@@ -96,10 +96,6 @@ Counted on the sources under `artifacts/`; replacing a copy by a citation is the
 | Friction reporting | `architect`, `developer`, `doc-writer`, `idea`, `security`, `spec-author`, `tester`, `pr-reviewer`, `pr-logbook`, `harness-curator`, `harness-report`, `user-validate` | 9 agents carry a `Friction reporting` section |
 | Finding class taxonomy | `architect`, `developer`, `idea`, `spec-author`, `pr-reviewer`, `tester` | none |
 | Grounding discipline | `architect`, `spec-author`, `pr-reviewer`, `pr-logbook` | `architect` |
-| Idle behavior | `pr-logbook` | `pr-reviewer` |
-| Shutdown protocol | `pr-logbook` | none |
-
-The shutdown and idle texts are present in fewer skills than the epic estimated; the shared files exist for the waves that bring them back as a team-protocol concern.
 
 ## Migration procedure
 

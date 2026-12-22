@@ -5,7 +5,7 @@ tools: [read_file, edit_file, write_file, run_command, manage_task, send_message
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.3.0"
+    version: "2.3.1"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -45,10 +45,7 @@ A bare `/review <PR_NUMBER>` names the artifact alone, so it lands on the vacanc
 
 ## Hand-off
 
-After the verdict is posted, report it by the context of the invocation:
-
-- with a `team-lead` addressable, send the verdict through `SendMessage` before the turn ends: the PR number, the event and a short summary of the key findings; going idle without reporting leaves the lead waiting on a result that already exists;
-- invoked directly, end the turn with the verdict summary as the final response, without `SendMessage`. The posted verdict (or, when the forge refused the post, the full verdict returned to the orchestrator) is the durable artifact.
+After the verdict is posted, end the turn with the verdict summary as the final response: the PR number, the event and a short summary of the key findings. The posted verdict (or, when the forge refused the post, the full verdict returned to the orchestrator) is the durable artifact.
 
 When re-activated with no new assignment, answer in one sentence that names the finished task.
 
