@@ -53,22 +53,22 @@ describe("check-model-mappings golden selection tables (section 2)", () => {
       "gemini-3.5-flash-lite",
       "gemini-3.5-flash-lite",
       "gemini-3.5-flash-lite",
-      "gemini-4-hydrogen",
-      "gemini-4-argon",
-      "gemini-4-argon",
-      "gemini-4-argon",
+      "gemini-helium",
+      "gemini-4-neon",
+      "gemini-4-neon",
+      "gemini-4-neon",
     ]);
   });
 
   test("antigravity.yml golden per-rung table", () => {
     assert.deepEqual(table(committed("antigravity.yml")), [
-      "gemini-3.5-flash-lite-medium",
-      "gemini-3.5-flash-lite-medium",
-      "gemini-3.5-flash-lite-medium",
-      "gemini-4-hydrogen-medium",
-      "gemini-4-argon-medium",
-      "gemini-4-argon-medium",
-      "gemini-4-argon-medium",
+      "gemini-helium-medium",
+      "gemini-helium-medium",
+      "gemini-helium-medium",
+      "gemini-helium-medium",
+      "gemini-4-neon-medium",
+      "gemini-4-neon-medium",
+      "gemini-4-neon-medium",
     ]);
   });
 

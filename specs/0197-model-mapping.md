@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1111
-version: 3.0.0
+version: 3.0.1
 ---
 
 # Per-CLI model mapping and core default mappings
@@ -826,7 +826,7 @@ When  the profile resolves against model-mappings/antigravity.yml
 Then  the selected offering is the lowest-ranked candidate left by the
       narrowings of requirements 17, 19 and 21
 And   the compiled guidance prose is "Run this agent on the <native id of
-      that offering> model."
+      that offering> model. If it is not offered, keep the session's model."
 ```
 
 **Scenario:** Profile declaring medium intelligence and medium reasoning directs effort on Claude Code

@@ -1,6 +1,6 @@
 ---
 name: pr-logbook
-description: "Delegate to compose or update a PR title and body, a logbook entry, a squash-merge message, or to mark a spec implemented. Use when opening or editing a PR, logging a stage transition, or marking a spec implemented. Not for local commit messages. Run this agent on the gemini-3.5-flash-lite-high model."
+description: "Delegate to compose or update a PR title and body, a logbook entry, a squash-merge message, or to mark a spec implemented. Use when opening or editing a PR, logging a stage transition, or marking a spec implemented. Not for local commit messages. Run this agent on the gemini-helium-high model. If it is not offered, keep the session's model."
 tools: [read_file, edit_file, write_file, run_command, manage_task, send_message]
 metadata:
   provenance:

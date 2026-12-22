@@ -1,6 +1,6 @@
 // check-model-mappings-committed.test.ts — Replaces scripts/tests/test-check-model-mappings.sh
 // section 3 (spec 0265, row J2, P8): the four real committed mapping files run green against the
-// checkout itself (CREWRIG_REPO_DIR = the checkout, read-only), plus the 31 content assertions
+// checkout itself (CREWRIG_REPO_DIR = the checkout, read-only), plus the 30 content assertions
 // that pin what the generic checker cannot know, as data-driven rows over js-yaml loads
 // (formerly `assert_yq` with `yq -r`).
 
@@ -110,8 +110,8 @@ const rows: readonly (readonly [string, string, string])[] = [
   ),
   ["copilot has zero offerings", len(at(docs.copilot, "offerings")), "0"],
   ["copilot declares a zero-offerings block", has(docs.copilot, "zero-offerings"), "true"],
-  ["antigravity has exactly nine offerings", len(at(a, "offerings")), "9"],
-  ...(["medium", "low", "high", "medium", "low", "high", "medium", "low", "high"] as const).map(
+  ["antigravity has exactly eight offerings", len(at(a, "offerings")), "8"],
+  ...(["medium", "low", "high", "xhigh", "medium", "low", "high", "xhigh"] as const).map(
     (rung, i) =>
       [
         `antigravity offering ${i + 1} encodes and provides matching reasoning (${rung})`,
@@ -125,9 +125,9 @@ const rows: readonly (readonly [string, string, string])[] = [
     "true",
   ],
   [
-    "antigravity records fourteen observed-not-declared identifiers",
+    "antigravity records twenty-one observed-not-declared identifiers",
     len(at(a, "observed-not-declared")),
-    "14",
+    "21",
   ],
 ];
 
@@ -139,8 +139,8 @@ describe("check-model-mappings committed content (section 3)", () => {
     }
   });
 
-  test("the content table has its 31 rows", () => {
-    assert.equal(rows.length, 31);
+  test("the content table has its 30 rows", () => {
+    assert.equal(rows.length, 30);
   });
 
   for (const [name, got, expected] of rows) {

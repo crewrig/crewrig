@@ -95,18 +95,18 @@ metadata:
 | Target | Emission |
 |---|---|
 | Claude Code | frontmatter `model: sonnet` and `effort: medium`; the description carries no model or reasoning sentence |
-| Gemini CLI | frontmatter `model: gemini-4-hydrogen` (`reasoning` dropped, `unsupported-on-cli`) |
+| Gemini CLI | frontmatter `model: gemini-helium` (`reasoning` dropped, `unsupported-on-cli`) |
 | GitHub Copilot CLI | *(nothing — both keys `unsupported-on-cli`)* |
-| Antigravity CLI | guidance `Run this agent on the gemini-4-hydrogen-medium model.` (the `reasoning` rung encoded in the model name) |
+| Antigravity CLI | guidance `Run this agent on the gemini-helium-medium model. If it is not offered, keep the session's model.` (the `reasoning` rung encoded in the model name) |
 
 `artifacts/core/agents/architect/AGENT.md` declares `intelligence: xhigh` and `reasoning: medium`:
 
 | Target | Emission |
 |---|---|
 | Claude Code | frontmatter `model: opus` and `effort: medium`; the description carries no model or reasoning sentence |
-| Gemini CLI | frontmatter `model: gemini-4-argon` |
+| Gemini CLI | frontmatter `model: gemini-4-neon` |
 | GitHub Copilot CLI | *(nothing — `unsupported-on-cli`)* |
-| Antigravity CLI | guidance `Run this agent on the gemini-4-argon-medium model.` |
+| Antigravity CLI | guidance `Run this agent on the gemini-4-neon-medium model. If it is not offered, keep the session's model.` |
 
 ### Profiles of the core agents
 
@@ -114,17 +114,19 @@ Every core agent declares both axes. Each cell below comes from `node scripts/bu
 
 | Agent | intelligence / reasoning | Claude Code | Gemini CLI | Antigravity CLI |
 |---|---|---|---|---|
-| `architect` | xhigh / medium | `opus` + effort `medium` | `gemini-4-argon` | `gemini-4-argon-medium` |
-| `security` | xhigh / medium | `opus` + effort `medium` | `gemini-4-argon` | `gemini-4-argon-medium` |
-| `pr-reviewer` | high / high | `sonnet` + effort `high` | `gemini-4-hydrogen` | `gemini-4-hydrogen-high` |
-| `developer` | medium / xhigh | `haiku` + effort `xhigh` | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite-high` |
-| `tester` | high / medium | `sonnet` + effort `medium` | `gemini-4-hydrogen` | `gemini-4-hydrogen-medium` |
-| `spec-author` | high / medium | `sonnet` + effort `medium` | `gemini-4-hydrogen` | `gemini-4-hydrogen-medium` |
-| `doc-writer` | high / medium | `sonnet` + effort `medium` | `gemini-4-hydrogen` | `gemini-4-hydrogen-medium` |
-| `ci-configurator` | high / medium | `sonnet` + effort `medium` | `gemini-4-hydrogen` | `gemini-4-hydrogen-medium` |
-| `ci-debugger` | high / medium | `sonnet` + effort `medium` | `gemini-4-hydrogen` | `gemini-4-hydrogen-medium` |
-| `ci-parity` | high / medium | `sonnet` + effort `medium` | `gemini-4-hydrogen` | `gemini-4-hydrogen-medium` |
-| `pr-logbook` | medium / high | `haiku` + effort `high` | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite-high` |
+| `architect` | xhigh / medium | `opus` + effort `medium` | `gemini-4-neon` | `gemini-4-neon-medium` |
+| `security` | xhigh / medium | `opus` + effort `medium` | `gemini-4-neon` | `gemini-4-neon-medium` |
+| `pr-reviewer` | high / high | `sonnet` + effort `high` | `gemini-helium` | `gemini-helium-high` |
+| `developer` | medium / xhigh | `haiku` + effort `xhigh` | `gemini-3.5-flash-lite` | `gemini-helium-xhigh` |
+| `tester` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
+| `spec-author` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
+| `doc-writer` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
+| `ci-configurator` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
+| `ci-debugger` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
+| `ci-parity` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
+| `pr-logbook` | medium / high | `haiku` + effort `high` | `gemini-3.5-flash-lite` | `gemini-helium-high` |
+
+Antigravity CLI declares no offering at the `medium` intelligence rung, so `developer` and `pr-logbook` resolve up to the Helium offerings (spec 0197 R17): on that target they run on a Helium model, not on a small one. Its `xhigh` reasoning rung is declared by the Helium and Neon offerings, so `developer`'s `xhigh` is no longer lowered to `high`; only `max` is still lowered, to `xhigh` (spec 0197 R21).
 
 Why these values (evidence for requirement 4 of [spec 0200](../specs/0200-core-agent-profile-migration.md), which lets a later change declare `reasoning` on a source if it carries evidence for the value). Spec 0200 was a migration: its requirement 2 (no tier revised) bound that change set only. The profiles come from the owner's decision on #1937 (2026-11-15), taken from the measurements of the epic #1930 run (21 `pr-reviewer` launches, an `architect` run on Opus, and the other agents' observed work):
 

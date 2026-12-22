@@ -55,13 +55,12 @@ const TABLE: Record<string, readonly string[]> = {
   claude: ["haiku", "haiku", "haiku", "sonnet", "opus", "fable", "fable"],
   gemini: [
     ...Array<string>(3).fill("gemini-3.5-flash-lite"),
-    "gemini-4-hydrogen",
-    ...Array<string>(3).fill("gemini-4-argon"),
+    "gemini-helium",
+    ...Array<string>(3).fill("gemini-4-neon"),
   ],
   antigravity: [
-    ...Array<string>(3).fill("gemini-3.5-flash-lite-medium"),
-    "gemini-4-hydrogen-medium",
-    ...Array<string>(3).fill("gemini-4-argon-medium"),
+    ...Array<string>(4).fill("gemini-helium-medium"),
+    ...Array<string>(3).fill("gemini-4-neon-medium"),
   ],
   copilot: Array<string>(7).fill(""),
 };
@@ -99,9 +98,9 @@ describe("C1, C3, C4, C13(i): selection on the real mappings", () => {
     assert.deepEqual(
       [r.offeringId, r.fmLines, r.prose, r.diagLines],
       [
-        "gemini-3.5-flash-lite-high",
+        "gemini-helium-high",
         [],
-        "Run this agent on the gemini-3.5-flash-lite-high model.",
+        "Run this agent on the gemini-helium-high model. If it is not offered, keep the session's model.",
         [],
       ],
     );

@@ -68,7 +68,8 @@ describe("T4 — R21: diagnostic stream of a plain build, 11-source throwaway ro
   // `skill` or `message`, one gemini line when it declares `agent` or `message`.
   // #1937: each source declaring a reasoning rung gets one gemini and one copilot reasoning drop,
   // and an antigravity substitution note when the rung is one Antigravity does not encode (#2040:
-  // every rung has -low, -medium and -high variants, so only xhigh and max are substituted).
+  // every rung has -low, -medium and -high variants; the Helium and Neon variants add -xhigh, so
+  // only max is substituted).
   const reasoningOf = (f: string): string | undefined =>
     (
       (readFrontmatter(tree.read(f)).metadata ?? {}) as {
@@ -76,10 +77,7 @@ describe("T4 — R21: diagnostic stream of a plain build, 11-source throwaway ro
       }
     ).model?.reasoning;
   const reasoned = sources.filter((f) => reasoningOf(f) !== undefined);
-  const wantRungNotes = reasoned.filter((f) => {
-    const r = reasoningOf(f);
-    return r === "xhigh" || r === "max";
-  }).length;
+  const wantRungNotes = reasoned.filter((f) => reasoningOf(f) === "max").length;
   const wantToolsDrops = declaring.reduce((n, f) => {
     const meta = (readFrontmatter(tree.read(f)).metadata ?? {}) as {
       tools?: string[];

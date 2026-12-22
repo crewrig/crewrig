@@ -1,7 +1,7 @@
 ---
 name: tester
 description: "Test-authoring agent that writes high-signal regression tests, enumerates the priority edge cases of a behaviour, and verifies a fix by running its test failing before and passing after. Delegate to it to write tests, add a regression test for a bug fix, plan a test strategy, check coverage, or decide whether a test may be skipped for a missing tool. Not for web end-to-end tests with Playwright or RobotFramework or accessibility scans (a project that needs them supplies its own web testing components), for implementing the fix (developer) or for reviewing a pull request (pr-reviewer)."
-model: gemini-4-hydrogen
+model: gemini-helium
 tools: [read_file, read_many_files, list_directory, grep_search, glob, write_file, replace, run_shell_command, activate_skill]
 ---
 <!-- crewrig-provenance: package="crewrig" version="1.4.1" canonical="https://github.com/crewrig/crewrig" feedback="https://github.com/crewrig/crewrig" -->

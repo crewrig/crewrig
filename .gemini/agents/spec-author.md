@@ -1,7 +1,7 @@
 ---
 name: spec-author
 description: "Specification authoring agent. Delegate to it when a non-trivial ticket needs a spec before planning, when the user asks to write, draft or specify a feature, its requirements or Given/When/Then scenarios, or when a spec-class review finding needs an in-place amendment of a spec. It turns the raw intent into one draft spec file under specs/ in the interaction mode of the parent ticket. Not for implementation plans, ADRs, PR descriptions or code."
-model: gemini-4-hydrogen
+model: gemini-helium
 tools: [read_file, read_many_files, list_directory, grep_search, glob, write_file, replace, run_shell_command, activate_skill]
 ---
 <!-- crewrig-provenance: package="crewrig" version="2.0.0" canonical="https://github.com/crewrig/crewrig" feedback="https://github.com/crewrig/crewrig" -->

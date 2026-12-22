@@ -216,7 +216,7 @@ describe("rules (d), (e) and (g) on the real mappings", () => {
 
   test("rule (d) a specialization no gemini offering serves falls back, one drop", () => {
     const r = real("gemini", "intelligence: high", "specialization: image-generation");
-    assert.equal(r.offeringId, "gemini-4-hydrogen");
+    assert.equal(r.offeringId, "gemini-helium");
     assert.ok(
       r.diagLines.includes(
         drop("gemini", "metadata.model.specialization", "image-generation", "unserved-value"),
@@ -225,17 +225,31 @@ describe("rules (d), (e) and (g) on the real mappings", () => {
   });
 
   test("rule (e) an inexact encoded rung selects the nearest below and notes it, no drop", () => {
-    const r = real("antigravity", "intelligence: high", "reasoning: xhigh");
-    assert.equal(r.offeringId, "gemini-4-hydrogen-high");
+    // `max` is encoded by no Antigravity offering, so it falls to `xhigh`; `xhigh` itself is now encoded.
+    const r = real("antigravity", "intelligence: high", "reasoning: max");
+    assert.equal(r.offeringId, "gemini-helium-xhigh");
     assert.deepEqual(r.diagLines, [
       tab(
         "model-note",
         "probe",
         "antigravity",
         "reasoning-rung-substituted",
-        "declared=xhigh encoded=high",
+        "declared=max encoded=xhigh",
       ),
     ]);
+  });
+
+  test("R17 an Antigravity profile at medium resolves up to Helium, with no drop on intelligence", () => {
+    const r = real("antigravity", "intelligence: medium");
+    assert.equal(r.offeringId, "gemini-helium-medium");
+    assert.equal(
+      r.prose,
+      "Run this agent on the gemini-helium-medium model. If it is not offered, keep the session's model.",
+    );
+    assert.deepEqual(
+      r.diagLines.filter((line) => line.includes("metadata.model.intelligence")),
+      [],
+    );
   });
 
   test("R24/D16 a tuning knob is dropped unsupported-on-cli where frontmatter declares none", () => {

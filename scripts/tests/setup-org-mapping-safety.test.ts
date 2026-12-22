@@ -47,7 +47,7 @@ function claudeWith(edits: readonly (readonly [string, string])[]): string {
 describe("unsafeScalar: one plain YAML scalar on one line", () => {
   for (const value of [
     "sonnet",
-    "gemini-4-argon",
+    "gemini-4-neon",
     "anthropic.claude-3-v1:0",
     "gpt-5.1",
     "0.0",

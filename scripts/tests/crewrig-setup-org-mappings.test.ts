@@ -72,9 +72,9 @@ function substituting(edits: readonly (readonly [string, string])[]): string {
 /** One declaring file per target: a removal that the checker accepts on the file alone (spec 0199 R9). */
 const DECLARING: Readonly<Record<CliName, string>> = {
   claude: CLAUDE_OVERRIDE,
-  gemini: "target: gemini\nremove:\n  - offerings/gemini-4-argon\n",
+  gemini: "target: gemini\nremove:\n  - offerings/gemini-4-neon\n",
   copilot: "target: copilot\nremove:\n  - surfaces/copilot-config\n",
-  antigravity: "target: antigravity\nremove:\n  - offerings/gemini-4-argon-high\n",
+  antigravity: "target: antigravity\nremove:\n  - offerings/gemini-4-neon-high\n",
 };
 
 const CLI_ROOT: Readonly<Record<CliName, string>> = {

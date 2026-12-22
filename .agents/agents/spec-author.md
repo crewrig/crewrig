@@ -1,6 +1,6 @@
 ---
 name: spec-author
-description: "Specification authoring agent. Delegate to it when a non-trivial ticket needs a spec before planning, when the user asks to write, draft or specify a feature, its requirements or Given/When/Then scenarios, or when a spec-class review finding needs an in-place amendment of a spec. It turns the raw intent into one draft spec file under specs/ in the interaction mode of the parent ticket. Not for implementation plans, ADRs, PR descriptions or code. Run this agent on the gemini-4-hydrogen-medium model."
+description: "Specification authoring agent. Delegate to it when a non-trivial ticket needs a spec before planning, when the user asks to write, draft or specify a feature, its requirements or Given/When/Then scenarios, or when a spec-class review finding needs an in-place amendment of a spec. It turns the raw intent into one draft spec file under specs/ in the interaction mode of the parent ticket. Not for implementation plans, ADRs, PR descriptions or code. Run this agent on the gemini-helium-medium model. If it is not offered, keep the session's model."
 tools: [read_file, edit_file, write_file, run_command, manage_task]
 metadata:
   provenance:
