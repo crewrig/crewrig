@@ -262,10 +262,6 @@ describe("pre-ready entry point (R23)", () => {
     assert.doesNotMatch(fs.readFileSync(HOOK, "utf8"), /pre-ready/);
   });
 
-  it("keeps the hook free of any queue-only reference: ci:queue-only is not a hook (R24a, acceptance 14)", () => {
-    assert.doesNotMatch(fs.readFileSync(HOOK, "utf8"), /queue-only/);
-  });
-
   /** A sandbox repository holding a copy of the wrapper, the real lib and node_modules linked in. */
   function wrapperRepo(): { dir: string; entry: string } {
     const dir = newRepo();

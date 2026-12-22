@@ -13,14 +13,7 @@ import { REPO } from "./lib/governance-sandbox.ts";
 import { yamlLib as yaml } from "./lib/yaml-lib.ts";
 
 const FIXTURES = path.join(REPO, "scripts", "tests", "fixtures", "taskfile-tree");
-const CONTROL = [
-  "pre-push",
-  "pre-ready",
-  "hooks-install",
-  "hooks-uninstall",
-  "hooks-status",
-  "queue-only",
-];
+const CONTROL = ["pre-push", "pre-ready", "hooks-install", "hooks-uninstall", "hooks-status"];
 // The capabilities without a `group` that hold a ci:* task (standalone-other.yml): the alert (spec 0284) in
 // governance.yml, the durations refresh (spec 0147 R46) in the governance overflow file governance-b.yml.
 const UNGROUPED = new Map([

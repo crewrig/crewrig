@@ -1,6 +1,6 @@
 {
   "check-taskfile-tree": 2,
-  "check-taskfile-tree-selftest": 15,
+  "check-taskfile-tree-selftest": 12,
   "check-taskfile-commands": 1,
   "check-taskfile-commands-selftest": 1,
   "lint-specs": 4,

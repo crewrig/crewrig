@@ -27,14 +27,13 @@ export { loadTaskfileTree };
 /** An engine-level setup command: provisioning, never a check (R5). Single source of truth. */
 export const PROVISIONING = /^npm (ci|install)( |$)/;
 
-/** The closed set of `ci:*` tasks that have no capability counterpart (R4, R23, R24: six). */
+/** The closed set of `ci:*` tasks that have no capability counterpart (R4, R23). */
 export const CONTROL_TASKS: readonly string[] = [
   "ci:pre-push",
   "ci:pre-ready",
   "ci:hooks-install",
   "ci:hooks-uninstall",
   "ci:hooks-status",
-  "ci:queue-only",
 ];
 
 /** One item of a command list: raw command text, or a task call to expand. */

@@ -36,18 +36,8 @@ their builder, never by hand-merging them.
    concurrency group of the pull request cancels an in-flight draft run, and
    the ready run then finds nothing to reuse and runs the full ready set.
 3. `task ci:ci-budget` and `task ci:pre-ready` pass.
-4. `task ci:queue-only` passes: it runs each Linux capability the queue adds
-   over the ready run of this changeset. Off Linux, run
-   `task ci:queue-only -- --linux`: it runs them in a disposable Ubuntu 24.04
-   Linux container (native `arm64` on Apple silicon, so nothing is emulated), on
-   the merge result of `HEAD` and the target. The Windows capabilities and the
-   ones reported `skipped` are covered only by the queue. Every skip is printed
-   with an explicit reason, never silently. Six jobs have no task, only the
-   queue covers them: `usage-checks`, `repo-checks` and `integration-units`
-   (grouped, their member capabilities have tasks), and `pr-scope`, `ci-result`
-   and `push-dedupe`, which read GitHub Actions context only. See
-   *Before an enqueue* in
-   [`pre-push-guard.md`](pre-push-guard.md).
+
+The queue alone covers the capabilities the ready run skipped. If it ejects the pull request for a real Linux defect in one of them, the fix also repairs that capability's `paths:`.
 
 ## Why `gh pr merge` cannot be used
 
@@ -257,6 +247,3 @@ the list.
 - The `governance-checks-ts` `paths:` omit `docs/agent-team-protocol/**` and
   `rules-split-ab` check `c8` detects only `gh pr merge` (#2463).
 - The release precondition wording is tracked in #2464.
-- `requires.yq`: in host mode, a capability that declares a non-default
-  `requires.yq` different from the host `yq` is skipped `tool-version`.
-  `--linux` carries every pinned `yq`, so it runs them.
