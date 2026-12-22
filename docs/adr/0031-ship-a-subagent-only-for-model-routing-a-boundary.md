@@ -24,9 +24,13 @@ The reference model is the mid-tier one that the coordinator playbook in `orches
 2. **Boundary.** A tool restriction that the shell cannot bypass.
 3. **Independence.** Its result is worthless if it shares the author's context.
 
+For a proposed agent on a cheaper model, the share is estimated from runs of a generic subagent that does the same work with the skill. Without such runs, the agent can only ship as an exception until it is measured.
+
 An agent that fails may stay only as an exception with a written exit condition. An exception is not a precedent: a new agent has to pass the test.
 
 ### Verdict per agent
+
+The verdicts cover the core and library agents. The `reference-guide` agent of the `hello-world` extension is a demonstration of the packaging format, so it is out of scope.
 
 | Agent | Verdict | Reason |
 |---|---|---|
@@ -64,8 +68,9 @@ Issue #2375 asked whether to keep the agent for AUTO mode only. It would run the
 Item g would let one author and one cold reviewer handle a `small` ticket. ADR-0020 deferred it for lack of a price per spawn, and to keep the orchestrator from authoring what it then coordinates. It allowed a revisit only if small-tier cost was "still dominated by team overhead".
 
 - **The missing data now exists.** Token use can be split by agent type.
-- **The trigger is not met on this sample.** Over 32 `small` tickets, `developer` and `pr-logbook` together hold 27% of cache reads, 35% of cache writes and 50% of output tokens. Both run on the cheapest model, so their share of the cost stays under half.
-- **This ADR does not adopt item g.** `developer` still writes the code of a `small` ticket.
+- **The trigger is not met on this sample.** Over 32 `small` tickets, `developer` and `pr-logbook` together hold 27% of cache reads, 35% of cache writes and 50% of output tokens, main session included. Both run on the cheapest model, so their share of the cost stays under half.
+- **This ADR does not adopt item g for code.** `developer` still writes the code of a `small` ticket.
+- **Documentation and CI definitions do take that shape.** A `small` ticket limited to them has one author, the orchestrator, and one cold reviewer. This gives up part of the guard ADR-0020 wanted to keep, because no remaining agent owns that work and the reviewer stays independent.
 
 ### One agent set for the four CLIs
 
@@ -73,7 +78,7 @@ The same agents ship to Claude Code, Gemini CLI, Copilot CLI and Antigravity CLI
 
 ## Evidence and its limits
 
-The figures come from the local Claude Code transcripts of one contributor: 1,158 subagent runs in 2026, 24 of them on 18 October and the rest from 7 to 22 December. The method and the ticket list are in the [approved plan](https://github.com/crewrig/crewrig/issues/2375#issuecomment-7966909932).
+The figures come from the local Claude Code transcripts of one contributor: 1,158 subagent runs in 2026, 24 of them on 18 October and the rest from 7 to 22 December. The other 15 runs, outside the table, belong to agents built into Claude Code. The method and the ticket list are in [plan v2](https://github.com/crewrig/crewrig/issues/2375#issuecomment-7966909932); the [gate record](https://github.com/crewrig/crewrig/issues/2375#issuecomment-7967373143) gives the approved choice, which differs from plan v2 on `ci-debugger`.
 
 | Agent | Runs | Median calls | Share of subagent cache reads |
 |---|---|---|---|
@@ -103,9 +108,10 @@ The figures come from the local Claude Code transcripts of one contributor: 1,15
 
 ## Consequences
 
-- Positive: every shipped agent has a written reason to exist, and the next proposal has a test to pass.
+- Positive: every core and library agent has a written reason to exist, and the next proposal has a test to pass.
 - Positive: one staffing rule replaces two that contradict each other, and the mid-tier orchestrator keeps its cheaper `developer`.
 - Negative: a protection is relaxed. A tracked issue whose `trivial` tier the user confirmed can be handled without a team, although not without a reviewer.
+- Negative: the orchestrator now writes documentation and CI definitions that it also coordinates, at every tier.
 - Negative: work that moves inline is re-read in a larger context, and two exceptions have to be watched.
 - Neutral: six agents remain once the follow-up work is done, and every retired agent keeps or gains a skill.
 
@@ -124,5 +130,6 @@ None of this is done here. #2375 stays open for it.
 3. Move the method of `ci-debugger`, `ci-parity` and `ci-configurator` into skills.
 4. Apply the staffing rule in `AGENTS.md`, `docs/agent-team-protocol/orchestrator.md` and `docs/agent-team-protocol/templates.md`, and align the tier table of ADR-0010.
 5. Retire the agents one pull request at a time, with their compiled copies, their tests and the CLI matrix rows.
-6. Update the documents that send work to `spec-author`: the routing matrix in `docs/retroactive-loop.md` and its copy in ADR-0010, and `docs/interaction-modes.md`.
-7. Measure cost, turns and review passes per completed ticket, on 3 comparable tickets before and after each step.
+6. Update the routing matrix in `docs/retroactive-loop.md` and its copy in ADR-0010: the `spec` row names `spec-author`, and the `tech` row sends every fix to `developer`, even when the orchestrator wrote the change. Update `docs/interaction-modes.md`, which also names `spec-author`.
+7. Amend in place the implemented specs that require a retired agent or the current staffing, in the pull request that changes each one. Known cases: spec 0002 (the `spec-author` agent), spec 0006 (the `small` team), spec 0050 (a CI parity agent) and spec 0302 (the CI agents). Search the other specs before each retirement.
+8. Measure cost, turns and review passes per completed ticket, on 3 comparable tickets before and after each step.
