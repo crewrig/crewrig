@@ -396,6 +396,21 @@ the budget print with the label `tolerated` when the step passes (spec 0264). Re
 `max(3 x S, 300 ms)` rounded up to the next 50 ms, where S is the largest
 second-worst run, never above the carrier spec's cap (spec 0264).
 
+## CLI tool names in shipped rules
+
+A shipped Markdown source that names a CLI-specific tool in inline code, such
+as `AskUserQuestion`, gives the equivalents of the other host CLIs in at least
+one paragraph that names the tool, or the generic "the host CLI's equivalent".
+Later mentions in the same file need nothing more. `task check-cli-tool-names`
+(issue #2540) reads the shipped Markdown trees (`artifacts/core`,
+`artifacts/library`, `config/level`, `config/expertise`, `config/teams`,
+`extensions/core`, `extensions/library`, `extension-skeleton` and the
+`config/*.md.template` files) and fails on the first mention that no paragraph
+introduces. A finding prints the wording to paste. It runs in CI and in
+`task ci:pre-ready` through `repository-scan`. The tool table and the named
+exceptions are in `scripts/lib/governance/cli-tool-names.ts`; an exception that
+is no longer needed prints a notice and does not fail the check.
+
 ## Multi-agent concurrency: ChromaDB and MCP daemons
 
 When multiple CLI sessions (Claude Code, Gemini CLI, Copilot CLI, Antigravity

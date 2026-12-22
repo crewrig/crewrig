@@ -44,6 +44,10 @@
     "desc": "Check the compiled .claude/agents/ tree holds only flat <name>.md files (local mirror of the CI guard, spec 0201)"
   },
   {
+    "name": "check-cli-tool-names",
+    "desc": "Fail when a shipped rule names a CLI-specific tool without its equivalents on the other CLIs (issue #2540)"
+  },
+  {
     "name": "check-comment-size",
     "desc": "Fail when a plan or verdict comment body exceeds 12288 bytes (spec 0275 R-E2). Author-side: task check-comment-size -- <file> (or pipe the body on stdin)"
   },
@@ -501,7 +505,7 @@
   },
   {
     "name": "ci:repository-scan",
-    "desc": "Scan the repository for machine paths, broken Markdown links and core-path drift (pre-push mirror of the CI job)"
+    "desc": "Scan the repository for machine paths, broken Markdown links, core-path drift and CLI tool names (pre-push mirror of the CI job)"
   },
   {
     "name": "ci:runtime-foundations",

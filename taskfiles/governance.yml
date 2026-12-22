@@ -20,6 +20,10 @@ tasks:
     desc: "Fail when a skill or agent description exceeds 1024 characters (spec 0293)"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/check-description-length.ts
 
+  check-cli-tool-names:
+    desc: "Fail when a shipped rule names a CLI-specific tool without its equivalents on the other CLIs (issue #2540)"
+    cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/check-cli-tool-names.ts
+
   check-format-reference:
     desc: "Fail when the organization format reference disagrees with the fields build reads (spec 0320 R6, R22)"
     cmd: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON {{.REPO_DIR}}/scripts/check-format-reference.ts

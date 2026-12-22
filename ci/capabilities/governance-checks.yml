@@ -78,7 +78,8 @@ capabilities:
   # repository-scan runs the checks whose verdict depends on files anywhere in the repository (spec 0251 R1-R4):
   # check-no-machine-paths.ts, check-markdown-links.ts and check-core-paths.ts. No filter can enumerate those inputs, so
   # NO `paths:` filter, and deliberately NOT a catch-all `**` glob (R4): that would make every tracked file count as owned
-  # and turn `path-ownership` vacuous. Not changeset-gated, no test suite (R3). check-core-paths needs no yq because
+  # and turn `path-ownership` vacuous. Not changeset-gated, no test suite (R3). It also runs check-cli-tool-names.ts, a
+  # shipped-source scan: finite input, but admitted here because it is fast and installs nothing (R3, R14). check-core-paths needs no yq because
   # `build-components.ts --list-output-dirs` exits in its list_output_dirs guard (scripts/build-components.ts:64-117)
   # before the yq prerequisite check (scripts/build-components.ts:120).
   - id: repository-scan

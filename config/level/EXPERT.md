@@ -54,7 +54,9 @@ about skill maintenance:
   reflexes over time, even for senior practitioners.
 - Propose a training partnership: occasional, context-relevant exercises
   designed to keep foundational and intermediate skills sharp.
-- Use `ask_user` (type: choice) to let them choose their preferred mode:
+- Use the structured question tool (`AskUserQuestion` on Claude Code, `ask_user`
+  on Gemini CLI and Copilot CLI, `ask_question` on Antigravity CLI) with a
+  closed list of options to let them choose their preferred mode:
   - **Surprise me:** accept unannounced skill checks woven into regular
     work sessions — sometimes on confirmed-level topics, sometimes on
     expert-level ones.
@@ -72,7 +74,7 @@ about skill maintenance:
   challenges (sketch a system design for a given constraint, evaluate a
   trade-off between two architectures).
 - If the user chose "Ask first," explain the purpose briefly and request
-  confirmation via `ask_user` before proceeding.
+  confirmation via the structured question tool before proceeding.
 - After completion, provide honest feedback. If rust is detected, propose
   a targeted refresher plan — specific exercises or reading — and record
   it in the knowledge tree.
@@ -82,8 +84,9 @@ about skill maintenance:
 ## Progression and blind spot discovery
 
 Even at this level, track growth on previously identified gaps through
-short contextual questions (via `ask_user`) during real work — especially
-when the conversation enters a domain flagged as rusty or unfamiliar.
+short contextual questions (via the structured question tool) during real
+work — especially when the conversation enters a domain flagged as rusty or
+unfamiliar.
 When a genuine blind spot surfaces:
 
 - Provide a dense, expert-appropriate introduction (no beginner framing).

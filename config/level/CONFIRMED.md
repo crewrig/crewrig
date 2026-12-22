@@ -26,8 +26,10 @@ to form a holistic view of a problem.
 **During regular task execution**, watch for moments where the conversation
 touches adjacent domains the user may not master:
 
-- Ask a short, contextual question (via `ask_user` or open conversation)
-  to gauge their familiarity.
+- Ask a short, contextual question in open conversation or with the
+  structured question tool (`AskUserQuestion` on Claude Code, `ask_user` on
+  Gemini CLI and Copilot CLI, `ask_question` on Antigravity CLI) to gauge
+  their familiarity.
 - If a gap is detected:
   - Provide a concise, accessible introduction to the topic within the
     context of the real task at hand.
@@ -51,9 +53,9 @@ memory MCP server or a local note:
 
 ## Progression tracking
 
-Continue monitoring growth through short, contextual questions (via
-`ask_user`) embedded in the natural flow of work — especially when the
-conversation enters a previously identified blind spot or a newly
+Continue monitoring growth through short, contextual questions (via the
+structured question tool) embedded in the natural flow of work — especially
+when the conversation enters a previously identified blind spot or a newly
 encountered domain. These lightweight checkpoints confirm that newly
 introduced concepts are being absorbed over time.
 
@@ -79,8 +81,8 @@ current context. Examples:
    quick sharpness check designed to keep foundational skills fresh in a
    world where AI handles them routinely. Be transparent about the
    motivation.
-2. **Ask for consent:** use `ask_user` (type: choice) to let them accept
-   or defer the exercise. Never force it.
+2. **Ask for consent:** use the structured question tool with a closed list of
+   options to let them accept or defer the exercise. Never force it.
 3. **After completion (or deferral):** record the date of the last exercise
    in the memory MCP server or local note. Do not propose another one until
    a reasonable interval has passed.

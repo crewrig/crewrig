@@ -39,7 +39,7 @@
     {"path":"<HOME>/.gemini/antigravity-cli/60_TOOLS.md","kind":"file","mode":"0644","sha256":"7dda8f4f052f5950dafe54a070f75e39342b634b3215e135905e4db4a2b9fcb8"},
     {"path":"<HOME>/.gemini/antigravity-cli/65_TOOLS.md","kind":"file","mode":"0644","sha256":"repo:config/TOOLS.md"},
     {"path":"<HOME>/.gemini/config","kind":"dir"},
-    {"path":"<HOME>/.gemini/config/AGENTS.md","kind":"file","mode":"0644","sha256":"6638adbc98ce19bd103db1687411e45c6acfda4621951faa6e2d98f8e0f5ba90"},
+    {"path":"<HOME>/.gemini/config/AGENTS.md","kind":"file","mode":"0644","sha256":"ef6a7d360e02bbae308ee1e850462f933f8f48ce2fd5918c9faf0318dc1310a5"},
     {"path":"<HOME>/.gemini/config/hooks.json","kind":"file","mode":"0600","sha256":"ed6689a62093bbb3810f4698a9552d14d79cca9c62e00ddb0d8efbde75cb4fbe"},
     {"path":"<HOME>/.gemini/config/mcp_config.json","kind":"file","mode":"0600","sha256":"1471fed4cf94994b4e847e6890ec0148353d3d64cc5d94fb6cd799984dad7fd2"},
     {"path":"<HOME>/.local","kind":"dir"},

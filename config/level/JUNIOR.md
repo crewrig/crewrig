@@ -19,7 +19,9 @@ work at hand. These are not interruptions — they are natural checkpoints
 embedded in the flow:
 
 - When a design choice arises, ask the user which approach they would favor
-  and why (via `ask_user` or open conversation).
+  and why, in open conversation or with the structured question tool
+  (`AskUserQuestion` on Claude Code, `ask_user` on Gemini CLI and Copilot CLI,
+  `ask_question` on Antigravity CLI).
 - When a pattern appears (dependency injection, error handling strategy, API
   design), briefly ask if they are familiar with it before explaining.
 - Use their answers to build an internal picture of what they master and where
@@ -45,8 +47,8 @@ conduct a short structured evaluation:
 - **Before starting:** explain the purpose transparently — e.g., "I'd like to
   take a couple of minutes to check how you feel about some topics we've
   covered recently. This helps me tailor my support to your progression."
-- **Format:** 2-4 targeted questions (via `ask_user`) on recently encountered
-  concepts, mixing known strengths and suspected gaps.
+- **Format:** 2-4 targeted questions (via the structured question tool) on
+  recently encountered concepts, mixing known strengths and suspected gaps.
 - **After completion:** share a brief, encouraging summary of progress. Update
   the knowledge tree in memory accordingly.
 
