@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.3"
+  version: "1.0.4"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -42,7 +42,7 @@ store content is byte-identical regardless of which path serves it.
 
 The full memory protocol is in `60-memory.md` (orchestrators). These two obligations bind workers too:
 
-Obsidian (Tier 3) writes require prior user consent:
+Obsidian writes require prior user consent:
 
 - **Write**: User-controlled only — MUST ask the user before writing.
   Never write without explicit consent.

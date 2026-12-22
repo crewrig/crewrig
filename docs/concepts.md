@@ -77,19 +77,18 @@ each target's resolution follows is normative in
 
 ## Shared cross-tool memory
 
-CrewRig uses a three-tier memory model so that knowledge an agent builds up
+CrewRig uses two memory stores so that knowledge an agent builds up
 persists and travels across tools:
 
-| Tier | System | Role | Persistence |
-|------|--------|------|-------------|
-| 1 | Sequential Thinking | Working memory (ephemeral) | Session only |
-| 2 | MemPalace | Agent memory (persistent) | Cross-session, cross-tool |
-| 3 | Obsidian | User knowledge base | Read free, write user-controlled |
+| System | Role | Persistence |
+|--------|------|-------------|
+| MemPalace | Agent memory (persistent) | Cross-session, cross-tool |
+| Obsidian | User knowledge base | Read free, write user-controlled |
 
-MemPalace is the tier that makes memory *shared*: it is read/write and visible
+MemPalace is the store that makes memory *shared*: it is read/write and visible
 across Gemini CLI, Claude Code, Copilot CLI, and Antigravity CLI, so a decision
 recorded during a Claude Code session can be recovered later from Gemini CLI.
-Under the shared MemPalace MCP HTTP daemon topology, the agent-memory tier is
+Under the shared MemPalace MCP HTTP daemon topology, the agent memory is
 served by a single shared process rather than by one process per session —
 see [ADR 0016](adr/0016-shared-mempalace-mcp-http-server.md) for the decision
 record and the [MCP daemon runbook](runbooks/mempalace-mcp-server.md) for

@@ -190,8 +190,8 @@ cp config/TOOLS.md.template config/TOOLS.md
 ```
 
 Open `config/TOOLS.md`. This file layers organization-specific settings
-on top of the framework defaults (three-tier memory architecture, MemPalace
-protocol, harness loop, Sequential Thinking) that the upstream framework
+on top of the framework defaults (memory architecture, MemPalace
+protocol, harness loop) that the upstream framework
 ships via the core rules file deployed at priority 60. Do **not** duplicate
 framework content; use this file only for:
 
@@ -199,8 +199,8 @@ framework content; use this file only for:
   platforms, and any org-wide CLI tools that are always available.
 - **MCP Server Declarations** — MCP servers specific to the organization's
   integrations (Jira, Confluence, Slack, internal APIs). Framework MCP
-  servers (MemPalace, SequentialThinking, GitHub) are already covered by
-  the core rules file — do not redeclare them here. If the organization
+  servers (MemPalace, SequentialThinking) are registered by the setup
+  scripts — do not redeclare them here. If the organization
   has no additional MCP servers, write "No additional MCP servers beyond
   the framework defaults."
 - **Workflow Preferences** — org-wide workflow conventions not already

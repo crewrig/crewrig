@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.4"
+  version: "1.1.0"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -9,22 +9,12 @@ provenance:
 
 The memory protocol of the orchestrator: the session that owns the ticket, or an agent the user started directly.
 
-## Memory Architecture — Three-Tier Model
+## Memory Architecture
 
-The agent operates with three memory tiers, each with a distinct role,
+The agent operates with two memory stores, each with a distinct role,
 access model, and persistence strategy.
 
-### Tier 1: Working Memory — Sequential Thinking
-
-**Role**: Real-time reasoning engine for complex, multi-step tasks.
-
-- **Scope**: Current session only (ephemeral).
-- **When to use**: Complex reasoning, multi-step planning, design decisions,
-  task decomposition, evaluation of alternatives.
-- **Persistence obligation**: Any plan or reasoning that spans multiple
-  sessions MUST be persisted to Tier 2 (MemPalace) before the session ends.
-
-### Tier 2: Agent Memory — MemPalace
+### Agent Memory — MemPalace
 
 **Role**: Persistent memory that survives across sessions and across CLI
 tools. The agent's long-term knowledge store.
@@ -32,8 +22,10 @@ tools. The agent's long-term knowledge store.
 - **Scope**: All sessions, all tools (Gemini CLI, Claude Code, etc.).
 - **Read**: Free — always search MemPalace before starting work.
 - **Write**: Free — persist everything learned, decided, and encountered.
+- **Persistence obligation**: Any plan, decision or reasoning that must
+  outlive the session MUST be saved to MemPalace before the session ends.
 
-### Tier 3: Second Brain — Obsidian (Optional)
+### Second Brain — Obsidian (Optional)
 
 **Role**: The user's personal knowledge base. A curated library of notes,
 references, ideas, and domain knowledge.
@@ -195,7 +187,6 @@ Orchestrator only, before ending (a subagent reports its outcome instead):
     `mempalace_update_drawer`.
 - **Write a per-agent diary entry** summarizing the session
   (`mempalace_diary_write`) — self-recovery aid, not cross-tool.
-- **Flush** any un-persisted Sequential Thinking state to MemPalace.
 
 ### Long-Running Task Convention
 
@@ -226,49 +217,6 @@ Orchestrator only, before ending (a subagent reports its outcome instead):
 
 ---
 
-## Sequential Thinking — Working Memory Protocol
-
-Sequential Thinking is the working memory used for structuring complex
-reasoning and problem-solving in real-time.
-
-### When to Use
-
-- Complex tasks requiring structured evaluation of alternatives.
-- Multi-step planning before implementation.
-- Design decisions where trade-offs need explicit analysis.
-- Any reasoning that benefits from step-by-step decomposition.
-
-### Modus Operandi
-
-1. **Initialize**: Start a thinking sequence with a clear objective.
-2. **Iterative Refinement**:
-   - Step 1: Define the core problem and constraints.
-   - Step 2: List potential solutions or paths.
-   - Step 3: Evaluate each path (pros/cons).
-   - Step 4: Select and execute the best path.
-3. **Branching**: If a path fails, backtrack and try an alternative.
-4. **Finalization**: Summarize the reasoning and persist the outcome to
-   MemPalace — drawer in the relevant project room, plus a
-   `[TASK:ongoing]` drawer in the handoff lane if work continues across
-   sessions.
-
-### Persistence Obligation
-
-Sequential Thinking is ephemeral — it lives only within the current
-session. Before ending a session:
-
-- If work continues, write or update the cross-tool handoff drawer
-  (`mempalace_add_drawer` / `mempalace_update_drawer` on
-  `wing="<project-name>"`, `room="task-handoff"`) with a
-  `[TASK:ongoing]` payload reflecting the current plan state.
-- Record key decisions and reasoning as drawers in the relevant project
-  room.
-- Record discovered facts in the Knowledge Graph.
-- Optionally write a per-agent diary entry (`mempalace_diary_write`)
-  for self-recovery — distinct from the cross-tool handoff drawer.
-
----
-
 ## Second Brain — Obsidian Protocol
 
 > **Moved to the system-context store** — `~/.crewrig/system-context/obsidian-protocol.md`. Retrieve it via the *Retrieving the system-context store* protocol near the top of 60-tools.md (direct read by default; MemPalace optional; explicit signal if neither serves it).
@@ -277,10 +225,9 @@ session. Before ending a session:
 
 ## Memory Activation Summary
 
-| Tier | System | Scope | Read | Write | Persistence |
-|------|--------|-------|------|-------|-------------|
-| 1 | Sequential Thinking | Session | Session | Session | Must flush to Tier 2 |
-| 2 | MemPalace | All sessions, all tools | Free | Free | Automatic |
-| 3 | Obsidian | User vault | Free | User consent | User-managed |
+| System | Scope | Read | Write | Persistence |
+|--------|-------|------|-------|-------------|
+| MemPalace | All sessions, all tools | Free | Free | Automatic |
+| Obsidian | User vault | Free | User consent | User-managed |
 
 ---
