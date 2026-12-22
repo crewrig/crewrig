@@ -2,7 +2,7 @@
 
 <!-- crewrig-doc: section=architecture-adr nav_order=100 published=true title="ADR 0010 — SPECS to PLAN to DEV to REVIEW lifecycle" -->
 
-**Status:** Accepted (issue #166, parent EPIC #165); amended by [ADR-0020](0020-risk-proportional-ceremony.md), [ADR-0024](0024-scope-specs-to-product-behaviour-and-end-review-on.md) and [ADR-0029](0029-retire-delta-specs-amend-specs-in-place.md) (delta-specs retired)
+**Status:** Accepted (issue #166, parent EPIC #165); amended by [ADR-0020](0020-risk-proportional-ceremony.md), [ADR-0024](0024-scope-specs-to-product-behaviour-and-end-review-on.md), [ADR-0029](0029-retire-delta-specs-amend-specs-in-place.md) (delta-specs retired) and [ADR-0031](0031-ship-a-subagent-only-for-model-routing-a-boundary.md) (team sizing)
 
 ## Context
 

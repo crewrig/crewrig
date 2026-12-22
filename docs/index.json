@@ -416,6 +416,11 @@
           "title": "ADR 0030 — Tier the pull-request CI by lifecycle behind a merge queue, with an enforced CI time budget",
           "path": "docs/adr/0030-tier-the-pull-request-ci-by-lifecycle-behind-a.md",
           "nav_order": 300
+        },
+        {
+          "title": "ADR 0031 — Ship a subagent only for model routing, a boundary or independence",
+          "path": "docs/adr/0031-ship-a-subagent-only-for-model-routing-a-boundary.md",
+          "nav_order": 310
         }
       ]
     }
