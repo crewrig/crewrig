@@ -215,9 +215,10 @@ offerings:
         citation: >-
           https://antigravity.google/docs/models (fetched 2026-12-22) documents
           the Neon CLI level `low`, under the pattern of the example
-          `--model gemini-4-neon-xhigh`. It is not in the `agy models` listing
-          of 2026-12-22. Rank 6 is reached when R21 narrows to encoded reasoning
-          `low` at the `xhigh` intelligence rung.
+          `--model gemini-4-neon-xhigh`. Neon is offered on Google AI Pro, Ultra
+          and Enterprise, not on Free and Plus. It is not in the `agy models`
+          listing of 2026-12-22. Rank 6 is reached when R21 narrows to encoded
+          reasoning `low` at the `xhigh` intelligence rung.
       - declares: provides.intelligence
         assumption: >-
           Dated 2026-12-22: the owner's decision of 2026-12-22 maps Neon onto
@@ -244,9 +245,10 @@ offerings:
         citation: >-
           https://antigravity.google/docs/models (fetched 2026-12-22) documents
           the Neon CLI level `high`, under the pattern of the example
-          `--model gemini-4-neon-xhigh`. It is not in the `agy models` listing
-          of 2026-12-22. Rank 7 is reached when R21 narrows to encoded reasoning
-          `high` at the `xhigh` intelligence rung.
+          `--model gemini-4-neon-xhigh`. Neon is offered on Google AI Pro, Ultra
+          and Enterprise, not on Free and Plus. It is not in the `agy models`
+          listing of 2026-12-22. Rank 7 is reached when R21 narrows to encoded
+          reasoning `high` at the `xhigh` intelligence rung.
       - declares: provides.intelligence
         assumption: >-
           Dated 2026-12-22: the owner's decision of 2026-12-22 maps Neon onto
@@ -273,8 +275,9 @@ offerings:
         citation: >-
           https://antigravity.google/docs/models (fetched 2026-12-22) gives the
           example `--model gemini-4-neon-xhigh` and documents the Neon CLI level
-          `xhigh`. It is not in the `agy models` listing of 2026-12-22. Rank 8
-          is reached when R21 narrows to encoded reasoning `xhigh` at the
+          `xhigh`. Neon is offered on Google AI Pro, Ultra and Enterprise, not on
+          Free and Plus. It is not in the `agy models` listing of 2026-12-22.
+          Rank 8 is reached when R21 narrows to encoded reasoning `xhigh` at the
           `xhigh` intelligence rung.
       - declares: provides.intelligence
         assumption: >-
