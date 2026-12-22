@@ -46,21 +46,24 @@ const CLAUDE_MODEL: Record<string, string> = {
 };
 const GEMINI_MODEL: Record<string, string> = {
   medium: "gemini-3.5-flash-lite",
-  high: "gemini-4-hydrogen",
-  xhigh: "gemini-4-argon",
+  high: "gemini-helium",
+  xhigh: "gemini-4-neon",
 };
+// Antigravity declares no offering at the medium rung, so medium resolves up to Helium (spec 0197 R17).
 const ANTIGRAVITY_FAMILY: Record<string, string> = {
-  medium: "gemini-3.5-flash-lite",
-  high: "gemini-4-hydrogen",
-  xhigh: "gemini-4-argon",
+  medium: "gemini-helium",
+  high: "gemini-helium",
+  xhigh: "gemini-4-neon",
 };
-// Antigravity encodes low, medium and high; an xhigh reasoning rung falls to the nearest lower, high.
+// Antigravity encodes low, medium, high and xhigh; every declared reasoning rung is served as itself.
 const ANTIGRAVITY_RUNG: Record<string, string> = {
   low: "low",
   medium: "medium",
   high: "high",
-  xhigh: "high",
+  xhigh: "xhigh",
 };
+// The guidance sentence on Antigravity, with the fallback clause that keeps the session's model when the offering is not offered.
+const ANTIGRAVITY_FALLBACK = "If it is not offered, keep the session's model.";
 
 type Profile = { intelligence: string; reasoning: string };
 const coreNames = (): string[] =>
@@ -132,7 +135,9 @@ describe("T2 — R14,R16,R17,R18: every core source resolved on all four targets
     test(`T2 committed::${name} antigravity: ${antigravity} guidance, no model`, () => {
       const fm = frontOf(`.agents/agents/${name}.md`);
       assert.ok(
-        String(fm.description).includes(`${GUIDANCE} ${antigravity} model.`),
+        String(fm.description).includes(
+          `${GUIDANCE} ${antigravity} model. ${ANTIGRAVITY_FALLBACK}`,
+        ),
         String(fm.description),
       );
       assert.equal(has(fm, "model"), false);

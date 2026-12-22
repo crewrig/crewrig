@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1111
-version: 3.0.0
+version: 3.1.0
 ---
 
 # Per-CLI model mapping and core default mappings
@@ -548,7 +548,10 @@ requirement pins a model identifier.
 44. The Antigravity CLI mapping SHALL declare its offerings, each with a
     distinct rank and an `intelligence` rung, in `model-mappings/antigravity.yml`,
     each justified by its own citation or assumption (requirement 5), drawn from
-    the identifiers `agy models` reports. It SHALL declare only offerings naming a
+    the identifiers `agy models` reports or, for a model the vendor's
+    documentation limits to some subscription plans, from the identifiers that
+    documentation gives. The grounds of an offering drawn from the documentation
+    SHALL cite it and name those plans. It SHALL declare only offerings naming a
     Google-family model, on the ground the maintainer gave at the content gate of
     issue #1111 — the plan under which Antigravity CLI serves non-Google models is
     markedly less generous than the one serving the Google family — and that
@@ -826,7 +829,7 @@ When  the profile resolves against model-mappings/antigravity.yml
 Then  the selected offering is the lowest-ranked candidate left by the
       narrowings of requirements 17, 19 and 21
 And   the compiled guidance prose is "Run this agent on the <native id of
-      that offering> model."
+      that offering> model. If it is not offered, keep the session's model."
 ```
 
 **Scenario:** Profile declaring medium intelligence and medium reasoning directs effort on Claude Code

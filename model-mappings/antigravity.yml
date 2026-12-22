@@ -12,16 +12,21 @@
 # declination is stated on the guidance surface instead.
 #
 # Every offering here is composite (spec 0197 Decision 7): its native
-# identifier encodes both a family token (`flash`/`hydrogen`/`argon`) and a
-# reasoning-rung token (`low`/`medium`/`high`) in one `-`-delimited value, so
-# each offering declares `provides.reasoning` alongside `provides.intelligence`
-# — matching what it encodes, per the checker's A10 clause (i) — and reasoning
-# is served by model selection, not by a second field.
+# identifier encodes both a family token (`helium`/`neon`) and a
+# reasoning-rung token (`low`/`medium`/`high`/`xhigh`) in one `-`-delimited
+# value, so each offering declares `provides.reasoning` alongside
+# `provides.intelligence` — matching what it encodes, per the checker's A10
+# clause (i) — and reasoning is served by model selection, not by a second
+# field.
 #
-# Ranks ascend by intelligence rung (3.5-flash-lite `medium`, hydrogen `high`, argon
-# `xhigh`); within each rung the `-medium` variant has the lowest rank, so R23's
-# lowest-rank pick selects it when the profile declares no reasoning axis.
-# Reasoning narrows by R21 to the variant whose encoded reasoning matches.
+# Ranks ascend by intelligence rung (Helium `high`, then Neon `xhigh`); within
+# each family the `-medium` variant has the lowest rank, so R23's lowest-rank
+# pick selects it when the profile declares no reasoning axis. Reasoning
+# narrows by R21 to the variant whose encoded reasoning matches.
+#
+# No offering declares the `medium` intelligence rung, since `agy models`
+# lists no Flash-Lite identifier on this target. A profile at `medium`
+# therefore resolves up to the Helium offerings (spec 0197 R17).
 
 target: antigravity
 
@@ -30,7 +35,7 @@ surfaces:
     kind: guidance
     carries: [model]
     template: |
-      Run this agent on the {{model}} model.
+      Run this agent on the {{model}} model. If it is not offered, keep the session's model.
     items:
       - item: model
         grounds:
@@ -41,230 +46,254 @@ surfaces:
               agent on a named model does so. The whole of the evidence is
               the maintainer's live experience, recorded at the content gate
               of issue #1111; the live-verification research report tested
-              no orchestrator behaviour (spec 0197 R43).
+              no orchestrator behaviour (spec 0197 R43). Dated 2026-12-22, the
+              same assumption covers the fallback sentence "If it is not
+              offered, keep the session's model.", which is needed because
+              Neon is not offered on every plan (https://antigravity.google/docs/models,
+              fetched 2026-12-22).
 
 offerings:
-  - id: gemini-3.5-flash-lite-medium
+  - id: gemini-helium-medium
     rank: 1
-    native-value: gemini-3.5-flash-lite-medium
+    native-value: gemini-helium-medium
     provides:
-      intelligence: medium
+      intelligence: high
       reasoning: medium
       specialization: general
     encodes:
-      intelligence: flash
+      intelligence: helium
       reasoning: medium
     supports-reasoning-surface: false
     grounds:
       - declares: native-value
-        assumption: >-
-          Dated 2026-11-16: the owner reported the `gemini-3.5-flash-lite` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-3.5-flash-lite-medium` is an assumed identifier to confirm. Within the `medium` rung this is the lowest rank (rank 1), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197, issue #1134).
+        citation: >-
+          `agy models` of agy 1.6.2, run on 2026-12-22, lists
+          `gemini-helium-medium`, verbatim as `gemini-helium-medium  Gemini
+          Helium (Medium)`. Within the `high` rung this is the lowest rank
+          (rank 1), so R23's lowest-rank pick selects it when reasoning is
+          omitted (spec 0197, issue #1134).
       - declares: provides.intelligence
         assumption: >-
-          Dated 2026-11-16: the owner's report maps `gemini-3.5-flash-lite` (the haiku anchor) onto the spec 0195
-          R7 anchor rung `medium`. It corrects the owner's report of 2026-11-15, which had named `gemini-4-hydrogen` as the haiku anchor. It is not a capability measurement.
+          Dated 2026-12-22: the owner's decision of 2026-12-22 maps Helium onto
+          the spec 0195 R7 anchor rung `high` (the sonnet anchor). It is not a
+          capability measurement.
       - declares: provides.reasoning
         assumption: >-
           The rung rests on the identifier's own `-medium` suffix, observable but
           not a capability measurement, per spec 0197 `## Open questions`.
 
-  - id: gemini-3.5-flash-lite-low
+  - id: gemini-helium-low
     rank: 2
-    native-value: gemini-3.5-flash-lite-low
+    native-value: gemini-helium-low
     provides:
-      intelligence: medium
+      intelligence: high
       reasoning: low
       specialization: general
     encodes:
-      intelligence: flash
+      intelligence: helium
       reasoning: low
     supports-reasoning-surface: false
     grounds:
       - declares: native-value
-        assumption: >-
-          Dated 2026-11-16: the owner reported the `gemini-3.5-flash-lite` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-3.5-flash-lite-low` is an assumed identifier to confirm. Rank 2 is reached when R21 narrows to encoded reasoning `low` at the `medium` intelligence rung.
+        citation: >-
+          `agy models` of agy 1.6.2, run on 2026-12-22, lists
+          `gemini-helium-low`, verbatim as `gemini-helium-low  Gemini Helium
+          (Low)`. Rank 2 is reached when R21 narrows to encoded reasoning `low`
+          at the `high` intelligence rung.
       - declares: provides.intelligence
         assumption: >-
-          Dated 2026-11-16: the owner's report maps `gemini-3.5-flash-lite` (the haiku anchor) onto the spec 0195
-          R7 anchor rung `medium`. It corrects the owner's report of 2026-11-15, which had named `gemini-4-hydrogen` as the haiku anchor. It is not a capability measurement.
+          Dated 2026-12-22: the owner's decision of 2026-12-22 maps Helium onto
+          the spec 0195 R7 anchor rung `high` (the sonnet anchor). It is not a
+          capability measurement.
       - declares: provides.reasoning
         assumption: >-
           The rung rests on the identifier's own `-low` suffix, observable but
           not a capability measurement, per spec 0197 `## Open questions`.
 
-  - id: gemini-3.5-flash-lite-high
+  - id: gemini-helium-high
     rank: 3
-    native-value: gemini-3.5-flash-lite-high
+    native-value: gemini-helium-high
     provides:
-      intelligence: medium
+      intelligence: high
       reasoning: high
       specialization: general
     encodes:
-      intelligence: flash
+      intelligence: helium
       reasoning: high
     supports-reasoning-surface: false
     grounds:
       - declares: native-value
-        assumption: >-
-          Dated 2026-11-16: the owner reported the `gemini-3.5-flash-lite` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-3.5-flash-lite-high` is an assumed identifier to confirm. Rank 3 is reached when R21 narrows to encoded reasoning `high` at the `medium` intelligence rung.
+        citation: >-
+          `agy models` of agy 1.6.2, run on 2026-12-22, lists
+          `gemini-helium-high`, verbatim as `gemini-helium-high  Gemini Helium
+          (High)`. Rank 3 is reached when R21 narrows to encoded reasoning
+          `high` at the `high` intelligence rung.
       - declares: provides.intelligence
         assumption: >-
-          Dated 2026-11-16: the owner's report maps `gemini-3.5-flash-lite` (the haiku anchor) onto the spec 0195
-          R7 anchor rung `medium`. It corrects the owner's report of 2026-11-15, which had named `gemini-4-hydrogen` as the haiku anchor. It is not a capability measurement.
+          Dated 2026-12-22: the owner's decision of 2026-12-22 maps Helium onto
+          the spec 0195 R7 anchor rung `high` (the sonnet anchor). It is not a
+          capability measurement.
       - declares: provides.reasoning
         assumption: >-
           The rung rests on the identifier's own `-high` suffix, observable but
           not a capability measurement, per spec 0197 `## Open questions`.
 
-  - id: gemini-4-hydrogen-medium
+  - id: gemini-helium-xhigh
     rank: 4
-    native-value: gemini-4-hydrogen-medium
+    native-value: gemini-helium-xhigh
     provides:
       intelligence: high
-      reasoning: medium
+      reasoning: xhigh
       specialization: general
     encodes:
-      intelligence: hydrogen
-      reasoning: medium
+      intelligence: helium
+      reasoning: xhigh
     supports-reasoning-surface: false
     grounds:
       - declares: native-value
-        assumption: >-
-          Dated 2026-11-16: the owner reported the `gemini-4-hydrogen` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-4-hydrogen-medium` is an assumed identifier to confirm. Within the `high` rung this is the lowest rank (rank 4), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197, issue #1134).
+        citation: >-
+          `agy models` of agy 1.6.2, run on 2026-12-22, lists
+          `gemini-helium-xhigh`, verbatim as `gemini-helium-xhigh  Gemini Helium
+          (XHigh)`. Rank 4 is reached when R21 narrows to encoded reasoning
+          `xhigh` at the `high` intelligence rung.
       - declares: provides.intelligence
         assumption: >-
-          Dated 2026-11-16: the owner's report maps `gemini-4-hydrogen` (the sonnet anchor) onto the spec 0195
-          R7 anchor rung `high`. It corrects the owner's report of 2026-11-15, which had named `gemini-3.8-flash` as the sonnet anchor. It is not a capability measurement.
+          Dated 2026-12-22: the owner's decision of 2026-12-22 maps Helium onto
+          the spec 0195 R7 anchor rung `high` (the sonnet anchor). It is not a
+          capability measurement.
       - declares: provides.reasoning
         assumption: >-
-          The rung rests on the identifier's own `-medium` suffix, observable but
+          The rung rests on the identifier's own `-xhigh` suffix, observable but
           not a capability measurement, per spec 0197 `## Open questions`.
 
-  - id: gemini-4-hydrogen-low
+  - id: gemini-4-neon-medium
     rank: 5
-    native-value: gemini-4-hydrogen-low
-    provides:
-      intelligence: high
-      reasoning: low
-      specialization: general
-    encodes:
-      intelligence: hydrogen
-      reasoning: low
-    supports-reasoning-surface: false
-    grounds:
-      - declares: native-value
-        assumption: >-
-          Dated 2026-11-16: the owner reported the `gemini-4-hydrogen` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-4-hydrogen-low` is an assumed identifier to confirm. Rank 5 is reached when R21 narrows to encoded reasoning `low` at the `high` intelligence rung.
-      - declares: provides.intelligence
-        assumption: >-
-          Dated 2026-11-16: the owner's report maps `gemini-4-hydrogen` (the sonnet anchor) onto the spec 0195
-          R7 anchor rung `high`. It corrects the owner's report of 2026-11-15, which had named `gemini-3.8-flash` as the sonnet anchor. It is not a capability measurement.
-      - declares: provides.reasoning
-        assumption: >-
-          The rung rests on the identifier's own `-low` suffix, observable but
-          not a capability measurement, per spec 0197 `## Open questions`.
-
-  - id: gemini-4-hydrogen-high
-    rank: 6
-    native-value: gemini-4-hydrogen-high
-    provides:
-      intelligence: high
-      reasoning: high
-      specialization: general
-    encodes:
-      intelligence: hydrogen
-      reasoning: high
-    supports-reasoning-surface: false
-    grounds:
-      - declares: native-value
-        assumption: >-
-          Dated 2026-11-16: the owner reported the `gemini-4-hydrogen` suffixes (`-low`, `-medium`, `-high`) on 2026-11-16 without a verbatim `agy models` extract, so `gemini-4-hydrogen-high` is an assumed identifier to confirm. Rank 6 is reached when R21 narrows to encoded reasoning `high` at the `high` intelligence rung.
-      - declares: provides.intelligence
-        assumption: >-
-          Dated 2026-11-16: the owner's report maps `gemini-4-hydrogen` (the sonnet anchor) onto the spec 0195
-          R7 anchor rung `high`. It corrects the owner's report of 2026-11-15, which had named `gemini-3.8-flash` as the sonnet anchor. It is not a capability measurement.
-      - declares: provides.reasoning
-        assumption: >-
-          The rung rests on the identifier's own `-high` suffix, observable but
-          not a capability measurement, per spec 0197 `## Open questions`.
-
-  - id: gemini-4-argon-medium
-    rank: 7
-    native-value: gemini-4-argon-medium
+    native-value: gemini-4-neon-medium
     provides:
       intelligence: xhigh
       reasoning: medium
       specialization: general
     encodes:
-      intelligence: argon
+      intelligence: neon
       reasoning: medium
     supports-reasoning-surface: false
     grounds:
       - declares: native-value
-        assumption: >-
-          Dated 2026-11-15: `agy models` output reported by the owner on 2026-11-15 lists `gemini-4-argon-medium`; the owner reported the gemini-4-argon suffixes the same day without a verbatim extract. Within the `xhigh` rung this is the lowest rank (rank 7), so R23's lowest-rank pick selects it when reasoning is omitted (spec 0197, issue #1134).
+        citation: >-
+          https://antigravity.google/docs/models (fetched 2026-12-22) documents
+          the Neon CLI levels as low, medium, high and xhigh, with the example
+          `--model gemini-4-neon-xhigh`; this identifier follows that pattern.
+          Neon is offered on Google AI Pro, Ultra and Enterprise, not on Free
+          and Plus. It is not in the `agy models` listing of 2026-12-22. Within
+          the `xhigh` rung this is the lowest rank (rank 5), so R23's
+          lowest-rank pick selects it when reasoning is omitted (spec 0197,
+          issue #1134).
       - declares: provides.intelligence
         assumption: >-
-          Dated 2026-11-15: the owner's report maps `gemini-4-argon` (the opus anchor) onto the spec 0195
-          R7 anchor rung `xhigh`. It is not a capability measurement.
+          Dated 2026-12-22: the owner's decision of 2026-12-22 maps Neon onto
+          the spec 0195 R7 anchor rung `xhigh` (the opus anchor). The owner
+          reported the same day that Neon is available in Antigravity on higher
+          plans. It is not a capability measurement.
       - declares: provides.reasoning
         assumption: >-
           The rung rests on the identifier's own `-medium` suffix, observable but
           not a capability measurement, per spec 0197 `## Open questions`.
 
-  - id: gemini-4-argon-low
-    rank: 8
-    native-value: gemini-4-argon-low
+  - id: gemini-4-neon-low
+    rank: 6
+    native-value: gemini-4-neon-low
     provides:
       intelligence: xhigh
       reasoning: low
       specialization: general
     encodes:
-      intelligence: argon
+      intelligence: neon
       reasoning: low
     supports-reasoning-surface: false
     grounds:
       - declares: native-value
-        assumption: >-
-          Dated 2026-11-15: `agy models` output reported by the owner on 2026-11-15 lists `gemini-4-argon-low`; the owner reported the gemini-4-argon suffixes the same day without a verbatim extract. Rank 8 is reached when R21 narrows to encoded reasoning `low` at the `xhigh` intelligence rung.
+        citation: >-
+          https://antigravity.google/docs/models (fetched 2026-12-22) documents
+          the Neon CLI level `low`, under the pattern of the example
+          `--model gemini-4-neon-xhigh`. Neon is offered on Google AI Pro, Ultra
+          and Enterprise, not on Free and Plus. It is not in the `agy models`
+          listing of 2026-12-22. Rank 6 is reached when R21 narrows to encoded
+          reasoning `low` at the `xhigh` intelligence rung.
       - declares: provides.intelligence
         assumption: >-
-          Dated 2026-11-15: the owner's report maps `gemini-4-argon` (the opus anchor) onto the spec 0195
-          R7 anchor rung `xhigh`. It is not a capability measurement.
+          Dated 2026-12-22: the owner's decision of 2026-12-22 maps Neon onto
+          the spec 0195 R7 anchor rung `xhigh` (the opus anchor). It is not a
+          capability measurement.
       - declares: provides.reasoning
         assumption: >-
           The rung rests on the identifier's own `-low` suffix, observable but
           not a capability measurement, per spec 0197 `## Open questions`.
 
-  - id: gemini-4-argon-high
-    rank: 9
-    native-value: gemini-4-argon-high
+  - id: gemini-4-neon-high
+    rank: 7
+    native-value: gemini-4-neon-high
     provides:
       intelligence: xhigh
       reasoning: high
       specialization: general
     encodes:
-      intelligence: argon
+      intelligence: neon
       reasoning: high
     supports-reasoning-surface: false
     grounds:
       - declares: native-value
-        assumption: >-
-          Dated 2026-11-15: `agy models` output reported by the owner on 2026-11-15 lists `gemini-4-argon-high`; the owner reported the gemini-4-argon suffixes the same day without a verbatim extract. Rank 9 is reached when R21 narrows to encoded reasoning `high` at the `xhigh` intelligence rung.
+        citation: >-
+          https://antigravity.google/docs/models (fetched 2026-12-22) documents
+          the Neon CLI level `high`, under the pattern of the example
+          `--model gemini-4-neon-xhigh`. Neon is offered on Google AI Pro, Ultra
+          and Enterprise, not on Free and Plus. It is not in the `agy models`
+          listing of 2026-12-22. Rank 7 is reached when R21 narrows to encoded
+          reasoning `high` at the `xhigh` intelligence rung.
       - declares: provides.intelligence
         assumption: >-
-          Dated 2026-11-15: the owner's report maps `gemini-4-argon` (the opus anchor) onto the spec 0195
-          R7 anchor rung `xhigh`. It is not a capability measurement.
+          Dated 2026-12-22: the owner's decision of 2026-12-22 maps Neon onto
+          the spec 0195 R7 anchor rung `xhigh` (the opus anchor). It is not a
+          capability measurement.
       - declares: provides.reasoning
         assumption: >-
           The rung rests on the identifier's own `-high` suffix, observable but
+          not a capability measurement, per spec 0197 `## Open questions`.
+
+  - id: gemini-4-neon-xhigh
+    rank: 8
+    native-value: gemini-4-neon-xhigh
+    provides:
+      intelligence: xhigh
+      reasoning: xhigh
+      specialization: general
+    encodes:
+      intelligence: neon
+      reasoning: xhigh
+    supports-reasoning-surface: false
+    grounds:
+      - declares: native-value
+        citation: >-
+          https://antigravity.google/docs/models (fetched 2026-12-22) gives the
+          example `--model gemini-4-neon-xhigh` and documents the Neon CLI level
+          `xhigh`. Neon is offered on Google AI Pro, Ultra and Enterprise, not on
+          Free and Plus. It is not in the `agy models` listing of 2026-12-22.
+          Rank 8 is reached when R21 narrows to encoded reasoning `xhigh` at the
+          `xhigh` intelligence rung.
+      - declares: provides.intelligence
+        assumption: >-
+          Dated 2026-12-22: the owner's decision of 2026-12-22 maps Neon onto
+          the spec 0195 R7 anchor rung `xhigh` (the opus anchor). It is not a
+          capability measurement.
+      - declares: provides.reasoning
+        assumption: >-
+          The rung rests on the identifier's own `-xhigh` suffix, observable but
           not a capability measurement, per spec 0197 `## Open questions`.
 
 observed-not-declared:
   - native-value: gemini-3.8-flash-low
     ground: >-
-      Not part of the owner lineup of 2026-11-16, which maps the sonnet anchor
-      to gemini-4-hydrogen. Previously declared at the `high` rung (owner
+      Not part of the owner lineup of 2026-12-22, which maps the sonnet anchor
+      to gemini-helium. Previously declared at the `high` rung (owner
       lineup of 2026-11-15).
     grounds:
       - declares: ground
@@ -274,8 +303,8 @@ observed-not-declared:
           `gemini-3.8-flash-low  Gemini 3.8 Flash (Low)`.
   - native-value: gemini-3.8-flash-medium
     ground: >-
-      Not part of the owner lineup of 2026-11-16, which maps the sonnet anchor
-      to gemini-4-hydrogen. Previously declared at the `high` rung (owner
+      Not part of the owner lineup of 2026-12-22, which maps the sonnet anchor
+      to gemini-helium. Previously declared at the `high` rung (owner
       lineup of 2026-11-15).
     grounds:
       - declares: ground
@@ -285,8 +314,8 @@ observed-not-declared:
           `gemini-3.8-flash-medium  Gemini 3.8 Flash (Medium)`.
   - native-value: gemini-3.8-flash-high
     ground: >-
-      Not part of the owner lineup of 2026-11-16, which maps the sonnet anchor
-      to gemini-4-hydrogen. Previously declared at the `high` rung (owner
+      Not part of the owner lineup of 2026-12-22, which maps the sonnet anchor
+      to gemini-helium. Previously declared at the `high` rung (owner
       lineup of 2026-11-15).
     grounds:
       - declares: ground
@@ -296,7 +325,9 @@ observed-not-declared:
           `gemini-3.8-flash-high  Gemini 3.8 Flash (High)`.
   - native-value: gemini-3.1-pro-high
     ground: >-
-      Superseded by gemini-4-argon (owner lineup of 2026-11-15)
+      Not part of the owner lineup of 2026-12-22, which maps the opus anchor to
+      gemini-4-neon. Previously superseded by gemini-4-argon (owner lineup of
+      2026-11-15).
     grounds:
       - declares: ground
         citation: >-
@@ -304,7 +335,9 @@ observed-not-declared:
           `gemini-3.1-pro-high`.
   - native-value: gemini-3.1-pro-low
     ground: >-
-      Superseded by gemini-4-argon (owner lineup of 2026-11-15)
+      Not part of the owner lineup of 2026-12-22, which maps the opus anchor to
+      gemini-4-neon. Previously superseded by gemini-4-argon (owner lineup of
+      2026-11-15).
     grounds:
       - declares: ground
         citation: >-
@@ -366,6 +399,93 @@ observed-not-declared:
         citation: >-
           RR -> Antigravity CLI -> Declaration surface: `agy models` lists
           `gemini-3.6-flash-high` alongside the newer `gemini-3.8-flash-high`.
+  - native-value: gemini-4-hydrogen-medium
+    ground: >-
+      Superseded by gemini-helium: generally available since 2026-12-18 and
+      "Succeeding gemini-4-hydrogen" (https://aistudio.google.com/docs/changelog,
+      fetched 2026-12-22). No shutdown date is announced for gemini-4-hydrogen,
+      so this is a choice of the lineup, not a repair.
+    grounds:
+      - declares: ground
+        citation: >-
+          `agy models` of agy 1.6.2, run on 2026-12-22, lists
+          `gemini-4-hydrogen-medium`, verbatim as `gemini-4-hydrogen-medium
+          Gemini Hydrogen (Medium)`.
+  - native-value: gemini-4-hydrogen-low
+    ground: >-
+      Superseded by gemini-helium: generally available since 2026-12-18 and
+      "Succeeding gemini-4-hydrogen" (https://aistudio.google.com/docs/changelog,
+      fetched 2026-12-22). No shutdown date is announced for gemini-4-hydrogen,
+      so this is a choice of the lineup, not a repair.
+    grounds:
+      - declares: ground
+        citation: >-
+          `agy models` of agy 1.6.2, run on 2026-12-22, lists
+          `gemini-4-hydrogen-low`, verbatim as `gemini-4-hydrogen-low
+          Gemini Hydrogen (Low)`.
+  - native-value: gemini-4-hydrogen-high
+    ground: >-
+      Superseded by gemini-helium: generally available since 2026-12-18 and
+      "Succeeding gemini-4-hydrogen" (https://aistudio.google.com/docs/changelog,
+      fetched 2026-12-22). No shutdown date is announced for gemini-4-hydrogen,
+      so this is a choice of the lineup, not a repair.
+    grounds:
+      - declares: ground
+        citation: >-
+          `agy models` of agy 1.6.2, run on 2026-12-22, lists
+          `gemini-4-hydrogen-high`, verbatim as `gemini-4-hydrogen-high
+          Gemini Hydrogen (High)`.
+  - native-value: gemini-4-hydrogen-xhigh
+    ground: >-
+      Superseded by gemini-helium: generally available since 2026-12-18 and
+      "Succeeding gemini-4-hydrogen" (https://aistudio.google.com/docs/changelog,
+      fetched 2026-12-22). No shutdown date is announced for gemini-4-hydrogen,
+      so this is a choice of the lineup, not a repair.
+    grounds:
+      - declares: ground
+        citation: >-
+          `agy models` of agy 1.6.2, run on 2026-12-22, lists
+          `gemini-4-hydrogen-xhigh`, verbatim as `gemini-4-hydrogen-xhigh
+          Gemini Hydrogen (XHigh)`.
+  - native-value: gemini-4-argon-medium
+    ground: >-
+      Deprecated: https://aistudio.google.com/docs/models (fetched 2026-12-22)
+      marks gemini-4-argon deprecated, and from 2026-12-15 API requests from
+      existing projects to it route to gemini-4-carbon. Antigravity offers
+      Argon on Enterprise only (https://antigravity.google/docs/models, fetched
+      2026-12-22). Superseded on the opus anchor by gemini-4-neon (owner
+      decision of 2026-12-22). Not in the `agy models` listing of 2026-12-22.
+    grounds:
+      - declares: ground
+        citation: >-
+          `agy models` output reported by the owner on 2026-11-15 lists
+          `gemini-4-argon-medium`.
+  - native-value: gemini-4-argon-low
+    ground: >-
+      Deprecated: https://aistudio.google.com/docs/models (fetched 2026-12-22)
+      marks gemini-4-argon deprecated, and from 2026-12-15 API requests from
+      existing projects to it route to gemini-4-carbon. Antigravity offers
+      Argon on Enterprise only (https://antigravity.google/docs/models, fetched
+      2026-12-22). Superseded on the opus anchor by gemini-4-neon (owner
+      decision of 2026-12-22). Not in the `agy models` listing of 2026-12-22.
+    grounds:
+      - declares: ground
+        citation: >-
+          `agy models` output reported by the owner on 2026-11-15 lists
+          `gemini-4-argon-low`.
+  - native-value: gemini-4-argon-high
+    ground: >-
+      Deprecated: https://aistudio.google.com/docs/models (fetched 2026-12-22)
+      marks gemini-4-argon deprecated, and from 2026-12-15 API requests from
+      existing projects to it route to gemini-4-carbon. Antigravity offers
+      Argon on Enterprise only (https://antigravity.google/docs/models, fetched
+      2026-12-22). Superseded on the opus anchor by gemini-4-neon (owner
+      decision of 2026-12-22). Not in the `agy models` listing of 2026-12-22.
+    grounds:
+      - declares: ground
+        citation: >-
+          `agy models` output reported by the owner on 2026-11-15 lists
+          `gemini-4-argon-high`.
   - native-value: claude-sonnet-4-6
     ground: >-
       Non-Google model excluded at the content gate of issue #1111: the plan
