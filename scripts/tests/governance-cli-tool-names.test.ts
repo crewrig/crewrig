@@ -402,18 +402,18 @@ describe("source syntax", () => {
 
 describe("exceptions", () => {
   it("an exception suppresses only its own row", () => {
-    const file = "artifacts/core/agents/pr-reviewer/AGENT.md";
-    assert.equal(check({ [file]: "Message the lead with `SendMessage`.\n" }).code, 0);
+    const file = "artifacts/core/agents/security/AGENT.md";
+    assert.equal(check({ [file]: "Load it with `Skill`.\n" }).code, 0);
     assert.equal(check({ [file]: "Ask with `AskUserQuestion`.\n" }).code, 1);
   });
 
   it("a stale exception prints a notice and keeps the exit code", () => {
-    const out = check({ "artifacts/core/agents/pr-reviewer/AGENT.md": "No tool named here.\n" });
+    const out = check({ "artifacts/core/agents/security/AGENT.md": "No tool named here.\n" });
     assert.equal(out.code, 0);
     assert.ok(
       out.stdout.includes(
-        "notice: exception no longer needed: artifacts/core/agents/pr-reviewer/AGENT.md " +
-          "(agent messaging); the row passes or is not named there",
+        "notice: exception no longer needed: artifacts/core/agents/security/AGENT.md " +
+          "(skill loading); the row passes or is not named there",
       ),
     );
   });
@@ -423,8 +423,8 @@ describe("exceptions", () => {
     assert.equal(out.code, 0);
     assert.ok(
       out.stdout.includes(
-        "notice: exception no longer needed: artifacts/core/skills/init-team/SKILL.md " +
-          "(structured question); the file is gone",
+        "notice: exception no longer needed: artifacts/core/agents/security/AGENT.md " +
+          "(skill loading); the file is gone",
       ),
     );
   });

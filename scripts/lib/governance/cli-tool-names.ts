@@ -73,23 +73,6 @@ export const TOOL_ROWS: readonly ToolRow[] = [
 
 export const EXCEPTIONS: readonly Exception[] = [
   {
-    file: "artifacts/core/skills/init-team/SKILL.md",
-    purpose: "structured question",
-    reason:
-      "SKILL.md source outside the #2540 edit scope; its interview names AskUserQuestion only",
-  },
-  {
-    file: "artifacts/core/skills/init-expertise/SKILL.md",
-    purpose: "structured question",
-    reason:
-      "SKILL.md source outside the #2540 edit scope; its interview names AskUserQuestion only",
-  },
-  {
-    file: "artifacts/core/agents/pr-reviewer/AGENT.md",
-    purpose: "agent messaging",
-    reason: "AGENT.md source outside the #2540 edit scope; #2373 removes SendMessage from it",
-  },
-  {
     file: "artifacts/core/agents/security/AGENT.md",
     purpose: "skill loading",
     reason: "AGENT.md source outside the #2540 edit scope; names Skill without an equivalent",
