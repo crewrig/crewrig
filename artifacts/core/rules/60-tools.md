@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.2"
+  version: "1.0.3"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -10,16 +10,14 @@ provenance:
 Prefer integrated MCP tools over ad-hoc alternatives unless the user
 explicitly directs otherwise.
 
-The orchestrator memory protocol lives in `60-memory.md`, which Claude Code worker sessions do not load.
+The memory protocol of the orchestrator is in `60-memory.md`.
 
 ---
 
 ## Retrieving the system-context store
 
-Several reference-heavy subsections below have been moved into a committed
-store, installed to `~/.crewrig/system-context/`. This keeps the home-installed file small
-enough for every supported CLI to load in full, while the moved rules stay
-reliably reachable on demand.
+The detail of several subsections below is in reference pages installed to
+`~/.crewrig/system-context/`, to read when you need them.
 
 Every stub that points into the store resolves with this deterministic
 protocol — the same path selection every session:
@@ -160,9 +158,6 @@ with a fallback in the `harness-report` procedure, because the refusal is
 still a degraded path every agent must be able to handle; the cost of an
 un-reported friction that bites the next agent is much higher.
 
-If unsure whether something qualifies — tag it. Curation will discard
-noise; silent friction is the failure mode to avoid.
-
 ### Recognition signals
 
 These are the canonical signals that **must** trigger a tag. They are
@@ -184,10 +179,7 @@ one source of truth.
    action and forced a workaround you had to explain explicitly to
    the user.
 
-When any signal fires, **tag the friction before resuming work** —
-not "consider tagging", not "when convenient". The fire-and-forget
-property qualifies the *transport* (no ack expected); it does not
-make the trigger optional.
+When any signal fires, **tag the friction before resuming work**.
 
 ### How to tag — the `harness-report` skill
 
@@ -204,7 +196,7 @@ The fire-and-forget tag has one documented failure mode: the MemPalace write
 path may be unavailable (MCP error `-32001`, write-lock refusal, or a
 disconnected server). Whenever an agent or operator encounters `-32001` or a
 write-lock refusal, the first diagnostic step SHALL be running
-`task mempalace:status` in a checkout or `node crewrig mempalace status` in an organization repository. The
+`task mempalace:status` in a CrewRig checkout or `node crewrig mempalace status` in an organization repository. The
 `harness-report` procedure carries the fallback. Details: the page
 *Friction tagging failure mode*.
 
