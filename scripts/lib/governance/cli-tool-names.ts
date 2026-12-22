@@ -8,7 +8,9 @@
 // line numbers refer to the original file. CRLF is read as LF. A paragraph is a block between blank
 // lines. For a row a file names, the file passes when one paragraph that names a tool of the row
 // either names every tool of the row (only when no CLI is null) or holds the word "equivalent" or
-// "equivalents" together with "CLI" or "CLIs". One finding per file and row, at the first mention.
+// "equivalents" and the word "CLI" or "CLIs" at most 60 characters apart, in either order (the gap
+// is the characters between the two words, after whitespace is flattened). One finding per file and
+// row, at the first mention.
 // Exit codes: 0 no finding (notices may be printed); 1 at least one finding; 2 no Markdown file
 // can be scanned, or a file cannot be read (fail closed). A stale or gone exception prints a notice
 // and never changes the code.
@@ -174,10 +176,11 @@ function maskedLines(text: string): string[] {
   }
   let fence: string | null = null;
   for (let i = 0; i < lines.length; i += 1) {
-    const open = /^\s*(`{3,}|~{3,})/.exec(lines[i]);
+    // A backtick fence's info string holds no backtick (CommonMark), so an inline span does not open one.
+    const open = /^\s*(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(lines[i]);
     if (fence === null) {
       if (open) {
-        fence = open[1];
+        fence = open[1] ?? open[2];
         lines[i] = "";
       }
       continue;
@@ -219,6 +222,20 @@ const toolOf = (content: string, names: readonly string[]): string | undefined =
 const namesOf = (row: ToolRow): string[] =>
   CLIS.map(([key]) => row[key]).filter((name): name is string => name !== null);
 
+/** The most characters allowed between the fallback words equivalent(s) and CLI(s). */
+const FALLBACK_GAP = 60;
+
+/** True when equivalent or equivalents and CLI or CLIs sit at most FALLBACK_GAP characters apart. */
+function nearWords(flat: string): boolean {
+  const spans = (re: RegExp): [number, number][] =>
+    [...flat.matchAll(re)].map((m) => [m.index, m.index + m[0].length]);
+  const equivalents = spans(/\bequivalents?\b/gi);
+  const clis = spans(/\bCLIs?\b/g);
+  return equivalents.some(([eStart, eEnd]) =>
+    clis.some(([cStart, cEnd]) => (eStart >= cEnd ? eStart - cEnd : cStart - eEnd) <= FALLBACK_GAP),
+  );
+}
+
 /** The first mention of `row` that no paragraph introduces, or null when the row passes. */
 function unintroduced(blocks: Block[], row: ToolRow): Mention | null {
   const names = namesOf(row);
@@ -238,7 +255,7 @@ function unintroduced(blocks: Block[], row: ToolRow): Mention | null {
     const flat = block.text.replace(/\s+/g, " ");
     const namesAll =
       everyCli && names.every((name) => spans.some((s) => toolOf(s.content, [name]) !== undefined));
-    const fallback = /\bequivalents?\b/i.test(flat) && /\bCLIs?\b/.test(flat);
+    const fallback = nearWords(flat);
     if (namesAll || fallback) return null;
   }
   return first;

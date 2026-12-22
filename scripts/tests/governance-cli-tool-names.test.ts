@@ -261,6 +261,37 @@ describe("paragraph rule", () => {
     assert.equal(check({ [file]: "Use `SendMessage`; the host CLI has none.\n" }).code, 1);
   });
 
+  it("the fallback words sit at most 60 characters apart, in either order", () => {
+    const file = "config/teams/demo.md";
+    // The gap is the characters between the two words: one space, the filler, one space.
+    const filler = (n: number) => "x".repeat(n);
+    assert.equal(
+      check({ [file]: `Use \`SendMessage\`; the CLI ${filler(58)} equivalent.\n` }).code,
+      0,
+    );
+    assert.equal(
+      check({ [file]: `Use \`SendMessage\`; the CLI ${filler(59)} equivalent.\n` }).code,
+      1,
+    );
+    assert.equal(
+      check({ [file]: `Use \`SendMessage\`; the equivalent ${filler(58)} CLI.\n` }).code,
+      0,
+    );
+    assert.equal(
+      check({ [file]: `Use \`SendMessage\`; the equivalent ${filler(59)} CLI.\n` }).code,
+      1,
+    );
+  });
+
+  it("both fallback words present but far apart in one paragraph fail", () => {
+    const far =
+      "Use `SendMessage`. An equivalent is kept by the review team in their shared folder, " +
+      "which every reviewer reads before the session begins, and the other CLI is named later.\n";
+    const out = check({ "config/teams/demo.md": far });
+    assert.equal(out.code, 1, out.stdout);
+    assert.ok(findings(out.stdout)[0].startsWith("cli-tool-names: config/teams/demo.md:1:"));
+  });
+
   it("equivalent is case-insensitive and may wrap across a line", () => {
     const out = check({
       "config/teams/demo.md": "Use `SendMessage`; use the host CLI's\nEquivalent.\n",
@@ -343,6 +374,15 @@ describe("source syntax", () => {
     const text = "Intro.\n```\n`ask_user` inside\n```\n`ask_user` after.\n";
     const out = check({ "config/teams/demo.md": text });
     assert.ok(findings(out.stdout)[0].startsWith("cli-tool-names: config/teams/demo.md:5:"));
+  });
+
+  it("an inline triple-backtick span at a line start is not a fence", () => {
+    // CommonMark: a backtick fence's info string holds no backtick, so this line opens nothing.
+    const text = "```x``` is inline.\n\nUse `ask_user` here.\n";
+    const out = check({ "config/teams/demo.md": text });
+    assert.equal(out.code, 1, out.stdout);
+    assert.ok(findings(out.stdout)[0].startsWith("cli-tool-names: config/teams/demo.md:3:"));
+    assert.equal(check({ "config/teams/demo.md": "```ts\nUse `ask_user`.\n```\n" }).code, 0);
   });
 
   it("CRLF line endings are read as LF", () => {
