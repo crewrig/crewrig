@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 24 (scripts run as node scripts/<name>.ts) and 
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.1.1"
+    version: "2.1.2"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -20,8 +20,11 @@ and check the file. The file is the organization's own, so upstream sync never t
 
 ## Interview rules
 
-- Closed questions with a bounded set of choices go through `AskUserQuestion` (optional-section
-  choice, collision decision, confirmation); a plain-text menu gets skipped or misread.
+- Closed questions with a bounded set of choices (optional-section choice, collision decision,
+  confirmation) go through your host CLI's structured question tool: `AskUserQuestion` on Claude
+  Code, `ask_user` on Gemini CLI and Copilot CLI, `ask_question` on Antigravity CLI. Where the tool
+  exists, a plain-text menu gets skipped or misread. Only when the host CLI offers no such tool,
+  present the same choices as a labeled plain-text list.
 - Open content (mission, stack items, practices, contacts) is free-form chat.
 - Talk in the user's language. The file is written in English, so translate the answers faithfully
   and add nothing the user did not say: an invented stack or practice would be read as the team's
@@ -32,18 +35,18 @@ and check the file. The file is the organization's own, so upstream sync never t
 
 1. **Name.** Ask for the team name (for example "Atlas"). Run the resolve command; confirm
    `config/teams/<data.file>` with the user.
-2. **Collision.** If `data.exists` is true, ask with `AskUserQuestion` (`header: "Exists"`):
-   "Pick a different name" (back to step 1), "Overwrite the existing file", "Cancel" (stop, write
-   nothing). Overwriting is a decision the user takes, never a default.
+2. **Collision.** If `data.exists` is true, ask with the structured question tool
+   (`header: "Exists"`): "Pick a different name" (back to step 1), "Overwrite the existing file",
+   "Cancel" (stop, write nothing). Overwriting is a decision the user takes, never a default.
 3. **Core content**, in chat: a short tagline; the **mission** (one paragraph: what the team builds
    or operates and its north star); the **technology stack** (labeled bullets such as
    `**Language:** Java 21`); 3 to 5 concrete **development practices**.
-4. **Optional sections.** `AskUserQuestion` (`header: "Sections"`, `multiSelect: true`): Rituals,
-   Collaboration Norms, Documentation, Issue Tracking, Key Contacts. Collect each selected one in
-   chat. Rituals is a paragraph, the others are bullet lists.
+4. **Optional sections.** Ask with the structured question tool (`header: "Sections"`,
+   `multiSelect: true`): Rituals, Collaboration Norms, Documentation, Issue Tracking, Key Contacts.
+   Collect each selected one in chat. Rituals is a paragraph, the others are bullet lists.
 5. **Draft.** Write the answers JSON to a scratch file, run the dry-run command and show
-   `data.content`. Ask with `AskUserQuestion` (`header: "Finalize"`): "Save as is", "Edit a
-   section" (back to the relevant step), "Discard draft".
+   `data.content`. Ask with the structured question tool (`header: "Finalize"`): "Save as is",
+   "Edit a section" (back to the relevant step), "Discard draft".
 6. **Save and check.** Run the save command, then the linter. End with one line: the file is the
    organization's own and upstream sync will not touch it.
 

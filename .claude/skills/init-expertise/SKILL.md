@@ -12,7 +12,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.1.1"
+    version: "2.1.2"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -28,8 +28,11 @@ The file is the organization's own, so upstream sync never touches it.
 
 ## Interview rules
 
-- Closed questions with a bounded set of choices go through `AskUserQuestion` (shape, collision
-  decision, confirmation); a plain-text menu gets skipped or misread.
+- Closed questions with a bounded set of choices (shape, collision decision, confirmation) go
+  through your host CLI's structured question tool: `AskUserQuestion` on Claude Code, `ask_user` on
+  Gemini CLI and Copilot CLI, `ask_question` on Antigravity CLI. Where the tool exists, a
+  plain-text menu gets skipped or misread. Only when the host CLI offers no such tool, present the
+  same choices as a labeled plain-text list.
 - Open content (summary, responsibilities, stack items, practices) is free-form chat.
 - Talk in the user's language. The file is written in English, so translate the answers faithfully
   and add nothing the user did not say: an invented responsibility would be read as the role's own.
@@ -39,17 +42,18 @@ The file is the organization's own, so upstream sync never touches it.
 
 1. **Name.** Ask for the role name (for example "Data Engineer"). Run the resolve command; confirm
    `config/expertise/<data.file>` with the user.
-2. **Collision.** If `data.exists` is true, ask with `AskUserQuestion` (`header: "Exists"`):
-   "Pick a different name" (back to step 1), "Overwrite the existing file", "Cancel" (stop, write
-   nothing). Overwriting is a decision the user takes, never a default.
-3. **Shape.** `AskUserQuestion` (`header: "Shape"`): "Responsibilities + Practices" (general role)
-   or "Stack + Practices" (role bound to a tech stack). It becomes `shape` in the answers.
+2. **Collision.** If `data.exists` is true, ask with the structured question tool
+   (`header: "Exists"`): "Pick a different name" (back to step 1), "Overwrite the existing file",
+   "Cancel" (stop, write nothing). Overwriting is a decision the user takes, never a default.
+3. **Shape.** Ask with the structured question tool (`header: "Shape"`): "Responsibilities +
+   Practices" (general role) or "Stack + Practices" (role bound to a tech stack). It becomes
+   `shape` in the answers.
 4. **Content**, in chat: the one-line summary ("You assist a ... who ..."); 3 to 5 responsibility
    statements, or the core technologies for a stack; 3 to 5 key practices written as testable
    statements, not vague wishes.
 5. **Draft.** Write the answers JSON to a scratch file, run the dry-run command and show
-   `data.content`. Ask with `AskUserQuestion` (`header: "Finalize"`): "Save as is", "Edit a
-   section" (back to the relevant step), "Discard draft".
+   `data.content`. Ask with the structured question tool (`header: "Finalize"`): "Save as is",
+   "Edit a section" (back to the relevant step), "Discard draft".
 6. **Save and check.** Run the save command, then the linter. End with one line: the file is the
    organization's own and upstream sync will not touch it.
 
