@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.1.2"
+    version: "2.1.3"
 claude:
   allowed-tools:
     - Read
@@ -27,16 +27,13 @@ right offender, build a valid payload, file it, and go back to the task.
 Tag before resuming work, not when convenient: a tag costs seconds, a lost signal is lost for good.
 
 - **User pushback:** the user contests, corrects or reverts what you just did, or restates the same intent
-  because your answer missed. A correction always counts, even when it looks like a change of mind; the
-  curator downgrades preference from defect, you do not have to.
+  because your answer missed.
 - **Sibling-skill workaround:** you contort around a constraint set by another skill or agent, not by the
   user's request.
 - **Tool surprise, second time:** a tool behaved surprisingly or inconsistently for the second time in the
   session. The first time is bad luck, the second a pattern.
 - **Process gap:** a documented step is missing, ambiguous, contradictory or out of date.
 - **Safeguard friction:** a rule or guard blocked a legitimate action and you had to explain the workaround.
-
-When unsure, tag: curation discards noise, whereas silence cannot be recovered.
 
 ## Step 1: identify the offender and the room
 
