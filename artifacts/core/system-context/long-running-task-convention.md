@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.1"
+  version: "1.0.2"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -65,7 +65,7 @@ lessons: <what was learned>
   title line; useful for cross-referencing across drawer revisions or
   related tasks. A write that establishes or resumes a drawer SHALL also
   record the session's usage declaration before any task work (spec 0208
-  R3): in a checkout of the framework via `task usage:task -- set --task-key <handoff_key> --channel protocol` (it runs the Node.js floor guard first), in an organization repository via `node crewrig usage task set --task-key <handoff_key> --channel protocol` (the launcher enforces the floor itself).
+  R3): in a checkout of the framework via `task usage:task -- set --task-key <handoff_key> --channel protocol` (it runs the Node.js floor guard first), in an organization repository via `node crewrig usage task set --task-key <handoff_key> --channel protocol` (the launcher enforces the floor itself). In any other project neither command exists, so skip this.
   `handoff_key` is the bare decimal ticket number, identical across every
   CLI.
 - `visible_to` — visibility allowlist. `["*"]` is the global default

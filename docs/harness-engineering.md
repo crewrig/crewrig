@@ -68,9 +68,9 @@ the payload (a `subcategory:` field used as the clustering key):
 
 Each friction carries a structured payload — at minimum a non-empty
 `writer_agent` and one `evidence:` entry, plus optional `canonical`, `severity`,
-and `suggestion` fields. The full payload schema, the recognition-signal
-definitions, and the rules for what *not* to tag are specified normatively in
-the system-context store (`~/.crewrig/system-context/friction-reporting-reference.md`,
+and `suggestion` fields. The recognition signals are defined in the core rule
+`60-tools.md`. The full payload schema and the rules for what *not* to tag are
+specified normatively in the system-context store (`~/.crewrig/system-context/friction-reporting-reference.md`,
 source: `artifacts/core/system-context/friction-reporting-reference.md`), which the
 `harness-report` skill operationalizes.
 

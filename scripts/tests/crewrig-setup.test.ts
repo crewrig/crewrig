@@ -32,6 +32,7 @@ import {
   type World,
 } from "./lib/org-rig.ts";
 import { namesHook } from "./lib/org-toolchain.ts";
+import { TOOLS_RULE_VERSION } from "./lib/tools-rule-version.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
@@ -190,7 +191,7 @@ describe("R6, delta-03 R6: a two-root setup stamps the rules with the organizati
       const tools = fs.readFileSync(path.join(world.rig.home, TOOLS[cli]), "utf8").split("\n")[0];
       assert.equal(
         tools,
-        `<!-- crewrig-provenance: package="crewrig" version="1.0.2" canonical="${REPO}" feedback="${REPO}" -->`,
+        `<!-- crewrig-provenance: package="crewrig" version="${TOOLS_RULE_VERSION}" canonical="${REPO}" feedback="${REPO}" -->`,
       );
       const marked = markedFiles(world);
       assert.ok(marked.length > 0, "the rules carry markers");
