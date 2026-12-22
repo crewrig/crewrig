@@ -261,24 +261,24 @@ describe("paragraph rule", () => {
     assert.equal(check({ [file]: "Use `SendMessage`; the host CLI has none.\n" }).code, 1);
   });
 
-  it("the fallback words sit at most 60 characters apart, in either order", () => {
+  it("the fallback words sit at most 20 characters apart, in either order", () => {
     const file = "config/teams/demo.md";
     // The gap is the characters between the two words: one space, the filler, one space.
     const filler = (n: number) => "x".repeat(n);
     assert.equal(
-      check({ [file]: `Use \`SendMessage\`; the CLI ${filler(58)} equivalent.\n` }).code,
+      check({ [file]: `Use \`SendMessage\`; the CLI ${filler(18)} equivalent.\n` }).code,
       0,
     );
     assert.equal(
-      check({ [file]: `Use \`SendMessage\`; the CLI ${filler(59)} equivalent.\n` }).code,
+      check({ [file]: `Use \`SendMessage\`; the CLI ${filler(19)} equivalent.\n` }).code,
       1,
     );
     assert.equal(
-      check({ [file]: `Use \`SendMessage\`; the equivalent ${filler(58)} CLI.\n` }).code,
+      check({ [file]: `Use \`SendMessage\`; the equivalent ${filler(18)} CLI.\n` }).code,
       0,
     );
     assert.equal(
-      check({ [file]: `Use \`SendMessage\`; the equivalent ${filler(59)} CLI.\n` }).code,
+      check({ [file]: `Use \`SendMessage\`; the equivalent ${filler(19)} CLI.\n` }).code,
       1,
     );
   });
@@ -290,6 +290,11 @@ describe("paragraph rule", () => {
     const out = check({ "config/teams/demo.md": far });
     assert.equal(out.code, 1, out.stdout);
     assert.ok(findings(out.stdout)[0].startsWith("cli-tool-names: config/teams/demo.md:1:"));
+  });
+
+  it("an unrelated sentence with both words is not the fallback (review finding i1-F3)", () => {
+    const text = "- Use `SendMessage`.\n- An equivalent YAML file lives in the CLI folder.\n";
+    assert.equal(check({ "config/teams/demo.md": text }).code, 1);
   });
 
   it("equivalent is case-insensitive and may wrap across a line", () => {

@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1508
-version: 1.0.1
+version: 1.1.0
 ---
 
 # Run repository-wide scans on every change, not only when their own script changes
@@ -16,7 +16,8 @@ A continuous-integration check whose verdict depends on files anywhere in the
 repository runs on every pull request and every push to a protected branch, so
 the change that introduces a violation is the change that turns red. A check
 whose verdict depends on a known, finite set of files runs whenever any file of
-that set changes, not only when the check's own script changes. A contributor
+that set changes, not only when the check's own script changes; a fast scan of the
+shipped sources may run on every change instead. A contributor
 never again sees a green pull request that carries a violation, followed by a
 red run on an unrelated later change that is then blamed for it.
 
@@ -110,9 +111,12 @@ the files it reads. The daily exhaustive run (`changeset-coverage`,
    `repository-scan`, declared in `ci/ci-capabilities.yml` with `pull-request`
    and `push` triggers on `main` and `release/**` and no `paths:` filter, and
    SHALL no longer run in `misc`, `markdown-links` or `core-paths`.
-3. The `repository-scan` capability SHALL carry only whole-repository checks; it
-   SHALL NOT run test suites, so that the cost added to every change is that of
-   the scans alone.
+3. The `repository-scan` capability SHALL carry only whole-repository checks and
+   shipped-source scans; it SHALL NOT run test suites, so that the cost added to
+   every change is that of the scans alone. A **shipped-source scan** is a fast
+   check that reads only the source trees shipped to the host CLIs (such as
+   `artifacts/`, `config/` and `extensions/`) and that needs no dependency
+   installation. Today the only one is `scripts/check-cli-tool-names.ts`.
 4. The `repository-scan` capability SHALL NOT be `changeset-gated`, and SHALL NOT
    be filtered with a catch-all glob such as `**`: a catch-all glob would make
    `path-ownership` count every tracked file as owned and turn the check vacuous.
@@ -172,7 +176,9 @@ the files it reads. The daily exhaustive run (`changeset-coverage`,
     helper library the check sources, directly or transitively, and every
     committed output a drift check compares; a check whose input is the whole
     repository, or a set of files that cannot be enumerated in advance, SHALL
-    run in a capability with no `paths:` filter.
+    run in a capability with no `paths:` filter. One exception: a
+    shipped-source scan (requirement 3) MAY run in `repository-scan` instead of
+    behind a filter. Any other check with a finite input keeps its filter.
 15. The failure output of each moved check SHALL be unchanged: it SHALL still
     name the offending file and line, now under the `repository-scan` job.
 
@@ -327,7 +333,8 @@ Then  both pass, and .gitlab-ci.yml carries a `repository-scan` job with
   `small`; required status checks out of scope. Decided by the spec author
   without changing the WHAT: the capability id `repository-scan` (the wording of
   issue #1508), and the rule that a check with a finite input set gets a wider
-  filter rather than a move to `repository-scan`. Added after seat pass 1
+  filter rather than a move to `repository-scan` (shipped-source scans excepted,
+  requirements 3 and 14). Added after seat pass 1
   (`specs/1508`, s1-F1), under the owner's decision to fix every gap the audit
   finds: the audit counts the helper libraries a check sources and the
   committed outputs a drift check compares as part of what it reads, which adds

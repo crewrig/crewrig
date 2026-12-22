@@ -495,10 +495,15 @@ Spec 0251 R14 closes it with the following trigger rule.
   repository, or a set of files that cannot be listed in advance, runs in a
   capability with no `paths:` filter. In this repository that capability is
   `repository-scan`. It runs `scripts/check-no-machine-paths.ts`,
-  `scripts/check-markdown-links.ts`, `scripts/check-core-paths.ts` and
-  `scripts/check-cli-tool-names.ts` on every pull request and every push to
-  `main` and `release/**`, and runs no test
+  `scripts/check-markdown-links.ts` and `scripts/check-core-paths.ts` on every
+  pull request and every push to `main` and `release/**`, and runs no test
   suite, so that the cost added to every change is that of the scans alone.
+- **The exception: a shipped-source scan.** A fast check that reads only the
+  source trees shipped to the host CLIs (such as `artifacts/`, `config/` and
+  `extensions/`), with no test suite and no dependency installation, may run in
+  `repository-scan` although its input is finite (spec 0251 R3 and R14). Today
+  the only one is `scripts/check-cli-tool-names.ts`. Any other check with a
+  finite input keeps its `paths:` filter.
 - **The cache corollary.** When the check is cache-guarded (its capability
   declares `cache:`), `cache.files` covers the same set as the trigger filter.
   Otherwise a change to an uncovered file starts the job, produces the same

@@ -8,7 +8,7 @@
 // line numbers refer to the original file. CRLF is read as LF. A paragraph is a block between blank
 // lines. For a row a file names, the file passes when one paragraph that names a tool of the row
 // either names every tool of the row (only when no CLI is null) or holds the word "equivalent" or
-// "equivalents" and the word "CLI" or "CLIs" at most 60 characters apart, in either order (the gap
+// "equivalents" and the word "CLI" or "CLIs" at most 20 characters apart, in either order (the gap
 // is the characters between the two words, after whitespace is flattened). One finding per file and
 // row, at the first mention.
 // Exit codes: 0 no finding (notices may be printed); 1 at least one finding; 2 no Markdown file
@@ -223,7 +223,7 @@ const namesOf = (row: ToolRow): string[] =>
   CLIS.map(([key]) => row[key]).filter((name): name is string => name !== null);
 
 /** The most characters allowed between the fallback words equivalent(s) and CLI(s). */
-const FALLBACK_GAP = 60;
+const FALLBACK_GAP = 20;
 
 /** True when equivalent or equivalents and CLI or CLIs sit at most FALLBACK_GAP characters apart. */
 function nearWords(flat: string): boolean {
