@@ -365,6 +365,7 @@ capabilities:
       - "scripts/tests/lib/production-ports.ts"
       - "scripts/tests/lib/service-bin-stub.ts"
       - "scripts/tests/lib/shim-env.ts"
+      - "scripts/tests/lib/tools-rule-version.ts"
       - "scripts/tests/lib/transcript-fixtures.ts"
       - "scripts/tests/lib/worktree-fixtures.ts"
       - "scripts/tests/lib/yaml-lib.ts"
