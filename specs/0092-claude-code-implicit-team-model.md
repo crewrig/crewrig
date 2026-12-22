@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 596
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Realign the team protocol on Claude Code's single implicit team model
@@ -59,10 +59,10 @@ team-creation and team-teardown mechanism changes.
    primitives make the routing engine "directly expressible"; it SHALL
    reflect the single-implicit-team model actually available.
 8. `artifacts/core/agents/pr-reviewer/AGENT.md` SHALL NOT describe a
-   "TeamCreate context" as a distinct invocation mode. Its dual-mode language
-   (direct invocation vs. team-lead addressable) SHALL be rephrased to
-   reference a `team-lead` being addressable within the implicit session team
-   without implying an explicit `TeamCreate` step. Because this file is a
+   "TeamCreate context" as a distinct invocation mode. It SHALL describe one
+   reporting path, which ends the turn with the verdict summary as the final
+   response, and SHALL NOT make that path depend on a `team-lead` being
+   addressable. Because this file is a
    shipped agent source, the change SHALL bump its
    `metadata.provenance.version` and the built outputs SHALL be regenerated
    via `scripts/build-components.sh` in the same change set.
@@ -96,12 +96,12 @@ When a REVIEW pass audits the session against the rewritten team protocol
 Then it raises no `tech`-class process violation for the absence of a
 `TeamCreate` call
 
-**Scenario:** pr-reviewer dual-mode language no longer names a TeamCreate context
+**Scenario:** pr-reviewer names one reporting path and no TeamCreate context
 
 Given the rewritten `artifacts/core/agents/pr-reviewer/AGENT.md`
-When the agent reads how to report its verdict under both invocation modes
-Then it still handles both a direct invocation and an addressable `team-lead`,
-and finds no wording that presents a "TeamCreate context" as a distinct mode
+When the agent reads how to report its verdict
+Then it finds one path, the final response, and no wording that presents a
+"TeamCreate context" as a distinct mode
 
 **Scenario:** Partial rewrite that leaves a stale mandate is rejected
 
