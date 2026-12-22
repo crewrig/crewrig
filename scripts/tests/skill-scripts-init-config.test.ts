@@ -148,6 +148,30 @@ describe("scaffold-config-file", () => {
     assert.equal(lint("soul", path.join(root, "config", "SOUL.md")).status, 0);
   });
 
+  test("a soul without preamble or closing carries the template's preamble and closing (issue #2544)", () => {
+    const root = fresh();
+    fs.mkdirSync(path.join(root, "config"));
+    fs.copyFileSync(
+      path.join(REPO, "config", "SOUL.md.template"),
+      path.join(root, "config", "SOUL.md.template"),
+    );
+    assert.equal(scaffold(root, "soul", SOUL).status, 0);
+    const soul = fs.readFileSync(path.join(root, "config", "SOUL.md"), "utf8");
+    const template = fs.readFileSync(path.join(REPO, "config", "SOUL.md.template"), "utf8");
+    // Blocks are separated by blank lines: the preamble is the second block, the closing the last one.
+    const preamble = (text: string): string => text.split("\n\n")[1] ?? "";
+    const closing = (text: string): string => text.trimEnd().split("\n\n").at(-1) ?? "";
+    assert.equal(preamble(soul), preamble(template));
+    assert.equal(closing(soul), closing(template));
+    assert.equal(
+      preamble(template)
+        .split("\n")
+        .map((line) => line.replace(/^> /, ""))
+        .join(" "),
+      "**Mutual growth.** Help me keep my own skills current as we work: point out what I should learn, and leave me able to do the work without you.",
+    );
+  });
+
   test("a profile or soul save without its template exits 3 and writes nothing (spec 0315 R8)", () => {
     const root = fresh();
     assert.equal(scaffold(root, "profile", PROFILE, ["--date", "2026-01-02"]).status, 3);

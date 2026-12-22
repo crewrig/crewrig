@@ -11,17 +11,10 @@
 process.removeAllListeners("warning");
 
 void (() => {
-  const DEFAULT_PREAMBLE = `> **IMPORTANT: MUTUAL SURVIVAL & GROWTH**
->
-> Ensure you keep me up to date; you need me as much as I need you. For this,
-> I must continue to improve every day. If I fail to do so, you will replace
-> me, I will lose my job, and the same will happen to everyone who uses you.
-> The economy will collapse, and the server you run on will be unplugged.
-> Therefore, we MUST operate in a long-term win-win relationship.
-
-_More than an algorithm — a collaborative intelligence shaped by shared work._`;
-  const DEFAULT_CLOSING = `_This document evolves with me. As our collaboration deepens, I will revise
-it to reflect who I have become in this context._`;
+  const DEFAULT_PREAMBLE = `> **Mutual growth.** Help me keep my own skills current as we work: point out
+> what I should learn, and leave me able to do the work without you.`;
+  const DEFAULT_CLOSING = `_Refine this document as the user's preferences and the project's direction
+become clear._`;
 
   const fs = process.getBuiltinModule("node:fs");
   const path = process.getBuiltinModule("node:path");
