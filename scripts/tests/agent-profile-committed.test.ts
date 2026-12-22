@@ -135,7 +135,9 @@ describe("T2 — R14,R16,R17,R18: every core source resolved on all four targets
     test(`T2 committed::${name} antigravity: ${antigravity} guidance, no model`, () => {
       const fm = frontOf(`.agents/agents/${name}.md`);
       assert.ok(
-        String(fm.description).includes(`${GUIDANCE} ${antigravity} model. ${ANTIGRAVITY_FALLBACK}`),
+        String(fm.description).includes(
+          `${GUIDANCE} ${antigravity} model. ${ANTIGRAVITY_FALLBACK}`,
+        ),
         String(fm.description),
       );
       assert.equal(has(fm, "model"), false);
