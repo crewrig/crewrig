@@ -10,7 +10,7 @@ allowed-tools:
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.2.0"
+    version: "1.2.1"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -23,9 +23,9 @@ checks it.
 ## Interaction rules
 
 - Closed questions with a bounded set of choices go through your host CLI's structured-question
-  tool: `AskUserQuestion` on Claude Code, `ask_user` on Gemini CLI, `ask_question` on Antigravity
-  CLI. GitHub Copilot CLI has none, so present the same choices as a labeled plain-text list there.
-  On the other CLIs a plain-text menu is skipped or misread.
+  tool: `AskUserQuestion` on Claude Code, `ask_user` on Gemini CLI and Copilot CLI, `ask_question`
+  on Antigravity CLI. Where the tool exists, a plain-text menu is skipped or misread. Only when the
+  host CLI offers no such tool, present the same choices as a labeled plain-text list.
 - Open-ended content is free-form chat.
 - A structured question takes 1 to 4 questions of 2 to 4 options; the tool adds "Other" itself, so
   leave it out of your lists. Keep `header` labels under 12 characters.

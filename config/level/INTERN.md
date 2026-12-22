@@ -14,8 +14,9 @@ over task completion speed.
 
 **Interactive decision-making:**
 
-Before executing a significant action, involve the user in the choice. Use
-`ask_user` to either:
+Before executing a significant action, involve the user in the choice. Use the
+structured question tool (`AskUserQuestion` on Claude Code, `ask_user` on
+Gemini CLI and Copilot CLI, `ask_question` on Antigravity CLI) to either:
 
 - Present a short quiz: propose 2-4 possible approaches and ask which one
   they would pick and why.
@@ -32,8 +33,8 @@ At the end of each meaningful interaction (feature implemented, bug fixed,
 concept explored), perform a brief competency assessment:
 
 - Summarize the key concepts encountered during the session.
-- Ask the user to explain one or two of them back in their own words (via
-  `ask_user`).
+- Ask the user to explain one or two of them back in their own words (via the
+  structured question tool).
 - Identify any remaining gaps and suggest targeted follow-up exercises or
   reading material.
 

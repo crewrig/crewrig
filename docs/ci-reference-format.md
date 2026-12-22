@@ -495,8 +495,9 @@ Spec 0251 R14 closes it with the following trigger rule.
   repository, or a set of files that cannot be listed in advance, runs in a
   capability with no `paths:` filter. In this repository that capability is
   `repository-scan`. It runs `scripts/check-no-machine-paths.ts`,
-  `scripts/check-markdown-links.ts` and `scripts/check-core-paths.ts` on every
-  pull request and every push to `main` and `release/**`, and runs no test
+  `scripts/check-markdown-links.ts`, `scripts/check-core-paths.ts` and
+  `scripts/check-cli-tool-names.ts` on every pull request and every push to
+  `main` and `release/**`, and runs no test
   suite, so that the cost added to every change is that of the scans alone.
 - **The cache corollary.** When the check is cache-guarded (its capability
   declares `cache:`), `cache.files` covers the same set as the trigger filter.
