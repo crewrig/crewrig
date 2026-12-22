@@ -25,6 +25,12 @@ import { QueueOnlyError, type Runner } from "./queue-only-types.ts";
 export const PLATFORM: Platform = nativePlatform();
 /** The clone the container works in (R24(i)4); the user of the image is `ci`, whose home holds it. */
 export const WORK_DIR = `${CI_HOME}/w`;
+/**
+ * The Python user base of every exec (R24(i)5, #2531). `pip install packaging` runs as `ci` and lands in the user site
+ * of that user base; the mempalace tests launch Python under a scratch `HOME`, which would move the default
+ * (`~/.local`) away from it, so the base is fixed here and no longer follows `HOME`.
+ */
+export const PYTHON_USER_BASE = `${CI_HOME}/.local`;
 /** The read-only mount of the host git common directory (R24(i)4). */
 export const SOURCE_DIR = "/src.git";
 
@@ -203,6 +209,8 @@ export function containerRunner(d: Docker, name: string, o: RunnerOptions): Runn
       `BASE_REF=${o.baseRef}`,
       "-e",
       "PIP_BREAK_SYSTEM_PACKAGES=1",
+      "-e",
+      `PYTHONUSERBASE=${PYTHON_USER_BASE}`,
       "-e",
       `PATH=/opt/yq/${o.yqVersionOf(id)}:${IMAGE_PATH}`,
       "-w",
