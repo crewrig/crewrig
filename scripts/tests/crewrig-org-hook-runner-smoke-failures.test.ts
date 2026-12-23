@@ -250,6 +250,8 @@ describe("an exit 0 keeps the answer that reaches the runner within a second of 
     return file;
   };
 
+  // The children are detached: on Windows a child that is not detached is ended
+  // with its parent (a per-child job object), so it could not write after the exit.
   test("an answer that a child left behind writes 300 ms after the exit is taken", async () => {
     const child = writeFile(
       "late-child",
@@ -259,7 +261,7 @@ describe("an exit 0 keeps the answer that reaches the runner within a second of 
       "late-answer",
       [
         'import { spawn } from "node:child_process";',
-        `spawn(process.execPath, [${JSON.stringify(child)}], { stdio: ["ignore", "inherit", "ignore"] }).unref();`,
+        `spawn(process.execPath, [${JSON.stringify(child)}], { detached: true, windowsHide: true, stdio: ["ignore", "inherit", "ignore"] }).unref();`,
         "",
       ].join("\n"),
     );
@@ -274,7 +276,7 @@ describe("an exit 0 keeps the answer that reaches the runner within a second of 
       [
         'import { spawn } from "node:child_process";',
         `process.stdout.write(${JSON.stringify(answer)});`,
-        `spawn(process.execPath, [${JSON.stringify(hold)}], { stdio: ["ignore", "inherit", "ignore"] }).unref();`,
+        `spawn(process.execPath, [${JSON.stringify(hold)}], { detached: true, windowsHide: true, stdio: ["ignore", "inherit", "ignore"] }).unref();`,
         "",
       ].join("\n"),
     );
