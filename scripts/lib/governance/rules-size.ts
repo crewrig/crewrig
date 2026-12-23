@@ -2,7 +2,7 @@
 //
 // Usage: evaluateRulesSize(dir) -> { code, stdout, stderr }
 // Sums the byte size of every `*.md` file directly inside `dir` (the core rules
-// that setup deploys to every CLI). Budget 18900 bytes; a total greater than or
+// that setup deploys to every CLI). Budget 12100 bytes; a total greater than or
 // equal to it fails. Bytes are `fs.statSync().size`, never a character count.
 // Fail closed: an unreadable directory, or a directory without any `.md` file,
 // exits 1.
@@ -11,7 +11,7 @@
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
-export const BUDGET = 18900;
+export const BUDGET = 12100;
 
 export interface SizeOutcome {
   code: 0 | 1;

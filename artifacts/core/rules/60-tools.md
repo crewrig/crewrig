@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.1.0"
+  version: "1.1.1"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -46,7 +46,7 @@ Friction in the agent system itself, such as a misleading prompt or a tool that 
 4. **Process gap.** A documented step is missing, ambiguous, contradictory or out of date.
 5. **Safeguard friction.** A rule or guard blocked a legitimate action and forced a workaround that you had to explain to the user.
 
-The report is fire-and-forget: do not wait for an answer or hold up the user's task. Always go through the skill, which also has the fallback for when MemPalace refuses the write. On MCP error `-32001` or a write-lock refusal, first run `task mempalace:status` in a CrewRig checkout or `node crewrig mempalace status` in an organization repository.
+The report is fire-and-forget: do not wait for an answer or hold up the user's task. Always go through the skill, which also has the fallback for when MemPalace refuses the write or is unreachable. On MCP error `-32001` or a write-lock refusal, first run `task mempalace:status` in a CrewRig checkout or `node crewrig mempalace status` in an organization repository.
 
 Categories, payload format and what not to report: `~/.crewrig/system-context/friction-reporting-reference.md`.
 

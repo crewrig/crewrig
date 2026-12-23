@@ -35,7 +35,7 @@ function rulesDir(files: Record<string, number>): string {
 
 describe("check-rules-size", () => {
   it("pins the budget constant", () => {
-    assert.equal(BUDGET, 18900);
+    assert.equal(BUDGET, 12100);
   });
 
   it("passes under the budget and prints total and budget", () => {
@@ -43,15 +43,15 @@ describe("check-rules-size", () => {
     assert.equal(r.status, 0);
     assert.equal(
       r.stdout,
-      "OK: core rules total 300 bytes across 2 file(s) (budget: 18900 bytes)\n",
+      "OK: core rules total 300 bytes across 2 file(s) (budget: 12100 bytes)\n",
     );
     assert.equal(r.stderr, "");
   });
 
   for (const [bytes, status] of [
-    [18899, 0],
-    [18900, 1],
-    [18901, 1],
+    [12099, 0],
+    [12100, 1],
+    [12101, 1],
   ] as const) {
     it(`boundary ${bytes} bytes exits ${status}`, () => {
       const r = run([rulesDir({ "a.md": bytes - 1000, "b.md": 1000 })]);
@@ -65,16 +65,16 @@ describe("check-rules-size", () => {
     assert.equal(r.stdout, "");
     assert.equal(
       r.stderr,
-      "ERROR: core rules total 30000 bytes — meets or exceeds the 18900-byte budget.\n" +
+      "ERROR: core rules total 30000 bytes — meets or exceeds the 12100-byte budget.\n" +
         "Extract more content to docs/ to bring artifacts/core/rules/*.md below the budget.\n",
     );
   });
 
   it("counts bytes, not characters", () => {
-    // 9450 x "é" = 9450 characters, 18900 bytes: fails only on a byte count.
+    // 6050 x "é" = 6050 characters, 12100 bytes: fails only on a byte count.
     const dir = path.join(tmp, `d${n++}`);
     mkdirSync(dir);
-    writeFileSync(path.join(dir, "a.md"), "é".repeat(9450));
+    writeFileSync(path.join(dir, "a.md"), "é".repeat(6050));
     assert.equal(run([dir]).status, 1);
   });
 
