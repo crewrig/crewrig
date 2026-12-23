@@ -23,18 +23,29 @@ import {
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // Written out from spec 0324 R6 and the matrix, not read from the runner's table: a tool dropped from the table fails.
-const SHELL_TOOLS: Readonly<Record<Cli, readonly (readonly [name: string, field: string])[]>> = {
+// `extra` holds the arguments without which the call is not a shell call.
+interface Expected {
+  readonly name: string;
+  readonly field: string;
+  readonly extra?: Readonly<Record<string, string>>;
+}
+
+const SHELL_TOOLS: Readonly<Record<Cli, readonly Expected[]>> = {
   claude: [
-    ["Bash", "command"],
-    ["PowerShell", "command"],
-    ["Monitor", "command"],
+    { name: "Bash", field: "command" },
+    { name: "PowerShell", field: "command" },
+    { name: "Monitor", field: "command" },
   ],
-  gemini: [["run_shell_command", "command"]],
+  gemini: [{ name: "run_shell_command", field: "command" }],
   copilot: [
-    ["bash", "command"],
-    ["powershell", "command"],
+    { name: "bash", field: "command" },
+    { name: "powershell", field: "command" },
   ],
-  antigravity: [["run_command", "CommandLine"]],
+  antigravity: [
+    { name: "run_command", field: "CommandLine" },
+    // Types its Input into a shell that run_command started, with this Action only.
+    { name: "manage_task", field: "Input", extra: { Action: "send_input", TaskId: "task-1" } },
+  ],
 };
 
 /** A call of one native tool, in the payload shape of its CLI. */
@@ -65,16 +76,17 @@ describe("each tool of the shell class reaches a tools: shell hook as a shell ca
     test(`${cli}: the table of the runner holds these shell tools and no other`, () => {
       assert.deepEqual(
         VERDICTS[cli].shellTools.map((tool) => [tool.name, tool.command]),
-        SHELL_TOOLS[cli],
+        SHELL_TOOLS[cli].map((tool) => [tool.name, tool.field]),
       );
     });
 
-    for (const [name, field] of SHELL_TOOLS[cli]) {
+    for (const { name, field, extra } of SHELL_TOOLS[cli]) {
       test(`${cli} ${name}: the script runs and is given kind shell, the name and the command`, () => {
         const copy = makeCopy(path.join(tmp, `class-${name}`), cli, { tools: "shell" });
+        const input = { ...extra, [field]: "echo ok" };
         // The mode deny-quote returns the neutral input the script was given as its reason.
         const run = runShim([cli, "pre-tool", copy, digestOf(copy), "allow"], {
-          payload: call(cli, name, { [field]: "echo ok" }),
+          payload: call(cli, name, input),
           env: probeEnv(path.join(tmp, `class-${cli}-${name}.log`), "deny-quote"),
         });
         assert.equal(run.stderr, "");
@@ -83,7 +95,7 @@ describe("each tool of the shell class reaches a tools: shell hook as a shell ca
           event: "pre-tool",
           cli,
           cwd: tmp,
-          tool: { kind: "shell", name, input: { [field]: "echo ok" }, command: "echo ok" },
+          tool: { kind: "shell", name, input, command: "echo ok" },
         });
       });
     }

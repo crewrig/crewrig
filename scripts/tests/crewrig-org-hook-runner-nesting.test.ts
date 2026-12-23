@@ -85,6 +85,40 @@ describe("a call whose arguments nest 201 levels is refused, whatever on-error s
   }
 });
 
+describe("the limit applies to every call the tools filter lets through (spec 0324 R6, R12)", () => {
+  for (const [label, tool, tools, refused] of [
+    ["a non-shell call under tools: any is refused", "Write", "any", true],
+    ["a shell call under tools: shell is refused", "Bash", "shell", true],
+    [
+      "a non-shell call under tools: shell is not refused: the hook does not see it",
+      "Write",
+      "shell",
+      false,
+    ],
+  ] as const) {
+    test(`201 levels: ${label}`, () => {
+      const id = `filter-${tool}-${tools}`;
+      const copy = makeCopy(path.join(tmp, id), "claude", { tools });
+      const marker = path.join(tmp, `${id}.log`);
+      const run = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
+        payload: JSON.stringify({
+          cwd: tmp,
+          tool_name: tool,
+          tool_input: nestedArguments(201, "echo ok"),
+        }),
+        env: probeEnv(marker, "deny"),
+      });
+      if (refused) {
+        assert.ok(reasonOf(run.stdout).includes(NESTED), run.stdout);
+      } else {
+        assert.equal(run.stdout, VERDICTS.claude.allow);
+        assert.equal(run.stderr, "");
+      }
+      assert.deepEqual(markerOf(marker), []);
+    });
+  }
+});
+
 describe("nestingDepth counts the arguments value as level 1, and walks without recursion (spec 0324 R12)", () => {
   test("the limit is 200 levels", () => {
     assert.equal(NESTING_LIMIT, 200);

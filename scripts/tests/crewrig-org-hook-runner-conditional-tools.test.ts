@@ -123,4 +123,35 @@ describe("a shell call without its command is an error that on-error decides (sp
       assert.deepEqual(markerOf(marker), []);
     });
   }
+
+  for (const [cli, name, input] of [
+    ["claude", "Monitor", { description: "watch" }],
+    ["antigravity", "manage_task", { Input: "echo typed\n" }],
+  ] as const) {
+    test(`a ${name} call without its command or Action proceeds under on-error allow, with one line`, () => {
+      const copy = makeCopy(path.join(tmp, `allow-${name}`), cli, { tools: "shell" });
+      const marker = path.join(tmp, `allow-${name}.log`);
+      const run = runShim([cli, "pre-tool", copy, digestOf(copy), "allow"], {
+        payload: call(cli, name, input),
+        env: probeEnv(marker, "deny"),
+      });
+      assert.equal(run.stdout, VERDICTS[cli].allow);
+      assert.equal(
+        run.stderr,
+        "crewrig: org hook probe: the shell command is not a string; the call proceeds (on-error allow)\n",
+      );
+      assert.deepEqual(markerOf(marker), []);
+    });
+  }
+
+  test("a Claude Code Monitor call whose ws is null is a shell call: a null ws is no ws input", () => {
+    const copy = makeCopy(path.join(tmp, "monitor-null-ws"), "claude", { tools: "shell" });
+    const marker = path.join(tmp, "monitor-null-ws.log");
+    const run = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload: call("claude", "Monitor", { command: "echo ok", ws: null }),
+      env: probeEnv(marker, "deny"),
+    });
+    assert.equal(run.stdout, VERDICTS.claude.deny(DENY_REASON));
+    assert.equal(markerOf(marker)[0]?.["toolKind"], "shell");
+  });
 });
