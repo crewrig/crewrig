@@ -84,8 +84,8 @@ describe("parseLeadingCd reads the literal target of a leading cd (R6)", () => {
 describe("resolveCdTarget maps the Git Bash form on Windows (R6)", () => {
   test("/c/... reads as C:/... on win32", () => {
     assert.equal(
-      resolveCdTarget("/c/Users/ana/crewrig/.worktrees/1328", "C:\\Users\\ana\\crewrig", "win32"),
-      "C:\\Users\\ana\\crewrig\\.worktrees\\1328",
+      resolveCdTarget("/c/src/crewrig/.worktrees/1328", "C:\\src\\crewrig", "win32"),
+      "C:\\src\\crewrig\\.worktrees\\1328",
     );
   });
 
