@@ -6,7 +6,7 @@
 //
 // Per (agent, target) pair the offering id, native value, directed frontmatter lines, prose,
 // diagnostics, `mapping_in_force` handle and standard error are compared between the stored
-// `resolve_agent` outcome and `resolveAgent`. The corpus is the 11 core agents on the four targets,
+// `resolve_agent` outcome and `resolveAgent`. The corpus is the 10 core agents on the four targets,
 // every fixture of scripts/tests/fixtures/agent-profiles/, and every builder of lib/mapping-fixtures.ts
 // (the inline cases of test-model-resolution.sh plus an axis matrix); organisation-channel cases are
 // the sibling suite's. A guard fails when a fixture-defining section of the Bash suite has no
@@ -73,9 +73,11 @@ const groupOf = (b: Builder) => () =>
 const agentsDir = path.join(REPO, "artifacts", "core", "agents");
 const agents = fs.existsSync(agentsDir) ? fs.readdirSync(agentsDir).sort() : [];
 // Issue #1937: the live core profiles now declare `reasoning`, which the frozen shell never knew, so
-// the eleven core agents are read from a frozen copy (`oracle-agents/`) of their sources as on main
-// before that change, the way `oracle-mappings/` freezes the mappings. The goldens stay keyed
-// and valued as recorded; the live state is checked by agent-profile-committed.test.ts.
+// the core agents (ten since #2569 retired doc-writer) are read from a frozen copy
+// (`oracle-agents/`) of their sources as on main before that change, the way `oracle-mappings/`
+// freezes the mappings.
+// The goldens stay keyed and valued as recorded; the live state is checked by
+// agent-profile-committed.test.ts.
 const frozenAgentsDir = path.join(
   REPO,
   "scripts",
@@ -129,15 +131,15 @@ describe("resolution: the shell library and its twin agree", () => {
   test("the corpus is the whole surface and is not vacuous", (t) => {
     const all = [...results.values()].flat();
     const real = all.filter((r) => r.c.label.startsWith("core agent"));
-    assert.equal(agents.length, 11, "11 core agent sources");
-    assert.equal(real.length, 44, "11 agents x 4 targets");
+    assert.equal(agents.length, 10, "10 core agent sources");
+    assert.equal(real.length, 40, "10 agents x 4 targets");
     assert.ok(fixtures.length >= 1, "scripts/tests/fixtures/agent-profiles/ holds a fixture");
     const served = real.filter((r) => r.shell.offeringId !== "");
     const recorded = real.filter((r) => r.shell.diagLines.length > 0 || r.shell.fmLines.length > 0);
-    assert.ok(served.length >= 30, `only ${served.length} of 44 real pairs select an offering`);
+    assert.ok(served.length >= 30, `only ${served.length} of 40 real pairs select an offering`);
     assert.ok(
       recorded.length >= 30,
-      `only ${recorded.length} of 44 real pairs record a drop, note or line`,
+      `only ${recorded.length} of 40 real pairs record a drop, note or line`,
     );
     for (const target of TARGETS) {
       const mine = real.filter((r) => r.c.target === target);

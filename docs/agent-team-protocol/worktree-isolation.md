@@ -23,7 +23,7 @@ git fetch origin <base> && git worktree add -b <branch-name> .worktrees/<ticket-
 
 All file edits performed by the team — by every specialist, without exception — **MUST** happen inside `<worktree>`. The main working directory is off-limits for the duration of the ticket; treat it as read-only.
 
-**Cwd verification (every spawned role).** Before issuing its first `Write`, `Edit`, or file-mutating `Bash` call, a sub-agent whose brief names a worktree path (`<worktree>`) as its working location MUST verify that its own working directory resolves inside that worktree. This obligation attaches to the brief's target, not to the role — it applies identically to `developer`, `tester`, `doc-writer`, `architect`, or any other spawned specialist whenever the brief names a worktree path. Embed the following instruction verbatim in the spawned `Agent` prompt whenever the brief targets a worktree:
+**Cwd verification (every spawned role).** Before issuing its first `Write`, `Edit`, or file-mutating `Bash` call, a sub-agent whose brief names a worktree path (`<worktree>`) as its working location MUST verify that its own working directory resolves inside that worktree. This obligation attaches to the brief's target, not to the role — it applies identically to `developer`, `tester`, `architect`, or any other spawned specialist whenever the brief names a worktree path. Embed the following instruction verbatim in the spawned `Agent` prompt whenever the brief targets a worktree:
 
 > Before your first `Write`, `Edit`, or file-mutating `Bash` call, `cd` into `<worktree>` and confirm the resolved working directory (e.g. via `pwd`) actually resolves inside that worktree. If it does not, `cd` into the worktree and re-verify before proceeding — do not issue any mutating call until the check passes.
 
@@ -35,7 +35,7 @@ This is a distinct, actionable check from the "treat the main directory as read-
 
 This complements — does not replace — the cwd-verification check above: the check covers the session's first mutating call, the rule covers the whole session, including a Bash-tool cwd reset that occurs after the check has passed.
 
-**Host-safety (every spawned role and the orchestrating session).** A harness or test never mutates a path it did not create itself. This binds every specialist — `developer`, `tester`, `doc-writer`, `architect`, or any other spawned role — and the orchestrating session alike. Embed the following instruction verbatim in every spawned `Agent` prompt whose task runs, writes or changes test or harness code:
+**Host-safety (every spawned role and the orchestrating session).** A harness or test never mutates a path it did not create itself. This binds every specialist — `developer`, `tester`, `architect`, or any other spawned role — and the orchestrating session alike. Embed the following instruction verbatim in every spawned `Agent` prompt whose task runs, writes or changes test or harness code:
 
 > Never delete, restore, move or overwrite a path outside the scratch directory you created yourself; derive nothing destructive from environment variables, arguments, `HOME` or `PATH`.
 

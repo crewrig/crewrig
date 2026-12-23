@@ -5,7 +5,7 @@ status: approved
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1731
-version: 1.0.1
+version: 2.0.0
 ---
 
 # Deduplicate and split the lifecycle docs
@@ -44,7 +44,7 @@ pointer to the role-file location of the same text.
    10.
 2. The index SHALL be at most 6,144 bytes and SHALL contain the introduction, a
    table stating which role file a brief for each of `developer`, `tester`,
-   `doc-writer`, `architect`, `pr-logbook`, `pr-reviewer` and `security` cites
+   `architect`, `pr-logbook`, `pr-reviewer` and `security` cites
    (and which anchor within it), and one stub for every heading (H2 and H3) of
    the original file, carrying the original heading text unchanged and in the
    original order.

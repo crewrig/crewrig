@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 172
-version: 4.1.0
+version: 4.1.1
 ---
 
 # Automatic retroactive routing engine
@@ -110,7 +110,7 @@ When the orchestrator reads the verdict comment
 Then the orchestrator increments the PR label from `iter:1` to `iter:2`
 And re-spawns the `developer` (and `tester` if the touched surface
   includes tests) with the finding text and remediation pointer
-And on doc-writer/developer completion, re-spawns `pr-reviewer` cold
+And on `developer` completion, re-spawns `pr-reviewer` cold
 And the new verdict is APPROVE with zero findings and CI green
 And the orchestrator stops the loop and asks the user for merge
   authorization per AGENTS.md → *Branching Strategy*.

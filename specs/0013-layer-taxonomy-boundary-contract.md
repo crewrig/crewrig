@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 227
-version: 1.4.0
+version: 2.0.0
 ---
 
 # Layer Taxonomy and Boundary Contract
@@ -51,7 +51,7 @@ the organization.
    `artifacts/core/agents/` enumerated in spec 0012 R8:
    `accessibility-auditor`, `accessibility-tester`, `astro-developer`,
    `ci-configurator`, `ci-debugger`, `copywriter`, `designer`, `developer`,
-   `doc-writer`, `frontend-developer`, `regression-sentinel`, `scenario-author`,
+   `frontend-developer`, `regression-sentinel`, `scenario-author`,
    `security`, `seo-specialist`, `tester`, `visual-regression-tester`,
    `web-conformity-checker`; and the harness skill set under
    `artifacts/library/skills/` (`harness-report`, `harness-curator`) and the

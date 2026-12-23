@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 280
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Harden the agent team protocol: tier-based staffing and silent-agent timeout
@@ -45,7 +45,9 @@ which an unresponsive teammate is treated as dead.
 6. The team protocol SHALL state who writes: from the `small` tier up,
    `developer` writes code and `pr-logbook` writes the pull request body and
    the logbook entries; the orchestrator writes specs, documentation and CI
-   definitions with the matching skill; a review fix goes back to whoever
+   definitions with the matching skill, and MAY hand a long draft to a generic
+   subagent, on a model suited to the task where the CLI lets the caller choose
+   one, remaining its author; a review fix goes back to whoever
    wrote the change.
 
 ## Scenarios

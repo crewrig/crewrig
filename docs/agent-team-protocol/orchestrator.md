@@ -23,7 +23,7 @@ surface and **mandatory**:
 
 1. **`Agent`** — delegate work to a specialist by spawning it with an
    explicit `subagent_type` matching the role (`architect`, `developer`,
-   `tester`, `security`, `doc-writer`, `pr-reviewer`, `pr-logbook`, etc.).
+   `tester`, `security`, `pr-reviewer`, `pr-logbook`, etc.).
    The spawn happens within the implicit session team — there is no
    `TeamCreate`.
 2. **`SendMessage`** — coordinate progress, hand off intermediate
@@ -237,7 +237,13 @@ declares `trivial` is a confirmation.
 - From the `small` tier up, `developer` writes code, and `pr-logbook` writes the
   pull request body and the logbook entries.
 - The orchestrator writes specs, documentation and CI definitions itself, with
-  the matching skill.
+  the matching skill. It may hand a long draft to a generic subagent, on a model
+  suited to the task where the CLI lets the caller choose one, because a long
+  draft can cost less there than in a large session. The brief names the skill
+  and the path of its `SKILL.md`, and the orchestrator stays the author. A short
+  edit stays in the session, where the hand-off would cost more, and so does the
+  interview of a spec. The *Model compatibility rule* of
+  [this page](#claude-code-implicit-team) still applies.
 - At the `trivial` tier, the orchestrator may write everything.
 - A review fix goes back to whoever wrote the change.
 - Brief each specialist once, and do not redo its work.
