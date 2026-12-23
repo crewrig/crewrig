@@ -90,6 +90,7 @@ capabilities:
       - on: push
         branches: [main, "release/**"]
     paths:
+      - "artifacts/FORMAT.md"
       - "scripts/framework-release-*.ts"
       - "scripts/lib/framework-release/**"
       - "scripts/lib/packaging/**"
