@@ -24,6 +24,7 @@ import type { Io, Spawner } from "./context.ts";
 import { CLAUDE_JSON } from "./install-record.ts";
 import type { Noted, Placement } from "./install-record.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
+import { pathDigest } from "./tree-digest.ts";
 
 /** The type and digest of what stands at a placement now, or `undefined` when nothing (or a link) stands there. */
 export type Digest = {
@@ -32,35 +33,6 @@ export type Digest = {
 };
 
 const sha256 = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex");
-
-function treeLines(dir: string, rel: string, out: string[]): void {
-  for (const name of fs.readdirSync(dir).sort()) {
-    const abs = path.join(dir, name);
-    const shown = JSON.stringify(rel === "" ? name : `${rel}/${name}`);
-    const stat = fs.lstatSync(abs);
-    if (stat.isDirectory()) {
-      out.push(`d ${shown}`);
-      treeLines(abs, rel === "" ? name : `${rel}/${name}`, out);
-    } else if (stat.isFile()) out.push(`f ${shown} ${sha256(fs.readFileSync(abs))}`);
-    else if (stat.isSymbolicLink()) out.push(`l ${shown} ${JSON.stringify(fs.readlinkSync(abs))}`);
-    else out.push(`o ${shown}`);
-  }
-}
-
-/** The digest of the file or directory at `abs`, never following a link; `undefined` for a link or nothing. */
-export function pathDigest(abs: string): Digest | undefined {
-  let stat: fs.Stats;
-  try {
-    stat = fs.lstatSync(abs);
-  } catch {
-    return undefined;
-  }
-  if (stat.isFile()) return { type: "file", sha256: sha256(fs.readFileSync(abs)) };
-  if (!stat.isDirectory()) return undefined;
-  const lines: string[] = [];
-  treeLines(abs, "", lines);
-  return { type: "dir", sha256: sha256(lines.join("\n")) };
-}
 
 /** The entry `name` under `key` of the JSON file `file`, or `undefined` when the file, the key or the entry is absent. */
 export function readEntry(file: string, key: string, name: string): JsonValue | undefined {

@@ -14,7 +14,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { guardedPath, pathDigest, same } from "./install-record-remove.ts";
+import { guardedPath, same } from "./install-record-remove.ts";
+import { pathDigest } from "./tree-digest.ts";
 import type { Removal } from "./install-record-remove.ts";
 import type { Placement } from "./install-record.ts";
 import { ASIDE_NAME } from "./install-record-shapes.ts";
