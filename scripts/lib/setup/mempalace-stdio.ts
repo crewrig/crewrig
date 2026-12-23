@@ -1,5 +1,5 @@
-// mempalace-stdio.ts — the stdio MCP entries of the MemPalace http wrapper and of Sequential
-// Thinking, per CLI (spec 0256 requirements 25 and 28, deviation (m)). Pure builders: the
+// mempalace-stdio.ts — the stdio MCP entry of the MemPalace http wrapper, per CLI (spec 0256
+// requirements 25 and 28, deviation (m)). Pure builders: the
 // argv is `wrapStdioCommand` (trust-wrapper.ts) around the command the shell wraps, and the JSON
 // objects carry the keys, in the order, that each shell registration produces:
 //   - claude: `claude mcp add --scope user <name> -- <argv>` stores
@@ -13,8 +13,6 @@ import path from "node:path";
 import type { Cli } from "./context.ts";
 import { wrapStdioCommand } from "./trust-wrapper.ts";
 import type { WrapperEnv } from "./trust-wrapper.ts";
-
-export const SEQUENTIAL_THINKING_PACKAGE = "@modelcontextprotocol/server-sequential-thinking";
 
 /** `npx` on POSIX, `npx.cmd` on win32 (a `.cmd` shim is what `node` can spawn there). */
 export function npxName(platform: NodeJS.Platform): string {
@@ -31,11 +29,6 @@ export function mempalaceWrapperScript(env: WrapperEnv): string {
 /** The whole MemPalace stdio command: `<prefix> <python> <wrapper script>`. */
 export function mempalaceStdioCommand(env: WrapperEnv, python: string): readonly string[] {
   return wrapStdioCommand(env, [python, mempalaceWrapperScript(env)]);
-}
-
-/** The whole Sequential Thinking stdio command: `<prefix> <npx> -y <package>`. */
-export function sequentialThinkingCommand(env: WrapperEnv, npx: string): readonly string[] {
-  return wrapStdioCommand(env, [npx, "-y", SEQUENTIAL_THINKING_PACKAGE]);
 }
 
 export interface StdioEntry {
@@ -61,8 +54,4 @@ function entryOf(cli: Cli, argv: readonly string[]): StdioEntry {
 
 export function mempalaceStdioEntry(cli: Cli, env: WrapperEnv, python: string): StdioEntry {
   return entryOf(cli, mempalaceStdioCommand(env, python));
-}
-
-export function sequentialThinkingEntry(cli: Cli, env: WrapperEnv): StdioEntry {
-  return entryOf(cli, sequentialThinkingCommand(env, npxName(env.platform)));
 }

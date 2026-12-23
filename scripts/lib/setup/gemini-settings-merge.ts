@@ -33,6 +33,7 @@ import {
   union,
 } from "./gemini-settings-seed.ts";
 import type { Obj, WrapStdio } from "./gemini-settings-seed.ts";
+import { dropGeminiSeqthink } from "./legacy-seqthink.ts";
 
 export interface MergeInput {
   /** The existing file's text, `undefined` when it is absent. */
@@ -186,6 +187,10 @@ export function mergeGeminiSettings(input: MergeInput): MergeResult {
     );
     warnings.push(`           The prior value is preserved in the timestamped backup: ${bak}`);
   }
+  // An entry an earlier CrewRig setup wrote for `sequentialthinking` leaves the operator's document
+  // before the merge, so the merge does not keep it (legacy-seqthink.ts).
+  const removed = dropGeminiSeqthink(doc, bak);
+  if (removed !== undefined) warnings.push(removed);
 
   // gs_merge
   const seeds = seedsOf(template);

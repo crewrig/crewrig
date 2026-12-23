@@ -4,7 +4,7 @@
 // captured BEFORE the overwrite (`backupAndCapture`) and folded back afterwards, as
 // `merge_preexisting_mcp_servers` of retired scripts/lib/common.sh does (spec 0089): every non-reserved
 // pre-existing server wins, verbatim, over a same-named framework entry; a reserved name
-// (`mempalace`, `sequentialthinking`) keeps the framework's entry, with a warning that names the
+// (`mempalace`) keeps the framework's entry, with a warning that names the
 // backup. The organisation MCP fold and the MemPalace HTTP registration stay with the caller; the
 // written value is returned so the caller need not read the file back.
 // Objects are `Map`s (extension/json-ordered.ts) so the key order is the one `jq` writes; the file
@@ -25,10 +25,9 @@ import { trustWrapperPrefix } from "./trust-wrapper.ts";
 /** Writes `value` as `jq .` does, atomically, owner-only where the platform has modes. */
 export type WriteJson = (file: string, value: JsonValue) => void;
 
-/** The stdio entries the caller built (mempalace-stdio.ts); `undefined` leaves the server out. */
+/** The stdio entry the caller built (mempalace-stdio.ts); `undefined` leaves the server out. */
 export interface McpEntries {
   readonly mempalace: object | undefined;
-  readonly sequentialThinking: object | undefined;
 }
 
 /** The words of the current trust wrapper, for the legacy-line rewrite. */
@@ -164,8 +163,7 @@ export function copilotTemplatePath(repoDir: string): string {
 /**
  * The Copilot setup's write (`setup-copilot-interactive.ts`): the template with the repository
  * placeholder replaced; the mempalace entry replaced by `entries.mempalace`, or removed when there
- * is none; the Sequential Thinking entry replaced by its wrapped form when the template has one;
- * then the operator's servers merged back. Prints the `Installed:` line the shell prints.
+ * is none; then the operator's servers merged back. Prints the `Installed:` line the shell prints.
  */
 export function writeCopilotMcpConfig(args: WriterArgs): McpWriteResult {
   const { ctx, entries, writeJson, target, captured } = args;
@@ -188,10 +186,6 @@ export function writeCopilotMcpConfig(args: WriterArgs): McpWriteResult {
     servers.delete("mempalace");
     ctx.io.out("  Installed: mcp-config.json (mempalace omitted from mcpServers)");
   }
-  if (servers.has("sequentialthinking") && entries.sequentialThinking !== undefined) {
-    servers.set("sequentialthinking", toJsonValue(entries.sequentialThinking));
-  }
-
   const merged = mergePreexistingMcpServers(ctx, captured, config, prefixOf(ctx));
   writeJson(target, merged);
   return { config: merged, mempalaceInstalled };
@@ -199,9 +193,8 @@ export function writeCopilotMcpConfig(args: WriterArgs): McpWriteResult {
 
 /**
  * The Antigravity setup's write (`setup-antigravity-interactive.ts`): `{"mcpServers":{}}` with the
- * mempalace entry when MemPalace is installed and the Sequential Thinking entry when the operator
- * opted in, then the operator's servers merged back. Prints the two `... MCP server configured.`
- * lines the shell prints.
+ * mempalace entry when MemPalace is installed, then the operator's servers merged back. Prints the
+ * `mempalace MCP server configured.` line the shell prints.
  */
 export function writeAntigravityMcpConfig(args: WriterArgs): McpWriteResult {
   const { ctx, entries, writeJson, target, captured } = args;
@@ -209,10 +202,6 @@ export function writeAntigravityMcpConfig(args: WriterArgs): McpWriteResult {
   if (entries.mempalace !== undefined) {
     servers.set("mempalace", toJsonValue(entries.mempalace));
     ctx.io.out("  mempalace MCP server configured.");
-  }
-  if (entries.sequentialThinking !== undefined) {
-    servers.set("sequentialthinking", toJsonValue(entries.sequentialThinking));
-    ctx.io.out("  sequentialthinking MCP server configured.");
   }
   const base = new Map<string, JsonValue>([["mcpServers", servers]]);
   const merged = mergePreexistingMcpServers(ctx, captured, base, prefixOf(ctx));

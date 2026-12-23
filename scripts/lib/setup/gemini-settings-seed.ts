@@ -76,8 +76,8 @@ export function union(a: readonly string[], b: readonly string[]): string[] {
 /**
  * `gemini_framework_mcp`: the template's `.mcpServers` with the reserved entries of this run.
  * With a MemPalace interpreter `mempalace` runs the wrapped `<python> <args...>` (the repository
- * placeholder replaced); without one it is absent. `sequentialthinking` is wrapped. `undefined`
- * when the template cannot yield them (the shell's jq program fails).
+ * placeholder replaced); without one it is absent. `undefined` when the template cannot yield them
+ * (the shell's jq program fails).
  */
 export function frameworkMcp(
   template: Obj,
@@ -96,15 +96,6 @@ export function frameworkMcp(
     const words = wrap([python, ...args.map((a) => a.split("__CREWRIG_REPO_DIR__").join(repoDir))]);
     entry.set("command", words[0] ?? "");
     entry.set("args", words.slice(1));
-  }
-  const thinking = servers.get("sequentialthinking");
-  if (thinking !== undefined && thinking !== null && thinking !== false) {
-    const args = isObj(thinking) ? (thinking.get("args") ?? []) : undefined;
-    const command = isObj(thinking) ? thinking.get("command") : undefined;
-    if (!isObj(thinking) || !isStrList(args) || typeof command !== "string") return undefined;
-    const words = wrap([command, ...args]);
-    thinking.set("args", words.slice(1));
-    thinking.set("command", words[0] ?? "");
   }
   return servers;
 }

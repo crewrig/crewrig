@@ -3,8 +3,9 @@
 // `claude mcp` CLI (the `Spawner`), never by editing `~/.claude.json`, except for the guarded
 // restore of an operator entry an org declaration replaced.
 //
-// Order: header, backup of `~/.claude.json`, Sequential Thinking opt-in, MemPalace (detect, Chroma,
-// ensure FIRST, stdio only on rc 1), org-declared servers, legacy `mcp.json`, settings template.
+// Order: header, backup of `~/.claude.json`, removal of an earlier `sequentialthinking` entry
+// (legacy-seqthink.ts), MemPalace (detect, Chroma, ensure FIRST, stdio only on rc 1), org-declared
+// servers, legacy `mcp.json`, settings template.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -15,19 +16,19 @@ import { escapeControl } from "../escape-control.ts";
 import { ExtError } from "../extension/types.ts";
 import type { StepEnv } from "./descriptor.ts";
 import { noteClaudeServer } from "./install-record.ts";
+import { removeClaudeSeqthink } from "./legacy-seqthink.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import {
   backupClaudeJson,
   installSettingsTemplate,
   isRegistered,
-  registerSequentialThinking,
   registerUser,
   removeLegacyMcpJson,
   removeUser,
 } from "./mcp-claude-flow.ts";
 import { upgradeLegacyClaudeEntries } from "./mcp-claude-upgrade.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
-import { mempalaceStdioCommand, sequentialThinkingCommand } from "./mempalace-stdio.ts";
+import { mempalaceStdioCommand } from "./mempalace-stdio.ts";
 import {
   ORG_MCP_MANIFEST,
   maskedClaudeArgv,
@@ -136,9 +137,9 @@ export async function run(env: StepEnv): Promise<void> {
   state.settingsTarget = path.join(ctx.home, ".claude", "settings.json");
   io.out("Configuring MCP servers via 'claude mcp add --scope user'...");
   prepareTrustWrapper(env);
-  backupClaudeJson(ctx);
+  const backup = backupClaudeJson(ctx);
+  removeClaudeSeqthink(ctx, spawn, backup);
   upgradeLegacyClaudeEntries(ctx, spawn);
-  await registerSequentialThinking({ ctx, session, spawn, command: sequentialThinkingCommand });
 
   io.out("MemPalace MCP server (persistent agent memory):");
   const python = await detectMempalace(env, { detected: "Detected interpreter" });

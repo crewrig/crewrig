@@ -1,8 +1,9 @@
 // mcp-gemini-step.ts — the `mcp` step of the Gemini setup (spec 0256 requirements 26-28 and 31;
 // shell lines 167-266 of scripts/setup-gemini-interactive.ts). The `~/.gemini/settings.json` merge
 // (`geminiSettingsWrite`) writes the stdio-shaped reserved entries and folds the org servers; the
-// shared-daemon registration runs AFTER it and never touches the entry just written. No Sequential
-// Thinking question: the merge writes that reserved entry itself.
+// shared-daemon registration runs AFTER it and never touches the entry just written. The merge writes
+// the MemPalace entry itself, and drops an entry an earlier CrewRig setup wrote for `sequentialthinking`
+// (legacy-seqthink.ts).
 
 import path from "node:path";
 

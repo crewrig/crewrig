@@ -4,8 +4,9 @@
 //
 // No I/O: the classifier takes the stored entry as data and an optional
 // same-path predicate, so every class is decided by a total function the tests
-// can drive directly. The shapes mirror each assistant's `sequentialthinking`
-// registration, which spec 0084 already routes through the trust wrapper:
+// can drive directly. The shapes mirror each assistant's stdio entry for the
+// `mempalace` server, which the setup writers already route through the trust
+// wrapper (spec 0084):
 //   - Gemini CLI (the retired scripts/lib/gemini-settings.sh `gemini_framework_mcp`, now scripts/lib/setup/gemini-settings.ts) and
 //     Antigravity CLI (scripts/setup-antigravity-interactive.ts): `command` +
 //     `args`, no other field;
@@ -42,15 +43,15 @@ export const WRAPPER_RELATIVE = "scripts/tls-exec.ts";
  * makes the entry `custom`.
  *
  * Evidence:
- *   - Claude Code: the stored user-scope `sequentialthinking` entry in
- *     ~/.claude.json carries `type: "stdio"` and `env: {}`.
+ *   - Claude Code: the stored user-scope `mempalace` entry in ~/.claude.json
+ *     carries `type: "stdio"` and `env: {}`.
  *   - GitHub Copilot CLI: config/copilot/mcp-config.json.template carries
  *     `type: "stdio"`; and `copilot mcp add playwright -- npx
  *     @playwright/mcp@latest` (Copilot CLI 1.0.87, observed 2026-10-01 in a
  *     temporary HOME) stores `{"tools": ["*"], "type": "local", "command":
  *     "npx", "args": ["@playwright/mcp@latest"]}`.
- *   - Gemini CLI, Antigravity CLI: their `sequentialthinking` entries carry no
- *     other field.
+ *   - Gemini CLI, Antigravity CLI: their `mempalace` entries carry no other
+ *     field.
  */
 export const TOLERATED_FIELDS: Readonly<Record<Cli, Readonly<Record<string, readonly unknown[]>>>> =
   {

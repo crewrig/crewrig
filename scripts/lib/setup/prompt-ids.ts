@@ -61,7 +61,6 @@ export const PROMPT_INVENTORY: readonly PromptRow[] = Object.freeze([
   row("validation.illustration", ["off", "on"], CLIS, "default"),
   row("tls-delegation", YES_NO, CLIS, "decline"),
   row("mempalace-install", YES_NO, CLIS, "decline"),
-  row("install-seqthink", ["yes", "no"], ["claude", "antigravity"], "abort"),
   row("legacy-mcp-removal", YES_NO, ["claude"], "abort"),
   row("install-settings", ["yes", "no"], ["claude"], "abort"),
   row("catalogue.team", [], CLIS, "decline", "config/teams"),
@@ -76,6 +75,15 @@ export const PROMPT_INVENTORY: readonly PromptRow[] = Object.freeze([
   row("transcripts-confirm", ["yes", "no"], CLIS, AG_ABORT),
   row("usage-capture", YES_NO, CLIS, AG_ABORT),
   row("usage-capture-keep", ["keep", "remove"], CLIS, AG_ABORT),
+]);
+
+/**
+ * Questions that no setup asks any more, with their options (issue #2551). An answer may still name
+ * one: its value is checked against these options, and a completed run then reports it as not asked.
+ * They are outside the inventory, so `rowOf` never receives them.
+ */
+export const RETIRED_PROMPT_IDS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["install-seqthink", ["yes", "no"]],
 ]);
 
 const BY_ID: ReadonlyMap<string, PromptRow> = new Map(PROMPT_INVENTORY.map((r) => [r.id, r]));

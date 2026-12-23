@@ -6,14 +6,6 @@
       "args": [
         "__CREWRIG_REPO_DIR__/scripts/lib/mempalace-http-wrapper.py"
       ]
-    },
-    "sequentialthinking": {
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-sequential-thinking"
-      ]
     }
   }
 }
