@@ -126,7 +126,7 @@ The figures come from the local Claude Code transcripts of one contributor: 1,15
 None of this is done by this ADR itself. #2375 stays open for what remains.
 
 1. Narrow the text of #2374 to `pr-reviewer`.
-2. Check that each of the four CLIs offers a generic subagent, before any retirement. Done in #2563: all four offer one (row 4e of the CLI matrix, where the Antigravity built-in `self` is still unconfirmed and `define_subagent` is the documented route). The brief names the skill and its `SKILL.md` path. `doc-writer`, `spec-author` and `harness-curator` can be retired; the three CI agents wait for follow-up 3.
+2. Check that each of the four CLIs offers a generic subagent, before any retirement. Done in #2563: all four offer one (row 4e of the CLI matrix, where the Antigravity built-in `self` is still unconfirmed and `define_subagent` is the other route: its tool was probed, but no generic subagent was run through it). The brief names the skill and its `SKILL.md` path. `doc-writer`, `spec-author` and `harness-curator` can be retired; the three CI agents wait for follow-up 3.
 3. Move the method of `ci-debugger`, `ci-parity` and `ci-configurator` into skills.
 4. Apply the staffing rule in `AGENTS.md`, `docs/agent-team-protocol/orchestrator.md` and `docs/agent-team-protocol/templates.md`, and align the tier table of ADR-0010. Done in #2559, which also has `pr-logbook` write the pull request body and the logbook from the `small` tier up.
 5. Retire the agents one pull request at a time, with their compiled copies, their tests and the CLI matrix rows.

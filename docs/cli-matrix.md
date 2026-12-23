@@ -126,10 +126,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   key; the block is for all). Claude Code: key verified as file frontmatter (ADR-0025 P11). Gemini CLI: subagents
   already run without memory files (source reading of `agents/local-executor.js`, 0.28.2, not a run); they gain the six
   rules. At v0.74.1 (source, read 2026-12-23) a subagent receives the global and project context files, so there the
-  block duplicates rules already loaded. Copilot CLI: no per-agent switch found in `copilot --help` or `copilot help config`; about 300 duplicated
+  block duplicates rules already loaded. Copilot CLI: for the session agent (`--agent`), about 300 duplicated
   tokens when instructions load; `--agent developer` 38.8k against 49.0k (C5), cause unresolved; a custom subagent
   receives no repository instructions unless its frontmatter sets `include-custom-instructions: true` (vendor
-  reference, read 2026-12-23), so there the block is its only carrier of the six rules; it also reads
+  reference, read 2026-12-23; the switch is not in `copilot --help` or `copilot help config`), so there the block is its only carrier of the six rules; it also reads
   `.claude/agents/` and meets the key there (not probed). Antigravity CLI: no per-agent frontmatter surface found
   (row 33), behaviour not verified. Not-found is evidence-of-search: no gap recorded. Extension-packaged agents and
   plugin trees carry neither (R14).
@@ -284,8 +284,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Antigravity CLI:** ✅ a generic subagent can be defined at run time with `define_subagent`, whose caller chooses
   its tools, and started with `invoke_subagent` (the tool was probed on `agy` 1.5.9, observed, row 4c and the parity
   gaps; running a generic one this way was not). A built-in `self`, a clone of the caller with its tools, system prompt and
-  model, is **not confirmed** `[GAP-confirmation]`: its description is read from `agy` 1.6.3 (binary), its name is
-  (inferred), and no run observed it. From the same text: separate conversation that reports back, and a `Model` choice
+  model, is **not confirmed** `[GAP-confirmation]`: its name is stated by `agy changelog`, its description is
+  read from `agy` 1.6.3 (binary), and no run observed it. From the same text: separate conversation that reports back, and a `Model` choice
   on `invoke_subagent` (binary). Skill loading by reading `SKILL.md`, there being no skill tool (inferred). Project
   instructions: `AGENTS.md` was observed in a file-defined agent only (ADR-0025 probe A3); for `self` (unknown).
 
@@ -2651,8 +2651,8 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   not mapped) and <https://geminicli.com/docs/core/subagents/> (read 2026-11-14) states only that a subagent reports back
   on completion. Omitted with one `tools-drop … no-equivalent-on-cli` per agent (spec 0291 R29). Lifted by a
   documented name or a probe on a named ticket.
-- [GAP-confirmation] Antigravity CLI generic subagent `self` (row 4e) — its description is read from the text embedded
-  in `agy` 1.6.3 (2026-12-23), its name is inferred, and no run observed it. `define_subagent` is a second route to a
+- [GAP-confirmation] Antigravity CLI generic subagent `self` (row 4e) — its name is stated by `agy changelog`, its
+  description is read from the text embedded in `agy` 1.6.3 (2026-12-23), and no run observed it. `define_subagent` is a second route to a
   generic subagent. Lifted by an observed run on a named ticket.
 - [GAP] Antigravity CLI per-agent model frontmatter surface (row 33) — no per-agent `model:` field exists on this
   target; `model-mappings/antigravity.yml` states its declination on the guidance surface instead. Empirical
