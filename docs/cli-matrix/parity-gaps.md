@@ -282,7 +282,10 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   exited `1`, which Claude Code and Gemini CLI read as non-blocking, and it did not read the Copilot CLI payload.
 - [GAP] Commands the worktree guard does not judge (row 29; spec 0248 R6) — `git -C <path>`, a `cd` that is not leading
   or uses a variable or `~`, the `dir_path` argument of Gemini CLI's shell tool, and a linked worktree outside
-  `.worktrees/` of a project without `.crewrig/core-paths.txt`.
+  `.worktrees/` of a project without `.crewrig/core-paths.txt`. Nor are these: a `cd`
+  into the ticket worktree separated from the guarded command by a line break rather than `&&` or `;`, and a
+  per-command working directory an Antigravity CLI payload may carry (not verified that it does). The `run`
+  pass-through accepts parentheses, which PowerShell evaluates before the claim tool starts (not observed live).
 - [GAP] The guard registration outlives the branch that carries its file (row 29; spec 0248, plan hazard O3) — the
   registered command names `<checkout>/hooks/worktree-git-guard.ts` by absolute path (spec 0169), so it keeps pointing
   there after that checkout switches to a branch without the file. On Copilot CLI, whose `preToolUse` is fail-closed, a
