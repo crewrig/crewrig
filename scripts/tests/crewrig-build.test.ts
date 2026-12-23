@@ -112,6 +112,39 @@ describe("R5: build on an empty organization and on one with components", () => 
   });
 });
 
+/** The files with their keys moved from under `from` to under `to`, so that a link at `from` leads to them. */
+function remap(files: Record<string, string>, from: string, to: string): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(files).map(([rel, text]) => [
+      rel === from || rel.startsWith(`${from}/`) ? `${to}${rel.slice(from.length)}` : rel,
+      text,
+    ]),
+  );
+}
+
+/**
+ * Makes `link` in the organization `dir` a link to its directory `real`. The placeholder directory that makeOrg lays out at
+ * `link`, if any, is replaced. Skips only where the platform does not let the process make a link (EPERM, EACCES, ENOSYS).
+ */
+function linkInto(
+  t: { skip(message?: string): void },
+  dir: string,
+  real: string,
+  link: string,
+): boolean {
+  fs.rmSync(path.join(dir, link), { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(path.join(dir, link)), { recursive: true });
+  try {
+    fs.symlinkSync(path.join(dir, real), path.join(dir, link), "dir");
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "EPERM" && code !== "EACCES" && code !== "ENOSYS") throw error;
+    t.skip("the platform does not let this test make a symbolic link");
+    return false;
+  }
+}
+
 describe("R1, R7, R8: organization hooks are checked and previewed", () => {
   const HOOKS = {
     ...HOOK_FILES("org", "no-secrets"),
@@ -208,6 +241,88 @@ describe("R1, R7, R8: organization hooks are checked and previewed", () => {
     ]);
     assert.equal(fs.readFileSync(path.join(audit, "CREWRIG-WIRING.JSON"), "utf8"), "{}\n");
   });
+
+  // A link at each level of the hooks home that stays inside the organization is followed (spec 0324 R7, spec 0315 R16).
+  const IN_ORG_LINKS = [
+    { link: "artifacts", real: "kept/artifacts" },
+    { link: "artifacts/org", real: "kept/org" },
+    { link: "artifacts/org/hooks", real: "kept/hooks" },
+  ];
+  for (const { link, real } of IN_ORG_LINKS) {
+    test(`a link at ${link} that stays inside the organization is followed: its hook is previewed`, async (t) => {
+      const world = await newWorld(rigs, servers);
+      const dir = world.makeOrg({ files: remap(HOOK_FILES("org", "no-secrets"), link, real) });
+      if (!linkInto(t, dir, real, link)) return;
+
+      const run = await world.run(dir, "build");
+
+      assert.equal(run.code, 0, run.out);
+      const preview = path.join(dir, "dist", "org", "hooks", "no-secrets");
+      assert.deepEqual(fs.readdirSync(preview).sort(), [
+        "check.mjs",
+        "crewrig-wiring.json",
+        "hook.json",
+      ]);
+      assert.equal(fs.readFileSync(path.join(preview, "check.mjs"), "utf8"), "export {};\n");
+      const wiring = JSON.parse(
+        fs.readFileSync(path.join(preview, "crewrig-wiring.json"), "utf8"),
+      ) as { event: string };
+      assert.equal(wiring.event, "pre-tool");
+    });
+
+    test(`a link at ${link} with no hook behind it builds as before, and prints no hook line (R1)`, async (t) => {
+      const world = await newWorld(rigs, servers);
+      const dir = world.makeOrg({ files: { [`${real}/.gitkeep`]: "" } });
+      if (!linkInto(t, dir, real, link)) return;
+
+      const run = await world.run(dir, "build");
+
+      assert.equal(run.code, 0, run.out);
+      assert.doesNotMatch(run.out, /organization hook/);
+      assert.equal(fs.existsSync(path.join(dir, "dist", "org", "hooks")), false);
+    });
+  }
+
+  // A link that leaves the organization is refused by the link check of the preflight, which names the path it judges: the
+  // tier directories when the link is above them, the link itself otherwise. Each refused path is printed once.
+  const LEAVING_LINKS = [
+    { link: "artifacts", named: ["artifacts/community", "artifacts/org"] },
+    { link: "artifacts/org", named: ["artifacts/org"] },
+    { link: "artifacts/org/hooks", named: ["artifacts/org/hooks"] },
+  ];
+  for (const { link, named } of LEAVING_LINKS) {
+    test(`a link at ${link} that leaves the organization exits 1, names each refused path once, and writes no dist/`, async (t) => {
+      const world = await newWorld(rigs, servers);
+      const dir = world.makeOrg({ files: {} });
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-outside-hooks-"));
+      try {
+        for (const [key, text] of Object.entries(HOOK_FILES("org", "no-secrets"))) {
+          const rel = key.slice(link.length + 1);
+          fs.mkdirSync(path.dirname(path.join(outside, rel)), { recursive: true });
+          fs.writeFileSync(path.join(outside, rel), text);
+        }
+        if (!linkInto(t, dir, path.relative(dir, outside), link)) return;
+
+        const run = await world.run(dir, "build");
+
+        assert.equal(run.code, 1, run.out);
+        const refused = run.out
+          .split("\n")
+          .filter((line) => line.includes("is a link that resolves outside"));
+        assert.deepEqual(
+          refused,
+          named.map(
+            (name) =>
+              `crewrig build: ${name} is a link that resolves outside the organization directory; nothing is read through it.`,
+          ),
+          run.out,
+        );
+        assert.equal(fs.existsSync(path.join(dir, "dist")), false);
+      } finally {
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    });
+  }
 
   test("a defective hook exits 1 naming its hook.json, and the previous dist/ is unchanged", async () => {
     const world = await newWorld(rigs, servers);

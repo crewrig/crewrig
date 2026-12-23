@@ -14,6 +14,8 @@ import {
   DIRECTORY_LIMIT,
   homeEntries,
   hookJsonText,
+  isRecord,
+  reasonOf,
   scriptProblems,
   treeProblems,
 } from "./manifest-files.ts";
@@ -71,6 +73,8 @@ export interface HookInspection {
   readonly hooks: readonly Hook[];
   /** One line per defect, each naming the file relative to the organization directory (R7). */
   readonly problems: readonly string[];
+  /** One line per link that leaves the organization. The link check of the preflight prints these, so they stay apart. */
+  readonly links: readonly string[];
 }
 
 interface Candidate {
@@ -80,15 +84,6 @@ interface Candidate {
   readonly rel: string;
   readonly problems: string[];
   readonly manifest: HookManifest | undefined;
-}
-
-/** A JSON object, as JSON.parse returns one: not an array and not null. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function reasonOf(error: unknown): string {
-  return (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
 }
 
 /** Whether `value` is a description of one line: text with no control character, at most 200 characters. */
@@ -213,10 +208,15 @@ function checkHook(
 }
 
 /** The hook directories of one tier: a file directly in the hooks home is an error, `.gitkeep` aside (R1, R7). */
-function candidatesOf(orgDir: string, tier: string, problems: string[]): Candidate[] {
+function candidatesOf(
+  orgDir: string,
+  tier: string,
+  problems: string[],
+  links: string[],
+): Candidate[] {
   const home = `artifacts/${tier}/hooks`;
   const found: Candidate[] = [];
-  for (const entry of homeEntries(orgDir, tier, problems)) {
+  for (const entry of homeEntries(orgDir, tier, problems, links)) {
     const rel = `${home}/${entry.name}`;
     const dir = path.join(orgDir, home, entry.name);
     if (entry.isFile() && entry.name === ".gitkeep") continue;
@@ -255,7 +255,10 @@ function candidatesOf(orgDir: string, tier: string, problems: string[]): Candida
  */
 export function inspectHooks(orgDir: string): HookInspection {
   const problems: string[] = [];
-  const candidates = ORGANIZATION_TIERS.flatMap((tier) => candidatesOf(orgDir, tier, problems));
+  const links: string[] = [];
+  const candidates = ORGANIZATION_TIERS.flatMap((tier) =>
+    candidatesOf(orgDir, tier, problems, links),
+  );
   const holders = new Map<string, string[]>();
   for (const candidate of candidates) {
     holders.set(candidate.name, [...(holders.get(candidate.name) ?? []), candidate.rel]);
@@ -281,19 +284,7 @@ export function inspectHooks(orgDir: string): HookInspection {
     });
   }
   // A level above both homes (artifacts itself) is reached by each tier: the same line is printed once.
-  return { hooks, problems: [...new Set(problems)] };
+  return { hooks, problems: [...new Set(problems)], links: [...new Set(links)] };
 }
 
-/**
- * Whether either tier's hooks home holds anything but `.gitkeep`, or cannot be read as a home: the case `setup` reports on
- * its interim line. A home that is a problem holds something `build` must check, so it counts.
- */
-export function holdsHook(orgDir: string): boolean {
-  return ORGANIZATION_TIERS.some((tier) => {
-    const problems: string[] = [];
-    const entries = homeEntries(orgDir, tier, problems);
-    return (
-      problems.length > 0 || entries.some((entry) => !(entry.isFile() && entry.name === ".gitkeep"))
-    );
-  });
-}
+export { holdsHook } from "./manifest-files.ts";

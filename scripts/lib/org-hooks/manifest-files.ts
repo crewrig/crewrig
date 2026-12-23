@@ -6,6 +6,18 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { ORGANIZATION_TIERS, OverlayLinkError, refuseEscapingLink } from "../setup/org-roots.ts";
+
+/** A JSON object, as JSON.parse returns one: not an array and not null. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The first line of the message of a failure, which names the defect (R7). */
+export function reasonOf(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
+}
+
 /** The most bytes of files one hook directory may hold (R2). */
 export const DIRECTORY_LIMIT = 1024 * 1024;
 const PARSE_TIMEOUT_MS = 30_000;
@@ -135,28 +147,87 @@ export function hookJsonText(dir: string, rel: string, problems: string[]): stri
   }
 }
 
+/** One level of the hooks home path: absent (R1), a directory that may be followed, a refused link, or a problem. */
+type Level =
+  | { readonly kind: "absent" }
+  | { readonly kind: "directory" }
+  | { readonly kind: "refused"; readonly line: string }
+  | { readonly kind: "problem"; readonly line: string };
+
 /**
- * The entries of one tier's hooks home, `artifacts/<tier>/hooks`, in name order. An absent level is the absent case of R1
- * and holds nothing. Each level from `artifacts` down must be a directory: a link or a file in its place is a problem, as
- * is a home that cannot be listed. A problem is pushed and the home holds nothing (R2, R7).
+ * Judge one level of the hooks home path. A link that leaves the organization directory is refused by the check of
+ * spec 0315 R16 that the tier directories use (refuseEscapingLink), named once by the level. A link that stays inside is
+ * followed: it must reach a directory, and a dangling one is a problem, not an absent home (R7, R16).
  */
-export function homeEntries(orgDir: string, tier: string, problems: string[]): fs.Dirent[] {
+function levelOf(orgDir: string, level: string): Level {
+  try {
+    refuseEscapingLink(orgDir, level);
+  } catch (error) {
+    if (error instanceof OverlayLinkError) return { kind: "refused", line: error.message };
+    return { kind: "problem", line: `${level}: cannot be read (${codeOf(error)})` };
+  }
+  const file = path.join(orgDir, level);
+  const state = pathState(file);
+  if (state.kind === "absent") return { kind: "absent" };
+  if (state.kind === "unreadable") return { kind: "problem", line: missingProblem(level, state) };
+  if (!state.stat.isSymbolicLink()) {
+    return state.stat.isDirectory()
+      ? { kind: "directory" }
+      : { kind: "problem", line: `${level}: is not a directory` };
+  }
+  let target: fs.Stats | undefined;
+  try {
+    target = fs.statSync(file, { throwIfNoEntry: false });
+  } catch (error) {
+    return { kind: "problem", line: `${level}: cannot be read (${codeOf(error)})` };
+  }
+  if (target === undefined)
+    return { kind: "problem", line: `${level}: is a link that does not resolve` };
+  return target.isDirectory()
+    ? { kind: "directory" }
+    : { kind: "problem", line: `${level}: is a link, not a directory` };
+}
+
+/**
+ * The entries of one tier's hooks home, `artifacts/<tier>/hooks`, in name order, read through any link that stays inside
+ * the organization directory. An absent level is the absent case of R1 and holds nothing. A link that leaves the
+ * organization is pushed to `links` and nothing is read through it; any other level that is not a directory, or cannot
+ * be read, is pushed to `problems` (R2, R7).
+ */
+export function homeEntries(
+  orgDir: string,
+  tier: string,
+  problems: string[],
+  links: string[],
+): fs.Dirent[] {
   const home = `artifacts/${tier}/hooks`;
   for (const level of ["artifacts", `artifacts/${tier}`, home]) {
-    const state = pathState(path.join(orgDir, level));
-    if (state.kind === "absent") return [];
-    if (state.kind === "unreadable") {
-      problems.push(missingProblem(level, state));
+    const found = levelOf(orgDir, level);
+    if (found.kind === "absent") return [];
+    if (found.kind === "refused") {
+      links.push(found.line);
       return [];
     }
-    if (state.stat.isSymbolicLink()) {
-      problems.push(`${level}: is a link, not a directory; the organization holds no link here`);
-      return [];
-    }
-    if (!state.stat.isDirectory()) {
-      problems.push(`${level}: is not a directory`);
+    if (found.kind === "problem") {
+      problems.push(found.line);
       return [];
     }
   }
   return entriesOf(path.join(orgDir, home), home, problems);
+}
+
+/**
+ * Whether either tier's hooks home holds anything but `.gitkeep`, or cannot be read as a home: the case `setup` reports on
+ * its interim line. A home that is a problem or a refused link holds something `build` must check, so it counts.
+ */
+export function holdsHook(orgDir: string): boolean {
+  return ORGANIZATION_TIERS.some((tier) => {
+    const problems: string[] = [];
+    const links: string[] = [];
+    const entries = homeEntries(orgDir, tier, problems, links);
+    return (
+      problems.length + links.length > 0 ||
+      entries.some((entry) => !(entry.isFile() && entry.name === ".gitkeep"))
+    );
+  });
 }

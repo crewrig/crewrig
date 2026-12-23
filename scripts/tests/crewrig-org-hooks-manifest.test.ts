@@ -70,7 +70,7 @@ describe("R1: the hooks homes are read, and an absent or empty one is valid", ()
   test("no hooks home, and a home holding only .gitkeep, hold no hook and no problem", () => {
     assert.deepEqual(inspect({}), { names: [], problems: [] });
     const home = orgWith({ "artifacts/org/hooks/.gitkeep": "" });
-    assert.deepEqual(inspectHooks(home), { hooks: [], problems: [] });
+    assert.deepEqual(inspectHooks(home), { hooks: [], problems: [], links: [] });
     assert.equal(holdsHook(home), false);
   });
 
@@ -353,33 +353,37 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
     assert.deepEqual(inspectHooks(dir), {
       hooks: [],
       problems: ["artifacts/org/hooks: is not a directory"],
+      links: [],
     });
     assert.equal(holdsHook(dir), true);
   });
 
   test("a level above the homes that is a file is named once, though both tiers reach it", () => {
     const dir = orgWith({ artifacts: "not a directory\n" });
-    assert.deepEqual(inspectHooks(dir), { hooks: [], problems: ["artifacts: is not a directory"] });
+    assert.deepEqual(inspectHooks(dir), {
+      hooks: [],
+      problems: ["artifacts: is not a directory"],
+      links: [],
+    });
     assert.equal(holdsHook(dir), true);
   });
 
-  test("a hooks home that is a link is refused, and the hooks behind the link are not read", (t) => {
+  test("a hooks home that is a link out of the organization is refused, and the hooks behind it are not read", (t) => {
     const dir = orgWith({ "artifacts/org/.gitkeep": "" });
     const elsewhere = orgWith(VALID);
-    try {
-      fs.symlinkSync(
+    if (
+      !linkDir(
+        t,
         path.join(elsewhere, "artifacts", "org", "hooks"),
         path.join(dir, "artifacts", "org", "hooks"),
-        "dir",
-      );
-    } catch {
-      t.skip("the platform does not let this test make a symbolic link");
+      )
+    )
       return;
-    }
-    const { hooks, problems } = inspectHooks(dir);
+    const { hooks, problems, links } = inspectHooks(dir);
     assert.deepEqual(hooks, []);
-    assert.deepEqual(problems, [
-      "artifacts/org/hooks: is a link, not a directory; the organization holds no link here",
+    assert.deepEqual(problems, []);
+    assert.deepEqual(links, [
+      "artifacts/org/hooks is a link that resolves outside the organization directory; nothing is read through it.",
     ]);
   });
 
@@ -434,5 +438,103 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
       ),
       JSON.stringify(problems),
     );
+  });
+});
+
+/** Makes a directory link, or skips the test where the platform does not let the process make one (EPERM, EACCES, ENOSYS). */
+function linkDir(t: { skip(message?: string): void }, target: string, link: string): boolean {
+  fs.mkdirSync(path.dirname(link), { recursive: true });
+  try {
+    fs.symlinkSync(target, link, "dir");
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "EPERM" && code !== "EACCES" && code !== "ENOSYS") throw error;
+    t.skip("the platform does not let this test make a symbolic link");
+    return false;
+  }
+}
+
+/**
+ * The three levels of a hooks home that a link may stand for: the link's path in the organization, the directory it points
+ * to inside the organization (`real`), and the hooks home relative to that directory (`home`).
+ */
+const LINK_LEVELS = [
+  { link: "artifacts", real: "kept/artifacts", home: "org/hooks" },
+  { link: "artifacts/org", real: "kept/org", home: "hooks" },
+  { link: "artifacts/org/hooks", real: "kept/hooks", home: "" },
+] as const;
+
+/** The path, relative to the organization, of `parts` under a level's real directory and its hooks home. */
+function under(level: (typeof LINK_LEVELS)[number], ...parts: string[]): string {
+  return [level.real, level.home, ...parts].filter((part) => part !== "").join("/");
+}
+
+describe("R7, R16: a link on the way to the hooks home is followed inside the organization, and refused outside it", () => {
+  for (const level of LINK_LEVELS) {
+    test(`an in-organization link at ${level.link} is followed: a hook behind it is listed`, (t) => {
+      const dir = orgWith({
+        [under(level, "guard", "hook.json")]: MANIFEST(),
+        [under(level, "guard", "guard.mjs")]: "export {};\n",
+      });
+      if (!linkDir(t, path.join(dir, level.real), path.join(dir, level.link))) return;
+      const { hooks, problems } = inspectHooks(dir);
+      assert.deepEqual(problems, []);
+      assert.deepEqual(
+        hooks.map((hook) => hook.name),
+        ["guard"],
+      );
+      assert.equal(holdsHook(dir), true);
+    });
+
+    test(`an in-organization link at ${level.link} with no hook behind it holds no hook and no problem (R1)`, (t) => {
+      const dir = orgWith({ [under(level, ".gitkeep")]: "" });
+      if (!linkDir(t, path.join(dir, level.real), path.join(dir, level.link))) return;
+      assert.deepEqual(inspectHooks(dir), { hooks: [], problems: [], links: [] });
+      assert.equal(holdsHook(dir), false);
+    });
+
+    test(`a link at ${level.link} that leaves the organization is refused once, naming the link`, (t) => {
+      const dir = orgWith({ "placeholder/.gitkeep": "" });
+      const outside = orgWith({
+        [under(level, "guard", "hook.json")]: MANIFEST(),
+        [under(level, "guard", "guard.mjs")]: "export {};\n",
+      });
+      if (!linkDir(t, path.join(outside, level.real), path.join(dir, level.link))) return;
+      assert.deepEqual(inspectHooks(dir), {
+        hooks: [],
+        problems: [],
+        links: [
+          `${level.link} is a link that resolves outside the organization directory; nothing is read through it.`,
+        ],
+      });
+      assert.equal(holdsHook(dir), true);
+    });
+  }
+
+  test("a dangling link at the hooks home is a problem naming it, not a home with no hook", (t) => {
+    const dir = orgWith({ "artifacts/org/.gitkeep": "" });
+    if (!linkDir(t, path.join(dir, "kept", "missing"), path.join(dir, "artifacts", "org", "hooks")))
+      return;
+    assert.deepEqual(inspectHooks(dir), {
+      hooks: [],
+      problems: ["artifacts/org/hooks: is a link that does not resolve"],
+      links: [],
+    });
+    assert.equal(holdsHook(dir), true);
+  });
+
+  test("a hook directory that is itself a link is refused, though its target is a valid hook", (t) => {
+    const dir = orgWith({
+      "kept/guard/hook.json": MANIFEST(),
+      "kept/guard/guard.mjs": "export {};\n",
+      "artifacts/org/.gitkeep": "",
+    });
+    if (!linkDir(t, path.join(dir, "kept", "guard"), path.join(dir, GUARD))) return;
+    assert.deepEqual(inspectHooks(dir), {
+      hooks: [],
+      problems: ["artifacts/org/hooks/guard: is not a hook directory; a link is not a hook"],
+      links: [],
+    });
   });
 });
