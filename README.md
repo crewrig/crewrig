@@ -17,8 +17,8 @@ setup.
 - **Layered context.** Company policies, team practices, expertise and
   seniority are assembled into each assistant's context, on top of a personal
   profile and an agent identity.
-- **Shared memory.** A three-tier memory model (working memory, persistent
-  agent memory, personal notes) that survives across sessions and across CLIs.
+- **Shared memory.** Two memory stores (persistent agent memory and
+  personal notes) that survive across sessions and across CLIs.
 - **A feedback loop.** Agents tag the frictions they hit during real work, and
   those tags become issues on your tracker, so the setup improves with use.
 - **Safe by default.** Context files are copied, never symlinked, so a hostile
@@ -298,15 +298,14 @@ and `extension-skeleton/` as a starting template.
 
 ### Memory
 
-The framework implements a three-tier memory model:
+The framework uses two memory stores:
 
-| Tier | System | Role | Access |
-|------|--------|------|--------|
-| 1 | Sequential Thinking | Working memory (ephemeral) | Session only |
-| 2 | MemPalace | Agent memory (persistent) | Read/write, cross-tool |
-| 3 | Obsidian | User knowledge (Second Brain) | Read free, write user-controlled |
+| System | Role | Access |
+|--------|------|--------|
+| MemPalace | Agent memory (persistent) | Read/write, cross-tool |
+| Obsidian | User knowledge (Second Brain) | Read free, write user-controlled |
 
-See `config/TOOLS.md` for the full memory protocol.
+See `artifacts/core/rules/60-memory.md` for the full memory protocol.
 
 When several CLI sessions or parallel agents use MemPalace at once, two
 layers each need a single owner: a shared ChromaDB daemon (one vector-index
@@ -338,7 +337,7 @@ Where those issues land is set in `crewrig.config.toml`:
 ### Gemini CLI (`config/gemini/settings.json`)
 
 - **MemPalace** — Unified agent memory (replaces KG Memory + Deep Memory).
-- **Sequential Thinking** — Working memory for structured reasoning.
+- **Sequential Thinking** — Tool for structured reasoning; no core rule requires it.
 
 ### Claude Code (`~/.claude.json`, managed by `claude mcp add`)
 
@@ -352,7 +351,8 @@ claude mcp add --scope user <name> -- <command> [args...]
 claude mcp remove <name>
 ```
 
-- **Sequential Thinking** — Working memory; registered as user-scope.
+- **Sequential Thinking** — Tool for structured reasoning; registered as
+  user-scope. No core rule requires it.
 - **MemPalace** — Persistent agent memory; registered as user-scope (the
   setup script auto-detects the right Python interpreter and verifies the
   installed version is within the supported range `>=3.12.0,<3.13`). Install

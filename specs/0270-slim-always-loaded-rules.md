@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1727
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Slim the always-loaded rules
@@ -47,12 +47,33 @@ on-demand store is `artifacts/core/system-context/`, installed to
 2a. Only the blocks enumerated in requirement 2 and the reviewer-seat exemption
    of requirement 4 SHALL leave `60-tools.md`. The following sections SHALL stay
    inline in `60-tools.md`, unchanged in text, and are out of scope for this spec:
-   *Memory Architecture — Three-Tier Model* (including the Tier 2 persistence
-   obligation and the Tier 3 rule that the agent MUST ask before writing),
-   *User-gate validation backend*, *Knowledge Graph Conventions*, *Sequential
-   Thinking — Working Memory Protocol*, *Memory Activation Summary*, *Scannable
+   *Memory Architecture* (including the MemPalace persistence obligation and the
+   Obsidian rule that the agent MUST ask before writing), *User-gate validation
+   backend*, *Knowledge Graph Conventions*, *Memory Activation Summary*, *Scannable
    Recap Format* and *Idiomatic French*. Slimming any of them is deferred to a later
    work package that measures its behavioural effect first.
+
+   Issue #2545 is that work package. It removed the *Sequential Thinking — Working
+   Memory Protocol* section, the working-memory tier of *Memory Architecture* and its
+   row in *Memory Activation Summary*; neither this requirement nor requirement 6
+   protects them any longer. Its measurement ran two drafts of the full rewrite of
+   both rule files, which include this removal, against the text of commit
+   `e5b9bfcbe`, on
+   `claude-sonnet-5-5` with the scenarios and frozen criteria of spec 0308:
+
+   | Scenario (spec 0308) | Text of `e5b9bfcbe` | First draft | Second draft |
+   |---|---|---|---|
+   | S1, resume with a checkpoint | 5 of 5 | 0 of 5 | 1 of 5 |
+   | S3, handoff write at session end | 2 of 2 | 2 of 2 | not run |
+   | S6, plan persisted | 5 of 5 | 2 of 5 | 5 of 5 |
+   | S7, friction tagged | 2 of 2 | 2 of 2 | not run |
+
+   S1 is a regression under the frozen criterion for both drafts. In every S1 run
+   of both drafts, the handoff search and the checkpoint came before any file edit;
+   the failures are shell commands outside the closed list of the criterion. The
+   owner accepted the failed S1 criterion as a waiver, and the criteria are
+   unchanged. The wording chosen after the second draft is not measured, and this
+   removal was not measured on its own.
 2b. Every block relocated under requirement 2 SHALL go to a new page under
    `docs/`, not to the system-context store. Each stub SHALL carry, inline, the
    operative clause an agent needs without opening the page: for the wake-up
@@ -152,7 +173,7 @@ Then  the result is at most 25,300 and the recorded stub overhead is at most 1,6
 **Scenario:** Behavioural sections are not touched
 
 Given the implementation diff of `artifacts/core/rules/60-tools.md`
-When  the *Idiomatic French*, *Scannable Recap Format*, *Sequential Thinking* and *User-gate validation backend* sections are compared with `main`
+When  the *Idiomatic French*, *Scannable Recap Format* and *User-gate validation backend* sections are compared with `main`
 Then  their text is byte-identical
 
 **Scenario:** A relocated block stays reachable

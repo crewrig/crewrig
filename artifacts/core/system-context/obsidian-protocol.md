@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.0"
+  version: "1.0.1"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -13,9 +13,8 @@ If an MCP server providing access to an Obsidian vault is available
 ## Availability Check
 
 Before using Obsidian tools, verify the MCP server is present. If absent,
-Tier 3 is simply unavailable — Tier 1 (Sequential Thinking) and Tier 2
-(MemPalace) work independently. All memory protocols function without
-Obsidian.
+the second brain is simply unavailable: MemPalace works independently, and
+all memory protocols function without Obsidian.
 
 ## Access Model
 
@@ -39,5 +38,5 @@ agent MUST conform to its rules. This file governs:
 
 When the agent discovers a relevant Obsidian note, it may record a
 reference in MemPalace (e.g., a drawer noting the Obsidian path and a
-brief summary). This creates a bridge between tiers without duplicating
+brief summary). This creates a bridge between the two stores without duplicating
 content.

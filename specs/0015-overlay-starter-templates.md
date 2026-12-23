@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 229
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Overlay Starter Templates
@@ -17,8 +17,8 @@ First, a set of **starter templates** that an org copies and fills in to
 initialize its overlay layer: `crewrig.config.toml.template`,
 `config/ORGANIZATION.md.template`, and `config/TOOLS.md.template`. Second, a
 **core CrewRig tools rules file** that carries the framework-critical
-instructions — the three-tier memory architecture (MemPalace, Sequential
-Thinking, Obsidian), the harness engineering loop, and the MCP server
+instructions — the memory architecture (MemPalace and
+Obsidian), the harness engineering loop, and the MCP server
 protocol — maintained upstream and deployed directly to the user's CLI rules
 directory without org customization. These two kinds of material are kept
 physically separate so that upstream can update the framework rules without
@@ -80,14 +80,12 @@ reference to the relocated `community-config/FORMAT.md`.
 
 6. The core CrewRig tools rules file (R5) SHALL contain, at minimum, the
    following framework-critical sections:
-   - The three-tier memory architecture: Sequential Thinking (working memory),
-     MemPalace (persistent cross-session memory), and Obsidian (second brain,
-     optional).
+   - The memory architecture: MemPalace (persistent cross-session memory) and
+     Obsidian (second brain, optional).
    - The Memory Activation Protocol: session-start sweep, continuous
      persistence during work, and session-end flush.
    - The harness engineering loop: recognition signals, when to tag a friction,
      how to invoke `harness-report`, and the payload schema.
-   - The Sequential Thinking working memory protocol.
    - The Obsidian second brain access model (read-free, write requires explicit
      user consent).
 
