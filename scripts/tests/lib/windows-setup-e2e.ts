@@ -42,9 +42,14 @@ export function runE2e(h: Harness): void {
     assert.ok(files.includes(".crewrig/validation.conf"), "validation.conf is not written");
     const conf = fs.readFileSync(path.join(sb.home, ".crewrig", "validation.conf"), "utf8");
     assert.match(conf, /^backend=internal$/m, "validation.conf does not hold the answered backend");
+    assert.match(
+      res.out,
+      /Configuring MCP servers via 'claude mcp add --scope user'/,
+      why(res, "the MCP step did not run"),
+    );
     assert.ok(
-      h.calls(sb, "claude").some((l) => /^mcp add\b/.test(l)),
-      why(res, "no `claude mcp add` call recorded"),
+      !h.calls(sb, "claude").some((l) => /^mcp add\b.*sequentialthinking/.test(l)),
+      why(res, "a `claude mcp add` call registered the retired sequentialthinking server"),
     );
     noCarriageReturn(h, sb);
   });
