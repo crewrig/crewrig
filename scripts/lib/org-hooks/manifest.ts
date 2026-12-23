@@ -7,11 +7,16 @@
 // (hooks/org-hook-runner.cjs and scripts/lib/org-hooks/runner.ts), whose closure is kept small on purpose (spec 0324
 // R9). The runner keeps its own copy of the two grammars below.
 
-import fs from "node:fs";
 import path from "node:path";
 
 import { ORGANIZATION_TIERS } from "../setup/org-roots.ts";
-import { DIRECTORY_LIMIT, entriesOf, scriptProblems, treeProblems } from "./manifest-files.ts";
+import {
+  DIRECTORY_LIMIT,
+  homeEntries,
+  hookJsonText,
+  scriptProblems,
+  treeProblems,
+} from "./manifest-files.ts";
 import type { NeutralEvent } from "./verdict.ts";
 
 /** A hook name, which is also its directory name (spec 0324 R1). */
@@ -189,18 +194,8 @@ function checkHook(
   if (bytes > DIRECTORY_LIMIT)
     problems.push(`${rel}: holds ${bytes} bytes of files; a hook holds at most 1 MiB`);
   const file = `${rel}/hook.json`;
-  let text: string | undefined;
-  try {
-    if (fs.lstatSync(path.join(dir, "hook.json")).isFile()) {
-      text = fs.readFileSync(path.join(dir, "hook.json"), "utf8");
-    }
-  } catch {
-    text = undefined;
-  }
-  if (text === undefined) {
-    problems.push(`${file}: is absent or not a regular file`);
-    return { problems, manifest: undefined };
-  }
+  const text = hookJsonText(dir, rel, problems);
+  if (text === undefined) return { problems, manifest: undefined };
   let doc: unknown;
   try {
     doc = JSON.parse(text);
@@ -218,10 +213,10 @@ function checkHook(
 }
 
 /** The hook directories of one tier: a file directly in the hooks home is an error, `.gitkeep` aside (R1, R7). */
-function candidatesOf(orgDir: string, tier: string): Candidate[] {
+function candidatesOf(orgDir: string, tier: string, problems: string[]): Candidate[] {
   const home = `artifacts/${tier}/hooks`;
   const found: Candidate[] = [];
-  for (const entry of entriesOf(path.join(orgDir, home))) {
+  for (const entry of homeEntries(orgDir, tier, problems)) {
     const rel = `${home}/${entry.name}`;
     const dir = path.join(orgDir, home, entry.name);
     if (entry.isFile() && entry.name === ".gitkeep") continue;
@@ -259,12 +254,12 @@ function candidatesOf(orgDir: string, tier: string): Candidate[] {
  * check and its name is used by no other hook of either tier. Pure of any write; it runs `node --check` on each script.
  */
 export function inspectHooks(orgDir: string): HookInspection {
-  const candidates = ORGANIZATION_TIERS.flatMap((tier) => candidatesOf(orgDir, tier));
+  const problems: string[] = [];
+  const candidates = ORGANIZATION_TIERS.flatMap((tier) => candidatesOf(orgDir, tier, problems));
   const holders = new Map<string, string[]>();
   for (const candidate of candidates) {
     holders.set(candidate.name, [...(holders.get(candidate.name) ?? []), candidate.rel]);
   }
-  const problems: string[] = [];
   const hooks: Hook[] = [];
   for (const candidate of candidates) {
     const sharing = holders.get(candidate.name) ?? [];
@@ -285,14 +280,20 @@ export function inspectHooks(orgDir: string): HookInspection {
       manifest: candidate.manifest,
     });
   }
-  return { hooks, problems };
+  // A level above both homes (artifacts itself) is reached by each tier: the same line is printed once.
+  return { hooks, problems: [...new Set(problems)] };
 }
 
-/** Whether either tier's hooks home holds anything but `.gitkeep`: the case `setup` reports on its interim line. */
+/**
+ * Whether either tier's hooks home holds anything but `.gitkeep`, or cannot be read as a home: the case `setup` reports on
+ * its interim line. A home that is a problem holds something `build` must check, so it counts.
+ */
 export function holdsHook(orgDir: string): boolean {
-  return ORGANIZATION_TIERS.some((tier) =>
-    entriesOf(path.join(orgDir, "artifacts", tier, "hooks")).some(
-      (entry) => !(entry.isFile() && entry.name === ".gitkeep"),
-    ),
-  );
+  return ORGANIZATION_TIERS.some((tier) => {
+    const problems: string[] = [];
+    const entries = homeEntries(orgDir, tier, problems);
+    return (
+      problems.length > 0 || entries.some((entry) => !(entry.isFile() && entry.name === ".gitkeep"))
+    );
+  });
 }

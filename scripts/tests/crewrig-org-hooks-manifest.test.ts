@@ -332,3 +332,107 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
     );
   });
 });
+
+/** Whether this process can make a directory or file unreadable: not on Windows, and not as root, which reads anything. */
+const CAN_DENY_READ = process.platform !== "win32" && process.getuid?.() !== 0;
+
+/** Runs `use` while `target` cannot be read, then restores its mode so that the temporary directory can be removed. */
+function withoutRead<T>(target: string, use: () => T): T {
+  const mode = fs.statSync(target).mode & 0o777;
+  fs.chmodSync(target, 0o000);
+  try {
+    return use();
+  } finally {
+    fs.chmodSync(target, mode);
+  }
+}
+
+describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, is a problem that names it", () => {
+  test("a hooks home that is a regular file is a problem naming it, and counts as held", () => {
+    const dir = orgWith({ "artifacts/org/hooks": "not a directory\n" });
+    assert.deepEqual(inspectHooks(dir), {
+      hooks: [],
+      problems: ["artifacts/org/hooks: is not a directory"],
+    });
+    assert.equal(holdsHook(dir), true);
+  });
+
+  test("a level above the homes that is a file is named once, though both tiers reach it", () => {
+    const dir = orgWith({ artifacts: "not a directory\n" });
+    assert.deepEqual(inspectHooks(dir), { hooks: [], problems: ["artifacts: is not a directory"] });
+    assert.equal(holdsHook(dir), true);
+  });
+
+  test("a hooks home that is a link is refused, and the hooks behind the link are not read", (t) => {
+    const dir = orgWith({ "artifacts/org/.gitkeep": "" });
+    const elsewhere = orgWith(VALID);
+    try {
+      fs.symlinkSync(
+        path.join(elsewhere, "artifacts", "org", "hooks"),
+        path.join(dir, "artifacts", "org", "hooks"),
+        "dir",
+      );
+    } catch {
+      t.skip("the platform does not let this test make a symbolic link");
+      return;
+    }
+    const { hooks, problems } = inspectHooks(dir);
+    assert.deepEqual(hooks, []);
+    assert.deepEqual(problems, [
+      "artifacts/org/hooks: is a link, not a directory; the organization holds no link here",
+    ]);
+  });
+
+  test("a hooks home that cannot be listed is a problem naming it, where the platform denies a read", (t) => {
+    if (!CAN_DENY_READ) {
+      t.skip("this platform or user reads a directory whatever its mode");
+      return;
+    }
+    const dir = orgWith(VALID);
+    const home = path.join(dir, "artifacts", "org", "hooks");
+    const { hooks, problems } = withoutRead(home, () => inspectHooks(dir));
+    assert.deepEqual(hooks, []);
+    assert.equal(problems.length, 1, JSON.stringify(problems));
+    assert.match(problems[0] ?? "", /^artifacts\/org\/hooks: cannot be read \((EACCES|EPERM)\)$/);
+    assert.equal(
+      withoutRead(home, () => holdsHook(dir)),
+      true,
+    );
+  });
+
+  test("a subdirectory of a hook that cannot be listed breaks the hook and names the subdirectory", (t) => {
+    if (!CAN_DENY_READ) {
+      t.skip("this platform or user reads a directory whatever its mode");
+      return;
+    }
+    const dir = orgWith({ ...VALID, [`${GUARD}/private/secret.txt`]: "kept\n" });
+    const { hooks, problems } = withoutRead(path.join(dir, GUARD, "private"), () =>
+      inspectHooks(dir),
+    );
+    assert.deepEqual(hooks, []);
+    assert.ok(
+      problems.some((line) =>
+        /^artifacts\/org\/hooks\/guard\/private: cannot be read \((EACCES|EPERM)\)$/.test(line),
+      ),
+      JSON.stringify(problems),
+    );
+  });
+
+  test("a hook.json that cannot be read is a problem naming it, not a file that is absent", (t) => {
+    if (!CAN_DENY_READ) {
+      t.skip("this platform or user reads a file whatever its mode");
+      return;
+    }
+    const dir = orgWith(VALID);
+    const { hooks, problems } = withoutRead(path.join(dir, GUARD, "hook.json"), () =>
+      inspectHooks(dir),
+    );
+    assert.deepEqual(hooks, []);
+    assert.ok(
+      problems.some((line) =>
+        /^artifacts\/org\/hooks\/guard\/hook\.json: cannot be read \((EACCES|EPERM)\)$/.test(line),
+      ),
+      JSON.stringify(problems),
+    );
+  });
+});
