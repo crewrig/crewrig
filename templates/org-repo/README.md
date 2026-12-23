@@ -24,7 +24,8 @@ everybody in the organization uses the same version. Its address is
 1. Clone the repository and go to its root:
    `git clone <repository URL>`.
 2. Run `node crewrig setup --cli <name>`, where `<name>` is `claude`, `gemini`,
-   `copilot` or `antigravity`.
+   `copilot` or `antigravity`. With `antigravity`, first read the exception about
+   `AGENTS.md` under [Keep or refresh the rule files](#keep-or-refresh-the-rule-files).
 3. Answer the questions. `setup` is interactive and needs a terminal. It installs
    CrewRig and the organization's skills and agents for that AI CLI in your home
    directory and the CLI's configuration. It writes nothing into the clone, and you can
@@ -39,6 +40,39 @@ Without a terminal, `setup` stops and asks for the answers on the command line, 
 
 The first run downloads the pinned CrewRig version and caches it, so it needs network
 access. Later runs use the cache.
+
+### Keep or refresh the rule files
+
+Rule files are the instruction files that your AI CLI loads in every session. When
+`setup` finds some already in place, even ones you wrote before using CrewRig, it asks
+`keep` or `refresh`:
+
+- `keep` leaves every rule file as it was. Changes to `config/ORGANIZATION.md`,
+  `config/TOOLS.md`, `AGENTS.org.md`, your personal files or the CrewRig core rules are
+  not installed. Skills and agents are still installed.
+- `refresh` installs them, but first deletes the existing rule files of that AI CLI,
+  including files you wrote yourself, with no backup. It then asks for your team,
+  expertise and level again.
+
+`refresh` removes every file or link that matches the pattern below, at the top level of
+the directory only; subdirectories are left alone. Back up your own files first.
+
+| AI CLI | Directory | Files deleted |
+| --- | --- | --- |
+| Claude Code | `~/.claude/rules/` | `*.md` |
+| Gemini CLI | `~/.gemini/` | `[0-9][0-9]_*.md` (names starting with two digits and `_`) |
+| Copilot CLI | `~/.copilot/instructions/` | `*.instructions.md` |
+| Antigravity CLI | `~/.gemini/antigravity-cli/` | `[0-9][0-9]_*.md` |
+
+One exception for Antigravity CLI: every `setup` and `update`, including the first and
+whatever you answer, rewrites `~/.gemini/config/AGENTS.md` from the numbered files in
+`~/.gemini/antigravity-cli/`, with no backup. Save any text you wrote there elsewhere
+first.
+
+Without a terminal, answer with `--answer rules-action=refresh` or
+`--answer rules-action=keep`. `refresh` also needs an `--answer` for each later question:
+the files are deleted before those are asked, so a run that stops on a missing answer
+has already deleted them. The error names the missing answer.
 
 ### Make the assistant yours
 
@@ -60,12 +94,20 @@ current directory) and `/init-soul` inside Claude Code. The same forms work for
 If a command says the pinned version is not cached, run `node crewrig setup --cli <name>`
 first.
 
+Both files take effect only once `setup` has installed them. Back up your own rule files,
+run `node crewrig setup --cli <name>` again and answer `refresh`: see
+[Keep or refresh the rule files](#keep-or-refresh-the-rule-files).
+
 ### Stay up to date
 
 Run `node crewrig update --cli <name>`. It pulls the latest commits of your current
 branch (`git pull --ff-only`, which never merges, rebases or resets), then runs `setup`
 again with the CrewRig version that the pull brought. It accepts the same `--answer`
 options as `setup`.
+
+`setup` then asks whether to
+[keep or refresh the rule files](#keep-or-refresh-the-rule-files). With `keep`, an
+update brings new skills and agents but no rule file change.
 
 It needs a branch that has an upstream. If the pull fails, because your branch has
 diverged, local changes are in the way or the remote is unreachable, `update` exits with
