@@ -14,6 +14,7 @@ import { homeOutsideVersions, snapshot, trackRigs, trackServers } from "./lib/la
 import {
   AGENT_MD,
   CONFIG_TOML,
+  HOOK_FILES,
   IGNORE_TEXT,
   SKILL_MD,
   newWorld,
@@ -101,30 +102,91 @@ describe("R5: build on an empty organization and on one with components", () => 
     assert.equal(treeDigest(root), rootDigest, "the version root is byte, path and mode identical");
   });
 
-  test("the notice about organization hooks is printed once, the file is not compiled, the code is 0", async () => {
-    const world = await newWorld(rigs, servers);
-    const dir = world.makeOrg({
-      files: { ...COMPONENTS, "artifacts/community/hooks/guard.sh": "#!/bin/sh\n" },
-    });
-
-    const run = await world.run(dir, "build");
-
-    assert.equal(run.code, 0, run.out);
-    const notices = run.out.match(/organization hooks[^\n]*not installed by this version/g) ?? [];
-    assert.equal(notices.length, 1, run.out);
-    assert.deepEqual(
-      snapshot(path.join(dir, "dist")).filter((line) => line.includes("guard")),
-      [],
-    );
-  });
-
-  test("a hooks directory holding only .gitkeep prints no notice", async () => {
+  test("a hooks directory holding only .gitkeep prints no hook line", async () => {
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({ files: COMPONENTS });
 
     const run = await world.run(dir, "build");
 
-    assert.doesNotMatch(run.out, /organization hooks/);
+    assert.doesNotMatch(run.out, /organization hook/);
+  });
+});
+
+describe("R1, R7, R8: organization hooks are checked and previewed", () => {
+  const HOOKS = {
+    ...HOOK_FILES("org", "no-secrets"),
+    ...HOOK_FILES("community", "audit", "session-end"),
+  };
+  const NO_SECRETS = "artifacts/org/hooks/no-secrets/hook.json";
+
+  test("a valid hook in each tier is previewed with its wiring, the gap is named, and the code is 0", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({ files: HOOKS });
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 0, run.out);
+    assert.match(
+      run.out,
+      /crewrig build: organization hook audit \(community tier\): session-end for antigravity is a gap, not wired: /,
+    );
+    assert.match(
+      run.out,
+      /crewrig build: organization hook no-secrets \(org tier\): pre-tool for copilot is a gap, not wired: /,
+    );
+    const hook = path.join(dir, "dist", "org", "hooks", "no-secrets");
+    assert.deepEqual(fs.readdirSync(hook).sort(), [
+      "check.mjs",
+      "crewrig-wiring.json",
+      "hook.json",
+    ]);
+    const wiring = JSON.parse(fs.readFileSync(path.join(hook, "crewrig-wiring.json"), "utf8")) as {
+      event: string;
+      wiring: Record<
+        string,
+        { entry?: { hooks: { PreToolUse: { hooks: { command: string }[] }[] } }; gap?: string }
+      >;
+    };
+    assert.equal(wiring.event, "pre-tool");
+    const command = wiring.wiring["claude"]?.entry?.hooks.PreToolUse[0]?.hooks[0]?.command ?? "";
+    assert.match(
+      command,
+      /^node "[^"]*org-hook-runner\.cjs" claude pre-tool "<install-dir>" [0-9a-f]{64} allow$/,
+    );
+    assert.match(wiring.wiring["copilot"]?.gap ?? "", /pre-tool for copilot is a gap/);
+  });
+
+  test("the preview is repeatable: a second build on unchanged sources writes the same dist/", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({ files: HOOKS });
+    assert.equal((await world.run(dir, "build")).code, 0);
+    const first = snapshot(path.join(dir, "dist"));
+
+    assert.equal((await world.run(dir, "build")).code, 0);
+
+    assert.deepEqual(snapshot(path.join(dir, "dist")), first);
+  });
+
+  test("a defective hook exits 1 naming its hook.json, and the previous dist/ is unchanged", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({ files: HOOKS });
+    assert.equal((await world.run(dir, "build")).code, 0);
+    const previous = snapshot(path.join(dir, "dist"));
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, NO_SECRETS), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    fs.writeFileSync(
+      path.join(dir, NO_SECRETS),
+      JSON.stringify({ ...manifest, script: "check.js" }),
+    );
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 1, run.out);
+    assert.ok(run.out.includes(NO_SECRETS), run.out);
+    assert.match(run.out, /\.mjs or \.cjs/);
+    assert.deepEqual(snapshot(path.join(dir, "dist")), previous, "the previous dist/ is untouched");
   });
 });
 

@@ -174,14 +174,25 @@ export const MEASURED_SURFACES: readonly MeasuredSurface[] = [
   },
 ];
 
+/**
+ * A path passed as a positional argument (spec 0324 R9, the hook directory of a runner command line). It is written
+ * quoted on the POSIX and PowerShell forms and bare on cmd.exe, and refused by the rule of `scriptPath`.
+ */
+export interface PathArg {
+  readonly path: string;
+}
+
 export interface HookCommandRequest {
   readonly cli: Cli;
   readonly surface: Surface;
   readonly platform: NodeJS.Platform;
   /** Absolute path of the entry script; the caller passes a physical path (`physicalPath`). */
   readonly scriptPath: string;
-  /** Positional arguments after the script, e.g. `["claude-code", "Stop"]`. */
-  readonly args: readonly string[];
+  /**
+   * Positional arguments after the script, e.g. `["claude-code", "Stop"]`: a plain word, or a `PathArg` (which may
+   * hold a space on the POSIX and PowerShell forms).
+   */
+  readonly args: readonly (string | PathArg)[];
 }
 
 export type HookCommandResult =
@@ -335,33 +346,53 @@ export function hookCommandLine(
   }
 
   const script = windows ? request.scriptPath.replaceAll("\\", "/") : request.scriptPath;
-  for (const ch of script) {
-    // A remaining backslash can only sit in a POSIX path, where a POSIX shell
-    // would collapse `\\` inside double quotes: refuse it (v1-F1, #1174 S3).
-    const unsafe =
-      ch === '"' ||
-      ch === "$" ||
-      ch === "`" ||
-      ch === "\n" ||
-      ch === "\r" ||
-      ch === "\\" ||
-      (cmdExe && CMD_UNSAFE.test(ch)) ||
-      (powershell && POWERSHELL_UNSAFE.test(ch));
-    if (unsafe) {
+  const shell = cmdExe ? "cmd.exe" : powershell ? "PowerShell" : "the hook's shell";
+  // A remaining backslash can only sit in a POSIX path, where a POSIX shell
+  // would collapse `\\` inside double quotes: refuse it (v1-F1, #1174 S3).
+  const firstUnsafe = (text: string): string | undefined => {
+    for (const ch of text) {
+      const unsafe =
+        ch === '"' ||
+        ch === "$" ||
+        ch === "`" ||
+        ch === "\n" ||
+        ch === "\r" ||
+        ch === "\\" ||
+        (cmdExe && CMD_UNSAFE.test(ch)) ||
+        (powershell && POWERSHELL_UNSAFE.test(ch));
+      if (unsafe) return ch;
+    }
+    return undefined;
+  };
+  const scriptUnsafe = firstUnsafe(script);
+  if (scriptUnsafe !== undefined) {
+    return {
+      ok: false,
+      refusal: `the checkout path ${script} contains ${describeChar(scriptUnsafe)}, which ${shell} would read as syntax; move the checkout to a path without it.`,
+    };
+  }
+  const words: string[] = [];
+  for (const arg of args) {
+    if (typeof arg === "string") {
+      if (!ARG_RE.test(arg)) {
+        return { ok: false, refusal: `the hook argument '${arg}' is not a plain word.` };
+      }
+      words.push(arg);
+      continue;
+    }
+    const argPath = windows ? arg.path.replaceAll("\\", "/") : arg.path;
+    const argUnsafe = firstUnsafe(argPath);
+    if (argUnsafe !== undefined) {
       return {
         ok: false,
-        refusal: `the checkout path ${script} contains ${describeChar(ch)}, which ${cmdExe ? "cmd.exe" : powershell ? "PowerShell" : "the hook's shell"} would read as syntax; move the checkout to a path without it.`,
+        refusal: `the hook path ${argPath} contains ${describeChar(argUnsafe)}, which ${shell} would read as syntax; choose a path without it.`,
       };
     }
-  }
-  for (const arg of args) {
-    if (!ARG_RE.test(arg)) {
-      return { ok: false, refusal: `the hook argument '${arg}' is not a plain word.` };
-    }
+    words.push(cmdExe ? argPath : `"${argPath}"`);
   }
 
   const path = cmdExe ? script : `"${script}"`;
   // The `&&` and `=` of the prefix belong to the template, never to the path (R17).
   const prefix = guarded ? GUARDED_PREFIX : "";
-  return { ok: true, command: prefix + ["node", path, ...args].join(" ") };
+  return { ok: true, command: prefix + ["node", path, ...words].join(" ") };
 }

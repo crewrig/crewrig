@@ -29,7 +29,10 @@ import { CLI_LABELS, authoredRoute, type AuthoredRoute } from "./tier-authored-r
 import type { TierCtx } from "./tier-install.ts";
 import { operatorWarning } from "./tier-operator-warning.ts";
 
-/** The component types of an organization tier (R18, R19). `hooks` is reserved and unread (R5, R6). */
+/**
+ * The component types of an organization tier (R18, R19). `hooks` is a type of the tiers (spec 0324 R1, R20): its
+ * directories are checked by the preflight of org-hooks/manifest.ts and previewed by `build`.
+ */
 export const TIER_COMPONENT_TYPES: readonly string[] = [
   "skills",
   "agents",
@@ -37,6 +40,7 @@ export const TIER_COMPONENT_TYPES: readonly string[] = [
   "policies",
   "mcp-servers",
   "themes",
+  "hooks",
 ];
 
 /** The authored types of R19, in the order they are installed. */

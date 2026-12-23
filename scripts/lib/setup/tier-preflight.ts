@@ -14,6 +14,7 @@ import path from "node:path";
 import { parseJson } from "../extension/json-ordered.ts";
 import { ExtError } from "../extension/types.ts";
 import type { JsonValue } from "../extension/types.ts";
+import { inspectHooks } from "../org-hooks/manifest.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import { antigravityDescriptor } from "./cli-antigravity.ts";
 import { claudeDescriptor } from "./cli-claude.ts";
@@ -149,7 +150,11 @@ export function tierAuthoredWarnings(orgDir: string): string[] {
   return warnings;
 }
 
-/** Every problem of the authored types of the organization tiers; an empty list when they are all valid. */
+/**
+ * Every problem of the authored types of the organization tiers, and of their hooks (spec 0324 R7); an empty list when
+ * they are all valid. The hook check is the one of org-hooks/manifest.ts, which both `build` and `setup` reach through
+ * the preflight.
+ */
 export function tierAuthoredProblems(orgDir: string): string[] {
   const rules = frameworkRuleFiles();
   const problems: string[] = [];
@@ -166,5 +171,6 @@ export function tierAuthoredProblems(orgDir: string): string[] {
       }
     }
   }
+  problems.push(...inspectHooks(orgDir).problems);
   return problems;
 }
