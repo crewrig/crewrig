@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 599
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Harden worktree isolation against sub-agent cwd drift and stray-file cleanup
@@ -43,8 +43,8 @@ main directory as read-only" instruction.
    contradict the existing Template 2 clause.
 2. `docs/agent-team-protocol.md` → *Worktree Isolation* SHALL require
    that every sub-agent spawned with a brief that targets a worktree
-   path (i.e., the spawn's `Agent` prompt names `.worktrees/<ticket-id>/`
-   as the working location) verify, before issuing its first `Write`,
+   path (i.e., the spawn's `Agent` prompt names the path of the ticket
+   worktree as the working location) verify, before issuing its first `Write`,
    `Edit`, or file-mutating `Bash` call, that its own working directory
    resolves inside that worktree.
 3. The verification step mandated by Requirement 2 SHALL be phrased as

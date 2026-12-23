@@ -270,3 +270,7 @@ Reading:
 - **Not probed:** O5 (`inheritMcp` frontmatter, `agy mcp`, `agy plugin`), and whether the omitted-`tools` default (A4: 9 tool definitions against 16 in a normal session) is read-only as the CLI's migration guide says.
 
 Follow-ups this suggests, none opened here: emit `inheritCustomizations: false` and the conventions block from the Antigravity agent emitter (the F2 equivalent, spec-class: a frontmatter format); ship an Antigravity worker agent for `--agent` (the F1 equivalent); measure the deployed user-level rules once the setup has run.
+
+## Amendment (2026-12-23): the ticket worktree may be one a tool created
+
+Issue #2562, [spec 0040](../../specs/0040-pre-edit-guard.md) 1.1.0. O1 keeps its text; where it differs, this amendment is the current reading. Item 1 of the conventions block no longer fixes the location: the working directory is in this ticket's own git worktree, `.worktrees/<ticket-id>/` or one a tool created for it, never the main checkout or another ticket's. The tool-boundary worktree guard backs the clause only under `.worktrees/`.

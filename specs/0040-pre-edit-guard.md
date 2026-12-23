@@ -5,7 +5,7 @@ status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 317
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Add pre-edit guard to AGENTS.md — ticket and branch required before any file edit
@@ -38,8 +38,10 @@ before any file is written.
       `main` (or `master`). The branch name MUST follow the
       `<prefix>/<NNNN>-<slug>` convention defined in *Branching Strategy*.
 
-   c. The working directory in use is a **dedicated worktree** under
-      `.worktrees/<ticket-id>/`, NOT the repository root.
+   c. The working directory in use is in a **dedicated worktree** of the
+      ticket: a linked git worktree, either `.worktrees/<ticket-id>/` or one a
+      tool created for that ticket. It is NOT the main checkout and NOT another
+      ticket's worktree.
 
 3. The section SHALL state that violating the guard by editing files
    without a ticket, branch, or worktree is a **process violation** that
@@ -62,7 +64,7 @@ And no existing GitHub issue covers the fix
 When the agent is about to write or edit a file  
 Then it first creates (or references) a GitHub issue  
 And creates a feature branch following the naming convention  
-And creates a worktree under `.worktrees/<ticket-id>/`  
+And uses the ticket's dedicated worktree, creating it under `.worktrees/<ticket-id>/` if no tool created one  
 And only then performs the edit within the worktree
 
 **Scenario:** Agent starts editing without a ticket or branch.

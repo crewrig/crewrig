@@ -7,23 +7,25 @@
 
 ## Worktree Isolation
 
-Parallel agent teams operating on the same git working directory collide on branch checkout and the staging index, corrupting each other's work. To prevent this, the orchestrating agent **MUST** create a dedicated git worktree **before** issuing the `Agent` spawn for the ticket — and before any `TaskCreate` call too, when the harness exposes it:
+Parallel agent teams operating on the same git working directory collide on branch checkout and the staging index, corrupting each other's work. To prevent this, the orchestrating agent **MUST** create a dedicated git worktree, unless a tool already made the ticket's, **before** issuing the `Agent` spawn for the ticket — and before any `TaskCreate` call too, when the harness exposes it:
 
 ```sh
 git fetch origin <base> && git worktree add -b <branch-name> .worktrees/<ticket-id> origin/<base>
 ```
 
+**Ticket worktree.** A linked git worktree dedicated to this ticket: `.worktrees/<ticket-id>/`, or one a tool created for the ticket. Never the main checkout, nor another ticket's worktree, whatever branch it has now. `<worktree>` below is its path.
+
 **Remote and base.** `<base>` is the PR's base (`main` unless the ticket targets a `release/**` branch, spec 0288 R23); `origin` is the remote named in AGENTS.md *Branching Strategy*; a clone that names it otherwise substitutes its own name.
 
 **Ticket pickup check first.** Before that `git worktree add` — and before any branch or spec-id reservation for the ticket — the orchestrator runs the cross-contributor ownership check from the shared checkout, `task -x ticket-pickup -- --issue <N>`, and stops on any non-zero exit ([`docs/ticket-ownership.md`](../ticket-ownership.md), spec 0244 R2/R11). The check coordinates different contributors; the worktree claim below still coordinates the sessions of one contributor (spec 0244 R17).
 
-**Bootstrap the new worktree first.** A worktree starts without `node_modules`, so any node script that imports a dependency fails until it is installed; the `--deps` mode of `scripts/lib/node-floor-guard.js` and the pre-push guard name the same fix. The orchestrator **MUST** run `task lint-bootstrap` inside `.worktrees/<ticket-id>/` right after the `git worktree add`, before any node script, build or push.
+**Bootstrap the new worktree first.** A worktree starts without `node_modules`, so any node script that imports a dependency fails until it is installed; the `--deps` mode of `scripts/lib/node-floor-guard.js` and the pre-push guard name the same fix. The orchestrator **MUST** run `task lint-bootstrap` inside `<worktree>` before first using it, any node script, build or push.
 
-All file edits performed by the team — by every specialist, without exception — **MUST** happen inside `.worktrees/<ticket-id>/`. The main working directory is off-limits for the duration of the ticket; treat it as read-only.
+All file edits performed by the team — by every specialist, without exception — **MUST** happen inside `<worktree>`. The main working directory is off-limits for the duration of the ticket; treat it as read-only.
 
-**Cwd verification (every spawned role).** Before issuing its first `Write`, `Edit`, or file-mutating `Bash` call, a sub-agent whose brief names a worktree path (`.worktrees/<ticket-id>/`) as its working location MUST verify that its own working directory resolves inside that worktree. This obligation attaches to the brief's target, not to the role — it applies identically to `developer`, `tester`, `doc-writer`, `architect`, or any other spawned specialist whenever the brief names a worktree path. Embed the following instruction verbatim in the spawned `Agent` prompt whenever the brief targets a worktree:
+**Cwd verification (every spawned role).** Before issuing its first `Write`, `Edit`, or file-mutating `Bash` call, a sub-agent whose brief names a worktree path (`<worktree>`) as its working location MUST verify that its own working directory resolves inside that worktree. This obligation attaches to the brief's target, not to the role — it applies identically to `developer`, `tester`, `doc-writer`, `architect`, or any other spawned specialist whenever the brief names a worktree path. Embed the following instruction verbatim in the spawned `Agent` prompt whenever the brief targets a worktree:
 
-> Before your first `Write`, `Edit`, or file-mutating `Bash` call, `cd` into `.worktrees/<ticket-id>/` and confirm the resolved working directory (e.g. via `pwd`) actually resolves inside that worktree. If it does not, `cd` into the worktree and re-verify before proceeding — do not issue any mutating call until the check passes.
+> Before your first `Write`, `Edit`, or file-mutating `Bash` call, `cd` into `<worktree>` and confirm the resolved working directory (e.g. via `pwd`) actually resolves inside that worktree. If it does not, `cd` into the worktree and re-verify before proceeding — do not issue any mutating call until the check passes.
 
 This is a distinct, actionable check from the "treat the main directory as read-only" expectation above: that sentence states the constraint, this is the step that catches a session whose working directory silently defaulted to the main checkout before any file lands there.
 
@@ -44,9 +46,9 @@ A destructive path found at run time in a harness (taken from the environment, f
 1. **Flag, don't act.** The discoverer flags the file to the orchestrator (or `team-lead`) for adjudication.
 2. **Relocate only after provenance is confirmed.** The file is moved into the correct worktree path only once its provenance has been confirmed — it is never deleted or relocated unilaterally by the discoverer.
 
-**Whole-tree git operations need an exclusive claim over a clean tree.** `git reset --hard`, `git checkout -- .`, `git stash`, and `git clean` — and every other operation that discards, reverts, or relocates uncommitted changes across a whole tree rather than a named set of files — SHALL NOT run inside `.worktrees/<ticket-id>/` unless the acting agent holds the claim below for the **whole duration** of the operation and `git status --porcelain --untracked-files=all` is empty. The claim never waives the clean-tree condition: git records no author for an uncommitted change, so an empty status is the only proof that nothing you did not author is at risk. Their usual motive is verification: use the recipes below instead. The gate reads `git status`, which is blind to a path matched by `.gitignore`, so the guarantee is narrower than *nothing gets destroyed*: no whole-tree operation proceeds over work git can **name** as tracked or untracked. Ignored build output and local scratch are outside it — `git clean -fdx` passes the gate, deletes them, and exits `0` — so adding `-x` or `-X` leaves the claim's cover: enumerate with `git clean -ndx` **run at the worktree root** first, and treat whatever it lists as a sibling's until provenance says otherwise. Run the enumeration at the root because that is where `run` executes the destructive form (spec 0126): standing in a subdirectory scopes the dry run to that subtree while the wrapped deletion takes the whole worktree, so the look that exists to show you the damage would under-report it. To clean one subtree deliberately, say so with a pathspec from the root — `git clean -ndx -- <subdir>/` to enumerate, `git clean -fdx -- <subdir>/` to delete — never by standing in it.
+**Whole-tree git operations need an exclusive claim over a clean tree.** `git reset --hard`, `git checkout -- .`, `git stash`, and `git clean` — and every other operation that discards, reverts, or relocates uncommitted changes across a whole tree rather than a named set of files — SHALL NOT run inside `<worktree>` unless the acting agent holds the claim below for the **whole duration** of the operation and `git status --porcelain --untracked-files=all` is empty. The claim never waives the clean-tree condition: git records no author for an uncommitted change, so an empty status is the only proof that nothing you did not author is at risk. Their usual motive is verification: use the recipes below instead. The gate reads `git status`, which is blind to a path matched by `.gitignore`, so the guarantee is narrower than *nothing gets destroyed*: no whole-tree operation proceeds over work git can **name** as tracked or untracked. Ignored build output and local scratch are outside it — `git clean -fdx` passes the gate, deletes them, and exits `0` — so adding `-x` or `-X` leaves the claim's cover: enumerate with `git clean -ndx` **run at the worktree root** first, and treat whatever it lists as a sibling's until provenance says otherwise. Run the enumeration at the root because that is where `run` executes the destructive form (spec 0126): standing in a subdirectory scopes the dry run to that subtree while the wrapped deletion takes the whole worktree, so the look that exists to show you the damage would under-report it. To clean one subtree deliberately, say so with a pathspec from the root — `git clean -ndx -- <subdir>/` to enumerate, `git clean -fdx -- <subdir>/` to delete — never by standing in it.
 
-**Taking, inspecting, and releasing the claim.** Prefer `run` — it takes the claim, executes, and releases on exit, so *whole duration* is structural. `run` executes the wrapped command **at the worktree root**, the same tree its clean-tree gate certified, whatever directory you invoked it from — so a relative path in the wrapped command resolves against the root, and a cwd-scoped operation acts on the whole worktree.
+**Taking, inspecting, and releasing the claim.** Only a worktree under `.worktrees/` can be claimed, so no whole-tree operation runs elsewhere. Prefer `run` — it takes the claim, executes, and releases on exit, so *whole duration* is structural. `run` executes the wrapped command **at the worktree root**, the same tree its clean-tree gate certified, whatever directory you invoked it from — so a relative path in the wrapped command resolves against the root, and a cwd-scoped operation acts on the whole worktree.
 
 The tool is TypeScript and needs Node.js 24 or later. Check that once per session, as a separate step run before the first invocation (the way `docs/ticket-ownership.md` documents `ticket-pickup`):
 
@@ -112,16 +114,18 @@ If the rebase raises conflicts, resolve them, then `git rebase --continue`. Reco
 Once the PR is merged and the linked logbook issue closed (see *Logbook Issues → Rule C* in AGENTS.md), clean up the worktree and its branch in this **exact order**:
 
 1. **Verify the merge landed.** `gh pr view <pr-number> --json state,mergedAt` — proceed only when `state == MERGED`.
-2. **Remove the worktree.** `git worktree remove .worktrees/<ticket-id>` — this releases the branch reference held by the worktree.
+2. **Remove the worktree.** `git worktree remove <worktree>` — this releases the branch reference held by the worktree.
 3. **Delete the local branch.** `git branch -D <branch-name>` — required because the merge never deletes the local ref; the remote branch is deleted by the repository's auto-delete of head branches, which the owner enables (`gh pr merge --delete-branch` is rejected on a queue-protected base).
 4. **Close the logbook issue** per *Logbook Issues → Rule C* (if not already closed by the merge).
 
-**Why this order matters.** Git refuses to delete a branch that is checked out by an active worktree. Running `git branch -D` while the worktree still exists fails with `error: cannot delete branch '<name>' checked out at '.worktrees/<ticket-id>'`. Removing the worktree first releases the ref so step 3 can proceed cleanly.
+A tool-created worktree is removed by its tool, not by step 2; step 3 waits for that.
+
+**Why this order matters.** Git refuses to delete a branch that is checked out by an active worktree. Running `git branch -D` while the worktree still exists fails with `error: cannot delete branch '<name>' checked out at '<worktree>'`. Removing the worktree first releases the ref so step 3 can proceed cleanly.
 
 ```sh
 # canonical sequence
 gh pr view <pr-number> --json state,mergedAt
-git worktree remove .worktrees/<ticket-id>
+git worktree remove <worktree>
 git branch -D <branch-name>
 gh issue close <issue-number> --reason completed
 ```
