@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 424
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Antigravity CLI setup script
@@ -29,7 +29,7 @@ same way they already do for Gemini CLI and Claude Code.
 4. The script SHALL deploy `AGENTS.org.md` to
    `~/.gemini/antigravity-cli/66_ORG_RULES.md`, matching the priority-66
    org-rules placement used by the Gemini setup script.
-5. The script SHALL register MCP servers (MemPalace and SequentialThinking)
+5. The script SHALL register the MemPalace MCP server
    by writing to `~/.gemini/config/mcp_config.json`, which is Antigravity's
    MCP configuration file (distinct from `settings.json`).
 6. The script SHALL follow the tier-routed install pattern: the core tier

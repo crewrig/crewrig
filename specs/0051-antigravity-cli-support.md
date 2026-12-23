@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 418
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Antigravity CLI support (4th CLI)
@@ -28,8 +28,8 @@ preserved intact.
 
 2. A `scripts/setup-antigravity-interactive.sh` script SHALL exist that
    deploys crewrig's layered configuration to a user's Antigravity CLI
-   environment, registers MCP (Model Context Protocol) servers (MemPalace,
-   Sequential Thinking), and installs non-core artifacts from `dist/`.
+   environment, registers the MCP (Model Context Protocol) server MemPalace,
+   and installs non-core artifacts from `dist/`.
 
 3. `scripts/setup-antigravity-interactive.sh` SHALL verify that the `agy`
    binary is present in `$PATH` and meets the minimum required version before
@@ -92,7 +92,7 @@ cloned a crewrig-configured repository
 When they run `bash scripts/setup-antigravity-interactive.sh`
 Then the script deploys crewrig's layered rules to `~/.gemini/antigravity-cli/`,
 compiled skills and agents are available under the workspace `.agents/`
-directory, MemPalace and Sequential Thinking MCP servers are registered, and
+directory, the MemPalace MCP server is registered, and
 an `agy` session launched in the workspace can read the deployed rules and
 list the available skills.
 

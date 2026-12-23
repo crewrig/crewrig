@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 616
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Merge pre-existing MCP server declarations on setup
@@ -24,8 +24,8 @@ working, exactly as they already do on Claude.
 
 ## Requirements
 
-1. The names `mempalace` and `sequentialthinking` SHALL be reserved,
-   framework-managed MCP server names. Any declaration found under a reserved
+1. The name `mempalace` SHALL be the one reserved, framework-managed MCP server
+   name (`MCP_RESERVED_NAMES` in `scripts/lib/org-mcp.ts`). Any declaration found under a reserved
    name SHALL be treated as framework-managed, not as an operator declaration.
 2. Each interactive setup script that writes a CLI's on-disk MCP server
    configuration — Gemini, Copilot, and Antigravity — SHALL preserve every
@@ -65,6 +65,23 @@ working, exactly as they already do on Claude.
     with unchanged settings after the run, and (b) a pre-existing entry under a
     reserved name triggers the framework-wins replacement on selection and the
     removal on decline, each with the warning required by R9.
+12. **(The `sequentialthinking` server is retired)** Setup SHALL NOT register a
+    `sequentialthinking` server on Claude Code, Gemini CLI, Copilot CLI or
+    Antigravity CLI, and SHALL NOT ask about it. The name is not reserved (R1):
+    an organization MAY declare it (spec 0091) and an operator MAY add it. A
+    setup run SHALL remove from the CLI's MCP configuration an entry named
+    `sequentialthinking` that is exactly equal, with the key set of that CLI, to
+    a shape an earlier CrewRig setup wrote in the shell-wrapper form
+    (`bash <absolute path>/scripts/lib/tls-exec.sh npx -y
+    @modelcontextprotocol/server-sequential-thinking`) or the Node-wrapper form
+    (`node <path>/tls-exec.ts npx -y
+    @modelcontextprotocol/server-sequential-thinking`). An entry that differs in
+    any way, and an entry in the direct form (`npx -y
+    @modelcontextprotocol/server-sequential-thinking` with no wrapper), belong to
+    the operator and SHALL stay byte for byte. The removal SHALL follow the
+    timestamped backup of R10 and print one line naming that backup; on Claude
+    Code a failure of `claude mcp remove` SHALL be reported without aborting the
+    run. When there is no entry to remove, the run SHALL print nothing about it.
 
 ## Scenarios
 
@@ -90,12 +107,10 @@ settings, rather than being rebuilt from an empty server set
 
 Given a target configuration whose `mcpServers` contains a non-reserved server
 `acme-tools` and no framework-managed servers
-When the operator runs the setup script and declines both the MemPalace and the
-SequentialThinking MCP servers
+When the operator runs the setup script and declines the MemPalace MCP server
 Then the resulting configuration still contains `acme-tools` with unchanged
 settings
-And contains no entry under the `mempalace` or `sequentialthinking` reserved
-names
+And contains no entry under the `mempalace` reserved name
 
 **Scenario:** Install-time collision on a reserved name — framework wins
 
@@ -111,13 +126,30 @@ backup that holds the prior entry
 **Scenario:** Decline-time collision on a reserved name — removed with warning
 
 Given a target configuration that already contains an entry under the reserved
-name `sequentialthinking`
-When the operator runs the setup script and declines the SequentialThinking MCP
-server
-Then the resulting configuration contains no entry under the
-`sequentialthinking` reserved name
-And the setup emits a warning naming `sequentialthinking` and pointing to the
+name `mempalace`
+When the operator runs the setup script and declines the MemPalace MCP server
+Then the resulting configuration contains no entry under the `mempalace`
+reserved name
+And the setup emits a warning naming `mempalace` and pointing to the
 timestamped backup that holds the prior entry
+
+**Scenario:** A rerun removes the entry an earlier setup wrote
+
+Given a target configuration whose `sequentialthinking` entry is exactly the
+shell-wrapper or Node-wrapper shape an earlier CrewRig setup wrote, plus a
+non-reserved server `acme-tools`
+When the operator runs the setup script
+Then the resulting configuration contains no `sequentialthinking` entry and
+still contains `acme-tools` unchanged
+And the setup prints one line naming the timestamped backup that holds the
+removed entry
+
+**Scenario:** An entry the operator owns is kept
+
+Given a target configuration whose `sequentialthinking` entry differs in any
+way from the shapes of R12, or is the direct `npx -y` form
+When the operator runs the setup script
+Then the entry is still present, byte for byte
 
 ## Out of scope
 
@@ -128,8 +160,8 @@ timestamped backup that holds the prior entry
 - Any change to the Claude setup script, which already preserves declarations
   through its idempotent server-add path and serves only as the reference
   behavior.
-- Introducing new framework-managed MCP servers, changing the set of reserved
-  names, or changing which servers the setup scripts offer.
+- Introducing new framework-managed MCP servers, or changing which servers the
+  setup scripts offer beyond R12.
 - Deduplicating, validating, or health-checking pre-existing declarations —
   they are retained as-is, never audited or normalized.
 - Changing the timestamped-backup mechanism itself (its retention count,

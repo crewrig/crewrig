@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1210
-version: 1.0.1
+version: 1.1.0
 ---
 
 # Gemini setup preserves operator settings across re-runs
@@ -36,8 +36,8 @@ backup that keeps them.
 
 1. The Gemini setup SHALL treat exactly two parts of an existing
    `~/.gemini/settings.json` as framework-owned: the `context.fileName` list
-   and the entries under the reserved MCP server names of spec 0089 R1
-   (`mempalace`, `sequentialthinking`). Every other part of the file SHALL be
+   and the entries under the reserved MCP server name of spec 0089 R1
+   (`mempalace`). Every other part of the file SHALL be
    treated as operator content.
 2. Every key of `config/gemini/settings.json` other than the framework-owned
    parts of requirement 1 SHALL be a seed: the setup SHALL write the template
@@ -94,9 +94,9 @@ backup that keeps them.
 9. The custom-CA / native-TLS wrapping of the reserved entries (spec 0084) and
    the HTTP registration of the `mempalace` entry (spec 0113 R17 to
    R20) SHALL produce the same reserved entries they produce today for the
-   same answers and the same environment; in particular the
-   `sequentialthinking` entry SHALL carry the TLS wrapper exactly once,
-   however many runs preceded.
+   same answers and the same environment; the removal of an
+   earlier setup's `sequentialthinking` entry (spec 0089 R12) SHALL leave every
+   other member of the file, operator entries included, unchanged.
 10. The MCP precedence of spec 0089 and spec 0091 SHALL be unchanged for the
     Gemini setup: framework-reserved entries over org-declared servers over
     operator-declared servers.
@@ -308,7 +308,7 @@ Then  context.fileName is the template's list, and setup warns, naming
 Given a ~/.gemini/settings.json produced by a setup run
 When  setup runs twice more with the same answers and the same environment
 Then  the file after the third run is the same JSON document as after the
-      second run, the sequentialthinking entry carries the TLS wrapper once,
+      second run, the file holds no sequentialthinking entry,
       and no hook or context.fileName entry is duplicated
 ```
 

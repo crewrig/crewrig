@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 624
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Forge access CLI-only; no framework forge MCP
@@ -28,11 +28,11 @@ block and token from their own deployment.
 
 1. The shipped Gemini configuration default `config/gemini/settings.json` SHALL
    NOT declare a `github` MCP server; after the change its `mcpServers` object
-   SHALL contain only `mempalace` and `sequentialthinking`.
+   SHALL contain only `mempalace`.
 2. The shipped Copilot configuration default
    `config/copilot/mcp-config.json.template` SHALL NOT declare a `github` MCP
    server; after the change its `mcpServers` object SHALL contain only
-   `mempalace` and `sequentialthinking`.
+   `mempalace`.
 3. No shipped configuration default SHALL contain a plaintext forge-access
    credential; in particular, neither `config/gemini/settings.json` nor
    `config/copilot/mcp-config.json.template` SHALL carry an
@@ -61,7 +61,7 @@ block and token from their own deployment.
    operations route through `gh` / `glab` / `tea` with authentication delegated
    to the CLI, and no dedicated forge MCP server is asserted.
 10. Every reference to the framework's MCP servers in `config/TOOLS.md.template`
-    SHALL name only MemPalace and SequentialThinking; GitHub SHALL NOT be listed
+    SHALL name only MemPalace; GitHub SHALL NOT be listed
     as a framework MCP server.
 11. `docs/cli-matrix.md` SHALL be updated so that its MCP-server-configuration
     row no longer lists a GitHub (or any forge) MCP server in the Gemini and
@@ -85,7 +85,7 @@ after this change
 When an operator inspects `config/gemini/settings.json` and
 `config/copilot/mcp-config.json.template`
 Then neither declares a `github` MCP server, and each `mcpServers` object
-contains only `mempalace` and `sequentialthinking`
+contains only `mempalace`
 
 **Scenario:** No forge credential ships in any default
 
@@ -140,8 +140,8 @@ automated scrubbing
 - Any active or automated removal of a `github` MCP block or `$GITHUB_PAT` from
   an adopter's already-deployed configuration; the migration path here is
   documentation only.
-- Any change to the MemPalace or SequentialThinking MCP servers, or to how the
-  setup scripts register them.
+- Any change to the MemPalace MCP server, or to how the setup scripts register
+  it.
 - Any change to native `git` usage or to the project's branching conventions.
 - Building or maintaining a forge-agnostic MCP shim spanning GitHub, GitLab, and
   Gitea (the rejected ADR-0015 alternative i).
