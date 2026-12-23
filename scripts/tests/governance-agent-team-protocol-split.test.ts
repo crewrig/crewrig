@@ -172,14 +172,13 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "git fetch origin <base> && git rebase origin/<base>",
     requirement: "0155 R1, #2470",
   },
-  // Spec 0155 R1, ADR-0030 d.6 (step 3) and spec 0040 R2c, #2562 (step 2). The 1-4 list is one
-  // paragraph for this guard, so `from` spans steps 2 and 3, each once in it; steps 1 and 4
-  // are unchanged.
+  // Spec 0155 R1, ADR-0030 d.6: cleanup step 3. The 1-4 list is one paragraph for this guard, so
+  // `from` is step 3 alone, which occurs once in it; steps 1, 2 and 4 are unchanged.
   {
     prefix: "1. **Verify the merge landed.** `gh pr view <pr-number> --js",
-    from: "2. **Remove the worktree.** `git worktree remove .worktrees/<ticket-id>` — this releases the branch reference held by the worktree.\n3. **Delete the local branch.** `git branch -D <branch-name>` — required because `gh pr merge --delete-branch` only deletes the **remote** branch; the local ref survives.",
-    to: "2. **Remove the worktree.** `git worktree remove <worktree>` — this releases the branch reference held by the worktree.\n3. **Delete the local branch.** `git branch -D <branch-name>` — required because the merge never deletes the local ref; the remote branch is deleted by the repository's auto-delete of head branches, which the owner enables (`gh pr merge --delete-branch` is rejected on a queue-protected base).",
-    requirement: "0155 R1, ADR-0030 d.6, spec 0040 R2c, #2562",
+    from: "3. **Delete the local branch.** `git branch -D <branch-name>` — required because `gh pr merge --delete-branch` only deletes the **remote** branch; the local ref survives.",
+    to: "3. **Delete the local branch.** `git branch -D <branch-name>` — required because the merge never deletes the local ref; the remote branch is deleted by the repository's auto-delete of head branches, which the owner enables (`gh pr merge --delete-branch` is rejected on a queue-protected base).",
+    requirement: "0155 R1, ADR-0030 d.6",
   },
   // Spec 0155 R1, ADR-0030 d.6: `gh pr merge --delete-branch` is rejected on a queue-protected base,
   // so the "Why this order matters" paragraph drops it.
@@ -217,8 +216,9 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "The orchestrator may write everything inline, the pull request included. A cold `pr-reviewer` reviews it. | On a tracked issue, the user sets or confirms this tier ([*Staffing rule*](docs/agent-team-protocol/orchestrator.md#staffing-rule)). Bypasses `spec-author` per *Standard Team Templates → Step 0*, so the orchestrator runs the ticket pickup check (`task -x ticket-pickup -- --issue <N>`, [`docs/ticket-ownership.md`](docs/ticket-ownership.md)) itself before its first authoring action, and stops on any non-zero exit. The artifact-validation gate(s) of the declared interaction mode — realised through the `user-validate` skill — and the distinct merge-authorization gate still apply to inline work. |\n| `small` | `developer` (code) + `pr-logbook` + `pr-reviewer`. The orchestrator writes documentation and CI definitions.",
     requirement: "0006 R4 (#2559)",
   },
-  // spec 0040 R2c, #2562: the ticket worktree is `<worktree>`, which a tool may have made, so each
-  // paragraph that named `.worktrees/<ticket-id>` is reworded to it.
+  // spec 0040 R2c, #2562: the ticket worktree is `<worktree>`, which a tool may have made, so most
+  // paragraphs that named `.worktrees/<ticket-id>` are reworded to it. Cleanup step 2 and the
+  // canonical sequence keep that path; the sequence adds a comment line for a tool-created one.
   {
     prefix: "Parallel agent teams operating on the same git working direc",
     from: "create a dedicated git worktree **before** issuing the `Agent` spawn for the ticket — and before any `TaskCreate` call too, when the harness exposes it:",
@@ -257,8 +257,8 @@ const AMENDMENTS: readonly Amendment[] = [
   },
   {
     prefix: "```sh\n# canonical sequence\ngh pr view <pr-number> --json state,mergedAt",
-    from: "git worktree remove .worktrees/<ticket-id>\ngit branch -D <branch-name>\ngh issue close <issue-number> --reason completed",
-    to: "git worktree remove <worktree>\ngit branch -D <branch-name>\ngh issue close <issue-number> --reason completed",
+    from: "# canonical sequence\ngh pr view <pr-number> --json state,mergedAt",
+    to: "# canonical sequence\ngh pr view <pr-number> --json state,mergedAt\n# skip the next line for a tool-created worktree: its tool removes it, then continue",
     requirement: "spec 0040 R2c, #2562",
   },
 ];
