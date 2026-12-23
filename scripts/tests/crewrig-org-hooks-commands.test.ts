@@ -44,6 +44,8 @@ interface Defect {
   /** The path the message must name, relative to the organization directory. */
   readonly named: readonly string[];
   readonly reason: RegExp;
+  /** A link made at this organization path to a place outside the organization, replacing what stands there. */
+  readonly link?: string;
 }
 
 const DEFECTS: readonly Defect[] = [
@@ -169,6 +171,40 @@ const DEFECTS: readonly Defect[] = [
   },
 ];
 
+const LINKS: readonly Defect[] = [
+  {
+    kind: "file of a hook that is a link leaving the organization",
+    files: {},
+    link: `${GUARD}/check.mjs`,
+    named: [`${GUARD}/check.mjs`],
+    reason: /holds no symbolic link/,
+  },
+  {
+    kind: "hooks home that is a link leaving the organization",
+    files: {},
+    link: "artifacts/org/hooks",
+    named: ["artifacts/org/hooks"],
+    reason: /is a link that resolves outside/,
+  },
+];
+
+/** Makes `defect.link`; false only where the platform does not let this process make a symbolic link. */
+function makeLink(dir: string, rel: string): boolean {
+  const outside = fs.mkdtempSync(path.join(tmp, "outside-"));
+  const isFile = rel.endsWith(".mjs");
+  const target = isFile ? path.join(outside, "check.mjs") : outside;
+  if (isFile) fs.writeFileSync(target, "export {};\n");
+  fs.rmSync(path.join(dir, rel), { recursive: true, force: true });
+  try {
+    fs.symlinkSync(target, path.join(dir, rel), isFile ? "file" : "dir");
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "EPERM" && code !== "EACCES" && code !== "ENOSYS") throw error;
+    return false;
+  }
+}
+
 /** Lays out the two hooks homes of `dir` as the valid hook plus `defect`, from nothing. */
 function layHooks(dir: string, defect: Defect["files"]): void {
   for (const tier of ["org", "community"]) {
@@ -186,7 +222,7 @@ function layHooks(dir: string, defect: Defect["files"]): void {
 }
 
 describe("R7, 0315 R5/R6: each kind of defect stops build and setup with code 1 and the file named", () => {
-  test("build exits 1 leaving dist/ byte-identical, and setup installs nothing", async () => {
+  test("build exits 1 leaving dist/ byte-identical, and setup installs nothing", async (t) => {
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({ files: GOOD, gitignore: IGNORE_TEXT });
     const first = await world.run(dir, "build");
@@ -194,8 +230,12 @@ describe("R7, 0315 R5/R6: each kind of defect stops build and setup with code 1 
     const previous = snapshot(path.join(dir, "dist"));
     const home = homeOutsideVersions(world.rig);
 
-    for (const defect of DEFECTS) {
+    for (const defect of [...DEFECTS, ...LINKS]) {
       layHooks(dir, defect.files);
+      if (defect.link !== undefined && !makeLink(dir, defect.link)) {
+        t.diagnostic(`not run, the platform refuses a symbolic link: ${defect.kind}`);
+        continue;
+      }
       for (const command of ["build", "setup"] as const) {
         const run =
           command === "build" ? await world.run(dir, "build") : await world.setup(dir, "claude");
