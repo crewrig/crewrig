@@ -3,6 +3,7 @@
 // answers `yes` was shown what is installed, and a description of the organization cannot pass for setup's own text.
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, test, type TestContext } from "node:test";
@@ -12,9 +13,14 @@ import { hooksHeader, type ShownHook } from "../lib/setup/org-hook-consent.ts";
 import { createSession } from "../lib/setup/prompt.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
+  commandOf,
+  copyOf,
   HOOK_FILE,
   hookDoc,
   installed,
+  NATIVE,
+  noteBoth,
+  OTHER_KEY,
   put,
   readHookFile,
   recordStep,
@@ -27,6 +33,7 @@ import { copyDir, endOfSetup, orgOf, wiredCommands, type EndOptions } from "./li
 import {
   ANSWER_VALUES,
   answerArgs,
+  CLI_NAMES,
   HOOK_FILES,
   IGNORE_TEXT,
   newWorld,
@@ -218,6 +225,120 @@ describe("an entry that stays while its copy goes", () => {
     const [line = ""] = starting(run.lines, "  Left in place: ");
     assert.match(line, /it is still active, and with `on-error: deny` it refuses tool calls/);
     assert.match(line, /delete it by hand/);
+    assert.doesNotMatch(run.text, /Already gone/, "it is still there");
+  });
+});
+
+describe("an entry edited so that setup cannot tell whose it is", () => {
+  const NO = "overlay.hooks was answered no";
+  const no = (home: string, org: string, cli: CliName) =>
+    recordStep(home, org, cli, (log) => log.withdrawn.set(sourceOf("guard"), NO));
+
+  /** Another argument in the command and, on Antigravity CLI, another name: the reserved one says whose an entry is. */
+  function edit(home: string, cli: CliName): string {
+    const text = readHookFile(home, cli);
+    const edited = text
+      .replace(/ allow"/, ' allow --verbose"')
+      .replace("crewrig-org-guard", "my-guard");
+    assert.notEqual(edited, text);
+    put(home, HOOK_FILE[cli], edited);
+    return edited;
+  }
+
+  const leftLine = (cli: CliName): string => {
+    const refuses =
+      NATIVE[cli].neutral === "pre-tool" ? ", and with `on-error: deny` it refuses tool calls" : "";
+    return `  Left in place: ~/${HOOK_FILE[cli]}, a ${NATIVE[cli].event} entry that runs org-hook-runner.cjs — the install record does not list it, so setup does not remove it; it is still active${refuses}; to clear it, delete it by hand`;
+  };
+  const goneLine = (cli: CliName, name: string): string =>
+    `  Already gone: ~/${HOOK_FILE[cli]}, the ${NATIVE[cli].event} entry of the organization hook ${name} — dropped from the install record`;
+
+  for (const cli of CLI_NAMES) {
+    test(`${cli}: is named as active and never as gone, until it is deleted by hand`, async () => {
+      const { home, org } = await installed(cli, ["guard"]);
+      const edited = edit(home, cli);
+      const first = await no(home, org, cli);
+      assert.deepEqual(first.lines, [
+        `  Removed: ~/${copyOf(cli, "guard")} (${NO})`,
+        leftLine(cli),
+      ]);
+      assert.deepEqual((await no(home, org, cli)).lines, [leftLine(cli)]);
+      assert.equal(readHookFile(home, cli), edited, "the hook file is untouched");
+
+      put(home, HOOK_FILE[cli], textOf(hookDoc(cli, [])));
+      assert.deepEqual((await no(home, org, cli)).lines, [goneLine(cli, "guard")]);
+      assert.deepEqual((await no(home, org, cli)).lines, []);
+    });
+
+    test(`${cli}: is removed once the edit is undone`, async () => {
+      const { home, org } = await installed(cli, ["guard"]);
+      const text = readHookFile(home, cli);
+      edit(home, cli);
+      await no(home, org, cli);
+      put(home, HOOK_FILE[cli], text);
+      const { lines } = await no(home, org, cli);
+      assert.equal(starting(lines, `  Removed: ~/${HOOK_FILE[cli]}`).length, 1, lines.join("\n"));
+      assert.equal(readHookFile(home, cli), textOf(hookDoc(cli, [])));
+    });
+  }
+
+  test("another hook whose entry setup can read does not hide one that is gone", async () => {
+    const { home, org } = await installed("claude", ["audit", "guard"]);
+    const audit = { name: "audit", command: commandOf(home, "claude", "audit") };
+    put(home, HOOK_FILE.claude, textOf(hookDoc("claude", [audit])));
+    const { lines } = await no(home, org, "claude");
+    assert.equal(lines[0], goneLine("claude", "guard"));
+    assert.doesNotMatch(lines.join("\n"), /Left in place/);
+  });
+
+  test("nor does one that setup cannot read on another event", async () => {
+    const { home, org } = await installed("claude", ["guard"]);
+    const command = 'node "/opt/crewrig/hooks/org-hook-runner.cjs" --mine';
+    const hooks = { SessionEnd: [{ hooks: [{ type: "command", command }] }] };
+    put(home, HOOK_FILE.claude, textOf({ hooks }));
+    const { lines } = await no(home, org, "claude");
+    assert.equal(lines[0], goneLine("claude", "guard"));
+    assert.match(lines.at(-1) ?? "", /Left in place: .* a SessionEnd entry .* it is still active;/);
+  });
+
+  test("nor does one that it cannot read and still knows by its recorded digest", async () => {
+    const { home, org } = await installed("claude", ["audit", "guard"]);
+    // As for a pair that became a gap after it was wired: setup would not write this command today.
+    const command = `${commandOf(home, "claude", "audit")} --older`;
+    put(home, HOOK_FILE.claude, textOf(hookDoc("claude", [{ name: "audit", command }])));
+    const value = { hooks: [{ type: "command", command, timeout: 25 }] };
+    const sha256 = createHash("sha256").update(JSON.stringify(value)).digest("hex");
+    const file = under(home, RECORD("claude"));
+    const record = JSON.parse(fs.readFileSync(file, "utf8")) as { placements: object[] };
+    const placements = record.placements.map((p) =>
+      "event" in p && "name" in p && p.name === "audit" ? { ...p, sha256 } : p,
+    );
+    fs.writeFileSync(file, textOf({ ...record, placements }));
+    const { lines } = await recordStep(home, org, "claude", (log) => {
+      for (const name of ["audit", "guard"]) log.withdrawn.set(sourceOf(name), NO);
+    });
+    assert.equal(readHookFile(home, "claude"), textOf(hookDoc("claude", [])), lines.join("\n"));
+    assert.ok(lines.includes(goneLine("claude", "guard")), lines.join("\n"));
+  });
+
+  test("a hook that this run installed again leaves no placement of the old entry", async () => {
+    const { home, org } = await installed("claude", ["guard"], OTHER_KEY);
+    edit(home, "claude");
+    const doc = JSON.parse(readHookFile(home, "claude")) as { hooks: { PreToolUse: unknown[] } };
+    const command = commandOf(home, "claude", "guard");
+    doc.hooks.PreToolUse.push({ hooks: [{ type: "command", command, timeout: 25 }] });
+    put(home, HOOK_FILE.claude, textOf(doc));
+    put(home, `${copyOf("claude", "guard")}/check.mjs`, "// guard\n");
+    const { lines } = await recordStep(home, org, "claude", (log) => {
+      noteBoth(log, home, "claude", "guard");
+      log.settled.set(sourceOf("guard"), "replaced");
+    });
+    assert.deepEqual(lines, [
+      `  Removed: ~/${copyOf("claude", "guard", OTHER_KEY)} (replaced)`,
+      leftLine("claude"),
+    ]);
+    const record = fs.readFileSync(under(home, RECORD("claude")), "utf8");
+    assert.doesNotMatch(record, new RegExp(OTHER_KEY));
   });
 });
 

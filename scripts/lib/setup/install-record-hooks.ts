@@ -32,6 +32,12 @@ const isFramework = (handler: unknown): boolean =>
 /** A recorded wiring entry. */
 export type HookPlacement = Extract<Placement, { kind: "hook" }>;
 
+/**
+ * What became of a recorded entry. `unattributed`: nothing on its event is known to be it, but an entry there runs the
+ * runner and names no hook, so it may be it, edited by hand. That entry stays, and `uncoveredEntryLines` names it.
+ */
+export type HookRemoval = Removal | "unattributed";
+
 const digestOf = (entry: RunnerEntry): Digest => ({
   type: "entry",
   sha256: createHash("sha256").update(JSON.stringify(entry.value)).digest("hex"),
@@ -65,14 +71,15 @@ export function currentHookDigest(home: string, cli: Cli, noted: NotedHook): Dig
 
 /**
  * Remove the recorded entries `due` from the hook file of the CLI, in one write, and say what became of each, by
- * `placementKey`. An entry that differs from its record is `changed` and stays, one that is not there is `gone`, and a
- * file that cannot be read or written without loss leaves every entry it holds (`failed`). In a file that is not parsed,
- * an entry is `gone` only when the text names no organization hook at all: the operator deleted it by hand.
+ * `placementKey`. An entry that differs from its record is `changed` and stays, one that is not there is `gone` or, in
+ * doubt, `unattributed`, and a file that cannot be read or written without loss leaves every entry it holds (`failed`).
+ * In a file that is not parsed, an entry is `gone` only when the text names no organization hook at all: the operator
+ * deleted it by hand.
  */
 export function removeHookEntries(
   ctx: HookFileCtx,
   due: readonly HookPlacement[],
-): ReadonlyMap<string, Removal> {
+): ReadonlyMap<string, HookRemoval> {
   const all = (outcome: Removal): Map<string, Removal> =>
     new Map(due.map((p) => [placementKey(p), outcome]));
   if (due.length === 0) return new Map();
@@ -87,14 +94,18 @@ export function removeHookEntries(
       return all("failed");
     }
     const entries = runnerEntries(target, reading.doc);
-    const outcomes = new Map<string, Removal>();
+    const unread = entries.filter(
+      (entry) => entry.name === undefined && !due.some((p) => intact(entry, p)),
+    );
+    const outcomes = new Map<string, HookRemoval>();
     const removable: string[] = [];
     for (const p of due) {
       const held = entries.filter((entry) => belongs(entry, p) || intact(entry, p));
       const exact = held.filter((entry) => intact(entry, p));
       if (exact.length > 0) removable.push(placementKey(p));
+      const absent = unread.some((entry) => entry.event === p.event) ? "unattributed" : "gone";
       const outcome =
-        held.length === 0 ? "gone" : exact.length < held.length ? "changed" : "removed";
+        held.length === 0 ? absent : exact.length < held.length ? "changed" : "removed";
       outcomes.set(placementKey(p), outcome);
     }
     if (removable.length === 0) return outcomes;

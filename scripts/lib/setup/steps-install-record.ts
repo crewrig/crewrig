@@ -231,12 +231,16 @@ const installRecord: StepFn = async ({ ctx, spawn }) => {
       next.set(key, old);
       continue;
     }
-    const result: RemovalResult =
-      old.kind === "hook"
-        ? { outcome: entries.get(key) ?? "failed" }
-        : removePlacement(removeCtx, spawn, old);
+    const entry = old.kind === "hook" ? (entries.get(key) ?? "failed") : undefined;
     // The hook step has already replaced the entry of a hook it settled.
-    if (old.kind === "hook" && result.outcome === "gone" && log.settled.has(old.source)) continue;
+    if ((entry === "gone" || entry === "unattributed") && log.settled.has(old.source)) continue;
+    // The entry that may be this one is named below, once, by `uncoveredEntryLines`.
+    if (entry === "unattributed") {
+      next.set(key, old);
+      continue;
+    }
+    const result: RemovalResult =
+      old.kind === "hook" ? { outcome: entry ?? "failed" } : removePlacement(removeCtx, spawn, old);
     const aside = result.aside === undefined ? undefined : escapeControl(`~/${result.aside}`);
     const failedAside = result.outcome === "failed" && aside !== undefined;
     const line = fill(failedAside ? PARTIAL : LINES[result.outcome], {
