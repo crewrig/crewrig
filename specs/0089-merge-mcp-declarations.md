@@ -74,8 +74,14 @@ working, exactly as they already do on Claude.
     a shape an earlier CrewRig setup wrote in the shell-wrapper form
     (`bash <absolute path>/scripts/lib/tls-exec.sh npx -y
     @modelcontextprotocol/server-sequential-thinking`) or the Node-wrapper form
-    (`node <path>/tls-exec.ts npx -y
-    @modelcontextprotocol/server-sequential-thinking`). An entry that differs in
+    (`node <absolute path>/tls-exec.ts npx -y
+    @modelcontextprotocol/server-sequential-thinking`). In the entries written on
+    Windows, in both wrapper forms and in the direct form below, `npx` is
+    `npx.cmd`. The Node-wrapper path SHALL be absolute and end with
+    `scripts/tls-exec.ts`, or with `.crewrig/tls-exec.ts` for an entry written on
+    Windows; the shell-wrapper path SHALL be absolute and end with
+    `scripts/lib/tls-exec.sh`; any other path makes the entry the operator's.
+    An entry that differs in
     any way, and an entry in the direct form (`npx -y
     @modelcontextprotocol/server-sequential-thinking` with no wrapper), belong to
     the operator and SHALL stay byte for byte. The removal SHALL follow the
