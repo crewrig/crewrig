@@ -75,7 +75,8 @@ not from a file in the copy, because a file there would change the digest:
   `throw`, `hang`, `flood` or `orphan`.
 - `ORG_HOOK_PROBE_MARKER`: the marker file (default
   `crewrig-org-hook-probe.log` in the temporary directory). Each run appends one
-  JSON line: event, CLI, working directory, tool kind and name, and the mode.
+  JSON line: event, CLI, working directory, tool kind and name, process id, and the
+  mode.
   It never holds the command or the tool arguments.
 
 ## 3. What to record, per CLI
