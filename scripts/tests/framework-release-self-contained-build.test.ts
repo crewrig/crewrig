@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
+import { REFERENCE_PATH } from "../lib/format-reference/generate.ts";
 import { main } from "../lib/framework-release/build-main.ts";
 import { type Exemption, INTERIM_EXEMPTIONS } from "../lib/framework-release/self-contained.ts";
 import { Fixture } from "./lib/framework-release-fixture.ts";
@@ -228,5 +229,18 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     assert.ok(presentErr.includes(`${flagged}:1: docs/guide.md (`), presentErr);
     assert.doesNotMatch(presentErr, /is absent from the build output/);
     assertNothingWritten(present.outDir);
+  });
+
+  it("reads the generated format reference as an extra path: a CrewRig path in it refuses the archive (spec 0320 R5)", async () => {
+    // The reference lies beneath dist/reference/, outside the shipped set: only the build's extra path reads it.
+    const entries = seedClean();
+    fx.commit({ [REFERENCE_PATH]: "# Reference\n\nThe rule is in `docs/x.md`.\n" });
+
+    const res = await build([...entries, REFERENCE_PATH]);
+
+    assert.notEqual(res.code, 0, res.out.join("\n"));
+    assertNothingWritten(res.outDir);
+    const err = res.err.join("\n");
+    assert.ok(err.includes(`${REFERENCE_PATH}:3: docs/x.md (`), err);
   });
 });

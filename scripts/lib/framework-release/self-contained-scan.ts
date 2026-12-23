@@ -10,7 +10,11 @@ import path from "node:path";
 
 import type { ShippedFile } from "./manifest.ts";
 import { CHECKOUT_FORMS } from "./self-contained-forms.ts";
-import { INTERIM_EXEMPTIONS, assertWellFormed, keyOf } from "./self-contained-exemptions.ts";
+import {
+  INTERIM_EXEMPTIONS,
+  assertWellFormed,
+  resolveFindings,
+} from "./self-contained-exemptions.ts";
 import { leavingSpecifiers } from "./self-contained-imports.ts";
 import {
   ADR,
@@ -37,10 +41,8 @@ import {
   rootOf,
 } from "./self-contained-shipped.ts";
 import {
-  byteCompare,
   codeRanges,
   columnOf,
-  compareFindings,
   isDeclaration,
   lineOf,
   lineStarts,
@@ -53,7 +55,6 @@ import type {
   Bundle,
   CheckResult,
   Context,
-  CountMismatch,
   Exemption,
   Finding,
   Hit,
@@ -267,40 +268,5 @@ export function findSelfContainedViolations(
       for (const finding of scanFile(label, at, input.abs, undefined, base, ctx)) raw.push(finding);
     }
   }
-  // One occurrence is one (line, column, token): a token matched by two rules at one place is one hit,
-  // the first rule of the scan (the path rule before the import rule) is kept.
-  const unique = new Map<string, Finding & { readonly column: number }>();
-  for (const finding of raw) {
-    const key = JSON.stringify([finding.path, finding.line, finding.column, finding.token]);
-    if (!unique.has(key)) unique.set(key, finding);
-  }
-  const hits = [...unique.values()];
-  const occurrences = new Map<string, number>();
-  for (const hit of hits) {
-    if (hit.rule === "unreadable") continue;
-    const key = keyOf(hit.path, hit.token);
-    occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
-  }
-  const exempt = new Set(exemptions.map((entry) => keyOf(entry.file, entry.token)));
-  const findings = hits
-    .filter((hit) => hit.rule === "unreadable" || !exempt.has(keyOf(hit.path, hit.token)))
-    .sort((a, b) => compareFindings(a, b) || a.column - b.column || byteCompare(a.token, b.token))
-    .map(({ column: _column, ...finding }) => finding);
-  const staleExemptions = exemptions
-    .filter((entry) => !occurrences.has(keyOf(entry.file, entry.token)))
-    .sort((a, b) => byteCompare(a.file, b.file) || byteCompare(a.token, b.token));
-  const countMismatches: CountMismatch[] = [];
-  for (const entry of exemptions) {
-    const actual = occurrences.get(keyOf(entry.file, entry.token));
-    if (actual === undefined || actual === entry.count) continue;
-    countMismatches.push({
-      file: entry.file,
-      token: entry.token,
-      ticket: entry.ticket,
-      expected: entry.count,
-      actual,
-    });
-  }
-  countMismatches.sort((a, b) => byteCompare(a.file, b.file) || byteCompare(a.token, b.token));
-  return { findings, staleExemptions: [...staleExemptions], countMismatches };
+  return resolveFindings(raw, exemptions);
 }

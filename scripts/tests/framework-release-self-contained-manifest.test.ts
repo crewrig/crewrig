@@ -15,6 +15,7 @@ import {
   findSelfContainedViolations,
   formatReport,
 } from "../lib/framework-release/self-contained.ts";
+import { generateFormatReference } from "../lib/format-reference/generate.ts";
 import { testManifestRecords } from "./lib/launcher-rig.ts";
 import { REPO, listOf, check, tokensOf } from "./lib/framework-release-self-contained-rig.ts";
 
@@ -77,12 +78,9 @@ describe("self-contained check: the generated format reference is read as an exp
   });
 
   it("the generated reference of this checkout passes, and its text is read through the extra path", () => {
-    const real = path.join(REPO, REFERENCE);
-    assert.ok(
-      fs.existsSync(real),
-      `${REFERENCE} is absent: run node scripts/build-components.ts first`,
-    );
-    const text = fs.readFileSync(real, "utf8");
+    // Generated in memory from the tracked source, as the build generates it: no built dist/ is needed.
+    const source = fs.readFileSync(path.join(REPO, "artifacts", "FORMAT.md"), "utf8");
+    const text = generateFormatReference(source, "artifacts/FORMAT.md");
 
     assert.deepEqual(check(listOf({ [REFERENCE]: text }), [], [], [REFERENCE]).findings, []);
     const appended = `${text}\nSee \`docs/x.md\`.\n`;

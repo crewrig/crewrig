@@ -5,7 +5,8 @@
 // `dead-instructions`). The list is checked when this module loads (assertWellFormed): a malformed entry stops the
 // import.
 
-import type { Exemption } from "./self-contained-types.ts";
+import type { CheckResult, CountMismatch, Exemption, Finding } from "./self-contained-types.ts";
+import { byteCompare, compareFindings } from "./self-contained-text.ts";
 import { SOURCE_EXEMPTIONS } from "./self-contained-exemptions-sources.ts";
 import { DIST_EXEMPTIONS } from "./self-contained-exemptions-dist.ts";
 
@@ -50,4 +51,50 @@ assertWellFormed(INTERIM_EXEMPTIONS, "INTERIM_EXEMPTIONS");
 
 export function keyOf(file: string, token: string): string {
   return JSON.stringify([file, token]);
+}
+
+/**
+ * The result of the scan's raw hits against the exemptions (spec 0318 R3 and R5): the findings that no exemption hides,
+ * the exemptions that match no token, and the exemptions whose token occurs a count of times other than `count`.
+ */
+export function resolveFindings(
+  raw: readonly (Finding & { readonly column: number })[],
+  exemptions: readonly Exemption[],
+): CheckResult {
+  // One occurrence is one (line, column, token): a token matched by two rules at one place is one hit,
+  // the first rule of the scan (the path rule before the import rule) is kept.
+  const unique = new Map<string, Finding & { readonly column: number }>();
+  for (const finding of raw) {
+    const key = JSON.stringify([finding.path, finding.line, finding.column, finding.token]);
+    if (!unique.has(key)) unique.set(key, finding);
+  }
+  const hits = [...unique.values()];
+  const occurrences = new Map<string, number>();
+  for (const hit of hits) {
+    if (hit.rule === "unreadable") continue;
+    const key = keyOf(hit.path, hit.token);
+    occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
+  }
+  const exempt = new Set(exemptions.map((entry) => keyOf(entry.file, entry.token)));
+  const findings = hits
+    .filter((hit) => hit.rule === "unreadable" || !exempt.has(keyOf(hit.path, hit.token)))
+    .sort((a, b) => compareFindings(a, b) || a.column - b.column || byteCompare(a.token, b.token))
+    .map(({ column: _column, ...finding }) => finding);
+  const staleExemptions = exemptions
+    .filter((entry) => !occurrences.has(keyOf(entry.file, entry.token)))
+    .sort((a, b) => byteCompare(a.file, b.file) || byteCompare(a.token, b.token));
+  const countMismatches: CountMismatch[] = [];
+  for (const entry of exemptions) {
+    const actual = occurrences.get(keyOf(entry.file, entry.token));
+    if (actual === undefined || actual === entry.count) continue;
+    countMismatches.push({
+      file: entry.file,
+      token: entry.token,
+      ticket: entry.ticket,
+      expected: entry.count,
+      actual,
+    });
+  }
+  countMismatches.sort((a, b) => byteCompare(a.file, b.file) || byteCompare(a.token, b.token));
+  return { findings, staleExemptions: [...staleExemptions], countMismatches };
 }

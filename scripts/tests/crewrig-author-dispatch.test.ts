@@ -12,6 +12,7 @@ import { after, before, describe, test } from "node:test";
 
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
+  WINDOWS,
   commandText,
   disposeSandboxes,
   evalsText,
@@ -200,24 +201,32 @@ describe("R25: a version check that did not run is a notice, and an error under 
 });
 
 describe("R26: promote runs no state-changing git, and its refusals reach the command in order", () => {
-  test("a git shim records every call: all read-only, .git unchanged, the skill moved", async () => {
+  test("a git shim records every call: all read-only, .git unchanged, the skill moved", async (t) => {
     const sandbox = makeSandbox();
-    const log = recordGit(sandbox);
-    const env = { PATH: `${sandbox.bin}${path.delimiter}${world.env().PATH ?? ""}` };
+    // The recorder is a POSIX script (a shebang): on Windows the move and .git are still checked, the calls are not.
+    const log = WINDOWS ? undefined : recordGit(sandbox);
+    const env =
+      log === undefined ? {} : { PATH: `${sandbox.bin}${path.delimiter}${world.env().PATH ?? ""}` };
     const gitBefore = treeDigest(path.join(world.org, ".git"));
 
     const run = await world.run(["author", "promote", "skill", "beta"], { env });
 
     assert.equal(run.code, 0, run.out);
-    assert.ok(fs.existsSync(log), "git was never started through the shim");
-    const calls = fs
-      .readFileSync(log, "utf8")
-      .split("\n")
-      .filter((line) => line !== "");
-    const readOnly = new Set(["rev-parse", "ls-tree", "check-attr", "hash-object", "cat-file"]);
-    for (const call of calls) {
-      const verb = gitVerb(call);
-      assert.ok(verb !== undefined && readOnly.has(verb), `git ${call} is not read-only`);
+    if (log === undefined) {
+      t.diagnostic(
+        "the git recorder is a POSIX script: the recorded calls are not checked on Windows",
+      );
+    } else {
+      assert.ok(fs.existsSync(log), "git was never started through the shim");
+      const calls = fs
+        .readFileSync(log, "utf8")
+        .split("\n")
+        .filter((line) => line !== "");
+      const readOnly = new Set(["rev-parse", "ls-tree", "check-attr", "hash-object", "cat-file"]);
+      for (const call of calls) {
+        const verb = gitVerb(call);
+        assert.ok(verb !== undefined && readOnly.has(verb), `git ${call} is not read-only`);
+      }
     }
     assert.equal(treeDigest(path.join(world.org, ".git")), gitBefore, ".git changed");
     assert.ok(
