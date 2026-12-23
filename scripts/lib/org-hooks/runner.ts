@@ -1,0 +1,236 @@
+// runner.ts — the runner of an organization hook (spec 0324 R9, R12, R15): the one place that reads a CLI's native
+// payload and builds the neutral input (R6), applies the `tools` filter, rechecks the digest of the installed copy,
+// runs the script with its timeout, applies `on-error` and renders the verdict in the form of the CLI.
+//
+// Loaded by hooks/org-hook-runner.cjs once the Node.js floor check has passed. The shim calls run(args) with the command
+// line `<cli> <event> <dir> <digest> <on-error>`. Order of trust: the command line and the payload are read first; the
+// digest of the copy is checked before hook.json, the only file that names the script, is read; on-error comes from the
+// command line alone, because the digest check covers hook.json.
+//
+// Diagnostics name the hook and the cause. They never carry the standard input, a tool argument or the command.
+// A malformed command line is answered from its own words, never by a guess: see parseCommandLine.
+
+import fs from "node:fs";
+import path from "node:path";
+
+import { pathDigest } from "../setup/tree-digest.ts";
+import { INPUT_LIMIT, readInput, record, toNeutral, type Input } from "./payload.ts";
+import { runScript } from "./run-script.ts";
+import { VERDICTS, REASON_LIMIT, isCli, type Cli, type NeutralEvent } from "./verdict.ts";
+
+const HOOK_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+const DIGEST = /^[0-9a-f]{64}$/;
+const SCRIPT = /^[^/\\]+\.(mjs|cjs)$/;
+const NOT_A_VERDICT = "its output is not a verdict";
+
+/** Where a failure is reported: the CLI whose form applies, the event, the hook's name and its on-error. */
+interface Context {
+  readonly cli: Cli | undefined;
+  readonly event: NeutralEvent;
+  readonly name: string;
+  readonly deny: boolean;
+}
+
+interface Ready {
+  readonly ok: true;
+  readonly ctx: Context;
+  readonly cli: Cli;
+  readonly dir: string;
+  readonly digest: string;
+}
+
+type Parsed = Ready | { readonly ok: false; readonly ctx: Context; readonly cause: string };
+
+/** What the script decided: an allow, a deny with its reason, or an error under R12 with its cause. */
+type Outcome =
+  | { readonly kind: "allow" }
+  | { readonly kind: "deny"; readonly reason: string }
+  | { readonly kind: "error"; readonly cause: string };
+
+interface Manifest {
+  readonly script: string;
+  readonly tools: "any" | "shell";
+  readonly timeout: number;
+}
+
+/** The name of a hook: the last segment of its directory when that is a valid hook name, `unknown` otherwise. */
+function hookName(dir: string): string {
+  const parts = dir.split(/[\\/]/).filter((part) => part !== "");
+  const last = parts[parts.length - 1] ?? "";
+  return HOOK_NAME.test(last) ? last : "unknown";
+}
+
+/**
+ * Read the command line. Anything outside the four CLIs, the two events, an absolute directory, a SHA-256 digest and
+ * the two on-error words is malformed. A malformed line runs nothing and reads no hook file; it is answered with the
+ * CLI's allow, or its deny when the last argument is exactly `deny` (the default of spec 0324 R12 stays fail-open), and
+ * an unknown CLI, which has no answer form, gets no standard output.
+ */
+export function parseCommandLine(args: readonly string[]): Parsed {
+  const [cliArg = "", eventArg = "", dir = "", digest = "", onError = ""] = args;
+  const event: NeutralEvent = eventArg === "session-end" ? "session-end" : "pre-tool";
+  const cli = isCli(cliArg) ? cliArg : undefined;
+  const ctx: Context = {
+    cli,
+    event,
+    name: hookName(dir),
+    deny: args.length === 5 && onError === "deny",
+  };
+  const bad = (cause: string): Parsed => ({ ok: false, ctx, cause });
+  if (args.length !== 5) return bad("the command line has the wrong number of arguments");
+  if (cli === undefined) return bad("the CLI is not one of the four CLIs");
+  if (eventArg !== "pre-tool" && eventArg !== "session-end") return bad("the event is unknown");
+  if (!path.isAbsolute(dir)) return bad("the copy is not at an absolute path");
+  if (!DIGEST.test(digest)) return bad("the digest is not a SHA-256 hex digest");
+  if (onError !== "allow" && onError !== "deny") return bad("on-error is neither allow nor deny");
+  return { ok: true, ctx, cli, dir, digest };
+}
+
+/** Run one hook for one CLI call. Never throws: every failure is an error under R12, reported by `failed`. */
+export async function run(args: readonly string[]): Promise<void> {
+  const input = await readInput();
+  const parsed = parseCommandLine(args);
+  if (!parsed.ok) {
+    failed(parsed.ctx, `malformed command line: ${parsed.cause}`);
+    return;
+  }
+  let outcome: Outcome;
+  try {
+    outcome = await execute(parsed, input);
+  } catch {
+    outcome = { kind: "error", cause: "the runner failed internally" };
+  }
+  report(parsed.ctx, outcome);
+}
+
+async function execute(line: Ready, input: Input): Promise<Outcome> {
+  if (input.unreadable) return error("the standard input cannot be read");
+  if (input.overflow) return error(`the standard input exceeds ${INPUT_LIMIT} bytes`);
+  const neutral = toNeutral(line.cli, line.ctx.event, input.text);
+  if (!neutral.ok) return error(neutral.cause);
+
+  // The digest of the copy is checked before hook.json is read: that file is trusted only once it matches.
+  const digest = pathDigest(line.dir);
+  if (digest === undefined || digest.type !== "dir" || digest.sha256 !== line.digest) {
+    return error("the installed copy does not match its digest");
+  }
+  const read = readManifest(line.dir);
+  if (!read.ok) return error(read.cause);
+  const manifest = read.manifest;
+
+  if (line.ctx.event === "pre-tool" && manifest.tools === "shell" && !neutral.shell) {
+    return { kind: "allow" };
+  }
+  if (!isDirectory(neutral.cwd))
+    return error("the working directory of the CLI is not a directory");
+  const ran = await runScript(
+    path.join(line.dir, manifest.script),
+    neutral.cwd,
+    JSON.stringify(neutral.input),
+    manifest.timeout,
+  );
+  if (!ran.ok) return error(ran.cause);
+  // A session-end script changes nothing whatever it writes (spec 0324 R5); its output is not read.
+  if (line.ctx.event === "session-end") return { kind: "allow" };
+  return parseVerdict(ran.stdout);
+}
+
+function error(cause: string): Outcome {
+  return { kind: "error", cause };
+}
+
+function report(ctx: Context, outcome: Outcome): void {
+  if (outcome.kind === "error") {
+    failed(ctx, outcome.cause);
+    return;
+  }
+  if (ctx.event === "session-end" || ctx.cli === undefined) return;
+  const entry = VERDICTS[ctx.cli];
+  write(outcome.kind === "deny" ? entry.deny(outcome.reason) : entry.allow);
+}
+
+/**
+ * One error under R12: one diagnostic line, then the answer of on-error. A `session-end` error is one line and nothing
+ * else; a CLI without an answer form gets the line alone.
+ */
+function failed(ctx: Context, cause: string): void {
+  const message = `crewrig: org hook ${ctx.name}: ${cause}`;
+  if (ctx.cli === undefined) {
+    say(message);
+    return;
+  }
+  if (ctx.event === "session-end") {
+    say(`${message}; the session is unchanged`);
+    return;
+  }
+  if (ctx.deny) {
+    say(`${message}; the call is refused (on-error deny)`);
+    write(VERDICTS[ctx.cli].deny(message));
+    return;
+  }
+  say(`${message}; the call proceeds (on-error allow)`);
+  write(VERDICTS[ctx.cli].allow);
+}
+
+function write(text: string): void {
+  process.stdout.write(text);
+}
+
+function say(line: string): void {
+  process.stderr.write(`${line}\n`);
+}
+
+/** The standard output of a script: empty allows; `{"decision": "allow"}` allows; `{"decision": "deny", "reason"}` denies. */
+function parseVerdict(stdout: string): Outcome {
+  const text = stdout.trim();
+  if (text === "") return { kind: "allow" };
+  let value: unknown;
+  try {
+    value = JSON.parse(text) as unknown;
+  } catch {
+    return error(NOT_A_VERDICT);
+  }
+  const obj = record(value);
+  if (obj === undefined) return error(NOT_A_VERDICT);
+  const keys = Object.keys(obj).sort().join(",");
+  if (keys === "decision" && obj.decision === "allow") return { kind: "allow" };
+  if (keys === "decision,reason" && obj.decision === "deny" && typeof obj.reason === "string") {
+    if ([...obj.reason].length > REASON_LIMIT) return error("its reason exceeds 1000 characters");
+    return { kind: "deny", reason: obj.reason };
+  }
+  return error(NOT_A_VERDICT);
+}
+
+/**
+ * The manifest of the copy, read only after its digest matched. `script`, `tools` and `timeout` are the keys the
+ * runner uses; `on-error` is not read here. Build (spec 0324 R7) refuses every other shape; this is the same rule.
+ */
+function readManifest(
+  dir: string,
+): { ok: true; manifest: Manifest } | { ok: false; cause: string } {
+  let value: unknown;
+  try {
+    value = JSON.parse(fs.readFileSync(path.join(dir, "hook.json"), "utf8")) as unknown;
+  } catch {
+    return { ok: false, cause: "its hook.json cannot be read" };
+  }
+  const obj = record(value);
+  const script: unknown = obj?.script;
+  const tools: unknown = obj?.tools ?? "any";
+  const timeout: unknown = obj?.timeout ?? 10;
+  const invalid = { ok: false as const, cause: "its hook.json is not a valid manifest" };
+  if (obj === undefined || typeof script !== "string" || !SCRIPT.test(script)) return invalid;
+  if (tools !== "any" && tools !== "shell") return invalid;
+  if (typeof timeout !== "number" || !Number.isInteger(timeout) || timeout < 1 || timeout > 60) {
+    return invalid;
+  }
+  return { ok: true, manifest: { script, tools, timeout } };
+}
+
+function isDirectory(p: string): boolean {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
