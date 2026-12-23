@@ -1,0 +1,171 @@
+// crewrig-org-hook-runner-smoke-failures.test.ts — the failure classes of the organization hook runner, one case each
+// (spec 0324 R9, R12): an edited copy, the tools filter, the timeout and its child, the output bound, an exit status
+// or a verdict that is not one, a payload that is not JSON, and a failing session-end script.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { after, describe, test } from "node:test";
+
+import { VERDICTS } from "../lib/org-hooks/verdict.ts";
+import {
+  digestOf,
+  makeCopy,
+  markerOf,
+  otherPayload,
+  probeEnv,
+  runShim,
+  shellPayload,
+  tmp,
+} from "./lib/org-hook-smoke.ts";
+
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+describe("pre-tool: failures follow on-error and name the hook and the cause", () => {
+  test("an edited copy is not run; on-error deny refuses the call and names the digest mismatch", () => {
+    const copy = makeCopy(path.join(tmp, "edited-deny"), "claude");
+    const marker = path.join(tmp, "edited-deny.log");
+    const digest = digestOf(copy);
+    fs.appendFileSync(path.join(copy, "probe.mjs"), "\n// edited\n");
+    const run = runShim(["claude", "pre-tool", copy, digest, "deny"], {
+      payload: shellPayload("claude", tmp, "echo x"),
+      env: probeEnv(marker),
+    });
+    const cause = "crewrig: org hook probe: the installed copy does not match its digest";
+    assert.equal(run.code, 0);
+    assert.equal(run.stdout, VERDICTS.claude.deny(cause));
+    assert.match(run.stderr, /the call is refused \(on-error deny\)\n$/);
+    assert.deepEqual(markerOf(marker), []);
+  });
+
+  test("an edited copy under the default on-error lets the call proceed, with one line on stderr", () => {
+    const copy = makeCopy(path.join(tmp, "edited-allow"), "gemini");
+    const digest = digestOf(copy);
+    fs.appendFileSync(path.join(copy, "probe.mjs"), "\n// edited\n");
+    const run = runShim(["gemini", "pre-tool", copy, digest, "allow"], {
+      payload: shellPayload("gemini", tmp, "echo x"),
+      env: probeEnv(path.join(tmp, "edited-allow.log")),
+    });
+    assert.equal(run.stdout, VERDICTS.gemini.allow);
+    assert.equal(
+      run.stderr,
+      "crewrig: org hook probe: the installed copy does not match its digest; the call proceeds (on-error allow)\n",
+    );
+  });
+
+  test("a call outside the tools filter does not run the script", () => {
+    const copy = makeCopy(path.join(tmp, "tools"), "claude", { tools: "shell" });
+    const marker = path.join(tmp, "tools.log");
+    const other = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload: otherPayload("claude", tmp),
+      env: probeEnv(marker),
+    });
+    assert.equal(other.stdout, "");
+    assert.equal(other.stderr, "");
+    assert.deepEqual(markerOf(marker), []);
+    const shell = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload: shellPayload("claude", tmp, "echo x"),
+      env: probeEnv(marker),
+    });
+    assert.equal(shell.stdout, "");
+    assert.equal(markerOf(marker).length, 1);
+  });
+
+  test("a script that does not end is killed at its timeout, and on-error applies", () => {
+    const copy = makeCopy(path.join(tmp, "hang"), "copilot", { timeout: 1 });
+    const run = runShim(["copilot", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload: shellPayload("copilot", tmp, "sleep 99"),
+      env: probeEnv(path.join(tmp, "hang.log"), "hang"),
+    });
+    assert.equal(run.stdout, VERDICTS.copilot.allow);
+    assert.match(run.stderr, /timed out after 1 s; the call proceeds/);
+    assert.ok(run.ms < 30_000, `the run took ${run.ms} ms`);
+  });
+
+  test(
+    "at the timeout a child the script spawned is killed with it",
+    { skip: process.platform === "win32" },
+    async () => {
+      const copy = makeCopy(path.join(tmp, "orphan"), "claude", { timeout: 1 });
+      const marker = path.join(tmp, "orphan.log");
+      const run = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
+        payload: shellPayload("claude", tmp, "x"),
+        env: probeEnv(marker, "orphan"),
+      });
+      assert.equal(run.stdout, VERDICTS.claude.allow);
+      const pid = markerOf(marker).find((record) => typeof record["childPid"] === "number")?.[
+        "childPid"
+      ];
+      assert.equal(typeof pid, "number", "the probe recorded the pid of its child");
+      for (let attempt = 0; attempt < 50; attempt++) {
+        try {
+          process.kill(pid as number, 0);
+        } catch {
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      assert.fail(`the child ${String(pid)} is still running`);
+    },
+  );
+
+  test("output past the bound kills the script, and the run is an error", () => {
+    const copy = makeCopy(path.join(tmp, "flood"), "gemini");
+    const run = runShim(["gemini", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload: shellPayload("gemini", tmp, "yes"),
+      env: probeEnv(path.join(tmp, "flood.log"), "flood"),
+    });
+    assert.equal(run.stdout, "");
+    assert.match(run.stderr, /its output exceeds 65536 bytes/);
+  });
+
+  test("a script that exits with a status, or writes what is no verdict, is an error", () => {
+    const copy = makeCopy(path.join(tmp, "status"), "antigravity");
+    const thrown = runShim(["antigravity", "pre-tool", copy, digestOf(copy), "deny"], {
+      payload: shellPayload("antigravity", tmp, "x"),
+      env: probeEnv(path.join(tmp, "status.log"), "throw"),
+    });
+    assert.match(thrown.stderr, /it exited with status 3; the call is refused/);
+    assert.equal(
+      thrown.stdout,
+      VERDICTS.antigravity.deny("crewrig: org hook probe: it exited with status 3"),
+    );
+    const garbage = runShim(["antigravity", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload: shellPayload("antigravity", tmp, "x"),
+      env: probeEnv(path.join(tmp, "status.log"), "garbage"),
+    });
+    assert.match(garbage.stderr, /its output is not a verdict; the call proceeds/);
+    assert.equal(garbage.stdout, VERDICTS.antigravity.allow);
+  });
+
+  test("a payload that is not JSON is an error, and the script does not run", () => {
+    const copy = makeCopy(path.join(tmp, "not-json"), "claude");
+    const marker = path.join(tmp, "not-json.log");
+    const run = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload: "this is not json",
+      env: probeEnv(marker),
+    });
+    assert.equal(run.stdout, "");
+    assert.match(run.stderr, /the standard input is not JSON; the call proceeds/);
+    assert.deepEqual(markerOf(marker), []);
+  });
+});
+
+describe("session-end: the session is never changed", () => {
+  test("a failing audit script is one line on stderr, and exit 0 with no output", () => {
+    const copy = makeCopy(path.join(tmp, "audit"), "gemini");
+    const marker = path.join(tmp, "audit.log");
+    const run = runShim(["gemini", "session-end", copy, digestOf(copy), "deny"], {
+      payload: JSON.stringify({ session_id: "s9", cwd: tmp, hook_event_name: "SessionEnd" }),
+      env: probeEnv(marker, "throw"),
+    });
+    assert.equal(run.code, 0);
+    assert.equal(run.stdout, "");
+    assert.equal(
+      run.stderr,
+      "crewrig: org hook probe: it exited with status 3; the session is unchanged\n",
+    );
+    const [record] = markerOf(marker);
+    assert.equal(record?.["event"], "session-end");
+  });
+});

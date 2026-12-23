@@ -1,0 +1,136 @@
+// org-hook-smoke.ts — helpers of the organization hook runner smoke tests (spec 0324 R5, R6, R9, R15):
+// the probe hook copied per CLI, the shim run as a process, and the native payload of each CLI.
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { pathDigest } from "../../lib/setup/tree-digest.ts";
+import type { Cli } from "../../lib/org-hooks/verdict.ts";
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+export const SHIM = path.join(ROOT, "hooks", "org-hook-runner.cjs");
+export const PROBE = path.join(ROOT, "scripts", "tests", "fixtures", "org-hooks", "probe");
+export const CLIS: readonly Cli[] = ["claude", "gemini", "copilot", "antigravity"];
+export const DENY_REASON = "org-hook probe: denied by mode deny";
+
+/** The scratch directory of the test file that imports this module; the file removes it after its tests. */
+export const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-org-hook-smoke-"));
+
+// The environment of a hook run without NODE_OPTIONS, so that a module-type notice is the runner's own.
+const CLEAN_ENV = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => key !== "NODE_OPTIONS"),
+);
+
+export interface Run {
+  readonly code: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly ms: number;
+}
+
+export function runShim(
+  args: readonly string[],
+  options: { payload?: string; env?: Record<string, string>; cwd?: string; shim?: string } = {},
+): Run {
+  const started = Date.now();
+  const result = spawnSync(process.execPath, [options.shim ?? SHIM, ...args], {
+    input: options.payload ?? "",
+    cwd: options.cwd ?? tmp,
+    env: { ...CLEAN_ENV, ...options.env },
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  return {
+    code: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    ms: Date.now() - started,
+  };
+}
+
+/** A hook copy of the probe under `base/<cli>/probe`: hook.json with the given timeout and tools, probe.mjs stripped. */
+export function makeCopy(
+  base: string,
+  cli: string,
+  options: { timeout?: number; tools?: string } = {},
+): string {
+  const dir = path.join(base, cli, "probe");
+  fs.mkdirSync(dir, { recursive: true });
+  const manifest = JSON.parse(fs.readFileSync(path.join(PROBE, "hook.json"), "utf8")) as Record<
+    string,
+    unknown
+  >;
+  manifest["timeout"] = options.timeout ?? 10;
+  if (options.tools !== undefined) manifest["tools"] = options.tools;
+  fs.writeFileSync(path.join(dir, "hook.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  const source = fs.readFileSync(path.join(PROBE, "probe.ts"), "utf8");
+  fs.writeFileSync(path.join(dir, "probe.mjs"), stripTypeScriptTypes(source));
+  return dir;
+}
+
+export const digestOf = (dir: string): string => pathDigest(dir)?.sha256 ?? "";
+
+/** The native payload of a shell call, in the shape each CLI sends it (Copilot CLI's shape is documented, not measured). */
+export function shellPayload(cli: Cli, cwd: string, command: string): string {
+  switch (cli) {
+    case "claude":
+      return JSON.stringify({
+        session_id: "smoke",
+        cwd,
+        hook_event_name: "PreToolUse",
+        tool_name: "Bash",
+        tool_input: { command },
+      });
+    case "gemini":
+      return JSON.stringify({
+        session_id: "smoke",
+        cwd,
+        hook_event_name: "BeforeTool",
+        tool_name: "run_shell_command",
+        tool_input: { command },
+      });
+    case "copilot":
+      return JSON.stringify({
+        timestamp: 1,
+        cwd,
+        toolName: "bash",
+        toolArgs: JSON.stringify({ command }),
+      });
+    case "antigravity":
+      return JSON.stringify({
+        conversationId: "smoke",
+        cwd,
+        workspacePaths: [cwd],
+        hookEventName: "PreToolUse",
+        toolCall: { id: "t1", name: "run_command", args: { CommandLine: command } },
+      });
+  }
+}
+
+/** The native payload of a call that is not a shell call. */
+export function otherPayload(cli: Cli, cwd: string): string {
+  if (cli === "antigravity")
+    return JSON.stringify({ cwd, toolCall: { name: "view_file", args: { AbsolutePath: "/x" } } });
+  if (cli === "copilot")
+    return JSON.stringify({ cwd, toolName: "view", toolArgs: JSON.stringify({ path: "/x" }) });
+  return JSON.stringify({ cwd, tool_name: "Read", tool_input: { file_path: "/x" } });
+}
+
+/** The records the probe wrote to a marker file: none when the script did not run. */
+export function markerOf(file: string): Record<string, unknown>[] {
+  if (!fs.existsSync(file)) return [];
+  return fs
+    .readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+export const probeEnv = (marker: string, mode = "allow"): Record<string, string> => ({
+  ORG_HOOK_PROBE_MARKER: marker,
+  ORG_HOOK_PROBE_MODE: mode,
+});

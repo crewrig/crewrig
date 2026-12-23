@@ -1,0 +1,9 @@
+{
+  "name": "probe",
+  "description": "Measurement probe of the organization hook runner: writes a marker and answers as its mode asks",
+  "event": "pre-tool",
+  "script": "probe.mjs",
+  "tools": "any",
+  "timeout": 10,
+  "on-error": "allow"
+}
