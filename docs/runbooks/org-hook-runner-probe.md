@@ -99,7 +99,7 @@ Fill one row per CLI and mode, with the date, the CLI version, and the OS.
 ## 4. Results
 
 Measured on 2026-12-23, macOS 27.3.1, Node.js 24.24.0, from an archive built at
-commit `801959d5`. "Ran" says whether the shell command was executed.
+commit `fce6a948`. "Ran" says whether the shell command was executed.
 
 | CLI | Script | `on-error` | Ran | Message shown by the CLI |
 |---|---|---|---|---|
