@@ -17,6 +17,8 @@ export const TABLE_FILE = "model-prices.org.json";
 export const PRIMARY_ENTRIES = {
   "claude-sonnet-5": { input_cost_per_token: 0.000003, output_cost_per_token: 0.000015 },
   "claude-opus-fixture": { input_cost_per_token: 0.00002, output_cost_per_token: 0.0001 },
+  // An alias of the primary list whose target only the organization table declares (spec 0209 alias step).
+  "pointer-to-org": { aliasOf: "org-only-1" },
 };
 
 /** The organization table: one entry overrides a primary one, one is new, and the copilot settings. */
@@ -24,6 +26,8 @@ export const TABLE_ENTRIES = {
   entries: {
     "claude-sonnet-5": { input_cost_per_token: 0.00001, output_cost_per_token: 0.00005 },
     "org-only-1": { input_cost_per_token: 0.000002, output_cost_per_token: 0.000004 },
+    // An alias of the organization table whose target only the primary list declares.
+    "ref-to-primary": { aliasOf: "claude-opus-fixture" },
   },
   copilot: { plan: "legacy-premium-request", aiuRateUsd: 0.01 },
 };

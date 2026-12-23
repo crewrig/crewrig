@@ -23,9 +23,9 @@ import { checkOrgMcpServer, orgMcpClaudeArgv, orgMcpManifestWarnings } from "./o
 import { escapeBidi } from "./org-mcp-members.ts";
 import {
   inspect,
+  inspectPrices,
   type Overlay,
   type OverlayResult as Result,
-  pricesProblems,
   reasonOf,
 } from "./org-overlay-read.ts";
 import { ORGANIZATION_OWNED_ENTRIES } from "./org-roots.ts";
@@ -134,7 +134,7 @@ function inspectAll(request: PreflightRequest) {
       warnings.push(...orgMcpManifestWarnings(overlay.text, overlay.rel));
       return mcpProblems(overlay);
     }),
-    inspect(orgDir, "model-prices.org.json", pricesProblems),
+    inspectPrices(orgDir),
     ...unknownMappingNames(orgDir).concat(absentHomeResults(orgDir)),
     ...MAPPING_TARGETS.map((target) =>
       inspect(orgDir, `model-mappings/${target}.org.yml`, (overlay) =>

@@ -58,7 +58,18 @@ No usage record names the billing plan of the Copilot CLI account that produced 
 
 `model-prices.org.json` ships with an empty `copilot` object, so no plan is declared until the adopting organization declares one.
 
-Through the launcher, `usage price` reads this file from its organization directory only, through the same link rule and validation as `build` and `setup`. A file that is absent or holds only whitespace leaves the pinned price list alone and prints one line on standard error; a malformed file, or a link that leaves the directory, ends the command with exit code 1 naming the file. `--refresh-pricelist` and `--refresh-fx` read no table. Every price states where it came from: `resolution.step` (`org-exact`, `org-added`, `exact`, `family` or `unpriced`), `resolution.source` (`org` or `primary`) and, when the table declares an entry or a `copilot` setting, `orgTable` with the file name and the SHA-256 of the file. A stored price is reused only while its table is the one it names, so a changed table prices the records again (spec 0320 R14).
+Through the launcher, `usage price` reads this file from its organization directory only, through the same link rule and validation as `build` and `setup`, which report the same problems for it. A file that is absent or holds only whitespace leaves the pinned price list alone and prints one line on standard error. A malformed file, a link that leaves the directory, or a file larger than 1 MiB (1048576 bytes) ends the command with exit code 1 naming the file. `--refresh-pricelist` and `--refresh-fx` read no table.
+
+Each price line states its provenance. The fields it carries depend on how the line was priced:
+
+- A price resolved against an entry carries `resolution` with `step`, `entryKey`, `source` and `family`. `step` is `org-exact`, `exact`, `family`, `org-added` or `alias`; an alias replaces the step of the entry that declares it. `source` is `org` or `primary`, the table the final entry was read from: an organization entry that aliases a primary target gives `primary`, and a primary entry that aliases an organization target gives `org`. `family` is `true` for the `family` step and `false` otherwise. A family price also carries `priceLabel`, which is `~` followed by `entryKey`. `resolution.sourceUrl` appears only when the primary entry declares one.
+- A copilot-cli price computed from the CLI's own first-party figures carries `resolution` with only `step` set, to `copilot-first-party`, and `copilot` with `firstParty: true` and the `source` of the figures. It has no `entryKey`, `source` or `family`.
+- A copilot-cli price from the price list under the `legacy-premium-request` plan also carries `copilot` with `legacyPlanReference: true` and `caveat`, as described above. A first-party line and an unpriced line carry no such caveat.
+- An unpriced line carries `unpriced: true`, `amountUsd` and `amount` null, and `conversion` with `status` `not-applicable`. Its `resolution` holds `step` (`unpriced`, or `sentinel` for a placeholder model identifier) and `reason`, and no `entryKey`, `source` or `family`.
+- A record that is not captured yields a marker, not a price: `uncaptured: true`, `amount` and `amountUsd` null, and `resolution` with only `step` set, to `uncaptured` (spec 0209 R34). It carries none of the fields above.
+- `orgTable`, with `file` and the `sha256` of the table's text, is present on every priced, first-party and unpriced line computed with a table that declares at least one entry or a `copilot` setting. An absent, whitespace-only or empty table adds no `orgTable`.
+
+A stored price is reused only when its `orgTable` identity matches the table the run reads, and a price stored with no `orgTable` is reused only by a run that reads no table, so a changed table prices the records again (spec 0320 R14).
 
 ## Refreshing the price list and exchange rates
 

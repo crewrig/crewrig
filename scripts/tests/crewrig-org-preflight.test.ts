@@ -234,6 +234,12 @@ describe("R17, R20 to R23: one malformed file of each kind stops the run with th
     },
     {
       label:
+        "model-prices.org.json is larger than 1 MiB: named with the limit (R23, spec 0320 R14)",
+      files: { "model-prices.org.json": `{}${" ".repeat(1024 * 1024)}` },
+      expect: /model-prices\.org\.json: is larger than 1048576 bytes/,
+    },
+    {
+      label:
         "a mapping the checker refuses on its own, reported as the checker reports it (R22, R30)",
       files: { "model-mappings/claude.org.yml": "target: bogus\n" },
       expect: /model-mappings\/claude\.org\.yml: A1 /,

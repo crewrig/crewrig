@@ -26,6 +26,12 @@ export interface OverlayResult {
 /** The file name of the organization price list (spec 0315 R23, spec 0320 R14). */
 export const PRICES_FILE = "model-prices.org.json";
 
+/**
+ * The largest organization price list read, in bytes: 1 MiB, the bound this repository already gives one file it reads
+ * whole (`MAX_FILE_BYTES` of crewrig-cli/author/components.ts). A table of thousands of entries is far below it.
+ */
+export const PRICES_MAX_BYTES = 1024 * 1024;
+
 export function reasonOf(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
   return text.split("\n")[0] ?? "";
@@ -91,6 +97,59 @@ export type OrgPricesRead =
     }
   | { readonly kind: "malformed"; readonly problems: readonly string[] };
 
+type OverlayText =
+  | { readonly kind: "absent" }
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "problem"; readonly problem: string };
+
+/**
+ * Reads one overlay file of at most `maxBytes` bytes through one descriptor: the type and the size are those of the
+ * opened file, and at most `maxBytes + 1` bytes are read, so a file that grows after the open is refused too (no
+ * stat-then-read gap). A missing file, or one holding only whitespace, is absent (spec 0315 R17).
+ */
+function readOverlayText(file: string, rel: string, maxBytes: number): OverlayText {
+  const notRegular: OverlayText = { kind: "problem", problem: `${rel}: is not a regular file` };
+  const tooLarge: OverlayText = {
+    kind: "problem",
+    problem: `${rel}: is larger than ${maxBytes} bytes`,
+  };
+  let fd: number;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return { kind: "absent" };
+    if (code === "EISDIR") return notRegular;
+    return { kind: "problem", problem: `${rel}: cannot be read (${code ?? "error"})` };
+  }
+  try {
+    const opened = fs.fstatSync(fd);
+    if (!opened.isFile()) return notRegular;
+    if (opened.size > maxBytes) return tooLarge;
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let total = 0;
+    while (total <= maxBytes) {
+      const count = fs.readSync(fd, buffer, total, maxBytes + 1 - total, null);
+      if (count === 0) break;
+      total += count;
+    }
+    if (total > maxBytes) return tooLarge;
+    const text = buffer.subarray(0, total).toString("utf8");
+    return text.trim() === "" ? { kind: "absent" } : { kind: "text", text };
+  } catch (error) {
+    return { kind: "problem", problem: `${rel}: cannot be read (${reasonOf(error)})` };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
+ * The organization price list of one directory, read through the table of org-roots and validated by pricesProblems:
+ * `absent` (the file does not exist or holds only whitespace: the primary source alone, spec 0315 R17), `table` (the
+ * valid text, its path and the SHA-256 of its text), or `malformed` (the reasons, each naming the file; a file larger
+ * than PRICES_MAX_BYTES is malformed, spec 0315 R23). A link out of the directory is malformed (spec 0315 R16).
+ * Nothing else of the directory is read. `build`, `setup` (through inspectPrices) and `usage price` all use this read.
+ */
 export function readOrgPrices(orgDir: string): OrgPricesRead {
   let file: string;
   try {
@@ -99,16 +158,25 @@ export function readOrgPrices(orgDir: string): OrgPricesRead {
     if (error instanceof OverlayLinkError) return { kind: "malformed", problems: [error.message] };
     throw error;
   }
-  if (isAbsentOverlayFile(file)) return { kind: "absent" };
-  if (!fs.statSync(file).isFile())
-    return { kind: "malformed", problems: [`${PRICES_FILE}: is not a regular file`] };
-  const text = fs.readFileSync(file, "utf8");
-  const problems = pricesProblems({ rel: PRICES_FILE, text });
+  const read = readOverlayText(file, PRICES_FILE, PRICES_MAX_BYTES);
+  if (read.kind === "absent") return { kind: "absent" };
+  if (read.kind === "problem") return { kind: "malformed", problems: [read.problem] };
+  const problems = pricesProblems({ rel: PRICES_FILE, text: read.text });
   if (problems.length > 0) return { kind: "malformed", problems };
   return {
     kind: "table",
     file,
-    text,
-    sha256: createHash("sha256").update(text).digest("hex"),
+    text: read.text,
+    sha256: createHash("sha256").update(read.text).digest("hex"),
+  };
+}
+
+/** The organization price list as the preflight of `build` and `setup` reads it: its problems, none when absent or valid. */
+export function inspectPrices(orgDir: string): OverlayResult {
+  const read = readOrgPrices(orgDir);
+  return {
+    rel: PRICES_FILE,
+    absent: read.kind === "absent",
+    problems: read.kind === "malformed" ? read.problems : [],
   };
 }

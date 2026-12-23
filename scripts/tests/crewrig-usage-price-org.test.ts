@@ -4,11 +4,12 @@
 // (which fetches a third-party list) is not run here. The organization directory is never written.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { before, describe, test } from "node:test";
-import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { REPO, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { digestTree, requireIsolation, type RuntimeWorld } from "./lib/runtime-rig.ts";
 import { usageWorld } from "./lib/usage-family-rig.ts";
 import {
@@ -241,6 +242,94 @@ describe("R17 and R23: an absent, empty or malformed table", () => {
       assert.equal(run.stdout, "");
     },
   );
+
+  test("a table larger than 1 MiB is refused: exit 1 naming the file and the limit, nothing on standard output", async () => {
+    const { world, env } = await fixture();
+    const org = orgDirOf(world, "oversized", `{}${" ".repeat(1024 * 1024)}`);
+    const run = await price(world, env, [...PERIOD, "--org-dir", org]);
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stderr, /model-prices\.org\.json: is larger than 1048576 bytes/);
+    assert.equal(run.stdout, "");
+  });
+
+  test("a table of exactly 1 MiB is read: exit 0, the table is used and no size or absence line is written", async () => {
+    const { world, env } = await fixture();
+    const body = '{"entries": {}}';
+    const org = orgDirOf(world, "at-limit", body + " ".repeat(1024 * 1024 - body.length));
+    const run = await price(world, env, [...PERIOD, "--org-dir", org]);
+    assert.equal(run.code, 0, run.out);
+    assert.doesNotMatch(run.stderr, /larger|absent/);
+    const line = lineOf(priceLines(run.stdout), "claude-sonnet-5");
+    assert.equal((line.resolution as { step: string }).step, "exact");
+  });
+});
+
+/** A world whose records alias a primary entry to an organization target, and the reverse, next to their targets. */
+async function aliasFixture() {
+  const { world, env } = await usageWorld(rigs, servers);
+  pinPrimary(env.CREWRIG_USAGE_ROOT as string);
+  await seedRecords(world, env, [
+    recordFor("ref-to-primary", { session: "s-alias-primary", idem: "k-alias-primary" }),
+    recordFor("pointer-to-org", { session: "s-alias-org", idem: "k-alias-org" }),
+    recordFor("claude-opus-fixture", { session: "s-opus", idem: "k-opus" }),
+    recordFor("org-only-1", { session: "s-only", idem: "k-only" }),
+  ]);
+  return { world, env };
+}
+
+describe("R14: resolution.source follows an alias, and a table changed between its check and its read is refused", () => {
+  test("an organization entry that aliases a primary target: the price is the target's, and the source is primary", async () => {
+    const { world, env } = await aliasFixture();
+    const org = orgDirOf(world, "alias-org-to-primary", validTableText());
+    const run = await price(world, env, [...PERIOD, "--org-dir", org]);
+    assert.equal(run.code, 0, run.out);
+    const lines = priceLines(run.stdout);
+    const line = lineOf(lines, "ref-to-primary");
+    const resolution = line.resolution as { step: string; entryKey: string; source: string };
+    assert.equal(resolution.step, "alias");
+    assert.equal(resolution.entryKey, "claude-opus-fixture");
+    assert.equal(resolution.source, "primary");
+    const target = lineOf(lines, "claude-opus-fixture");
+    assert.ok(Math.abs(amountOf(line) - amountOf(target)) < EPSILON, `amount ${amountOf(line)}`);
+  });
+
+  test("a primary entry that aliases an organization target: the price is the target's, and the source is org", async () => {
+    const { world, env } = await aliasFixture();
+    const org = orgDirOf(world, "alias-primary-to-org", validTableText());
+    const run = await price(world, env, [...PERIOD, "--org-dir", org]);
+    assert.equal(run.code, 0, run.out);
+    const lines = priceLines(run.stdout);
+    const line = lineOf(lines, "pointer-to-org");
+    const resolution = line.resolution as { step: string; entryKey: string; source: string };
+    assert.equal(resolution.step, "alias");
+    assert.equal(resolution.entryKey, "org-only-1");
+    assert.equal(resolution.source, "org");
+    const target = lineOf(lines, "org-only-1");
+    assert.ok(Math.abs(amountOf(line) - amountOf(target)) < EPSILON, `amount ${amountOf(line)}`);
+  });
+
+  test("a table changed between its check and its read is refused: exit 1, the table named, and no price", async () => {
+    // The launcher hands the worker the identity its check computed (--org-table-sha256). The worker reads the file
+    // again: the same identity on unchanged bytes prices, and once the bytes change the read refuses. The worker is the
+    // checkout's scripts/lib/usage-price/cli.js, the same source the archive ships.
+    const { world, env } = await aliasFixture();
+    const org = orgDirOf(world, "changed", validTableText());
+    const file = path.join(org, TABLE_FILE);
+    const checked = sha256Of(validTableText());
+    const worker = path.join(REPO, "scripts", "lib", "usage-price", "cli.js");
+    const childEnv = Object.fromEntries(
+      Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+    );
+    const args = [worker, ...PERIOD, "--org-table", file, "--org-table-sha256", checked];
+    const same = spawnSync(process.execPath, args, { env: childEnv, encoding: "utf8" });
+    assert.equal(same.status, 0, same.stderr);
+    assert.ok(priceLines(same.stdout).length > 0, same.stdout);
+    fs.writeFileSync(file, `${validTableText()}\n`);
+    const stale = spawnSync(process.execPath, args, { env: childEnv, encoding: "utf8" });
+    assert.equal(stale.status, 1, stale.stdout);
+    assert.match(stale.stderr, /model-prices\.org\.json changed between its check and its read/);
+    assert.equal(stale.stdout, "");
+  });
 });
 
 describe("R14: --org-dir, the working directory, and the usage errors", () => {
