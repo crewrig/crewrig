@@ -51,7 +51,8 @@ Create an empty repository on your Git host, clone it, and download the three
 template files into its root:
 
 ```bash
-git clone <your-org-repo-url> && cd <your-org-repo>
+git clone <your-org-repo-url>
+cd <your-org-repo>
 
 curl -fsSLO https://raw.githubusercontent.com/crewrig/crewrig/main/templates/org-repo/crewrig
 curl -fsSLO https://raw.githubusercontent.com/crewrig/crewrig/main/templates/org-repo/crewrig.pin.json
@@ -75,7 +76,8 @@ node crewrig init
 ```
 
 `init` creates `crewrig.config.toml`, the organization files under `config/`
-and the empty skill, agent and hook folders under `artifacts/`. It reads your
+and the empty skill and agent folders under `artifacts/org/`. It also reserves
+`artifacts/community/hooks/`: this version installs no hooks from it. `init` reads your
 feedback repository from the `origin` remote; if it cannot, pass
 `--feedback-repo https://<host>/<owner>/<repo>`.
 
@@ -94,12 +96,26 @@ git push -u origin HEAD
 ### 3. Install on each machine (every colleague)
 
 ```bash
-git clone <your-org-repo-url> && cd <your-org-repo>
+git clone <your-org-repo-url>
+cd <your-org-repo>
 node crewrig setup --cli claude   # or gemini, copilot, antigravity
 ```
 
-Restart the AI CLI afterwards. `node crewrig update --cli <name>` pulls the
-latest organization configuration and installs it again.
+Restart the AI CLI afterwards.
+
+To add your personal files, start the AI CLI from the clone, run `/init-soul`
+and `/init-personal-profile`, then run `setup` again and answer `refresh`.
+
+To stay up to date, run `node crewrig update --cli <name>`: it pulls the
+organization repository, then runs `setup` again.
+
+When `setup` finds rules already installed, it asks `keep` or `refresh`:
+
+- `keep` leaves every rule file as it was. Changes to `ORGANIZATION.md`,
+  `TOOLS.md`, your personal files or the CrewRig core rules are not installed.
+- `refresh` installs them, but first deletes the existing rule files of that
+  CLI. For Claude Code, that is **every `.md` file in `~/.claude/rules/`**,
+  including files you wrote yourself: back them up first.
 
 ### Upgrade CrewRig
 
@@ -116,7 +132,8 @@ and accepts to keep syncing it with upstream. Follow the
 
 ```bash
 # 1. Fork crewrig into your organization's repository, then clone your fork
-git clone <your-fork-url> && cd <your-fork>
+git clone <your-fork-url>
+cd <your-fork>
 
 # 2. Copy the configuration template. Keep canonical_repo on the upstream URL;
 #    point feedback_repo at your own repository.
@@ -190,9 +207,8 @@ CLI.
 
 ## Personal setup per CLI
 
-This section describes fork mode. With the launcher, run
-`node crewrig setup --cli <name>`, then `/init-soul` and
-`/init-personal-profile` from your clone of the organization repository.
+This section describes fork mode. With the launcher, follow
+[Install on each machine](#3-install-on-each-machine-every-colleague) instead.
 
 Once your fork is cloned, each person generates a personal profile and agent
 identity, then deploys the shared configuration to their CLI.
@@ -343,7 +359,11 @@ Extensions are code-based capabilities (TypeScript MCP servers) packaged
 as independent npm modules. From a single `extension.json` manifest, the
 shared render produces the tool-native form for all four supported
 command-line tools (Gemini CLI, Claude Code, GitHub Copilot CLI,
-Antigravity CLI):
+Antigravity CLI).
+
+The commands below are for fork mode. With the launcher, use
+`node crewrig extension list` and `node crewrig extension install <name>`, as the
+[organization repository manual](templates/org-repo/README.md) describes.
 
 **All CLIs (umbrella installer):**
 
