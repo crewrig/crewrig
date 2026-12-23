@@ -14,7 +14,9 @@
 //     one of its sub-findings (the prior-finding audit);
 //   - with --transport, the seat line is where the seat contract puts it: the first non-empty
 //     line for a formal review, the line right after `## Verdict: …` for a plain comment, the
-//     line right after `### Verdict: …` for plan.
+//     line right after `### Verdict: …` for plan;
+//   - every `#{2,3} Verdict:` heading names exactly one of APPROVE, REQUEST CHANGES or COMMENT
+//     (case-sensitive, trailing whitespace allowed).
 // Text inside code fences is ignored. A body with no finding passes.
 //
 // A finding header is a line that carries an identifier in bold (`**i1-F2**`) or in
@@ -141,6 +143,8 @@ void (() => {
   const SEAT_LINE = /^seat:\s*(\S+)\s*$/;
   const HEADING = /^\s{0,3}(#{1,6})\s/;
   const AUDIT_HEADING = /^\s{0,3}#{1,6}\s+(?:[0-9]+[.)]\s*)?prior[- ]finding audit\b/i;
+  const VERDICT_HEADING = /^\s{0,3}#{2,3}\s+Verdict:(.*)$/i;
+  const VERDICT_WORDS = ["APPROVE", "REQUEST CHANGES", "COMMENT"];
 
   /** For each line, whether it sits in a prior-finding audit section (see the header comment). */
   function auditLines(lines: string[]): boolean[] {
@@ -201,6 +205,19 @@ void (() => {
           });
       }
     }
+
+    // verdict headings: the text after `Verdict:` is a space and one verdict word, trailing
+    // whitespace aside (post-verdict.ts requires one of those headers on a comment)
+    lines.forEach((l) => {
+      const m = VERDICT_HEADING.exec(l);
+      if (m === null) return;
+      const text = (m[1] as string).trimEnd();
+      if (!VERDICT_WORDS.some((w) => text === ` ${w}`))
+        out.push({
+          rule: "verdict-word",
+          message: `verdict heading \`${l.trim()}\` does not name APPROVE, REQUEST CHANGES or COMMENT`,
+        });
+    });
 
     // findings: header lines and their blocks; a reference to a prior finding is not a header
     const audit = auditLines(lines);

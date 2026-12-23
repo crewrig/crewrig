@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.0"
+  version: "1.0.1"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -17,7 +17,7 @@ MemPalace
 │   ├── room: obstacles-and-solutions    # Problems + resolutions
 │   └── room: <topic-as-needed>          # Created organically
 │
-├── wing: wing_<agent-name>              # Per-agent diary (MCP-forced)
+├── wing: wing_<agent-name>              # Per-agent diary (keyed by agent_name)
 │   └── room: diary                      # Reasoning provenance, self-recovery
 │
 ├── wing: <user-name>                    # Personal wing (optional)
@@ -53,11 +53,11 @@ machine-specific and not cross-tool stable.
 |---|---|---|---|
 | **Cross-tool task handoff** | `mempalace_add_drawer` | `wing="<project-name>"`, `room="task-handoff"` | Yes — primary handoff surface |
 | **Curated knowledge** | `mempalace_add_drawer` | `wing="<project-name>"`, `room="<topic>"` | Yes |
-| **Per-agent diary** | `mempalace_diary_write` | `wing_<agent-name>` (MCP-forced) | No — siloed by design |
+| **Per-agent diary** | `mempalace_diary_write` | `wing_<agent-name>` (by default) | No — siloed by design |
 | **Raw archive** | hook-driven | `wing="transcripts"` | No — excluded from sweep |
 
 The MCP surface forces this split: only `mempalace_add_drawer` and
 `mempalace_update_drawer` accept arbitrary `wing` and `room` parameters.
-The diary tools (`mempalace_diary_write` / `mempalace_diary_read`) only
-expose `agent_name`, so diary entries always land in `wing_<agent-name>`
-and cannot serve as the cross-tool handoff surface.
+The diary tools (`mempalace_diary_write` / `mempalace_diary_read`) are
+keyed by `agent_name`: they accept an explicit `wing` but no `room`, so
+diary entries cannot serve as the cross-tool handoff surface.

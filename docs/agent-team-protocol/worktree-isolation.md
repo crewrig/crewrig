@@ -19,7 +19,7 @@ git fetch origin <base> && git worktree add -b <branch-name> .worktrees/<ticket-
 
 **Ticket pickup check first.** Before that `git worktree add` — and before any branch or spec-id reservation for the ticket — the orchestrator runs the cross-contributor ownership check from the shared checkout, `task -x ticket-pickup -- --issue <N>`, and stops on any non-zero exit ([`docs/ticket-ownership.md`](../ticket-ownership.md), spec 0244 R2/R11). The check coordinates different contributors; the worktree claim below still coordinates the sessions of one contributor (spec 0244 R17).
 
-**Bootstrap the new worktree first.** A worktree starts without `node_modules`, so any node script that imports a dependency fails until it is installed; the `--deps` mode of `scripts/lib/node-floor-guard.js` and the pre-push guard name the same fix. The orchestrator **MUST** run `task lint-bootstrap` inside `<worktree>` before first using it, any node script, build or push.
+**Bootstrap the new worktree first.** A worktree starts without `node_modules`, so any node script that imports a dependency fails until it is installed; the `--deps` mode of `scripts/lib/node-floor-guard.js` and the pre-push guard name the same fix. The orchestrator **MUST** run `task lint-bootstrap` inside `<worktree>` before first using it, and before any node script, build or push.
 
 All file edits performed by the team — by every specialist, without exception — **MUST** happen inside `<worktree>`. The main working directory is off-limits for the duration of the ticket; treat it as read-only.
 
@@ -114,7 +114,7 @@ If the rebase raises conflicts, resolve them, then `git rebase --continue`. Reco
 Once the PR is merged and the linked logbook issue closed (see *Logbook Issues → Rule C* in AGENTS.md), clean up the worktree and its branch in this **exact order**:
 
 1. **Verify the merge landed.** `gh pr view <pr-number> --json state,mergedAt` — proceed only when `state == MERGED`.
-2. **Remove the worktree.** `git worktree remove <worktree>` — this releases the branch reference held by the worktree.
+2. **Remove the worktree.** `git worktree remove .worktrees/<ticket-id>` — this releases the branch reference held by the worktree.
 3. **Delete the local branch.** `git branch -D <branch-name>` — required because the merge never deletes the local ref; the remote branch is deleted by the repository's auto-delete of head branches, which the owner enables (`gh pr merge --delete-branch` is rejected on a queue-protected base).
 4. **Close the logbook issue** per *Logbook Issues → Rule C* (if not already closed by the merge).
 
@@ -125,7 +125,8 @@ A tool-created worktree is removed by its tool, not by step 2; step 3 waits for 
 ```sh
 # canonical sequence
 gh pr view <pr-number> --json state,mergedAt
-git worktree remove <worktree>
+# skip the next line for a tool-created worktree: its tool removes it, then continue
+git worktree remove .worktrees/<ticket-id>
 git branch -D <branch-name>
 gh issue close <issue-number> --reason completed
 ```

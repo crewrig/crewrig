@@ -34,8 +34,8 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   not mapped) and <https://geminicli.com/docs/core/subagents/> (read 2026-11-14) states only that a subagent reports back
   on completion. Omitted with one `tools-drop … no-equivalent-on-cli` per agent (spec 0291 R29). Lifted by a
   documented name or a probe on a named ticket.
-- [GAP-confirmation] Antigravity CLI generic subagent `self` (row 4e) — its description is read from the text embedded
-  in `agy` 1.6.3 (2026-12-23), its name is inferred, and no run observed it. `define_subagent` is a second route to a
+- [GAP-confirmation] Antigravity CLI generic subagent `self` (row 4e) — its name is stated by `agy changelog`, its
+  description is read from the text embedded in `agy` 1.6.3 (2026-12-23), and no run observed it. `define_subagent` is a second route to a
   generic subagent. Lifted by an observed run on a named ticket.
 - [GAP] Antigravity CLI per-agent model frontmatter surface (row 33) — no per-agent `model:` field exists on this
   target; `model-mappings/antigravity.yml` states its declination on the guidance surface instead. Empirical

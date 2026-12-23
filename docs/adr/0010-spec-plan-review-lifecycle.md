@@ -230,8 +230,8 @@ A misrouted `tech` finding wastes one team-respawn; a misrouted
 | Finding class | Loop target | Re-spawn | Spec-PR impact |
 |---|---|---|---|
 | `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if the touched surface includes test code | none |
-| `arch` | PLAN | architect → developer + tester | none |
-| `spec` | SPECS | spec-author → architect → developer + tester | in-place spec amendment in the PR under review (ADR-0029; was a new delta-spec PR per #170) |
+| `arch` | PLAN | architect → the DEV team of the change | none |
+| `spec` | SPECS | spec-author → architect → the DEV team of the change | in-place spec amendment in the PR under review (ADR-0029; was a new delta-spec PR per #170) |
 
 Normative rules:
 

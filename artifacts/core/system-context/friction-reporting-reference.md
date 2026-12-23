@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.0.1"
+  version: "1.1.0"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -20,6 +20,11 @@ mempalace_add_drawer(
   content="<payload>"
 )
 ```
+
+**Write refused.** On MCP error `-32001` (`Peer MCP writer active; this
+server is read-only for mutating tools`), first run `task mempalace:status`
+in a CrewRig checkout, or `node crewrig mempalace status` in an organization
+repository.
 
 ## Categories (5, fixed)
 

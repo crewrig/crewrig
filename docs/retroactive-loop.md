@@ -18,8 +18,8 @@ Every REVIEW finding SHALL be tagged with exactly one class. Class drives the lo
 | Finding class | Loop target | Re-spawn | Spec-PR impact |
 |---|---|---|---|
 | `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if the touched surface includes test code | none |
-| `arch` | PLAN | architect → developer + tester | none |
-| `spec` | SPECS (amended in place) | spec-author (amend mode) → developer + tester; architect re-runs on MINOR or MAJOR | none: the amendment rides the implementation PR (ADR-0029) |
+| `arch` | PLAN | architect → the DEV team of the change | none |
+| `spec` | SPECS (amended in place) | spec-author (amend mode) → the DEV team of the change; architect re-runs on MINOR or MAJOR | none: the amendment rides the implementation PR (ADR-0029) |
 
 Rules:
 
