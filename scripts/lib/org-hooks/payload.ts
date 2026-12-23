@@ -8,7 +8,7 @@
 //
 // Nothing here is echoed: the causes it returns name a shape, never a value of the payload.
 
-import { shellToolOf, type Cli, type NeutralEvent } from "./verdict.ts";
+import { callOf, shellToolOf, type Cli, type NeutralEvent } from "./verdict.ts";
 
 /** The most standard input the runner reads from a CLI; a larger payload is refused (spec 0324 R12). */
 export const INPUT_LIMIT = 4 * 1024 * 1024;
@@ -81,8 +81,9 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
   const name = str(native.name);
   if (name === undefined) return { ok: false, cause: "the payload names no tool" };
   const tool = shellToolOf(cli, name);
-  const raw = tool === undefined ? undefined : record(native.input)?.[tool.command];
-  if (tool === undefined || (raw === undefined && tool.optionalCommand === true)) {
+  const call: ReturnType<typeof callOf> =
+    tool === undefined ? { kind: "other" } : callOf(tool, record(native.input) ?? {});
+  if (call.kind === "other") {
     return {
       ok: true,
       shell: false,
@@ -90,12 +91,19 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
       input: { event, cli, cwd, tool: { kind: "other", name, input: native.input } },
     };
   }
-  if (typeof raw !== "string") return { ok: false, cause: "the shell command is not a string" };
+  if (typeof call.command !== "string") {
+    return { ok: false, cause: "the shell command is not a string" };
+  }
   return {
     ok: true,
     shell: true,
     cwd,
-    input: { event, cli, cwd, tool: { kind: "shell", name, input: native.input, command: raw } },
+    input: {
+      event,
+      cli,
+      cwd,
+      tool: { kind: "shell", name, input: native.input, command: call.command },
+    },
   };
 }
 
