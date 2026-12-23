@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { pathDigest } from "../setup/tree-digest.ts";
-import { INPUT_LIMIT, readInput, record, toNeutral, type Input } from "./payload.ts";
+import { INPUT_LIMIT, NEUTRAL_LIMIT, readInput, record, toNeutral, type Input } from "./payload.ts";
 import { runScript } from "./run-script.ts";
 import { VERDICTS, isCli, showReason, type Cli, type NeutralEvent } from "./verdict.ts";
 
@@ -41,11 +41,15 @@ interface Ready {
 
 type Parsed = Ready | { readonly ok: false; readonly ctx: Context; readonly cause: string };
 
-/** What the script decided: an allow, a deny with its reason, or an error under R12 with its cause. */
+/**
+ * What the script decided: an allow, a deny with its reason, an error under R12 with its cause (answered by on-error),
+ * or a refusal the runner makes whatever on-error says (a call it cannot hand to the script, R12).
+ */
 type Outcome =
   | { readonly kind: "allow" }
   | { readonly kind: "deny"; readonly reason: string }
-  | { readonly kind: "error"; readonly cause: string };
+  | { readonly kind: "error"; readonly cause: string }
+  | { readonly kind: "refuse"; readonly cause: string };
 
 interface Manifest {
   readonly script: string;
@@ -105,7 +109,7 @@ export async function run(args: readonly string[]): Promise<void> {
 
 async function execute(line: Ready, input: Input): Promise<Outcome> {
   if (input.unreadable) return error("the standard input cannot be read");
-  if (input.overflow) return error(`the standard input exceeds ${INPUT_LIMIT} bytes`);
+  if (input.overflow) return tooLarge(line, `the standard input exceeds ${INPUT_LIMIT} bytes`);
   const neutral = toNeutral(line.cli, line.ctx.event, input.text);
   if (!neutral.ok) return error(neutral.cause);
 
@@ -121,14 +125,19 @@ async function execute(line: Ready, input: Input): Promise<Outcome> {
   if (line.ctx.event === "pre-tool" && manifest.tools === "shell" && !neutral.shell) {
     return { kind: "allow" };
   }
-  if (!isDirectory(neutral.cwd))
-    return error("the working directory of the CLI is not a directory");
-  const ran = await runScript(
-    path.join(line.dir, manifest.script),
-    neutral.cwd,
-    JSON.stringify(neutral.input),
-    manifest.timeout,
-  );
+  // The working directory of the CLI, or the runner's own when that one no longer exists (spec 0324 R5).
+  const cwd = isDirectory(neutral.cwd) ? neutral.cwd : runnerCwd();
+  if (cwd === undefined) return error("the working directory is not available");
+  const shaped = cwd === neutral.cwd ? neutral.input : { ...neutral.input, cwd };
+  // A call the script cannot be handed is refused, whatever on-error says (spec 0324 R12).
+  const text = encode(shaped);
+  if (text === undefined) {
+    return tooLarge(line, "the call is nested too deeply to be handed to the script");
+  }
+  if (Buffer.byteLength(text) > NEUTRAL_LIMIT) {
+    return tooLarge(line, "the call is too large to be handed to the script");
+  }
+  const ran = await runScript(path.join(line.dir, manifest.script), cwd, text, manifest.timeout);
   if (!ran.ok) return error(ran.cause);
   // A session-end script changes nothing whatever it writes (spec 0324 R5); its output is not read.
   if (line.ctx.event === "session-end") return { kind: "allow" };
@@ -139,9 +148,37 @@ function error(cause: string): Outcome {
   return { kind: "error", cause };
 }
 
+/** A call the runner cannot hand over is refused on `pre-tool`, and is one error on `session-end` (spec 0324 R12). */
+function tooLarge(line: Ready, cause: string): Outcome {
+  return line.ctx.event === "pre-tool" ? { kind: "refuse", cause } : error(cause);
+}
+
+/** The JSON text of the neutral input, or `undefined` when it is nested too deeply to be written again. */
+function encode(value: unknown): string | undefined {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The runner's own working directory, when it still exists. */
+function runnerCwd(): string | undefined {
+  try {
+    const dir = process.cwd();
+    return isDirectory(dir) ? dir : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function report(ctx: Context, outcome: Outcome): void {
   if (outcome.kind === "error") {
     failed(ctx, outcome.cause);
+    return;
+  }
+  if (outcome.kind === "refuse") {
+    refuse(ctx, outcome.cause);
     return;
   }
   if (ctx.event === "session-end" || ctx.cli === undefined) return;
@@ -170,6 +207,13 @@ function failed(ctx: Context, cause: string): void {
   }
   say(`${message}; the call proceeds (on-error allow)`);
   write(VERDICTS[ctx.cli].allow);
+}
+
+/** A refusal whatever on-error says (spec 0324 R12): one diagnostic line, then the CLI's deny that names the cause. */
+function refuse(ctx: Context, cause: string): void {
+  const message = `crewrig: org hook ${ctx.name}: ${cause}`;
+  say(`${message}; the call is refused`);
+  if (ctx.cli !== undefined) write(VERDICTS[ctx.cli].deny(message));
 }
 
 function write(text: string): void {

@@ -66,7 +66,7 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
   if (payload === undefined) return { ok: false, cause: "the standard input is not a JSON object" };
   const paths: unknown = payload.workspacePaths;
   const firstPath = Array.isArray(paths) ? (paths as unknown[])[0] : undefined;
-  const cwd = str(payload.cwd) ?? str(firstPath) ?? process.cwd();
+  const cwd = str(payload.cwd) ?? str(firstPath) ?? runnerDirectory();
 
   if (event === "session-end") {
     const sessionId =
@@ -125,6 +125,15 @@ export function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
+}
+
+/** The runner's working directory, or "" when it no longer exists: the runner then answers on-error (spec 0324 R5). */
+function runnerDirectory(): string {
+  try {
+    return process.cwd();
+  } catch {
+    return "";
+  }
 }
 
 function str(value: unknown): string | undefined {
