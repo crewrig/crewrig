@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.6.0
+version: 1.7.0
 ---
 
 # Setup entry points in TypeScript
@@ -297,6 +297,7 @@ again.
     | `profile-method` | `keep-local`, `overwrite` | Claude, Gemini, Antigravity | the profile destination exists and differs from `config/PROFILE.md` after the rules-action step | abort |
     | `overlay.community` | `no`, `yes` | all four | the built tier directory exists | abort |
     | `overlay.org` | `no`, `yes` in fork mode; `yes`, `no` in a two-root run (spec 0315) | all four | the built tier directory exists | abort |
+    | `overlay.hooks` | `no`, `yes` | all four | two-root run only, a selected tier holds at least one valid organization hook (spec 0324 R16) | abort |
     | `transcripts` | `no`, `yes` | all four | always | decline (Claude, Gemini, Copilot); abort (Antigravity) |
     | `transcripts-confirm` | `yes`, `no` | all four | `transcripts` answered yes | as `transcripts` |
     | `usage-capture` | `no`, `yes` | all four (Antigravity: its statusline channel) | no capture registered | as `transcripts` |
@@ -316,7 +317,8 @@ again.
     organization's skills and agents (for example `Install your organization's skills and
     agents to ~/.claude/skills?`) instead of the fork-mode header `Install 'org' components
     to ~/.claude/skills? (opt-in)`. Fork mode and `overlay.community` keep `no` first, and
-    the id inventory is unchanged: no id is added, renamed or dropped.
+    that change adds, renames or drops no id. The id `overlay.hooks` comes from spec 0324 R16;
+    it is asked in a two-root run only, on every run where its condition holds.
 
     Observed reachability of `profile-method`, for the plan's inventory test: in the
     three setups the question is asked only when the destination exists and differs
