@@ -561,7 +561,7 @@ def main() -> int:
     # Real --apply path. Capture a duped fd 1 BEFORE importing
     # mempalace.mcp_server — that import swaps sys.stdout to keep the
     # MCP JSON-RPC channel clean (same hazard documented in
-    # config/TOOLS.md and motivating curate.py's module-top dup). Result
+    # docs/mempalace-bundled-scripts.md and motivating curate.py's module-top dup). Result
     # URLs and the run summary go through _real_stdout so the caller
     # can capture them; progress messages route to stderr explicitly.
     _real_stdout = os.fdopen(os.dup(1), "w", encoding="utf-8", closefd=False)

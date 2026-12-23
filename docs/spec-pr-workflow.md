@@ -30,8 +30,8 @@ unrelated changes.
 The spec-PR MUST merge to `main` **before** the implementation branch
 is cut. The four valid implementation-branch prefixes — `feat/`,
 `fix/`, `docs/`, `refactor/` — all follow the `<prefix>/<NNNN>-<slug>`
-suffix convention so that implementation work traces back to its spec
-id by branch name alone. Cutting an implementation branch while the
+suffix convention, where `<NNNN>` is the issue number or the spec id, so
+that implementation work traces back to its ticket by branch name alone. Cutting an implementation branch while the
 corresponding spec-PR is still open is a process violation; the
 *Retroactive review loop* surfaces this as a `class: tech` finding
 (see the rule there).

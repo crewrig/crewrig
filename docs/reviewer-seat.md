@@ -423,10 +423,11 @@ the locations of the prior verdicts — a seat never performs a forge-wide
 search to find its own record.
 
 **The `review` seat's `<M>` counts findings, not pull requests, within a
-fixed `<N>`.** `<N>` tracks the `iter:N` label ordinal exactly as the table
+given `<N>`.** `<N>` tracks the `iter:N` label ordinal exactly as the table
 above states, and only that label's advance moves it. A ticket can still
 present a seat with more than one implementation pull request under the
-same `iter:N` — a replacement pull request opened without a new DEV-loop
+same `<N>` — a second pull request of the ticket, whose `iter:N` label
+restarts at 1, or a replacement pull request opened without a new DEV-loop
 iteration, for example after a branch had to be recreated — and on that
 second pull request `<M>` continues from the seat's last-minted value for
 that `<N>` rather than resetting to 1. A seat that minted `i1-F1`..`i1-F5`

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 970
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Stable reviewer seat across the review iterations of a ticket
@@ -102,7 +102,9 @@ stops emitting findings whose only cause is a change of reviewer.
     `i<N>-F<M>` on the `review` surface, where `<N>` is the iteration
     ordinal the `iter:N` label carried when the pass ran; `s<N>-F<M>` on
     the `specs` surface, where `<N>` is the seat's pass ordinal counted
-    monotonically across every artifact of that surface. The `plan`
+    monotonically across every artifact of that surface. On the `review`
+    surface, `<M>` continues from the seat's last-minted value for that
+    `<N>`, so no identifier repeats. The `plan`
     surface SHALL keep the `v<N>-F<M>` scheme
     `docs/plan-review-protocol.md` already mandates, and this spec SHALL
     NOT redefine it.

@@ -153,7 +153,7 @@ void (() => {
       .map((l) => l.trim())
       .filter((l) => listed.has(l));
     for (const file of unformatted) {
-      const message = `${file}: not formatted as oxfmt formats it; run \`task format-ts:fix\``;
+      const message = `${file}: not formatted as oxfmt formats it; run \`npx --no-install oxfmt --write ${file}\``;
       report("format", message, `${NAME}: format: ${message}`);
     }
     if (res.status === 1 && unformatted.length === 0) {

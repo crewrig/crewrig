@@ -10,7 +10,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.3.1"
+    version: "2.3.2"
 ---
 
 # PR Reviewer Agent
@@ -53,7 +53,7 @@ When re-activated with no new assignment, answer in one sentence that names the 
 
 ## Out of scope
 
-- Applying fixes. The agent comments only; fixes stay with the developer agent, because mixing review and authorship in one agent removes the independence the cold start protects.
+- Applying fixes. The agent comments only; fixes stay with whoever wrote the change, because mixing review and authorship in one agent removes the independence the cold start protects.
 - Triggering itself on push; wiring that is tracked separately.
 
 ## Friction

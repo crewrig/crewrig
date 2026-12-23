@@ -710,6 +710,58 @@ describe("lint-verdict", () => {
     ]);
     assert.equal(lint(body).status, 0);
   });
+  // [surface, heading level its verdicts use]
+  const SURFACES = [
+    ["review", "##"],
+    ["specs", "##"],
+    ["plan", "###"],
+  ] as const;
+  const headed = (surface: string, level: string, word: string): string =>
+    verdict([`${level} Verdict: ${word}`, `seat: ${surface}/1`, "", "body"]);
+
+  // post-verdict.ts refuses these words, so the lint must not let them through.
+  test("a Verdict heading with an unknown word is reported on every surface (exit 1)", () => {
+    for (const [surface, level] of SURFACES)
+      for (const word of ["REQUEST_CHANGES", "APPROVED"]) {
+        const r = lint(headed(surface, level, word), ["--surface", surface]);
+        assert.equal(r.status, 1, `${surface} ${word}: ${r.stdout}${r.stderr}`);
+        assert.deepEqual(
+          envelope(r).findings.map((f) => f.rule),
+          ["verdict-word"],
+          `${surface} ${word}`,
+        );
+      }
+  });
+  test("the three verdict words pass on every surface, with LF or CRLF line ends", () => {
+    for (const [surface, level] of SURFACES)
+      for (const word of ["APPROVE", "REQUEST CHANGES", "COMMENT"]) {
+        const body = headed(surface, level, word);
+        for (const text of [body, body.replaceAll("\n", "\r\n")]) {
+          const r = lint(text, ["--surface", surface]);
+          assert.equal(r.status, 0, `${surface} ${word}: ${r.stdout}${r.stderr}`);
+        }
+      }
+  });
+  test("a body with no Verdict heading passes as before", () => {
+    const r = lint("## PLAN review — issue #1\nseat: plan/1\n\nbody\n", ["--surface", "plan"]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
+  test("a Verdict line quoted in a code fence or in later prose is not a heading", () => {
+    const body = verdict([
+      "## Verdict: APPROVE",
+      "seat: review/1",
+      "",
+      "```markdown",
+      "## Verdict: REQUEST_CHANGES",
+      "```",
+      "",
+      "The body wrote `## Verdict: REQUEST_CHANGES` where the script wants a space.",
+      "Verdict: REQUEST_CHANGES is the event name, not a heading.",
+      "**Verdict:** rejected",
+    ]);
+    const r = lint(body);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
   test("standard input is read with `-`; an unreadable input exits 3; no surface exits 2", () => {
     assert.equal(
       run(skill, "lint-verdict", ["--surface", "review", "-"], { input: GOOD }).status,

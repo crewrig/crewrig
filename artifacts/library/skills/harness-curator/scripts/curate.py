@@ -3,7 +3,7 @@
 
 Reads friction reports from MemPalace ``wing="harness-friction"`` (or from
 stdin in test mode), parses the ``FRICTION:`` payload schema documented in
-``config/TOOLS.md``, clusters them, composes MR bodies, and emits a single
+``friction-reporting-reference.md``, clusters them, composes MR bodies, and emits a single
 JSON document on stdout.
 
 Read-only against MemPalace. Writes — if ever needed — flow through MCP on
@@ -144,7 +144,7 @@ def parse_friction(content: str) -> Tuple[Optional[Dict[str, Any]], str]:
       * ``(None, "empty_suggestion")`` — ``suggestion`` is present but
         contains only whitespace (spec 0010 R1).
 
-    The schema co-evolves with ``config/TOOLS.md``: ``opened_as`` is the
+    The schema co-evolves with ``friction-reporting-reference.md``: ``opened_as`` is the
     correlation field stamped on each drawer by ``apply.py`` after a
     successful ``gh issue create``."""
     if not content:
@@ -237,7 +237,7 @@ def parse_friction(content: str) -> Tuple[Optional[Dict[str, Any]], str]:
         out[key] = val
         i += 1
 
-    # Required fields per config/TOOLS.md: writer_agent + ≥1 evidence.
+    # Required fields per friction-reporting-reference.md: writer_agent + ≥1 evidence.
     if not out.get("writer_agent"):
         return None, "malformed"
     if not out["evidence"]:
@@ -321,7 +321,7 @@ def read_from_mempalace() -> List[Dict[str, Any]]:
 
 def cluster_key_for(friction: Dict[str, Any], room: str) -> str:
     """Cluster by subcategory if present, fallback to room (one of the
-    5 fixed categories per config/TOOLS.md)."""
+    5 fixed categories per friction-reporting-reference.md)."""
     sub = friction.get("subcategory", "").strip()
     if sub:
         return sub
@@ -349,7 +349,7 @@ def cluster_frictions(
 def cluster_qualifies(cluster: List[Dict[str, Any]], threshold: int) -> bool:
     """A cluster qualifies for an MR if it crosses the size threshold OR
     contains at least one severity:high friction. The high-severity
-    bypass is per config/TOOLS.md to avoid ignoring blockers."""
+    bypass is per friction-reporting-reference.md to avoid ignoring blockers."""
     if len(cluster) >= threshold:
         return True
     return any(f.get("severity") == "high" for f in cluster)

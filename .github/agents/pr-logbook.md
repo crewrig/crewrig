@@ -5,7 +5,7 @@ tools: [read, search, edit, execute]
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.7.0"
+    version: "1.7.1"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -21,8 +21,8 @@ to learn the conventions of this project before composing.
 
 ## Handoff boundaries
 
-- **From the developer**: you receive a finished, verified change and a
-  brief. You do not change code; send any defect back to the developer.
+- **From the author of the change**: you receive a finished, verified change
+  and a brief. You do not change code; send any defect back to whoever wrote it.
 - **To the pr-reviewer**: you hand over the PR and logbook once composed.
   You do not review your own output.
 - **To the orchestrator**: you report the PR link, the logbook location and
