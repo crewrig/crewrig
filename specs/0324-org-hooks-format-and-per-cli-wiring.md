@@ -1,7 +1,7 @@
 ---
 id: "0324"
 slug: org-hooks-format-and-per-cli-wiring
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2116
