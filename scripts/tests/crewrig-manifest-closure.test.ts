@@ -266,12 +266,15 @@ const ENTRIES = [
  * and `prune-transcripts.ts` is only the usage name a checkout prints (`commandForm` in runtime-command.ts and
  * history-import/prune-run.ts; an archive prints the launcher form and never loads the file). `worktree-claim.ts` is
  * the path the guard's scope module compares a command against (isClaimRun); it never loads the file, and an archive
- * holds no claim tool (the guard's archive answer, R9).
+ * holds no claim tool (the guard's archive answer, R9). `usage-task.ts` is the usage declaration that `declareUsage`
+ * (skill-evals/usage.ts) spawns for a real evals run only: `author evals` refuses a real run before the runner starts
+ * (spec 0320 R24), and a mock run declares nothing, so an archive never loads the file.
  */
 const UNSHIPPED = new Set([
   "scripts/build-components.ts",
   "scripts/prune-transcripts.ts",
   "scripts/worktree-claim.ts",
+  "scripts/usage-task.ts",
 ]);
 
 describe("R10: the static closure of build, setup, update and the hooks, over the archive", () => {

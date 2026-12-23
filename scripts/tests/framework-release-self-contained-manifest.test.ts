@@ -15,6 +15,7 @@ import {
   findSelfContainedViolations,
   formatReport,
 } from "../lib/framework-release/self-contained.ts";
+import { generateFormatReference } from "../lib/format-reference/generate.ts";
 import { testManifestRecords } from "./lib/launcher-rig.ts";
 import { REPO, listOf, check, tokensOf } from "./lib/framework-release-self-contained-rig.ts";
 
@@ -48,6 +49,44 @@ describe("self-contained check: the vault AGENTS.md mention is not a finding", (
     assert.deepEqual(
       tokensOf(result, FILE).filter((t) => t === "AGENTS.md"),
       [],
+    );
+  });
+});
+
+// ------------------------------------------------------- the generated format reference (spec 0320 R5)
+
+describe("self-contained check: the generated format reference is read as an explicit extra path", () => {
+  const REFERENCE = "dist/reference/organization-format.md";
+  const TEXT = "# Reference\n\nThe rule is in `docs/x.md`.\n";
+
+  it("is not read without the extra path: dist/reference/ is outside the shipped set (R3 is not widened)", () => {
+    const files = listOf({ [REFERENCE]: TEXT });
+
+    assert.deepEqual(tokensOf(check(files), REFERENCE), []);
+  });
+
+  it("is read with the extra path: the CrewRig path it names is a finding of that file", () => {
+    const files = listOf({ [REFERENCE]: TEXT });
+
+    assert.deepEqual(tokensOf(check(files, [], [], [REFERENCE]), REFERENCE), ["docs/x.md"]);
+  });
+
+  it("an extra path that the list does not hold is not read", () => {
+    const files = listOf({ "dist/other.md": TEXT });
+
+    assert.deepEqual(check(files, [], [], [REFERENCE]).findings, []);
+  });
+
+  it("the generated reference of this checkout passes, and its text is read through the extra path", () => {
+    // Generated in memory from the tracked source, as the build generates it: no built dist/ is needed.
+    const source = fs.readFileSync(path.join(REPO, "artifacts", "FORMAT.md"), "utf8");
+    const text = generateFormatReference(source, "artifacts/FORMAT.md");
+
+    assert.deepEqual(check(listOf({ [REFERENCE]: text }), [], [], [REFERENCE]).findings, []);
+    const appended = `${text}\nSee \`docs/x.md\`.\n`;
+    assert.deepEqual(
+      tokensOf(check(listOf({ [REFERENCE]: appended }), [], [], [REFERENCE]), REFERENCE),
+      ["docs/x.md"],
     );
   });
 });

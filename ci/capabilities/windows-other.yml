@@ -212,6 +212,8 @@ capabilities:
       - ".gemini/skills/**"
       - ".github/agents/**"
       - ".github/skills/**"
+      - "tests/e2e/lib/llm_judge_drivers/**"
+      - "tests/e2e/lib/llm_judge.ts"
       - "docs/cli-matrix.md"
       - "ci/task-pin.json"
       - "ci/capabilities/**"

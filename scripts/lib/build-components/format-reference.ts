@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { generateFormatReference } from "../format-reference/generate.ts";
+import { generateFormatReference, REFERENCE_PATH } from "../format-reference/generate.ts";
 import { FormatReferenceError } from "../format-reference/markers.ts";
 import { findReferencePathViolations } from "../format-reference/self-contained.ts";
 import { joinRoot } from "./args.ts";
@@ -19,8 +19,7 @@ import { escapeControl } from "./diagnostics.ts";
 import { BuildFailure } from "./types.ts";
 import type { BaseCtx } from "./types.ts";
 
-/** The reference's path under the framework tree, beneath its git-ignored `dist/`. */
-export const REFERENCE_PATH = "dist/reference/organization-format.md";
+export { REFERENCE_PATH };
 
 /**
  * Generate the reference from `frameworkArtifactsDir/FORMAT.md` and publish it under `repoDir`.

@@ -208,6 +208,8 @@ capabilities:
       - "model-mappings/**"
       - "templates/**"
       - "artifacts/**"
+      - "tests/e2e/lib/llm_judge_drivers/**"
+      - "tests/e2e/lib/llm_judge.ts"
       - "ci/task-pin.json"
       - ".gitlab-ci.yml"
       - "ci/capabilities/**"

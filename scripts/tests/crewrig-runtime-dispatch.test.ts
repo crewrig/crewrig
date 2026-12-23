@@ -46,6 +46,7 @@ const SERVED = [
   "setup",
   "update",
   "catalog",
+  "author",
   "mempalace",
   "history",
   "machine",
@@ -131,6 +132,23 @@ describe("R1, R2: the family refuses what its table does not hold, and writes no
 
     assert.match(message, /--restore-backup/);
     assert.match(message, /--reset-none/);
+  });
+});
+
+describe("R1, R55 (spec 0320): the author family refuses a missing or an unknown subcommand, and names the four", () => {
+  const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote"];
+
+  test("no subcommand: exit 2, the four subcommands named, nothing written", async () => {
+    const message = await refused(["author"], /a subcommand is required/);
+
+    for (const name of AUTHOR_SUBCOMMANDS) assert.ok(message.includes(name), name);
+  });
+
+  test("an unknown subcommand: exit 2, the four named, the argument not echoed", async () => {
+    const message = await refused(["author", "nope-ECHO"], /unknown subcommand/);
+
+    for (const name of AUTHOR_SUBCOMMANDS) assert.ok(message.includes(name), name);
+    assert.ok(!message.includes("nope-ECHO"), message);
   });
 });
 

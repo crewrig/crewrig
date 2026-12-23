@@ -251,6 +251,8 @@ capabilities:
       - "templates/org-ci/**"
       - "package.json"
       - "package-lock.json"
+      - "tests/e2e/lib/llm_judge_drivers/**"
+      - "tests/e2e/lib/llm_judge.ts"
     portability: portable
     requires:
       runtime: node@24.0.0
@@ -334,6 +336,8 @@ capabilities:
       - "taskfiles/ci.yml"
       - "taskfiles/ci/modules.yml"
       - "scripts/usage-capture-optin.ts"
+      - "tests/e2e/lib/llm_judge_drivers/**"
+      - "tests/e2e/lib/llm_judge.ts"
       - "artifacts/core/skills/init-expertise/scripts/**"
       - "artifacts/core/skills/init-team/scripts/**"
       - "scripts/build-antigravity-extension.ts"
