@@ -79,6 +79,7 @@ capabilities:
       - "scripts/unlink-component.ts"
       - "scripts/unlink-extensions.ts"
       - "package-lock.json"
+      - "hooks/org-hook-runner.cjs"
       - "scripts/build-components.ts"
       - "scripts/doctor-mempalace.ts"
       - "scripts/hook-wiring.ts"

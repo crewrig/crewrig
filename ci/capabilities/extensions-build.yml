@@ -257,6 +257,7 @@ capabilities:
       - "hooks/usage-capture.ts"
       - "package-lock.json"
       - "hooks/antigravity-statusline-shim.ts"
+      - "hooks/org-hook-runner.cjs"
       - "hooks/worktree-git-guard.ts"
       - "scripts/build-components.ts"
       - "scripts/ci-cache-guard.ts"

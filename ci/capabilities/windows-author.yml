@@ -70,10 +70,6 @@ capabilities:
       - "scripts/usage-query.ts"
       - "scripts/worktree-claim.ts"
       - "scripts/build-components.ts"
-      - "scripts/manage-antigravity-component.ts"
-      - "scripts/manage-claude-component.ts"
-      - "scripts/manage-copilot-component.ts"
-      - "scripts/manage-workspace-component.ts"
       - "scripts/usage-task.ts"
     portability: specific
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/skills/**", "config/**", "model-mappings/**"]}

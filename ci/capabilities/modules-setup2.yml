@@ -323,6 +323,7 @@ capabilities:
       - "scripts/lib/framework-release/self-contained-types.ts"
       - "scripts/lib/framework-release/vendor.ts"
       - "scripts/lib/governance/walk.ts"
+      - "scripts/lib/org-hooks/key.ts"
       - "scripts/lib/org-hooks/manifest-files.ts"
       - "scripts/lib/org-hooks/manifest.ts"
       - "scripts/lib/org-hooks/preview.ts"

@@ -64,6 +64,7 @@ capabilities:
       - "scripts/usage-prune.ts"
       - "scripts/usage-query.ts"
       - "scripts/usage-task.ts"
+      - "hooks/org-hook-runner.cjs"
     portability: portable
     requires:
       runtime: node@24

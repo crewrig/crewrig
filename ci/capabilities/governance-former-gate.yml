@@ -58,6 +58,7 @@ capabilities:
       - "scripts/usage-query.ts"
       - "scripts/usage-task.ts"
       - "package-lock.json"
+      - "hooks/org-hook-runner.cjs"
       - "scripts/build-components.ts"
       - "scripts/ci-cache-guard.ts"
       - "scripts/install-antigravity-extension.ts"
