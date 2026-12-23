@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 751
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Document the shared MemPalace MCP daemon
@@ -49,9 +49,10 @@ rather than the expected one.
 8. `docs/concepts.md` SHALL state that the agent-memory tier is served by a
    shared process rather than by one process per session, and SHALL link ADR
    0016.
-9. `artifacts/core/rules/60-tools.md` SHALL state that a peer-writer refusal is
-   the rare case on a machine converted to the shared MCP daemon, while keeping
-   the refusal documented as the degraded path an agent must still handle.
+9. `docs/friction-failure-mode.md` SHALL state that a peer-writer refusal is
+   the rare case on a machine converted to the shared MCP daemon.
+   `artifacts/core/rules/60-tools.md` SHALL keep the refusal documented as the
+   degraded path an agent must still handle; it need not say how rare it is.
 10. Every statement in ADR 0016 asserting that MemPalace mints a bearer token on
     a loopback bind SHALL be corrected, including any open question whose
     premise rests on that assertion. The correction SHALL leave the ADR's

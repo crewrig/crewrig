@@ -35,7 +35,7 @@
     {"path":"<HOME>/.gemini/40_USER_EXPERTISE.md","kind":"file","mode":"0644","sha256":"repo:config/expertise/BACKEND-JAVA.md"},
     {"path":"<HOME>/.gemini/50_USER_TEAM.md","kind":"file","mode":"0644","sha256":"repo:config/teams/ATLAS.md"},
     {"path":"<HOME>/.gemini/60_MEMORY.md","kind":"file","mode":"0644","sha256":"2bfff6522e635539281edf8f93b95c1c09576386644f946ad26eabadc39e9fd3"},
-    {"path":"<HOME>/.gemini/60_TOOLS.md","kind":"file","mode":"0644","sha256":"d615028b3f8fdd9d0e7f9f2a4883a95228fa3f28172b8adb1d17a67dc7932632"},
+    {"path":"<HOME>/.gemini/60_TOOLS.md","kind":"file","mode":"0644","sha256":"3eaa383d467c8abbf454590865db0721b32e03f0dbccaf16b5015d066c88c42c"},
     {"path":"<HOME>/.gemini/65_TOOLS.md","kind":"file","mode":"0644","sha256":"repo:config/TOOLS.md"},
     {"path":"<HOME>/.gemini/settings.json","kind":"file","mode":"0600","sha256":"4b43f7b7f1dd21ed7acf2d1fb34e84506b9474c2c240a431d6ce7843feb6f752"},
     {"path":"<HOME>/.gemini/settings.json.bak.<STAMP>","kind":"file","mode":"0600","sha256":"09c1dd1ef8775169efdaf43dbda9619e777f87f7882e1d612eedffa13927d412"},

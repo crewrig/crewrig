@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 989
-version: 1.0.0
+version: 1.1.0
 ---
 
 # MemPalace Writability Visibility and Half-Converted State Detection
@@ -23,7 +23,7 @@ This specification makes the half-converted state visible and actionable: `scrip
 3. **R3. Half-converted detection in `scripts/doctor-mempalace.sh`.** `scripts/doctor-mempalace.sh` (`task mempalace:doctor`) SHALL report a failure when the shared MCP HTTP daemon is running while any assistant registration is in `stdio` mode, naming the remedy (`bash scripts/switch-mempalace-http.sh`).
 4. **R4. Daemon launcher startup notice.** When `scripts/lib/mcp-daemon-launcher.sh` starts the daemon, it SHALL inspect assistant registrations and emit a notice on stderr if any installed assistant remains in `stdio` mode, directing the operator to `bash scripts/switch-mempalace-http.sh`.
 5. **R5. Primary diagnostic step on write lock refusal.** `artifacts/core/rules/60-tools.md`, `~/.crewrig/system-context/friction-reporting-reference.md`, and `docs/runbooks/mempalace-mcp-server.md` SHALL document that upon receiving an MCP error `-32001` (`Peer MCP writer active; this server is read-only for mutating tools`), the agent or operator's first diagnostic action SHALL be executing `task mempalace:status` (`bash scripts/status-mcp-server.sh`) to identify whether the machine is in a half-converted state.
-6. **R6. Qualification of write-lock rarity claim.** `artifacts/core/rules/60-tools.md` SHALL qualify its assertion regarding peer-held write locks: on a half-converted machine where the daemon is active but the assistant is configured as `stdio`, write lock refusal is permanent and total, rather than a transient peer collision.
+6. **R6. Qualification of write-lock rarity claim.** Every document that calls a peer-held write lock rare SHALL qualify that claim; `docs/friction-failure-mode.md` is the one that makes it, and `artifacts/core/rules/60-tools.md` makes no such claim. The qualification is: on a half-converted machine where the daemon is active but the assistant is configured as `stdio`, write lock refusal is permanent and total, rather than a transient peer collision.
 7. **R7. Multi-CLI parity.** The detection and reporting of assistant arrangements SHALL operate symmetrically across all four supported assistants (`claude`, `gemini`, `copilot`, `antigravity`).
 8. **R8. Automated test coverage.** Automated regression tests under `scripts/tests/` SHALL verify:
    - `scripts/status-mcp-server.sh` exits 1 and reports lockout when the daemon is serving and an assistant is in `stdio`.

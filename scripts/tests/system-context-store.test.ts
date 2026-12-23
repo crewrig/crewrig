@@ -68,6 +68,24 @@ describe("retrieval protocol presence", () => {
   });
 });
 
+// Spec 0308 R15: Claude Code workers load 60-tools.md but not 60-memory.md.
+describe("obligations that bind every agent", () => {
+  const tools = fs.readFileSync(path.join(RULES, "60-tools.md"), "utf8");
+  const sections = tools
+    .split(/\n(?=## )/)
+    .filter((s) => s.startsWith("## Memory obligations that bind every agent\n"));
+
+  it("60-tools.md holds the section once, within 1,600 bytes", () => {
+    assert.equal(sections.length, 1);
+    assert.ok(Buffer.byteLength(sections[0]) <= 1600);
+  });
+
+  it("states the Obsidian consent rule and the MemPalace MCP-only rule", () => {
+    assert.match(sections[0], /Obsidian[^\n]*never write without explicit consent/i);
+    assert.match(sections[0], /`mempalace_\*` MCP tools\. Never run the `mempalace` shell command/);
+  });
+});
+
 describe("no durable trust write: delegation stays non-vacuous", () => {
   it("keeps the two test titles the delegation relies on", () => {
     const run = fs.readFileSync(

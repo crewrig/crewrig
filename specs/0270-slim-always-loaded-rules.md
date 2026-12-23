@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1727
-version: 1.2.0
+version: 1.3.0
 ---
 
 # Slim the always-loaded rules
@@ -155,6 +155,23 @@ on-demand store is `artifacts/core/system-context/`, installed to
     20 KB is not an acceptance criterion of this ticket.
 16. The implementation SHALL NOT ship in the same pull request as any other
     work package of epic #1724.
+17. **Compression of `60-tools.md` (issue #2545).** The text of
+    `artifacts/core/rules/60-tools.md`, including the sections *User-gate
+    validation backend*, *Scannable Recap Format* and *Idiomatic French* that
+    requirement 2a names, MAY be rewritten in a shorter form. For that rewrite,
+    "unchanged in text" (requirement 2a), the stub of a page that holds only
+    rationale (requirements 2, 2b and 6) and the ban on changes of meaning
+    (requirement 6) no longer bind. In their place, every obligation of the
+    former text SHALL be kept, or its removal or change SHALL be listed in the
+    obligation inventory of the plan on issue #2545. The budget of requirement 10
+    SHALL be lowered with the rewrite.
+
+    The measurement and the owner's waiver are those recorded in requirement 2a:
+    both drafts rewrote this file too. Two of the failed S6 runs of the first
+    draft answered an English prompt in French, so the *Idiomatic French* section
+    was reworded; all five S6 runs of the second draft answered in English. The
+    merged text of this file differs from the second draft by the word
+    "explicitly" in its introduction, and that last wording is not measured.
 
 ## Scenarios
 
@@ -172,9 +189,15 @@ Then  the result is at most 25,300 and the recorded stub overhead is at most 1,6
 
 **Scenario:** Behavioural sections are not touched
 
-Given the implementation diff of `artifacts/core/rules/60-tools.md`
+Given the diff of `artifacts/core/rules/60-tools.md` in the implementation of issue #1727
 When  the *Idiomatic French*, *Scannable Recap Format* and *User-gate validation backend* sections are compared with `main`
 Then  their text is byte-identical
+
+**Scenario:** A shortened rule keeps its obligations
+
+Given an obligation of `60-tools.md` before issue #2545
+When  a reader looks for it in the compressed file
+Then  it is stated there, or the plan inventory of issue #2545 lists its removal or change
 
 **Scenario:** A relocated block stays reachable
 
