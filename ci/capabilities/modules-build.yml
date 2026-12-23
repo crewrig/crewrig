@@ -78,6 +78,7 @@ capabilities:
       - ".github/agents/**"
       - ".github/skills/**"
       - "config/**"
+      - "templates/org-ci/**"
       - "hooks/**"
       - "taskfiles/**"
       - "ci/capabilities/**"

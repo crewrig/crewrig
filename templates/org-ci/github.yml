@@ -1,0 +1,34 @@
+# CrewRig: checks the organization's components before they are merged.
+#
+# `node crewrig init` wrote this file once. It belongs to your organization now: edit it freely, no CrewRig
+# command rewrites it.
+name: CrewRig
+
+on:
+  pull_request:
+  push:
+    # A workflow file cannot name "the default branch". Change this list when yours has another name.
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      # The CrewRig version that crewrig.pin.json names. Without the cache, the launcher downloads it again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.crewrig/versions
+          key: crewrig-${{ runner.os }}-${{ hashFiles('crewrig.pin.json') }}
+      - name: Build the components
+        run: node crewrig build

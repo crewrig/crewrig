@@ -13,7 +13,7 @@
 // The one dependency on the launcher's cache layout is DIGEST_MARKER, the file that records the digest an
 // entry was verified against; tests use it only to forge a "same version, other digest" entry.
 
-// test-select: reads templates/org-repo/**, scripts/lib/**, scripts/*.ts, hooks/**, artifacts/core/**, config/**, model-mappings/**, schemas/**, tests/e2e/**, .github/skills/**, .claude/skills/**, .agents/skills/**, .gemini/**, crewrig.entry.json
+// test-select: reads templates/org-repo/**, templates/org-ci/**, scripts/lib/**, scripts/*.ts, hooks/**, artifacts/core/**, config/**, model-mappings/**, schemas/**, tests/e2e/**, .github/skills/**, .claude/skills/**, .agents/skills/**, .gemini/**, crewrig.entry.json
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

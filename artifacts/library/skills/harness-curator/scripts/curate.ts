@@ -27,7 +27,7 @@ void (async () => {
     '# Reads friction reports from MemPalace `wing="harness-friction"` (or from',
     "# stdin in test mode), clusters them by subcategory/room, composes issue",
     "# bodies, and either prints the result as JSON (`--dry-run`, default) or",
-    "# opens one GitHub issue per cluster via `gh` (`--apply`).",
+    "# opens one issue per cluster through the forge CLI of its target (`--apply`).",
     "#",
     "# V0 is descriptive-only: the artifact opened is an *issue*, not an MR.",
     "# The actual fix (diff) lands later, either human-authored or via the",
@@ -47,7 +47,8 @@ void (async () => {
     "#",
     "# Options:",
     "#   --dry-run        Output JSON of clusters that would become issues (default).",
-    "#   --apply          Open issues via `gh issue create`. Requires gh authenticated.",
+    "#   --apply          Open issues via `gh`, `glab` or `tea`, by each target's forge.",
+    "#                    Requires only those CLIs that the targets need, authenticated.",
     "#   --from-stdin     Read frictions JSON list from stdin instead of MemPalace.",
     "#                    For unit tests and dry-runs without a live wing.",
     "#   --target-repo    Force a single issue target repo (overrides per-friction",
@@ -413,8 +414,41 @@ void (async () => {
     if (deep || dryRun) return void process.stdout.write(`${out}\n`);
 
     // --apply: one issue per cluster via apply.py; V0 is descriptive-only (issues, not MRs).
-    if (which("gh") === undefined)
-      return fail(3, "Error: --apply requires the 'gh' CLI to be installed and authenticated.");
+    // Only the CLI of each cluster's target forge is required, as apply.py picks it (spec 0323 R7).
+    let targets: string[];
+    try {
+      const rep = JSON.parse(out) as { clusters?: { target_repo?: string }[] };
+      targets = (Array.isArray(rep.clusters) ? rep.clusters : []).map((c) => c.target_repo ?? "");
+    } catch {
+      return fail(1, "Error: the curator output is not JSON; run it with --dry-run to inspect it.");
+    }
+    /** The CLI that apply.py runs for a target: the host decides, as its `_detect_forge` reads it (spec 0323 R3). */
+    const cliFor = (target: string): string => {
+      let host = "";
+      try {
+        host = new URL(
+          target.trim().includes("://") ? target.trim() : `https://${target.trim()}`,
+        ).hostname.toLowerCase();
+      } catch {
+        // an unparsable target has no host, so it is a tea target, as apply.py reads it
+      }
+      const gitlabHosts = (process.env.CREWRIG_GITLAB_HOSTS ?? "")
+        .split(",")
+        .map((h) => h.trim().toLowerCase())
+        .filter((h) => h !== "");
+      if (host === "github.com") return "gh";
+      if (host === "gitlab.com" || host.startsWith("gitlab.") || gitlabHosts.includes(host))
+        return "glab";
+      return "tea";
+    };
+    const missing = [...new Set(targets.map(cliFor))].filter((cli) => which(cli) === undefined);
+    if (missing.length > 0)
+      return fail(
+        3,
+        ...missing.map(
+          (cli) => `Error: --apply requires the '${cli}' CLI to be installed and authenticated.`,
+        ),
+      );
     const applyArgs = [...py.pre, path.join(dir, "apply.py"), ...(dedup ? ["--dedup"] : [])];
     process.exitCode = (await run(py.file, applyArgs, "feed", env, `${out}\n`)).status;
   };

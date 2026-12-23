@@ -82,10 +82,10 @@ When  the author runs `node crewrig init`
 Then  the exit code is 0, no pipeline file is created, and the output says so and names --ci; with `--ci gitlab` instead, .gitlab-ci.yml is created.
 ```
 
-**Scenario:** A pull request that breaks a component is stopped
+**Scenario:** A pull request with a component that build refuses is stopped
 
 ```text
-Given an organization repository with the scaffolded pipeline, and a change that makes a SKILL.md invalid
+Given an organization repository with the scaffolded pipeline, and a change that gives a component a `metadata.tools` value outside the vocabulary of the format, which `build` refuses (spec 0320 R20 lists what it refuses, what it skips with a warning and what it does not check)
 When  the change is proposed in a pull request or a merge request
 Then  the job runs `node crewrig build`, which names the file and exits with code 1, and the job fails.
 ```
@@ -295,7 +295,7 @@ Then  the launcher exits with code 12, follows no redirect, and caches and execu
 - A Renovate (or other bot) configuration that bumps `crewrig.pin.json`, scaffolded or documented: tracked by its own issue (owner decision of 2026-12-23 on #2155); the pin remains a hand-edited, reviewed file.
 - `setup`, `build`, `update` and every command beyond `init`; the files the framework reads from the organization directories; the `.gitignore` for personal layers (WP4, which owns that content); the exit-code binding of WP4's commands (R10 asks their specs for it).
 - `config/SOUL.md.template`, `config/PROFILE.md.template`, the `config/claude`, `config/gemini` and `config/copilot` templates and the memory-server service files in the archive: left to WP4 with `setup`.
-- A repository URL with more than two path segments (a project in a GitLab subgroup) as `feedback_repo`: recorded in `docs/cli-matrix/parity-gaps.md` and tracked by its own issue (owner decision of 2026-12-23 on #2155); a Gitea or Forgejo pipeline, recorded in the same place; publishing or packaging the organization's artifacts from CI.
+- A repository URL with more than two path segments (a project in a GitLab subgroup) as `feedback_repo`: recorded in `docs/cli-matrix/parity-gaps.md` and tracked by its own issue (owner decision of 2026-12-23 on #2155); a Gitea or Forgejo pipeline, recorded in the same place; publishing or packaging the organization's artifacts from CI; and a stricter check than `build` in the pipeline (`author check`, spec 0320), a candidate for a later change once the launcher serves it.
 - Creating or publishing the GitHub template repository (an administrator act), signature verification, authenticated mirrors, restricting the base URL host, cache pruning, the standalone binary, the one-command setup (0288 *Out of scope*; WP8).
 - Overlay path declarations or any `crewrig.config.toml` key beyond the two of R16.
 - Editing `docs/adr/0022-distribution-model.md` in the spec-PR (R18 assigns it to the implementation PR), and correcting the job names in `docs/framework-release.md`, a documentation follow-up the plan folds in without a requirement.

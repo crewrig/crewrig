@@ -51,7 +51,7 @@ const AGENTS_HOME: Readonly<Record<CliName, string>> = {
   antigravity: ".gemini/config/agents",
 };
 
-/** The one script that needs a checkout (owned by #2155): not started here. */
+/** The one script that needs a checkout (owned by #2581): not started here. */
 const OWNED_ELSEWHERE = new Set(["harness-curator/scripts/schedule-curator.ts"]);
 
 const seg = (rel: string): string[] => rel.split("/");

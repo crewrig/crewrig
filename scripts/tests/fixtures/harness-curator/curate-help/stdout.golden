@@ -3,7 +3,7 @@
 # Reads friction reports from MemPalace `wing="harness-friction"` (or from
 # stdin in test mode), clusters them by subcategory/room, composes issue
 # bodies, and either prints the result as JSON (`--dry-run`, default) or
-# opens one GitHub issue per cluster via `gh` (`--apply`).
+# opens one issue per cluster through the forge CLI of its target (`--apply`).
 #
 # V0 is descriptive-only: the artifact opened is an *issue*, not an MR.
 # The actual fix (diff) lands later, either human-authored or via the
@@ -23,7 +23,8 @@
 #
 # Options:
 #   --dry-run        Output JSON of clusters that would become issues (default).
-#   --apply          Open issues via `gh issue create`. Requires gh authenticated.
+#   --apply          Open issues via `gh`, `glab` or `tea`, by each target's forge.
+#                    Requires only those CLIs that the targets need, authenticated.
 #   --from-stdin     Read frictions JSON list from stdin instead of MemPalace.
 #                    For unit tests and dry-runs without a live wing.
 #   --target-repo    Force a single issue target repo (overrides per-friction

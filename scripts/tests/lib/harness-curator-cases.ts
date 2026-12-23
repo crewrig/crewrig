@@ -90,7 +90,10 @@ const CURATE: HcCase[] = [
   cur("python-exit-2-apply", ["--apply"], {
     stubs: [pythonStub({ exit: 2, err: "curate.py: boom" }), ghStub()],
   }),
-  cur("apply-without-gh", ["--apply"], { stubs: [pythonStub({ out: CLUSTERS })] }),
+  // The report shape of curate.py: the CLI that --apply requires is read from each cluster's target (spec 0323 R7).
+  cur("apply-without-gh", ["--apply"], {
+    stubs: [pythonStub({ out: `{"clusters":${CLUSTERS}}` })],
+  }),
   cur("apply-gh", ["--apply"], { stubs: [pythonStub({ out: CLUSTERS }), ghStub()] }),
   cur("apply-gh-dedup", ["--apply", "--dedup", "--from-stdin"], {
     stubs: [pythonStub({ out: CLUSTERS }), ghStub()],

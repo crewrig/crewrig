@@ -188,7 +188,7 @@ describe("R13 and R19: the template, the launcher and init, end to end", () => {
     const run = await runLauncher(rig, dir, ["init"], { env: { [VARIABLE]: server.origin } });
 
     assert.equal(run.code, 0, run.out);
-    assertScaffold(dir, FEEDBACK);
+    assertScaffold(dir, FEEDBACK, { pipeline: "github" });
   });
 
   test("init converts a GitHub scp-style origin (scenario)", async () => {
@@ -198,7 +198,37 @@ describe("R13 and R19: the template, the launcher and init, end to end", () => {
     const run = await runLauncher(rig, dir, ["init"], { env: { [VARIABLE]: server.origin } });
 
     assert.equal(run.code, 0, run.out);
-    assertScaffold(dir, "https://github.com/acme/cfg");
+    assertScaffold(dir, "https://github.com/acme/cfg", { pipeline: "github" });
+  });
+
+  test("init on a GitLab origin scaffolds the GitLab pipeline from the archive (scenario)", async () => {
+    const { rig, server, dir } = await world();
+    withOrigin(rig, dir, "git@gitlab.com:acme/cfg.git");
+
+    const run = await runLauncher(rig, dir, ["init"], { env: { [VARIABLE]: server.origin } });
+
+    assert.equal(run.code, 0, run.out);
+    assertScaffold(dir, "https://gitlab.com/acme/cfg", { pipeline: "gitlab" });
+    assert.ok(run.out.includes(".gitlab-ci.yml"), run.out);
+  });
+
+  test("init on an unknown forge scaffolds no pipeline, and --ci gives one (scenario)", async () => {
+    const { rig, server, dir } = await world();
+    const env = { [VARIABLE]: server.origin };
+    const origin = "https://git.acme.example/acme/cfg";
+    withOrigin(rig, dir, origin);
+    const chosen = copyTemplate(rig, pinOf(archive));
+    withOrigin(rig, chosen, origin);
+
+    const detected = await runLauncher(rig, dir, ["init"], { env });
+    const explicit = await runLauncher(rig, chosen, ["init", "--ci", "gitlab"], { env });
+
+    assert.equal(detected.code, 0, detected.out);
+    assertScaffold(dir, origin);
+    assert.match(detected.out, /no CI pipeline was scaffolded/i);
+    assert.match(detected.out, /--ci\b/);
+    assert.equal(explicit.code, 0, explicit.out);
+    assertScaffold(chosen, origin, { pipeline: "gitlab" });
   });
 
   test("init refuses the upstream origin with code 2 and writes nothing (scenario)", async () => {

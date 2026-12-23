@@ -38,10 +38,24 @@ export function catalogFiles(): string[] {
   return listed.stdout.split("\0").filter((name) => name !== "");
 }
 
+export type Pipeline = "github" | "gitlab" | "none";
+
+/** Each forge's pipeline: the file `init` writes and the file the pinned version ships (spec 0314 R15, R22). */
+export const PIPELINES: Readonly<
+  Record<Exclude<Pipeline, "none">, { rel: string; source: string }>
+> = {
+  github: { rel: ".github/workflows/crewrig.yml", source: "templates/org-ci/github.yml" },
+  gitlab: { rel: ".gitlab-ci.yml", source: "templates/org-ci/gitlab-ci.yml" },
+};
+
 /** The sorted listing of a template copy after a successful init (treeList format). */
-export function expectedListing(template: readonly string[] = TEMPLATE_FILES): string[] {
+export function expectedListing(
+  template: readonly string[] = TEMPLATE_FILES,
+  pipeline: Pipeline = "none",
+): string[] {
   const files = [
     ...template,
+    ...(pipeline === "none" ? [] : [PIPELINES[pipeline].rel]),
     "crewrig.config.toml",
     "config/ORGANIZATION.md",
     "config/TOOLS.md",
@@ -76,11 +90,19 @@ export function readConfig(dir: string): ConfigFile {
 export function assertScaffold(
   dir: string,
   feedbackRepo: string,
-  options: { source?: string; template?: readonly string[] } = {},
+  options: { source?: string; template?: readonly string[]; pipeline?: Pipeline } = {},
 ): void {
-  const { source = REPO, template = TEMPLATE_FILES } = options;
+  const { source = REPO, template = TEMPLATE_FILES, pipeline = "none" } = options;
   const listing = treeList(dir).filter((line) => line !== ".git/" && !line.startsWith(".git/"));
-  assert.deepEqual([...listing].sort(), expectedListing(template));
+  assert.deepEqual([...listing].sort(), expectedListing(template, pipeline));
+  if (pipeline !== "none") {
+    const { rel, source: shipped } = PIPELINES[pipeline];
+    assert.deepEqual(
+      fs.readFileSync(path.join(dir, rel)),
+      fs.readFileSync(path.join(source, shipped)),
+      `${rel} is a byte-for-byte copy of ${shipped}`,
+    );
+  }
 
   for (const file of catalogFiles()) {
     assert.deepEqual(

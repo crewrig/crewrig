@@ -69,6 +69,10 @@ config/expertise
 config/teams
 config/level
 
+# The CI pipelines that `crewrig init` copies, one per forge (spec 0314 R15, R22).
+templates/org-ci/github.yml
+templates/org-ci/gitlab-ci.yml
+
 # The archive-root package.json (spec 0315 R11, delta-03): a mapped file, `<archive-path> <- <source>`, that ships
 # the tracked `{"name": "crewrig", "type": "module"}` under the archive's own package.json. It is not the
 # repository's package.json.

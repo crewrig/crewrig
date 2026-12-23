@@ -248,6 +248,7 @@ capabilities:
       - "hooks/**"
       - "artifacts/**/scripts/**"
       - "extensions/**"
+      - "templates/org-ci/**"
       - "package.json"
       - "package-lock.json"
     portability: portable
@@ -281,6 +282,7 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "templates/org-repo/**"
+      - "templates/org-ci/**"
       - "crewrig.entry.json"
       - "scripts/crewrig-cli.ts"
       - "scripts/lib/crewrig-cli/**"

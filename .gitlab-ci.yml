@@ -4231,6 +4231,7 @@ build-components-ts:
         - ".github/agents/**"
         - ".github/skills/**"
         - "config/**"
+        - "templates/org-ci/**"
         - "hooks/**"
         - "taskfiles/**"
         - "ci/capabilities/**"
@@ -4568,6 +4569,7 @@ crewrig-extension-ts:
         - "scripts/crewrig-cli.ts"
         - "crewrig.entry.json"
         - "templates/org-repo/**"
+        - "templates/org-ci/**"
         - "scripts/tests/crewrig-extension-*.test.ts"
         - "scripts/tests/install-extension-*.test.ts"
         - "scripts/tests/framework-release-extensions-bundle.test.ts"
@@ -4762,6 +4764,7 @@ crewrig-launcher-ts-b:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "templates/org-repo/**"
+        - "templates/org-ci/**"
         - "crewrig.entry.json"
         - "scripts/crewrig-cli.ts"
         - "scripts/lib/crewrig-cli/**"
@@ -5080,6 +5083,7 @@ crewrig-module-type-node-24-0:
         - "hooks/**"
         - "artifacts/**/scripts/**"
         - "extensions/**"
+        - "templates/org-ci/**"
         - "package.json"
         - "package-lock.json"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
@@ -5096,6 +5100,7 @@ crewrig-launcher-ts:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^main$|^release\//'
       changes:
         - "templates/org-repo/**"
+        - "templates/org-ci/**"
         - "crewrig.entry.json"
         - "scripts/crewrig-cli.ts"
         - "scripts/lib/crewrig-cli/**"
@@ -5293,6 +5298,7 @@ release-framework-modules-ts:
         - "artifacts/core/fragments/**"
         - "artifacts/core/shared/references/**"
         - ".claude/skills/init-*/**"
+        - "templates/org-ci/**"
         - ".gemini/skills/init-*/**"
         - ".gemini/commands/init-*"
         - ".github/skills/init-*/**"
@@ -5799,6 +5805,7 @@ setup-modules-ts:
         - "artifacts/community/**"
         - "artifacts/org/**"
         - "config/**"
+        - "templates/org-ci/**"
         - "model-mappings/**"
         - "hooks/**"
         - "scripts/lib/mempalace-transcript/**"

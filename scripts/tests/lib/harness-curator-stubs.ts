@@ -1,5 +1,5 @@
 // harness-curator-stubs.ts — the stub tools of the curator differential (spec 0258 R28, R29, PLAN v2
-// step 19): `gh`, the recording interpreter, `pipx`, `uname`, `fzf`, `crontab`, `systemctl`,
+// step 19): `gh`, `glab`, the recording interpreter, `pipx`, `uname`, `fzf`, `crontab`, `systemctl`,
 // `launchctl`. They are written into a sandbox's `bin/` at test time (never tracked) by
 // harness-curator-observe.ts; `{ROOT}` is the sandbox root and `{CALLS}` its argv log.
 
@@ -99,3 +99,18 @@ export const crontabStub = (): StubFile =>
 
 /** `systemctl` and `launchctl` succeed and log their argv. */
 export const managerStub = (name: "systemctl" | "launchctl"): StubFile => stub(name, "exit 0\n");
+
+/**
+ * `glab`: a call whose arguments hold `PUT` exits `putExit`, one holding `POST` exits `postExit`; with `postFailNth`
+ * the n-th POST (1-based) also fails. Every other call succeeds.
+ */
+export const glabStub = (
+  opts: { putExit?: number; postExit?: number; postFailNth?: number } = {},
+): StubFile =>
+  stub(
+    "glab",
+    `case " $* " in\n  *" PUT "*) exit ${opts.putExit ?? 0} ;;\n  *" POST "*)\n` +
+      `    n=$(cat '{ROOT}/bin/.glab-post' 2>/dev/null || echo 0)\n    n=$((n + 1))\n    echo "$n" > '{ROOT}/bin/.glab-post'\n` +
+      `    ${opts.postFailNth === undefined ? ":" : `[ "$n" = "${opts.postFailNth}" ] && exit 1`}\n` +
+      `    exit ${opts.postExit ?? 0} ;;\nesac\nexit 0\n`,
+  );
