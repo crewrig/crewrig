@@ -5,9 +5,8 @@
 # The completed config/TOOLS.md is overlay — owned by your org.
 #
 # IMPORTANT: This file covers ORGANIZATION-SPECIFIC tool preferences only.
-# Framework-critical instructions (three-tier memory architecture, MemPalace
-# protocol, harness engineering loop, Sequential Thinking, Obsidian access
-# model) are shipped by the upstream CrewRig framework in the core rules files
+# Framework-critical instructions (MemPalace protocol, harness
+# engineering loop, Obsidian access model) are shipped by the upstream CrewRig framework in the core rules files
 # deployed at priority 60 (~/.claude/rules/60-memory.md and 60-tools.md). This file is
 # deployed at priority 65 and layers organization-specific settings on top.
 #
@@ -46,16 +45,16 @@
 
 <!--
   List MCP servers that are specific to your organization's integrations.
-  These are servers beyond the framework defaults (MemPalace,
-  SequentialThinking) that your agents should be aware of.
+  These are servers beyond the framework default (MemPalace)
+  that your agents should be aware of.
 
   For each server, note:
   - Its name as registered (e.g., `jira`, `confluence`)
   - What it is used for
   - Any usage constraints or guidance
 
-  Framework MCP servers (MemPalace, SequentialThinking) are
-  already covered by the core rules file — do not redeclare them here.
+  The framework MCP server (MemPalace) is
+  already covered by the core rules file — do not redeclare it here.
 
   Example:
   - `jira` — Jira Cloud integration. Use for reading issue details and

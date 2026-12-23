@@ -198,9 +198,9 @@ framework content; use this file only for:
 - **Tooling Preferences** — editors, terminal setup, communication
   platforms, and any org-wide CLI tools that are always available.
 - **MCP Server Declarations** — MCP servers specific to the organization's
-  integrations (Jira, Confluence, Slack, internal APIs). Framework MCP
-  servers (MemPalace, SequentialThinking) are registered by the setup
-  scripts — do not redeclare them here. If the organization
+  integrations (Jira, Confluence, Slack, internal APIs). The framework MCP
+  server (MemPalace) is registered by the setup
+  scripts — do not redeclare it here. If the organization
   has no additional MCP servers, write "No additional MCP servers beyond
   the framework defaults."
 - **Workflow Preferences** — org-wide workflow conventions not already

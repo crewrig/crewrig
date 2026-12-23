@@ -106,10 +106,9 @@ other generated-output-class member.
   // declaring one there is a manifest validation error.
   //
   // Each key is a server name (convention: "default" for single-server
-  // extensions), except the FRAMEWORK-RESERVED names `mempalace` and
-  // `sequentialthinking` (spec 0180 requirement 12) — declaring a server under either
-  // is a manifest validation error naming the extension and the reserved
-  // name.
+  // extensions), except the FRAMEWORK-RESERVED name `mempalace`
+  // (spec 0180 requirement 12) — declaring a server under it is a manifest
+  // validation error naming the extension and the reserved name.
   //
   // Vocabulary (spec 0180 requirement 1 — a non-conforming declaration is a
   // hard build failure, never a silent transformation, per spec 0180
@@ -343,7 +342,7 @@ section survives.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `mcpServers` | object | MCP server definitions, one per-CLI translation for all four tools (spec 0180 requirement 2/3). Name must not be a framework-reserved name (`mempalace`, `sequentialthinking` — spec 0180 requirement 12) |
+| `mcpServers` | object | MCP server definitions, one per-CLI translation for all four tools (spec 0180 requirement 2/3). Name must not be a framework-reserved name (`mempalace` — spec 0180 requirement 12) |
 | `mcpServers[name].transport` | string | `"stdio"` (default) \| `"http"` \| `"sse"` |
 | `mcpServers[name].command` | string | Executable name (stdio only, required, non-empty) |
 | `mcpServers[name].args` | string[] | Arguments (stdio only). Supports the ONE neutral path token, `${extensionRoot}` (spec 0180 requirement 6) — no other `${...}` token is admissible here |

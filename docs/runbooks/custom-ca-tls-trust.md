@@ -58,7 +58,7 @@ framework's network-touching operations to the mechanism that fixes them.
 | Framework operation | Tool | Trust mechanism (macOS + Linux) |
 |---|---|---|
 | MemPalace install (`pipx install mempalace`, `pipx inject … chromadb`) | pip / uv | `PIP_CERT`, `REQUESTS_CA_BUNDLE`; for uv `UV_SYSTEM_CERTS=true` (use the OS store; `UV_NATIVE_TLS=1` on older uv) or `SSL_CERT_FILE` |
-| MCP server launch (`npx …`, sequential-thinking) | Node.js / npm | `NODE_EXTRA_CA_CERTS`; npm also honours `npm config set cafile <CA>` |
+| MCP server launch (`npx …`) | Node.js / npm | `NODE_EXTRA_CA_CERTS`; npm also honours `npm config set cafile <CA>` |
 | Version control over HTTPS | git | `GIT_SSL_CAINFO=<CA>` (or `git config --global http.sslCAInfo <CA>`) |
 | Tool/binary installers (taskfile / yq / plannotator via `curl` or `wget`) | curl / wget | `CURL_CA_BUNDLE`; `curl --cacert <CA>`; `wget --ca-certificate <CA>` |
 | Build & CI phases (`npm install`, `apt-get`, registry pulls) | node / apt / … | `NODE_EXTRA_CA_CERTS`, and the OS store the package manager already reads |

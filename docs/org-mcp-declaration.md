@@ -147,16 +147,62 @@ strings, so write `3` as `"3"`.
 
 ## Precedence and collision warnings
 
-- **Reserved names win for the framework (R10).** The names `mempalace` and
-  `sequentialthinking` are framework-managed (`MCP_RESERVED_NAMES` in
-  the retired `scripts/lib/common.sh`). An org declaration under a reserved name is **not
-  applied**; setup prints a non-silent warning.
+- **Reserved names win for the framework (R10).** The name `mempalace` is
+  framework-managed (`MCP_RESERVED_NAMES` is `["mempalace"]`). An org
+  declaration under a reserved name is **not applied**; setup prints a
+  non-silent warning. `sequentialthinking` is not reserved (see
+  [The `sequentialthinking` server](#the-sequentialthinking-server)).
 - **Org wins over an operator's hand-added server (R11).** If an org-declared
   name collides, under a non-reserved name, with a server an operator added by
   hand, the org declaration wins and setup prints a non-silent warning naming
   the server (the operator's prior entry stays in the timestamped backup).
 - **Everything else survives (R6).** Any operator server the org channel does
   not name is preserved unchanged.
+
+## The `sequentialthinking` server
+
+Setup registers no `sequentialthinking` server on Claude Code, Gemini CLI,
+Copilot CLI or Antigravity CLI, and no longer asks about it. The name is not
+reserved, so an organization can declare it like any other server, in
+`mcp-servers.org.json` or in a tier `mcp-servers/` directory, and an operator
+can add it by hand.
+
+```json
+{
+  "sequentialthinking": {
+    "transport": "stdio",
+    "command": "npx",
+    "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"]
+  }
+}
+```
+
+**Earlier installations.** A rerun of setup removes an entry that exactly
+equals a shape an earlier CrewRig setup wrote: the shell-wrapper form
+`bash <repo>/scripts/lib/tls-exec.sh npx -y @modelcontextprotocol/server-sequential-thinking`
+or the Node-wrapper form `node <repo>/scripts/tls-exec.ts npx -y ...`
+(`npx.cmd` on Windows). It prints
+`sequentialthinking: removed the entry an earlier CrewRig setup wrote (backup: <path>)`.
+On Claude Code the cleanup runs `claude mcp remove --scope user sequentialthinking`;
+if that fails, setup says so and goes on. The retired answer
+`--answer install-seqthink=<yes|no>` is still accepted and only prints the
+"question was not asked" warning.
+
+**The direct form is kept.** An entry that differs in any way, including the
+direct `npx -y @modelcontextprotocol/server-sequential-thinking` with no
+wrapper (the public install command of the server), is the operator's and
+stays. To remove it by hand:
+
+| CLI | Removal |
+|---|---|
+| Claude Code | `claude mcp remove --scope user sequentialthinking` |
+| Gemini CLI | delete the `sequentialthinking` member of `mcpServers` in `~/.gemini/settings.json` |
+| Copilot CLI | delete the `sequentialthinking` member of `mcpServers` in `~/.copilot/mcp-config.json` |
+| Antigravity CLI | delete the `sequentialthinking` member of `mcpServers` in `~/.gemini/config/mcp_config.json` |
+
+**Rollback.** If an organization declared the server, remove the declaration,
+run setup once on the current version so the install record is rewritten, then
+roll back.
 
 ## Per-CLI delivery
 

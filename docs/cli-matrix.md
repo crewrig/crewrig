@@ -467,11 +467,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 ### 7c — MCP server configuration file
 
 - **Feature:** MCP server configuration file — pre-existing **non-reserved** `mcpServers` declarations are preserved
-  across a setup run on all four CLIs (spec 0089). The names `mempalace` / `sequentialthinking` are **framework-reserved**
-  (`MCP_RESERVED_NAMES` in `scripts/lib/org-mcp.ts`; formerly `scripts/lib/common.sh`, retired in #1344): framework-wins
-  on selection (the reserved entry replaces any prior one), removed on decline (a decline that since spec 0113
-  no longer exists for `mempalace` — setup registers it against the shared HTTP daemon by default, row 10;
-  `sequentialthinking` keeps its decline), each with a non-silent warning + timestamped backup. The two overwrite-based
+  across a setup run on all four CLIs (spec 0089). The name `mempalace` is **framework-reserved**
+  (`MCP_RESERVED_NAMES` is `["mempalace"]` in `scripts/lib/org-mcp.ts`; formerly `scripts/lib/common.sh`, retired in #1344): framework-wins
+  on selection (the reserved entry replaces any prior one), with a non-silent warning + timestamped backup (setup registers it against the shared HTTP daemon by default, row 10).
+  Setup registers no `sequentialthinking` server on any of the four CLIs and asks no question about it (#2551); the name is not reserved, so an organization or an operator can declare it. A rerun removes an entry that exactly equals a shell-wrapper or Node-wrapper shape an earlier CrewRig setup wrote (Claude: `claude mcp remove --scope user`, a failure is reported and setup goes on), with the line `sequentialthinking: removed the entry an earlier CrewRig setup wrote (backup: <path>)`; any other entry, including the direct `npx -y` form, is the operator's and is kept. `--answer install-seqthink=<yes|no>` is a retired id that only warns The two overwrite-based
   setups (Copilot/Antigravity) get this by folding the captured pre-run config back over the framework write via the
   shared `merge_preexisting_mcp_servers` helper. Gemini merges `settings.json` in place instead (spec 0214,
   `scripts/lib/setup/gemini-settings.ts`; the shell function `gemini_settings_write` was retired in #1344): its
@@ -499,13 +498,11 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Claude Code:** ✅ User-managed via `claude mcp add` / `~/.claude/mcp.json` (no repo template — managed per-user
   by the CLI). **Reference behavior for spec 0089 R5** — the idempotent server-add already preserves operator
   declarations
-- **Gemini CLI:** ✅ `config/gemini/settings.json` → `~/.gemini/settings.json` (2 servers: MemPalace,
-  SequentialThinking; no forge MCP — CLI-only forge access per spec 0090). Merged in place, never rebuilt (spec 0214):
+- **Gemini CLI:** ✅ `config/gemini/settings.json` → `~/.gemini/settings.json` (1 server: MemPalace; no forge MCP — CLI-only forge access per spec 0090). Merged in place, never rebuilt (spec 0214):
   every operator key, hook and non-reserved `mcpServers` entry is kept, template keys are seeds an operator value
   overrides, and only `context.fileName` (ordered union) and the reserved entries are framework-owned; a commented file
   is read as Gemini CLI reads it, with a warning that the comments stay only in the timestamped backup
-- **Copilot CLI:** ✅ `config/copilot/mcp-config.json.template` → `~/.copilot/mcp-config.json` (2 servers: MemPalace,
-  SequentialThinking; no forge MCP — CLI-only forge access per spec 0090; deployed by `setup-copilot-interactive.ts`).
+- **Copilot CLI:** ✅ `config/copilot/mcp-config.json.template` → `~/.copilot/mcp-config.json` (1 server: MemPalace; no forge MCP — CLI-only forge access per spec 0090; deployed by `setup-copilot-interactive.ts`).
   Preserves pre-existing non-reserved `mcpServers` across setup (spec 0089)
 - **Antigravity CLI:** ✅ `~/.gemini/config/mcp_config.json` `mcpServers` block written by
   `setup-antigravity-interactive.ts` (spec 0054 / PR #443). Preserves pre-existing non-reserved `mcpServers` across
@@ -694,7 +691,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Feature:** Org-declared MCP server delivery (spec 0091) — the org-owned root manifest `mcp-servers.org.json` (a
   CLI-agnostic neutral schema keyed by name: `transport` stdio/http/sse → command/args/env or url/headers) is
   translated into each CLI's native MCP shape and folded **after** the spec-0089 operator merge, so precedence is **framework-reserved >
-  org > operator-pre-existing**. R10 — an org declaration under a reserved name (`mempalace`/`sequentialthinking`) is
+  org > operator-pre-existing**. R10 — an org declaration under a reserved name (`mempalace`; `sequentialthinking` is no longer reserved, #2551) is
   NOT applied (framework wins), warned. R11 — a non-reserved org name that collides with an operator entry wins,
   warned. **stdio and http/sse reach all four CLIs (grounded). The neutral `url` maps to each CLI's native remote key:
   Antigravity `serverUrl` (no transport `type`), Copilot/Claude `{type,url}`, and — repaired by spec 0180 PLAN v5 step
@@ -1277,8 +1274,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   **[GAP]** Antigravity CLI `themes`. Gemini CLI has a destination for every type. Before any write, the preflight of
   `build` and `setup` refuses, with code 1 naming the file: an entry of `mcp-servers/` or `themes/` that is not a
   `<name>.json` JSON object, a `<name>` outside `^[A-Za-z0-9][A-Za-z0-9_.-]*$` (the rule of `mcp-servers.org.json`, so
-  that `claude mcp add` never reads a name as an option), a framework-reserved server name (`mempalace`,
-  `sequentialthinking`), and a policy that would replace a rule file the framework deploys (`00-soul.md` ...). Since
+  that `claude mcp add` never reads a name as an option), a framework-reserved server name (`mempalace`), and a policy that would replace a rule file the framework deploys (`00-soul.md` ...). Since
   PR #2261, `manage-claude-component` also skips such a name before any spawn, prints every organization name escaped,
   and its `FAILED` line names the declaration file instead of the command and its arguments. An `mcp-servers/<name>.json`
   declaration is one neutral server for every CLI, Claude Code included, with the translation of the org manifest (spec
@@ -1556,7 +1552,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   implementation) (invoked from row 13's four builders). The neutral vocabulary and the positional path-token rule are
   validated by `ext_validate_mcp_shape` / `ext_validate_mcp_tokens` / `ext_validate_mcp_names` in the same file; both
   are re-grounded by `scripts/probe-extension-mcp-token.ts` / `docs/runbooks/extension-mcp-token-probe.md`.
-  Framework-reserved names (`mempalace`, `sequentialthinking`) are refused everywhere (R12). **`cwd` (for stdio) and
+  The framework-reserved name (`mempalace`) is refused everywhere (R12). **`cwd` (for stdio) and
   `timeout` (for stdio, http, sse) are admitted into the neutral vocabulary (spec 0185 / issue #1035)**, translated
   symmetrically across both extension and org declaration channels. Peripheral fields (`description`, `includeTools`,
   `excludeTools`, `trust`) remain refused.
