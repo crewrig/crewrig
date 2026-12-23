@@ -1,37 +1,37 @@
 {
  "pass": {
   "status": 0,
-  "stdout": "OK: AGENTS.md is 100 bytes (threshold: 19100 bytes)\n",
+  "stdout": "OK: AGENTS.md is 100 bytes (threshold: 15200 bytes)\n",
   "stderr": ""
  },
  "fail": {
   "status": 1,
   "stdout": "",
-  "stderr": "ERROR: AGENTS.md is 30000 bytes — meets or exceeds the 19100-byte threshold.\nExtract more content to docs/ to bring AGENTS.md below 19 100 bytes.\n"
+  "stderr": "ERROR: AGENTS.md is 30000 bytes — meets or exceeds the 15200-byte threshold.\nExtract more content to docs/ to bring AGENTS.md below 15 200 bytes.\n"
  },
- "b19099": {
+ "b15199": {
   "status": 0,
-  "stdout": "OK: AGENTS.md is 19099 bytes (threshold: 19100 bytes)\n",
+  "stdout": "OK: AGENTS.md is 15199 bytes (threshold: 15200 bytes)\n",
   "stderr": ""
  },
- "b19100": {
+ "b15200": {
   "status": 1,
   "stdout": "",
-  "stderr": "ERROR: AGENTS.md is 19100 bytes — meets or exceeds the 19100-byte threshold.\nExtract more content to docs/ to bring AGENTS.md below 19 100 bytes.\n"
+  "stderr": "ERROR: AGENTS.md is 15200 bytes — meets or exceeds the 15200-byte threshold.\nExtract more content to docs/ to bring AGENTS.md below 15 200 bytes.\n"
  },
- "b19101": {
+ "b15201": {
   "status": 1,
   "stdout": "",
-  "stderr": "ERROR: AGENTS.md is 19101 bytes — meets or exceeds the 19100-byte threshold.\nExtract more content to docs/ to bring AGENTS.md below 19 100 bytes.\n"
+  "stderr": "ERROR: AGENTS.md is 15201 bytes — meets or exceeds the 15200-byte threshold.\nExtract more content to docs/ to bring AGENTS.md below 15 200 bytes.\n"
  },
  "multi": {
   "status": 1,
   "stdout": "",
-  "stderr": "ERROR: AGENTS.md is 19100 bytes — meets or exceeds the 19100-byte threshold.\nExtract more content to docs/ to bring AGENTS.md below 19 100 bytes.\n"
+  "stderr": "ERROR: AGENTS.md is 15200 bytes — meets or exceeds the 15200-byte threshold.\nExtract more content to docs/ to bring AGENTS.md below 15 200 bytes.\n"
  },
  "default": {
   "status": 0,
-  "stdout": "OK: AGENTS.md is 42 bytes (threshold: 19100 bytes)\n",
+  "stdout": "OK: AGENTS.md is 42 bytes (threshold: 15200 bytes)\n",
   "stderr": ""
  }
 }
