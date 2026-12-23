@@ -63,8 +63,9 @@ export function check(
   files: ShippedFile[],
   exemptions: readonly Exemption[] = [],
   bundles: readonly Bundle[] = [],
+  extra: readonly string[] = [],
 ): CheckResult {
-  return findSelfContainedViolations(files, exemptions, bundles);
+  return findSelfContainedViolations(files, exemptions, bundles, extra);
 }
 
 export function tokensOf(result: CheckResult, archivePath: string): string[] {

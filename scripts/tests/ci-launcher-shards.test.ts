@@ -38,6 +38,8 @@ const LINUX_ONLY = [
   "crewrig-author-check.test.ts",
   "crewrig-author-evals.test.ts",
   "crewrig-author-promote.test.ts",
+  "crewrig-author-format.test.ts",
+  "crewrig-author-dispatch.test.ts",
   "crewrig-feedback-routing.test.ts",
 ];
 

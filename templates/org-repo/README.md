@@ -174,14 +174,10 @@ type: skill
 
 Use `type: agent` in an `AGENT.md`.
 
-The full format, the one `build` checks, is described in the CrewRig component format
-reference for your pinned version:
-`https://github.com/crewrig/crewrig/blob/crewrig-v<version>/artifacts/FORMAT.md`, where
-`<version>` is the `version` member of `crewrig.pin.json` (for example `1.0.0`,
-which gives the tag `crewrig-v1.0.0`). Read its sections "Source File Format", "Field Reference" and
-"Build Outputs", and replace `artifacts/core/` or `artifacts/community/` with
-`artifacts/org/` wherever it names a source path. Its section "Provenance & Forks" does
-not apply to this repository.
+The full format, the one `build` checks, is the reference of your pinned version:
+`node crewrig author format` prints it, `--section <slug>` prints one section and `--path`
+its file. It is generated with the pinned version, so it cannot go stale in this
+repository. Read its sections "Source File Format", "Field Reference" and "Build Outputs".
 
 Follow the steps below.
 
@@ -289,7 +285,7 @@ the pin.
 
 `node crewrig <command> [arguments...]` runs the pinned CrewRig version in your working
 directory with your arguments unchanged and returns its exit code. The commands are
-`init`, `build`, `setup` and `update`; any other command exits with code 2, except
+`init`, `build`, `setup`, `update` and the optional `author` commands; any other command exits with code 2, except
 the internal `extension` family described in "Install an extension".
 
 | Command | Options |
@@ -302,6 +298,18 @@ the internal `extension` family described in "Install an extension".
 `--org-dir` names the organization repository when you run the command from another
 directory. Once started, `build`, `setup` and `update` exit with 0 (success), 1 (failure) or 2 (usage
 error: unknown option, missing or unknown `--cli`).
+
+### Authoring commands (optional)
+
+These commands serve whoever writes a component. Each one is optional: `build`, `setup`
+and `update` do not need them.
+
+| Command | Status | What it does |
+| --- | --- | --- |
+| `node crewrig author format [--path \| --section <slug>]` | optional | Prints the format reference of the pinned version, its path, or one of its sections. |
+| `node crewrig author check [<name>...] [--strict] [--json] [--base <ref>]` | optional | Runs the quality, description-length, version and metadata checks on the components of `artifacts/org/` and `artifacts/community/`. |
+| `node crewrig author evals <skill> --mock` | optional | Checks the wiring of a skill's evals offline; a real run is not offered from this repository in this version. |
+| `node crewrig author promote <skill\|agent\|command> <name> [--dry-run]` | optional | Moves a component from `artifacts/community/` to `artifacts/org/` after the checks; the move is then reviewed in a pull request. |
 
 ### The pin
 

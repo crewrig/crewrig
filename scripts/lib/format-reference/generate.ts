@@ -18,6 +18,12 @@
 import { fail, findMarkers } from "./markers.ts";
 import type { FieldsMarker, Marker } from "./markers.ts";
 
+/**
+ * The reference's path under the framework tree, beneath its git-ignored `dist/` (spec 0320 R4). It lives here, not in
+ * the build step, so that `author format` (a module of the archive) reads the same path.
+ */
+export const REFERENCE_PATH = "dist/reference/organization-format.md";
+
 /** The note that follows the reference's H1: the framework version it is the reference of. */
 const NOTE =
   "> Reference for the framework version this archive ships, which the `version` of " +

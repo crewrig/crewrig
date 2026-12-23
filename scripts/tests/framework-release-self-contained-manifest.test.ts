@@ -52,6 +52,47 @@ describe("self-contained check: the vault AGENTS.md mention is not a finding", (
   });
 });
 
+// ------------------------------------------------------- the generated format reference (spec 0320 R5)
+
+describe("self-contained check: the generated format reference is read as an explicit extra path", () => {
+  const REFERENCE = "dist/reference/organization-format.md";
+  const TEXT = "# Reference\n\nThe rule is in `docs/x.md`.\n";
+
+  it("is not read without the extra path: dist/reference/ is outside the shipped set (R3 is not widened)", () => {
+    const files = listOf({ [REFERENCE]: TEXT });
+
+    assert.deepEqual(tokensOf(check(files), REFERENCE), []);
+  });
+
+  it("is read with the extra path: the CrewRig path it names is a finding of that file", () => {
+    const files = listOf({ [REFERENCE]: TEXT });
+
+    assert.deepEqual(tokensOf(check(files, [], [], [REFERENCE]), REFERENCE), ["docs/x.md"]);
+  });
+
+  it("an extra path that the list does not hold is not read", () => {
+    const files = listOf({ "dist/other.md": TEXT });
+
+    assert.deepEqual(check(files, [], [], [REFERENCE]).findings, []);
+  });
+
+  it("the generated reference of this checkout passes, and its text is read through the extra path", () => {
+    const real = path.join(REPO, REFERENCE);
+    assert.ok(
+      fs.existsSync(real),
+      `${REFERENCE} is absent: run node scripts/build-components.ts first`,
+    );
+    const text = fs.readFileSync(real, "utf8");
+
+    assert.deepEqual(check(listOf({ [REFERENCE]: text }), [], [], [REFERENCE]).findings, []);
+    const appended = `${text}\nSee \`docs/x.md\`.\n`;
+    assert.deepEqual(
+      tokensOf(check(listOf({ [REFERENCE]: appended }), [], [], [REFERENCE]), REFERENCE),
+      ["docs/x.md"],
+    );
+  });
+});
+
 // ------------------------------------------------------------------------- the real manifest
 
 describe("self-contained check: the real manifest list", () => {

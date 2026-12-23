@@ -230,22 +230,28 @@ function scanFile(
  * returns the findings that no exemption hides, and the exemptions that match no token. A bundle (the class
  * `bundled-entry`) is exempt from the text rules; its first-party `inputs` are read as a second set and labelled
  * `<bundle> (source <input>)`. Nothing is read outside `files` and the `inputs` of `bundles`.
+ *
+ * `extra` names archive paths of `files` that are read as shipped text whatever the shipped set holds: the generated
+ * organization format reference, which lies beneath `dist/reference/` (spec 0320 R5). It is an argument, not an entry of
+ * the shipped set, so the set of spec 0318 R3 is not widened; a path of `extra` that is not in `files` is not read.
  */
 export function findSelfContainedViolations(
   files: readonly ShippedFile[],
   exemptions: readonly Exemption[] = INTERIM_EXEMPTIONS,
   bundles: readonly Bundle[] = [],
+  extra: readonly string[] = [],
 ): CheckResult {
   assertWellFormed(exemptions, "exemptions");
   const list = files.map((file) => file.path);
   const ctx: Context = { archive: new Set(list), list };
   const roots = componentRoots(list);
   const bundled = bundledEntries(bundles);
+  const explicit = new Set(extra);
   const raw: Array<Finding & { readonly column: number }> = [];
   for (const file of files) {
     if (bundled.has(file.path)) continue;
     const root = rootOf(file.path, roots);
-    if (!isShipped(file.path, root)) continue;
+    if (!explicit.has(file.path) && !isShipped(file.path, root)) continue;
     // A file with no component root keeps its imports inside its extension tree (spec 0318 R3).
     const importRoot = root ?? extensionTreeOf(file.path);
     for (const finding of scanFile(file.path, file.path, file.abs, root, importRoot, ctx))

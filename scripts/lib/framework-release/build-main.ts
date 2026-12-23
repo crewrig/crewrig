@@ -8,6 +8,7 @@ import { parseFlags, required, UsageError } from "./cli.ts";
 import type { Io } from "./cli.ts";
 import { EXTENSIONS_DIR, stageExtensions } from "./extensions.ts";
 import { MANIFEST_FILE, parseManifestEntries, resolveManifest } from "./manifest.ts";
+import { REFERENCE_PATH } from "../format-reference/generate.ts";
 import { findSelfContainedViolations, formatReport, INTERIM_EXEMPTIONS } from "./self-contained.ts";
 import { stageJsYaml } from "./vendor.ts";
 import { releaseNotes } from "./notes.ts";
@@ -61,7 +62,11 @@ export async function main(
       typeof flags["manifest"] === "string"
         ? INTERIM_EXEMPTIONS.filter((entry) => listed.has(entry.file))
         : INTERIM_EXEMPTIONS;
-    const report = formatReport(findSelfContainedViolations(files, exemptions, bundles));
+    // The generated organization format reference is read too, as an explicit extra path: it lies beneath dist/reference/,
+    // outside the shipped set of R3 (spec 0320 R5).
+    const report = formatReport(
+      findSelfContainedViolations(files, exemptions, bundles, [REFERENCE_PATH]),
+    );
     if (report.length > 0) {
       for (const line of report) io.err(line);
       io.err("Error: the self-contained check (spec 0318 R5) failed; no archive was written");

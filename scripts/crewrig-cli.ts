@@ -3,7 +3,8 @@
 // verbatim; this file dispatches `init`, `build`, `setup`, `update` and `catalog`, and the `mempalace`, `history`,
 // `machine` and `usage` families of spec 0319, the internal `extension` family of spec 0321, and refuses any other
 // command with exit 2, never with a launcher code (10 to 14). The command modules live under scripts/lib/crewrig-cli/
-// and the setup and build modules they reuse under scripts/lib/setup/ and scripts/lib/build-components/.
+// and the setup and build modules they reuse under scripts/lib/setup/ and scripts/lib/build-components/. The `author`
+// family (spec 0320 R1, 0315 R55) runs its four subcommands here, each module parsing its own arguments.
 //
 // The first import strips the CrewRig environment that the commands must not read (spec 0315 R12): it runs before
 // any other module of this file is evaluated.
@@ -27,7 +28,10 @@ import { runFamily } from "./lib/crewrig-cli/runtime/run.ts";
 const VERSION_ROOT = path.resolve(import.meta.dirname, "..");
 
 const COMMANDS =
-  "init, build, setup, update, catalog, mempalace, history, machine, usage, extension";
+  "init, build, setup, update, catalog, author, mempalace, history, machine, usage, extension";
+
+/** The subcommands of the `author` family (spec 0320 R1): `format`, `check`, `evals` and `promote`. */
+const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote"];
 
 const io = {
   out: (line: string) => void process.stdout.write(`${line}\n`),
@@ -100,6 +104,36 @@ async function runCatalogCommand(rest: readonly string[]): Promise<number> {
   });
 }
 
+/**
+ * `author format|check|evals|promote` (spec 0320 R1): the subcommand names the module, which parses the rest and checks the
+ * organization directory itself. An absent or unknown subcommand is a usage error that names the four (exit 2); the unknown
+ * one is not echoed, since a message never echoes an argument.
+ */
+async function runAuthorCommand(rest: readonly string[]): Promise<number> {
+  const [subcommand, ...argv] = rest;
+  if (subcommand === undefined || !AUTHOR_SUBCOMMANDS.includes(subcommand)) {
+    io.err(
+      `crewrig author: ${subcommand === undefined ? "a subcommand is required" : "unknown subcommand"}. Accepted: ${AUTHOR_SUBCOMMANDS.join(", ")}.`,
+    );
+    return 2;
+  }
+  const request = { argv, cwd: process.cwd(), versionRoot: VERSION_ROOT, io };
+  if (subcommand === "format") {
+    const { runAuthorFormat } = await import("./lib/crewrig-cli/author/format.ts");
+    return commandCode(runAuthorFormat(request));
+  }
+  if (subcommand === "check") {
+    const { runAuthorCheck } = await import("./lib/crewrig-cli/author/check.ts");
+    return commandCode(await runAuthorCheck(request));
+  }
+  if (subcommand === "evals") {
+    const { runAuthorEvals } = await import("./lib/crewrig-cli/author/evals.ts");
+    return commandCode(await runAuthorEvals(request));
+  }
+  const { runAuthorPromote } = await import("./lib/crewrig-cli/author/promote.ts");
+  return commandCode(await runAuthorPromote(request));
+}
+
 async function dispatch(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
   if (command === undefined) {
@@ -108,6 +142,7 @@ async function dispatch(argv: readonly string[]): Promise<number> {
   }
   if (isOrgCommand(command)) return runOrganizationCommand(command, rest);
   if (command === "catalog") return runCatalogCommand(rest);
+  if (command === "author") return runAuthorCommand(rest);
   const family = familyNamed(command);
   if (family !== undefined) {
     return runFamily(family, rest, {

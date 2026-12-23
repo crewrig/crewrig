@@ -2,8 +2,19 @@
 // (spec 0320 R4, R5). The build calls it on the generated text before it writes anything
 // (build-components/format-reference.ts), and the tests call the same function, so the rule lives once.
 //
-// Converge with findSelfContainedViolations (spec 0318 R5, delta-03 R3, WP13) when that check lands on
-// this branch: the two rules must then be one function, not two.
+// Two rules apply to the reference, and they stay two. The archive build also runs spec 0318 R5's
+// findSelfContainedViolations on it (framework-release/build-main.ts, with the reference as its extra
+// path). The two accept different texts, so one cannot replace the other without changing what one of
+// them accepts. Measured on single-line texts (2026-12-23):
+//   - refused here, accepted by 0318: a `..` segment (`../x/y`); an absolute POSIX or drive path
+//     (`/docs/x`, `C:\x`); a lower- or mixed-case `agents.md`, `taskfile.yml` or `adr-0022`; a
+//     `templates/` first segment; a first segment in another case (`Docs/x`).
+//   - refused by 0318, accepted here: a `~/.crewrig/versions/<v>/<path>` whose path is not in the
+//     archive; a `task <target>` on a fenced line that does not start with `task`.
+//   - refused by both: `docs/`, `specs/`, `scripts/`, `taskfiles/`, `extensions/`, `ci/`, `artifacts/`
+//     other than `artifacts/org/`, an upper-case `ADR-NNNN`, and a `task <target>` in a code span.
+// Converging would change acceptance on both sides, so each rule keeps its behaviour. The owner decides
+// whether spec 0318 R3 takes the first list or this rule takes the second (spec 0320 R5 says "one rule").
 //
 // Pure: the text in, the findings out; line numbers are 1-based. Allowed without a finding: an https
 // URL (removed before the scan), the organization directory (`artifacts/org/...`, `dist/...`,

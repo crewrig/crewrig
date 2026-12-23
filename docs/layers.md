@@ -340,6 +340,8 @@ from the examples layer.
 | `artifacts/org/agents/` | Organization-validated agents — promoted from `artifacts/community/` after internal review. Compiled by the tier-agnostic build like any other tier (ADR-0011, spec 0019); installed to the user home on opt-in. |
 | `artifacts/org/{commands,policies,mcp-servers,themes}/` | The authored types of the tier `org`, the same as those of `artifacts/community/` above. In a two-root run `build` compiles the commands into `dist/org/` and `setup` installs every type on opt-in for the tier, to the fork-mode destination of each CLI, printing one line for each pair that has none (spec 0315 R19, R26). The `mcp-servers` declarations are translated as those of `artifacts/community/mcp-servers/` above (spec 0315 R33 to R35). |
 
+The author commands of spec 0320 read the tiers `org` and `community` of the organization directory and no others. `author check` checks the components of both tiers; `author evals <skill>` runs the evals of a skill of either tier and writes beneath `dist/evals/`; `author promote` moves one component from `artifacts/community/` to `artifacts/org/`, the only one of them that moves a file. `author format` reads no tier: it prints the format reference of the pinned version. None of them writes in the tiers except that move.
+
 ### Org overlay carve-outs in core trees (spec 0020)
 
 Org-owned paths nested within otherwise-core trees. The upstream

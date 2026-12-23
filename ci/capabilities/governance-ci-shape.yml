@@ -97,6 +97,8 @@ capabilities:
           - "scripts/*"
           - "scripts/e2e/**"
           - "scripts/lib/**"
+          - "scripts/tests/crewrig-author-format.test.ts"
+          - "scripts/tests/crewrig-author-dispatch.test.ts"
           - "package-lock.json"
           - "scripts/tests/crewrig-author-check.test.ts"
           - "scripts/tests/crewrig-author-evals.test.ts"
