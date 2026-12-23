@@ -8,11 +8,9 @@
 ## When this applies
 
 Any time the agent is asked to treat a project ticket (a GitHub issue, a PR
-task, a feature request, or any equivalent unit of tracked work), the
-**first action** is to assemble a team of relevant specialist agents sized
-to the ticket's scope. This applies even for tickets that look small at
-first glance — the cost of assembling a team is low, the cost of solo
-rework is high.
+task, a feature request, or any equivalent unit of tracked work), it staffs the
+ticket as the [*Staffing rule*](#staffing-rule) below says, before starting the
+work.
 
 <a id="claude-code-implicit-team"></a>
 
@@ -164,7 +162,8 @@ says what the coordinator decides and what the brief carries, never how a
 given tool delivers it. Every coordinator call re-reads a large context, so
 each rule below removes a call or a decision from the workers.
 
-1. **Size before assignment.** Decide the tier, whether a spec is
+1. **Size before assignment.** Decide the tier (`trivial` needs the user's
+   confirmation, see [*Staffing rule*](#staffing-rule)), whether a spec is
    needed, the interaction mode and the branch name, and write them in the
    brief. A worker is never left to choose the tier, least of all under a "no
    new issues" constraint, where open sizing drifts toward spec amendments.
@@ -222,22 +221,29 @@ sequential discipline delivers the same specialist division of labour the
 coordination bus provides elsewhere.
 
 <a id="solo-work-prohibition"></a>
+<a id="staffing-rule"></a>
 
-## Solo work prohibition
+## Staffing rule
 
-**Never** treat a multi-step ticket with inline solo work when specialist
-agents are available. Inline solo work on a ticket is reserved for trivial
-single-file edits explicitly scoped that way by the user. If in doubt,
-assemble the team.
+Staff a ticket as its complexity tier says
+([tier table](templates.md#team-sizing-by-complexity)). The tier comes from the
+spec or the issue, and the orchestrator never lowers it. On a tracked issue,
+the `trivial` tier is set or confirmed by the user, and a logbook comment quotes
+that confirmation. A `complexity: trivial` line alone is not a confirmation;
+without one, staff the ticket as `small`. The user's approval of a spec that
+declares `trivial` is a confirmation.
 
-**Issue-anchored work forces a team.** When the unit of work references a
-tracked GitHub issue number, assembling a team is mandatory: such work
-SHALL NOT be downgraded to the `trivial` tier's inline handling on the
-basis of perceived small scope. "Small fix" and "scoped solo work" are
-orthogonal — a two-line fix on a tracked issue still requires a team. The
-trivial single-file inline exemption above applies only to a change the
-user explicitly scopes as inline with no tracked issue behind it; it never
-applies to issue-anchored work, however small the fix looks.
+- Every pull request gets a cold `pr-reviewer`, whatever its tier.
+- From the `small` tier up, `developer` writes code, and `pr-logbook` writes the
+  pull request body and the logbook entries.
+- The orchestrator writes specs, documentation and CI definitions itself, with
+  the matching skill.
+- At the `trivial` tier, the orchestrator may write everything.
+- A review fix goes back to whoever wrote the change.
+- Brief each specialist once, and do not redo its work.
+
+Decision and evidence:
+[ADR-0031](../adr/0031-ship-a-subagent-only-for-model-routing-a-boundary.md).
 
 <a id="team-shutdown"></a>
 

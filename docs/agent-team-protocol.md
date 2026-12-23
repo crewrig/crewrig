@@ -4,7 +4,7 @@
 
 <!-- crewrig-doc: published=false -->
 
-Project tickets are multi-step work. They must be treated by a **team of specialist agents**, not by a single agent working solo inline.
+Project tickets are multi-step work. They are staffed by complexity tier, as the [*Staffing rule*](agent-team-protocol/orchestrator.md#staffing-rule) says.
 
 The team protocol below governs the **DEV stage** of the lifecycle
 defined in [ADR-0010](adr/0010-spec-plan-review-lifecycle.md).
@@ -25,8 +25,8 @@ A spawn brief cites the one role file (and anchor) its role needs, not the whole
 | Role | Cite |
 |---|---|
 | `developer` | [worktree-isolation](agent-team-protocol/worktree-isolation.md#worktree-isolation); add [built-components](agent-team-protocol/built-components.md#built-components) when the ticket edits `artifacts/` |
-| `tester` | [solo-work-prohibition](agent-team-protocol/orchestrator.md#solo-work-prohibition) |
-| `doc-writer` | [solo-work-prohibition](agent-team-protocol/orchestrator.md#solo-work-prohibition) |
+| `tester` | [staffing-rule](agent-team-protocol/orchestrator.md#staffing-rule) |
+| `doc-writer` | [staffing-rule](agent-team-protocol/orchestrator.md#staffing-rule) |
 | `architect` | [seated-review-passes](agent-team-protocol/templates.md#seated-review-passes) |
 | `pr-logbook` | [shared-template-rules](agent-team-protocol/templates.md#shared-template-rules) |
 | `pr-reviewer` | [seated-review-passes](agent-team-protocol/templates.md#seated-review-passes) |
@@ -46,7 +46,7 @@ Moved to [orchestrator](agent-team-protocol/orchestrator.md#no-coordination-surf
 
 ## Solo work prohibition
 
-Moved to [orchestrator](agent-team-protocol/orchestrator.md#solo-work-prohibition).
+Replaced by the *Staffing rule*: [orchestrator](agent-team-protocol/orchestrator.md#staffing-rule).
 
 ## Worktree Isolation
 

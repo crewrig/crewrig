@@ -4,7 +4,7 @@
 
 **Status:** Proposed (issue #1733, epic #1724 WP6). Amends
 [ADR-0010](0010-spec-plan-review-lifecycle.md). Option b shipped as spec 0277 with N=3.
-Item g reviewed by [ADR-0031](0031-ship-a-subagent-only-for-model-routing-a-boundary.md): still deferred.
+Item g reviewed by [ADR-0031](0031-ship-a-subagent-only-for-model-routing-a-boundary.md): still deferred for code; documentation and CI definitions take that shape.
 
 ## Context
 

@@ -6,7 +6,7 @@
 
 Accepted
 
-Accepted on 2026-12-22 at the PLAN gate of issue #2375, which also covers finding F3 of #2320. Amends the team sizing of [ADR-0010](0010-spec-plan-review-lifecycle.md) and rules on item g of [ADR-0020](0020-risk-proportional-ceremony.md), which stays deferred. This ADR changes no agent and no rule by itself: the current protocol applies until the pull requests under *Follow-up work* land.
+Accepted on 2026-12-22 at the PLAN gate of issue #2375, which also covers finding F3 of #2320. Amends the team sizing of [ADR-0010](0010-spec-plan-review-lifecycle.md) and rules on item g of [ADR-0020](0020-risk-proportional-ceremony.md), which stays deferred for code; documentation and CI definitions take that shape. This ADR changes no agent and no rule by itself: the current protocol applies until the pull requests under *Follow-up work* land.
 
 ## Context
 
@@ -24,7 +24,7 @@ The reference model is the mid-tier one that the coordinator playbook in `orches
 2. **Boundary.** A tool restriction that the shell cannot bypass.
 3. **Independence.** Its result is worthless if it shares the author's context.
 
-For a proposed agent on a cheaper model, the share is estimated from runs of a generic subagent that does the same work with the skill. Without such runs, the agent can only ship as an exception until it is measured.
+For a proposed agent on a cheaper model, the share is estimated from runs of a generic subagent that does the same work with the skill. Without such runs, the agent does not ship: the work runs in a generic subagent until the share is known. An exception applies only to an agent that already ships.
 
 An agent that fails may stay only as an exception with a written exit condition. An exception is not a precedent: a new agent has to pass the test.
 
@@ -63,7 +63,7 @@ The prohibition answered a real failure (#280), where the orchestrator judged a 
 
 Issue #2375 asked whether to keep the agent for AUTO mode only. It would run there on the reference model and pass no property. The orchestrator therefore runs the skill itself in every mode, as *Step 0* of `templates.md` already describes, and may hand long drafting to a generic subagent after the interview. The cold review of the spec does not change.
 
-### ADR-0020 item g stays deferred
+### ADR-0020 item g stays deferred for code
 
 Item g would let one author and one cold reviewer handle a `small` ticket. ADR-0020 deferred it for lack of a price per spawn, and to keep the orchestrator from authoring what it then coordinates. It allowed a revisit only if small-tier cost was "still dominated by team overhead".
 
@@ -123,13 +123,13 @@ The figures come from the local Claude Code transcripts of one contributor: 1,15
 
 ## Follow-up work
 
-None of this is done here. #2375 stays open for it.
+None of this is done by this ADR itself. #2375 stays open for what remains.
 
 1. Narrow the text of #2374 to `pr-reviewer`.
 2. Check that each of the four CLIs offers a generic subagent, before any retirement.
 3. Move the method of `ci-debugger`, `ci-parity` and `ci-configurator` into skills.
-4. Apply the staffing rule in `AGENTS.md`, `docs/agent-team-protocol/orchestrator.md` and `docs/agent-team-protocol/templates.md`, and align the tier table of ADR-0010.
+4. Apply the staffing rule in `AGENTS.md`, `docs/agent-team-protocol/orchestrator.md` and `docs/agent-team-protocol/templates.md`, and align the tier table of ADR-0010. Done in #2559, which also has `pr-logbook` write the pull request body and the logbook from the `small` tier up.
 5. Retire the agents one pull request at a time, with their compiled copies, their tests and the CLI matrix rows.
-6. Update the routing matrix in `docs/retroactive-loop.md` and its copy in ADR-0010: the `spec` row names `spec-author`, and the `tech` row sends every fix to `developer`, even when the orchestrator wrote the change. Update `docs/interaction-modes.md`, which also names `spec-author`.
+6. Update the routing matrix in `docs/retroactive-loop.md` and its copy in ADR-0010. Done in #2559: the `tech` row sends a fix back to whoever wrote the change. Remaining, when `spec-author` is retired: the `spec` row and `docs/interaction-modes.md`, which name that agent.
 7. Amend in place the implemented specs that require a retired agent or the current staffing, in the pull request that changes each one. Known cases: spec 0002 (the `spec-author` agent), spec 0006 (the `small` team), spec 0050 (a CI parity agent) and spec 0302 (the CI agents). Search the other specs before each retirement.
 8. Measure cost, turns and review passes per completed ticket, on 3 comparable tickets before and after each step.

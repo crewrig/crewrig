@@ -63,6 +63,18 @@ const EXCEPTIONS: readonly ParagraphException[] = [
     remaining: 0,
     requirement: "R8",
   },
+  // #2559 (0025 R1, R2, R6): the solo-work prohibition is replaced by the Staffing rule.
+  {
+    prefix: "**Never** treat a multi-step ticket with inline solo work when",
+    remaining: 0,
+    requirement: "0025 R1, R2, R6 (#2559)",
+  },
+  // #2559 (0025 R1, R2, R6): the issue-anchored paragraph is removed; its MUST sentence is in OBLIGATION_EXCEPTIONS.
+  {
+    prefix: "**Issue-anchored work forces a team.** When the unit of work references a",
+    remaining: 0,
+    requirement: "0025 R1, R2, R6 (#2559)",
+  },
 ];
 
 // Baseline paragraphs deliberately reworded by a later spec. The frozen baseline is never edited:
@@ -174,6 +186,34 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "Running `git branch -D` while",
     requirement: "0155 R1, ADR-0030 d.6",
   },
+  // #2559 (0025 R1, R2, R6): the opening paragraph staffs by tier, not by a team of specialists.
+  {
+    prefix: "Project tickets are multi-step work. They must be treated by",
+    from: "They must be treated by a **team of specialist agents**, not by a single agent working solo inline.",
+    to: "They are staffed by complexity tier, as the [*Staffing rule*](docs/agent-team-protocol/orchestrator.md#staffing-rule) says.",
+    requirement: "0025 R1, R2, R6 (#2559)",
+  },
+  // #2559 (0025 R1, R2, R6): "When this applies" hands staffing to the Staffing rule.
+  {
+    prefix: "Any time the agent is asked to treat a project ticket (a GitHub issue, a PR",
+    from: "the\n**first action** is to assemble a team of relevant specialist agents sized\nto the ticket's scope. This applies even for tickets that look small at\nfirst glance — the cost of assembling a team is low, the cost of solo\nrework is high.",
+    to: "it staffs the\nticket as the [*Staffing rule*](#staffing-rule) below says, before starting the\nwork.",
+    requirement: "0025 R1, R2, R6 (#2559)",
+  },
+  // #2559 (0025 R1, R2, R6): Template 2 gives the documentation row to the orchestrator with the doc-writer skill.
+  {
+    prefix: "| Order | Role | Responsibility |\n|---|---|---|\n| 1 | `doc-writer`",
+    from: "| 1 | `doc-writer` | Write / update the documentation |",
+    to: "| 1 | orchestrator, with the `doc-writer` skill | Write / update the documentation |",
+    requirement: "0025 R1, R2, R6 (#2559)",
+  },
+  // #2559 (0006 R4): the trivial and small tier rows follow the Staffing rule.
+  {
+    prefix: "| Tier | DEV-stage team | Notes |\n|---|---|---|\n| `trivial` | No team",
+    from: "No team — orchestrator handles the work inline in a single turn. | Bypasses `spec-author` per *Standard Team Templates → Step 0*, so the orchestrator runs the ticket pickup check (`task -x ticket-pickup -- --issue <N>`, [`docs/ticket-ownership.md`](docs/ticket-ownership.md)) itself before its first authoring action, and stops on any non-zero exit. The artifact-validation gate(s) of the declared interaction mode — realised through the `user-validate` skill — and the distinct merge-authorization gate still apply to inline work. |\n| `small` | `developer` + `pr-logbook` + `pr-reviewer`.",
+    to: "The orchestrator may write everything inline, the pull request included. A cold `pr-reviewer` reviews it. | On a tracked issue, the user sets or confirms this tier ([*Staffing rule*](docs/agent-team-protocol/orchestrator.md#staffing-rule)). Bypasses `spec-author` per *Standard Team Templates → Step 0*, so the orchestrator runs the ticket pickup check (`task -x ticket-pickup -- --issue <N>`, [`docs/ticket-ownership.md`](docs/ticket-ownership.md)) itself before its first authoring action, and stops on any non-zero exit. The artifact-validation gate(s) of the declared interaction mode — realised through the `user-validate` skill — and the distinct merge-authorization gate still apply to inline work. |\n| `small` | `developer` (code) + `pr-logbook` + `pr-reviewer`. The orchestrator writes documentation and CI definitions.",
+    requirement: "0006 R4 (#2559)",
+  },
 ];
 
 /** The paragraph as amended, or undefined when the baseline paragraph carries no amendment. */
@@ -195,7 +235,14 @@ interface ObligationException {
   readonly prefix: string;
   readonly location: string;
 }
-const OBLIGATION_EXCEPTIONS: readonly ObligationException[] = [];
+const OBLIGATION_EXCEPTIONS: readonly ObligationException[] = [
+  // #2559 (0025 R1, R2, R6): the issue-anchored MUST sentence is no longer carried verbatim.
+  {
+    prefix:
+      "**Issue-anchored work forces a team.** When the unit of work references a tracked GitHub issue number,",
+    location: "docs/agent-team-protocol/orchestrator.md#staffing-rule",
+  },
+];
 
 // Files whose protocol references the anchor guard resolves.
 const REFERENCING_FILES = [
@@ -509,10 +556,10 @@ describe("agent-team-protocol split guards (spec 0274)", () => {
   test("mutation: an amended paragraph reverted to neither form is caught", () => {
     for (const a of AMENDMENTS) {
       const failures = withMutation((root) => {
-        for (const rel of ROLE_FILES) {
+        for (const rel of [INDEX, ...ROLE_FILES]) {
           const f = path.join(root, rel);
           const t = fs.readFileSync(f, "utf8");
-          const tail = a.to.slice(-20); // link targets differ in role files, so mutate the tail
+          const tail = a.to.slice(-20); // link targets differ between files, so mutate the tail (the index too, #2559)
           if (t.includes(tail)) fs.writeFileSync(f, t.replace(tail, "REWORDED WITHOUT AMENDMENT"));
         }
       });

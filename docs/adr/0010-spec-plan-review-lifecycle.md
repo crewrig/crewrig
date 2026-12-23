@@ -229,7 +229,7 @@ A misrouted `tech` finding wastes one team-respawn; a misrouted
 
 | Finding class | Loop target | Re-spawn | Spec-PR impact |
 |---|---|---|---|
-| `tech` | DEV | developer + tester | none |
+| `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if the touched surface includes test code | none |
 | `arch` | PLAN | architect → developer + tester | none |
 | `spec` | SPECS | spec-author → architect → developer + tester | in-place spec amendment in the PR under review (ADR-0029; was a new delta-spec PR per #170) |
 
@@ -291,8 +291,8 @@ the spec PR) validates the tier.
 
 | Tier | Team for DEV | PLAN-revision cap | Notes |
 |---|---|---|---|
-| **trivial** | inline (orchestrator only) | 1 | No team spawn, no worktree, no logbook (the issue itself suffices). Reserved for single-file edits with no test surface. Cold plan review: not applicable (unchanged). |
-| **small** | `developer` + `pr-logbook` + `pr-reviewer` | 1 | Worktree required. No architect, no tester. Cold plan review: not applicable (unchanged). |
+| **trivial** | orchestrator inline + `pr-reviewer` | 1 | On a tracked issue, the user sets or confirms this tier ([ADR-0031](0031-ship-a-subagent-only-for-model-routing-a-boundary.md)). No worktree when the *Pre-Edit Guard* exemption applies. No separate logbook (the issue itself suffices). Reserved for single-file edits with no test surface. Cold plan review: not applicable (unchanged). |
+| **small** | `developer` (code) + `pr-logbook` + `pr-reviewer`; the orchestrator writes documentation and CI definitions | 1 | Worktree required. No architect. No tester unless the change carries a test surface. Cold plan review: not applicable (unchanged). |
 | **standard** | Templates 1 / 2 / 3 from `AGENTS.md` → *Agent Team Protocol* | 2 | Current default. Cold plan review: conditional, decided by `scripts/check-plan-review.ts` (spec 0277). |
 | **large** | `architect`-led decomposition into sub-specs, then one standard team per sub-spec | 5 | Each sub-spec gets its own spec PR (each amended in place per ADR-0029; was chained via the delta mechanism). Cold plan review: always. |
 
@@ -426,9 +426,9 @@ These examples define expected artifacts so downstream tickets
 | SPECS | Spec id `2026-T-0001-readme-typo` | Single-line WHAT: "Fix spelling of 'receive' in README.md." Tier: `trivial`. Mode: INTERMEDIATE. |
 | PLAN | One-line confirmation on the ticket issue | "No design decisions beyond the spec; proceeding to DEV." |
 | DEV | Inline edit by orchestrator | One-line diff. |
-| REVIEW | Self-review by orchestrator | Expected classes: none. |
+| REVIEW | Cold `pr-reviewer` | Expected classes: none. |
 
-Expected iterations: 1. No team spawn. Logbook is the ticket itself.
+Expected iterations: 1. No team beyond the reviewer. Logbook is the ticket itself.
 
 ### Example 2 — Standard change
 
