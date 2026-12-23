@@ -227,8 +227,10 @@ else uses it.
 template does not provide. Without `--feedback-repo` and without a usable
 `origin`, it exits with code 2 and writes nothing.
 
-The directory `artifacts/community/hooks/` is reserved: this version installs no hooks
-from it.
+The directories `artifacts/community/hooks/` and `artifacts/org/hooks/` hold the hooks of
+your organization, one directory for each hook. `node crewrig build` checks them and
+writes a preview of them under `dist/`; this version does not install them yet. A file
+that is not part of a hook makes `build` and `setup` stop with exit code 1.
 
 ### Add skills and agents
 

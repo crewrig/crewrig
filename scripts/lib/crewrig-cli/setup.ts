@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { Io } from "../build-components/types.ts";
+import { holdsHook } from "../org-hooks/manifest.ts";
 import type { SetupDescriptor, StdinLike } from "../setup/descriptor.ts";
 import { preflightOrganization } from "../setup/org-preflight.ts";
 import { OverlayLinkError, refuseEscapingLink } from "../setup/org-roots.ts";
@@ -15,7 +16,6 @@ import { tierSources } from "../setup/tier-components.ts";
 import { homeOf } from "../manage/entry.ts";
 import {
   compileOrganization,
-  hooksNotice,
   loadVendoredYaml,
   recompileLibrary,
   temporaryDirectory,
@@ -91,8 +91,12 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
   const yaml = await loadVendoredYaml(request.versionRoot);
   const versionRoot = request.versionRoot;
   if (preflightOrganization({ orgDir, command: "setup", io, versionRoot, yaml }) !== 0) return 1;
-  const notice = hooksNotice(orgDir);
-  if (notice !== undefined) io.out(notice);
+  // Interim until setup installs organization hooks (spec 0324 R16): `build` checks and previews them, and no hook is
+  // copied or wired here yet.
+  if (holdsHook(orgDir))
+    io.out(
+      "crewrig setup: organization hooks are not installed by this version; node crewrig build checks and previews them.",
+    );
   warnIgnoreLines(request);
 
   const staging = temporaryDirectory();
@@ -105,7 +109,7 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
       env: request.env,
       platform: request.platform,
     };
-    if ((await compileOrganization(compile)) !== 0) return 1;
+    if ((await compileOrganization(compile)).status !== 0) return 1;
     // R22: the library tier is recompiled with the organization mapping only when that mapping declares something.
     const library = await recompileLibrary({ ...compile, cli: request.cli });
     if (library === "failed") return 1;

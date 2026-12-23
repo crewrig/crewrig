@@ -60,6 +60,15 @@ function orgWith(files: Record<string, string>): string {
   return dir;
 }
 
+/** The names listed on an absent line (spec 0315 R17): the text after "nothing is deployed for them: ", without the period. */
+function absentNames(line: string): string[] {
+  const lead = "nothing is deployed for them: ";
+  return line
+    .slice(line.indexOf(lead) + lead.length)
+    .replace(/\.$/, "")
+    .split(", ");
+}
+
 /** Run the preflight of `build` on `dir`, capturing both streams. */
 function preflight(
   dir: string,
@@ -81,6 +90,33 @@ function preflight(
   });
   return { code, out, err };
 }
+
+describe("R1, R17: a hooks home that is absent, or holds only .gitkeep, is named on the absent line, once", () => {
+  const HOOK: Record<string, string> = {
+    "artifacts/org/hooks/guard/hook.json": `${JSON.stringify({
+      name: "guard",
+      description: "Refuses a command.",
+      event: "pre-tool",
+      script: "guard.mjs",
+    })}\n`,
+    "artifacts/org/hooks/guard/guard.mjs": "export {};\n",
+    "artifacts/community/hooks/.gitkeep": "",
+  };
+  for (const command of ["build", "setup"] as const) {
+    test(`${command}: the home that holds only .gitkeep is named on the one absent line, and the home that holds a hook is not`, () => {
+      const dir = orgWith(HOOK);
+
+      const run = preflight(dir, command);
+
+      assert.equal(run.code, 0, run.err.join("\n"));
+      assert.equal(run.out.length, 1, run.out.join("\n"));
+      const names = absentNames(run.out[0] ?? "");
+      assert.ok(names.includes("artifacts/community/hooks"), names.join(", "));
+      assert.ok(!names.includes("artifacts/org/hooks"), names.join(", "));
+      assert.equal(names.length, ABSENT_NAMES.length + 1, names.join(", "));
+    });
+  }
+});
 
 describe("R17: the absent case prints one line and changes nothing", () => {
   test("an organization with no overlay exits 0 and names every absent overlay in one stdout line", () => {
@@ -111,7 +147,12 @@ describe("R17: the absent case prints one line and changes nothing", () => {
     const run = preflight(dir);
 
     assert.equal(run.code, 0, run.err.join("\n"));
-    assert.deepEqual(run.out, [], "every overlay is present: no absent line");
+    assert.equal(run.out.length, 1, run.out.join("\n"));
+    assert.deepEqual(
+      absentNames(run.out[0] ?? ""),
+      ["artifacts/community/hooks", "artifacts/org/hooks"],
+      "every overlay is present: the one line names the two hooks homes, which hold nothing",
+    );
     assert.deepEqual(run.err, []);
   });
 

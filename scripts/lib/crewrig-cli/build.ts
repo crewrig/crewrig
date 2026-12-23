@@ -11,7 +11,6 @@ import { preflightOrganization } from "../setup/org-preflight.ts";
 import {
   compileOrganization,
   definesComponent,
-  hooksNotice,
   loadVendoredYaml,
   temporaryDirectory,
 } from "./compile.ts";
@@ -47,12 +46,9 @@ export async function runBuild(request: BuildRequest): Promise<number> {
     io.err(`crewrig build: cannot write ${path.join(orgDir, ".gitignore")}: ${reason(error)}`);
     return 1;
   }
-  const notice = hooksNotice(orgDir);
-  if (notice !== undefined) io.out(notice);
-
   const staging = temporaryDirectory();
   try {
-    const status = await compileOrganization({
+    const compiled = await compileOrganization({
       versionRoot: request.versionRoot,
       orgDir,
       outDir: staging,
@@ -60,7 +56,7 @@ export async function runBuild(request: BuildRequest): Promise<number> {
       env: request.env,
       platform: request.platform,
     });
-    if (status !== 0) return 1;
+    if (compiled.status !== 0) return 1;
     const dist = path.join(orgDir, "dist");
     fs.rmSync(dist, { recursive: true, force: true });
     const built = path.join(staging, "dist");
@@ -72,6 +68,7 @@ export async function runBuild(request: BuildRequest): Promise<number> {
     } else {
       io.out(`crewrig build: compiled the organization components into ${dist}.`);
     }
+    for (const line of compiled.hookLines) io.out(line);
     return 0;
   } catch (error) {
     io.err(`crewrig build: ${reason(error)}`);

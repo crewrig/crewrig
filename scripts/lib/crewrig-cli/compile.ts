@@ -16,8 +16,9 @@ import type { Config, Io } from "../build-components/types.ts";
 import { orgDeclaresNothing } from "../model-resolve/merge-mapping.ts";
 import type { Cli } from "../setup/context.ts";
 import { libraryConfig, LibraryProvenanceError } from "../setup/library-provenance.ts";
+import { writeHookPreview } from "../org-hooks/preview.ts";
 import { ORGANIZATION_TIERS, overlayPath } from "../setup/org-roots.ts";
-import { holdsNothingButKeep, tierDefinesComponent } from "../setup/tier-authored.ts";
+import { tierDefinesComponent } from "../setup/tier-authored.ts";
 import { createYamlText, toYamlLib } from "../yaml-text.ts";
 
 /** Where the vendored js-yaml ESM build lives, relative to the version root. */
@@ -26,13 +27,6 @@ const YAML_FILE = path.join("dist", "vendor", "js-yaml", "js-yaml.mjs");
 /** Whether the organization defines at least one component, in either tier (spec 0315 R18). */
 export function definesComponent(orgDir: string): boolean {
   return ORGANIZATION_TIERS.some((tier) => tierDefinesComponent(orgDir, tier));
-}
-
-/** The notice of spec 0315 R5/R6 when `artifacts/community/hooks` holds anything but `.gitkeep`. */
-export function hooksNotice(orgDir: string): string | undefined {
-  const dir = path.join(orgDir, "artifacts", "community", "hooks");
-  if (!fs.existsSync(dir) || holdsNothingButKeep(dir)) return undefined;
-  return "crewrig: organization hooks in artifacts/community/hooks are not installed by this version; the directory is reserved and nothing in it is read.";
 }
 
 /** A fresh temporary directory, outside the organization directory (spec 0315 R6). */
@@ -64,10 +58,19 @@ export function overlayOf(versionRoot: string, orgDir: string): (rel: string) =>
   return (rel) => overlayPath({ repoDir: versionRoot, org: { dir: orgDir, staging: "" } }, rel);
 }
 
-/** Compile the organization tiers into `outDir`; returns the build status (0 on success). */
-export async function compileOrganization(input: CompileInput): Promise<number> {
+/** The outcome of `compileOrganization`: the build status (0 on success) and the lines of the hook preview (spec 0324 R8). */
+export interface CompileResult {
+  readonly status: number;
+  readonly hookLines: readonly string[];
+}
+
+/**
+ * Compile the organization tiers into `outDir`, then the preview of their hooks next to them (spec 0324 R8): both
+ * `build` and `setup` run this one compile. The hook lines name each gap and refusal; only `build` prints them.
+ */
+export async function compileOrganization(input: CompileInput): Promise<CompileResult> {
   const yaml = await loadVendoredYaml(input.versionRoot);
-  return buildComponents({
+  const status = await buildComponents({
     argv: ["--tier", ORGANIZATION_TIERS.join(" ")],
     env: input.env,
     platform: input.platform,
@@ -81,6 +84,14 @@ export async function compileOrganization(input: CompileInput): Promise<number> 
     },
     yaml,
   });
+  if (status !== 0) return { status, hookLines: [] };
+  const hookLines = writeHookPreview({
+    orgDir: input.orgDir,
+    outDir: input.outDir,
+    versionRoot: input.versionRoot,
+    platform: input.platform,
+  });
+  return { status, hookLines };
 }
 
 /** The organization mapping of `cli` when it exists and declares something (spec 0199 R9); undefined otherwise. */

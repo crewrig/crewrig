@@ -14,6 +14,8 @@ import path from "node:path";
 import { parseJson } from "../extension/json-ordered.ts";
 import { ExtError } from "../extension/types.ts";
 import type { JsonValue } from "../extension/types.ts";
+import { homeEntries } from "../org-hooks/manifest-files.ts";
+import { inspectHooks } from "../org-hooks/manifest.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import { antigravityDescriptor } from "./cli-antigravity.ts";
 import { claudeDescriptor } from "./cli-claude.ts";
@@ -149,7 +151,11 @@ export function tierAuthoredWarnings(orgDir: string): string[] {
   return warnings;
 }
 
-/** Every problem of the authored types of the organization tiers; an empty list when they are all valid. */
+/**
+ * Every problem of the authored types of the organization tiers, and of their hooks (spec 0324 R7); an empty list when
+ * they are all valid. The hook check is the one of org-hooks/manifest.ts, which both `build` and `setup` reach through
+ * the preflight.
+ */
 export function tierAuthoredProblems(orgDir: string): string[] {
   const rules = frameworkRuleFiles();
   const problems: string[] = [];
@@ -166,5 +172,24 @@ export function tierAuthoredProblems(orgDir: string): string[] {
       }
     }
   }
+  problems.push(...inspectHooks(orgDir).problems);
   return problems;
+}
+
+/**
+ * The hooks homes of the organization tiers that are absent, or hold nothing but `.gitkeep` (spec 0324 R1): the absent
+ * case of spec 0315 R17, which the absent line names once per home. A home that holds anything else, or that a problem
+ * or a refused link reaches, is not absent: its check reports it.
+ */
+export function absentHomeResults(orgDir: string): { rel: string; absent: true; problems: [] }[] {
+  const results: { rel: string; absent: true; problems: [] }[] = [];
+  for (const tier of ORGANIZATION_TIERS) {
+    const problems: string[] = [];
+    const links: string[] = [];
+    const entries = homeEntries(orgDir, tier, problems, links);
+    const onlyGitkeep = entries.every((entry) => entry.isFile() && entry.name === ".gitkeep");
+    if (problems.length === 0 && links.length === 0 && onlyGitkeep)
+      results.push({ rel: `artifacts/${tier}/hooks`, absent: true, problems: [] });
+  }
+  return results;
 }

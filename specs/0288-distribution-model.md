@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1839
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Distribution model and release-branch regime (parent spec of epic 1822)
@@ -100,7 +100,7 @@ Every "verified" pointer below is a `path:line` at `origin/main @ 426819f2`, or 
 
     - **WP9 (#2155), CI scaffold.** `crewrig init` scaffolds a forge-matched pipeline for GitHub and GitLab; the refusal of GitLab scp-style origins by `init` (spec 0314 R14) is lifted. Amends spec 0314 by delta (R14, R15).
     - **WP10 (#2156), extensions.** Core, library and organization extensions can be built, installed and, for organization extensions, authored and tested from an organization repository, through the launcher. Reads spec 0311 (`extensions/org/` outside the upstream workspace set) as its starting point. A new sub-spec; amends spec 0314 (scaffold) and spec 0315 (commands) by delta where it changes them.
-    - **P-hooks (#2116), organization hooks.** The organization hook format, its validation by `build` and its wiring by `setup` for each supported CLI, replacing the reserved and unread `artifacts/community/hooks/` of spec 0315 R5 to R8. A new sub-spec; amends spec 0315 by delta.
+    - **P-hooks (#2116), organization hooks.** The organization hook format, its validation by `build` and its wiring by `setup` for each supported CLI, replacing the reserved and unread `artifacts/community/hooks/` of spec 0315 R5 to R8. A new sub-spec, 0324; amends spec 0315 in place (ADR-0029).
     - **P-overlays, organization overlays and tiers.** Every organization overlay and tier that fork mode honors is read, compiled and installed from the organization directory: `AGENTS.org.md`, `mcp-servers.org.json`, `model-mappings/*.org.yml`, `model-prices.org.json`, `artifacts/community/` (with its `commands`, `policies`, `mcp-servers` and `themes`, which are never installed today) and `extensions/org/`. Amends spec 0315 by delta.
     - **P-artifacts, catalogs, self-contained components and mode-B verification.** The teams, expertise and level catalogs that `init` copies once receive upstream updates in a way the sub-spec defines. The archive SHALL ship `init-expertise` alongside the other `init-*` skills. Every component the archive ships (the `library` tier, the `init-*` skills of the manifest, the core rules and the system-context) SHALL be self-contained: it points to no path absent from the archive. The package also verifies in mode B the surfaces the archive already ships (R36). It no longer ships CrewRig's own role and lifecycle skills or agents (R34). Amends spec 0310 (archive content, `scripts/lib/framework-release/manifest.txt`) and spec 0315 by delta.
     - **P-commands, runtime commands.** The launcher commands for MemPalace operations (`doctor`, `switch-http`, `rotate-token`, `status`, `repair`, `stop`, `uninstall-daemon`), Playwright MCP, history import, transcript pruning, usage reporting and `doctor-shell`; `CREWRIG_TLS_CA` honored where `NODE_EXTRA_CA_CERTS` or `SSL_CERT_FILE` is required today (spec 0315 delta-01 R15); and the instructions shipped in the archive that name `task mempalace:*` or `node scripts/usage-task.ts`, which an organization repository does not have, made correct. A new sub-spec; amends spec 0315 by delta (the command list and environment handling).

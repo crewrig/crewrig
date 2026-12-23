@@ -29,7 +29,7 @@ import {
   refuseEscapingLink,
 } from "./org-roots.ts";
 import { frameworkNameProblems } from "./tier-components.ts";
-import { tierAuthoredProblems, tierAuthoredWarnings } from "./tier-preflight.ts";
+import { absentHomeResults, tierAuthoredProblems, tierAuthoredWarnings } from "./tier-preflight.ts";
 
 /** The four targets of a mapping overlay (spec 0315 delta-04 R22). */
 export const MAPPING_TARGETS: readonly string[] = ["claude", "gemini", "copilot", "antigravity"];
@@ -240,7 +240,7 @@ function inspectAll(request: PreflightRequest) {
       return mcpProblems(overlay);
     }),
     inspect(orgDir, "model-prices.org.json", pricesProblems),
-    ...unknownMappingNames(orgDir),
+    ...unknownMappingNames(orgDir).concat(absentHomeResults(orgDir)),
     ...MAPPING_TARGETS.map((target) =>
       inspect(orgDir, `model-mappings/${target}.org.yml`, (overlay) =>
         mappingProblems(overlay, target, request),

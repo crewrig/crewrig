@@ -483,3 +483,106 @@ describe("measured surfaces (R18, R31, R32, R33)", () => {
     }
   });
 });
+
+describe("a path argument of the command line (spec 0324 R9): quoted like the script, refused by its rule", () => {
+  const DIR = { path: "/home/Jo Doe/.crewrig/org-hooks/o-x/claude/guard" };
+
+  test("a path argument with a space is double-quoted on the POSIX form, between the plain words", () => {
+    const result = hookCommandLine({
+      cli: "claude",
+      surface: "hooks",
+      platform: "linux",
+      scriptPath: "/srv/co/crewrig/hooks/org-hook-runner.cjs",
+      args: ["claude", "pre-tool", DIR, "a".repeat(64), "deny"],
+    });
+    assert.deepEqual(result, {
+      ok: true,
+      command: `node "/srv/co/crewrig/hooks/org-hook-runner.cjs" claude pre-tool "${DIR.path}" ${"a".repeat(64)} deny`,
+    });
+  });
+
+  test("on Windows the path argument keeps its forward slashes and is quoted for PowerShell", () => {
+    const result = hookCommandLine({
+      cli: "gemini",
+      surface: "hooks",
+      platform: "win32",
+      scriptPath: "C:\\Program Files\\crewrig\\hooks\\org-hook-runner.cjs",
+      args: [
+        "gemini",
+        "pre-tool",
+        { path: "C:\\Users\\ana\\.crewrig\\org-hooks\\o-x\\gemini\\g" },
+        "d",
+        "allow",
+      ],
+    });
+    assert.equal(
+      result.ok && result.command,
+      'node "C:/Program Files/crewrig/hooks/org-hook-runner.cjs" gemini pre-tool "C:/Users/ana/.crewrig/org-hooks/o-x/gemini/g" d allow',
+    );
+  });
+
+  test("on cmd.exe a path argument is bare, and a space in it is refused", () => {
+    const bare = hookCommandLine({
+      cli: "antigravity",
+      surface: "hooks",
+      platform: "win32",
+      scriptPath: "C:/crewrig/hooks/org-hook-runner.cjs",
+      args: [
+        "antigravity",
+        "pre-tool",
+        { path: "C:/Users/ana/.crewrig/org-hooks/o-x/antigravity/g" },
+        "d",
+        "allow",
+      ],
+    });
+    assert.match(
+      result(bare),
+      /^set NoDefaultCurrentDirectoryInExePath=1&& node C:\/crewrig\/hooks\/org-hook-runner\.cjs antigravity pre-tool C:\/Users\/ana\/\.crewrig\/org-hooks\/o-x\/antigravity\/g d allow$/,
+    );
+    const spaced = refusal(
+      hookCommandLine({
+        cli: "antigravity",
+        surface: "hooks",
+        platform: "win32",
+        scriptPath: "C:/crewrig/hooks/org-hook-runner.cjs",
+        args: ["antigravity", "pre-tool", { path: "C:/Users/Jo Doe/x" }, "d", "allow"],
+      }),
+    );
+    assert.match(
+      spaced,
+      /the hook path C:\/Users\/Jo Doe\/x contains whitespace, which cmd\.exe would read as syntax/,
+    );
+  });
+
+  test("a path argument holding a double quote, a dollar or a backslash on POSIX is refused", () => {
+    for (const bad of ['/x/"y', "/x/$HOME", "/x/a\\b"]) {
+      const message = refusal(
+        hookCommandLine({
+          cli: "claude",
+          surface: "hooks",
+          platform: "linux",
+          scriptPath: "/srv/x.cjs",
+          args: ["claude", "pre-tool", { path: bad }, "d", "allow"],
+        }),
+      );
+      assert.match(message, /^the hook path .* contains /);
+    }
+  });
+
+  test("a plain word that is not a word is still refused, whatever the path argument before it", () => {
+    const message = refusal(
+      hookCommandLine({
+        cli: "claude",
+        surface: "hooks",
+        platform: "linux",
+        scriptPath: "/srv/x.cjs",
+        args: [{ path: "/a b" }, "not a word"],
+      }),
+    );
+    assert.equal(message, "the hook argument 'not a word' is not a plain word.");
+  });
+});
+
+function result(value: ReturnType<typeof hookCommandLine>): string {
+  return value.ok ? value.command : `refused: ${value.refusal}`;
+}

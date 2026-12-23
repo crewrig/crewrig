@@ -1,6 +1,6 @@
 // crewrig-setup-clone.test.ts — `setup` on a git clone of the organization repository (spec 0315 R5-R7, R12, R14):
 // the clone's `git status` does not change, the `.gitignore` is only read and warned about, reserved organization
-// hooks are announced and not installed, and the temporary compile directory never outlives the run.
+// hooks are checked by build and not installed by this version, and the temporary compile directory never outlives the run.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -16,6 +16,7 @@ import {
 import {
   AGENT_MD,
   CLI_NAMES,
+  HOOK_FILES,
   IGNORE_TEXT,
   SKILL_MD,
   answerArgs,
@@ -117,25 +118,25 @@ describe("R7: setup warns about missing ignore lines and goes on", () => {
   });
 });
 
-describe("R5, R6: organization hooks are reserved, not installed", () => {
-  test("setup prints the notice, wires the framework hooks, and installs nothing from the directory", async () => {
+describe("R6, R17: organization hooks are checked by build, not installed by setup", () => {
+  test("setup prints the interim line, wires the framework hooks, and installs no hook from the directory", async () => {
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({
       gitignore: IGNORE_TEXT,
-      files: { "artifacts/community/hooks/guard.sh": "#!/bin/sh\n" },
+      files: HOOK_FILES("community", "guard"),
     });
 
     const run = await world.setup(dir, "claude");
 
     assert.equal(run.code, 0, run.out);
     assert.equal(
-      (run.out.match(/organization hooks[^\n]*not installed by this version/g) ?? []).length,
+      (run.out.match(/organization hooks are not installed by this version/g) ?? []).length,
       1,
     );
     const settings = fs.readFileSync(path.join(world.rig.home, ".claude", "settings.json"), "utf8");
     assert.ok(settings.includes("usage-capture.ts"), "the framework hooks are wired");
-    assert.ok(!settings.includes("guard.sh"));
-    assert.deepEqual(homeMatches(world, "guard.sh"), []);
+    assert.ok(!settings.includes("guard"), "no organization hook is wired yet");
+    assert.deepEqual(homeMatches(world, "guard"), []);
   });
 });
 

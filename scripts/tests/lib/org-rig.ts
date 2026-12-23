@@ -149,6 +149,28 @@ export const SKILL_MD = (name: string): string =>
 export const AGENT_MD = (name: string): string =>
   `---\nname: ${name}\ndescription: "An organization agent that the end-to-end tests of the commands compile."\ntype: agent\nmetadata:\n  model:\n    intelligence: medium\n    reasoning: medium\n  tools: [read, search]\n  provenance:\n    canonical: "\${CANONICAL_REPO}"\n    feedback: "\${FEEDBACK_REPO}"\n    version: "1.0.0"\n---\n\n# ${name}\n\nYou are ${name}.\n`;
 
+/**
+ * The files of a valid organization hook (spec 0324 R1 to R3): its hook.json and its `check.mjs` script, in the hook
+ * directory `artifacts/<tier>/hooks/<name>/`. A defect is made by editing one of them.
+ */
+export const HOOK_FILES = (
+  tier: string,
+  name: string,
+  event: "pre-tool" | "session-end" = "pre-tool",
+): Record<string, string> => ({
+  [`artifacts/${tier}/hooks/${name}/hook.json`]: `${JSON.stringify(
+    {
+      name,
+      description: "An organization hook that the end-to-end tests of the commands preview.",
+      event,
+      script: "check.mjs",
+    },
+    null,
+    2,
+  )}\n`,
+  [`artifacts/${tier}/hooks/${name}/check.mjs`]: "export {};\n",
+});
+
 export interface World {
   readonly rig: Rig;
   readonly server: TestServer;
