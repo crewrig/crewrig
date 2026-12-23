@@ -36,8 +36,9 @@ the four steps to write first, and says when you may edit. Before you add
 also read `references/ci-fix-anti-patterns.md`.
 
 <!-- crewrig-repo-only:start -->
-In CrewRig and its forks, when the log holds a `DRIFT:` line, read
-`docs/runbooks/ci-drift-check.md` instead: it says which one change you may apply.
+In CrewRig and its forks, when the log of a `check-ci-parity` or `gitlab-ci-check` job
+holds a `DRIFT:` or `FAILED:` line, read `docs/runbooks/ci-drift-check.md` instead: it
+says which one change you may apply.
 <!-- crewrig-repo-only:end -->
 
 ## Scripts
