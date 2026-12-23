@@ -320,7 +320,9 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
     const dir = orgWith(VALID);
     try {
       fs.symlinkSync(path.join(dir, GUARD, "guard.mjs"), path.join(dir, GUARD, "alias.mjs"));
-    } catch {
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EPERM" && code !== "EACCES" && code !== "ENOSYS") throw error;
       t.skip("the platform does not let this test make a symbolic link");
       return;
     }
