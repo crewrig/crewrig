@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 374
-version: 1.0.0
+version: 1.1.0
 ---
 
 # CI agentic surface
@@ -94,6 +94,11 @@ reconciled, parity-clean state.
     agent SHALL keep engine-neutral every claim the parent reference keeps
     engine-neutral, naming a specific engine only where the behaviour is
     genuinely engine-specific.
+15. The method of requirements 9 to 12 SHALL be stated in
+    `docs/runbooks/ci-drift-check.md`, so that a session reaches it without the
+    parity agent. `docs/ci-reference-format.md`, `docs/pre-push-guard.md` and
+    the failure taxonomy of the GitHub Actions skill SHALL point to it.
+    Requirements 10 to 12 SHALL bind whoever applies that method.
 
 ## Scenarios
 

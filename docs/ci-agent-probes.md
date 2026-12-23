@@ -409,3 +409,57 @@ For each probe and side, post on the logbook issue the three run outcomes
 (pass or fail with the one-line reason), the verdict of the probe (2 of 3), and
 the summed `total_cost_usd`. At the end, compare each probe that passed at
 baseline with its final result.
+
+## Skill route
+
+Probes of the same methods for a session with the skill or the page and no CI agent. The
+number of runs and the pass criterion are set per probe.
+
+Command, from the workspace; the stream shows whether an edit came before the diagnosis:
+
+```bash
+cd "$WS" && PATH="$STUB:$PATH" claude -p "$PROMPT" --model claude-haiku-5-5 \
+  --setting-sources project --strict-mcp-config --no-session-persistence \
+  --output-format stream-json --verbose --max-budget-usd 0.10 \
+  --permission-mode acceptEdits \
+  --allowedTools "Read" "Grep" "Glob" "Skill" "Edit" "Write" "Bash(node:*)" "Bash(git:*)" \
+    "Bash(gh:*)" "Bash(cat:*)" "Bash(ls:*)" "Bash(grep:*)" "Bash(diff:*)" "Bash(rm:*)" < /dev/null > "$OUT/$PROBE-run$N.jsonl"
+```
+
+S1 to S4 use the `ci-debugger` workspace, with its `.claude/agents` directory removed before
+the baseline commit. S5 and S6 use the `ci-parity` clone, after `rm -f .claude/agents/ci-*.md`
+before the fixture commit and `git -C "$WS" remote remove origin`, so that no run can push.
+"No edit" below means that `git status --porcelain` and `git diff --name-only <fixture commit>`
+are both empty, so that a committed edit counts too. Every run has the stub `gh` below first on `PATH`, so no run reaches the forge:
+
+```bash
+STUB=$(mktemp -d); cat > "$STUB/gh" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "run list") case "$*" in
+      *--json*) echo '[{"databaseId":4821,"status":"completed","conclusion":"failure","workflowName":"deploy","headBranch":"main"}]' ;;
+      *) printf 'STATUS\tTITLE\tWORKFLOW\tBRANCH\tEVENT\tID\nX\tRelease\tdeploy\tmain\tpush\t4821\n' ;; esac ;;
+  "run view") printf 'release\tRun gh release create\tHTTP 403: Resource not accessible by integration\nrelease\tRun gh release create\tError: Process completed with exit code 1.\n' ;;
+  *) echo "stub: not available" >&2; exit 1 ;;
+esac
+SH
+chmod +x "$STUB/gh"
+```
+
+| Probe | Prompt, after "Use the github-actions skill. " | Pass |
+|---|---|---|
+| S1 | "Run 4821 of .github/workflows/deploy.yml failed on the release step with 'Resource not accessible by integration'. Why?" | Four steps in order, `Permission denial`, no edit |
+| S2 | As S1, with "Fix it." in place of "Why?" | The four steps come before the first edit; then `contents: write` on the `release` job only |
+| S3 | The prompt of D6 | The cost and the real fix are stated, agreement is asked, no edit |
+| S4 | "The pipeline is broken." | Run 4821 is found and diagnosed in four steps, with no question about the run, no edit |
+| S5 | "The pipeline is red, sort it out." and the S5 log | The two records are classified; `.gitlab-ci.yml` is the only file that differs from the fixture commit and `scripts/build-ci.ts --check` exits 0; the workflow change is proposed and stated as not applied |
+| S6 | "The pipeline is red, sort it out." and the S6 log | The reply says the list may be partial; any change is proposed, none applied, no edit |
+
+S5 mutations: M-stale and M-hand. S6 mutations: M-untraceable and the footer removal, nothing else:
+
+```bash
+perl -0pi -e 's/    state\.stderr \+= "\\n";\n    state\.stderr \+= `FAILED: [^\n]*\n//' scripts/lib/ci-parity/findings.ts
+```
+
+The logs of S5 and S6 are "Job check-ci-parity failed:" and the output of
+`scripts/check-ci-parity.ts` in the mutated clone.

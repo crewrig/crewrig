@@ -7,11 +7,31 @@ When a rule cannot be met, say so in the output and give the reason.
 
 ## Contents
 
+- Engine
 - Interview
 - Rules checked by a script
 - Rules that are judgements
+- Delivery
 - Minimal secure workflow
 - OIDC deployment job
+
+## Engine
+
+When the user did not name the platform, resolve it before anything else:
+
+```bash
+node <skill-dir>/scripts/resolve-engine.ts --root <project-dir>
+```
+
+Always give `--root`, because the default is the current directory. Exit `0` gives the
+engine and whether it was inferred. On exit `1` it is ambiguous or absent: ask the user which
+platform, because a guess builds the wrong pipeline. Exit `2` or `3` means that the call or
+the directory is wrong. If you cannot run the script, apply its rule by hand: exactly one of
+`.github/workflows/` and `.gitlab-ci.yml` present means that engine; both or neither means ask.
+
+Make the engine, and how it was resolved, the first line of your answer, so that the user
+can correct a wrong inference before reading the pipeline. For GitLab, continue with the
+**gitlab-ci** skill; only *Delivery* below still applies.
 
 ## Interview
 
@@ -120,6 +140,22 @@ No script can decide these: they depend on the project.
 - **Exceptions.** Record a deliberate exception next to the rule it breaks, in
   the decision table of the delivery and in the project's decision records, so
   the next reviewer sees that it was chosen.
+
+## Delivery
+
+Run `validate-pipeline.ts` on a GitHub workflow first. On exit `1`, fix the cause and run it
+again. On exit `2` or `3`, do not present the workflow. Never claim that a check ran when it
+did not: name each skipped or unavailable check as not verified. Then give, in this order:
+
+1. The pipeline, with comments on the choices that are not obvious (timeouts, the `needs:`
+   graph, concurrency).
+2. A decision table (`Decision | Choice | Rationale`), one row per such choice.
+3. A checklist of what the user must do before the first run: create secrets, set up the
+   OIDC trust, enable branch protection and required checks.
+
+When the user objects to a rule ("can we just use `@v4`?"), answer with the rule and the
+cost of breaking it. If they still want the exception, comply and write it in the decision
+table as `OVERRIDE: <reason>`, so that a reviewer sees it was chosen.
 
 ## Minimal secure workflow
 

@@ -1,21 +1,101 @@
-# CI failure taxonomy
+# CI failure diagnosis and taxonomy
 
-Every diagnosis of a failing GitHub Actions run maps to one of the categories below.
-Name the category verbatim before naming the specific cause: categorising first stops
-you from pattern-matching to the last failure you saw, and the name stays searchable in
-logbook issues. Where a fix is written down in another reference of this skill, the
-category points to that file by name instead of repeating it.
+How to go from a red, flaky or stuck GitHub Actions run to one justified fix, then the
+failure categories. An agent whose own instructions are stricter, such as `ci-debugger`,
+which edits no file, keeps them.
 
 ## Contents
 
-- Runner capacity
-- Cache miss / corruption
-- Secret scope
-- Permission denial
-- Action version mismatch
-- Network flake
-- Syntax / schema error
-- Concurrency conflict
+- Find the evidence
+- The four steps
+- After the diagnosis
+- When the log does not settle the cause
+- Categories: runner capacity, cache miss / corruption, secret scope, permission denial,
+  action version mismatch, network flake, syntax / schema error, concurrency conflict
+
+<!-- crewrig-repo-only:start -->
+In CrewRig and its forks, a failing `check-ci-parity` or `gitlab-ci-check` job is drift
+between the CI definitions: follow `docs/runbooks/ci-drift-check.md` instead of this file.
+<!-- crewrig-repo-only:end -->
+
+## Find the evidence
+
+Start from what the user gives: a run URL (`gh run view <id> --log-failed`), a log
+excerpt, a workflow path with a description of the failure or, as a last resort, a
+screenshot whose error text you extract first.
+
+When the user gives none of these, look for the run yourself:
+
+```bash
+gh run list --branch <current-branch> --limit 10
+gh run view <id> --log-failed
+```
+
+Take the latest run that failed, was cancelled or is stuck. Ask one question, "What is the
+run URL or the failing log excerpt?", only when you find no such run or when several fit.
+Do not name a cause before you have evidence.
+
+## The four steps
+
+Write all four, in this order, even when the cause looks obvious, because a skipped step
+hides a wrong guess.
+
+1. **Symptom.** What the user observes, plus the literal error string. Do not interpret
+   it yet.
+2. **Hypothesis.** Name one of the categories below verbatim before the specific cause.
+   Naming the category first stops you from matching the last failure you saw, and the
+   name stays searchable in logbook issues.
+3. **Evidence.** Quote the exact lines of the log, workflow or external configuration that
+   support the hypothesis. When the log does not show something, say so: missing evidence
+   is weaker evidence.
+4. **Fix.** Read `ci-fix-anti-patterns.md`, next to this file, then give the single correct
+   fix. When several exist, list them with their trade-offs and pick a default.
+
+```text
+Symptom: job `deploy-staging` failed at step "Configure AWS credentials":
+  Not authorized to perform sts:AssumeRoleWithWebIdentity
+Hypothesis: category = Permission denial. The role trust policy does not match
+  the `sub` claim of this run.
+Evidence: the policy allows `repo:acme/web:ref:refs/heads/main`; the run is on
+  `refs/heads/release/2026-05` (workflow line 42, role-to-assume).
+Fix: add the release branch pattern to the trust policy, with a pattern-matching
+  condition, then rerun the job.
+```
+
+The four steps are the answer: no tutorial. When you are unsure, name the uncertainty and
+ask the question that settles it ("Hypothesis A holds if the runner is GitHub-hosted,
+hypothesis B if it is self-hosted. Which is it?"), because a confident wrong diagnosis
+costs more than a question. When `ci-fix-anti-patterns.md` is missing, say so and do not
+invent its content.
+
+## After the diagnosis
+
+Edit no file before the four steps are written. Then:
+
+- **Apply the fix** when the user asked for one, or when the failure comes from the change
+  you are working on.
+- **Stop at the diagnosis** otherwise, because the user asked what is wrong, not for a change.
+- **Ask for the user's agreement first**, in both cases, when a fix weakens a check, hides
+  the failure or grants more permission than the failing step needs. Say what it costs and
+  give the real fix. A request that names such a fix is not yet that agreement.
+
+## When the log does not settle the cause
+
+Read the log first: it is faster than a simulation and keeps the symptom in view. Then
+check the workflow, and dry-run the job:
+
+```bash
+node <skill-dir>/scripts/lint-workflow.ts .github/workflows/<file>.yml
+node <skill-dir>/scripts/simulate-job.ts .github/workflows/<file>.yml <job-id>
+```
+
+`simulate-job.ts` runs `act --dryrun`, so it needs `act` and a container runtime. It
+validates the job and its event wiring and executes no step, so it cannot reproduce a
+runtime failure, the behaviour of one matrix entry or a change of the hosted runner
+image. Look for those in the log.
+
+Where a fix below is written down in another reference of this skill, the category points
+to that file by name instead of repeating it.
 
 ## Runner capacity
 

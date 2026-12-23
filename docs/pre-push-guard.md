@@ -196,6 +196,8 @@ passes silently.
   network command.
 - A repository where `taskfiles/ci.yml` is absent (not a CrewRig checkout) is a
   no-op with a notice.
+- When `check-ci-parity` or `gitlab-ci-check` fails, follow the
+  [drift check runbook](runbooks/ci-drift-check.md) before you edit a CI definition.
 
 ## Known failure: a damaged shared git config
 
