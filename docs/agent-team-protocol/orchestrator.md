@@ -23,7 +23,7 @@ surface and **mandatory**:
 
 1. **`Agent`** — delegate work to a specialist by spawning it with an
    explicit `subagent_type` matching the role (`architect`, `developer`,
-   `tester`, `security`, `doc-writer`, `pr-reviewer`, `pr-logbook`, etc.).
+   `tester`, `security`, `pr-reviewer`, `pr-logbook`, etc.).
    The spawn happens within the implicit session team — there is no
    `TeamCreate`.
 2. **`SendMessage`** — coordinate progress, hand off intermediate

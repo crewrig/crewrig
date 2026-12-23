@@ -231,11 +231,13 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "**MUST** happen inside `<worktree>`.",
     requirement: "spec 0040 R2c, #2562",
   },
+  // #2569 (spec 0093 R4): doc-writer leaves the role list of this paragraph. The first entry whose
+  // prefix matches applies, so this entry is widened to cover the list, not given a second one.
   {
     prefix: "**Cwd verification (every spawned role).** Before issuing its first",
-    from: "a worktree path (`.worktrees/<ticket-id>/`) as its working location",
-    to: "a worktree path (`<worktree>`) as its working location",
-    requirement: "spec 0040 R2c, #2562",
+    from: "a worktree path (`.worktrees/<ticket-id>/`) as its working location MUST verify that its own working directory resolves inside that worktree. This obligation attaches to the brief's target, not to the role — it applies identically to `developer`, `tester`, `doc-writer`,",
+    to: "a worktree path (`<worktree>`) as its working location MUST verify that its own working directory resolves inside that worktree. This obligation attaches to the brief's target, not to the role — it applies identically to `developer`, `tester`,",
+    requirement: "spec 0040 R2c, #2562; spec 0093 R4, #2569",
   },
   {
     prefix: "> Before your first `Write`, `Edit`, or file-mutating `Bash` call, `cd`",
@@ -260,6 +262,27 @@ const AMENDMENTS: readonly Amendment[] = [
     from: "# canonical sequence\ngh pr view <pr-number> --json state,mergedAt",
     to: "# canonical sequence\ngh pr view <pr-number> --json state,mergedAt\n# skip the next line for a tool-created worktree: its tool removes it, then continue",
     requirement: "spec 0040 R2c, #2562",
+  },
+  // #2569 (spec 0274): doc-writer leaves the example role list of the spawn primitive.
+  {
+    prefix: "1. **`Agent`** — delegate work to a specialist by spawning i",
+    from: "`security`, `doc-writer`, `pr-reviewer`",
+    to: "`security`, `pr-reviewer`",
+    requirement: "spec 0274, #2569",
+  },
+  // #2569 (spec 0274): the rule names documentation edits, the retired agent no longer edits.
+  {
+    prefix: "This rule applies to every role — doc-writer edits to `SKILL",
+    from: "doc-writer edits to `SKILL.md`",
+    to: "documentation edits to `SKILL.md`",
+    requirement: "spec 0274, #2569",
+  },
+  // #2569 (spec 0267 R18): doc-writer leaves the list of specialists the clause binds.
+  {
+    prefix: "**Host-safety (every spawned role and the orchestrating sess",
+    from: "`developer`, `tester`, `doc-writer`, `architect`",
+    to: "`developer`, `tester`, `architect`",
+    requirement: "spec 0267 R18, #2569",
   },
 ];
 

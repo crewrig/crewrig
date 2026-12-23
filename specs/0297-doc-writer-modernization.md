@@ -5,14 +5,14 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1903
-version: 1.0.0
+version: 2.0.0
 ---
 
-# Modernize the doc-writer skill and agent to the authoring standard
+# Modernize the doc-writer skill to the authoring standard
 
 ## Intent
 
-The `doc-writer` skill and its agent are rewritten to the skill authoring standard (`docs/skill-authoring-standard.md`), following the `pr-logbook` pilot. The two fixed-outcome steps of writing an ADR, minting the next number with the right template and checking that a written ADR has the required shape, run as bundled scripts instead of prose the model re-derives. The prompt keeps what a script cannot decide: who the reader is, what the decision and its consequences are, and whether a document should exist at all. Its description separates documentation work from the neighbouring tasks that share its vocabulary, its friction text points to the shared reference, and the effect is measured with the eval runner.
+The `doc-writer` skill is rewritten to the skill authoring standard (`docs/skill-authoring-standard.md`), following the `pr-logbook` pilot. The two fixed-outcome steps of writing an ADR, minting the next number with the right template and checking that a written ADR has the required shape, run as bundled scripts instead of prose the model re-derives. The prompt keeps what a script cannot decide: who the reader is, what the decision and its consequences are, and whether a document should exist at all. Its description separates documentation work from the neighbouring tasks that share its vocabulary, its friction text points to the shared reference, and the effect is measured with the eval runner.
 
 ## Requirements
 
@@ -26,8 +26,8 @@ The `doc-writer` skill and its agent are rewritten to the skill authoring standa
 8. **R8 (script tests).** Each script SHALL have automated tests that run with no network and cover its success path, each refusal or finding of R6 and R7, the usage error, the `--json` shape and `--help`, and SHALL run from a copy of the built skill directory outside the repository.
 9. **R9 (skill body).** `SKILL.md` SHALL tell the model when to run each script and what each exit code means, and SHALL keep in prose what the scripts cannot decide: naming the reader, the content of each section, the README section order, docstring contracts, the six-month ageing check, and the rule to write no document nobody asked for. Every behaviour of the current skill SHALL remain, in prose or as a script call; a behaviour dropped on purpose SHALL be listed on the logbook with its reason. The skill SHALL allow `Bash` so that it can run the scripts.
 10. **R10 (prompt style and description).** The `SKILL.md` body and its references SHALL carry no spec, requirement or issue citation and no more than five capitalised `MUST`, `NEVER`, `CRITICAL`, `ALWAYS` or `IMPORTANT` outside code; every rule SHALL state its reason; the body SHALL stay under 500 lines. The `description` SHALL be third person, state what the skill does, a `Use when` clause with trigger terms and a `Not for` clause, within 1,024 characters, and `compatibility` SHALL name Node.js 24.
-11. **R11 (shared references and agent).** The skill SHALL replace its friction paragraph with a pointer to `references/shared-friction-reporting.md` and SHALL NOT cite `config/TOOLS.md`. `AGENT.md`'s `description` SHALL state when to delegate with trigger terms; its body SHALL drop what the skill carries (the ADR sections, the README order, the docstring rule) and keep the role, the handoff boundaries, a pointer to the skill and a one-line pointer to `harness-report`.
-12. **R12 (packaging).** Both sources SHALL bump `metadata.provenance.version`, the built components SHALL be regenerated in the same change, and every built `doc-writer` skill directory SHALL contain `scripts/`, `assets/` and no `evals/`. `task check-skill-quality -- doc-writer` SHALL report no error and the bundled-script citation check SHALL pass.
+11. **R11 (shared references).** The skill SHALL replace its friction paragraph with a pointer to `references/shared-friction-reporting.md` and SHALL NOT cite `config/TOOLS.md`.
+12. **R12 (packaging).** The skill source SHALL bump `metadata.provenance.version`, the built components SHALL be regenerated in the same change, and every built `doc-writer` skill directory SHALL contain `scripts/`, `assets/` and no `evals/`. `task check-skill-quality -- doc-writer` SHALL report no error and the bundled-script citation check SHALL pass.
 
 ## Scenarios
 

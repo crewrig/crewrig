@@ -21,7 +21,6 @@ ci-configurator high
 ci-debugger high
 ci-parity high
 developer high
-doc-writer medium
 pr-logbook medium
 pr-reviewer high
 security high
@@ -183,17 +182,18 @@ describe("T3 — R15: effort: only on Claude Code, equal to the source's reasoni
   });
 });
 
-describe("T7 — R1,R2,R4: the 11-row baseline, checked over the sources", () => {
-  // Spec 0313: the eleven web and SEO agents left CrewRig; the baseline holds the eleven core rows.
+describe("T7 — R1,R2,R4: the 10-row baseline, checked over the sources", () => {
+  // Spec 0313: the eleven web and SEO agents left CrewRig; the baseline holds the ten core rows
+  // left after #2569 retired the doc-writer agent (its skill stays).
   const core = (name: string): string => `artifacts/core/agents/${name}/AGENT.md`;
 
-  test("T7(a) baseline::name set equals the core listing (11)", () => {
+  test("T7(a) baseline::name set equals the core listing (10)", () => {
     const actual = fs
       .readdirSync(path.join(REPO, "artifacts/core/agents"), { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
       .sort();
-    assert.equal(actual.length, 11);
+    assert.equal(actual.length, 10);
     assert.deepEqual(BASELINE.map(([n]) => n).sort(), actual);
   });
 
@@ -203,7 +203,7 @@ describe("T7 — R1,R2,R4: the 11-row baseline, checked over the sources", () =>
   const RUNGS = ["low", "medium", "high", "xhigh"];
 
   test("T7(b) baseline::every core source declares an intelligence and a reasoning rung on the ladder", () => {
-    assert.equal(BASELINE.length, 11);
+    assert.equal(BASELINE.length, 10);
     const bad = BASELINE.map(([n]) => n).filter((n) => {
       const m = (frontOf(core(n)).metadata as { model?: Record<string, unknown> }).model;
       return !RUNGS.includes(String(m?.intelligence)) || !RUNGS.includes(String(m?.reasoning));
@@ -211,7 +211,7 @@ describe("T7 — R1,R2,R4: the 11-row baseline, checked over the sources", () =>
     assert.deepEqual(bad, []);
   });
 
-  test("T7(c) baseline::metadata.model shape and count (12 sources)", () => {
+  test("T7(c) baseline::metadata.model shape and count (11 sources)", () => {
     const files = ["core", "library"].flatMap((tier) => {
       const dir = path.join(REPO, `artifacts/${tier}/agents`);
       return fs
@@ -219,7 +219,7 @@ describe("T7 — R1,R2,R4: the 11-row baseline, checked over the sources", () =>
         .filter((e) => e.isDirectory())
         .map((e) => `artifacts/${tier}/agents/${e.name}/AGENT.md`);
     });
-    assert.equal(files.length, 12);
+    assert.equal(files.length, 11);
     const bad: string[] = [];
     for (const f of files) {
       const meta = (frontOf(f).metadata ?? {}) as Record<string, unknown>;
@@ -233,8 +233,9 @@ describe("T7 — R1,R2,R4: the 11-row baseline, checked over the sources", () =>
 });
 
 describe("T9 — #1937: the frozen oracle-agents fixture has not drifted from the 723ad8f baseline", () => {
-  // The shell-oracle conformance cases read these eleven core sources, not the live ones (the live
+  // The shell-oracle conformance cases read these ten core sources, not the live ones (the live
   // profiles declare `reasoning`, which the frozen shell never knew). Closed list, baseline rungs.
+  // doc-writer left this list with #2569 (its frozen source is deleted).
   const dir = path.join(REPO, "scripts", "tests", "fixtures", "build-components", "oracle-agents");
   const names = fs
     .readdirSync(dir, { withFileTypes: true })
@@ -244,7 +245,7 @@ describe("T9 — #1937: the frozen oracle-agents fixture has not drifted from th
   const frozen = BASELINE.filter(([n]) => fs.existsSync(path.join(dir, n, "AGENT.md")));
 
   test("the fixture holds exactly the baseline rows that were core agents", () => {
-    assert.equal(names.length, 11);
+    assert.equal(names.length, 10);
     assert.deepEqual(
       frozen.map(([n]) => n),
       names,

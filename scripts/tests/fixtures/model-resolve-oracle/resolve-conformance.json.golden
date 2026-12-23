@@ -2447,17 +2447,6 @@
     "derivedBefore": 0,
     "derivedAfter": 0
    },
-   "core agent doc-writer/antigravity": {
-    "offeringId": "gemini-3.8-flash-medium",
-    "nativeValue": "gemini-3.8-flash-medium",
-    "fmLines": [],
-    "prose": "Run this agent on the gemini-3.8-flash-medium model.",
-    "diagLines": [],
-    "handle": "<REPO_DIR>/model-mappings/antigravity.yml",
-    "stderr": [],
-    "derivedBefore": 0,
-    "derivedAfter": 0
-   },
    "core agent pr-logbook/antigravity": {
     "offeringId": "gemini-3.8-flash-medium",
     "nativeValue": "gemini-3.8-flash-medium",
@@ -2577,19 +2566,6 @@
     "prose": "Run this agent on the sonnet model.",
     "diagLines": [
      "model-note\tdeveloper\tclaude\tguard-withheld\tterms=defect-not-established-fixed,copilot-reader-consumes-claude-surface surface=guidance"
-    ],
-    "handle": "<REPO_DIR>/model-mappings/claude.yml",
-    "stderr": [],
-    "derivedBefore": 0,
-    "derivedAfter": 0
-   },
-   "core agent doc-writer/claude": {
-    "offeringId": "haiku",
-    "nativeValue": "haiku",
-    "fmLines": [],
-    "prose": "Run this agent on the haiku model.",
-    "diagLines": [
-     "model-note\tdoc-writer\tclaude\tguard-withheld\tterms=defect-not-established-fixed,copilot-reader-consumes-claude-surface surface=guidance"
     ],
     "handle": "<REPO_DIR>/model-mappings/claude.yml",
     "stderr": [],
@@ -2731,19 +2707,6 @@
     "derivedBefore": 0,
     "derivedAfter": 0
    },
-   "core agent doc-writer/copilot": {
-    "offeringId": "",
-    "nativeValue": "",
-    "fmLines": [],
-    "prose": "",
-    "diagLines": [
-     "model-drop\tdoc-writer\tcopilot\tmetadata.model.intelligence\tmedium\tunsupported-on-cli"
-    ],
-    "handle": "<REPO_DIR>/model-mappings/copilot.yml",
-    "stderr": [],
-    "derivedBefore": 0,
-    "derivedAfter": 0
-   },
    "core agent pr-logbook/copilot": {
     "offeringId": "",
     "nativeValue": "",
@@ -2871,19 +2834,6 @@
     "nativeValue": "gemini-3.1-pro-preview",
     "fmLines": [
      "model: gemini-3.1-pro-preview"
-    ],
-    "prose": "",
-    "diagLines": [],
-    "handle": "<REPO_DIR>/model-mappings/gemini.yml",
-    "stderr": [],
-    "derivedBefore": 0,
-    "derivedAfter": 0
-   },
-   "core agent doc-writer/gemini": {
-    "offeringId": "gemini-3.5-flash",
-    "nativeValue": "gemini-3.5-flash",
-    "fmLines": [
-     "model: gemini-3.5-flash"
     ],
     "prose": "",
     "diagLines": [],

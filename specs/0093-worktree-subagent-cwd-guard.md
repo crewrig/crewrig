@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 599
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Harden worktree isolation against sub-agent cwd drift and stray-file cleanup
@@ -55,7 +55,7 @@ main directory as read-only" instruction.
    read-only" expectation already present in the section.
 4. `docs/agent-team-protocol.md` SHALL state that the cwd-verification
    step applies to every specialist role (`developer`, `tester`,
-   `doc-writer`, `architect`, or any other spawned specialist) whenever
+   `architect`, or any other spawned specialist) whenever
    its brief targets a worktree path — the obligation attaches to the
    brief's target, not to the role.
 5. `docs/agent-team-protocol.md` → *Worktree Isolation* (or an adjacent

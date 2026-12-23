@@ -26,7 +26,6 @@ A spawn brief cites the one role file (and anchor) its role needs, not the whole
 |---|---|
 | `developer` | [worktree-isolation](agent-team-protocol/worktree-isolation.md#worktree-isolation); add [built-components](agent-team-protocol/built-components.md#built-components) when the ticket edits `artifacts/` |
 | `tester` | [staffing-rule](agent-team-protocol/orchestrator.md#staffing-rule) |
-| `doc-writer` | [staffing-rule](agent-team-protocol/orchestrator.md#staffing-rule) |
 | `architect` | [seated-review-passes](agent-team-protocol/templates.md#seated-review-passes) |
 | `pr-logbook` | [shared-template-rules](agent-team-protocol/templates.md#shared-template-rules) |
 | `pr-reviewer` | [seated-review-passes](agent-team-protocol/templates.md#seated-review-passes) |

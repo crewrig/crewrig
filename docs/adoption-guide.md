@@ -582,6 +582,16 @@ every session. Remove the entries named after each component, for the CLI in use
 - **Stale project copies:** copies left in a project tree from before spec 0307 are removed by
   `scripts/sync-from-upstream.ts` in a following fork, and by hand elsewhere.
 
+## The `doc-writer` agent was retired (#2569)
+
+The `doc-writer` skill stays. `git pull` or `sync-from-upstream` removes the agent source and its compiled copies.
+After a sync, a committed local edit can be recovered from git history; an uncommitted one cannot.
+
+A copy in your home stays until you delete it: `agents/doc-writer.md` under `~/.claude`, `~/.gemini`, `~/.copilot` or
+`~/.gemini/config`, placed by hand, or the directory or link `~/.gemini/agents/doc-writer/`, left by
+`task install-workspace` or `link-workspace` before 7 June 2026. `task unlink-component TYPE=agents NAME=doc-writer`
+removes the latter, without checking for local edits.
+
 ## Enabling GitLab release publishing (optional)
 
 A GitLab-hosted fork can publish extension releases the same way the

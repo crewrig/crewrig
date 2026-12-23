@@ -22,4 +22,4 @@ The build needs Node.js 24 or newer (the first step refuses an older Node.js wit
 
 **Verify before push:** run the same two steps after staging. A clean `git status --porcelain` means no drift.
 
-This rule applies to every role — doc-writer edits to `SKILL.md`, architect edits to `AGENT.md`, and pr-reviewer self-edits all count. The CI job is a backstop; this rule closes the loop before push.
+This rule applies to every role — documentation edits to `SKILL.md`, architect edits to `AGENT.md`, and pr-reviewer self-edits all count. The CI job is a backstop; this rule closes the loop before push.
