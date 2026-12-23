@@ -76,8 +76,9 @@ node crewrig init
 ```
 
 `init` creates `crewrig.config.toml`, the organization files under `config/`
-and the empty skill and agent folders under `artifacts/org/`. It also reserves
-`artifacts/community/hooks/`: this version installs no hooks from it. `init` reads your
+and the empty skill and agent folders under `artifacts/org/`. It also creates
+`artifacts/community/hooks/`: `build` checks and previews the hooks you put
+there, but this version does not install them yet. `init` reads your
 feedback repository from the `origin` remote; if it cannot, pass
 `--feedback-repo https://<host>/<owner>/<repo>`.
 
