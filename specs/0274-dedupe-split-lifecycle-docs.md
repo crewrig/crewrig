@@ -5,7 +5,7 @@ status: approved
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1731
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Deduplicate and split the lifecycle docs
@@ -30,8 +30,8 @@ under `docs/agent-team-protocol/`. A **stub** is a heading plus a one-line
 pointer to the role-file location of the same text.
 
 1. The role files SHALL be `orchestrator.md` (the introduction, *When this
-   applies*, the CLI-primitive and briefing sections, *Solo work prohibition*
-   and *Team Shutdown*; 11,293 bytes measured on `main`), `templates.md`
+   applies*, the CLI-primitive and briefing sections, *Staffing rule*, formerly
+   *Solo work prohibition*, and *Team Shutdown*; 11,293 bytes measured on `main`), `templates.md`
    (*Standard Team Templates* with *Seated review passes*, *Step 0* and
    Templates 1 to 3, and *Team sizing by complexity*; 10,955 bytes measured),
    `team-communication.md` (*Team Communication*, Rules 1 to 7; 14,219 bytes measured),

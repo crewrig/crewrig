@@ -17,6 +17,10 @@ trigger surface (e.g. `security`, `architect`). Either adjustment requires a
 one-line rationale in the task handoff comment. Ad-hoc partial crews —
 omitting roles without justification — are prohibited.
 
+Where a template or a tier names `developer`, the orchestrator writes the
+documentation and the CI definitions of the change itself, with the matching
+skill ([*Staffing rule*](orchestrator.md#staffing-rule)).
+
 The templates below describe the **`standard`**-tier composition.
 Trivial / small / large tickets follow the tier-specific rules in
 *Team sizing by complexity* below; consult that section before
@@ -121,7 +125,7 @@ Lighter pipeline — no code, no tests.
 
 | Order | Role | Responsibility |
 |---|---|---|
-| 1 | `doc-writer` | Write / update the documentation |
+| 1 | orchestrator, with the `doc-writer` skill | Write / update the documentation |
 | 2 | `pr-logbook` | Draft PR title, body, and logbook entry |
 | 3 | `pr-reviewer` | Independent cold review of the diff; verifies CI checks pass before posting verdict |
 
@@ -164,8 +168,8 @@ tiers and their exact compositions:
 
 | Tier | DEV-stage team | Notes |
 |---|---|---|
-| `trivial` | No team — orchestrator handles the work inline in a single turn. | Bypasses `spec-author` per *Standard Team Templates → Step 0*, so the orchestrator runs the ticket pickup check (`task -x ticket-pickup -- --issue <N>`, [`docs/ticket-ownership.md`](../ticket-ownership.md)) itself before its first authoring action, and stops on any non-zero exit. The artifact-validation gate(s) of the declared interaction mode — realised through the `user-validate` skill — and the distinct merge-authorization gate still apply to inline work. |
-| `small` | `developer` + `pr-logbook` + `pr-reviewer`. | No `architect` (the spec is its own architectural input). No `tester` unless the change carries a test surface; when added, slot `tester` between `developer` and `pr-logbook`. The *Security rule* still applies. |
+| `trivial` | The orchestrator may write everything inline, the pull request included. A cold `pr-reviewer` reviews it. | On a tracked issue, the user sets or confirms this tier ([*Staffing rule*](orchestrator.md#staffing-rule)). Bypasses `spec-author` per *Standard Team Templates → Step 0*, so the orchestrator runs the ticket pickup check (`task -x ticket-pickup -- --issue <N>`, [`docs/ticket-ownership.md`](../ticket-ownership.md)) itself before its first authoring action, and stops on any non-zero exit. The artifact-validation gate(s) of the declared interaction mode — realised through the `user-validate` skill — and the distinct merge-authorization gate still apply to inline work. |
+| `small` | `developer` (code) + `pr-logbook` + `pr-reviewer`. The orchestrator writes documentation and CI definitions. | No `architect` (the spec is its own architectural input). No `tester` unless the change carries a test surface; when added, slot `tester` between `developer` and `pr-logbook`. The *Security rule* still applies. |
 | `standard` | The matching Template (1 / 2 / 3) from *Standard Team Templates* above, unchanged. | Default tier when the frontmatter is silent. |
 | `large` | `architect`-led decomposition into one or more sub-specs **before** any `developer` spawn. | Each sub-spec is a separate ticket with its own SPECS-stage entry (a new spec file under `/specs/`, a new spec-PR, a new implementation-PR). The parent ticket coordinates; it does not implement. |
 

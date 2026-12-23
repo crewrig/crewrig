@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 173
-version: 3.0.0
+version: 4.0.0
 ---
 
 # Interaction modes and complexity-based team sizing
@@ -34,12 +34,14 @@ ticket pickup.
    mandates JUST BEFORE every merge. All other agent outputs
    (informational messages, logbook comments, idle notifications) are
    **not** user gates and SHALL NOT block agent execution.
-4. `AGENTS.md` SHALL gain a new section "Team sizing by complexity"
-   defining, for each tier, the exact team composition the orchestrator
-   SHALL spawn:
-   - **trivial** — no team; the orchestrator handles the work inline
-     in a single turn.
-   - **small** — `developer` + `pr-logbook` + `pr-reviewer`; no
+4. `docs/agent-team-protocol/templates.md` SHALL carry the section "Team
+   sizing by complexity" defining, for each tier, who does the work. At
+   every tier a cold `pr-reviewer` SHALL review the pull request, and the
+   orchestrator SHALL write specs, documentation and CI definitions with
+   the matching skill:
+   - **trivial** — the orchestrator may write everything inline; on a
+     tracked issue the user sets or confirms this tier.
+   - **small** — `developer` for code + `pr-logbook` + `pr-reviewer`; no
      `architect` (the spec is its own architectural input) and no
      `tester` unless the change carries a test surface.
    - **standard** — existing Templates 1 / 2 / 3 per `AGENTS.md` →
@@ -102,7 +104,8 @@ And no other output (informational logbook comments, idle
 Given a spec declaring `complexity: trivial` and `interaction-mode: FULL`
 When the orchestrator picks up the ticket
 Then the orchestrator SHALL accept the combination (R1)
-And SHALL handle the work inline (trivial — no team spawn)
+And SHALL handle the work inline, and SHALL spawn a cold `pr-reviewer`
+  on its pull request
 And SHALL still call `AskUserQuestion` at the FULL-mode gates that
   apply to inline work (intent confirmation before edit; merge
   authorization).

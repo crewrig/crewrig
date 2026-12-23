@@ -17,7 +17,7 @@ Every REVIEW finding SHALL be tagged with exactly one class. Class drives the lo
 
 | Finding class | Loop target | Re-spawn | Spec-PR impact |
 |---|---|---|---|
-| `tech` | DEV | developer + tester | none |
+| `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if the touched surface includes test code | none |
 | `arch` | PLAN | architect → developer + tester | none |
 | `spec` | SPECS (amended in place) | spec-author (amend mode) → developer + tester; architect re-runs on MINOR or MAJOR | none: the amendment rides the implementation PR (ADR-0029) |
 
@@ -130,7 +130,7 @@ the two surfaces SHALL stay in lockstep when either is amended.
 
 | Class | Loop target | Re-spawn sequence | Spec-PR impact |
 |---|---|---|---|
-| `tech` | DEV | `developer` (+ `tester` if the touched surface includes test code) | none |
+| `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if the touched surface includes test code | none |
 | `arch` | PLAN | `architect` (PLAN-author) → on revalidation, DEV team re-runs from start of the matching template (per `AGENTS.md` → *Standard Team Templates*) | none |
 | `spec` | SPECS (amended in place) | `spec-author` in amend mode, inside the implementation PR under review → PATCH: DEV team re-runs; MINOR or MAJOR: PLAN re-runs (fresh `architect`), then DEV team re-runs | none: no spec-PR; the amendment is committed to the implementation branch (spec 0003 → *Amendment rule*) |
 

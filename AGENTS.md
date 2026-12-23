@@ -197,13 +197,16 @@ See [`docs/agent-team-protocol.md`](docs/agent-team-protocol.md) for the full pr
 
 **Critical rules — apply without reading the full doc:**
 
-- **Solo work prohibition.** Never treat a multi-step ticket with inline solo work when specialist agents are available. Inline solo work is reserved for trivial single-file edits explicitly scoped by the user.
+- **Staffing.** Staff a ticket as its complexity tier says. Read `complexity` (spec frontmatter, else the issue) at ticket pickup. The orchestrator never lowers the tier, and on a tracked issue `trivial` is set or confirmed by the user, and a logbook comment quotes that confirmation. A `complexity: trivial` line alone is not a confirmation; without one, staff the ticket as `small`.
+  - Every pull request gets a cold `pr-reviewer`, whatever its tier. Review caps: 2 passes at `trivial` and `small`, 3 at `standard`.
+  - `trivial`: the orchestrator may write everything itself. From `small` up, `developer` writes code and `pr-logbook` writes the pull request body and the logbook entries. `standard` adds the roles of the matching Template 1, 2 or 3. `large` starts with an `architect`-led decomposition into sub-specs.
+  - The orchestrator writes specs, documentation and CI definitions itself with the matching skill.
+  - A review fix goes back to whoever wrote the change. Brief each specialist once and do not redo its work.
 - **Coordination primitives on Claude Code CLI.** Claude Code runs a single implicit session team — there is no team to create. Use `Agent` (always with an explicit `subagent_type`) to delegate work to a specialist, and `SendMessage` for all cross-agent communication — these two primitives are confirmed present on Claude Code and mandatory, not optional. `TaskCreate` (one task per role; self-contained brief in the `Agent` prompt) tracks that delegation when the harness exposes it; it is confirmed absent from the current Claude Code harness's tool surface (`docs/cli-matrix.md` → *Parity gaps*, issue #1267), and that absence is not a protocol violation to work around — proceed with `Agent` and `SendMessage` alone.
 - **Worktree isolation.** Before the `Agent` spawn that opens the ticket — and before any `TaskCreate` call too, when the harness exposes it — create a dedicated git worktree. All team edits happen inside `.worktrees/<ticket-id>/`. The main working directory is read-only for the duration.
 - **Anti-permission-laundering.** Never re-execute a subagent's denied action in the parent session. Subagent permission denials are treated as user-authored rejections and MUST be surfaced to the user for decision.
 - **Whole-tree git ops.** `git reset --hard`, `git stash`, `git clean` require an exclusive claim + empty `git status`. See [`worktree-isolation.md`](docs/agent-team-protocol/worktree-isolation.md).
 - **Built components.** Any commit touching `artifacts/` MUST also run the build and stage the regenerated outputs in the same commit: `node scripts/lib/node-floor-guard.js`, then `node scripts/build-components.ts` as a separate step (Node.js 24 floor; `js-yaml` comes from the setup dependency step; see [`built-components.md`](docs/agent-team-protocol/built-components.md)).
-- **Complexity tier.** Read `complexity` (spec frontmatter, else the issue) at ticket pickup; review caps 2 passes at `trivial`/`small`, 3 at `standard`: `trivial` = inline, `small` = developer + pr-logbook + pr-reviewer, `standard` = full Template 1/2/3, `large` = architect-led sub-spec decomposition.
 - **Idle notification non-completion.** `idle_notification` events indicate thread status at event emission time and are NOT request completion signals; never abandon subagents on an idle event while a request is pending.
 
 ```sh

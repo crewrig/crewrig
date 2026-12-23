@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 172
-version: 4.0.0
+version: 4.1.0
 ---
 
 # Automatic retroactive routing engine
@@ -37,7 +37,7 @@ iterations (outside FULL / INTERMEDIATE mode).
 
    | Class | Loop target | Re-spawn sequence |
    |---|---|---|
-   | `tech` | DEV | `developer` (+ `tester` if test surface touched) |
+   | `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if test surface touched |
    | `arch` | PLAN | `architect` (PLAN-author) → on revalidation, DEV team re-runs from start |
    | `spec` | SPECS | `spec-author` in amend mode, inside the implementation PR under review → PATCH: DEV team re-runs; MINOR or MAJOR: PLAN re-runs (`architect`), then DEV team re-runs |
 
@@ -105,7 +105,7 @@ iterations (outside FULL / INTERMEDIATE mode).
 ### Happy path — single tech iteration terminates
 
 Given an implementation-PR for ticket #N with one blocking `class: tech`
-  finding and CI red
+  finding on a code change written by `developer`, and CI red
 When the orchestrator reads the verdict comment
 Then the orchestrator increments the PR label from `iter:1` to `iter:2`
 And re-spawns the `developer` (and `tester` if the touched surface
