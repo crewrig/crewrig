@@ -1,4 +1,4 @@
-// crewrig-org-hook-runner-process-smoke.test.ts — regression tests of the process findings of the organization hook
+// crewrig-org-hook-runner-signals.test.ts — regression tests of the process findings of the organization hook
 // runner (spec 0324 R12): a signal to the runner ends the script it runs (S5), and the Windows taskkill is the system
 // copy run from its own directory, never a bare name (S4).
 

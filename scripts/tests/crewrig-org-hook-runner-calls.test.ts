@@ -1,4 +1,4 @@
-// crewrig-org-hook-runner-call-smoke.test.ts — regression tests of the calls the runner cannot hand to a script, and of
+// crewrig-org-hook-runner-calls.test.ts — regression tests of the calls the runner cannot hand to a script, and of
 // the working directory of a call (spec 0324 R5, R12; findings S3 and the cwd rule of R5). A call larger than 4 MiB, or
 // nested too deeply to be written as JSON again, is refused whatever on-error says; a payload that is not JSON, and one
 // missing its fields, still follows on-error. A working directory that no longer exists falls back to the runner's own.

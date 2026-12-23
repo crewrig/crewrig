@@ -1,7 +1,7 @@
-// org-hook-smoke.ts — helpers of the organization hook runner smoke tests (spec 0324 R5, R6, R9, R15):
+// org-hook-smoke.ts — helpers of the organization hook runner tests (spec 0324 R5, R6, R9, R15):
 // the probe hook copied per CLI, the shim run as a process, and the native payload of each CLI.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import os from "node:os";
@@ -59,6 +59,52 @@ export function runShim(
     stderr: result.stderr,
     ms: Date.now() - started,
   };
+}
+
+/** `runShim` without blocking, so that the cases of one file that wait on a timeout can run side by side. */
+export function startShim(
+  args: readonly string[],
+  options: { payload?: string; env?: Record<string, string> } = {},
+): Promise<Run> {
+  const started = Date.now();
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [SHIM, ...args], {
+      cwd: tmp,
+      env: { ...CLEAN_ENV, ...options.env },
+      timeout: 60_000,
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (text: string) => (stdout += text));
+    child.stderr.setEncoding("utf8").on("data", (text: string) => (stderr += text));
+    child.on("error", reject);
+    child.on("close", (code, signal) =>
+      resolve({ code, signal, stdout, stderr, ms: Date.now() - started }),
+    );
+    child.stdin.end(options.payload ?? "");
+  });
+}
+
+/** A hook copy named `probe` under `base/<cli>`, holding the given files; `main` is the script of its manifest. */
+export function makeScriptCopy(
+  base: string,
+  cli: string,
+  files: Record<string, string>,
+  options: { main: string; timeout?: number; tools?: string },
+): string {
+  const dir = path.join(base, cli, "probe");
+  fs.mkdirSync(dir, { recursive: true });
+  const manifest = {
+    name: "probe",
+    description: "A hook written by a test",
+    event: "pre-tool",
+    script: options.main,
+    tools: options.tools ?? "any",
+    timeout: options.timeout ?? 10,
+  };
+  fs.writeFileSync(path.join(dir, "hook.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+  return dir;
 }
 
 /** A hook copy of the probe under `base/<cli>/probe`: hook.json with the given timeout and tools, probe.mjs stripped. */

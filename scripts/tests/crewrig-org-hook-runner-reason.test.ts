@@ -1,4 +1,4 @@
-// crewrig-org-hook-runner-verdict-smoke.test.ts — regression tests of the reason a script returns (spec 0324 R5, R12;
+// crewrig-org-hook-runner-reason.test.ts — regression tests of the reason a script returns (spec 0324 R5, R12;
 // findings S1 and S7): control characters are replaced, a reason longer than 1000 characters is cut and is never an
 // error, and the output bound holds a reason that quotes the largest accepted input.
 
