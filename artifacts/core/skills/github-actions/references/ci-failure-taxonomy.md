@@ -14,8 +14,9 @@ which edits no file, keeps them.
   action version mismatch, network flake, syntax / schema error, concurrency conflict
 
 <!-- crewrig-repo-only:start -->
-In CrewRig and its forks, a failing `check-ci-parity` or `gitlab-ci-check` job is drift
-between the CI definitions: follow `docs/runbooks/ci-drift-check.md` instead of this file.
+In CrewRig and its forks, a `check-ci-parity` or `gitlab-ci-check` job whose log holds a
+`DRIFT:` or `FAILED:` line reports drift between the CI definitions: follow
+`docs/runbooks/ci-drift-check.md` instead of this file.
 <!-- crewrig-repo-only:end -->
 
 ## Find the evidence

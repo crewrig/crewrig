@@ -66,8 +66,8 @@ After a regeneration, show the clean `OK:` line as proof.
 
 This is for a user who asked for a pipeline change, not a way to clear a red check. Edit the
 capability in `ci/capabilities/`, run `scripts/build-ci.ts`, then confirm with
-`scripts/build-ci.ts --check`. The checks of the `gitlab-ci` skill apply to the generated
-file too.
+`scripts/check-ci-parity.ts`, which also compares the GitHub Actions workflows. The checks
+of the `gitlab-ci` skill apply to the generated file too.
 
 ## Next step
 
