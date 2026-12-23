@@ -5320,6 +5320,7 @@ release-framework-modules-ts:
         - "scripts/lib/usage-dashboard/server.js"
         - "scripts/lib/worktree-claim/run.ts"
         - "scripts/lib/yq-accessors/index.ts"
+        - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/lib/fast-clock.ts"
         - "scripts/tests/lib/hostile-tar.ts"
         - "scripts/tests/lib/launcher-rig.ts"
