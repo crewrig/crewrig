@@ -5,10 +5,10 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 168
-version: 2.0.0
+version: 3.0.0
 ---
 
-# `spec-author` skill and slim agent counterpart
+# `spec-author` skill
 
 ## Intent
 
@@ -25,8 +25,7 @@ that the rest of the lifecycle can consume without rework.
 ## Requirements
 
 1. The repository SHALL contain a fat skill at
-   `community-config/skills/spec-author/SKILL.md` and a slim agent
-   wrapper at `community-config/agents/spec-author/AGENT.md`, both
+   `community-config/skills/spec-author/SKILL.md`,
    carrying `metadata.provenance.version: 1.0.0`.
 2. The skill SHALL activate on any of the following triggers: an
    explicit user invocation (e.g. `/spec`), orchestrator routing of a
@@ -84,10 +83,7 @@ that the rest of the lifecycle can consume without rework.
     more than five `[AUTO-PARKED]` items in `AUTO` mode; a repeat
     `spec`-class finding citing a question the prior interview pass
     already attempted).
-13. The slim `AGENT.md` MUST delegate operational detail to the skill,
-    declare the same sole deliverable (one Markdown file under
-    `/specs/`), and restate the open-questions discipline; it SHALL
-    NOT duplicate the interview script.
+13. **R13 — removed** (see #2577).
 14. `AGENTS.md` SHALL contain a `#### Step 0 — spec-author (every
     non-trivial template)` subsection inserted before `#### Template
     1` in the *Standard Team Templates* section, and each of Templates
@@ -422,7 +418,7 @@ Then  the three unspecified behaviors appear in `## Open questions`
 
 ## Out of scope
 
-- Build-time multi-CLI distribution of the skill and agent into
+- Build-time multi-CLI distribution of the skill into
   `~/.claude/`, `~/.gemini/`, and `~/.copilot/` install paths —
   tracked in #174.
 - Wiring the retroactive routing engine that re-invokes the skill on

@@ -1806,8 +1806,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   the pull-request backstop. **CLI-agnostic by construction, so full parity is structural, not asserted:** both are
   plain `git`-only Bash 3.2 scripts (spec 0111) invoked from the shell, with no per-CLI surface, no MCP tool, and no
   forge API — requirement 4 makes forge-independence a requirement, and `AGENTS.md` → *Forge Access* keeps the
-  credential the one the contributor already holds for `git`. The behavioural contract each CLI's `spec-author` consumes
-  (through the skill's bundled `scripts/scaffold-spec.ts`, which runs this tool, not through the agent prompt)
+  credential the one the contributor already holds for `git`. The behavioural contract each CLI's `spec-author` skill consumes
+  (through its bundled `scripts/scaffold-spec.ts`, which runs this tool)
   is the exit code only: `0` secured, `3` allocated-but-unsecured (stdout carries `unsecured-id: true` verbatim), `1`
   genuine failure. **Enforcement is CI-side, not CLI-side:** the `check-spec-id-reserved` capability in
   `ci/capabilities/` (portable, `history-depth: full`, no `tools:` key — git is installed conditionally as
@@ -1818,12 +1818,11 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Source of truth:** `scripts/reserve-spec-id.ts`, `scripts/check-spec-id-reserved.ts`, `.crewrig/spec-id-carrier`,
   `ci/capabilities/`, `docs/spec-pr-workflow.md` → *Reserving the spec id*,
   `specs/0112-spec-id-reservation.md`
-- **Claude Code:** ✅ consumed by `.claude/skills/spec-author/SKILL.md` + `.claude/agents/spec-author.md` (built from
+- **Claude Code:** ✅ consumed by `.claude/skills/spec-author/SKILL.md` (built from
   `artifacts/core/`, row 3 core path)
-- **Gemini CLI:** ✅ same contract via `.gemini/skills/spec-author/SKILL.md` + `.gemini/agents/spec-author.md`
-- **Copilot CLI:** ✅ same contract via `.github/skills/spec-author/SKILL.md` + `.github/agents/spec-author.md`
-- **Antigravity CLI:** ✅ same contract via `.agents/skills/spec-author/SKILL.md` +
-  `.agents/agents/spec-author.md`
+- **Gemini CLI:** ✅ same contract via `.gemini/skills/spec-author/SKILL.md`
+- **Copilot CLI:** ✅ same contract via `.github/skills/spec-author/SKILL.md`
+- **Antigravity CLI:** ✅ same contract via `.agents/skills/spec-author/SKILL.md`
 
 ### 29 — Tool-boundary git worktree guard
 
@@ -2303,27 +2302,27 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   where the server exposes them, else add-only / remove-only `PATCH`.
 - **Source of truth:** `scripts/ticket-pickup.ts`, `scripts/lib/ticket-ownership.ts`, `scripts/lib/forge-assignment.ts`,
   `docs/ticket-ownership.md`, `artifacts/core/skills/spec-author/SKILL.md`,
-  `artifacts/core/agents/spec-author/AGENT.md`, `docs/agent-team-protocol.md`
+  `docs/agent-team-protocol.md`
 - **Claude Code:** ✅ `task -x ticket-pickup -- --issue <N>` (fallback: `node scripts/lib/node-floor-guard.js`, then
   `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ticket-pickup.ts --issue <N>` as two separate steps,
   never chained with `&&` — some CLIs' Windows shell is PowerShell 5.1, row 37) run through the CLI's shell tool;
-  reached through `AGENTS.md` (row 7e entry points) and the compiled `spec-author` skill and agent
-  (`.claude/skills/spec-author/SKILL.md`, `.claude/agents/spec-author.md`)
+  reached through `AGENTS.md` (row 7e entry points) and the compiled `spec-author` skill
+  (`.claude/skills/spec-author/SKILL.md`)
 - **Gemini CLI:** ✅ `task -x ticket-pickup -- --issue <N>` (fallback: `node scripts/lib/node-floor-guard.js`, then
   `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ticket-pickup.ts --issue <N>` as two separate steps,
   never chained with `&&` — some CLIs' Windows shell is PowerShell 5.1, row 37) run through the CLI's shell tool;
-  reached through `AGENTS.md` (row 7e entry points) and the compiled `spec-author` skill and agent
-  (`.gemini/skills/spec-author/SKILL.md`, `.gemini/agents/spec-author.md`)
+  reached through `AGENTS.md` (row 7e entry points) and the compiled `spec-author` skill
+  (`.gemini/skills/spec-author/SKILL.md`)
 - **Copilot CLI:** ✅ `task -x ticket-pickup -- --issue <N>` (fallback: `node scripts/lib/node-floor-guard.js`, then
   `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ticket-pickup.ts --issue <N>` as two separate steps,
   never chained with `&&` — some CLIs' Windows shell is PowerShell 5.1, row 37) run through the CLI's shell tool;
-  reached through `AGENTS.md` (row 7e entry points) and the compiled `spec-author` skill and agent
-  (`.github/skills/spec-author/SKILL.md`, `.github/agents/spec-author.md`)
+  reached through `AGENTS.md` (row 7e entry points) and the compiled `spec-author` skill
+  (`.github/skills/spec-author/SKILL.md`)
 - **Antigravity CLI:** ✅ `task -x ticket-pickup -- --issue <N>` (fallback: `node scripts/lib/node-floor-guard.js`,
   then `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ticket-pickup.ts --issue <N>` as two separate steps,
   never chained with `&&` — some CLIs' Windows shell is PowerShell 5.1, row 37) run through the CLI's shell tool;
-  reached through `AGENTS.md` (row 7e entry points) and the compiled `spec-author` skill and agent
-  (`.agents/skills/spec-author/SKILL.md`, `.agents/agents/spec-author.md`)
+  reached through `AGENTS.md` (row 7e entry points) and the compiled `spec-author` skill
+  (`.agents/skills/spec-author/SKILL.md`)
 
 ### 39 — OS service management
 

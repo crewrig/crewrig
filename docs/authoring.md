@@ -119,7 +119,6 @@ Every core agent declares both axes. Each cell below comes from `node scripts/bu
 | `pr-reviewer` | high / high | `sonnet` + effort `high` | `gemini-helium` | `gemini-helium-high` |
 | `developer` | medium / xhigh | `haiku` + effort `xhigh` | `gemini-3.5-flash-lite` | `gemini-helium-xhigh` |
 | `tester` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
-| `spec-author` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
 | `ci-configurator` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
 | `ci-debugger` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
 | `ci-parity` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
@@ -131,7 +130,7 @@ Why these values (evidence for requirement 4 of [spec 0200](../specs/0200-core-a
 
 - `architect`, `security` (xhigh / medium): judgment-heavy design and threat analysis that justifies the top intelligence rung; the work is bounded by a brief, so medium effort is enough and a higher effort only adds cost.
 - `pr-reviewer` (high / high): launched most often (21 times in the run) and the one agent whose misses are costly, so it keeps a high effort on a mid-tier model rather than a top model.
-- `tester`, `spec-author`, `ci-configurator`, `ci-debugger`, `ci-parity` (high / medium): bounded implementation, authoring and diagnosis inside existing contracts; a mid-tier model at medium effort.
+- `tester`, `ci-configurator`, `ci-debugger`, `ci-parity` (high / medium): bounded implementation, authoring and diagnosis inside existing contracts; a mid-tier model at medium effort.
 - `developer` (medium / xhigh): the owner's decision on #2092 (2026-11-21): small models are now strong enough for implementation, so the work runs on a small model with the highest practical effort. Not yet measured individually; the next epic run measures it.
 - `pr-logbook` (medium / high): templated composition against a format; a small model suffices and a high effort keeps the format rules followed.
 
@@ -224,8 +223,9 @@ Remove an agent in its own pull request, and keep its skill.
 2. Delete `artifacts/<tier>/agents/<name>/`, run the build, then `git rm` the four compiled copies, which the build does
    not remove.
 3. Update the files that change every time: `docs/layers.md`, the model grid of this page, the agent-team-protocol
-   pages, the agent counts and baselines in `scripts/tests/` (with the resolve oracles), and the source-count floors of
-   `render-command.test.ts` and `build-components-yaml-corpus.test.ts`.
+   pages, the agent counts and baselines in `scripts/tests/` (with the resolve oracles), and the source-count and
+   agent-count floors of `render-command.test.ts`, `build-components-yaml-corpus.test.ts`,
+   `build-components-hardening-yaml.test.ts` and `model-resolve-profile.test.ts`.
 4. Amend in place the specs that require the agent (`git grep <name> -- specs`).
 5. State what happens to installed copies: a `library` agent is installed into the user's home by setup, a `core` agent
    is not.
