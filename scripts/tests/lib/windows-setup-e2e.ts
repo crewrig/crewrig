@@ -17,11 +17,7 @@ import { noCarriageReturn } from "./windows-setup-cases.ts";
 export function runE2e(h: Harness): void {
   h.check("install CrewRig from PowerShell (Claude entry, real npm ci)", () => {
     const sb = h.sandbox({ npm: "real" });
-    // A Windows-installed Claude registers servers through `claude mcp add`; the stub only records it.
-    const answers = CLAUDE_ANSWERS.filter((a) => !a.startsWith("install-seqthink=")).concat(
-      "install-seqthink=yes",
-    );
-    const res = h.run(sb, "claude", answerArgs(answers));
+    const res = h.run(sb, "claude", answerArgs(CLAUDE_ANSWERS));
     expectStatus(res, 0);
     assert.match(
       res.out,

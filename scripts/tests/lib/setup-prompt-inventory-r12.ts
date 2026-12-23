@@ -55,7 +55,6 @@ export const R12: readonly Row[] = [
     "a custom-CA variable is set and TLS_DELEGATION is unset",
   ),
   row("mempalace-install", ["no", "yes"], ALL, "decline", "MemPalace not found and pipx on PATH"),
-  row("install-seqthink", ["yes", "no"], ["claude", "antigravity"], "abort", "always"),
   row("legacy-mcp-removal", ["no", "yes"], ["claude"], "abort", "~/.claude/mcp.json exists"),
   row("install-settings", ["yes", "no"], ["claude"], "abort", "~/.claude/settings.json is absent"),
   row(

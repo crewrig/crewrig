@@ -64,7 +64,7 @@ export async function runCheckoutStep(
       present: (c) => c !== "gemini",
     };
     const deps: FlowDeps = {
-      argv: ["--answer", "install-seqthink=yes"],
+      argv: [],
       stdin,
       stdout: { write: (t) => out.push(t) },
       stderr: { write: (t) => err.push(t) },

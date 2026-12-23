@@ -52,16 +52,11 @@ const reserved = (py: string): Record<string, Json> => {
             args: [tls, py, `${FAKE_REPO}/scripts/lib/mempalace-http-wrapper.py`],
           },
         }),
-    sequentialthinking: {
-      command: "node",
-      args: [tls, "npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
-    },
   };
 };
 export const ORACLE_MCP_PY = reserved(FAKE_PY);
 export const ORACLE_MCP_NOPY = reserved("");
 export const ORACLE_MEMPALACE = ORACLE_MCP_PY["mempalace"];
-export const ORACLE_SEQ = ORACLE_MCP_PY["sequentialthinking"];
 
 const template = JSON.parse(fs.readFileSync(TEMPLATE, "utf8")) as Record<string, Json>;
 export const TEMPLATE_FILES = (template["context"] as { fileName: string[] }).fileName;

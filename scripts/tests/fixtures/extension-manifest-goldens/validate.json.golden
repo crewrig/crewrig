@@ -94,9 +94,7 @@
   "mcp: reserved name mempalace": [
     "VALIDATION-ERROR: <M> — extension 'ext' declares MCP server 'mempalace', a framework-reserved name; choose a name outside the reserved set"
   ],
-  "mcp: reserved name sequentialthinking": [
-    "VALIDATION-ERROR: <M> — extension 'ext' declares MCP server 'sequentialthinking', a framework-reserved name; choose a name outside the reserved set"
-  ],
+  "mcp: name sequentialthinking is not reserved": [],
   "mcp: root token in command": [],
   "mcp: root token in args and cwd": [],
   "mcp: other token in command": [

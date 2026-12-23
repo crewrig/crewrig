@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mempalaceStdioEntry, sequentialThinkingEntry } from "../lib/setup/mempalace-stdio.ts";
+import { mempalaceStdioEntry } from "../lib/setup/mempalace-stdio.ts";
 import {
   buildAfterWrapperInstall,
   ensureTrustWrapperInstalled,
@@ -47,7 +47,10 @@ test("win32: the install runs before any entry is built", () => {
   const env = { platform: "win32", home: winCtx.home, repoDir: "C:\\src" } as const;
   const entries = buildAfterWrapperInstall(winCtx, recorder(log), () => {
     log.push("build");
-    return [mempalaceStdioEntry("claude", env, "python"), sequentialThinkingEntry("claude", env)];
+    return [
+      mempalaceStdioEntry("claude", env, "python"),
+      mempalaceStdioEntry("gemini", env, "python"),
+    ];
   });
   assert.equal(log.length, 2);
   assert.ok(log[0]?.startsWith("install:"));

@@ -24,7 +24,6 @@ import {
   FAKE_PY,
   FAKE_REPO,
   MODE_SKIP,
-  ORACLE_SEQ,
   caseWith,
   canon,
   expectMode600,
@@ -38,7 +37,6 @@ import { REPO } from "./lib/worktree-fixtures.ts";
 const OK: SpawnResult = { status: 0, stdout: "", stderr: "" };
 const floorOk: Spawner = () => OK;
 const MANIFEST = path.join(REPO, "hooks", "gemini-transcript-hooks.json");
-const SEQ = JSON.parse(canon(ORACLE_SEQ).replaceAll(FAKE_REPO, REPO)) as unknown;
 type Obj = Record<string, unknown>;
 const hooksOf = (c: Case): Obj => readDoc(c)["hooks"] as Obj;
 const commandsOf = (hooks: Obj): string[] =>
@@ -172,9 +170,7 @@ describe("G9 re-runs are idempotent", () => {
       hooks: Obj;
       ui: unknown;
     };
-    const seq = d.mcpServers["sequentialthinking"] as { args: string[] };
-    assert.equal(seq.args.filter((a) => a.endsWith("tls-exec.ts")).length, 1);
-    assert.equal(canon(seq), canon(SEQ));
+    assert.equal("sequentialthinking" in d.mcpServers, false);
     assert.equal((d.mcpServers["mempalace"] as { type: string }).type, "http");
     for (const groups of Object.values(d.hooks)) {
       const cmds = commandsOf({ x: groups });

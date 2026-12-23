@@ -52,7 +52,8 @@ function hasShippedFields(cli: Cli, entry: Map<string, JsonValue>): boolean {
   if (cli === "copilot" && type !== "stdio") return false;
   if (cli === "claude" && type !== undefined && type !== "stdio") return false;
   const env = entry.get("env");
-  if (cli === "claude" && env !== undefined && !(env instanceof Map && env.size === 0)) return false;
+  if (cli === "claude" && env !== undefined && !(env instanceof Map && env.size === 0))
+    return false;
   return true;
 }
 

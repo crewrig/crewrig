@@ -255,7 +255,7 @@ describe("registerClaudeMcp", () => {
   });
 
   test("a framework-reserved name is refused before claude mcp list, with the framework warning", () => {
-    for (const name of ["mempalace", "sequentialthinking"]) {
+    for (const name of ["mempalace"]) {
       const s = setup('{"command":"npx"}', "");
       const file = path.join(path.dirname(s.decl), `${name}.json`);
       fs.copyFileSync(s.decl, file);
@@ -263,6 +263,21 @@ describe("registerClaudeMcp", () => {
       assert.equal(s.calls.length, 0, `${name}: nothing is spawned`);
       assert.deepEqual(s.out, [reservedOrgWarning(name)], name);
     }
+  });
+
+  test("sequentialthinking is not reserved: an organization declaration of the package registers", () => {
+    const s = setup(
+      '{"command":"npx","args":["-y","@modelcontextprotocol/server-sequential-thinking"]}',
+      "",
+    );
+    const file = path.join(path.dirname(s.decl), "sequentialthinking.json");
+    fs.copyFileSync(s.decl, file);
+    assert.deepEqual(registerClaudeMcp(file, s.ctx, s.io), {
+      status: 0,
+      abort: false,
+    });
+    assert.deepEqual(s.out, ["  sequentialthinking: registered (scope=user)"]);
+    assert.equal(s.calls.length, 2);
   });
 
   test("a name that only contains a reserved name is not reserved and still registers", () => {

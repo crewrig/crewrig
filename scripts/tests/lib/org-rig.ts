@@ -55,7 +55,6 @@ export const ANSWER_VALUES: Readonly<Record<string, string>> = {
   "validation.illustration": "off",
   "tls-delegation": "no",
   "mempalace-install": "no",
-  "install-seqthink": "no",
   "legacy-mcp-removal": "no",
   "install-settings": "yes",
   "catalogue.team": "NOVA",

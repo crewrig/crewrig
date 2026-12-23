@@ -20,7 +20,7 @@ export const ASKS: Readonly<Record<string, readonly string[]>> = {
   "usage-capture": ["usage-capture", "usage-capture-keep"],
 };
 export const ASKS_MCP: Readonly<Record<string, readonly string[]>> = {
-  claude: ["install-seqthink", "mempalace-install", "legacy-mcp-removal", "install-settings"],
+  claude: ["mempalace-install", "legacy-mcp-removal", "install-settings"],
   gemini: ["mempalace-install"],
 };
 

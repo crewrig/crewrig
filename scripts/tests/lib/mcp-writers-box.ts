@@ -63,11 +63,6 @@ export function box(): Box {
       command: "node",
       args: [tls, PY, `${repo}/scripts/lib/mempalace-http-wrapper.py`],
     },
-    sequentialThinking: {
-      type: "stdio",
-      command: "node",
-      args: [tls, "npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
-    },
   };
   return { root, repo, target, out, ctx: { io, repoDir: repo }, entries };
 }

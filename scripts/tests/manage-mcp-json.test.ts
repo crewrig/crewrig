@@ -198,18 +198,18 @@ describe("a framework-reserved declaration through the overlay loop (spec 0091 R
       write(path.join(b.repo, `artifacts/community/mcp-servers/${n}.json`), '{"command":"npx"}');
   };
 
-  test("claude: a reserved declaration is refused alone; its siblings still register", () => {
+  test("claude: the reserved declaration is refused alone; sequentialthinking and its other siblings still register", () => {
     const b = newBox();
     declareAll(b);
     assert.deepEqual(b.run(CLAUDE, "mcp-servers"), { status: 1, abort: true });
     assert.deepEqual(b.out, [
       reservedOrgWarning("mempalace"),
       "  playwright: registered (scope=user)",
-      reservedOrgWarning("sequentialthinking"),
+      "  sequentialthinking: registered (scope=user)",
       "  zeta: registered (scope=user)",
     ]);
     const added = b.claudeCalls.filter((c) => c[1] === "add").map((c) => c[4]);
-    assert.deepEqual(added, ["playwright", "zeta"]);
+    assert.deepEqual(added, ["playwright", "sequentialthinking", "zeta"]);
   });
 
   test("json-merge CLIs: a reserved declaration is refused, the framework entry stays byte-identical, siblings merge", () => {
@@ -219,10 +219,7 @@ describe("a framework-reserved declaration through the overlay loop (spec 0091 R
     ] as const) {
       const b = newBox();
       const file = path.join(b.home, config);
-      const framework = {
-        mempalace: { command: "framework" },
-        sequentialthinking: { command: "f" },
-      };
+      const framework = { mempalace: { command: "framework" } };
       write(file, JSON.stringify({ mcpServers: framework }));
       declareAll(b);
       assert.deepEqual(b.run(cli, "mcp-servers"), { status: 1, abort: true }, cli.cli);
@@ -231,7 +228,7 @@ describe("a framework-reserved declaration through the overlay loop (spec 0091 R
         [
           reservedOrgWarning("mempalace"),
           "  Merged: playwright into mcpServers",
-          reservedOrgWarning("sequentialthinking"),
+          "  Merged: sequentialthinking into mcpServers",
           "  Merged: zeta into mcpServers",
         ],
         cli.cli,
@@ -239,7 +236,12 @@ describe("a framework-reserved declaration through the overlay loop (spec 0091 R
       const merged = JSON.parse(fs.readFileSync(file, "utf8")) as { mcpServers: object };
       // Copilot CLI gains "type": "stdio" (spec 0315 delta-07 R33).
       const entry = cli === COPILOT ? { command: "npx", type: "stdio" } : { command: "npx" };
-      assert.deepEqual(merged.mcpServers, { ...framework, playwright: entry, zeta: entry });
+      assert.deepEqual(merged.mcpServers, {
+        ...framework,
+        playwright: entry,
+        sequentialthinking: entry,
+        zeta: entry,
+      });
     }
   });
 });

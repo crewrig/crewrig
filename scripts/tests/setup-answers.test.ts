@@ -145,3 +145,36 @@ test("the warning lists every unused id and is absent when none", () => {
     "Warning: --answer given for a question that was not asked: a, b",
   );
 });
+
+// Issue #2551: `install-seqthink` is a retired id. No setup asks it; an answer is still accepted.
+for (const cli of ["claude", "gemini", "copilot", "antigravity"] as const) {
+  test(`${cli}: install-seqthink is accepted with yes or no, never taken, and reported as not asked`, () => {
+    for (const value of ["yes", "no", "YES", "No"]) {
+      const { r, answers } = run(["--answer", `install-seqthink=${value}`], cli);
+      const a = answers();
+
+      assert.equal(a.take("transcripts"), undefined);
+      assert.deepEqual(a.unused(), ["install-seqthink"], value);
+      assert.equal(
+        unusedWarning(a.unused()),
+        "Warning: --answer given for a question that was not asked: install-seqthink",
+      );
+      assert.deepEqual(r.err, []);
+    }
+  });
+
+  test(`${cli}: install-seqthink=maybe is a usage error naming yes and no`, () => {
+    const { r, answers } = run(["--answer", "install-seqthink=maybe"], cli);
+
+    assert.throws(answers, (e: unknown) => e instanceof UsageError && e.status === 2);
+    assert.equal(r.err.length, 1);
+    assert.match(r.err[0] ?? "", /^Error: .*'maybe' is not one of: yes, no/);
+  });
+}
+
+test("a retired id given twice with different values is a usage error", () => {
+  usageError(
+    ["--answer", "install-seqthink=yes", "--answer", "install-seqthink=no"],
+    /^Error: .*twice/,
+  );
+});

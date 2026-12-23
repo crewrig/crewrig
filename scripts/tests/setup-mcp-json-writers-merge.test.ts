@@ -17,12 +17,12 @@ import { box, seed, writeJson } from "./lib/mcp-writers-box.ts";
 test("antigravity: nothing selected writes an empty mcpServers; a declined reserved name is reported removed", () => {
   const b = box();
   try {
-    seed(b.target, { mcpServers: { sequentialthinking: { command: "x" } } });
+    seed(b.target, { mcpServers: { mempalace: { command: "x" } } });
     const captured = backupAndCapture(b.ctx, b.target);
     b.out.length = 0;
     writeAntigravityMcpConfig({
       ctx: b.ctx,
-      entries: { mempalace: undefined, sequentialThinking: undefined },
+      entries: { mempalace: undefined },
       writeJson,
       target: b.target,
       captured,
@@ -30,7 +30,7 @@ test("antigravity: nothing selected writes an empty mcpServers; a declined reser
     assert.equal(fs.readFileSync(b.target, "utf8"), '{\n  "mcpServers": {}\n}\n');
     assert.equal(
       b.out[0],
-      "  WARNING: 'sequentialthinking' is a framework-managed MCP server — your prior 'sequentialthinking' entry was removed (you declined it).",
+      "  WARNING: 'mempalace' is a framework-managed MCP server — your prior 'mempalace' entry was removed (you declined it).",
     );
     assert.equal(b.out.length, 2);
   } finally {

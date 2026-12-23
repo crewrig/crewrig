@@ -9,9 +9,7 @@
 // the generated-context targets) are declared here once and pinned by the test against the step
 // sources, so a rename in a step file fails a test instead of silently diverging.
 
-import { SEQTHINK_HEADER as CLAUDE_SEQTHINK } from "../../lib/setup/mcp-claude-flow.ts";
 import { LEGACY_MCP_HEADER, SETTINGS_HEADER } from "../../lib/setup/mcp-claude-flow.ts";
-import { SEQTHINK_HEADER as AGY_SEQTHINK } from "../../lib/setup/mcp-agy-step.ts";
 import { mempalaceWrapperScript } from "../../lib/setup/mempalace-stdio.ts";
 import { identityInvocation } from "../../lib/setup/prerequisites.ts";
 import { rowOf } from "../../lib/setup/prompt-ids.ts";
@@ -37,7 +35,7 @@ export const MCP_SUBSTEPS: Readonly<
 > = {
   claudeMcp: [
     "backup-claude-json",
-    "sequential-thinking",
+    "remove-earlier-sequentialthinking",
     "mempalace-detect",
     "chroma-daemon",
     "ensure-mempalace-http",
@@ -65,7 +63,6 @@ export const MCP_SUBSTEPS: Readonly<
     "backup-capture-operator-servers",
     "mempalace-detect",
     "chroma-daemon",
-    "sequential-thinking",
     "write-mcp-config",
     "org-mcp-fold",
     "ensure-mempalace-http",
@@ -74,10 +71,10 @@ export const MCP_SUBSTEPS: Readonly<
 
 /** The prompts the `mcp` step can ask, per strategy (the step table, section 1.x.a). */
 const MCP_PROMPTS = {
-  claudeMcp: ["mempalace-install", "install-seqthink", "legacy-mcp-removal", "install-settings"],
+  claudeMcp: ["mempalace-install", "legacy-mcp-removal", "install-settings"],
   geminiMcp: ["mempalace-install"],
   copilotMcp: ["mempalace-install"],
-  antigravityMcp: ["mempalace-install", "install-seqthink"],
+  antigravityMcp: ["mempalace-install"],
 } as const;
 
 /** Where the CLI's launcher path lives besides the stdio module: the committed template or `setup`. */
@@ -137,7 +134,6 @@ export function promptHeader(d: SetupDescriptor, id: string): string | undefined
   const cli = d.cli;
   if (id === "rules-action") return d.rules.texts["actionHeader"];
   if (id === "tls-delegation") return TLS_QUESTION_HEADER;
-  if (id === "install-seqthink") return cli === "antigravity" ? AGY_SEQTHINK : CLAUDE_SEQTHINK;
   if (id === "legacy-mcp-removal") return LEGACY_MCP_HEADER;
   if (id === "install-settings") return SETTINGS_HEADER;
   if (id === "transcripts") return TRANSCRIPTS_HEADER;

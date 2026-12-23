@@ -275,7 +275,7 @@
     "copilot": "true",
     "antigravity": "true"
   },
-  "mcp: reserved name sequentialthinking": {
+  "mcp: name sequentialthinking is not reserved": {
     "gemini": "true",
     "claude": "true",
     "copilot": "true",

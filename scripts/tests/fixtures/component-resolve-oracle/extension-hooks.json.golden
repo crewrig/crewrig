@@ -815,7 +815,7 @@
   "render-copilot.err": "",
   "render-gemini.err": ""
  },
- "mcp: reserved name sequentialthinking": {
+ "mcp: name sequentialthinking is not reserved": {
   "gaps-antigravity.err": "",
   "gaps-antigravity.out": "",
   "gaps-claude.err": "",

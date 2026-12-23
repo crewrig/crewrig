@@ -16,7 +16,7 @@ import {
 import { JQ, OPERATOR, box, PY, TEMPLATE, jq, seed, writeJson } from "./lib/mcp-writers-box.ts";
 import type { Box } from "./lib/mcp-writers-box.ts";
 
-/** The shell's Copilot sequence: template patch, Sequential Thinking wrap, merge (common.sh). */
+/** The shell's Copilot sequence: template patch, merge (common.sh). */
 function shellCopilot(b: Box, pre: string, withMempalace: boolean): string {
   const tlsexec = `${b.repo}/scripts/tls-exec.ts`;
   const template = fs.readFileSync(TEMPLATE, "utf8");
@@ -34,20 +34,14 @@ function shellCopilot(b: Box, pre: string, withMempalace: boolean): string {
         '.mcpServers.mempalace.command = "node" | .mcpServers.mempalace.args = ([$tlsexec, $py] + (.mcpServers.mempalace.args | map(gsub("__CREWRIG_REPO_DIR__"; $repo))))',
       ])
     : jq(template, ["del(.mcpServers.mempalace)"]);
-  const wrapped = jq(patched, [
-    "--arg",
-    "tlsexec",
-    tlsexec,
-    'if .mcpServers.sequentialthinking then .mcpServers.sequentialthinking.args = ([$tlsexec, .mcpServers.sequentialthinking.command] + .mcpServers.sequentialthinking.args) | .mcpServers.sequentialthinking.command = "node" else . end',
-  ]);
   fs.writeFileSync(path.join(b.root, "pre.json"), pre);
-  return jq(wrapped, [
+  return jq(patched, [
     "--slurpfile",
     "pre",
     path.join(b.root, "pre.json"),
     "--argjson",
     "reserved",
-    '["mempalace","sequentialthinking"]',
+    '["mempalace"]',
     "def preserved: reduce $reserved[] as $r ($pre[0]; del(.[$r])); .mcpServers = ((.mcpServers // {}) + preserved)",
   ]);
 }
@@ -73,7 +67,7 @@ test(
       assert.equal(text, shellCopilot(b, JSON.stringify(OPERATOR.mcpServers), true));
       assert.deepEqual(
         [...(result.config.get("mcpServers") as Map<string, JsonValue>).keys()],
-        ["mempalace", "sequentialthinking", "operator-tool"],
+        ["mempalace", "operator-tool"],
       );
       assert.ok(
         text.includes('"__CREWRIG_REPO_DIR__/op.js"'),
@@ -127,9 +121,9 @@ test("copilot: a re-run keeps the operator server and warns about the framework 
       const servers = (
         JSON.parse(fs.readFileSync(b.target, "utf8")) as { mcpServers: Record<string, unknown> }
       ).mcpServers;
-      assert.deepEqual(Object.keys(servers), ["mempalace", "sequentialthinking", "operator-tool"]);
+      assert.deepEqual(Object.keys(servers), ["mempalace", "operator-tool"]);
       const warned = b.out.filter((l) => l.includes("framework-managed"));
-      assert.equal(warned.length, run === 1 ? 0 : 2);
+      assert.equal(warned.length, run === 1 ? 0 : 1);
       if (run === 2) {
         assert.equal(
           warned[0],
@@ -147,7 +141,7 @@ test("copilot: a re-run keeps the operator server and warns about the framework 
 });
 
 test(
-  "antigravity: the base, the optional servers and the merge, byte for byte with jq",
+  "antigravity: the base, the optional server and the merge, byte for byte with jq",
   { skip: !JQ },
   () => {
     const b = box();
@@ -156,12 +150,11 @@ test(
       const captured = backupAndCapture(b.ctx, b.target);
       const e = {
         mempalace: { command: "node", args: ["t", PY, "w"] },
-        sequentialThinking: { command: "node", args: ["t", "npx", "-y", "p"] },
       };
       b.out.length = 0;
       writeAntigravityMcpConfig({ ctx: b.ctx, entries: e, writeJson, target: b.target, captured });
       const base =
-        '{"mcpServers":{"mempalace":{"command":"node","args":["t","/venv/bin/python","w"]},"sequentialthinking":{"command":"node","args":["t","npx","-y","p"]}}}';
+        '{"mcpServers":{"mempalace":{"command":"node","args":["t","/venv/bin/python","w"]}}}';
       fs.writeFileSync(path.join(b.root, "pre.json"), JSON.stringify(OPERATOR.mcpServers));
       const expected = jq(base, [
         "--slurpfile",
@@ -169,14 +162,11 @@ test(
         path.join(b.root, "pre.json"),
         "--argjson",
         "reserved",
-        '["mempalace","sequentialthinking"]',
+        '["mempalace"]',
         "def preserved: reduce $reserved[] as $r ($pre[0]; del(.[$r])); .mcpServers = ((.mcpServers // {}) + preserved)",
       ]);
       assert.equal(fs.readFileSync(b.target, "utf8"), expected);
-      assert.deepEqual(b.out, [
-        "  mempalace MCP server configured.",
-        "  sequentialthinking MCP server configured.",
-      ]);
+      assert.deepEqual(b.out, ["  mempalace MCP server configured."]);
     } finally {
       fs.rmSync(b.root, { recursive: true, force: true });
     }
