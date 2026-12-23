@@ -231,7 +231,7 @@ A misrouted `tech` finding wastes one team-respawn; a misrouted
 |---|---|---|---|
 | `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if the touched surface includes test code | none |
 | `arch` | PLAN | architect → the DEV team of the change | none |
-| `spec` | SPECS | spec-author → architect → the DEV team of the change | in-place spec amendment in the PR under review (ADR-0029; was a new delta-spec PR per #170) |
+| `spec` | SPECS | the orchestrator, with the `spec-author` skill in amend mode → architect → the DEV team of the change | in-place spec amendment in the PR under review (ADR-0029; was a new delta-spec PR per #170) |
 
 Normative rules:
 

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 172
-version: 4.1.1
+version: 5.0.0
 ---
 
 # Automatic retroactive routing engine
@@ -39,14 +39,14 @@ iterations (outside FULL / INTERMEDIATE mode).
    |---|---|---|
    | `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if test surface touched |
    | `arch` | PLAN | `architect` (PLAN-author) → on revalidation, DEV team re-runs from start |
-   | `spec` | SPECS | `spec-author` in amend mode, inside the implementation PR under review → PATCH: DEV team re-runs; MINOR or MAJOR: PLAN re-runs (`architect`), then DEV team re-runs |
+   | `spec` | SPECS | the orchestrator amends with the `spec-author` skill in amend mode, inside the implementation PR under review → PATCH: DEV team re-runs; MINOR or MAJOR: PLAN re-runs (`architect`), then DEV team re-runs |
 
 5. Mixing loop targets within a single iteration SHALL be prohibited;
    findings of lower-precedence classes from the same pass SHALL be
    re-tagged onto the next iteration's verdict by the next reviewer
    spawned cold (the engine does not silently drop them, but it does
    not parallelise multi-class routing either).
-6. A `spec`-class loop SHALL invoke `spec-author` in **amend mode**
+6. In a `spec`-class loop the orchestrator SHALL amend with the `spec-author` skill in **amend mode**
    only, which amends the spec in place in the implementation pull
    request under review, with no spec-PR (spec 0003 R11;
    `docs/spec-format.md` → *Amending a spec*). Re-authoring a
@@ -122,7 +122,7 @@ Given a merged spec `<NNNN>-<slug>` on `main` and an implementation-PR
 When the orchestrator increments `iter:N+1` on the implementation-PR
 And invokes the `spec-author` skill in amend mode against the
   finding, citing the parent spec id
-Then `spec-author` edits `/specs/<NNNN>-<slug>.md` in place on the
+Then the orchestrator edits `/specs/<NNNN>-<slug>.md` in place on the
   implementation branch and bumps its `version` per SemVer
 And no delta-spec file, new branch or spec-PR is created
 And the implementation-PR is re-routed through PLAN (architect) and

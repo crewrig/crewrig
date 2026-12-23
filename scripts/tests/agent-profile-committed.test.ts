@@ -24,7 +24,6 @@ developer high
 pr-logbook medium
 pr-reviewer high
 security high
-spec-author high
 tester high`
   .split("\n")
   .map((line) => line.split(" ") as [string, string]);
@@ -182,18 +181,18 @@ describe("T3 — R15: effort: only on Claude Code, equal to the source's reasoni
   });
 });
 
-describe("T7 — R1,R2,R4: the 10-row baseline, checked over the sources", () => {
-  // Spec 0313: the eleven web and SEO agents left CrewRig; the baseline holds the ten core rows
-  // left after #2569 retired the doc-writer agent (its skill stays).
+describe("T7 — R1,R2,R4: the 9-row baseline, checked over the sources", () => {
+  // Spec 0313: the eleven web and SEO agents left CrewRig; the baseline holds the nine core rows
+  // left after #2569 retired the doc-writer agent and #2577 the spec-author agent (their skills stay).
   const core = (name: string): string => `artifacts/core/agents/${name}/AGENT.md`;
 
-  test("T7(a) baseline::name set equals the core listing (10)", () => {
+  test("T7(a) baseline::name set equals the core listing (9)", () => {
     const actual = fs
       .readdirSync(path.join(REPO, "artifacts/core/agents"), { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
       .sort();
-    assert.equal(actual.length, 10);
+    assert.equal(actual.length, 9);
     assert.deepEqual(BASELINE.map(([n]) => n).sort(), actual);
   });
 
@@ -203,7 +202,7 @@ describe("T7 — R1,R2,R4: the 10-row baseline, checked over the sources", () =>
   const RUNGS = ["low", "medium", "high", "xhigh"];
 
   test("T7(b) baseline::every core source declares an intelligence and a reasoning rung on the ladder", () => {
-    assert.equal(BASELINE.length, 10);
+    assert.equal(BASELINE.length, 9);
     const bad = BASELINE.map(([n]) => n).filter((n) => {
       const m = (frontOf(core(n)).metadata as { model?: Record<string, unknown> }).model;
       return !RUNGS.includes(String(m?.intelligence)) || !RUNGS.includes(String(m?.reasoning));
@@ -211,7 +210,7 @@ describe("T7 — R1,R2,R4: the 10-row baseline, checked over the sources", () =>
     assert.deepEqual(bad, []);
   });
 
-  test("T7(c) baseline::metadata.model shape and count (11 sources)", () => {
+  test("T7(c) baseline::metadata.model shape and count (10 sources)", () => {
     const files = ["core", "library"].flatMap((tier) => {
       const dir = path.join(REPO, `artifacts/${tier}/agents`);
       return fs
@@ -219,7 +218,7 @@ describe("T7 — R1,R2,R4: the 10-row baseline, checked over the sources", () =>
         .filter((e) => e.isDirectory())
         .map((e) => `artifacts/${tier}/agents/${e.name}/AGENT.md`);
     });
-    assert.equal(files.length, 11);
+    assert.equal(files.length, 10);
     const bad: string[] = [];
     for (const f of files) {
       const meta = (frontOf(f).metadata ?? {}) as Record<string, unknown>;
@@ -233,9 +232,9 @@ describe("T7 — R1,R2,R4: the 10-row baseline, checked over the sources", () =>
 });
 
 describe("T9 — #1937: the frozen oracle-agents fixture has not drifted from the 723ad8f baseline", () => {
-  // The shell-oracle conformance cases read these ten core sources, not the live ones (the live
+  // The shell-oracle conformance cases read these nine core sources, not the live ones (the live
   // profiles declare `reasoning`, which the frozen shell never knew). Closed list, baseline rungs.
-  // doc-writer left this list with #2569 (its frozen source is deleted).
+  // doc-writer left this list with #2569 and spec-author with #2577 (their frozen sources are deleted).
   const dir = path.join(REPO, "scripts", "tests", "fixtures", "build-components", "oracle-agents");
   const names = fs
     .readdirSync(dir, { withFileTypes: true })
@@ -245,7 +244,7 @@ describe("T9 — #1937: the frozen oracle-agents fixture has not drifted from th
   const frozen = BASELINE.filter(([n]) => fs.existsSync(path.join(dir, n, "AGENT.md")));
 
   test("the fixture holds exactly the baseline rows that were core agents", () => {
-    assert.equal(names.length, 10);
+    assert.equal(names.length, 9);
     assert.deepEqual(
       frozen.map(([n]) => n),
       names,

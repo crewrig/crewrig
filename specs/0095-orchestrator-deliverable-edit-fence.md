@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 602
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Orchestrator deliverable-edit fence for delegated sub-agent work
@@ -96,7 +96,7 @@ that then had to be manually reconciled.
 delegated file
 
 Given an orchestrator has delegated `specs/0084-custom-root-ca-support.md`
-to a `spec-author` sub-agent as its brief's named target
+to a generic sub-agent as its brief's named target
 When the sub-agent sends a `SendMessage` result reporting the file
 complete, per Rule 1
 Then the orchestrator only edits that file after receiving the result

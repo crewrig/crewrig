@@ -542,7 +542,7 @@ artifacts/
 │   │   └── # … 6 role skills (architect, developer, doc-writer, github-actions,
 │   │       # security, tester)
 │   └── agents/            # Sub-agent definitions (lifecycle + role agents)
-│       └── # … spec-author, pr-logbook, pr-reviewer, architect + 7 role agents
+│       └── # … pr-logbook, pr-reviewer, architect + 6 role agents
 ├── library/               # Upstream-owned harness machinery (user-home scope)
 │   ├── skills/
 │   │   ├── harness-report/    # Skill: tag frictions during real work

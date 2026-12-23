@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 224
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Core Framework Separation
@@ -45,7 +45,7 @@ land cleanly on the core layer without touching their overlay.
    the `artifacts/core/` directory containing the SDLC lifecycle skill set
    (`artifacts/core/skills/spec-author/`, `artifacts/core/skills/pr-logbook/`,
    `artifacts/core/skills/pr-reviewer/`), the SDLC lifecycle agent set
-   (`artifacts/core/agents/spec-author/`, `artifacts/core/agents/pr-logbook/`,
+   (`artifacts/core/agents/pr-logbook/`,
    `artifacts/core/agents/pr-reviewer/`, `artifacts/core/agents/architect/`),
    and the operational role skills and agents enumerated in R8; and the
    `artifacts/library/` directory containing the harness skill set

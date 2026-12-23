@@ -36,13 +36,13 @@ const SCRIPT = "scripts/check-description-length.ts";
 const COVERED = [
   "artifacts/core/skills/spec-author/SKILL.md",
   ".claude/skills/spec-author/SKILL.md",
-  ".claude/agents/spec-author.md",
+  ".claude/agents/pr-reviewer.md",
   ".gemini/skills/spec-author/SKILL.md",
-  ".gemini/agents/spec-author.md",
+  ".gemini/agents/pr-reviewer.md",
   ".github/skills/spec-author/SKILL.md",
-  ".github/agents/spec-author.md",
+  ".github/agents/pr-reviewer.md",
   ".agents/skills/spec-author/SKILL.md",
-  ".agents/agents/spec-author.md",
+  ".agents/agents/pr-reviewer.md",
   SCRIPT,
   "scripts/check-skill-quality.ts",
   "scripts/lib/skill-quality/run.ts",
@@ -116,7 +116,7 @@ function assertJob(text: string): void {
   const selects = (file: string): boolean => gatePaths(ID).some((g) => globToRegExp(g).test(file));
   for (const dir of [".claude", ".gemini", ".github", ".agents"]) {
     assert.ok(selects(`${dir}/skills/spec-author/SKILL.md`), `${dir}/skills in the filter`);
-    assert.ok(selects(`${dir}/agents/spec-author.md`), `${dir}/agents in the filter`);
+    assert.ok(selects(`${dir}/agents/pr-reviewer.md`), `${dir}/agents in the filter`);
   }
   assert.ok(gatePaths(ID).includes("artifacts/**"));
 }

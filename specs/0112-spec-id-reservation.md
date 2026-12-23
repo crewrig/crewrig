@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 726
-version: 1.2.0
+version: 2.0.0
 ---
 
 # Two tickets picked up at the same moment never receive the same spec id
@@ -118,13 +118,12 @@ carried by an issue, a branch name, a pull-request title, and a logbook.
     SHALL do so before the "reserved" claim is communicated to the sibling or
     written into any brief. The claim SHALL NOT be asserted from a merely
     computed or predicted id that no invocation of the tool has secured.
-20. `artifacts/core/skills/spec-author/SKILL.md` and its paired
-    `artifacts/core/agents/spec-author/AGENT.md` SHALL document the reuse
-    behavior of requirements 17 and 18 at the point where the skill or agent
+20. `artifacts/core/skills/spec-author/SKILL.md` SHALL document the reuse
+    behavior of requirements 17 and 18 at the point where the skill
     invokes `scripts/reserve-spec-id.sh --issue <N>`, so a drafting session
     understands why calling `--issue <N>` alone remains safe and sufficient
     even when a parent orchestrator has pre-secured an id on the issue's
-    behalf. This documentation SHALL NOT change the skill's or agent's own
+    behalf. This documentation SHALL NOT change the skill's own
     contract: per the existing text at `SKILL.md` → *ID allocation*, the
     skill SHALL continue to never pass `--id` and never compute an id from
     the local working tree.

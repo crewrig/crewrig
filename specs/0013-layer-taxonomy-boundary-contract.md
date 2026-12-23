@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 227
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Layer Taxonomy and Boundary Contract
@@ -43,7 +43,7 @@ the organization.
    `CLAUDE.md`, `docs/`, `scripts/`, `specs/`, `artifacts/FORMAT.md`, the SDLC
    lifecycle skill set under `artifacts/core/skills/` (`spec-author`,
    `pr-logbook`, `pr-reviewer`), the SDLC lifecycle agent set under
-   `artifacts/core/agents/` (`spec-author`, `pr-logbook`, `pr-reviewer`,
+   `artifacts/core/agents/` (`pr-logbook`, `pr-reviewer`,
    `architect`), the operational role skills under `artifacts/core/skills/`
    enumerated in spec 0012 R8: `architect`, `developer`,
    `tester`, `astro`, `frontend`, `doc-writer`, `security`, `web-tester`,

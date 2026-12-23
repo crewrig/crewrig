@@ -19,7 +19,7 @@ Every REVIEW finding SHALL be tagged with exactly one class. Class drives the lo
 |---|---|---|---|
 | `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if the touched surface includes test code | none |
 | `arch` | PLAN | architect → the DEV team of the change | none |
-| `spec` | SPECS (amended in place) | spec-author (amend mode) → the DEV team of the change; architect re-runs on MINOR or MAJOR | none: the amendment rides the implementation PR (ADR-0029) |
+| `spec` | SPECS (amended in place) | the orchestrator, with the `spec-author` skill in amend mode → the DEV team of the change; architect re-runs on MINOR or MAJOR | none: the amendment rides the implementation PR (ADR-0029) |
 
 Rules:
 
@@ -74,10 +74,8 @@ it would encode guesses about a routing surface no live run has
 exercised end-to-end.
 
 The reading audience is the orchestrator. Reviewers (`architect`,
-`pr-reviewer`, `spec-author` when acting as spec reviewer) need only
-the *Class tagging discipline* section below; downstream skills
-(`developer`, `tester`, `spec-author` in amend mode) need only the
-*Routing matrix* row that names them.
+`pr-reviewer`) need only the *Class tagging discipline* section below;
+`developer` and `tester` need only the *Routing matrix* row that names them.
 
 ## REVIEW launch trigger
 
@@ -132,7 +130,7 @@ the two surfaces SHALL stay in lockstep when either is amended.
 |---|---|---|---|
 | `tech` | DEV | whoever wrote the change (`developer` for code, the orchestrator for documentation, CI definitions or `trivial` work), plus `tester` if the touched surface includes test code | none |
 | `arch` | PLAN | `architect` (PLAN-author) → on revalidation, DEV team re-runs from start of the matching template (per `AGENTS.md` → *Standard Team Templates*) | none |
-| `spec` | SPECS (amended in place) | `spec-author` in amend mode, inside the implementation PR under review → PATCH: DEV team re-runs; MINOR or MAJOR: PLAN re-runs (fresh `architect`), then DEV team re-runs | none: no spec-PR; the amendment is committed to the implementation branch (spec 0003 → *Amendment rule*) |
+| `spec` | SPECS (amended in place) | the orchestrator, with the `spec-author` skill in amend mode, inside the implementation PR under review → PATCH: DEV team re-runs; MINOR or MAJOR: PLAN re-runs (fresh `architect`), then DEV team re-runs | none: no spec-PR; the amendment is committed to the implementation branch (spec 0003 → *Amendment rule*) |
 
 An `arch` finding at REVIEW on a `standard` ticket whose plan review was
 skipped (`docs/plan-review-protocol.md` → *Conditional review*) routes back
@@ -208,8 +206,8 @@ not redefine it.
 
 ## Spec-class loop — amend in place
 
-A `spec`-class iteration SHALL invoke `spec-author` in **amend mode**
-(spec 0005 R6). The base spec is amended in place, in the implementation-PR
+In a `spec`-class iteration the orchestrator SHALL amend the spec with the
+`spec-author` skill in **amend mode** (spec 0005 R6). The base spec is amended in place, in the implementation-PR
 under review (`docs/spec-format.md` → *Amending a spec*; spec 0003 R6 and R11;
 ADR-0029). No delta-spec file, delta branch or separate spec-PR is created. The
 next REVIEW pass reads the amended spec together with the implementation. The
