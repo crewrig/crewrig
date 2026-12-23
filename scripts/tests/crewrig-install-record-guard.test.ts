@@ -13,8 +13,8 @@ import { describe, test } from "node:test";
 
 import type { Spawner } from "../lib/setup/context.ts";
 import { orgSteps } from "../lib/setup/flow.ts";
-import { readRecord, recordFile, writeRecord } from "../lib/setup/install-record.ts";
 import type { Placement } from "../lib/setup/install-record.ts";
+import { readRecord, recordFile, writeRecord } from "../lib/setup/install-record-file.ts";
 import { currentDigest, entryDigest, removePlacement } from "../lib/setup/install-record-remove.ts";
 import { pathDigest } from "../lib/setup/tree-digest.ts";
 import { sourceHeld } from "../lib/setup/steps-install-record.ts";

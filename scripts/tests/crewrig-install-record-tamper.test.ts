@@ -21,10 +21,10 @@ import {
   newPlacementLog,
   noteTierPlacement,
   protectPath,
-  recordFile,
   sourceKey,
 } from "../lib/setup/install-record.ts";
 import type { PlacementLog } from "../lib/setup/install-record.ts";
+import { recordFile } from "../lib/setup/install-record-file.ts";
 import { entryDigest, readEntry, removePlacement } from "../lib/setup/install-record-remove.ts";
 import { pathDigest } from "../lib/setup/tree-digest.ts";
 import { installRecordSteps, protection } from "../lib/setup/steps-install-record.ts";

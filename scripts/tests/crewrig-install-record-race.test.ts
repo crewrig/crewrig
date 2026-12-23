@@ -15,7 +15,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 
 import type { Spawner } from "../lib/setup/context.ts";
-import { writeRecord } from "../lib/setup/install-record.ts";
+import { writeRecord } from "../lib/setup/install-record-file.ts";
 import type { Placement } from "../lib/setup/install-record.ts";
 import { removePlacement } from "../lib/setup/install-record-remove.ts";
 import { pathDigest } from "../lib/setup/tree-digest.ts";
