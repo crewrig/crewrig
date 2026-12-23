@@ -277,11 +277,15 @@ const FRAMEWORK_FILES: readonly { cli: Cli; file: string; event: NeutralEvent }[
 ];
 
 /**
- * The keys the framework's file carries on an entry and the wiring does not write, per CLI. Each is an open finding of
- * the review, named here so that it is decided and not passed over: Claude Code groups carry a matcher in the framework
- * and none in the entry, and Gemini CLI handlers carry a name in the framework and none in the entry.
+ * The optional keys the framework's own file writes on an entry and this entry omits, per CLI; the shape test sets them
+ * aside and checks nothing else about them. The sources: Gemini CLI's section says a group with no tool filter omits its
+ * `matcher` (docs/extension-hook-events.md:83-85), and the Copilot probe records that an omitted matcher fires for every
+ * tool (docs/runbooks/extension-hook-probe.md:170, Copilot section). For Claude Code's omitted `matcher` no source is
+ * cited here: the neutral rule says an omitted matcher renders as each target's own match-all form
+ * (docs/extension-hook-events.md:44-45), and the framework writes `""` for Claude Code (spec 0265 G8). The `name` of a
+ * Gemini CLI handler has no source in the repository that says whether it is needed.
  */
-const OPEN_FINDINGS: Partial<
+const OMITTED_KEYS: Partial<
   Record<Cli, { group?: readonly string[]; handler?: readonly string[] }>
 > = {
   claude: { group: ["matcher"] },
@@ -353,12 +357,12 @@ describe("R9: each entry has the shape the framework's own hooks/ files take for
       assert.ok(wired && wired.length > 0, `the entry holds ${native}`);
       const want = shapeOf(shipped);
       const got = shapeOf(wired);
-      const open = OPEN_FINDINGS[cli] ?? {};
+      const omitted = OMITTED_KEYS[cli] ?? {};
       const plain = (keys: readonly string[]): string[] =>
         keys.filter((key) => key !== TIMEOUT_KEY[cli]);
       assert.equal(got.grouped, want.grouped);
-      if (want.grouped) assert.deepEqual(got.groupKeys, without(want.groupKeys, open.group));
-      assert.deepEqual(plain(got.handlerKeys), without(plain(want.handlerKeys), open.handler));
+      if (want.grouped) assert.deepEqual(got.groupKeys, without(want.groupKeys, omitted.group));
+      assert.deepEqual(plain(got.handlerKeys), without(plain(want.handlerKeys), omitted.handler));
       assert.equal(got.handler.type, "command");
     });
   }
