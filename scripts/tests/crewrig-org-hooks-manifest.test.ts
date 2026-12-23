@@ -53,10 +53,7 @@ function inspect(files: Record<string, string>): {
   readonly problems: string[];
 } {
   const found = inspectHooks(orgWith(files));
-  return {
-    names: found.hooks.map((hook) => hook.name),
-    problems: [...found.problems],
-  };
+  return { names: found.hooks.map((hook) => hook.name), problems: [...found.problems] };
 }
 
 /** Asserts that one problem names `file` and says `reason`, and that no hook is valid. */
@@ -73,11 +70,7 @@ describe("R1: the hooks homes are read, and an absent or empty one is valid", ()
   test("no hooks home, and a home holding only .gitkeep, hold no hook and no problem", () => {
     assert.deepEqual(inspect({}), { names: [], problems: [] });
     const home = orgWith({ "artifacts/org/hooks/.gitkeep": "" });
-    assert.deepEqual(inspectHooks(home), {
-      hooks: [],
-      problems: [],
-      links: [],
-    });
+    assert.deepEqual(inspectHooks(home), { hooks: [], problems: [], links: [] });
     assert.equal(holdsHook(home), false);
   });
 
@@ -261,11 +254,7 @@ describe("R3, R7: the script names a .mjs or .cjs file that is present and parse
       /script must be a file name/,
     );
     assertRefused(
-      {
-        ...VALID,
-        [hook]: MANIFEST({ script: "guard.js" }),
-        [`${GUARD}/guard.js`]: "",
-      },
+      { ...VALID, [hook]: MANIFEST({ script: "guard.js" }), [`${GUARD}/guard.js`]: "" },
       hook,
       /script guard\.js is refused: a script is \.mjs or \.cjs/,
     );
@@ -317,10 +306,7 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
     const long = "a".repeat(41);
     assertRefused(
       {
-        [`artifacts/org/hooks/${long}/hook.json`]: MANIFEST({
-          name: long,
-          script: "g.mjs",
-        }),
+        [`artifacts/org/hooks/${long}/hook.json`]: MANIFEST({ name: long, script: "g.mjs" }),
         [`artifacts/org/hooks/${long}/g.mjs`]: "export {};\n",
       },
       `artifacts/org/hooks/${long}`,
@@ -331,9 +317,7 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
   test("a name used twice across the tiers names both hook.json files and refuses both", () => {
     const { names, problems } = inspect({
       ...VALID,
-      "artifacts/community/hooks/guard/hook.json": MANIFEST({
-        script: "c.mjs",
-      }),
+      "artifacts/community/hooks/guard/hook.json": MANIFEST({ script: "c.mjs" }),
       "artifacts/community/hooks/guard/c.mjs": "export {};\n",
     });
     assert.deepEqual(names, []);
@@ -344,10 +328,7 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
   });
 
   test("a file directly in the hooks home is an error naming it; the hooks beside it stay valid", () => {
-    const { names, problems } = inspect({
-      ...VALID,
-      "artifacts/org/hooks/README.md": "# hooks\n",
-    });
+    const { names, problems } = inspect({ ...VALID, "artifacts/org/hooks/README.md": "# hooks\n" });
     assert.deepEqual(names, ["guard"]);
     assert.ok(
       problems.some((line) =>
@@ -359,10 +340,7 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
 
   test("a node_modules directory, and more than 1 MiB of files, break the directory (R2)", () => {
     assertRefused(
-      {
-        ...VALID,
-        [`${GUARD}/node_modules/dep/index.js`]: "module.exports = {};\n",
-      },
+      { ...VALID, [`${GUARD}/node_modules/dep/index.js`]: "module.exports = {};\n" },
       `${GUARD}/node_modules`,
       /a hook holds no node_modules/,
     );
@@ -468,10 +446,7 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
       t.skip("this platform or user reads a directory whatever its mode");
       return;
     }
-    const dir = orgWith({
-      ...VALID,
-      [`${GUARD}/private/secret.txt`]: "kept\n",
-    });
+    const dir = orgWith({ ...VALID, [`${GUARD}/private/secret.txt`]: "kept\n" });
     const { hooks, problems } = withoutRead(path.join(dir, GUARD, "private"), () =>
       inspectHooks(dir),
     );
@@ -552,11 +527,7 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
     test(`an in-organization link at ${level.link} with no hook behind it holds no hook and no problem (R1)`, (t) => {
       const dir = orgWith({ [under(level, ".gitkeep")]: "" });
       if (!linkDir(t, path.join(dir, level.real), path.join(dir, level.link))) return;
-      assert.deepEqual(inspectHooks(dir), {
-        hooks: [],
-        problems: [],
-        links: [],
-      });
+      assert.deepEqual(inspectHooks(dir), { hooks: [], problems: [], links: [] });
       assert.equal(holdsHook(dir), false);
     });
 
