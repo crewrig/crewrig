@@ -68,7 +68,7 @@ Exit `4` names the current holder; `5` prints the uncommitted changes that close
 
 **The guard that enforces the claim needs Node.js 24 or later when it fires.** `hooks/worktree-git-guard.ts` is the pre-tool hook that refuses a prohibited whole-tree operation without a claim (`docs/cli-matrix.md` row 29). Setup checks the Node.js floor before it wires the hook and writes nothing below it, but it cannot check at the moment the hook fires. A Node.js downgraded after setup makes the hook fail with Node.js's own non-zero status until setup is re-run, and the CLI then reads that status according to its own rule: Copilot CLI documents `preToolUse` as fail-closed, so a failing guard stops every tool call there. An installation still wired to the old `bash …/worktree-git-guard.sh` path (shim retired in #1344) has no guard until setup is re-run, which re-points it.
 
-A refused command does not run, even when only quoted (use `git commit -F`).
+A refused command does not run, even if only quoted.
 
 **Who held the worktree, after the fact.** `node scripts/worktree-claim.ts history --ticket <id>` prints the append-only ledger — every take, release, and takeover, with agent, timestamp, and operation. It lives inside the shared `.git`, as a sibling of the claim directory and never a child, so releasing a claim cannot take the history with it; being outside the worktree, it also survives the cleanup below.
 
