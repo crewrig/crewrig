@@ -125,8 +125,11 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `artifacts/core/fragments/subagent-conventions.md`; only Claude Code also gets `omitClaudeMd: true` (a Claude Code
   key; the block is for all). Claude Code: key verified as file frontmatter (ADR-0025 P11). Gemini CLI: subagents
   already run without memory files (source reading of `agents/local-executor.js`, 0.28.2, not a run); they gain the six
-  rules. Copilot CLI: no per-agent switch found in `copilot --help` or `copilot help config`; about 300 duplicated
-  tokens when instructions load; `--agent developer` 38.8k against 49.0k (C5), cause unresolved; it also reads
+  rules. At v0.74.1 (source, read 2026-12-23) a subagent receives the global and project context files, so there the
+  block duplicates rules already loaded. Copilot CLI: no per-agent switch found in `copilot --help` or `copilot help config`; about 300 duplicated
+  tokens when instructions load; `--agent developer` 38.8k against 49.0k (C5), cause unresolved; a custom subagent
+  receives no repository instructions unless its frontmatter sets `include-custom-instructions: true` (vendor
+  reference, read 2026-12-23), so there the block is its only carrier of the six rules; it also reads
   `.claude/agents/` and meets the key there (not probed). Antigravity CLI: no per-agent frontmatter surface found
   (row 33), behaviour not verified. Not-found is evidence-of-search: no gap recorded. Extension-packaged agents and
   plugin trees carry neither (R14).
@@ -193,7 +196,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   worktree, a personal `developer` agent declaring `tools:` and `model: gemini-3.8-flash`): a `task` subagent starts with
   **4.3k** first-call input tokens (built-in `explore`: 4,301 with 11 tool definitions, 2.7k; `developer`: 4,315 with
   9 tools, 2.1k) against a main session of **74.9k** on the same run (26 tools, 21.0k; `custom_instructions` 39.4k).
-  Custom instructions (`AGENTS.md`, `~/.copilot/instructions/*`) are therefore **not inherited** by `task` subagents, so
+  Custom instructions (`AGENTS.md`, `~/.copilot/instructions/*`) are therefore **not inherited** by custom agents or
+  by the built-in `explore` run as `task` subagents (the vendor reference, read 2026-12-23, says the same of `task` and
+  `code-review`, and that `general-purpose` does receive the repository instructions; row 4e), so
   O1 of ADR-0025 is already the Copilot behaviour and needs no switch there. The main-session figure differs from the
   49.3k of row 7b because that run used `claude-sonnet-5.5` (the model of a scratch home copied from the real
   `config.json`) instead of the pinned `gemini-3.8-flash`, and token counts differ by model: compare figures within a
@@ -248,6 +253,41 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Copilot CLI:** ✅ `.github/skills/<name>/scripts/<name>.ts` (core tree); ✅ overlay-tier install to
   `~/.copilot` copies the whole skill directory (non-`core` skills; issue #1850)
 - **Antigravity CLI:** ✅ `.agents/skills/<name>/scripts/<name>.ts` (core tree)
+
+### 4e — Generic subagent (no agent file)
+
+- **Feature:** Generic subagent (no agent file) — the subagent a CLI provides itself, which an orchestrator can start
+  without any agent file from CrewRig (ADR-0031 follow-up 2, issue #2563). Each answer keeps its mark: **(observed)**
+  seen in a session, **(documented)** stated in the vendor's public documentation or source, **(binary)** read from text
+  embedded in the vendor's binary and never run, **(inferred)** deduced from those, **(unknown)**. Read 2026-12-23; no
+  model was called. No generic subagent receives the conventions block of spec 0306, which only compiled agents carry
+  (row 4). A brief names the skill **and** the path of its `SKILL.md`.
+- **Source of truth:** vendor behaviour; CrewRig builds nothing for it
+- **Claude Code:** ✅ `general-purpose`, started with the `Agent` tool (documented; listed in a live session, observed;
+  version 2.1.357, <https://code.claude.com/docs/en/sub-agents>). Own context, returns a result (documented). Invokes
+  skills through the `Skill` tool (documented). Every tool available to subagents, edit and shell included (documented).
+  Session model; the caller may pass a model alias (documented). Loads the whole `CLAUDE.md` / `AGENTS.md` hierarchy
+  (documented).
+- **Gemini CLI:** ✅ `generalist`, started with `invoke_agent` or `@generalist` (documented; source and
+  `docs/core/subagents.md` at v0.74.1). `experimental`, so off by default, up to 0.31.0; on by default since 0.32.0
+  (documented, source). Own context, returns a result (documented). Gets `activate_skill` and the skill list, and every tool of the
+  parent except agent tools (documented, source). Model `inherit`; `invoke_agent` takes no model, only
+  `agents.overrides` in settings changes it (documented, source). Receives the global context files, and the project
+  ones in a trusted folder (documented, source). Stops at 20 turns or 10 minutes unless
+  `agents.overrides.generalist.runConfig` raises them (documented, source).
+- **Copilot CLI:** ✅ `general-purpose`, started with the `task` tool (documented; release 1.0.129 on that date, docs
+  from `github/docs` `main`: `cli-command-reference`, *Built-in agents*). Own context, returns a result (documented).
+  Full toolset with the parent's permissions (documented). Whether it can invoke a skill is not stated for this agent
+  (unknown). Default model `claude-sonnet-4.6`, not the session model, changed by the `/subagents` settings (documented);
+  a per-call model for this built-in (inferred). Receives the repository instructions (documented); personal instruction
+  files (unknown).
+- **Antigravity CLI:** ✅ a generic subagent can be defined at run time with `define_subagent`, whose caller chooses
+  its tools, and started with `invoke_subagent` (the tool was probed on `agy` 1.5.9, observed, row 4c and the parity
+  gaps; running a generic one this way was not). A built-in `self`, a clone of the caller with its tools, system prompt and
+  model, is **not confirmed** `[GAP-confirmation]`: its description is read from `agy` 1.6.3 (binary), its name is
+  (inferred), and no run observed it. From the same text: separate conversation that reports back, and a `Model` choice
+  on `invoke_subagent` (binary). Skill loading by reading `SKILL.md`, there being no skill tool (inferred). Project
+  instructions: `AGENTS.md` was observed in a file-defined agent only (ADR-0025 probe A3); for `self` (unknown).
 
 ### 5 — Slash-command directory
 
@@ -2611,6 +2651,9 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   not mapped) and <https://geminicli.com/docs/core/subagents/> (read 2026-11-14) states only that a subagent reports back
   on completion. Omitted with one `tools-drop … no-equivalent-on-cli` per agent (spec 0291 R29). Lifted by a
   documented name or a probe on a named ticket.
+- [GAP-confirmation] Antigravity CLI generic subagent `self` (row 4e) — its description is read from the text embedded
+  in `agy` 1.6.3 (2026-12-23), its name is inferred, and no run observed it. `define_subagent` is a second route to a
+  generic subagent. Lifted by an observed run on a named ticket.
 - [GAP] Antigravity CLI per-agent model frontmatter surface (row 33) — no per-agent `model:` field exists on this
   target; `model-mappings/antigravity.yml` states its declination on the guidance surface instead. Empirical
   reproduction: `agy --help`, `agy models`, `~/.gemini/antigravity-cli/settings.json`, and ten on-disk documentation
