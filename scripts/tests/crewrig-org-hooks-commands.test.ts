@@ -520,3 +520,48 @@ describe("R8, R10: every preview names the four CLIs, as an entry, a gap or a re
     assert.equal(lines.length, 3);
   });
 });
+
+describe("R3, R8: the timeout of a manifest reaches the previewed entry", () => {
+  test("with the 15 seconds the runner needs, in the field and the unit each CLI reads", () => {
+    const base = fs.mkdtempSync(path.join(tmp, "timeout-"));
+    put(base, {
+      "version/hooks/org-hook-runner.cjs": "",
+      "org/artifacts/org/hooks/guard/hook.json": guardManifest({ timeout: 40 }),
+      "org/artifacts/org/hooks/guard/check.mjs": "export {};\n",
+      "org/artifacts/org/hooks/audit/hook.json": manifest({
+        name: "audit",
+        event: "session-end",
+        script: "check.mjs",
+        timeout: 7,
+      }),
+      "org/artifacts/org/hooks/audit/check.mjs": "export {};\n",
+    });
+    writeHookPreview({
+      orgDir: path.join(base, "org"),
+      outDir: path.join(base, "out"),
+      versionRoot: path.join(base, "version"),
+      platform: process.platform,
+    });
+    const timeouts = (name: string): Record<string, string[]> => {
+      const file = path.join(base, "out", "dist", "org", "hooks", name, "crewrig-wiring.json");
+      return Object.fromEntries(
+        Object.entries(previewOf(file).wiring).map(([cli, { entry }]) => [
+          cli,
+          JSON.stringify(entry ?? null).match(/"timeout\w*":\d+/g) ?? [],
+        ]),
+      );
+    };
+    assert.deepEqual(timeouts("guard"), {
+      claude: ['"timeout":55'],
+      gemini: ['"timeout":55000'],
+      copilot: [],
+      antigravity: ['"timeout":55'],
+    });
+    assert.deepEqual(timeouts("audit"), {
+      claude: ['"timeout":22'],
+      gemini: ['"timeout":22000'],
+      copilot: ['"timeoutSec":22'],
+      antigravity: [],
+    });
+  });
+});
