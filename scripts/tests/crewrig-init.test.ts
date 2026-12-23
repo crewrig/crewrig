@@ -16,6 +16,7 @@ import {
   CANONICAL_REPO,
   assertScaffold,
   git,
+  type Pipeline,
   runInit,
   templateOnlyDir,
   withOrigin,
@@ -32,6 +33,7 @@ import {
   type Rig,
   type RunResult,
 } from "./lib/launcher-rig.ts";
+import { RECORDER_SKIP, recordingGit } from "./lib/git-recorder.ts";
 
 const rigs = trackRigs();
 const FEEDBACK = "https://github.com/acme/crewrig-config";
@@ -165,6 +167,8 @@ describe("R14: the two refusals exit 1 and write nothing", () => {
   });
 
   for (const entry of [
+    ".github",
+    ".gitlab-ci.yml",
     "src",
     ".env",
     "package.json",
@@ -175,7 +179,7 @@ describe("R14: the two refusals exit 1 and write nothing", () => {
     test(`the entry ${entry} is not part of the template`, async () => {
       const rig = rigs.make();
       const dir = templateOnlyDir(rig);
-      if (entry === "src" || entry === "config" || entry === "artifacts")
+      if (["src", "config", "artifacts", ".github"].includes(entry))
         fs.mkdirSync(path.join(dir, entry));
       else fs.writeFileSync(path.join(dir, entry), "x");
 
@@ -327,52 +331,100 @@ describe("R14: --feedback-repo takes a repository URL only", () => {
     });
   }
 
-  test("an explicit value beats the origin, and git is not consulted", async () => {
+  test("an explicit value beats the origin, and with --ci git is not needed", async () => {
     const rig = rigs.make();
     const dir = templateOnlyDir(rig);
     withOrigin(rig, dir, CANONICAL_REPO);
     const noGit = fs.mkdtempSync(path.join(rig.root, "no-git-"));
 
-    const run = await runInit(rig, dir, ["--feedback-repo", FEEDBACK], {
+    const run = await runInit(rig, dir, ["--feedback-repo", FEEDBACK, "--ci", "none"], {
       env: { PATH: noGit, Path: noGit },
     });
 
     assert.equal(run.code, 0, run.out);
     assertScaffold(dir, FEEDBACK);
   });
+
+  test(
+    "with --feedback-repo and --ci both given, git is not consulted",
+    { skip: RECORDER_SKIP },
+    async () => {
+      const rig = rigs.make();
+      const dir = templateOnlyDir(rig);
+      withOrigin(rig, dir, CANONICAL_REPO);
+      const recorder = recordingGit(rig.root);
+
+      const run = await runInit(rig, dir, ["--feedback-repo", FEEDBACK, "--ci", "none"], {
+        env: recorder.env,
+      });
+
+      assert.equal(run.code, 0, run.out);
+      assert.deepEqual(recorder.calls(), []);
+      assertScaffold(dir, FEEDBACK);
+    },
+  );
 });
 
 describe("R14: feedback_repo from the origin remote", () => {
-  const accepted: Array<[string, string, string]> = [
-    ["a repository URL", FEEDBACK, FEEDBACK],
-    ["a URL with .git/", "https://github.com/acme/cfg.git/", "https://github.com/acme/cfg"],
+  // The last column is the pipeline that the same origin selects (R21).
+  const accepted: Array<[string, string, string, Pipeline]> = [
+    ["a repository URL", FEEDBACK, FEEDBACK, "github"],
+    [
+      "a URL with .git/",
+      "https://github.com/acme/cfg.git/",
+      "https://github.com/acme/cfg",
+      "github",
+    ],
+    [
+      "a URL on a self-hosted GitLab",
+      "https://gitlab.example.com/acme/cfg",
+      "https://gitlab.example.com/acme/cfg",
+      "gitlab",
+    ],
     [
       "a URL on another host",
-      "https://gitlab.example.com/acme/cfg",
-      "https://gitlab.example.com/acme/cfg",
+      "https://git.acme.example/acme/cfg",
+      "https://git.acme.example/acme/cfg",
+      "none",
     ],
     [
       "a similar name that is not canonical_repo",
       "https://github.com/crewrig/crewrig-config",
       "https://github.com/crewrig/crewrig-config",
+      "github",
     ],
     [
       "an scp-style GitHub origin with .git (converted)",
       "git@github.com:acme/cfg.git",
       "https://github.com/acme/cfg",
+      "github",
     ],
     [
       "an scp-style GitHub origin without .git (converted)",
       "git@github.com:acme/cfg",
       "https://github.com/acme/cfg",
+      "github",
+    ],
+    [
+      "an scp-style gitlab.com origin (converted)",
+      "git@gitlab.com:acme/cfg.git",
+      "https://gitlab.com/acme/cfg",
+      "gitlab",
+    ],
+    [
+      "an scp-style self-hosted GitLab origin (converted)",
+      "git@gitlab.example.com:acme/cfg",
+      "https://gitlab.example.com/acme/cfg",
+      "gitlab",
     ],
     [
       "an origin whose output ends with CRLF",
       "https://github.com/acme/cfg\r",
       "https://github.com/acme/cfg",
+      "github",
     ],
   ];
-  for (const [name, origin, written] of accepted) {
+  for (const [name, origin, written, pipeline] of accepted) {
     test(`${name} is written as ${written}`, async () => {
       const rig = rigs.make();
       const dir = templateOnlyDir(rig);
@@ -381,7 +433,7 @@ describe("R14: feedback_repo from the origin remote", () => {
       const run = await runInit(rig, dir);
 
       assert.equal(run.code, 0, run.out);
-      assertScaffold(dir, written);
+      assertScaffold(dir, written, { pipeline });
     });
   }
 
@@ -407,7 +459,8 @@ describe("R14: feedback_repo from the origin remote", () => {
     ["an scp-style repository with a slash in the name", "git@github.com:acme/team/cfg.git"],
     ["an scp-style repository with an empty name", "git@github.com:acme/"],
     ["an scp-style repository with an empty owner", "git@github.com:/cfg"],
-    ["an scp-style form on another host", "git@gitlab.com:acme/cfg.git"],
+    ["an scp-style form on another host", "git@git.acme.example:acme/cfg.git"],
+    ["a GitLab subgroup in scp style", "git@gitlab.com:acme/team/cfg.git"],
     ["an ssh URL", "ssh://git@github.com/acme/cfg.git"],
     ["a query string", "https://github.com/acme/cfg?x=1"],
     ["a trailing space (other whitespace is not removed)", "https://github.com/acme/cfg "],

@@ -28,6 +28,7 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "config/**"
+      - "templates/org-ci/**"
       - "hooks/**"
       - "artifacts/core/rules/**"
       - "artifacts/core/system-context/**"

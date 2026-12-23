@@ -1,5 +1,5 @@
-// setup-labels.ts — Bootstrap the GitHub labels used by the Harness Curator
-// (spec 0258 R14).
+// setup-labels.ts — Bootstrap the labels used by the Harness Curator on GitHub (gh) or on GitLab (glab)
+// (spec 0258 R14; spec 0323 R10).
 //
 // Run `node setup-labels.ts --help` for the usage. Self-contained on purpose:
 // the component build copies this file byte for byte into built trees and user
@@ -18,34 +18,40 @@ void (async () => {
 
   // Usage: the usage header, `# ` prefixes included.
   const USAGE = [
-    "# setup-labels.ts — Bootstrap the GitHub labels used by the Harness Curator.",
+    "# setup-labels.ts — Bootstrap the labels used by the Harness Curator.",
     "#",
     "# `gh issue create --label <name>` fails if the label does not exist on",
     "# the target repo, so every fork that may receive curator output must",
     "# pre-create the 9 labels listed below before the first `--apply` run.",
+    "# On a GitLab project the same 9 labels are created through `glab`.",
     "# This script is the one-shot, idempotent bootstrap maintainers run once",
     "# per target repo (or any time the label vocabulary changes — re-runs",
     "# are safe, see `gh label create --force` semantics).",
     "#",
     "# Usage:",
-    "#   node scripts/setup-labels.ts [--repo <owner/repo>] [--dry-run]",
+    "#   node scripts/setup-labels.ts [--repo <owner/repo|https://<host>/<owner>/<repo>>] [--dry-run]",
     "#",
     "# Options:",
-    "#   --repo <owner/repo>  Target repo. Omit to let `gh` resolve from the",
+    "#   --repo <owner/repo>  Target repo on GitHub. Omit to let `gh` resolve from the",
     "#                        current working directory's git remote.",
+    "#   --repo https://<host>/<owner>/<repo>",
+    "#                        Target project on GitLab, through `glab`: gitlab.com, a host",
+    "#                        named gitlab.*, or a host listed in CREWRIG_GITLAB_HOSTS.",
+    "#                        A deeper path (a subgroup) is refused.",
     "#   --dry-run            Print the plan (one line per label) without",
-    "#                        contacting GitHub. Exit 0 unless the args are",
+    "#                        contacting the forge. Exit 0 unless the args are",
     "#                        malformed.",
     "#",
     "# Exit codes:",
     "#   0   All 9 labels created or updated successfully (or dry-run plan",
     "#       printed).",
-    "#   1   Usage error.",
-    "#   2   One or more `gh label create` calls failed. Every label is",
-    "#       attempted before exit — partial failure does not short-circuit.",
+    "#   1   Usage error, or the CLI of the target (gh or glab) is not in PATH.",
+    "#   2   One or more label calls failed. Every label is attempted before",
+    "#       exit — partial failure does not short-circuit.",
     "#",
     "# Idempotence: `gh label create --force` creates the label if absent,",
-    "# otherwise updates its color and description in place. Re-running the",
+    "# otherwise updates its color and description in place. On GitLab the",
+    "# label is updated, or created when the update fails. Re-running the",
     "# script after a label vocabulary change is the supported upgrade path.",
     "",
   ];
@@ -103,6 +109,51 @@ void (async () => {
     return { file, args, verbatim: false };
   };
 
+  // GitLab hosts as apply.py reads them (spec 0323 R3): gitlab.com, a host named gitlab.*, CREWRIG_GITLAB_HOSTS.
+  const gitlabHosts = (process.env.CREWRIG_GITLAB_HOSTS ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter((h) => h !== "");
+  const isGitlab = (host: string) =>
+    host === "gitlab.com" || host.startsWith("gitlab.") || gitlabHosts.includes(host);
+
+  type Route =
+    | { forge: "github" }
+    | { forge: "gitlab"; host: string; project: string }
+    | { forge: "invalid"; port: string };
+
+  /**
+   * The route of a `--repo` value. An https URL on a GitLab host is GitLab, once one trailing `/` and one `.git`
+   * are dropped, when it is exactly `/<owner>/<repo>` with no port (glab takes the bare host; an explicit :443 is
+   * the default port and normalises to none); any other value keeps gh. `port` is the port named, or "".
+   */
+  const routeOf = (value: string): Route => {
+    if (!/^https:\/\//i.test(value)) return { forge: "github" };
+    let url: URL;
+    try {
+      url = new URL(value.replace(/\/$/, "").replace(/\.git$/, ""));
+    } catch {
+      return { forge: "github" };
+    }
+    const host = url.hostname.toLowerCase();
+    if (!isGitlab(host)) return { forge: "github" };
+    const segments = url.pathname.split("/");
+    const owner = segments[1] ?? "";
+    const repoName = segments[2] ?? "";
+    const plain =
+      segments.length === 3 &&
+      owner !== "" &&
+      repoName !== "" &&
+      url.port === "" &&
+      url.username === "" &&
+      url.password === "" &&
+      url.search === "" &&
+      url.hash === "";
+    return plain
+      ? { forge: "gitlab", host, project: `${owner}/${repoName}` }
+      : { forge: "invalid", port: url.port };
+  };
+
   const argv = process.argv.slice(2);
   let repo = "";
   let dryRun = false;
@@ -131,40 +182,102 @@ void (async () => {
     }
   }
 
+  // A deeper GitLab path is refused before any forge is contacted, dry run included.
+  const route: Route = repo === "" ? { forge: "github" } : routeOf(repo);
+  if (route.forge === "invalid") {
+    const named =
+      route.port === "" ? "" : `: port ${route.port} is named, and glab takes the bare host`;
+    err(
+      `ERROR: a GitLab --repo must be https://<host>/<owner>/<repo>, without a port, a subgroup path, credentials, query or fragment${named}`,
+    );
+    usage();
+    process.exitCode = 1;
+    return;
+  }
+
   if (dryRun) {
     for (const [name, color, desc] of LABELS)
       out(`would create: ${name} (color=${color}, description=${desc})`);
     return;
   }
 
-  // Per-label `gh label create --force`; every label is attempted before a non-zero exit.
-  const gh = which("gh");
-  if (gh === undefined) {
-    err("ERROR: gh CLI is required but not found in PATH");
+  const cli = route.forge === "gitlab" ? "glab" : "gh";
+  const bin = which(cli);
+  if (bin === undefined) {
+    err(`ERROR: ${cli} CLI is required but not found in PATH`);
     process.exitCode = 1;
     return;
   }
+
+  /** One forge call through the launch helper: true when it exits 0; a refused or failed launch is false. */
+  const attempt = (file: string, args: string[]): boolean => {
+    try {
+      const l = launch(file, args);
+      return (
+        cp.spawnSync(l.file, l.args, { stdio: "ignore", windowsVerbatimArguments: l.verbatim })
+          .status === 0
+      );
+    } catch {
+      return false;
+    }
+  };
+  const ghLabel = (name: string, color: string, desc: string): boolean =>
+    attempt(bin, [
+      "label",
+      "create",
+      name,
+      "--color",
+      color,
+      "--description",
+      desc,
+      "--force",
+      ...(repo === "" ? [] : ["--repo", repo]),
+    ]);
+  // Update the label (PUT) by its name; create it (POST) when the update fails. The label fails only when both do.
+  const glabLabel = (
+    host: string,
+    project: string,
+    name: string,
+    color: string,
+    desc: string,
+  ): boolean => {
+    const api = ["api", "--hostname", host];
+    const labels = `projects/${encodeURIComponent(project)}/labels`;
+    const hex = `color=#${color}`;
+    const text = `description=${desc}`;
+    return (
+      attempt(bin, [
+        ...api,
+        "--method",
+        "PUT",
+        `${labels}/${encodeURIComponent(name)}`,
+        "--raw-field",
+        hex,
+        "--raw-field",
+        text,
+      ]) ||
+      attempt(bin, [
+        ...api,
+        "--method",
+        "POST",
+        labels,
+        "--raw-field",
+        `name=${name}`,
+        "--raw-field",
+        hex,
+        "--raw-field",
+        text,
+      ])
+    );
+  };
+
+  // Every label is attempted before a non-zero exit.
   const failures: string[] = [];
   for (const [name, color, desc] of LABELS) {
-    let ok = false;
-    try {
-      const l = launch(gh, [
-        "label",
-        "create",
-        name,
-        "--color",
-        color,
-        "--description",
-        desc,
-        "--force",
-        ...(repo === "" ? [] : ["--repo", repo]),
-      ]);
-      ok =
-        cp.spawnSync(l.file, l.args, { stdio: "ignore", windowsVerbatimArguments: l.verbatim })
-          .status === 0;
-    } catch {
-      // a refused or failed launch counts as a failed label
-    }
+    const ok =
+      route.forge === "gitlab"
+        ? glabLabel(route.host, route.project, name, color, desc)
+        : ghLabel(name, color, desc);
     if (ok) out(`ok: ${name}`);
     else {
       err(`FAIL: ${name}`);
@@ -174,7 +287,7 @@ void (async () => {
   if (failures.length > 0) {
     err("");
     err(`ERROR: ${failures.length} label(s) failed: ${failures.join(" ")}`);
-    err("Re-run after resolving (check gh auth status and repo permissions).");
+    err(`Re-run after resolving (check ${cli} auth status and repo permissions).`);
     process.exitCode = 2;
     return;
   }

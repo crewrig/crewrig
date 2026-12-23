@@ -27,7 +27,7 @@ void (async () => {
     '# Reads friction reports from MemPalace `wing="harness-friction"` (or from',
     "# stdin in test mode), clusters them by subcategory/room, composes issue",
     "# bodies, and either prints the result as JSON (`--dry-run`, default) or",
-    "# opens one GitHub issue per cluster via `gh` (`--apply`).",
+    "# opens one issue per cluster through the forge CLI of its target (`--apply`).",
     "#",
     "# V0 is descriptive-only: the artifact opened is an *issue*, not an MR.",
     "# The actual fix (diff) lands later, either human-authored or via the",
@@ -47,7 +47,8 @@ void (async () => {
     "#",
     "# Options:",
     "#   --dry-run        Output JSON of clusters that would become issues (default).",
-    "#   --apply          Open issues via `gh issue create`. Requires gh authenticated.",
+    "#   --apply          Open issues via `gh`, `glab` or `tea`, by each target's forge.",
+    "#                    Requires only those CLIs that the targets need, authenticated.",
     "#   --from-stdin     Read frictions JSON list from stdin instead of MemPalace.",
     "#                    For unit tests and dry-runs without a live wing.",
     "#   --target-repo    Force a single issue target repo (overrides per-friction",
@@ -413,8 +414,52 @@ void (async () => {
     if (deep || dryRun) return void process.stdout.write(`${out}\n`);
 
     // --apply: one issue per cluster via apply.py; V0 is descriptive-only (issues, not MRs).
-    if (which("gh") === undefined)
-      return fail(3, "Error: --apply requires the 'gh' CLI to be installed and authenticated.");
+    // Only the CLI of each cluster's target forge is required, as apply.py picks it (spec 0323 R7).
+    let targets: string[];
+    try {
+      const rep = JSON.parse(out) as { clusters?: { target_repo?: string }[] };
+      targets = (Array.isArray(rep.clusters) ? rep.clusters : []).map((c) => c.target_repo ?? "");
+    } catch {
+      return fail(1, "Error: the curator output is not JSON; run it with --dry-run to inspect it.");
+    }
+    /**
+     * The host that apply.py's `_detect_forge` reads from a target (spec 0323 R3): `urlsplit` of the target, with `//`
+     * in front when it has no `://`, so that an scp-style `git@host:owner/repo` reads `host`. The authority ends at the
+     * first `/`, `?` or `#`; its userinfo and its port are dropped; the host is lower-cased. No scheme or no authority
+     * gives "", which is a tea target.
+     */
+    const hostOf = (target: string): string => {
+      const text = target.trim();
+      let rest = `//${text}`;
+      if (text.includes("://")) {
+        const colon = text.indexOf(":");
+        rest = /^[A-Za-z][A-Za-z0-9+.-]*$/.test(text.slice(0, colon)) ? text.slice(colon + 1) : "";
+      }
+      if (!rest.startsWith("//")) return "";
+      const authority = rest.slice(2).split(/[/?#]/, 1)[0] ?? "";
+      const hostinfo = authority.slice(authority.lastIndexOf("@") + 1);
+      return (hostinfo.split(":", 1)[0] ?? "").toLowerCase();
+    };
+    /** The CLI that apply.py runs for a target, as its `_detect_forge` picks it from that host (spec 0323 R3). */
+    const cliFor = (target: string): string => {
+      const host = hostOf(target);
+      const gitlabHosts = (process.env.CREWRIG_GITLAB_HOSTS ?? "")
+        .split(",")
+        .map((h) => h.trim().toLowerCase())
+        .filter((h) => h !== "");
+      if (host === "github.com") return "gh";
+      if (host === "gitlab.com" || host.startsWith("gitlab.") || gitlabHosts.includes(host))
+        return "glab";
+      return "tea";
+    };
+    const missing = [...new Set(targets.map(cliFor))].filter((cli) => which(cli) === undefined);
+    if (missing.length > 0)
+      return fail(
+        3,
+        ...missing.map(
+          (cli) => `Error: --apply requires the '${cli}' CLI to be installed and authenticated.`,
+        ),
+      );
     const applyArgs = [...py.pre, path.join(dir, "apply.py"), ...(dedup ? ["--dedup"] : [])];
     process.exitCode = (await run(py.file, applyArgs, "feed", env, `${out}\n`)).status;
   };

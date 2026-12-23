@@ -31,6 +31,7 @@ capabilities:
       - "scripts/crewrig-cli.ts"
       - "crewrig.entry.json"
       - "templates/org-repo/**"
+      - "templates/org-ci/**"
       - "scripts/tests/crewrig-extension-*.test.ts"
       - "scripts/tests/install-extension-*.test.ts"
       - "scripts/tests/framework-release-extensions-bundle.test.ts"

@@ -171,6 +171,7 @@ capabilities:
       - "artifacts/community/**"
       - "artifacts/org/**"
       - "config/**"
+      - "templates/org-ci/**"
       - "model-mappings/**"
       - "hooks/**"
       - "scripts/lib/mempalace-transcript/**"

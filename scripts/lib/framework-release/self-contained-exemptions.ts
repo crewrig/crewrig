@@ -1,7 +1,7 @@
 // self-contained-exemptions.ts — the interim exemptions of the self-contained check (spec 0318 R3 and R5; spec 0310
 // R20). The list is concatenated from two modules, in this order: self-contained-exemptions-sources.ts and
-// self-contained-exemptions-dist.ts. Every entry that remains is owned by #2155 (the harness-curator skill and its
-// compiled copies); the entries owned by #2236 were removed by its dead-instructions package (spec 0319 R11, row
+// self-contained-exemptions-dist.ts. Every entry that remains is owned by #2581 (the harness-curator schedule-curator
+// script and its compiled copies); the entries owned by #2236 were removed by its dead-instructions package (spec 0319 R11, row
 // `dead-instructions`). The list is checked when this module loads (assertWellFormed): a malformed entry stops the
 // import.
 

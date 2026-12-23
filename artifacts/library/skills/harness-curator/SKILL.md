@@ -3,12 +3,12 @@ name: harness-curator
 description: 'Reads the friction tags that agents filed in the harness-friction wing, clusters them, and opens one evidence-backed feedback issue per cluster on the repositories named in the components'' provenance, after a health check of the wing. Also sweeps transcripts for untagged frictions (`--deep`) and runs on a schedule. Use when the user explicitly asks to curate, sweep or cluster frictions, to open the feedback issues, to check the health of the friction wing or to schedule the curator. Trigger terms: harness curator, curate frictions, friction wing, feedback issues, deep sweep. Not for tagging a single friction (harness-report) or for ordinary bug reports.'
 type: skill
 license: Apache-2.0
-compatibility: Requires Node.js 24 or later, a forge CLI (setup-labels.ts uses gh; --apply selects gh, glab, or tea per the target repository's forge), and the mempalace Python package (pipx install 'mempalace>=3.12.0,<3.13').
+compatibility: Requires Node.js 24 or later, a forge CLI (setup-labels.ts uses gh, or glab for a GitLab --repo; --apply selects gh, glab, or tea per the target repository's forge and needs only the CLIs of its targets), and the mempalace Python package (pipx install 'mempalace>=3.12.0,<3.13').
 metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.5.3"
+    version: "2.6.0"
 claude:
   allowed-tools:
     - Read
@@ -38,7 +38,7 @@ Python library, parses every `FRICTION:` payload and clusters them. Run it from 
 directory); `node <skill-dir>/scripts/curate.ts --help` lists every option. It needs no CrewRig checkout.
 
 Exit codes of `curate.ts`: `0` ok, `1` a usage error or an unhealthy `--check`, `2` python or MemPalace not
-found (or the backend failed), `3` `--apply` without an authenticated forge CLI. A usage error prints
+found (or the backend failed), `3` `--apply` without the authenticated forge CLI of a target (`gh`, `glab` or `tea`). A usage error prints
 `Error:` or `Unknown option` on stderr, which tells it from an unhealthy wing.
 
 Test mode: `--from-stdin` reads a JSON list of drawers (`drawer_id`, `room`, `content`) instead of MemPalace,
@@ -100,9 +100,9 @@ In an organization repository (distribution mode), a friction on an organization
 organization's `feedback_repo` as its `feedback`, because the build wrote it into the component's marker. The target
 rule above then sends the issue to `feedback_repo`, and a friction on a shipped library component, whose
 `feedback` is the upstream repository, still goes upstream. The direct filing of `harness-report`
-(`friction.ts forge`, when MemPalace is unreachable) follows the same rule. For a GitHub target the path is the `gh`
-CLI. A GitLab `feedback_repo` is only partly covered (a known gap of the framework, tier 1.1): give `init` an
-explicit `--feedback-repo` URL and create the labels by hand, since `setup-labels.ts` uses `gh` only.
+(`friction.ts forge`, when MemPalace is unreachable) follows the same rule. The forge CLI follows the host of the
+target: `gh` for GitHub, `glab` for a GitLab project on gitlab.com, on a host named `gitlab.*`, or on a host listed in
+`CREWRIG_GITLAB_HOSTS`. A GitLab project in a subgroup is not accepted as `feedback_repo`, because `feedback_repo` must be exactly `https://<host>/<owner>/<repo>`.
 
 ### Labels must exist first
 
@@ -111,7 +111,10 @@ repository; the script is idempotent and safe to re-run after a vocabulary chang
 
 ```sh
 node scripts/setup-labels.ts --repo <owner/repo>        # add --dry-run to preview
+node scripts/setup-labels.ts --repo https://<host>/<owner>/<repo>   # a GitLab project, through glab
 ```
+
+A GitLab project with a port or in a subgroup is refused: the script exits `1` and contacts no forge. An explicit `:443` is the default port and is accepted.
 
 A missing label shows up as a `failures:` entry of the run summary; create it and retry.
 

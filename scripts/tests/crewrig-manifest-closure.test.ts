@@ -20,7 +20,7 @@ import {
   walkClosure,
 } from "./lib/closure-walk.ts";
 import { classifyEnvName } from "./lib/env-classes.ts";
-import { assertScaffold, runInit, templateOnlyDir } from "./lib/init-scaffold.ts";
+import { PIPELINES, assertScaffold, runInit, templateOnlyDir } from "./lib/init-scaffold.ts";
 import {
   REPO,
   manifestArchive,
@@ -69,6 +69,8 @@ describe("R18: the manifest entries of WP3", () => {
       "config/expertise",
       "config/teams",
       "config/level",
+      "templates/org-ci/github.yml",
+      "templates/org-ci/gitlab-ci.yml",
     ]) {
       assert.ok(entries.includes(required), `manifest.txt lists ${required}`);
     }
@@ -150,6 +152,7 @@ describe("R18: init run from an archive built from the manifest alone", () => {
     "scripts/lib/crewrig-cli/command-args.ts",
     "scripts/lib/crewrig-cli/env.ts",
     "scripts/lib/crewrig-cli/exit.ts",
+    "scripts/lib/crewrig-cli/forge.ts",
     "scripts/lib/crewrig-cli/org-dir.ts",
     "scripts/lib/crewrig-cli/origin.ts",
     "scripts/lib/crewrig-cli/plain-url.ts",
@@ -189,6 +192,36 @@ describe("R18: init run from an archive built from the manifest alone", () => {
       const before = snapshot(dir);
 
       const run = await runInit(rig, dir, ["--feedback-repo", FEEDBACK], {
+        entry: path.join(root, "scripts", "crewrig-cli.ts"),
+      });
+
+      assert.equal(run.code, 1, run.out);
+      assert.deepEqual(snapshot(dir), before);
+    });
+  }
+
+  for (const forge of ["github", "gitlab"] as const) {
+    test(`init --ci ${forge} from the archive writes the pipeline the archive ships`, async () => {
+      const rig = rigs.make();
+      const { root } = extract(rig);
+      const dir = templateOnlyDir(rig);
+
+      const run = await runInit(rig, dir, ["--feedback-repo", FEEDBACK, "--ci", forge], {
+        entry: path.join(root, "scripts", "crewrig-cli.ts"),
+      });
+
+      assert.equal(run.code, 0, run.out);
+      assertScaffold(dir, FEEDBACK, { source: root, pipeline: forge });
+    });
+
+    test(`init --ci ${forge} refuses an archive without its pipeline: code 1, nothing written`, async () => {
+      const rig = rigs.make();
+      const { root } = extract(rig);
+      fs.rmSync(path.join(root, ...PIPELINES[forge].source.split("/")));
+      const dir = templateOnlyDir(rig);
+      const before = snapshot(dir);
+
+      const run = await runInit(rig, dir, ["--feedback-repo", FEEDBACK, "--ci", forge], {
         entry: path.join(root, "scripts", "crewrig-cli.ts"),
       });
 

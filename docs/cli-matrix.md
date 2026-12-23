@@ -3123,14 +3123,17 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   Claude Code does with two copies that declare the same MCP server name is untested. Copilot CLI 1.0.127 announces that
   installs from a local directory will be dropped in favour of `plugin@marketplace` installs; moving Copilot CLI to a
   marketplace install is ticket #2379 (it also affects fork mode).
-- [GAP] GitLab `feedback_repo` in an organization repository (row `feedback-gitlab` of `docs/distribution-parity-matrix.md`,
-  tier 1.1, owner #2155; spec 0323 R7) — the friction route of mode B (row `feedback-routing`, spec 0323 R1 to R5) is
-  proven for a GitHub `feedback_repo` only. What holds: `node crewrig init` accepts a GitLab `feedback_repo` given as
-  `--feedback-repo https://<host>/<owner>/<repo>` (spec 0314 R14). What does not: `init` refuses a GitLab `origin` in the
-  scp style (`git@gitlab.com:<org>/<repo>`) as a fallback and exits 2 asking for `--feedback-repo`; the curator's `--apply`
-  and `friction.ts forge` choose `glab` for a `gitlab.com`, `gitlab.*` or `CREWRIG_GITLAB_HOSTS` host, but no mode-B test
-  covers that path; and `setup-labels.ts` creates the labels through `gh` only. Permitted path meanwhile: pass the explicit
-  `--feedback-repo` URL to `init` and create the labels by hand on the GitLab project. Lifted by a spec for tier 1.1.
+- [GAP] GitLab `feedback_repo` in an organization repository (row `feedback-gitlab` of `docs/distribution-parity-matrix.md`;
+  spec 0323 R7, R10) — the friction route and its labels hold on GitLab, tested against a stand-in `glab` and run once on
+  a self-managed GitLab 19.6 (2026-12-23, #2155); gitlab.com itself was not exercised. What does not hold: a project in a GitLab subgroup (`https://<host>/<group>/<subgroup>/<repo>`) is refused by `init` and by
+  `setup-labels.ts`, tracked by #2580, permitted path: a feedback project whose path has two segments; a GitLab host that is
+  neither `gitlab.com` nor `gitlab.*` is not recognised by `init`, permitted path: `--feedback-repo` and `--ci gitlab`, with
+  the host in `CREWRIG_GITLAB_HOSTS` for the curator; a GitLab URL with a port other than 443 is accepted by `init` and
+  refused by `setup-labels.ts`, because `glab api --hostname` takes no port, permitted path: create the nine labels by hand.
+- [GAP] CI pipeline of an organization repository on Gitea or Forgejo (row `ci-scaffold` of
+  `docs/distribution-parity-matrix.md`; spec 0314 R21) — `node crewrig init` ships a GitHub Actions and a GitLab CI pipeline
+  only. On any other host it scaffolds none and says so. Permitted path: `--ci none` or no option, and a workflow written by
+  hand that runs `node crewrig build` on Node.js 24.
 
 ## Adding a new CLI
 

@@ -1,10 +1,12 @@
 // scaffold.ts — `crewrig init`: the scaffold of the organization config repository (spec 0314 R14-R17,
-// R20). Both refusals (exit 1) and the feedback-repository check (exit 2) are decided before anything is
+// R20, R21). Both refusals (exit 1) and the feedback-repository check (exit 2) are decided before anything is
 // written. The scaffold is planned from the pinned version, then written with crewrig.config.toml last;
 // a failure after the first write removes what this run created and exits 1.
 
 import fs from "node:fs";
 import path from "node:path";
+import { type Forge, detectForge } from "./forge.ts";
+import { feedbackRepository } from "./origin.ts";
 import { renderConfig } from "./toml.ts";
 
 const CONFIG_FILE = "crewrig.config.toml";
@@ -13,15 +15,29 @@ const TOLERATED = [".git", "crewrig", "crewrig.pin.json", "README.md", ".gitigno
 const EMPTY_DIRS = ["artifacts/org/skills", "artifacts/org/agents", "artifacts/community/hooks"];
 const COPIED_DIRS = ["config/expertise", "config/teams", "config/level"];
 
+/** A CI pipeline `init` copies: its path in the organization repository, and its file in the pinned version. */
+interface Pipeline {
+  rel: string;
+  from: string;
+}
+
+/** The pipeline of each forge (spec 0314 R15, R21); `none` has none. */
+const PIPELINES: Record<"github" | "gitlab", Pipeline> = {
+  github: { rel: ".github/workflows/crewrig.yml", from: "templates/org-ci/github.yml" },
+  gitlab: { rel: ".gitlab-ci.yml", from: "templates/org-ci/gitlab-ci.yml" },
+};
+
 export interface InitRequest {
   /** The working directory, which receives the scaffold and nothing else. */
   cwd: string;
-  /** The root of the pinned version, which holds the config/ templates and catalogs. */
+  /** The root of the pinned version, which holds the config/ templates, catalogs and pipelines. */
   templateRoot: string;
   /** The normalised --feedback-repo value, when one was given. */
   feedbackRepo: string | undefined;
-  /** The normalised origin repository; read only when no --feedback-repo was given. */
-  originRepo: () => Promise<string | undefined>;
+  /** The --ci value, when one was given; when absent, the forge is detected from the origin. */
+  ci: Forge | undefined;
+  /** The raw output of the `origin` remote, read at most once and only when a value is missing. */
+  origin: () => Promise<string | undefined>;
 }
 
 type Step =
@@ -79,10 +95,20 @@ function addDir(rel: string, steps: Step[], dirs: Set<string>): void {
   }
 }
 
-/** The steps of the scaffold of R15, without crewrig.config.toml, which is written last. */
-function plan(templateRoot: string): Step[] {
+/**
+ * The steps of the scaffold of R15, without crewrig.config.toml, which is written last. The pipeline comes
+ * first, so that a later failure exercises its removal (R20).
+ */
+function plan(templateRoot: string, pipeline: Pipeline | undefined): Step[] {
   const steps: Step[] = [];
   const dirs = new Set<string>();
+  if (pipeline !== undefined) {
+    const from = path.join(templateRoot, ...pipeline.from.split("/"));
+    if (!exists(from)) throw new Error(`${pipeline.from} is absent`);
+    const slash = pipeline.rel.lastIndexOf("/");
+    if (slash !== -1) addDir(pipeline.rel.slice(0, slash), steps, dirs);
+    steps.push({ kind: "copy", rel: pipeline.rel, from });
+  }
   addDir("config", steps, dirs);
   for (const file of ["ORGANIZATION.md", "TOOLS.md"]) {
     const from = path.join(templateRoot, "config", `${file}.template`);
@@ -146,7 +172,17 @@ function write(cwd: string, steps: Step[], config: string): number {
   return 0;
 }
 
-/** Run `crewrig init` (spec 0314 R14-R17). Returns the exit code. */
+/**
+ * The line that names the pipeline written, or says that none was (spec 0314 R21). The `--ci` option is named
+ * only when the forge came from detection: `init` runs once, so the option applies to a fresh copy of the template.
+ */
+function pipelineNote(pipeline: Pipeline | undefined, fromDetection: boolean): string {
+  if (pipeline !== undefined) return `crewrig init: wrote the CI pipeline ${pipeline.rel}.`;
+  if (!fromDetection) return "crewrig init: no CI pipeline was scaffolded.";
+  return "crewrig init: no CI pipeline was scaffolded, because no GitHub or GitLab origin was detected. --ci github or --ci gitlab applies to a fresh copy of the template, since init runs once.";
+}
+
+/** Run `crewrig init` (spec 0314 R14-R17, R21). Returns the exit code. */
 export async function runInit(request: InitRequest): Promise<number> {
   const configPath = path.join(request.cwd, CONFIG_FILE);
   if (exists(configPath)) {
@@ -162,16 +198,18 @@ export async function runInit(request: InitRequest): Promise<number> {
     );
     return 1;
   }
-  const feedback = request.feedbackRepo ?? (await request.originRepo());
+  const feedback = request.feedbackRepo ?? feedbackRepository(await request.origin());
   if (feedback === undefined) {
     console.error(
       "crewrig init: no feedback repository. Pass --feedback-repo <url>, the repository that receives feedback on your organization's components; nothing was written.",
     );
     return 2;
   }
+  const forge = request.ci ?? detectForge(await request.origin());
+  const pipeline = forge === "none" ? undefined : PIPELINES[forge];
   let steps: Step[];
   try {
-    steps = plan(request.templateRoot);
+    steps = plan(request.templateRoot, pipeline);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.error(
@@ -179,5 +217,7 @@ export async function runInit(request: InitRequest): Promise<number> {
     );
     return 1;
   }
-  return write(request.cwd, steps, renderConfig(feedback));
+  const code = write(request.cwd, steps, renderConfig(feedback));
+  if (code === 0) console.log(pipelineNote(pipeline, request.ci === undefined));
+  return code;
 }

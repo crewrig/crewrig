@@ -108,6 +108,7 @@ capabilities:
       - "artifacts/core/fragments/**"
       - "artifacts/core/shared/references/**"
       - ".claude/skills/init-*/**"
+      - "templates/org-ci/**"
       - ".gemini/skills/init-*/**"
       - ".gemini/commands/init-*"
       - ".github/skills/init-*/**"

@@ -108,7 +108,7 @@ contract — never flowing back upstream.
 
 | Path | Description |
 |---|---|
-| `templates/` | Organization template repository, maintained as `templates/org-repo/`: the launcher `crewrig`, `crewrig.pin.json` and `README.md` (spec 0314 R12). Core/`strict`. |
+| `templates/` | Organization template repository, maintained as `templates/org-repo/`: the launcher `crewrig`, `crewrig.pin.json` and `README.md` (spec 0314 R12); and `templates/org-ci/`, the CI pipelines that `node crewrig init` copies, one per forge (spec 0314 R22). Core/`strict`. |
 | `crewrig.entry.json` | Descriptor of the framework entry point, which the organization launcher reads from the verified archive (spec 0314 R6). Core/`strict`. |
 
 ### Artifact zones — core and library

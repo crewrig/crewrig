@@ -17,6 +17,7 @@ capabilities:
         branches: [main, "release/**"]
     paths:
       - "templates/org-repo/**"
+      - "templates/org-ci/**"
       - "crewrig.entry.json"
       - "scripts/crewrig-cli.ts"
       - "scripts/lib/crewrig-cli/**"

@@ -18,7 +18,7 @@ import {
 import { parseInitArguments } from "./lib/crewrig-cli/args.ts";
 import { commandCode, runEntry } from "./lib/crewrig-cli/exit.ts";
 import { checkOrgDir } from "./lib/crewrig-cli/org-dir.ts";
-import { originRepository } from "./lib/crewrig-cli/origin.ts";
+import { originReader } from "./lib/crewrig-cli/origin.ts";
 import { runInit } from "./lib/crewrig-cli/scaffold.ts";
 import { familyNamed } from "./lib/crewrig-cli/runtime/families.ts";
 import { runFamily } from "./lib/crewrig-cli/runtime/run.ts";
@@ -130,7 +130,8 @@ async function dispatch(argv: readonly string[]): Promise<number> {
     cwd,
     templateRoot: VERSION_ROOT,
     feedbackRepo: parsed.feedbackRepo,
-    originRepo: () => originRepository(cwd),
+    ci: parsed.ci,
+    origin: originReader(cwd),
   });
 }
 

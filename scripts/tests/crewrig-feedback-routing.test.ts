@@ -33,8 +33,10 @@ const SKIP_WIN32 =
     : undefined;
 
 const FEEDBACK = "https://github.com/acme/crewrig-config";
+const GITLAB_FEEDBACK = "https://gitlab.com/acme/crewrig-config";
 const ORG_SKILL = "artifacts/org/skills/acme-skill/SKILL.md";
 const CLI_ROOTS = [".claude", ".gemini", ".github", ".agents"] as const;
+const ROOMS_USED = ["tool", "process", "format"] as const;
 
 interface Run {
   readonly status: number | null;
@@ -81,12 +83,18 @@ function makeShims(python: string): string {
 }
 
 /** Runs a shipped script with `node`, from `cwd`, in an environment built from nothing. */
-function run(cwd: string, script: string, args: readonly string[], input?: string): Run {
+function run(
+  cwd: string,
+  script: string,
+  args: readonly string[],
+  input?: string,
+  extra: Readonly<Record<string, string>> = {},
+): Run {
   const child = spawnSync(process.execPath, [script, ...args], {
     cwd,
     input,
     encoding: "utf8",
-    env: { PATH: shim, HOME: home, LANG: "C.UTF-8", PYTHONDONTWRITEBYTECODE: "1" },
+    env: { PATH: shim, HOME: home, LANG: "C.UTF-8", PYTHONDONTWRITEBYTECODE: "1", ...extra },
   });
   return { status: child.status, stdout: child.stdout, stderr: child.stderr };
 }
@@ -118,6 +126,7 @@ function installScripts(root: string): { friction: string; curate: string; dir: 
 function payloadOf(
   installed: { friction: string; dir: string },
   component: string,
+  options: { room?: string; feedback?: string } = {},
 ): { payload: string; fields: Fields } {
   const resolved = run(installed.dir, installed.friction, ["resolve", component, "--json"]);
   assert.equal(resolved.status, 0, resolved.stdout + resolved.stderr);
@@ -127,7 +136,7 @@ function payloadOf(
     "--title",
     "the route misled",
     "--room",
-    "tool",
+    options.room ?? "tool",
     "--writer-agent",
     "feedback-routing-test",
     "--evidence",
@@ -141,14 +150,21 @@ function payloadOf(
     "--canonical",
     fields.canonical,
     "--feedback",
-    fields.feedback,
+    options.feedback ?? fields.feedback,
   ]);
   assert.equal(built.status, 0, built.stdout + built.stderr);
   return { payload: built.stdout, fields };
 }
 
-const drawers = (payload: string): string =>
-  JSON.stringify([{ drawer_id: "drawer-1", room: "tool", content: payload }]);
+/** The stdin drawers of the curator, one per payload, each in the room of the same index. */
+const drawers = (...payloads: string[]): string =>
+  JSON.stringify(
+    payloads.map((content, i) => ({
+      drawer_id: `drawer-${i + 1}`,
+      room: ROOMS_USED[i]!,
+      content,
+    })),
+  );
 
 /** The curator's dry run on one payload, in its stdin test mode. */
 function curate(installed: { curate: string; dir: string }, payload: string): Report {
@@ -296,5 +312,291 @@ describe(
         });
       });
     }
+  },
+);
+
+// --------------------------------------------------------------------------- tier 1.1: a GitLab organization
+
+/** A directory of `sh` shims: `node` and `python3`, plus a recording stand-in for each forge CLI of `clis`. */
+function forgeShims(clis: readonly string[], name: string): { path: string; calls(): string[][] } {
+  const dir = path.join(scratch, `forge-${name}`);
+  fs.cpSync(shim, dir, { recursive: true });
+  const log = path.join(scratch, `forge-${name}.log`);
+  const recorder = path.join(scratch, `forge-${name}.mjs`);
+  fs.writeFileSync(
+    recorder,
+    `import fs from "node:fs";
+const [log, ...argv] = process.argv.slice(2);
+fs.appendFileSync(log, JSON.stringify(argv) + "\\n");
+process.stdout.write(argv[1] === "issue" || argv[0] === "gh" ? "https://forge.invalid/issues/1\\n" : "[]\\n");
+`,
+  );
+  for (const cli of clis) {
+    const file = path.join(dir, cli);
+    fs.writeFileSync(
+      file,
+      `#!/bin/sh\nexec '${process.execPath}' '${recorder}' '${log}' ${cli} "$@"\n`,
+      { mode: 0o755 },
+    );
+  }
+  return {
+    path: dir,
+    calls: () =>
+      fs.existsSync(log)
+        ? fs
+            .readFileSync(log, "utf8")
+            .split("\n")
+            .filter((line) => line !== "")
+            .map((line) => JSON.parse(line) as string[])
+        : [],
+  };
+}
+
+/** A `mempalace` package that stands in for the one `apply.py` imports to stamp drawers. */
+function stubMempalace(): string {
+  const root = path.join(scratch, "python-stubs");
+  const pkg = path.join(root, "mempalace");
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.writeFileSync(path.join(pkg, "__init__.py"), "");
+  fs.writeFileSync(
+    path.join(pkg, "mcp_server.py"),
+    `_drawers = {}
+
+
+def tool_get_drawer(drawer_id):
+    return {"content": _drawers.get(drawer_id, "stub")}
+
+
+def tool_update_drawer(drawer_id, content):
+    _drawers[drawer_id] = content
+    return {"success": True}
+`,
+  );
+  return root;
+}
+
+describe(
+  "spec 0323 R7: a GitLab organization needs glab and no other forge CLI",
+  { skip: SKIP_WIN32 },
+  () => {
+    let gitlabDir: string;
+    let pythonPath: string;
+
+    before(async () => {
+      const python = findTool("python3");
+      assert.ok(python !== undefined, "python3 not found: the curator needs it");
+      scratch = fs.realpathSync(
+        fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-fr-gl-")),
+      );
+      home = path.join(scratch, "home");
+      fs.mkdirSync(home);
+      shim = makeShims(python);
+      pythonPath = stubMempalace();
+      world = await newWorld(rigs, servers);
+      gitlabDir = world.makeOrg({
+        files: {
+          "crewrig.config.toml": `canonical_repo = "https://github.com/crewrig/crewrig"\nfeedback_repo = "${GITLAB_FEEDBACK}"\n`,
+          [ORG_SKILL]: SKILL_MD("acme-skill"),
+        },
+      });
+      const built = await world.run(gitlabDir, "build");
+      assert.equal(built.code, 0, built.out);
+    });
+
+    after(() => {
+      if (scratch !== undefined) fs.rmSync(scratch, { recursive: true, force: true });
+    });
+
+    const component = (): string =>
+      path.join(gitlabDir, "dist", "org", ".claude", "skills", "acme-skill", "SKILL.md");
+
+    for (const root of CLI_ROOTS) {
+      test(`R5 on gitlab.com, shipped under dist/library/${root}: clustered and filed on that project`, () => {
+        const installed = installScripts(root);
+        const { payload, fields } = payloadOf(installed, component());
+        assert.equal(fields.feedback, GITLAB_FEEDBACK);
+
+        const report = curate(installed, payload);
+        const filing = forge(installed, payload);
+
+        assert.equal(report.clusters[0]?.target_repo, GITLAB_FEEDBACK);
+        assert.deepEqual(report.routing_failures, []);
+        assert.equal(filing.forge, "glab");
+        assert.deepEqual(filing.argv.slice(0, 3), ["glab", "issue", "create"]);
+        assert.ok(
+          filing.argv.some((arg) => arg.includes("acme/crewrig-config")),
+          filing.argv.join(" "),
+        );
+        assert.ok(!filing.argv.join(" ").includes("crewrig/crewrig "), "never upstream");
+      });
+    }
+
+    /** `curate.ts --apply` of the shipped scripts, in a PATH that holds the stand-ins of `clis` only. */
+    function apply(
+      name: string,
+      clis: readonly string[],
+      targets: readonly string[],
+      env: Readonly<Record<string, string>> = {},
+    ): { out: Run; calls: string[][] } {
+      const installed = installScripts(".claude");
+      const payloads = targets.map(
+        (target, i) =>
+          payloadOf(installed, component(), {
+            feedback: target,
+            room: ROOMS_USED[i]!,
+          }).payload,
+      );
+      const stubs = forgeShims(clis, name);
+      const dry = run(
+        installed.dir,
+        installed.curate,
+        ["--from-stdin", "--dry-run"],
+        drawers(...payloads),
+        env,
+      );
+      assert.equal(dry.status, 0, dry.stdout + dry.stderr);
+      assert.deepEqual(
+        (JSON.parse(dry.stdout) as Report).clusters.map((c) => c.target_repo).sort(),
+        [...targets].sort(),
+        "one cluster per payload, each on its own target",
+      );
+      const out = run(
+        installed.dir,
+        installed.curate,
+        ["--from-stdin", "--apply"],
+        drawers(...payloads),
+        { PATH: stubs.path, PYTHONPATH: pythonPath, ...env },
+      );
+      return { out, calls: stubs.calls() };
+    }
+
+    const created = (calls: readonly string[][]): string[][] =>
+      calls.filter((argv) => argv[1] === "issue" && argv[2] === "create");
+
+    test("--apply with a stand-in glab and no gh opens the issue on that project", () => {
+      const { out, calls } = apply("gitlab-only", ["glab"], [GITLAB_FEEDBACK]);
+
+      assert.equal(out.status, 0, out.stdout + out.stderr);
+      const issues = created(calls);
+      assert.equal(issues.length, 1, JSON.stringify(calls));
+      assert.equal(issues[0]?.[0], "glab");
+      assert.equal(issues[0]?.[issues[0].indexOf("--repo") + 1], GITLAB_FEEDBACK);
+    });
+
+    test("--apply on a CREWRIG_GITLAB_HOSTS host needs glab and no gh", () => {
+      const { out, calls } = apply(
+        "self-hosted",
+        ["glab"],
+        ["https://code.acme.example/acme/crewrig-config"],
+        { CREWRIG_GITLAB_HOSTS: "code.acme.example" },
+      );
+
+      assert.equal(out.status, 0, out.stdout + out.stderr);
+      assert.equal(created(calls)[0]?.[0], "glab");
+    });
+
+    const mixed = [FEEDBACK, GITLAB_FEEDBACK];
+    const missing: Array<[string, string[], string[], RegExp]> = [
+      ["glab, with a GitHub and a GitLab target", ["gh"], mixed, /'glab'/],
+      ["gh, with a GitHub and a GitLab target", ["glab"], mixed, /'gh'/],
+      ["glab, though gh is installed", ["gh"], [GITLAB_FEEDBACK], /'glab'/],
+      ["tea, for another host", ["gh", "glab"], ["https://git.acme.example/acme/cfg"], /'tea'/],
+    ];
+    for (const [name, clis, targets, named] of missing) {
+      test(`--apply without ${name}: exit 3 naming it, and no issue is opened`, () => {
+        const { out, calls } = apply(
+          `missing-${missing.findIndex((m) => m[0] === name)}`,
+          clis,
+          targets,
+        );
+
+        assert.equal(out.status, 3, out.stdout + out.stderr);
+        assert.match(out.stderr, named);
+        assert.deepEqual(created(calls), [], JSON.stringify(calls));
+      });
+    }
+
+    // PR #2584 review i1-F4: the preflight asked for `tea` on an scp-style target that apply.py files with gh or glab.
+    const scp = [
+      { host: "gitlab.com", cli: "glab", other: "gh" },
+      { host: "github.com", cli: "gh", other: "glab" },
+    ];
+    for (const { host, cli, other } of scp) {
+      const target = `git@${host}:acme/crewrig-config`;
+      /** `curate.ts --apply --target-repo <target>` with only `clis` installed. */
+      const applyTo = (name: string, clis: readonly string[]): { out: Run; calls: string[][] } => {
+        const installed = installScripts(".claude");
+        const { payload } = payloadOf(installed, component());
+        const stubs = forgeShims(clis, name);
+        const out = run(
+          installed.dir,
+          installed.curate,
+          ["--from-stdin", "--apply", "--target-repo", target],
+          drawers(payload),
+          { PATH: stubs.path, PYTHONPATH: pythonPath },
+        );
+        return { out, calls: stubs.calls() };
+      };
+
+      test(`--apply on ${target} requires ${cli} alone, and files through it`, () => {
+        const { out, calls } = applyTo(`scp-${cli}`, [cli]);
+
+        assert.equal(out.status, 0, out.stdout + out.stderr);
+        assert.deepEqual(
+          created(calls).map((argv) => argv[0]),
+          [cli],
+          JSON.stringify(calls),
+        );
+      });
+
+      test(`--apply on ${target} without ${cli} exits 3 naming it, not tea`, () => {
+        const { out, calls } = applyTo(`scp-no-${cli}`, [other, "tea"]);
+
+        assert.equal(out.status, 3, out.stdout + out.stderr);
+        assert.ok(out.stderr.includes(`'${cli}'`), out.stderr);
+        assert.deepEqual(created(calls), [], JSON.stringify(calls));
+      });
+    }
+
+    test("--apply with no cluster to file needs no forge CLI and exits 0", () => {
+      const installed = installScripts(".claude");
+      const stubs = forgeShims([], "no-cluster");
+
+      const out = run(installed.dir, installed.curate, ["--from-stdin", "--apply"], "[]", {
+        PATH: stubs.path,
+        PYTHONPATH: pythonPath,
+      });
+
+      assert.equal(out.status, 0, out.stdout + out.stderr);
+      assert.doesNotMatch(out.stderr, /requires the/);
+    });
+
+    test("--apply on curator output that is not JSON exits 1 and runs no forge", () => {
+      const installed = installScripts(".claude");
+      const stubs = forgeShims(["gh", "glab"], "not-json");
+      const python = path.join(stubs.path, "garbage-python");
+      fs.writeFileSync(python, "#!/bin/sh\necho 'this is not JSON'\n", { mode: 0o755 });
+
+      const out = run(installed.dir, installed.curate, ["--from-stdin", "--apply"], "[]", {
+        PATH: stubs.path,
+        MEMPALACE_PYTHON: python,
+      });
+
+      assert.equal(out.status, 1, out.stdout + out.stderr);
+      assert.match(out.stderr, /not JSON/);
+      assert.deepEqual(stubs.calls(), []);
+    });
+
+    test("--apply with both CLIs files each cluster on its own forge", () => {
+      const { out, calls } = apply("both", ["gh", "glab"], mixed);
+
+      assert.equal(out.status, 0, out.stdout + out.stderr);
+      assert.deepEqual(
+        created(calls)
+          .map((argv) => argv[0])
+          .sort(),
+        ["gh", "glab"],
+      );
+    });
   },
 );
