@@ -144,7 +144,7 @@ def parse_friction(content: str) -> Tuple[Optional[Dict[str, Any]], str]:
       * ``(None, "empty_suggestion")`` — ``suggestion`` is present but
         contains only whitespace (spec 0010 R1).
 
-    The schema co-evolves with ``friction-reporting-reference.md``: ``opened_as`` is the
+    The schema co-evolves with the skill's ``SKILL.md``: ``opened_as`` is the
     correlation field stamped on each drawer by ``apply.py`` after a
     successful ``gh issue create``."""
     if not content:
@@ -349,7 +349,7 @@ def cluster_frictions(
 def cluster_qualifies(cluster: List[Dict[str, Any]], threshold: int) -> bool:
     """A cluster qualifies for an MR if it crosses the size threshold OR
     contains at least one severity:high friction. The high-severity
-    bypass is per friction-reporting-reference.md to avoid ignoring blockers."""
+    bypass is per the skill's SKILL.md to avoid ignoring blockers."""
     if len(cluster) >= threshold:
         return True
     return any(f.get("severity") == "high" for f in cluster)
