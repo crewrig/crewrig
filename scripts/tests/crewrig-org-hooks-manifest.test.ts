@@ -575,3 +575,39 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
     });
   });
 });
+
+describe("R3, R7: a name matches the listing exactly, case included, and a description is one line", () => {
+  test("a script named in another case than its file is absent, on every file system", () => {
+    assertRefused(
+      { ...VALID, [`${GUARD}/hook.json`]: MANIFEST({ script: "Guard.mjs" }) },
+      `${GUARD}/Guard.mjs`,
+      /the script that hook.json names is absent/,
+    );
+  });
+
+  test("a hook.json named in another case is absent: the file must be named hook.json", () => {
+    assertRefused(
+      { [`${GUARD}/Hook.json`]: MANIFEST(), [`${GUARD}/guard.mjs`]: "export {};\n" },
+      `${GUARD}/hook.json`,
+      /is absent or not a regular file/,
+    );
+  });
+
+  test("a description with a line separator (U+2028 or U+2029) is refused; a bidirectional mark is left to the display", () => {
+    for (const separator of ["\u2028", "\u2029"]) {
+      assertRefused(
+        {
+          [`${GUARD}/hook.json`]: MANIFEST({ description: `Refuses${separator}a command.` }),
+          [`${GUARD}/guard.mjs`]: "export {};\n",
+        },
+        `${GUARD}/hook.json`,
+        /description must be one line/,
+      );
+    }
+    const { names, problems } = inspect({
+      ...VALID,
+      [`${GUARD}/hook.json`]: MANIFEST({ description: "Refuses \u202Ea command." }),
+    });
+    assert.deepEqual(names, ["guard"], JSON.stringify(problems));
+  });
+});

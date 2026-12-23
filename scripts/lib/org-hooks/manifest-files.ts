@@ -93,9 +93,27 @@ export function treeProblems(dir: string, rel: string, problems: string[]): numb
   return bytes;
 }
 
+/**
+ * Whether `dir` lists an entry named exactly `name`, case included: a case-folding file system finds `G.mjs` for `g.mjs`,
+ * which hook.json must not name (R7). A directory that cannot be listed is not judged here: treeProblems reports it.
+ */
+function namedExactly(dir: string, name: string): boolean {
+  try {
+    return fs.readdirSync(dir).includes(name);
+  } catch {
+    return true;
+  }
+}
+
 /** The problems of the script that hook.json names: absent, not a regular file, or not parsed as its module type. */
 export function scriptProblems(dir: string, rel: string, script: string, problems: string[]): void {
   const shown = `${rel}/${script}`;
+  if (!namedExactly(dir, script)) {
+    problems.push(
+      `${shown}: the script that hook.json names is absent (its name must match the file exactly, case included)`,
+    );
+    return;
+  }
   const state = pathState(path.join(dir, script));
   if (state.kind === "absent") {
     problems.push(`${shown}: the script that hook.json names is absent`);
@@ -126,6 +144,10 @@ export function scriptProblems(dir: string, rel: string, script: string, problem
 /** The text of hook.json, or undefined with its problem: absent, not a regular file, or one that cannot be read (R3, R7). */
 export function hookJsonText(dir: string, rel: string, problems: string[]): string | undefined {
   const file = `${rel}/hook.json`;
+  if (!namedExactly(dir, "hook.json")) {
+    problems.push(`${file}: is absent or not a regular file`);
+    return undefined;
+  }
   const state = pathState(path.join(dir, "hook.json"));
   if (state.kind !== "present") {
     problems.push(

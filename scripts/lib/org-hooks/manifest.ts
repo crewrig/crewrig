@@ -86,12 +86,15 @@ interface Candidate {
   readonly manifest: HookManifest | undefined;
 }
 
-/** Whether `value` is a description of one line: text with no control character, at most 200 characters. */
+/**
+ * Whether `value` is a description of one line: text with no control character and no line or paragraph separator
+ * (U+2028, U+2029), at most 200 characters. Bidirectional marks are not line breaks and stay accepted.
+ */
 function isOneLine(value: unknown): boolean {
   return (
     typeof value === "string" &&
     value.length > 0 &&
-    !/\p{Cc}/u.test(value) &&
+    !/[\p{Cc}\u2028\u2029]/u.test(value) &&
     [...value].length <= DESCRIPTION_LIMIT
   );
 }
