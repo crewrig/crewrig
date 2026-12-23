@@ -102,7 +102,7 @@ describe("the runner under a package.json that declares a module type", () => {
     fs.mkdirSync(path.join(root, "scripts", "lib", "setup"), { recursive: true });
     fs.writeFileSync(path.join(root, "package.json"), '{"name": "crewrig", "type": "module"}\n');
     fs.copyFileSync(SHIM, path.join(root, "hooks", "org-hook-runner.cjs"));
-    for (const file of ["runner.ts", "payload.ts", "run-script.ts", "verdict.ts"]) {
+    for (const file of ["runner.ts", "payload.ts", "run-script.ts", "verdict.ts", "copy.ts"]) {
       fs.copyFileSync(
         path.join(ROOT, "scripts", "lib", "org-hooks", file),
         path.join(root, "scripts", "lib", "org-hooks", file),

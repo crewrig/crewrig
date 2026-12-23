@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { pathDigest } from "../setup/tree-digest.ts";
+import { isDirectory, isPlainTree } from "./copy.ts";
 import { INPUT_LIMIT, NEUTRAL_LIMIT, readInput, record, toNeutral, type Input } from "./payload.ts";
 import { runScript } from "./run-script.ts";
 import { VERDICTS, isCli, showReason, type Cli, type NeutralEvent } from "./verdict.ts";
@@ -112,6 +113,11 @@ async function execute(line: Ready, input: Input): Promise<Outcome> {
   if (input.overflow) return tooLarge(line, `the standard input exceeds ${INPUT_LIMIT} bytes`);
   const neutral = toNeutral(line.cli, line.ctx.event, input.text);
   if (!neutral.ok) return error(neutral.cause);
+  // A link can read a file outside the copy, and the digest covers only what the copy holds: a copy with a link, or with
+  // anything but regular files and directories, is an error under R12 (spec 0324 R12, S8).
+  if (!isPlainTree(line.dir)) {
+    return error("the installed copy holds a link or a non-regular entry, which is not allowed");
+  }
 
   // The digest of the copy is checked before hook.json is read: that file is trusted only once it matches.
   const digest = pathDigest(line.dir);
@@ -268,12 +274,4 @@ function readManifest(
     return invalid;
   }
   return { ok: true, manifest: { script, tools, timeout } };
-}
-
-function isDirectory(p: string): boolean {
-  try {
-    return fs.statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
 }
