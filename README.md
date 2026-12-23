@@ -95,6 +95,10 @@ git push -u origin HEAD
 
 ### 3. Install on each machine (every colleague)
 
+With Antigravity CLI, every `setup` and `update`, including the first, rewrites
+`~/.gemini/config/AGENTS.md` with no backup, even if you answer `keep` below.
+Save any text you wrote there elsewhere first.
+
 ```bash
 git clone <your-org-repo-url>
 cd <your-org-repo>

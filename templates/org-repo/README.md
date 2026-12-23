@@ -24,7 +24,8 @@ everybody in the organization uses the same version. Its address is
 1. Clone the repository and go to its root:
    `git clone <repository URL>`.
 2. Run `node crewrig setup --cli <name>`, where `<name>` is `claude`, `gemini`,
-   `copilot` or `antigravity`.
+   `copilot` or `antigravity`. With `antigravity`, first read the exception about
+   `AGENTS.md` under [Keep or refresh the rule files](#keep-or-refresh-the-rule-files).
 3. Answer the questions. `setup` is interactive and needs a terminal. It installs
    CrewRig and the organization's skills and agents for that AI CLI in your home
    directory and the CLI's configuration. It writes nothing into the clone, and you can
@@ -63,8 +64,15 @@ the directory only; subdirectories are left alone. Back up your own files first.
 | Copilot CLI | `~/.copilot/instructions/` | `*.instructions.md` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/` | `[0-9][0-9]_*.md` |
 
+One exception for Antigravity CLI: every `setup` and `update`, including the first and
+whatever you answer, rewrites `~/.gemini/config/AGENTS.md` from the numbered files in
+`~/.gemini/antigravity-cli/`, with no backup. Save any text you wrote there elsewhere
+first.
+
 Without a terminal, answer with `--answer rules-action=refresh` or
-`--answer rules-action=keep`.
+`--answer rules-action=keep`. `refresh` also needs an `--answer` for each later question:
+the files are deleted before those are asked, so a run that stops on a missing answer
+has already deleted them. The error names the missing answer.
 
 ### Make the assistant yours
 
