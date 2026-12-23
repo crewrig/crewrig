@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1839
-version: 3.0.0
+version: 3.0.1
 ---
 
 # Distribution model and release-branch regime (parent spec of epic 1822)
@@ -438,7 +438,7 @@ Then the "CI cost" section reads `not available (<reason>)` and is not omitted, 
 - The choice of the human route of R38 (h) and of the mechanism of the check of R38 (f): the sub-spec of WP15.
 - Shipping the format reference by a copy that `init` writes, or an authoring skill for each type: both refused by the owner decisions recorded in R38.
 - The interim pointer of the template README to `artifacts/FORMAT.md` at the pinned tag (#2242): a separate ticket.
-- Authoring skills for P-overlays and P-hooks types: they add a reference to the same skill when those packages ship their formats.
+- Authoring skills for P-overlays and P-hooks types: they add a reference to the same skill when those packages ship their formats. The reference for hooks is delivered by issue #2237, which creates the skill (spec 0324 R22).
 - Spheres (#2060, ADR-0027): out of the scope of epic #1822, of the release-branch regime and of the parity matrix.
 - The first stable framework release job and the tier-1.1 work after 1.0.0 (organization hooks, the remaining rows of WP15): they follow the last integration and run on `main` under the ordinary process.
 

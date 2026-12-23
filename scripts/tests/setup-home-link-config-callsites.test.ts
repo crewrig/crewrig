@@ -24,6 +24,8 @@ const ALLOW: Readonly<Record<string, string>> = {
     "defines writeJsonConfigSecure and the backup it makes; the sites that call it are the guarded ones",
   "install-record-remove.ts":
     'removes a recorded entry through guardedPath, which refuses any linked segment ("unsafe"); pinned by setup-home-link-config.test.ts',
+  "org-hook-file.ts":
+    'writes a hook file only after a read that refuses any linked segment ("unsafe"); pinned by crewrig-install-record-hook-neighbours.test.ts and crewrig-setup-org-hooks-step.test.ts',
   "mcp-claude-step.ts":
     "restores ~/.claude.json, a file directly in HOME, which the guard never covers (issue #2347, rule 4)",
   "mcp-json-writers.ts":

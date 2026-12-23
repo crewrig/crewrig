@@ -1,12 +1,22 @@
 // wiring.ts — the native wiring of one organization hook for each CLI (spec 0324 R8 to R10), pure: from the facts of a
 // hook, a CLI and the platform it returns the entry that CLI's own schema takes, or the one line that names a gap (R10)
-// or a refusal. It reads and writes no file; preview.ts writes its output at `build`, and setup writes it in a later
-// change. The runner command line is built by hookCommandLine (scripts/lib/hook-command.ts), so the quoting of a path
-// with a space and the Windows forms hold as they do for the framework hooks (R9). parseRunnerCommand inverts that
-// line for every quoting form, so an entry can be recognized by the directory it runs from.
+// or a refusal. It reads and writes no file, runnerOf alone resolving the links of a path; preview.ts writes the entry
+// at `build`, and org-hook-file.ts writes it into the CLI's hook file at `setup`. The runner command line is built by
+// hookCommandLine (scripts/lib/hook-command.ts), so the quoting of a path with a space and the Windows forms hold as they
+// do for the framework hooks (R9). parseRunnerCommand inverts that line for every quoting form, so an entry can be
+// recognized by the directory it runs from.
 
-import { GUARDED_PREFIX, hookCommandLine } from "../hook-command.ts";
-import { CLIS, VERDICTS, type Cli, type NeutralEvent } from "./verdict.ts";
+import path from "node:path";
+
+import { GUARDED_PREFIX, hookCommandLine, physicalPath } from "../hook-command.ts";
+import type { Hook } from "./manifest.ts";
+import { isCli, VERDICTS, type Cli, type NeutralEvent } from "./verdict.ts";
+
+/** The reserved prefix of the named hooks of Antigravity CLI that setup writes for an organization (spec 0324 R17). */
+export const NAMED_HOOK_PREFIX = "crewrig-org-";
+
+/** The file name of the runner that every organization hook entry runs (spec 0324 R9). */
+export const RUNNER_FILE = "org-hook-runner.cjs";
 
 /** The placeholder written where the install location goes (spec 0324 R8). */
 export const INSTALL_DIR = "<install-dir>";
@@ -41,8 +51,10 @@ const STAND_IN = "crewrig-install-dir-placeholder";
 /** Why a pair with no native event is a gap (spec 0324 R4, R10), by CLI and neutral event. */
 const GAP_REASONS: Readonly<Partial<Record<Cli, Partial<Record<NeutralEvent, string>>>>> = {
   copilot: {
+    // Accepted by the owner as an unmeasured gap (OQ3). An earlier preToolUse hook once errored in the session sandbox
+    // (docs/cli-matrix.md): that observation is why the pair is measured before it is wired, not why it is a gap.
     "pre-tool":
-      "a preToolUse hook errored in the Copilot CLI session sandbox, and the measurement of spec 0324 R11 is not recorded yet (OQ3)",
+      "not measured, because Copilot CLI was not available on 2026-12-23 (spec 0324 R11, OQ3)",
   },
   antigravity: {
     "session-end":
@@ -62,6 +74,18 @@ export interface HookFacts {
   readonly digest: string;
   /** The `timeout` of R3 in seconds; the entry takes it plus HOOK_TIMEOUT_MARGIN_SECONDS. */
   readonly timeout: number;
+}
+
+/** The facts of `hook`, whose files have the digest `digest`. */
+export function factsOf(hook: Hook, digest: string): HookFacts {
+  const { tier, name, manifest } = hook;
+  const { event, onError, timeout } = manifest;
+  return { tier, name, event, onError, digest, timeout };
+}
+
+/** The physical path of the runner at the version root `versionRoot`, which every entry runs (R9). */
+export function runnerOf(versionRoot: string): string {
+  return physicalPath(path.join(versionRoot, "hooks", RUNNER_FILE));
 }
 
 /** The wiring of one pair: the entry of the CLI's schema, a gap line (R10), or a refusal of the command line. */
@@ -89,7 +113,9 @@ function fragmentOf(
       // Antigravity CLI takes a tool event grouped under a matcher and its hooks (the framework's own file and the probe
       // runbook agree); the only event wired for it is a tool event, and its lifecycle events stay flat. `*` matches
       // every tool, and the tools filter of the manifest stays in the runner.
-      return { [`crewrig-org-${name}`]: { [native]: [{ matcher: "*", hooks: [handler] }] } };
+      return {
+        [`${NAMED_HOOK_PREFIX}${name}`]: { [native]: [{ matcher: "*", hooks: [handler] }] },
+      };
   }
 }
 
@@ -98,7 +124,7 @@ function fragmentOf(
  * directory the hook is copied to, or INSTALL_DIR for a preview. The entry is the object the CLI's own file takes for
  * this event: a group of `hooks` (Claude Code, Gemini CLI, and the tool event of Antigravity CLI, which takes a matcher
  * too), a flat handler (Copilot CLI), or a named hook of Antigravity CLI (`crewrig-org-<name>`, spec 0324 R17), so that
- * the same hook has one entry per CLI and event.
+ * the same hook has one entry per CLI and event. A line names `caller`, the command that prints it (R10).
  */
 export function wiringOf(
   hook: HookFacts,
@@ -106,12 +132,13 @@ export function wiringOf(
   runner: string,
   platform: NodeJS.Platform,
   installDir: string,
+  caller: "build" | "setup" = "build",
 ): Wiring {
-  const where = `organization hook ${hook.name} (${hook.tier} tier): ${hook.event} for ${cli}`;
+  const where = `crewrig ${caller}: organization hook ${hook.name} (${hook.tier} tier): ${hook.event} for ${cli}`;
   const native = VERDICTS[cli].events[hook.event];
   if (native === undefined) {
     const reason = GAP_REASONS[cli]?.[hook.event] ?? "the CLI has no native event for it";
-    return { kind: "gap", line: `crewrig build: ${where} is a gap, not wired: ${reason}.` };
+    return { kind: "gap", line: `${where} is a gap, not wired: ${reason}.` };
   }
   const placeholder = installDir === INSTALL_DIR;
   const built = hookCommandLine({
@@ -128,7 +155,7 @@ export function wiringOf(
     ],
   });
   if (!built.ok) {
-    return { kind: "refused", line: `crewrig build: ${where} is not wired: ${built.refusal}` };
+    return { kind: "refused", line: `${where} is not wired: ${built.refusal}` };
   }
   const command = placeholder ? built.command.split(STAND_IN).join(INSTALL_DIR) : built.command;
   const seconds = hook.timeout + HOOK_TIMEOUT_MARGIN_SECONDS;
@@ -148,8 +175,6 @@ export interface ParsedCommand {
   readonly args: readonly CommandWord[];
 }
 
-/** The file name of the runner that every organization hook entry runs (spec 0324 R9). */
-const RUNNER_FILE = "org-hook-runner.cjs";
 /** A digest of R15: SHA-256 in lower-case hexadecimal. */
 const DIGEST_FORM = /^[0-9a-f]{64}$/;
 /** One word of a line: a double-quoted word with no double quote in it, or a bare run with no space and no quote. */
@@ -171,10 +196,6 @@ function wordsOf(text: string): CommandWord[] | undefined {
     at += 1;
   }
   return undefined;
-}
-
-function isCli(text: string): text is Cli {
-  return (CLIS as readonly string[]).includes(text);
 }
 
 /**

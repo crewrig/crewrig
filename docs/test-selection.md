@@ -694,7 +694,7 @@ R17 companions: a capability whose `paths:` list the root Taskfile also lists `t
 
 A unit whose lossless collapse has more than 50 lines takes a directory cover of its gap files instead: a directory glob where at least 75% of its tracked files are covered, the gap files themselves elsewhere. The proof lists each glob with its class B provenance. A shard group is one unit, so its members share the same globs.
 
-The class B capabilities: `extension-install`, `ci-parity`, `test-wiring-selftest`, `playwright-mcp`, `mempalace-session-check`, `check-taskfile-tree-selftest`, `build-components-ts`, `governance-checks-ts`, `model-ci-tooling-ts`, `install-ts`, `setup-modules-ts`. Their paths before and after are in the `## <id>` sections of the proof.
+The class B capabilities: `ci-parity`, `test-wiring-selftest`, `mempalace-session-check`, `check-taskfile-tree-selftest`, `build-components-ts`, `governance-checks-ts`, `model-ci-tooling-ts`, `install-ts`, `setup-modules-ts`. Their paths before and after are in the `## <id>` sections of the proof.
 
 ### Wildcard values dropped
 

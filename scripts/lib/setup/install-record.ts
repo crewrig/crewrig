@@ -8,16 +8,13 @@
 // (steps-install-record.ts) digests them, removes what the organization no longer holds and writes the record.
 //
 // The record holds paths relative to HOME, entry names, digests and organization-relative sources: no configuration
-// value in clear. A record that is not of the shape below is read as empty, so a damaged record never removes
-// anything. The paths the `library` tier and the `init-*` skills place are protected: never recorded, never removed.
+// value in clear. Its file is read and written by install-record-file.ts. The paths the `library` tier and the `init-*`
+// skills place are protected: never recorded, never removed.
 
-import { randomBytes } from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 
-import { escapeControl } from "../escape-control.ts";
-import type { Cli, Io } from "./context.ts";
-import { isLegacyEntry, isWrittenEntry, isWrittenPath } from "./install-record-shapes.ts";
+/** The file Claude Code keeps its user-scope MCP servers in; its entries are removed with `claude mcp remove`. */
+export const CLAUDE_JSON = ".claude.json";
 
 /** A placement as the run notes it, before its digest is taken. */
 export type Noted =
@@ -29,7 +26,21 @@ export type Noted =
       readonly name: string;
       readonly source: string;
       readonly sourceEntry?: string;
+    }
+  | {
+      /** The wiring entry of an organization hook (spec 0324 R17): a hook entry lies in an array, under no key of its own. */
+      readonly kind: "hook";
+      readonly file: string;
+      /** The native event the entry is wired on. */
+      readonly event: string;
+      /** The key of the organization (org-hooks/key.ts) and the name of the hook that the entry runs. */
+      readonly key: string;
+      readonly name: string;
+      readonly source: string;
     };
+
+/** The wiring entry of an organization hook, as the run notes it. */
+export type NotedHook = Extract<Noted, { kind: "hook" }>;
 
 /** A recorded placement: a noted one with the type and digest of what was written. */
 export type Placement = Noted & {
@@ -37,14 +48,36 @@ export type Placement = Noted & {
   readonly sha256: string;
 };
 
+/** A recorded path or keyed entry: every placement but the wiring entry of an organization hook. */
+export type KeyedPlacement = Exclude<Placement, { kind: "hook" }>;
+
 /** What one run placed (keyed by `placementKey`) and the paths the `library` tier and the `init-*` skills placed. */
 export interface PlacementLog {
   readonly noted: Map<string, Noted>;
   readonly protectedPaths: Set<string>;
+  /** Whether `overlay.<tier>` was answered `yes`, for each tier the run offered: only its hooks are installed then. */
+  readonly tierAnswers: Map<string, boolean>;
+  /**
+   * The hook sources whose consent this run withdrew, each with the reason a line gives (spec 0324 R16, R17): their
+   * recorded placements are removed although the organization directory still holds the source.
+   */
+  readonly withdrawn: Map<string, string>;
+  /**
+   * The hook sources this run settled: it wired them, or found them to be a gap on the CLI. A recorded placement of a
+   * settled source that the run did not note is superseded (an old key, an old event, a new gap) and removed; the value
+   * is the reason its line gives.
+   */
+  readonly settled: Map<string, string>;
 }
 
 export function newPlacementLog(): PlacementLog {
-  return { noted: new Map(), protectedPaths: new Set() };
+  return {
+    noted: new Map(),
+    protectedPaths: new Set(),
+    tierAnswers: new Map(),
+    withdrawn: new Map(),
+    settled: new Map(),
+  };
 }
 
 /** What noting a placement reads of the run; `placements` is set in a two-root run only. */
@@ -57,7 +90,9 @@ export interface NoteCtx {
 
 /** One key per placed path or per entry of a file: two placements with the same key are the same placement. */
 export function placementKey(p: Noted): string {
-  return p.kind === "path" ? `path\0${p.path}` : `entry\0${p.file}\0${p.key}\0${p.name}`;
+  if (p.kind === "path") return `path\0${p.path}`;
+  if (p.kind === "hook") return `hook\0${p.file}\0${p.event}\0${p.key}\0${p.name}`;
+  return `entry\0${p.file}\0${p.key}\0${p.name}`;
 }
 
 /** `abs` relative to HOME with `/` separators, or `undefined` when it is not strictly under HOME. */
@@ -72,6 +107,15 @@ export function notePath(ctx: NoteCtx, abs: string, source: string): void {
   const rel = homeRelative(ctx.home, abs);
   if (ctx.placements === undefined || rel === undefined) return;
   const noted: Noted = { kind: "path", path: rel, source };
+  ctx.placements.noted.set(placementKey(noted), noted);
+}
+
+/** Note the wiring entry of an organization hook that the run wrote into the hook file `file` (absolute). */
+export function noteHook(ctx: NoteCtx, file: string, hook: Omit<NotedHook, "kind" | "file">): void {
+  const rel = homeRelative(ctx.home, file);
+  if (ctx.placements === undefined || rel === undefined) return;
+  const { event, key, name, source } = hook;
+  const noted: NotedHook = { kind: "hook", file: rel, event, key, name, source };
   ctx.placements.noted.set(placementKey(noted), noted);
 }
 
@@ -163,138 +207,4 @@ export function noteClaudeServer(
   sourceEntry?: string,
 ): void {
   noteEntry(ctx, path.join(ctx.home, CLAUDE_JSON), "mcpServers", name, source, sourceEntry);
-}
-
-// ------------------------------------------------------------------------------------- the record file
-
-/** The CLI home directories a record's paths may name, by CLI (the first segment of every path). */
-const CLI_ROOTS: Readonly<Record<Cli, string>> = {
-  claude: ".claude",
-  gemini: ".gemini",
-  copilot: ".copilot",
-  antigravity: ".gemini",
-};
-
-/** The file Claude Code keeps its user-scope MCP servers in; its entries are removed with `claude mcp remove`. */
-export const CLAUDE_JSON = ".claude.json";
-
-/** The server-name rule of `claude mcp add` arguments (org-mcp-claude-argv.ts), for a name that is spawned. */
-const SERVER_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
-const SHA256 = /^[0-9a-f]{64}$/;
-
-/** `~/.crewrig/install-records/<cli>.json`. */
-export function recordFile(home: string, cli: Cli): string {
-  return path.join(home, ".crewrig", "install-records", `${cli}.json`);
-}
-
-/** A relative path with `/` separators, no empty, `.`, `..` or drive segment, no backslash and no control character. */
-export function isPlainRelative(rel: unknown): rel is string {
-  if (typeof rel !== "string" || rel === "" || /[\\:\u0000-\u001f]/.test(rel)) return false;
-  return rel.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
-}
-
-/** Whether `rel` lies at least `depth` segments deep under the CLI's own home directory. */
-function underCliRoot(cli: Cli, rel: unknown, depth: number): rel is string {
-  if (!isPlainRelative(rel)) return false;
-  const segments = rel.split("/");
-  return segments[0] === CLI_ROOTS[cli] && segments.length >= depth;
-}
-
-/** An organization-relative source: an overlay file of R16, or an entry of either tier. */
-function isSource(source: unknown): boolean {
-  if (source === "AGENTS.org.md" || source === "mcp-servers.org.json") return true;
-  if (!isPlainRelative(source)) return false;
-  const segments = source.split("/");
-  return (
-    segments[0] === "artifacts" &&
-    ["community", "org"].includes(segments[1] ?? "") &&
-    segments.length >= 4
-  );
-}
-
-const isText = (value: unknown): value is string =>
-  typeof value === "string" && value !== "" && !/[\u0000-\u001f]/.test(value);
-
-/**
- * Whether one element of `placements` has a shape for `cli`. The reader (`read`) also takes the legacy entry shapes of
- * spec 0315 delta-10 R47; the writer (`write`) takes only the shapes the run writes.
- */
-function isPlacement(cli: Cli, value: unknown, mode: "read" | "write"): value is Placement {
-  if (typeof value !== "object" || value === null) return false;
-  const p = value as Record<string, unknown>;
-  if (typeof p["sha256"] !== "string" || !SHA256.test(p["sha256"]) || !isSource(p["source"]))
-    return false;
-  // Beyond the syntax, only the shapes the run writes (install-record-shapes.ts, security pass S2).
-  if (p["kind"] === "path")
-    return (
-      (p["type"] === "file" || p["type"] === "dir") &&
-      underCliRoot(cli, p["path"], 2) &&
-      isWrittenPath(cli, p["path"])
-    );
-  if (p["kind"] !== "entry" || p["type"] !== "entry") return false;
-  const { file, key, name } = p;
-  if (!isText(key) || !isText(name) || typeof file !== "string") return false;
-  if (p["sourceEntry"] !== undefined && !isText(p["sourceEntry"])) return false;
-  const legacy = mode === "read" && isLegacyEntry(cli, file, key, name);
-  if (!isWrittenEntry(cli, file, key, name) && !legacy) return false;
-  if (cli === "claude" && file === CLAUDE_JSON)
-    return key === "mcpServers" && SERVER_NAME.test(name);
-  return underCliRoot(cli, file, 2) && file.endsWith(".json");
-}
-
-/**
- * The placements of the record of `cli`. An absent record is the empty list (a first run). A record that is not
- * JSON or not of the expected shape is the empty list too, with one line naming the file: it never removes anything.
- */
-export function readRecord(home: string, cli: Cli, io: Pick<Io, "err">): Placement[] {
-  const file = recordFile(home, cli);
-  let text: string;
-  try {
-    text = fs.readFileSync(file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    text = "";
-  }
-  try {
-    const doc = JSON.parse(text) as Record<string, unknown>;
-    const list = doc["placements"];
-    if (doc["version"] === 1 && doc["cli"] === cli && Array.isArray(list))
-      if (list.every((p) => isPlacement(cli, p, "read"))) return list as Placement[];
-  } catch {
-    // reported below
-  }
-  io.err(
-    `  WARNING: the install record ${escapeControl(file)} is unreadable or not of the expected shape; it is treated as empty and nothing is removed.`,
-  );
-  return [];
-}
-
-/**
- * Write the record of `cli` atomically (a temporary file beside it, renamed onto it). A placement `readRecord` would
- * refuse is left out; a legacy entry (R47) is carried over from `previous` under the same key, never created.
- */
-export function writeRecord(
-  home: string,
-  cli: Cli,
-  placements: readonly Placement[],
-  previous: readonly Placement[] = [],
-): void {
-  const file = recordFile(home, cli);
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const carried = new Set(previous.map(placementKey));
-  const sorted = placements
-    .filter(
-      (p) =>
-        isPlacement(cli, p, "write") ||
-        (carried.has(placementKey(p)) && isPlacement(cli, p, "read")),
-    )
-    .sort((a, b) => (placementKey(a) < placementKey(b) ? -1 : 1));
-  const text = `${JSON.stringify({ version: 1, cli, placements: sorted }, null, 2)}\n`;
-  const temp = path.join(path.dirname(file), `.${cli}.json.${randomBytes(6).toString("hex")}.tmp`);
-  try {
-    fs.writeFileSync(temp, text, { flag: "wx", mode: 0o600 });
-    fs.renameSync(temp, file);
-  } finally {
-    fs.rmSync(temp, { force: true });
-  }
 }

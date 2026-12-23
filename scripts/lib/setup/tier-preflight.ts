@@ -177,7 +177,7 @@ export function tierAuthoredProblems(orgDir: string): string[] {
 }
 
 /**
- * The hooks homes of the organization tiers that are absent, or hold nothing but `.gitkeep` (spec 0324 R1): the absent
+ * The hooks homes of the organization tiers that are absent, or hold nothing but hidden entries (spec 0324 R1): the absent
  * case of spec 0315 R17, which the absent line names once per home. A home that holds anything else, or that a problem
  * or a refused link reaches, is not absent: its check reports it.
  */
@@ -187,8 +187,7 @@ export function absentHomeResults(orgDir: string): { rel: string; absent: true; 
     const problems: string[] = [];
     const links: string[] = [];
     const entries = homeEntries(orgDir, tier, problems, links);
-    const onlyGitkeep = entries.every((entry) => entry.isFile() && entry.name === ".gitkeep");
-    if (problems.length === 0 && links.length === 0 && onlyGitkeep)
+    if (problems.length + links.length + entries.length === 0)
       results.push({ rel: `artifacts/${tier}/hooks`, absent: true, problems: [] });
   }
   return results;

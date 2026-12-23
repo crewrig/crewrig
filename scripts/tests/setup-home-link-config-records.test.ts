@@ -11,7 +11,7 @@ import { afterEach, describe, it } from "node:test";
 
 import type { Spawner } from "../lib/setup/context.ts";
 import { entryDigest, readEntry, removePlacement } from "../lib/setup/install-record-remove.ts";
-import type { Placement } from "../lib/setup/install-record.ts";
+import type { KeyedPlacement } from "../lib/setup/install-record.ts";
 import { installSettingsTemplate, removeLegacyMcpJson } from "../lib/setup/mcp-claude-flow.ts";
 import { applyOrgMcpServers, readScreenedOrgMcpManifest } from "../lib/setup/org-mcp-fold.ts";
 import type { Harness } from "./setup-mcp-claude-gemini-fixtures.ts";
@@ -145,7 +145,7 @@ describe("Install-record removal: a recorded entry under a linked parent", () =>
   const quiet = { out: () => undefined, err: () => undefined };
 
   /** The placement of the `acme` entry of `file` (HOME-relative), digested as the install record notes it. */
-  function entryOf(home: string, file: string): Placement {
+  function entryOf(home: string, file: string): KeyedPlacement {
     const value = readEntry(path.join(home, file), "mcpServers", "acme");
     assert.ok(value !== undefined, `${file} holds the acme entry`);
     return {

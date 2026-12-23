@@ -395,6 +395,26 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   8, tracked by #1397; downgrade to a hard `[GAP]` with Gitea failing closed if any does not hold (spec 0244 R12). On
   servers without the dedicated endpoints, a lost-update race between a stale read and an add-only `PATCH` is an
   accepted limit (`docs/ticket-ownership.md` → *Accepted limits*).
+<!-- Organization hook gaps (spec 0324, issue #2116) -->
+
+- [GAP] Organization hooks: `pre-tool` on Copilot CLI (row 8f; spec 0324 R11, OQ3) — not wired: setup and build print one
+  line that names the hook, the event and the reason. The pair was **not measured**, because Copilot CLI was not
+  available on 2026-12-23, and the owner accepted the gap that day. It is not wired on documentation alone, because
+  `preToolUse` is fail-closed there and a `preToolUse` hook once errored in the Copilot session sandbox (`EPERM`),
+  which made Copilot deny a `task` call (row 4c): a runner that cannot start would block every tool call. To lift it:
+  run the [probe](../runbooks/org-hook-runner-probe.md) in a native session, and measure the arguments of `write_bash`
+  and `write_powershell`, which send input to a shell and are not in the class `shell` yet. The format does not change.
+- [GAP] Organization hooks: `session-end` on Antigravity CLI (row 8f; spec 0324 R4, OQ1) — not wired, with the same printed
+  line. `Stop` is the only candidate and it fires once per turn (measured, row 8, Exercise B), so an audit hook would run
+  many times in one session. The owner keeps the gap.
+- [GAP-confirmation] Organization hooks on Gemini CLI, and `session-end` on Copilot CLI (row 8f) — wired on the vendor
+  documentation, with no live session: neither CLI was available on 2026-12-23. A refusal form that Gemini CLI did not
+  obey would let the call through.
+- [GAP] What an organization hook cannot stop (row 8f; spec 0324 R12, R13) — a runner that cannot start leaves the
+  outcome to the CLI, whatever `on-error` says: `node` absent from the `PATH`, the installed version deleted, or a
+  `NODE_OPTIONS` preload that ends the process. Claude Code and Gemini CLI then let the call through, as row 29 records
+  for the worktree guard.
+
 <!-- MemPalace session-start check gaps (spec 0246, issue #1410) -->
 
 - [GAP] Session-check user channel on Copilot CLI (row 8e) — the warning reaches the model only, through top-level

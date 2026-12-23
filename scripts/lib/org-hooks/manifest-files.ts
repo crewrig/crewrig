@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { ORGANIZATION_TIERS, OverlayLinkError, refuseEscapingLink } from "../setup/org-roots.ts";
+import { OverlayLinkError, refuseEscapingLink } from "../setup/org-roots.ts";
 
 /** A JSON object, as JSON.parse returns one: not an array and not null. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -211,8 +211,16 @@ function levelOf(orgDir: string, level: string): Level {
 }
 
 /**
- * The entries of one tier's hooks home, `artifacts/<tier>/hooks`, in name order, read through any link that stays inside
- * the organization directory. An absent level is the absent case of R1 and holds nothing. A link that leaves the
+ * Whether an entry directly in a hooks home is ignored (spec 0324 R1): its name starts with a dot, whatever its type, as
+ * `.gitkeep` or the `.DS_Store` that macOS writes. The rule holds at that level only, never inside a hook directory.
+ */
+export function isIgnoredHomeEntry(name: string): boolean {
+  return name.startsWith(".");
+}
+
+/**
+ * The entries of one tier's hooks home, `artifacts/<tier>/hooks`, in name order, without the ignored ones, read through any
+ * link that stays inside the organization directory. An absent level is the absent case of R1 and holds nothing. A link that leaves the
  * organization is pushed to `links` and nothing is read through it; any other level that is not a directory, or cannot
  * be read, is pushed to `problems` (R2, R7).
  */
@@ -235,21 +243,7 @@ export function homeEntries(
       return [];
     }
   }
-  return entriesOf(path.join(orgDir, home), home, problems);
-}
-
-/**
- * Whether either tier's hooks home holds anything but `.gitkeep`, or cannot be read as a home: the case `setup` reports on
- * its interim line. A home that is a problem or a refused link holds something `build` must check, so it counts.
- */
-export function holdsHook(orgDir: string): boolean {
-  return ORGANIZATION_TIERS.some((tier) => {
-    const problems: string[] = [];
-    const links: string[] = [];
-    const entries = homeEntries(orgDir, tier, problems, links);
-    return (
-      problems.length + links.length > 0 ||
-      entries.some((entry) => !(entry.isFile() && entry.name === ".gitkeep"))
-    );
-  });
+  return entriesOf(path.join(orgDir, home), home, problems).filter(
+    (entry) => !isIgnoredHomeEntry(entry.name),
+  );
 }

@@ -22,7 +22,7 @@ import {
 import type { NeutralEvent } from "./verdict.ts";
 
 /** A hook name, which is also its directory name (spec 0324 R1). */
-const HOOK_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+export const HOOK_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 /** A script file name of the hook directory: no path separator, `.mjs` or `.cjs` (R3). */
 const SCRIPT_NAME = /^[^/\\]+\.(mjs|cjs)$/;
 /** A script refused by its extension, with the reason that names it (R7). */
@@ -65,6 +65,8 @@ export interface Hook {
   readonly dir: string;
   /** The hook directory relative to the organization directory, with forward slashes. */
   readonly rel: string;
+  /** The text of its hook.json, which `manifest` was read from: a copy with another text is another hook. */
+  readonly text: string;
   readonly manifest: HookManifest;
 }
 
@@ -83,6 +85,7 @@ interface Candidate {
   readonly dir: string;
   readonly rel: string;
   readonly problems: string[];
+  readonly text?: string;
   readonly manifest: HookManifest | undefined;
 }
 
@@ -207,10 +210,10 @@ function checkHook(
   }
   const manifest = manifestOf(doc, name, file, problems);
   if (manifest !== undefined) scriptProblems(dir, rel, manifest.script, problems);
-  return { problems, manifest };
+  return { problems, text, manifest };
 }
 
-/** The hook directories of one tier: a file directly in the hooks home is an error, `.gitkeep` aside (R1, R7). */
+/** The hook directories of one tier: a visible file directly in the hooks home is an error (R1, R7). */
 function candidatesOf(
   orgDir: string,
   tier: string,
@@ -222,7 +225,6 @@ function candidatesOf(
   for (const entry of homeEntries(orgDir, tier, problems, links)) {
     const rel = `${home}/${entry.name}`;
     const dir = path.join(orgDir, home, entry.name);
-    if (entry.isFile() && entry.name === ".gitkeep") continue;
     if (entry.isFile()) {
       found.push({
         tier,
@@ -277,17 +279,16 @@ export function inspectHooks(orgDir: string): HookInspection {
     }
     problems.push(...candidate.problems);
     if (candidate.problems.length > 0 || sharing.length > 1) continue;
-    if (candidate.manifest === undefined) continue;
+    if (candidate.manifest === undefined || candidate.text === undefined) continue;
     hooks.push({
       tier: candidate.tier,
       name: candidate.name,
       dir: candidate.dir,
       rel: candidate.rel,
+      text: candidate.text,
       manifest: candidate.manifest,
     });
   }
   // A level above both homes (artifacts itself) is reached by each tier: the same line is printed once.
   return { hooks, problems: [...new Set(problems)], links: [...new Set(links)] };
 }
-
-export { holdsHook } from "./manifest-files.ts";

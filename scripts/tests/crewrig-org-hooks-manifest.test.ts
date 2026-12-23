@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 
-import { holdsHook, inspectHooks } from "../lib/org-hooks/manifest.ts";
+import { inspectHooks } from "../lib/org-hooks/manifest.ts";
 
 const made: string[] = [];
 
@@ -75,7 +75,6 @@ describe("R1: the hooks homes are read, and an absent or empty one is valid", ()
     assert.deepEqual(inspect({}), { names: [], problems: [] });
     const home = orgWith({ "artifacts/org/hooks/.gitkeep": "" });
     assert.deepEqual(inspectHooks(home), { hooks: [], problems: [], links: [] });
-    assert.equal(holdsHook(home), false);
   });
 
   test("a valid hook in each tier is listed, with the defaults of R3 applied", () => {
@@ -91,7 +90,6 @@ describe("R1: the hooks homes are read, and an absent or empty one is valid", ()
     });
     const { hooks, problems } = inspectHooks(home);
     assert.deepEqual(problems, []);
-    assert.equal(holdsHook(home), true);
     const guard = hooks.find((hook) => hook.name === "guard");
     assert.deepEqual(guard?.manifest, {
       name: "guard",
@@ -396,7 +394,6 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
       problems: ["artifacts/org/hooks: is not a directory"],
       links: [],
     });
-    assert.equal(holdsHook(dir), true);
   });
 
   test("a level above the homes that is a file is named once, though both tiers reach it", () => {
@@ -406,7 +403,6 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
       problems: ["artifacts: is not a directory"],
       links: [],
     });
-    assert.equal(holdsHook(dir), true);
   });
 
   test("a hooks home that is a link out of the organization is refused, and the hooks behind it are not read", (t) => {
@@ -439,10 +435,6 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
     assert.deepEqual(hooks, []);
     assert.equal(problems.length, 1, JSON.stringify(problems));
     assert.match(problems[0] ?? "", /^artifacts\/org\/hooks: cannot be read \((EACCES|EPERM)\)$/);
-    assert.equal(
-      withoutRead(home, () => holdsHook(dir)),
-      true,
-    );
   });
 
   test("a subdirectory of a hook that cannot be listed breaks the hook and names the subdirectory", (t) => {
@@ -525,14 +517,12 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
         hooks.map((hook) => hook.name),
         ["guard"],
       );
-      assert.equal(holdsHook(dir), true);
     });
 
     test(`an in-organization link at ${level.link} with no hook behind it holds no hook and no problem (R1)`, (t) => {
       const dir = orgWith({ [under(level, ".gitkeep")]: "" });
       if (!linkDir(t, path.join(dir, level.real), path.join(dir, level.link))) return;
       assert.deepEqual(inspectHooks(dir), { hooks: [], problems: [], links: [] });
-      assert.equal(holdsHook(dir), false);
     });
 
     test(`a link at ${level.link} that leaves the organization is refused once, naming the link`, (t) => {
@@ -549,7 +539,6 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
           `${level.link} is a link that resolves outside the organization directory; nothing is read through it.`,
         ],
       });
-      assert.equal(holdsHook(dir), true);
     });
   }
 
@@ -562,7 +551,6 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
       problems: ["artifacts/org/hooks: is a link that does not resolve"],
       links: [],
     });
-    assert.equal(holdsHook(dir), true);
   });
 
   test("a hook directory that is itself a link is refused, though its target is a valid hook", (t) => {

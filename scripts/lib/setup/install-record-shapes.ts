@@ -5,6 +5,9 @@
 //     an authored type (R19), never a rule file the framework deploys; or exactly the organization-rules file (R20);
 //     or the set-aside name (`.crewrig-removing-<12 hex>`) of such a path, in the same directory: a removal records
 //     it before it renames the placement aside (security pass of PR #2280, S3), so the leftover stays a placement;
+//   - the copy of an organization hook (spec 0324 R14, R17), `.crewrig/org-hooks/<key>/<this CLI>/<name>`, or the
+//     set-aside name of one, whatever the key: a changed `feedback_repo` leaves copies under the old one to remove;
+//   - the wiring entry of an organization hook: a native event of spec 0324 R4 in the one file the CLI loads them from;
 //   - an entry: one of the `(file, key)` pairs the run merges into (`mcpServers` of the CLI's MCP configuration for
 //     R21 and the R19 MCP declarations, the key of each merged type), never a framework-reserved server name.
 //     For Antigravity alone, the pair its MCP servers were merged into before spec 0255 delta-06 (`mcpServers` of
@@ -14,6 +17,8 @@
 
 import path from "node:path";
 
+import { HOOKS_KEY, hookCopyPath, parseHookCopyPath } from "../org-hooks/key.ts";
+import { HOOK_NAME } from "../org-hooks/manifest.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import { antigravityDescriptor } from "./cli-antigravity.ts";
 import { claudeDescriptor } from "./cli-claude.ts";
@@ -21,6 +26,8 @@ import { copilotDescriptor } from "./cli-copilot.ts";
 import { geminiDescriptor } from "./cli-gemini.ts";
 import type { Cli } from "./context.ts";
 import type { SetupDescriptor } from "./descriptor.ts";
+import { ORGANIZATION_TIERS } from "./org-roots.ts";
+import { HOOK_TARGETS } from "./org-hook-entries.ts";
 import { AUTHORED_TYPES } from "./tier-authored.ts";
 import { authoredRoute } from "./tier-authored-route.ts";
 import { frameworkRuleFiles } from "./tier-preflight.ts";
@@ -127,4 +134,33 @@ export function isWrittenEntry(cli: Cli, file: string, key: string, name: string
 export function isLegacyEntry(cli: Cli, file: string, key: string, name: string): boolean {
   if (!shapesOf(cli).legacyEntries.has(`${file}\0${key}`)) return false;
   return !(key === "mcpServers" && MCP_RESERVED_NAMES.includes(name));
+}
+
+/** Whether `source` is the directory of the organization hook `name`, in either tier. */
+const isHookSource = (source: string, name: string): boolean =>
+  ORGANIZATION_TIERS.some((tier) => source === `artifacts/${tier}/hooks/${name}`);
+
+/**
+ * Whether `rel` is the copy of an organization hook that setup makes for `cli` from `source` (spec 0324 R14), under any key,
+ * or a set-aside name beside one, which keeps the source of the copy but not its name.
+ */
+export function isHookCopy(cli: Cli, rel: string, source: string): boolean {
+  const aside = isAsidePath(rel);
+  const name = path.posix.basename(aside ? source : rel);
+  const shown = path.posix.join(path.posix.dirname(rel), name);
+  const copy = parseHookCopyPath(shown);
+  return copy?.cli === cli && hookCopyPath(copy) === shown && isHookSource(source, copy.name);
+}
+
+/** Whether a wiring entry is one setup writes for `cli` from `source`: its hook file, an event of R4, a key and a name. */
+export function isHookEntry(
+  cli: Cli,
+  entry: { readonly [K in "file" | "event" | "key" | "name" | "source"]: unknown },
+): boolean {
+  const { file, event, key, name, source } = entry;
+  const target = HOOK_TARGETS[cli];
+  if (file !== target.file || typeof event !== "string" || !target.events.includes(event))
+    return false;
+  if (typeof key !== "string" || !HOOKS_KEY.test(key) || typeof name !== "string") return false;
+  return HOOK_NAME.test(name) && typeof source === "string" && isHookSource(source, name);
 }

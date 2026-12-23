@@ -68,6 +68,7 @@ capabilities:
       - "scripts/**"
       - "package-lock.json"
       - "hooks/antigravity-statusline-shim.ts"
+      - "hooks/org-hook-runner.cjs"
       - "hooks/worktree-git-guard.ts"
     portability: portable
     changeset-gated: true

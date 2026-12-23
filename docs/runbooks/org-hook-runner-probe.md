@@ -130,8 +130,16 @@ commit `fce6a948`. "Ran" says whether the shell command was executed.
 | Gemini CLI | not measured: CLI not available on 2026-12-23; its refusal form is documented only |
 | Copilot CLI | not measured: CLI not available on 2026-12-23; `pre-tool` stays a `[GAP]` |
 
-Carry a new result into `docs/cli-matrix/rows/8f.md` (spec 0324 R22), once that
-row exists.
+The table above measures hand-written command lines. The entries that `setup`
+writes were tried too, on 2026-12-23, from an archive built at commit
+`27929ce0`: `node crewrig setup --answer overlay.hooks=yes` ran on a temporary
+home, and its organization entries were then given to a real session. On both
+Claude Code and Antigravity CLI, a `pre-tool` hook with `tools: "shell"` let one
+command through and refused the other with its own reason. On Claude Code, the
+`session-end` hook ran once and received a session id.
+
+Carry a new result into `docs/cli-matrix/rows/8f.md` (spec 0324 R22) and its
+*Parity gaps* entries.
 
 ## 5. Clean up
 

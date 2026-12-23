@@ -63,6 +63,7 @@ export const ANSWER_VALUES: Readonly<Record<string, string>> = {
   "profile-method": "keep-local",
   "overlay.community": "no",
   "overlay.org": "yes",
+  "overlay.hooks": "no",
   transcripts: "no",
   "transcripts-confirm": "no",
   "usage-capture": "yes",

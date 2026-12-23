@@ -27,6 +27,7 @@ import { newPlacementLog } from "./install-record.ts";
 import { hooksSteps } from "./steps-hooks.ts";
 import { installRecordSteps } from "./steps-install-record.ts";
 import { mcpSteps } from "./steps-mcp.ts";
+import { orgHooksSteps } from "./steps-org-hooks.ts";
 import { rulesSteps } from "./steps-rules.ts";
 import { tierSteps } from "./steps-tiers.ts";
 import { usageSteps } from "./steps-usage.ts";
@@ -66,15 +67,16 @@ const ORG_SKIPPED_STEPS: ReadonlySet<string> = new Set(["deps-install", "copilot
 
 /**
  * The step list of a two-root run: the checkout's steps without the skipped ones, the distribution skills
- * (spec 0315 R8) right after the tier installs, or before the summary when a descriptor has no tier step, and the
- * install record (R25) right before the summary, once every install of the run has happened.
+ * (spec 0315 R8) right after the tier installs, or before the summary when a descriptor has no tier step, then the
+ * organization hooks (spec 0324 R16), whose entries come after those of every framework hook, and the install record
+ * (R25) right before the summary, once every install of the run has happened.
  */
 export function orgSteps(steps: readonly StepId[]): StepId[] {
   const kept = steps.filter((id) => !ORG_SKIPPED_STEPS.has(id));
   const tiers = kept.indexOf("tiers");
   kept.splice(tiers < 0 ? Math.max(kept.length - 1, 0) : tiers + 1, 0, "distribution-skills");
   const summary = kept.indexOf("summary");
-  kept.splice(summary < 0 ? kept.length : summary, 0, "install-record");
+  kept.splice(summary < 0 ? kept.length : summary, 0, "org-hooks", "install-record");
   return kept;
 }
 
@@ -115,6 +117,7 @@ export async function runSetup(descriptor: SetupDescriptor, deps: FlowDeps): Pro
       ...usageSteps,
       ...tierSteps,
       ...distributionSteps,
+      ...orgHooksSteps,
       ...installRecordSteps,
       ...summarySteps,
       ...deps.steps,

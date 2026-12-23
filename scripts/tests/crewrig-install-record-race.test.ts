@@ -15,8 +15,8 @@ import path from "node:path";
 import { describe, test } from "node:test";
 
 import type { Spawner } from "../lib/setup/context.ts";
-import { writeRecord } from "../lib/setup/install-record.ts";
-import type { Placement } from "../lib/setup/install-record.ts";
+import { writeRecord } from "../lib/setup/install-record-file.ts";
+import type { KeyedPlacement } from "../lib/setup/install-record.ts";
 import { removePlacement } from "../lib/setup/install-record-remove.ts";
 import { pathDigest } from "../lib/setup/tree-digest.ts";
 
@@ -40,7 +40,7 @@ const text = (file: string): string => fs.readFileSync(file, "utf8");
 const asides = (dir: string): string[] =>
   fs.readdirSync(dir).filter((n) => n.startsWith(".crewrig-removing-"));
 
-function placementAt(home: string, rel: string): Placement & { kind: "path" } {
+function placementAt(home: string, rel: string): KeyedPlacement & { kind: "path" } {
   const digest = pathDigest(abs(home, rel));
   assert.ok(digest !== undefined, rel);
   return { kind: "path", path: rel, source: SOURCE, ...digest };
@@ -52,7 +52,7 @@ const neverSpawn: Spawner = () => {
 const quiet = { out: () => undefined, err: () => undefined };
 
 /** Remove `p` with `afterAside` acting on the set-aside entry; returns the result. */
-function removeWith(home: string, p: Placement, afterAside: (a: string, s: string) => void) {
+function removeWith(home: string, p: KeyedPlacement, afterAside: (a: string, s: string) => void) {
   const ctx = { home, platform: process.platform, io: quiet, afterAside };
   return removePlacement(ctx, neverSpawn, p);
 }
@@ -61,7 +61,7 @@ function removeWith(home: string, p: Placement, afterAside: (a: string, s: strin
 function recordedSkill(): {
   home: string;
   org: string;
-  p: Placement & { kind: "path" };
+  p: KeyedPlacement & { kind: "path" };
 } {
   const home = tempDir();
   const org = tempDir();

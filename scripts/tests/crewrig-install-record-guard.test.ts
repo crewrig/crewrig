@@ -13,8 +13,8 @@ import { describe, test } from "node:test";
 
 import type { Spawner } from "../lib/setup/context.ts";
 import { orgSteps } from "../lib/setup/flow.ts";
-import { readRecord, recordFile, writeRecord } from "../lib/setup/install-record.ts";
 import type { Placement } from "../lib/setup/install-record.ts";
+import { readRecord, recordFile, writeRecord } from "../lib/setup/install-record-file.ts";
 import { currentDigest, entryDigest, removePlacement } from "../lib/setup/install-record-remove.ts";
 import { pathDigest } from "../lib/setup/tree-digest.ts";
 import { sourceHeld } from "../lib/setup/steps-install-record.ts";
@@ -264,7 +264,7 @@ describe("R25: the source of a placement, and the place of the step", () => {
       "usage-capture",
       "summary",
     ]);
-    assert.deepEqual(steps.slice(-3), ["usage-capture", "install-record", "summary"]);
+    assert.deepEqual(steps.slice(-4), ["usage-capture", "org-hooks", "install-record", "summary"]);
     assert.ok(steps.indexOf("distribution-skills") < steps.indexOf("install-record"));
   });
 });

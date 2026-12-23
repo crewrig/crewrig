@@ -60,15 +60,16 @@ const PIN: Readonly<Record<string, readonly [readonly string[], readonly Cli[], 
   "profile-method": [["keep-local", "overwrite"], CGA, same("abort", CGA)],
   "overlay.community": [["no", "yes"], ALL, same("abort", ALL)],
   "overlay.org": [["no", "yes"], ALL, same("abort", ALL)],
+  "overlay.hooks": [["no", "yes"], ALL, same("abort", ALL)],
   transcripts: [["no", "yes"], ALL, AG_ABORT],
   "transcripts-confirm": [["yes", "no"], ALL, AG_ABORT],
   "usage-capture": [["no", "yes"], ALL, AG_ABORT],
   "usage-capture-keep": [["keep", "remove"], ALL, AG_ABORT],
 };
 
-test("the inventory has exactly 20 ids and no duplicate", () => {
+test("the inventory has exactly 21 ids and no duplicate", () => {
   const ids = PROMPT_INVENTORY.map((r) => r.id);
-  assert.equal(ids.length, 20);
+  assert.equal(ids.length, 21);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual([...ids].sort(), Object.keys(PIN).sort());
 });
@@ -99,6 +100,13 @@ test("the rows agree with the oracle's recorded shell inventory", () => {
     assert.deepEqual([...g.clis].sort(), [...r.clis].sort(), `${g.id} askers`);
     assert.deepEqual(g.cancel, r.cancel, `${g.id} cancel`);
   }
+});
+
+test("overlay.hooks alone is asked in a two-root run only (spec 0324 R16)", () => {
+  assert.deepEqual(
+    PROMPT_INVENTORY.filter((r) => r.twoRootOnly).map((r) => r.id),
+    ["overlay.hooks"],
+  );
 });
 
 test("link-confirm and profile-method are not asked by Copilot (delta-02)", () => {

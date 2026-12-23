@@ -15,6 +15,7 @@ import { ExtError } from "../extension/types.ts";
 import { placeCopy, type LinkOrCopyOptions } from "../link-or-copy.ts";
 import { mergeJsonEntry } from "../manage/mcp-json.ts";
 import { defaultSpawn, registerClaudeMcp, type ClaudeMcpCtx } from "../manage/mcp-claude.ts";
+import { isIgnoredHomeEntry } from "../org-hooks/manifest-files.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
 import type { Cli } from "./context.ts";
 import { SetupExit } from "./exit.ts";
@@ -46,10 +47,15 @@ export const TIER_COMPONENT_TYPES: readonly string[] = [
 /** The authored types of R19, in the order they are installed. */
 export const AUTHORED_TYPES: readonly string[] = ["commands", "policies", "mcp-servers", "themes"];
 
-/** A directory that holds no component: absent, unreadable, or at most a `.gitkeep`. */
-export function holdsNothingButKeep(dir: string): boolean {
+/**
+ * Whether the home of `type` holds no component: absent, unreadable, or at most a `.gitkeep`. A hooks home may hold any
+ * hidden entry besides (spec 0324 R1).
+ */
+function holdsNothingButKeep(home: string, type: string): boolean {
   try {
-    return fs.readdirSync(dir).every((name) => name === ".gitkeep");
+    return fs
+      .readdirSync(home)
+      .every((name) => name === ".gitkeep" || (type === "hooks" && isIgnoredHomeEntry(name)));
   } catch {
     return true;
   }
@@ -58,7 +64,7 @@ export function holdsNothingButKeep(dir: string): boolean {
 /** Whether the tier `tier` of the organization directory defines at least one component of any type. */
 export function tierDefinesComponent(orgDir: string, tier: string): boolean {
   return TIER_COMPONENT_TYPES.some(
-    (type) => !holdsNothingButKeep(path.join(orgDir, "artifacts", tier, type)),
+    (type) => !holdsNothingButKeep(path.join(orgDir, "artifacts", tier, type), type),
   );
 }
 

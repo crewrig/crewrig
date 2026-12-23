@@ -13,7 +13,8 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 
 import { overrideOrgWarning } from "../lib/setup/org-mcp-fold.ts";
-import { readRecord, writeRecord, type Placement } from "../lib/setup/install-record.ts";
+import type { Placement } from "../lib/setup/install-record.ts";
+import { readRecord, writeRecord } from "../lib/setup/install-record-file.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { IGNORE_TEXT, answerArgs, newWorld, type World } from "./lib/org-rig.ts";
 

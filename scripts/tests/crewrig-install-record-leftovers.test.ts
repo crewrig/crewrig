@@ -13,8 +13,8 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import type { Spawner } from "../lib/setup/context.ts";
 import type { StepEnv } from "../lib/setup/descriptor.ts";
-import { newPlacementLog, readRecord, writeRecord } from "../lib/setup/install-record.ts";
-import type { Placement } from "../lib/setup/install-record.ts";
+import { newPlacementLog, type Placement } from "../lib/setup/install-record.ts";
+import { readRecord, writeRecord } from "../lib/setup/install-record-file.ts";
 import { pathDigest } from "../lib/setup/tree-digest.ts";
 import { installRecordSteps } from "../lib/setup/steps-install-record.ts";
 

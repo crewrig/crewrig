@@ -1,10 +1,11 @@
 // prompt.ts — the one prompter of the setup graph (spec 0256 requirements 11 and 13-15).
 //
-// A question is answered, in order, by a pre-answer (`--answer id=value`, echoed, never asked), or
-// by a line of the shared queue: the option's number or its name, case-insensitive. The terminal
-// state changes only a blank line (first option on a terminal, an error otherwise), the retries
-// (three on a terminal, none otherwise) and the end of input (the cancel class on a terminal, the
-// fail-closed error otherwise). Nothing here calls `process.exit` or reads the process streams.
+// A question is answered, in order, by a pre-answer (`--answer id=value`, echoed, never asked; its
+// header is printed first only for a question with `shownWhenAnswered`), or by a line of the shared
+// queue: the option's number or its name, case-insensitive. The terminal state changes only a blank
+// line (first option on a terminal, an error otherwise), the retries (three on a terminal, none
+// otherwise) and the end of input (the cancel class on a terminal, the fail-closed error otherwise).
+// Nothing here calls `process.exit` or reads the process streams.
 
 import type { Io } from "../extension/types.ts";
 import { NoAnswerError, SetupCancelled, SetupExit } from "./exit.ts";
@@ -25,6 +26,8 @@ export interface Question {
   readonly cancel: CancelClass;
   /** A typed line for which this returns true is returned verbatim, before option matching, and is never an invalid answer (the catalogue `?N` preview). */
   readonly passthrough?: (line: string) => boolean;
+  /** Print the header before the echo of a pre-answer too, so that a log shows what was accepted (spec 0324 R16). */
+  readonly shownWhenAnswered?: true;
 }
 
 export interface PromptSession {
@@ -55,7 +58,9 @@ export const invalidAnswerMessage = (id: string, options: readonly string[]): st
   `Error: invalid answer for '${id}': expected one of: ${options.join(", ")}`;
 export const noAnswerMessage = (id: string): string =>
   `Error: no answer for '${id}' (standard input is not a terminal); pass --answer ${id}=<value>`;
-export const cancelledMessage = (header: string): string => `Setup cancelled at: ${header}`;
+/** Names the question by the first line of its header: the lines after it only explain it. */
+export const cancelledMessage = (header: string): string =>
+  `Setup cancelled at: ${header.split("\n")[0]}`;
 
 /** The option an answer line names (its 1-based number or its name, any case), or `undefined`. */
 function resolve(line: string, options: readonly string[]): string | undefined {
@@ -79,6 +84,7 @@ export function createSession(deps: SessionDeps): PromptSession {
   const choose = async (q: Question): Promise<string | undefined> => {
     const given = answers.take(q.id);
     if (given !== undefined) {
+      if (q.shownWhenAnswered === true) io.out(q.header);
       io.out(answerEcho(q.id, given));
       return given;
     }

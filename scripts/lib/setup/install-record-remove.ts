@@ -9,7 +9,7 @@
 // placement. A placement that changed meanwhile is restored without replacing whatever stands at its path (`restore`);
 // when that is refused it stays set aside, and it is named. An entry of a JSON file is removed by an atomic rewrite of
 // that file; a Claude Code server by `claude mcp remove`. The leftovers of an earlier removal are handled in
-// install-record-leftovers.ts.
+// install-record-leftovers.ts, the wiring entries of the organization hooks in install-record-hooks.ts.
 
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -22,7 +22,7 @@ import { ExtError } from "../extension/types.ts";
 import type { JsonValue } from "../extension/types.ts";
 import type { Io, Spawner } from "./context.ts";
 import { CLAUDE_JSON } from "./install-record.ts";
-import type { Noted, Placement } from "./install-record.ts";
+import type { KeyedPlacement, Noted, NotedHook, Placement } from "./install-record.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import { pathDigest } from "./tree-digest.ts";
 
@@ -76,8 +76,11 @@ export interface RemovalResult {
   readonly aside?: string;
 }
 
-/** The digest of what a noted placement holds now, under HOME; `undefined` when nothing digestible stands there. */
-export function currentDigest(home: string, p: Noted): Digest | undefined {
+/**
+ * The digest of what a noted path or entry holds now, under HOME; `undefined` when nothing digestible stands there. The
+ * wiring entry of an organization hook is read by install-record-hooks.ts.
+ */
+export function currentDigest(home: string, p: Exclude<Noted, NotedHook>): Digest | undefined {
   const rel = p.kind === "path" ? p.path : p.file;
   const abs = guardedPath(home, rel);
   if (abs === undefined) return undefined;
@@ -237,8 +240,11 @@ function removeEntryPlacement(
   return "removed";
 }
 
-/** Remove one recorded placement when, and only when, what stands there is what the record says was written. */
-export function removePlacement(ctx: RemoveCtx, spawn: Spawner, p: Placement): RemovalResult {
+/**
+ * Remove one recorded path or entry when, and only when, what stands there is what the record says was written. The
+ * wiring entries of the organization hooks go through `removeHookEntries` (install-record-hooks.ts), under the same rule.
+ */
+export function removePlacement(ctx: RemoveCtx, spawn: Spawner, p: KeyedPlacement): RemovalResult {
   try {
     return p.kind === "path"
       ? removePathPlacement(ctx, p)
