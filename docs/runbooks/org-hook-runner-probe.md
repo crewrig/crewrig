@@ -24,7 +24,7 @@ forms that `scripts/lib/org-hooks/verdict.ts` takes from vendor documentation.
 
 ## 1. Build one probe copy per CLI
 
-The probe is `scripts/tests/fixtures/org-hooks/probe/probe.ts`. The ratchet
+The probe is `scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts`. The ratchet
 admits no new JavaScript file, so the copy is made by stripping the types. Do
 this for each `<cli>` in `claude`, `gemini`, `copilot` and `antigravity`:
 
@@ -32,7 +32,7 @@ this for each `<cli>` in `claude`, `gemini`, `copilot` and `antigravity`:
 PROBE=<COPY-ROOT>/<cli>/probe
 mkdir -p "$PROBE"
 cp <REPOSITORY>/scripts/tests/fixtures/org-hooks/probe/hook.json "$PROBE/hook.json"
-node --disable-warning=ExperimentalWarning -e "const { stripTypeScriptTypes } = require('node:module'); const fs = require('node:fs'); fs.writeFileSync(process.argv[2], stripTypeScriptTypes(fs.readFileSync(process.argv[1], 'utf8')))" <REPOSITORY>/scripts/tests/fixtures/org-hooks/probe/probe.ts "$PROBE/probe.mjs"
+node --disable-warning=ExperimentalWarning -e "const { stripTypeScriptTypes } = require('node:module'); const fs = require('node:fs'); fs.writeFileSync(process.argv[2], stripTypeScriptTypes(fs.readFileSync(process.argv[1], 'utf8')))" <REPOSITORY>/scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts "$PROBE/probe.mjs"
 ```
 
 Then compute the digest of each copy, once it is final:
