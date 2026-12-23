@@ -28,6 +28,7 @@ feature-matrix.md
 8c.md
 8d.md
 8e.md
+8f.md
 9.md
 10.md
 10b.md

@@ -796,7 +796,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 ### 8 — Hook-integration manifest
 
 - **Feature:** Hook-integration manifest — prompt submissions distinguish human prompts (`[USER]` / `user-prompt`)
-  from automated harness injections (`[HARNESS]` / `harness-injection`) via structural pattern matching (spec 0161)
+  from automated harness injections (`[HARNESS]` / `harness-injection`) via structural pattern matching (spec 0161).
+  Hooks written by an organization are row 8f
 - **Source of truth:** `hooks/`
 - **Claude Code:** ✅ `hooks/claude-transcript-hooks.json` (`PreToolUse` for git guard; `UserPromptSubmit`,
   `PostToolUse`, `Stop`, `SessionEnd` for transcripts; setup wires both by in-repo absolute path as direct `node`
@@ -1092,6 +1093,50 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   Fields*, *`PreInvocation` Contract*, and the `timeout` field "Execution timeout in seconds"), accepted as evidence
   under spec 0246 R7 and R8 because no account was available; **no live probe ran**. Live confirmation is
   tracked in [#1472](https://github.com/crewrig/crewrig/issues/1472); see *Parity gaps*.
+
+### 8f — Organization hooks
+
+- **Feature:** Organization hooks (spec 0324) — hooks that an organization writes once, under
+  `artifacts/org/hooks/<name>/` or `artifacts/community/hooks/<name>/` of its config repository, in the format of
+  [`artifacts/FORMAT.md`](../artifacts/FORMAT.md) → *Hooks*. `node crewrig build` checks and previews them;
+  `node crewrig setup` asks for consent (`overlay.hooks`, spec 0256), copies each hook under
+  `~/.crewrig/org-hooks/<key>/<cli>/<name>/` and writes one entry per hook in the CLI's own hook file. Every entry runs
+  `hooks/org-hook-runner.cjs` of the installed version with the CLI, the neutral event, the copy, its SHA-256 digest and
+  `on-error`. The runner builds the neutral input, applies `tools`, checks the digest, runs the script and renders the
+  verdict in the CLI's form. **This row is the source of truth of the event mapping** (spec 0324 R4), which
+  `scripts/lib/org-hooks/verdict.ts` holds as code. **Class `shell`:** the native tools that run a command the model
+  gives, listed per CLI below; every other tool is `other`. **Timeout:** the entry's own timeout is the hook's `timeout`
+  plus 15 s, so that the CLI does not stop the runner before the runner has stopped the script and answered.
+  **Coexistence:** setup changes only the entries that run the runner (the named hooks `crewrig-org-<name>` on
+  Antigravity CLI); operator entries and framework entries (rows 8, 8c, 8e, 29) stay as they are, and organization
+  entries come after them. **Needs Node.js 24 or later when it fires**, as row 29 does. Below that floor, a Node.js that
+  can still start the runner gets one diagnostic line and the `on-error` answer. Live sessions:
+  [`docs/runbooks/org-hook-runner-probe.md`](runbooks/org-hook-runner-probe.md)
+- **Source of truth:** `scripts/lib/org-hooks/`, `hooks/org-hook-runner.cjs`, `scripts/lib/setup/org-hook-entries.ts`,
+  `scripts/lib/setup/steps-org-hooks.ts`
+- **Claude Code:** ✅ `pre-tool` → `PreToolUse`, `session-end` → `SessionEnd`, in `~/.claude/settings.json`. **Class
+  `shell`:** `Bash`, `PowerShell`, and `Monitor` when it carries a command. **Allow:** empty output. **Deny:** a
+  `hookSpecificOutput` object with `permissionDecision` `deny`, exit `0`. **Timeout:** `timeout`, in seconds.
+  **Evidence:** both events measured live on Claude Code 2.1.357, macOS, 2026-12-23 (runbook → *Results*)
+- **Gemini CLI:** ✅ `pre-tool` → `BeforeTool`, `session-end` → `SessionEnd`, in `~/.gemini/settings.json`. **Class
+  `shell`:** `run_shell_command`. **Allow:** empty output. **Deny:** a `decision` `deny` object with `reason`, exit
+  `0`. **Timeout:** `timeout`, in milliseconds. **Evidence: documentation only**
+  ([hooks reference](https://geminicli.com/docs/hooks/reference/), read 2026-12-23), **[GAP-confirmation]**: Gemini CLI
+  was not available to measure on that date; see *Parity gaps*
+- **Copilot CLI:** ⚠️ `session-end` → `sessionEnd`, in `~/.copilot/hooks/crewrig-org-hooks.json`, a file of its own
+  because Copilot CLI loads every `*.json` of that directory (row 8e). Documented, not measured. **`pre-tool`:
+  [GAP]**, not wired: not measured, because Copilot CLI was not available on 2026-12-23 (spec 0324 R11, OQ3); see
+  *Parity gaps*. The runner already holds the answer it would give (a `permissionDecision` `deny` object, exit `0`)
+  and the class `shell` known so far (`bash`, `powershell`), because the measurement needs them. **Timeout:**
+  `timeoutSec`, in seconds. A `"disableAllHooks": true` found by setup is reported and left as it is
+- **Antigravity CLI:** ⚠️ `pre-tool` → `PreToolUse`, grouped under the matcher `*`, as the named hook
+  `crewrig-org-<name>` in `~/.gemini/config/hooks.json`. **Class `shell`:** `run_command`, and `manage_task` unless its
+  `Action` is `list`, `status` or `kill` (`send_input` types into a running shell). **Allow:** `{"decision": "ask"}`,
+  because `agy` reads an empty output as a denial (row 29). **Deny:** a `decision` `deny` object with `reason`, exit
+  `0`. **Timeout:** `timeout`, in seconds. **Evidence:** `pre-tool` measured live on `agy` 1.6.3, macOS, in print
+  mode, 2026-12-23 (runbook → *Results*). The hook starts in the directory of `hooks.json`; the runner takes the working
+  directory from the payload. **`session-end`: [GAP]**, not wired: `Stop`, the only candidate, fires once per turn, not
+  once per session (row 8; spec 0324 R4, OQ1); see *Parity gaps*
 
 ### 9 — Project-dir env var consumed by hooks
 
@@ -1850,7 +1895,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `decision` `deny` object and exit `0` for Antigravity CLI. What was not observed live is recorded under *Parity gaps*. **Antigravity CLI allow answer (spec 0248 R39-R42, #1489):** on every allow outcome for an Antigravity
   payload (a `toolCall` object) the guard prints `{"decision": "ask"}` and exits `0`, because `agy` reads an empty
   `PreToolUse` stdout as a fail-closed denial and `ask` defers to its standard permission flow; every other CLI's allow
-  stays silent.
+  stays silent. The runner of the organization hooks (row 8f) gives the same allow answers.
 - **Source of truth:** `hooks/worktree-git-guard.ts`, `scripts/worktree-claim.ts`, `scripts/lib/worktree-claim/`,
   `scripts/lib/hook-command.ts`, `scripts/hook-wiring.ts`, `hooks/*-transcript-hooks.json`
 - **Claude Code:** ✅ `hooks/claude-transcript-hooks.json` (`PreToolUse` on `Bash`); command
@@ -3018,6 +3063,26 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   8, tracked by #1397; downgrade to a hard `[GAP]` with Gitea failing closed if any does not hold (spec 0244 R12). On
   servers without the dedicated endpoints, a lost-update race between a stale read and an add-only `PATCH` is an
   accepted limit (`docs/ticket-ownership.md` → *Accepted limits*).
+<!-- Organization hook gaps (spec 0324, issue #2116) -->
+
+- [GAP] Organization hooks: `pre-tool` on Copilot CLI (row 8f; spec 0324 R11, OQ3) — not wired: setup and build print one
+  line that names the hook, the event and the reason. The pair was **not measured**, because Copilot CLI was not
+  available on 2026-12-23, and the owner accepted the gap that day. It is not wired on documentation alone, because
+  `preToolUse` is fail-closed there and a `preToolUse` hook once errored in the Copilot session sandbox (`EPERM`),
+  which made Copilot deny a `task` call (row 4c): a runner that cannot start would block every tool call. To lift it:
+  run the [probe](runbooks/org-hook-runner-probe.md) in a native session, and measure the arguments of `write_bash`
+  and `write_powershell`, which send input to a shell and are not in the class `shell` yet. The format does not change.
+- [GAP] Organization hooks: `session-end` on Antigravity CLI (row 8f; spec 0324 R4, OQ1) — not wired, with the same printed
+  line. `Stop` is the only candidate and it fires once per turn (measured, row 8, Exercise B), so an audit hook would run
+  many times in one session. The owner keeps the gap.
+- [GAP-confirmation] Organization hooks on Gemini CLI, and `session-end` on Copilot CLI (row 8f) — wired on the vendor
+  documentation, with no live session: neither CLI was available on 2026-12-23. A refusal form that Gemini CLI did not
+  obey would let the call through.
+- [GAP] What an organization hook cannot stop (row 8f; spec 0324 R12, R13) — a runner that cannot start leaves the
+  outcome to the CLI, whatever `on-error` says: `node` absent from the `PATH`, the installed version deleted, or a
+  `NODE_OPTIONS` preload that ends the process. Claude Code and Gemini CLI then let the call through, as row 29 records
+  for the worktree guard.
+
 <!-- MemPalace session-start check gaps (spec 0246, issue #1410) -->
 
 - [GAP] Session-check user channel on Copilot CLI (row 8e) — the warning reaches the model only, through top-level

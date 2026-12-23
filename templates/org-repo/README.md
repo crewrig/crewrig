@@ -31,6 +31,10 @@ everybody in the organization uses the same version. Its address is
    directory and the CLI's configuration. It writes nothing into the clone, and you can
    run it again at any time. Setup asks whether to install the organization's skills and
    agents; `yes` is the default, and a run without a terminal passes `--answer overlay.org=yes`.
+   When the organization has hooks, setup lists them and asks whether to install them;
+   `no` is the default, and `--answer overlay.hooks=yes` accepts them. A hook is a script
+   of your organization that runs with your own privileges in every session. Answer `no`
+   at a later run to remove them.
 4. Restart any running session of the AI CLI so that it picks up what `setup`
    installed.
 
@@ -224,9 +228,15 @@ template does not provide. Without `--feedback-repo` and without a usable
 `origin`, it exits with code 2 and writes nothing.
 
 The directories `artifacts/community/hooks/` and `artifacts/org/hooks/` hold the hooks of
-your organization, one directory for each hook. `node crewrig build` checks them and
-writes a preview of them under `dist/`; this version does not install them yet. A file
-that is not part of a hook makes `build` and `setup` stop with exit code 1.
+your organization, one directory for each hook. A hook is a small script that runs in every
+colleague's AI sessions: before a tool call, which it can refuse, or when a session ends.
+`node crewrig author format --section hooks` prints the format. `node crewrig build` checks
+the hooks and writes a preview of them under `dist/`. `setup` lists them, asks each
+colleague for consent, and installs them. A file that is not part of a hook makes `build`
+and `setup` stop with exit code 1, except one whose name starts with a dot.
+
+A hook runs with the colleague's own privileges, and nothing in the framework checks what it
+does: review every change to these directories as you review code that you run yourself.
 
 ### Add skills and agents
 

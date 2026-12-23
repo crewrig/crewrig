@@ -33,7 +33,8 @@ sources compile to a wrapper skill on both — four build outputs in total, not
 two. The full four-surface breakdown for `command` is in
 [Build Outputs](#build-outputs) below.
 
-Hooks, policies, and MCP servers use JSON formats and are handled
+The hooks of an organization have their own format, described in [Hooks](#hooks).
+The other hooks, policies, and MCP servers use JSON formats and are handled
 separately <!-- org-format: org outside the compile of skills, commands and agents described here. -->by the build script (merged into tool-specific config files).<!-- org-format: end-org -->
 
 ## Source File Format
@@ -487,7 +488,170 @@ Antigravity description, whose target has no frontmatter model surface, and
 returns to Claude Code when the mapping's guard is `withheld`. Likewise the
 reasoning rung is carried by `effort:` alone on Claude Code, without the
 sentence `Give its work <rung> reasoning effort.`, which returns under
-`withheld`<!-- org-format: org --> (spec 0291 delta-02 R34)<!-- org-format: end-org -->.<!-- org-format: omit-begin -->
+`withheld`<!-- org-format: org --> (spec 0291 delta-02 R34)<!-- org-format: end-org -->.
+
+## Hooks
+
+A hook is a small Node.js script of your organization that runs in every colleague's AI
+sessions. You write it once, with no CLI-specific code: `node crewrig setup` generates the
+wiring of each CLI, and a runner translates the CLI's own data into the input below and
+your answer into the form the CLI expects.
+
+Each hook is one directory of the `org` tier, `artifacts/org/hooks/<name>/`, or of the
+`community` tier, the sandbox, which has the same layout:
+
+```text
+artifacts/org/hooks/no-destroy/
+├── hook.json        # the manifest, required
+├── no-destroy.mjs   # the script it names, required
+└── patterns.json    # any other file the script reads, optional
+```
+
+- `<name>` matches `[a-z][a-z0-9-]*`, has at most 40 characters, and is unique across both
+  tiers.
+- The directory holds at most 1 MiB, no symbolic link and no `node_modules`. The script
+  uses the built-in modules of Node.js and the files of its own directory: no package is
+  installed for it.
+- An entry directly in `hooks/` whose name starts with a dot, such as `.gitkeep`, is
+  ignored. Any other file there is an error.
+
+### Hook manifest
+
+`hook.json` is one JSON object with these keys and no other:
+
+| Manifest key | Required | Value |
+|---|---|---|
+| `name` | yes | The name of the directory. |
+| `description` | yes | One line of at most 200 characters. Colleagues read it before they accept the hook. |
+| `event` | yes | `pre-tool` or `session-end`. |
+| `script` | yes | A file name in the directory, ending in `.mjs` (ES module) or `.cjs` (CommonJS). |
+| `tools` | no | `pre-tool` only: `any` (default) or `shell`, the tool calls that the script is run for. |
+| `timeout` | no | Whole seconds from 1 to 60, 10 by default. |
+| `on-error` | no | `pre-tool` only: `allow` (default) or `deny`, what happens when the hook fails. |
+
+```json
+{
+  "name": "no-destroy",
+  "description": "Refuses terraform destroy from an AI session",
+  "event": "pre-tool",
+  "script": "no-destroy.mjs",
+  "tools": "shell",
+  "on-error": "deny"
+}
+```
+
+### Hook events
+
+| Event | Runs | Can refuse | Not available on |
+|---|---|---|---|
+| `pre-tool` | before each tool call | yes | GitHub Copilot CLI |
+| `session-end` | once, when a session ends | no | Antigravity CLI |
+
+`build` and `setup` print one line for each hook and CLI that cannot be wired, with the
+reason. The hook stays active on the other CLIs.
+
+### Hook input
+
+The script reads one JSON document on its standard input:
+
+```json
+{
+  "event": "pre-tool",
+  "cli": "claude",
+  "cwd": "<working directory of the session>",
+  "tool": {
+    "kind": "shell",
+    "name": "Bash",
+    "input": { "command": "terraform destroy" },
+    "command": "terraform destroy"
+  }
+}
+```
+
+- `cli` is `claude`, `gemini`, `copilot` or `antigravity`.
+- `tool` is present for `pre-tool` only. `kind` is `shell` for a tool that runs a command
+  given by the model, and `other` for every other tool. `command` is present when `kind`
+  is `shell`.
+- `tool.name` and `tool.input` are those of the CLI, unchanged, so they differ from one CLI
+  to another. There is no class for tools that write files: filter on `tool.name` for that.
+- For `session-end`, `sessionId` is present when the CLI gives one.
+- A value that the CLI does not give is absent.
+
+### Hook answer
+
+| `pre-tool` script | Meaning |
+|---|---|
+| Exits 0 and writes nothing | Allow |
+| Exits 0 and writes `{"decision":"allow"}` | Allow |
+| Exits 0 and writes `{"decision":"deny","reason":"<text>"}` | Refuse, and show the reason |
+| Anything else: another exit status, a signal, other output, more time than `timeout` | Error: `on-error` decides |
+
+"Allow" means that the hook does not object: the CLI still applies its own permissions.
+The reason is cut after 1000 characters. The answer and the exit status of a `session-end`
+script are ignored.
+
+```js
+// no-destroy.mjs
+process.stdin.setEncoding("utf8");
+let text = "";
+for await (const chunk of process.stdin) text += chunk;
+const { tool } = JSON.parse(text);
+
+if (/terraform +destroy/.test(tool.command)) {
+  const reason = "The platform team destroys infrastructure. Open a request instead.";
+  process.stdout.write(JSON.stringify({ decision: "deny", reason }));
+}
+```
+
+### When a hook fails
+
+`on-error` applies to a `pre-tool` hook that crashes, runs too long, answers something else
+than the table above, or whose installed copy is missing or changed.
+
+- **`allow`** (default): the call proceeds, with one line on standard error. A script that
+  breaks must not stop every tool call on every colleague's machine.
+- **`deny`**: the call is refused, with a message that names the hook and the cause. Choose
+  it when the rule must hold even when the script has a defect.
+
+Two cases do not follow `on-error`:
+
+- A call that the hook covers is refused when it is larger than 4 MiB or nested more than
+  200 levels deep. The model chooses the content of a call, and must not avoid the hook
+  with its size or shape. Above 16 MiB the tool cannot be read, so the call is refused
+  whatever `tools` says.
+- When the runner cannot start, the CLI decides, and most let the call through. This
+  happens when `node` is missing, or when `NODE_OPTIONS` loads a module that ends the
+  process.
+
+A `session-end` hook that fails prints one line and changes nothing.
+
+### What a hook can do, and what protects you
+
+- **A hook is arbitrary code.** It runs with the colleague's own privileges and environment
+  on every matching tool call or session end. There is no sandbox.
+- **Nothing in the framework verifies its content.** The framework checks its own archive by
+  SHA-256, not the content of your organization. The review of pull requests in your
+  repository is the only control, and the framework cannot enforce it.
+- **The digest shows that what runs is what was installed**, not that it is safe. The runner
+  checks it before each run. The copy, the wiring and the record belong to the same user
+  account, so this detects an accident, not an attacker who holds that account.
+- **A guard on a command text is a safety net**, not a wall: a model can write the same
+  command in another way.
+
+`setup` asks each colleague before it installs hooks, on every run, and lists the hooks that
+are new or changed. An answer of `no` removes the installed ones.
+
+### Hook writing advice
+
+- Keep a `pre-tool` hook fast. Each one starts Node.js on every tool call, `tools: "shell"`
+  included, since the runner applies that filter.
+- Do not allow a call because of `cwd` alone: a command can change directory before it acts.
+- Do not repeat the command in a reason: it can hold a secret, and the CLI may record it.
+- Prefer a script in one file. A `.cjs` script that loads another file with `require` fails
+  when a parent directory of its installed copy holds an invalid `package.json`.
+- `build` writes a preview in `dist/<tier>/hooks/<name>/`: the files of the hook, and the
+  wiring of each CLI in `crewrig-wiring.json`. When the hook has a file of that name, the
+  preview puts `_` before its own.<!-- org-format: omit-begin -->
 
 ## Provenance & Forks
 

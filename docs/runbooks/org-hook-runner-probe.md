@@ -130,8 +130,8 @@ commit `fce6a948`. "Ran" says whether the shell command was executed.
 | Gemini CLI | not measured: CLI not available on 2026-12-23; its refusal form is documented only |
 | Copilot CLI | not measured: CLI not available on 2026-12-23; `pre-tool` stays a `[GAP]` |
 
-Carry a new result into `docs/cli-matrix/rows/8f.md` (spec 0324 R22), once that
-row exists.
+Carry a new result into `docs/cli-matrix/rows/8f.md` (spec 0324 R22) and its
+*Parity gaps* entries.
 
 ## 5. Clean up
 
