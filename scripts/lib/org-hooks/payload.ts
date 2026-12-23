@@ -10,8 +10,14 @@
 
 import { shellToolOf, type Cli, type NeutralEvent } from "./verdict.ts";
 
-/** The most standard input the runner reads from a CLI; a larger payload is an error (spec 0324 R12). */
+/** The most standard input the runner reads from a CLI; a larger payload is refused (spec 0324 R12). */
 export const INPUT_LIMIT = 4 * 1024 * 1024;
+
+/**
+ * The most neutral input the runner hands to a script (spec 0324 R6). A shell call carries its command twice, in its
+ * own arguments and in `command`, so the neutral input is at most twice the largest call, plus the wrapper.
+ */
+export const NEUTRAL_LIMIT = 2 * INPUT_LIMIT + 64 * 1024;
 
 /** The standard input as read: its text, or the fact that it was too large or could not be read. */
 export interface Input {

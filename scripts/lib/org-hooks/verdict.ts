@@ -37,6 +37,29 @@ export type NeutralEvent = (typeof EVENTS)[number];
 /** The longest reason shown (spec 0324 R5), in characters; a longer reason is cut to it. */
 export const REASON_LIMIT = 1000;
 
+/**
+ * The reason as the CLI shows it (spec 0324 R5): each control character and bidirectional mark or override replaced by
+ * U+FFFD, then the first REASON_LIMIT characters, counted in code points. A longer reason is cut, never an error.
+ */
+export function showReason(reason: string): string {
+  return Array.from(reason, (char) => (isControl(char.codePointAt(0) ?? 0) ? "\uFFFD" : char))
+    .slice(0, REASON_LIMIT)
+    .join("");
+}
+
+/** The C0 and C1 controls, DEL, and the bidirectional marks, embeddings, overrides and isolates. */
+function isControl(code: number): boolean {
+  return (
+    code < 0x20 ||
+    (code >= 0x7f && code <= 0x9f) ||
+    code === 0x061c ||
+    code === 0x200e ||
+    code === 0x200f ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2066 && code <= 0x2069)
+  );
+}
+
 /** A native tool of the `shell` class: a tool known to run a command that the model gives (spec 0324 R6). */
 export interface ShellTool {
   /** The native name of the tool, as the CLI sends it. */

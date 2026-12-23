@@ -20,8 +20,16 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 
-/** The most standard output a script may write (spec 0324 R5 bounds the answer; this bounds the memory). */
-export const OUTPUT_LIMIT = 64 * 1024;
+import { NEUTRAL_LIMIT } from "./payload.ts";
+
+/**
+ * The most standard output a script may write. A reason is cut to REASON_LIMIT characters only after it is read, and a
+ * reason that quotes the neutral input JSON-escaped must still parse and be a refusal (spec 0324 R5). JSON escaping
+ * grows only the quote and the backslash, each to two characters, so the escaped text is at most twice the neutral
+ * input; the answer around it adds a little more. The bound is therefore twice NEUTRAL_LIMIT plus 64 KiB. A script that
+ * escapes its output beyond that standard form exceeds the bound, which is an error.
+ */
+export const OUTPUT_LIMIT = 2 * NEUTRAL_LIMIT + 64 * 1024;
 
 /** After a script has exited 0, how long its stdout is read for what it wrote when its end does not come. */
 const EXIT_GRACE_MS = 100;

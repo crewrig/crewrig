@@ -16,7 +16,7 @@ import path from "node:path";
 import { pathDigest } from "../setup/tree-digest.ts";
 import { INPUT_LIMIT, readInput, record, toNeutral, type Input } from "./payload.ts";
 import { runScript } from "./run-script.ts";
-import { VERDICTS, REASON_LIMIT, isCli, type Cli, type NeutralEvent } from "./verdict.ts";
+import { VERDICTS, isCli, showReason, type Cli, type NeutralEvent } from "./verdict.ts";
 
 const HOOK_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const DIGEST = /^[0-9a-f]{64}$/;
@@ -195,8 +195,7 @@ function parseVerdict(stdout: string): Outcome {
   const keys = Object.keys(obj).sort().join(",");
   if (keys === "decision" && obj.decision === "allow") return { kind: "allow" };
   if (keys === "decision,reason" && obj.decision === "deny" && typeof obj.reason === "string") {
-    if ([...obj.reason].length > REASON_LIMIT) return error("its reason exceeds 1000 characters");
-    return { kind: "deny", reason: obj.reason };
+    return { kind: "deny", reason: showReason(obj.reason) };
   }
   return error(NOT_A_VERDICT);
 }

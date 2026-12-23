@@ -116,7 +116,7 @@ describe("pre-tool: failures follow on-error and name the hook and the cause", (
       env: probeEnv(path.join(tmp, "flood.log"), "flood"),
     });
     assert.equal(run.stdout, "");
-    assert.match(run.stderr, /its output exceeds 65536 bytes/);
+    assert.match(run.stderr, /its output exceeds \d+ bytes/);
   });
 
   test("a script that exits with a status, or writes what is no verdict, is an error", () => {
@@ -214,7 +214,7 @@ describe("a child that keeps stdout open does not hold the answer (spec 0324 R5,
       assert.equal(run.signal, null, "the runner ended by itself, not at the test's limit");
       assert.ok(run.ms < 5_000, `the runner ended after ${run.ms} ms`);
       assert.equal(run.stdout, VERDICTS.gemini.allow);
-      assert.match(run.stderr, /its output exceeds 65536 bytes; the call proceeds/);
+      assert.match(run.stderr, /its output exceeds \d+ bytes; the call proceeds/);
     } finally {
       endInheritor(marker);
     }
