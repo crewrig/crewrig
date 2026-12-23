@@ -202,15 +202,20 @@ export function parseFamilyArguments(family: FamilyName, argv: readonly string[]
   const spec = FAMILIES.find((candidate) => candidate.name === family);
   const head = `crewrig ${family}`;
   const served = (spec?.subcommands ?? []).map((sub) => sub.name).join(", ");
-  if (argv.some((arg) => arg === "--org-dir" || arg.startsWith("--org-dir="))) {
+  const [name, ...rest] = argv;
+  const sub = spec?.subcommands.find((candidate) => candidate.name === name);
+  // `--org-dir` is refused everywhere except where the table of a subcommand lists it (`usage price`, spec 0320 R14).
+  const acceptsOrgDir = sub?.options.some((option) => option.name === "--org-dir") === true;
+  if (!acceptsOrgDir && argv.some((arg) => arg === "--org-dir" || arg.startsWith("--org-dir="))) {
     return refuse(
       `${head}: --org-dir is not accepted; these commands act on this machine, not on an organization directory.`,
     );
   }
-  const [name, ...rest] = argv;
-  if (name === undefined) return refuse(`${head}: a subcommand is required. Accepted: ${served}.`);
-  const sub = spec?.subcommands.find((candidate) => candidate.name === name);
-  if (sub === undefined) return refuse(`${head}: unknown subcommand. Accepted: ${served}.`);
+  if (sub === undefined) {
+    if (name === undefined)
+      return refuse(`${head}: a subcommand is required. Accepted: ${served}.`);
+    return refuse(`${head}: unknown subcommand. Accepted: ${served}.`);
+  }
   const where = `${head} ${sub.name}`;
   if (sub.verbs !== undefined) return parseVerb(where, sub, sub.verbs, rest);
   const checked = checkShape(where, sub, rest);

@@ -37,6 +37,7 @@
 
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -48,22 +49,55 @@ const compute = require('./compute');
 const copilotModule = require('./copilot');
 const fx = require('./fx');
 
-// orgTablePath(resolved) — the organization price list at `resolved`, the path a caller resolved through the
-// overlay table of spec 0315 R16; the checkout default when no path is given.
+// The organization price list of spec 0315 R23 (its name in the organization directory and in provenance).
+const ORG_TABLE_FILE = 'model-prices.org.json';
+
+// orgTablePath(resolved) — the checkout's organization price list, the file of the checkout form (spec 0209). The
+// launcher form never reaches it: `usage price` hands the table to its module (cli.js), so no archive reads the file of
+// the version root through this default.
 function orgTablePath(resolved) {
   if (resolved !== undefined) return resolved;
-  return path.resolve(__dirname, '..', '..', '..', 'model-prices.org.json');
+  return path.resolve(__dirname, '..', '..', '..', ORG_TABLE_FILE);
 }
 
-// loadOrgTable(resolved) — ships empty when the org file is absent or malformed, so
-// the org override channel is inert by default (spec 0209 R6-R9).
+// The table as the price functions read it: `entries` and `copilot` from the file, and `table`, its identity, which a
+// stored price names: the file name and the SHA-256 of its bytes (spec 0320 R14). A table that declares no entry and no
+// copilot setting changes no price, so it has no identity and a stored price keeps its validity (spec 0209 R28).
+function orgTableOf(parsed, text) {
+  const entries = parsed.entries || {};
+  const copilot = parsed.copilot || {};
+  const org = { entries, copilot };
+  const declares = Object.keys(entries).length > 0 || Object.keys(copilot).length > 0;
+  if (declares) {
+    org.table = { file: ORG_TABLE_FILE, sha256: crypto.createHash('sha256').update(text).digest('hex') };
+  }
+  return org;
+}
+
+// emptyOrgTable() — the table of a run that has none: the primary source alone (spec 0315 R17). It has no `table`.
+function emptyOrgTable() {
+  return { entries: {}, copilot: {} };
+}
+
+// readOrgTableFile(file, sha256) — the table at `file`, which the launcher already checked and whose SHA-256 it names;
+// a file that changed between the check and this read is refused, so the prices use the text that was checked.
+function readOrgTableFile(file, sha256) {
+  const text = fs.readFileSync(file, 'utf8');
+  const actual = crypto.createHash('sha256').update(text).digest('hex');
+  if (actual !== sha256) {
+    throw new Error(`${ORG_TABLE_FILE} changed between its check and its read; run the command again`);
+  }
+  return orgTableOf(JSON.parse(text), text);
+}
+
+// loadOrgTable(resolved) — the checkout's table; empty when the org file is absent or malformed, so the org override
+// channel is inert by default (spec 0209 R6-R9).
 function loadOrgTable(resolved) {
   try {
-    const raw = fs.readFileSync(orgTablePath(resolved), 'utf8');
-    const parsed = JSON.parse(raw);
-    return { entries: parsed.entries || {}, copilot: parsed.copilot || {} };
+    const text = fs.readFileSync(orgTablePath(resolved), 'utf8');
+    return orgTableOf(JSON.parse(text), text);
   } catch (err) {
-    return { entries: {}, copilot: {} };
+    return emptyOrgTable();
   }
 }
 
@@ -76,12 +110,17 @@ function atomicWriteJson(filePath, obj) {
 
 const USABLE_CONVERSION_STATUSES = new Set(['ok', 'not-applicable']);
 
-function isStoredPriceUsable(stored, { currency, pricelistSha }) {
+// isStoredPriceUsable(stored, {currency, pricelistSha, tableSha}) — a stored price is reused only when its currency, its
+// primary snapshot and its organization table (by SHA-256, null when there is none) are the ones requested: a price
+// computed before the table changed is computed again (spec 0320 R14).
+function isStoredPriceUsable(stored, { currency, pricelistSha, tableSha }) {
   if (!stored) return false;
   if (!stored.conversion || !USABLE_CONVERSION_STATUSES.has(stored.conversion.status)) return false;
   const storedCurrency = (stored.conversion && stored.conversion.currency) || stored.currency || 'USD';
   if (storedCurrency !== currency) return false;
   if (!stored.snapshot || stored.snapshot.sha !== pricelistSha) return false;
+  const storedTable = stored.orgTable ? stored.orgTable.sha256 : null;
+  if (storedTable !== (tableSha || null)) return false;
   return true;
 }
 
@@ -120,7 +159,13 @@ async function computePriceObject(record, opts) {
       unpriced = true;
       resolution = { step: resolved.step, reason: resolved.reason };
     } else {
-      resolution = { step: resolved.step, entryKey: resolved.entryKey, family: resolved.family };
+      // The table the entry reached was read from ('org' or 'primary') is recorded with the step (spec 0320 R14).
+      resolution = {
+        step: resolved.step,
+        entryKey: resolved.entryKey,
+        source: resolved.source,
+        family: resolved.family,
+      };
       // R4: the primary source's own per-entry source URL, when it declares
       // one for the resolved entry — absent (never fabricated) otherwise.
       const sourceUrl = pricelist.entryUrl(resolved.entry);
@@ -166,6 +211,8 @@ async function computePriceObject(record, opts) {
   }
   if (breakdown.regionalUpliftAvailable) price.regionalUpliftAvailable = breakdown.regionalUpliftAvailable;
   if (copilotInfo) price.copilot = copilotInfo;
+  // Provenance names the table the price was computed with (spec 0320 R14); absent when the table declares nothing.
+  if (org.table) price.orgTable = { file: org.table.file, sha256: org.table.sha256 };
   if (resolution.family) price.priceLabel = `~${resolution.entryKey}`;
 
   return price;
@@ -223,7 +270,8 @@ async function priceRecord(record, opts) {
     } catch (err) {
       stored = null;
     }
-    if (isStoredPriceUsable(stored, { currency, pricelistSha: pricelistSnapshot.sha })) {
+    const tableSha = org.table ? org.table.sha256 : null;
+    if (isStoredPriceUsable(stored, { currency, pricelistSha: pricelistSnapshot.sha, tableSha })) {
       return stored;
     }
   }
@@ -270,6 +318,8 @@ function readPrices(selector) {
 
 module.exports = {
   loadOrgTable,
+  readOrgTableFile,
+  emptyOrgTable,
   orgTablePath,
   computePriceObject,
   classifyPrice,

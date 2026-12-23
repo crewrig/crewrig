@@ -62,6 +62,8 @@ export const USAGE_PRICE_OPTIONS: readonly OptionSpec[] = [
   switchOpt("--refresh-fx"),
   valueOpt("--fx-mirror"),
   valueOpt("--cross-check"),
+  // The organization directory of the price list (spec 0320 R14): at most once; the run directory when absent.
+  valueOpt("--org-dir"),
 ];
 
 const INVENTORY_LIST_OPTIONS: readonly OptionSpec[] = [

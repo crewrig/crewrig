@@ -1,15 +1,16 @@
 # CI capabilities: group windows, part author (format: docs/ci-reference-format.md, spec 0309).
 capabilities:
 
-  # Spec 0320 (ticket #2237): the author check, evals and promote suites on Windows, moved out of `windows-crewrig-launcher`
-  # so that the launcher job keeps its own suites. A copy of that capability's shape; the Linux leg of the same three files is
-  # `crewrig-launcher-ts`. The `paths:` are the closure of the three files, not only the author modules: the imports reach
+  # Spec 0320 (ticket #2237): the five author suites (check, evals, promote, format and dispatch) and the usage price organization
+  # suite (R14, `scripts/tests/crewrig-usage-price-org.test.ts`) on Windows, moved out of `windows-crewrig-launcher` so that the
+  # launcher job keeps its own suites. A copy of that capability's shape; the Linux legs are `crewrig-launcher-ts` (the author
+  # suites) and `crewrig-launcher-ts-b` (the usage price suite). The `paths:` are the closure of the suites, not only the author modules: the imports reach
   # most of `scripts/lib/`, and the promote closure proof (spec 0320 R18) archives every entry of
   # `scripts/lib/framework-release/manifest.txt`, which names the configuration, hooks, model mappings, init skills and
   # package files listed below.
   - id: windows-crewrig-author
     group: windows
-    name: "Windows author tools: check, evals and promote suites"
+    name: "Windows author tools: check, evals, promote, format and dispatch suites, and the usage price organization suite"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]
@@ -29,6 +30,7 @@ capabilities:
       - "package-lock.json"
       - "config/**"
       - "templates/org-ci/**"
+      - "templates/org-repo/**"
       - "hooks/**"
       - "artifacts/core/rules/**"
       - "artifacts/core/system-context/**"
@@ -69,6 +71,7 @@ capabilities:
       - "scripts/usage-prune.ts"
       - "scripts/usage-query.ts"
       - "scripts/worktree-claim.ts"
+      - "scripts/tests/crewrig-usage-price-org.test.ts"
       - "scripts/build-components.ts"
       - "scripts/manage-antigravity-component.ts"
       - "scripts/manage-claude-component.ts"

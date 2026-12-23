@@ -12,6 +12,7 @@ import path from "node:path";
 import { runChild, type FamilyChild, type WorkerRun } from "./child.ts";
 import type { SubcommandSpec } from "./families.ts";
 import { isInVersionCache } from "./guard.ts";
+import { ABSENT_TABLE_LINE, priceOrgArguments } from "./usage-price-org.ts";
 import { escapeLine } from "./writer.ts";
 
 /** The module of each subcommand, relative to scripts/lib, as the task form runs it (scripts/usage-*.ts). */
@@ -92,10 +93,22 @@ export async function runUsageModule(
     subcommand === "drain"
       ? { ...env, CREWRIG_USAGE_DRAIN_BUDGET_MS: env.CREWRIG_USAGE_DRAIN_BUDGET_MS || "0" }
       : env;
+  // `usage price` takes its organization table from `--org-dir` (or the run directory), checked before the module runs
+  // (spec 0320 R14). The absent line goes to standard error, since standard output carries only JSON lines (spec 0319 R8).
+  let moduleArgs: readonly string[] = args;
+  if (subcommand === "price") {
+    const plan = priceOrgArguments(args, process.cwd());
+    if (!plan.ok) {
+      for (const line of plan.lines) io.err(line);
+      return 1;
+    }
+    if (plan.absent) io.err(ABSENT_TABLE_LINE);
+    moduleArgs = plan.args;
+  }
   return runNodeModule(
     `usage ${subcommand}`,
     path.join(versionRoot, "scripts", "lib", script),
-    args,
+    moduleArgs,
     moduleEnv,
     io,
   );

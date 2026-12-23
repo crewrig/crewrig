@@ -14,7 +14,7 @@ Beyond this snapshot-level identity, an individual price also carries entry-leve
 
 ## Adding and correcting entries
 
-To add a price entry the primary source does not declare, or to correct one or more fields of a primary-source entry, maintain a `model-prices.org.json` file at the project root with the structure:
+To add a price entry the primary source does not declare, or to correct one or more fields of a primary-source entry, maintain a `model-prices.org.json` file at the project root (the checkout) or, through the launcher, in the organization directory named by `node crewrig usage price --org-dir <path>` (else the working directory), with the structure:
 
 ```json
 {
@@ -57,6 +57,8 @@ No usage record names the billing plan of the Copilot CLI account that produced 
 - **`copilot.aiuRateUsd`** is the US-dollar rate per AIU. It is read only for a record whose `raw` block carries both `total_nano_aiu` and `request_multiplier`, which the first-party path then prices at this rate. The framework never infers a rate from an account's usage. No capture adapter puts those two fields in `raw` today, so on `main` this key changes no price. The `0.04` above is illustrative, not a published rate.
 
 `model-prices.org.json` ships with an empty `copilot` object, so no plan is declared until the adopting organization declares one.
+
+Through the launcher, `usage price` reads this file from its organization directory only, through the same link rule and validation as `build` and `setup`. A file that is absent or holds only whitespace leaves the pinned price list alone and prints one line on standard error; a malformed file, or a link that leaves the directory, ends the command with exit code 1 naming the file. `--refresh-pricelist` and `--refresh-fx` read no table. Every price states where it came from: `resolution.step` (`org-exact`, `org-added`, `exact`, `family` or `unpriced`), `resolution.source` (`org` or `primary`) and, when the table declares an entry or a `copilot` setting, `orgTable` with the file name and the SHA-256 of the file. A stored price is reused only while its table is the one it names, so a changed table prices the records again (spec 0320 R14).
 
 ## Refreshing the price list and exchange rates
 
