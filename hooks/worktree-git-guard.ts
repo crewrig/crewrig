@@ -67,9 +67,17 @@ void (async () => {
     if (antigravity) process.stdout.write('{"decision": "ask"}\n');
   };
 
-  // The claim tool by absolute path, named in the refusal of a checkout (R9).
-  const claimTool = async (): Promise<string> =>
-    (await import("node:path")).join(__dirname, "..", "scripts", "worktree-claim.ts");
+  // The claim tool as the refusal of a checkout prints it (R9, #2566): forward slashes, and one shell word
+  // in sh, zsh, cmd and PowerShell. Double quotes hold a path with a space; a path with `"`, `$` or a backquote
+  // is single-quoted (literal in sh and PowerShell); a path with both kinds of quote, or a line break, is left
+  // for the reader to quote.
+  const claimTool = async (): Promise<string> => {
+    const file = (await import("node:path")).join(__dirname, "..", "scripts", "worktree-claim.ts");
+    const forward = process.platform === "win32" ? file.replaceAll("\\", "/") : file;
+    if (!/["$`\r\n]/.test(forward)) return `"${forward}"`;
+    if (!/['\r\n]/.test(forward)) return `'${forward}'`;
+    return "<path to scripts/worktree-claim.ts, quoted by hand>";
+  };
 
   // The refusal of R9, in the answer form of the payload shape.
   const refuse = async (display: string, plain: boolean): Promise<void> => {

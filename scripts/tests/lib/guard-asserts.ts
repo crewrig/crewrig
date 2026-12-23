@@ -10,9 +10,12 @@ import { REPO, type Result } from "./worktree-fixtures.ts";
 const HEAD = (display: string): string =>
   `mempalace-git-guard: prohibited whole-tree operation in shared worktree '${display}' refused (Spec 0114 R2 / Spec 0153 R2). The command did not run.`;
 
-/** The hint of an installation that holds the claim tool: the tool by absolute path, the clean-tree rule, the file rule. */
+/**
+ * The hint of an installation that holds the claim tool: the tool by absolute path in double quotes with forward
+ * slashes (R9, #2566), the clean-tree rule, the file rule.
+ */
 const CHECKOUT_HINT = (root: string): string =>
-  ` To run it, take a claim through 'node ${path.join(root, "scripts", "worktree-claim.ts")} run --agent <name> -- <command>', which needs a clean tree (an empty 'git status'), and pass quoted text (commit messages, PR bodies) through a file with 'git commit -F' or '--body-file'.`;
+  ` To run it, take a claim through 'node "${path.join(root, "scripts", "worktree-claim.ts").replaceAll("\\", "/")}" run --agent <name> -- <command>', which needs a clean tree (an empty 'git status'), and pass quoted text (commit messages, PR bodies) through a file with 'git commit -F' or '--body-file'.`;
 
 /** The hint of an archive, which holds no claim tool (spec 0319 R11, issue #2236; R9 of this spec). */
 const ARCHIVE_HINT =

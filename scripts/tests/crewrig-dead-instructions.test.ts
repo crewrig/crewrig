@@ -249,7 +249,7 @@ describe("R11: the refusal of the worktree guard names a script only where the s
     const stderr = refusalFrom(GUARD_TS, fixture.wt);
 
     assert.equal(stderr, refusal("T-2", "checkout"));
-    assert.match(stderr, /worktree-claim\.ts run --agent <name> -- <command>/);
+    assert.match(stderr, /worktree-claim\.ts" run --agent <name> -- <command>/);
   });
 
   test("from an extracted archive the refusal states the rule and names no script (R9)", () => {

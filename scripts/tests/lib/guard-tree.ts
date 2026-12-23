@@ -53,8 +53,10 @@ function copyTs(from: string, to: string): void {
   }
 }
 
-export function makeGuardTree(options: { claimState?: string | null } = {}): GuardTree {
-  const root = realTmp("crewrig-guard-tree-");
+export function makeGuardTree(
+  options: { claimState?: string | null; prefix?: string } = {},
+): GuardTree {
+  const root = realTmp(options.prefix ?? "crewrig-guard-tree-");
   fs.mkdirSync(path.join(root, ".git"));
   fs.writeFileSync(
     path.join(root, "package.json"),
