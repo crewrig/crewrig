@@ -647,6 +647,8 @@ marks the ones that are new or changed. An answer of `no` removes the installed 
   included, since the runner applies that filter.
 - Do not allow a call because of `cwd` alone: a command can change directory before it acts.
 - Do not repeat the command in a reason: it can hold a secret, and the CLI may record it.
+- Never write into the hook's own directory: the digest check refuses the hook from then on,
+  and the next `setup` discards the file. Write a log to a path of its own.
 - Prefer a script in one file. A `.cjs` script that loads another file with `require` fails
   when a parent directory of its installed copy holds an invalid `package.json`.
 - `build` writes a preview in `dist/<tier>/hooks/<name>/`: the files of the hook, and the
