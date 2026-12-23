@@ -21,7 +21,7 @@ export const DENY_REASON = "org-hook probe: denied by mode deny";
 export const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-org-hook-smoke-"));
 
 // The environment of a hook run without NODE_OPTIONS, so that a module-type notice is the runner's own.
-const CLEAN_ENV = Object.fromEntries(
+export const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => key !== "NODE_OPTIONS"),
 );
 

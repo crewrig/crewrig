@@ -64,6 +64,7 @@ async function main(): Promise<void> {
   }
   const tool = record(input["tool"]);
   mark({
+    pid: process.pid,
     event: input["event"],
     cli: input["cli"],
     cwd: input["cwd"],

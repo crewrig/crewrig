@@ -3,9 +3,12 @@
 // working directory of the CLI, with the user's environment, and reads the neutral input (R6) on standard input.
 //
 // At the timeout the script is killed with the process group it leads on POSIX, so a child it spawned dies with it;
-// on Windows its process tree is ended by taskkill. Standard output is read up to OUTPUT_LIMIT bytes; past it the
-// script is killed and the run is an error. Standard error is drained and never shown: a script may echo its input
-// there, and the runner's diagnostics must not carry it.
+// on Windows its process tree is ended by the system taskkill (taskkillCommand). Standard output is read up to
+// OUTPUT_LIMIT bytes; past it the script is killed and the run is an error. Standard error is drained and never shown:
+// a script may echo its input there, and the runner's diagnostics must not carry it.
+//
+// While a script runs, a SIGTERM, SIGINT or SIGHUP to the runner ends the script's group and then the runner, with the
+// signal's conventional status (128 plus the signal number): the runner does not outlive the call it was run for.
 //
 // Once the outcome is decided the runner lets go of the script (release): its pipes are closed and its handle is
 // unref'd, so a child that escaped the group and still holds stdout cannot keep the runner alive. A script that exits
@@ -14,6 +17,8 @@
 // does not wait for it.
 
 import { spawn } from "node:child_process";
+import os from "node:os";
+import path from "node:path";
 
 /** The most standard output a script may write (spec 0324 R5 bounds the answer; this bounds the memory). */
 export const OUTPUT_LIMIT = 64 * 1024;
@@ -21,9 +26,30 @@ export const OUTPUT_LIMIT = 64 * 1024;
 /** After a script has exited 0, how long its stdout is read for what it wrote when its end does not come. */
 const EXIT_GRACE_MS = 100;
 
+/** The signals that end a run: the runner ends the script first, then itself. */
+const RUN_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
+
 export type ScriptRun =
   | { readonly ok: true; readonly stdout: string }
   | { readonly ok: false; readonly cause: string };
+
+/**
+ * The Windows command that ends a process tree: the system copy of taskkill, under %SystemRoot%, run from its own
+ * directory. A bare name would be searched for first in the directory the command runs from, where a project could
+ * place a file of that name (spec 0324 R12).
+ */
+export function taskkillCommand(
+  pid: number,
+  env: Record<string, string | undefined>,
+): { file: string; args: string[]; cwd: string } {
+  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "C:\\Windows";
+  const system32 = path.win32.join(root, "System32");
+  return {
+    file: path.win32.join(system32, "taskkill.exe"),
+    args: ["/pid", String(pid), "/T", "/F"],
+    cwd: system32,
+  };
+}
 
 function start(scriptPath: string, cwd: string, posix: boolean) {
   return spawn(process.execPath, [scriptPath], {
@@ -71,30 +97,39 @@ export function runScript(
       if (pid === undefined) return;
       try {
         if (posix) process.kill(-pid, "SIGKILL");
-        else
-          spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
-            windowsHide: true,
-            stdio: "ignore",
-          }).on("error", () => {});
+        else {
+          const kill = taskkillCommand(pid, process.env);
+          spawn(kill.file, kill.args, { cwd: kill.cwd, windowsHide: true, stdio: "ignore" }).on(
+            "error",
+            () => {},
+          );
+        }
       } catch {
         // the group has already ended
       }
+    };
+    const stop = (cause: string): void => {
+      killTree();
+      child.kill("SIGKILL");
+      finish({ ok: false, cause });
+    };
+    const onSignal = (signal: NodeJS.Signals): void => {
+      killTree();
+      child.kill("SIGKILL");
+      process.exit(128 + os.constants.signals[signal]);
     };
     const finish = (result: ScriptRun): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       clearTimeout(grace);
+      for (const signal of RUN_SIGNALS) process.off(signal, onSignal);
       release(child);
       resolve(result);
     };
     const answer = (): ScriptRun => ({ ok: true, stdout: Buffer.concat(chunks).toString("utf8") });
-    const stop = (cause: string): void => {
-      killTree();
-      child.kill("SIGKILL");
-      finish({ ok: false, cause });
-    };
 
+    for (const signal of RUN_SIGNALS) process.on(signal, onSignal);
     timer = setTimeout(() => stop(`timed out after ${timeoutSeconds} s`), timeoutSeconds * 1000);
 
     child.stdin.on("error", () => {
