@@ -278,12 +278,12 @@ const FRAMEWORK_FILES: readonly { cli: Cli; file: string; event: NeutralEvent }[
 
 /**
  * The optional keys the framework's own file writes on an entry and this entry omits, per CLI; the shape test sets them
- * aside and checks nothing else about them. The sources: Gemini CLI's section says a group with no tool filter omits its
- * `matcher` (docs/extension-hook-events.md:83-85), and the Copilot probe records that an omitted matcher fires for every
- * tool (docs/runbooks/extension-hook-probe.md:170, Copilot section). For Claude Code's omitted `matcher` no source is
- * cited here: the neutral rule says an omitted matcher renders as each target's own match-all form
- * (docs/extension-hook-events.md:44-45), and the framework writes `""` for Claude Code (spec 0265 G8). The `name` of a
- * Gemini CLI handler has no source in the repository that says whether it is needed.
+ * aside and checks nothing else about them. An omitted matcher matches every tool: Gemini CLI's section says a group with
+ * no tool filter omits its `matcher` (docs/extension-hook-events.md:83-85), the Copilot probe records the same for Copilot
+ * CLI (docs/runbooks/extension-hook-probe.md:170, Copilot section), and the vendor pages say it for Claude Code
+ * (https://code.claude.com/docs/en/hooks: `"*"`, `""` or an omitted matcher, "Match all, so the hook fires on every
+ * occurrence of the event.") and for Gemini CLI (https://geminicli.com/docs/hooks/reference/: `matcher` and the handler's
+ * `name` are both marked not required; `name` is "A friendly name for identifying the hook in logs and CLI commands.").
  */
 const OMITTED_KEYS: Partial<
   Record<Cli, { group?: readonly string[]; handler?: readonly string[] }>
