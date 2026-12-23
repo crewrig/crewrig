@@ -15,6 +15,10 @@
 //   hang      never ends: the runner's timeout must kill it
 //   flood     writes past the runner's output bound
 //   orphan    starts a child that never ends, records its pid in the marker, then hangs
+//   escape    starts a detached child that inherits stdout and ends after 15 s, records its pid, then hangs
+//   escape-flood  as escape, then writes past the runner's output bound and exits 0
+//   background    starts a child that inherits stdout and ends after 15 s, records its pid, writes a deny
+//                 verdict and exits 0 while the child still holds stdout
 // Marker file, from ORG_HOOK_PROBE_MARKER (default: crewrig-org-hook-probe.log in the temporary directory).
 
 import { spawn } from "node:child_process";
@@ -37,6 +41,16 @@ function mark(fields: Record<string, unknown>): void {
     markerPath,
     `${JSON.stringify({ at: new Date().toISOString(), mode, ...fields })}\n`,
   );
+}
+
+/** A child that inherits this process's stdout and ends after 15 s; unref'd, so the probe does not wait for it. */
+function inheritingChild(detached: boolean): number | undefined {
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => undefined, 15000)"], {
+    detached,
+    stdio: ["ignore", "inherit", "ignore"],
+  });
+  child.unref();
+  return child.pid;
 }
 
 async function main(): Promise<void> {
@@ -86,6 +100,20 @@ async function main(): Promise<void> {
       setInterval(() => undefined, 1000);
       return;
     }
+    case "escape":
+      mark({ childPid: inheritingChild(true) });
+      setTimeout(() => undefined, 20_000);
+      return;
+    case "escape-flood":
+      mark({ childPid: inheritingChild(true) });
+      process.stdout.write("x".repeat(1024 * 1024));
+      return;
+    case "background":
+      mark({ childPid: inheritingChild(false) });
+      process.stdout.write(
+        `${JSON.stringify({ decision: "deny", reason: "org-hook probe: denied by mode background" })}\n`,
+      );
+      return;
     default:
       process.stdout.write(`${JSON.stringify({ decision: "allow" })}\n`);
   }

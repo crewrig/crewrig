@@ -169,3 +169,72 @@ describe("session-end: the session is never changed", () => {
     assert.equal(record?.["event"], "session-end");
   });
 });
+
+describe("a child that keeps stdout open does not hold the answer (spec 0324 R5, R12)", () => {
+  /** Ends the child the probe left running, so that no case leaves a process behind. */
+  const endInheritor = (marker: string): void => {
+    const pid = markerOf(marker).find((record) => typeof record["childPid"] === "number")?.[
+      "childPid"
+    ];
+    if (typeof pid !== "number") return;
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // the child has already ended
+    }
+  };
+
+  test("at the timeout the answer is written and the runner ends, though a child it left holds stdout", () => {
+    const copy = makeCopy(path.join(tmp, "inherit-timeout"), "claude", { timeout: 1 });
+    const marker = path.join(tmp, "inherit-timeout.log");
+    try {
+      const run = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
+        payload: shellPayload("claude", tmp, "x"),
+        env: probeEnv(marker, "escape"),
+        limitMs: 8_000,
+      });
+      assert.equal(run.signal, null, "the runner ended by itself, not at the test's limit");
+      assert.ok(run.ms < 5_000, `the runner ended after ${run.ms} ms`);
+      assert.equal(run.stdout, VERDICTS.claude.allow);
+      assert.match(run.stderr, /timed out after 1 s; the call proceeds/);
+    } finally {
+      endInheritor(marker);
+    }
+  });
+
+  test("past the output bound the answer is written and the runner ends, though a child it left holds stdout", () => {
+    const copy = makeCopy(path.join(tmp, "inherit-flood"), "gemini");
+    const marker = path.join(tmp, "inherit-flood.log");
+    try {
+      const run = runShim(["gemini", "pre-tool", copy, digestOf(copy), "allow"], {
+        payload: shellPayload("gemini", tmp, "x"),
+        env: probeEnv(marker, "escape-flood"),
+        limitMs: 8_000,
+      });
+      assert.equal(run.signal, null, "the runner ended by itself, not at the test's limit");
+      assert.ok(run.ms < 5_000, `the runner ended after ${run.ms} ms`);
+      assert.equal(run.stdout, VERDICTS.gemini.allow);
+      assert.match(run.stderr, /its output exceeds 65536 bytes; the call proceeds/);
+    } finally {
+      endInheritor(marker);
+    }
+  });
+
+  test("a script that exits 0 is answered from what it wrote, though a child it left holds stdout", () => {
+    const copy = makeCopy(path.join(tmp, "inherit-background"), "copilot");
+    const marker = path.join(tmp, "inherit-background.log");
+    try {
+      const run = runShim(["copilot", "pre-tool", copy, digestOf(copy), "allow"], {
+        payload: shellPayload("copilot", tmp, "x"),
+        env: probeEnv(marker, "background"),
+        limitMs: 8_000,
+      });
+      assert.equal(run.signal, null, "the runner ended by itself, not at the test's limit");
+      assert.ok(run.ms < 5_000, `the runner ended after ${run.ms} ms`);
+      assert.equal(run.stdout, VERDICTS.copilot.deny("org-hook probe: denied by mode background"));
+      assert.equal(run.stderr, "");
+    } finally {
+      endInheritor(marker);
+    }
+  });
+});

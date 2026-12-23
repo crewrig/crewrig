@@ -27,6 +27,8 @@ const CLEAN_ENV = Object.fromEntries(
 
 export interface Run {
   readonly code: number | null;
+  /** The signal that ended the runner, when the test's own limit did; null when the runner ended by itself. */
+  readonly signal: NodeJS.Signals | null;
   readonly stdout: string;
   readonly stderr: string;
   readonly ms: number;
@@ -34,7 +36,13 @@ export interface Run {
 
 export function runShim(
   args: readonly string[],
-  options: { payload?: string; env?: Record<string, string>; cwd?: string; shim?: string } = {},
+  options: {
+    payload?: string;
+    env?: Record<string, string>;
+    cwd?: string;
+    shim?: string;
+    limitMs?: number;
+  } = {},
 ): Run {
   const started = Date.now();
   const result = spawnSync(process.execPath, [options.shim ?? SHIM, ...args], {
@@ -42,10 +50,11 @@ export function runShim(
     cwd: options.cwd ?? tmp,
     env: { ...CLEAN_ENV, ...options.env },
     encoding: "utf8",
-    timeout: 60_000,
+    timeout: options.limitMs ?? 60_000,
   });
   return {
     code: result.status,
+    signal: result.signal,
     stdout: result.stdout,
     stderr: result.stderr,
     ms: Date.now() - started,
