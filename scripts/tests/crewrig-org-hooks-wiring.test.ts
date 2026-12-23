@@ -3,9 +3,12 @@
 // pure, so each case asserts on the entry or the gap line it returns.
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, test } from "node:test";
 
 import { GUARDED_PREFIX, hookCommandLine, type Cli, type PathArg } from "../lib/hook-command.ts";
+import { VERDICTS, type NeutralEvent } from "../lib/org-hooks/verdict.ts";
 import {
   INSTALL_DIR,
   parseRunnerCommand,
@@ -76,13 +79,18 @@ describe("R9: each CLI's entry is the object its own file takes for the event", 
     });
   });
 
-  test("Antigravity CLI takes a named hook crewrig-org-<name>; its sessionEnd is a gap", () => {
+  test("Antigravity CLI takes a named hook crewrig-org-<name>, its tool event grouped under a matcher; its sessionEnd is a gap", () => {
     assert.deepEqual(entryOf(wiringOf(FACTS, "antigravity", RUNNER_POSIX, "linux", INSTALL_DIR)), {
       "crewrig-org-guard": {
         PreToolUse: [
           {
-            type: "command",
-            command: `node "${RUNNER_POSIX}" antigravity pre-tool "<install-dir>" ${DIGEST} allow`,
+            matcher: "*",
+            hooks: [
+              {
+                type: "command",
+                command: `node "${RUNNER_POSIX}" antigravity pre-tool "<install-dir>" ${DIGEST} allow`,
+              },
+            ],
           },
         ],
       },
@@ -249,6 +257,102 @@ describe("R9: the parser inverts hookCommandLine for every quoting form", () => 
       assert.equal(parseRunnerCommand(line), undefined, line);
     }
   });
+});
+
+const REPO = path.resolve(import.meta.dirname, "..", "..");
+
+/**
+ * The framework file that ships each CLI's entry for an event, read by the shape test so that its expectation is the
+ * vendor shape the framework already uses, not the wiring's own.
+ */
+const FRAMEWORK_FILES: readonly { cli: Cli; file: string; event: NeutralEvent }[] = [
+  { cli: "claude", file: "claude-transcript-hooks.json", event: "pre-tool" },
+  { cli: "gemini", file: "gemini-transcript-hooks.json", event: "pre-tool" },
+  { cli: "copilot", file: "copilot-transcript-hooks.json", event: "session-end" },
+  { cli: "antigravity", file: "antigravity-transcript-hooks.json", event: "pre-tool" },
+];
+
+/**
+ * The keys the framework's file carries on an entry and the wiring does not write, per CLI. Each is an open finding of
+ * the review, named here so that it is decided and not passed over: Claude Code groups carry a matcher in the framework
+ * and none in the entry, and Gemini CLI handlers carry a name in the framework and none in the entry.
+ */
+const OPEN_FINDINGS: Partial<
+  Record<Cli, { group?: readonly string[]; handler?: readonly string[] }>
+> = {
+  claude: { group: ["matcher"] },
+  gemini: { handler: ["name"] },
+};
+
+/** The timeout key each CLI reads (spec 0324 R8); the shape test sets it aside, and its value is checked on its own. */
+const TIMEOUT_KEY: Readonly<Record<Cli, string>> = {
+  claude: "timeout",
+  gemini: "timeout",
+  copilot: "timeoutSec",
+  antigravity: "timeout",
+};
+
+type Json = Record<string, unknown>;
+
+/** The array under `key` in the first place of `tree` that holds one, searched depth first. */
+function arrayUnder(tree: unknown, key: string): unknown[] | undefined {
+  if (typeof tree !== "object" || tree === null) return undefined;
+  if (!Array.isArray(tree) && Object.hasOwn(tree, key)) {
+    const found = (tree as Json)[key];
+    if (Array.isArray(found)) return found;
+  }
+  for (const child of Object.values(tree)) {
+    const found = arrayUnder(child, key);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/** The shape of an event's elements: grouped under a `hooks` array or flat, with the keys of a group and of a handler. */
+function shapeOf(elements: readonly unknown[]): {
+  grouped: boolean;
+  groupKeys: string[];
+  handler: Json;
+  handlerKeys: string[];
+} {
+  const first = elements[0] as Json;
+  const grouped = Array.isArray(first.hooks);
+  const handler = (grouped ? (first.hooks as Json[])[0] : first) as Json;
+  return {
+    grouped,
+    groupKeys: grouped ? Object.keys(first).sort() : [],
+    handler,
+    handlerKeys: Object.keys(handler).sort(),
+  };
+}
+
+const without = (keys: readonly string[], drop: readonly string[] = []): string[] =>
+  keys.filter((key) => !drop.includes(key));
+
+describe("R9: each entry has the shape the framework's own hooks/ files take for the event", () => {
+  for (const { cli, file, event } of FRAMEWORK_FILES) {
+    test(`${cli}: the entry groups or flattens its handler as ${file} does, timeout aside`, () => {
+      const native = VERDICTS[cli].events[event];
+      assert.ok(native !== undefined, `${cli} has a native ${event}`);
+      const framework = JSON.parse(
+        fs.readFileSync(path.join(REPO, "hooks", file), "utf8"),
+      ) as unknown;
+      const shipped = arrayUnder(framework, native);
+      assert.ok(shipped && shipped.length > 0, `${file} holds ${native}`);
+      const entry = entryOf(wiringOf({ ...FACTS, event }, cli, RUNNER_POSIX, "linux", INSTALL_DIR));
+      const wired = arrayUnder(entry, native);
+      assert.ok(wired && wired.length > 0, `the entry holds ${native}`);
+      const want = shapeOf(shipped);
+      const got = shapeOf(wired);
+      const open = OPEN_FINDINGS[cli] ?? {};
+      const plain = (keys: readonly string[]): string[] =>
+        keys.filter((key) => key !== TIMEOUT_KEY[cli]);
+      assert.equal(got.grouped, want.grouped);
+      if (want.grouped) assert.deepEqual(got.groupKeys, without(want.groupKeys, open.group));
+      assert.deepEqual(plain(got.handlerKeys), without(plain(want.handlerKeys), open.handler));
+      assert.equal(got.handler.type, "command");
+    });
+  }
 });
 
 describe("R9: the parser accepts exactly a line the builder writes, and returns undefined for any other", () => {

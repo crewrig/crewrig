@@ -61,15 +61,19 @@ function fragmentOf(
     case "copilot":
       return { hooks: { [native]: [handler] } };
     case "antigravity":
-      return { [`crewrig-org-${name}`]: { [native]: [handler] } };
+      // Antigravity CLI takes a tool event grouped under a matcher and its hooks (the framework's own file and the probe
+      // runbook agree); the only event wired for it is a tool event, and its lifecycle events stay flat. `*` matches
+      // every tool, and the tools filter of the manifest stays in the runner.
+      return { [`crewrig-org-${name}`]: { [native]: [{ matcher: "*", hooks: [handler] }] } };
   }
 }
 
 /**
  * The wiring of `hook` for `cli`. `runner` is the physical path of the runner at the version root; `installDir` is the
  * directory the hook is copied to, or INSTALL_DIR for a preview. The entry is the object the CLI's own file takes for
- * this event: a group of `hooks` (Claude Code, Gemini CLI), a flat handler (Copilot CLI), or a named hook of Antigravity
- * CLI (`crewrig-org-<name>`, spec 0324 R17), so that the same hook has one entry per CLI and event.
+ * this event: a group of `hooks` (Claude Code, Gemini CLI, and the tool event of Antigravity CLI, which takes a matcher
+ * too), a flat handler (Copilot CLI), or a named hook of Antigravity CLI (`crewrig-org-<name>`, spec 0324 R17), so that
+ * the same hook has one entry per CLI and event.
  */
 export function wiringOf(
   hook: HookFacts,
