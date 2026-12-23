@@ -422,16 +422,27 @@ void (async () => {
     } catch {
       return fail(1, "Error: the curator output is not JSON; run it with --dry-run to inspect it.");
     }
-    /** The CLI that apply.py runs for a target: the host decides, as its `_detect_forge` reads it (spec 0323 R3). */
-    const cliFor = (target: string): string => {
-      let host = "";
-      try {
-        host = new URL(
-          target.trim().includes("://") ? target.trim() : `https://${target.trim()}`,
-        ).hostname.toLowerCase();
-      } catch {
-        // an unparsable target has no host, so it is a tea target, as apply.py reads it
+    /**
+     * The host that apply.py's `_detect_forge` reads from a target (spec 0323 R3): `urlsplit` of the target, with `//`
+     * in front when it has no `://`, so that an scp-style `git@host:owner/repo` reads `host`. The authority ends at the
+     * first `/`, `?` or `#`; its userinfo and its port are dropped; the host is lower-cased. No scheme or no authority
+     * gives "", which is a tea target.
+     */
+    const hostOf = (target: string): string => {
+      const text = target.trim();
+      let rest = `//${text}`;
+      if (text.includes("://")) {
+        const colon = text.indexOf(":");
+        rest = /^[A-Za-z][A-Za-z0-9+.-]*$/.test(text.slice(0, colon)) ? text.slice(colon + 1) : "";
       }
+      if (!rest.startsWith("//")) return "";
+      const authority = rest.slice(2).split(/[/?#]/, 1)[0] ?? "";
+      const hostinfo = authority.slice(authority.lastIndexOf("@") + 1);
+      return (hostinfo.split(":", 1)[0] ?? "").toLowerCase();
+    };
+    /** The CLI that apply.py runs for a target, as its `_detect_forge` picks it from that host (spec 0323 R3). */
+    const cliFor = (target: string): string => {
+      const host = hostOf(target);
       const gitlabHosts = (process.env.CREWRIG_GITLAB_HOSTS ?? "")
         .split(",")
         .map((h) => h.trim().toLowerCase())

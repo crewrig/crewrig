@@ -120,11 +120,12 @@ void (async () => {
   type Route =
     | { forge: "github" }
     | { forge: "gitlab"; host: string; project: string }
-    | { forge: "invalid" };
+    | { forge: "invalid"; port: string };
 
   /**
    * The route of a `--repo` value. An https URL on a GitLab host is GitLab, once one trailing `/` and one `.git`
-   * are dropped, when it is exactly `/<owner>/<repo>`; any other value keeps gh.
+   * are dropped, when it is exactly `/<owner>/<repo>` with no port (glab takes the bare host; an explicit :443 is
+   * the default port and normalises to none); any other value keeps gh. `port` is the port named, or "".
    */
   const routeOf = (value: string): Route => {
     if (!/^https:\/\//i.test(value)) return { forge: "github" };
@@ -143,13 +144,14 @@ void (async () => {
       segments.length === 3 &&
       owner !== "" &&
       repoName !== "" &&
+      url.port === "" &&
       url.username === "" &&
       url.password === "" &&
       url.search === "" &&
       url.hash === "";
     return plain
       ? { forge: "gitlab", host, project: `${owner}/${repoName}` }
-      : { forge: "invalid" };
+      : { forge: "invalid", port: url.port };
   };
 
   const argv = process.argv.slice(2);
@@ -183,8 +185,10 @@ void (async () => {
   // A deeper GitLab path is refused before any forge is contacted, dry run included.
   const route: Route = repo === "" ? { forge: "github" } : routeOf(repo);
   if (route.forge === "invalid") {
+    const named =
+      route.port === "" ? "" : `: port ${route.port} is named, and glab takes the bare host`;
     err(
-      "ERROR: a GitLab --repo must be https://<host>/<owner>/<repo>, without a subgroup path, credentials, query or fragment",
+      `ERROR: a GitLab --repo must be https://<host>/<owner>/<repo>, without a port, a subgroup path, credentials, query or fragment${named}`,
     );
     usage();
     process.exitCode = 1;

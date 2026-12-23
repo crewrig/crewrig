@@ -516,6 +516,48 @@ describe(
       });
     }
 
+    // PR #2584 review i1-F4: the preflight asked for `tea` on an scp-style target that apply.py files with gh or glab.
+    const scp = [
+      { host: "gitlab.com", cli: "glab", other: "gh" },
+      { host: "github.com", cli: "gh", other: "glab" },
+    ];
+    for (const { host, cli, other } of scp) {
+      const target = `git@${host}:acme/crewrig-config`;
+      /** `curate.ts --apply --target-repo <target>` with only `clis` installed. */
+      const applyTo = (name: string, clis: readonly string[]): { out: Run; calls: string[][] } => {
+        const installed = installScripts(".claude");
+        const { payload } = payloadOf(installed, component());
+        const stubs = forgeShims(clis, name);
+        const out = run(
+          installed.dir,
+          installed.curate,
+          ["--from-stdin", "--apply", "--target-repo", target],
+          drawers(payload),
+          { PATH: stubs.path, PYTHONPATH: pythonPath },
+        );
+        return { out, calls: stubs.calls() };
+      };
+
+      test(`--apply on ${target} requires ${cli} alone, and files through it`, () => {
+        const { out, calls } = applyTo(`scp-${cli}`, [cli]);
+
+        assert.equal(out.status, 0, out.stdout + out.stderr);
+        assert.deepEqual(
+          created(calls).map((argv) => argv[0]),
+          [cli],
+          JSON.stringify(calls),
+        );
+      });
+
+      test(`--apply on ${target} without ${cli} exits 3 naming it, not tea`, () => {
+        const { out, calls } = applyTo(`scp-no-${cli}`, [other, "tea"]);
+
+        assert.equal(out.status, 3, out.stdout + out.stderr);
+        assert.ok(out.stderr.includes(`'${cli}'`), out.stderr);
+        assert.deepEqual(created(calls), [], JSON.stringify(calls));
+      });
+    }
+
     test("--apply with no cluster to file needs no forge CLI and exits 0", () => {
       const installed = installScripts(".claude");
       const stubs = forgeShims([], "no-cluster");

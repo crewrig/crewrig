@@ -114,7 +114,7 @@ node scripts/setup-labels.ts --repo <owner/repo>        # add --dry-run to previ
 node scripts/setup-labels.ts --repo https://<host>/<owner>/<repo>   # a GitLab project, through glab
 ```
 
-A GitLab project in a subgroup is refused: the script exits `1` and contacts no forge.
+A GitLab project with a port or in a subgroup is refused: the script exits `1` and contacts no forge. An explicit `:443` is the default port and is accepted.
 
 A missing label shows up as a `failures:` entry of the run summary; create it and retry.
 

@@ -310,6 +310,31 @@ describe("R10: setup-labels on GitLab", { skip }, () => {
     });
   }
 
+  // PR #2584 review i1-F3: the port was dropped, so the labels went to the same host on the default port.
+  for (const repo of [
+    "https://gitlab.acme.example:8443/acme/crewrig-config",
+    "https://gitlab.com:8443/acme/crewrig-config",
+  ]) {
+    for (const extra of [[], ["--dry-run"]]) {
+      test(`${[repo, ...extra].join(" ")} exits 1 naming the port and contacts no forge`, () => {
+        const out = setup(repo, [glabStub(), ghStub()], {}, extra);
+
+        assert.equal(out.status, "1", out.stdout + out.stderr);
+        assert.match(out.stderr, /\b8443\b/);
+        assert.equal(out.calls, "");
+      });
+    }
+  }
+
+  test("an explicit :443 is the default port: accepted, with the bare host given to glab", () => {
+    const out = setup("https://gitlab.com:443/acme/crewrig-config", [glabStub(), ghStub()]);
+
+    assert.equal(out.status, "0", out.stderr);
+    const calls = glabCalls(out.calls);
+    assert.equal(calls.length, 9, out.calls);
+    for (const call of calls) assert.equal(call.hostname, "gitlab.com");
+  });
+
   test("--dry-run prints the plan and contacts no forge, gh or glab", () => {
     const out = setup(URL_, [glabStub(), ghStub()], {}, ["--dry-run"]);
 
