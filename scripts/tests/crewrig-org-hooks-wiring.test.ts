@@ -25,6 +25,7 @@ const FACTS: HookFacts = {
   event: "pre-tool",
   onError: "allow",
   digest: DIGEST,
+  timeout: 10,
 };
 
 function entryOf(wiring: Wiring): unknown {
@@ -42,7 +43,7 @@ describe("R9: each CLI's entry is the object its own file takes for the event", 
     const install = "/srv/ana/.crewrig/org-hooks/o-x/claude/guard";
     const command = `node "${RUNNER_POSIX}" claude pre-tool "${install}" ${DIGEST} allow`;
     assert.deepEqual(entryOf(wiringOf(FACTS, "claude", RUNNER_POSIX, "linux", install)), {
-      hooks: { PreToolUse: [{ hooks: [{ type: "command", command }] }] },
+      hooks: { PreToolUse: [{ hooks: [{ type: "command", command, timeout: 25 }] }] },
     });
     const end = { ...FACTS, event: "session-end" as const };
     assert.deepEqual(entryOf(wiringOf(end, "gemini", RUNNER_POSIX, "darwin", INSTALL_DIR)), {
@@ -53,6 +54,7 @@ describe("R9: each CLI's entry is the object its own file takes for the event", 
               {
                 type: "command",
                 command: `node "${RUNNER_POSIX}" gemini session-end "<install-dir>" ${DIGEST} allow`,
+                timeout: 25000,
               },
             ],
           },
@@ -69,6 +71,7 @@ describe("R9: each CLI's entry is the object its own file takes for the event", 
           {
             type: "command",
             command: `node "${RUNNER_POSIX}" copilot session-end "<install-dir>" ${DIGEST} allow`,
+            timeoutSec: 25,
           },
         ],
       },
@@ -89,6 +92,7 @@ describe("R9: each CLI's entry is the object its own file takes for the event", 
               {
                 type: "command",
                 command: `node "${RUNNER_POSIX}" antigravity pre-tool "<install-dir>" ${DIGEST} allow`,
+                timeout: 25,
               },
             ],
           },
@@ -294,12 +298,17 @@ const TIMEOUT_KEY: Readonly<Record<Cli, string>> = {
 
 type Json = Record<string, unknown>;
 
+/** Whether a value is an array, which its elements are not checked for. */
+function isList(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
 /** The array under `key` in the first place of `tree` that holds one, searched depth first. */
 function arrayUnder(tree: unknown, key: string): unknown[] | undefined {
   if (typeof tree !== "object" || tree === null) return undefined;
   if (!Array.isArray(tree) && Object.hasOwn(tree, key)) {
     const found = (tree as Json)[key];
-    if (Array.isArray(found)) return found;
+    if (isList(found)) return found;
   }
   for (const child of Object.values(tree)) {
     const found = arrayUnder(child, key);
@@ -351,6 +360,35 @@ describe("R9: each entry has the shape the framework's own hooks/ files take for
       if (want.grouped) assert.deepEqual(got.groupKeys, without(want.groupKeys, open.group));
       assert.deepEqual(plain(got.handlerKeys), without(plain(want.handlerKeys), open.handler));
       assert.equal(got.handler.type, "command");
+    });
+  }
+});
+
+describe("R8: every entry carries its CLI's timeout, the hook's timeout plus a margin of 15 seconds", () => {
+  const CASES: readonly { cli: Cli; event: NeutralEvent; field: string; value: number }[] = [
+    { cli: "claude", event: "pre-tool", field: "timeout", value: 22 },
+    { cli: "claude", event: "session-end", field: "timeout", value: 22 },
+    { cli: "gemini", event: "pre-tool", field: "timeout", value: 22000 },
+    { cli: "gemini", event: "session-end", field: "timeout", value: 22000 },
+    { cli: "copilot", event: "session-end", field: "timeoutSec", value: 22 },
+    { cli: "antigravity", event: "pre-tool", field: "timeout", value: 22 },
+  ];
+  for (const { cli, event, field, value } of CASES) {
+    test(`${cli} ${event}: the handler's ${field} is ${value}, for a hook whose timeout is 7 seconds`, () => {
+      const native = VERDICTS[cli].events[event];
+      assert.ok(native !== undefined, `${cli} has a native ${event}`);
+      const hook = { ...FACTS, event, timeout: 7 };
+      const wired = arrayUnder(
+        entryOf(wiringOf(hook, cli, RUNNER_POSIX, "linux", INSTALL_DIR)),
+        native,
+      );
+      assert.ok(wired && wired.length > 0, `the entry holds ${native}`);
+      const handler = shapeOf(wired).handler;
+      assert.deepEqual(
+        Object.keys(handler).filter((key) => key.startsWith("timeout")),
+        [field],
+      );
+      assert.equal(handler[field], value);
     });
   }
 });

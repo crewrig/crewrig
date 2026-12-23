@@ -56,7 +56,14 @@ export function writeHookPreview(request: PreviewRequest): string[] {
     const dest = path.join(request.outDir, "dist", tier, "hooks", name);
     const wiringFile = wiringFileName(dir);
     fs.cpSync(dir, dest, { recursive: true, dereference: false });
-    const facts = { tier, name, event: manifest.event, onError: manifest.onError, digest };
+    const facts = {
+      tier,
+      name,
+      event: manifest.event,
+      onError: manifest.onError,
+      digest,
+      timeout: manifest.timeout,
+    };
     const wiring: Record<string, unknown> = {};
     for (const cli of CLIS) {
       const outcome = wiringOf(facts, cli, runner, request.platform, INSTALL_DIR);

@@ -12,6 +12,27 @@ import { CLIS, VERDICTS, type Cli, type NeutralEvent } from "./verdict.ts";
 export const INSTALL_DIR = "<install-dir>";
 
 /**
+ * The seconds an entry's timeout exceeds its hook's `timeout` (spec 0324 R8). The runner needs that time to read a payload
+ * of up to 16 MiB and to end its script on Windows; a CLI that stops the runner first lets the call through, whatever
+ * `on-error` says.
+ */
+const HOOK_TIMEOUT_MARGIN_SECONDS = 15;
+
+/**
+ * The timeout field each CLI reads on a handler, and how many of its units make one second: seconds in `timeout` for
+ * Claude Code and Antigravity CLI, milliseconds in `timeout` for Gemini CLI, and seconds in `timeoutSec` for Copilot CLI
+ * (docs/cli-matrix/rows/8e.md, and docs/runbooks/extension-hook-probe.md for Antigravity CLI).
+ */
+const TIMEOUT_FIELD: Readonly<
+  Record<Cli, { readonly key: string; readonly unitsPerSecond: number }>
+> = {
+  claude: { key: "timeout", unitsPerSecond: 1 },
+  gemini: { key: "timeout", unitsPerSecond: 1000 },
+  copilot: { key: "timeoutSec", unitsPerSecond: 1 },
+  antigravity: { key: "timeout", unitsPerSecond: 1 },
+};
+
+/**
  * Stands for the placeholder while the command is built. It is a plain word, so it passes the path rule of every
  * platform, and the command is rewritten with the placeholder in its place.
  */
@@ -39,6 +60,8 @@ export interface HookFacts {
   readonly onError: "allow" | "deny";
   /** The SHA-256 digest of the hook's files (R15). */
   readonly digest: string;
+  /** The `timeout` of R3 in seconds; the entry takes it plus HOOK_TIMEOUT_MARGIN_SECONDS. */
+  readonly timeout: number;
 }
 
 /** The wiring of one pair: the entry of the CLI's schema, a gap line (R10), or a refusal of the command line. */
@@ -52,8 +75,10 @@ function fragmentOf(
   native: string,
   name: string,
   command: string,
+  seconds: number,
 ): Record<string, unknown> {
-  const handler = { type: "command", command };
+  const field = TIMEOUT_FIELD[cli];
+  const handler = { type: "command", command, [field.key]: seconds * field.unitsPerSecond };
   switch (cli) {
     case "claude":
     case "gemini":
@@ -106,7 +131,8 @@ export function wiringOf(
     return { kind: "refused", line: `crewrig build: ${where} is not wired: ${built.refusal}` };
   }
   const command = placeholder ? built.command.split(STAND_IN).join(INSTALL_DIR) : built.command;
-  return { kind: "entry", command, entry: fragmentOf(cli, native, hook.name, command) };
+  const seconds = hook.timeout + HOOK_TIMEOUT_MARGIN_SECONDS;
+  return { kind: "entry", command, entry: fragmentOf(cli, native, hook.name, command, seconds) };
 }
 
 /** One word of a runner command line: its text without quotes, and whether it was quoted. */
@@ -180,6 +206,8 @@ export function parseRunnerCommand(command: string): ParsedCommand | undefined {
     event: eventName,
     onError: onErrorName,
     digest: digest.text,
+    // The command line carries no timeout, so any valid value rebuilds the same line.
+    timeout: 1,
   } as const;
   for (const platform of ["linux", "win32"] as const) {
     const wiring = wiringOf(facts, cliName, script.text, platform, dir.text);
