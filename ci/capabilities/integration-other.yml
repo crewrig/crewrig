@@ -300,6 +300,7 @@ capabilities:
       - "scripts/tests/lib/guard-asserts.ts"
       - "scripts/tests/lib/guard-tree.ts"
       - "scripts/tests/lib/mutation-copy.ts"
+      - "scripts/tests/lib/tool-worktrees.ts"
     portability: portable
     requires:
       runtime: node@24

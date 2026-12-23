@@ -252,7 +252,7 @@ const AMENDMENTS: readonly Amendment[] = [
   {
     prefix: "**Taking, inspecting, and releasing the claim.** Prefer `run` — it",
     from: "**Taking, inspecting, and releasing the claim.** Prefer",
-    to: "**Taking, inspecting, and releasing the claim.** Only a worktree under `.worktrees/` can be claimed, so no whole-tree operation runs elsewhere. Prefer",
+    to: "**Taking, inspecting, and releasing the claim.** A claim can be taken on a worktree under `.worktrees/`, and on a linked worktree of a repository that carries `.crewrig/core-paths.txt`, so a tool-created `<worktree>` is covered. Such a worktree is claimed as `@<name>`, git's own name for it, which the tool derives: pass no `--ticket` there. Each claim covers one tree. Prefer",
     requirement: "spec 0040 R2c, #2562",
   },
   {

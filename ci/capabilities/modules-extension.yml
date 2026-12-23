@@ -89,6 +89,7 @@ capabilities:
       - "scripts/usage-prune.ts"
       - "scripts/usage-query.ts"
       - "scripts/usage-task.ts"
+      - "scripts/worktree-claim.ts"
     portability: portable
     select: {mode: shadow, reads: ["artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/claude-profiles/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/library/**", "config/**", "model-mappings/**", "hooks/**"]}
     requires:
