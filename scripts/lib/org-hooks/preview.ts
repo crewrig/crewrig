@@ -1,5 +1,6 @@
 // preview.ts — the `build` preview of the organization hooks (spec 0324 R8). For each valid hook of both tiers,
-// `<outDir>/dist/<tier>/hooks/<name>/` holds the hook's files and crewrig-wiring.json: the digest of R15, the event, and
+// `<outDir>/dist/<tier>/hooks/<name>/` holds the hook's files and its wiring file (crewrig-wiring.json, or wiringFileName's
+// `_`-prefixed name when the hook takes it): the digest of R15, the event, and
 // for each CLI the entry its own file takes for that event, with the install location left as <install-dir>, or the
 // one line that names a gap (R10) or a refusal. The bytes depend only on the sources, the version root and the platform,
 // so two runs on unchanged sources write the same files.
@@ -27,6 +28,18 @@ export interface PreviewRequest {
 }
 
 /**
+ * The name of the wiring file beside a hook's own files: crewrig-wiring.json, with `_` prefixed until no top-level file of
+ * the hook takes it, so that the hook's file is never hidden (spec 0324 R8). Names are compared without case, so the choice
+ * is the same on a case-sensitive file system and on one that is not.
+ */
+export function wiringFileName(hookDir: string): string {
+  const taken = new Set(fs.readdirSync(hookDir).map((name) => name.toLowerCase()));
+  let name = WIRING_FILE;
+  while (taken.has(name.toLowerCase())) name = `_${name}`;
+  return name;
+}
+
+/**
  * Write the preview of every valid hook, and return the lines that name each gap or refusal, in hook order and CLI order.
  * The preflight has already refused every defective hook, so only valid ones are read here.
  */
@@ -41,6 +54,7 @@ export function writeHookPreview(request: PreviewRequest): string[] {
     const digest = pathDigest(dir)?.sha256;
     if (digest === undefined) throw new Error(`${hook.rel}: cannot be read`);
     const dest = path.join(request.outDir, "dist", tier, "hooks", name);
+    const wiringFile = wiringFileName(dir);
     fs.cpSync(dir, dest, { recursive: true, dereference: false });
     const facts = { tier, name, event: manifest.event, onError: manifest.onError, digest };
     const wiring: Record<string, unknown> = {};
@@ -54,7 +68,7 @@ export function writeHookPreview(request: PreviewRequest): string[] {
       }
     }
     fs.writeFileSync(
-      path.join(dest, WIRING_FILE),
+      path.join(dest, wiringFile),
       `${JSON.stringify({ event: manifest.event, digest, wiring }, null, 2)}\n`,
     );
   }

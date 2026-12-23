@@ -167,6 +167,48 @@ describe("R1, R7, R8: organization hooks are checked and previewed", () => {
     assert.deepEqual(snapshot(path.join(dir, "dist")), first);
   });
 
+  test("a hook's own file named like the wiring file is kept, and the wiring takes the first free _-prefixed name (R8)", async () => {
+    const world = await newWorld(rigs, servers);
+    const dir = world.makeOrg({
+      files: {
+        ...HOOK_FILES("org", "no-secrets"),
+        "artifacts/org/hooks/no-secrets/crewrig-wiring.json": '{"mine": true}\n',
+        "artifacts/org/hooks/no-secrets/_crewrig-wiring.json": "taken\n",
+        ...HOOK_FILES("community", "audit", "session-end"),
+        "artifacts/community/hooks/audit/CREWRIG-WIRING.JSON": "{}\n",
+      },
+    });
+
+    const run = await world.run(dir, "build");
+
+    assert.equal(run.code, 0, run.out);
+    const org = path.join(dir, "dist", "org", "hooks", "no-secrets");
+    assert.deepEqual(fs.readdirSync(org).sort(), [
+      "__crewrig-wiring.json",
+      "_crewrig-wiring.json",
+      "check.mjs",
+      "crewrig-wiring.json",
+      "hook.json",
+    ]);
+    assert.equal(
+      fs.readFileSync(path.join(org, "crewrig-wiring.json"), "utf8"),
+      '{"mine": true}\n',
+    );
+    assert.equal(fs.readFileSync(path.join(org, "_crewrig-wiring.json"), "utf8"), "taken\n");
+    const wiring = JSON.parse(fs.readFileSync(path.join(org, "__crewrig-wiring.json"), "utf8")) as {
+      event: string;
+    };
+    assert.equal(wiring.event, "pre-tool");
+    const audit = path.join(dir, "dist", "community", "hooks", "audit");
+    assert.deepEqual(fs.readdirSync(audit).sort(), [
+      "CREWRIG-WIRING.JSON",
+      "_crewrig-wiring.json",
+      "check.mjs",
+      "hook.json",
+    ]);
+    assert.equal(fs.readFileSync(path.join(audit, "CREWRIG-WIRING.JSON"), "utf8"), "{}\n");
+  });
+
   test("a defective hook exits 1 naming its hook.json, and the previous dist/ is unchanged", async () => {
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({ files: HOOKS });
