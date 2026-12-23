@@ -30,20 +30,110 @@ setup.
 |-----|----------------|
 | **Configure memory** — give assistants persistent, shared memory | [Memory](#memory), then the [MemPalace runbook](docs/runbooks/mempalace-mcp-server.md) |
 | **Author a skill, agent or hook** — write it once for every CLI | [Authoring skills, agents & commands](docs/authoring.md), [Extension authoring](docs/extension-authoring.md), and the format contract in [`artifacts/FORMAT.md`](artifacts/FORMAT.md) |
-| **Share it with colleagues** — one build, deployed to each person's CLI | [Adoption Guide](docs/adoption-guide.md) (overlay, `artifacts/community/` and `artifacts/org/` tiers, build, deploy, upstream sync) <!-- WP4 (#2114): fork-model link; swap this row together with the adopter-quick-start block --> |
+| **Share it with colleagues** — one repository for your organization, installed on each person's CLI | [Adopter quick start](#adopter-quick-start) (launcher, `init`, `build`, `setup`, `update`) |
 | **Report frictions** — turn assistant pain points into issues | [Reporting frictions](#reporting-frictions) |
 
 ## Adopter quick start
 
-<!-- adopter-quick-start:begin -->
+Your organization does not fork CrewRig. It owns a small configuration
+repository that holds only its own files, plus a **launcher**: a single
+Node.js script, `crewrig`, that downloads the CrewRig version named in
+`crewrig.pin.json`, checks its SHA-256 digest and runs it.
 
-CrewRig is adopted as a fork that holds your organization's overlay.
-**Run first: follow the [Adoption Guide](docs/adoption-guide.md), Steps 1 to 6.**
-In short:
+You need [Node.js 24 or later](https://nodejs.org/en/download), git and one
+supported AI CLI. Task, fzf, uv and yq are not required. Shared memory is the
+one extra: `setup` offers to install MemPalace through
+[pipx](https://pipx.pypa.io/).
+
+### 1. Get the launcher (organization author, once)
+
+Create an empty repository on your Git host, clone it, and download the three
+template files into its root:
+
+```bash
+git clone <your-org-repo-url>
+cd <your-org-repo>
+
+curl -fsSLO https://raw.githubusercontent.com/crewrig/crewrig/main/templates/org-repo/crewrig
+curl -fsSLO https://raw.githubusercontent.com/crewrig/crewrig/main/templates/org-repo/crewrig.pin.json
+curl -fsSLO https://raw.githubusercontent.com/crewrig/crewrig/main/templates/org-repo/README.md
+```
+
+In PowerShell, type `curl.exe` instead of `curl`. A `README.md`, `LICENSE` or
+`.gitignore` created by your Git host is accepted: the `README.md` download
+replaces the former, and `init` leaves the other two in place. Any other file
+makes `init` refuse to run.
+
+Download from `main`, not from a release tag: the pin committed at a tag can
+name an earlier prerelease. The `crewrig-<version>.tgz` asset on the
+[releases page](https://github.com/crewrig/crewrig/releases) is the framework
+itself. The launcher fetches it for you, so you never download it by hand.
+
+### 2. Initialize the organization repository (once)
+
+```bash
+node crewrig init
+```
+
+`init` creates `crewrig.config.toml`, the organization files under `config/`
+and the empty skill and agent folders under `artifacts/org/`. It also reserves
+`artifacts/community/hooks/`: this version installs no hooks from it. `init` reads your
+feedback repository from the `origin` remote; if it cannot, pass
+`--feedback-repo https://<host>/<owner>/<repo>`.
+
+Then describe your organization in `config/ORGANIZATION.md`,
+`config/TOOLS.md` and `config/teams/`, and replace the placeholders in the
+downloaded `README.md`: it is the manual your colleagues will read. Finally,
+build, review and publish:
+
+```bash
+node crewrig build   # checks your components and completes .gitignore
+git add -A
+git commit -m "🎉 Initialise our CrewRig configuration"
+git push -u origin HEAD
+```
+
+### 3. Install on each machine (every colleague)
+
+```bash
+git clone <your-org-repo-url>
+cd <your-org-repo>
+node crewrig setup --cli claude   # or gemini, copilot, antigravity
+```
+
+Restart the AI CLI afterwards.
+
+To add your personal files, start the AI CLI from the clone, run `/init-soul`
+and `/init-personal-profile`, then run `setup` again and answer `refresh`.
+
+To stay up to date, run `node crewrig update --cli <name>`: it pulls the
+organization repository, then runs `setup` again.
+
+When `setup` finds rules already installed, it asks `keep` or `refresh`:
+
+- `keep` leaves every rule file as it was. Changes to `ORGANIZATION.md`,
+  `TOOLS.md`, your personal files or the CrewRig core rules are not installed.
+- `refresh` installs them, but first deletes the existing rule files of that
+  CLI. For Claude Code, that is **every `.md` file in `~/.claude/rules/`**,
+  including files you wrote yourself: back them up first.
+
+### Upgrade CrewRig
+
+Edit `version` and `sha256` in `crewrig.pin.json` through a pull request. The
+[organization repository manual](templates/org-repo/README.md) explains where
+to read the digest, and covers extensions, optional overlays, mirrors and
+exit codes.
+
+### Advanced: fork mode
+
+Fork CrewRig only if your organization needs to change the framework itself
+and accepts to keep syncing it with upstream. Follow the
+[Adoption Guide](docs/adoption-guide.md), Steps 1 to 6. In short:
 
 ```bash
 # 1. Fork crewrig into your organization's repository, then clone your fork
-git clone <your-fork-url> && cd <your-fork>
+git clone <your-fork-url>
+cd <your-fork>
 
 # 2. Copy the configuration template. Keep canonical_repo on the upstream URL;
 #    point feedback_repo at your own repository.
@@ -53,15 +143,11 @@ cp crewrig.config.toml.template crewrig.config.toml
 task setup-claude-interactive
 ```
 
-The Adoption Guide covers the organization identity files, the build
-pipeline, every CLI's deployment, and how to stay in sync with upstream.
-Prerequisites are listed in [Prerequisites](#prerequisites).
-
-<!-- adopter-quick-start:end -->
+Fork mode needs the tools listed in [Prerequisites](#prerequisites).
 
 ## Supported Platforms
 
-| Platform | Config Target | Setup Command |
+| Platform | Config Target | Setup Command (fork mode) |
 |----------|---------------|---------------|
 | [Gemini CLI](https://github.com/google-gemini/gemini-cli) | `~/.gemini/` | `task setup-gemini-interactive` |
 | [Claude Code](https://claude.ai/code) | `~/.claude/rules/` | `task setup-claude-interactive` |
@@ -74,6 +160,10 @@ platform-specific directories. See `docs/cli-matrix.md` for the full
 per-CLI integration matrix.
 
 ## Prerequisites
+
+These tools are for fork mode and for contributors. The
+[launcher path](#adopter-quick-start) needs only Node.js 24, git and one AI
+CLI.
 
 ### Package Managers
 
@@ -116,6 +206,9 @@ per-CLI integration matrix.
 > tasks.
 
 ## Personal setup per CLI
+
+This section describes fork mode. With the launcher, follow
+[Install on each machine](#3-install-on-each-machine-every-colleague) instead.
 
 Once your fork is cloned, each person generates a personal profile and agent
 identity, then deploys the shared configuration to their CLI.
@@ -266,7 +359,11 @@ Extensions are code-based capabilities (TypeScript MCP servers) packaged
 as independent npm modules. From a single `extension.json` manifest, the
 shared render produces the tool-native form for all four supported
 command-line tools (Gemini CLI, Claude Code, GitHub Copilot CLI,
-Antigravity CLI):
+Antigravity CLI).
+
+The commands below are for fork mode. With the launcher, use
+`node crewrig extension list` and `node crewrig extension install <name>`, as the
+[organization repository manual](templates/org-repo/README.md) describes.
 
 **All CLIs (umbrella installer):**
 
