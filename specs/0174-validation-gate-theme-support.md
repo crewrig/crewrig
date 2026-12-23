@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1000
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Support System and Configurable Themes for User-Validate Gate Presentations
@@ -28,7 +28,7 @@ When a validation gate runs through the `plannotator` backend with options requi
    - In explicit `light` mode, presentations SHALL inline light theme background (`#ffffff`), text (`#111111`), and border styling directly on `<body>` and content wrappers.
 5. **Body-Scoped Stylesheets:** All `<style>` blocks defining CSS variables, classes, or `@media` queries SHALL live inside `<body>` (never in `<head>`), preserving compatibility with review viewer environments that discard or do not parse the document `<head>`.
 6. **Raw Passthrough Exemption:** The theme injection requirements SHALL NOT apply when passing raw Markdown or plain-text artifact files directly to the review viewer, as the viewer's native renderer is responsible for displaying raw Markdown according to its internal theme.
-7. **Rule and Skill Documentation:** `artifacts/core/rules/60-tools.md` and `artifacts/library/skills/user-validate/SKILL.md` SHALL be updated to document the `theme` option in `validation.conf`, explain the resolution mechanism, and provide compliant HTML template examples for adaptive (`auto`), explicit `dark`, and explicit `light` presentations.
+7. **Rule and Skill Documentation:** `artifacts/core/rules/60-tools.md` SHALL name the `theme` option among the settings of `validation.conf`. `artifacts/library/skills/user-validate/SKILL.md` SHALL document that option, explain the resolution mechanism, and provide compliant HTML template examples for adaptive (`auto`), explicit `dark`, and explicit `light` presentations.
 8. **Supersession of Light-Only Constraint:** This specification supersedes Requirement 6 of Spec 0099 by allowing adaptive (`light dark`) and explicit dark color scheme hints, while maintaining the requirement that all critical contrast declarations remain body-scoped and legible.
 
 ## Scenarios

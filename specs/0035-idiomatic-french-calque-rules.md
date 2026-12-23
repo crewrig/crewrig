@@ -5,7 +5,7 @@ status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 311
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Framework-level idiomatic-French calque catalog in core rules
@@ -45,10 +45,13 @@ prose — not only the spec-author skill during interview sessions.
    names (e.g., `spec-author`, `team-lead`), and proper nouns. These appear
    in backtick spans or inline code as-is.
 4. The calque-avoidance rule SHALL apply to all agent-authored prose directed
-   at the user (chat messages, progress updates, logbook comments, plan
-   summaries) whenever French is the active interaction language. It does NOT
-   apply to content written into the repository (commits, PR bodies, spec
-   files) — those follow the English-only project-content rule in `AGENTS.md`.
+   at the user (chat messages, progress updates, plan summaries) whenever
+   French is the active interaction language. It does NOT apply to content
+   written into the repository or posted on the forge (commits, PR bodies, spec
+   files, issue and logbook comments): that content follows the project's own
+   language rule, which for CrewRig is the English-only rule of `AGENTS.md`.
+   The section governs how French is written; it SHALL NOT change the language
+   in which the agent replies.
 5. The section SHALL be self-contained: it SHALL NOT reference
    `spec-author/SKILL.md` R17 as its source (the two documents serve
    different audiences and must remain independently readable).

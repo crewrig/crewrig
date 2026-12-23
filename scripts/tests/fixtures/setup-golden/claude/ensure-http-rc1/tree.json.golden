@@ -12,7 +12,7 @@
     {"path":"<HOME>/.claude/rules/40-expertise.md","kind":"file","mode":"0644","sha256":"repo:config/expertise/BACKEND-JAVA.md"},
     {"path":"<HOME>/.claude/rules/50-team.md","kind":"file","mode":"0644","sha256":"repo:config/teams/ATLAS.md"},
     {"path":"<HOME>/.claude/rules/60-memory.md","kind":"file","mode":"0644","sha256":"2bfff6522e635539281edf8f93b95c1c09576386644f946ad26eabadc39e9fd3"},
-    {"path":"<HOME>/.claude/rules/60-tools.md","kind":"file","mode":"0644","sha256":"d615028b3f8fdd9d0e7f9f2a4883a95228fa3f28172b8adb1d17a67dc7932632"},
+    {"path":"<HOME>/.claude/rules/60-tools.md","kind":"file","mode":"0644","sha256":"3eaa383d467c8abbf454590865db0721b32e03f0dbccaf16b5015d066c88c42c"},
     {"path":"<HOME>/.claude/rules/65-org-tools.md","kind":"file","mode":"0644","sha256":"repo:config/TOOLS.md"},
     {"path":"<HOME>/.claude/settings.json","kind":"file","mode":"0600","sha256":"062a6d3f186df3ffde5d3026a51b751ff560eb77d31d883d38a08ecb49ef4925"},
     {"path":"<HOME>/.claude/settings.json.bak.<STAMP>","kind":"file","mode":"0600","sha256":"repo:config/claude/settings.json.template"},
