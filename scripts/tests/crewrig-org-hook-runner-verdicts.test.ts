@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 
-import type { Cli } from "../lib/org-hooks/verdict.ts";
+import { VERDICTS, type Cli } from "../lib/org-hooks/verdict.ts";
 import {
   CLIS,
   digestOf,
@@ -105,3 +105,27 @@ describe(
     }
   },
 );
+
+describe("the event table: Copilot CLI pre-tool is a gap until measured (spec 0324 R4, R11)", () => {
+  test("Copilot CLI has no pre-tool event in the table", () => {
+    assert.equal(VERDICTS.copilot.events["pre-tool"], undefined);
+  });
+
+  test("the other CLIs keep the native pre-tool event of the matrix", () => {
+    assert.equal(VERDICTS.claude.events["pre-tool"], "PreToolUse");
+    assert.equal(VERDICTS.gemini.events["pre-tool"], "BeforeTool");
+    assert.equal(VERDICTS.antigravity.events["pre-tool"], "PreToolUse");
+  });
+
+  test("the runner still answers a Copilot CLI pre-tool command line", async () => {
+    const copy = makeCopy(path.join(tmp, "copilot-gap"), "copilot", { timeout: 10 });
+    const marker = path.join(tmp, "copilot-gap.log");
+    const run = await startShim(["copilot", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload: shellPayload("copilot", tmp, "echo ok"),
+      env: probeEnv(marker, "allow"),
+    });
+    assert.equal(run.code, 0);
+    assert.equal(run.stdout, ALLOW.copilot);
+    assert.equal(markerOf(marker).length, 1);
+  });
+});

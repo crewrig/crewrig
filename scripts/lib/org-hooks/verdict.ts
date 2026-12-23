@@ -136,7 +136,11 @@ export const VERDICTS: Readonly<Record<Cli, CliEntry>> = {
     deny: (reason) => JSON.stringify({ decision: "deny", reason }) + LINE_FEED,
   },
   copilot: {
-    events: { "pre-tool": "preToolUse", "session-end": "sessionEnd" },
+    // [GAP] until measured. Copilot CLI documents `preToolUse` for `~/.copilot/hooks/`, but a hook of that event once
+    // errored in the Copilot session sandbox (EPERM on its script) and Copilot denied a `task` call because of it. The
+    // measurement of spec 0324 R11 lifts this gap to `preToolUse`. Until then the runner still answers a Copilot
+    // `pre-tool` command line, because the probe needs it.
+    events: { "pre-tool": undefined, "session-end": "sessionEnd" },
     // Incomplete: `write_bash` and `write_powershell` send input to a shell and are not measured (see the header).
     shellTools: [
       { name: "bash", command: "command" },
