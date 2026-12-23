@@ -22,6 +22,8 @@ export interface PromptRow {
   readonly clis: readonly Cli[];
   /** The cancel class per asking setup (it may differ by setup). */
   readonly cancel: Readonly<Partial<Record<Cli, CancelClass>>>;
+  /** Asked by a step of a two-root run only (flow.ts, `orgSteps`), so by no step a descriptor lists. */
+  readonly twoRootOnly?: true;
 }
 
 const YES_NO = ["no", "yes"] as const;
@@ -71,6 +73,9 @@ export const PROMPT_INVENTORY: readonly PromptRow[] = Object.freeze([
   // The order is the fork-mode one the shell recorded. A two-root run offers `yes` first for this id (yesFirst,
   // tier-install.ts, issue #2392); the option set, and so `--answer overlay.org=`, is the same in both modes.
   row("overlay.org", YES_NO, CLIS, "abort"),
+  // The hooks of the organization (spec 0324 R16). A cancel ends the run: it is never read as the explicit `no` that
+  // withdraws consent and removes the installed hooks.
+  Object.freeze({ ...row("overlay.hooks", YES_NO, CLIS, "abort"), twoRootOnly: true as const }),
   row("transcripts", YES_NO, CLIS, AG_ABORT),
   row("transcripts-confirm", ["yes", "no"], CLIS, AG_ABORT),
   row("usage-capture", YES_NO, CLIS, AG_ABORT),

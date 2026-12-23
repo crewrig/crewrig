@@ -56,7 +56,7 @@ for (const [cli, d] of CELLS) {
         }
       }
       assert.ok(asked.size > 10);
-      for (const row of PROMPT_INVENTORY.filter((r) => r.clis.includes(cli))) {
+      for (const row of PROMPT_INVENTORY.filter((r) => r.clis.includes(cli) && !r.twoRootOnly)) {
         assert.ok(asked.has(row.id), `inventory row ${row.id} is asked by no step`);
       }
     });

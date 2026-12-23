@@ -319,6 +319,33 @@
     }
   },
   {
+    "id": "overlay.hooks",
+    "header": {
+      "antigravity": "Install and run the hooks of your organization? (opt-in)",
+      "claude": "Install and run the hooks of your organization? (opt-in)",
+      "copilot": "Install and run the hooks of your organization? (opt-in)",
+      "gemini": "Install and run the hooks of your organization? (opt-in)"
+    },
+    "options": [
+      "no",
+      "yes"
+    ],
+    "clis": [
+      "antigravity",
+      "claude",
+      "copilot",
+      "gemini"
+    ],
+    "condition": "two-root run only, a selected tier holds at least one valid organization hook (spec 0324 R16)",
+    "askedIn": {},
+    "cancel": {
+      "antigravity": "abort",
+      "claude": "abort",
+      "copilot": "abort",
+      "gemini": "abort"
+    }
+  },
+  {
     "id": "overlay.org",
     "header": {
       "antigravity": "Install 'org' components to ~/.gemini/config/skills? (opt-in)",

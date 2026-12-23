@@ -99,9 +99,9 @@ describe("prompts and registry", () => {
         );
         assert.notEqual(cancelClassOf(id, cli), undefined, `${cli} does not ask ${id}`);
       }
-      const inventory = PROMPT_INVENTORY.filter((row) => row.cancel[cli] !== undefined).map(
-        (row) => row.id,
-      );
+      const inventory = PROMPT_INVENTORY.filter(
+        (row) => row.cancel[cli] !== undefined && !row.twoRootOnly,
+      ).map((row) => row.id);
       assert.deepEqual([...ids].sort(), inventory.sort());
     });
   }

@@ -146,7 +146,9 @@ describe("what the declaration says", () => {
         .filter((k) => k.startsWith("prompt.") && k.endsWith(".step"))
         .map((k) => k.slice(7, -5));
       assert.deepEqual([...ids].sort(), [...asked(d)].sort());
-      const inventory = PROMPT_INVENTORY.filter((r) => r.clis.includes(cli)).map((r) => r.id);
+      const inventory = PROMPT_INVENTORY.filter((r) => r.clis.includes(cli) && !r.twoRootOnly).map(
+        (r) => r.id,
+      );
       assert.deepEqual([...ids].sort(), inventory.sort());
       for (const id of ids) {
         assert.equal(p.facts.get(`prompt.${id}.cancel`), cancelClassOf(id, cli));

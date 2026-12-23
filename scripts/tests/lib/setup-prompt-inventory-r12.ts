@@ -90,6 +90,13 @@ export const R12: readonly Row[] = [
   row("overlay.community", ["no", "yes"], ALL, "abort", "dist/community is built"),
   row("overlay.org", ["no", "yes"], ALL, "abort", "dist/org is built"),
   row(
+    "overlay.hooks",
+    ["no", "yes"],
+    ALL,
+    "abort",
+    "two-root run only, a selected tier holds at least one valid organization hook (spec 0324 R16)",
+  ),
+  row(
     "transcripts",
     ["no", "yes"],
     ALL,

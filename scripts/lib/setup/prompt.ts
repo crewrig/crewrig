@@ -55,7 +55,9 @@ export const invalidAnswerMessage = (id: string, options: readonly string[]): st
   `Error: invalid answer for '${id}': expected one of: ${options.join(", ")}`;
 export const noAnswerMessage = (id: string): string =>
   `Error: no answer for '${id}' (standard input is not a terminal); pass --answer ${id}=<value>`;
-export const cancelledMessage = (header: string): string => `Setup cancelled at: ${header}`;
+/** Names the question by the first line of its header: the lines after it only explain it. */
+export const cancelledMessage = (header: string): string =>
+  `Setup cancelled at: ${header.split("\n")[0]}`;
 
 /** The option an answer line names (its 1-based number or its name, any case), or `undefined`. */
 function resolve(line: string, options: readonly string[]): string | undefined {
