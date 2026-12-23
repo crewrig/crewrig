@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 
+import { runScript } from "../lib/org-hooks/run-script.ts";
 import { VERDICTS } from "../lib/org-hooks/verdict.ts";
 import {
   digestOf,
@@ -236,5 +237,48 @@ describe("a child that keeps stdout open does not hold the answer (spec 0324 R5,
     } finally {
       endInheritor(marker);
     }
+  });
+});
+
+describe("an exit 0 keeps the answer that reaches the runner within a second of the exit (spec 0324 R5)", () => {
+  const answer = `${JSON.stringify({ decision: "deny", reason: "written by the script's own child" })}\n`;
+
+  /** Writes a script or a child under tmp and returns its path. */
+  const writeFile = (name: string, body: string): string => {
+    const file = path.join(tmp, `${name}.mjs`);
+    fs.writeFileSync(file, body);
+    return file;
+  };
+
+  test("an answer that a child left behind writes 300 ms after the exit is taken", async () => {
+    const child = writeFile(
+      "late-child",
+      `setTimeout(() => process.stdout.write(${JSON.stringify(answer)}), 300);\n`,
+    );
+    const script = writeFile(
+      "late-answer",
+      [
+        'import { spawn } from "node:child_process";',
+        `spawn(process.execPath, [${JSON.stringify(child)}], { stdio: ["ignore", "inherit", "ignore"] }).unref();`,
+        "",
+      ].join("\n"),
+    );
+    const run = await runScript(script, tmp, "", 5);
+    assert.deepEqual(run, { ok: true, stdout: answer });
+  });
+
+  test("at the timeout an exit 0 keeps its answer, though a child it left behind still holds stdout", async () => {
+    const hold = writeFile("hold-child", "setTimeout(() => {}, 3000);\n");
+    const script = writeFile(
+      "answer-and-hold",
+      [
+        'import { spawn } from "node:child_process";',
+        `process.stdout.write(${JSON.stringify(answer)});`,
+        `spawn(process.execPath, [${JSON.stringify(hold)}], { stdio: ["ignore", "inherit", "ignore"] }).unref();`,
+        "",
+      ].join("\n"),
+    );
+    const run = await runScript(script, tmp, "", 1);
+    assert.deepEqual(run, { ok: true, stdout: answer });
   });
 });

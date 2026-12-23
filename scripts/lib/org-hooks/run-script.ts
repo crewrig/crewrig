@@ -13,8 +13,8 @@
 // Once the outcome is decided the runner lets go of the script (release): its pipes are closed and its handle is
 // unref'd, so a child that escaped the group and still holds stdout cannot keep the runner alive. A script that exits
 // 0 is answered from what it wrote: its stdout is read to its end, or for EXIT_GRACE_MS after the exit when a child it
-// left behind still holds the pipe. That child is not killed: it is the script's own background work, and the runner
-// does not wait for it.
+// left behind still holds the pipe, and never past the timeout. That child is not killed: it is the script's own
+// background work, and the runner does not wait for it.
 
 import { spawn } from "node:child_process";
 import os from "node:os";
@@ -31,8 +31,13 @@ import { NEUTRAL_LIMIT } from "./payload.ts";
  */
 export const OUTPUT_LIMIT = 2 * NEUTRAL_LIMIT + 64 * 1024;
 
-/** After a script has exited 0, how long its stdout is read for what it wrote when its end does not come. */
-const EXIT_GRACE_MS = 100;
+/**
+ * After a script has exited 0, how long its stdout is read for what it wrote when its end does not come. The grace costs
+ * time only when a child the script left behind holds the pipe, and it never runs past the timeout: the timeout ends the
+ * wait, and after a clean exit the answer is then taken from what was read, since the script itself did not time out.
+ * A second of grace covers a starved machine, and on Windows the pipe and the exit event are not ordered.
+ */
+const EXIT_GRACE_MS = 1000;
 
 /** The signals that end a run: the runner ends the script first, then itself. */
 const RUN_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
@@ -136,9 +141,19 @@ export function runScript(
       resolve(result);
     };
     const answer = (): ScriptRun => ({ ok: true, stdout: Buffer.concat(chunks).toString("utf8") });
+    /**
+     * Answers from what was read when the wait after a clean exit ends. One more turn of the event loop runs first: a
+     * read that is ready at that moment is taken, so an answer the script wrote is not lost to a timer that fired first.
+     */
+    const settleAfterExit = (): void => {
+      setImmediate(() => finish(answer()));
+    };
 
     for (const signal of RUN_SIGNALS) process.on(signal, onSignal);
-    timer = setTimeout(() => stop(`timed out after ${timeoutSeconds} s`), timeoutSeconds * 1000);
+    timer = setTimeout(() => {
+      if (exitedOk) settleAfterExit();
+      else stop(`timed out after ${timeoutSeconds} s`);
+    }, timeoutSeconds * 1000);
 
     child.stdin.on("error", () => {
       // a script that exits before it reads its input closes the pipe
@@ -167,7 +182,7 @@ export function runScript(
       else {
         exitedOk = true;
         if (stdoutEnded) finish(answer());
-        else grace = setTimeout(() => finish(answer()), EXIT_GRACE_MS);
+        else grace = setTimeout(settleAfterExit, EXIT_GRACE_MS);
       }
     });
   });
