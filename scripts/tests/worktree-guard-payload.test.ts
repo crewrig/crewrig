@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { after, before, describe, test } from "node:test";
 
-import { allowed, allowedFor, payload, refusal, refused } from "./lib/guard-asserts.ts";
+import { allowed, allowedFor, payload, refusal, refused, refusedAs } from "./lib/guard-asserts.ts";
 
 import {
   cleanEnv,
@@ -109,13 +109,12 @@ describe("payload shapes (R5; scenarios 5, 6, 7)", () => {
       // The process runs in the main checkout, which is in no worktree: only the
       // payload can put the command in scope, except where the payload carries
       // no directory and the process directory must be inside one.
-      const needsProcessDir = !/cwd|workspace|project_dir|Antigravity workspacePaths/.test(
-        JSON.stringify(build()),
-      );
-      const res = runGuard(JSON.stringify(build()), {
+      const input = JSON.stringify(build());
+      const needsProcessDir = !/cwd|workspace|project_dir|Antigravity workspacePaths/.test(input);
+      const res = runGuard(input, {
         cwd: needsProcessDir ? unclaimed.wt : unclaimed.main,
       });
-      refused(res, "771", name);
+      refusedAs(res, input, ".worktrees/771", {}, name);
     });
   }
 
@@ -246,7 +245,7 @@ describe("payload shapes (R5; scenarios 5, 6, 7)", () => {
     child.stdin.write(whole.slice(0, cut));
     await new Promise((resolve) => setTimeout(resolve, 300));
     child.stdin.end(whole.slice(cut));
-    assert.equal(await exit, 1);
+    assert.equal(await exit, 2);
     assert.equal(stderr, refusal("771"));
   });
 

@@ -19,7 +19,7 @@ import { after, before, describe, test } from "node:test";
 
 import { GUARDED_PREFIX, hookCommandLine, type Cli } from "../lib/hook-command.ts";
 import { resolveReal } from "../lib/paths.ts";
-import { allowedFor, payload, refused } from "./lib/guard-asserts.ts";
+import { allowedFor, copilotPayload, payload, refused, refusedAs } from "./lib/guard-asserts.ts";
 import { invocation, LEGS, GIT_BASH, runInvocation } from "./lib/windows-invocation.ts";
 import {
   cleanupAll,
@@ -50,7 +50,7 @@ function shape(cli: (typeof CLIS)[number], command: string, cwd: string): string
     case "Gemini CLI":
       return JSON.stringify({ cwd, hook_event_name: "BeforeTool", tool_input: { command } });
     case "Copilot CLI":
-      return JSON.stringify({ cwd, toolName: "bash", command });
+      return copilotPayload(command, cwd);
     case "Antigravity CLI":
       return JSON.stringify({
         workspacePaths: [cwd],
@@ -62,10 +62,8 @@ function shape(cli: (typeof CLIS)[number], command: string, cwd: string): string
 describe("the entry from a native working directory, a payload of each CLI's shape (R34(a))", () => {
   for (const cli of CLIS) {
     test(`${cli}: refused without a claim, with the refusal text`, () => {
-      refused(
-        runGuard(shape(cli, "git reset --hard", unclaimed.wt), { cwd: unclaimed.wt }),
-        "1328",
-      );
+      const input = shape(cli, "git reset --hard", unclaimed.wt);
+      refusedAs(runGuard(input, { cwd: unclaimed.wt }), input, ".worktrees/1328");
     });
 
     test(`${cli}: allowed with a claim, empty streams`, () => {
@@ -115,7 +113,7 @@ describe(
           input: payload("git reset --hard", unclaimed.wt),
           cwd: unclaimed.wt,
         });
-        assert.equal(res.status, 1, `${res.stdout}${res.stderr}\n${built.command}`);
+        assert.equal(res.status, 2, `${res.stdout}${res.stderr}\n${built.command}`);
         assert.match(res.stderr, /^mempalace-git-guard: prohibited whole-tree operation/m);
       });
 

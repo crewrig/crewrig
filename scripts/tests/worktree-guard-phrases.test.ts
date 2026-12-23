@@ -50,7 +50,7 @@ describe("the prohibited set and its quirks (R7)", () => {
     "git stash save",
     "git stash clear",
     "git stash  list",
-    "cd x && git reset --hard",
+    "cd . && git reset --hard",
     "git reset --hard && git stash list",
     "git clean && git stash pop",
   ];
@@ -109,6 +109,12 @@ describe("scope: where the guard enforces (R6; scenarios 1, 2)", () => {
       allowed(inWorktree(payload("git reset --hard", "C:\\Users\\ana\\crewrig\\.worktrees\\771")));
     },
   );
+
+  // R6: `cd <target> && <simple command>` judges the target alone; a target that is no directory means the
+  // `cd` fails and the command does not run, so the phrase is not refused.
+  test("cd <no such directory> && git reset --hard: the target is judged alone and is not a directory: allowed", () => {
+    allowed(inWorktree(payload("cd no-such-dir && git reset --hard", unclaimed.wt)));
+  });
 
   test("the ticket id is taken after the LAST `/.worktrees/`", () => {
     refused(inWorktree(payload("git reset --hard", "/a/.worktrees/1/b/.worktrees/2/c")), "2");

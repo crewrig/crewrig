@@ -12,7 +12,7 @@
 //
 //   TIMING_FIXTURE_CWD       the guard's process directory: the fixture main checkout
 //   TIMING_FAST_PAYLOAD      a safe command in a ticket worktree (fast path)
-//   TIMING_REFUSED_PAYLOAD   `git reset --hard` in the unclaimed ticket worktree (slow path, exit 1)
+//   TIMING_REFUSED_PAYLOAD   `git reset --hard` in the unclaimed ticket worktree (slow path, exit 2)
 //   TIMING_ALLOWED_PAYLOAD   the same command in the claimed ticket worktree (slow path, exit 0)
 //
 // Standard library only.

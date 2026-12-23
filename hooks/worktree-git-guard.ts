@@ -1,13 +1,13 @@
 /*
 provenance:
-  version: "1.0.1"
+  version: "2.0.0"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 */
 // worktree-git-guard.ts — the pre-tool guard that refuses prohibited whole-tree
-// git operations in a shared ticket worktree unless an exclusive claim is held
-// (spec 0248 R3-R13). It replaces the shell hook of the same name, which stays
-// as a forwarding shim for installations still wired to the `.sh` path (R13).
+// git operations in a shared worktree unless an exclusive claim is held (spec 0248
+// R3-R13, R43-R44). It replaces the shell hook of the same name, which stays as a
+// forwarding shim for installations still wired to the `.sh` path (R13).
 //
 // Usage: node hooks/worktree-git-guard.ts [command]   (payload on stdin)
 //   [command] fallback command text, used only when the payload carries none.
@@ -18,40 +18,87 @@ provenance:
 //    MODULE_TYPELESS_PACKAGE_JSON warning for it. It needs no `node:` built-in.
 //  - The first statement removes the `warning` listeners, which silences the
 //    entry's own deferred warning (Node.js 24.0.0's type-stripping
-//    ExperimentalWarning) and that of the claim module loaded lazily below.
+//    ExperimentalWarning) and that of the claim modules loaded lazily below.
 //  - No `uncaughtException` handler: it would blind the deprecation channel
 //    (`--throw-deprecation` in CI), which reports outside this try/catch.
 //
-// Two phases (R8, R10):
-//  - Until a prohibited command inside a ticket worktree is identified, every
-//    failure allows the command: exit 0 and zero bytes on both streams.
-//  - From that point on, every failure refuses, a failed `import()` included:
-//    an undetermined claim state is never read as `claimed`.
+// Two phases (R8, R10, R44):
+//  - Until a prohibited command has been identified, nothing is read from the
+//    disk and every failure allows the command: exit 0 and zero bytes on both
+//    streams.
+//  - From the match on, the directories the command judges are recognised by
+//    scripts/lib/worktree-claim/scope.ts (loaded only then, R11). A recognised
+//    tree is refused unless its claim is held. A failure refuses under
+//    `.worktrees/` and for a recognised tree, and allows where the tree could not
+//    be recognised.
 //
-// Allow contract (R10, R39-R42, issue #1489): every allow outcome leaves
-// through the single `allow()` below. For an Antigravity payload (a `toolCall`
-// object, or unparsable text containing `"toolCall"`, settled right after the
-// read) it writes `{"decision": "ask"}` plus a line feed to stdout, exit 0,
-// nothing on stderr: `agy` reads an empty stdout as a fail-closed denial, and
-// `ask` defers to its standard permission flow where `allow` would widen it.
-// For any other payload an allow stays zero bytes. A refusal prints nothing to
-// stdout on every payload shape.
+// Answer (R9, #2566): a refusal takes the form its payload shape reads as a
+// denial. An Antigravity payload (a `toolCall` object) gets one line
+// `{"decision":"deny","reason":…}` on stdout with exit 0; a Copilot payload (a
+// `toolName` with `toolArgs`) gets one line `{"permissionDecision":"deny",…}` on
+// stdout with exit 0; any other payload gets the message on stderr with exit 2.
+// The command is read from `toolArgs.command` for a Copilot `bash` or
+// `powershell` call, and yields no command for a Gemini tool other than
+// `run_shell_command`, so a file written with a phrase in its content is not
+// refused (R5).
 //
-// The whole decision of whether there is anything to enforce lives in this file
-// on purpose (R11): the claim module graph loads only on the slow path.
+// Allow contract (R10, R39-R42, issue #1489): every allow outcome leaves through
+// the single `allow()` below. For an Antigravity payload it writes
+// `{"decision": "ask"}` plus a line feed to stdout, exit 0, nothing on stderr:
+// `agy` reads an empty stdout as a fail-closed denial, and `ask` defers to its
+// standard permission flow where `allow` would widen it. For any other payload an
+// allow stays zero bytes.
 
 process.removeAllListeners("warning");
 
 void (async () => {
-  let ticket = "";
-  let identified = false;
-  let allowed = true;
+  type Scope = typeof import("../scripts/lib/worktree-claim/scope.ts");
+  type Verdict = ReturnType<Scope["judgeDirectory"]>;
+
   let antigravity = false;
-  let inCheckout = false;
+  let copilot = false;
+  let matched = false;
+  let plainShown = false;
+  // The display of the tree that decided the answer, once one has been recognised (R44).
+  let shown: string | undefined;
+
   // The single allow exit (R41).
   const allow = (): void => {
     if (antigravity) process.stdout.write('{"decision": "ask"}\n');
   };
+
+  // The claim tool by absolute path, named in the refusal of a checkout (R9).
+  const claimTool = async (): Promise<string> =>
+    (await import("node:path")).join(__dirname, "..", "scripts", "worktree-claim.ts");
+
+  // The refusal of R9, in the answer form of the payload shape.
+  const refuse = async (display: string, plain: boolean): Promise<void> => {
+    let checkout = false;
+    try {
+      checkout = (await import("../scripts/lib/version-root.ts")).isCheckout();
+    } catch {
+      checkout = false;
+    }
+    const head = `mempalace-git-guard: prohibited whole-tree operation in shared worktree '${display}' refused (Spec 0114 R2 / Spec 0153 R2). The command did not run.`;
+    const note = plain
+      ? " The directory is not a worktree of its own: it lies under '.worktrees/' in the main checkout, so run the command from the ticket worktree."
+      : "";
+    const hint = checkout
+      ? ` To run it, take a claim through 'node ${await claimTool()} run --agent <name> -- <command>', which needs a clean tree (an empty 'git status'), and pass quoted text (commit messages, PR bodies) through a file with 'git commit -F' or '--body-file'.`
+      : " This installation holds no claim tool, so it cannot take a claim here: run the command in your own terminal.";
+    const message = `${head}${note}${hint}`;
+    if (antigravity) {
+      process.stdout.write(`${JSON.stringify({ decision: "deny", reason: message })}\n`);
+    } else if (copilot) {
+      process.stdout.write(
+        `${JSON.stringify({ permissionDecision: "deny", permissionDecisionReason: message })}\n`,
+      );
+    } else {
+      process.stderr.write(`${message}\n`);
+      process.exitCode = 2;
+    }
+  };
+
   try {
     // Stream read (`readFileSync(0)` throws EAGAIN on a non-blocking pipe and
     // EOF on a closed or console stdin on Windows). A failed read keeps what
@@ -72,16 +119,20 @@ void (async () => {
     } catch {
       payload = undefined;
     }
+    const root =
+      typeof payload === "object" && payload !== null && !Array.isArray(payload)
+        ? (payload as Record<string, unknown>)
+        : undefined;
+    const present = (value: unknown): boolean => value !== undefined && value !== null;
 
     // R39: recognised from the payload bytes only, before anything else.
-    const toolCall =
-      typeof payload === "object" && payload !== null && !Array.isArray(payload)
-        ? (payload as Record<string, unknown>)["toolCall"]
-        : undefined;
+    const toolCall = root?.["toolCall"];
     antigravity =
       payload === undefined
         ? rawPayload.includes('"toolCall"')
         : typeof toolCall === "object" && toolCall !== null && !Array.isArray(toolCall);
+    // R5 (#2566): a Copilot CLI payload names its tool and carries its arguments.
+    copilot = root !== undefined && present(root["toolName"]) && present(root["toolArgs"]);
 
     // One segment of a `jq` path. An intermediate value that cannot be indexed
     // reads as absent (R5, R38(h)), as does `null`.
@@ -93,43 +144,59 @@ void (async () => {
       return (value as Record<string, unknown>)[segment];
     };
 
-    // The first path whose value is selected by `jq`'s `//`: neither absent,
+    // The first route whose value is selected by `jq`'s `//`: neither absent,
     // nor `null`, nor `false`. An empty string IS selected. A selected value
     // that is not a string is taken as its JSON text.
-    const pick = (paths: readonly (readonly (string | number)[])[]): string | undefined => {
-      for (const path of paths) {
-        let value: unknown = payload;
-        for (const segment of path) value = step(value, segment);
+    const pick = (
+      start: unknown,
+      routes: readonly (readonly (string | number)[])[],
+    ): string | undefined => {
+      for (const route of routes) {
+        let value: unknown = start;
+        for (const segment of route) value = step(value, segment);
         if (value === undefined || value === null || value === false) continue;
         return typeof value === "string" ? value : JSON.stringify(value);
       }
       return undefined;
     };
 
-    // The empty string counts as absent at both fallbacks, as `-z` did.
-    let command =
-      pick([
-        ["toolCall", "args", "CommandLine"],
-        ["toolCall", "args"],
-        ["tool_input", "command"],
-        ["command"],
-        ["tool_input"],
-      ]) ?? "";
+    // The command: from the Copilot arguments of a shell tool, nothing for any other
+    // Copilot tool or a Gemini tool other than the shell (R5), else the chain (R5).
+    let command = "";
+    const toolName = root?.["toolName"];
+    if (copilot && typeof toolName === "string" && /^(bash|powershell)$/.test(toolName)) {
+      let args: unknown = root?.["toolArgs"];
+      let raw: string | undefined;
+      if (typeof args === "string") {
+        const text: string = args;
+        try {
+          args = JSON.parse(text);
+        } catch {
+          raw = text;
+        }
+      }
+      command = raw ?? pick(args, [["command"]]) ?? "";
+    } else if (
+      !copilot &&
+      !(
+        root?.["hook_event_name"] === "BeforeTool" &&
+        present(root["tool_name"]) &&
+        root["tool_name"] !== "run_shell_command"
+      )
+    ) {
+      command =
+        pick(payload, [
+          ["toolCall", "args", "CommandLine"],
+          ["toolCall", "args"],
+          ["tool_input", "command"],
+          ["command"],
+          ["tool_input"],
+        ]) ?? "";
+    }
     if (command === "") command = process.argv[2] ?? "";
 
-    let cwd = pick([["cwd"], ["workspace_dir"], ["project_dir"], ["workspacePaths", 0]]);
+    let cwd = pick(payload, [["cwd"], ["workspace_dir"], ["project_dir"], ["workspacePaths", 0]]);
     if (cwd === undefined || cwd === "") cwd = process.cwd();
-
-    // On Windows a backslash reads as a forward slash (R6), so a Windows path
-    // is in scope; elsewhere it is an ordinary file-name character.
-    if (process.platform === "win32") cwd = cwd.replaceAll("\\", "/");
-    const marker = "/.worktrees/";
-    const at = cwd.lastIndexOf(marker);
-    if (at === -1) return allow();
-    const rest = cwd.slice(at + marker.length);
-    const slash = rest.indexOf("/");
-    ticket = slash === -1 ? rest : rest.slice(0, slash);
-    if (ticket === "") return allow();
 
     // R7: substring tests on the whole text, with the quirks of the shell
     // guard. The stash exemption never applies when a first-group phrase is
@@ -149,31 +216,68 @@ void (async () => {
         !stashReads.some((verb) => command.includes(`git stash ${verb}`)));
     if (!prohibited) return allow();
 
-    identified = true;
-    // The refusal names the claim tool only where the tool exists: a checkout of the framework holds
-    // scripts/worktree-claim.ts, an archive does not (spec 0319 R11, issue #2236). An undetermined mode reads as an
-    // archive, the wording that names no script.
+    matched = true;
+    let scope: Scope | undefined;
     try {
-      const { isCheckout } = await import("../scripts/lib/version-root.ts");
-      inCheckout = isCheckout();
+      scope = await import("../scripts/lib/worktree-claim/scope.ts");
     } catch {
-      inCheckout = false;
+      scope = undefined;
     }
-    const { readClaimState } = await import("../scripts/lib/worktree-claim/claim-state.ts");
-    const claim = readClaimState({ env: process.env, cwd: process.cwd(), ticket });
-    allowed = claim.state === "claimed";
+    if (scope !== undefined && scope.isClaimRun(command, process.platform)) return allow();
+
+    // A failure on one directory: refused when its `.worktrees/` id is in the literal path, allowed otherwise (R44).
+    const inline = (dir: string): Verdict | undefined => {
+      const forward = process.platform === "win32" ? dir.replaceAll("\\", "/") : dir;
+      const at = forward.lastIndexOf("/.worktrees/");
+      if (at === -1) return undefined;
+      const id = forward.slice(at + "/.worktrees/".length).split("/")[0] ?? "";
+      return id === ""
+        ? undefined
+        : { kind: "claim", name: id, tree: undefined, display: `.worktrees/${id}` };
+    };
+    let dirs: string[] = [cwd];
+    if (scope !== undefined) {
+      try {
+        dirs = [...scope.judgedDirectories(command, cwd, process.platform)];
+      } catch {
+        dirs = [cwd];
+      }
+    }
+    for (const dir of dirs) {
+      let verdict: Verdict | undefined;
+      if (scope === undefined) {
+        verdict = inline(dir);
+      } else {
+        try {
+          verdict = scope.judgeDirectory(dir, process.platform);
+        } catch {
+          verdict = inline(dir);
+        }
+      }
+      if (verdict === undefined || verdict.kind === "out") continue;
+      if (verdict.kind === "plain") {
+        shown = verdict.dir;
+        plainShown = true;
+        await refuse(verdict.dir, true);
+        return;
+      }
+      shown = verdict.display;
+      const { readClaimState } = await import("../scripts/lib/worktree-claim/claim-state.ts");
+      const claim = readClaimState({
+        env: process.env,
+        cwd: verdict.tree ?? process.cwd(),
+        ticket: verdict.name,
+        platform: process.platform,
+      });
+      if (claim.state !== "claimed") {
+        await refuse(verdict.display, false);
+        return;
+      }
+    }
+    return allow();
   } catch {
-    // Before identification: allow silently (R10). After: refuse (R8).
-    allowed = !identified;
+    // Before identification: allow silently (R10). After: refuse a recognised tree (R8, R44).
+    if (!matched || shown === undefined) return allow();
+    await refuse(shown, plainShown);
   }
-  if (!allowed) {
-    const head = `mempalace-git-guard: prohibited whole-tree operation in shared worktree '.worktrees/${ticket}' refused (Spec 0114 R2 / Spec 0153 R2).`;
-    const hint = inCheckout
-      ? " Take an exclusive claim via 'node scripts/worktree-claim.ts take --agent <name>' or use 'run' before attempting whole-tree git operations."
-      : " A whole-tree git operation in a shared worktree needs an exclusive claim on it, which this installation cannot take.";
-    process.stderr.write(`${head}${hint}\n`);
-    process.exitCode = 1;
-    return;
-  }
-  allow();
 })();

@@ -2,14 +2,22 @@
 // (spec 0248 R39-R42; issue #1489). An empty stdout from an `agy`
 // PreToolUse handler is a fail-closed denial, so every allow outcome for an
 // Antigravity payload answers `{"decision": "ask"}`; every other payload stays
-// silent, and a refusal prints nothing on stdout for every shape.
+// silent. A refusal answers in the form its shape reads (R9): a deny object on
+// stdout for Antigravity, the message on stderr with exit 2 otherwise.
 // The file name joins the `worktree-*.test.ts` CI glob.
 
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
 import { applyMutation, copyTracked } from "./lib/mutation-copy.ts";
-import { agyPayload, allowed, askAnswer, payload, refused } from "./lib/guard-asserts.ts";
+import {
+  agyPayload,
+  allowed,
+  askAnswer,
+  payload,
+  refused,
+  refusedAs,
+} from "./lib/guard-asserts.ts";
 import {
   cleanupAll,
   makeFixture,
@@ -84,11 +92,12 @@ describe("no payload, no answer (R39 accepted gap)", () => {
   });
 });
 
-describe("a refusal prints no decision on either shape (R42)", () => {
-  test("Antigravity", () => {
-    refused(runGuard(agyPayload("git reset --hard", unclaimed.wt), { cwd: unclaimed.wt }), "771");
+describe("a refusal answers in the form of its shape (R9, R42; #2566)", () => {
+  test("Antigravity: a deny object on stdout, exit 0", () => {
+    const input = agyPayload("git reset --hard", unclaimed.wt);
+    refusedAs(runGuard(input, { cwd: unclaimed.wt }), input, ".worktrees/771");
   });
-  test("tool_input", () => {
+  test("tool_input: exit 2 and the message on stderr", () => {
     refused(runGuard(payload("git reset --hard", unclaimed.wt), { cwd: unclaimed.wt }), "771");
   });
 });
