@@ -19,6 +19,13 @@ export const INPUT_LIMIT = 4 * 1024 * 1024;
  */
 export const NEUTRAL_LIMIT = 2 * INPUT_LIMIT + 64 * 1024;
 
+/**
+ * The most levels of nesting the native arguments of a call may have (spec 0324 R12). The arguments value itself counts
+ * as level 1 when it is an object or an array, and each object or array inside it is one level deeper; a scalar has none.
+ * A deeper call is refused whatever on-error says, and is not handed to the script.
+ */
+export const NESTING_LIMIT = 200;
+
 /** The standard input as read: its text, or the fact that it was too large or could not be read. */
 export interface Input {
   readonly text: string;
@@ -31,6 +38,8 @@ export type Neutral =
       readonly ok: true;
       readonly shell: boolean;
       readonly cwd: string;
+      /** The levels of nesting of the native arguments of the call; 0 for a call with none (see NESTING_LIMIT). */
+      readonly nesting: number;
       readonly input: Readonly<Record<string, unknown>>;
     }
   | { readonly ok: false; readonly cause: string };
@@ -74,7 +83,7 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
         ? undefined
         : str(cli === "copilot" ? payload.sessionId : payload.session_id);
     const input = sessionId === undefined ? { event, cli, cwd } : { event, cli, cwd, sessionId };
-    return { ok: true, shell: false, cwd, input };
+    return { ok: true, shell: false, cwd, nesting: 0, input };
   }
 
   const native = nativeTool(cli, payload);
@@ -88,6 +97,7 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
       ok: true,
       shell: false,
       cwd,
+      nesting: nestingDepth(native.input),
       input: { event, cli, cwd, tool: { kind: "other", name, input: native.input } },
     };
   }
@@ -98,6 +108,7 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
     ok: true,
     shell: true,
     cwd,
+    nesting: nestingDepth(native.input),
     input: {
       event,
       cli,
@@ -133,6 +144,23 @@ export function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
+}
+
+/**
+ * The levels of nesting of a value: the value itself is level 1 when it is an object or an array, and each object or array
+ * inside it is one level deeper; a scalar has no level. The walk keeps its own stack, so any depth is measured without
+ * recursion.
+ */
+export function nestingDepth(value: unknown): number {
+  let deepest = 0;
+  const pending: { value: unknown; level: number }[] = [{ value, level: 1 }];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const { value: current, level } = next;
+    if (typeof current !== "object" || current === null) continue;
+    deepest = Math.max(deepest, level);
+    for (const child of Object.values(current)) pending.push({ value: child, level: level + 1 });
+  }
+  return deepest;
 }
 
 /** The runner's working directory, or "" when it no longer exists: the runner then answers on-error (spec 0324 R5). */

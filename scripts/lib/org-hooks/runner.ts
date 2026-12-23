@@ -15,7 +15,15 @@ import path from "node:path";
 
 import { pathDigest } from "../setup/tree-digest.ts";
 import { isDirectory, isPlainTree } from "./copy.ts";
-import { INPUT_LIMIT, NEUTRAL_LIMIT, readInput, record, toNeutral, type Input } from "./payload.ts";
+import {
+  INPUT_LIMIT,
+  NEUTRAL_LIMIT,
+  NESTING_LIMIT,
+  readInput,
+  record,
+  toNeutral,
+  type Input,
+} from "./payload.ts";
 import { runScript } from "./run-script.ts";
 import { VERDICTS, isCli, showReason, type Cli, type NeutralEvent } from "./verdict.ts";
 
@@ -131,14 +139,19 @@ async function execute(line: Ready, input: Input): Promise<Outcome> {
   if (line.ctx.event === "pre-tool" && manifest.tools === "shell" && !neutral.shell) {
     return { kind: "allow" };
   }
+  // A call nested more than NESTING_LIMIT levels is refused whatever on-error says (spec 0324 R12). The check comes after
+  // the tools filter, so a deep call of a tool the filter excludes is still allowed without a run.
+  if (neutral.nesting > NESTING_LIMIT) {
+    return tooLarge(line, "the call is nested too deeply to be handed to the script");
+  }
   // The working directory of the CLI, or the runner's own when that one no longer exists (spec 0324 R5).
   const cwd = isDirectory(neutral.cwd) ? neutral.cwd : runnerCwd();
   if (cwd === undefined) return error("the working directory is not available");
   const shaped = cwd === neutral.cwd ? neutral.input : { ...neutral.input, cwd };
-  // A call the script cannot be handed is refused, whatever on-error says (spec 0324 R12).
+  // A call that cannot be written as JSON is refused too, whatever the reason (spec 0324 R12).
   const text = encode(shaped);
   if (text === undefined) {
-    return tooLarge(line, "the call is nested too deeply to be handed to the script");
+    return tooLarge(line, "the call cannot be written as JSON to be handed to the script");
   }
   if (Buffer.byteLength(text) > NEUTRAL_LIMIT) {
     return tooLarge(line, "the call is too large to be handed to the script");
