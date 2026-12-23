@@ -111,7 +111,6 @@ MCP servers (from mcp-config.json):
   - operator-tool
   - org-remote
   - org-stdio
-  - sequentialthinking
 
 Copilot looks for skills under .github/skills/ and agents under .github/agents/.
 Run 'node scripts/build-components.ts --target copilot' to (re)generate them.

@@ -23,7 +23,7 @@
     {"path":"<HOME>/.gemini/config","kind":"dir"},
     {"path":"<HOME>/.gemini/config/AGENTS.md","kind":"file","mode":"0644","sha256":"ad8b677f4d53d2fe3b9dc2b3138c95a9829bf1c2bd388ababcbd8f124a4a7b9a"},
     {"path":"<HOME>/.gemini/config/hooks.json","kind":"file","mode":"0600","sha256":"ed6689a62093bbb3810f4698a9552d14d79cca9c62e00ddb0d8efbde75cb4fbe"},
-    {"path":"<HOME>/.gemini/config/mcp_config.json","kind":"file","mode":"0600","sha256":"078b63fe2ac7f9b990bf9293dbfe285ea19439bceab335189aa602e8ee4221b8"},
+    {"path":"<HOME>/.gemini/config/mcp_config.json","kind":"file","mode":"0600","sha256":"34434085d87a587165056f94d2ec268d805b45b7e011523e76471258bf9d196a"},
     {"path":"<HOME>/.local","kind":"dir"},
     {"path":"<HOME>/.local/share","kind":"dir"},
     {"path":"<HOME>/.local/share/pipx","kind":"dir"},

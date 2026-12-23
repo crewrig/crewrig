@@ -63,7 +63,6 @@ Active user-level instruction files:
 <HOME>/.copilot/instructions/99-custom.instructions.md
 
 MCP servers (from mcp-config.json):
-  - sequentialthinking
 
 Note: MemPalace MCP server is NOT installed in mcp-config.json.
       Install MemPalace at the supported version, then re-run this script:

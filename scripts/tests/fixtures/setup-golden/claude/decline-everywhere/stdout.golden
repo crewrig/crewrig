@@ -11,11 +11,6 @@ Keeping existing rules. Team / expertise / level / profile selection will be ski
 Production dependencies: running 'npm ci --omit=dev --workspaces=false'...
 
 Configuring MCP servers via 'claude mcp add --scope user'...
-
-Sequential Thinking MCP server (working memory):
-  Command: npx -y @modelcontextprotocol/server-sequential-thinking
-  Sequential Thinking install skipped.
-
 MemPalace MCP server (persistent agent memory):
   Detected interpreter: <HOME>/.local/share/pipx/venvs/mempalace/bin/python (mempalace 3.12.0)
 

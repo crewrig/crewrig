@@ -18,11 +18,6 @@ User-gate validation backend (spec 0080):
 Production dependencies: running 'npm ci --omit=dev --workspaces=false'...
 
 Configuring MCP servers via 'claude mcp add --scope user'...
-
-Sequential Thinking MCP server (working memory):
-  Command: npx -y @modelcontextprotocol/server-sequential-thinking
-  sequentialthinking: registered (scope=user)
-
 MemPalace MCP server (persistent agent memory):
   Detected interpreter: <HOME>/.local/share/pipx/venvs/mempalace/bin/python (mempalace 3.12.0)
 
@@ -100,6 +95,6 @@ Active rule files:
 <HOME>/.claude/rules/65-org-tools.md
 
 MCP servers (from 'claude mcp list'):
-  sequentialthinking: node <REPO>/scripts/tls-exec.ts npx -y @modelcontextprotocol/server-sequential-thinking - ✓ Connected
+  No MCP servers configured. Use `claude mcp add` to add a server.
 
 Restart any running Claude Code session to pick up the new MCP servers.
