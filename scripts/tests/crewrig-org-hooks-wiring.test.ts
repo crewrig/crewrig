@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { hookCommandLine, type Cli, type PathArg } from "../lib/hook-command.ts";
+import { GUARDED_PREFIX, hookCommandLine, type Cli, type PathArg } from "../lib/hook-command.ts";
 import {
   INSTALL_DIR,
   parseRunnerCommand,
@@ -227,12 +227,14 @@ describe("R9: the parser inverts hookCommandLine for every quoting form", () => 
   }
 
   test("a quoted word is marked quoted, and a bare word is not", () => {
-    const parsed = parseRunnerCommand(`node "/a b/run.cjs" claude pre-tool "/x y" ${DIGEST} allow`);
+    const parsed = parseRunnerCommand(
+      `node "/a b/org-hook-runner.cjs" claude pre-tool "/x y" ${DIGEST} allow`,
+    );
     assert.deepEqual(
       parsed?.args.map((word) => word.quoted),
       [false, false, true, false, false],
     );
-    assert.equal(parsed?.script, "/a b/run.cjs");
+    assert.equal(parsed?.script, "/a b/org-hook-runner.cjs");
   });
 
   test("a line of another shape is not a runner command", () => {
@@ -245,6 +247,144 @@ describe("R9: the parser inverts hookCommandLine for every quoting form", () => 
       'node a"b',
     ]) {
       assert.equal(parseRunnerCommand(line), undefined, line);
+    }
+  });
+});
+
+describe("R9: the parser accepts exactly a line the builder writes, and returns undefined for any other", () => {
+  const LINE = `node "${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST} allow`;
+
+  test("the line the builder writes is read back, with its five arguments", () => {
+    const parsed = parseRunnerCommand(LINE);
+    assert.ok(parsed, LINE);
+    assert.deepEqual(
+      parsed.args.map((word) => word.text),
+      ["claude", "pre-tool", "/home/ana/g", DIGEST, "allow"],
+    );
+  });
+
+  test("a word after the fifth argument, or a second command, is not ours", () => {
+    for (const line of [
+      `${LINE} && echo pwned`,
+      `${LINE};`,
+      `${LINE} extra`,
+      `echo pwned && ${LINE}`,
+      `node "${RUNNER_POSIX}" claude; rm -rf x`,
+    ]) {
+      assert.equal(parseRunnerCommand(line), undefined, line);
+    }
+  });
+
+  test("spacing other than one space between two words is not ours", () => {
+    for (const line of [
+      ` ${LINE}`,
+      `${LINE} `,
+      `node  "${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}"  claude pre-tool "/home/ana/g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}" claude pre-tool  "/home/ana/g" ${DIGEST} allow`,
+      `node\t"${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}"claude pre-tool "/home/ana/g" ${DIGEST} allow`,
+    ]) {
+      assert.equal(parseRunnerCommand(line), undefined, line);
+    }
+  });
+
+  test("the script is the runner, by its exact file name", () => {
+    for (const script of [
+      "/srv/run.cjs",
+      "/srv/org-hook-runner.js",
+      "/srv/evil-org-hook-runner.cjs",
+      "/srv/Org-Hook-Runner.cjs",
+      "/srv/org-hook-runner.cjs.bak",
+      "/srv/org-hook-runner.cjs/x",
+    ]) {
+      const line = `node "${script}" claude pre-tool "/home/ana/g" ${DIGEST} allow`;
+      assert.equal(parseRunnerCommand(line), undefined, line);
+    }
+  });
+
+  test("the five arguments are a known CLI, a known event, a directory, a lower-case 64-digit digest, and allow or deny", () => {
+    const runner = (cli: string, event: string, dir: string, digest: string, onError: string) =>
+      `node "${RUNNER_POSIX}" ${cli} ${event} "${dir}" ${digest} ${onError}`;
+    for (const line of [
+      runner("nope", "pre-tool", "/home/ana/g", DIGEST, "allow"),
+      runner("claude", "stop", "/home/ana/g", DIGEST, "allow"),
+      runner("claude", "pre-tool", "/home/ana/g", "A".repeat(64), "allow"),
+      runner("claude", "pre-tool", "/home/ana/g", "a".repeat(63), "allow"),
+      runner("claude", "pre-tool", "/home/ana/g", DIGEST, "maybe"),
+      runner("claude", "pre-tool", "", DIGEST, "allow"),
+      `node "${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST}`,
+      `node "${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST} allow extra`,
+      `node "${RUNNER_POSIX}" copilot pre-tool "/home/ana/g" ${DIGEST} allow`,
+    ]) {
+      assert.equal(parseRunnerCommand(line), undefined, line);
+    }
+  });
+
+  test("a quote, a backslash or a dollar in a word is not ours, and the guard prefix is read only where the builder writes it", () => {
+    for (const line of [
+      `node "${RUNNER_POSIX}" claude pre-tool "/home/ana/"g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}" claude pre-tool "/home/ana\\g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}" claude pre-tool "/home/$HOME/g" ${DIGEST} allow`,
+      `${GUARDED_PREFIX}${LINE}`,
+    ]) {
+      assert.equal(parseRunnerCommand(line), undefined, line);
+    }
+  });
+
+  test("a line that parses rebuilds to the same bytes on the platform it was written for", () => {
+    const cases: readonly {
+      readonly cli: Cli;
+      readonly event: "pre-tool" | "session-end";
+      readonly platform: NodeJS.Platform;
+      readonly runner: string;
+      readonly dir: string;
+    }[] = [
+      {
+        cli: "claude",
+        event: "pre-tool",
+        platform: "linux",
+        runner: RUNNER_POSIX,
+        dir: "/home/Jo Doe/.crewrig/g",
+      },
+      {
+        cli: "gemini",
+        event: "session-end",
+        platform: "win32",
+        runner: "C:/crewrig/hooks/org-hook-runner.cjs",
+        dir: "C:/Users/ana/org hooks/g",
+      },
+      {
+        cli: "copilot",
+        event: "session-end",
+        platform: "win32",
+        runner: "C:/crewrig/hooks/org-hook-runner.cjs",
+        dir: "C:/Users/ana/g",
+      },
+      {
+        cli: "antigravity",
+        event: "pre-tool",
+        platform: "win32",
+        runner: "C:/crewrig/hooks/org-hook-runner.cjs",
+        dir: "C:/Users/ana/g",
+      },
+      {
+        cli: "claude",
+        event: "pre-tool",
+        platform: "linux",
+        runner: RUNNER_POSIX,
+        dir: INSTALL_DIR,
+      },
+    ];
+    for (const kase of cases) {
+      const facts = { ...FACTS, event: kase.event };
+      const command = commandOf(wiringOf(facts, kase.cli, kase.runner, kase.platform, kase.dir));
+      const parsed = parseRunnerCommand(command);
+      assert.ok(parsed, command);
+      const rebuilt = commandOf(
+        wiringOf(facts, kase.cli, parsed.script, kase.platform, parsed.args[2]?.text ?? ""),
+      );
+      assert.equal(rebuilt, command);
     }
   });
 });

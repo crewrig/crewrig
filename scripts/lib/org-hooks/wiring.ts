@@ -6,7 +6,7 @@
 // line for every quoting form, so an entry can be recognized by the directory it runs from.
 
 import { GUARDED_PREFIX, hookCommandLine } from "../hook-command.ts";
-import { VERDICTS, type Cli, type NeutralEvent } from "./verdict.ts";
+import { CLIS, VERDICTS, type Cli, type NeutralEvent } from "./verdict.ts";
 
 /** The placeholder written where the install location goes (spec 0324 R8). */
 export const INSTALL_DIR = "<install-dir>";
@@ -111,44 +111,77 @@ export interface CommandWord {
   readonly quoted: boolean;
 }
 
-/** A command line as parseRunnerCommand reads it back: the guard prefix flag, the script, and the arguments after it. */
+/** A runner command line as parseRunnerCommand reads it back: the guard prefix flag, the runner, and its five arguments. */
 export interface ParsedCommand {
   readonly guarded: boolean;
   readonly script: string;
   readonly args: readonly CommandWord[];
 }
 
+/** The file name of the runner that every organization hook entry runs (spec 0324 R9). */
+const RUNNER_FILE = "org-hook-runner.cjs";
+/** A digest of R15: SHA-256 in lower-case hexadecimal. */
+const DIGEST_FORM = /^[0-9a-f]{64}$/;
+/** One word of a line: a double-quoted word with no double quote in it, or a bare run with no space and no quote. */
+const WORD = /"([^"]*)"|([^ "]+)/y;
+
+/** The words of a line: exactly one space between two words, and none at either end or doubled (otherwise undefined). */
+function wordsOf(text: string): CommandWord[] | undefined {
+  const words: CommandWord[] = [];
+  let at = 0;
+  while (at <= text.length) {
+    WORD.lastIndex = at;
+    const match = WORD.exec(text);
+    if (match === null) return undefined;
+    const quoted = match[1] !== undefined;
+    words.push({ text: quoted ? (match[1] ?? "") : (match[2] ?? ""), quoted });
+    at = WORD.lastIndex;
+    if (at === text.length) return words;
+    if (text[at] !== " ") return undefined;
+    at += 1;
+  }
+  return undefined;
+}
+
+function isCli(text: string): text is Cli {
+  return (CLIS as readonly string[]).includes(text);
+}
+
 /**
- * The inverse of hookCommandLine (spec 0324 R9): `node "<script>" <args>` with the POSIX and PowerShell double quotes
- * (a quoted word may hold a space; the builder never writes a double quote, a backslash, a dollar or a backtick into
- * one), the bare words of cmd.exe, and the guard prefix of Windows Antigravity CLI. Returns undefined for any other
- * shape. A backslash of a Windows path is read as the forward slash the builder wrote.
+ * The inverse of hookCommandLine for the runner line of an entry (spec 0324 R9): `node "<runner>" <cli> <event> <dir>
+ * <digest> <on-error>`, with the guard prefix of Windows Antigravity CLI where the builder writes it. A line parses only
+ * when the builder writes it: one space between its words, the runner by its exact file name, a known CLI, a known event,
+ * a directory, a lower-case SHA-256 digest and `allow` or `deny`, and the builder, given those words, writes the same bytes
+ * on Linux or on Windows. Any other line is undefined, so an entry that setup did not write for a hook is never taken.
+ * The builder never writes a backslash: a Windows path is written with forward slashes, so a line with one is not its line.
  */
 export function parseRunnerCommand(command: string): ParsedCommand | undefined {
   const guarded = command.startsWith(GUARDED_PREFIX);
-  const rest = guarded ? command.slice(GUARDED_PREFIX.length) : command;
-  const words: CommandWord[] = [];
-  let at = 0;
-  while (at < rest.length) {
-    if (rest[at] === " ") {
-      at += 1;
-    } else if (rest[at] === '"') {
-      const close = rest.indexOf('"', at + 1);
-      if (close < 0) return undefined;
-      words.push({ text: rest.slice(at + 1, close), quoted: true });
-      at = close + 1;
-      if (at < rest.length && rest[at] !== " ") return undefined;
-    } else {
-      const end = rest.indexOf(" ", at);
-      const stop = end < 0 ? rest.length : end;
-      const text = rest.slice(at, stop);
-      if (text.includes('"')) return undefined;
-      words.push({ text, quoted: false });
-      at = stop;
+  const words = wordsOf(guarded ? command.slice(GUARDED_PREFIX.length) : command);
+  // Node, the runner and the five arguments, and nothing after them (R9).
+  if (words === undefined || words.length !== 7) return undefined;
+  const [node, script, cli, event, dir, digest, onError] = words;
+  if (!node || !script || !cli || !event || !dir || !digest || !onError) return undefined;
+  const scriptName = script.text.slice(script.text.lastIndexOf("/") + 1);
+  if (node.quoted || node.text !== "node" || scriptName !== RUNNER_FILE) return undefined;
+  const cliName = cli.text;
+  const eventName = event.text;
+  const onErrorName = onError.text;
+  if (!isCli(cliName) || dir.text === "" || !DIGEST_FORM.test(digest.text)) return undefined;
+  if (eventName !== "pre-tool" && eventName !== "session-end") return undefined;
+  if (onErrorName !== "allow" && onErrorName !== "deny") return undefined;
+  const facts = {
+    tier: "org",
+    name: RUNNER_FILE,
+    event: eventName,
+    onError: onErrorName,
+    digest: digest.text,
+  } as const;
+  for (const platform of ["linux", "win32"] as const) {
+    const wiring = wiringOf(facts, cliName, script.text, platform, dir.text);
+    if (wiring.kind === "entry" && wiring.command === command) {
+      return { guarded, script: script.text, args: [cli, event, dir, digest, onError] };
     }
   }
-  const [node, script, ...args] = words;
-  if (node === undefined || script === undefined) return undefined;
-  if (node.quoted || node.text !== "node") return undefined;
-  return { guarded, script: script.text, args };
+  return undefined;
 }
