@@ -223,15 +223,17 @@ const isSimpleChain = (text: string): boolean => !/[;&|<>`\r\n]/.test(text) && !
 
 /**
  * The directories a command is judged in (R6): the working directory and, when it is an existing
- * directory, the literal target of a leading `cd` (the target alone outside Windows).
+ * directory, the literal target of a leading `cd`; outside Windows, for `cd <target> && <simple command>`,
+ * the target alone.
  */
 export function judgedDirectories(command: string, cwd: string, platform: Platform): string[] {
   const form = parseLeadingCd(command, platform);
   if (form === undefined) return [cwd];
   const target = resolveCdTarget(form.target, cwd, platform);
   const reachable = isDirectory(target);
-  if (platform !== "win32" && form.separator === "&&" && isSimpleChain(form.rest)) {
-    return reachable ? [target] : [];
+  // The target replaces the working directory only when it is an existing directory (R6).
+  if (reachable && platform !== "win32" && form.separator === "&&" && isSimpleChain(form.rest)) {
+    return [target];
   }
   return reachable ? [cwd, target] : [cwd];
 }

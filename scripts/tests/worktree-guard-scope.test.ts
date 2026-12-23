@@ -252,11 +252,26 @@ describe("a leading cd is judged; the rest of the command is not (R6; #2566)", (
     allowed(runGuard(payload(`cd ${lay.fx.main} && git clean -fd`, lay.fx.wt), { cwd: lay.fx.wt }));
   });
 
-  test("cd to a directory that does not exist, && simple command: nothing runs, allowed", () => {
+  test("cd to a directory that does not exist, && simple command, from the main checkout: the working directory decides, allowed", () => {
     const missing = path.join(lay.fx.root, "missing");
     allowed(
       runGuard(payload(`cd ${missing} && git reset --hard`, lay.fx.main), { cwd: lay.fx.main }),
     );
+  });
+
+  test("cd <no existing directory> && git reset --hard, from the ticket worktree: the working directory is judged, refused (R6)", () => {
+    const input = payload("cd ../77? && git reset --hard", lay.fx.wt);
+    refusedAs(runGuard(input, { cwd: lay.fx.wt }), input, ".worktrees/771");
+  });
+
+  test("cd - && git stash, from the ticket worktree: the working directory is judged, refused (R6)", () => {
+    const input = payload("cd - && git stash", lay.fx.wt);
+    refusedAs(runGuard(input, { cwd: lay.fx.wt }), input, ".worktrees/771");
+  });
+
+  test("cd -P && git stash, from the ticket worktree: the working directory is judged, refused (R6)", () => {
+    const input = payload("cd -P && git stash", lay.fx.wt);
+    refusedAs(runGuard(input, { cwd: lay.fx.wt }), input, ".worktrees/771");
   });
 
   test("cd <marked tool worktree> && git stash, from the main checkout: refused under its @ name", () => {

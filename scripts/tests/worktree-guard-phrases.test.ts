@@ -110,10 +110,10 @@ describe("scope: where the guard enforces (R6; scenarios 1, 2)", () => {
     },
   );
 
-  // R6: `cd <target> && <simple command>` judges the target alone; a target that is no directory means the
-  // `cd` fails and the command does not run, so the phrase is not refused.
-  test("cd <no such directory> && git reset --hard: the target is judged alone and is not a directory: allowed", () => {
-    allowed(inWorktree(payload("cd no-such-dir && git reset --hard", unclaimed.wt)));
+  // R6: the payload's working directory is judged; a target replaces it only when it is an existing directory.
+  // A target that is no directory does not replace it, so the working directory (an unclaimed ticket) refuses.
+  test("cd <no such directory> && git reset --hard, from an unclaimed ticket worktree: the working directory is judged, refused", () => {
+    refused(inWorktree(payload("cd no-such-dir && git reset --hard", unclaimed.wt)), "771");
   });
 
   test("the ticket id is taken after the LAST `/.worktrees/`", () => {
