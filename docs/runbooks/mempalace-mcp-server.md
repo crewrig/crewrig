@@ -317,8 +317,8 @@ wholesale, both go, and the check that would report the missing registration
 goes with them. The session starts with no warning.
 
 The backstop is the agent-side rule in `artifacts/core/rules/60-memory.md` →
-*Session Start* → *Memory unavailable — say so, never skip silently* (spec
-0246 R13). An agent with no `mempalace_*` tool tells you so before any work.
+*Session Start* → *Memory unavailable* (spec 0246 R13). An agent with
+no `mempalace_*` tool tells you so before any work.
 To repair, run `node scripts/lib/node-floor-guard.js`, then
 `node scripts/setup-gemini-interactive.ts` as a separate step, which restores
 both, then `task mempalace:switch-http` if status does not show `http`.

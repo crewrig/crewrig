@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 415
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Record the MemPalace layered-wake-up parity gap and bound the session sweep
@@ -19,11 +19,13 @@ limitation rather than silently assumed available.
 
 ## Requirements
 
-1. The session-start sweep documented in
-   `artifacts/core/rules/60-tools.md` SHALL carry an explicit, bounded
-   token budget for its wake-up cost, covering every step of the sweep —
+1. `docs/mempalace-wakeup-budget.md` SHALL state an explicit, bounded
+   budget for the wake-up cost of the session-start sweep documented in
+   `artifacts/core/rules/60-memory.md`, covering every step of the sweep —
    including the optional system-context store mirror introduced by
-   spec 0068, when MemPalace is reachable.
+   spec 0068, when MemPalace is reachable. The rule itself SHALL say that the
+   optional mirror is the first step to drop when context is short; it need not
+   repeat the figures.
 
 2. `docs/cli-matrix.md` SHALL record the parity status of MemPalace's
    layered wake-up capability between the agent-facing MCP tool surface
@@ -49,10 +51,10 @@ limitation rather than silently assumed available.
 **Scenario:** Agent primes a session within the stated budget.
 
 Given a session opens on a project with a MemPalace wing  
-And the agent reads the Memory Activation Protocol in `60-tools.md`  
+And the agent reads the Memory Activation Protocol in `60-memory.md`  
 When the agent runs the session-start sweep  
-Then the sweep names a bounded token budget for the wake-up  
-And that budget accounts for the optional store-mirror step  
+Then the sweep runs only scoped calls and drops the optional store mirror first  
+And `docs/mempalace-wakeup-budget.md` names the bounded budget, which accounts for that optional step  
 And the agent primes its cross-session context within that budget
 
 **Scenario:** Agent encounters the documented wake-up gap.

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1727
-version: 1.3.0
+version: 1.4.0
 ---
 
 # Slim the always-loaded rules
@@ -172,6 +172,18 @@ on-demand store is `artifacts/core/system-context/`, installed to
     was reworded; all five S6 runs of the second draft answered in English. The
     merged text of this file differs from the second draft by the word
     "explicitly" in its introduction, and that last wording is not measured.
+18. **Compression of `60-memory.md` (issue #2545).** Requirement 17 applies in
+    the same way to `artifacts/core/rules/60-memory.md`, including the sections
+    *Memory Architecture*, *Knowledge Graph Conventions* and *Memory Activation
+    Summary* that requirement 2a names: they MAY be shortened, renamed or merged.
+    An obligation that `60-tools.md` states for every agent SHALL NOT be repeated
+    in full in `60-memory.md`, which MAY refer to it.
+
+    The measurement and the owner's waiver are those recorded in requirement 2a.
+    The merged text of `60-memory.md` differs from the second draft in two
+    places, and neither is measured: the checkpoint is written "immediately",
+    "before you look at the code or do any task work", and an agent without
+    memory does "not act as if" the handoff steps had run.
 
 ## Scenarios
 
@@ -201,7 +213,7 @@ Then  it is stated there, or the plan inventory of issue #2545 lists its removal
 
 **Scenario:** A relocated block stays reachable
 
-Given the *Wake-up budget* table has left `60-tools.md`
+Given the *Wake-up budget* table has left `60-tools.md` in the implementation of issue #1727
 When  an agent follows the stub that replaced it
 Then  the stub names a path that exists, the direct read of that path returns the verbatim original text, and the markdown-link check passes
 

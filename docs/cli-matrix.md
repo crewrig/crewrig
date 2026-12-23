@@ -615,7 +615,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Feature:** User-space system-context store — on-demand direct read (spec 0068)
 - **Source of truth:** `artifacts/core/system-context/`, `scripts/lib/setup/files.ts` (`install_dir` of the retired
   `common.sh`), `scripts/setup-*-interactive.ts`, `artifacts/core/rules/60-tools.md` (retrieval protocol, friction stub) and
-  `artifacts/core/rules/60-memory.md` (the four other stubs, moved by spec 0308)
+  `artifacts/core/rules/60-memory.md` (the list of the four other reference pages)
 - **Provenance stamp (spec 0316 R11, R12):** on all four CLIs the store is deployed as a stamped copy (also with
   `--link`, which would otherwise expose the authored block): each `.md` file starts with the
   `<!-- crewrig-provenance: … -->` marker that setup writes in place of the authored block
@@ -2706,8 +2706,8 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   library and the `mempalace` CLI (`wake-up`) but is **absent from the agent-facing MCP tool surface** on the installed **3.12.0**
   (pinned `>=3.12.0,<3.13`; re-verified on 3.12.0 against the 47-tool registry, issue #2344). Unlike the gaps above,
   this is **not** a cross-CLI asymmetry: all four CLIs share the one MCP surface (row 7d), so the gap is uniform across
-  them. The **MCP-only access** guard in `artifacts/core/rules/60-memory.md` forbids reaching it ad-hoc, and the
-  deterministic session-start sweep (that file's *Wake-up budget* stub; full figures in
+  them. The **MemPalace: MCP only** rule in `artifacts/core/rules/60-tools.md` forbids reaching it ad-hoc, and the
+  deterministic session-start sweep (`artifacts/core/rules/60-memory.md`; its budget is in
   `docs/mempalace-wakeup-budget.md`) is its bounded substitute. Candidate follow-up: an upstream request to expose the
   wake-up through MCP (consent-gated, out of scope for spec 0069).
 

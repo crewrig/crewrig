@@ -39,8 +39,8 @@ drawer each session.
 wake-up (`L0–L3` / `MemoryStack.wake_up()`, exposed on the CLI as
 `wake-up`) is **not** reachable from an agent's reasoning loop: it is
 absent from the MCP tool surface and is therefore forbidden by the
-**MCP-only access from the agent prompt** guard at the head of this
-MemPalace section. This deterministic sweep (the five numbered steps plus
+**MemPalace: MCP only** rule of `artifacts/core/rules/60-tools.md`.
+This deterministic sweep (the five numbered steps plus
 the optional store-mirror step) is its bounded substitute — the
 conceptual target it stands in for is MemPalace's `L0+L1` ≈ 600–900
 tokens (see issue #415 and `docs/cli-matrix.md` row 7g).
