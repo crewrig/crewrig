@@ -125,3 +125,26 @@ describe("the runner under a package.json that declares a module type", () => {
     assert.equal(markerOf(marker).length, 1);
   });
 });
+
+describe("the script under an ancestor package.json of any type (spec 0324 R18)", () => {
+  for (const type of ["commonjs", "module"]) {
+    test(`an ancestor declaring ${type} does not change how the script loads: nothing on stderr`, () => {
+      const ancestor = path.join(tmp, `ancestor-${type}`);
+      fs.mkdirSync(ancestor, { recursive: true });
+      fs.writeFileSync(
+        path.join(ancestor, "package.json"),
+        `{"name": "user", "type": "${type}"}\n`,
+      );
+      const copy = makeCopy(path.join(ancestor, "hooks"), "gemini");
+      const marker = path.join(tmp, `ancestor-${type}.log`);
+      const run = runShim(["gemini", "pre-tool", copy, digestOf(copy), "allow"], {
+        payload: shellPayload("gemini", tmp, "echo ok"),
+        env: probeEnv(marker, "deny"),
+      });
+      assert.equal(run.code, 0);
+      assert.equal(run.stdout, VERDICTS.gemini.deny(DENY_REASON));
+      assert.equal(run.stderr, "");
+      assert.equal(markerOf(marker).length, 1);
+    });
+  }
+});
