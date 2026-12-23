@@ -10,8 +10,17 @@
 
 import { callOf, shellToolOf, type Cli, type NeutralEvent } from "./verdict.ts";
 
-/** The most standard input the runner reads from a CLI; a larger payload is refused (spec 0324 R12). */
+/**
+ * The most standard input of a call that the runner hands to a script: a larger `pre-tool` call of a tool the tools filter
+ * keeps is refused, and a larger `session-end` payload is one error (spec 0324 R12).
+ */
 export const INPUT_LIMIT = 4 * 1024 * 1024;
+
+/**
+ * The most standard input the runner reads for a `pre-tool` call, so that it can tell the call's tool. A larger payload has
+ * an unknown tool and is refused whatever on-error says (spec 0324 R12).
+ */
+export const TOOL_LIMIT = 16 * 1024 * 1024;
 
 /**
  * The most neutral input the runner hands to a script (spec 0324 R6). A shell call carries its command twice, in its
@@ -26,9 +35,11 @@ export const NEUTRAL_LIMIT = 2 * INPUT_LIMIT + 64 * 1024;
  */
 export const NESTING_LIMIT = 200;
 
-/** The standard input as read: its text, or the fact that it was too large or could not be read. */
+/** The standard input as read: its text and byte count, or the fact that it was too large or could not be read. */
 export interface Input {
   readonly text: string;
+  /** The bytes read. Exact unless `overflow` is set, when the text is not kept past the limit. */
+  readonly bytes: number;
   readonly overflow: boolean;
   readonly unreadable: boolean;
 }
@@ -38,29 +49,29 @@ export type Neutral =
       readonly ok: true;
       readonly shell: boolean;
       readonly cwd: string;
-      /** The levels of nesting of the native arguments of the call; 0 for a call with none (see NESTING_LIMIT). */
-      readonly nesting: number;
+      /** The native arguments of the call, measured for nesting (NESTING_LIMIT) only once the call passes the size limit. */
+      readonly nativeInput: unknown;
       readonly input: Readonly<Record<string, unknown>>;
     }
   | { readonly ok: false; readonly cause: string };
 
-/** The standard input, read up to INPUT_LIMIT. A terminal is never read. */
-export async function readInput(): Promise<Input> {
-  if (process.stdin.isTTY) return { text: "", overflow: false, unreadable: false };
+/** The standard input, read up to `limit` bytes. A terminal is never read. */
+export async function readInput(limit: number): Promise<Input> {
+  if (process.stdin.isTTY) return { text: "", bytes: 0, overflow: false, unreadable: false };
   const chunks: Buffer[] = [];
-  let size = 0;
+  let bytes = 0;
   let overflow = false;
   try {
     for await (const chunk of process.stdin) {
       const buffer = chunk as Buffer;
-      size += buffer.length;
-      if (size > INPUT_LIMIT) overflow = true;
+      bytes += buffer.length;
+      if (bytes > limit) overflow = true;
       else chunks.push(buffer);
     }
   } catch {
-    return { text: "", overflow: false, unreadable: true };
+    return { text: "", bytes: 0, overflow: false, unreadable: true };
   }
-  return { text: Buffer.concat(chunks).toString("utf8"), overflow, unreadable: false };
+  return { text: Buffer.concat(chunks).toString("utf8"), bytes, overflow, unreadable: false };
 }
 
 /** The neutral input of spec 0324 R6, from the native payload of one CLI. */
@@ -83,7 +94,7 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
         ? undefined
         : str(cli === "copilot" ? payload.sessionId : payload.session_id);
     const input = sessionId === undefined ? { event, cli, cwd } : { event, cli, cwd, sessionId };
-    return { ok: true, shell: false, cwd, nesting: 0, input };
+    return { ok: true, shell: false, cwd, nativeInput: undefined, input };
   }
 
   const native = nativeTool(cli, payload);
@@ -97,7 +108,7 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
       ok: true,
       shell: false,
       cwd,
-      nesting: nestingDepth(native.input),
+      nativeInput: native.input,
       input: { event, cli, cwd, tool: { kind: "other", name, input: native.input } },
     };
   }
@@ -108,7 +119,7 @@ export function toNeutral(cli: Cli, event: NeutralEvent, text: string): Neutral 
     ok: true,
     shell: true,
     cwd,
-    nesting: nestingDepth(native.input),
+    nativeInput: native.input,
     input: {
       event,
       cli,

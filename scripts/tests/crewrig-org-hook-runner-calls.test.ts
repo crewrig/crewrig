@@ -1,7 +1,9 @@
 // crewrig-org-hook-runner-calls.test.ts — regression tests of the calls the runner cannot hand to a script, and of
-// the working directory of a call (spec 0324 R5, R12; findings S3 and the cwd rule of R5). A call larger than 4 MiB, or
-// nested too deeply to be written as JSON again, is refused whatever on-error says; a payload that is not JSON, and one
-// missing its fields, still follows on-error. A working directory that no longer exists falls back to the runner's own.
+// the working directory of a call (spec 0324 R5, R12; findings S3 and the cwd rule of R5). The tools filter comes first: a
+// call of a tool it excludes is allowed without a run. A call the filter keeps that is larger than 4 MiB, or nested too
+// deeply to be written as JSON again, is refused whatever on-error says, and a pre-tool payload larger than 16 MiB is
+// refused too, its tool being unknown. A payload that is not JSON, and one missing its fields, still follows on-error.
+// A working directory that no longer exists falls back to the runner's own.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -97,6 +99,97 @@ describe("a call the runner cannot hand to the script is refused whatever on-err
       run.stderr,
       "crewrig: org hook probe: the standard input exceeds 4194304 bytes; the session is unchanged\n",
     );
+    assert.deepEqual(markerOf(marker), []);
+  });
+});
+
+describe("the tools filter comes before the size limits, and the size limits before the nesting limit (spec 0324 R12)", () => {
+  // The byte count of the standard input above which a pre-tool call's tool is unknown (spec 0324 R12). Written out here
+  // so that a changed constant fails this file.
+  const TOOL_LIMIT_BYTES = 16 * 1024 * 1024;
+  const writeOf = (bytes: number): string =>
+    JSON.stringify({
+      session_id: "smoke",
+      cwd: tmp,
+      tool_name: "Write",
+      tool_input: { file_path: "out.txt", content: "a".repeat(bytes) },
+    });
+  const bashOf = (bytes: number): string =>
+    JSON.stringify({
+      session_id: "smoke",
+      cwd: tmp,
+      tool_name: "Bash",
+      tool_input: { command: "a".repeat(bytes) },
+    });
+
+  for (const onError of ["allow", "deny"] as const) {
+    test(`a Write larger than 4 MiB is allowed without a run under tools shell, with on-error ${onError}`, () => {
+      const copy = makeCopy(path.join(tmp, `write-shell-${onError}`), "claude", { tools: "shell" });
+      const marker = path.join(tmp, `write-shell-${onError}.log`);
+      const run = runShim(["claude", "pre-tool", copy, digestOf(copy), onError], {
+        payload: writeOf(INPUT_LIMIT),
+        env: probeEnv(marker, "deny"),
+      });
+      assert.equal(run.code, 0);
+      assert.equal(run.stdout, "");
+      assert.equal(run.stderr, "");
+      assert.deepEqual(markerOf(marker), []);
+    });
+
+    test(`the same Write under tools any is refused, with on-error ${onError}`, () => {
+      const copy = makeCopy(path.join(tmp, `write-any-${onError}`), "claude");
+      const marker = path.join(tmp, `write-any-${onError}.log`);
+      const run = runShim(["claude", "pre-tool", copy, digestOf(copy), onError], {
+        payload: writeOf(INPUT_LIMIT),
+        env: probeEnv(marker),
+      });
+      const cause = "crewrig: org hook probe: the standard input exceeds 4194304 bytes";
+      assert.equal(run.stdout, VERDICTS.claude.deny(cause));
+      assert.equal(run.stderr, `${cause}; the call is refused\n`);
+      assert.deepEqual(markerOf(marker), []);
+    });
+
+    for (const tools of ["shell", "any"] as const) {
+      test(`a Bash call larger than 4 MiB is refused under tools ${tools}, with on-error ${onError}`, () => {
+        const copy = makeCopy(path.join(tmp, `bash-${tools}-${onError}`), "claude", { tools });
+        const marker = path.join(tmp, `bash-${tools}-${onError}.log`);
+        const run = runShim(["claude", "pre-tool", copy, digestOf(copy), onError], {
+          payload: bashOf(INPUT_LIMIT),
+          env: probeEnv(marker),
+        });
+        const cause = "crewrig: org hook probe: the standard input exceeds 4194304 bytes";
+        assert.equal(run.stdout, VERDICTS.claude.deny(cause));
+        assert.equal(run.stderr, `${cause}; the call is refused\n`);
+        assert.deepEqual(markerOf(marker), []);
+      });
+    }
+
+    test(`a call larger than 16 MiB is refused under tools shell, whatever on-error says (${onError})`, () => {
+      const copy = makeCopy(path.join(tmp, `huge-shell-${onError}`), "claude", { tools: "shell" });
+      const marker = path.join(tmp, `huge-shell-${onError}.log`);
+      const run = runShim(["claude", "pre-tool", copy, digestOf(copy), onError], {
+        payload: writeOf(TOOL_LIMIT_BYTES),
+        env: probeEnv(marker),
+      });
+      const cause = "crewrig: org hook probe: the standard input exceeds 16777216 bytes";
+      assert.equal(run.stdout, VERDICTS.claude.deny(cause));
+      assert.equal(run.stderr, `${cause}; the call is refused\n`);
+      assert.deepEqual(markerOf(marker), []);
+    });
+  }
+
+  test("a call larger than 4 MiB is refused for its size before its nesting is measured", () => {
+    const copy = makeCopy(path.join(tmp, "sized-and-deep"), "claude");
+    const marker = path.join(tmp, "sized-and-deep.log");
+    const depth = 100_000;
+    const payload = `{"session_id":"smoke","cwd":${JSON.stringify(tmp)},"tool_name":"Bash","tool_input":{"command":"${"a".repeat(INPUT_LIMIT)}","z":${"[".repeat(depth)}${"]".repeat(depth)}}}`;
+    const run = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
+      payload,
+      env: probeEnv(marker),
+    });
+    const cause = "crewrig: org hook probe: the standard input exceeds 4194304 bytes";
+    assert.equal(run.stdout, VERDICTS.claude.deny(cause));
+    assert.equal(run.stderr, `${cause}; the call is refused\n`);
     assert.deepEqual(markerOf(marker), []);
   });
 });

@@ -19,6 +19,8 @@ import {
   INPUT_LIMIT,
   NEUTRAL_LIMIT,
   NESTING_LIMIT,
+  TOOL_LIMIT,
+  nestingDepth,
   readInput,
   record,
   toNeutral,
@@ -101,8 +103,8 @@ export function parseCommandLine(args: readonly string[]): Parsed {
 
 /** Run one hook for one CLI call. Never throws: every failure is an error under R12, reported by `failed`. */
 export async function run(args: readonly string[]): Promise<void> {
-  const input = await readInput();
   const parsed = parseCommandLine(args);
+  const input = await readInput(parsed.ctx.event === "session-end" ? INPUT_LIMIT : TOOL_LIMIT);
   if (!parsed.ok) {
     failed(parsed.ctx, `malformed command line: ${parsed.cause}`);
     return;
@@ -118,7 +120,11 @@ export async function run(args: readonly string[]): Promise<void> {
 
 async function execute(line: Ready, input: Input): Promise<Outcome> {
   if (input.unreadable) return error("the standard input cannot be read");
-  if (input.overflow) return tooLarge(line, `the standard input exceeds ${INPUT_LIMIT} bytes`);
+  if (input.overflow) {
+    // Above TOOL_LIMIT the tool is unknown: the call is refused whatever on-error says (spec 0324 R12).
+    const limit = line.ctx.event === "session-end" ? INPUT_LIMIT : TOOL_LIMIT;
+    return tooLarge(line, `the standard input exceeds ${limit} bytes`);
+  }
   const neutral = toNeutral(line.cli, line.ctx.event, input.text);
   if (!neutral.ok) return error(neutral.cause);
   // A link can read a file outside the copy, and the digest covers only what the copy holds: a copy with a link, or with
@@ -136,12 +142,15 @@ async function execute(line: Ready, input: Input): Promise<Outcome> {
   if (!read.ok) return error(read.cause);
   const manifest = read.manifest;
 
+  // The tools filter comes first (spec 0324 R12): a call of a tool it excludes is allowed without a run, whatever its size.
   if (line.ctx.event === "pre-tool" && manifest.tools === "shell" && !neutral.shell) {
     return { kind: "allow" };
   }
-  // A call nested more than NESTING_LIMIT levels is refused whatever on-error says (spec 0324 R12). The check comes after
-  // the tools filter, so a deep call of a tool the filter excludes is still allowed without a run.
-  if (neutral.nesting > NESTING_LIMIT) {
+  // A kept call over INPUT_LIMIT is refused whatever on-error says, before its nesting is measured (spec 0324 R12).
+  if (input.bytes > INPUT_LIMIT)
+    return tooLarge(line, `the standard input exceeds ${INPUT_LIMIT} bytes`);
+  // A call nested more than NESTING_LIMIT levels is refused whatever on-error says (spec 0324 R12).
+  if (nestingDepth(neutral.nativeInput) > NESTING_LIMIT) {
     return tooLarge(line, "the call is nested too deeply to be handed to the script");
   }
   // The working directory of the CLI, or the runner's own when that one no longer exists (spec 0324 R5).
