@@ -44,8 +44,10 @@ const STAND_IN = "crewrig-install-dir-placeholder";
 /** Why a pair with no native event is a gap (spec 0324 R4, R10), by CLI and neutral event. */
 const GAP_REASONS: Readonly<Partial<Record<Cli, Partial<Record<NeutralEvent, string>>>>> = {
   copilot: {
+    // Accepted by the owner as an unmeasured gap (OQ3). An earlier preToolUse hook once errored in the session sandbox
+    // (docs/cli-matrix.md): that observation is why the pair is measured before it is wired, not why it is a gap.
     "pre-tool":
-      "a preToolUse hook errored in the Copilot CLI session sandbox, and the measurement of spec 0324 R11 is not recorded yet (OQ3)",
+      "not measured, because Copilot CLI was not available on 2026-12-23 (spec 0324 R11, OQ3)",
   },
   antigravity: {
     "session-end":

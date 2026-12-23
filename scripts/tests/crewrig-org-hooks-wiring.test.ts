@@ -78,7 +78,7 @@ describe("R9: each CLI's entry is the object its own file takes for the event", 
     });
     assert.deepEqual(wiringOf(FACTS, "copilot", RUNNER_POSIX, "linux", INSTALL_DIR), {
       kind: "gap",
-      line: "crewrig build: organization hook guard (org tier): pre-tool for copilot is a gap, not wired: a preToolUse hook errored in the Copilot CLI session sandbox, and the measurement of spec 0324 R11 is not recorded yet (OQ3).",
+      line: "crewrig build: organization hook guard (org tier): pre-tool for copilot is a gap, not wired: not measured, because Copilot CLI was not available on 2026-12-23 (spec 0324 R11, OQ3).",
     });
   });
 
