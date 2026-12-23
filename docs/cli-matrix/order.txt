@@ -8,6 +8,7 @@ feature-matrix.md
 4b.md
 4c.md
 4d.md
+4e.md
 5.md
 5b.md
 5c.md
