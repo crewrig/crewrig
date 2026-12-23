@@ -1,9 +1,10 @@
 // check-agents-size.test.ts — black-box test of scripts/check-agents-size.ts.
 // Each case asserts the entry against FROZEN expectations recorded on Linux from the
 // original shell script under LC_ALL=C (fixtures/governance-oracle/check-agents-size.json.golden),
-// except the missing-file case (deviation (d)). The golden was regenerated for the spec 0270 threshold
-// (19100 B, was 22000 B): the shell script is gone, so the recording follows the TS implementation, and
-// the explicit literal assertions in each case keep the byte-exact value pinned independently of it.
+// except the missing-file case (deviation (d)). The golden was regenerated for the current threshold
+// (15200 B; the spec 0270 threshold was 19100 B, and 22000 B before it): the shell script is gone, so
+// the recording follows the TS implementation, and the explicit literal assertions in each case keep
+// the byte-exact value pinned independently of it.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -57,7 +58,7 @@ describe("check-agents-size", () => {
     const f = sized("pass.md", 100);
     const r = ts([f]);
     assert.equal(r.status, 0);
-    assert.equal(r.stdout, "OK: AGENTS.md is 100 bytes (threshold: 19100 bytes)\n");
+    assert.equal(r.stdout, "OK: AGENTS.md is 100 bytes (threshold: 15200 bytes)\n");
     assert.equal(r.stderr, "");
     sameAsShell("pass", r);
   });
@@ -69,16 +70,16 @@ describe("check-agents-size", () => {
     assert.equal(r.stdout, "");
     assert.equal(
       r.stderr,
-      "ERROR: AGENTS.md is 30000 bytes — meets or exceeds the 19100-byte threshold.\n" +
-        "Extract more content to docs/ to bring AGENTS.md below 19 100 bytes.\n",
+      "ERROR: AGENTS.md is 30000 bytes — meets or exceeds the 15200-byte threshold.\n" +
+        "Extract more content to docs/ to bring AGENTS.md below 15 200 bytes.\n",
     );
     sameAsShell("fail", r);
   });
 
   for (const [bytes, status] of [
-    [19099, 0],
-    [19100, 1],
-    [19101, 1],
+    [15199, 0],
+    [15200, 1],
+    [15201, 1],
   ] as const) {
     it(`boundary ${bytes} bytes exits ${status}`, () => {
       const f = sized(`b${bytes}.md`, bytes);
@@ -89,11 +90,11 @@ describe("check-agents-size", () => {
   }
 
   it("counts bytes, not characters", () => {
-    // 9550 x "é" = 9550 characters, 19100 bytes: fails only on a byte count.
-    const f = sized("multi.md", 9550, "é");
+    // 7600 x "é" = 7600 characters, 15200 bytes: fails only on a byte count.
+    const f = sized("multi.md", 7600, "é");
     const r = ts([f]);
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /is 19100 bytes/);
+    assert.match(r.stderr, /is 15200 bytes/);
     sameAsShell("multi", r);
   });
 
@@ -101,7 +102,7 @@ describe("check-agents-size", () => {
     sized("AGENTS.md", 42);
     const r = ts([]);
     assert.equal(r.status, 0);
-    assert.equal(r.stdout, "OK: AGENTS.md is 42 bytes (threshold: 19100 bytes)\n");
+    assert.equal(r.stdout, "OK: AGENTS.md is 42 bytes (threshold: 15200 bytes)\n");
     sameAsShell("default", r);
   });
 

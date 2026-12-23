@@ -1,14 +1,16 @@
 // governance-agent-team-protocol-split.test.ts — guards for the split of
 // docs/agent-team-protocol.md into an index plus role files (spec 0274 R3, R4, R6, R11).
 //
-// Three guards, each a function over a repository root so the mutation tests run the same
+// Four guards, each a function over a repository root so the mutation tests run the same
 // code on a mutated copy under a mkdtemp directory:
 //   - no-content-lost: every paragraph of the frozen baseline survives in the index plus the
 //     role files (multiset, link targets resolved to repo-root paths), and every baseline
 //     sentence carrying MUST / SHALL survives or is named in an exception table;
 //   - size budget: index and role files stay under their caps;
 //   - anchor resolution: every link fragment, named `*Section → Subsection*` form and index
-//     stub reaches a heading, an explicit anchor, a rule entry or a bold lead-in.
+//     stub reaches a heading, an explicit anchor, a rule entry or a bold lead-in;
+//   - staffing rule: each key sentence of the `## Staffing rule` section of orchestrator.md
+//     occurs inside that section, whatever the line wrapping (#2559).
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -473,8 +475,43 @@ export function checkAnchors(root: string): string[] {
   return failures;
 }
 
+// The `## Staffing rule` section of orchestrator.md (#2559): each key sentence must occur inside that
+// section, not merely somewhere in the file. Whitespace is collapsed before matching, so a sentence
+// wrapped over several lines still matches.
+const STAFFING_FILE = `${ROLE_DIR}/orchestrator.md`;
+const STAFFING_KEY_SENTENCES: readonly string[] = [
+  "On a tracked issue, the `trivial` tier is set or confirmed by the user, and a logbook comment quotes that confirmation.",
+  "A `complexity: trivial` line alone is not a confirmation; without one, staff the ticket as `small`.",
+  "Every pull request gets a cold `pr-reviewer`, whatever its tier.",
+];
+
+/** Line bounds of the section body: the lines after `## Staffing rule`, up to the next level-2 heading. */
+function staffingBody(lines: readonly string[]): { start: number; end: number } | undefined {
+  const start = lines.indexOf("## Staffing rule");
+  if (start === -1) return undefined;
+  const next = lines.findIndex((l, i) => i > start && /^## /.test(l));
+  return { start: start + 1, end: next === -1 ? lines.length : next };
+}
+
+function staffingFailure(sentence: string): string {
+  return `${STAFFING_FILE}: key sentence missing from "## Staffing rule": ${JSON.stringify(sentence)}`;
+}
+
+export function checkStaffingRule(root: string): string[] {
+  const lines = read(root, STAFFING_FILE).split("\n");
+  const body = staffingBody(lines);
+  if (body === undefined) return [`${STAFFING_FILE}: "## Staffing rule" heading missing`];
+  const section = lines.slice(body.start, body.end).join("\n").replace(/\s+/g, " ");
+  return STAFFING_KEY_SENTENCES.filter((s) => !section.includes(s)).map(staffingFailure);
+}
+
 function checkAll(root: string): string[] {
-  return [...checkContent(root), ...checkSizes(root), ...checkAnchors(root)];
+  return [
+    ...checkContent(root),
+    ...checkSizes(root),
+    ...checkAnchors(root),
+    ...checkStaffingRule(root),
+  ];
 }
 
 function copyTree(): string {
@@ -635,5 +672,69 @@ describe("worktree remote naming (#2470)", () => {
       stale.filter((s) => read(REPO, rel).includes(s)).map((s) => `${rel}: ${s}`),
     );
     assert.deepEqual(found, []);
+  });
+});
+
+/** A key sentence as a pattern that also matches it when its words are wrapped over any whitespace. */
+function wrappedPattern(sentence: string): RegExp {
+  const words = sentence.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(words.join("\\s+"));
+}
+
+/** Removes one key sentence from a section body; the caller fails if it is not there. */
+function dropSentence(body: string, sentence: string): string {
+  const pattern = wrappedPattern(sentence);
+  assert.match(body, pattern, `key sentence not in the section: ${sentence}`);
+  return body.replace(pattern, "");
+}
+
+/** Rewrites only the section body of the copy's orchestrator.md; the heading stays. */
+function editStaffingBody(root: string, edit: (body: string) => string): void {
+  const f = path.join(root, STAFFING_FILE);
+  const lines = fs.readFileSync(f, "utf8").split("\n");
+  const body = staffingBody(lines);
+  assert.ok(body, "the copy holds the Staffing rule heading");
+  const edited = edit(lines.slice(body.start, body.end).join("\n")).split("\n");
+  fs.writeFileSync(
+    f,
+    [...lines.slice(0, body.start), ...edited, ...lines.slice(body.end)].join("\n"),
+  );
+}
+
+describe("Staffing rule key sentences (#2559)", () => {
+  test("the section holds every key sentence", () => {
+    assert.deepEqual(checkStaffingRule(REPO), []);
+  });
+
+  test("mutation: an emptied section is caught, and only its key sentences are reported", () => {
+    // The anchor line stays: docs/agent-team-protocol.md links to orchestrator.md#team-shutdown.
+    const failures = withMutation((root) =>
+      editStaffingBody(root, (body) =>
+        body
+          .split("\n")
+          .filter((l) => ANCHOR_LINE.test(l))
+          .join("\n"),
+      ),
+    );
+    assert.deepEqual(failures, STAFFING_KEY_SENTENCES.map(staffingFailure));
+  });
+
+  for (const sentence of STAFFING_KEY_SENTENCES) {
+    test(`mutation: dropping "${sentence.slice(0, 40)}..." alone is caught`, () => {
+      const failures = withMutation((root) =>
+        editStaffingBody(root, (body) => dropSentence(body, sentence)),
+      );
+      assert.deepEqual(failures, [staffingFailure(sentence)]);
+    });
+  }
+
+  test("mutation: a key sentence moved out of the section is caught", () => {
+    // The sentence survives in the file, after the section, so only a section-scoped match fails.
+    const sentence = STAFFING_KEY_SENTENCES[2]!;
+    const failures = withMutation((root) => {
+      editStaffingBody(root, (body) => dropSentence(body, sentence));
+      fs.appendFileSync(path.join(root, STAFFING_FILE), `\n${sentence}\n`);
+    });
+    assert.deepEqual(failures, [staffingFailure(sentence)]);
   });
 });
