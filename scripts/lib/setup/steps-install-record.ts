@@ -29,6 +29,7 @@ import { foldKey, placementKey } from "./install-record.ts";
 import type { Noted, Placement, PlacementLog } from "./install-record.ts";
 import { readRecord, writeRecord } from "./install-record-file.ts";
 import {
+  activeNote,
   currentHookDigest,
   removeHookEntries,
   uncoveredEntryLines,
@@ -243,7 +244,10 @@ const installRecord: StepFn = async ({ ctx, spawn }) => {
       r: reason,
       a: aside ?? "",
     });
-    ctx.io.out(`  ${line}`);
+    // The copy of the hook goes all the same, so that its script cannot run: the entry then only fails.
+    const stays = old.kind === "hook" && KEPT.has(result.outcome);
+    const note = stays ? `; ${activeNote(ctx.cli, old.event)}, until you delete it by hand` : "";
+    ctx.io.out(`  ${line}${note}`);
     // The record follows the placement to its aside, never the original path.
     if (result.aside !== undefined && old.kind === "path") {
       const asideP: Placement = { ...old, path: result.aside };

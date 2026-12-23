@@ -41,7 +41,7 @@ describe("the hook file is left alone when it cannot be rewritten safely", () =>
       assert.equal(readHookFile(home, "claude"), text);
       assert.ok(
         lines.includes(
-          "  Left in place: ~/.claude/settings.json, the PreToolUse entry of the organization hook guard — it could not be removed",
+          "  Left in place: ~/.claude/settings.json, the PreToolUse entry of the organization hook guard — it could not be removed; it is still active, and with `on-error: deny` it refuses tool calls, until you delete it by hand",
         ),
         lines.join("\n"),
       );

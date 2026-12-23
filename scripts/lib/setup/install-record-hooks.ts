@@ -3,7 +3,8 @@
 // entries that run the runner and that no placement covers. An entry is removed only when it is on the recorded event,
 // belongs to the recorded hook and still has the recorded digest; any other is left. The entries of a run go in one
 // write, after one backup, and the file is written only when an entry goes. A file that is or lies under a link, or
-// that a rewrite would change (a duplicate key, a number JavaScript respells), is left as it is.
+// that a rewrite would change (a duplicate key, a number JavaScript respells), is left as it is. An entry that is left
+// still runs, so each line that names one says so; a file that cannot be checked is named too.
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ import path from "node:path";
 
 import { escapeControl } from "../escape-control.ts";
 import { organizationKey } from "../org-hooks/key.ts";
-import { RUNNER_FILE } from "../org-hooks/wiring.ts";
+import { NAMED_HOOK_PREFIX, RUNNER_FILE } from "../org-hooks/wiring.ts";
 import type { Cli } from "./context.ts";
 import { placementKey } from "./install-record.ts";
 import type { NotedHook, Placement } from "./install-record.ts";
@@ -19,7 +20,7 @@ import type { Digest, Removal } from "./install-record-remove.ts";
 import { ORGANIZATION_TIERS } from "./org-roots.ts";
 import { HOOK_TARGETS, runnerEntries, withoutEntries } from "./org-hook-entries.ts";
 import type { RunnerEntry } from "./org-hook-entries.ts";
-import { messageOf, readHookFile, writeHookFile } from "./org-hook-file.ts";
+import { mayHoldEntry, messageOf, readHookFile, writeHookFile } from "./org-hook-file.ts";
 import type { HookFileCtx } from "./org-hook-file.ts";
 import { restoredOrder } from "./org-hook-merge.ts";
 import { isCapture, isGuard, isTranscript } from "./session-recording-merge.ts";
@@ -65,7 +66,8 @@ export function currentHookDigest(home: string, cli: Cli, noted: NotedHook): Dig
 /**
  * Remove the recorded entries `due` from the hook file of the CLI, in one write, and say what became of each, by
  * `placementKey`. An entry that differs from its record is `changed` and stays, one that is not there is `gone`, and a
- * file that cannot be read or written without loss leaves every entry it holds (`failed`).
+ * file that cannot be read or written without loss leaves every entry it holds (`failed`). In a file that is not parsed,
+ * an entry is `gone` only when the text names no organization hook at all: the operator deleted it by hand.
  */
 export function removeHookEntries(
   ctx: HookFileCtx,
@@ -77,8 +79,9 @@ export function removeHookEntries(
   const target = HOOK_TARGETS[ctx.cli];
   try {
     const reading = readHookFile(ctx.home, target);
-    if (reading.kind === "unsafe") return all("unsafe");
     if (reading.kind === "absent") return all("gone");
+    if (reading.kind !== "read" && !mayHoldEntry(ctx.home, target)) return all("gone");
+    if (reading.kind === "unsafe") return all("unsafe");
     if (reading.kind === "unreadable") {
       ctx.io.err(`  ERROR: ${reading.reason}`);
       return all("failed");
@@ -109,6 +112,15 @@ export function removeHookEntries(
   }
 }
 
+/** What an entry on `event` that setup leaves does, whether its copy is still there or not (R12). */
+export function activeNote(cli: Cli, event: string): string {
+  const refuses =
+    event === HOOK_TARGETS[cli].events[0]
+      ? ", and with `on-error: deny` it refuses tool calls"
+      : "";
+  return `it is still active${refuses}`;
+}
+
 /** Whether a hook named `name` is still in the organization directory, in either tier. */
 function organizationHolds(orgDir: string, name: string): boolean {
   return ORGANIZATION_TIERS.some((tier) =>
@@ -119,7 +131,9 @@ function organizationHolds(orgDir: string, name: string): boolean {
 /**
  * One line for each entry that runs the runner, or that has the reserved name, and that none of `placements` covers. Such
  * an entry is never removed (R17). The line says how to clear it: by hand, or with `yes` then `no` for a hook that the
- * organization still has, since `yes` takes it in again. No command text is printed.
+ * organization still has, since `yes` takes it in again. No command text is printed. When the file cannot be checked, one
+ * line says so on every run, whatever the record holds: a lost record is an empty one from the next run on. A file whose
+ * text names no organization hook gives no line, so an organization without a hook sees nothing new (R1).
  */
 export function uncoveredEntryLines(
   home: string,
@@ -129,7 +143,18 @@ export function uncoveredEntryLines(
 ): string[] {
   const target = HOOK_TARGETS[cli];
   const reading = readHookFile(home, target);
-  if (reading.kind !== "read") return [];
+  if (reading.kind === "absent") return [];
+  if (reading.kind !== "read") {
+    if (!mayHoldEntry(home, target)) return [];
+    const why =
+      reading.kind === "unsafe"
+        ? "it is a symbolic link, lies under one, or is not a regular file"
+        : "it cannot be read as plain JSON";
+    const named = target.shape === "named" ? ` or is named ${NAMED_HOOK_PREFIX}<name>` : "";
+    return [
+      `Not checked: ~/${target.file} — ${why}, so an organization hook in it may still run; to clear it, delete by hand each entry that runs ${RUNNER_FILE}${named}`,
+    ];
+  }
   const recorded = [...placements].filter((p): p is HookPlacement => p.kind === "hook");
   const lines: string[] = [];
   for (const entry of runnerEntries(target, reading.doc)) {
@@ -145,7 +170,7 @@ export function uncoveredEntryLines(
         ? ", or run setup with overlay.hooks=yes and then with overlay.hooks=no"
         : "";
     lines.push(
-      `Left in place: ${escapeControl(`~/${target.file}, ${what}`)} — the install record does not list it, so setup does not remove it; to clear it, delete it by hand${again}`,
+      `Left in place: ${escapeControl(`~/${target.file}, ${what}`)} — the install record does not list it, so setup does not remove it; ${activeNote(cli, event)}; to clear it, delete it by hand${again}`,
     );
   }
   return lines;

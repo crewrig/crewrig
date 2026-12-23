@@ -36,7 +36,7 @@ import { pathDigest } from "./tree-digest.ts";
 /** A valid hook of a selected tier. */
 interface Candidate {
   readonly hook: Hook;
-  /** The digest of its files, taken once: what is shown, copied and wired is the same content. */
+  /** The digest of its files, taken once; `installHookCopy` refuses a copy that is not this content and `hook.text`. */
   readonly digest: string;
   /** The native event of the CLI, or `undefined` for a gap (R10). */
   readonly event: string | undefined;
@@ -95,7 +95,7 @@ function fileProblem(run: HooksRun, reading: Reading): string | undefined {
   if (reading.kind === "absent") return undefined;
   if (reading.kind === "unreadable") return reading.reason;
   if (reading.kind === "unsafe")
-    return `~/${target.file} is a symbolic link, or not a regular file.`;
+    return `~/${target.file} is a symbolic link, is not a regular file, or lies in something that is no directory.`;
   if (reading.refusal !== undefined) return messageOf(reading.refusal);
   const problem = shapeProblem(target, reading.doc);
   return problem === undefined ? undefined : `in ~/${target.file}, ${problem}.`;
@@ -132,7 +132,9 @@ function copyHooks(run: HooksRun, key: string, hooks: readonly Candidate[]) {
       return [];
     }
     try {
-      ctx.io.out(`  ${COPIED[installHookCopy(hook.dir, dest, digest)]}: ~/${rel}`);
+      ctx.io.out(
+        `  ${COPIED[installHookCopy(hook.dir, dest, { digest, text: hook.text })]}: ~/${rel}`,
+      );
     } catch (error) {
       ctx.io.err(
         `  ERROR: the organization hook ${hook.name} is not installed: ${messageOf(error)}`,
@@ -180,7 +182,7 @@ function installHooks(run: HooksRun, hooks: readonly Candidate[]): void {
   const key = organizationKey(org.dir);
   if (key === undefined) {
     ctx.io.err(
-      `Error: feedback_repo in ${CONFIG_FILE} is missing or names no repository, and organization hooks need it: their copies are kept under its name. No hook was copied or wired.`,
+      `Error: feedback_repo in ${CONFIG_FILE} is missing or names no repository, and organization hooks need it: their copies are kept under its name. No hook was copied, wired or removed: a hook installed by an earlier run, in a deselected tier too, is still active until a run succeeds.`,
     );
     throw new SetupExit(1);
   }
@@ -244,6 +246,7 @@ const orgHooks: StepFn = async ({ ctx, session, spawn }) => {
     header: hooksHeader(shown),
     options: ["no", "yes"],
     cancel: "abort",
+    shownWhenAnswered: true,
   });
   if (answer !== "yes") {
     withdraw(() => "overlay.hooks was answered no");

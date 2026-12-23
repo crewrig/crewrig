@@ -1,7 +1,9 @@
 // org-hook-file.ts — reading and writing the hook file of a CLI for the organization hooks (spec 0324 R9, R17). The file
-// is an operator's: it is never read or written through a link, a file that a rewrite would change (a duplicate key, a
+// is an operator's: it is never parsed or written through a link, a file that a rewrite would change (a duplicate key, a
 // number JavaScript respells) is read for a digest and never written, and a write comes after a backup that succeeded. The
-// Copilot CLI file is setup's own, so it goes when nothing but its skeleton is left.
+// Copilot CLI file is setup's own, so it goes when nothing but its skeleton is left. The text of a
+// file that is not parsed is only searched for the runner's name (`mayHoldEntry`), so that a hook that may still run is
+// named.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -14,8 +16,8 @@ import {
   writeJsonConfig,
   type JsonObject,
 } from "../hook-config.ts";
+import { NAMED_HOOK_PREFIX, RUNNER_FILE } from "../org-hooks/wiring.ts";
 import type { Cli, Io } from "./context.ts";
-import { guardedPath } from "./install-record-remove.ts";
 import type { HookTarget } from "./org-hook-entries.ts";
 
 export interface HookFileCtx {
@@ -33,7 +35,10 @@ interface Parsed {
   readonly refusal?: string;
 }
 
-/** What can be read of a hook file: its document, or why there is none. */
+/**
+ * What can be read of a hook file: its document, or why there is none. It is `absent` only when nothing stands on its
+ * path; `unsafe` is a link on that path, dangling or not, or anything else that is no directory and no regular file.
+ */
 export type Reading =
   | ({ readonly kind: "read" } & Parsed)
   | { readonly kind: "absent" }
@@ -59,17 +64,36 @@ const absolute = (home: string, target: HookTarget): string =>
 
 /** Read the hook file of `target` under `home`, never through a link. */
 export function readHookFile(home: string, target: HookTarget): Reading {
-  const file = guardedPath(home, target.file);
-  if (file === undefined)
-    return { kind: fs.existsSync(path.dirname(absolute(home, target))) ? "unsafe" : "absent" };
+  const file = absolute(home, target);
+  let current = home;
   try {
-    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-    if (stat === undefined) return { kind: "absent" };
-    if (!stat.isFile()) return { kind: "unsafe" };
+    for (const segment of target.file.split("/")) {
+      current = path.join(current, segment);
+      const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+      if (stat === undefined) return { kind: "absent" };
+      if (!(current === file ? stat.isFile() : stat.isDirectory())) return { kind: "unsafe" };
+    }
     const parsed = parse(file);
     return parsed === null ? { kind: "absent" } : { kind: "read", ...parsed };
   } catch (error) {
     return { kind: "unreadable", reason: messageOf(error) };
+  }
+}
+
+/**
+ * Whether an entry of an organization hook may stand in the hook file of `target` when `readHookFile` gives no document:
+ * its text, followed through a link, names the runner or the reserved prefix, or it cannot be read at all. The text only
+ * answers this question: nothing in the file is parsed or changed on its account.
+ */
+export function mayHoldEntry(home: string, target: HookTarget): boolean {
+  const file = absolute(home, target);
+  try {
+    // Reading a pipe or a device would block.
+    if (!fs.statSync(file).isFile()) return true;
+    const text = fs.readFileSync(file, "utf8");
+    return text.includes(RUNNER_FILE) || text.includes(NAMED_HOOK_PREFIX);
+  } catch {
+    return true;
   }
 }
 

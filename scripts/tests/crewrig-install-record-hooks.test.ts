@@ -41,6 +41,9 @@ const entryLine = (verb: string, cli: CliName, name: string, tail: string): stri
   `  ${verb}: ~/${HOOK_FILE[cli]}, the ${NATIVE[cli].event} entry of the organization hook ${name}${tail}`;
 const copyLine = (verb: string, cli: CliName, name: string, tail: string): string =>
   `  ${verb}: ~/${copyOf(cli, name)}${tail}`;
+/** What a line says of an entry that stays: a `pre-tool` one can refuse a call, a `session-end` one cannot. */
+const active = (cli: CliName): string =>
+  `it is still active${NATIVE[cli].neutral === "pre-tool" ? ", and with `on-error: deny` it refuses tool calls" : ""}`;
 /** The lines of a run without the one that names a backup. */
 const withoutBackup = (lines: readonly string[]): string[] =>
   lines.filter((line) => !line.startsWith("  Backed up: "));
@@ -113,7 +116,7 @@ for (const cli of CLI_NAMES) {
           "Left in place",
           cli,
           "guard",
-          " — it changed since setup wrote it, so setup does not remove it",
+          ` — it changed since setup wrote it, so setup does not remove it; ${active(cli)}, until you delete it by hand`,
         ),
         copyLine("Removed", cli, "guard", ` (${NO})`),
       ]);
@@ -189,7 +192,7 @@ for (const cli of CLI_NAMES) {
             "Left in place",
             cli,
             "guard",
-            ` — the install record does not list it, so setup does not remove it${how}`,
+            ` — the install record does not list it, so setup does not remove it; ${active(cli)}${how}`,
           ),
         ]);
         assert.equal(readHookFile(home, cli), text);

@@ -65,6 +65,8 @@ export interface Hook {
   readonly dir: string;
   /** The hook directory relative to the organization directory, with forward slashes. */
   readonly rel: string;
+  /** The text of its hook.json, which `manifest` was read from: a copy with another text is another hook. */
+  readonly text: string;
   readonly manifest: HookManifest;
 }
 
@@ -83,6 +85,7 @@ interface Candidate {
   readonly dir: string;
   readonly rel: string;
   readonly problems: string[];
+  readonly text?: string;
   readonly manifest: HookManifest | undefined;
 }
 
@@ -207,7 +210,7 @@ function checkHook(
   }
   const manifest = manifestOf(doc, name, file, problems);
   if (manifest !== undefined) scriptProblems(dir, rel, manifest.script, problems);
-  return { problems, manifest };
+  return { problems, text, manifest };
 }
 
 /** The hook directories of one tier: a visible file directly in the hooks home is an error (R1, R7). */
@@ -276,12 +279,13 @@ export function inspectHooks(orgDir: string): HookInspection {
     }
     problems.push(...candidate.problems);
     if (candidate.problems.length > 0 || sharing.length > 1) continue;
-    if (candidate.manifest === undefined) continue;
+    if (candidate.manifest === undefined || candidate.text === undefined) continue;
     hooks.push({
       tier: candidate.tier,
       name: candidate.name,
       dir: candidate.dir,
       rel: candidate.rel,
+      text: candidate.text,
       manifest: candidate.manifest,
     });
   }

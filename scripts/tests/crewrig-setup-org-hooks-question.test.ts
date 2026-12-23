@@ -56,7 +56,7 @@ describe("the header lists each hook", () => {
     assert.equal(lines[0], HOOKS_QUESTION);
     assert.equal(
       lines.at(-1),
-      "  - no-secrets (org tier, pre-tool, digest 0123456789ab) [new]: Refuses a command that prints a secret.",
+      '  - no-secrets (org tier, pre-tool, digest 0123456789ab) [new]: "Refuses a command that prints a secret."',
     );
     assert.doesNotMatch(lines.at(-1) ?? "", /0123456789abc/);
   });
