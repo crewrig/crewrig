@@ -16,9 +16,13 @@ after(() => {
   for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** An organization directory holding `files` (relative path to text), made by the test and removed after it. */
+/**
+ * An organization directory holding `files` (relative path to text), made by the test and removed after it. Its root is
+ * the real path of the temporary directory: a dangling link is judged by its target's spelling, and a Windows 8.3 short
+ * name (`RUNNER~1`) is not expanded for a target that does not exist, so a short root would read a link inside as outside.
+ */
 function orgWith(files: Record<string, string>): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-org-hooks-"));
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "crewrig-org-hooks-"));
   made.push(dir);
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
