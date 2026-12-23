@@ -23,11 +23,13 @@
 //    `bash`, `run_command`), from the Claude Code hooks reference (`PowerShell`, `Monitor`) and from the Copilot CLI hooks
 //    reference (`powershell`). The field of a Copilot tool's arguments that carries the command is not documented: the
 //    runner keeps `command` there, and the probe checks it.
-//  - Antigravity CLI's `manage_task` is measured on agy 1.6.3 (2026-12-23): with Action `send_input` it types its `Input`
+//  - Antigravity CLI's `manage_task`. The description of the tool in the agy 1.6.3 binary lists its actions as "actions:
+//    list, status, send_input, kill". Measured on agy 1.6.3 (2026-12-23): with Action `send_input` it types its `Input`
 //    into a shell that `run_command` started (the model ran `echo typed > typed.txt` through it, and PreToolUse fired
-//    with the arguments `Action`, `Input` and `TaskId`), so that call is the shell class with the command in `Input`.
-//    `kill` is measured as `other`; any other string Action is `other` without a measurement. A call with no string
-//    Action is an error that follows on-error.
+//    with the arguments `Action`, `Input` and `TaskId`), and `kill` is other. The harmless actions are `list`, `status`
+//    and `kill`, by exact string; `list` and `status` are not measured. Every other call of the tool is a shell call
+//    whose command is `Input`: `send_input`, an action outside the list, `Send_Input`, `send_input ` with a trailing
+//    space, or no Action at all. A call without a string `Input` is an error that follows on-error.
 //  - Copilot CLI documents `write_bash` and `write_powershell` ("Send input to a shell session") with no argument names
 //    (https://docs.github.com/en/copilot/reference/cli-command-reference). They are not in the list: the Copilot list is
 //    incomplete until they are measured, and that measurement comes before the `pre-tool` gap of Copilot CLI is lifted.
@@ -67,34 +69,26 @@ function isControl(code: number): boolean {
   );
 }
 
-/** A test on one argument of a native call. Each field given must hold for the call to match the test. */
-export interface ArgTest {
-  /** The argument tested. */
-  readonly arg: string;
-  /** The argument is set: it is neither absent nor `null`. */
-  readonly present?: true;
-  /** The argument is a string. */
-  readonly text?: true;
-  /** The argument is this string. */
-  readonly equals?: string;
-  /** The argument is not this string (with `text`, it is a string other than this one). */
-  readonly notEquals?: string;
-}
+/**
+ * A test on one argument of a native call. The argument satisfies it when it is set (neither absent nor `null`) and `set`
+ * is `true`, or when it is absent or `null` and `set` is `false`; or when it is exactly one of the strings of `oneOf`.
+ */
+export type ArgTest =
+  | { readonly arg: string; readonly set: boolean }
+  | { readonly arg: string; readonly oneOf: readonly string[] };
 
 /**
  * A native tool of the `shell` class: a tool known to run a command that the model gives (spec 0324 R6). A call of it is
- * `other` when `otherWhen` holds; otherwise it is a shell call whose command is the argument `command`, and it is a shell
- * call only when `shellWhen` holds. A shell call with no string command is an error that follows on-error.
+ * `other` when every test of `otherWhen` holds, and such a call runs no command the model gives. Any other call is a shell
+ * call whose command is the argument `command`; a command that is not a string is an error that follows on-error.
  */
 export interface ShellTool {
   /** The native name of the tool, as the CLI sends it. */
   readonly name: string;
   /** The argument that carries the command. */
   readonly command: string;
-  /** A call that matches this test runs no command the model gives, so it is `other`: `Monitor` with a `ws` input. */
-  readonly otherWhen?: ArgTest;
-  /** A call is a shell call only when it matches this test: `manage_task` with the Action `send_input`. */
-  readonly shellWhen?: ArgTest;
+  /** The tests that make a call `other`: all of them must hold. */
+  readonly otherWhen?: readonly ArgTest[];
 }
 
 export interface CliEntry {
@@ -116,7 +110,14 @@ export const VERDICTS: Readonly<Record<Cli, CliEntry>> = {
     shellTools: [
       { name: "Bash", command: "command" },
       { name: "PowerShell", command: "command" },
-      { name: "Monitor", command: "command", otherWhen: { arg: "ws", present: true } },
+      {
+        name: "Monitor",
+        command: "command",
+        otherWhen: [
+          { arg: "command", set: false },
+          { arg: "ws", set: true },
+        ],
+      },
     ],
     allow: "",
     deny: (reason) =>
@@ -152,8 +153,7 @@ export const VERDICTS: Readonly<Record<Cli, CliEntry>> = {
       {
         name: "manage_task",
         command: "Input",
-        otherWhen: { arg: "Action", text: true, notEquals: "send_input" },
-        shellWhen: { arg: "Action", equals: "send_input" },
+        otherWhen: [{ arg: "Action", oneOf: ["list", "status", "kill"] }],
       },
     ],
     allow: '{"decision": "ask"}' + LINE_FEED,
@@ -167,27 +167,22 @@ export function shellToolOf(cli: Cli, name: string): ShellTool | undefined {
 }
 
 /**
- * What a call of a shell tool is, from its arguments (spec 0324 R6): `other` when `otherWhen` holds; otherwise a shell
- * call, whose command is the argument `command` when `shellWhen` holds (`undefined` when it does not, or when the
- * argument is absent or not given).
+ * What a call of a shell tool is, from its arguments (spec 0324 R6): `other` when every test of `otherWhen` holds;
+ * otherwise a shell call whose command is the argument `command`, which the caller checks to be a string.
  */
 export function callOf(
   tool: ShellTool,
   args: Readonly<Record<string, unknown>>,
 ): { readonly kind: "other" } | { readonly kind: "shell"; readonly command: unknown } {
-  if (tool.otherWhen !== undefined && holds(tool.otherWhen, args)) return { kind: "other" };
-  const met = tool.shellWhen === undefined || holds(tool.shellWhen, args);
-  return { kind: "shell", command: met ? args[tool.command] : undefined };
+  if (tool.otherWhen?.every((test) => holds(test, args)) === true) return { kind: "other" };
+  return { kind: "shell", command: args[tool.command] };
 }
 
-/** Whether the arguments satisfy a test: each field that the test gives must hold. */
+/** Whether the argument of a call satisfies a test (see ArgTest). */
 function holds(test: ArgTest, args: Readonly<Record<string, unknown>>): boolean {
   const value = args[test.arg];
-  if (test.present === true && (value === undefined || value === null)) return false;
-  if (test.text === true && typeof value !== "string") return false;
-  if (test.equals !== undefined && value !== test.equals) return false;
-  if (test.notEquals !== undefined && value === test.notEquals) return false;
-  return true;
+  if ("set" in test) return (value !== undefined && value !== null) === test.set;
+  return typeof value === "string" && test.oneOf.includes(value);
 }
 
 /** Whether `value` is one of the four CLI ids. */

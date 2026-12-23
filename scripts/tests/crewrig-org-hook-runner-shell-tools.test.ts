@@ -23,7 +23,7 @@ import {
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // Written out from spec 0324 R6 and the matrix, not read from the runner's table: a tool dropped from the table fails.
-// `extra` holds the arguments without which the call is not a shell call.
+// `extra` holds the other arguments that the CLI sends with a call of the tool; the table test sends them with the field.
 interface Expected {
   readonly name: string;
   readonly field: string;
@@ -43,7 +43,8 @@ const SHELL_TOOLS: Readonly<Record<Cli, readonly Expected[]>> = {
   ],
   antigravity: [
     { name: "run_command", field: "CommandLine" },
-    // Types its Input into a shell that run_command started, with this Action only.
+    // Types its Input into a shell that run_command started, with the Action send_input (any Action outside list, status
+    // and kill, with a string Input, is a shell call too).
     { name: "manage_task", field: "Input", extra: { Action: "send_input", TaskId: "task-1" } },
   ],
 };
