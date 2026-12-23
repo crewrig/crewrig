@@ -103,19 +103,31 @@ node crewrig setup --cli claude   # or gemini, copilot, antigravity
 
 Restart the AI CLI afterwards.
 
-To add your personal files, start the AI CLI from the clone, run `/init-soul`
-and `/init-personal-profile`, then run `setup` again and answer `refresh`.
-
-To stay up to date, run `node crewrig update --cli <name>`: it pulls the
-organization repository, then runs `setup` again.
-
-When `setup` finds rules already installed, it asks `keep` or `refresh`:
+When `setup` finds rule files already in place, it asks `keep` or `refresh`:
 
 - `keep` leaves every rule file as it was. Changes to `ORGANIZATION.md`,
-  `TOOLS.md`, your personal files or the CrewRig core rules are not installed.
+  `TOOLS.md`, `AGENTS.org.md`, your personal files or the CrewRig core rules
+  are not installed. Skills and agents are still installed.
 - `refresh` installs them, but first deletes the existing rule files of that
-  CLI. For Claude Code, that is **every `.md` file in `~/.claude/rules/`**,
-  including files you wrote yourself: back them up first.
+  CLI, including files you wrote yourself, with no backup. It removes every
+  file or link that matches the pattern below, at the top level of the
+  directory only:
+
+| CLI | Directory | Files deleted |
+| --- | --- | --- |
+| Claude Code | `~/.claude/rules/` | `*.md` |
+| Gemini CLI | `~/.gemini/` | `[0-9][0-9]_*.md` (names starting with two digits and `_`) |
+| Copilot CLI | `~/.copilot/instructions/` | `*.instructions.md` |
+| Antigravity CLI | `~/.gemini/antigravity-cli/` | `[0-9][0-9]_*.md` |
+
+To add your personal files, start the AI CLI from the clone and run `/init-soul`
+and `/init-personal-profile`. With Antigravity CLI, start each one with
+`--new-project` (`agy -i "/init-soul" --new-project`); without it, `agy` can
+resolve against another project and write the files elsewhere. Then back up any
+rule file of your own listed above, run `setup` again and answer `refresh`.
+
+To stay up to date, run `node crewrig update --cli <name>`: it pulls the
+organization repository, then runs `setup` again, with the same question.
 
 ### Upgrade CrewRig
 
@@ -335,7 +347,9 @@ for what each CLI resolves it to.
 | MCP Server | External tool integration |
 | Theme | UI theme fragment |
 
-Build and install components:
+Build and install components. The commands below are for fork mode. With the
+launcher, use `node crewrig build` to compile your components into `dist/` as a
+preview; `node crewrig setup` and `node crewrig update` install them.
 
 ```bash
 task build-components           # Both tools
