@@ -288,5 +288,3 @@ export function inspectHooks(orgDir: string): HookInspection {
   // A level above both homes (artifacts itself) is reached by each tier: the same line is printed once.
   return { hooks, problems: [...new Set(problems)], links: [...new Set(links)] };
 }
-
-export { holdsHook } from "./manifest-files.ts";

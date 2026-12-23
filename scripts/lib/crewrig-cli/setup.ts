@@ -8,7 +8,6 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { Io } from "../build-components/types.ts";
-import { holdsHook } from "../org-hooks/manifest.ts";
 import type { SetupDescriptor, StdinLike } from "../setup/descriptor.ts";
 import { preflightOrganization } from "../setup/org-preflight.ts";
 import { OverlayLinkError, refuseEscapingLink } from "../setup/org-roots.ts";
@@ -91,12 +90,6 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
   const yaml = await loadVendoredYaml(request.versionRoot);
   const versionRoot = request.versionRoot;
   if (preflightOrganization({ orgDir, command: "setup", io, versionRoot, yaml }) !== 0) return 1;
-  // Interim until setup installs organization hooks (spec 0324 R16): `build` checks and previews them, and no hook is
-  // copied or wired here yet.
-  if (holdsHook(orgDir))
-    io.out(
-      "crewrig setup: organization hooks are not installed by this version; node crewrig build checks and previews them.",
-    );
   warnIgnoreLines(request);
 
   const staging = temporaryDirectory();

@@ -10,23 +10,23 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { escapeControl } from "../escape-control.ts";
-import {
-  backupFile,
-  LossyJsonError,
-  readJsonConfig,
-  writeJsonConfig,
-  type JsonObject,
-} from "../hook-config.ts";
 import { organizationKey } from "../org-hooks/key.ts";
 import { RUNNER_FILE } from "../org-hooks/wiring.ts";
-import type { Cli, Io } from "./context.ts";
+import type { Cli } from "./context.ts";
 import { placementKey } from "./install-record.ts";
 import type { NotedHook, Placement } from "./install-record.ts";
-import { guardedPath } from "./install-record-remove.ts";
 import type { Digest, Removal } from "./install-record-remove.ts";
 import { ORGANIZATION_TIERS } from "./org-roots.ts";
 import { HOOK_TARGETS, runnerEntries, withoutEntries } from "./org-hook-entries.ts";
-import type { HookTarget, RunnerEntry } from "./org-hook-entries.ts";
+import type { RunnerEntry } from "./org-hook-entries.ts";
+import { messageOf, readHookFile, writeHookFile } from "./org-hook-file.ts";
+import type { HookFileCtx } from "./org-hook-file.ts";
+import { restoredOrder } from "./org-hook-merge.ts";
+import { isCapture, isGuard, isTranscript } from "./session-recording-merge.ts";
+
+/** Whether session recording takes `handler` out and appends it again when it rewrites a hook file. */
+const isFramework = (handler: unknown): boolean =>
+  isGuard(handler) || isTranscript(handler) || isCapture(handler);
 
 /** A recorded wiring entry. */
 export type HookPlacement = Extract<Placement, { kind: "hook" }>;
@@ -53,85 +53,13 @@ function intact(entry: RunnerEntry, p: HookPlacement): boolean {
   return entry.name === undefined || belongs(entry, p);
 }
 
-/**
- * A parsed hook file. `refusal` is set when a rewrite would change something in it: such a document is good for a digest,
- * never for a write.
- */
-interface Parsed {
-  readonly doc: JsonObject;
-  readonly refusal?: string;
-}
-
-/** What can be read of a hook file: its document, or why there is none. */
-type Reading =
-  | ({ readonly kind: "read"; readonly file: string } & Parsed)
-  | { readonly kind: "absent" }
-  | { readonly kind: "unsafe" }
-  | { readonly kind: "unreadable"; readonly reason: string };
-
-function parse(file: string): Parsed | null {
-  try {
-    return readJsonConfig(file, { lossless: true });
-  } catch (error) {
-    if (!(error instanceof LossyJsonError)) throw error;
-    const plain = readJsonConfig(file);
-    return plain === null ? null : { doc: plain.doc, refusal: error.message };
-  }
-}
-
-const messageOf = (error: unknown): string =>
-  escapeControl(error instanceof Error ? error.message : String(error));
-
-/** Read the hook file of `target` under `home`, never through a link. */
-function readTarget(home: string, target: HookTarget): Reading {
-  const file = guardedPath(home, target.file);
-  const parent = path.join(home, ...target.file.split("/").slice(0, -1));
-  if (file === undefined) return { kind: fs.existsSync(parent) ? "unsafe" : "absent" };
-  try {
-    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-    if (stat === undefined) return { kind: "absent" };
-    if (!stat.isFile()) return { kind: "unsafe" };
-    const parsed = parse(file);
-    return parsed === null ? { kind: "absent" } : { kind: "read", file, ...parsed };
-  } catch (error) {
-    return { kind: "unreadable", reason: messageOf(error) };
-  }
-}
-
 /** The digest of the entry the run wrote for `noted`; `undefined` when the hook file holds none. */
 export function currentHookDigest(home: string, cli: Cli, noted: NotedHook): Digest | undefined {
   const target = HOOK_TARGETS[cli];
-  const reading = readTarget(home, target);
+  const reading = readHookFile(home, target);
   if (reading.kind !== "read") return undefined;
   const entry = runnerEntries(target, reading.doc).findLast((held) => belongs(held, noted));
   return entry === undefined ? undefined : digestOf(entry);
-}
-
-export interface HookRecordCtx {
-  readonly home: string;
-  readonly cli: Cli;
-  readonly io: Pick<Io, "out" | "err">;
-}
-
-/** Whether nothing is left of the Copilot CLI file, which is setup's own (`version` and an empty `hooks`). */
-function isBare(target: HookTarget, doc: JsonObject): boolean {
-  if (target.shape !== "flat") return false;
-  const hooks = doc["hooks"];
-  const empty = typeof hooks === "object" && hooks !== null && Object.keys(hooks).length === 0;
-  return empty && Object.keys(doc).every((key) => key === "version" || key === "hooks");
-}
-
-/** Back `file` up, then write `doc` over it, or remove it when only setup's own skeleton is left. */
-function rewrite(ctx: HookRecordCtx, target: HookTarget, file: string, doc: JsonObject): boolean {
-  const backup = backupFile(file, { warn: ctx.io.err });
-  if (backup.status !== "made") {
-    ctx.io.err(`  ERROR: could not back up ${escapeControl(file)}; leaving it untouched.`);
-    return false;
-  }
-  ctx.io.out(`  Backed up: ${path.basename(file)} -> ${path.basename(backup.path)}`);
-  if (isBare(target, doc)) fs.rmSync(file);
-  else writeJsonConfig(file, doc);
-  return true;
 }
 
 /**
@@ -140,7 +68,7 @@ function rewrite(ctx: HookRecordCtx, target: HookTarget, file: string, doc: Json
  * file that cannot be read or written without loss leaves every entry it holds (`failed`).
  */
 export function removeHookEntries(
-  ctx: HookRecordCtx,
+  ctx: HookFileCtx,
   due: readonly HookPlacement[],
 ): ReadonlyMap<string, Removal> {
   const all = (outcome: Removal): Map<string, Removal> =>
@@ -148,7 +76,7 @@ export function removeHookEntries(
   if (due.length === 0) return new Map();
   const target = HOOK_TARGETS[ctx.cli];
   try {
-    const reading = readTarget(ctx.home, target);
+    const reading = readHookFile(ctx.home, target);
     if (reading.kind === "unsafe") return all("unsafe");
     if (reading.kind === "absent") return all("gone");
     if (reading.kind === "unreadable") {
@@ -167,9 +95,12 @@ export function removeHookEntries(
       outcomes.set(placementKey(p), outcome);
     }
     if (removable.length === 0) return outcomes;
-    const next = withoutEntries(target, reading.doc, (entry) => due.some((p) => intact(entry, p)));
+    const cleared = withoutEntries(target, reading.doc, (entry) =>
+      due.some((p) => intact(entry, p)),
+    );
+    const next = restoredOrder(target, cleared, isFramework);
     if (reading.refusal !== undefined) ctx.io.err(`  ERROR: ${escapeControl(reading.refusal)}`);
-    if (reading.refusal !== undefined || !rewrite(ctx, target, reading.file, next))
+    if (reading.refusal !== undefined || !writeHookFile(ctx, target, next, "read"))
       for (const key of removable) outcomes.set(key, "failed");
     return outcomes;
   } catch (error) {
@@ -197,7 +128,7 @@ export function uncoveredEntryLines(
   placements: Iterable<Placement>,
 ): string[] {
   const target = HOOK_TARGETS[cli];
-  const reading = readTarget(home, target);
+  const reading = readHookFile(home, target);
   if (reading.kind !== "read") return [];
   const recorded = [...placements].filter((p): p is HookPlacement => p.kind === "hook");
   const lines: string[] = [];

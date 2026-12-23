@@ -1,6 +1,6 @@
 // crewrig-setup-clone.test.ts — `setup` on a git clone of the organization repository (spec 0315 R5-R7, R12, R14):
-// the clone's `git status` does not change, the `.gitignore` is only read and warned about, reserved organization
-// hooks are checked by build and not installed by this version, and the temporary compile directory never outlives the run.
+// the clone's `git status` does not change, the `.gitignore` is only read and warned about, and the temporary compile
+// directory never outlives the run.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -16,7 +16,6 @@ import {
 import {
   AGENT_MD,
   CLI_NAMES,
-  HOOK_FILES,
   IGNORE_TEXT,
   SKILL_MD,
   answerArgs,
@@ -34,13 +33,6 @@ const servers = trackServers();
 const SKILL = "artifacts/org/skills/acme-skill/SKILL.md";
 const AGENT = "artifacts/org/agents/acme-agent/AGENT.md";
 const COMPONENTS = { [SKILL]: SKILL_MD("acme-skill"), [AGENT]: AGENT_MD("acme-agent") };
-
-/** Home paths (outside the version cache) that mention `needle`. */
-function homeMatches(world: World, needle: string): string[] {
-  return treeList(world.rig.home).filter(
-    (entry) => !entry.startsWith(".crewrig/versions/") && entry.includes(needle),
-  );
-}
 
 describe("R6, R12: the clone is left exactly as it was", () => {
   test("git status is empty before and after, and the .gitignore is byte-identical", async () => {
@@ -115,28 +107,6 @@ describe("R7: setup warns about missing ignore lines and goes on", () => {
 
     assert.equal(run.code, 0, run.out);
     assert.deepEqual(warning(run.out), []);
-  });
-});
-
-describe("R6, R17: organization hooks are checked by build, not installed by setup", () => {
-  test("setup prints the interim line, wires the framework hooks, and installs no hook from the directory", async () => {
-    const world = await newWorld(rigs, servers);
-    const dir = world.makeOrg({
-      gitignore: IGNORE_TEXT,
-      files: HOOK_FILES("community", "guard"),
-    });
-
-    const run = await world.setup(dir, "claude");
-
-    assert.equal(run.code, 0, run.out);
-    assert.equal(
-      (run.out.match(/organization hooks are not installed by this version/g) ?? []).length,
-      1,
-    );
-    const settings = fs.readFileSync(path.join(world.rig.home, ".claude", "settings.json"), "utf8");
-    assert.ok(settings.includes("usage-capture.ts"), "the framework hooks are wired");
-    assert.ok(!settings.includes("guard"), "no organization hook is wired yet");
-    assert.deepEqual(homeMatches(world, "guard"), []);
   });
 });
 

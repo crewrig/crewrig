@@ -264,7 +264,7 @@ describe("R25: the source of a placement, and the place of the step", () => {
       "usage-capture",
       "summary",
     ]);
-    assert.deepEqual(steps.slice(-3), ["usage-capture", "install-record", "summary"]);
+    assert.deepEqual(steps.slice(-4), ["usage-capture", "org-hooks", "install-record", "summary"]);
     assert.ok(steps.indexOf("distribution-skills") < steps.indexOf("install-record"));
   });
 });

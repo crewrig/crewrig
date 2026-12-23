@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { ORGANIZATION_TIERS, OverlayLinkError, refuseEscapingLink } from "../setup/org-roots.ts";
+import { OverlayLinkError, refuseEscapingLink } from "../setup/org-roots.ts";
 
 /** A JSON object, as JSON.parse returns one: not an array and not null. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -246,17 +246,4 @@ export function homeEntries(
   return entriesOf(path.join(orgDir, home), home, problems).filter(
     (entry) => !isIgnoredHomeEntry(entry.name),
   );
-}
-
-/**
- * Whether either tier's hooks home holds anything but ignored entries, or cannot be read as a home: the case `setup` reports on
- * its interim line. A home that is a problem or a refused link holds something `build` must check, so it counts.
- */
-export function holdsHook(orgDir: string): boolean {
-  return ORGANIZATION_TIERS.some((tier) => {
-    const problems: string[] = [];
-    const links: string[] = [];
-    const entries = homeEntries(orgDir, tier, problems, links);
-    return problems.length + links.length + entries.length > 0;
-  });
 }

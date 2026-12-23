@@ -22,10 +22,13 @@ type Json = Record<string, unknown>;
 export const KEY = "o-github.com_acme_crewrig-config-b9dbbc04";
 export const OTHER_KEY = "o-github.com_acme_config-4a2dcc53";
 
+const made: string[] = [];
+process.once("exit", () => made.forEach(removeTmp));
+
 /** A temporary directory by its real path, removed at the end of the process with the bounded retry of Windows. */
 export function tempDir(): string {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-hookrec-")));
-  process.once("exit", () => removeTmp(dir));
+  made.push(dir);
   return dir;
 }
 

@@ -38,6 +38,7 @@ export type StepId =
   | "legacy-context-cleanup"
   | "system-context-file"
   | "distribution-skills"
+  | "org-hooks"
   | "install-record"
   | "summary";
 

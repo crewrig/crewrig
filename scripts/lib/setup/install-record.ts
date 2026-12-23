@@ -55,6 +55,8 @@ export type KeyedPlacement = Exclude<Placement, { kind: "hook" }>;
 export interface PlacementLog {
   readonly noted: Map<string, Noted>;
   readonly protectedPaths: Set<string>;
+  /** Whether `overlay.<tier>` was answered `yes`, for each tier the run offered: only its hooks are installed then. */
+  readonly tierAnswers: Map<string, boolean>;
   /**
    * The hook sources whose consent this run withdrew, each with the reason a line gives (spec 0324 R16, R17): their
    * recorded placements are removed although the organization directory still holds the source.
@@ -72,6 +74,7 @@ export function newPlacementLog(): PlacementLog {
   return {
     noted: new Map(),
     protectedPaths: new Set(),
+    tierAnswers: new Map(),
     withdrawn: new Map(),
     settled: new Map(),
   };

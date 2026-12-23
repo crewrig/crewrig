@@ -1,6 +1,6 @@
 // org-hook-entries.ts — the entries of the organization hooks in the hook file of each CLI (spec 0324 R9, R17): which
 // file and which shape a CLI has, and the walk that finds the entries that run the organization-hook runner and gives
-// the document without some of them. Pure over parsed JSON: it reads and writes no file and prints nothing. An entry is
+// the document without some of them; org-hook-merge.ts adds entries. Pure over parsed JSON: it reads and writes no file and prints nothing. An entry is
 // recognized by the runner's name in its command and, on Antigravity CLI, by the reserved `crewrig-org-` prefix of its
 // named hook; everything else in the document is an operator's or the framework's, and comes back as it was.
 //
@@ -84,7 +84,7 @@ export interface RunnerEntry {
   readonly value: unknown;
 }
 
-const isRecord = (value: unknown): value is JsonObject =>
+export const isRecord = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const runsRunner = (value: unknown): boolean => (JSON.stringify(value) ?? "").includes(RUNNER_FILE);
@@ -100,7 +100,8 @@ function copyOf(cli: Cli, handler: unknown): HookCopy | undefined {
 
 type Drop = (entry: RunnerEntry) => boolean;
 
-const mapEntries = (
+/** `object` with each entry's value replaced by those `each` gives: none drops the key. */
+export const mapEntries = (
   object: JsonObject,
   each: (key: string, value: unknown) => readonly unknown[],
 ): JsonObject =>

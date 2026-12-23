@@ -8,16 +8,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { physicalPath } from "../hook-command.ts";
 import { pathDigest } from "../setup/tree-digest.ts";
 import { inspectHooks } from "./manifest.ts";
 import { CLIS } from "./verdict.ts";
-import { INSTALL_DIR, wiringOf } from "./wiring.ts";
+import { factsOf, INSTALL_DIR, runnerOf, wiringOf } from "./wiring.ts";
 
 /** The file of the preview that holds the wiring, beside the hook's own files. */
 export const WIRING_FILE = "crewrig-wiring.json";
-/** The runner of the version root that every organization hook entry runs (spec 0324 R9). */
-const RUNNER = path.join("hooks", "org-hook-runner.cjs");
 
 export interface PreviewRequest {
   readonly orgDir: string;
@@ -48,7 +45,7 @@ export function writeHookPreview(request: PreviewRequest): string[] {
   const hooks = inspectHooks(request.orgDir).hooks;
   // An organization without a hook never reads the runner: an older version root may not ship it (spec 0324 R1).
   if (hooks.length === 0) return lines;
-  const runner = physicalPath(path.join(request.versionRoot, RUNNER));
+  const runner = runnerOf(request.versionRoot);
   for (const hook of hooks) {
     const { name, tier, dir, manifest } = hook;
     const digest = pathDigest(dir)?.sha256;
@@ -56,14 +53,7 @@ export function writeHookPreview(request: PreviewRequest): string[] {
     const dest = path.join(request.outDir, "dist", tier, "hooks", name);
     const wiringFile = wiringFileName(dir);
     fs.cpSync(dir, dest, { recursive: true, dereference: false });
-    const facts = {
-      tier,
-      name,
-      event: manifest.event,
-      onError: manifest.onError,
-      digest,
-      timeout: manifest.timeout,
-    };
+    const facts = factsOf(hook, digest);
     const wiring: Record<string, unknown> = {};
     for (const cli of CLIS) {
       const outcome = wiringOf(facts, cli, runner, request.platform, INSTALL_DIR);

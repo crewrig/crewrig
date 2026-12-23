@@ -258,6 +258,7 @@ export async function runOverlayTiers(options: OverlayOptions): Promise<void> {
       options: yesFirst(ctx, tier) ? ["yes", "no"] : ["no", "yes"],
       cancel: "abort",
     });
+    ctx.placements?.tierAnswers.set(tier, answer === "yes");
     if (answer === "yes") {
       install(tier);
       installAuthoredTypes({ ctx, cli, tier, backedUp });
