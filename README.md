@@ -434,7 +434,6 @@ Where those issues land is set in `crewrig.config.toml`:
 ### Gemini CLI (`config/gemini/settings.json`)
 
 - **MemPalace** — Unified agent memory (replaces KG Memory + Deep Memory).
-- **Sequential Thinking** — Tool for structured reasoning; no core rule requires it.
 
 ### Claude Code (`~/.claude.json`, managed by `claude mcp add`)
 
@@ -448,8 +447,6 @@ claude mcp add --scope user <name> -- <command> [args...]
 claude mcp remove <name>
 ```
 
-- **Sequential Thinking** — Tool for structured reasoning; registered as
-  user-scope. No core rule requires it.
 - **MemPalace** — Persistent agent memory; registered as user-scope (the
   setup script auto-detects the right Python interpreter and verifies the
   installed version is within the supported range `>=3.12.0,<3.13`). Install

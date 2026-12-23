@@ -35,8 +35,7 @@
     {"header":"Validation backend? (internal = built-in AskUserQuestion prompt; plannotator = rich browser review, opt-in)","options":["internal","plannotator"],"answer":"internal","unscripted":false,"cancelled":false},
     {"header":"Translate the spec/plan into your preferred language for the gate presentation only? (the repo artifact stays English)","options":["off","on"],"answer":"off","unscripted":false,"cancelled":false},
     {"header":"Pedagogy level for validation requests? (simple / contextual / professor)","options":["contextual","simple","professor"],"answer":"contextual","unscripted":false,"cancelled":false},
-    {"header":"Generate illustrations for reviews? (honoured only with the plannotator backend + a browser surface)","options":["off","on"],"answer":"off","unscripted":false,"cancelled":false},
-    {"header":"Install Sequential Thinking MCP server?","options":["yes","no"],"answer":"yes","unscripted":false,"cancelled":false}
+    {"header":"Generate illustrations for reviews? (honoured only with the plannotator backend + a browser surface)","options":["off","on"],"answer":"off","unscripted":false,"cancelled":false}
   ],
   "curl": []
 }

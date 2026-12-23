@@ -2,16 +2,15 @@
 // deviation (m); plan v2 step B2b.2). Twins the block of scripts/setup-claude-interactive.ts that
 // goes from `mcp_is_registered` to the settings question: `claude mcp list` / `add --scope user` /
 // `remove` through the `Spawner` (which finds `claude` on PATH, and `claude.cmd` through
-// `planWindowsLaunch` on win32), the Sequential Thinking opt-in, the legacy `~/.claude/mcp.json`
-// removal and the default `settings.json`.
+// `planWindowsLaunch` on win32), the legacy `~/.claude/mcp.json` removal and the default
+// `settings.json`.
 //
 // manage/mcp-claude.ts is NOT reused: its spawn seam (`SpawnFn`, status `number | null`) is not the
 // `Spawner` of the setup graph and it prints nothing for a failed `list`; the argv and the skip rule
 // are the same, the code is not shared.
 //
-// Under the shell's `set -e` a failed `mcp_register_user` ends the run; `registerSequentialThinking`
-// therefore throws `SetupExit(1)` after printing the FAILED line, where `registerUser` only returns
-// the status (the MemPalace call sites test it, as the shell does).
+// Under the shell's `set -e` a failed `mcp_register_user` ends the run; `registerUser` only returns
+// the status, and the MemPalace call sites test it, as the shell does.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -20,20 +19,14 @@ import { readTextLf } from "../line-endings.ts";
 import { writeFileAtomic } from "../tmp-file.ts";
 import { backupFile } from "./backup.ts";
 import type { Io, SetupCtx, Spawner } from "./context.ts";
-import { SetupExit } from "./exit.ts";
 import { skipLinkedConfig } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
-import type { WrapperEnv } from "./trust-wrapper.ts";
 
 /** What the section reads from the run context. */
 export type ClaudeFlowCtx = Pick<SetupCtx, "io" | "home" | "repoDir" | "platform">;
 
-export const SEQTHINK_HEADER = "Install Sequential Thinking MCP server?";
 export const LEGACY_MCP_HEADER = "Remove legacy ~/.claude/mcp.json (backup will be kept)?";
 export const SETTINGS_HEADER = "Install default settings.json?";
-
-/** `sequentialThinkingCommand` of mempalace-stdio.ts (PR B2a), injected so this file does not import it. */
-export type SequentialThinkingCommand = (env: WrapperEnv, npx: string) => readonly string[];
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -81,41 +74,6 @@ export function registerUser(
 /** `backup_file "$HOME/.claude.json"`, once before the first MCP mutation; returns the backup path or "". */
 export function backupClaudeJson(ctx: Pick<ClaudeFlowCtx, "io" | "home">): string {
   return backupFile(ctx, path.join(ctx.home, ".claude.json"));
-}
-
-export interface SeqThinkOptions {
-  readonly ctx: ClaudeFlowCtx;
-  readonly session: PromptSession;
-  readonly spawn: Spawner;
-  readonly command: SequentialThinkingCommand;
-  /** The `npx` to wrap; defaults to `npx.cmd` on win32 and `npx` elsewhere (spec 0256, deviation (m)). */
-  readonly npx?: string;
-}
-
-/** The opt-in block, from its leading blank line to its closing one. Throws `SetupExit(1)` on a failed add. */
-export async function registerSequentialThinking(options: SeqThinkOptions): Promise<boolean> {
-  const { ctx, session, spawn } = options;
-  ctx.io.out("");
-  ctx.io.out("Sequential Thinking MCP server (working memory):");
-  ctx.io.out("  Command: npx -y @modelcontextprotocol/server-sequential-thinking");
-  const answer = await session.choose({
-    id: "install-seqthink",
-    header: SEQTHINK_HEADER,
-    options: ["yes", "no"],
-    cancel: "abort",
-  });
-  let registered = false;
-  if (answer === "yes") {
-    const npx = options.npx ?? (ctx.platform === "win32" ? "npx.cmd" : "npx");
-    const env: WrapperEnv = { platform: ctx.platform, home: ctx.home, repoDir: ctx.repoDir };
-    const rc = registerUser(spawn, ctx.io, "sequentialthinking", options.command(env, npx));
-    if (rc !== 0) throw new SetupExit(rc);
-    registered = true;
-  } else {
-    ctx.io.out("  Sequential Thinking install skipped.");
-  }
-  ctx.io.out("");
-  return registered;
 }
 
 /** `~/.claude/mcp.json`, the legacy file Claude Code does not read. */

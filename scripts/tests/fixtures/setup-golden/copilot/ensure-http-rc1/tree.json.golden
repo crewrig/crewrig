@@ -21,7 +21,7 @@
     {"path":"<HOME>/.copilot/instructions/60-memory.instructions.md","kind":"file","mode":"0644","sha256":"26d3f9c773173b42978bb85f025b3dd1b9ab6c9ab1599723044ce7bc008ea3de"},
     {"path":"<HOME>/.copilot/instructions/60-tools.instructions.md","kind":"file","mode":"0644","sha256":"a5220129825c939bbd83bfcac264069737ada6807ef86528ee5feafe2bff1db5"},
     {"path":"<HOME>/.copilot/instructions/65-org-tools.instructions.md","kind":"file","mode":"0644","sha256":"repo:config/TOOLS.md"},
-    {"path":"<HOME>/.copilot/mcp-config.json","kind":"file","mode":"0600","sha256":"3609edd4cb8bbceccb431f5ed4faae4babb82ebe1af2d6ebac984cf62ce41ac8"},
+    {"path":"<HOME>/.copilot/mcp-config.json","kind":"file","mode":"0600","sha256":"b63e15b41aa16083b93ff8b7d1740a77dfa36208bbffceea823d1c7b91d89f93"},
     {"path":"<HOME>/.crewrig","kind":"dir"},
     {"path":"<HOME>/.crewrig/hooks","kind":"dir"},
     {"path":"<HOME>/.crewrig/hooks/session-check","kind":"dir"},

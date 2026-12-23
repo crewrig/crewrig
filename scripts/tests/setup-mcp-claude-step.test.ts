@@ -25,11 +25,6 @@ function start(options: Partial<HarnessOptions> = {}): Harness {
 
 const HEAD = [
   "Configuring MCP servers via 'claude mcp add --scope user'...",
-  "",
-  "Sequential Thinking MCP server (working memory):",
-  "  Command: npx -y @modelcontextprotocol/server-sequential-thinking",
-  "  sequentialthinking: registered (scope=user)",
-  "",
   "MemPalace MCP server (persistent agent memory):",
 ];
 const DETECTED = `  Detected interpreter: ${PYTHON} (mempalace 3.12.0)`;
@@ -44,30 +39,18 @@ const SETTINGS = ["", "  Installed: settings.json", ""];
 const exits = (status: number) => (e: unknown) => e instanceof SetupExit && e.status === status;
 
 describe("Claude mcp step", () => {
-  it("rc 0: header, seqthink, MemPalace, Chroma, no stdio entry, settings", async () => {
+  it("rc 0: header, MemPalace, Chroma, no stdio entry, no Sequential Thinking, settings", async () => {
     const t = start();
     await run(t.env);
     assert.deepEqual(t.out, [...HEAD, DETECTED, ...CHROMA, ...SETTINGS]);
-    assert.deepEqual(t.asked, ["install-seqthink", "install-settings"]);
+    assert.deepEqual(t.asked, ["install-settings"]);
     const { state } = t.env;
     assert.equal(state.mempalaceInstalled, true);
     assert.equal(state.pythonBin, PYTHON);
     assert.equal(state.mempalaceVersion, "3.12.0");
     assert.equal(state.settingsTarget, path.join(t.home, ".claude", "settings.json"));
-    assert.deepEqual([...t.servers.keys()], ["sequentialthinking"]);
+    assert.deepEqual([...t.servers.keys()], []);
     assert.ok(fs.existsSync(path.join(t.home, ".claude", "settings.json")));
-  });
-
-  it("declining Sequential Thinking prints the skip line", async () => {
-    const t = start({ answers: { "install-seqthink": "no" } });
-    await run(t.env);
-    assert.deepEqual(t.out.slice(2, 6), [
-      "Sequential Thinking MCP server (working memory):",
-      "  Command: npx -y @modelcontextprotocol/server-sequential-thinking",
-      "  Sequential Thinking install skipped.",
-      "",
-    ]);
-    assert.equal(t.servers.size, 0);
   });
 
   it("rc 1: removes the user-scope entry, then registers the stdio wrapper", async () => {
@@ -84,7 +67,7 @@ describe("Claude mcp step", () => {
     assert.match(t.servers.get("mempalace") ?? "", /mempalace-http-wrapper\.py$/);
     assert.equal(t.env.state.mempalaceInstalled, true);
     const writes = t.calls.filter((c) => c[2] === "remove" || c[2] === "add").map((c) => c[2]);
-    assert.deepEqual(writes, ["add", "remove", "add"]);
+    assert.deepEqual(writes, ["remove", "add"]);
   });
 
   it("rc 1 with a failing stdio add: the FAILED and ERROR lines, not installed", async () => {
@@ -119,7 +102,7 @@ describe("Claude mcp step", () => {
       "  WARNING: no mempalace registration could be written although the daemon is verified serving.",
     ]);
     assert.equal(t.env.state.mempalaceInstalled, false);
-    assert.deepEqual([...t.servers.keys()], ["sequentialthinking"]);
+    assert.deepEqual([...t.servers.keys()], []);
   });
 
   it("no MemPalace: prints the note, registers nothing, skips Chroma and the daemon", async () => {
@@ -154,7 +137,7 @@ describe("Claude mcp step", () => {
     const t = start({ chromaOk: false });
     await assert.rejects(run(t.env), exits(1));
     assert.deepEqual(t.out, [...HEAD, DETECTED, ...CHROMA]);
-    assert.deepEqual([...t.servers.keys()], ["sequentialthinking"]);
+    assert.deepEqual([...t.servers.keys()], []);
   });
 
   it("org manifest: registers, refuses reserved names, replaces an operator entry", async () => {
@@ -237,7 +220,7 @@ describe("Claude mcp step", () => {
       "  settings.json already exists, skipping.",
       "",
     ]);
-    assert.deepEqual(t.asked, ["install-seqthink", "legacy-mcp-removal"]);
+    assert.deepEqual(t.asked, ["legacy-mcp-removal"]);
     assert.ok(!fs.existsSync(legacy));
   });
 });

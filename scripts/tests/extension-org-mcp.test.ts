@@ -100,8 +100,19 @@ describe("shape of the input", () => {
   });
 });
 
-test("the reserved names are the framework's two", () => {
-  assert.deepEqual([...MCP_RESERVED_NAMES], ["mempalace", "sequentialthinking"]);
+test("the reserved name is the framework's one: mempalace, not sequentialthinking (issue #2551)", () => {
+  assert.deepEqual([...MCP_RESERVED_NAMES], ["mempalace"]);
+});
+
+test("an org declaration named sequentialthinking converts like any other server, and mempalace stays reserved", () => {
+  const seq = '{"sequentialthinking":{"command":"npx","args":["-y","pkg"]}}';
+  assert.equal(native("claude", seq), seq);
+  assert.equal(
+    native("copilot", seq),
+    '{"sequentialthinking":{"command":"npx","args":["-y","pkg"],"type":"stdio"}}',
+  );
+  assert.ok(!MCP_RESERVED_NAMES.includes("sequentialthinking"));
+  assert.ok(MCP_RESERVED_NAMES.includes("mempalace"));
 });
 
 describe("the member vocabulary lists are frozen (spec 0315 delta-09 R42)", () => {

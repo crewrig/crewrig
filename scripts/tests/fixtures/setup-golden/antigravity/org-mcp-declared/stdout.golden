@@ -25,7 +25,6 @@ Installing shared ChromaDB HTTP daemon supervisor (issue #98)...
   Installed: <HOME>/.config/systemd/user/mempalace-chroma-server.service
   Enabled and started: mempalace-chroma-server.service
   mempalace MCP server configured.
-  sequentialthinking MCP server configured.
   WARNING: org-declared MCP server 'operator-tool' overrides your pre-existing 'operator-tool' entry (org declaration wins).
            The prior entry is preserved in the timestamped backup: <HOME>/.gemini/config/mcp_config.json.bak.<STAMP>
 
@@ -107,6 +106,5 @@ MCP servers (from mcp_config.json):
   - operator-tool
   - org-remote
   - org-stdio
-  - sequentialthinking
 
 Restart any running Antigravity CLI session to pick up the new configuration.

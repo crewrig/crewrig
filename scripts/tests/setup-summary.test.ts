@@ -139,10 +139,7 @@ function populate(cli: Cli, tail: readonly string[]): { spawn: Spawner } {
   if (config !== undefined) {
     const file = path.join(sandbox.tmp, config);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(
-      file,
-      JSON.stringify({ mcpServers: { sequentialthinking: {}, mempalace: {} }, other: 1 }),
-    );
+    fs.writeFileSync(file, JSON.stringify({ mcpServers: { mempalace: {} }, other: 1 }));
   }
   const mcp = section(tail, row.spec.mcpHeader).map((line) => line.slice(2));
   const spawn: Spawner = (argv) => {

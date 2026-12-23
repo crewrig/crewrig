@@ -127,22 +127,25 @@ describe("Claude Code", () => {
       typeof upgradeLegacyClaudeEntries
     >[0];
     const done = upgradeLegacyClaudeEntries(ctx, fakeClaude(file, calls));
-    assert.deepEqual(done, ["sequentialthinking", "mempalace", "playwright"]);
+    assert.deepEqual(done, ["mempalace", "playwright"]);
     assert.deepEqual(calls[1], [
       "claude",
       "mcp",
       "add",
       "--scope",
       "user",
-      "sequentialthinking",
+      "mempalace",
       "--",
       "node",
       NEW,
-      "npx",
-      "-y",
-      "seq",
+      "/py",
+      "/w.py",
     ]);
-    assert.equal(calls.length, 6, "a remove and an add per rewritten server, nothing for `mine`");
+    assert.equal(
+      calls.length,
+      4,
+      "a remove and an add per rewritten server, nothing for `mine` or `sequentialthinking`",
+    );
     const after = fs.readFileSync(file, "utf8");
     const again: string[][] = [];
     assert.deepEqual(upgradeLegacyClaudeEntries(ctx, fakeClaude(file, again)), []);
@@ -155,6 +158,8 @@ describe("Claude Code", () => {
       "bash",
       "an unrecognised registration is the operator's",
     );
+    // CrewRig no longer registers `sequentialthinking` (issue #2551): this entry is not rewritten to the Node wrapper.
+    assert.equal(servers["sequentialthinking"]?.command, "bash");
   });
 
   it("leaves a registration with an environment or an extra field alone", () => {
@@ -179,14 +184,12 @@ describe("Gemini CLI settings.json", () => {
         command: "x",
         args: ["__CREWRIG_REPO_DIR__/scripts/lib/mempalace-http-wrapper.py"],
       },
-      sequentialthinking: { command: "npx", args: ["-y", "seq"] },
     },
   };
   const current = JSON.stringify({
     mcpServers: {
       playwright: { command: "bash", args: [OLD, "npx", PKG] },
       mempalace: { command: "bash", args: [OLD, "/py", "/w.py"] },
-      sequentialthinking: { command: "bash", args: [OLD, "npx", "-y", "seq"] },
     },
   });
 
@@ -198,7 +201,7 @@ describe("Gemini CLI settings.json", () => {
     assert.ok(!first.text.includes("tls-exec.sh"), first.text);
     const doc = parseJson(first.text, "settings.json") as Map<string, Map<string, JsonValue>>;
     const servers = doc.get("mcpServers") as Map<string, Map<string, JsonValue>>;
-    for (const name of ["playwright", "mempalace", "sequentialthinking"]) {
+    for (const name of ["playwright", "mempalace"]) {
       assert.equal(servers.get(name)?.get("command"), "node", name);
       assert.equal((servers.get(name)?.get("args") as string[])[0], NEW, name);
     }

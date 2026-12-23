@@ -1,9 +1,10 @@
 // mcp-agy-step.ts — the two MCP steps of the Antigravity setup (spec 0256 requirements 25-28, as amended; plan v2 step B3b.1). Twins the blocks of scripts/setup-antigravity-interactive.ts:
 //   - `prepare` (step `mcp-prepare`, lines 159-161): prints `Configuring <mcp_config.json>...` and
 //     creates the directory; it runs BEFORE `tls-offer` and `deps-install`;
-//   - `run` (step `mcp`, lines 168-290): the backup and capture of the operator's servers, the
-//     MemPalace detection (offer, version), the Chroma daemon, the Sequential Thinking question
-//     (asked BEFORE the file is written), the write, the organisation fold, the HTTP registration.
+//   - `run` (step `mcp`, lines 168-290): the backup and capture of the operator's servers (an entry an
+//     earlier CrewRig setup wrote for `sequentialthinking` is removed from the capture, legacy-seqthink.ts),
+//     the MemPalace detection (offer, version), the Chroma daemon, the write, the organisation fold, the
+//     HTTP registration.
 // The stdio entry is written BEFORE `ensure_mempalace_http`; its return codes 1 and 2 only print
 // warnings (requirement 26).
 //
@@ -16,10 +17,11 @@ import path from "node:path";
 import type { JsonValue } from "../extension/types.ts";
 import type { StepEnv } from "./descriptor.ts";
 import { skipLinkedConfig } from "./home-link-guard.ts";
+import { dropCrewrigSeqthink } from "./legacy-seqthink.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import { backupAndCapture, writeAntigravityMcpConfig } from "./mcp-json-writers.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
-import { mempalaceStdioEntry, sequentialThinkingEntry } from "./mempalace-stdio.ts";
+import { mempalaceStdioEntry } from "./mempalace-stdio.ts";
 import { applyOrgMcpServers, readScreenedOrgMcpManifest } from "./org-mcp-fold.ts";
 import {
   chromaStep,
@@ -28,8 +30,6 @@ import {
   prepareTrustWrapper,
 } from "./steps-mcp-common.ts";
 import { failClosed } from "./steps.ts";
-
-export const SEQTHINK_HEADER = "Include SequentialThinking MCP server in mcp_config.json?";
 
 /** `~/.gemini/config/mcp_config.json` (`AGY_MCP_CONFIG`), from the descriptor when it names one. */
 function targetOf(env: StepEnv): string {
@@ -51,14 +51,16 @@ export async function prepare(env: StepEnv): Promise<void> {
 }
 
 export async function run(env: StepEnv): Promise<void> {
-  const { ctx, state, session } = env;
+  const { ctx, state } = env;
   const target = targetOf(env);
 
-  // A config under a link is not written (home-link-guard.ts, issue #2347): no backup, capture, question, write or
+  // A config under a link is not written (home-link-guard.ts, issue #2347): no backup, capture, write or
   // org fold. The MemPalace detection and the Chroma daemon still run, and MemPalace is then not registered.
   const linked = skipLinkedConfig(ctx, target);
   // `backup_file` then the capture, BEFORE the file is rebuilt from the empty base.
-  const captured = linked ? undefined : backupAndCapture(ctx, target);
+  const captured = linked
+    ? undefined
+    : dropCrewrigSeqthink(ctx.io, "antigravity", backupAndCapture(ctx, target));
 
   const python = await detectMempalace(env, { detected: "Detected MemPalace interpreter" });
   if (python !== undefined) await chromaStep(env);
@@ -68,14 +70,6 @@ export async function run(env: StepEnv): Promise<void> {
     ctx.io.out("");
     return;
   }
-
-  // The question precedes the write, as in the shell (`install-seqthink`, abort on cancel).
-  const answer = await session.choose({
-    id: "install-seqthink",
-    header: SEQTHINK_HEADER,
-    options: ["yes", "no"],
-    cancel: "abort",
-  });
 
   // The stdio entries name the win32 trust wrapper: install it before the first one is built.
   prepareTrustWrapper(env);
@@ -87,8 +81,6 @@ export async function run(env: StepEnv): Promise<void> {
     entries: {
       mempalace:
         python === undefined ? undefined : mempalaceStdioEntry("antigravity", wrapperEnv, python),
-      sequentialThinking:
-        answer === "yes" ? sequentialThinkingEntry("antigravity", wrapperEnv) : undefined,
     },
     writeJson: (file: string, value: JsonValue) =>
       void writeJsonConfigSecure({ ctx, file, value, backup: false }),

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 631
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Org-level MCP server declaration channel
@@ -77,11 +77,12 @@ populates the channel itself.
    adopter SHALL receive no org-declared MCP server until it populates the
    channel.
 10. The reserved framework-managed MCP server names defined by spec 0089
-    (`mempalace`, `sequentialthinking`) SHALL retain their framework-managed
+    (`mempalace`) SHALL retain their framework-managed
     semantics; the org channel SHALL NOT displace a framework-managed server
     under a reserved name — on a reserved-name collision the framework-managed
     configuration wins, and the org declaration SHALL NOT be applied silently in
-    its place.
+    its place. The name `sequentialthinking` is not reserved (spec 0089 R12): an
+    organization MAY declare it, and the declared server is written.
 11. When an org-declared server's name collides, under a non-reserved name, with
     a pre-existing operator-added declaration in a CLI's MCP configuration, the
     org-declared configuration SHALL take precedence and the resolution SHALL
@@ -106,7 +107,7 @@ authorization
 When the operator runs the setup script for each supported CLI — Claude Code,
 Gemini, Copilot, and Antigravity
 Then each CLI's MCP configuration contains the `atlassian` server alongside the
-framework-managed `mempalace` and `sequentialthinking` servers, with no CLI left
+framework-managed `mempalace` server, with no CLI left
 without it
 
 **Scenario:** An organization re-adds a forge MCP through the channel
@@ -184,7 +185,7 @@ credential or other secret
 - User-scoped personal MCP servers an individual adds outside the framework
   (e.g. `claude mcp add --scope user`) — the ADR-0015 user layer.
 - Introducing new framework-managed MCP servers, or changing the set of reserved
-  framework names (`mempalace`, `sequentialthinking`).
+  framework names (`mempalace`, spec 0089 R1).
 - Validating, health-checking, deduplicating, or normalizing org-declared
   servers — they are delivered as declared, never audited.
 - Managing, encrypting, or otherwise securing any credential or authorization an

@@ -20,7 +20,7 @@
     {"path":"<HOME>/.copilot/instructions/60-memory.instructions.md","kind":"file","mode":"0644","sha256":"26d3f9c773173b42978bb85f025b3dd1b9ab6c9ab1599723044ce7bc008ea3de"},
     {"path":"<HOME>/.copilot/instructions/60-tools.instructions.md","kind":"file","mode":"0644","sha256":"a5220129825c939bbd83bfcac264069737ada6807ef86528ee5feafe2bff1db5"},
     {"path":"<HOME>/.copilot/instructions/65-org-tools.instructions.md","kind":"file","mode":"0644","sha256":"repo:config/TOOLS.md"},
-    {"path":"<HOME>/.copilot/mcp-config.json","kind":"file","mode":"0600","sha256":"97786dfcf054e91fa52ab9995cd116fe20056b1bf5083c743b0dd3a220da160b"},
+    {"path":"<HOME>/.copilot/mcp-config.json","kind":"file","mode":"0600","sha256":"4e8fbbb5f32ad5370251a73058c60e0db54c1541d001dac10976ccd7c9d21226"},
     {"path":"<HOME>/.copilot/mcp-config.json.bak.<STAMP>","kind":"file","mode":"0600","sha256":"1e013edb9fa6805f89e7ee5c9663b308d90ffba00a7eb8191d6c1c2007a2123d"},
     {"path":"<HOME>/.crewrig","kind":"dir"},
     {"path":"<HOME>/.crewrig/hooks","kind":"dir"},

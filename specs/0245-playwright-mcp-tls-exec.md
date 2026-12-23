@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1416
-version: 1.0.0
+version: 1.0.1
 ---
 
 # The opt-in Playwright MCP registration inherits root-CA trust on every CLI
@@ -16,7 +16,7 @@ An operator who runs the opt-in `task setup:playwright-mcp` gets a Playwright
 MCP server that starts in every supported assistant (Claude Code, Gemini CLI,
 GitHub Copilot CLI, Antigravity CLI) even behind a TLS-intercepting proxy,
 provided they consented to TLS delegation during setup, exactly as the
-framework's own `sequentialthinking` server already does. An operator who ran
+framework's own stdio MCP entries do. An operator who ran
 the task before this change, or from a checkout that has since moved, and
 re-runs it has the registration upgraded in place. An operator who customised
 their `playwright` entry keeps it unchanged, and is told so. Nothing else in
@@ -37,7 +37,7 @@ Terms used below:
   prefixed by an invocation of the spec 0084 runtime trust wrapper
   (`scripts/lib/tls-exec.sh`) of the repository checkout the task runs from,
   addressed by absolute path — the same prefix the framework's
-  `sequentialthinking` registration carries on that assistant: command `bash`,
+  stdio MCP registrations carry on that assistant: command `bash`,
   arguments `[<absolute checkout path>/scripts/lib/tls-exec.sh, npx,
   @playwright/mcp@latest]`.
 - **Relocated wrapped form** — an entry identical to the wrapped form in every

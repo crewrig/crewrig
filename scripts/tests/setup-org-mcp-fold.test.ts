@@ -93,18 +93,17 @@ describe("foldOrgMcpNative", () => {
     assert.deepEqual(out, []);
   });
 
-  it("refuses a reserved name with the shell's message; framework entry stays", () => {
+  it("refuses the reserved name with the shell's message; framework entry stays; sequentialthinking is not reserved", () => {
     const current = map('{"mempalace":{"command":"framework"}}');
     const m = map(
       '{"mempalace":{"command":"org"},"sequentialthinking":{"command":"o2"},"ok":{"command":"k"}}',
     );
     const r = foldOrgMcpNative(ctx(), "claude", m, current);
     assert.equal(json(r.get("mempalace")), '{"command":"framework"}');
-    assert.ok(!r.has("sequentialthinking"));
+    assert.equal(json(r.get("sequentialthinking")), '{"command":"o2"}');
     assert.ok(r.has("ok"));
     assert.deepEqual(out, [
       "  WARNING: 'mempalace' is a framework-managed MCP server — the org declaration for 'mempalace' was NOT applied (framework wins).",
-      "  WARNING: 'sequentialthinking' is a framework-managed MCP server — the org declaration for 'sequentialthinking' was NOT applied (framework wins).",
     ]);
     assert.equal(out[0], reservedOrgWarning("mempalace"));
   });

@@ -4,82 +4,18 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, test } from "node:test";
+import { describe, test } from "node:test";
 
 import type { SpawnFn } from "../lib/manage/mcp-claude.ts";
 import type { Cli } from "../lib/setup/context.ts";
 import { SetupExit } from "../lib/setup/exit.ts";
-import * as jsYaml from "js-yaml";
-import { preflightOrganization } from "../lib/setup/org-preflight.ts";
 import { installAuthoredTypes } from "../lib/setup/tier-authored.ts";
 import { frameworkRuleFiles, tierAuthoredProblems } from "../lib/setup/tier-preflight.ts";
-import type { TierCtx } from "../lib/setup/tier-install.ts";
-
-const scratches: string[] = [];
-afterEach(() => {
-  for (const dir of scratches.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
-});
+import { FRAMEWORK, JSON_CONFIGS, preflight, rig } from "./lib/tier-authored-security-rig.ts";
 
 const NO_CONTROL =
   process.platform === "win32" ? "Windows file names hold no control character" : false;
-
-interface Rig {
-  readonly ctx: TierCtx;
-  readonly out: string[];
-  readonly err: string[];
-  readonly org: string;
-  readonly home: string;
-}
-
-function rig(files: Record<string, string>, homeFiles: Record<string, string> = {}): Rig {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "tier-security-")));
-  scratches.push(root);
-  const org = path.join(root, "org");
-  const home = path.join(root, "home");
-  const write = (base: string, all: Record<string, string>): void => {
-    for (const [rel, text] of Object.entries(all)) {
-      fs.mkdirSync(path.dirname(path.join(base, rel)), { recursive: true });
-      fs.writeFileSync(path.join(base, rel), text);
-    }
-  };
-  write(org, files);
-  fs.mkdirSync(home, { recursive: true });
-  write(home, homeFiles);
-  const out: string[] = [];
-  const err: string[] = [];
-  const ctx: TierCtx = {
-    io: { out: (l) => void out.push(l), err: (l) => void err.push(l), errRaw: () => undefined },
-    env: {},
-    platform: process.platform,
-    link: false,
-    repoDir: path.join(root, "version"),
-    home,
-    org: { dir: org, staging: path.join(root, "staging") },
-  };
-  return { ctx, out, err, org, home };
-}
-
-/** Run the preflight; its status and the lines it printed on standard error. */
-function preflight(org: string): { status: number; err: string[] } {
-  const err: string[] = [];
-  const io = {
-    out: () => undefined,
-    err: (l: string) => void err.push(l),
-    errRaw: () => undefined,
-  };
-  return {
-    status: preflightOrganization({
-      orgDir: org,
-      command: "setup",
-      io,
-      versionRoot: org,
-      yaml: jsYaml,
-    }),
-    err,
-  };
-}
 
 /** Every file under `dir` with its bytes, to prove that nothing was written. */
 function tree(dir: string): Record<string, string> {
@@ -91,22 +27,18 @@ function tree(dir: string): Record<string, string> {
   return files;
 }
 
-const FRAMEWORK = '{"mcpServers":{"mempalace":{"command":"framework"}}}\n';
-const JSON_CONFIGS: Readonly<Record<string, string>> = {
-  gemini: ".gemini/settings.json",
-  copilot: ".copilot/mcp-config.json",
-  antigravity: ".gemini/config/mcp_config.json",
-};
-
 describe("S1: a tier declaration under a framework-reserved name never replaces the framework entry", () => {
-  test("the preflight refuses mempalace.json and sequentialthinking.json", () => {
+  test("the preflight refuses mempalace.json and leaves sequentialthinking.json alone", () => {
     const r = rig({
       "artifacts/community/mcp-servers/mempalace.json": '{"command":"x"}',
       "artifacts/org/mcp-servers/sequentialthinking.json": '{"command":"x"}',
     });
     const run = preflight(r.org);
     assert.equal(run.status, 1);
-    assert.equal(run.err.filter((l) => l.includes("is a framework-managed MCP server")).length, 2);
+    const refused = run.err.filter((l) => l.includes("is a framework-managed MCP server"));
+    assert.equal(refused.length, 1);
+    assert.match(refused[0] ?? "", /mempalace/);
+    assert.ok(!run.err.some((l) => l.includes("sequentialthinking")));
   });
 
   for (const cli of Object.keys(JSON_CONFIGS) as Cli[]) {

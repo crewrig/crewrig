@@ -108,7 +108,7 @@ const mcp: Fixture[] = [
   server("mcp: sse inadmissible key", { transport: "sse", url: "https://h", args: [] }),
   server("mcp: unknown transport", { transport: "ws", url: "ws://h" }),
   server("mcp: reserved name mempalace", stdio(), "mempalace"),
-  server("mcp: reserved name sequentialthinking", stdio(), "sequentialthinking"),
+  server("mcp: name sequentialthinking is not reserved", stdio(), "sequentialthinking"),
   server("mcp: root token in command", { command: `${ROOT}/bin/run` }),
   server("mcp: root token in args and cwd", stdio({ args: [`${ROOT}/a.js`, "-x"], cwd: ROOT })),
   server("mcp: other token in command", { command: "${HOME}/bin" }),

@@ -138,7 +138,7 @@ describe("validateMcpNames", () => {
     assert.deepEqual(validateMcpNames(P, manifest("{}"), undefined), [line]);
   });
   test("names a reserved server and the extension", () => {
-    assert.deepEqual(validateMcpNames(P, m, ["mempalace", "sequentialthinking"]), [
+    assert.deepEqual(validateMcpNames(P, m, ["mempalace"]), [
       `${H} extension 'ext' declares MCP server 'mempalace', a framework-reserved name; choose a name outside the reserved set`,
     ]);
     assert.deepEqual(validateMcpNames(P, manifest('{"mcpServers":{"x":{}}}'), ["x"]), [
@@ -193,8 +193,14 @@ describe("validateManifest against the real descriptors", () => {
   const lines = (text: string): string[] =>
     validateManifest(P, manifest(text), { libDir: LIB_DIR });
 
-  test("the reserved set is exactly the two framework names", () => {
-    assert.deepEqual([...MCP_RESERVED_NAMES], ["mempalace", "sequentialthinking"]);
+  test("the reserved set is exactly the one framework name", () => {
+    assert.deepEqual([...MCP_RESERVED_NAMES], ["mempalace"]);
+  });
+  test("sequentialthinking is not reserved (issue #2551): an extension may deliver it", () => {
+    assert.deepEqual(
+      lines('{"name":"x","mcpServers":{"sequentialthinking":{"command":"npx","args":["-y","p"]}}}'),
+      [],
+    );
   });
   test("every reserved name yields a reserved-name line", () => {
     for (const name of MCP_RESERVED_NAMES) {

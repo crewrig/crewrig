@@ -425,7 +425,7 @@ describe("R6 mcp-core: the HTTP ensure step, from the archive's own modules, aga
 describe("R6 mcp-core: the stdio entries of the core servers name files of the version root that exist there", () => {
   for (const cli of CLI_NAMES) {
     test(
-      `${cli}: mempalace runs the trust wrapper and the http wrapper of the version root; sequential-thinking runs npx`,
+      `${cli}: mempalace runs the trust wrapper and the http wrapper of the version root; no other core server is built`,
       { skip: !POSIX },
       async () => {
         const world = await isolatedWorld(rigs, servers);
@@ -449,12 +449,7 @@ describe("R6 mcp-core: the stdio entries of the core servers name files of the v
         for (const file of (mempalace?.args ?? []).filter((arg) => arg.startsWith(root))) {
           assert.ok(fs.existsSync(file), `${file} exists in the version root`);
         }
-        const seq = entries?.["sequential-thinking"];
-        assert.deepEqual(seq?.args.slice(-3), [
-          "npx",
-          "-y",
-          "@modelcontextprotocol/server-sequential-thinking",
-        ]);
+        assert.deepEqual(Object.keys(entries ?? {}), ["mempalace"]);
       },
     );
   }

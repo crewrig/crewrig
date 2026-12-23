@@ -7,20 +7,16 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import type { SpawnResult, Spawner } from "../lib/setup/context.ts";
-import { SetupExit } from "../lib/setup/exit.ts";
 import {
   backupClaudeJson,
   installSettingsTemplate,
   isRegistered,
   legacyMcpPath,
-  registerSequentialThinking,
   registerUser,
   removeLegacyMcpJson,
   removeUser,
 } from "../lib/setup/mcp-claude-flow.ts";
 import type { PromptSession, Question } from "../lib/setup/prompt.ts";
-import { wrapStdioCommand } from "../lib/setup/trust-wrapper.ts";
-import type { WrapperEnv } from "../lib/setup/trust-wrapper.ts";
 
 let home: string;
 let repo: string;
@@ -86,8 +82,6 @@ const session = (answer: string | undefined): PromptSession => ({
   confirm: async () => answer,
   close: () => undefined,
 });
-const command = (env: WrapperEnv, npx: string) =>
-  wrapStdioCommand(env, [npx, "-y", "@modelcontextprotocol/server-sequential-thinking"]);
 
 describe("isRegistered: the anchored `^name:[[:space:]]` rule", () => {
   for (const [label, kind] of [
@@ -154,56 +148,6 @@ describe("registerUser and removeUser", () => {
   });
 });
 
-describe("registerSequentialThinking", () => {
-  const run = (answer: string | undefined, platform: NodeJS.Platform = "linux") =>
-    registerSequentialThinking({ ctx: ctx(platform), session: session(answer), spawn, command });
-
-  it("asks install-seqthink (yes, no; abort) and registers through the wrapper", async () => {
-    assert.equal(await run("yes"), true);
-    assert.deepEqual(asked, [
-      {
-        id: "install-seqthink",
-        header: "Install Sequential Thinking MCP server?",
-        options: ["yes", "no"],
-        cancel: "abort",
-      },
-    ]);
-    const wrapper = path.posix.join(repo, "scripts", "tls-exec.ts");
-    assert.deepEqual(events, [
-      "claude mcp list",
-      `claude mcp add --scope user sequentialthinking -- node ${wrapper} npx -y @modelcontextprotocol/server-sequential-thinking`,
-    ]);
-    assert.deepEqual(out, [
-      "",
-      "Sequential Thinking MCP server (working memory):",
-      "  Command: npx -y @modelcontextprotocol/server-sequential-thinking",
-      "  sequentialthinking: registered (scope=user)",
-      "",
-    ]);
-  });
-
-  it("names node, the profile wrapper and npx.cmd on win32", async () => {
-    await run("yes", "win32");
-    const added = events[1] ?? "";
-    assert.match(
-      added,
-      /^claude mcp add --scope user sequentialthinking -- node .*tls-exec\.ts npx\.cmd -y /,
-    );
-  });
-
-  it("declining registers nothing and says so", async () => {
-    assert.equal(await run("no"), false);
-    assert.deepEqual(events, []);
-    assert.deepEqual(out.slice(3), ["  Sequential Thinking install skipped.", ""]);
-  });
-
-  it("a failed add prints the FAILED line then exits 1 (the shell's set -e)", async () => {
-    addStatus = 1;
-    await assert.rejects(run("yes"), (e: unknown) => e instanceof SetupExit && e.status === 1);
-    assert.match(out.join("\n"), /sequentialthinking: FAILED to register — re-run manually/);
-  });
-});
-
 describe("backup before the first mutation", () => {
   it("backs up ~/.claude.json before the first claude mcp add", async () => {
     fs.writeFileSync(path.join(home, ".claude.json"), "{}");
@@ -215,12 +159,7 @@ describe("backup before the first mutation", () => {
     };
     const bak = backupClaudeJson(ctx());
     assert.match(path.basename(bak), /^\.claude\.json\.bak\.\d{8}-\d{6}/);
-    await registerSequentialThinking({
-      ctx: ctx(),
-      session: session("yes"),
-      spawn: wrapped,
-      command,
-    });
+    registerUser(wrapped, ctx().io, "mempalace", ["python3", "/r/wrapper.py"]);
     assert.ok(events.includes("backup-before-add"));
     assert.ok(!events.includes("add-without-backup"));
     assert.match(out[0] ?? "", /^  Backed up: \.claude\.json -> \.claude\.json\.bak\./);

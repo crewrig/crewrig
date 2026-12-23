@@ -827,7 +827,7 @@
       "status": 0
     }
   },
-  "mcp: reserved name sequentialthinking": {
+  "mcp: name sequentialthinking is not reserved": {
     "gemini": {
       "out": "{\"sequentialthinking\":{\"command\":\"node\"}}",
       "status": 0

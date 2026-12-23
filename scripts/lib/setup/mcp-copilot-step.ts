@@ -4,7 +4,8 @@
 // capture of the operator's servers BEFORE the overwrite, the MemPalace detection (offer, version),
 // the Chroma daemon, the template write with the stdio entries, the organisation fold, then the HTTP
 // registration. The stdio entry is written BEFORE `ensure_mempalace_http`; its return codes 1 and 2
-// only print warnings (requirement 26). Copilot asks no Sequential Thinking question.
+// only print warnings (requirement 26). An entry an earlier CrewRig setup wrote for `sequentialthinking`
+// is removed from the capture right after it (legacy-seqthink.ts).
 //
 // Test seams come from `env.deps.seams` through steps-mcp-common.ts (`detect`, `offer`, `chroma`,
 // `installChroma`, `ensureHttp`, `ensure`).
@@ -14,10 +15,11 @@ import path from "node:path";
 import type { JsonValue } from "../extension/types.ts";
 import type { StepEnv } from "./descriptor.ts";
 import { skipLinkedConfig } from "./home-link-guard.ts";
+import { dropCrewrigSeqthink } from "./legacy-seqthink.ts";
 import { writeJsonConfigSecure } from "./json-secure.ts";
 import { backupAndCapture, writeCopilotMcpConfig } from "./mcp-json-writers.ts";
 import { runMempalaceStep } from "./mempalace-callsite.ts";
-import { sequentialThinkingEntry, mempalaceStdioEntry } from "./mempalace-stdio.ts";
+import { mempalaceStdioEntry } from "./mempalace-stdio.ts";
 import { applyOrgMcpServers, readScreenedOrgMcpManifest } from "./org-mcp-fold.ts";
 import {
   chromaStep,
@@ -41,7 +43,9 @@ export async function run(env: StepEnv): Promise<void> {
   // The MemPalace detection and the Chroma daemon still run, and MemPalace is then not registered in this run.
   const linked = skipLinkedConfig(ctx, target);
   // `backup_file` then the capture, BEFORE the template overwrites the file.
-  const captured = linked ? undefined : backupAndCapture(ctx, target);
+  const captured = linked
+    ? undefined
+    : dropCrewrigSeqthink(io, "copilot", backupAndCapture(ctx, target));
 
   const python = await detectMempalace(env, { detected: "Detected MemPalace interpreter" });
   if (python !== undefined) await chromaStep(env);
@@ -62,7 +66,6 @@ export async function run(env: StepEnv): Promise<void> {
     entries: {
       mempalace:
         python === undefined ? undefined : mempalaceStdioEntry("copilot", wrapperEnv, python),
-      sequentialThinking: sequentialThinkingEntry("copilot", wrapperEnv),
     },
     writeJson: (file: string, value: JsonValue) =>
       void writeJsonConfigSecure({ ctx, file, value, backup: false }),

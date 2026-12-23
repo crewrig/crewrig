@@ -20,6 +20,7 @@ const OP_GH = {
   env: { GITHUB_HOST: "ghe.corp.example" },
 };
 const OP_MEM = { command: "python", args: ["-m", "legacy_mempalace"] };
+// No longer a framework server (issue #2551): an operator entry under this name is the operator's.
 const OP_SEQ = { command: "node", args: ["legacy-seqthink.js"] };
 const FW_GH = {
   command: "docker",
@@ -29,15 +30,6 @@ const FW_GH = {
 const FW_MEM = {
   command: "node",
   args: ["/repo/scripts/tls-exec.ts", "/py", "/repo/scripts/lib/mempalace-http-wrapper.py"],
-};
-const FW_SEQ = {
-  command: "node",
-  args: [
-    "/repo/scripts/tls-exec.ts",
-    "npx",
-    "-y",
-    "@modelcontextprotocol/server-sequential-thinking",
-  ],
 };
 const PW_COPILOT = {
   type: "stdio",
@@ -85,57 +77,49 @@ function run(framework: Servers, pre: Servers) {
 
 test("shape A, selection collision: operator servers win, the reserved framework entry wins, one warning", () => {
   const r = run(
-    { github: FW_GH, mempalace: FW_MEM, sequentialthinking: FW_SEQ },
+    { github: FW_GH, mempalace: FW_MEM },
     { "acme-tools": OP_ACME, github: OP_GH, mempalace: OP_MEM },
   );
   r.is("acme-tools", OP_ACME);
   r.is("github", OP_GH);
   r.is("mempalace", FW_MEM);
-  r.is("sequentialthinking", FW_SEQ);
   r.warned("mempalace");
-  r.quiet("sequentialthinking");
   assert.match(r.text, /replaced \(framework wins\)/);
 });
 
 test("shape A, declined reserved server: removed, the non-reserved declaration is kept, warning", () => {
-  const r = run(
-    { github: FW_GH, sequentialthinking: FW_SEQ },
-    { "acme-tools": OP_ACME, mempalace: OP_MEM },
-  );
+  const r = run({ github: FW_GH }, { "acme-tools": OP_ACME, mempalace: OP_MEM });
   r.is("acme-tools", OP_ACME);
   r.absent("mempalace");
   r.warned("mempalace");
   assert.match(r.text, /removed \(you declined it\)/);
 });
 
-test("shape B, selection collision on sequentialthinking: framework wins, warning only for it", () => {
-  const r = run(
-    { mempalace: FW_MEM, sequentialthinking: FW_SEQ },
-    { "acme-tools": OP_ACME, sequentialthinking: OP_SEQ },
-  );
+test("shape B, a sequentialthinking declaration is not reserved: the operator's entry stays verbatim, silently", () => {
+  const r = run({ mempalace: FW_MEM }, { "acme-tools": OP_ACME, sequentialthinking: OP_SEQ });
   r.is("acme-tools", OP_ACME);
-  r.is("sequentialthinking", FW_SEQ);
-  r.warned("sequentialthinking");
+  r.is("sequentialthinking", OP_SEQ);
+  r.quiet("sequentialthinking");
   r.quiet("mempalace");
 });
 
-test("shape B, both reserved declined over an empty framework map: both removed and warned, acme kept", () => {
+test("shape B, the reserved name declined over an empty framework map: removed and warned, the others kept", () => {
   const r = run({}, { "acme-tools": OP_ACME, mempalace: OP_MEM, sequentialthinking: OP_SEQ });
   r.is("acme-tools", OP_ACME);
   r.absent("mempalace");
-  r.absent("sequentialthinking");
+  r.is("sequentialthinking", OP_SEQ);
   r.warned("mempalace");
-  r.warned("sequentialthinking");
+  r.quiet("sequentialthinking");
 });
 
 test("spec 0245 R17: a wrapped-form playwright entry survives verbatim, silently (copilot and antigravity forms)", () => {
   const copilot = run(
-    { github: FW_GH, mempalace: FW_MEM, sequentialthinking: FW_SEQ },
+    { github: FW_GH, mempalace: FW_MEM },
     { playwright: PW_COPILOT, sequentialthinking: OP_SEQ },
   );
   copilot.is("playwright", PW_COPILOT);
   copilot.quiet("playwright");
-  const agy = run({ mempalace: FW_MEM, sequentialthinking: FW_SEQ }, { playwright: PW_AGY });
+  const agy = run({ mempalace: FW_MEM }, { playwright: PW_AGY });
   agy.is("playwright", PW_AGY);
   agy.quiet("playwright");
 });

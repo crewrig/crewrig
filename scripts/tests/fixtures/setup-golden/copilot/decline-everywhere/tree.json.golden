@@ -5,7 +5,7 @@
     {"path":"<HOME>/.copilot/hooks/crewrig-mempalace-session-check.json","kind":"file","mode":"0600","sha256":"7f935a053efc74d0162db7281d57727f964839b3fb5a7c8d04f4309eee260682"},
     {"path":"<HOME>/.copilot/instructions","kind":"dir"},
     {"path":"<HOME>/.copilot/instructions/99-custom.instructions.md","kind":"file","mode":"0644","sha256":"49cf24c707d61fd324680bc9e7c5b08ab77c7dc9b9d229397b7844085379095f"},
-    {"path":"<HOME>/.copilot/mcp-config.json","kind":"file","mode":"0600","sha256":"6e8e6b1e009df8cfc3967933030c20a74ea9893a63d74f2f2fe7f632cc409796"},
+    {"path":"<HOME>/.copilot/mcp-config.json","kind":"file","mode":"0600","sha256":"d8e397af03b5b032f21d0aa967086f0c78b33c87b76f2e9898ae0a144df7de02"},
     {"path":"<HOME>/.crewrig","kind":"dir"},
     {"path":"<HOME>/.crewrig/hooks","kind":"dir"},
     {"path":"<HOME>/.crewrig/hooks/session-check","kind":"dir"},

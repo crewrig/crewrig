@@ -30,16 +30,16 @@ function sandbox(options: StubOptions = {}) {
 }
 
 test("fzf answers by header, ignores --height/--preview, records the options", () => {
-  const { handle, run } = sandbox({ fzf: { "Install Sequential": "no" } });
+  const { handle, run } = sandbox({ fzf: { "Install default": "no" } });
   const r = run(
     "fzf",
-    ["--height", "10%", "--preview", "x", "--header", "Install Sequential Thinking MCP server?"],
+    ["--height", "10%", "--preview", "x", "--header", "Install default settings.json?"],
     "yes\nno\n",
   );
   assert.equal(r.status, 0);
   assert.equal(r.stdout, "no\n");
   const [rec] = handle.fzfRecords();
-  assert.equal(rec?.header, "Install Sequential Thinking MCP server?");
+  assert.equal(rec?.header, "Install default settings.json?");
   assert.deepEqual(rec?.options, ["yes", "no"]);
   assert.equal(rec?.unscripted, false);
 });

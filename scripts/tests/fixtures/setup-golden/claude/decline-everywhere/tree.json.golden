@@ -56,7 +56,6 @@
   "bakCount": {},
   "fzf": [
     {"header":"Existing rules detected — keep them (skip selection) or refresh from scratch?","options":["keep","refresh"],"answer":"keep","unscripted":false,"cancelled":false},
-    {"header":"Install Sequential Thinking MCP server?","options":["yes","no"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Install default settings.json?","options":["yes","no"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Install 'community' components to ~/.claude/skills? (opt-in)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Install 'org' components to ~/.claude/skills? (opt-in)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},

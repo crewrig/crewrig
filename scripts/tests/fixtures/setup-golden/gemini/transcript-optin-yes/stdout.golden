@@ -116,7 +116,6 @@ Active context files:
 
 MCP servers (from settings.json):
   - mempalace
-  - sequentialthinking
 
 
 System-context store access (spec 0068):

@@ -1,7 +1,7 @@
 // windows-setup-delta01.ts — the Windows cases of spec 0256, as amended (deviations (m), (n), (q)): with no
 // `bash` on PATH the Claude, Gemini, Copilot and Antigravity entries name `node <home>/.crewrig/tls-exec.ts`
-// and the Sequential Thinking entry wraps `npx.cmd`; `tls-exec.ts` exists before the first entry is
-// registered (by call order, not by file time); no written entry names `bash`; the Chroma refusal text of
+// and an earlier Sequential Thinking entry of that form is removed (issue #2551); `tls-exec.ts` exists before
+// the first `claude mcp` call (by call order, not by file time); no written entry names `bash`; the Chroma refusal text of
 // the shell is gone (the scheduled task itself is a declared gap, see `chromaAndMessages`); the pipx
 // guidance is the Windows form. The sandbox PATH holds the `.cmd` stubs, node and System32 only, so a
 // `bash` on it would be a harness defect, asserted first.
@@ -49,56 +49,77 @@ function wrapperFiles(h: Harness, sb: Sandbox): Array<[string, string]> {
     );
 }
 
+/** The package of the `sequentialthinking` server that CrewRig no longer registers (issue #2551). */
+const SEQ_PKG = "@modelcontextprotocol/server-sequential-thinking";
+
+/** What an earlier CrewRig setup wrote on Windows for `sequentialthinking`: `node <home>\\.crewrig\\tls-exec.ts npx.cmd -y <package>`. */
+function earlierEntry(sb: Sandbox, cli: "claude" | "gemini" | "copilot" | "antigravity"): object {
+  const args = [path.join(sb.home, ".crewrig", "tls-exec.ts"), "npx.cmd", "-y", SEQ_PKG];
+  if (cli === "claude") return { type: "stdio", command: "node", args, env: {} };
+  if (cli === "copilot") return { type: "stdio", command: "node", args };
+  return { command: "node", args };
+}
+
+function seedServers(sb: Sandbox, rel: string, entry: object): void {
+  const file = path.join(sb.home, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: { sequentialthinking: entry } }, null, 2));
+}
+
 function claudeEntries(h: Harness): void {
-  h.check("Claude: Sequential Thinking names node tls-exec.ts and npx.cmd", () => {
-    const sb = h.sandbox();
-    noBashOnPath(h, sb);
-    const marker = path.join(sb.calls, "claude.wrapper");
-    const wrapperAt = path.join("%USERPROFILE%", ".crewrig", "tls-exec.ts");
-    h.stub(
-      sb,
-      "claude",
-      [
-        `if exist "${wrapperAt}" >>"${marker}" echo present`,
-        `if not exist "${wrapperAt}" >>"${marker}" echo absent`,
-      ].join("\n"),
-    );
-    const res = h.run(
-      sb,
-      "claude",
-      answerArgs(swap("install-seqthink=yes", "tls-delegation=yes")),
-      { env: tlsEnv(sb) },
-    );
-    expectStatus(res, 0);
-    const wrapper = path.join(sb.home, ".crewrig", "tls-exec.ts");
-    assert.ok(fs.existsSync(wrapper), "tls-exec.ts is not installed");
-    const add = h.calls(sb, "claude").filter((l) => /^mcp add\b/.test(l));
-    assert.ok(add.length > 0, why(res, "no `claude mcp add` call was recorded"));
-    const thinking = add.find((l) => /sequential/i.test(l));
-    assert.ok(thinking !== undefined, `no Sequential Thinking registration in: ${add.join(" | ")}`);
-    assert.ok(
-      /\bnode\b/.test(thinking) && thinking.replaceAll("\\", "/").includes(".crewrig/tls-exec.ts"),
-      `wrapper not named: ${thinking}`,
-    );
-    assert.ok(/npx\.cmd/.test(thinking), `npx.cmd not named: ${thinking}`);
-    for (const line of add)
-      assert.ok(!/\bbash\b|tls-exec\.sh/.test(line), `an entry names bash: ${line}`);
-    // Order by call order, never by mtime: the stub noted, at each call, whether the wrapper existed.
-    const seen = h.calls(sb, "claude.wrapper");
-    const all = h.calls(sb, "claude");
-    assert.equal(
-      seen.length,
-      all.length,
-      `call log and wrapper log differ: ${all.length} vs ${seen.length}`,
-    );
-    const first = all.findIndex((l) => /^mcp add\b/.test(l));
-    assert.ok(first >= 0, "no `claude mcp add` call to order against");
-    assert.equal(
-      seen[first],
-      "present",
-      `tls-exec.ts was not installed when the first entry was registered: ${all[first]}`,
-    );
-  });
+  h.check(
+    "Claude: no Sequential Thinking registration; an earlier node tls-exec.ts entry is removed",
+    () => {
+      const sb = h.sandbox();
+      noBashOnPath(h, sb);
+      seedServers(sb, ".claude.json", earlierEntry(sb, "claude"));
+      const marker = path.join(sb.calls, "claude.wrapper");
+      const wrapperAt = path.join("%USERPROFILE%", ".crewrig", "tls-exec.ts");
+      h.stub(
+        sb,
+        "claude",
+        [
+          `if exist "${wrapperAt}" >>"${marker}" echo present`,
+          `if not exist "${wrapperAt}" >>"${marker}" echo absent`,
+        ].join("\n"),
+      );
+      const res = h.run(sb, "claude", answerArgs(swap("tls-delegation=yes")), {
+        env: tlsEnv(sb),
+      });
+      expectStatus(res, 0);
+      const wrapper = path.join(sb.home, ".crewrig", "tls-exec.ts");
+      assert.ok(fs.existsSync(wrapper), "tls-exec.ts is not installed");
+      const calls = h.calls(sb, "claude");
+      assert.ok(
+        calls.includes("mcp remove --scope user sequentialthinking"),
+        why(res, `the earlier entry was not removed: ${calls.join(" | ")}`),
+      );
+      assert.match(
+        res.out,
+        /sequentialthinking: removed the entry an earlier CrewRig setup wrote \(backup: /,
+        why(res, "the removal line is missing"),
+      );
+      const add = calls.filter((l) => /^mcp add\b/.test(l));
+      for (const line of add) {
+        assert.ok(!/sequential/i.test(line), `Sequential Thinking was registered: ${line}`);
+        assert.ok(!/\bbash\b|tls-exec\.sh/.test(line), `an entry names bash: ${line}`);
+      }
+      // Order by call order, never by mtime: the stub noted, at each call, whether the wrapper existed.
+      const seen = h.calls(sb, "claude.wrapper");
+      assert.equal(
+        seen.length,
+        calls.length,
+        `call log and wrapper log differ: ${calls.length} vs ${seen.length}`,
+      );
+      const first = calls.findIndex((l) => /^mcp (add|remove)\b/.test(l));
+      assert.ok(first >= 0, "no `claude mcp` call to order against");
+      assert.equal(
+        seen[first],
+        "present",
+        `tls-exec.ts was not installed at the first \`claude mcp\` call: ${calls[first]}`,
+      );
+    },
+  );
 }
 
 function fileEntries(
@@ -106,29 +127,36 @@ function fileEntries(
   cli: "gemini" | "copilot" | "antigravity",
   answers: string[],
 ): void {
-  h.check(`${cli}: written MCP entries name node tls-exec.ts, never bash`, () => {
-    const sb = h.sandbox();
-    noBashOnPath(h, sb);
-    const res = h.run(sb, cli, answerArgs(answers), { env: tlsEnv(sb) });
-    expectStatus(res, 0);
-    assert.ok(
-      fs.existsSync(path.join(sb.home, ".crewrig", "tls-exec.ts")),
-      why(res, "tls-exec.ts is not installed"),
-    );
-    const named = wrapperFiles(h, sb);
-    assert.ok(named.length > 0, why(res, "no written file names the trust wrapper"));
-    for (const [rel, body] of h.landed(sb)) {
-      if (/(^|[\\/])tls-exec\.ts$/.test(rel)) continue; // the wrapper's own source, not an entry
-      assert.ok(!/"bash(\.exe)?"|tls-exec\.sh/.test(text(body)), `${rel} names bash`);
-    }
-    const joined = named
-      .map(([, t]) => t)
-      .join("\n")
-      .replaceAll("\\\\", "/");
-    assert.match(joined, /"node"/, "an entry does not run through node");
-    if (/sequential/i.test(joined))
-      assert.match(joined, /npx\.cmd/, "the Sequential Thinking entry does not wrap npx.cmd");
-  });
+  h.check(
+    `${cli}: no Sequential Thinking entry is written; an earlier node tls-exec.ts entry is removed`,
+    () => {
+      const sb = h.sandbox();
+      noBashOnPath(h, sb);
+      const config = {
+        gemini: ".gemini/settings.json",
+        copilot: ".copilot/mcp-config.json",
+        antigravity: ".gemini/config/mcp_config.json",
+      }[cli];
+      seedServers(sb, config, earlierEntry(sb, cli));
+      const res = h.run(sb, cli, answerArgs(answers), { env: tlsEnv(sb) });
+      expectStatus(res, 0);
+      assert.ok(
+        fs.existsSync(path.join(sb.home, ".crewrig", "tls-exec.ts")),
+        why(res, "tls-exec.ts is not installed"),
+      );
+      assert.match(
+        res.out,
+        /sequentialthinking: removed the entry an earlier CrewRig setup wrote \(backup: /,
+        why(res, "the removal line is missing"),
+      );
+      const written = fs.readFileSync(path.join(sb.home, config), "utf8");
+      assert.ok(!written.includes("sequential-thinking"), `${config} still names the server`);
+      for (const [rel, body] of h.landed(sb)) {
+        if (/(^|[\\/])tls-exec\.ts$/.test(rel)) continue; // the wrapper's own source, not an entry
+        assert.ok(!/"bash(\.exe)?"|tls-exec\.sh/.test(text(body)), `${rel} names bash`);
+      }
+    },
+  );
 }
 
 /**
@@ -185,26 +213,20 @@ export function runDelta01(h: Harness): void {
   fileEntries(
     h,
     "gemini",
-    CLAUDE_ANSWERS.filter((a) => !/^(install-settings|install-seqthink)=/.test(a)).concat(
-      "tls-delegation=yes",
-    ),
+    CLAUDE_ANSWERS.filter((a) => !/^install-settings=/.test(a)).concat("tls-delegation=yes"),
   );
   fileEntries(
     h,
     "copilot",
-    CLAUDE_ANSWERS.filter(
-      (a) => !/^(legacy-mcp-removal|install-settings|install-seqthink|profile-method)=/.test(a),
-    )
+    CLAUDE_ANSWERS.filter((a) => !/^(legacy-mcp-removal|install-settings|profile-method)=/.test(a))
       .concat("tls-delegation=yes")
       .filter((a, i, all) => all.lastIndexOf(a) === i && !(a === "tls-delegation=no")),
   );
   fileEntries(
     h,
     "antigravity",
-    CLAUDE_ANSWERS.filter(
-      (a) => !/^(legacy-mcp-removal|install-settings|install-seqthink)=/.test(a),
-    )
-      .concat("install-seqthink=yes", "tls-delegation=yes")
+    CLAUDE_ANSWERS.filter((a) => !/^(legacy-mcp-removal|install-settings)=/.test(a))
+      .concat("tls-delegation=yes")
       .filter((a) => a !== "tls-delegation=no"),
   );
   chromaAndMessages(h);

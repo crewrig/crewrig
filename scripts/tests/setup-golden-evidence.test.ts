@@ -32,7 +32,7 @@ const ask = (header: string, answer: string, cancelled = false) => ({
 });
 const BACKEND =
   "Validation backend? (internal = built-in AskUserQuestion prompt; plannotator = rich browser review, opt-in)";
-const SEQTHINK = "Install Sequential Thinking MCP server?";
+const LEGACY = "Remove legacy ~/.claude/mcp.json (backup will be kept)?";
 const TEAM = "head -20 <REPO>/config/teams/{}.md";
 const MCP = { url: "http://127.0.0.1:41893/mcp", bearer: "<TOKEN>" };
 const echo = (...pairs: string[]): string => pairs.map((p) => `[answer] ${p}\n`).join("");
@@ -43,10 +43,10 @@ const shell = {
   stderr: "",
   tree: [],
   bakCount: {},
-  fzfRecords: [ask(BACKEND, "internal"), ask(SEQTHINK, "yes"), ask(TEAM, "ATLAS")],
+  fzfRecords: [ask(BACKEND, "internal"), ask(LEGACY, "yes"), ask(TEAM, "ATLAS")],
   curlRecords: [MCP],
 } as unknown as CaseResult;
-const asked = ["validation.backend=internal", "install-seqthink=yes", "catalogue.team=ATLAS"];
+const asked = ["validation.backend=internal", "legacy-mcp-removal=yes", "catalogue.team=ATLAS"];
 writeGolden("claude", "cell", shell, base);
 
 /** A run of the cell: the recorded shell result, its stdout carrying `lines` of echo first. */

@@ -12,10 +12,10 @@ export const CASES: readonly (readonly [Cli, SetupDescriptor])[] = [
 ];
 
 const MCP_PROMPTS = {
-  claudeMcp: ["mempalace-install", "install-seqthink", "legacy-mcp-removal", "install-settings"],
+  claudeMcp: ["mempalace-install", "legacy-mcp-removal", "install-settings"],
   geminiMcp: ["mempalace-install"],
   copilotMcp: ["mempalace-install"],
-  antigravityMcp: ["mempalace-install", "install-seqthink"],
+  antigravityMcp: ["mempalace-install"],
 } as const;
 
 /** Every prompt id a descriptor's steps can ask. */

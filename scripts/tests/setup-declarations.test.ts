@@ -228,7 +228,6 @@ describe("the facts no descriptor carries are pinned to their sources", () => {
   // shell's output order, stored in the golden cell). A sub-step with no printed line is left out.
   const PRINTED: Readonly<Record<Cli, readonly (readonly [string, string])[]>> = {
     claude: [
-      ["sequential-thinking", "Sequential Thinking MCP server (working memory):"],
       ["mempalace-detect", "  Detected interpreter:"],
       ["chroma-daemon", "Installing shared ChromaDB HTTP daemon supervisor"],
       ["ensure-mempalace-http", "Shared memory daemon (spec 0113)"],
@@ -249,7 +248,7 @@ describe("the facts no descriptor carries are pinned to their sources", () => {
     antigravity: [
       ["mempalace-detect", "  Detected MemPalace interpreter:"],
       ["chroma-daemon", "Installing shared ChromaDB HTTP daemon supervisor"],
-      ["sequential-thinking", "  sequentialthinking MCP server configured."],
+      ["write-mcp-config", "  mempalace MCP server configured."],
       ["ensure-mempalace-http", "Shared memory daemon (spec 0113)"],
     ],
   };

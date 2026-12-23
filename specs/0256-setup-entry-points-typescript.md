@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.5.0
+version: 1.6.0
 ---
 
 # Setup entry points in TypeScript
@@ -290,7 +290,7 @@ again.
     | `validation.illustration` | `off`, `on` | all four | as above | default |
     | `tls-delegation` | `no`, `yes` | all four | detection fires and `TLS_DELEGATION` is unset | decline |
     | `mempalace-install` | `no`, `yes` | all four | MemPalace not found and `pipx` present | decline |
-    | `install-seqthink` | `yes`, `no` | Claude, Antigravity | always | abort |
+    | `install-seqthink` | `yes`, `no` | none: retired id (issue #2551) | never | none |
     | `legacy-mcp-removal` | `no`, `yes` | Claude | `~/.claude/mcp.json` exists | abort |
     | `install-settings` | `yes`, `no` | Claude | `~/.claude/settings.json` absent | abort |
     | `catalogue.team`, `catalogue.expertise`, `catalogue.level` | the catalogue entries, or the empty value for no selection | all four | rules not kept and the catalogue is not empty | decline (no selection) |
@@ -301,6 +301,11 @@ again.
     | `transcripts-confirm` | `yes`, `no` | all four | `transcripts` answered yes | as `transcripts` |
     | `usage-capture` | `no`, `yes` | all four (Antigravity: its statusline channel) | no capture registered | as `transcripts` |
     | `usage-capture-keep` | `keep`, `remove` | all four (Antigravity: its statusline action) | a capture registered | as `transcripts` |
+
+    The id `install-seqthink` is retired: no setup asks the question any more, since none
+    registers the Sequential Thinking server. The id stays accepted, its value is still
+    checked against `yes` and `no` (requirement 13), and a pre-answer is ignored with the
+    warning of requirement 13 that the question was not asked.
 
     The Copilot setup parses `--link` and asks no `link-confirm` question
     (requirement 16). The id stays in the inventory, so `--answer link-confirm=...`
@@ -583,15 +588,16 @@ again.
     not set, the profile ACL applying as in spec 0252 (`scripts/lib/service/assistant-config.ts`,
     `scripts/lib/service/token.ts`; deviation (p)).
 
-28. **Organisation MCP and Sequential Thinking.** The organisation MCP declaration
+28. **Organisation MCP and the retired Sequential Thinking server.** The organisation MCP declaration
     SHALL be folded into each CLI's configuration through `org-mcp.ts` (for Claude,
-    through `claude mcp add`), and the Sequential Thinking opt-in SHALL register the
-    server wrapped as `tls-exec.sh npx -y @modelcontextprotocol/server-sequential-thinking`
-    where the shell does. On win32 a stdio command the setup registers SHALL name
+    through `claude mcp add`). No setup SHALL register the Sequential Thinking server
+    or ask about it; each setup SHALL remove, before the organisation channels run, the
+    entry of spec 0089 R12 (the shell-wrapper and Node-wrapper shapes an earlier setup
+    wrote, never the direct `npx -y` form) with the backup line and the
+    `claude mcp remove` failure report that requirement states. On win32 a stdio command the setup registers SHALL name
     `node <home>/.crewrig/tls-exec.ts` followed by the wrapped command in place of
     `bash <repo>/scripts/lib/tls-exec.sh`, the setup installing that program before it
-    writes the first entry, and the `npx` of this entry is `npx.cmd`, resolved through
-    the platform lookup; on POSIX the entry is unchanged, and a carrier file still
+    writes the first entry; on POSIX the entry is unchanged, and a carrier file still
     holds one wrapper reference (deviation (m)).
 
 ### Hooks and usage capture
@@ -785,9 +791,9 @@ again.
     (spec 0255 22(h)); (l) the build runs in-process and the production dependency
     step puts the CA variables into the setup's own environment instead of running
     through `tls-exec.sh` (invisible on output). (m) on Windows the stdio MCP entries (the MemPalace
-    entry and the Sequential Thinking entry) name the TypeScript trust wrapper
+    entry) name the TypeScript trust wrapper
     `node <home>/.crewrig/tls-exec.ts` where the shell names
-    `bash <repo>/scripts/lib/tls-exec.sh`, and `npx.cmd` for `npx`; (n) on Windows the
+    `bash <repo>/scripts/lib/tls-exec.sh`; (n) on Windows the
     Chroma daemon is installed as a scheduled task where the shell stops with
     `unsupported OS` (a failure of the Chroma install exits 1 on every platform, as
     the shell's `set -e` does, so it is wording and not a deviation); (o) the
@@ -937,7 +943,7 @@ what the same answers selected through the shell's menu installed.
 **Scenario:** Cancelling a question behaves per site
 
 Given an interactive terminal and end of input at the transcript question of the
-Claude setup, and then at the Sequential Thinking question of the Antigravity setup
+Claude setup, and then at the transcript question of the Antigravity setup
 When each setup reaches that question
 Then the Claude setup treats it as a decline and continues, and the Antigravity
 setup prints `Setup cancelled at: <header>` on standard error and exits 130.
@@ -982,14 +988,22 @@ Then every assertion passes unchanged.
 **Scenario:** A Windows stdio MCP entry names the TypeScript trust wrapper
 
 Given Windows with no `bash` on the path, a Claude, Copilot or Antigravity setup that
-registers the MemPalace stdio entry and the Sequential Thinking entry, and no
+registers the MemPalace stdio entry, and no
 `~/.crewrig/tls-exec.ts` yet
 When the setup runs
 Then `~/.crewrig/tls-exec.ts` is installed before the first entry is written, each
 stdio entry's command is `node` with `<home>/.crewrig/tls-exec.ts` as its first
-argument followed by the wrapped command (the Sequential Thinking entry wraps
-`npx.cmd`), no entry names `bash`, and the same run on Linux or macOS writes the
+argument followed by the wrapped command, no entry names `bash`, and the same run on Linux or macOS writes the
 entries with `bash` and `scripts/lib/tls-exec.sh` exactly as the shell does.
+
+**Scenario:** A rerun removes the Sequential Thinking entry an earlier setup wrote, and the retired id is ignored
+
+Given a CLI configuration holding a `sequentialthinking` entry in the shell-wrapper or
+Node-wrapper shape of spec 0089 R12, and the flag `--answer install-seqthink=yes`
+When the setup of that CLI runs
+Then the entry is removed after a backup, one line names the backup, no question about
+the server is asked, and one warning on standard error names `install-seqthink` as an
+id whose question was not asked.
 
 **Scenario:** A failed Chroma daemon install stops the setup
 

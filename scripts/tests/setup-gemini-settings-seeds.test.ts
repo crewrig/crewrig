@@ -14,7 +14,6 @@ import {
   MODE_SKIP,
   ORACLE_MCP_NOPY,
   ORACLE_MEMPALACE,
-  ORACLE_SEQ,
   TEMPLATE_FILES,
   caseWith,
   canon,
@@ -171,7 +170,12 @@ describe("G5 reserved MCP entries are replaced whole, or removed", () => {
     const c = gsWrite(caseWith(stale), FAKE_PY);
     assert.equal(c.rc, 0);
     sameJson(at(c, "mcpServers", "mempalace"), ORACLE_MEMPALACE);
-    sameJson(at(c, "mcpServers", "sequentialthinking"), ORACLE_SEQ);
+    // Not a shape CrewRig shipped (an extra key, another wrapper path): the operator's entry stays.
+    sameJson(at(c, "mcpServers", "sequentialthinking"), {
+      command: "bash",
+      args: ["/old/tls-exec.sh", "npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
+      timeout: 5,
+    });
     sameJson(at(c, "mcpServers", "acme-tools"), { command: "acme", args: ["--serve"] });
     assert.ok(!fs.readFileSync(c.target, "utf8").includes("STALE-SECRET"));
     const marker = "your prior 'mempalace' entry was replaced";

@@ -11,7 +11,6 @@ import {
   COMMENT_WARN,
   INVALID_WARN,
   MODE_SKIP,
-  ORACLE_SEQ,
   TEMPLATE_FILES,
   caseWith,
   canon,
@@ -120,7 +119,7 @@ describe("G7 a commented file is merged; strings holding // and /* are intact", 
     );
     assert.equal(d["$schema"], schema);
     assert.deepEqual((d["context"] as Obj)["fileName"], TEMPLATE_FILES);
-    assert.equal(canon((d["mcpServers"] as Obj)["sequentialthinking"]), canon(ORACLE_SEQ));
+    assert.deepEqual(d["mcpServers"], {});
     assert.ok(stdout(c).includes(`WARNING: ${c.target} ${COMMENT_WARN}`));
     expectWarningBackup(c, COMMENT_WARN, commented);
     assert.ok(!stdout(c).includes(INVALID_WARN));

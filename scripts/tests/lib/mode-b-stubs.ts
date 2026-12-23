@@ -278,7 +278,6 @@ if (step === "chroma") {
   result = {
     entries: {
       mempalace: stdio.mempalaceStdioEntry(cli, env, process.env.DRIVER_PYTHON),
-      "sequential-thinking": stdio.sequentialThinkingEntry(cli, env),
     },
   };
 }

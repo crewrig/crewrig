@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1006
-version: 1.0.1
+version: 1.1.0
 ---
 
 # Extension-scoped MCP server declaration
@@ -97,7 +97,8 @@ manages for itself.
     declaration SHALL be a manifest validation error naming the extension and
     the reserved name, and the permitted path SHALL be to choose a name outside
     the reserved set. This mirrors the framework-wins rule of spec 0091
-    requirement 10; the reserved set itself SHALL NOT change.
+    requirement 10; the reserved set is that of spec 0089 R1 (`mempalace`),
+    and this spec does not change it.
 13. **(Precedence stated per tool, never assumed uniform)** Because requirement
     11 keeps extension-declared servers out of every user-level configuration,
     the framework-reserved over org-declared over operator-pre-existing order of
@@ -267,8 +268,8 @@ Then  validation fails, naming the inadmissible key
   declaration vocabulary (sub-spec S4, issue #1007), and the skeleton and
   reference-extension migration together with release publication (sub-spec S5,
   issue #1008).
-- Changing the set of framework-reserved MCP server names, or introducing new
-  framework-managed servers.
+- Changing the set of framework-reserved MCP server names (spec 0089 R1 owns
+  it), or introducing new framework-managed servers.
 - Enforcement on third-party extension repositories — they follow the same
   contract, enforced in their own continuous integration.
 

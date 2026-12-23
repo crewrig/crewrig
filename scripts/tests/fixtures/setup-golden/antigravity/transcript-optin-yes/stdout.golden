@@ -24,7 +24,6 @@ Installing shared ChromaDB HTTP daemon supervisor (issue #98)...
   Installed: <HOME>/.config/systemd/user/mempalace-chroma-server.service
   Enabled and started: mempalace-chroma-server.service
   mempalace MCP server configured.
-  sequentialthinking MCP server configured.
 
 Shared memory daemon (spec 0113): defaulting antigravity to HTTP.
   Without it, every session spawns its own memory server and only the
@@ -118,6 +117,5 @@ System context file (Antigravity runtime):
 
 MCP servers (from mcp_config.json):
   - mempalace
-  - sequentialthinking
 
 Restart any running Antigravity CLI session to pick up the new configuration.

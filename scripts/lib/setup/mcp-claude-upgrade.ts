@@ -19,7 +19,7 @@ import type { Io, SetupCtx, Spawner } from "./context.ts";
 import { trustWrapperPrefix } from "./trust-wrapper.ts";
 
 /** The servers whose registration is a framework-wrapped command. */
-export const WRAPPED_NAMES: readonly string[] = ["sequentialthinking", "mempalace", "playwright"];
+export const WRAPPED_NAMES: readonly string[] = ["mempalace", "playwright"];
 
 type Ctx = Pick<SetupCtx, "home" | "repoDir" | "platform"> & { readonly io: Pick<Io, "out"> };
 

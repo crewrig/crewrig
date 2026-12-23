@@ -22,7 +22,6 @@ export const CLAUDE_ANSWERS: readonly string[] = [
   "validation.translate=off",
   "validation.pedagogy=contextual",
   "validation.illustration=off",
-  "install-seqthink=no",
   "install-settings=no",
   "catalogue.team=ATLAS",
   "catalogue.expertise=SOFTWARE-ARCHITECT",
@@ -125,7 +124,7 @@ function answerOnly(h: Harness): void {
 function pipedInput(h: Harness): void {
   h.check("piped standard input with a BOM and CRLF", () => {
     const sb = h.sandbox();
-    const lines = ["internal", "off", "contextual", "off", "no", "no"];
+    const lines = ["internal", "off", "contextual", "off", "no"];
     const input = Buffer.concat([
       Buffer.from([0xef, 0xbb, 0xbf]),
       Buffer.from(lines.join("\r\n") + "\r\n"),
@@ -139,7 +138,6 @@ function pipedInput(h: Harness): void {
           "validation.translate",
           "validation.pedagogy",
           "validation.illustration",
-          "install-seqthink",
           "install-settings",
         ),
       ),

@@ -234,7 +234,7 @@ describe("failures and the file wrapper", () => {
     assert.match(asDir.message, /the existing file could not be read/);
   });
 
-  test("a custom wrapper names the stdio command of both reserved entries", () => {
+  test("a custom wrapper names the stdio command of the reserved entry", () => {
     const result = mergeGeminiSettings({
       current: undefined,
       seed: SEED,
@@ -249,10 +249,6 @@ describe("failures and the file wrapper", () => {
     ).mcpServers;
     assert.equal(servers.mempalace?.command, "node");
     assert.deepEqual(servers.mempalace?.args.slice(0, 2), ["/h/.crewrig/tls-exec.ts", "py"]);
-    assert.equal(servers.sequentialthinking?.command, "node");
-    assert.deepEqual(servers.sequentialthinking?.args.slice(0, 2), [
-      "/h/.crewrig/tls-exec.ts",
-      "npx",
-    ]);
+    assert.equal("sequentialthinking" in servers, false);
   });
 });

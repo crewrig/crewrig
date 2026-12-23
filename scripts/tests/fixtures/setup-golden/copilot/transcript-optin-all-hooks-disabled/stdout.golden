@@ -118,7 +118,6 @@ Active user-level instruction files:
 
 MCP servers (from mcp-config.json):
   - mempalace
-  - sequentialthinking
 
 Copilot looks for skills under .github/skills/ and agents under .github/agents/.
 Run 'node scripts/build-components.ts --target copilot' to (re)generate them.

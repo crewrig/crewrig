@@ -10,7 +10,13 @@ import { fileURLToPath } from "node:url";
 
 import { CLIS } from "../lib/setup/context.ts";
 import type { Cli } from "../lib/setup/context.ts";
-import { PROMPT_INVENTORY, cancelClassOf, isPromptId, rowOf } from "../lib/setup/prompt-ids.ts";
+import {
+  PROMPT_INVENTORY,
+  RETIRED_PROMPT_IDS,
+  cancelClassOf,
+  isPromptId,
+  rowOf,
+} from "../lib/setup/prompt-ids.ts";
 
 const GOLDEN = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -46,11 +52,6 @@ const PIN: Readonly<Record<string, readonly [readonly string[], readonly Cli[], 
   "validation.illustration": [["off", "on"], ALL, same("default", ALL)],
   "tls-delegation": [["no", "yes"], ALL, same("decline", ALL)],
   "mempalace-install": [["no", "yes"], ALL, same("decline", ALL)],
-  "install-seqthink": [
-    ["yes", "no"],
-    ["claude", "antigravity"],
-    same("abort", ["claude", "antigravity"]),
-  ],
   "legacy-mcp-removal": [["no", "yes"], ["claude"], { claude: "abort" }],
   "install-settings": [["yes", "no"], ["claude"], { claude: "abort" }],
   "catalogue.team": [[], ALL, same("decline", ALL)],
@@ -65,9 +66,9 @@ const PIN: Readonly<Record<string, readonly [readonly string[], readonly Cli[], 
   "usage-capture-keep": [["keep", "remove"], ALL, AG_ABORT],
 };
 
-test("the inventory has exactly 21 ids and no duplicate", () => {
+test("the inventory has exactly 20 ids and no duplicate", () => {
   const ids = PROMPT_INVENTORY.map((r) => r.id);
-  assert.equal(ids.length, 21);
+  assert.equal(ids.length, 20);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual([...ids].sort(), Object.keys(PIN).sort());
 });
@@ -114,4 +115,11 @@ test("rowOf and isPromptId agree; the table is frozen", () => {
   assert.throws(() => rowOf("nope"));
   assert.ok(Object.isFrozen(PROMPT_INVENTORY) && Object.isFrozen(rowOf("rules-action")));
   assert.ok(Object.isFrozen(rowOf("rules-action").options));
+});
+
+test("install-seqthink is a retired id: in no row, still known to the answer parser with its options (issue #2551)", () => {
+  assert.equal(isPromptId("install-seqthink"), false);
+  assert.throws(() => rowOf("install-seqthink"));
+  assert.deepEqual(RETIRED_PROMPT_IDS.get("install-seqthink"), ["yes", "no"]);
+  for (const r of PROMPT_INVENTORY) assert.notEqual(r.id, "install-seqthink");
 });

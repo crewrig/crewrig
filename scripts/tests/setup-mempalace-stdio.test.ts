@@ -7,8 +7,6 @@ import {
   mempalaceStdioCommand,
   mempalaceStdioEntry,
   npxName,
-  sequentialThinkingCommand,
-  sequentialThinkingEntry,
 } from "../lib/setup/mempalace-stdio.ts";
 import type { WrapperEnv } from "../lib/setup/trust-wrapper.ts";
 
@@ -21,26 +19,12 @@ const win: WrapperEnv = {
 const PY = "/usr/bin/python3";
 const WIN_PY = "C:\\Python 3\\python.exe";
 
-// The shell text, copied: `$REPO_DIR/scripts/tls-exec.ts`, `$py`, the wrapper path, and the
-// sequential-thinking words of setup-*-interactive.sh and gemini_framework_mcp.
+// The shell text, copied: `$REPO_DIR/scripts/tls-exec.ts`, `$py` and the wrapper path.
 const TLS = `${posix.repoDir}/scripts/tls-exec.ts`;
 const WRAPPER = `${posix.repoDir}/scripts/lib/mempalace-http-wrapper.py`;
-const SEQ = ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking"];
 
 function shellMempalace(cli: Cli): string {
   const args = [TLS, PY, WRAPPER];
-  switch (cli) {
-    case "claude":
-      return JSON.stringify({ type: "stdio", command: "node", args, env: {} });
-    case "copilot":
-      return JSON.stringify({ type: "stdio", command: "node", args });
-    default:
-      return JSON.stringify({ command: "node", args });
-  }
-}
-
-function shellSeq(cli: Cli): string {
-  const args = [TLS, ...SEQ];
   switch (cli) {
     case "claude":
       return JSON.stringify({ type: "stdio", command: "node", args, env: {} });
@@ -59,13 +43,11 @@ test("npxName: npx on POSIX, npx.cmd on win32", () => {
 
 test("POSIX commands equal the shell argv", () => {
   assert.deepEqual(mempalaceStdioCommand(posix, PY), ["node", TLS, PY, WRAPPER]);
-  assert.deepEqual(sequentialThinkingCommand(posix, "npx"), ["node", TLS, ...SEQ]);
 });
 
 for (const cli of CLIS) {
   test(`POSIX ${cli}: entries are byte-identical to the shell's (keys in order)`, () => {
     assert.equal(JSON.stringify(mempalaceStdioEntry(cli, posix, PY)), shellMempalace(cli));
-    assert.equal(JSON.stringify(sequentialThinkingEntry(cli, posix)), shellSeq(cli));
   });
 }
 
@@ -85,17 +67,7 @@ test("win32: node, the home wrapper, npx.cmd; a home with spaces stays one argv 
     WIN_PY,
     "C:\\Program Files\\crewrig\\scripts\\lib\\mempalace-http-wrapper.py",
   ]);
-  assert.deepEqual(sequentialThinkingCommand(win, npxName("win32")), [
-    "node",
-    wrapper,
-    "npx.cmd",
-    "-y",
-    "@modelcontextprotocol/server-sequential-thinking",
-  ]);
   for (const cli of CLIS) {
-    const seq = sequentialThinkingEntry(cli, win);
-    assert.equal(seq.command, "node");
-    assert.deepEqual(seq.args.slice(0, 2), [wrapper, "npx.cmd"]);
     const mem = mempalaceStdioEntry(cli, win, WIN_PY);
     assert.equal(mem.command, "node");
     assert.equal(mem.args[0], wrapper);
@@ -104,14 +76,10 @@ test("win32: node, the home wrapper, npx.cmd; a home with spaces stays one argv 
 });
 
 test("win32: no stdio command of any builder names bash (requirement 39)", () => {
-  const argvs: (readonly string[])[] = [
-    mempalaceStdioCommand(win, WIN_PY),
-    sequentialThinkingCommand(win, npxName("win32")),
-  ];
+  const argvs: (readonly string[])[] = [mempalaceStdioCommand(win, WIN_PY)];
   for (const cli of CLIS) {
-    for (const e of [mempalaceStdioEntry(cli, win, WIN_PY), sequentialThinkingEntry(cli, win)]) {
-      argvs.push([e.command, ...e.args]);
-    }
+    const e = mempalaceStdioEntry(cli, win, WIN_PY);
+    argvs.push([e.command, ...e.args]);
   }
   for (const argv of argvs) {
     for (const word of argv) {

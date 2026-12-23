@@ -17,7 +17,7 @@ import { ExtError } from "./extension/types.ts";
 import type { JsonValue } from "./extension/types.ts";
 
 /** Server names the framework owns; an extension may not deliver a server under one. */
-export const MCP_RESERVED_NAMES: readonly string[] = ["mempalace", "sequentialthinking"];
+export const MCP_RESERVED_NAMES: readonly string[] = ["mempalace"];
 
 /**
  * R10: an org declaration under a framework-reserved name is not applied (framework wins). Lives here, not in

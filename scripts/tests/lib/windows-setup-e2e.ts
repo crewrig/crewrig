@@ -17,11 +17,7 @@ import { noCarriageReturn } from "./windows-setup-cases.ts";
 export function runE2e(h: Harness): void {
   h.check("install CrewRig from PowerShell (Claude entry, real npm ci)", () => {
     const sb = h.sandbox({ npm: "real" });
-    // A Windows-installed Claude registers servers through `claude mcp add`; the stub only records it.
-    const answers = CLAUDE_ANSWERS.filter((a) => !a.startsWith("install-seqthink=")).concat(
-      "install-seqthink=yes",
-    );
-    const res = h.run(sb, "claude", answerArgs(answers));
+    const res = h.run(sb, "claude", answerArgs(CLAUDE_ANSWERS));
     expectStatus(res, 0);
     assert.match(
       res.out,
@@ -46,9 +42,14 @@ export function runE2e(h: Harness): void {
     assert.ok(files.includes(".crewrig/validation.conf"), "validation.conf is not written");
     const conf = fs.readFileSync(path.join(sb.home, ".crewrig", "validation.conf"), "utf8");
     assert.match(conf, /^backend=internal$/m, "validation.conf does not hold the answered backend");
+    assert.match(
+      res.out,
+      /Configuring MCP servers via 'claude mcp add --scope user'/,
+      why(res, "the MCP step did not run"),
+    );
     assert.ok(
-      h.calls(sb, "claude").some((l) => /^mcp add\b/.test(l)),
-      why(res, "no `claude mcp add` call recorded"),
+      !h.calls(sb, "claude").some((l) => /^mcp add\b.*sequentialthinking/.test(l)),
+      why(res, "a `claude mcp add` call registered the retired sequentialthinking server"),
     );
     noCarriageReturn(h, sb);
   });

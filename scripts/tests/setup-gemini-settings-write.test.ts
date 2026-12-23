@@ -82,11 +82,7 @@ describe("geminiSettingsWrite", () => {
     assert.deepEqual(backups(r), []);
     const servers = parsed(r).mcpServers;
     assert.equal("mempalace" in servers, false);
-    assert.equal(servers.sequentialthinking?.command, "node");
-    assert.deepEqual(servers.sequentialthinking?.args.slice(0, 2), [
-      `${FAKE_REPO}/scripts/tls-exec.ts`,
-      "npx",
-    ]);
+    assert.equal("sequentialthinking" in servers, false);
     assert.ok(fs.readFileSync(r.target, "utf8").endsWith("}\n"));
   });
 
@@ -260,8 +256,7 @@ describe("geminiSettingsWrite", () => {
     assert.equal(r.rc, 0);
     const wrapper = path.win32.join(r.home, ".crewrig", "tls-exec.ts");
     const servers = parsed(r).mcpServers;
-    assert.equal(servers["sequentialthinking"]?.command, "node");
-    assert.deepEqual(servers["sequentialthinking"]?.args.slice(0, 2), [wrapper, "npx.cmd"]);
+    assert.equal("sequentialthinking" in servers, false);
     assert.equal(servers["mempalace"]?.command, "node");
     assert.deepEqual(servers["mempalace"]?.args.slice(0, 2), [wrapper, "py"]);
   });
