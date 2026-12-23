@@ -510,14 +510,14 @@ describe("a path argument of the command line (spec 0324 R9): quoted like the sc
       args: [
         "gemini",
         "pre-tool",
-        { path: "C:\\Users\\jo\\.crewrig\\org-hooks\\o-x\\gemini\\g" },
+        { path: "C:\\Users\\ana\\.crewrig\\org-hooks\\o-x\\gemini\\g" },
         "d",
         "allow",
       ],
     });
     assert.equal(
       result.ok && result.command,
-      'node "C:/Program Files/crewrig/hooks/org-hook-runner.cjs" gemini pre-tool "C:/Users/jo/.crewrig/org-hooks/o-x/gemini/g" d allow',
+      'node "C:/Program Files/crewrig/hooks/org-hook-runner.cjs" gemini pre-tool "C:/Users/ana/.crewrig/org-hooks/o-x/gemini/g" d allow',
     );
   });
 
@@ -530,14 +530,14 @@ describe("a path argument of the command line (spec 0324 R9): quoted like the sc
       args: [
         "antigravity",
         "pre-tool",
-        { path: "C:/Users/jo/.crewrig/org-hooks/o-x/antigravity/g" },
+        { path: "C:/Users/ana/.crewrig/org-hooks/o-x/antigravity/g" },
         "d",
         "allow",
       ],
     });
     assert.match(
       result(bare),
-      /^set NoDefaultCurrentDirectoryInExePath=1&& node C:\/crewrig\/hooks\/org-hook-runner\.cjs antigravity pre-tool C:\/Users\/jo\/\.crewrig\/org-hooks\/o-x\/antigravity\/g d allow$/,
+      /^set NoDefaultCurrentDirectoryInExePath=1&& node C:\/crewrig\/hooks\/org-hook-runner\.cjs antigravity pre-tool C:\/Users\/ana\/\.crewrig\/org-hooks\/o-x\/antigravity\/g d allow$/,
     );
     const spaced = refusal(
       hookCommandLine({

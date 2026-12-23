@@ -36,7 +36,7 @@ function commandOf(wiring: Wiring): string {
 
 describe("R9: each CLI's entry is the object its own file takes for the event", () => {
   test("Claude Code and Gemini CLI take a group of hooks under the native event", () => {
-    const install = "/home/jo/.crewrig/org-hooks/o-x/claude/guard";
+    const install = "/srv/ana/.crewrig/org-hooks/o-x/claude/guard";
     const command = `node "${RUNNER_POSIX}" claude pre-tool "${install}" ${DIGEST} allow`;
     assert.deepEqual(entryOf(wiringOf(FACTS, "claude", RUNNER_POSIX, "linux", install)), {
       hooks: { PreToolUse: [{ hooks: [{ type: "command", command }] }] },
@@ -180,27 +180,27 @@ describe("R9: the parser inverts hookCommandLine for every quoting form", () => 
       cli: "gemini",
       platform: "win32",
       script: "C:\\Program Files\\crewrig\\hooks\\org-hook-runner.cjs",
-      args: ["gemini", "session-end", { path: "C:\\Users\\jo\\org hooks\\g" }, DIGEST, "allow"],
+      args: ["gemini", "session-end", { path: "C:\\Users\\ana\\org hooks\\g" }, DIGEST, "allow"],
       expectScript: "C:/Program Files/crewrig/hooks/org-hook-runner.cjs",
-      expectArgs: ["gemini", "session-end", "C:/Users/jo/org hooks/g", DIGEST, "allow"],
+      expectArgs: ["gemini", "session-end", "C:/Users/ana/org hooks/g", DIGEST, "allow"],
       guarded: false,
     },
     {
       cli: "copilot",
       platform: "win32",
       script: "C:/crewrig/hooks/org-hook-runner.cjs",
-      args: ["copilot", "session-end", { path: "C:/Users/jo/g" }, DIGEST, "allow"],
+      args: ["copilot", "session-end", { path: "C:/Users/ana/g" }, DIGEST, "allow"],
       expectScript: "C:/crewrig/hooks/org-hook-runner.cjs",
-      expectArgs: ["copilot", "session-end", "C:/Users/jo/g", DIGEST, "allow"],
+      expectArgs: ["copilot", "session-end", "C:/Users/ana/g", DIGEST, "allow"],
       guarded: false,
     },
     {
       cli: "antigravity",
       platform: "win32",
       script: "C:/crewrig/hooks/org-hook-runner.cjs",
-      args: ["antigravity", "pre-tool", { path: "C:/Users/jo/g" }, DIGEST, "deny"],
+      args: ["antigravity", "pre-tool", { path: "C:/Users/ana/g" }, DIGEST, "deny"],
       expectScript: "C:/crewrig/hooks/org-hook-runner.cjs",
-      expectArgs: ["antigravity", "pre-tool", "C:/Users/jo/g", DIGEST, "deny"],
+      expectArgs: ["antigravity", "pre-tool", "C:/Users/ana/g", DIGEST, "deny"],
       guarded: true,
     },
   ];
