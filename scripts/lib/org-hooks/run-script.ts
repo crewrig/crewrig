@@ -3,9 +3,10 @@
 // working directory of the CLI, with the user's environment, and reads the neutral input (R6) on standard input.
 //
 // At the timeout the script is killed with the process group it leads on POSIX, so a child it spawned dies with it;
-// on Windows its process tree is ended by the system taskkill (taskkillCommand). Standard output is read up to
-// OUTPUT_LIMIT bytes; past it the script is killed and the run is an error. Standard error is drained and never shown:
-// a script may echo its input there, and the runner's diagnostics must not carry it.
+// on Windows its process tree is ended by the system taskkill (taskkillCommand), and the script itself only if that
+// fails. Standard output is read up to OUTPUT_LIMIT bytes; past it the script is killed and the run is an error.
+// Standard error is drained and never shown: a script may echo its input there, and the runner's diagnostics must not
+// carry it.
 //
 // While a script runs, a SIGTERM, SIGINT or SIGHUP to the runner ends the script's group and then the runner, with the
 // signal's conventional status (128 plus the signal number): the runner does not outlive the call it was run for.
@@ -16,7 +17,7 @@
 // left behind still holds the pipe, and never past the timeout. That child is not killed: it is the script's own
 // background work, and the runner does not wait for it.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 
@@ -106,29 +107,40 @@ export function runScript(
     const chunks: Buffer[] = [];
     let size = 0;
 
-    const killTree = (): void => {
-      if (pid === undefined) return;
-      try {
-        if (posix) process.kill(-pid, "SIGKILL");
-        else {
-          const kill = taskkillCommand(pid, process.env);
-          spawn(kill.file, kill.args, { cwd: kill.cwd, windowsHide: true, stdio: "ignore" }).on(
-            "error",
-            () => {},
-          );
-        }
-      } catch {
-        // the group has already ended
+    /**
+     * Ends the script's process tree, then the script. On POSIX the group it leads is killed. On Windows taskkill walks
+     * the tree from the parent, so it runs to its end first, and the parent is killed only when taskkill fails: killing
+     * the parent first could leave taskkill with no tree to walk (spec 0324 R12). taskkill runs synchronously, because a
+     * signal ends the runner right after this call.
+     */
+    const endTree = (): void => {
+      if (pid === undefined) {
+        child.kill("SIGKILL");
+        return;
       }
+      if (posix) {
+        try {
+          process.kill(-pid, "SIGKILL");
+        } catch {
+          // the group has already ended
+        }
+        child.kill("SIGKILL");
+        return;
+      }
+      const kill = taskkillCommand(pid, process.env);
+      const walked = spawnSync(kill.file, kill.args, {
+        cwd: kill.cwd,
+        windowsHide: true,
+        stdio: "ignore",
+      });
+      if (walked.error !== undefined || walked.status !== 0) child.kill("SIGKILL");
     };
     const stop = (cause: string): void => {
-      killTree();
-      child.kill("SIGKILL");
+      endTree();
       finish({ ok: false, cause });
     };
     const onSignal = (signal: NodeJS.Signals): void => {
-      killTree();
-      child.kill("SIGKILL");
+      endTree();
       process.exit(128 + os.constants.signals[signal]);
     };
     const finish = (result: ScriptRun): void => {
