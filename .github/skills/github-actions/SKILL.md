@@ -22,6 +22,18 @@ Hand a change to the **security** skill when it adds a secret, widens `GITHUB_TO
 permissions, adds a cloud trust relationship or runs untrusted input in a shell, and
 to the **architect** skill when it restructures workflows across repositories.
 
+## A run that failed, is red, flaky or stuck
+
+Before you answer or edit anything, read `references/ci-failure-taxonomy.md`. It holds
+the four steps to write first, and says when you may edit. Before you add
+`continue-on-error`, widen permissions or skip a check, even when the user asks for it,
+also read `references/ci-fix-anti-patterns.md`.
+
+<!-- crewrig-repo-only:start -->
+In CrewRig and its forks, when the log holds a `DRIFT:` line, read
+`docs/runbooks/ci-drift-check.md` instead: it says which one change you may apply.
+<!-- crewrig-repo-only:end -->
+
 ## Scripts
 
 Run them from this skill's directory with `node scripts/<name>.ts <path>`, where

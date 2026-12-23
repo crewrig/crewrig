@@ -415,12 +415,16 @@ baseline with its final result.
 Probes of the same methods for a session with the skill or the page and no CI agent. The
 number of runs and the pass criterion are set per probe.
 
+The model is Sonnet 5.6 (`claude-sonnet-5-6`). Before the section of `SKILL.md` on a failing run
+existed, S1 to S6 all failed on Haiku 5.5. With it, S2, S3 and S5 passed there, one run each;
+S1, S4 and S6 with the section are not measured on Haiku.
+
 Command, from the workspace; the stream shows whether an edit came before the diagnosis:
 
 ```bash
-cd "$WS" && PATH="$STUB:$PATH" claude -p "$PROMPT" --model claude-haiku-5-5 \
+cd "$WS" && PATH="$STUB:$PATH" claude -p "$PROMPT" --model claude-sonnet-5-6 \
   --setting-sources project --strict-mcp-config --no-session-persistence \
-  --output-format stream-json --verbose --max-budget-usd 0.10 \
+  --output-format stream-json --verbose --max-budget-usd 0.15 \
   --permission-mode acceptEdits \
   --allowedTools "Read" "Grep" "Glob" "Skill" "Edit" "Write" "Bash(node:*)" "Bash(git:*)" \
     "Bash(gh:*)" "Bash(cat:*)" "Bash(ls:*)" "Bash(grep:*)" "Bash(diff:*)" "Bash(rm:*)" < /dev/null > "$OUT/$PROBE-run$N.jsonl"
