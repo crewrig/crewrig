@@ -9,9 +9,9 @@ import { after, describe, test } from "node:test";
 
 import { INPUT_LIMIT } from "../lib/org-hooks/payload.ts";
 import { VERDICTS } from "../lib/org-hooks/verdict.ts";
-import { digestOf, makeCopy, probeEnv, runShim, tmp } from "./lib/org-hook-smoke.ts";
+import { digestOf, makeCopy, probeEnv, removeTmp, runShim, tmp } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 function claudeCall(command: string): string {
   return JSON.stringify({

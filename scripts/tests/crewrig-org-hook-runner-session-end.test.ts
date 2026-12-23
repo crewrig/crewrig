@@ -13,11 +13,12 @@ import {
   makeCopy,
   markerOf,
   probeEnv,
+  removeTmp,
   startShim,
   tmp,
 } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 const payload = (): string => JSON.stringify({ session_id: "s9", sessionId: "s9", cwd: tmp });
 

@@ -20,11 +20,12 @@ import {
   makeCopy,
   markerOf,
   probeEnv,
+  removeTmp,
   runShim,
   tmp,
 } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 describe("a call the runner cannot hand to the script is refused whatever on-error says (spec 0324 R12, S3)", () => {
   for (const onError of ["allow", "deny"] as const) {

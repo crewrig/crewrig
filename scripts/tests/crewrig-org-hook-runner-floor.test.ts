@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { pathDigest } from "../lib/setup/tree-digest.ts";
 import { VERDICTS, type Cli } from "../lib/org-hooks/verdict.ts";
+import { REMOVE_OPTIONS } from "./lib/build-fixture-tree.ts";
 import { writeSpy } from "./lib/org-hook-spy.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -33,7 +34,7 @@ const guard = createRequire(import.meta.url)(
 const FLOOR_MESSAGE = guard.evaluate(BELOW).message;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-org-hook-floor-"));
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => fs.rmSync(tmp, REMOVE_OPTIONS));
 
 const PRELOAD = path.join(tmp, "lower-floor.cjs");
 fs.writeFileSync(

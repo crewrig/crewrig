@@ -7,9 +7,17 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 
 import { VERDICTS } from "../lib/org-hooks/verdict.ts";
-import { digestOf, makeCopy, probeEnv, runShim, shellPayload, tmp } from "./lib/org-hook-smoke.ts";
+import {
+  digestOf,
+  makeCopy,
+  probeEnv,
+  removeTmp,
+  runShim,
+  shellPayload,
+  tmp,
+} from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 describe("the command line: a malformed line runs nothing and is answered from its own words", () => {
   test("a line with four arguments is allowed by the CLI's form", () => {

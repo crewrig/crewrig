@@ -15,12 +15,13 @@ import {
   markerOf,
   otherPayload,
   probeEnv,
+  removeTmp,
   runShim,
   shellPayload,
   tmp,
 } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 // Written out from spec 0324 R6 and the matrix, not read from the runner's table: a tool dropped from the table fails.
 // `extra` holds the other arguments that the CLI sends with a call of the tool; the table test sends them with the field.

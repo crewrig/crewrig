@@ -16,11 +16,12 @@ import {
   makeCopy,
   markerOf,
   probeEnv,
+  removeTmp,
   runShim,
   tmp,
 } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 /** A call of one native tool, in the payload shape of its CLI. */
 function call(cli: Cli, name: string, input: Record<string, unknown>): string {

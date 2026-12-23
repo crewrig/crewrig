@@ -17,12 +17,13 @@ import {
   markerOf,
   otherPayload,
   probeEnv,
+  removeTmp,
   runShim,
   shellPayload,
   tmp,
 } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 describe("pre-tool: failures follow on-error and name the hook and the cause", () => {
   test("an edited copy is not run; on-error deny refuses the call and names the digest mismatch", () => {

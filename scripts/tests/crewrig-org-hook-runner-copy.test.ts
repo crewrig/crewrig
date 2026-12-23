@@ -12,12 +12,13 @@ import {
   makeCopy,
   markerOf,
   probeEnv,
+  removeTmp,
   runShim,
   shellPayload,
   tmp,
 } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 const LINK_CAUSE =
   "crewrig: org hook probe: the installed copy holds a link or a non-regular entry, which is not allowed";

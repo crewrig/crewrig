@@ -12,12 +12,13 @@ import {
   digestOf,
   endRecordedPid,
   makeScriptCopy,
+  removeTmp,
   startShim,
   tmp,
   type Run,
 } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 const MARK = "Zq7-SECRET-4f9c1e";
 

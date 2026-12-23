@@ -15,12 +15,13 @@ import {
   makeCopy,
   markerOf,
   probeEnv,
+  removeTmp,
   shellPayload,
   startShim,
   tmp,
 } from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 const ALLOW: Readonly<Record<Cli, string>> = {
   claude: "",

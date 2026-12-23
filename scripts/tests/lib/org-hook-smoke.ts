@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import { pathDigest } from "../../lib/setup/tree-digest.ts";
 import type { Cli } from "../../lib/org-hooks/verdict.ts";
+import { REMOVE_OPTIONS } from "./build-fixture-tree.ts";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const SHIM = path.join(ROOT, "hooks", "org-hook-runner.cjs");
@@ -201,8 +202,10 @@ function alive(pid: number): boolean {
 }
 
 /**
- * Ends a process that a test recorded, and returns once it is gone: SIGKILL, then a poll until its id no longer exists.
- * A process still there after 10 s fails the test, so a test never returns with a child it started still running.
+ * Ends a process that a test recorded: SIGKILL, then a poll until its id no longer answers to signal 0. A process still
+ * answering after 10 s fails the test. On POSIX an id that stops answering is an ended process. On Windows it can stop
+ * answering before the system has released the process's handles, its working directory included, so the removal of the
+ * suite's directory retries (removeTmp) rather than relying on this poll alone.
  */
 export async function endProcess(pid: number): Promise<void> {
   // A non-positive id would signal a process group (0) or every process (-1): only a real process id is accepted.
@@ -219,6 +222,15 @@ export async function endProcess(pid: number): Promise<void> {
     if (Date.now() > deadline) throw new Error(`process ${pid} is still running after SIGKILL`);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+}
+
+/**
+ * Removes a directory the tests used, with the repository's teardown options (spec 0258 R40): Node retries the removal on
+ * EPERM, EBUSY, ENOTEMPTY, EMFILE and ENFILE, 10 tries 100 ms apart, because a process ended a moment ago can still hold
+ * the directory as its working directory. A directory still there after the retries throws, so the test fails.
+ */
+export function removeTmp(dir: string): void {
+  fs.rmSync(dir, REMOVE_OPTIONS);
 }
 
 /**

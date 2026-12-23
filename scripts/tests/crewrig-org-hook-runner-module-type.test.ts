@@ -15,6 +15,7 @@ import {
   CLIS,
   digestOf,
   makeScriptCopy,
+  removeTmp,
   runShim,
   shellPayload,
   tmp,
@@ -25,7 +26,7 @@ let archive: Archive;
 before(() => {
   archive = manifestArchive();
 });
-process.once("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
+process.once("exit", () => removeTmp(tmp));
 
 const ANCESTORS = {
   commonjs: '{"type":"commonjs"}\n',

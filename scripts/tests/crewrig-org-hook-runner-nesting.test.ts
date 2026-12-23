@@ -9,9 +9,17 @@ import { after, describe, test } from "node:test";
 
 import { NESTING_LIMIT, nestingDepth } from "../lib/org-hooks/payload.ts";
 import { VERDICTS } from "../lib/org-hooks/verdict.ts";
-import { digestOf, makeCopy, markerOf, probeEnv, runShim, tmp } from "./lib/org-hook-smoke.ts";
+import {
+  digestOf,
+  makeCopy,
+  markerOf,
+  probeEnv,
+  removeTmp,
+  runShim,
+  tmp,
+} from "./lib/org-hook-smoke.ts";
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => removeTmp(tmp));
 
 const NESTED = "the call is nested too deeply to be handed to the script";
 
