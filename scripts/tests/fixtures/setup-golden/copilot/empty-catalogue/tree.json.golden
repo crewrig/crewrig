@@ -15,7 +15,7 @@
     {"path":"<HOME>/.copilot/instructions/20-organization.instructions.md","kind":"file","mode":"0644","sha256":"repo:config/ORGANIZATION.md"},
     {"path":"<HOME>/.copilot/instructions/30-profile.instructions.md","kind":"file","mode":"0644","sha256":"repo:config/PROFILE.md"},
     {"path":"<HOME>/.copilot/instructions/40-expertise.instructions.md","kind":"file","mode":"0644","sha256":"repo:config/expertise/BACKEND-JAVA.md"},
-    {"path":"<HOME>/.copilot/instructions/60-memory.instructions.md","kind":"file","mode":"0644","sha256":"ecee7e9c5f3c545dc9574c0e39e6bdb1dd1be8e26eaabe404abc68d1aec70986"},
+    {"path":"<HOME>/.copilot/instructions/60-memory.instructions.md","kind":"file","mode":"0644","sha256":"26d3f9c773173b42978bb85f025b3dd1b9ab6c9ab1599723044ce7bc008ea3de"},
     {"path":"<HOME>/.copilot/instructions/60-tools.instructions.md","kind":"file","mode":"0644","sha256":"a5220129825c939bbd83bfcac264069737ada6807ef86528ee5feafe2bff1db5"},
     {"path":"<HOME>/.copilot/instructions/65-org-tools.instructions.md","kind":"file","mode":"0644","sha256":"repo:config/TOOLS.md"},
     {"path":"<HOME>/.copilot/mcp-config.json","kind":"file","mode":"0600","sha256":"f72f09122c4496f865bdf9704798a4323e6721a0352f144d404323f740c27644"},

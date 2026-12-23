@@ -170,8 +170,9 @@ on-demand store is `artifacts/core/system-context/`, installed to
     both drafts rewrote this file too. Two of the failed S6 runs of the first
     draft answered an English prompt in French, so the *Idiomatic French* section
     was reworded; all five S6 runs of the second draft answered in English. The
-    merged text of this file differs from the second draft by the word
-    "explicitly" in its introduction, and that last wording is not measured.
+    merged text of this file differs from the second draft in two places, and
+    neither is measured: the word "explicitly" in its introduction, and the
+    phrase "or is unreachable" in *Friction Reporting*.
 18. **Compression of `60-memory.md` (issue #2545).** Requirement 17 applies in
     the same way to `artifacts/core/rules/60-memory.md`, including the sections
     *Memory Architecture*, *Knowledge Graph Conventions* and *Memory Activation
@@ -180,10 +181,13 @@ on-demand store is `artifacts/core/system-context/`, installed to
     in full in `60-memory.md`, which MAY refer to it.
 
     The measurement and the owner's waiver are those recorded in requirement 2a.
-    The merged text of `60-memory.md` differs from the second draft in two
-    places, and neither is measured: the checkpoint is written "immediately",
-    "before you look at the code or do any task work", and an agent without
-    memory does "not act as if" the handoff steps had run.
+    The merged text of `60-memory.md` differs from the second draft in four
+    places, and none is measured: the checkpoint is written "immediately",
+    "before you look at the code or do any task work"; an agent without memory
+    does "not act as if" the handoff steps had run; a fact gets a `valid_to`
+    only "once it ends"; and the MCP tools page is said to list every tool "by
+    name". The obligation inventory omits one change that the second draft
+    carried: the checkpoint records today's date, no longer the current timestamp.
 
 ## Scenarios
 

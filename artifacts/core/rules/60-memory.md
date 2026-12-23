@@ -49,7 +49,7 @@ Save as you go with `mempalace_add_drawer`, or `mempalace_update_drawer` for a d
 
 ## Knowledge graph
 
-- Give a fact that changes over time a `valid_from` and a `valid_to`. The interval is half-open: at the instant `valid_to`, the fact has already ended, so its successor can start at that same instant.
+- Give a fact that changes over time a `valid_from`, and a `valid_to` once it ends. The interval is half-open: at the instant `valid_to`, the fact has already ended, so its successor can start at that same instant.
 - When a conflict is flagged, investigate, invalidate the outdated fact, then add the new one.
 - Use descriptive entity names, and disambiguate with parentheses: `React (Library)`, `React (Concept)`.
 
@@ -59,5 +59,5 @@ Read these in `~/.crewrig/system-context/` when you need them:
 
 - `~/.crewrig/system-context/long-running-task-convention.md`: the `[TASK:*]` payload formats. Read it before your first handoff write.
 - `~/.crewrig/system-context/palace-structure-conventions.md`: wings, rooms, and what is written where.
-- `~/.crewrig/system-context/mcp-tools-reference.md`: every MemPalace tool and its arguments.
+- `~/.crewrig/system-context/mcp-tools-reference.md`: every MemPalace tool by name.
 - `~/.crewrig/system-context/obsidian-protocol.md`: vault rules. Read it before using Obsidian tools.
