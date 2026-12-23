@@ -4,6 +4,5 @@
   "event": "pre-tool",
   "script": "probe.mjs",
   "tools": "any",
-  "timeout": 10,
-  "on-error": "allow"
+  "timeout": 10
 }
