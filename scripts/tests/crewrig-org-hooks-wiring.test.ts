@@ -118,7 +118,7 @@ describe("R8: the install location is the literal placeholder in a preview, and 
   });
 
   test("a real install directory with a space is quoted on POSIX and refused on cmd.exe", () => {
-    const install = "/home/Jo Doe/.crewrig/org-hooks/o-x/claude/guard";
+    const install = "/opt/crew rig/.crewrig/org-hooks/o-x/claude/guard";
     assert.equal(
       commandOf(wiringOf(FACTS, "claude", RUNNER_POSIX, "linux", install)),
       `node "${RUNNER_POSIX}" claude pre-tool "${install}" ${DIGEST} allow`,
@@ -171,9 +171,9 @@ describe("R9: the parser inverts hookCommandLine for every quoting form", () => 
       cli: "claude",
       platform: "linux",
       script: RUNNER_POSIX,
-      args: ["claude", "pre-tool", { path: "/home/Jo Doe/.crewrig/x" }, DIGEST, "deny"],
+      args: ["claude", "pre-tool", { path: "/opt/crew rig/.crewrig/x" }, DIGEST, "deny"],
       expectScript: RUNNER_POSIX,
-      expectArgs: ["claude", "pre-tool", "/home/Jo Doe/.crewrig/x", DIGEST, "deny"],
+      expectArgs: ["claude", "pre-tool", "/opt/crew rig/.crewrig/x", DIGEST, "deny"],
       guarded: false,
     },
     {
@@ -252,14 +252,14 @@ describe("R9: the parser inverts hookCommandLine for every quoting form", () => 
 });
 
 describe("R9: the parser accepts exactly a line the builder writes, and returns undefined for any other", () => {
-  const LINE = `node "${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST} allow`;
+  const LINE = `node "${RUNNER_POSIX}" claude pre-tool "/opt/crewrig/g" ${DIGEST} allow`;
 
   test("the line the builder writes is read back, with its five arguments", () => {
     const parsed = parseRunnerCommand(LINE);
     assert.ok(parsed, LINE);
     assert.deepEqual(
       parsed.args.map((word) => word.text),
-      ["claude", "pre-tool", "/home/ana/g", DIGEST, "allow"],
+      ["claude", "pre-tool", "/opt/crewrig/g", DIGEST, "allow"],
     );
   });
 
@@ -279,11 +279,11 @@ describe("R9: the parser accepts exactly a line the builder writes, and returns 
     for (const line of [
       ` ${LINE}`,
       `${LINE} `,
-      `node  "${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST} allow`,
-      `node "${RUNNER_POSIX}"  claude pre-tool "/home/ana/g" ${DIGEST} allow`,
-      `node "${RUNNER_POSIX}" claude pre-tool  "/home/ana/g" ${DIGEST} allow`,
-      `node\t"${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST} allow`,
-      `node "${RUNNER_POSIX}"claude pre-tool "/home/ana/g" ${DIGEST} allow`,
+      `node  "${RUNNER_POSIX}" claude pre-tool "/opt/crewrig/g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}"  claude pre-tool "/opt/crewrig/g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}" claude pre-tool  "/opt/crewrig/g" ${DIGEST} allow`,
+      `node\t"${RUNNER_POSIX}" claude pre-tool "/opt/crewrig/g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}"claude pre-tool "/opt/crewrig/g" ${DIGEST} allow`,
     ]) {
       assert.equal(parseRunnerCommand(line), undefined, line);
     }
@@ -298,7 +298,7 @@ describe("R9: the parser accepts exactly a line the builder writes, and returns 
       "/srv/org-hook-runner.cjs.bak",
       "/srv/org-hook-runner.cjs/x",
     ]) {
-      const line = `node "${script}" claude pre-tool "/home/ana/g" ${DIGEST} allow`;
+      const line = `node "${script}" claude pre-tool "/opt/crewrig/g" ${DIGEST} allow`;
       assert.equal(parseRunnerCommand(line), undefined, line);
     }
   });
@@ -307,15 +307,15 @@ describe("R9: the parser accepts exactly a line the builder writes, and returns 
     const runner = (cli: string, event: string, dir: string, digest: string, onError: string) =>
       `node "${RUNNER_POSIX}" ${cli} ${event} "${dir}" ${digest} ${onError}`;
     for (const line of [
-      runner("nope", "pre-tool", "/home/ana/g", DIGEST, "allow"),
-      runner("claude", "stop", "/home/ana/g", DIGEST, "allow"),
-      runner("claude", "pre-tool", "/home/ana/g", "A".repeat(64), "allow"),
-      runner("claude", "pre-tool", "/home/ana/g", "a".repeat(63), "allow"),
-      runner("claude", "pre-tool", "/home/ana/g", DIGEST, "maybe"),
+      runner("nope", "pre-tool", "/opt/crewrig/g", DIGEST, "allow"),
+      runner("claude", "stop", "/opt/crewrig/g", DIGEST, "allow"),
+      runner("claude", "pre-tool", "/opt/crewrig/g", "A".repeat(64), "allow"),
+      runner("claude", "pre-tool", "/opt/crewrig/g", "a".repeat(63), "allow"),
+      runner("claude", "pre-tool", "/opt/crewrig/g", DIGEST, "maybe"),
       runner("claude", "pre-tool", "", DIGEST, "allow"),
-      `node "${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST}`,
-      `node "${RUNNER_POSIX}" claude pre-tool "/home/ana/g" ${DIGEST} allow extra`,
-      `node "${RUNNER_POSIX}" copilot pre-tool "/home/ana/g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}" claude pre-tool "/opt/crewrig/g" ${DIGEST}`,
+      `node "${RUNNER_POSIX}" claude pre-tool "/opt/crewrig/g" ${DIGEST} allow extra`,
+      `node "${RUNNER_POSIX}" copilot pre-tool "/opt/crewrig/g" ${DIGEST} allow`,
     ]) {
       assert.equal(parseRunnerCommand(line), undefined, line);
     }
@@ -323,8 +323,8 @@ describe("R9: the parser accepts exactly a line the builder writes, and returns 
 
   test("a quote, a backslash or a dollar in a word is not ours, and the guard prefix is read only where the builder writes it", () => {
     for (const line of [
-      `node "${RUNNER_POSIX}" claude pre-tool "/home/ana/"g" ${DIGEST} allow`,
-      `node "${RUNNER_POSIX}" claude pre-tool "/home/ana\\g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}" claude pre-tool "/opt/crewrig/"g" ${DIGEST} allow`,
+      `node "${RUNNER_POSIX}" claude pre-tool "/opt/crewrig\\g" ${DIGEST} allow`,
       `node "${RUNNER_POSIX}" claude pre-tool "/home/$HOME/g" ${DIGEST} allow`,
       `${GUARDED_PREFIX}${LINE}`,
     ]) {
@@ -345,7 +345,7 @@ describe("R9: the parser accepts exactly a line the builder writes, and returns 
         event: "pre-tool",
         platform: "linux",
         runner: RUNNER_POSIX,
-        dir: "/home/Jo Doe/.crewrig/g",
+        dir: "/opt/crew rig/.crewrig/g",
       },
       {
         cli: "gemini",
