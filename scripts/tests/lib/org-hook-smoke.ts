@@ -122,7 +122,7 @@ export function makeCopy(
   manifest["timeout"] = options.timeout ?? 10;
   if (options.tools !== undefined) manifest["tools"] = options.tools;
   fs.writeFileSync(path.join(dir, "hook.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  const source = fs.readFileSync(path.join(PROBE, "probe.ts"), "utf8");
+  const source = fs.readFileSync(path.join(PROBE, "org-hook-probe.ts"), "utf8");
   fs.writeFileSync(path.join(dir, "probe.mjs"), stripTypeScriptTypes(source));
   return dir;
 }

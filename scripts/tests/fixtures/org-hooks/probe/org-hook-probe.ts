@@ -1,4 +1,4 @@
-// probe.ts — the measurement script of the organization hook runner probe (spec 0324 R11; the runbook
+// org-hook-probe.ts — the measurement script of the organization hook runner probe (spec 0324 R11; the runbook
 // docs/runbooks/org-hook-runner-probe.md). It is not an organization hook. A hook copy holds it as `probe.mjs`, made by
 // stripping the types with Node.js (`module.stripTypeScriptTypes`, see the runbook): the ratchet admits no new JavaScript
 // file, so the repository keeps only this TypeScript source, which the type check covers.

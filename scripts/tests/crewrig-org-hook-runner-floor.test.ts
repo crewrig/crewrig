@@ -89,7 +89,7 @@ function copyOf(cli: string): string {
   const dir = path.join(tmp, "copies", cli, "probe");
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(path.join(PROBE, "hook.json"), path.join(dir, "hook.json"));
-  const source = fs.readFileSync(path.join(PROBE, "probe.ts"), "utf8");
+  const source = fs.readFileSync(path.join(PROBE, "org-hook-probe.ts"), "utf8");
   fs.writeFileSync(path.join(dir, "probe.mjs"), stripTypeScriptTypes(source));
   return dir;
 }
