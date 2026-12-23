@@ -92,6 +92,9 @@ Fill one row per CLI and mode, with the date, the CLI version, and the OS.
   flow of the CLI?
 - Copilot CLI: did the runner run in a session? If not, record the message the
   CLI printed (for example a sandbox denial of the script).
+- Copilot CLI: the tool arguments that `write_bash` and `write_powershell`
+  send. Their names are not documented, so the runner does not count these tools
+  as shell calls yet. Do this before `pre-tool` stops being a `[GAP]`.
 
 ## 4. Results
 
@@ -116,6 +119,9 @@ commit `801959d5`. "Ran" says whether the shell command was executed.
 - On Antigravity CLI the allow answer `{"decision": "ask"}` let the call through
   both with `--dangerously-skip-permissions` and without it, in print mode. An
   interactive session was not measured.
+- On Antigravity CLI `manage_task` with the `Action` `send_input` types into a
+  shell that is already running, and `PreToolUse` fires for it with `Action`,
+  `Input` and `TaskId`. The runner counts it as a shell call (spec 0324 R6).
 
 | CLI | Result |
 |---|---|
