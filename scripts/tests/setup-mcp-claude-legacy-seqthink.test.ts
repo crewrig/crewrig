@@ -169,6 +169,32 @@ describe("Claude mcp step: an earlier sequentialthinking entry (issue #2551)", (
     assert.ok(fs.existsSync(path.join(t.home, ".claude", "settings.json")), "the run went on");
   });
 
+  it("an organization declaration of `npx -y PKG` is registered by the run and no removal line is printed", async () => {
+    const t = start();
+    fs.writeFileSync(
+      path.join(t.repo, "mcp-servers.org.json"),
+      JSON.stringify({
+        mcpServers: {
+          sequentialthinking: { transport: "stdio", command: "npx", args: ["-y", SEQ_PKG] },
+        },
+      }),
+    );
+
+    await run(t.env);
+
+    assert.ok(t.out.includes("  sequentialthinking: org declaration registered"), t.out.join("\n"));
+    assert.ok(
+      t.calls.some(
+        (c) =>
+          c.join(" ") === `claude mcp add --scope user sequentialthinking -- npx -y ${SEQ_PKG}`,
+      ),
+      t.calls.map((c) => c.join(" ")).join("\n"),
+    );
+    assert.deepEqual(removeCalls(t), []);
+    assert.ok(!t.out.some((l) => l.includes("removed the entry")));
+    assert.ok(!t.out.some((l) => l.includes("framework-managed")));
+  });
+
   it("a fresh run registers nothing and asks no install-seqthink question", async () => {
     const t = start();
 

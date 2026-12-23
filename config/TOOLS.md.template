@@ -5,10 +5,11 @@
 # The completed config/TOOLS.md is overlay — owned by your org.
 #
 # IMPORTANT: This file covers ORGANIZATION-SPECIFIC tool preferences only.
-# Framework-critical instructions (MemPalace protocol, harness
-# engineering loop, Obsidian access model) are shipped by the upstream CrewRig framework in the core rules files
-# deployed at priority 60 (~/.claude/rules/60-memory.md and 60-tools.md). This file is
-# deployed at priority 65 and layers organization-specific settings on top.
+# Framework-critical instructions (MemPalace protocol, harness engineering
+# loop, Obsidian access model) are shipped by the upstream CrewRig framework in
+# the core rules files deployed at priority 60 (~/.claude/rules/60-memory.md and
+# 60-tools.md). This file is deployed at priority 65 and layers
+# organization-specific settings on top.
 #
 # Do NOT duplicate framework content here. Use this file for:
 #   - Tooling preferences specific to your organization (editors, CLIs, etc.)
