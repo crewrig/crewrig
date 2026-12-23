@@ -26,7 +26,21 @@ export type Noted =
       readonly name: string;
       readonly source: string;
       readonly sourceEntry?: string;
+    }
+  | {
+      /** The wiring entry of an organization hook (spec 0324 R17): a hook entry lies in an array, under no key of its own. */
+      readonly kind: "hook";
+      readonly file: string;
+      /** The native event the entry is wired on. */
+      readonly event: string;
+      /** The key of the organization (org-hooks/key.ts) and the name of the hook that the entry runs. */
+      readonly key: string;
+      readonly name: string;
+      readonly source: string;
     };
+
+/** The wiring entry of an organization hook, as the run notes it. */
+export type NotedHook = Extract<Noted, { kind: "hook" }>;
 
 /** A recorded placement: a noted one with the type and digest of what was written. */
 export type Placement = Noted & {
@@ -34,14 +48,33 @@ export type Placement = Noted & {
   readonly sha256: string;
 };
 
+/** A recorded path or keyed entry: every placement but the wiring entry of an organization hook. */
+export type KeyedPlacement = Exclude<Placement, { kind: "hook" }>;
+
 /** What one run placed (keyed by `placementKey`) and the paths the `library` tier and the `init-*` skills placed. */
 export interface PlacementLog {
   readonly noted: Map<string, Noted>;
   readonly protectedPaths: Set<string>;
+  /**
+   * The hook sources whose consent this run withdrew, each with the reason a line gives (spec 0324 R16, R17): their
+   * recorded placements are removed although the organization directory still holds the source.
+   */
+  readonly withdrawn: Map<string, string>;
+  /**
+   * The hook sources this run settled: it wired them, or found them to be a gap on the CLI. A recorded placement of a
+   * settled source that the run did not note is superseded (an old key, an old event, a new gap) and removed; the value
+   * is the reason its line gives.
+   */
+  readonly settled: Map<string, string>;
 }
 
 export function newPlacementLog(): PlacementLog {
-  return { noted: new Map(), protectedPaths: new Set() };
+  return {
+    noted: new Map(),
+    protectedPaths: new Set(),
+    withdrawn: new Map(),
+    settled: new Map(),
+  };
 }
 
 /** What noting a placement reads of the run; `placements` is set in a two-root run only. */
@@ -54,7 +87,9 @@ export interface NoteCtx {
 
 /** One key per placed path or per entry of a file: two placements with the same key are the same placement. */
 export function placementKey(p: Noted): string {
-  return p.kind === "path" ? `path\0${p.path}` : `entry\0${p.file}\0${p.key}\0${p.name}`;
+  if (p.kind === "path") return `path\0${p.path}`;
+  if (p.kind === "hook") return `hook\0${p.file}\0${p.event}\0${p.key}\0${p.name}`;
+  return `entry\0${p.file}\0${p.key}\0${p.name}`;
 }
 
 /** `abs` relative to HOME with `/` separators, or `undefined` when it is not strictly under HOME. */
@@ -69,6 +104,15 @@ export function notePath(ctx: NoteCtx, abs: string, source: string): void {
   const rel = homeRelative(ctx.home, abs);
   if (ctx.placements === undefined || rel === undefined) return;
   const noted: Noted = { kind: "path", path: rel, source };
+  ctx.placements.noted.set(placementKey(noted), noted);
+}
+
+/** Note the wiring entry of an organization hook that the run wrote into the hook file `file` (absolute). */
+export function noteHook(ctx: NoteCtx, file: string, hook: Omit<NotedHook, "kind" | "file">): void {
+  const rel = homeRelative(ctx.home, file);
+  if (ctx.placements === undefined || rel === undefined) return;
+  const { event, key, name, source } = hook;
+  const noted: NotedHook = { kind: "hook", file: rel, event, key, name, source };
   ctx.placements.noted.set(placementKey(noted), noted);
 }
 

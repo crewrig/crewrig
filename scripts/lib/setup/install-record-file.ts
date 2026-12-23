@@ -11,7 +11,13 @@ import { escapeControl } from "../escape-control.ts";
 import type { Cli, Io } from "./context.ts";
 import { CLAUDE_JSON, placementKey } from "./install-record.ts";
 import type { Placement } from "./install-record.ts";
-import { isLegacyEntry, isWrittenEntry, isWrittenPath } from "./install-record-shapes.ts";
+import {
+  isHookCopy,
+  isHookEntry,
+  isLegacyEntry,
+  isWrittenEntry,
+  isWrittenPath,
+} from "./install-record-shapes.ts";
 
 /** The CLI home directories a record's paths may name, by CLI (the first segment of every path). */
 const CLI_ROOTS: Readonly<Record<Cli, string>> = {
@@ -68,6 +74,20 @@ function isPlacement(cli: Cli, value: unknown, mode: "read" | "write"): value is
   if (typeof p["sha256"] !== "string" || !SHA256.test(p["sha256"]) || !isSource(p["source"]))
     return false;
   // Beyond the syntax, only the shapes the run writes (install-record-shapes.ts, security pass S2).
+  // The copy and the wiring entry of an organization hook (spec 0324 R14, R17).
+  if (p["kind"] === "hook")
+    return (
+      p["type"] === "entry" &&
+      isHookEntry(cli, {
+        file: p["file"],
+        event: p["event"],
+        key: p["key"],
+        name: p["name"],
+        source: p["source"],
+      })
+    );
+  if (p["kind"] === "path" && p["type"] === "dir" && isPlainRelative(p["path"]))
+    if (isHookCopy(cli, p["path"], p["source"] as string)) return true;
   if (p["kind"] === "path")
     return (
       (p["type"] === "file" || p["type"] === "dir") &&

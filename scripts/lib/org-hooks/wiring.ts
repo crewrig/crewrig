@@ -6,7 +6,10 @@
 // line for every quoting form, so an entry can be recognized by the directory it runs from.
 
 import { GUARDED_PREFIX, hookCommandLine } from "../hook-command.ts";
-import { CLIS, VERDICTS, type Cli, type NeutralEvent } from "./verdict.ts";
+import { isCli, VERDICTS, type Cli, type NeutralEvent } from "./verdict.ts";
+
+/** The reserved prefix of the named hooks of Antigravity CLI that setup writes for an organization (spec 0324 R17). */
+export const NAMED_HOOK_PREFIX = "crewrig-org-";
 
 /** The placeholder written where the install location goes (spec 0324 R8). */
 export const INSTALL_DIR = "<install-dir>";
@@ -89,7 +92,9 @@ function fragmentOf(
       // Antigravity CLI takes a tool event grouped under a matcher and its hooks (the framework's own file and the probe
       // runbook agree); the only event wired for it is a tool event, and its lifecycle events stay flat. `*` matches
       // every tool, and the tools filter of the manifest stays in the runner.
-      return { [`crewrig-org-${name}`]: { [native]: [{ matcher: "*", hooks: [handler] }] } };
+      return {
+        [`${NAMED_HOOK_PREFIX}${name}`]: { [native]: [{ matcher: "*", hooks: [handler] }] },
+      };
   }
 }
 
@@ -149,7 +154,7 @@ export interface ParsedCommand {
 }
 
 /** The file name of the runner that every organization hook entry runs (spec 0324 R9). */
-const RUNNER_FILE = "org-hook-runner.cjs";
+export const RUNNER_FILE = "org-hook-runner.cjs";
 /** A digest of R15: SHA-256 in lower-case hexadecimal. */
 const DIGEST_FORM = /^[0-9a-f]{64}$/;
 /** One word of a line: a double-quoted word with no double quote in it, or a bare run with no space and no quote. */
@@ -171,10 +176,6 @@ function wordsOf(text: string): CommandWord[] | undefined {
     at += 1;
   }
   return undefined;
-}
-
-function isCli(text: string): text is Cli {
-  return (CLIS as readonly string[]).includes(text);
 }
 
 /**

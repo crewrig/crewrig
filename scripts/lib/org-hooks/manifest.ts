@@ -22,7 +22,7 @@ import {
 import type { NeutralEvent } from "./verdict.ts";
 
 /** A hook name, which is also its directory name (spec 0324 R1). */
-const HOOK_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+export const HOOK_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 /** A script file name of the hook directory: no path separator, `.mjs` or `.cjs` (R3). */
 const SCRIPT_NAME = /^[^/\\]+\.(mjs|cjs)$/;
 /** A script refused by its extension, with the reason that names it (R7). */
