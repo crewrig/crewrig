@@ -172,21 +172,22 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "git fetch origin <base> && git rebase origin/<base>",
     requirement: "0155 R1, #2470",
   },
-  // Spec 0155 R1, ADR-0030 d.6: cleanup step 3. The 1-4 list is one paragraph for this guard, so
-  // `from` is step 3 alone, which occurs once in it; steps 1, 2 and 4 are unchanged.
+  // Spec 0155 R1, ADR-0030 d.6 (step 3) and spec 0040 R2c, #2562 (step 2). The 1-4 list is one
+  // paragraph for this guard, so `from` spans steps 2 and 3, each once in it; steps 1 and 4
+  // are unchanged.
   {
     prefix: "1. **Verify the merge landed.** `gh pr view <pr-number> --js",
-    from: "3. **Delete the local branch.** `git branch -D <branch-name>` — required because `gh pr merge --delete-branch` only deletes the **remote** branch; the local ref survives.",
-    to: "3. **Delete the local branch.** `git branch -D <branch-name>` — required because the merge never deletes the local ref; the remote branch is deleted by the repository's auto-delete of head branches, which the owner enables (`gh pr merge --delete-branch` is rejected on a queue-protected base).",
-    requirement: "0155 R1, ADR-0030 d.6",
+    from: "2. **Remove the worktree.** `git worktree remove .worktrees/<ticket-id>` — this releases the branch reference held by the worktree.\n3. **Delete the local branch.** `git branch -D <branch-name>` — required because `gh pr merge --delete-branch` only deletes the **remote** branch; the local ref survives.",
+    to: "2. **Remove the worktree.** `git worktree remove <worktree>` — this releases the branch reference held by the worktree.\n3. **Delete the local branch.** `git branch -D <branch-name>` — required because the merge never deletes the local ref; the remote branch is deleted by the repository's auto-delete of head branches, which the owner enables (`gh pr merge --delete-branch` is rejected on a queue-protected base).",
+    requirement: "0155 R1, ADR-0030 d.6, spec 0040 R2c, #2562",
   },
   // Spec 0155 R1, ADR-0030 d.6: `gh pr merge --delete-branch` is rejected on a queue-protected base,
   // so the "Why this order matters" paragraph drops it.
   {
     prefix: "**Why this order matters.** Git refuses to delete a branch t",
-    from: "Running `gh pr merge --delete-branch` (or `git branch -D`) while",
-    to: "Running `git branch -D` while",
-    requirement: "0155 R1, ADR-0030 d.6",
+    from: "Running `gh pr merge --delete-branch` (or `git branch -D`) while the worktree still exists fails with `error: cannot delete branch '<name>' checked out at '.worktrees/<ticket-id>'`",
+    to: "Running `git branch -D` while the worktree still exists fails with `error: cannot delete branch '<name>' checked out at '<worktree>'`",
+    requirement: "0155 R1, ADR-0030 d.6, spec 0040 R2c, #2562",
   },
   // #2559 (0025 R1, R2, R6): the opening paragraph staffs by tier, not by a team of specialists.
   {
@@ -216,6 +217,50 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "The orchestrator may write everything inline, the pull request included. A cold `pr-reviewer` reviews it. | On a tracked issue, the user sets or confirms this tier ([*Staffing rule*](docs/agent-team-protocol/orchestrator.md#staffing-rule)). Bypasses `spec-author` per *Standard Team Templates → Step 0*, so the orchestrator runs the ticket pickup check (`task -x ticket-pickup -- --issue <N>`, [`docs/ticket-ownership.md`](docs/ticket-ownership.md)) itself before its first authoring action, and stops on any non-zero exit. The artifact-validation gate(s) of the declared interaction mode — realised through the `user-validate` skill — and the distinct merge-authorization gate still apply to inline work. |\n| `small` | `developer` (code) + `pr-logbook` + `pr-reviewer`. The orchestrator writes documentation and CI definitions.",
     requirement: "0006 R4 (#2559)",
   },
+  // spec 0040 R2c, #2562: the ticket worktree is `<worktree>`, which a tool may have made, so each
+  // paragraph that named `.worktrees/<ticket-id>` is reworded to it.
+  {
+    prefix: "Parallel agent teams operating on the same git working direc",
+    from: "create a dedicated git worktree **before** issuing the `Agent` spawn for the ticket — and before any `TaskCreate` call too, when the harness exposes it:",
+    to: "create a dedicated git worktree, unless a tool already made the ticket's, **before** issuing the `Agent` spawn for the ticket — and before any `TaskCreate` call too, when the harness exposes it:",
+    requirement: "spec 0040 R2c, #2562",
+  },
+  {
+    prefix: "All file edits performed by the team — by every specialist, without",
+    from: "**MUST** happen inside `.worktrees/<ticket-id>/`.",
+    to: "**MUST** happen inside `<worktree>`.",
+    requirement: "spec 0040 R2c, #2562",
+  },
+  {
+    prefix: "**Cwd verification (every spawned role).** Before issuing its first",
+    from: "a worktree path (`.worktrees/<ticket-id>/`) as its working location",
+    to: "a worktree path (`<worktree>`) as its working location",
+    requirement: "spec 0040 R2c, #2562",
+  },
+  {
+    prefix: "> Before your first `Write`, `Edit`, or file-mutating `Bash` call, `cd`",
+    from: "`cd` into `.worktrees/<ticket-id>/` and confirm",
+    to: "`cd` into `<worktree>` and confirm",
+    requirement: "spec 0040 R2c, #2562",
+  },
+  {
+    prefix: "**Whole-tree git operations need an exclusive claim over a clean tree.**",
+    from: "run inside `.worktrees/<ticket-id>/` unless",
+    to: "run inside `<worktree>` unless",
+    requirement: "spec 0040 R2c, #2562",
+  },
+  {
+    prefix: "**Taking, inspecting, and releasing the claim.** Prefer `run` — it",
+    from: "**Taking, inspecting, and releasing the claim.** Prefer",
+    to: "**Taking, inspecting, and releasing the claim.** Only a worktree under `.worktrees/` can be claimed, so no whole-tree operation runs elsewhere. Prefer",
+    requirement: "spec 0040 R2c, #2562",
+  },
+  {
+    prefix: "```sh\n# canonical sequence\ngh pr view <pr-number> --json state,mergedAt",
+    from: "git worktree remove .worktrees/<ticket-id>\ngit branch -D <branch-name>\ngh issue close <issue-number> --reason completed",
+    to: "git worktree remove <worktree>\ngit branch -D <branch-name>\ngh issue close <issue-number> --reason completed",
+    requirement: "spec 0040 R2c, #2562",
+  },
 ];
 
 /** The paragraph as amended, or undefined when the baseline paragraph carries no amendment. */
@@ -243,6 +288,24 @@ const OBLIGATION_EXCEPTIONS: readonly ObligationException[] = [
     prefix:
       "**Issue-anchored work forces a team.** When the unit of work references a tracked GitHub issue number,",
     location: "docs/agent-team-protocol/orchestrator.md#staffing-rule",
+  },
+  // spec 0040 R2c, #2562: the opening obligation, the edit location, the cwd verification and the
+  // whole-tree operations now name `<worktree>`, a tool-made worktree allowed too.
+  {
+    prefix: "To prevent this, the orchestrating agent **MUST** create a dedicated git worktree",
+    location: "docs/agent-team-protocol/worktree-isolation.md",
+  },
+  {
+    prefix: "All file edits performed by the team",
+    location: "docs/agent-team-protocol/worktree-isolation.md",
+  },
+  {
+    prefix: "**Cwd verification (every spawned role).**",
+    location: "docs/agent-team-protocol/worktree-isolation.md",
+  },
+  {
+    prefix: "**Whole-tree git operations need an exclusive claim over a clean tree.**",
+    location: "docs/agent-team-protocol/worktree-isolation.md",
   },
 ];
 

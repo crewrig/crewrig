@@ -42,7 +42,7 @@ Before writing or editing **any** file in the repository, the agent MUST confirm
 
 1. **A GitHub issue exists** for the work, pre-existing or created in this session.
 2. **A feature branch is active**, not `main` or `master`, named as *Branching Strategy* says.
-3. **A dedicated worktree is in use**: the working directory is `.worktrees/<ticket-id>/`, NOT the repository root.
+3. **A dedicated worktree is in use**: the working directory is in a linked git worktree of this ticket (`.worktrees/<ticket-id>/`, or one a tool created for it), never the main checkout or another ticket's worktree.
 
 Editing without all three is a process violation, and a REVIEW pass that audits such a session SHALL emit a `class: tech` finding citing this section.
 
@@ -93,7 +93,7 @@ Full protocol: [`docs/agent-team-protocol.md`](docs/agent-team-protocol.md). The
   - The orchestrator writes specs, documentation and CI definitions itself with the matching skill.
   - A review fix goes back to whoever wrote the change. Brief each specialist once and do not redo its work.
 - **Coordination primitives on Claude Code CLI.** The session is the team; there is none to create. Two primitives are mandatory: `Agent`, always with an explicit `subagent_type`, to delegate work to a specialist, and `SendMessage` for all cross-agent communication. `TaskCreate` tracks one task per role when the harness exposes it; its absence is not a violation. The full brief goes in the `Agent` prompt.
-- **Worktree isolation.** Before the `Agent` spawn that opens the ticket, and before any `TaskCreate` call when the harness exposes it, create a dedicated worktree. All team edits happen inside `.worktrees/<ticket-id>/`, and the main working directory is read-only for the duration. `<base>` is the PR's base: `main`, or the release branch on `release/**`.
+- **Worktree isolation.** Before the `Agent` spawn that opens the ticket, and before any `TaskCreate` call when the harness exposes it, create a dedicated worktree, unless a tool already created one for this ticket. All team edits happen inside the ticket worktree, and the main working directory is read-only for the duration. `<base>` is the PR's base: `main`, or the release branch on `release/**`.
 
   ```sh
   git fetch origin <base> && git worktree add -b <branch-name> .worktrees/<ticket-id> origin/<base>
