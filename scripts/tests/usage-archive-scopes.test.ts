@@ -37,6 +37,14 @@ const HOOKS = [
   "hooks/worktree-git-guard.ts",
 ];
 
+/**
+ * A reference a hook makes on purpose to a checkout-only file: `worktree-claim.ts` is the path the guard's scope module
+ * compares a command against (isClaimRun, #2566). The module never loads the file, and an archive holds no claim tool
+ * (the guard's archive answer, R9), so the walk names it without requiring it in the archive. Same rationale as the
+ * UNSHIPPED set of crewrig-manifest-closure.test.ts.
+ */
+const UNSHIPPED = new Set(["scripts/worktree-claim.ts"]);
+
 const archive = archiveOfVersion("1.0.0-test.1");
 
 function archiveFiles(): Map<string, Buffer> {
@@ -55,7 +63,7 @@ const tracked = (() => {
 
 /** The scope findings of the closure of the four hooks over `files`. */
 function findingsOf(files: Files): string[] {
-  const { reached } = walkClosure(files, HOOKS, tracked);
+  const { reached } = walkClosure(files, HOOKS, tracked, UNSHIPPED);
   return checkScopes(files, reached).map((finding) => `${finding.file}: ${finding.problem}`);
 }
 
@@ -77,7 +85,7 @@ describe("the runtime of the run", () => {
 
 describe("R41(c): the scopes of the closure of the four hook scripts, in the archive layout", () => {
   test("the walk reaches the libraries the hooks load, so the check is not vacuous", () => {
-    const { reached, missing } = walkClosure(archiveFiles(), HOOKS, tracked);
+    const { reached, missing } = walkClosure(archiveFiles(), HOOKS, tracked, UNSHIPPED);
 
     for (const file of [
       "scripts/lib/usage-capture/cursor.js",

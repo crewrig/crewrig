@@ -59,11 +59,14 @@ describe("R5 against jq: the shell guard's extraction, row by row", () => {
         const got = runGuard(JSON.stringify({ ...(row as object), cwd: unclaimed.wt }), {
           cwd: unclaimed.wt,
         });
+        // An Antigravity refusal answers on standard output with exit 0 (R9); the other shapes exit 2.
+        const antigravity = wants && "toolCall" in (row as object);
         assert.equal(
           got.status,
-          wants ? 1 : 0,
+          wants && !antigravity ? 2 : 0,
           `${text}: jq selected ${JSON.stringify(res.stdout)}`,
         );
+        if (antigravity) assert.match(got.stdout, /^\{"decision":"deny",/, text);
       }
     },
   );

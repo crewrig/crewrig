@@ -231,9 +231,15 @@ const ENTRIES = [
 /**
  * A reference a command makes on purpose to a checkout-only file: `build-components.ts` is only named for diagnostics,
  * and `prune-transcripts.ts` is only the usage name a checkout prints (`commandForm` in runtime-command.ts and
- * history-import/prune-run.ts; an archive prints the launcher form and never loads the file).
+ * history-import/prune-run.ts; an archive prints the launcher form and never loads the file). `worktree-claim.ts` is
+ * the path the guard's scope module compares a command against (isClaimRun); it never loads the file, and an archive
+ * holds no claim tool (the guard's archive answer, R9).
  */
-const UNSHIPPED = new Set(["scripts/build-components.ts", "scripts/prune-transcripts.ts"]);
+const UNSHIPPED = new Set([
+  "scripts/build-components.ts",
+  "scripts/prune-transcripts.ts",
+  "scripts/worktree-claim.ts",
+]);
 
 describe("R10: the static closure of build, setup, update and the hooks, over the archive", () => {
   test("follows module-path strings and spawned scripts, not only import specifiers", () => {

@@ -122,7 +122,7 @@ tasks:
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tests/lib/worktree-timing-fixtures.ts "$RUNNER_TEMP/worktree-guard-timing"
         while IFS== read -r k v; do case "$k" in ""|*[!A-Za-z0-9_]*) ;; *) export "$k=$v" ;; esac; done < "$GITHUB_ENV"
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 750 --stdin-file "$TIMING_FAST_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
-        node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 2000 --expect-exit 1 --stdin-file "$TIMING_REFUSED_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
+        node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 2000 --expect-exit 2 --stdin-file "$TIMING_REFUSED_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 2000 --stdin-file "$TIMING_ALLOWED_PAYLOAD" --cwd "$TIMING_FIXTURE_CWD" -- "$GITHUB_WORKSPACE/hooks/worktree-git-guard.ts"
   # Spec 0314 (ticket #2101): the organization launcher and `crewrig init` suites on windows-latest, the Linux tasks
   # `crewrig-launcher-ts` and `crewrig-launcher-ts-b` without the floor case (the floor runs on Node.js 24 with simulated

@@ -11,7 +11,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { allowed, payload, refused } from "./lib/guard-asserts.ts";
+import { allowed, payload, refusedFrom } from "./lib/guard-asserts.ts";
 import { makeGuardTree, MARKER_CLAIM_STATE, type GuardTree } from "./lib/guard-tree.ts";
 import type { SpyRecord } from "./lib/spawn-spy.ts";
 import {
@@ -101,7 +101,7 @@ describe("the claim module graph is loaded only when needed (R11; scenarios 1, 2
 
   test("a prohibited command in a ticket worktree loads the graph exactly once and reads the ticket", () => {
     const run = fire(payload("git reset --hard", unclaimed.wt), "unclaimed");
-    refused(run.res, "771");
+    refusedFrom(run.res, tree.root, ".worktrees/771");
     assert.deepEqual(run.lines, ["loaded", "called 771"]);
   });
 
@@ -110,7 +110,7 @@ describe("the claim module graph is loaded only when needed (R11; scenarios 1, 2
     allowed(yes.res);
     assert.deepEqual(yes.lines, ["loaded", "called 771"]);
     const unknown = fire(payload("git reset --hard", unclaimed.wt), "undetermined");
-    refused(unknown.res, "771");
+    refusedFrom(unknown.res, tree.root, ".worktrees/771");
   });
 
   test("canary: an entry that loads the graph before it decides is caught by this harness", () => {

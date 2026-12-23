@@ -1,13 +1,14 @@
-// repo.ts — repository context of the claim tool (spec 0248 R16, R23).
+// repo.ts — repository context of the claim tool (spec 0248 R16, R23; #2566).
 //
 // Resolves the toplevel and the git common directory physically, places the
-// claim root, applies the `.worktrees/` guard per subcommand and validates the
-// ticket id. Every path test takes the platform as a parameter, so the Windows
-// separators are proven on any host.
+// claim root, applies the scope of the guard per subcommand (scope.ts, shared
+// with the guard) and validates the ticket id. Every path test takes the platform
+// as a parameter, so the Windows separators are proven on any host.
 
 import path from "node:path";
 import { resolveReal } from "../paths.ts";
 import { runGit, stripTrailingNewlines } from "./git.ts";
+import { judgeDirectory, type Verdict } from "./scope.ts";
 import type { ClaimContext } from "./types.ts";
 
 type Subcommand = "run" | "take" | "release" | "takeover" | "status" | "history";
@@ -21,18 +22,6 @@ export type ContextResult =
 /** The platform's path module, so `win32` rules run on a POSIX host in tests. */
 export function pathFor(platform: NodeJS.Platform): path.PlatformPath {
   return platform === "win32" ? path.win32 : path.posix;
-}
-
-/** True iff the path sits under a `.worktrees/` component; `\` counts on win32. */
-export function isWorktreePath(target: string, platform: NodeJS.Platform): boolean {
-  const normalised = platform === "win32" ? target.replaceAll("\\", "/") : target;
-  return normalised.includes("/.worktrees/");
-}
-
-/** The final path component, as the shell took it; `\` also separates on win32. */
-export function lastComponent(target: string, platform: NodeJS.Platform): string {
-  const normalised = platform === "win32" ? target.replaceAll("\\", "/") : target;
-  return normalised.slice(normalised.lastIndexOf("/") + 1);
 }
 
 /**
@@ -87,24 +76,48 @@ export function resolveContext(input: {
     return fail(`cannot resolve the git common directory from '${repoDir}'.`);
   }
 
-  const onWorktree = isWorktreePath(toplevel, platform);
-  if (MUTATING.includes(subcommand) && !onWorktree) {
+  // The tree this invocation acts on, judged as the guard judges it (R6, R16): a
+  // ticket worktree, a marked tool worktree or a clone in a ticket worktree, each
+  // under the claim name the guard uses. The read-only subcommands judge it only
+  // to derive a ticket.
+  const mutating = MUTATING.includes(subcommand);
+  let name: string | undefined;
+  let verdict: Verdict;
+  try {
+    verdict = judgeDirectory(path.resolve(repoDir), platform);
+  } catch {
+    return fail(
+      `cannot read the worktree at '${toplevel}': its .git or its marker cannot be read.`,
+    );
+  }
+  if (verdict.kind === "claim") name = verdict.name;
+  if (mutating && verdict.kind === "out") {
     return fail(`'${subcommand}' acts on a SHARED ticket worktree, and the toplevel here is
        '${toplevel}', which is not under a '.worktrees/' directory. Run it from
        '.worktrees/<ticket-id>/'. (The read-only 'status' and 'history'
        subcommands carry no such guard and answer from anywhere.)`);
   }
+  if (mutating && verdict.kind === "plain") {
+    return fail(
+      `'${subcommand}' acts on a SHARED ticket worktree, and '${verdict.dir}' is a directory under '.worktrees/' that is not a worktree of its own: it belongs to '${verdict.tree}'. Run it from the ticket worktree.`,
+    );
+  }
 
   let ticket = input.ticket;
+  if (name !== undefined) {
+    if (ticket === "") ticket = name;
+    else if (mutating && (name.startsWith("@") || ticket.startsWith("@")) && ticket !== name) {
+      return fail(
+        `--ticket '${ticket}' names another tree: this worktree's claim name is '${name}', and a '@' name is only its own. Run it without --ticket.`,
+      );
+    }
+  }
   if (ticket === "") {
-    if (!onWorktree) {
-      // Deliberately not the repository directory's own basename: guessing
-      // would answer an investigation with the wrong ticket's ledger.
-      return fail(`no --ticket given and none derivable: the toplevel '${toplevel}' is not
+    // Deliberately not the repository directory's own basename: guessing
+    // would answer an investigation with the wrong ticket's ledger.
+    return fail(`no --ticket given and none derivable: the toplevel '${toplevel}' is not
        under a '.worktrees/' directory, so its basename is the repository's own
        name and not a ticket id. Pass --ticket <id>.`);
-    }
-    ticket = lastComponent(toplevel, platform);
   }
   if (!isValidTicket(ticket, platform)) return fail(invalidTicketMessage(ticket));
 

@@ -1809,6 +1809,7 @@ mempalace-session-check:
         - "scripts/lib/usage-store/validator/ucs2length.js"
         - "scripts/lib/usage-store/validator/validate.js"
         - "scripts/lib/worktree-claim/claim-state.ts"
+        - "scripts/lib/worktree-claim/scope.ts"
         - "scripts/lib/worktree-claim/clock.ts"
         - "scripts/lib/worktree-claim/git.ts"
         - "scripts/lib/worktree-claim/ledger.ts"
@@ -1840,6 +1841,7 @@ mempalace-session-check:
         - "scripts/usage-prune.ts"
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
+        - "scripts/worktree-claim.ts"
         - "scripts/lib/antigravity-migrate.ts"
         - "scripts/lib/component-install.ts"
         - "scripts/lib/component-overlay.ts"
@@ -3709,6 +3711,7 @@ mempalace-transcript:
         - "scripts/lib/usage-store/validator/ucs2length.js"
         - "scripts/lib/usage-store/validator/validate.js"
         - "scripts/lib/worktree-claim/claim-state.ts"
+        - "scripts/lib/worktree-claim/scope.ts"
         - "scripts/lib/worktree-claim/clock.ts"
         - "scripts/lib/worktree-claim/git.ts"
         - "scripts/lib/worktree-claim/launch-windows.ts"
@@ -4033,6 +4036,7 @@ worktree-guard:
         - "scripts/tests/lib/guard-asserts.ts"
         - "scripts/tests/lib/guard-tree.ts"
         - "scripts/tests/lib/mutation-copy.ts"
+        - "scripts/tests/lib/tool-worktrees.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 skill-evals-attestation:
@@ -4235,6 +4239,7 @@ build-components-ts:
         - "scripts/lib/usage-store/validator/ucs2length.js"
         - "scripts/lib/usage-store/validator/validate.js"
         - "scripts/lib/worktree-claim/claim-state.ts"
+        - "scripts/lib/worktree-claim/scope.ts"
         - "scripts/lib/worktree-claim/clock.ts"
         - "scripts/lib/worktree-claim/git.ts"
         - "scripts/lib/worktree-claim/ledger.ts"
@@ -4288,6 +4293,7 @@ build-components-ts:
         - "scripts/usage-prune.ts"
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
+        - "scripts/worktree-claim.ts"
         - "scripts/lib/antigravity-migrate.ts"
         - "scripts/lib/component-install.ts"
         - "scripts/lib/component-overlay.ts"
@@ -4606,6 +4612,7 @@ crewrig-extension-ts:
         - "scripts/usage-prune.ts"
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
+        - "scripts/worktree-claim.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 governance-checks-ts:
@@ -5790,6 +5797,7 @@ setup-modules-ts:
         - "scripts/lib/usage-store/validator/ucs2length.js"
         - "scripts/lib/usage-store/validator/validate.js"
         - "scripts/lib/worktree-claim/claim-state.ts"
+        - "scripts/lib/worktree-claim/scope.ts"
         - "scripts/lib/worktree-claim/clock.ts"
         - "scripts/lib/worktree-claim/git.ts"
         - "scripts/lib/worktree-claim/ledger.ts"

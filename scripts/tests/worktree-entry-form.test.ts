@@ -207,7 +207,7 @@ describe("canary: without the listener removal the lazily loaded graph warns", (
         input: payload("git reset --hard", fx.wt),
         env: cleanEnv(),
       });
-      assert.equal(res.status, 1, "the refusal still happens");
+      assert.equal(res.status, 2, "the refusal still happens");
       assert.notEqual(
         res.stderr,
         refusal("771"),

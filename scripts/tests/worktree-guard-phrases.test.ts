@@ -50,7 +50,7 @@ describe("the prohibited set and its quirks (R7)", () => {
     "git stash save",
     "git stash clear",
     "git stash  list",
-    "cd x && git reset --hard",
+    "cd . && git reset --hard",
     "git reset --hard && git stash list",
     "git clean && git stash pop",
   ];
@@ -109,6 +109,12 @@ describe("scope: where the guard enforces (R6; scenarios 1, 2)", () => {
       allowed(inWorktree(payload("git reset --hard", "C:\\Users\\ana\\crewrig\\.worktrees\\771")));
     },
   );
+
+  // R6: the payload's working directory is judged; a target replaces it only when it is an existing directory.
+  // A target that is no directory does not replace it, so the working directory (an unclaimed ticket) refuses.
+  test("cd <no such directory> && git reset --hard, from an unclaimed ticket worktree: the working directory is judged, refused", () => {
+    refused(inWorktree(payload("cd no-such-dir && git reset --hard", unclaimed.wt)), "771");
+  });
 
   test("the ticket id is taken after the LAST `/.worktrees/`", () => {
     refused(inWorktree(payload("git reset --hard", "/a/.worktrees/1/b/.worktrees/2/c")), "2");

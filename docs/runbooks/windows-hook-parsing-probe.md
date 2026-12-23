@@ -190,7 +190,7 @@ stop every tool call of the session. Install it alone with
 
 The hook writes its usual record (its working directory is the `cwd` field),
 prints one line to standard error, `crewrig-probe X2: tool call refused, exit
-status 1 requested`, and exits 1, as the guard does on a refusal. The decision
+status 1 requested`, and exits 1, as the guard did on a refusal before #2566. The decision
 comes from a second command, run by the session and not by a hook: `node
 <root>/kit/probe.ts marker <cli>` writes `out\<cli>\X2-marker.txt`. The marker
 file's presence answers whether status 1 blocks the call.

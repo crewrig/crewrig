@@ -271,25 +271,26 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   closed, since it is invoked by name, since it is invoked by name: one `Error:` line and exit `1`, or the floor guard's
   own status and diagnostic, with the tool not run. A guard wired directly as `node "<abs>/hooks/worktree-git-guard.ts"`
   is not a shim: a Node.js downgraded after setup makes it fail with Node.js's own non-zero status until setup is re-run
-  (spec 0243 R30), and how each CLI reads that status is the open measurement below. The Node.js 24 floor is checked at
-  setup, not when the hook fires.
-- [GAP-confirmation] Exit status `1` of the guard, and the Antigravity CLI hooks-surface working directory (row 29; spec
-  0248, open measurements M1 and M2) — **pending owner measurement; no result is recorded here.** The guard refuses
-  with exit status `1` on every CLI, as the shell guard did. `docs/usage-capture.md` records Claude Code and Gemini CLI
-  reading a status other than `2` as a non-blocking error on the events measured there, and Copilot CLI documenting
-  `preToolUse` as fail-closed; the tool events `PreToolUse` (Claude Code), `BeforeTool` (Gemini CLI) and `PreToolUse`
-  (Antigravity CLI) are unmeasured in this repository. If status `1` does not block on a CLI, the guard has not
-  protected that CLI since spec 0153: record it here, open a separate ticket and a delta of
-  `specs/0153-tool-boundary-git-worktree-guard.md`, and the owner decides whether the change waits. M2 asks the working
-  directory of the Antigravity CLI `PreToolUse` hook: row 37 records `~\.gemini\config` on the hooks surface for another
-  event, which is not a repository, so the claim read cannot succeed there and every prohibited command is refused even
-  with a claim held; the behaviour is preserved by spec 0248 and a change is a separate ticket. Both are measured with
-  probe case `X2` (`docs/runbooks/windows-hook-parsing-probe.md`): macOS for Claude Code, Gemini CLI and Copilot CLI,
-  the Windows host of rows 37e and 37f for Antigravity CLI.
+  (spec 0243 R30), which Claude Code and Gemini CLI read as non-blocking and Copilot CLI as a refusal. The Node.js 24 floor
+  is checked at setup, not when the hook fires.
+- [GAP-confirmation] Refusal of the worktree guard in a live session (row 29; spec 0248 R9, #2566) — the guard answers
+  each CLI in its documented blocking form, and the harness test `scripts/tests/worktree-guard-harness.test.ts` applies
+  those rules, not the CLIs themselves. **Gemini CLI** (read in the source of v0.74.1), **Copilot CLI** and
+  **Antigravity CLI** (read in the vendor documentation, 2026-12-23) are **unconfirmed** by a live run; so is the
+  behaviour of Claude Code on Windows. Claude Code 2.1.357 on macOS was observed on 2026-12-23: the command ran with
+  the former guard (exit `1`) and was refused with this one (exit `2`). Before #2566 the guard
+  exited `1`, which Claude Code and Gemini CLI read as non-blocking, and it did not read the Copilot CLI payload.
+- [GAP] Commands the worktree guard does not judge (row 29; spec 0248 R6) — `git -C <path>`, a `cd` that is not leading
+  or uses a variable or `~`, the `dir_path` argument of Gemini CLI's shell tool, and a linked worktree outside
+  `.worktrees/` of a project without `.crewrig/core-paths.txt`. Nor are these: a `cd`
+  into the ticket worktree separated from the guarded command by a line break rather than `&&` or `;`, a `cd` whose
+  target is a glob (`cd .worktrees/77* && …`) or follows an option (`cd -- <path> && …`), and a
+  per-command working directory an Antigravity CLI payload may carry (not verified that it does). The `run`
+  pass-through accepts parentheses, which PowerShell evaluates before the claim tool starts (not observed live).
 - [GAP] The guard registration outlives the branch that carries its file (row 29; spec 0248, plan hazard O3) — the
   registered command names `<checkout>/hooks/worktree-git-guard.ts` by absolute path (spec 0169), so it keeps pointing
   there after that checkout switches to a branch without the file. On Copilot CLI, whose `preToolUse` is fail-closed, a
-  missing `.ts` fails **every** tool call; the other CLIs read the status per M1. **Setup guidance:** run each setup
+  missing `.ts` fails **every** tool call; the other CLIs let the command run. **Setup guidance:** run each setup
   from a checkout that stays on a branch carrying `hooks/worktree-git-guard.ts`, never from a throwaway or a linked
   worktree (the installers warn on the latter, `docs/usage-capture.md` → *Checkout-location dependency*). Recovery is
   the one it is for any in-repo path: restore the file or re-run setup from a durable checkout, and, on Copilot CLI,

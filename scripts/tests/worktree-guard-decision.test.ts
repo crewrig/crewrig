@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after, before, describe, test } from "node:test";
 
-import { allowed, payload, refused } from "./lib/guard-asserts.ts";
+import { allowed, payload, refused, refusedFrom } from "./lib/guard-asserts.ts";
 import { makeGuardTree } from "./lib/guard-tree.ts";
 
 import {
@@ -43,7 +43,7 @@ const inWorktree = (input: string, extra: { args?: string[]; env?: NodeJS.Proces
 
 describe("refusal contract (R8, R9; scenario 3)", () => {
   for (const command of ["git reset --hard", "git clean -fd", "git stash"]) {
-    test(`${command}: one message, empty stdout, exit 1, hint names the TypeScript tool`, () => {
+    test(`${command}: one message, empty stdout, exit 2, hint names the TypeScript tool`, () => {
       refused(inWorktree(payload(command, unclaimed.wt)), "771");
     });
   }
@@ -84,11 +84,11 @@ describe("a claim allows, whoever holds it (R8; scenario 4)", () => {
     assert.equal(res.stderr, "", "neither the guard nor run writes anything");
   });
 
-  test("the claim is read from the repository of the process directory, not of the payload (R8)", () => {
-    // Process in the claimed repository, payload naming the unclaimed one: allowed.
-    allowed(runGuard(payload("git reset --hard", unclaimed.wt), { cwd: claimed.wt }));
-    // And the other way round: refused.
-    refused(runGuard(payload("git reset --hard", claimed.wt), { cwd: unclaimed.wt }), "771");
+  test("the claim is read from the repository that contains the recognised tree, not the process directory (R8, #2566)", () => {
+    // Process in the claimed repository, payload naming the unclaimed tree: refused.
+    refused(runGuard(payload("git reset --hard", unclaimed.wt), { cwd: claimed.wt }), "771");
+    // And the other way round: allowed, the tree's own claim holds.
+    allowed(runGuard(payload("git reset --hard", claimed.wt), { cwd: unclaimed.wt }));
   });
 
   test("CREWRIG_REPO_DIR names the repository the claim lookup inspects (R4, R14)", () => {
@@ -116,9 +116,10 @@ describe("a claim allows, whoever holds it (R8; scenario 4)", () => {
 });
 
 describe("an undetermined state refuses, never reads as claimed (R8; scenario 8)", () => {
-  test("a process directory that is in no git repository", () => {
+  test("a process directory that is in no git repository: the tree's own repository decides (R8)", () => {
     const outside = realTmp("crewrig-outside-");
-    refused(runGuard(payload("git reset --hard", claimed.wt), { cwd: outside }), "771");
+    refused(runGuard(payload("git reset --hard", unclaimed.wt), { cwd: outside }), "771");
+    allowed(runGuard(payload("git reset --hard", claimed.wt), { cwd: outside }));
   });
 
   test("git failing", { skip: SKIP_POSIX }, () => {
@@ -141,9 +142,10 @@ describe("an undetermined state refuses, never reads as claimed (R8; scenario 8)
   test("the claim module cannot load (R38(d): an unloadable module refuses)", () => {
     const tree = makeGuardTree({ claimState: null });
     try {
-      refused(
+      refusedFrom(
         runGuard(payload("git reset --hard", claimed.wt), { cwd: claimed.wt, entry: tree.entry }),
-        "771",
+        tree.root,
+        ".worktrees/771",
       );
     } finally {
       tree.cleanup();
@@ -153,9 +155,10 @@ describe("an undetermined state refuses, never reads as claimed (R8; scenario 8)
   test("a claim module that throws on load refuses", () => {
     const tree = makeGuardTree({ claimState: 'throw new Error("boom");\nexport {};\n' });
     try {
-      refused(
+      refusedFrom(
         runGuard(payload("git reset --hard", claimed.wt), { cwd: claimed.wt, entry: tree.entry }),
-        "771",
+        tree.root,
+        ".worktrees/771",
       );
     } finally {
       tree.cleanup();

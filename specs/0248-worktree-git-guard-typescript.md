@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1328
-version: 1.1.2
+version: 2.0.0
 ---
 
 # Worktree git guard hook and worktree-claim in TypeScript
@@ -120,17 +120,32 @@ honoured by the other for as long as both can run against one repository.
    becomes the working directory, so `{"cwd":""}` is enforced from the process
    directory and never read as a location outside every worktree. A payload that
    does not parse as JSON, or is empty, SHALL be treated as having no command and
-   no working directory, never as an error.
+   no working directory, never as an error. Two payload shapes differ. A payload
+   carrying both `toolName` and `toolArgs` (Copilot CLI) SHALL yield its command
+   from `toolArgs.command`, `toolArgs` being parsed when it is a JSON string, for
+   the tool names `bash` and `powershell` only. A payload whose `hook_event_name`
+   is `BeforeTool` (Gemini CLI) and whose `tool_name` is present and is not
+   `run_shell_command` SHALL yield no command. Every other payload, and a payload
+   naming no tool, is read as the chain above states (#2566).
 
-6. **Worktree scope.** The guard SHALL enforce only when the working directory
-   contains the path component `/.worktrees/`. On Windows a backslash in the
-   working directory SHALL be read as a forward slash before that test and
-   before the ticket id is taken, so a payload whose `cwd` is
-   `C:\Users\ana\crewrig\.worktrees\1328` is in scope. The ticket id SHALL be
-   the text between the **last** `/.worktrees/` in the path and the next `/`
-   (or the end of the path); an empty id SHALL allow the command. A working
-   directory outside any `.worktrees/` SHALL allow the command without any
-   other work.
+6. **Worktree scope.** Once a prohibited phrase has matched, the guard SHALL
+   enforce when a judged directory, or its symlink-resolved form, lies under a
+   `/.worktrees/` path component, or lies in a linked git worktree whose tree
+   holds `.crewrig/core-paths.txt`. The main checkout, a submodule and a linked
+   worktree without that file, outside any `.worktrees/`, SHALL NOT be enforced.
+   On Windows a backslash SHALL be read as a forward slash. The **tree** of a
+   directory is the nearest directory upwards that holds `.git`. The **claim
+   name** SHALL be `<id>`, the text between the last `/.worktrees/` and the next
+   `/`, for the tree `<main checkout>/.worktrees/<id>` and for a directory under
+   it that is not itself a linked worktree; and `@<n>`, git's own name of the
+   worktree, for every other linked worktree. One claim SHALL never cover two
+   trees. The name SHALL be taken from the symlink-resolved path. The judged
+   directories are the payload's working directory and, when it is an existing
+   directory, the literal target (bare or quoted, no `$` and no `~`) of a leading
+   `cd <target> &&` or `cd <target>;`. Outside Windows, when the command is
+   `cd <target> && <simple command>`, the rest holding no `;`, `&`, `|`, `<`,
+   `>`, backquote, `$(` or line break, only the target SHALL be judged; otherwise
+   every enforced candidate SHALL satisfy requirement 8 (#2566).
 
 7. **Prohibited set.** A command is prohibited when its text contains any of
    `git reset --hard`, `git checkout -- .`, `git checkout .`, `git clean`,
@@ -143,21 +158,27 @@ honoured by the other for as long as both can run against one repository.
    containing it. The set SHALL NOT change in this ticket.
 
 8. **Decision.** For a prohibited command inside a ticket worktree the guard
-   SHALL allow it when the claim state of that ticket is `claimed`, whichever
-   agent holds the claim (the shell guard never compared holders), and SHALL
-   refuse it otherwise. The claim state SHALL be read from the repository that
-   contains the hook process's own current directory, exactly as the shell
-   guard did, and not from the repository named by the payload. When the claim
-   state cannot be determined — the current directory is not in a git
-   repository, git fails, the claim module cannot load — the guard SHALL refuse:
+   SHALL allow it when the claim state of that tree's claim name is `claimed`,
+   whichever agent holds the claim (the shell guard never compared holders), and
+   SHALL refuse it otherwise. The claim state SHALL be read from the repository
+   that contains the recognised tree; a directory that is in no repository SHALL
+   be read from the hook process's current directory. `CREWRIG_REPO_DIR` still
+   overrides. When the claim state cannot be determined, the guard SHALL refuse:
    an undetermined state is never read as `claimed`.
 
-9. **Refusal contract.** A refusal SHALL write exactly one message to standard
-   error, nothing to standard output, and exit with status 1, never 2. The
-   message SHALL be the text of the shell guard, beginning
-   `mempalace-git-guard: prohibited whole-tree operation in shared worktree
-   '.worktrees/<ticket>' refused (Spec 0114 R2 / Spec 0153 R2).`, except for
-   the invocation hint of requirement 38(a).
+9. **Refusal contract.** A refusal SHALL answer in the form the CLI documents as
+   preventing the tool call (#2566): for an Antigravity CLI payload, one line
+   `{"decision":"deny","reason":<message>}` on standard output and exit 0; for a
+   Copilot CLI payload (`toolName` and `toolArgs`), one line
+   `{"permissionDecision":"deny","permissionDecisionReason":<message>}` on
+   standard output and exit 0; for any other payload, the message on standard
+   error, nothing on standard output, and exit 2. The message SHALL begin
+   `mempalace-git-guard: prohibited whole-tree operation in shared worktree`,
+   SHALL name the worktree, SHALL say that the command did not run, and SHALL
+   say how to pass (the claim tool by absolute path, the empty `git status` it
+   requires, and passing quoted text through a file) or, where the installation
+   holds no claim tool, that it cannot take a claim and that the user can run the
+   command in their own terminal.
 
 10. **Allow contract and silence.** Every other outcome SHALL exit with status
     zero and write zero bytes to standard output and standard error
@@ -178,6 +199,8 @@ honoured by the other for as long as both can run against one repository.
     claim module graph, whether there is anything to enforce, and SHALL load
     that graph through a lazy `import()` only when the command is prohibited and
     the working directory is inside a ticket worktree (parent requirement 15).
+    It MAY load the worktree recognition module once a prohibited phrase has
+    matched, and SHALL NOT before (#2566).
     A test SHALL prove the graph is not loaded for a safe command, for a
     working directory outside a worktree, and for an unparsable payload.
 
@@ -240,12 +263,15 @@ honoured by the other for as long as both can run against one repository.
     common directory physically (symlinks resolved), so that the main checkout,
     a worktree and each subdirectory of either print one string for one
     directory; SHALL place the claim root at
-    `<common>/crewrig/worktree-claims`; SHALL require the toplevel to lie under a
-    `.worktrees/` component for `run`, `take`, `release` and `takeover` and for
-    no other subcommand, so that `status` and `history` answer from the main
+    `<common>/crewrig/worktree-claims`; SHALL require the toplevel to be a tree
+    that requirement 6 enforces for `run`, `take`, `release` and `takeover` and
+    for no other subcommand, so that `status` and `history` answer from the main
     checkout after the worktree has been removed; SHALL take the ticket from
-    `--ticket` or, when the toplevel is under `.worktrees/`, from its final
-    component, and refuse an id that is empty, contains `/`, or is `.` or `..`, and on Windows
+    `--ticket` or, in such a tree, from the claim name of requirement 6; SHALL
+    refuse on those four subcommands a different `--ticket` in an `@<n>` tree and
+    a `--ticket` beginning with `@` that is not the tree's own name; SHALL refuse
+    a plain directory under `.worktrees/` that belongs to the main checkout; and
+    refuse an id that is empty, contains `/`, or is `.` or `..`, and on Windows
     also an id that contains `\`, which is a separator there and would resolve
     outside the claim root.
 
@@ -461,8 +487,8 @@ honoured by the other for as long as both can run against one repository.
     recorded in `ci/ci-capabilities.yml` as `portability: specific` (spec 0240
     requirement 15), that from a non-POSIX interpreter: (a) invoke
     `hooks/worktree-git-guard.ts` with a payload of each CLI's shape and a working
-    directory whose separators are backslashes, and assert exit 1 and the refusal
-    text for a prohibited command without a claim, exit 0 with empty streams with
+    directory whose separators are backslashes, and assert the refusal of
+    requirement 9 for a prohibited command without a claim, exit 0 with empty streams with
     a claim and for a safe command; (b) run the command line the module produces
     for each of the four CLIs through the invocation row 37 records for it —
     `bash -c` for Claude Code, `powershell.exe -NoProfile -NonInteractive
@@ -540,8 +566,10 @@ honoured by the other for as long as both can run against one repository.
     (requirement 16); (g) the shim behaviour of requirements 13 and 26 when `node`
     is absent or below the floor; (h) an unindexable segment of the extraction
     chain counts as absent where the shell guard's `jq` selected nothing
-    (requirement 5). On macOS and Linux no other byte of standard output, standard
-    error or any file written differs.
+    (requirement 5); (i) the refusal answer and message of requirement 9, the
+    scope of requirement 6, the payload shapes of requirement 5 and requirements
+    43 and 44 (#2566). On macOS and Linux no other byte of standard output,
+    standard error or any file written differs.
 
 39. **Antigravity payload recognition.** The guard SHALL treat a payload as Antigravity
     CLI's when the parsed payload is a JSON object whose `toolCall` member is itself a
@@ -568,11 +596,23 @@ honoured by the other for as long as both can run against one repository.
     unparsable payload carrying `"toolCall"`, an internal error after the read), each
     with an Antigravity payload; the unreadable-input gap of requirement 39 is asserted
     silent.
-42. **Other CLIs unchanged.** For a payload that is not Antigravity's (requirement 39),
-    every allow outcome SHALL remain exit status zero and zero bytes on both streams, as
-    requirement 10 states, and a refusal SHALL remain as requirements 8 and 9 state for
-    every payload shape: nothing on standard output. A test SHALL assert both payload
-    shapes against the same working directory and command.
+42. **Other CLIs' allow unchanged.** For a payload that is not Antigravity's
+    (requirement 39), every allow outcome SHALL remain exit status zero and zero
+    bytes on both streams, as requirement 10 states. A refusal SHALL answer as
+    requirement 9 states for its payload shape. A test SHALL assert each shape
+    against the same working directory and command.
+
+43. **The claim tool's `run` passes.** A command that is exactly
+    `[cd <path> &&] node <claim tool> run --agent <name> [--operation <text>] --
+    <argv>`, the claim tool being this installation's or the relative
+    `scripts/worktree-claim.ts`, with no `--ticket`, no environment prefix and no
+    `;`, `&`, `|`, `<`, `>`, `$`, backquote or line break outside the `cd` prefix,
+    SHALL be allowed without a prior claim: the tool claims and gates the tree
+    itself (#2566).
+
+44. **Failure after a match.** After a prohibited phrase has matched, a failure
+    SHALL refuse under `.worktrees/` and for a tree already recognised, and SHALL
+    allow where the tree could not be recognised (#2566).
 
 ## Scenarios
 
@@ -600,9 +640,9 @@ Given a ticket worktree `.worktrees/771` whose ticket has no claim, in the
 repository the hook process runs in
 When the guard receives `git reset --hard`, then `git clean -fd`, then a bare
 `git stash`
-Then each is refused with exit status 1, standard output is empty, and standard
-error carries one message beginning `mempalace-git-guard:` that names
-`.worktrees/771` and the `node scripts/worktree-claim.ts take` hint.
+Then each is refused in the form of requirement 9 for its payload, with one
+message beginning `mempalace-git-guard:` that names `.worktrees/771` and the
+claim tool, and the command does not run.
 
 **Scenario:** The same operation with a claim is allowed
 
@@ -621,7 +661,7 @@ Given the Antigravity CLI payloads `{"toolCall":{"name":"run_command","args":
 {"CommandLine":"git clean -fd"}}}`, and the Claude Code, Gemini CLI and Copilot
 CLI shapes under `.tool_input.command` and `.command`
 When the guard runs for each, in a worktree with no claim
-Then each is refused with exit status 1; and with the first positional argument
+Then each is refused in the form of requirement 9 for its payload; and with the first positional argument
 `git reset --hard` and an empty standard input it is refused likewise.
 
 **Scenario:** Nothing parseable allows the command
@@ -650,7 +690,7 @@ reaches `.tool_input`.
 Given a prohibited command in a ticket worktree, and a hook process whose current
 directory is not inside any git repository
 When the guard runs
-Then it refuses with exit status 1 and never reads the undetermined state as
+Then it refuses and never reads the undetermined state as
 `claimed`; the shell guard refused in the same case, when `status` printed
 nothing, and this is preserved.
 
@@ -830,11 +870,33 @@ Given a working directory with no `/.worktrees/` segment and an Antigravity payl
 When the guard runs
 Then it exits 0 with the single `ask` line on standard output
 
-**Scenario:** A refused command on Antigravity prints no decision
+**Scenario:** A refused command on Antigravity answers `deny`
 
 Given a prohibited command in an unclaimed ticket worktree and an Antigravity payload
 When the guard runs
-Then it exits 1, standard output is empty, and standard error is the refusal of requirement 9
+Then it exits 0, standard output is the one-line `deny` object of requirement 9, and standard error is empty
+
+**Scenario:** A tool-created ticket worktree is covered
+
+Given a linked worktree outside `.worktrees/` whose tree holds
+`.crewrig/core-paths.txt`, and no claim
+When the guard receives `git stash`, then the same after `take --agent alice`
+there
+Then the first is refused and the second allowed; and in a linked worktree
+without that file both are allowed.
+
+**Scenario:** A leading `cd` is judged
+
+Given a hook working directory in the main checkout
+When the command is `cd <ticket worktree> && git reset --hard`, unclaimed
+Then it is refused.
+
+**Scenario:** The claim tool's `run` passes, a chained command does not
+
+Given an unclaimed ticket worktree
+When the command is `node scripts/worktree-claim.ts run --agent a -- git clean -fd`,
+then the same followed by `&& git reset --hard`
+Then the first is allowed and the second refused.
 
 ## Out of scope
 
@@ -851,9 +913,9 @@ Then it exits 1, standard output is empty, and standard error is the refusal of 
   on, the Antigravity CLI `timeout`, or the coupling of the guard's registration
   to the session-recording opt-in; and extending the guard to a tool a CLI
   offers on Windows that its matcher does not name.
-- Making the guard compare the claim's holder with the acting agent, or read
-  the claim from the payload's working directory (see *Open questions*).
-- Changing the exit status of a refusal, which stays 1.
+- Making the guard compare the claim's holder with the acting agent.
+- Recognising `git -C`, a `cd` that is not leading or uses a variable, and the
+  `dir_path` argument of Gemini CLI's shell tool.
 - Making the guard work when `node` is missing or older than 24 at fire time:
   the floor is checked at setup (requirement 32) and the residual documented
   (requirement 37).
@@ -864,23 +926,10 @@ Then it exits 1, standard output is empty, and standard error is the refusal of 
 
 ## Open questions
 
-- [GROUNDING] The guard refuses with exit status 1. Spec 0117 cites exit 2 as
-  the blocking status on Claude Code `PreToolUse`, and `docs/usage-capture.md`
-  records that Claude Code and Gemini CLI read status 1 as a non-blocking
-  error on the events it measured; only Copilot CLI documents `preToolUse` as
-  fail-closed. Whether status 1 blocks a command on Claude Code `PreToolUse`,
-  Gemini CLI `BeforeTool` and Antigravity CLI `PreToolUse` is unmeasured in the
-  repository. This spec preserves status 1 (parent requirement 14, requirement 9)
-  and does not decide it. It needs a probe and, if status 1 does not block, an
-  amendment of `specs/0153-tool-boundary-git-worktree-guard.md` and a separate
-  ticket; the owner decides whether that blocks the implementation PR.
-- [GROUNDING] The guard reads the claim from the repository of the hook
-  process's own current directory (requirement 8). The Antigravity CLI hooks
-  surface runs in the `hooks.json` directory, which is not a repository, so
-  `status` cannot resolve there and the guard refuses every prohibited command
-  there even when a claim is held. This is inherited from the shell guard and
-  preserved; whether to read the payload's directory instead is a behaviour
-  change for a separate ticket. Unverified on a live Antigravity CLI session.
+- [GROUNDING] The refusal forms of requirement 9 follow each vendor's
+  documentation (Claude Code, Copilot CLI, Antigravity CLI) and source (Gemini
+  CLI), read for #2566. What has not been observed in a live session is recorded
+  as unconfirmed in `docs/cli-matrix/parity-gaps.md`.
 - [GROUNDING] The shell guard only tests that the ticket is claimed, not that
   the acting agent holds the claim, which spec 0153 requirement 2 words more
   strongly. Preserved (requirement 8); closing the gap needs an agent identity

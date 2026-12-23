@@ -239,26 +239,26 @@ describe("R11: the refusal of the worktree guard names a script only where the s
       input: payload("git reset --hard", cwd),
       encoding: "utf8",
     });
-    assert.equal(run.status, 1, run.stderr);
+    assert.equal(run.status, 2, run.stderr);
     assert.equal(run.stdout, "");
     return run.stderr;
   }
 
-  test("from a checkout the hint names `node scripts/worktree-claim.ts take`", () => {
+  test("from a checkout the hint names the claim tool by absolute path and `run` (R9)", () => {
     const fixture = makeFixture({ ticket: "T-2" });
     const stderr = refusalFrom(GUARD_TS, fixture.wt);
 
     assert.equal(stderr, refusal("T-2", "checkout"));
-    assert.match(stderr, /node scripts\/worktree-claim\.ts take --agent <name>/);
+    assert.match(stderr, /worktree-claim\.ts" run --agent <name> -- <command>/);
   });
 
-  test("from an extracted archive the refusal states the rule and names no script", () => {
+  test("from an extracted archive the refusal states the rule and names no script (R9)", () => {
     const fixture = makeFixture({ ticket: "T-3" });
     const cell = makeCell(rigs.make(), runtimeArchive(), "absent");
     const stderr = refusalFrom(path.join(cell.root, "hooks", "worktree-git-guard.ts"), fixture.wt);
 
     assert.equal(stderr, refusal("T-3", "archive"));
-    assert.doesNotMatch(stderr, /worktree-claim|scripts\/|\brun\b/);
+    assert.doesNotMatch(stderr, /worktree-claim|scripts\/|\bnode\b/);
   });
 });
 

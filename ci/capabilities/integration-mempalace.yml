@@ -222,6 +222,7 @@ capabilities:
       - "scripts/lib/usage-store/validator/ucs2length.js"
       - "scripts/lib/usage-store/validator/validate.js"
       - "scripts/lib/worktree-claim/claim-state.ts"
+      - "scripts/lib/worktree-claim/scope.ts"
       - "scripts/lib/worktree-claim/clock.ts"
       - "scripts/lib/worktree-claim/git.ts"
       - "scripts/lib/worktree-claim/launch-windows.ts"
