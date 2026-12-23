@@ -210,7 +210,7 @@ function checkHook(
   return { problems, manifest };
 }
 
-/** The hook directories of one tier: a file directly in the hooks home is an error, `.gitkeep` aside (R1, R7). */
+/** The hook directories of one tier: a visible file directly in the hooks home is an error (R1, R7). */
 function candidatesOf(
   orgDir: string,
   tier: string,
@@ -222,7 +222,6 @@ function candidatesOf(
   for (const entry of homeEntries(orgDir, tier, problems, links)) {
     const rel = `${home}/${entry.name}`;
     const dir = path.join(orgDir, home, entry.name);
-    if (entry.isFile() && entry.name === ".gitkeep") continue;
     if (entry.isFile()) {
       found.push({
         tier,
