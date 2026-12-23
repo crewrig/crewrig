@@ -23,7 +23,8 @@ one job. It is a *description*, not a generator and not a drift check:
 
 - It does **not** generate any engine's pipeline — that is sub-spec B (#372).
 - It does **not** check divergence between the reference and the engines —
-  that is sub-spec C (#373).
+  that is sub-spec C (#373). To run that check and reconcile what it reports,
+  follow the [drift check runbook](runbooks/ci-drift-check.md).
 - It does **not** execute any pipeline on a live engine.
 
 It exists so that, before any engine's pipeline is derived or checked, there

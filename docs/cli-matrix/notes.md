@@ -43,7 +43,9 @@
 > surface only **composes** the spec-0048 generator (`build-ci.ts`) and the
 > spec-0049 harness (`check-ci-parity.ts`); it introduces no CLI-specific
 > integration point. This paragraph discharges the `artifacts/**`
-> CLI-matrix-update obligation for spec 0050.
+> CLI-matrix-update obligation for spec 0050. Since issue #2568 the methods of
+> the CI agents are also reachable without them: in the references of the
+> `github-actions` skill and in `docs/runbooks/ci-drift-check.md`.
 >
 > **CI execution speed (spec 0147).** The former monolithic `check-components`
 > capability (one job, ~85 sequential steps) is decomposed into focused,
