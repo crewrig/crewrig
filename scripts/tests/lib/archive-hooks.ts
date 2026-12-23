@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { REPO, type Archive, type Rig } from "./launcher-rig.ts";
 import { readTarGz } from "./tar-reader.ts";
-import { payload as guardPayload, refusal } from "./guard-asserts.ts";
+import { payload as guardPayload, refusalText } from "./guard-asserts.ts";
 import { makeFixture, writeClaim } from "./worktree-fixtures.ts";
 
 export const ANCESTORS = ["commonjs", "module", "typeless", "absent"] as const;
@@ -242,15 +242,17 @@ export function observeGuard(cell: Cell): Observation {
     const input = guardPayload("git reset --hard", fixture.wt);
     const run = (): Run => node(cell, script, ["claude"], input, { cwd: fixture.wt });
 
+    // R9, Claude Code shape: a refusal exits 2 with the refusal on standard error and nothing on standard output.
     const unclaimed = run();
     checks.stream(unclaimed.stderr);
-    checks.check(unclaimed.status === 1, `unclaimed exit ${String(unclaimed.status)}`);
+    checks.check(unclaimed.status === 2, `unclaimed exit ${String(unclaimed.status)}`);
+    checks.check(unclaimed.stdout === "", "unclaimed: output on standard output");
     checks.check(
       unclaimed.stderr ===
-        refusal(
-          "T-1",
-          fs.existsSync(path.join(cell.root, "Taskfile.yml")) ? "checkout" : "archive",
-        ),
+        `${refusalText(".worktrees/T-1", {
+          mode: fs.existsSync(path.join(cell.root, "Taskfile.yml")) ? "checkout" : "archive",
+          root: cell.root,
+        })}\n`,
       "unclaimed: not the refusal line",
     );
     writeClaim(fixture, { holder: "alice" });
