@@ -42,7 +42,6 @@
   "bakCount": {"<HOME>/.claude/settings.json":1},
   "fzf": [
     {"header":"Existing rules detected — keep them (skip selection) or refresh from scratch?","options":["keep","refresh"],"answer":"keep","unscripted":false,"cancelled":false},
-    {"header":"Install Sequential Thinking MCP server?","options":["yes","no"],"answer":"yes","unscripted":false,"cancelled":false},
     {"header":"Install default settings.json?","options":["yes","no"],"answer":"yes","unscripted":false,"cancelled":false},
     {"header":"Enable automatic session recording to MemPalace? (opt-in)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Capture token usage for Claude Code? (opt-in, MemPalace not required)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false}

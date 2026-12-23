@@ -153,42 +153,6 @@
     }
   },
   {
-    "id": "install-seqthink",
-    "header": {
-      "antigravity": "Include SequentialThinking MCP server in mcp_config.json?",
-      "claude": "Install Sequential Thinking MCP server?"
-    },
-    "options": [
-      "yes",
-      "no"
-    ],
-    "clis": [
-      "antigravity",
-      "claude"
-    ],
-    "condition": "always",
-    "askedIn": {
-      "antigravity": [
-        "full",
-        "rules",
-        "tier-community",
-        "tier-org",
-        "usage-keep"
-      ],
-      "claude": [
-        "full",
-        "rules",
-        "tier-community",
-        "tier-org",
-        "usage-keep"
-      ]
-    },
-    "cancel": {
-      "antigravity": "abort",
-      "claude": "abort"
-    }
-  },
-  {
     "id": "install-settings",
     "header": {
       "claude": "Install default settings.json?"

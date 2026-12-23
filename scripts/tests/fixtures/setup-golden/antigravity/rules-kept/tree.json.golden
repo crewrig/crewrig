@@ -43,7 +43,6 @@
   "bakCount": {},
   "fzf": [
     {"header":"Existing context files detected — keep them (skip selection) or refresh from scratch?","options":["keep","refresh"],"answer":"keep","unscripted":false,"cancelled":false},
-    {"header":"Include SequentialThinking MCP server in mcp_config.json?","options":["yes","no"],"answer":"yes","unscripted":false,"cancelled":false},
     {"header":"Enable automatic session recording to MemPalace? (opt-in)","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false},
     {"header":"Enable Antigravity CLI usage capture (statusline channel, opt-in)?","options":["no","yes"],"answer":"no","unscripted":false,"cancelled":false}
   ],

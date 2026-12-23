@@ -79,7 +79,6 @@
     {"header":"Translate the spec/plan into your preferred language for the gate presentation only? (the repo artifact stays English)","options":["off","on"],"answer":"off","unscripted":false,"cancelled":false},
     {"header":"Pedagogy level for validation requests? (simple / contextual / professor)","options":["contextual","simple","professor"],"answer":"contextual","unscripted":false,"cancelled":false},
     {"header":"Generate illustrations for reviews? (honoured only with the plannotator backend + a browser surface)","options":["off","on"],"answer":"off","unscripted":false,"cancelled":false},
-    {"header":"Include SequentialThinking MCP server in mcp_config.json?","options":["yes","no"],"answer":"yes","unscripted":false,"cancelled":false},
     {"header":"head -20 <REPO>/config/teams/{}.md","options":["ATLAS","FORGE","HORIZON","NOVA","SENTINEL"],"answer":"ATLAS","unscripted":false,"cancelled":false},
     {"header":"head -20 <REPO>/config/expertise/{}.md","options":["BACKEND-JAVA","DEVOPS-CLOUD","FRONTEND-REACT","FULLSTACK-PYTHON","PRODUCT-MANAGER","PRODUCT-OWNER","QA-AUTOMATION","SECURITY-ENGINEER","SITE-RELIABILITY-ENGINEER","SOFTWARE-ARCHITECT"],"answer":"BACKEND-JAVA","unscripted":false,"cancelled":false},
     {"header":"head -20 <REPO>/config/level/{}.md","options":["CONFIRMED","EXPERT","INTERN","JUNIOR"],"answer":"CONFIRMED","unscripted":false,"cancelled":false},
