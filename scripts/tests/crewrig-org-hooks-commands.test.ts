@@ -10,18 +10,8 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 
 import { writeHookPreview } from "../lib/org-hooks/preview.ts";
-import {
-  CLIS,
-  VERDICTS,
-  type Cli,
-  type NeutralEvent,
-} from "../lib/org-hooks/verdict.ts";
-import {
-  homeOutsideVersions,
-  snapshot,
-  trackRigs,
-  trackServers,
-} from "./lib/launcher-rig.ts";
+import { CLIS, VERDICTS, type Cli, type NeutralEvent } from "../lib/org-hooks/verdict.ts";
+import { homeOutsideVersions, snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { HOOK_FILES, IGNORE_TEXT, newWorld } from "./lib/org-rig.ts";
 import { removeTmp, shellPayload, tmp } from "./lib/org-hook-smoke.ts";
 import { invocation, LEGS } from "./lib/windows-invocation.ts";
@@ -191,9 +181,7 @@ function layHooks(dir: string, defect: Defect["files"]): void {
   const files = { ...GOOD, ...defect };
   put(
     dir,
-    Object.fromEntries(
-      Object.entries(files).filter((e): e is [string, string] => e[1] !== null),
-    ),
+    Object.fromEntries(Object.entries(files).filter((e): e is [string, string] => e[1] !== null)),
   );
 }
 
@@ -210,22 +198,16 @@ describe("R7, 0315 R5/R6: each kind of defect stops build and setup with code 1 
       layHooks(dir, defect.files);
       for (const command of ["build", "setup"] as const) {
         const run =
-          command === "build"
-            ? await world.run(dir, "build")
-            : await world.setup(dir, "claude");
+          command === "build" ? await world.run(dir, "build") : await world.setup(dir, "claude");
 
         const what = `${command}, ${defect.kind}: ${run.out}`;
         assert.equal(run.code, 1, what);
-        const named = run.out
-          .split("\n")
-          .filter((line) => defect.reason.test(line));
+        const named = run.out.split("\n").filter((line) => defect.reason.test(line));
         assert.ok(named.length > 0, what);
         for (const rel of defect.named) {
           assert.ok(
             named.some(
-              (line) =>
-                line.startsWith(`crewrig ${command}: ${rel}`) ||
-                line.includes(` ${rel}`),
+              (line) => line.startsWith(`crewrig ${command}: ${rel}`) || line.includes(` ${rel}`),
             ),
             what,
           );
@@ -257,10 +239,7 @@ describe("R1: an organization with no hook behaves as before", () => {
     assert.equal(setup.code, 0, setup.out);
     assert.doesNotMatch(build.out + setup.out, /organization hook/);
     assert.equal(fs.existsSync(path.join(dir, "dist", "org", "hooks")), false);
-    assert.equal(
-      fs.existsSync(path.join(world.rig.home, ".crewrig", "org-hooks")),
-      false,
-    );
+    assert.equal(fs.existsSync(path.join(world.rig.home, ".crewrig", "org-hooks")), false);
   });
 });
 
@@ -299,10 +278,7 @@ describe("R7, R18: build parses a script and never runs it", () => {
     assert.equal(run.code, 0, run.out);
     assert.equal(fs.existsSync(ran), false, "no script of a hook ran");
     const loads = fs.readFileSync(loaded, "utf8").trim().split("\n");
-    assert.ok(
-      loads.length > 0,
-      "the NODE_OPTIONS of the test reached the command",
-    );
+    assert.ok(loads.length > 0, "the NODE_OPTIONS of the test reached the command");
     assert.deepEqual(
       loads.filter((line) => line.includes("--check")),
       [],
@@ -325,14 +301,10 @@ function commandOf(value: unknown): string | undefined {
 interface Preview {
   readonly event: NeutralEvent;
   readonly digest: string;
-  readonly wiring: Record<
-    string,
-    { entry?: unknown; gap?: string; refused?: string }
-  >;
+  readonly wiring: Record<string, { entry?: unknown; gap?: string; refused?: string }>;
 }
 
-const previewOf = (file: string): Preview =>
-  JSON.parse(fs.readFileSync(file, "utf8")) as Preview;
+const previewOf = (file: string): Preview => JSON.parse(fs.readFileSync(file, "utf8")) as Preview;
 
 /** Runs a previewed command line as its CLI would: `sh -c`, or on Windows the interpreter of docs/cli-matrix.md. */
 function runLine(cli: Cli, command: string, input: string, marker: string) {
@@ -341,12 +313,9 @@ function runLine(cli: Cli, command: string, input: string, marker: string) {
     ORG_HOOK_TEST_MARKER: marker,
   };
   delete env["NODE_OPTIONS"];
-  const key =
-    Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-  env[key] =
-    `${path.dirname(process.execPath)}${path.delimiter}${env[key] ?? ""}`;
-  const interpreter =
-    LEGS.find((leg) => leg.cli === cli)?.interpreter ?? "git-bash";
+  const key = Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  env[key] = `${path.dirname(process.execPath)}${path.delimiter}${env[key] ?? ""}`;
+  const interpreter = LEGS.find((leg) => leg.cli === cli)?.interpreter ?? "git-bash";
   const inv =
     process.platform === "win32"
       ? invocation(interpreter, command)
@@ -398,10 +367,7 @@ describe("R8, R9: the command line that build previews runs a copy of the hook",
     assert.equal(built.code, 0, built.out);
     // A space in the path where the CLI's form quotes it; cmd.exe (Antigravity on Windows) writes it bare.
     const homes = fs.realpathSync.native(tmp);
-    const spaced = path.join(
-      homes,
-      process.platform === "win32" ? "copies" : "installed copies",
-    );
+    const spaced = path.join(homes, process.platform === "win32" ? "copies" : "installed copies");
 
     let ranPreTool = 0;
     let ranSessionEnd = 0;
@@ -409,9 +375,7 @@ describe("R8, R9: the command line that build previews runs a copy of the hook",
       ["org", "guard"],
       ["community", "audit"],
     ] as const) {
-      const preview = previewOf(
-        path.join(dir, "dist", tier, "hooks", name, "crewrig-wiring.json"),
-      );
+      const preview = previewOf(path.join(dir, "dist", tier, "hooks", name, "crewrig-wiring.json"));
       for (const cli of CLIS) {
         const previewed = commandOf(preview.wiring[cli]?.entry);
         if (previewed === undefined) continue;
@@ -419,25 +383,15 @@ describe("R8, R9: the command line that build previews runs a copy of the hook",
         fs.cpSync(path.join(dir, "artifacts", tier, "hooks", name), copy, {
           recursive: true,
         });
-        const command = previewed.replaceAll(
-          "<install-dir>",
-          copy.replaceAll("\\", "/"),
-        );
+        const command = previewed.replaceAll("<install-dir>", copy.replaceAll("\\", "/"));
         const marker = path.join(homes, `${cli}-${name}.log`);
         const what = `${cli} ${name}: ${command}`;
 
         if (preview.event === "session-end") {
-          const end = runLine(
-            cli,
-            command,
-            JSON.stringify({ cwd: tmp, session_id: "s" }),
-            marker,
-          );
+          const end = runLine(cli, command, JSON.stringify({ cwd: tmp, session_id: "s" }), marker);
           assert.equal(end.status, 0, `${what}: ${end.stderr}`);
           assert.equal(end.stderr, "", what);
-          const got = JSON.parse(
-            fs.readFileSync(marker, "utf8").split("\n")[0] ?? "",
-          ) as {
+          const got = JSON.parse(fs.readFileSync(marker, "utf8").split("\n")[0] ?? "") as {
             event: string;
             cli: string;
           };
@@ -446,58 +400,23 @@ describe("R8, R9: the command line that build previews runs a copy of the hook",
           continue;
         }
 
-        const denied = runLine(
-          cli,
-          command,
-          shellPayload(cli, tmp, "run forbidden"),
-          marker,
-        );
+        const denied = runLine(cli, command, shellPayload(cli, tmp, "run forbidden"), marker);
         assert.equal(denied.status, 0, `${what}: ${denied.stderr}`);
-        assert.equal(
-          denied.stdout,
-          VERDICTS[cli].deny(REASON).trim(),
-          `${what}: ${denied.stderr}`,
-        );
-        const allowed = runLine(
-          cli,
-          command,
-          shellPayload(cli, tmp, "ls"),
-          marker,
-        );
-        assert.equal(
-          allowed.stdout,
-          VERDICTS[cli].allow.trim(),
-          `${what}: ${allowed.stderr}`,
-        );
+        assert.equal(denied.stdout, VERDICTS[cli].deny(REASON).trim(), `${what}: ${denied.stderr}`);
+        const allowed = runLine(cli, command, shellPayload(cli, tmp, "ls"), marker);
+        assert.equal(allowed.stdout, VERDICTS[cli].allow.trim(), `${what}: ${allowed.stderr}`);
         assert.equal(allowed.stderr, "", what);
-        assert.equal(
-          fs.readFileSync(marker, "utf8").trim().split("\n").length,
-          2,
-          what,
-        );
+        assert.equal(fs.readFileSync(marker, "utf8").trim().split("\n").length, 2, what);
 
         // The control: one changed byte of a nested file, and the same line refuses without running the script.
         fs.appendFileSync(path.join(copy, "lists", "patterns.txt"), "x\n");
-        const altered = runLine(
-          cli,
-          command,
-          shellPayload(cli, tmp, "ls"),
-          marker,
-        );
+        const altered = runLine(cli, command, shellPayload(cli, tmp, "ls"), marker);
         assert.match(altered.stderr, /does not match its digest/, what);
-        assert.equal(
-          fs.readFileSync(marker, "utf8").trim().split("\n").length,
-          2,
-          what,
-        );
+        assert.equal(fs.readFileSync(marker, "utf8").trim().split("\n").length, 2, what);
         ranPreTool += 1;
       }
     }
-    assert.deepEqual(
-      [ranPreTool, ranSessionEnd],
-      [3, 3],
-      "three CLIs take each event",
-    );
+    assert.deepEqual([ranPreTool, ranSessionEnd], [3, 3], "three CLIs take each event");
   });
 });
 
@@ -517,26 +436,14 @@ describe("R8, R10: every preview names the four CLIs, as an entry, a gap or a re
       lines: writeHookPreview({ orgDir, outDir, versionRoot, platform }),
       files: snapshot(outDir),
     }));
-    assert.deepEqual(
-      runs[1],
-      runs[0],
-      "two runs on unchanged sources are identical",
-    );
+    assert.deepEqual(runs[1], runs[0], "two runs on unchanged sources are identical");
     const outcomes = (
       [
         ["org", "guard"],
         ["community", "audit"],
       ] as const
     ).map(([tier, name]) => {
-      const file = path.join(
-        base,
-        "one",
-        "dist",
-        tier,
-        "hooks",
-        name,
-        "crewrig-wiring.json",
-      );
+      const file = path.join(base, "one", "dist", tier, "hooks", name, "crewrig-wiring.json");
       const { wiring } = previewOf(file);
       assert.deepEqual(Object.keys(wiring), [...CLIS]);
       return CLIS.map((cli) => Object.keys(wiring[cli] ?? {}).join(","));
@@ -561,10 +468,7 @@ describe("R8, R10: every preview names the four CLIs, as an entry, a gap or a re
     ]);
     assert.equal(lines.length, 8);
     for (const line of lines)
-      assert.match(
-        line,
-        /^crewrig build: organization hook (guard|audit) .* for \w+ is /,
-      );
+      assert.match(line, /^crewrig build: organization hook (guard|audit) .* for \w+ is /);
   });
 
   test("a version root with a space on Windows refuses Antigravity CLI alone", () => {

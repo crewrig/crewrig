@@ -60,11 +60,7 @@ function inspect(files: Record<string, string>): {
 }
 
 /** Asserts that one problem names `file` and says `reason`, and that no hook is valid. */
-function assertRefused(
-  files: Record<string, string>,
-  file: string,
-  reason: RegExp,
-): void {
+function assertRefused(files: Record<string, string>, file: string, reason: RegExp): void {
   const { names, problems } = inspect(files);
   assert.deepEqual(names, [], "a defective hook is not valid");
   assert.ok(
@@ -110,14 +106,8 @@ describe("R1: the hooks homes are read, and an absent or empty one is valid", ()
       onError: "allow",
     });
     assert.equal(guard?.rel, GUARD);
-    assert.equal(
-      hooks.find((hook) => hook.name === "audit")?.tier,
-      "community",
-    );
-    assert.equal(
-      hooks.find((hook) => hook.name === "audit")?.manifest.event,
-      "session-end",
-    );
+    assert.equal(hooks.find((hook) => hook.name === "audit")?.tier, "community");
+    assert.equal(hooks.find((hook) => hook.name === "audit")?.manifest.event, "session-end");
   });
 
   test("a script is parsed with the module type of its extension, whatever an ancestor package.json says (R18)", () => {
@@ -144,8 +134,7 @@ describe("R1 to R3: each limit of the format is admitted at its boundary", () =>
         description: "\u{1F512}".repeat(200),
       });
       const script = "export {};\n";
-      const rest =
-        1024 * 1024 - Buffer.byteLength(manifest) - Buffer.byteLength(script);
+      const rest = 1024 * 1024 - Buffer.byteLength(manifest) - Buffer.byteLength(script);
       const { names, problems } = inspect({
         [`${hook}/hook.json`]: manifest,
         [`${hook}/guard.mjs`]: script,
@@ -199,11 +188,7 @@ describe("R3, R7: a defective hook.json names its file and refuses the hook", ()
 
   test("an unknown key, a missing required key, and a null where a value is due", () => {
     const hook = `${GUARD}/hook.json`;
-    assertRefused(
-      { ...VALID, [hook]: MANIFEST({ extra: 1 }) },
-      hook,
-      /unknown key "extra"/,
-    );
+    assertRefused({ ...VALID, [hook]: MANIFEST({ extra: 1 }) }, hook, /unknown key "extra"/);
     assertRefused(
       { ...VALID, [hook]: MANIFEST().replace(/"description": "[^"]*",\n/, "") },
       hook,
@@ -223,11 +208,7 @@ describe("R3, R7: a defective hook.json names its file and refuses the hook", ()
       hook,
       /must equal the directory name "guard"/,
     );
-    assertRefused(
-      { ...VALID, [hook]: MANIFEST({ event: "post-tool" }) },
-      hook,
-      /event must be/,
-    );
+    assertRefused({ ...VALID, [hook]: MANIFEST({ event: "post-tool" }) }, hook, /event must be/);
   });
 
   test("a description of two lines, one of 201 characters, and an empty one", () => {
@@ -250,16 +231,8 @@ describe("R3, R7: a defective hook.json names its file and refuses the hook", ()
         /timeout must be an integer/,
       );
     }
-    assertRefused(
-      { ...VALID, [hook]: MANIFEST({ "on-error": "warn" }) },
-      hook,
-      /on-error must be/,
-    );
-    assertRefused(
-      { ...VALID, [hook]: MANIFEST({ tools: "file-write" }) },
-      hook,
-      /tools must be/,
-    );
+    assertRefused({ ...VALID, [hook]: MANIFEST({ "on-error": "warn" }) }, hook, /on-error must be/);
+    assertRefused({ ...VALID, [hook]: MANIFEST({ tools: "file-write" }) }, hook, /tools must be/);
   });
 
   test("tools and on-error are for pre-tool hooks only", () => {
@@ -326,8 +299,7 @@ describe("R3, R7: the script names a .mjs or .cjs file that is present and parse
   test("a parse does not run the script: no file it would create appears", () => {
     const dir = orgWith({
       ...VALID,
-      [`${GUARD}/guard.mjs`]:
-        "import fs from 'node:fs';\nfs.writeFileSync('ran.txt', 'x');\n",
+      [`${GUARD}/guard.mjs`]: "import fs from 'node:fs';\nfs.writeFileSync('ran.txt', 'x');\n",
     });
     const { hooks, problems } = inspectHooks(dir);
     assert.equal(hooks.length, 1, JSON.stringify(problems));
@@ -341,11 +313,7 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
       "artifacts/org/hooks/Guard/hook.json": MANIFEST({ name: "Guard" }),
       "artifacts/org/hooks/Guard/guard.mjs": "export {};\n",
     };
-    assertRefused(
-      upper,
-      "artifacts/org/hooks/Guard",
-      /the directory name is not a hook name/,
-    );
+    assertRefused(upper, "artifacts/org/hooks/Guard", /the directory name is not a hook name/);
     const long = "a".repeat(41);
     assertRefused(
       {
@@ -383,9 +351,7 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
     assert.deepEqual(names, ["guard"]);
     assert.ok(
       problems.some((line) =>
-        line.startsWith(
-          "artifacts/org/hooks/README.md: a file directly in the hooks home",
-        ),
+        line.startsWith("artifacts/org/hooks/README.md: a file directly in the hooks home"),
       ),
       JSON.stringify(problems),
     );
@@ -410,23 +376,17 @@ describe("R1, R2, R7: the name, the directory and the home", () => {
   test("a link inside the hook directory is refused (R2), where the platform lets the test make one", (t) => {
     const dir = orgWith(VALID);
     try {
-      fs.symlinkSync(
-        path.join(dir, GUARD, "guard.mjs"),
-        path.join(dir, GUARD, "alias.mjs"),
-      );
+      fs.symlinkSync(path.join(dir, GUARD, "guard.mjs"), path.join(dir, GUARD, "alias.mjs"));
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if (code !== "EPERM" && code !== "EACCES" && code !== "ENOSYS")
-        throw error;
+      if (code !== "EPERM" && code !== "EACCES" && code !== "ENOSYS") throw error;
       t.skip("the platform does not let this test make a symbolic link");
       return;
     }
     const { hooks, problems } = inspectHooks(dir);
     assert.deepEqual(hooks, []);
     assert.ok(
-      problems.some((line) =>
-        line.includes(`${GUARD}/alias.mjs: a hook holds no symbolic link`),
-      ),
+      problems.some((line) => line.includes(`${GUARD}/alias.mjs: a hook holds no symbolic link`)),
       JSON.stringify(problems),
     );
   });
@@ -496,10 +456,7 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
     const { hooks, problems } = withoutRead(home, () => inspectHooks(dir));
     assert.deepEqual(hooks, []);
     assert.equal(problems.length, 1, JSON.stringify(problems));
-    assert.match(
-      problems[0] ?? "",
-      /^artifacts\/org\/hooks: cannot be read \((EACCES|EPERM)\)$/,
-    );
+    assert.match(problems[0] ?? "", /^artifacts\/org\/hooks: cannot be read \((EACCES|EPERM)\)$/);
     assert.equal(
       withoutRead(home, () => holdsHook(dir)),
       true,
@@ -515,16 +472,13 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
       ...VALID,
       [`${GUARD}/private/secret.txt`]: "kept\n",
     });
-    const { hooks, problems } = withoutRead(
-      path.join(dir, GUARD, "private"),
-      () => inspectHooks(dir),
+    const { hooks, problems } = withoutRead(path.join(dir, GUARD, "private"), () =>
+      inspectHooks(dir),
     );
     assert.deepEqual(hooks, []);
     assert.ok(
       problems.some((line) =>
-        /^artifacts\/org\/hooks\/guard\/private: cannot be read \((EACCES|EPERM)\)$/.test(
-          line,
-        ),
+        /^artifacts\/org\/hooks\/guard\/private: cannot be read \((EACCES|EPERM)\)$/.test(line),
       ),
       JSON.stringify(problems),
     );
@@ -536,16 +490,13 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
       return;
     }
     const dir = orgWith(VALID);
-    const { hooks, problems } = withoutRead(
-      path.join(dir, GUARD, "hook.json"),
-      () => inspectHooks(dir),
+    const { hooks, problems } = withoutRead(path.join(dir, GUARD, "hook.json"), () =>
+      inspectHooks(dir),
     );
     assert.deepEqual(hooks, []);
     assert.ok(
       problems.some((line) =>
-        /^artifacts\/org\/hooks\/guard\/hook\.json: cannot be read \((EACCES|EPERM)\)$/.test(
-          line,
-        ),
+        /^artifacts\/org\/hooks\/guard\/hook\.json: cannot be read \((EACCES|EPERM)\)$/.test(line),
       ),
       JSON.stringify(problems),
     );
@@ -553,11 +504,7 @@ describe("R1, R2, R7: a hooks home that is not a directory, or cannot be read, i
 });
 
 /** Makes a directory link, or skips the test where the platform does not let the process make one (EPERM, EACCES, ENOSYS). */
-function linkDir(
-  t: { skip(message?: string): void },
-  target: string,
-  link: string,
-): boolean {
+function linkDir(t: { skip(message?: string): void }, target: string, link: string): boolean {
   fs.mkdirSync(path.dirname(link), { recursive: true });
   try {
     fs.symlinkSync(target, link, "dir");
@@ -581,13 +528,8 @@ const LINK_LEVELS = [
 ] as const;
 
 /** The path, relative to the organization, of `parts` under a level's real directory and its hooks home. */
-function under(
-  level: (typeof LINK_LEVELS)[number],
-  ...parts: string[]
-): string {
-  return [level.real, level.home, ...parts]
-    .filter((part) => part !== "")
-    .join("/");
+function under(level: (typeof LINK_LEVELS)[number], ...parts: string[]): string {
+  return [level.real, level.home, ...parts].filter((part) => part !== "").join("/");
 }
 
 describe("R7, R16: a link on the way to the hooks home is followed inside the organization, and refused outside it", () => {
@@ -597,8 +539,7 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
         [under(level, "guard", "hook.json")]: MANIFEST(),
         [under(level, "guard", "guard.mjs")]: "export {};\n",
       });
-      if (!linkDir(t, path.join(dir, level.real), path.join(dir, level.link)))
-        return;
+      if (!linkDir(t, path.join(dir, level.real), path.join(dir, level.link))) return;
       const { hooks, problems } = inspectHooks(dir);
       assert.deepEqual(problems, []);
       assert.deepEqual(
@@ -610,8 +551,7 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
 
     test(`an in-organization link at ${level.link} with no hook behind it holds no hook and no problem (R1)`, (t) => {
       const dir = orgWith({ [under(level, ".gitkeep")]: "" });
-      if (!linkDir(t, path.join(dir, level.real), path.join(dir, level.link)))
-        return;
+      if (!linkDir(t, path.join(dir, level.real), path.join(dir, level.link))) return;
       assert.deepEqual(inspectHooks(dir), {
         hooks: [],
         problems: [],
@@ -626,10 +566,7 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
         [under(level, "guard", "hook.json")]: MANIFEST(),
         [under(level, "guard", "guard.mjs")]: "export {};\n",
       });
-      if (
-        !linkDir(t, path.join(outside, level.real), path.join(dir, level.link))
-      )
-        return;
+      if (!linkDir(t, path.join(outside, level.real), path.join(dir, level.link))) return;
       assert.deepEqual(inspectHooks(dir), {
         hooks: [],
         problems: [],
@@ -643,13 +580,7 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
 
   test("a dangling link at the hooks home is a problem naming it, not a home with no hook", (t) => {
     const dir = orgWith({ "artifacts/org/.gitkeep": "" });
-    if (
-      !linkDir(
-        t,
-        path.join(dir, "kept", "missing"),
-        path.join(dir, "artifacts", "org", "hooks"),
-      )
-    )
+    if (!linkDir(t, path.join(dir, "kept", "missing"), path.join(dir, "artifacts", "org", "hooks")))
       return;
     assert.deepEqual(inspectHooks(dir), {
       hooks: [],
@@ -665,13 +596,10 @@ describe("R7, R16: a link on the way to the hooks home is followed inside the or
       "kept/guard/guard.mjs": "export {};\n",
       "artifacts/org/.gitkeep": "",
     });
-    if (!linkDir(t, path.join(dir, "kept", "guard"), path.join(dir, GUARD)))
-      return;
+    if (!linkDir(t, path.join(dir, "kept", "guard"), path.join(dir, GUARD))) return;
     assert.deepEqual(inspectHooks(dir), {
       hooks: [],
-      problems: [
-        "artifacts/org/hooks/guard: is not a hook directory; a link is not a hook",
-      ],
+      problems: ["artifacts/org/hooks/guard: is not a hook directory; a link is not a hook"],
       links: [],
     });
   });
