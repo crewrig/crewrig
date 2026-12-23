@@ -40,6 +40,9 @@ export const OUTPUT_LIMIT = 2 * NEUTRAL_LIMIT + 64 * 1024;
  */
 const EXIT_GRACE_MS = 1000;
 
+/** How long the Windows taskkill may run before the runner stops waiting for it and kills the script (spec 0324 R12). */
+const TASKKILL_TIMEOUT_MS = 5000;
+
 /** The signals that end a run: the runner ends the script first, then itself. */
 const RUN_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
 
@@ -128,10 +131,12 @@ export function runScript(
         return;
       }
       const kill = taskkillCommand(pid, process.env);
+      // A stuck taskkill ends at the timeout, which sets `error` (ETIMEDOUT) and no status: the parent is then killed too.
       const walked = spawnSync(kill.file, kill.args, {
         cwd: kill.cwd,
         windowsHide: true,
         stdio: "ignore",
+        timeout: TASKKILL_TIMEOUT_MS,
       });
       if (walked.error !== undefined || walked.status !== 0) child.kill("SIGKILL");
     };
