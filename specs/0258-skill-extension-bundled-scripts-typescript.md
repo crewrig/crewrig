@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1337
-version: 1.5.2
+version: 1.6.0
 ---
 
 # Skill- and extension-bundled scripts in TypeScript
@@ -135,7 +135,8 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
    `find`, `mktemp`, `crontab`, `fzf`, `seq`, `cat`, `cp`, `rm`, `ln`, `bash` or `sh`
    (parent requirement 23). JSON SHALL be read with the Node.js standard library and
    YAML with `js-yaml` (requirement 11). The tools an entry MAY spawn are exactly: Git;
-   `gh` (the forge CLI); the Python interpreter that runs the two `mempalace` files;
+   `gh` and, for a GitLab target, `glab` (the forge CLIs); the Python interpreter that
+   runs the two `mempalace` files;
    `pipx` and the Python launchers `python3`, `python` and `py`, to locate and run
    that interpreter (requirement 13); the host operating system's service manager
    through `scripts/lib/service/` (requirement 15); and the *wrapped tools* of
@@ -230,7 +231,8 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     `--apply`, `--from-stdin`, `--target-repo`, `--threshold`, `--max-issues`,
     `--dedup`, `--deep`, `--deep-window`, `--help`), validate them with the shell's
     messages and exit codes (1 for a malformed option, 2 for a missing interpreter, 3
-    for `--apply` without `gh`), resolve the interpreter that has the `mempalace`
+    for `--apply` without the CLI of a target's forge; deviation (s)), resolve the
+    interpreter that has the `mempalace`
     library as the shell does (`MEMPALACE_PYTHON`, else the `pipx` environment's
     `venvs/mempalace` interpreter, else `python3`) and, on Windows only, the
     interpreters `Scripts\python.exe`, `python` and `py -3` in that order
@@ -243,8 +245,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     (names, colours, descriptions), the `--dry-run` plan lines
     `would create: <name> (color=<hex>, description=<text>)`, the `--repo` option, the
     `ok:` and `FAIL:` lines, the attempt of every label before exit, exit 1 for a usage
-    error or a missing `gh`, and exit 2 when any label failed. It SHALL spawn `gh label
-    create --force` with an argument array.
+    error or a missing forge CLI, and exit 2 when any label failed. It SHALL spawn `gh
+    label create --force` with an argument array, except for a `--repo` URL on a GitLab
+    host, whose labels go through `glab` (deviation (t)).
 
 15. **`schedule-curator`.** `schedule-curator.ts` SHALL keep `--dry-run`,
     `--uninstall` and `--help`, and SHALL register the recurring job through the
@@ -479,7 +482,7 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
 ### Shims, callers and the rest of the repository
 
 31. **Deviations.** The deviations from the shell contract are a closed list; the letters
-    (a) to (r) are below, each found by a test that names it, and letters from (s)
+    (a) to (t) are below, each found by a test that names it, and letters from (u)
     onward are reserved for what a later test finds and SHALL be added through an
     amendment of this spec.
     - (a) The script name printed in usage lines and diagnostics (`$(basename "$0")`)
@@ -536,6 +539,13 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
       reports `invalid JSON` (exit 1), where the shell printed that `jq` was not found,
       skipped the parse and exited 0 for a file whose only defect the parse detects (it kept
       only the trailing-comma heuristic).
+    - (s) `curate --apply` requires the CLI of each cluster's target forge and no other,
+      chosen as `apply.py` chooses it (spec 0323 R3 and R7): it exits 3 naming each missing
+      CLI, exits 0 with no forge CLI when there is no cluster to file, and exits 1 when
+      `curate.py` prints no JSON. The shell required `gh` for every target.
+    - (t) `setup-labels --repo` with a URL on a GitLab host creates or updates the labels
+      through `glab` and exits 1 when `glab` is missing (spec 0323 R10). The shell sent
+      every target to `gh`.
 
 32. **Shims, deletion and callers.** A script with a Bash oracle or a CI or Taskfile
     caller that is not retargeted in the same pull request SHALL become a forwarding
@@ -659,7 +669,7 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     Two decisions on the behaviour differences the review ledger of issue #1611 listed
     are recorded here, and neither adds a letter to requirement 31. The NUL byte of a hook
     payload (ledger item i1-F4 of #1606): the shell `read` drops it and the TypeScript hook
-    keeps it; this is not deviation (s), because a hook payload is JSON text produced by
+    keeps it; this is not a deviation, because a hook payload is JSON text produced by
     the CLI and a raw NUL cannot occur in valid JSON (it is escaped as `\u0000`), so no
     caller can depend on the difference. `lint-json` without `jq` is already deviation (r).
 
