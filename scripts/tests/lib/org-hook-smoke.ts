@@ -189,3 +189,43 @@ export const probeEnv = (marker: string, mode = "allow"): Record<string, string>
   ORG_HOOK_PROBE_MARKER: marker,
   ORG_HOOK_PROBE_MODE: mode,
 });
+
+/** Whether a process with this id exists: signal 0 sends nothing and throws when there is no such process. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ends a process that a test recorded, and returns once it is gone: SIGKILL, then a poll until its id no longer exists.
+ * A process still there after 10 s fails the test, so a test never returns with a child it started still running.
+ */
+export async function endProcess(pid: number): Promise<void> {
+  // A non-positive id would signal a process group (0) or every process (-1): only a real process id is accepted.
+  if (!Number.isInteger(pid) || pid <= 0) throw new Error(`not a process id: ${String(pid)}`);
+  if (alive(pid)) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // the process ended between the two calls
+    }
+  }
+  const deadline = Date.now() + 10_000;
+  while (alive(pid)) {
+    if (Date.now() > deadline) throw new Error(`process ${pid} is still running after SIGKILL`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/**
+ * Ends the child whose id the test's own script wrote to `file`, and returns once it is gone. A missing file records no
+ * child, so the call is harmless after a child that ended by itself.
+ */
+export async function endRecordedPid(file: string): Promise<void> {
+  if (!fs.existsSync(file)) return;
+  await endProcess(Number(fs.readFileSync(file, "utf8")));
+}

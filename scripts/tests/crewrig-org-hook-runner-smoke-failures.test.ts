@@ -11,6 +11,8 @@ import { runScript } from "../lib/org-hooks/run-script.ts";
 import { VERDICTS } from "../lib/org-hooks/verdict.ts";
 import {
   digestOf,
+  endProcess,
+  endRecordedPid,
   makeCopy,
   markerOf,
   otherPayload,
@@ -98,15 +100,20 @@ describe("pre-tool: failures follow on-error and name the hook and the cause", (
         "childPid"
       ];
       assert.equal(typeof pid, "number", "the probe recorded the pid of its child");
-      for (let attempt = 0; attempt < 50; attempt++) {
-        try {
-          process.kill(pid as number, 0);
-        } catch {
-          return;
+      try {
+        for (let attempt = 0; attempt < 50; attempt++) {
+          try {
+            process.kill(pid as number, 0);
+          } catch {
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100));
         }
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.fail(`the child ${String(pid)} is still running`);
+      } finally {
+        // The runner should have ended it; a child it left is ended here, so that no test leaves a process behind.
+        if (typeof pid === "number") await endProcess(pid);
       }
-      assert.fail(`the child ${String(pid)} is still running`);
     },
   );
 
@@ -172,20 +179,15 @@ describe("session-end: the session is never changed", () => {
 });
 
 describe("a child that keeps stdout open does not hold the answer (spec 0324 R5, R12)", () => {
-  /** Ends the child the probe left running, so that no case leaves a process behind. */
-  const endInheritor = (marker: string): void => {
+  /** Ends the child the probe recorded in its marker, and returns once it is gone: no case leaves a process behind. */
+  const endInheritor = async (marker: string): Promise<void> => {
     const pid = markerOf(marker).find((record) => typeof record["childPid"] === "number")?.[
       "childPid"
     ];
-    if (typeof pid !== "number") return;
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-      // the child has already ended
-    }
+    if (typeof pid === "number") await endProcess(pid);
   };
 
-  test("at the timeout the answer is written and the runner ends, though a child it left holds stdout", () => {
+  test("at the timeout the answer is written and the runner ends, though a child it left holds stdout", async () => {
     const copy = makeCopy(path.join(tmp, "inherit-timeout"), "claude", { timeout: 1 });
     const marker = path.join(tmp, "inherit-timeout.log");
     try {
@@ -199,11 +201,11 @@ describe("a child that keeps stdout open does not hold the answer (spec 0324 R5,
       assert.equal(run.stdout, VERDICTS.claude.allow);
       assert.match(run.stderr, /timed out after 1 s; the call proceeds/);
     } finally {
-      endInheritor(marker);
+      await endInheritor(marker);
     }
   });
 
-  test("past the output bound the answer is written and the runner ends, though a child it left holds stdout", () => {
+  test("past the output bound the answer is written and the runner ends, though a child it left holds stdout", async () => {
     const copy = makeCopy(path.join(tmp, "inherit-flood"), "gemini");
     const marker = path.join(tmp, "inherit-flood.log");
     try {
@@ -217,11 +219,11 @@ describe("a child that keeps stdout open does not hold the answer (spec 0324 R5,
       assert.equal(run.stdout, VERDICTS.gemini.allow);
       assert.match(run.stderr, /its output exceeds \d+ bytes; the call proceeds/);
     } finally {
-      endInheritor(marker);
+      await endInheritor(marker);
     }
   });
 
-  test("a script that exits 0 is answered from what it wrote, though a child it left holds stdout", () => {
+  test("a script that exits 0 is answered from what it wrote, though a child it left holds stdout", async () => {
     const copy = makeCopy(path.join(tmp, "inherit-background"), "copilot");
     const marker = path.join(tmp, "inherit-background.log");
     try {
@@ -235,7 +237,7 @@ describe("a child that keeps stdout open does not hold the answer (spec 0324 R5,
       assert.equal(run.stdout, VERDICTS.copilot.deny("org-hook probe: denied by mode background"));
       assert.equal(run.stderr, "");
     } finally {
-      endInheritor(marker);
+      await endInheritor(marker);
     }
   });
 });
@@ -253,34 +255,50 @@ describe("an exit 0 keeps the answer that reaches the runner within a second of 
   // The children are detached: on Windows a child that is not detached is ended
   // with its parent (a per-child job object), so it could not write after the exit.
   test("an answer that a child left behind writes 300 ms after the exit is taken", async () => {
-    const child = writeFile(
+    const childFile = writeFile(
       "late-child",
       `setTimeout(() => process.stdout.write(${JSON.stringify(answer)}), 300);\n`,
     );
+    const pidFile = path.join(tmp, "late-child.pid");
     const script = writeFile(
       "late-answer",
       [
+        'import fs from "node:fs";',
         'import { spawn } from "node:child_process";',
-        `spawn(process.execPath, [${JSON.stringify(child)}], { detached: true, windowsHide: true, stdio: ["ignore", "inherit", "ignore"] }).unref();`,
+        `const child = spawn(process.execPath, [${JSON.stringify(childFile)}], { detached: true, windowsHide: true, stdio: ["ignore", "inherit", "ignore"] });`,
+        "child.unref();",
+        `fs.writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`,
         "",
       ].join("\n"),
     );
-    const run = await runScript(script, tmp, "", 5);
-    assert.deepEqual(run, { ok: true, stdout: answer });
+    try {
+      const run = await runScript(script, tmp, "", 5);
+      assert.deepEqual(run, { ok: true, stdout: answer });
+    } finally {
+      await endRecordedPid(pidFile);
+    }
   });
 
   test("at the timeout an exit 0 keeps its answer, though a child it left behind still holds stdout", async () => {
-    const hold = writeFile("hold-child", "setTimeout(() => {}, 3000);\n");
+    const holdFile = writeFile("hold-child", "setTimeout(() => {}, 3000);\n");
+    const pidFile = path.join(tmp, "hold-child.pid");
     const script = writeFile(
       "answer-and-hold",
       [
+        'import fs from "node:fs";',
         'import { spawn } from "node:child_process";',
         `process.stdout.write(${JSON.stringify(answer)});`,
-        `spawn(process.execPath, [${JSON.stringify(hold)}], { detached: true, windowsHide: true, stdio: ["ignore", "inherit", "ignore"] }).unref();`,
+        `const child = spawn(process.execPath, [${JSON.stringify(holdFile)}], { detached: true, windowsHide: true, stdio: ["ignore", "inherit", "ignore"] });`,
+        "child.unref();",
+        `fs.writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`,
         "",
       ].join("\n"),
     );
-    const run = await runScript(script, tmp, "", 1);
-    assert.deepEqual(run, { ok: true, stdout: answer });
+    try {
+      const run = await runScript(script, tmp, "", 1);
+      assert.deepEqual(run, { ok: true, stdout: answer });
+    } finally {
+      await endRecordedPid(pidFile);
+    }
   });
 });

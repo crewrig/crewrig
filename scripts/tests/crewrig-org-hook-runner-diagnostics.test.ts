@@ -8,7 +8,14 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 
 import { INPUT_LIMIT } from "../lib/org-hooks/payload.ts";
-import { digestOf, makeScriptCopy, startShim, tmp, type Run } from "./lib/org-hook-smoke.ts";
+import {
+  digestOf,
+  endRecordedPid,
+  makeScriptCopy,
+  startShim,
+  tmp,
+  type Run,
+} from "./lib/org-hook-smoke.ts";
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -20,6 +27,7 @@ import fs from "node:fs";
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
 fs.writeFileSync(${JSON.stringify(seen)}, String(input.includes(${JSON.stringify(MARK)})));
+fs.writeFileSync(${JSON.stringify(`${seen}.pid`)}, String(process.pid));
 process.stderr.write("${MARK} " + input);
 ${tail}
 `;
@@ -122,14 +130,19 @@ describe(
           const digest = digestOf(copy);
           if (scenario.altered === true) fs.appendFileSync(path.join(copy, "main.mjs"), "\n//\n");
 
-          const run = await startShim(
-            ["claude", scenario.event ?? "pre-tool", copy, digest, onError],
-            { payload: scenario.payload },
-          );
+          try {
+            const run = await startShim(
+              ["claude", scenario.event ?? "pre-tool", copy, digest, onError],
+              { payload: scenario.payload },
+            );
 
-          assertSilentAboutInput(run);
-          if (scenario.runs === true) assert.equal(fs.readFileSync(seen, "utf8"), "true");
-          else assert.equal(fs.existsSync(seen), false);
+            assertSilentAboutInput(run);
+            if (scenario.runs === true) assert.equal(fs.readFileSync(seen, "utf8"), "true");
+            else assert.equal(fs.existsSync(seen), false);
+          } finally {
+            // The runner ends a script at its timeout without waiting for it: the script's own pid is ended here.
+            await endRecordedPid(`${seen}.pid`);
+          }
         });
       }
     });

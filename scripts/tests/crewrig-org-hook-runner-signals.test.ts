@@ -13,6 +13,7 @@ import {
   CLEAN_ENV,
   SHIM,
   digestOf,
+  endProcess,
   makeCopy,
   markerOf,
   probeEnv,
@@ -90,13 +91,7 @@ describe("a signal to the runner ends the script it runs (spec 0324 R12, finding
             "the runner exits with the signal's code",
           );
         } finally {
-          if (typeof scriptPid === "number") {
-            try {
-              process.kill(scriptPid, "SIGKILL");
-            } catch {
-              // the script has already ended
-            }
-          }
+          if (typeof scriptPid === "number") await endProcess(scriptPid);
         }
       },
     );
