@@ -15,7 +15,7 @@ import type { Spawner } from "../lib/setup/context.ts";
 import type { StepEnv } from "../lib/setup/descriptor.ts";
 import { newPlacementLog, readRecord, writeRecord } from "../lib/setup/install-record.ts";
 import type { Placement } from "../lib/setup/install-record.ts";
-import { pathDigest } from "../lib/setup/install-record-remove.ts";
+import { pathDigest } from "../lib/setup/tree-digest.ts";
 import { installRecordSteps } from "../lib/setup/steps-install-record.ts";
 
 const SOURCE = "artifacts/org/skills/x";
@@ -83,7 +83,7 @@ function skill(orgHoldsSource: boolean): {
   put(home, `${SKILLS}/x/SKILL.md`, "x\n");
   put(home, `${SKILLS}/x/sub/f.txt`, "f\n");
   const digest = pathDigest(abs(home, `${SKILLS}/x`));
-  assert.ok(digest !== undefined && digest.type !== "entry");
+  assert.ok(digest !== undefined);
   const p: Placement & { kind: "path" } = {
     kind: "path",
     path: `${SKILLS}/x`,

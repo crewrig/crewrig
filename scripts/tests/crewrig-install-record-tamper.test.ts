@@ -25,12 +25,8 @@ import {
   sourceKey,
 } from "../lib/setup/install-record.ts";
 import type { PlacementLog } from "../lib/setup/install-record.ts";
-import {
-  entryDigest,
-  pathDigest,
-  readEntry,
-  removePlacement,
-} from "../lib/setup/install-record-remove.ts";
+import { entryDigest, readEntry, removePlacement } from "../lib/setup/install-record-remove.ts";
+import { pathDigest } from "../lib/setup/tree-digest.ts";
 import { installRecordSteps, protection } from "../lib/setup/steps-install-record.ts";
 import { frameworkNameProblems, tierSources } from "../lib/setup/tier-components.ts";
 import { frameworkRuleFiles } from "../lib/setup/tier-preflight.ts";

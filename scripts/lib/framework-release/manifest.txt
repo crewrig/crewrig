@@ -36,6 +36,10 @@ artifacts/library
 # Hook scripts and the hook wiring templates, run as `node <script>.ts` from the extracted version.
 hooks
 
+# The runner of the organization hooks (spec 0324 R9): the modules that hooks/org-hook-runner.cjs loads after its floor
+# check.
+scripts/lib/org-hooks
+
 # The organization launcher's entry point (spec 0314 R5, R6, R18): the descriptor names the entry point,
 # which loads only the modules beneath scripts/lib/crewrig-cli.
 crewrig.entry.json

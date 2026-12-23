@@ -35,6 +35,7 @@ import {
   type ShippedFile,
 } from "../../lib/framework-release/manifest.ts";
 import { stageJsYaml } from "../../lib/framework-release/vendor.ts";
+import { REMOVE_OPTIONS } from "./build-fixture-tree.ts";
 import { buildTar, file, writeTgz } from "./hostile-tar.ts";
 import { DEFAULT_DAEMON_PORTS } from "./production-ports.ts";
 
@@ -171,12 +172,7 @@ function makeRig(): Rig {
       return buildRigEnvironment(process.env, { home, root }, extra);
     },
     dispose() {
-      fs.rmSync(root, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-        retryDelay: 100,
-      });
+      fs.rmSync(root, REMOVE_OPTIONS);
     },
   };
 }
@@ -434,7 +430,7 @@ export function manifestArchive(version = "1.0.0-test.1"): Archive {
   );
   cachedArchiveDir = dir;
   process.once("exit", () => {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, REMOVE_OPTIONS);
   });
   const target = path.join(dir, `crewrig-${version}.tgz`);
   stageJsYaml(REPO);
@@ -457,7 +453,7 @@ function stagedExtensionsRoot(): Promise<string> {
       fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-extensions-")),
     );
     process.once("exit", () => {
-      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(root, REMOVE_OPTIONS);
     });
     await stageExtensions(REPO, path.join(root, EXTENSIONS_DIR));
     return root;
@@ -490,7 +486,7 @@ export async function extensionArchive(options: ExtensionArchiveOptions = {}): P
     fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-ext-archive-")),
   );
   process.once("exit", () => {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, REMOVE_OPTIONS);
   });
   ensureBuiltTier();
   stageJsYaml(REPO);

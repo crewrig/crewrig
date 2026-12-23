@@ -368,6 +368,7 @@ capabilities:
       - "scripts/usage-query.ts"
       - "scripts/usage-task.ts"
       - "scripts/worktree-claim.ts"
+      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts"
       - "scripts/import-claude-history.ts"
       - "scripts/setup-playwright-mcp.ts"
       - "docs/cli-matrix.md"

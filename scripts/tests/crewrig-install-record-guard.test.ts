@@ -15,12 +15,8 @@ import type { Spawner } from "../lib/setup/context.ts";
 import { orgSteps } from "../lib/setup/flow.ts";
 import { readRecord, recordFile, writeRecord } from "../lib/setup/install-record.ts";
 import type { Placement } from "../lib/setup/install-record.ts";
-import {
-  currentDigest,
-  entryDigest,
-  pathDigest,
-  removePlacement,
-} from "../lib/setup/install-record-remove.ts";
+import { currentDigest, entryDigest, removePlacement } from "../lib/setup/install-record-remove.ts";
+import { pathDigest } from "../lib/setup/tree-digest.ts";
 import { sourceHeld } from "../lib/setup/steps-install-record.ts";
 
 const SHA = "0".repeat(64);
@@ -59,7 +55,7 @@ const pathPlacement = (
   source = "artifacts/org/skills/x",
 ): Placement & { kind: "path" } => {
   const digest = pathDigest(path.join(home, ...rel.split("/")));
-  assert.ok(digest !== undefined && digest.type !== "entry", rel);
+  assert.ok(digest !== undefined, rel);
   return { kind: "path", path: rel, source, ...digest };
 };
 

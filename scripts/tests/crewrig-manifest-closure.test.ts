@@ -222,6 +222,8 @@ const ENTRIES = [
   "hooks/antigravity-statusline-shim.ts",
   "hooks/mempalace-transcript.ts",
   "hooks/worktree-git-guard.ts",
+  // The command of an organization hook (spec 0324 R9, R21).
+  "hooks/org-hook-runner.cjs",
   "scripts/session-check-hooks.ts",
   "scripts/lib/node-floor-guard.js",
 ];
@@ -247,6 +249,8 @@ describe("R10: the static closure of build, setup, update and the hooks, over th
         "scripts/lib/setup/mcp-agy-step.ts",
         "a module-path string of a strategy table (steps-mcp.ts)",
       ],
+      ["scripts/lib/org-hooks/runner.ts", "the require() of the organization hook runner"],
+      ["scripts/lib/org-hooks/run-script.ts", "a module of the organization hook runner"],
       ["scripts/tls-exec.ts", "a spawned script: path.join(<root>, 'scripts', 'tls-exec.ts')"],
       ["scripts/session-check-hooks.ts", "a spawned script"],
       ["scripts/lib/build-components/main.ts", "the compile that build and setup share"],

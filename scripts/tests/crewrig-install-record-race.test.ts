@@ -17,7 +17,8 @@ import { describe, test } from "node:test";
 import type { Spawner } from "../lib/setup/context.ts";
 import { writeRecord } from "../lib/setup/install-record.ts";
 import type { Placement } from "../lib/setup/install-record.ts";
-import { pathDigest, removePlacement } from "../lib/setup/install-record-remove.ts";
+import { removePlacement } from "../lib/setup/install-record-remove.ts";
+import { pathDigest } from "../lib/setup/tree-digest.ts";
 
 const SOURCE = "artifacts/org/skills/x";
 
@@ -41,7 +42,7 @@ const asides = (dir: string): string[] =>
 
 function placementAt(home: string, rel: string): Placement & { kind: "path" } {
   const digest = pathDigest(abs(home, rel));
-  assert.ok(digest !== undefined && digest.type !== "entry", rel);
+  assert.ok(digest !== undefined, rel);
   return { kind: "path", path: rel, source: SOURCE, ...digest };
 }
 
