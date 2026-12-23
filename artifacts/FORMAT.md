@@ -638,8 +638,8 @@ A `session-end` hook that fails prints one line and changes nothing.
 - **A guard on a command text is a safety net**, not a wall: a model can write the same
   command in another way.
 
-`setup` asks each colleague before it installs hooks, on every run, and lists the hooks that
-are new or changed. An answer of `no` removes the installed ones.
+`setup` asks each colleague before it installs hooks, on every run. It lists every hook and
+marks the ones that are new or changed. An answer of `no` removes the installed ones.
 
 ### Hook writing advice
 
