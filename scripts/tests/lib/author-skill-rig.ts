@@ -263,7 +263,7 @@ export function filesUnder(dir: string, prefix = ""): string[] {
 
 /** The lines of the frontmatter of a Markdown file: the text between its first two `---` lines, without blank lines. */
 export function frontmatterOf(text: string): string[] {
-  const [, block = ""] = text.split("---\n");
+  const [, block = ""] = text.replace(/\r\n/g, "\n").split("---\n");
   return block.split("\n").filter((line) => line !== "");
 }
 

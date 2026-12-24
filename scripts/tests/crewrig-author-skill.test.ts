@@ -241,7 +241,7 @@ describe("R21: a component that build rejects or skips is reported by its own li
     const skill = '---\ndescription: "No name here."\ntype: skill\n---\n\nBody.\n';
     const run = await world.run(orgWith("artifacts/org/skills/nameless/SKILL.md", skill), "build");
     assert.equal(run.code, 0, run.out);
-    assert.match(run.out, /nameless\/+SKILL\.md missing 'name' field, skipping/);
+    assert.match(run.out, /nameless[\\/]+SKILL\.md missing 'name' field, skipping/);
   });
 
   test("an agent whose name leaves its folder is rejected with exit 1, and the line names its file", async () => {
@@ -249,7 +249,8 @@ describe("R21: a component that build rejects or skips is reported by its own li
       '---\nname: ../escape\ndescription: "Name leaves its folder."\ntype: agent\n---\n\nBody.\n';
     const run = await world.run(orgWith("artifacts/org/agents/escape/AGENT.md", agent), "build");
     assert.equal(run.code, 1, run.out);
-    assert.match(run.out, /escape\/+AGENT\.md: the component name '\.\.\/escape' is not allowed/);
+    const named = /escape[\\/]+AGENT\.md: the component name '\.\.\/escape' is not allowed/;
+    assert.match(run.out, named);
   });
 
   test("a hook whose manifest names a missing script is rejected with exit 1, and the line names its file", async () => {
