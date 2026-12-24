@@ -767,10 +767,8 @@ describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9,
     }
   });
 
-  test("no status call when a kept check already pends or fails, or when nothing was set aside (i1-F2)", () => {
+  test("no status call when a kept check fails, or when nothing was set aside (i1-F2)", () => {
     answer("run_view", '{"status":"in_progress"}');
-    const pendingBeside = liveRun(ghRow("build", "cancel", 11), ghRow("build", "pending", 12));
-    assert.equal(field(pendingBeside, "overall"), "pending");
     const failingBeside = liveRun(
       ghRow("build", "cancel", 11),
       ghRow("build", "pass", 12),
@@ -780,6 +778,42 @@ describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9,
     const nothingSetAside = liveRun(ghRow("build", "pass", 12));
     assert.equal(field(nothingSetAside, "overall"), "pass");
     assert.deepEqual(runViews(), []);
+  });
+
+  test("a kept check that pends still gets the status call: the replacing run is asked too (i1-F4)", () => {
+    answer("run_view", '{"status":"in_progress"}');
+    const pendingBeside = liveRun(ghRow("build", "cancel", 11), ghRow("build", "pending", 12));
+    assert.equal(field(pendingBeside, "overall"), "pending");
+    assert.deepEqual(runViews(), ["run view 12 --json status --repo o/r"]);
+  });
+
+  test("a kept ghost check does not hide an unfinished replacing run: the run is asked, pending, COMMENT (i1-F4)", () => {
+    // The ghost check's run is completed/success and the merge state is CLEAN, so it resolves; the
+    // replacing run of the superseded build is still in progress, so the result cannot be a pass.
+    answer(
+      "pr_checks",
+      JSON.stringify([
+        ghRow("build", "cancel", 11),
+        ghRow("build", "pass", 12),
+        { ...ghRow("lint", "pending", 30, "Lint"), run: "completed/success" },
+      ]),
+    );
+    answer("run_view", '{"status":"in_progress"}');
+    const r = run(
+      skill,
+      "ci-preflight",
+      ["12", "--repo", "o/r", "--merge-state", "CLEAN", "--json"],
+      withGh,
+    );
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.deepEqual(bucketsByName(r), [
+      "build=pass",
+      "lint=ghost",
+      "CI (run 12 not finished)=pending",
+    ]);
+    assert.deepEqual(runViews(), ["run view 12 --json status --repo o/r"]);
   });
 
   test("one status call per group that had a check set aside, for the newest run of that group (i1-F2)", () => {

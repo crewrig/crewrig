@@ -27,12 +27,14 @@
 // workflow and event is set aside, not counted, and named in `superseded`. A failed or passed check
 // of an older run still counts, and so do the cancelled and skipped checks of the newest run, which
 // its first failure cancels.
-// Unfinished replacing run (spec 0296 R9): when a check is set aside and no kept check is `fail` or
-// `pending`, a live GitHub query asks `gh run view <id> --json status` once for the newest run of each
-// group that had a check set aside. A run whose status is not `completed`, and a call that fails or
-// answers without a status, each add a pending check named `<workflow> (run <id> not finished)` (or
-// `<workflow> (run <id> status unknown)`), so the verdict is COMMENT, not pass, until that run
-// completes. The query is repeated with the rest of it under --wait. A --checks-file run makes no call.
+// Unfinished replacing run (spec 0296 R9): when a check is set aside and no kept check is `fail`, a live
+// GitHub query asks `gh run view <id> --json status` once for the newest run of each group that had a
+// check set aside. A kept check that pends does not stop the query: the ghost step may resolve it, and
+// the replacing run must still be read before a pass can stand (i1-F4). A run whose status is not
+// `completed`, and a call that fails or answers without a status, each add a pending check named
+// `<workflow> (run <id> not finished)` (or `<workflow> (run <id> status unknown)`), so the verdict is
+// COMMENT, not pass, until that run completes. The query is repeated with the rest of it under --wait.
+// A --checks-file run makes no call.
 // Draft: when a check is skipped and the pull request is a draft, `draft` is true and the human output
 // and `ci_line` say that draft-only skips may run once the pull request is ready. GitLab and Gitea read
 // `draft` from the answer already fetched; GitHub makes one `gh pr view --json isDraft` call, only when
@@ -787,16 +789,13 @@ void (() => {
     };
 
     // The pending checks of the replacing runs of superseded runs (spec 0296 R9, i1-F2). Asked only
-    // when a check was set aside and no kept check fails or pends: one `gh run view` per group that had
+    // when a check was set aside and no kept check fails (i1-F4: a kept pending check may be a ghost
+    // that the step below resolves, so it does not stop the query): one `gh run view` per group that had
     // a check set aside, for the newest run of that group. A run not completed, or a call that fails or
     // whose answer has no status, is pending. A live GitHub query only; a checks file never gets here.
     const unfinishedRuns = (all: Check[]): Check[] => {
       const { kept, superseded } = supersede(all);
-      if (
-        superseded.length === 0 ||
-        kept.some((c) => c.bucket === "fail" || c.bucket === "pending")
-      )
-        return [];
+      if (superseded.length === 0 || kept.some((c) => c.bucket === "fail")) return [];
       const newest = newestRuns(all);
       const groups = new Map<string, { workflow: string; id: number }>();
       for (const c of superseded) {
