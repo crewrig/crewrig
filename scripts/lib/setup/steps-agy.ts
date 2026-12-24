@@ -37,6 +37,8 @@ import type { StepFn, StepRegistry } from "./descriptor.ts";
 import { SetupExit } from "./exit.ts";
 import { reportUnreadableHooksFile } from "./hooks-rewrite.ts";
 import { skipLinkedConfig, skipLinkedDir } from "./home-link-guard.ts";
+import { backUpFiles, protectBeforeWrite } from "./home-backup.ts";
+import { noteWritten } from "./rule-digests.ts";
 import { failClosed } from "./steps.ts";
 
 type PrepareFn = (env: Parameters<StepFn>[0]) => Promise<void> | void;
@@ -205,6 +207,7 @@ export function removeLegacyContextFile(ctx: SetupCtx, trailingBlank: boolean): 
     marked = false;
   }
   if (!marked || skipLinkedDir(ctx, path.dirname(legacy))) return;
+  backUpFiles(ctx, [legacy]);
   failClosed(ctx.io, `cannot remove ${legacy}`, () => fs.rmSync(legacy, { force: true }));
   ctx.io.out(`  Removed superseded context file: ${legacy}`);
   if (trailingBlank) ctx.io.out("");
@@ -229,11 +232,13 @@ function generate(ctx: SetupCtx, agyHome: string, target: string, io: Io): numbe
     parts.push(Buffer.from("\n"));
   }
   const content = Buffer.concat(parts);
+  protectBeforeWrite(ctx, target, content);
   failClosed(ctx.io, `cannot write ${target}`, () => {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(`${target}.tmp`, content);
     fs.renameSync(`${target}.tmp`, target);
   });
+  noteWritten(ctx, target);
   const lines = lineCount(content);
   io.out(`  Generated: ${target} (${lines} lines)`);
   return lines;

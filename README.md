@@ -96,10 +96,6 @@ git push -u origin HEAD
 
 ### 3. Install on each machine (every colleague)
 
-With Antigravity CLI, every `setup` and `update`, including the first, rewrites
-`~/.gemini/config/AGENTS.md` with no backup, even if you answer `keep` below.
-Save any text you wrote there elsewhere first.
-
 ```bash
 git clone <your-org-repo-url>
 cd <your-org-repo>
@@ -113,23 +109,32 @@ When `setup` finds rule files already in place, it asks `keep` or `refresh`:
 - `keep` leaves every rule file as it was. Changes to `ORGANIZATION.md`,
   `TOOLS.md`, `AGENTS.org.md`, your personal files or the CrewRig core rules
   are not installed. Skills and agents are still installed.
-- `refresh` installs them, but first deletes the existing rule files of that
-  CLI, including files you wrote yourself, with no backup. It removes every
-  file or link that matches the pattern below, at the top level of the
-  directory only:
+- `refresh` installs them. It replaces the rule files that CrewRig installs and
+  leaves your own in place, where they keep loading. `setup` names those that
+  match the pattern below:
 
-| CLI | Directory | Files deleted |
+| CLI | Directory | Files checked |
 | --- | --- | --- |
 | Claude Code | `~/.claude/rules/` | `*.md` |
 | Gemini CLI | `~/.gemini/` | `[0-9][0-9]_*.md` (names starting with two digits and `_`) |
 | Copilot CLI | `~/.copilot/instructions/` | `*.instructions.md` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/` | `[0-9][0-9]_*.md` |
 
+If you edited a file that CrewRig installs, `setup` copies it to
+`~/.crewrig/backups/<cli>/<date>/` before replacing it, and prints both paths. The
+[organization repository manual](templates/org-repo/README.md#keep-or-refresh-the-rule-files)
+says how to restore one, and what is not backed up.
+
+With Antigravity CLI, every `setup` and `update` rewrites
+`~/.gemini/config/AGENTS.md`, even if you answer `keep`. Text you wrote there is
+backed up the same way, but no longer loads. Put it in a file of your own in
+`~/.gemini/antigravity-cli/`, such as `70_MINE.md`, and run `setup` again.
+
 To add your personal files, start the AI CLI from the clone and run `/init-soul`
 and `/init-personal-profile`. With Antigravity CLI, start each one with
 `--new-project` (`agy -i "/init-soul" --new-project`); without it, `agy` can
-resolve against another project and write the files elsewhere. Then back up any
-rule file of your own listed above, run `setup` again and answer `refresh`.
+resolve against another project and write the files elsewhere. Then run `setup`
+again and answer `refresh`.
 
 To stay up to date, run `node crewrig update --cli <name>`: it pulls the
 organization repository, then runs `setup` again, with the same question.

@@ -5,7 +5,8 @@
 Existing context files found in <HOME>/.gemini:
    - 00_SOUL.md
 
-Existing context files removed. Full selection flow will run.
+  Backed up: <HOME>/.gemini/00_SOUL.md -> <HOME>/.crewrig/backups/gemini/<STAMP>/00_SOUL.md
+Refreshing the CrewRig context files. Full selection flow will run.
 
 Installing shared configuration...
   Copied: ORGANIZATION.md -> 20_ORGANIZATION.md

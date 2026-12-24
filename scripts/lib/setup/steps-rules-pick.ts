@@ -10,6 +10,7 @@ import { pickCatalogueEntry } from "./catalogue.ts";
 import { installFile } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
 import { skipLinkedDir } from "./home-link-guard.ts";
+import { noteWritten } from "./rule-digests.ts";
 import { overlayPath } from "./org-roots.ts";
 import { failClosed } from "./steps.ts";
 
@@ -44,12 +45,14 @@ async function pick(env: StepEnv, kind: PickKind): Promise<void> {
   if (name === undefined || name === "") {
     failClosed(ctx.io, `cannot remove ${marker}`, () => fs.rmSync(marker, { force: true }));
   } else {
+    const dest = path.join(ctx.home, homes.rulesDir, selection.dest);
     installFile(
       filesCtx(env),
       overlayPath(ctx, `${selection.src}/${name}.md`),
-      path.join(ctx.home, homes.rulesDir, selection.dest),
+      dest,
       selection.label.replaceAll("{name}", name),
     );
+    noteWritten(ctx, dest);
     failClosed(ctx.io, `cannot write ${marker}`, () => fs.writeFileSync(marker, `${name}\n`));
     ctx.io.out(`${NAMES[kind]}: ${name}`);
   }
@@ -78,6 +81,7 @@ async function resolveProfile(env: StepEnv): Promise<void> {
   if (!fs.existsSync(target)) {
     ctx.io.out("Setting up personal profile...");
     installFile(filesCtx(env), src, target, file.label);
+    noteWritten(ctx, target);
   } else if (!sameBytes(src, target)) {
     ctx.io.out("Local profile differs from repository version.");
     const method = await session.choose({
@@ -89,6 +93,7 @@ async function resolveProfile(env: StepEnv): Promise<void> {
     if (method === "overwrite") {
       failClosed(ctx.io, `cannot move ${target}`, () => fs.renameSync(target, `${target}.ori`));
       installFile(filesCtx(env), src, target, `${file.label} (backup saved as .ori)`);
+      noteWritten(ctx, target);
     } else if (method === "keep-local") {
       ctx.io.out("Keeping local profile.");
     }

@@ -8,7 +8,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 
 import { claudeDescriptor } from "../lib/setup/cli-claude.ts";
-import { listExisting } from "../lib/setup/steps-rules.ts";
+import { listExisting } from "../lib/setup/rule-names.ts";
 import {
   PICKS,
   VALIDATION,

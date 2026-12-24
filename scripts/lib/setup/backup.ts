@@ -16,7 +16,8 @@ export interface BackupOptions {
 
 const pad = (n: number, width = 2): string => String(n).padStart(width, "0");
 
-function stamp(d: Date): string {
+/** The local time of `d` as `YYYYMMDD-HHMMSS`, the form `date +%Y%m%d-%H%M%S` writes. */
+export function stamp(d: Date): string {
   const day = `${pad(d.getFullYear(), 4)}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
   return `${day}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 }

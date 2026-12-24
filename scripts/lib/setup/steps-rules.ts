@@ -30,7 +30,10 @@ import path from "node:path";
 import { installDir, installFile, installStampedDir, installStampedFile } from "./files.ts";
 import { skipLinkedDir } from "./home-link-guard.ts";
 import { notePath } from "./install-record.ts";
+import { noteWritten } from "./rule-digests.ts";
+import { listExisting } from "./rule-names.ts";
 import { isAbsentOverlayFile, isPersonalFile, overlayPath, sourceRoot } from "./org-roots.ts";
+import { refreshRules } from "./rules-refresh.ts";
 import { markdownIn, preflight, stampBase, stampText } from "./rule-stamp.ts";
 import type { StampBase, StampSource } from "./rule-stamp.ts";
 import type { RuleFile, StepEnv, StepFn, StepRegistry } from "./descriptor.ts";
@@ -43,45 +46,6 @@ export function ruleText({ descriptor }: StepEnv, key: string): string {
   const text = descriptor.rules.texts[key];
   if (text === undefined) throw new Error(`descriptor.rules.texts.${key} is missing`);
   return text;
-}
-
-/** The regular-expression form of the simple globs of `rules.existingGlob` (`*`, `[0-9]`, literals). */
-function globRegExp(glob: string): RegExp {
-  let source = "";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob.charAt(i);
-    if (c === "*") source += ".*";
-    else if (c === "[" && glob.indexOf("]", i) > i) {
-      const end = glob.indexOf("]", i);
-      source += glob.slice(i, end + 1);
-      i = end;
-    } else source += c.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
-  }
-  return new RegExp(`^${source}$`, "s");
-}
-
-/**
- * `find "$DIR" -maxdepth 1 \( -type f -o -type l \) -name "<glob>"`: the base names, in directory
- * order. A directory that is itself a link lists nothing (`find` does not follow a starting link).
- */
-export function listExisting(dir: string, glob: string): string[] {
-  let stat: fs.Stats;
-  try {
-    stat = fs.lstatSync(dir);
-  } catch {
-    return [];
-  }
-  if (!stat.isDirectory()) return [];
-  const pattern = globRegExp(glob);
-  return fs.readdirSync(dir).filter((name) => {
-    if (!pattern.test(name)) return false;
-    try {
-      const entry = fs.lstatSync(path.join(dir, name));
-      return entry.isFile() || entry.isSymbolicLink();
-    } catch {
-      return false;
-    }
-  });
 }
 
 const rulesExisting: StepFn = async (env) => {
@@ -108,11 +72,7 @@ const rulesExisting: StepFn = async (env) => {
     ctx.io.out(ruleText(env, "keptMessage"));
     ctx.io.out("");
   } else if (action === "refresh") {
-    for (const name of existing) {
-      failClosed(ctx.io, `cannot remove ${path.join(dir, name)}`, () =>
-        fs.rmSync(path.join(dir, name), { force: true }),
-      );
-    }
+    refreshRules(env);
     ctx.io.out(ruleText(env, "removedMessage"));
     ctx.io.out("");
   }
@@ -173,6 +133,7 @@ function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: Stam
       installStampedFile(filesCtx(env), src, dest, rule.label, (text) =>
         stampText(text, rule.src, base),
       );
+      noteWritten(ctx, dest);
     }
     return true;
   }
@@ -183,6 +144,7 @@ function placeShared(env: StepEnv, rule: RuleFile, isStore: boolean, base?: Stam
   const dest = path.join(ctx.home, descriptor.homes.rulesDir, rule.dest);
   if (skipLinkedDir(ctx, path.dirname(dest))) return false;
   installFile(filesCtx(env), src, dest, rule.label);
+  noteWritten(ctx, dest);
   return true;
 }
 

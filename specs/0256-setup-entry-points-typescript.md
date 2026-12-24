@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.7.0
+version: 1.8.0
 ---
 
 # Setup entry points in TypeScript
@@ -325,7 +325,8 @@ again.
     from `config/PROFILE.md` once the rules-action step has run. That step lists the
     regular files and symbolic links that match the rules pattern, the profile
     destination among them, and either keeps them, which skips the whole profile step
-    (`SKIP_RULES_CONFIG=1`), or deletes them; the profile step follows. A regular file
+    (`SKIP_RULES_CONFIG=1`), or deletes those CrewRig installs, after the backup of
+    requirement 46; the profile step follows. A regular file
     at the destination, in a rules directory that is a real directory, is therefore
     either kept, with no profile step, or deleted, so the profile is placed as a new
     file; the branch is reachable only when the destination survives that step, for
@@ -502,11 +503,12 @@ again.
     its home and the generated `~/.gemini/config/AGENTS.md` with its
     `<!-- crewrig-section: <name> -->` headers), the system-context store to
     `~/.crewrig/system-context`, and the `.selected_{team,expertise,level}` marker
-    files, with the keep-or-refresh and keep-local-or-overwrite questions and the
-    backup-first behaviour of the shell. Under `--link` every file and directory
+    files, with the keep-or-refresh and keep-local-or-overwrite questions, the
+    backup-first behaviour of the shell and the protection of requirement 46. Under `--link` every file and directory
     SHALL be placed through the link-or-copy module of spec 0255 (a refused symbolic
     link places a copy, reported once at the end, requirement 44(i)); the removal of
-    a legacy `~/.gemini/GEMINI.md` carrying `<!-- crewrig-section:` SHALL stay.
+    a legacy `~/.gemini/GEMINI.md` carrying `<!-- crewrig-section:` SHALL stay, after
+    the backup of requirement 46.
 
 23. **Validation backend.** `configure_validation_backend` SHALL be reproduced with
     its `VALIDATION_*` bypass, its configuration file and its messages unchanged.
@@ -831,7 +833,11 @@ again.
     install the daemon and for no other; (t) on win32 the physical path of the
     usage-capture script is written with forward slashes where the shell, which has no
     Windows form, refuses a backslash; a quote, `$`, a backtick or a newline stay
-    refused. Letters (u) onward are reserved for deviations a later differential test
+    refused; (u) a refresh of the rule files deletes only what CrewRig installed and
+    backs up what it did not write, as requirement 46 says, where the shell deleted
+    every file matching the pattern with no copy; the message that follows the answer
+    `refresh` says that the CrewRig files are refreshed, not that the existing files
+    were removed. Letters (v) onward are reserved for deviations a later differential test
     discovers and an amendment of this spec records.
 
 45. **Pull-request staging and branch prefix.** The PLAN fixes the real split; the
@@ -850,6 +856,46 @@ again.
     request but the last targets `release/1231-ts-migration` and uses the branch
     prefix `test/1335-<slug>`, because the spec linter binds a `feat/` prefix to a
     `status: implemented` spec; the last uses `feat/1335-<slug>`.
+
+46. **Protection of text CrewRig did not write.** On the four CLIs, in a checkout and
+    in a two-root run:
+    - (a) The answer `refresh` SHALL delete only files and links that CrewRig
+      installed: those at a name the CLI's setup installs, and those a former setup
+      recorded in the rules directory. A directory at such a name SHALL be left alone.
+      Every other file or link matching the rules pattern SHALL stay in place, and the
+      output SHALL name it.
+    - (b) Each setup SHALL record a digest of every rule file it places and of the
+      `~/.gemini/config/AGENTS.md` it generates. A file that no longer has its recorded
+      digest, or has none, SHALL be backed up before it is deleted or overwritten. An
+      absent, unreadable or invalid record SHALL lead to a backup, never to a deletion
+      without one.
+    - (c) A personal file (`config/SOUL.md`, `config/PROFILE.md`) is not under version
+      control, so its installed copy may be the last one: an installed regular file
+      SHALL be backed up unless it is identical to its present source, whatever its
+      digest.
+    - (d) An organization policy that a setup placed in the rules directory SHALL count
+      as installed by CrewRig. A refresh from a checkout SHALL delete it, so that a
+      withdrawn policy stops loading; in a two-root run the install record (spec 0315
+      R25) SHALL drive its removal. This SHALL hold for a policy that only the install
+      record names, whose digest there counts as the recorded one. An edited policy SHALL
+      be backed up before a refresh deletes it and before a setup overwrites it.
+    - (e) The same backup SHALL precede the rewrite of `~/.gemini/config/AGENTS.md`,
+      whatever the answer to `rules-action` (spec 0061 R10), and the removal of a legacy
+      `~/.gemini/GEMINI.md`. Replacing a file with identical content needs none.
+    - (f) A backup SHALL lie in `~/.crewrig/backups/<cli>/<YYYYMMDD-HHMMSS>[.NN]/`,
+      outside every directory a CLI loads, in a directory private to the user that no
+      other run shares, two runs in the same second included. It SHALL keep the file
+      name, the content and the mode of a file, and copy a link as a link with its text
+      unchanged, never following it. The output SHALL name each file backed up and its
+      copy. Setup SHALL NOT prune backups.
+    - (g) When a backup fails, the setup SHALL exit 1 naming the file, and SHALL have
+      deleted or overwritten none of the files that backup was protecting.
+    - (h) No question and no answer id SHALL be added.
+
+    Accepted limit: an unedited copy of any other source is replaced without a backup,
+    because its source is versioned. The last copy of a team, expertise or level file
+    that was never committed, or of an uncommitted change to `ORGANIZATION.md` or
+    `TOOLS.md`, is therefore lost when its clone no longer exists.
 
 ### Decision record
 
@@ -1097,9 +1143,45 @@ setups with their own destination) and a differing regular file at the profile
 destination, so that the rules-action question is asked
 When the answer to `rules-action` is `keep`
 Then the profile step is skipped, no `profile-method` question is asked and the file
-is untouched; and when the answer is `refresh` the file is deleted with the other
-rules, the profile is placed as a new file, and no `profile-method` question is asked
+is untouched; and when the answer is `refresh` the file is backed up (requirement 46),
+then deleted with the other CrewRig rules, the profile is placed as a new file, and no `profile-method` question is asked
 either.
+
+**Scenario:** A refresh leaves the user's own rule file in place
+
+Given any of the four setups, already run once, and a file of the user's own that
+matches the rules pattern under a name CrewRig does not install
+When the setup runs again with the answer `refresh`
+Then that file is unchanged and still in the rules directory, the output names it as left
+in place, the CrewRig rule files are installed again, and no backup is made.
+
+**Scenario:** A refresh backs up an edited CrewRig rule file
+
+Given any of the four setups, already run once, and an installed rule file edited since
+When the setup runs again with the answer `refresh`
+Then the edited text is in a new directory under `~/.crewrig/backups/<cli>/`, the output
+names the file and its copy, and the rules directory holds the CrewRig version.
+
+**Scenario:** A personal file whose source changed or is gone is backed up
+
+Given an installed `config/PROFILE.md` copy that nobody edited, and a run whose source
+differs or, in a two-root run, is absent
+When the answer to `rules-action` is `refresh`
+Then the installed copy is backed up before it is deleted.
+
+**Scenario:** A withdrawn organization policy stops loading
+
+Given the Claude setup, a policy placed in `~/.claude/rules` by a two-root run, and a
+later run from a checkout with the answer `refresh`
+When the rule files are refreshed
+Then the policy is deleted, and it is backed up first when it was edited.
+
+**Scenario:** A failed backup deletes nothing
+
+Given an edited CrewRig rule file and a `~/.crewrig/backups` where no directory can be
+created
+When the answer to `rules-action` is `refresh`
+Then the setup exits 1 naming the file, and every rule file is still in place, unchanged.
 
 **Scenario:** A directory at the profile destination reaches the profile question
 
