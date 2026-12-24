@@ -73,6 +73,28 @@ export interface DriftOptions {
   write: Write;
 }
 
+/**
+ * The repair of a launcher that is drifted, missing or incomplete (spec 0252 R15). Setup never refreshes a
+ * serving daemon; the switch rewrites the launcher and, on Windows, replaces the task that restarts it.
+ * The report itself repairs, restarts and writes nothing.
+ */
+function switchRepair(platform: NodeJS.Platform, pad: string): string[] {
+  const lines = [
+    `${pad}Setup does not refresh a daemon that is serving. Repair it by re-running the switch`,
+    `${pad}from a checkout that you will keep:`,
+    `${pad}  ${commandForm("node scripts/switch-mempalace-http.ts")}`,
+  ];
+  if (platform === "win32") {
+    lines.push(`${pad}On Windows the switch replaces the task, which restarts the daemon.`);
+  } else {
+    lines.push(`${pad}A running daemon loads the new copy at its next restart. Restart it with`);
+    lines.push(
+      `${pad}${commandForm("task mempalace:stop")}, which interrupts every session for a few seconds.`,
+    );
+  }
+  return lines;
+}
+
 /** Section 4: the launcher in both forms, then the supervisor interpreter. Returns 1 on failure. */
 export function launcherSection(o: DriftOptions): 0 | 1 {
   const { launcher, write } = o;
@@ -100,7 +122,7 @@ export function launcherSection(o: DriftOptions): 0 | 1 {
   if (program !== null && !existsSync(program)) {
     write(`  launcher: ${launcher} *** PROGRAM MISSING ***`);
     write(`            the record names ${program}, which does not exist.`);
-    write("            Re-run setup to reinstall it.");
+    for (const line of switchRepair(o.platform, "            ")) write(line);
     rc = 1;
   } else {
     const current = currentSha(program, o.repoRoot) ?? "";
@@ -111,7 +133,11 @@ export function launcherSection(o: DriftOptions): 0 | 1 {
     } else {
       write(`  launcher: ${launcher} *** DRIFTED ***`);
       write(`            built from ${recorded}, repository now ${current}`);
-      write("            Re-run setup to refresh it.");
+      write(
+        "            The daemon keeps running its installed copy: drift alone does not explain",
+      );
+      write("            slow calls.");
+      for (const line of switchRepair(o.platform, "            ")) write(line);
       rc = 1;
     }
   }
@@ -123,7 +149,7 @@ export function launcherSection(o: DriftOptions): 0 | 1 {
     if (missing.length > 0) {
       write(`  launcher: ${launcher} *** BUNDLE INCOMPLETE ***`);
       write(`            ${serviceLib} lacks: ${missing.join(", ")}`);
-      write(`            Re-run setup or: ${commandForm("node scripts/switch-mempalace-http.ts")}`);
+      for (const line of switchRepair(o.platform, "            ")) write(line);
       rc = 1;
     }
   }
@@ -145,7 +171,8 @@ export function launcherSection(o: DriftOptions): 0 | 1 {
     }
     if (bakedDir !== "" && !existsSync(bakedDir)) {
       write(`  note:     the checkout baked into the launcher (${bakedDir}) no longer exists;`);
-      write("            the daemon no longer depends on it.");
+      write("            the daemon no longer depends on it. The vanished checkout is not the");
+      write("            cause of a drift.");
     }
   }
   const interpreter = definitionInterpreter(o.platform, o.names, o.home);
@@ -233,9 +260,13 @@ export function taskSection(o: TaskOptions): 0 | 1 {
   return 0;
 }
 
-/** Section 5: the per-assistant arrangement report. Returns 1 when an assistant is locked out. */
+/**
+ * Section 5: the per-assistant arrangement report. Returns 1 when an assistant is locked out. The verdict
+ * is decided by `serving` alone: a listening daemon that enforces authentication and is not usurped
+ * (spec 0252 R15), whatever the drift and the palace call say.
+ */
 export function assistantSection(
-  rc: number,
+  serving: boolean,
   installedEndpoint: string,
   env: Env,
   home: string,
@@ -243,7 +274,7 @@ export function assistantSection(
 ): 0 | 1 {
   write("");
   write("Assistant registrations:");
-  if (rc !== 0) {
+  if (!serving) {
     reportArrangements("", installedEndpoint, env, home, write);
     return 0;
   }

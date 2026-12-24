@@ -1,0 +1,211 @@
+// service-call-report.test.ts — the timed palace call in the status report (spec 0252 requirement 15), in-process
+// with a 0.3 s call limit: HEALTHY only for an answered call, the timeout, a refused token, a failure, a usurper that
+// receives no token, a missing token that creates no directory, and an unreachable listener.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, test } from "node:test";
+import { BACKEND_OPEN_FAILED } from "../lib/service/call-probe.ts";
+import { statusMcp } from "../lib/service/mcp-status.ts";
+import { plantToken } from "./lib/mcp-daemon-rig.ts";
+import { closedPort, countOf, serve } from "./lib/call-probe-stand.ts";
+import { envOf, newHome, REPO, standIn } from "./lib/status-mcp-fixture.ts";
+
+const TOKEN = "crewrig-call-probe-bearer-0123456789abcdef";
+
+describe("the timed call in the report, in-process with a 0.3 s limit", () => {
+  const LIMIT = "0.3 s";
+  async function report(
+    home: string,
+    extra: Record<string, string>,
+  ): Promise<{ rc: number; out: string }> {
+    const lines: string[] = [];
+    const rc = await statusMcp({
+      env: envOf(home, extra),
+      home,
+      repoRoot: REPO,
+      platform: process.platform,
+      io: { out: (line) => void lines.push(line) },
+      callLimitMs: 300,
+    });
+    return { rc, out: lines.join("\n") };
+  }
+  const at = (port: number, extra: Record<string, string> = {}): Record<string, string> => ({
+    MEMPALACE_MCP_HOST: "127.0.0.1",
+    MEMPALACE_MCP_PORT: String(port),
+    MEMPALACE_MCP_LISTENER_PID: "4242",
+    MEMPALACE_MCP_EXPECTED_PID: "4242",
+    ...extra,
+  });
+
+  test("a listener that never answers the call: LISTENING, NO ANSWER, the runbook named last, exit 1, no token printed", async () => {
+    const home = newHome("rep-timeout");
+    const s = await standIn(401, undefined, { token: TOKEN, palace: { kind: "hang" } });
+    plantToken(home, TOKEN);
+    try {
+      const r = await report(home, at(s.port));
+      assert.match(r.out, /state:\s+\*\*\* LISTENING, NOT ANSWERING CALLS \*\*\*/);
+      assert.match(r.out, /calls:\s+\*\*\* NO ANSWER within 0\.3 s \*\*\*/);
+      assert.match(
+        r.out,
+        /Calls time out while the daemon listens" in docs\/runbooks\/mempalace-mcp-server\.md\.$/m,
+      );
+      assert.equal(r.rc, 1, r.out);
+      assert.ok(!r.out.includes(TOKEN), "the token is printed");
+    } finally {
+      await s.close();
+    }
+  });
+
+  test("a palace that answers: HEALTHY and ANSWERED with the elapsed time and the limit", async () => {
+    const home = newHome("rep-answered");
+    const s = await standIn(401, undefined, { token: TOKEN });
+    plantToken(home, TOKEN);
+    try {
+      const r = await report(home, at(s.port));
+      assert.match(r.out, /state:\s+HEALTHY/);
+      assert.match(
+        r.out,
+        new RegExp(`calls:\\s+ANSWERED in \\d+ ms \\(one palace read, limit ${LIMIT}\\)`),
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
+  test("an empty palace is HEALTHY and says that it holds nothing yet", async () => {
+    const home = newHome("rep-empty");
+    const chroma = await serve(countOf({ status: 200, text: "0" }));
+    fs.writeFileSync(
+      path.join(home, "launcher.sh"),
+      `#!/usr/bin/env bash\nconst CHROMA_HOST: string = "127.0.0.1";\nconst CHROMA_PORT: string = "${chroma.port}";\nconst CONFIGURED_PALACE_PATH: string = "";\nexit 0\n`,
+    );
+    const s = await standIn(401, undefined, {
+      token: TOKEN,
+      palace: { kind: "text", error: BACKEND_OPEN_FAILED },
+    });
+    plantToken(home, TOKEN);
+    try {
+      const r = await report(
+        home,
+        at(s.port, { MEMPALACE_MCP_LAUNCHER_PATH: path.join(home, "launcher.sh") }),
+      );
+      assert.match(r.out, /state:\s+HEALTHY/);
+      assert.match(r.out, /calls:\s+ANSWERED in \d+ ms \(the palace holds nothing yet\)/);
+    } finally {
+      await s.close();
+      await chroma.close();
+    }
+  });
+
+  test("a refused token names the file read and the variable that selected it before the rotation", async () => {
+    const home = newHome("rep-refused");
+    const s = await standIn(401, undefined, {
+      token: TOKEN,
+      palace: { kind: "http", status: 403 },
+    });
+    const file = path.join(home, "custom-token");
+    fs.writeFileSync(file, `${TOKEN}\n`);
+    try {
+      const r = await report(home, at(s.port, { MEMPALACE_MCP_TOKEN_FILE: file }));
+      assert.match(r.out, /calls:\s+\*\*\* TOKEN REFUSED \*\*\*/);
+      assert.ok(r.out.includes(file), "the file read is not named");
+      assert.match(r.out, /Check MEMPALACE_MCP_TOKEN_FILE first/);
+      assert.match(r.out, /rotate-token/);
+      assert.ok(r.out.indexOf("Check MEMPALACE_MCP_TOKEN_FILE") < r.out.indexOf("rotate-token"));
+      assert.equal(r.rc, 1);
+      assert.ok(!r.out.includes(TOKEN), "the token is printed");
+    } finally {
+      await s.close();
+    }
+  });
+
+  test("a palace error with a valid token is FAILED with its one-line reason", async () => {
+    const home = newHome("rep-failed");
+    const s = await standIn(401, undefined, {
+      token: TOKEN,
+      palace: { kind: "text", error: "[Errno 61] Connection refused" },
+    });
+    plantToken(home, TOKEN);
+    try {
+      const r = await report(home, at(s.port));
+      assert.match(
+        r.out,
+        /calls:\s+\*\*\* FAILED \*\*\* palace error: \[Errno 61\] Connection refused/,
+      );
+      assert.match(r.out, /state:\s+\*\*\* LISTENING, NOT ANSWERING CALLS \*\*\*/);
+      assert.equal(r.rc, 1);
+    } finally {
+      await s.close();
+    }
+  });
+
+  test("a usurping listener never receives the token and the call is NOT TESTED", async () => {
+    const home = newHome("rep-usurp");
+    const s = await standIn(401, undefined, { token: TOKEN });
+    plantToken(home, TOKEN);
+    try {
+      const r = await report(home, at(s.port, { MEMPALACE_MCP_EXPECTED_PID: "4343" }));
+      assert.match(r.out, /owner:\s+\*\*\* USURPED LISTENER \*\*\*/);
+      assert.match(r.out, /calls:\s+NOT TESTED \(the listener is not the supervised daemon\)/);
+      assert.deepEqual(s.authSeen, [], "a usurper received an authorization header");
+      assert.equal(r.rc, 1);
+    } finally {
+      await s.close();
+    }
+  });
+
+  test("no token file: NOT TESTED names the file, the variable that selected it, and creates no directory", async () => {
+    const home = newHome("rep-notoken");
+    const s = await standIn(401);
+    const palace = path.join(home, "missing", "palace");
+    try {
+      const r = await report(home, at(s.port, { MEMPALACE_PALACE_PATH: palace }));
+      assert.match(r.out, /calls:\s+NOT TESTED \(no usable token: bearer token file not found: /);
+      assert.match(r.out, /MEMPALACE_PALACE_PATH selected it: check that first/);
+      assert.equal(
+        fs.existsSync(path.join(home, "missing")),
+        false,
+        "the report created a directory",
+      );
+      assert.deepEqual(s.authSeen, []);
+      assert.equal(r.rc, 1);
+    } finally {
+      await s.close();
+    }
+  });
+
+  test("a token file with a character the launcher refuses: NOT TESTED, no throw", async () => {
+    const home = newHome("rep-badchar");
+    const s = await standIn(401);
+    const file = path.join(home, "bad-token");
+    fs.writeFileSync(file, `${TOKEN}\u0001\n`);
+    try {
+      const r = await report(home, at(s.port, { MEMPALACE_MCP_TOKEN_FILE: file }));
+      assert.match(
+        r.out,
+        /calls:\s+NOT TESTED \(no usable token: bearer token contains unexpected characters/,
+      );
+      assert.deepEqual(s.authSeen, []);
+    } finally {
+      await s.close();
+    }
+  });
+
+  test("authentication not enforced, or no listener: the call is NOT TESTED with its reason", async () => {
+    const home = newHome("rep-open");
+    const open = await standIn(200);
+    try {
+      const r = await report(home, at(open.port));
+      assert.match(r.out, /calls:\s+NOT TESTED \(authentication is not enforced\)/);
+      assert.deepEqual(open.authSeen, []);
+    } finally {
+      await open.close();
+    }
+    const port = await closedPort();
+    const down = await report(newHome("rep-down"), at(port));
+    assert.match(down.out, /state:\s+NOT SERVING/);
+    assert.match(down.out, /calls:\s+NOT TESTED \(no listener answers \/healthz\)/);
+  });
+});

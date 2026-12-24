@@ -16,13 +16,18 @@
 //     CREWRIG_TEST_SERVICE_BIN_DIR=stubDir).
 //   rig.assertIsolated()         throws when an axis is a production value.
 //   rig.installLauncher()        installs the TypeScript launcher program and record; returns the record path.
-//   startFakeMcp(port, code)     in-process node:http fake MCP server; resolves
+//   startFakeMcp(port, code, options?)  in-process node:http fake MCP server; resolves
 //     once listening: GET /healthz 200 "ok", other GET 404, POST answers `code`
-//     with `{}`. Returns {close(), port}.
+//     with `{}`. With `options.token`, a POST carrying that bearer and a `tools/call`
+//     gets the palace answer of `options.palace` (default: the expected "Drawer not
+//     found"; `hang` never answers). Returns {close(), port, authSeen}.
+//   plantToken(home, token)      writes the bearer token file the launcher and the status report
+//     read for the default palace under `home` (which does not exist), and returns its path.
 //   stubBin(dir, names?)         no-op executables (default claude gemini copilot agy).
 //   modeOf(file)                 permission bits, e.g. 0o600.
 //   freePort()                   a free loopback port.
 
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -36,8 +41,26 @@ import { cleanEnv, realTmp, REPO, which } from "./worktree-fixtures.ts";
 export const PROD_LABEL = "com.mempalace.mcp-server";
 export const PROD_UNIT = "mempalace-mcp-server";
 
+/** The error text MemPalace 3.12 answers to the status probe `mempalace_get_drawer` (spec 0252 R15). */
+export const STATUS_PROBE_ERROR = "Drawer not found: crewrig-status-probe";
+
+/** What a palace call with a valid bearer receives. */
+export type PalaceAnswer =
+  | { readonly kind: "text"; readonly error: string }
+  | { readonly kind: "http"; readonly status: number }
+  | { readonly kind: "hang" };
+
+export interface FakeMcpOptions {
+  /** The bearer the daemon accepts on POST /mcp; without it every POST answers `code`. */
+  readonly token?: string;
+  /** What a `tools/call` with the bearer receives. Default: the expected "Drawer not found". */
+  readonly palace?: PalaceAnswer;
+}
+
 export interface FakeMcp {
   readonly port: number;
+  /** The Authorization header of every POST /mcp, in arrival order. */
+  readonly authSeen: string[];
   close(): Promise<void>;
 }
 
@@ -86,7 +109,12 @@ export function stubBin(
   }
 }
 
-export function startFakeMcp(port: number, code: number): Promise<FakeMcp> {
+export function startFakeMcp(
+  port: number,
+  code: number,
+  options: FakeMcpOptions = {},
+): Promise<FakeMcp> {
+  const authSeen: string[] = [];
   const server = http.createServer((req, res) => {
     if (req.method === "GET") {
       const ok = req.url === "/healthz";
@@ -94,10 +122,30 @@ export function startFakeMcp(port: number, code: number): Promise<FakeMcp> {
       res.end(ok ? "ok" : "");
       return;
     }
-    req.resume();
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
     req.on("end", () => {
-      res.writeHead(code, { "content-type": "application/json" });
-      res.end("{}");
+      const auth = req.headers["authorization"];
+      if (auth !== undefined) authSeen.push(String(auth));
+      const body = Buffer.concat(chunks).toString("utf8");
+      const valid = options.token !== undefined && auth === `Bearer ${options.token}`;
+      if (!valid || !body.includes('"tools/call"')) {
+        res.writeHead(code, { "content-type": "application/json" });
+        res.end("{}");
+        return;
+      }
+      const palace = options.palace ?? { kind: "text", error: STATUS_PROBE_ERROR };
+      if (palace.kind === "hang") return;
+      if (palace.kind === "http") {
+        res.writeHead(palace.status, { "content-type": "application/json" });
+        res.end("{}");
+        return;
+      }
+      const text = JSON.stringify({ error: palace.error });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({ jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text }] } }),
+      );
     });
   });
   return new Promise((resolve, reject) => {
@@ -105,6 +153,7 @@ export function startFakeMcp(port: number, code: number): Promise<FakeMcp> {
     server.listen(port, "127.0.0.1", () => {
       resolve({
         port,
+        authSeen,
         close: () =>
           new Promise<void>((done) => {
             server.closeAllConnections();
@@ -113,6 +162,22 @@ export function startFakeMcp(port: number, code: number): Promise<FakeMcp> {
       });
     });
   });
+}
+
+/**
+ * The token file of the default palace under `home`, `~/.mempalace/server/<key>/token`, where the key is the
+ * SHA-256 of the palace path as the launcher resolves it when the palace does not exist (its parent's real
+ * path, then the basename). The palace itself is not created.
+ */
+export function plantToken(home: string, token: string): string {
+  const parent = path.join(home, ".mempalace");
+  fs.mkdirSync(parent, { recursive: true });
+  const resolved = path.join(fs.realpathSync.native(parent), "palace");
+  const key = createHash("sha256").update(resolved).digest("hex").slice(0, 24);
+  const file = path.join(parent, "server", key, "token");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${token}\n`, { mode: 0o600 });
+  return file;
 }
 
 export async function makeRig(): Promise<Rig> {
