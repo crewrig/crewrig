@@ -588,7 +588,10 @@ void (() => {
         const first = text.split(/\r?\n/).find((l) => l.trim() !== "") ?? "";
         if (first.trim() !== ev.header) {
           const why = t.forge === "gitlab" ? "on GitLab" : "with the same identity";
-          const message = `${why} the body must open with \`${ev.header}\`, found \`${first.trim().slice(0, 60)}\``;
+          const spelling = first.includes("REQUEST_CHANGES")
+            ? "; write REQUEST CHANGES with a space, not REQUEST_CHANGES"
+            : "";
+          const message = `${why} the body must open with \`${ev.header}\`, found \`${first.trim().slice(0, 60)}\`${spelling}`;
           human(`post-verdict: ${message}`);
           return done(1, { rung, command, posted: false }, [{ rule: "verdict-header", message }]);
         }

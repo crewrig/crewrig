@@ -215,7 +215,11 @@ void (() => {
       if (!VERDICT_WORDS.some((w) => text === ` ${w}`))
         out.push({
           rule: "verdict-word",
-          message: `verdict heading \`${l.trim()}\` does not name APPROVE, REQUEST CHANGES or COMMENT`,
+          message: `verdict heading \`${l.trim()}\` does not name APPROVE, REQUEST CHANGES or COMMENT${
+            l.includes("REQUEST_CHANGES")
+              ? "; write REQUEST CHANGES with a space, not REQUEST_CHANGES"
+              : ""
+          }`,
         });
     });
 

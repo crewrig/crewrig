@@ -36,6 +36,9 @@ function fixture(files: Record<string, string>, bare = false): string {
       fs.copyFileSync(path.join(REPO, cfg), path.join(dir, cfg));
     }
     fs.symlinkSync(path.join(REPO, "node_modules"), path.join(dir, "node_modules"), "dir");
+    // the linter runs the repository's oxlint and oxfmt only when git can list what it tracks (#2587)
+    const init = spawnSync("git", ["init", "-q"], { cwd: dir, encoding: "utf8" });
+    if (init.status !== 0) throw new Error(`git init failed in the fixture: ${init.stderr}`);
   }
   for (const [rel, content] of Object.entries(files))
     fs.writeFileSync(path.join(dir, rel), content);

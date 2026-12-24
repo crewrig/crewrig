@@ -10,9 +10,12 @@
 //   through Node's built-in type stripping). Non-.ts arguments and files under
 //   the built-copy trees are ignored.
 //
-// Tools resolve from ./node_modules/.bin, then PATH. A missing tool degrades
-// gracefully (exit 0 plus a one-line note), like the sibling lint-*.sh
-// scripts; with --require-tools a missing tool is a precondition failure (exit 3).
+// Tools resolve from the repository's own node_modules, then PATH. The repository's copy is run as
+// the JavaScript entry its package names in `bin`, with process.execPath (never a `.cmd`, never a
+// shell), and it is refused, with the reason, when git tracks anything under a node_modules
+// directory or git cannot list its files. A `.cmd` or `.bat` shim on PATH is not run either. A
+// missing tool degrades gracefully (exit 0 plus a one-line note that names the reason), like the
+// sibling lint-*.sh scripts; with --require-tools a missing tool is a precondition failure (exit 3).
 // Exit: 0 clean (max-lines warnings never fail), 1 findings, 2 usage error (unknown option or
 // --mode value), 3 an input is not a readable regular file, a tool is missing under
 // --require-tools, or oxlint/oxfmt failed to run. With --json it prints one
@@ -38,12 +41,133 @@ void (() => {
     line: number | null;
   }
 
-  /** Resolve a tool from ./node_modules/.bin, then PATH; `undefined` when absent. */
-  function resolveTool(name: string): string | undefined {
-    const local = path.join(process.cwd(), "node_modules", ".bin", name);
-    if (fs.existsSync(local)) return local;
-    const probe = cp.spawnSync(name, ["--version"], { encoding: "utf8" });
-    return probe.error === undefined && probe.status === 0 ? name : undefined;
+  /** The git binary on PATH, by absolute path: libuv searches the working directory first on Windows. */
+  function gitBinary(): string | undefined {
+    const win = process.platform === "win32";
+    for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
+      if (dir === "") continue;
+      const full = path.join(dir, win ? "git.exe" : "git");
+      try {
+        if (!fs.statSync(full).isFile()) continue;
+        if (!win) fs.accessSync(full, fs.constants.X_OK);
+        return full;
+      } catch {
+        // try the next directory
+      }
+    }
+    return undefined;
+  }
+
+  /** The stdout of `git <args>` in `cwd`; `undefined` when git cannot run or exits non-zero. */
+  function git(cwd: string, args: string[]): string | undefined {
+    const bin = gitBinary();
+    if (bin === undefined) return undefined;
+    const res = cp.spawnSync(bin, args, {
+      cwd,
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return res.error === undefined && res.status === 0 ? res.stdout.toString("utf8") : undefined;
+  }
+
+  /** Every path git tracks under a node_modules directory in any letter case, and a node_modules entry itself. */
+  const TRACKED_NODE_MODULES = [
+    ":(icase)node_modules",
+    ":(icase,glob)**/node_modules",
+    ":(icase,glob)**/node_modules/**",
+  ];
+
+  /** A tool to run: `file` with `lead` before the arguments (process.execPath and a JavaScript entry, or a PATH name). */
+  type Runnable = { file: string; lead: string[] };
+  /** How a tool was located: runnable, or `skip` with the reason it is not run, or `undefined` when absent. */
+  type Resolved = Runnable | { skip: string } | undefined;
+
+  /**
+   * The repository's own copy of the package `pkg`, run as the JavaScript entry its `bin` names.
+   * The git checks come first: a copy the pull request could have supplied is never run.
+   */
+  function localTool(pkg: string): Resolved {
+    const cwd = process.cwd();
+    const top = git(cwd, ["rev-parse", "--show-toplevel"]);
+    const refuse = (why: string): Resolved => ({
+      skip: `${pkg} not found on PATH; the repository-local copy was refused ${why}`,
+    });
+    if (top === undefined) {
+      if (!fs.existsSync(path.join(cwd, "node_modules", pkg))) return undefined;
+      return refuse("because git could not list the tracked files");
+    }
+    const base = top.trim();
+    const tracked = git(base, ["ls-files", "-z", "--", ...TRACKED_NODE_MODULES]);
+    if (tracked === undefined) return refuse("because git could not list the tracked files");
+    const first = tracked.split("\0").find((p) => p !== "");
+    if (first !== undefined)
+      return refuse(`because node_modules is tracked by git (first: ${first})`);
+    const pkgDir = path.join(base, "node_modules", pkg);
+    let spec: unknown;
+    try {
+      spec = (
+        JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")) as { bin?: unknown }
+      ).bin;
+    } catch {
+      return undefined;
+    }
+    const rel =
+      typeof spec === "string"
+        ? spec
+        : typeof spec === "object" && spec !== null
+          ? (spec as Record<string, unknown>)[pkg]
+          : undefined;
+    if (typeof rel !== "string") return undefined;
+    let realPkg: string;
+    let entry: string;
+    try {
+      realPkg = fs.realpathSync(pkgDir);
+      entry = fs.realpathSync(path.resolve(pkgDir, rel));
+    } catch {
+      return undefined;
+    }
+    if (!entry.startsWith(`${realPkg}${path.sep}`))
+      return refuse("because its bin entry lies outside its package");
+    if (!fs.statSync(entry).isFile()) return undefined;
+    return { file: process.execPath, lead: [entry] };
+  }
+
+  /** The first `name<ext>` file on PATH; `undefined` when none. */
+  function onPath(name: string, ext: string): string | undefined {
+    for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
+      if (dir === "") continue;
+      const full = path.join(dir, `${name}${ext}`);
+      try {
+        if (fs.statSync(full).isFile()) return full;
+      } catch {
+        // try the next directory
+      }
+    }
+    return undefined;
+  }
+
+  /** A tool on PATH: run by name where that works (POSIX), by absolute `.exe` on Windows; a shim is not run. */
+  function pathTool(name: string): Resolved {
+    if (process.platform !== "win32") {
+      const probe = cp.spawnSync(name, ["--version"], { encoding: "utf8" });
+      return probe.error === undefined && probe.status === 0 ? { file: name, lead: [] } : undefined;
+    }
+    const exe = onPath(name, ".exe");
+    if (exe !== undefined) return { file: exe, lead: [] };
+    if (onPath(name, ".cmd") !== undefined || onPath(name, ".bat") !== undefined)
+      return {
+        skip: `${name} is on PATH only as a .cmd or .bat shim, which is not run without a shell`,
+      };
+    return undefined;
+  }
+
+  /** The tool to run: the repository's copy first, then PATH; `skip` (with its reason) when neither runs. */
+  function resolveTool(name: string): Resolved {
+    const local = localTool(name);
+    if (local !== undefined && "file" in local) return local;
+    const fromPath = pathTool(name);
+    if (fromPath !== undefined && "file" in fromPath) return fromPath;
+    return local ?? fromPath;
   }
 
   function field(obj: object, key: string): unknown {
@@ -103,8 +227,8 @@ void (() => {
     found.push(severity === undefined ? { rule, message } : { rule, message, severity });
   }
 
-  function lint(tool: string, files: string[]): number {
-    const res = cp.spawnSync(tool, ["--type-aware", "--format=json", ...files], {
+  function lint(tool: Runnable, files: string[]): number {
+    const res = cp.spawnSync(tool.file, [...tool.lead, "--type-aware", "--format=json", ...files], {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     });
@@ -133,10 +257,10 @@ void (() => {
     return status;
   }
 
-  function format(tool: string, files: string[]): number {
+  function format(tool: Runnable, files: string[]): number {
     const res = cp.spawnSync(
-      tool,
-      ["--list-different", "--no-error-on-unmatched-pattern", ...files],
+      tool.file,
+      [...tool.lead, "--list-different", "--no-error-on-unmatched-pattern", ...files],
       {
         encoding: "utf8",
         maxBuffer: 64 * 1024 * 1024,
@@ -223,19 +347,30 @@ void (() => {
       return finish(3, files);
     }
     let status = 0;
-    const steps: Array<[string, (tool: string, f: string[]) => number]> = [];
+    const steps: Array<[string, (tool: Runnable, f: string[]) => number]> = [];
     if (mode !== "format") steps.push(["oxlint", lint]);
     if (mode !== "lint") steps.push(["oxfmt", format]);
     for (const [name, run] of steps) {
       const tool = resolveTool(name);
-      if (tool === undefined) {
+      if (tool === undefined || "skip" in tool) {
+        // every skip names its reason: not installed, or the repository's copy refused (and why)
+        const head = tool === undefined ? `${name} not found` : tool.skip;
+        const kind = name === "oxlint" ? "lint" : "format";
         if (requireTools) {
-          const message = `${name} not found (run \`task lint-bootstrap\` or \`npm ci\`)`;
+          const message =
+            tool === undefined
+              ? `${head} (run \`task lint-bootstrap\` or \`npm ci\`)`
+              : `${head}; run \`task lint-bootstrap\` or \`npm ci\`, or drop --require-tools`;
           report("precondition", message, `${NAME}: ${message}`);
           status = Math.max(status, 3);
         } else {
-          const message = `${name} not found — skipping ${name === "oxlint" ? "lint" : "format"} check.`;
-          report("tool-unavailable", message, `${NAME}: ${message}`, "warning");
+          const message = `${head} — skipping ${kind} check.`;
+          report(
+            tool === undefined ? "tool-unavailable" : "tool-refused",
+            message,
+            `${NAME}: ${message}`,
+            "warning",
+          );
         }
         continue;
       }

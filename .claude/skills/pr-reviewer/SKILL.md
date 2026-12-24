@@ -11,7 +11,7 @@ allowed-tools:
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.9.0"
+    version: "3.0.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -36,7 +36,7 @@ Six steps, in order. Skipping ahead is how a review ends up approving a change w
 Run `node scripts/ci-preflight.ts <pr> --json --seat-ticket <N>` (add `--required` when the repository distinguishes required checks), where `<N>` is the ticket of the brief's `seat` key; a spec pull request passes when its title or body names that ticket. Give every script of the review the same `--forge` and `--repo`, or the URL as `<pr>`: the brief's `forge` and `repo` keys, else the `artifact` URL, else the checkout's remote, which names the forge.
 
 - Exit `0`: every check passes; continue.
-- Exit `1`: read `data.verdict_ceiling`. A failing check caps the verdict at `REQUEST_CHANGES` (or `COMMENT` when the failure is clearly an infrastructure flake, said explicitly with the job name). A pending check caps it at `COMMENT` with the verdict stated as deferred until CI resolves.
+- Exit `1`: read `data.verdict_ceiling`. A failing check caps the verdict at `REQUEST CHANGES` (or `COMMENT` when the failure is clearly an infrastructure flake, said explicitly with the job name). A pending check caps it at `COMMENT` with the verdict stated as deferred until CI resolves.
 - Exit `3`: the forge CLI is unusable; say so in the verdict instead of guessing a status. On rule `seat-mismatch`, stop, post nothing and return the mismatch to the orchestrator.
 
 To wait for CI, make ONE call: `gh pr checks <pr> --watch` (other forges: `references/forge-commands.md`) in the foreground, with the longest timeout the tool allows (a background task does not wake every session). Never wait with a `sleep`, an `until` loop, a monitor or repeated queries, since each re-reads a large context. Never end your turn to wait; nothing wakes a session that did. If CI is still pending at the timeout, post the verdict capped at `COMMENT` with the CI status; do not wait again.

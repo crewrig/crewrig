@@ -1,10 +1,14 @@
 // lint-markdown.ts — Markdown linter for PR review.
 // Checks: markdownlint (if available).
 // Usage: node lint-markdown.ts [--json] [--require-tools] [--] <file1.md> [file2.md ...]
+// Tool: markdownlint on PATH, else the repository's own markdownlint-cli, run as the JavaScript
+// entry its package.json names in `bin` with process.execPath (never a `.cmd`, never a shell). The
+// repository's copy is refused, and the skip says why, when git tracks anything under a node_modules
+// directory or git cannot list its files: the pull request under review could have supplied it.
 // Exit 0 = no finding, 1 = findings, 2 = usage error, 3 = an input is unreadable or, with
-// --require-tools, markdownlint is missing. Without --require-tools a missing markdownlint
-// degrades gracefully (exit 0 with a one-line note on stdout). With --json it prints one
-// {ok, data, findings} object on stdout and the human text on stderr.
+// --require-tools, markdownlint is missing or refused. Without --require-tools a missing markdownlint
+// degrades gracefully (exit 0 with a one-line note on stdout). Every skip names its reason. With
+// --json it prints one {ok, data, findings} object on stdout and the human text on stderr.
 // Self-contained on purpose: no import, built-ins through process.getBuiltinModule.
 
 process.removeAllListeners("warning");
@@ -67,6 +71,93 @@ void (async () => {
       fs.closeSync(fd);
       fs.rmSync(tmp, { force: true });
     }
+  }
+
+  /** The git binary on PATH, by absolute path: libuv searches the working directory first on Windows. */
+  function gitBinary(): string | undefined {
+    const win = process.platform === "win32";
+    for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
+      if (dir === "") continue;
+      const full = path.join(dir, win ? "git.exe" : "git");
+      try {
+        if (!fs.statSync(full).isFile()) continue;
+        if (!win) fs.accessSync(full, fs.constants.X_OK);
+        return full;
+      } catch {
+        // try the next directory
+      }
+    }
+    return undefined;
+  }
+
+  /** The stdout of `git <args>` in `cwd`; `undefined` when git cannot run or exits non-zero. */
+  function git(cwd: string, args: string[]): string | undefined {
+    const bin = gitBinary();
+    if (bin === undefined) return undefined;
+    const res = cp.spawnSync(bin, args, {
+      cwd,
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return res.error === undefined && res.status === 0 ? res.stdout.toString("utf8") : undefined;
+  }
+
+  /** Every path git tracks under a node_modules directory in any letter case, and a node_modules entry itself. */
+  const TRACKED_NODE_MODULES = [
+    ":(icase)node_modules",
+    ":(icase,glob)**/node_modules",
+    ":(icase,glob)**/node_modules/**",
+  ];
+
+  /**
+   * The repository's own copy of the package `pkg`, run as the JavaScript entry its `bin` names:
+   * `{file, lead}` to run, `{refused}` with the reason it may not be used, `undefined` when it is not
+   * installed. The git checks come first: a copy the pull request could have supplied is never run.
+   */
+  function localTool(
+    cwd: string,
+    pkg: string,
+    name: string,
+  ): { file: string; lead: string[] } | { refused: string } | undefined {
+    const top = git(cwd, ["rev-parse", "--show-toplevel"]);
+    if (top === undefined) {
+      if (!fs.existsSync(path.join(cwd, "node_modules", pkg))) return undefined;
+      return { refused: "because git could not list the tracked files" };
+    }
+    const base = top.trim();
+    const tracked = git(base, ["ls-files", "-z", "--", ...TRACKED_NODE_MODULES]);
+    if (tracked === undefined) return { refused: "because git could not list the tracked files" };
+    const first = tracked.split("\0").find((p) => p !== "");
+    if (first !== undefined)
+      return { refused: `because node_modules is tracked by git (first: ${first})` };
+    const pkgDir = path.join(base, "node_modules", pkg);
+    let spec: unknown;
+    try {
+      spec = (
+        JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")) as { bin?: unknown }
+      ).bin;
+    } catch {
+      return undefined;
+    }
+    const rel =
+      typeof spec === "string"
+        ? spec
+        : typeof spec === "object" && spec !== null
+          ? (spec as Record<string, unknown>)[name]
+          : undefined;
+    if (typeof rel !== "string") return undefined;
+    let realPkg: string;
+    let entry: string;
+    try {
+      realPkg = fs.realpathSync(pkgDir);
+      entry = fs.realpathSync(path.resolve(pkgDir, rel));
+    } catch {
+      return undefined;
+    }
+    if (!entry.startsWith(`${realPkg}${path.sep}`))
+      return { refused: "because its bin entry lies outside its package" };
+    if (!fs.statSync(entry).isFile()) return undefined;
+    return { file: process.execPath, lead: [entry] };
   }
 
   interface Finding {
@@ -138,24 +229,37 @@ void (async () => {
     );
     return;
   }
-  const tool = findTool("markdownlint");
-  if (tool === undefined) {
+  const onPath = findTool("markdownlint");
+  const local =
+    onPath === undefined ? localTool(process.cwd(), "markdownlint-cli", "markdownlint") : undefined;
+  let invoke: { tool: string; args: string[] } | undefined;
+  if (onPath !== undefined) invoke = { tool: onPath, args: files };
+  else if (local !== undefined && "file" in local)
+    invoke = { tool: local.file, args: [...local.lead, ...files] };
+  if (invoke === undefined) {
+    // every skip names its reason: not installed, or the repository's copy refused and why
+    const refused = local !== undefined && "refused" in local ? local.refused : undefined;
+    const head =
+      refused === undefined
+        ? "markdownlint not found"
+        : `markdownlint not found on PATH; the repository-local copy was refused ${refused}`;
     if (requireTools) {
-      log(`${NAME}: markdownlint not found — install it or drop --require-tools.\n`);
-      finish(3, null, [{ rule: "precondition", message: "markdownlint not found" }]);
+      const hint = refused === undefined ? "install it" : "install it on PATH";
+      log(`${NAME}: ${head} — ${hint} or drop --require-tools.\n`);
+      finish(3, null, [{ rule: "precondition", message: head }]);
       return;
     }
-    log(`${NAME}: markdownlint not found — skipping.\n`);
+    log(`${NAME}: ${head} — skipping.\n`);
     finish(0, { files }, [
       {
-        rule: "tool-unavailable",
+        rule: refused === undefined ? "tool-unavailable" : "tool-refused",
         severity: "warning",
-        message: "markdownlint not found; the check was skipped",
+        message: `${head}; the check was skipped`,
       },
     ]);
     return;
   }
-  const res = run(tool, files);
+  const res = run(invoke.tool, invoke.args);
   if (res.status === 0) {
     finish(0, { files }, []);
     return;
