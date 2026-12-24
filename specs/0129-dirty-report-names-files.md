@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 719
-version: 1.0.0
+version: 1.1.0
 ---
 
 # The sync refusal names the files it found, never the directory holding them
@@ -36,7 +36,9 @@ occasion to be invented.
 4. The refusal SHALL state the restoration as a targeted operation over the named files, and
    SHALL warn against restoring the containing directory. Requirement 2 removes the occasion
    for the destructive move; this requirement removes the ambiguity for an adopter who
-   already knows the directory-level habit.
+   already knows the directory-level habit. A file that upstream removed, or whose place
+   upstream takes (spec 0064 R8, R11), has no version to restore: it is reported in a block
+   of its own, with its own remedy, and never in the list of files to restore.
 5. A manifest entry that resolves to a single file SHALL be reported exactly as it is today.
    Its report is already precise, and changing it would churn the one path that never had
    this defect.
@@ -46,7 +48,9 @@ occasion to be invented.
 8. The cost of the non-refusing path SHALL NOT increase. The guard already visits every
    member of every directory entry when nothing is modified, because the early exit it
    performs is only reachable once something is; completeness is therefore free where it is
-   paid every run, and paid only where the adopter is already stopped.
+   paid every run, and paid only where the adopter is already stopped. The classification
+   of spec 0064 R7 is the one addition: one listing of the tracked files per directory entry,
+   and a history lookup only for a file that upstream does not have.
 9. A regression case SHALL cover a manifest entry that resolves to a **directory** with
    exactly one modified member, asserting that the report names that member and does not
    name the directory. The existing suite covers the dirty guard only through a manifest

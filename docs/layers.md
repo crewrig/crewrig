@@ -215,6 +215,8 @@ skill and command trees reach no mapping, so they stay `strict` (R45).
 While governed by `strict`, their organization-owned compiled outputs
 (corresponding to active definitions under `artifacts/org/`) are preserved
 across upstream synchronization rather than purged as orphans (spec 0204).
+A locally edited file that upstream removed halts the sync under `strict`, and is
+removed with a notice under `regenerable` (spec 0064 R8).
 
 An adopting organization may activate only a subset of CLIs; the sync
 mechanism respects this scope. The detailed assembly model (which CLI outputs

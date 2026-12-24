@@ -836,6 +836,10 @@
       "kind": "tooling",
       "reason": "lists one directory of the upstream FETCH_HEAD to reconcile an adopter's copy; a sync tool, not a suite"
     },
+    "scripts/tests/lib/sync-fixture.ts": {
+      "kind": "tooling",
+      "reason": "snapshots the index of a temporary fixture repository to prove that a refused sync wrote nothing; it never lists this repository"
+    },
     "scripts/lib/ts-scope.ts": {
       "kind": "tooling",
       "reason": "the tracked-path list of the TypeScript scope of the ratchet and lint checks; a shared helper of the checks, not a suite"

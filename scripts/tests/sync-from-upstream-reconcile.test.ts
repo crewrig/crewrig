@@ -135,4 +135,23 @@ describe("G3 reconcile_dir (spec 0021)", () => {
       "file was added on a shallow clone",
     );
   });
+
+  test("n non-ASCII names: a new file is added, a customised one is kept", () => {
+    const NEW = "config/expertise/\u00e9quipe.md";
+    const CUSTOM = "config/expertise/caf\u00e9.md";
+    const upstream = makeUpstream(sr, [
+      { [CUSTOM]: "upstream cafe v1" },
+      { [CUSTOM]: "upstream cafe v2", [NEW]: "upstream equipe" },
+    ]);
+    const adopter = makeAdopter(sr, {
+      upstream,
+      manifest: MANIFEST,
+      files: { [CUSTOM]: "upstream cafe v1" },
+    });
+    writeFile(adopter, CUSTOM, "ORG customised cafe\n");
+    const out = runSync(sr, adopter);
+    assert.equal(out.status, 0, why(out));
+    assert.equal(read(adopter, NEW), "upstream equipe");
+    assert.equal(read(adopter, CUSTOM), "ORG customised cafe\n");
+  });
 });

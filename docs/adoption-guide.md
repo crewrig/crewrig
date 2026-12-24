@@ -587,6 +587,10 @@ every session. Remove the entries named after each component, for the CLI in use
 Both skills stay. `git pull` or `sync-from-upstream` removes each agent source and its compiled copies.
 After a sync, a committed local edit can be recovered from git history; an uncommitted one cannot.
 
+**Commit or copy your edits before you sync.** A sync runs the version of the script you already have, so the refusal to
+delete an edited file (#2575, [Dirty-core refusal](#dirty-core-refusal)) works only from the sync after the one that
+brings it to you.
+
 A copy in your home stays until you delete it: `agents/<name>.md` under `~/.claude`, `~/.gemini`, `~/.copilot` or
 `~/.gemini/config`, placed by hand, or the directory or link `~/.gemini/agents/<name>/`, left by
 `task install-workspace` or `link-workspace` before 7 June 2026. `task unlink-component TYPE=agents NAME=<name>`
@@ -684,6 +688,41 @@ is never itself reported: what you see is what you modified.
    sync. The `.crewrig/core-paths.txt` manifest lists exactly which paths
    are considered core; files outside that list are overlay and are always
    left untouched by the sync.
+
+**A file that upstream removed.** There is no upstream version to go back to, so
+such a file is listed in a block of its own, under `removed upstream but hold
+local edits`. A committed edit counts as well as an uncommitted one. A file you
+never edited, even an old version, is simply removed.
+
+1. To keep your edit, copy the file outside the core-layer paths first.
+2. Accept the removal with `git rm -f -- <path>`, then run the sync again.
+
+**A path that upstream now needs.** When upstream ships a directory where you
+have a file, or a file where you have a directory, the sync cannot keep both.
+It stops and lists the path. Move what you want to keep outside the core-layer
+paths and delete the rest. When the path is a directory, commit the removal
+before you run the sync again.
+
+**What the sync says without stopping:**
+
+| Line | Meaning |
+|---|---|
+| `Removed (upstream-deleted): <path>` | Upstream does not have the file, and its content is in upstream's or your own git history. |
+| `Removed (upstream-deleted, held a local edit): <path>` | Same, in a compiled agent directory (`regenerable`), where your copy was edited. A committed edit can be recovered from git history; an uncommitted one cannot. |
+| `Replaced (path taken upstream, held a local edit): <path>` | Same directories: a file or directory of the other type took the place of your edited file. |
+| `Preserved (not in upstream, uncommitted; ...): <path>` | You added this file in a core directory and its content is in no commit, so the sync keeps it. Move it to an overlay path: once it is committed, a later sync removes it. |
+
+On a shallow clone, git may not know that upstream once shipped a file. An
+uncommitted edit of such a file is then kept with the `Preserved` line instead
+of stopping the sync. Use a full clone for exact results.
+
+### Sync refuses because it cannot list files {#sync-cannot-list-files}
+
+**Effect:** `node scripts/sync-from-upstream.ts` exits 1 with
+`Error: cannot list the files of '<path>'`, before it changes anything.
+
+**Resolution:** Run the command from the root of the repository, not from a
+subdirectory.
 
 ### Release workflow fails with "Could not resolve to an issue or pull request" {#release-workflow-inert-on-fork}
 

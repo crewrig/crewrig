@@ -223,7 +223,8 @@ policy (not `strict`), an upstream synchronization no longer aborts when
 your regenerated outputs diverge from upstream's own. `node
 scripts/sync-from-upstream.ts` restores each diverged agent output from
 upstream and reports which ones it restored over — re-run the build
-afterward to regenerate them from your override again. Run
+afterward to regenerate them from your override again. It removes an output that
+upstream retired, and says so when that output had diverged. Run
 `node scripts/lib/node-floor-guard.js` first on an unverified Node.js: the command
 needs Node.js 24 or later; `node scripts/sync-from-upstream.ts` remains a
 forwarding shim. The compiled skill

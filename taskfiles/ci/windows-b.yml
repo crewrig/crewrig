@@ -36,7 +36,7 @@ tasks:
     desc: Windows proof of sync from upstream (CI mirror of the windows-latest job)
     cmds:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/sync-from-upstream-windows.test.ts
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/sync-from-upstream-policies.test.ts scripts/tests/sync-from-upstream-reconcile.test.ts scripts/tests/sync-from-upstream-orphans.test.ts scripts/tests/sync-from-upstream-dirty-report.test.ts scripts/tests/sync-from-upstream-preserve.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/sync-from-upstream-policies.test.ts scripts/tests/sync-from-upstream-reconcile.test.ts scripts/tests/sync-from-upstream-orphans.test.ts scripts/tests/sync-from-upstream-removed-edits.test.ts scripts/tests/sync-from-upstream-collisions.test.ts scripts/tests/sync-from-upstream-dirty-report.test.ts scripts/tests/sync-from-upstream-preserve.test.ts
   # Spec 0253 R27, R17: the history import row's copy of the Windows template above.
   # pwsh is the interpreter of the one step. The suite spawns no `bash` and no `.cmd`
   # (Node.js refuses to spawn one without a shell): it runs the TypeScript entries

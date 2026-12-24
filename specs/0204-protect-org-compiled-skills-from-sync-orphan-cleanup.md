@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1137
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Protect organization-owned compiled skills from synchronization orphan cleanup
@@ -81,10 +81,12 @@ upstream orphans.
    notices for preserved organization-tier compiled skills and commands.
 3. The synchronization process SHALL continue to delete locally tracked files
    in strict compiled directories when those files are absent from upstream
-   and do not correspond to active organization-tier component definitions.
+   and do not correspond to active organization-tier component definitions,
+   subject to spec 0064 R7 to R13 (edited and uncommitted files).
 4. When an organization-tier component definition is removed from the
    repository, subsequent synchronization SHALL treat any remaining locally
-   tracked compiled outputs for that component as orphans and remove them.
+   tracked compiled outputs for that component as orphans and remove them,
+   except an uncommitted one, which spec 0064 R10 keeps and reports.
 5. The synchronization manifest `.crewrig/core-paths.txt` policies for
    compiled skill and command trees SHALL remain strict.
 6. The dirty-detection phase for strict directories SHALL continue to abort
