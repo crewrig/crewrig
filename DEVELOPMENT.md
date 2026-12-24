@@ -719,7 +719,7 @@ What is recorded:
 
 - `UserPromptSubmit` → `[USER] <raw prompt text>`
 - `PostToolUse` → `[TOOL] <tool-name>: <command/path/pattern>`
-- `Stop` → `[AGENT] Session turn completed`
+- `Stop` → `[AGENT] <summary>`, when the CLI's transcript yields a summary of the turn. Without a summary nothing is recorded: an entry that only says that a turn ended carries no information, and each write makes every other MemPalace call wait. **On Claude Code the summary is always empty, so `Stop` records nothing.** Claude Code writes the assistant's text in transcript lines of the type `assistant`, which the hook does not read (spec 0247 requirement 11). The hook stays registered on `Stop`. Antigravity CLI still records its turn marker, which carries the termination reason.
 - `SessionEnd` → `[SESSION] SessionEnd: <source>`
 
 Each entry is stored as a drawer in `wing="transcripts"`, `room="<project-name>-<YYYY-MM-DD>-<session-id[:8]>"`. Content is capped at 4,000 characters per drawer. The `transcripts` wing is excluded from default MemPalace semantic searches — see [`config/TOOLS.md`](config/TOOLS.md) (Memory Activation Protocol section) for the rationale.

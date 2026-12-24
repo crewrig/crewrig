@@ -37,12 +37,22 @@ export interface SyncRoot {
   dispose(): void;
 }
 
+/**
+ * Background maintenance and automatic gc off, as the ini text of a git configuration file. A fixture commit otherwise
+ * starts a detached `git maintenance run --auto` that creates and removes `.git/objects/maintenance.lock` while
+ * `snapshot()` reads the tree (ENOENT). The same switches as `scripts/tests/lib/author-rig.ts`.
+ */
+export const NO_BACKGROUND_MAINTENANCE_INI =
+  "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n\tautoDetach = false\n";
+
 export function createSyncRoot(prefix = "crewrig-sync-"): SyncRoot {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   const globalConfig = path.join(root, "gitconfig");
+  // No background maintenance in any child of this root (see NO_BACKGROUND_MAINTENANCE_INI).
   fs.writeFileSync(
     globalConfig,
-    "[user]\n\tname = Test\n\temail = test@example.com\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n",
+    "[user]\n\tname = Test\n\temail = test@example.com\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n" +
+      NO_BACKGROUND_MAINTENANCE_INI,
   );
   const env: NodeJS.ProcessEnv = {
     ...scrubGitEnv(process.env),

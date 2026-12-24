@@ -1,10 +1,11 @@
 // Tests for the GIT_* scrub in the shared git-backed test helpers (spec 0279 R21(c)).
 // Git exports GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_PREFIX to a hook; a helper that copies
 // process.env into a fixture child would let that child act on the real repository. Each test pollutes
-// process.env with sentinels, calls the helper's env builder and asserts no sentinel survives. Git is
-// never run here.
+// process.env with sentinels, calls the helper's env builder and asserts no sentinel survives. Git runs
+// only in the sync-fixture tests, in their own temporary roots, to check the configuration they set.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,7 +19,7 @@ import { gitEnv as rangeScanGitEnv } from "./lib/mempalace-range-scan.ts";
 import { childEnv as reserveChildEnv } from "./lib/reserve-spec-id-fixture.ts";
 import { childEnv as specIdChildEnv } from "./lib/spec-id-fixture.ts";
 import { lintEnv } from "./lib/spec-linter-fixtures.ts";
-import { createSyncRoot } from "./lib/sync-fixture.ts";
+import { createSyncRoot, git, initRepo, writeFile } from "./lib/sync-fixture.ts";
 import { cleanEnv as worktreeCleanEnv } from "./lib/worktree-fixtures.ts";
 
 const SENTINELS: Readonly<Record<string, string>> = {
@@ -110,8 +111,40 @@ describe("test helpers scrub the inherited GIT_* environment (R21(c))", () => {
     try {
       assertClean(sr.env, "sync-fixture createSyncRoot");
       assert.equal(sr.env.GIT_CONFIG_NOSYSTEM, "1");
+      // Background maintenance off in every git child: a detached maintenance run races snapshot().
+      for (const [key, value] of [
+        ["maintenance.auto", "false"],
+        ["gc.auto", "0"],
+        ["gc.autoDetach", "false"],
+      ]) {
+        const got = spawnSync("git", ["config", "--get", key], {
+          cwd: sr.root,
+          env: sr.env,
+          encoding: "utf8",
+        });
+        assert.equal(got.stdout.trim(), value, `${key} under sr.env (exit ${got.status})`);
+      }
     } finally {
       sr.dispose(); // removes only the mkdtemp root createSyncRoot made
+    }
+  });
+
+  it("sync-fixture createSyncRoot: a traced commit starts no maintenance run", () => {
+    const sr = createSyncRoot("git-env-helpers-trace-");
+    try {
+      const repo = sr.fresh("trace-repo");
+      initRepo(sr, repo);
+      writeFile(repo, "probe.txt", "probe\n");
+      git(sr, repo, "add", "-A");
+      const commit = spawnSync("git", ["commit", "-q", "-m", "trace probe"], {
+        cwd: repo,
+        env: { ...sr.env, GIT_TRACE: "1" },
+        encoding: "utf8",
+      });
+      assert.equal(commit.status, 0, commit.stderr);
+      assert.doesNotMatch(commit.stderr, /maintenance run|gc --auto/);
+    } finally {
+      sr.dispose();
     }
   });
 

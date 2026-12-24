@@ -68,9 +68,9 @@ All variables are optional and have safe defaults.
 ### Mirror
 
 - **`CREWRIG_USAGE_MIRROR`** — Set to `0` to disable automatic mirror catch-up on write. Pending markers are still created; only the detached spawn is skipped. Default: enabled (not `0`).
-- **`CREWRIG_USAGE_MIRROR_BACKOFF_MS`** — Backoff duration after MemPalace becomes unreachable before attempting another catch-up. Defaults to `600000` (10 minutes). While this duration is active, no new catch-up is spawned, though pending markers accumulate.
-- **`CREWRIG_USAGE_MIRROR_LOCK_STALE_MS`** — Staleness threshold for the mirror catch-up lock. A lock older than this is considered stale and may be forcibly acquired. Defaults to `900000` (15 minutes).
-- **`CREWRIG_USAGE_MIRROR_WAIT_MS`** — Only consulted by an *explicit* catch-up (see below). Bound on how long it polls a contended lock before giving up. Defaults to `CREWRIG_USAGE_MIRROR_LOCK_STALE_MS`, so in practice an explicit catch-up always succeeds — a peer that never releases the lock is, by definition, stale by then.
+- **`CREWRIG_USAGE_MIRROR_BACKOFF_MS`** — Backoff duration after MemPalace becomes unreachable before attempting another catch-up. Defaults to `600000` (10 minutes). While this duration is active, no new catch-up is spawned, though pending markers accumulate. After a call that timed out, the backoff is 2 minutes, or this value when it is shorter (see *Unreachable backoff*).
+- **`CREWRIG_USAGE_MIRROR_LOCK_STALE_MS`** — Staleness threshold for the mirror catch-up lock. A running catch-up refreshes its lock after each call, so a lock older than this belongs to a process that died, and may be forcibly acquired. Defaults to `900000` (15 minutes).
+- **`CREWRIG_USAGE_MIRROR_WAIT_MS`** — Only consulted by an *explicit* catch-up (see below). Bound on how long it polls a contended lock before giving up. Defaults to `CREWRIG_USAGE_MIRROR_LOCK_STALE_MS`. A write-time catch-up ends after 10 minutes, so an explicit one normally gets the lock. When another explicit catch-up runs for longer than this bound, the command says that it gave up and exits 1.
 - **`CREWRIG_USAGE_MIRROR_TOOL_ERROR_BREAKER`** — Count of consecutive per-record `tool-error` answers within a single catch-up pass before the pass stops early, to bound the cost of a persistently failing backlog. A failing record's pending marker has its mtime bumped so it is deprioritized behind the rest of the backlog on the next pass, rather than blocking it forever. Defaults to `5`.
 
 ### Drain (spool → journal)
@@ -125,7 +125,7 @@ Mirroring is gated by the presence of MemPalace's token file (checked at write t
 When the token file is present:
 
 1. A pending marker is created at `<root>/mirror/pending/<cli>/<period>/<recordId>`.
-2. The unreachable stamp is checked. If it exists and is younger than `CREWRIG_USAGE_MIRROR_BACKOFF_MS`, the write returns without spawning.
+2. The unreachable stamp is checked. If it exists and is younger than its backoff (see *Unreachable backoff*), the write returns without spawning.
 3. Otherwise, a detached catch-up process (`process.execPath scripts/lib/usage-store/mirror.js --from-write`, the shipped module itself, spawned with no shell and no `bash`; a failed spawn never changes the write outcome, the pending marker is the recovery) is spawned to move markers from `pending/` to `mirrored/` by creating drawers in MemPalace.
 
 ### Explicit vs. write-time catch-up, and the mirror lock
@@ -133,13 +133,27 @@ When the token file is present:
 Every catch-up (write-time or operator-invoked) serializes on a single `mirror.lock` file. The two callers treat contention differently:
 
 - **Write-time (detached, `--from-write`)** — a single, non-blocking lock attempt. If another child already holds the lock, this one exits immediately with nothing done; the sibling in progress owns the drain, and the next write's own spawn will retry if pending markers remain.
-- **Explicit (`node scripts/usage-mirror.ts`, with or without `--reconcile`, invoked by an operator or CI without `--from-write`)** — on a contended lock, polls every 100 ms until the lock is released or goes stale (bounded by `CREWRIG_USAGE_MIRROR_WAIT_MS`, defaulting to `CREWRIG_USAGE_MIRROR_LOCK_STALE_MS`), then runs its own pass. This is what lets an operator run `usage-mirror.ts` right after a batch of writes and rely on every marker pending at that moment having been attempted, rather than silently losing the race to a detached write-time child and returning having mirrored nothing.
+- **Explicit (`node scripts/usage-mirror.ts`, with or without `--reconcile`, invoked by an operator or CI without `--from-write`)** — on a contended lock, polls every 100 ms until the lock is released or goes stale (bounded by `CREWRIG_USAGE_MIRROR_WAIT_MS`, defaulting to `CREWRIG_USAGE_MIRROR_LOCK_STALE_MS`), then runs its own pass. This is what lets an operator run `usage-mirror.ts` right after a batch of writes and rely on every marker pending at that moment being attempted while the daemon answers, rather than silently losing the race to a detached write-time child and returning having mirrored nothing. The run can stop earlier, for example when the daemon stops answering, or when MemPalace refuses several records in a row (see `CREWRIG_USAGE_MIRROR_TOOL_ERROR_BREAKER`): it then prints how many records are still pending instead of "catch-up complete".
 
-Whichever caller does acquire the lock drains `pending/` in a loop — repeating its pass until the directory is empty or a pass makes no further progress — rather than a single pass. This absorbs markers created by sibling writes while the drain was running, instead of stranding them for "the next write" to spawn a fresh catch-up for.
+Whichever caller does acquire the lock drains `pending/` in a loop — repeating its pass until the directory is empty or a pass makes no further progress, within the limits below for a write-time catch-up — rather than a single pass. This absorbs markers created by sibling writes while the drain was running, instead of stranding them for "the next write" to spawn a fresh catch-up for.
+
+### Pace of a write-time catch-up
+
+MemPalace serves one write at a time, and a waiting write goes before a waiting read. A catch-up that sends its records without a pause can therefore keep every other MemPalace call waiting. A write-time catch-up leaves gaps for the other callers:
+
+- After each call, it waits three times as long as that call took.
+- The first call that times out, cannot reach the daemon, or shows that MemPalace cannot serve the tool ends the whole catch-up. What is left stays pending.
+- It ends after 10 minutes in all. The next write starts another one.
+
+An explicit catch-up does not wait between calls, so other MemPalace calls are slower while it runs. Use it when a large backlog must be mirrored quickly.
+
+The number of pending records can grow on a day of very heavy use. Nothing is lost: the journal holds every record, and a later catch-up mirrors what is pending.
 
 ### Unreachable backoff
 
 When a mirror operation fails with a transport error (daemon unreachable), the `unreachable.stamp` file is written. Subsequent write operations check this stamp's age; if it is younger than the backoff window, no new catch-up is spawned, though pending markers continue to accumulate. Once the backoff expires, the next write spawns a fresh catch-up attempt. This prevents thundering-herd spawning when the daemon is down.
+
+A call that times out (2 seconds) means a busy daemon rather than an absent one. The stamp then records the timeout, and the backoff is 2 minutes instead of 10. MemPalace usually finishes such a write after the client has given up. The marker stays pending, and the next catch-up sends the same record again: MemPalace answers `already_exists`, and the record has one drawer. That answer costs a few milliseconds once the call is served, but the call first waits its turn like any write, so on a busy daemon it can time out again. A write-time catch-up therefore sends such a record at most once per backoff period, and an explicit one can send it again at once.
 
 When MemPalace answers but cannot serve the call at all (an error without a `success` field, `isError`, or a malformed reply), the catch-up stops its pass after that one call, without writing the stamp, so a backlog costs at most one call per write. A failure MemPalace reports for one record (`success: false`) is logged, and the pass moves on to the next record.
 

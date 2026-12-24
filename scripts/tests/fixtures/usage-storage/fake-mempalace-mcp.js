@@ -99,6 +99,14 @@
 //       path. `null` clears both tools' source-scoped controls in one shot.
 //       Same shape/code validation and HTTP 400-on-typo behavior as
 //       `toolFailure` above.
+//   {"latency": {"tool": "<mempalace_add_drawer|mempalace_delete_by_source>",
+//                "ms": <int>, "recordIds": ["<recordId>", ...] | null}}
+//       the state changes at once (a drawer is stored before the answer), and
+//       the answer leaves <ms> milliseconds later, so a client whose limit is
+//       shorter reads a timeout on a write that has landed. With `recordIds`,
+//       only the calls of those records are delayed; absent or null, every call
+//       of the tool is. `ms` 0 clears the delay. A non-integer or negative `ms`,
+//       an unknown tool, or a non-array `recordIds` answers HTTP 400.
 
 'use strict';
 
@@ -200,6 +208,9 @@ const toolFailureCode = { mempalace_add_drawer: null, mempalace_delete_by_source
 // BEFORE the tool-wide toolFailure control. null (the default) means no
 // record is source-poisoned for that tool.
 const sourceToolFailure = { mempalace_add_drawer: null, mempalace_delete_by_source: null };
+// latency — `{ms, recordIds: Set | null}` per tool, or null: the answer of a call
+// is held back by `ms` (see the header); the drawer is stored before that.
+const latency = { mempalace_add_drawer: null, mempalace_delete_by_source: null };
 const SHAPES = {
   mempalace_add_drawer: [
     'success-false',
@@ -231,6 +242,14 @@ const SHAPES = {
 function extractRecordId(sourceFile) {
   if (typeof sourceFile !== 'string' || !sourceFile) return null;
   return path.basename(sourceFile).replace(/\.json$/, '');
+}
+
+// latencyMs(tool, args) — the hold-back of one call's answer, in milliseconds.
+function latencyMs(tool, args) {
+  const lt = latency[tool];
+  if (!lt) return 0;
+  if (lt.recordIds !== null && !lt.recordIds.has(extractRecordId(args && args.source_file))) return 0;
+  return lt.ms;
 }
 
 // injectedBody(shape, id, args, code) — the HTTP 200 body for an armed
@@ -421,6 +440,22 @@ const server = http.createServer((req, res) => {
           };
         }
       }
+      if (Object.prototype.hasOwnProperty.call(body, 'latency')) {
+        const lt = body.latency || {};
+        const tool = lt.tool;
+        const scoped = lt.recordIds === undefined || lt.recordIds === null ? null : lt.recordIds;
+        if (
+          !Object.prototype.hasOwnProperty.call(latency, tool) ||
+          !Number.isInteger(lt.ms) ||
+          lt.ms < 0 ||
+          (scoped !== null && !Array.isArray(scoped))
+        ) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: `unknown latency tool or ms/recordIds: ${tool}/${lt.ms}` }));
+          return;
+        }
+        latency[tool] = lt.ms === 0 ? null : { ms: lt.ms, recordIds: scoped === null ? null : new Set(scoped) };
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({
@@ -485,8 +520,18 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify({ error: 'injected failure (test control)' }));
       return;
     }
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(result);
+    const send = () => {
+      // A client that gave up has destroyed the socket: its late answer is dropped.
+      if (res.socket && res.socket.destroyed) return;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(result);
+    };
+    const delayMs = latencyMs(toolName, body.params.arguments);
+    if (delayMs > 0) {
+      setTimeout(send, delayMs);
+    } else {
+      send();
+    }
   });
 });
 

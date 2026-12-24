@@ -2321,7 +2321,7 @@ closure 452598ba0833fd42; paths 29 -> 29; class none
 closure daf037054d0687d7; paths 49 -> 49; class none
 
 ## usage-storage
-closure 00d5de98dcd77ed7; paths 42 -> 42; class none
+closure 35bbc5d659974854; paths 43 -> 43; class none
 
 ## usage-pricing
 closure 65353fb160b6e134; paths 25 -> 25; class none

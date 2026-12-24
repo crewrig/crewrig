@@ -255,9 +255,12 @@ A large `wait` is this problem. A large `run` with a small `wait` is one slow ca
   stored twice (`already_exists`); a reworded text is.
 - When several agents work at once, let one session write to memory for all of them.
   The others report to it.
-- The usage mirror also writes to the palace. `CREWRIG_USAGE_MIRROR=0` in the
-  environment of the sessions pauses it without losing a record; `task usage:mirror`
-  catches up later.
+- The usage mirror also writes to the palace. The catch-up that a session starts leaves gaps
+  for the other calls and ends at the first timeout, so it does not have to be switched off.
+  `task usage:mirror` leaves no gap: run it when no session needs the palace. If the
+  mirror still gets in the way, `CREWRIG_USAGE_MIRROR=0` in the environment of the
+  sessions pauses it without losing a record, and `task usage:mirror` catches up later. Details:
+  [Pace of a write-time catch-up](../usage-storage.md#pace-of-a-write-time-catch-up).
 
 **Limit.** What counts is the number of writes per second for the whole machine, not the number of
 sessions. On a palace of about 189 000 drawers (2.7 GB, Apple silicon, 10 cores, December

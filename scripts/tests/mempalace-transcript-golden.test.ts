@@ -50,6 +50,7 @@ const R30_CLAUSES: Readonly<Record<string, string>> = {
   "R30/trust-file": "R16: a malformed trust file reported instead of executed",
   "R30/cli-identifiers": "R3: CLI identifiers select the direct form",
   "R30/stop-summary-objects": "R11: objects selected for the Stop summary skipped",
+  "R30/stop-empty-summary": "R10: no entry for a Stop event with an empty summary",
 };
 
 describe("the golden record is well formed", () => {

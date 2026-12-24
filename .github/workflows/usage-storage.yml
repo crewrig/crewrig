@@ -19,6 +19,7 @@ on:
       - "scripts/tests/usage-mirror-prune.test.ts"
       - "scripts/tests/usage-mirror-failures.test.ts"
       - "scripts/tests/usage-mirror-mutants.test.ts"
+      - "scripts/tests/usage-mirror-pacing.test.ts"
       - "scripts/tests/lib/usage-mirror-rig.ts"
       - "scripts/tests/lib/usage-mirror-records.ts"
       - "scripts/tests/lib/usage-mirror-backlog.ts"
@@ -79,7 +80,7 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/usage-storage-journal.test.ts scripts/tests/usage-storage-query.test.ts scripts/tests/usage-storage-gate.test.ts scripts/tests/usage-mirror-spawn.test.ts scripts/tests/usage-storage-wing.test.ts scripts/tests/usage-storage-drain.test.ts scripts/tests/usage-storage-prune.test.ts
 
       - name: Validate the usage-record mirror against a fake daemon
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/usage-mirror-catchup.test.ts scripts/tests/usage-mirror-prune.test.ts scripts/tests/usage-mirror-failures.test.ts scripts/tests/usage-mirror-mutants.test.ts
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/usage-mirror-catchup.test.ts scripts/tests/usage-mirror-prune.test.ts scripts/tests/usage-mirror-failures.test.ts scripts/tests/usage-mirror-mutants.test.ts scripts/tests/usage-mirror-pacing.test.ts
 
       - name: Validate the MemPalace drawer inventory against a fake daemon
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/usage-inventory.test.ts

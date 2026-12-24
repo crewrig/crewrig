@@ -5,6 +5,7 @@
 // and the real token are never reached. All platforms (the entry is spawned directly).
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
@@ -18,7 +19,7 @@ import {
   writeToken,
   type Stub,
 } from "./lib/transcript-runtime.ts";
-import { cleanupAll, type Result } from "./lib/worktree-fixtures.ts";
+import { cleanupAll, realTmp, type Result } from "./lib/worktree-fixtures.ts";
 
 const CONV = "d8b1fa4a-16a1-4cc0-8bda-ea52da904ba3";
 const agy = (extra: object): string =>
@@ -31,6 +32,12 @@ const STOP = agy({
   workspacePaths: ["/work/myproject"],
 });
 const PRE = agy({ initialNumSteps: 1, invocationNum: 0, workspacePaths: [] });
+// One assistant answer, so that a Claude Stop has a summary to record (spec 0247 R10: an empty one records nothing).
+const TRANSCRIPT = path.join(realTmp("crewrig-agy-stop-"), "transcript.jsonl");
+fs.writeFileSync(
+  TRANSCRIPT,
+  `${JSON.stringify({ type: "ASSISTANT_RESPONSE", content: "claude answer" })}\n`,
+);
 
 let stub: Stub;
 let home: string;
@@ -95,7 +102,11 @@ describe("no regression for the other CLIs (R11; G26)", () => {
   const cases: [string, string, RegExp | null][] = [
     [
       "Claude Stop",
-      '{"hook_event_name":"Stop","stop_hook_active":false}',
+      JSON.stringify({
+        hook_event_name: "Stop",
+        stop_hook_active: false,
+        transcript_path: TRANSCRIPT,
+      }),
       /persisted agent-response/,
     ],
     [

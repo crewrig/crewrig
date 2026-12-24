@@ -88,12 +88,12 @@ export function classify(input: ClassifyInput): Entry | undefined {
     entry = { type: "tool-use", content: `[TOOL] ${toolName}: ${toolCmd}` };
   }
 
+  // An empty summary records nothing (spec 0247 R10): the constant marker that
+  // the shell hook sent carried no information, and the classification goes on
+  // to user_input and model_response below.
   if (event === "Stop" && entry === undefined) {
     const summary = input.stopSummary(readField(payload, ["transcript_path"], ["transcriptPath"]));
-    entry = {
-      type: "agent-response",
-      content: summary === "" ? "[AGENT] Session turn completed" : `[AGENT] ${summary}`,
-    };
+    if (summary !== "") entry = { type: "agent-response", content: `[AGENT] ${summary}` };
   }
 
   // Unguarded: a session lifecycle event replaces any entry.

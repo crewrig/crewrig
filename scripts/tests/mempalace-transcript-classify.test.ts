@@ -128,11 +128,50 @@ describe("precedence and the two unguarded overrides (R10)", () => {
         },
       });
     assert.equal(make({ transcript_path: "/a" }, "done ")?.content, "[AGENT] done ");
-    assert.equal(make({ transcriptPath: "/b" }, "")?.content, "[AGENT] Session turn completed");
-    assert.equal(make({ transcript_path: "", transcriptPath: "/c" }, "")?.type, "agent-response");
+    assert.equal(make({ transcriptPath: "/b" }, ""), undefined);
+    assert.equal(make({ transcript_path: "", transcriptPath: "/c" }, ""), undefined);
     assert.deepEqual(paths, ["/a", "/b", undefined]);
     assert.equal(make({ prompt: "p" }, "never")?.content, "[USER] p");
     assert.equal(paths.length, 3, "no summary is built when an entry exists");
+  });
+
+  test("a Stop event with an empty summary records no marker and falls through (spec 0247 R10)", () => {
+    const stop = (payload: unknown): Entry | undefined =>
+      classify({ payload, antigravityEvent: "", event: "Stop", stopSummary: () => "" });
+    assert.equal(stop({ hook_event_name: "Stop" }), undefined);
+    assert.equal(stop({ assistant: "only assistant lines" }), undefined);
+    assert.deepEqual(stop({ user_input: "u", model_response: "m" }), {
+      type: "user-prompt",
+      content: "[USER] u",
+    });
+    assert.deepEqual(stop({ userInput: "null", model_response: "done" }), {
+      type: "agent-response",
+      content: "[AGENT] done",
+    });
+    assert.equal(stop({ model_response: "null" }), undefined);
+    assert.deepEqual(stop({ prompt: "p", user_input: "u" }), {
+      type: "user-prompt",
+      content: "[USER] p",
+    });
+    assert.deepEqual(stop({ tool_name: "T", tool_input: { command: "ls" } }), {
+      type: "tool-use",
+      content: "[TOOL] T: ls",
+    });
+  });
+
+  test("a non-empty summary is still recorded, and an Antigravity Stop keeps its termination reason", () => {
+    const make = (payload: unknown, summary: string): Entry | undefined =>
+      classify({ payload, antigravityEvent: "", event: "Stop", stopSummary: () => summary });
+    assert.equal(make({ model_response: "m" }, "summary")?.content, "[AGENT] summary");
+    assert.equal(
+      classify({
+        payload: { terminationReason: "NO_TOOL_CALL" },
+        antigravityEvent: "Stop",
+        event: "Stop",
+        stopSummary: () => "",
+      })?.content,
+      "[AGENT] Session turn completed (NO_TOOL_CALL)",
+    );
   });
 
   test("user_input / userInput only when no entry exists", () => {

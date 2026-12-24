@@ -645,6 +645,7 @@
       "description": "a transcript path that does not exist",
       "args": [],
       "mode": "ok",
+      "deviation": "R30/stop-empty-summary",
       "stdin": "{\"hook_event_name\":\"Stop\",\"transcript_path\":\"{TMP}/absent.jsonl\",\"session_id\":\"sess-0123456789\",\"cwd\":\"/work/proj-a\"}",
       "expect": {
         "exit": 0,
@@ -666,6 +667,116 @@
                   "wing": "transcripts",
                   "room": "proj-a-<DATE>-sess-012",
                   "content": "[AGENT] Session turn completed",
+                  "added_by": "transcript-hook"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ts": {
+        "exit": 0,
+        "stdout": "",
+        "stderr": "",
+        "requests": []
+      }
+    },
+    {
+      "id": "claude-stop-assistant-only",
+      "description": "a transcript of Claude Code's own assistant records: no summary",
+      "args": [],
+      "mode": "ok",
+      "deviation": "R30/stop-empty-summary",
+      "transcript": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"claude says\"}]}}\n",
+      "stdin": "{\"hook_event_name\":\"Stop\",\"transcript_path\":\"{TMP}/transcript.jsonl\",\"session_id\":\"sess-0123456789\",\"cwd\":\"/work/proj-a\"}",
+      "expect": {
+        "exit": 0,
+        "stdout": "",
+        "stderr": "mempalace-transcript: persisted agent-response to transcripts/proj-a-<DATE>-sess-012\n",
+        "requests": [
+          {
+            "method": "POST",
+            "url": "/mcp",
+            "contentType": "application/json",
+            "authorization": "Bearer tok-123",
+            "body": {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "tools/call",
+              "params": {
+                "name": "mempalace_add_drawer",
+                "arguments": {
+                  "wing": "transcripts",
+                  "room": "proj-a-<DATE>-sess-012",
+                  "content": "[AGENT] Session turn completed",
+                  "added_by": "transcript-hook"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ts": {
+        "exit": 0,
+        "stdout": "",
+        "stderr": "",
+        "requests": []
+      }
+    },
+    {
+      "id": "claude-stop-model-response",
+      "description": "no summary, so the model_response is recorded in its place",
+      "args": [],
+      "mode": "ok",
+      "deviation": "R30/stop-empty-summary",
+      "stdin": "{\"hook_event_name\":\"Stop\",\"model_response\":\"done\",\"session_id\":\"sess-0123456789\",\"cwd\":\"/work/proj-a\"}",
+      "expect": {
+        "exit": 0,
+        "stdout": "",
+        "stderr": "mempalace-transcript: persisted agent-response to transcripts/proj-a-<DATE>-sess-012\n",
+        "requests": [
+          {
+            "method": "POST",
+            "url": "/mcp",
+            "contentType": "application/json",
+            "authorization": "Bearer tok-123",
+            "body": {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "tools/call",
+              "params": {
+                "name": "mempalace_add_drawer",
+                "arguments": {
+                  "wing": "transcripts",
+                  "room": "proj-a-<DATE>-sess-012",
+                  "content": "[AGENT] Session turn completed",
+                  "added_by": "transcript-hook"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ts": {
+        "exit": 0,
+        "stdout": "",
+        "stderr": "mempalace-transcript: persisted agent-response to transcripts/proj-a-<DATE>-sess-012\n",
+        "requests": [
+          {
+            "method": "POST",
+            "url": "/mcp",
+            "contentType": "application/json",
+            "authorization": "Bearer tok-123",
+            "body": {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "tools/call",
+              "params": {
+                "name": "mempalace_add_drawer",
+                "arguments": {
+                  "wing": "transcripts",
+                  "room": "proj-a-<DATE>-sess-012",
+                  "content": "[AGENT] done",
                   "added_by": "transcript-hook"
                 }
               }
