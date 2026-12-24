@@ -11,8 +11,9 @@ import type { TokenSource } from "../lib/service/call-probe.ts";
 import { derivedTokenPath } from "../lib/service/launcher/launcher-token.ts";
 import { notRunReason } from "../lib/service/mcp-status.ts";
 import { serviceNames } from "../lib/service/names.ts";
-import { launcherSourceSha } from "../lib/service/program-install.ts";
+import { installedPaths, launcherSourceSha } from "../lib/service/program-install.ts";
 import { launcherSection } from "../lib/service/status-report.ts";
+import { makeRig, type Rig } from "./lib/mcp-daemon-rig.ts";
 import { newHome, REPO } from "./lib/status-mcp-fixture.ts";
 
 const TOKEN = "crewrig-call-probe-bearer-0123456789abcdef";
@@ -180,5 +181,81 @@ describe("launcher drift and the vanished checkout (spec 0252 R15)", () => {
     assert.match(text, /in sync with the repository/);
     assert.match(text, /the daemon no longer depends on it\./);
     assert.match(text, /The vanished checkout is not the\s+cause of a drift\./);
+  });
+});
+
+describe("launcher repair texts: PROGRAM MISSING and BUNDLE INCOMPLETE (spec 0252 R15)", () => {
+  const PLATFORMS: readonly NodeJS.Platform[] = ["darwin", "linux", "win32"];
+
+  /** The launcher section of an installed rig, as the report prints it on `platform`. */
+  function sectionOf(rig: Rig, platform: NodeJS.Platform): { rc: 0 | 1; text: string } {
+    const lines: string[] = [];
+    const rc = launcherSection({
+      env: rig.env,
+      home: rig.home,
+      repoRoot: REPO,
+      platform,
+      names: serviceNames("mcp", rig.env),
+      launcher: rig.launcherPath,
+      write: (line) => void lines.push(line),
+    });
+    return { rc, text: lines.join("\n") };
+  }
+
+  /** The repair of spec 0252 R15: the switch by name, not setup, and the restart the platform needs. */
+  function assertRepair(text: string, platform: NodeJS.Platform): void {
+    assert.match(text, /Setup does not refresh a daemon that is serving/);
+    assert.match(text, /node scripts\/switch-mempalace-http\.ts/);
+    assert.doesNotMatch(text, /Re-run setup/);
+    if (platform === "win32") {
+      assert.match(text, /On Windows the switch replaces the task, which restarts the daemon\./);
+      assert.doesNotMatch(text, /task mempalace:stop/);
+    } else {
+      assert.match(text, /loads the new copy at its next restart/);
+      assert.match(text, /task mempalace:stop/);
+    }
+  }
+
+  test("PROGRAM MISSING names the switch, not setup, and exits 1 on every platform", async () => {
+    const rig = await makeRig();
+    rig.assertIsolated();
+    try {
+      rig.installLauncher();
+      const premise = sectionOf(rig, "darwin");
+      assert.equal(premise.rc, 0, premise.text);
+      fs.rmSync(installedPaths(rig.home, rig.env).launcher);
+      for (const platform of PLATFORMS) {
+        const { rc, text } = sectionOf(rig, platform);
+        assert.equal(rc, 1, text);
+        assert.match(text, /\*\*\* PROGRAM MISSING \*\*\*/);
+        assertRepair(text, platform);
+      }
+    } finally {
+      rig.cleanup();
+    }
+  });
+
+  test("BUNDLE INCOMPLETE names the missing file, the switch and not setup, and exits 1 on every platform", async () => {
+    const rig = await makeRig();
+    rig.assertIsolated();
+    try {
+      rig.installLauncher();
+      const premise = sectionOf(rig, "darwin");
+      assert.equal(premise.rc, 0, premise.text);
+      const serviceLib = path.join(
+        path.dirname(installedPaths(rig.home, rig.env).launcher),
+        "service-lib",
+      );
+      fs.rmSync(path.join(serviceLib, "mempalace_pin.py"));
+      for (const platform of PLATFORMS) {
+        const { rc, text } = sectionOf(rig, platform);
+        assert.equal(rc, 1, text);
+        assert.match(text, /\*\*\* BUNDLE INCOMPLETE \*\*\*/);
+        assert.match(text, /lacks: mempalace_pin\.py/);
+        assertRepair(text, platform);
+      }
+    } finally {
+      rig.cleanup();
+    }
   });
 });
