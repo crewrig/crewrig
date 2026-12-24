@@ -132,7 +132,7 @@ palace call and prints its result on the `calls:` line.
 | `*** LISTENING, NOT ANSWERING CALLS ***` | `*** TOKEN REFUSED ***` | The daemon does not accept the token that was read: check the file and the variable the report names, then rotate the token |
 | `*** LISTENING, NOT ANSWERING CALLS ***` | `*** FAILED ***` | The palace or its ChromaDB daemon returned the error shown |
 | `LISTENING` | `NOT TESTED (…)` | The call was not made, for the reason shown |
-| `NOT SERVING` | none | Nothing answers on the port |
+| `NOT SERVING` | `NOT TESTED (…)` | Nothing answers on the port |
 
 Only `HEALTHY` can end with exit code 0. The call measures the wait for the palace, not
 the speed of a search: on a large palace a search takes several seconds more.

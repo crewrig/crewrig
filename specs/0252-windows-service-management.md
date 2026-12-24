@@ -490,7 +490,8 @@ Node.js is too old is told so before anything is written.
     | no complete answer within the limit | `*** LISTENING, NOT ANSWERING CALLS ***` | `*** NO ANSWER within 10 s ***` | 1 |
     | 401 or 403 | `*** LISTENING, NOT ANSWERING CALLS ***` | `*** TOKEN REFUSED ***` | 1 |
     | any other palace, JSON-RPC, HTTP or connection error | `*** LISTENING, NOT ANSWERING CALLS ***` | `*** FAILED ***` with a one-line reason | 1 |
-    | call not made | `LISTENING` | `NOT TESTED` with the reason | 1 |
+    | call not made, `/healthz` answers | `LISTENING` | `NOT TESTED` with the reason | 1 |
+    | call not made, `/healthz` does not answer | `NOT SERVING` | `NOT TESTED` with the reason | 1 |
 
     "The palace holds nothing yet" SHALL be reported only when the palace error is
     exactly `Backend open failed` and a bounded, unauthenticated loopback request to the
