@@ -321,9 +321,11 @@ prune,query,task}.sh`.
     unverified; every flow of the scripts verified against a fake package"; the
     Copilot usage back-fill reads `~/.copilot/session-store.db`, unchanged here. The
     usage-mirror gap (usage mirror x Windows) is closed. After the gates of
-    `onWrite`, all unchanged (a token file present; no unreachable stamp younger than
-    `CREWRIG_USAGE_MIRROR_BACKOFF_MS`; `CREWRIG_USAGE_MIRROR` not `0`; the pending
-    marker written first), `scripts/lib/usage-store/mirror.js` SHALL spawn
+    `onWrite` (a token file present; no unreachable stamp younger than
+    `CREWRIG_USAGE_MIRROR_BACKOFF_MS`, or, when the stamp records a call that timed
+    out, younger than 2 minutes or that value, whichever is shorter (spec 0207
+    requirement 13(b)); `CREWRIG_USAGE_MIRROR` not `0`; the pending marker written
+    first), `scripts/lib/usage-store/mirror.js` SHALL spawn
     `process.execPath` with the argument list [absolute path of
     `scripts/usage-mirror.ts`, `"--from-write"`], with no shell, `detached: true`,
     `stdio: 'ignore'` and `windowsHide: true`, then call `unref()`. The spawn is never
@@ -693,7 +695,7 @@ When a usage record is written
 Then the write exits 0 with its record stored, the pending marker exists, nothing
 is written to standard error, and no unhandled `error` event is raised.
 
-**Scenario:** The gates are unchanged and no spawn happens behind a closed gate
+**Scenario:** No spawn happens behind a closed gate
 
 Given the setup above
 When there is no token file
@@ -701,8 +703,12 @@ Then no spawn is recorded and no `mirror` directory exists under
 `CREWRIG_USAGE_ROOT`.
 When `CREWRIG_USAGE_MIRROR` is `0`
 Then the marker is written and no spawn is recorded.
-When an unreachable stamp younger than `CREWRIG_USAGE_MIRROR_BACKOFF_MS` exists
+When an empty unreachable stamp younger than `CREWRIG_USAGE_MIRROR_BACKOFF_MS` exists
 Then the marker is written and no spawn is recorded.
+When the stamp records a call that timed out and is 1 minute old
+Then the marker is written and no spawn is recorded.
+When the stamp records a call that timed out and is 3 minutes old
+Then the marker is written and one spawn is recorded.
 
 **Scenario:** The same proof holds on Windows
 

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1329
-version: 2.0.1
+version: 2.1.0
 ---
 
 # MemPalace transcript hook in TypeScript
@@ -204,7 +204,11 @@ touching any hook the user or another part of the framework owns.
     template of `hooks/mempalace-transcript.sh:161-240` and the same
     precedence, including its two unguarded overrides: a non-empty `prompt`
     replaces an Antigravity entry (`:180-190`), and a `SessionStart` or
-    `SessionEnd` event replaces any entry (`:215-220`). The harness-injection
+    `SessionEnd` event replaces any entry (`:215-220`). A `Stop` event whose
+    summary (requirement 11) is empty SHALL build no entry of its own, where the
+    shell sent the constant `[AGENT] Session turn completed`; the classification
+    SHALL then go on to the payload's `user_input` and `model_response`, as for
+    an event with no entry. The harness-injection
     test SHALL accept and reject the same texts as `_is_harness_injection`
     (`:148-159`): its nine literal substrings, and its extended regular
     expression applied to each line. When no entry results, the run SHALL end
@@ -219,7 +223,9 @@ touching any hook the user or another part of the framework owns.
     `tool_calls[].name`; the last 5 resulting lines, each followed by one space;
     at most the first 500 bytes. A selected number SHALL be rendered in its JSON
     decimal form, as requirement 8 renders it; a line that does not parse as
-    JSON, and a selected object, array or boolean, SHALL be skipped. The run SHALL stay
+    JSON, and a selected object, array or boolean, SHALL be skipped. On Claude Code the
+    summary is always empty, because its transcript records have the type `assistant`,
+    which is not in the list above: a `Stop` event there records nothing. The run SHALL stay
     within the budget of requirement 19(c) for a 50 MB transcript.
 
 12. **Content bound.** The content sent SHALL be at most 4000 bytes of UTF-8
@@ -734,7 +740,9 @@ touching any hook the user or another part of the framework owns.
     the direct form, and a CLI identifier with the wrong number of arguments
     ending the run with no record (requirement 3); objects, arrays and booleans
     selected for the Stop summary skipped where `jq -r` rendered them
-    (requirement 11); and the exit status 1 of requirement 18.
+    (requirement 11); no entry for a `Stop` event with an empty summary, where the
+    shell sent `[AGENT] Session turn completed`, and the payload's `user_input` or
+    `model_response` recorded in its place when there is one (requirement 10); and the exit status 1 of requirement 18.
 
 31. **`windows-latest` proof (parent requirement 17).** The implementation PR
     SHALL add jobs, copied from the template of spec 0240 requirement 12 and
@@ -925,14 +933,14 @@ the exit status is zero, and the run stays within 750 ms over 10 runs.
 
 Given an argument-less invocation through `hooks/mempalace-transcript.sh` and
 `MEMPALACE_TRANSCRIPT_ENABLED` unset
-When a `Stop` payload is piped in
+When a `Stop` payload whose transcript yields a summary is piped in
 Then no request is sent, nothing is written to either stream, and the exit
 status is zero; with the variable set to `1` the record is sent.
 
 **Scenario:** The kill-switch still works on the direct form
 
 Given the direct form and `MEMPALACE_TRANSCRIPT_ENABLED=0`
-When a `Stop` payload is piped in
+When a `Stop` payload whose transcript yields a summary is piped in
 Then no request is sent and the exit status is zero.
 
 **Scenario:** Antigravity CLI always gets an empty object
@@ -972,6 +980,15 @@ When the hook runs
 Then the content sent is `[AGENT] hello` (followed by its separating space)
 and the exit status is zero — where the shell hook exits 5 and sends nothing.
 
+**Scenario:** A Stop event with no summary records nothing
+
+Given a `Stop` payload that names no transcript, then one whose transcript holds
+only records of the type `assistant`
+When the hook runs in the direct form
+Then no request is sent, nothing is written to either stream, and the exit status
+is zero both times; and when the same payload also carries `model_response` with
+the text `done`, the content sent is `[AGENT] done`.
+
 **Scenario:** The token is found and stays off every argument list
 
 Given `MEMPALACE_DAEMON_TOKEN_FILE` naming a file holding `custom-secret-token`
@@ -982,7 +999,7 @@ hook spawned no process whose arguments carry the token or the content.
 **Scenario:** A missing token is reported, not fatal
 
 Given an empty home directory and neither token variable set
-When a `Stop` payload is sent
+When a `Stop` payload whose transcript yields a summary is sent
 Then standard error holds `DAEMON_UNREACHABLE: token file not found at <path>`
 followed by `mempalace-transcript: FAILED to persist agent-response (rc=4):`,
 also with `MEMPALACE_TRANSCRIPT_QUIET=1`, and the exit status is zero.
@@ -991,7 +1008,7 @@ also with `MEMPALACE_TRANSCRIPT_QUIET=1`, and the exit status is zero.
 
 Given `MEMPALACE_DAEMON_TOKEN_FILE` naming a missing file, and a valid token at
 the computed path
-When a `Stop` payload is sent
+When a `Stop` payload whose transcript yields a summary is sent
 Then standard error holds `DAEMON_UNREACHABLE: token file not found at <the
 named path>`, no request is sent, and neither the computed path nor the
 wildcard is tried.
@@ -1220,6 +1237,9 @@ cases pass in both:
 | 16 | R11, Gemini CLI `AfterModel` shape | `{"model_response":"gemini answer"}` | standard output empty, and `persisted agent-response` |
 | 17 | R11, Copilot CLI | `{"session_id":"abc12345","workspace_dir":".../wsproj","prompt":"p"}` | standard output empty, and room `transcripts/wsproj-*-abc12345` |
 | 18 | R11, issue #91 | `{"hook_event_name":"PostToolUse","tool_name":"Bash"}` | standard output empty, and nothing persisted |
+
+Since version 2.1.0 of this spec, cases 12 and 13 need a payload whose transcript yields a
+summary: without one, a `Stop` event records nothing (requirement 10).
 
 Cases 7 to 10 never reached the mock `curl` and are textually unchanged. The
 assertion "exactly one EXIT trap is installed in the hook" is absent from both

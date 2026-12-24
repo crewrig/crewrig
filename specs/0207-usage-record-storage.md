@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1170
-version: 1.1.1
+version: 1.2.0
 ---
 
 # Usage record storage — append-only local journal of record, MemPalace as indexed mirror
@@ -72,8 +72,25 @@ text inside a usage record.
     later catch-up can determine which records are still pending.
 13. A catch-up, run either at the next write opportunity or on an explicit
     command, SHALL create exactly the mirrored drawers still pending for
-    records already in the journal, creating none already mirrored and
-    leaving none pending unmirrored that the daemon can now reach.
+    records already in the journal, creating none already mirrored. What a
+    catch-up leaves behind SHALL stay pending for a later one, and no
+    record SHALL be lost or mirrored twice.
+    (a) A catch-up run at a write opportunity SHALL leave the shared
+    daemon free for other callers most of the time: after each call it
+    SHALL wait three times as long as that call took, it SHALL end at the
+    first call that gets no answer in time, and it SHALL end after 10
+    minutes in all. The number of pending records MAY therefore grow on a
+    day of very heavy use.
+    (b) After a call that got no answer in time, the next catch-up at a
+    write opportunity SHALL wait 2 minutes, because the daemon is busy. After
+    any other failure to reach the daemon it SHALL wait the longer,
+    configurable delay.
+    (c) A catch-up run on an explicit command SHALL NOT wait between calls
+    and SHALL attempt every record pending when it starts, while the daemon
+    answers. When it ends with records still pending, it SHALL say how many
+    and SHALL NOT report the catch-up as complete. It SHALL report a failure
+    when it could not start because another catch-up kept running.
+    (d) Two catch-ups SHALL NOT run at the same time, however long one lasts.
 14. A failure to mirror a record, for any reason including the shared
     MemPalace daemon becoming unreachable during the attempt, SHALL NOT
     alter, remove, or roll back that record's own journal entry.
@@ -229,6 +246,40 @@ Then  exactly N mirrored drawers are created; each drawer of a captured
       record carries the record's normalized fields, an externalized raw
       status and a reference back to its own journal entry, and each
       drawer of an uncaptured record carries the record unchanged
+```
+
+**Scenario:** A catch-up at a write opportunity leaves the daemon free for readers
+
+```text
+Given several records pending for the mirror and a reachable shared
+      MemPalace daemon
+When  a write opportunity starts a catch-up
+Then  the catch-up waits, after each call, three times as long as that
+      call took; and when the same records are caught up by the explicit
+      command, it does not wait between calls
+```
+
+**Scenario:** A write that gets no answer in time ends the catch-up and lands once
+
+```text
+Given three pending records, and a shared MemPalace daemon that answers
+      the first call in time and answers the second one too late, after
+      storing its drawer
+When  a write opportunity starts a catch-up
+Then  no third call follows, the second and third records stay pending,
+      and no catch-up starts at a write opportunity for 2 minutes; and
+      once a later catch-up has run against a daemon that answers in time,
+      each of the three records has exactly one mirrored drawer
+```
+
+**Scenario:** An explicit catch-up says what it leaves
+
+```text
+Given several pending records and a shared MemPalace daemon that stops
+      answering before the last of them
+When  the explicit catch-up command runs
+Then  it states how many records are still pending and does not report
+      the catch-up as complete
 ```
 
 **Scenario:** Records are read by period and by session
