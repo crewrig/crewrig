@@ -122,6 +122,33 @@ sessions stop launching their own memory server. Checking `/healthz` alone
 is not enough: it is served with `require_auth=False` and returns `200` in
 every state, including one where authentication is silently off.
 
+`HEALTHY` means more than an open port: the report makes one timed, read-only
+palace call and prints its result on the `calls:` line.
+
+| `state:` | `calls:` | Meaning |
+|---|---|---|
+| `HEALTHY` | `ANSWERED in …` | A palace read came back within 10 s |
+| `*** LISTENING, NOT ANSWERING CALLS ***` | `*** NO ANSWER within 10 s ***` | The port answers, but palace calls wait: see [Calls time out while the daemon listens](#calls-time-out-while-the-daemon-listens) |
+| `*** LISTENING, NOT ANSWERING CALLS ***` | `*** TOKEN REFUSED ***` | The daemon does not accept the token that was read: check the file and the variable the report names, then rotate the token |
+| `*** LISTENING, NOT ANSWERING CALLS ***` | `*** FAILED ***` | The palace or its ChromaDB daemon returned the error shown |
+| `LISTENING` | `NOT TESTED (…)` | The call was not made, for the reason shown |
+| `NOT SERVING` | none | Nothing answers on the port |
+
+Only `HEALTHY` can end with exit code 0. The call measures the wait for the palace, not
+the speed of a search: on a large palace a search takes several seconds more.
+
+### When the launcher is reported `DRIFTED`
+
+The daemon runs its own installed copy of the launcher, not the checkout. `DRIFTED`
+says that this copy differs from the checkout where you ran the command. The
+daemon keeps working, and drift alone does not explain slow calls.
+
+Setup does not refresh the copy while the daemon serves: it installs only when its probe is
+refused. To refresh it, run `task mempalace:switch-http` from a checkout you will keep.
+On macOS and Linux, then run `task mempalace:stop`: the daemon loads the new copy
+when it restarts, which interrupts every session for a few seconds. On Windows the
+switch restarts it.
+
 ## Troubleshooting
 
 ### `Address already in use` on the daemon's port (default `41893`)
@@ -195,6 +222,65 @@ To resolve the misconfiguration across all installed assistants, run:
 ```sh
 task mempalace:switch-http
 ```
+
+### Calls time out while the daemon listens
+
+`task mempalace:status` prints `*** NO ANSWER within 10 s ***`, or MemPalace calls fail
+with a timeout while `/healthz` answers.
+
+**Cause.** MemPalace 3.12 lets one palace write run at a time. Reads share the palace, but a
+read waits for the write in progress and for every write already queued. While
+writes overlap without a gap, reads do not run at all. `/healthz`, `initialize` and
+`tools/list` skip this queue, so they answer at once and prove nothing about it.
+
+**See it.** Each palace call leaves one line in `~/.mempalace/mcp-server.log`, where `wait`
+is the time in the queue and `run` the time of the call itself:
+
+```sh
+grep -a "SLOW CALL" ~/.mempalace/mcp-server.log | tail -20
+```
+
+A large `wait` is this problem. A large `run` with a small `wait` is one slow call.
+
+**What to do.**
+
+- Wait: the queue drains by itself, in the order MemPalace decides. A restart
+  (`task mempalace:stop`) empties it, and loses the queued writes.
+- Check before you send a timed-out write again. The daemon does not know that the client left,
+  so the write usually lands later. The same text in the same wing and room is not
+  stored twice (`already_exists`); a reworded text is.
+- When several agents work at once, let one session write to memory for all of them.
+  The others report to it.
+- The usage mirror also writes to the palace. `CREWRIG_USAGE_MIRROR=0` in the
+  environment of the sessions pauses it without losing a record; `task usage:mirror`
+  catches up later.
+
+**Limit.** What counts is the number of writes per second for the whole machine, not the number of
+sessions. On a palace of about 189 000 drawers (2.7 GB, Apple silicon, 10 cores, December
+2026), 50 105 logged `add_drawer` calls held the palace 0.63 s at the median, 1.0 s at the
+90th percentile, 6.6 s at the 99th, and 237 s at most. That is about **1.6 writes per
+second at best**. Stay well under it: reads need the gaps.
+
+A new palace is faster. This table comes from a throwaway daemon with a temporary palace, its own
+ChromaDB and its own ports:
+
+| Load, for 7 s | Writes/s | Write, median / max | Read, median / max |
+|---|---|---|---|
+| 1 writer, no pause | 7.8 | 0.13 / 0.16 s | 0.02 / 0.13 s |
+| 2 writers, no pause | 7.6 | 0.26 / 0.27 s | none until the writers stopped |
+| 16 writers, no pause | 7.5 | 1.47 / 6.74 s | none until the writers stopped |
+| 8 sessions, one write every 3 s on average, 20 000 drawers | 1.6 | 0.19 / 1.15 s | 0.02 / 1.15 s |
+| 24 sessions, same pace, 20 000 drawers | 4.2 | 0.69 / 3.99 s | 0.69 / 5.17 s |
+
+**Method.** Start `chroma run` and `scripts/lib/mempalace-http-wrapper.py` on free ports, with
+`HOME` and `MEMPALACE_PALACE_PATH` in a temporary directory and a random token. Each writer
+sends `mempalace_add_drawer` with 4 kB of random words. One reader sends
+`mempalace_get_drawer` with an unknown identifier every 0.1 s. Never run a load on the
+shared daemon.
+
+**Not known.** Why one write sometimes holds the palace for minutes: neither 20 000 drawers nor the
+lowest CPU priority reproduced it. The time after which each assistant gives up was not
+measured either.
 
 ## Session-start registration warnings
 
