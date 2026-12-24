@@ -111,8 +111,8 @@ not the owner restates them: the latest review pass has no blocking finding
 (for which head: [`retroactive-loop.md`](retroactive-loop.md) → *Termination*),
 every required check is green, and the branch is up to date with `main`. On
 a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the
-three become exactly: no blocking finding in the latest review pass,
-`ci-result` green on the ready head, and the queue run green (forge-enforced);
+three become exactly: no blocking finding in the latest review pass
+(same head rule), `ci-result` green on the ready head, and the queue run green (forge-enforced);
 `release/**` and every other base keep the three conditions above. The authorisation binds to the head SHA, and the
 gated act is the enqueue; a same-SHA re-enqueue after an ejection follows
 [`merge-queue.md`](merge-queue.md) → *Re-enqueue rule*, and a standing

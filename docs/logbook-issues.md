@@ -50,7 +50,7 @@ Spec 0286. While a bug-type issue is worked, a related bug that surfaces is
 
 **Applies to** an issue that is bug-type (label `bug`, or a title opening
 with `🐛`) and has an assignee, at every complexity tier. Any other issue
-keeps the existing handling (own issue, or for a review finding
+keeps the existing handling (own issue, or for a non-blocking review finding
 `docs/retroactive-loop.md` → *Non-blocking conditional routing*).
 
 **Fold tests — all four must hold**, each answerable from the repository and

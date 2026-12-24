@@ -153,8 +153,8 @@ would not be affected by this routing change.
     - Add a *Deferred-findings ledger* section documenting R1–R7 of
       this spec (ledger shape, drain trigger, disposition table,
       growth guardrail).
-    - Update the *Non-blocking conditional routing* section (table and
-      prose) to reflect the amended R10 table (R8 above).
+    - Update the *Non-blocking conditional routing* section to
+      reflect spec 0005 R10 (R8 above).
     - Update the *Termination* section to reflect the amended R8 /
       R9 of this spec.
 

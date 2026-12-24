@@ -54,7 +54,7 @@ merge-ready and stop:
 
 On a queue-protected base (`ci/queue-protected-bases.txt`, today `main`) the
 three conditions become exactly: no blocking finding in the latest review
-pass, `ci-result` green on the ready head, and the queue run green
+pass (later commits read, as above), `ci-result` green on the ready head, and the queue run green
 (forge-enforced). You report "enqueue-ready" with the head SHA instead of "merge-ready"
 (`docs/merge-queue.md`). Any other base keeps "merge-ready".
 

@@ -140,13 +140,14 @@ iterations (outside FULL / INTERMEDIATE mode).
       merge; or a repair of a named failing check or merge-queue ejection.
       A repair of an intermittent failure SHALL name its cause and show, by
       a test or a trace and not by a rerun, that it fails before and is
-      gone after.
+      gone after. A body edit SHALL be accepted only when every statement
+      it changes is true of the new head.
       Anything else SHALL need a review pass, and so SHALL a repair that
       exceeds the limit of requirement 10 test 3(c) or needs a MINOR or
       MAJOR spec amendment.
     - **Refusal.** A refused fix SHALL get one correction, then SHALL be
-      reverted and its finding routed to the ledger. A refused repair SHALL
-      go back to its writer. The reader SHALL NOT close a blocking finding.
+      reverted and its finding routed to the ledger. A refused repair
+      or body edit SHALL go back to its writer. The reader SHALL NOT close a blocking finding.
     - **Record.** The reading SHALL leave one logbook line per finding or
       cause, and SHALL NOT mint a finding identifier, change `iter:N` or
       count toward a cap.

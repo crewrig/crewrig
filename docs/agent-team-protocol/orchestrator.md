@@ -180,7 +180,7 @@ each rule below removes a call or a decision from the workers.
    conditions hold (the latest review pass has no blocking finding, for a head
    as [`docs/retroactive-loop.md`](../retroactive-loop.md) → *Termination* defines, every
    required check is green, the branch is up to date with `main`; on a
-   queue-protected base the three become exactly no blocking finding,
+   queue-protected base the three become exactly no blocking finding (same head rule),
    `ci-result` green on the ready head, and the queue run green
    (forge-enforced), see `docs/merge-queue.md`), it reports the PR as merge-ready (on a
    queue-protected base "enqueue-ready" with the head SHA) with that evidence

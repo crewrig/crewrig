@@ -288,8 +288,8 @@ the same REVIEW pass (spec 0005 R8, as amended by spec 0162):
    on the logbook issue (posting-denied rung), whose body likewise
    opens with a `## Verdict: APPROVE` line (level-2 heading).
 2. The pass surfaces **zero blocking** findings of any class. This, and
-   the phrase "the latest review pass has no blocking finding" wherever a
-   merge condition uses it, holds for a head only if that head is the
+   every merge condition that asks for no blocking finding in the latest
+   review pass, holds for a head only if that head is the
    revision the pass examined, or if every commit added since has an
    accepted reading (*Commits after the reviewed revision* below).
 3. CI is **green** on that head. The engine SHALL
@@ -393,6 +393,9 @@ serves one of these causes:
    green rerun is no proof: the cause is named, and a test or a trace shows it
    failing before the repair and gone after.
 
+An edit of the pull request body is accepted when every statement it changes
+is true of the new head; its record names the edit as the cause.
+
 Anything else needs a review pass, and so does a repair under cause 4 that
 adds more lines than test 3(c) allows or needs a MINOR or MAJOR spec
 amendment. Past the cap, the coordinator decides as *Pass cap* says.
@@ -400,7 +403,7 @@ amendment. Past the cap, the coordinator decides as *Pass cap* says.
 **When a commit is refused.** A fix under cause 1 gets one correction. If it
 is refused again, it is reverted, the reader confirms that the reverted files
 match the reviewed revision and that CI is green, and the finding goes to the
-ledger. A refused repair goes back to its writer. The fix reader never closes
+ledger. A refused repair or body edit goes back to its writer. The fix reader never closes
 a blocking finding.
 
 **Record.** The reading mints no finding identifier, moves no `iter:N` label
