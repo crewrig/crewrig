@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "3.1.0"
+    version: "3.2.0"
 claude:
   allowed-tools:
     - Read
@@ -75,15 +75,15 @@ Before posting, read `references/assert-fresh-observation.md`: observe the artif
 
 ## Blocking and non-blocking
 
-Mark every finding blocking or non-blocking. Approve when nothing blocks: the loop ends on a pass with no blocking finding, and non-blocking findings go to the deferred-findings ledger or a follow-up issue, never to another pass. Passes are capped at 2 at `trivial`/`small` and 3 at `standard`; a fix pass reads only the change since the last examined revision.
+Mark every finding blocking or non-blocking. Approve when nothing blocks: the loop ends on a pass with no blocking finding, and a non-blocking finding never opens another. The orchestrator decides: fix in the pull request (the default), ledger or dismissal. For that, state the rule or wrong result behind each one and whether the defect predates the change. Passes are capped at 2 at `trivial`/`small` and 3 at `standard`; a fix pass reads only the change since the last examined revision.
 
 ## Finding tags
 
-Every finding, blocking or not, carries exactly one `class:` line whose value is `tech`, `arch` or `spec`; read `references/shared-finding-class-taxonomy.md` for what each class routes to. Tag each finding individually: a heading above several findings does not tag them. Non-blocking findings need the tag too, because autonomous modes route them through the same matrix as blocking ones.
+Every finding, blocking or not, carries exactly one `class:` line whose value is `tech`, `arch` or `spec`; read `references/shared-finding-class-taxonomy.md` for what each class routes to. Tag each finding individually: a heading above several findings does not tag them. Non-blocking findings need the tag too: it helps decide their disposition.
 
 Each finding also carries an identifier naming the pass that raised it, stable for the life of the seat: `i<N>-F<M>` on the `review` surface, where `<N>` is the `iter:<N>` ordinal from step 1; `s<N>-F<M>` on the `specs` surface, where `<N>` is the seat's pass ordinal counted across every artifact of that surface; `v<N>-F<M>` on the `plan` surface. A lowercase suffix marks a sub-finding (`v1-F2a`). The next pass's prior-finding audit enumerates these identifiers.
 
-A finding on a surface the change did not touch is allowed, but it must say which condition of the step-3 bound returned that surface to scope. Without that statement it is non-blocking and goes to the deferred-findings ledger instead of routing the iteration.
+A finding on a surface the change did not touch is allowed, but it must say which condition of the step-3 bound returned that surface to scope. Without that statement it is non-blocking and does not route the iteration.
 
 ## Folded-bugs check
 

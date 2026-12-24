@@ -47,7 +47,8 @@ brief holds references only, and the skill carries the rules of the pass.
 You do not merge and you do not enqueue. When ALL hold, report the PR as
 merge-ready and stop:
 
-- the latest review pass has no blocking finding;
+- the latest review pass has no blocking finding, and every later commit has an
+  accepted reading (`docs/retroactive-loop.md` → *Termination*);
 - every required check is green (a ghost check counts as resolved);
 - the branch is up to date with <target branch>, re-verified in CI.
 
