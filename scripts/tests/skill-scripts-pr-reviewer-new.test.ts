@@ -476,7 +476,10 @@ describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9,
     assert.equal(field(r, "verdict_ceiling"), "APPROVE");
     assert.deepEqual(names(r, "superseded"), ["build"]);
     assert.deepEqual(bucketsByName(r), ["build=pass", "lint=pass"]);
-    assert.equal(field(r, "ci_line"), "pass: 2 passed; 1 cancelled in a superseded run, not counted");
+    assert.equal(
+      field(r, "ci_line"),
+      "pass: 2 passed; 1 cancelled in a superseded run, not counted",
+    );
     const human = run(skill, "ci-preflight", ["12", "--repo", "o/r"], withGh);
     assert.ok(human.stdout.split("\n").some((l) => /superseded/.test(l) && l.includes("build")));
   });
