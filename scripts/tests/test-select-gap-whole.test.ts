@@ -1,8 +1,9 @@
 // Spec 0325 R16, #2477, acceptance (i) to (v): `test-select-replay.ts --gap-globs --check` over mkdtemp git repositories
 // (CLI, REPO_DIR) fails while `pendingWildcardReads` holds a pair and on a stale `wholeTreeReads` entry, and passes on a
 // valid one; a walk asserted on a hard-coded count keeps its glob in the paths; on the real tree every narrowed row of the
-// audit cites file:line. The globs of the fixtures are built from parts, never as a rooted wildcard literal of this file
-// (gap-wild.ts reads those as class W).
+// audit cites file:line, and the closure files that check-test-select does not select are exactly two named hooks under
+// `extensions/` (spec 0325 R21 (e)). The globs of the fixtures are built from parts, never as a rooted wildcard literal of
+// this file (gap-wild.ts reads those as class W).
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -195,14 +196,18 @@ test("(v) on the real tree, every row of the narrowed-reads audit cites file:lin
   for (const row of rows) assert.match(row, /[\w./-]+\.(ts|js|mjs|sh|py|yml):\d+/, row);
 });
 
-// The one exception to spec 0325 R21 (e): the sources under `extensions/` are not selected by check-test-select. The `extension`
-// class of ci/ci-budget.yml is at its maximum (a maximum is never raised), and its reference file is
-// extensions/core/hello-world/hooks/prompt-logger.ts, so the glob that would select them is not added to the paths.
-const UNSELECTED_EXCEPTION = "extensions/";
+// The two exceptions to spec 0325 R21 (e): the hook loggers under `extensions/` are not selected by check-test-select. The
+// `extension` class of ci/ci-budget.yml is at its maximum, which R21 (e) does not raise, so the glob that would select them is
+// not added to the paths. The list is exact and sorted: a third unselected file fails the test, and so does a name that is no
+// longer an unselected closure file.
+const UNSELECTED_EXCEPTIONS = [
+  "extensions/core/hello-world/hooks/prompt-logger.ts",
+  "extensions/core/hello-world/hooks/shell-logger.ts",
+];
 
 // Spec 0325 R21 (e): a change to any closure file of any capability selects check-test-select, so the check that reads the
 // closures runs whenever they move. The paths are read as the pull-request list of the capability.
-test("(real tree) every closure file of every capability is selected by the paths of check-test-select (spec 0325 R21 (e)), except the extension sources under extensions/ (the one exception)", () => {
+test("(real tree) the closure files that check-test-select does not select are exactly the two named exceptions (spec 0325 R21 (e))", () => {
   const text = fs.readFileSync(
     path.join(ROOT, "ci", "capabilities", "governance-former-gate.yml"),
     "utf8",
@@ -213,17 +218,13 @@ test("(real tree) every closure file of every capability is selected by the path
     "check-test-select has pull-request paths",
   );
   const selectors = list.items.map((it) => globToRegExp(it.glob));
-  const unselected: string[] = [];
-  const excepted: string[] = [];
-  for (const [id, files] of closuresOf(ROOT))
-    for (const f of files) {
-      if (selectors.some((re) => re.test(f))) continue;
-      if (f.startsWith(UNSELECTED_EXCEPTION)) excepted.push(f);
-      else unselected.push(`${id}: ${f}`);
-    }
-  assert.deepEqual(unselected, [], "every closure file outside the exception is selected");
-  assert.ok(
-    excepted.length > 0,
-    `the exception ${UNSELECTED_EXCEPTION} still matches a closure file; without one it is stale and must go`,
+  const unselected = new Set<string>();
+  for (const [, files] of closuresOf(ROOT))
+    for (const f of files) if (!selectors.some((re) => re.test(f))) unselected.add(f);
+  const found = [...unselected].sort();
+  assert.deepEqual(
+    found,
+    UNSELECTED_EXCEPTIONS,
+    `closure files that check-test-select leaves out: ${found.join(", ") || "none"} (the named exceptions: ${UNSELECTED_EXCEPTIONS.join(", ")}); add the file to the paths, or take a decision on spec 0325 R21 (e)`,
   );
 });
