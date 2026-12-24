@@ -37,6 +37,8 @@ the annotations of a `cancelled` job before any rerun) and _Output hygiene and
 stage-scoped sessions in a worker brief_ of
 `docs/agent-team-protocol/orchestrator.md` apply in full. The coordinator
 pastes their bullets here verbatim; no paraphrase.
+A `pr-reviewer` the worker spawns receives none of them in its brief: a seated
+brief holds references only, and the skill carries the rules of the pass.
 
 <verbatim bullets of both sections>
 

@@ -264,8 +264,8 @@ describe("R1 resolution order", () => {
       assert.equal(r.status, 0, r.stderr);
     }
     assert.deepEqual(ghCalls(), [
-      "pr checks 5 --json name,bucket,link",
-      "pr checks 5 --json name,bucket,link",
+      "pr checks 5 --json name,bucket,link,workflow,event",
+      "pr checks 5 --json name,bucket,link,workflow,event",
     ]);
     assert.deepEqual(ghHosts(), ["", ""]);
     assert.deepEqual(glabCalls(), []);
@@ -290,7 +290,9 @@ describe("GitHub path unchanged: no repository passed to gh, no GH_HOST", () => 
       answer(gh, "pr_checks", JSON.stringify([{ name: "a", bucket: "pass" }]));
       const r = go("ci-preflight", ["--json", "5", "--required"], cwd());
       assert.equal(r.status, 0, r.stderr);
-      assert.deepEqual(ghCalls(), ["pr checks 5 --required --json name,bucket,link"]);
+      assert.deepEqual(ghCalls(), [
+        "pr checks 5 --required --json name,bucket,link,workflow,event",
+      ]);
       assert.deepEqual(ghHosts(), [""]);
       assert.deepEqual([glabCalls(), teaCalls()], [[], []]);
     });
@@ -329,7 +331,7 @@ describe("GitHub path unchanged: no repository passed to gh, no GH_HOST", () => 
       checkout({ origin: "https://github.com/o/r.git" }),
     );
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(ghCalls(), ["pr checks 5 --repo o/r --json name,bucket,link"]);
+    assert.deepEqual(ghCalls(), ["pr checks 5 --repo o/r --json name,bucket,link,workflow,event"]);
   });
 });
 
@@ -364,7 +366,7 @@ describe("R23 host binding", () => {
     );
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(ghCalls(), [
-      "pr checks 5 --repo ghe.example.com/o/r --json name,bucket,link",
+      "pr checks 5 --repo ghe.example.com/o/r --json name,bucket,link,workflow,event",
       "pr view 5 --repo ghe.example.com/o/r --json labels",
       "pr edit 5 --repo ghe.example.com/o/r --add-label iter:1",
       `pr review 5 --repo ghe.example.com/o/r --approve --body-file ${body}`,
@@ -388,7 +390,7 @@ describe("R23 host binding", () => {
     ]);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(ghCalls(), [
-      "pr checks 9 --repo github.com/o/r --json name,bucket,link",
+      "pr checks 9 --repo github.com/o/r --json name,bucket,link,workflow,event",
       "api --hostname github.com user --jq .login",
       "pr view 9 --repo github.com/o/r --json author --jq .author.login",
       `pr review 9 --repo github.com/o/r --approve --body-file ${body}`,
@@ -709,8 +711,8 @@ describe("R6 ci-preflight on GitLab", () => {
     assert.equal(r.status, 1, r.stderr);
     assert.deepEqual(bucketsOf(r), {
       ok: "pass",
-      skip: "pass",
-      man: "pass",
+      skip: "skipped",
+      man: "skipped",
       bad: "fail",
       soft: "pass",
       cx: "fail",
@@ -762,6 +764,7 @@ describe("R6 ci-preflight on GitLab", () => {
         downstream_pipeline: { status: "failed" },
       },
       { name: "no-downstream", status: "success" },
+      { name: "child-skip", status: "success", downstream_pipeline: { status: "skipped" } },
     ]);
     const r = preflight();
     assert.equal(r.status, 1);
@@ -771,7 +774,56 @@ describe("R6 ci-preflight on GitLab", () => {
       "child-run": "pending",
       "child-soft": "pass",
       "no-downstream": "pass",
+      "child-skip": "skipped",
     });
+  });
+  test("a skipped job beside passing ones: overall pass, the skipped one named, exit 0", () => {
+    glMr("7");
+    glJobs([
+      { name: "build", status: "success" },
+      { name: "docs", status: "skipped" },
+    ]);
+    const r = preflight();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(dataOf(r)["overall"], "pass");
+    assert.equal(dataOf(r)["verdict_ceiling"], "APPROVE");
+    assert.deepEqual(dataOf(r)["skipped"], ["docs"]);
+    assert.equal(dataOf(r)["ci_line"], "pass: 1 passed, 1 skipped (docs 1)");
+  });
+  test("every job skipped: overall skipped, ceiling COMMENT, exit 1, one no-check-ran finding", () => {
+    glMr("7");
+    glJobs([
+      { name: "docs", status: "skipped" },
+      { name: "deploy", status: "manual" },
+    ]);
+    const r = preflight();
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(dataOf(r)["overall"], "skipped");
+    assert.equal(dataOf(r)["verdict_ceiling"], "COMMENT");
+    assert.deepEqual(rulesOf(r), ["no-check-ran"]);
+  });
+  test("a draft merge request names the draft when something is skipped, read from the answer already fetched", () => {
+    glMr("7", { draft: true });
+    glJobs([
+      { name: "build", status: "success" },
+      { name: "docs", status: "skipped" },
+    ]);
+    const r = preflight();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(dataOf(r)["draft"], true);
+    assert.match(
+      String(dataOf(r)["ci_line"]),
+      /draft-only skips may run once the pull request is ready/,
+    );
+    assert.ok(glabCalls().every((a) => !a.some((x) => x.includes("isDraft"))));
+    assert.equal(glabCalls().length, 4);
+  });
+  test("a draft merge request with nothing skipped names no draft", () => {
+    glMr("7", { draft: true });
+    glJobs([{ name: "build", status: "success" }]);
+    const r = preflight();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(dataOf(r)["draft"], undefined);
   });
   test("all jobs successful with one failed bridge is a fail", () => {
     glMr("7");
@@ -808,6 +860,9 @@ describe("R7 ci-preflight on Gitea", () => {
       { id: 4, context: "d", status: "error" },
       { id: 5, context: "e", status: "pending" },
       { id: 6, context: "f", status: "something-else" },
+      { id: 7, context: "g", status: "skipped" },
+      { id: 8, context: "h", status: "success", description: "Skipped" },
+      { id: 9, context: "i", status: "success", description: "" },
     ]);
     const r = preflight();
     assert.equal(r.status, 1, r.stderr);
@@ -818,7 +873,50 @@ describe("R7 ci-preflight on Gitea", () => {
       d: "fail",
       e: "pending",
       f: "pending",
+      g: "skipped",
+      h: "skipped",
+      i: "pass",
     });
+  });
+  test("a success described Skipped is skipped; a skip beside a pass keeps the verdict pass", () => {
+    giteaPr("5");
+    giteaStatuses([
+      { id: 1, context: "ci", status: "success" },
+      { id: 2, context: "docs", status: "success", description: "Skipped" },
+    ]);
+    const r = preflight();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(dataOf(r)["overall"], "pass");
+    assert.equal(dataOf(r)["verdict_ceiling"], "APPROVE");
+    assert.deepEqual(dataOf(r)["skipped"], ["docs"]);
+  });
+  test("every status skipped: overall skipped, ceiling COMMENT, exit 1, one no-check-ran finding", () => {
+    giteaPr("5");
+    giteaStatuses([
+      { id: 1, context: "docs", status: "skipped" },
+      { id: 2, context: "ci", status: "success", description: "Skipped" },
+    ]);
+    const r = preflight();
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(dataOf(r)["overall"], "skipped");
+    assert.equal(dataOf(r)["verdict_ceiling"], "COMMENT");
+    assert.deepEqual(rulesOf(r), ["no-check-ran"]);
+  });
+  test("a draft pull request names the draft when something is skipped, read from the answer already fetched", () => {
+    giteaPr("5", { draft: true });
+    giteaStatuses([
+      { id: 1, context: "ci", status: "success" },
+      { id: 2, context: "docs", status: "skipped" },
+    ]);
+    const r = preflight();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(dataOf(r)["draft"], true);
+    assert.match(
+      String(dataOf(r)["ci_line"]),
+      /draft-only skips may run once the pull request is ready/,
+    );
+    assert.ok(teaCalls().every((a) => !a.some((x) => x.includes("isDraft"))));
+    assert.deepEqual(ghCalls(), []);
   });
   test("the head commit of the pull request is read, then its statuses", () => {
     giteaPr("5");

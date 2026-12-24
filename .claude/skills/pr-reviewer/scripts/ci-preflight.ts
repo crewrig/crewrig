@@ -2,7 +2,7 @@
 //
 // Usage: node ci-preflight.ts <pr> [--forge <github|gitlab|gitea>] [--remote <name>] [--repo <path>]
 //          [--seat-ticket <N>] [--required] [--wait <attempts>] [--interval <seconds>]
-//          [--checks-file <file>] [--merge-state <state>] [--json]
+//          [--checks-file <file>] [--merge-state <state>] [--draft] [--json]
 //
 // <pr> is a number or the URL of the pull request. The forge is --forge, else the host of the URL,
 // else the host of the git remote --remote names (default origin), else GitHub. A GitHub Enterprise
@@ -11,16 +11,31 @@
 // GitLab reads the head pipeline's jobs and bridges (a bridge takes its downstream pipeline's
 // status); Gitea reads the latest commit status per context of the head commit.
 //
-// Each check is `pass`, `fail` (a cancelled check counts as failing) or `pending` (a skipped check
-// counts as passing). `data` is {overall, checks: [{name, bucket}], verdict_ceiling}: `overall` is
-// `fail` when any check fails, else `pending` when any is pending, else `pass`; `verdict_ceiling`
-// is the strongest verdict the review may reach: REQUEST CHANGES (with a space, the spelling of the
-// verdict heading) when failing, COMMENT when pending, APPROVE when passing.
+// Each check is `pass`, `fail` (a cancelled check counts as failing), `pending` or `skipped` (a check
+// the forge reports as skipped, never a pass). `data` is {overall, checks: [{name, bucket}],
+// verdict_ceiling, ci_line} and carries, only when non-empty, `skipped` (the skipped names),
+// `superseded` (see below) and `ghosts`; `draft` is true only when it applies. `overall` is `fail`
+// when any check fails, else `pending` when any is pending, else `skipped` when there is at least one
+// check and every one is skipped, else `pass` (an empty list is a pass). `verdict_ceiling` is the
+// strongest verdict the review may reach: REQUEST CHANGES (with a space, the spelling of the verdict
+// heading) when failing, COMMENT when pending or skipped, APPROVE when passing; a skipped check beside
+// a passing one changes neither the ceiling nor the exit code. `ci_line` is one line for the verdict:
+// the counts, then the skipped checks grouped by the part of their name before ` / ` (the five
+// largest groups, then how many more).
+// Superseded runs (GitHub, and any check list whose checks carry a workflow, an event and a run in
+// their link): a cancelled check whose run is older than the newest run of the same workflow and
+// event is set aside, not counted, and named in `superseded`. A failed check of an older run still
+// counts, and so do the cancelled checks of the newest run, which its first failure cancels.
+// Draft: when a check is skipped and the pull request is a draft, `draft` is true and the human output
+// and `ci_line` say that draft-only skips may run once the pull request is ready. GitLab and Gitea read
+// `draft` from the answer already fetched; GitHub makes one `gh pr view --json isDraft` call, only when
+// something is skipped, and a failed call is no draft. With --checks-file, --draft says so.
 // With --wait the query is repeated while the result is pending, at most <attempts> times,
 // <interval> seconds apart (default 30); the result reported is always that of the last, direct
 // query, never of a background signal. With --checks-file the checks come from a JSON array of
-// {name, bucket[, link][, run]} (or the output of `gh pr checks --json name,bucket,link`) and no
-// forge call is made unless --seat-ticket is given.
+// {name, bucket[, link][, run][, workflow, event]} (or the output of
+// `gh pr checks --json name,bucket,link,workflow,event`) and no forge call is made unless
+// --seat-ticket is given.
 // --seat-ticket <N> (spec 0317 R16) reads the head branch, title and body first and passes when the
 // branch carries N as a decimal token (a branch under spec/ does not count), or the title or body
 // names #N or an issue URL ending /issues/N. Otherwise it exits 3 with the rule seat-mismatch and
@@ -36,9 +51,10 @@
 // state from `--merge-state` or `gh pr view --json mergeStateStatus`. Both are queried only when a
 // check is pending. A pending check whose run is unknown, unfinished or unsuccessful stays pending.
 //
-// Exit: 0 every check passes, 1 a check fails or is pending (one finding per such check), 2 usage
-// error or a forge or host that cannot be resolved, 3 the forge CLI is missing or its answer is not
-// usable, no tea login matches the host, or the seat ticket does not match (seat-mismatch). With
+// Exit: 0 overall pass, 1 otherwise: a check fails or is pending (one finding per such check), or
+// every check is skipped (one `no-check-ran` finding), 2 usage error or a forge or host that cannot
+// be resolved, 3 the forge CLI is missing or its answer is not usable, no tea login matches the host,
+// or the seat ticket does not match (seat-mismatch). With
 // --json it prints one {ok, data, findings} object on stdout and the human text on stderr.
 // Self-contained on purpose: no import, built-ins through process.getBuiltinModule.
 
@@ -367,24 +383,36 @@ void (() => {
     message: string;
     severity?: "warning";
   }
+  type Bucket = "pass" | "fail" | "pending" | "ghost" | "skipped";
   interface Check {
     name: string;
-    bucket: "pass" | "fail" | "pending" | "ghost";
+    bucket: Bucket;
     link?: string;
     run?: string;
+    // GitHub: the workflow and the event of the check's run, and whether gh reports it cancelled.
+    workflow?: string;
+    event?: string;
+    cancelled?: boolean;
+  }
+  // The checks of one listing, and the draft state when the forge answer carried it.
+  interface Listing {
+    checks: Check[];
+    draft?: boolean;
   }
 
   const USAGE =
     "Usage: node ci-preflight.ts <pr> [--forge <github|gitlab|gitea>] [--remote <name>] [--repo <path>]\n" +
     "         [--seat-ticket <N>] [--required] [--wait <attempts>] [--interval <seconds>]\n" +
-    "         [--checks-file <file>] [--merge-state <state>] [--json]\n" +
-    "  Classifies the checks of a pull request. Exit 0 all pass, 1 a check fails or is pending,\n" +
-    "  2 usage error or unresolvable forge or host, 3 forge CLI unusable or seat-mismatch.\n" +
-    "  A GitHub Enterprise host needs --forge github.\n";
+    "         [--checks-file <file>] [--merge-state <state>] [--draft] [--json]\n" +
+    "  Classifies the checks of a pull request. Exit 0 overall pass, 1 a check fails or is pending,\n" +
+    "  or every check is skipped, 2 usage error or unresolvable forge or host, 3 forge CLI unusable\n" +
+    "  or seat-mismatch. --draft (with --checks-file) says the pull request is a draft; a live run\n" +
+    "  asks the forge. A GitHub Enterprise host needs --forge github.\n";
 
-  const BUCKETS: Record<string, "pass" | "fail" | "pending"> = {
+  const BUCKETS: Record<string, Bucket> = {
     pass: "pass",
-    skipping: "pass",
+    skipping: "skipped",
+    skipped: "skipped",
     fail: "fail",
     cancel: "fail",
     pending: "pending",
@@ -396,31 +424,71 @@ void (() => {
     for (const item of raw) {
       if (typeof item !== "object" || item === null) return undefined;
       const rec = item as Record<string, unknown>;
-      const bucket = BUCKETS[String(rec["bucket"] ?? "")] ?? "pending";
-      const check: Check = { name: String(rec["name"] ?? ""), bucket };
+      const rawBucket = String(rec["bucket"] ?? "");
+      const check: Check = {
+        name: String(rec["name"] ?? ""),
+        bucket: BUCKETS[rawBucket] ?? "pending",
+      };
+      if (rawBucket === "cancel") check.cancelled = true;
       if (typeof rec["link"] === "string") check.link = rec["link"];
       if (typeof rec["run"] === "string") check.run = rec["run"];
+      if (typeof rec["workflow"] === "string") check.workflow = rec["workflow"];
+      if (typeof rec["event"] === "string") check.event = rec["event"];
       out.push(check);
     }
     return out;
   }
 
-  // GitLab job and bridge statuses (spec 0317 R6): a failed one passes when it allows failure.
-  function gitlabBucket(status: string, allowFailure: boolean): "pass" | "fail" | "pending" {
-    if (status === "success" || status === "skipped" || status === "manual") return "pass";
+  // The run of a GitHub check: its workflow and event (both non-empty) and the number in
+  // /actions/runs/<id> of its link. A check without one of them has no run and is never set aside.
+  function runOf(c: Check): { group: string; id: number } | undefined {
+    if (c.workflow === undefined || c.event === undefined || c.workflow === "" || c.event === "")
+      return undefined;
+    const id = /\/actions\/runs\/([0-9]+)/.exec(c.link ?? "")?.[1];
+    if (id === undefined) return undefined;
+    return { group: JSON.stringify([c.workflow, c.event]), id: Number(id) };
+  }
+
+  // Sets aside the cancelled checks of a superseded run (spec 0296 R9): a cancelled check whose run id
+  // is lower than the highest run id of its (workflow, event) group. A failed check of such a run
+  // still counts, and so do the cancelled checks of the newest run.
+  function supersede(all: Check[]): { kept: Check[]; superseded: Check[] } {
+    const newest = new Map<string, number>();
+    for (const c of all) {
+      const run = runOf(c);
+      if (run !== undefined && run.id > (newest.get(run.group) ?? 0)) newest.set(run.group, run.id);
+    }
+    const kept: Check[] = [];
+    const superseded: Check[] = [];
+    for (const c of all) {
+      const run = runOf(c);
+      if (c.cancelled === true && run !== undefined && run.id < (newest.get(run.group) ?? 0))
+        superseded.push(c);
+      else kept.push(c);
+    }
+    return { kept, superseded };
+  }
+
+  // GitLab job and bridge statuses (spec 0317 R6): a failed one passes when it allows failure, and
+  // `skipped` and `manual` are skipped.
+  function gitlabBucket(status: string, allowFailure: boolean): Bucket {
+    if (status === "success") return "pass";
+    if (status === "skipped" || status === "manual") return "skipped";
     if (status === "failed") return allowFailure ? "pass" : "fail";
     if (status === "canceled") return "fail";
     return "pending";
   }
 
   // The checks of a GitLab merge request: its head pipeline's jobs, then its bridges (R6). A bridge
-  // takes the status of its downstream pipeline, or its own status when it has none.
-  function gitlabChecks(t: Target): Check[] {
+  // takes the status of its downstream pipeline, or its own status when it has none. The draft state
+  // is read from the same merge request answer.
+  function gitlabChecks(t: Target): Listing {
     const mr = record(
       parse(call(t, [`${gitlabProject(t)}/merge_requests/${t.number}`]), "merge request"),
     );
+    const draft = mr["draft"] === true;
     const head = record(mr["head_pipeline"] ?? mr["pipeline"]);
-    if (head["id"] === undefined || head["id"] === null) return [];
+    if (head["id"] === undefined || head["id"] === null) return { checks: [], draft };
     const pipeline = `${gitlabProject(t)}/pipelines/${String(head["id"])}`;
     const jobs = pages(t, (p) => `${pipeline}/jobs?per_page=100&page=${p}`).map((j) => {
       const r = record(j);
@@ -438,21 +506,30 @@ void (() => {
         bucket: gitlabBucket(status, r["allow_failure"] === true),
       };
     });
-    return [...jobs, ...bridges];
+    return { checks: [...jobs, ...bridges], draft };
   }
 
-  // Gitea commit statuses (spec 0317 R7): the latest per context, by highest id.
-  function giteaBucket(status: string): "pass" | "fail" | "pending" {
+  // Gitea commit statuses (spec 0317 R7): `skipped` is skipped, and so is a `success` described
+  // `Skipped`; `success` and `warning` pass, `failure` and `error` fail, every other state is pending.
+  function giteaBucket(status: string, description: string): Bucket {
+    if (status === "skipped" || (status === "success" && description.trim() === "Skipped"))
+      return "skipped";
     if (status === "success" || status === "warning") return "pass";
     if (status === "failure" || status === "error") return "fail";
     return "pending";
   }
 
-  function giteaChecks(t: Target): Check[] {
+  // The checks of a Gitea pull request: the latest status per context of its head commit. The draft
+  // state is read from the same pull request answer.
+  function giteaChecks(t: Target): Listing {
     const pr = record(parse(call(t, [`repos/${t.path}/pulls/${t.number}`]), "pull request"));
+    const draft = pr["draft"] === true;
     const sha = String(record(pr["head"])["sha"] ?? "");
     if (sha === "") throw new Refusal(3, "precondition", "the pull request names no head commit");
-    const latest = new Map<string, { id: number; created: number; status: string }>();
+    const latest = new Map<
+      string,
+      { id: number; created: number; status: string; description: string }
+    >();
     for (const item of pages(
       t,
       (p) => `repos/${t.path}/commits/${sha}/statuses?page=${p}&limit=50`,
@@ -463,6 +540,7 @@ void (() => {
         id: Number(s["id"] ?? 0),
         created: Date.parse(String(s["created_at"] ?? "")) || 0,
         status: String(s["status"] ?? ""),
+        description: String(s["description"] ?? ""),
       };
       const cur = latest.get(context);
       if (
@@ -472,7 +550,13 @@ void (() => {
       )
         latest.set(context, entry);
     }
-    return [...latest].map(([name, e]) => ({ name, bucket: giteaBucket(e.status) }));
+    return {
+      checks: [...latest].map(([name, e]) => ({
+        name,
+        bucket: giteaBucket(e.status, e.description),
+      })),
+      draft,
+    };
   }
 
   // The head branch, title and body of the pull request, from the resolved forge (R16).
@@ -524,6 +608,80 @@ void (() => {
     );
   }
 
+  // The overall state of a check list (spec 0296 R9): fail, else pending, else skipped when there is a
+  // check and every one is skipped, else pass.
+  function overallOf(checks: Check[]): "pass" | "fail" | "pending" | "skipped" {
+    if (checks.some((c) => c.bucket === "fail")) return "fail";
+    if (checks.some((c) => c.bucket === "pending")) return "pending";
+    if (checks.length > 0 && checks.every((c) => c.bucket === "skipped")) return "skipped";
+    return "pass";
+  }
+
+  // The check counts that name a non-zero kind, in the order of the human header and ci_line.
+  interface Tally {
+    passed: number;
+    skipped: number;
+    failed: number;
+    pending: number;
+    ghost: number;
+  }
+  function countWords(t: Tally): string[] {
+    const words: string[] = [];
+    if (t.passed > 0) words.push(`${t.passed} passed`);
+    if (t.skipped > 0) words.push(`${t.skipped} skipped`);
+    if (t.failed > 0) words.push(`${t.failed} failed`);
+    if (t.pending > 0) words.push(`${t.pending} pending`);
+    if (t.ghost > 0) words.push(`${t.ghost} ghost`);
+    return words;
+  }
+
+  // The skipped names grouped by the part before " / " (the whole name when there is none): the five
+  // largest groups, by count then by name; `more` counts the skipped checks in the groups left out.
+  function groupSkipped(skipped: string[]): { groups: string[]; more: number } {
+    const count = new Map<string, number>();
+    for (const name of skipped) {
+      const at = name.indexOf(" / ");
+      const group = at > 0 ? name.slice(0, at) : name;
+      count.set(group, (count.get(group) ?? 0) + 1);
+    }
+    const sorted = [...count].sort(
+      (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
+    );
+    const top = sorted.slice(0, 5);
+    const listed = top.reduce((sum, [, n]) => sum + n, 0);
+    return { groups: top.map(([g, n]) => `${g} ${String(n)}`), more: skipped.length - listed };
+  }
+
+  // data.ci_line: one line for the verdict, with the counts, the skipped groups, the superseded checks
+  // set aside and the draft note when they apply.
+  function ciLine(
+    overall: string,
+    t: Tally,
+    skipped: string[],
+    supersededCount: number,
+    draft: boolean,
+  ): string {
+    const words = countWords(t);
+    let line = `${overall}: ${words.length > 0 ? words.join(", ") : "no check"}`;
+    if (skipped.length > 0) {
+      const { groups, more } = groupSkipped(skipped);
+      const items = more > 0 ? [...groups, `+${String(more)} more`] : groups;
+      line += ` (${items.join(", ")})`;
+    }
+    if (supersededCount > 0)
+      line += `; ${String(supersededCount)} cancelled in a superseded run, not counted`;
+    if (draft) line += "; draft-only skips may run once the pull request is ready";
+    return line;
+  }
+
+  // A check as data.checks names it: its name, bucket and, when the forge gave them, link and run.
+  function shown(c: Check): Check {
+    const out: Check = { name: c.name, bucket: c.bucket };
+    if (c.link !== undefined) out.link = c.link;
+    if (c.run !== undefined) out.run = c.run;
+    return out;
+  }
+
   function main(argv: string[]): number {
     let json = false;
     let help = false;
@@ -534,6 +692,7 @@ void (() => {
     let seatTicket: string | undefined;
     let checksFile: string | undefined;
     let mergeState: string | undefined;
+    let draftFlag = false;
     let wait = 1;
     let interval = 30;
     let error: string | undefined;
@@ -553,6 +712,7 @@ void (() => {
       if (name === "--json") json = true;
       else if (name === "--help" || name === "-h") help = true;
       else if (name === "--required") required = true;
+      else if (name === "--draft") draftFlag = true;
       else if (name === "--repo") repo = take();
       else if (name === "--forge") forge = take();
       else if (name === "--remote") remote = take();
@@ -597,11 +757,13 @@ void (() => {
     let resolved: Target | undefined;
     const target = (): Target => (resolved ??= resolve({ forge, repo, remote, pr }));
 
-    const query = (): Check[] | string => {
+    const query = (): Listing | string => {
       if (checksFile !== undefined) {
         try {
           const parsed = classify(JSON.parse(fs.readFileSync(checksFile, "utf8")));
-          return parsed ?? `${checksFile}: not a JSON array of {name, bucket}`;
+          return parsed === undefined
+            ? `${checksFile}: not a JSON array of {name, bucket}`
+            : { checks: parsed };
         } catch (err) {
           return `${checksFile}: ${err instanceof Error ? err.message : String(err)}`;
         }
@@ -617,14 +779,28 @@ void (() => {
         ...repoArgs,
         ...(required ? ["--required"] : []),
         "--json",
-        "name,bucket,link",
+        "name,bucket,link,workflow,event",
       ]);
       if (res.status === 127) return `gh could not run: ${res.stderr}`;
-      if (/no checks reported/i.test(res.stderr)) return [];
+      if (/no checks reported/i.test(res.stderr)) return { checks: [] };
       try {
-        return classify(JSON.parse(res.stdout)) ?? "gh returned an unexpected answer";
+        const parsed = classify(JSON.parse(res.stdout));
+        return parsed === undefined ? "gh returned an unexpected answer" : { checks: parsed };
       } catch {
         return `gh pr checks failed: ${res.stderr.trim() || res.stdout.trim()}`;
+      }
+    };
+
+    // GitHub: whether the pull request is a draft, from one gh call. A failed call is no draft.
+    const ghIsDraft = (): boolean => {
+      const t = target();
+      const repoArgs = t.ghRepo === undefined ? [] : ["--repo", t.ghRepo];
+      const res = forgeRun(t, ["pr", "view", t.number, ...repoArgs, "--json", "isDraft"]);
+      if (res.status !== 0) return false;
+      try {
+        return record(JSON.parse(res.stdout) as unknown)["isDraft"] === true;
+      } catch {
+        return false;
       }
     };
 
@@ -659,19 +835,24 @@ void (() => {
           });
       }
 
-      let checks: Check[] | string = query();
+      let listing = query();
       for (
         let attempt = 1;
-        attempt < wait && Array.isArray(checks) && checks.some((c) => c.bucket === "pending");
+        attempt < wait &&
+        typeof listing !== "string" &&
+        listing.checks.some((c) => c.bucket === "pending");
         attempt++
       ) {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, interval * 1000);
-        checks = query();
+        listing = query();
       }
-      if (typeof checks === "string") {
-        human(`ci-preflight: ${checks}`);
-        return done(3, null, [{ rule: "precondition", message: checks }]);
+      if (typeof listing === "string") {
+        human(`ci-preflight: ${listing}`);
+        return done(3, null, [{ rule: "precondition", message: listing }]);
       }
+      const found: Listing = listing;
+      // The superseded checks are set aside before anything is counted (spec 0296 R9).
+      const { kept: checks, superseded } = supersede(found.checks);
       // Ghost resolution: only when a check is pending, and only if the merge state is CLEAN. A live
       // query asks gh, so it is GitHub only (spec 0317 R8). A --checks-file run decides from the file
       // alone (its run field and --merge-state), with no call, so it resolves no forge on any remote.
@@ -720,9 +901,16 @@ void (() => {
       const ghosts = checks.filter((c) => c.bucket === "ghost");
       const failing = checks.filter((c) => c.bucket === "fail");
       const pending = checks.filter((c) => c.bucket === "pending");
-      const overall = failing.length > 0 ? "fail" : pending.length > 0 ? "pending" : "pass";
+      const skipped = checks.filter((c) => c.bucket === "skipped");
+      const passed = checks.filter((c) => c.bucket === "pass");
+      const overall = overallOf(checks);
       const ceiling =
-        overall === "fail" ? "REQUEST CHANGES" : overall === "pending" ? "COMMENT" : "APPROVE";
+        overall === "fail" ? "REQUEST CHANGES" : overall === "pass" ? "APPROVE" : "COMMENT";
+      // The draft state is asked only when something is skipped (spec 0296 R9): a checks file reads
+      // --draft, GitLab and Gitea read the answer already fetched, and GitHub asks gh once.
+      const draft =
+        skipped.length > 0 && (found.draft ?? (checksFile === undefined ? ghIsDraft() : draftFlag));
+      const names = (list: Check[]): string[] => list.map((c) => c.name);
       const findings: Finding[] = [
         ...notes,
         ...failing.map((c) => ({
@@ -733,21 +921,53 @@ void (() => {
           rule: "check-pending",
           message: `check \`${c.name}\` is pending; the verdict is deferred until it resolves`,
         })),
+        ...(overall === "skipped"
+          ? [
+              {
+                rule: "no-check-ran",
+                message: `no check ran: all ${String(checks.length)} checks are skipped; the verdict may comment but cannot approve`,
+              },
+            ]
+          : []),
       ];
-      human(`ci-preflight: ${overall} (${checks.length} checks, verdict ceiling ${ceiling})`);
+      const tally: Tally = {
+        passed: passed.length,
+        skipped: skipped.length,
+        failed: failing.length,
+        pending: pending.length,
+        ghost: ghosts.length,
+      };
+      const words = countWords(tally);
+      const line = ciLine(overall, tally, names(skipped), superseded.length, draft);
+      human(
+        `ci-preflight: ${overall} (${String(checks.length)} checks${words.length > 0 ? `: ${words.join(", ")}` : ""}; verdict ceiling ${ceiling})`,
+      );
       for (const n of notes) human(`ci-preflight: ${n.message}`);
+      if (superseded.length > 0)
+        human(
+          `ci-preflight: set aside, not counted, cancelled checks of a superseded run: ${names(superseded).join(", ")}`,
+        );
+      if (skipped.length > 0) human(`ci-preflight: skipped: ${names(skipped).join(", ")}`);
       for (const g of ghosts)
         human(
           `ci-preflight: ghost check \`${g.name}\` (run completed/success, merge state CLEAN) counts as resolved`,
+        );
+      if (draft)
+        human(
+          "ci-preflight: the pull request is a draft; draft-only skips may run once the pull request is ready",
         );
       for (const f of findings.slice(notes.length)) human(`ci-preflight: ${f.message}`);
       return done(
         overall === "pass" ? 0 : 1,
         {
           overall,
-          checks,
+          checks: checks.map(shown),
           verdict_ceiling: ceiling,
-          ...(ghosts.length > 0 ? { ghosts: ghosts.map((g) => g.name) } : {}),
+          ci_line: line,
+          ...(skipped.length > 0 ? { skipped: names(skipped) } : {}),
+          ...(superseded.length > 0 ? { superseded: names(superseded) } : {}),
+          ...(ghosts.length > 0 ? { ghosts: names(ghosts) } : {}),
+          ...(draft ? { draft: true } : {}),
         },
         findings,
       );

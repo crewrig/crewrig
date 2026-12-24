@@ -316,7 +316,9 @@ content that originates in the authoring session. It SHALL NOT characterize,
 summarize, or interpret the contents, status, or relationships of the
 referenced records (e.g. asserting whether prior comments supersede each
 other or what a prior finding concluded). A seated pass retrieves every
-artifact it reads itself, from the forge's own command-line tool.
+artifact it reads itself, from the forge's own command-line tool. Standing
+working rules are not brief content either: a `pr-reviewer` pass reads its
+waiting and output hygiene rules in the `pr-reviewer` skill it loads.
 
 **The cold-start independence guarantee is unchanged**
 ([`artifacts/core/agents/pr-reviewer/AGENT.md`](../artifacts/core/agents/pr-reviewer/AGENT.md)

@@ -8,7 +8,7 @@ The audit sits under a heading that contains "Prior-finding audit" (`## Prior-fi
 
 Then five sections, in this order:
 
-- **CI status**: pass, fail or pending for each required check, from step 1. When a check fails or is pending, this section drives the verdict; do not bury it.
+- **CI status**: `data.ci_line` from step 1 on one line, then each failing or pending check by name. A skipped check is never reported as passed, and the skipped names are not listed. When a check fails or is pending, or when nothing ran, this section drives the verdict; do not bury it.
 - **Correctness**: does the code do what the PR claims? Cite the file path and line range of each claim.
 - **Convention compliance**: does the change follow the rules collected in step 2? Cite the rule and the offending location.
 - **Test coverage**: are the changes covered, and do the added tests exercise the new behaviour? Cite test file paths.
