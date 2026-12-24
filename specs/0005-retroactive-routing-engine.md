@@ -138,6 +138,9 @@ iterations (outside FULL / INTERMEDIATE mode).
       disposed as fix whose defect is gone; a generated output, version
       bump or spec status transition; a conflict resolution or base-branch
       merge; or a repair of a named failing check or merge-queue ejection.
+      A repair of an intermittent failure SHALL name its cause and show, by
+      a test or a trace and not by a rerun, that it fails before and is
+      gone after.
       Anything else SHALL need a review pass, and so SHALL a repair that
       exceeds the limit of requirement 10 test 3(c) or needs a MINOR or
       MAJOR spec amendment.

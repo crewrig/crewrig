@@ -389,7 +389,9 @@ serves one of these causes:
 3. a conflict resolution or a merge of the base branch (only the resolution is
    read; after a rebase, `git range-diff` isolates it and the added commits);
 4. a repair of a failing check or of a merge-queue ejection; the logbook line
-   names the job whose failure it addresses.
+   names the job whose failure it addresses. For an intermittent failure, a
+   green rerun is no proof: the cause is named, and a test or a trace shows it
+   failing before the repair and gone after.
 
 Anything else needs a review pass, and so does a repair under cause 4 that
 adds more lines than test 3(c) allows or needs a MINOR or MAJOR spec
