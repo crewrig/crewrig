@@ -10,7 +10,8 @@
 // comparison is exact, on bytes. A new file is created with the default mode,
 // `0666 & ~umask`, and a rewritten one keeps its mode, as the shell's `>` did:
 // `tmp-file.ts` (owner-only files) is deliberately not the writer. Resources are
-// not text and do not come through here (see resources.ts).
+// not text, so they do not come through checkOrWrite: their copy in resources.ts
+// only shares `writeIfDifferent`.
 //
 // Identical output (issue 2589). A file that already holds the bytes is not written
 // (`writeIfDifferent`): its modification time does not move, and a reader running in
