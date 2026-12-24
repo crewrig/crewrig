@@ -16,6 +16,7 @@ import {
   run,
   SKILL_SOURCE,
   tempDir,
+  type Run,
 } from "./lib/skill-scripts-pr-reviewer-cli.ts";
 
 const root = tempDir("pr-reviewer-new-");
@@ -52,8 +53,8 @@ const checks = (...pairs: [string, string][]): string =>
   JSON.stringify(pairs.map(([name, bucket]) => ({ name, bucket })));
 
 describe("ci-preflight", () => {
-  test("all checks passing: overall pass, ceiling APPROVE, exit 0 (skipped counts as pass)", () => {
-    const f = file("c1.json", checks(["a", "pass"], ["b", "skipping"]));
+  test("all checks passing: overall pass, ceiling APPROVE, exit 0, ci_line counts them", () => {
+    const f = file("c1.json", checks(["a", "pass"], ["b", "pass"]));
     const r = run(skill, "ci-preflight", ["--json", "--checks-file", f]);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(envelope(r).data, {
@@ -63,6 +64,7 @@ describe("ci-preflight", () => {
         { name: "b", bucket: "pass" },
       ],
       verdict_ceiling: "APPROVE",
+      ci_line: "pass: 2 passed",
     });
     assert.deepEqual(calls(), []);
   });
@@ -160,7 +162,10 @@ describe("ci-preflight", () => {
     answer("pr_checks", checks(["a", "pass"]));
     const r = run(skill, "ci-preflight", ["12", "--repo", "o/r", "--required", "--json"], withGh);
     assert.equal(r.status, 0, r.stderr);
-    assert.match(calls()[0] ?? "", /^pr checks 12 --repo o\/r --required --json name,bucket,link$/);
+    assert.match(
+      calls()[0] ?? "",
+      /^pr checks 12 --repo o\/r --required --json name,bucket,link,workflow,event$/,
+    );
   });
   test("--wait repeats the query while pending and reports the last one", () => {
     fs.writeFileSync(path.join(gh.state, "pr_checks.1.out"), checks(["a", "pending"]));
@@ -206,6 +211,656 @@ describe("ci-preflight", () => {
       3,
     );
     assert.equal(run(skill, "ci-preflight", []).status, 2);
+  });
+});
+
+describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9, spec 0317 R6 and R7)", () => {
+  // A GitHub check row of `gh pr checks --json name,bucket,link,workflow,event`.
+  const ghRow = (
+    name: string,
+    bucket: string,
+    runId: number,
+    workflow = "CI",
+    event = "pull_request",
+  ): Record<string, string> => ({
+    name,
+    bucket,
+    link: `https://github.com/o/r/actions/runs/${String(runId)}/job/1`,
+    workflow,
+    event,
+  });
+  const field = (r: Run, key: string): unknown => envelope(r).data?.[key];
+  const names = (r: Run, key: string): string[] => (field(r, key) ?? []) as string[];
+  const bucketsByName = (r: Run): string[] =>
+    (field(r, "checks") as { name: string; bucket: string }[]).map((c) => `${c.name}=${c.bucket}`);
+  // A live query against a fake gh that answers the given rows, for pull request 12 of o/r.
+  const liveRun = (...rows: Record<string, string>[]): Run => {
+    answer("pr_checks", JSON.stringify(rows));
+    return run(skill, "ci-preflight", ["12", "--repo", "o/r", "--json"], withGh);
+  };
+  const prChecksCalls = (): string[] => calls().filter((l) => l.startsWith("pr checks"));
+
+  test("--help names the --draft flag", () => {
+    assert.match(run(skill, "ci-preflight", ["--help"]).stdout, /--draft/);
+  });
+
+  test("a skipped check beside a passing one: overall pass, exit 0, ceiling APPROVE, data.skipped names it, no finding", () => {
+    const f = file("s1.json", checks(["a", "pass"], ["b", "skipping"]));
+    const r = run(skill, "ci-preflight", ["--json", "--checks-file", f]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(field(r, "verdict_ceiling"), "APPROVE");
+    assert.deepEqual(names(r, "skipped"), ["b"]);
+    assert.deepEqual(bucketsByName(r), ["a=pass", "b=skipped"]);
+    assert.equal(field(r, "ci_line"), "pass: 1 passed, 1 skipped (b 1)");
+    assert.deepEqual(envelope(r).findings, []);
+  });
+
+  test("the skipped bucket is also read from a checks file as `skipped`", () => {
+    const f = file("s2.json", checks(["a", "pass"], ["b", "skipped"]));
+    assert.deepEqual(bucketsByName(run(skill, "ci-preflight", ["--json", "--checks-file", f])), [
+      "a=pass",
+      "b=skipped",
+    ]);
+  });
+
+  test("every check skipped: overall skipped, ceiling COMMENT, exit 1, one no-check-ran finding", () => {
+    const f = file("s3.json", checks(["a", "skipping"], ["b", "skipping"]));
+    const r = run(skill, "ci-preflight", ["--json", "--checks-file", f]);
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "skipped");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.equal(field(r, "ci_line"), "skipped: 2 skipped (a 1, b 1)");
+    const findings = envelope(r).findings;
+    assert.equal(findings.length, 1);
+    assert.equal(findings[0]?.rule, "no-check-ran");
+  });
+
+  test("a skip beside a failure or a pending check keeps the ceiling and the exit of that state", () => {
+    const failing = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file("s4.json", checks(["a", "skipping"], ["b", "fail"])),
+    ]);
+    assert.equal(failing.status, 1);
+    assert.equal(field(failing, "overall"), "fail");
+    assert.equal(field(failing, "verdict_ceiling"), "REQUEST CHANGES");
+    assert.deepEqual(names(failing, "skipped"), ["a"]);
+    assert.deepEqual(
+      envelope(failing).findings.map((f) => f.rule),
+      ["check-failing"],
+    );
+    const pending = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file("s5.json", checks(["a", "skipping"], ["b", "pending"])),
+    ]);
+    assert.equal(field(pending, "overall"), "pending");
+    assert.equal(field(pending, "verdict_ceiling"), "COMMENT");
+    assert.equal(pending.status, 1);
+  });
+
+  test("an empty check list stays pass: exit 0, ceiling APPROVE, ci_line says no check", () => {
+    const r = run(skill, "ci-preflight", ["--json", "--checks-file", file("s6.json", "[]")]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(field(r, "verdict_ceiling"), "APPROVE");
+    assert.equal(field(r, "ci_line"), "pass: no check");
+    assert.equal(field(r, "skipped"), undefined);
+  });
+
+  test("data.skipped and data.superseded are absent when empty; ci_line is always there", () => {
+    const r = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file("s7.json", checks(["a", "pass"])),
+    ]);
+    assert.equal(field(r, "skipped"), undefined);
+    assert.equal(field(r, "superseded"), undefined);
+    assert.equal(field(r, "ci_line"), "pass: 1 passed");
+  });
+
+  test("the human header counts every non-zero kind, and one line names every skipped check", () => {
+    const f = file(
+      "s8.json",
+      checks(["a", "pass"], ["b", "skipping"], ["c", "fail"], ["d", "pending"]),
+    );
+    const r = run(skill, "ci-preflight", ["--checks-file", f]);
+    assert.equal(
+      r.stdout.split("\n")[0],
+      "ci-preflight: fail (4 checks: 1 passed, 1 skipped, 1 failed, 1 pending; verdict ceiling REQUEST CHANGES)",
+    );
+    assert.ok(r.stdout.split("\n").some((l) => /skipped/.test(l) && l.includes("b")));
+  });
+
+  test("the human header of 71 checks, 54 passed and 17 skipped, and one line with every skipped name", () => {
+    const skipped = [
+      ...["a1", "a2", "a3", "a4", "a5"].map((n) => `windows / ${n}`),
+      ...["g1", "g2", "g3"].map((n) => `governance / ${n}`),
+      ...["i1", "i2"].map((n) => `integration / ${n}`),
+      ...["m1", "m2"].map((n) => `modules / ${n}`),
+      ...["e1", "e2"].map((n) => `extensions / ${n}`),
+      "solo-1",
+      "solo-2",
+      "solo-3",
+    ];
+    const pairs: [string, string][] = [
+      ...Array.from({ length: 54 }, (_, i): [string, string] => [`p${String(i + 1)}`, "pass"]),
+      ...skipped.map((n): [string, string] => [n, "skipping"]),
+    ];
+    const r = run(skill, "ci-preflight", ["--checks-file", file("s9.json", checks(...pairs))]);
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.split("\n");
+    assert.equal(
+      lines[0],
+      "ci-preflight: pass (71 checks: 54 passed, 17 skipped; verdict ceiling APPROVE)",
+    );
+    assert.ok(
+      lines.some((l) => skipped.every((n) => l.includes(n))),
+      "no line names every skipped check",
+    );
+  });
+
+  test("ci_line groups the skipped checks by the part before ' / ', largest first, then by name, and counts the rest", () => {
+    const skipped = [
+      ...["a1", "a2", "a3", "a4", "a5"].map((n) => `windows / ${n}`),
+      ...["g1", "g2", "g3"].map((n) => `governance / ${n}`),
+      ...["i1", "i2"].map((n) => `integration / ${n}`),
+      ...["m1", "m2"].map((n) => `modules / ${n}`),
+      ...["e1", "e2"].map((n) => `extensions / ${n}`),
+      "solo-1",
+      "solo-2",
+      "solo-3",
+    ];
+    const pairs: [string, string][] = [
+      ...Array.from({ length: 54 }, (_, i): [string, string] => [`p${String(i + 1)}`, "pass"]),
+      ...skipped.map((n): [string, string] => [n, "skipping"]),
+    ];
+    const r = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file("s10.json", checks(...pairs)),
+    ]);
+    assert.equal(
+      field(r, "ci_line"),
+      "pass: 54 passed, 17 skipped (windows 5, governance 3, extensions 2, integration 2, modules 2, +3 more)",
+    );
+    assert.equal(names(r, "skipped").length, 17);
+  });
+
+  test("--draft with a skipped check: data.draft, the human output and ci_line say draft-only skips may run later; the ceiling and exit do not change", () => {
+    const f = file("d1.json", checks(["a", "pass"], ["b", "skipping"]));
+    const r = run(skill, "ci-preflight", ["--json", "--checks-file", f, "--draft"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "draft"), true);
+    assert.equal(field(r, "verdict_ceiling"), "APPROVE");
+    assert.match(
+      String(field(r, "ci_line")),
+      /draft-only skips may run once the pull request is ready/,
+    );
+    assert.match(r.stderr, /draft-only skips may run once the pull request is ready/);
+    assert.deepEqual(calls(), []);
+  });
+
+  test("--checks-file without --draft names no draft, and a run with nothing skipped names none either", () => {
+    const skippedRun = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file("d2.json", checks(["b", "skipping"], ["a", "pass"])),
+    ]);
+    assert.equal(field(skippedRun, "draft"), undefined);
+    const allPass = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file("d3.json", checks(["a", "pass"])),
+      "--draft",
+    ]);
+    assert.equal(field(allPass, "draft"), undefined);
+  });
+
+  test("on GitHub a skipped check makes one gh pr view --json isDraft call: a draft is named", () => {
+    answer("pr_view", '{"isDraft":true}');
+    const r = liveRun(ghRow("a", "pass", 10), ghRow("b", "skipping", 10));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "draft"), true);
+    assert.match(
+      String(field(r, "ci_line")),
+      /draft-only skips may run once the pull request is ready/,
+    );
+    assert.deepEqual(
+      calls().filter((l) => l.startsWith("pr view")),
+      ["pr view 12 --repo o/r --json isDraft"],
+    );
+  });
+
+  test("on GitHub a pull request that is not a draft names no draft", () => {
+    answer("pr_view", '{"isDraft":false}');
+    const r = liveRun(ghRow("a", "pass", 10), ghRow("b", "skipping", 10));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "draft"), undefined);
+  });
+
+  test("on GitHub a failed isDraft call is silently no draft, and the verdict is unchanged", () => {
+    answer("pr_view", "", 1);
+    const r = liveRun(ghRow("a", "skipping", 10));
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "skipped");
+    assert.equal(field(r, "draft"), undefined);
+    assert.deepEqual(
+      envelope(r).findings.map((f) => f.rule),
+      ["no-check-ran"],
+    );
+  });
+
+  test("on GitHub with nothing skipped there is no isDraft call", () => {
+    const r = liveRun(ghRow("a", "pass", 10));
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(calls(), ["pr checks 12 --repo o/r --json name,bucket,link,workflow,event"]);
+  });
+
+  test("the live query asks for workflow and event as well", () => {
+    liveRun(ghRow("a", "pass", 10));
+    assert.deepEqual(prChecksCalls(), [
+      "pr checks 12 --repo o/r --json name,bucket,link,workflow,event",
+    ]);
+  });
+
+  test("a cancelled check of an older run is set aside: not counted, named in data.superseded, the human output says so", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(
+      ghRow("build", "cancel", 10),
+      ghRow("build", "pass", 11),
+      ghRow("lint", "pass", 11),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(field(r, "verdict_ceiling"), "APPROVE");
+    assert.deepEqual(names(r, "superseded"), ["build"]);
+    assert.deepEqual(bucketsByName(r), ["build=pass", "lint=pass"]);
+    assert.equal(
+      field(r, "ci_line"),
+      "pass: 2 passed; 1 cancelled or skipped in a superseded run, not counted",
+    );
+    const human = run(skill, "ci-preflight", ["12", "--repo", "o/r"], withGh);
+    assert.ok(human.stdout.split("\n").some((l) => /superseded/.test(l) && l.includes("build")));
+    assert.ok(
+      human.stdout
+        .split("\n")
+        .some((l) => l.includes("cancelled or skipped checks of a superseded run")),
+    );
+  });
+
+  test("a skipped check of an older run is set aside like a cancelled one: not counted, named in data.superseded", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(
+      ghRow("windows", "skipping", 10),
+      ghRow("modules", "skipping", 10),
+      ghRow("windows / windows-build", "pass", 11),
+      ghRow("modules / modules-unit", "pass", 11),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(field(r, "verdict_ceiling"), "APPROVE");
+    assert.deepEqual(names(r, "superseded"), ["windows", "modules"]);
+    assert.equal(field(r, "skipped"), undefined);
+    assert.deepEqual(bucketsByName(r), [
+      "windows / windows-build=pass",
+      "modules / modules-unit=pass",
+    ]);
+    assert.equal(
+      field(r, "ci_line"),
+      "pass: 2 passed; 2 cancelled or skipped in a superseded run, not counted",
+    );
+    const human = run(skill, "ci-preflight", ["12", "--repo", "o/r"], withGh);
+    assert.ok(
+      human.stdout
+        .split("\n")
+        .some(
+          (l) =>
+            l.includes("cancelled or skipped checks of a superseded run") && l.includes("windows"),
+        ),
+    );
+  });
+
+  test("the newest run's skipped check still counts and is reported; only the older run's skip is set aside", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(
+      ghRow("modules", "skipping", 10),
+      ghRow("lint", "pass", 10),
+      ghRow("windows", "skipping", 11),
+      ghRow("lint", "pass", 11),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.deepEqual(names(r, "superseded"), ["modules"]);
+    assert.deepEqual(names(r, "skipped"), ["windows"]);
+    assert.equal(
+      field(r, "ci_line"),
+      "pass: 2 passed, 1 skipped (windows 1); 1 cancelled or skipped in a superseded run, not counted",
+    );
+  });
+
+  test("a failed or passed check of an older run still counts; only its skipped check is set aside", () => {
+    answer("run_view", '{"status":"completed"}');
+    const failing = liveRun(
+      ghRow("build", "fail", 10),
+      ghRow("modules", "skipping", 10),
+      ghRow("lint", "pass", 11),
+    );
+    assert.equal(failing.status, 1, failing.stderr);
+    assert.equal(field(failing, "overall"), "fail");
+    assert.equal(field(failing, "verdict_ceiling"), "REQUEST CHANGES");
+    assert.deepEqual(names(failing, "superseded"), ["modules"]);
+    assert.deepEqual(bucketsByName(failing), ["build=fail", "lint=pass"]);
+    const passing = liveRun(
+      ghRow("build", "pass", 10),
+      ghRow("modules", "skipping", 10),
+      ghRow("lint", "pass", 11),
+    );
+    assert.equal(passing.status, 0, passing.stderr);
+    assert.equal(field(passing, "overall"), "pass");
+    assert.deepEqual(names(passing, "superseded"), ["modules"]);
+    assert.deepEqual(bucketsByName(passing), ["build=pass", "lint=pass"]);
+  });
+
+  test("a skipped check of an older run set aside while its replacing run is unfinished: pending, COMMENT, the run named", () => {
+    answer("run_view", '{"status":"in_progress"}');
+    const r = liveRun(ghRow("windows", "skipping", 10), ghRow("lint", "pass", 11));
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.deepEqual(names(r, "superseded"), ["windows"]);
+    assert.deepEqual(bucketsByName(r), ["lint=pass", "CI (run 11 not finished)=pending"]);
+    assert.deepEqual(runViews(), ["run view 11 --json status --repo o/r"]);
+  });
+
+  test("(a) cancel-on-failure: the newest run's cancelled checks still count as failing, whatever the older runs are", () => {
+    const newest = [
+      ghRow("lint", "fail", 12),
+      ghRow("build", "cancel", 12),
+      ghRow("test", "cancel", 12),
+    ];
+    const older: [string, Record<string, string>[], string[]][] = [
+      ["no older run", [], []],
+      ["an older run that passed", [ghRow("build", "pass", 10), ghRow("lint", "pass", 10)], []],
+      [
+        "an older run cancelled",
+        [ghRow("build", "cancel", 10), ghRow("lint", "cancel", 10)],
+        ["build", "lint"],
+      ],
+      ["an older run that failed", [ghRow("build", "fail", 10)], []],
+    ];
+    for (const [label, prior, superseded] of older) {
+      const r = liveRun(...prior, ...newest);
+      assert.equal(r.status, 1, label);
+      assert.equal(field(r, "overall"), "fail", label);
+      assert.equal(field(r, "verdict_ceiling"), "REQUEST CHANGES", label);
+      const failing = (field(r, "checks") as { name: string; bucket: string }[])
+        .filter((c) => c.bucket === "fail")
+        .map((c) => c.name);
+      assert.ok(
+        ["build", "lint", "test"].every((n) => failing.includes(n)),
+        `${label}: the cancelled checks of the newest run must count as fail, got ${failing.join(",")}`,
+      );
+      assert.deepEqual(names(r, "superseded"), superseded, label);
+    }
+  });
+
+  test("(b) a cancelled check of an older run set aside while the newer run is pending: overall pending, never pass", () => {
+    const r = liveRun(
+      ghRow("build", "cancel", 11),
+      ghRow("lint", "pass", 11),
+      ghRow("build", "pending", 12),
+      ghRow("lint", "pass", 12),
+    );
+    assert.equal(r.status, 1, r.stderr);
+    assert.notEqual(field(r, "overall"), "pass");
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.deepEqual(names(r, "superseded"), ["build"]);
+  });
+
+  test("(b) the same while the newer run only skips: overall skipped, never pass", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(ghRow("build", "cancel", 11), ghRow("build", "skipping", 12));
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "skipped");
+  });
+
+  test("a failed check of an older run still counts", () => {
+    const r = liveRun(ghRow("build", "fail", 10), ghRow("build", "pass", 11));
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "fail");
+    assert.equal(field(r, "superseded"), undefined);
+  });
+
+  test("without a workflow, an event or a run in the link nothing is set aside", () => {
+    const noWorkflow = liveRun(
+      {
+        name: "build",
+        bucket: "cancel",
+        link: "https://github.com/o/r/actions/runs/10/job/1",
+        event: "pull_request",
+      },
+      ghRow("build", "pass", 11),
+    );
+    assert.equal(noWorkflow.status, 1, noWorkflow.stderr);
+    assert.equal(field(noWorkflow, "overall"), "fail");
+    assert.equal(field(noWorkflow, "superseded"), undefined);
+    const noRun = liveRun(
+      {
+        name: "build",
+        bucket: "cancel",
+        link: "https://ci.example.org/build/7",
+        workflow: "CI",
+        event: "pull_request",
+      },
+      ghRow("build", "pass", 11),
+    );
+    assert.equal(field(noRun, "overall"), "fail");
+    assert.equal(field(noRun, "superseded"), undefined);
+  });
+
+  test("runs of another event are another group: the cancelled check stays", () => {
+    const r = liveRun(
+      ghRow("build", "cancel", 10, "CI", "push"),
+      ghRow("build", "pass", 11, "CI", "pull_request"),
+    );
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "fail");
+    assert.equal(field(r, "superseded"), undefined);
+  });
+
+  test("run ids compare as numbers: run 9 is older than run 10", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(ghRow("build", "cancel", 9), ghRow("build", "pass", 10));
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(names(r, "superseded"), ["build"]);
+  });
+
+  test("the set-aside rule also reads a checks file that carries workflow, event and link", () => {
+    const f = file(
+      "sup1.json",
+      JSON.stringify([ghRow("build", "cancel", 10), ghRow("build", "pass", 11)]),
+    );
+    const r = run(skill, "ci-preflight", ["--json", "--checks-file", f]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(names(r, "superseded"), ["build"]);
+    assert.deepEqual(calls(), []);
+  });
+
+  test("ci_line lists the skipped groups right after the skipped count, before the failed and pending counts (i1-F1)", () => {
+    const failing = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file(
+        "l1.json",
+        checks(
+          ["a", "pass"],
+          ["governance / g1", "skipping"],
+          ["governance / g2", "skipping"],
+          ["d", "fail"],
+        ),
+      ),
+    ]);
+    assert.equal(field(failing, "ci_line"), "fail: 1 passed, 2 skipped (governance 2), 1 failed");
+    const pending = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file("l2.json", checks(["a", "pass"], ["governance / g1", "skipping"], ["d", "pending"])),
+    ]);
+    assert.equal(
+      field(pending, "ci_line"),
+      "pending: 1 passed, 1 skipped (governance 1), 1 pending",
+    );
+  });
+
+  // Build 11 was cancelled by build 12, which has created its build check and none of the jobs that
+  // depend on it yet: nothing kept fails or pends, so the list alone would read as a pass (i1-F2).
+  const replaced = (): Record<string, string>[] => [
+    ghRow("build", "cancel", 11),
+    ghRow("build", "pass", 12),
+  ];
+  const runViews = (): string[] => calls().filter((l) => l.startsWith("run view"));
+  const prChecksRuns = (): string[] => calls().filter((l) => l.startsWith("pr checks"));
+
+  test("a superseded run whose replacing run is not completed: pending, COMMENT, exit 1, the run named (i1-F2)", () => {
+    answer("run_view", '{"status":"in_progress"}');
+    const r = liveRun(...replaced());
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.deepEqual(bucketsByName(r), ["build=pass", "CI (run 12 not finished)=pending"]);
+    assert.deepEqual(names(r, "superseded"), ["build"]);
+    assert.ok(
+      envelope(r).findings.some(
+        (f) => f.rule === "check-pending" && f.message.includes("CI (run 12 not finished)"),
+      ),
+    );
+    assert.deepEqual(runViews(), ["run view 12 --json status --repo o/r"]);
+  });
+
+  test("a superseded run whose replacing run completed: the pass stands, exit 0, APPROVE, one status call (i1-F2)", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(...replaced());
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(field(r, "verdict_ceiling"), "APPROVE");
+    assert.deepEqual(runViews(), ["run view 12 --json status --repo o/r"]);
+  });
+
+  test("a failed status call is pending, and the finding names the run (i1-F2)", () => {
+    answer("run_view", "", 1);
+    const r = liveRun(...replaced());
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.ok(envelope(r).findings.some((f) => f.message.includes("CI (run 12")));
+  });
+
+  test("a status answer that is not JSON, or has no status, is pending too (i1-F2)", () => {
+    for (const out of ["not json", '{"conclusion":"success"}']) {
+      answer("run_view", out);
+      const r = liveRun(...replaced());
+      assert.equal(r.status, 1, out);
+      assert.equal(field(r, "overall"), "pending", out);
+    }
+  });
+
+  test("no status call when a kept check fails, or when nothing was set aside (i1-F2)", () => {
+    answer("run_view", '{"status":"in_progress"}');
+    const failingBeside = liveRun(
+      ghRow("build", "cancel", 11),
+      ghRow("build", "pass", 12),
+      ghRow("lint", "fail", 12),
+    );
+    assert.equal(field(failingBeside, "overall"), "fail");
+    const nothingSetAside = liveRun(ghRow("build", "pass", 12));
+    assert.equal(field(nothingSetAside, "overall"), "pass");
+    assert.deepEqual(runViews(), []);
+  });
+
+  test("a kept check that pends still gets the status call: the replacing run is asked too (i1-F4)", () => {
+    answer("run_view", '{"status":"in_progress"}');
+    const pendingBeside = liveRun(ghRow("build", "cancel", 11), ghRow("build", "pending", 12));
+    assert.equal(field(pendingBeside, "overall"), "pending");
+    assert.deepEqual(runViews(), ["run view 12 --json status --repo o/r"]);
+  });
+
+  test("a kept ghost check does not hide an unfinished replacing run: the run is asked, pending, COMMENT (i1-F4)", () => {
+    // The ghost check's run is completed/success and the merge state is CLEAN, so it resolves; the
+    // replacing run of the superseded build is still in progress, so the result cannot be a pass.
+    answer(
+      "pr_checks",
+      JSON.stringify([
+        ghRow("build", "cancel", 11),
+        ghRow("build", "pass", 12),
+        { ...ghRow("lint", "pending", 30, "Lint"), run: "completed/success" },
+      ]),
+    );
+    answer("run_view", '{"status":"in_progress"}');
+    const r = run(
+      skill,
+      "ci-preflight",
+      ["12", "--repo", "o/r", "--merge-state", "CLEAN", "--json"],
+      withGh,
+    );
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.deepEqual(bucketsByName(r), [
+      "build=pass",
+      "lint=ghost",
+      "CI (run 12 not finished)=pending",
+    ]);
+    assert.deepEqual(runViews(), ["run view 12 --json status --repo o/r"]);
+  });
+
+  test("one status call per group that had a check set aside, for the newest run of that group (i1-F2)", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(
+      ghRow("build", "cancel", 11),
+      ghRow("build", "pass", 12),
+      ghRow("docs", "cancel", 20, "Docs", "push"),
+      ghRow("docs", "pass", 21, "Docs", "push"),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(runViews(), [
+      "run view 12 --json status --repo o/r",
+      "run view 21 --json status --repo o/r",
+    ]);
+  });
+
+  test("--wait repeats the pull request query and the status call while the replacing run is unfinished (i1-F2)", () => {
+    fs.writeFileSync(path.join(gh.state, "pr_checks.1.out"), JSON.stringify(replaced()));
+    fs.writeFileSync(path.join(gh.state, "pr_checks.2.out"), JSON.stringify(replaced()));
+    fs.writeFileSync(path.join(gh.state, "run_view.1.out"), '{"status":"in_progress"}');
+    fs.writeFileSync(path.join(gh.state, "run_view.2.out"), '{"status":"completed"}');
+    const r = run(
+      skill,
+      "ci-preflight",
+      ["12", "--repo", "o/r", "--wait", "3", "--interval", "1", "--json"],
+      withGh,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(prChecksRuns().length, 2);
+    assert.equal(runViews().length, 2);
+  });
+
+  test("--wait stops at the attempt limit with the replacing run still queued: pending (i1-F2)", () => {
+    answer("pr_checks", JSON.stringify(replaced()));
+    answer("run_view", '{"status":"queued"}');
+    const r = run(
+      skill,
+      "ci-preflight",
+      ["12", "--repo", "o/r", "--wait", "2", "--interval", "1", "--json"],
+      withGh,
+    );
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(prChecksRuns().length, 2);
+    assert.equal(runViews().length, 2);
   });
 });
 

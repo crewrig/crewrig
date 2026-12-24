@@ -11,7 +11,7 @@ allowed-tools:
 metadata:
   provenance:
     package: "crewrig"
-    version: "3.0.0"
+    version: "3.1.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -35,19 +35,19 @@ Six steps, in order. Skipping ahead is how a review ends up approving a change w
 
 Run `node scripts/ci-preflight.ts <pr> --json --seat-ticket <N>` (add `--required` when the repository distinguishes required checks), where `<N>` is the ticket of the brief's `seat` key; a spec pull request passes when its title or body names that ticket. Give every script of the review the same `--forge` and `--repo`, or the URL as `<pr>`: the brief's `forge` and `repo` keys, else the `artifact` URL, else the checkout's remote, which names the forge.
 
-- Exit `0`: every check passes; continue.
-- Exit `1`: read `data.verdict_ceiling`. A failing check caps the verdict at `REQUEST CHANGES` (or `COMMENT` when the failure is clearly an infrastructure flake, said explicitly with the job name). A pending check caps it at `COMMENT` with the verdict stated as deferred until CI resolves.
+- Exit `0`: nothing fails or is pending; continue. The checks in `data.skipped` never ran; they do not lower the ceiling.
+- Exit `1`: read `data.verdict_ceiling`. A failing check caps the verdict at `REQUEST CHANGES` (or `COMMENT` when the failure is clearly an infrastructure flake, said explicitly with the job name). A pending check caps it at `COMMENT` with the verdict stated as deferred until CI resolves. `overall` `skipped` means nothing ran: `COMMENT`.
 - Exit `3`: the forge CLI is unusable; say so in the verdict instead of guessing a status. On rule `seat-mismatch`, stop, post nothing and return the mismatch to the orchestrator.
 
-To wait for CI, make ONE call: `gh pr checks <pr> --watch` (other forges: `references/forge-commands.md`) in the foreground, with the longest timeout the tool allows (a background task does not wake every session). Never wait with a `sleep`, an `until` loop, a monitor or repeated queries, since each re-reads a large context. Never end your turn to wait; nothing wakes a session that did. If CI is still pending at the timeout, post the verdict capped at `COMMENT` with the CI status; do not wait again.
+To wait for CI, make ONE call: `gh pr checks <pr> --watch` (other forges: `references/forge-commands.md`) in the foreground, with the longest timeout the tool allows (a background task does not wake every session). Never wait with a `sleep`, an `until` loop, a monitor or repeated queries, since each re-reads a large context. Never end your turn to wait; nothing wakes a session that did. Run long commands and subagents in the foreground too. If CI is still pending at the timeout, post the verdict capped at `COMMENT` with the CI status; do not wait again.
 
 When that command exits, make one direct `ci-preflight.ts` query before composing the verdict, since the watch only observes the checks from outside.
 
-A `cancelled` check with no newer push fails until proven otherwise: name the failing job in the verdict (`references/forge-commands.md`, `docs/runbooks/ci-cancelled-run-diagnosis.md`).
+A `cancelled` check with no newer push fails until proven otherwise: name the failing job in the verdict (`references/forge-commands.md`, `docs/runbooks/ci-cancelled-run-diagnosis.md`). Those in `data.superseded` belong to a replaced run and do not count.
 
 Ghost check: a check still pending although its workflow run is `completed/success` counts as resolved when the merge state is `CLEAN`. `ci-preflight.ts` reports it apart, as bucket `ghost` and in `data.ghosts`, and does not count it as pending. Name it in the verdict's CI section; do not defer the verdict because of it.
 
-The CI status goes into the verdict in writing (pass, fail or pending, with the failing job). On a later pass of the same seat the reading of the diff narrows (step 3), but this step never does: the head's CI state is part of every pass.
+The CI status goes into the verdict in writing: copy `data.ci_line` and name the failing or pending jobs, never the skipped ones. On a later pass of the same seat the reading of the diff narrows (step 3), but this step never does: the head's CI state is part of every pass.
 
 Then run `node scripts/iter-label.ts <pr> --json`. Finding identifiers on the `review` surface are minted from the `iter:<N>` label (see *Finding tags*), so the label must exist before the first identifier. Exit `0` gives `data.iter` (and adds `iter:1` itself when none existed). Exit `3` means the label could not be added: state that in the verdict's CI section and mint no identifier under an assumed number.
 
