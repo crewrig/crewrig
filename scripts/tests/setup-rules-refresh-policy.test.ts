@@ -192,7 +192,12 @@ describe("a refresh from a checkout of a policy placed before the digest record 
 
     assert.equal(result.status, 0, result.err);
     assert.equal(readRule("claude", POLICY), "# policy\n");
-    assert.match(result.err, /the install record .* is unreadable or not of the expected shape/);
+    const warning = `  WARNING: the install record ${recordFile(box.home, "claude")} is unreadable or not of the expected shape; organization policies only this record names stay in place.`;
+    assert.deepEqual(
+      result.err.split("\n").filter((line) => line.includes("install record")),
+      [warning],
+    );
+    assert.doesNotMatch(result.err, /nothing is removed/);
     assert.match(result.out, /Left in place \(not installed by this step\): .*acme-policy\.md/);
     assert.equal(fs.readFileSync(recordFile(box.home, "claude"), "utf8"), before);
     assert.deepEqual(backupDirs("claude"), []);

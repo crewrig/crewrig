@@ -14,7 +14,7 @@ import path from "node:path";
 import { escapeControl } from "../escape-control.ts";
 import type { StepEnv } from "./descriptor.ts";
 import type { SetupCtx } from "./context.ts";
-import { readRecord } from "./install-record-file.ts";
+import { readRecord, recordFile } from "./install-record-file.ts";
 import { foldKey } from "./install-record.ts";
 import type { Placement } from "./install-record.ts";
 import { currentDigest, parentDir, same } from "./install-record-remove.ts";
@@ -50,15 +50,27 @@ function descriptorNames(env: StepEnv): Owned[] {
 
 /**
  * The organization policies the install record lists as direct children of the rules directory and that match the pattern.
- * Only a policy source counts; any other placement is left alone. A damaged record is empty here. A checkout run has no
- * other reader of the record, so it reports the damage here; a two-root run reports it in the install-record step.
+ * Only a policy source counts; any other placement is left alone. A damaged record is empty here, and this refresh says so
+ * with its own line in place of the one readRecord would print.
  */
 function recordedPolicies(env: StepEnv): Owned[] {
   const { ctx, descriptor } = env;
   const pattern = globRegExp(descriptor.rules.existingGlob);
-  const io = ctx.org === undefined ? ctx.io : { err: (): void => undefined };
+  // readRecord's own line says that nothing is removed, which is untrue of a checkout refresh: that run names what it keeps
+  // instead. A two-root run prints readRecord's line once, in the install-record step, so this refresh keeps quiet there.
+  const reports: string[] = [];
+  const records = readRecord(ctx.home, ctx.cli, {
+    err: (line) => {
+      reports.push(line);
+    },
+  });
+  if (reports.length > 0 && ctx.org === undefined) {
+    ctx.io.err(
+      `  WARNING: the install record ${escapeControl(recordFile(ctx.home, ctx.cli))} is unreadable or not of the expected shape; organization policies only this record names stay in place.`,
+    );
+  }
   const out: Owned[] = [];
-  for (const placed of readRecord(ctx.home, ctx.cli, io)) {
+  for (const placed of records) {
     if (placed.kind !== "path" || placed.type !== "file" || !POLICY_SOURCE.test(placed.source))
       continue;
     if (parentDir(placed.path) !== descriptor.homes.rulesDir) continue;
