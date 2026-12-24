@@ -953,7 +953,7 @@
   },
   {
     "name": "mempalace:status",
-    "desc": "Report the shared MemPalace MCP HTTP daemon: whether it is serving, whether authentication is actually enforced, whether the installed launcher has drifted from the repository, and which arrangement each assistant is configured for."
+    "desc": "Report the shared MemPalace MCP HTTP daemon: whether it is serving, whether a timed palace read is answered within 10 s, whether authentication is actually enforced, whether the installed launcher has drifted from the repository, and which arrangement each assistant is configured for."
   },
   {
     "name": "mempalace:stop",
