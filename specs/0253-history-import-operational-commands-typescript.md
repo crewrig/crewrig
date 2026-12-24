@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1331
-version: 2.4.0
+version: 2.5.0
 ---
 
 # History import and operational commands in TypeScript
