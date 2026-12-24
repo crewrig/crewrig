@@ -63,8 +63,10 @@ for (const [label, entry, skip] of ENTRIES) {
             MEMPALACE_MCP_EXPECTED_PID: "4242",
           }),
         );
-        assert.match(r.out, /state:\s+HEALTHY/);
+        // No token file exists in this HOME: the palace call is not made, so the state is not HEALTHY.
+        assert.match(r.out, /state:\s+LISTENING/);
         assert.match(r.out, /auth:\s+ENFORCED \(unauthenticated \/mcp refused\)/);
+        assert.match(r.out, /calls:\s+NOT TESTED \(no usable token: /);
         assert.deepEqual(s.authSeen, [], "the probe sends no Authorization header");
       } finally {
         await s.close();
@@ -145,7 +147,10 @@ for (const [label, entry, skip] of ENTRIES) {
         assert.equal(drifted.status, 1, drifted.out);
         assert.match(drifted.out, /\*\*\* DRIFTED \*\*\*/);
         assert.match(drifted.out, /built from deadbeef, repository now /);
-        assert.match(drifted.out, /Re-run setup to refresh it\./);
+        assert.match(drifted.out, /Setup does not refresh a daemon that is serving\./);
+        assert.match(drifted.out, /drift alone does not explain/);
+        assert.match(drifted.out, /switch-mempalace-http\.ts/);
+        assert.doesNotMatch(drifted.out, /Re-run setup to refresh it/);
       } finally {
         await s.close();
       }

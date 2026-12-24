@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1330
-version: 1.7.0
+version: 1.8.0
 ---
 
 # OS service management and the daemon lifecycle scripts in TypeScript
@@ -467,10 +467,56 @@ Node.js is too old is told so before anything is written.
     working. When the installed `service-lib/` lacks any of the three Python files of
     requirement 10, the launcher section SHALL print a plain
     `*** BUNDLE INCOMPLETE ***` block naming the missing file(s), tell the user to
-    re-run setup or `switch-mempalace-http`, and the command SHALL exit non-zero. When
+    run `switch-mempalace-http`, and the command SHALL exit non-zero. When
     the baked `CREWRIG_REPO_DIR` no longer exists, the section SHALL print a
     non-failing informational note that the daemon no longer depends on it; this note
-    alone does not change the exit code.
+    alone does not change the exit code. The note SHALL also say that the vanished
+    checkout is not the cause of a drift.
+
+    *Timed palace call.* A listener that answers `/healthz` and `tools/list` can still
+    leave every palace call waiting: MemPalace serves those two outside its request
+    lock, while palace reads wait behind palace writes. After the owner section the
+    report SHALL therefore make one authenticated `tools/call` of the read-only tool
+    `mempalace_get_drawer` with the fixed identifier `crewrig-status-probe`, bounded to
+    10 seconds from connect to the last byte, and print its outcome on a `calls:` line.
+    This call is separate from the authentication probe above, which keeps carrying no
+    token. It writes nothing to the palace. The `state:` line SHALL be `HEALTHY` only
+    when the call was answered:
+
+    | Outcome of the call | `state:` | `calls:` | Exit |
+    |---|---|---|---|
+    | the expected "Drawer not found" answer | `HEALTHY` | `ANSWERED` with the elapsed time and the limit | unchanged |
+    | the palace holds nothing yet | `HEALTHY` | `ANSWERED` with the elapsed time, saying so | unchanged |
+    | no complete answer within the limit | `*** LISTENING, NOT ANSWERING CALLS ***` | `*** NO ANSWER within 10 s ***` | 1 |
+    | 401 or 403 | `*** LISTENING, NOT ANSWERING CALLS ***` | `*** TOKEN REFUSED ***` | 1 |
+    | any other palace, JSON-RPC, HTTP or connection error | `*** LISTENING, NOT ANSWERING CALLS ***` | `*** FAILED ***` with a one-line reason | 1 |
+    | call not made, `/healthz` answers | `LISTENING` | `NOT TESTED` with the reason | 1 |
+    | call not made, `/healthz` does not answer | `NOT SERVING` | `NOT TESTED` with the reason | 1 |
+
+    "The palace holds nothing yet" SHALL be reported only when the palace error is
+    exactly `Backend open failed` and a bounded, unauthenticated loopback request to the
+    ChromaDB daemon the launcher names returns a collection count of `0`. The call SHALL
+    NOT be made, and the token SHALL NOT leave the process, when authentication is not
+    enforced, when the owner is `USURPED`, when the supervisor answers that no supervised
+    process runs, or when no usable token is found; an owner that is only `UNVERIFIABLE`
+    does not prevent it. The token is looked up as the launcher does
+    (`MEMPALACE_MCP_TOKEN_FILE`, then the palace path baked in the launcher when it is not
+    empty, then `MEMPALACE_PALACE_PATH`, then the default palace), without creating a
+    directory, and passes the launcher's shape check first. A `TOKEN REFUSED` outcome
+    SHALL name the token file that was read and, when an environment variable selected
+    it, that variable as the first thing to check, before it names the token rotation.
+
+    *Repair text.* `DRIFTED` (source hash), `PROGRAM MISSING` and `BUNDLE INCOMPLETE`
+    SHALL name `switch-mempalace-http` as the repair and say that setup does not refresh a
+    daemon that is serving. On macOS and Linux they SHALL add that a running daemon
+    loads the new copy at its next restart and name the restart command; on Windows the
+    switch replaces the task, which restarts it. `DRIFTED` SHALL say that the daemon keeps
+    running its installed copy and that drift alone does not explain slow calls. The
+    report SHALL NOT repair, restart or write anything.
+
+    *Assistant section.* The `LOCKED OUT` verdict of spec 0172 SHALL be decided when the
+    daemon is listening, enforces authentication and is not `USURPED`, whatever the
+    outcome of the timed call and of the drift section.
 
 16. **Listener and supervisor owner without POSIX tools (spec 0158).** The PID of
     the listener on the daemon port SHALL be found without spawning `lsof`, `ss` or
@@ -795,7 +841,10 @@ Node.js is too old is told so before anything is written.
     legacy path (requirement 10); (m) `switch-mempalace-http` exits 1 with `No
     assistant has been changed.` when the backup of an assistant's configuration
     cannot be created (requirement 34), where the shell's `backup_file` warned and the
-    switch went on. A further deviation found in PLAN or DEV is added by an
+    switch went on; (n) `status-mcp-server` makes one timed, authenticated palace read,
+    prints its `calls:` line, reports `HEALTHY` only when that read is answered, words
+    the drift repair as requirement 15 states, and decides the `LOCKED OUT` verdict
+    without the drift and call results. A further deviation found in PLAN or DEV is added by an
     in-place amendment of this spec, never silently.
 
 32. **Pull-request split.** The work SHALL ship as: **PR A** (oracle hardening:
@@ -1056,6 +1105,31 @@ Given a complete installed `service-lib/` and a baked `CREWRIG_REPO_DIR` that no
 When  the user runs `task mempalace:status`
 Then  the output holds an informational note that the daemon no longer depends on it, and
       the exit code is unchanged by the note.
+
+**Scenario:** the daemon listens but palace calls are not answered
+
+Given a daemon that answers `/healthz` and `tools/list` at once and never answers a palace call
+When  the user runs `task mempalace:status`
+Then  the `state:` line does not read `HEALTHY`, the `calls:` line says that no answer came
+      within 10 s, and the exit code is non-zero.
+
+**Scenario:** an empty palace is not a failing palace
+
+Given a daemon installed on a palace nothing was ever written to
+When  the user runs `task mempalace:status`
+Then  the `state:` line reads `HEALTHY` and the `calls:` line says that the palace holds nothing yet.
+
+**Scenario:** the ChromaDB daemon behind the listener is stopped
+
+Given a serving MCP daemon whose ChromaDB daemon refuses connections
+When  the user runs `task mempalace:status`
+Then  the `calls:` line reads `*** FAILED ***` with the reason, and the exit code is non-zero.
+
+**Scenario:** a usurping listener never receives the token
+
+Given a listener that answers 401 and is not a descendant of the supervised process
+When  the user runs `task mempalace:status`
+Then  the `calls:` line reads `NOT TESTED`, and no request carried an `authorization` header.
 
 **Scenario:** drift when the wrapper source changes
 

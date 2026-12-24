@@ -10,7 +10,10 @@ import { serviceNames } from "../lib/service/names.ts";
 import { plistPathFor } from "../lib/service/launchd.ts";
 import { unitPathFor } from "../lib/service/systemd.ts";
 import { chromaDefinitionSection } from "../lib/service/status-report.ts";
+import { plantToken } from "./lib/mcp-daemon-rig.ts";
 import { newHome, runEntry, standIn, ENTRIES } from "./lib/status-mcp-fixture.ts";
+
+const TOKEN = "crewrig-chroma-status-bearer-0123456789abcdef";
 
 const names = serviceNames("chroma", {});
 
@@ -69,7 +72,8 @@ describe(
 
     test("a healthy daemon still exits 1 and prints the chroma DRIFTED block; a present interpreter does not", async () => {
       const home = newHome("chroma-status");
-      const s = await standIn(401);
+      const s = await standIn(401, undefined, { token: TOKEN });
+      plantToken(home, TOKEN);
       const launcher = path.join(home, "launcher.sh");
       fs.writeFileSync(launcher, "#!/usr/bin/env bash\nexit 0\n");
       const env = {

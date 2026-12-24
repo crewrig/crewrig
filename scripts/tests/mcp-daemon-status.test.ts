@@ -3,6 +3,8 @@
 // status-mcp-lifecycle.test.ts; one cross-reference test per section fails if that
 // suite loses its literal. Sections 13e and 13f (spec 0172) are asserted here, through
 // the shipped entry, against the shared rig (scratch HOME, free loopback port).
+// The timed palace call of spec 0252 requirement 15 is asserted here too: a daemon
+// that answers healthz and tools/list but never a tools/call is not HEALTHY.
 //
 //
 
@@ -12,11 +14,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
-import { type FakeMcp, makeRig, type Rig, startFakeMcp } from "./lib/mcp-daemon-rig.ts";
+import { type FakeMcp, makeRig, type Rig, startFakeMcp, plantToken } from "./lib/mcp-daemon-rig.ts";
 import { cleanupAll, REPO, SKIP_POSIX } from "./lib/worktree-fixtures.ts";
 
 const PINNED_BY = path.join(REPO, "scripts", "tests", "status-mcp-lifecycle.test.ts");
 const ENTRY = path.join(REPO, "scripts", "status-mcp-server.ts");
+/** A bearer of the launcher's shape (32 or more characters of [A-Za-z0-9_-]). */
+const TOKEN = "crewrig-status-test-bearer-0123456789abcdef";
+const OWNED = { MEMPALACE_MCP_EXPECTED_PID: "1234", MEMPALACE_MCP_LISTENER_PID: "1234" };
 
 const GEMINI_STDIO = {
   mcpServers: {
@@ -33,6 +38,29 @@ const geminiHttp = (port: number): unknown => ({
     },
   },
 });
+
+// Async on purpose: the fake daemon lives in this process, so a blocking spawn
+// would starve it and the probe would time out against a dead event loop.
+function runStatus(
+  rig: Rig,
+  owner: Record<string, string>,
+): Promise<{ status: number | null; out: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(
+      process.execPath,
+      ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", ENTRY],
+      {
+        cwd: rig.home,
+        env: { ...rig.env, MEMPALACE_MCP_HOST: "127.0.0.1", ...owner },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let out = "";
+    child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    child.on("close", (code) => resolve({ status: code, out }));
+  });
+}
 
 describe("mcp-daemon status: sections 13a-13d stay pinned by status-mcp-lifecycle.test.ts", () => {
   const pinned = fs.readFileSync(PINNED_BY, "utf8");
@@ -58,8 +86,9 @@ describe("mcp-daemon status: the entry against a serving daemon", { skip: SKIP_P
   before(async () => {
     rig = await makeRig();
     rig.assertIsolated();
-    fake = await startFakeMcp(rig.port, 401);
+    fake = await startFakeMcp(rig.port, 401, { token: TOKEN });
     rig.installLauncher();
+    plantToken(rig.home, TOKEN);
   });
   after(async () => {
     await fake.close();
@@ -72,33 +101,19 @@ describe("mcp-daemon status: the entry against a serving daemon", { skip: SKIP_P
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(doc, null, 2));
   };
-  // Async on purpose: the fake daemon lives in this process, so a blocking spawn
-  // would starve it and the probe would time out against a dead event loop.
-  const status = (owner: Record<string, string>): Promise<{ status: number | null; out: string }> =>
-    new Promise((resolve) => {
-      const child = spawn(
-        process.execPath,
-        ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", ENTRY],
-        {
-          cwd: rig.home,
-          env: { ...rig.env, MEMPALACE_MCP_HOST: "127.0.0.1", ...owner },
-          stdio: ["ignore", "pipe", "pipe"],
-        },
-      );
-      let out = "";
-      child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
-      child.stderr.on("data", (chunk: Buffer) => (out += chunk.toString()));
-      child.on("close", (code) => resolve({ status: code, out }));
-    });
-  const owned = { MEMPALACE_MCP_EXPECTED_PID: "1234", MEMPALACE_MCP_LISTENER_PID: "1234" };
+  const status = (owner: Record<string, string>) => runStatus(rig, owner);
+  const owned = OWNED;
 
   test("13d premise: a verified owner and a fresh launcher exit 0 (non-vacuous baseline)", async () => {
     const r = await status(owned);
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /VERIFIED/);
+    assert.match(r.out, /state:\s+HEALTHY/);
+    assert.match(r.out, /calls:\s+ANSWERED in \d+ ms/);
   });
 
-  test("13d: a usurping listener names both PIDs and the rotation recovery", async () => {
+  test("13d: a usurping listener names both PIDs and the rotation recovery, and gets no bearer", async () => {
+    const sent = fake.authSeen.length;
     const r = await status({
       MEMPALACE_MCP_EXPECTED_PID: "1234",
       MEMPALACE_MCP_LISTENER_PID: "5678",
@@ -107,6 +122,7 @@ describe("mcp-daemon status: the entry against a serving daemon", { skip: SKIP_P
     assert.match(r.out, /USURPED/);
     assert.match(r.out, /PID 5678[\s\S]*PID 1234/);
     assert.match(r.out, /Rotate/);
+    assert.equal(fake.authSeen.length, sent, "a usurper received an authorization header");
   });
 
   test("13e: a stdio assistant beside a serving daemon is LOCKED OUT (spec 0172 R1)", async () => {
@@ -122,4 +138,57 @@ describe("mcp-daemon status: the entry against a serving daemon", { skip: SKIP_P
     assert.equal(r.status, 0, r.out);
     assert.ok(r.out.includes("http (shared daemon)"), r.out);
   });
+
+  test("13g: a stdio assistant beside a usurping listener gets no LOCKED OUT verdict (spec 0252 R15)", async () => {
+    gemini(GEMINI_STDIO);
+    const sent = fake.authSeen.length;
+    const r = await status({
+      MEMPALACE_MCP_EXPECTED_PID: "1234",
+      MEMPALACE_MCP_LISTENER_PID: "5678",
+    });
+    assert.notEqual(r.status, 0, r.out);
+    assert.match(r.out, /USURPED/);
+    assert.match(r.out, /calls:\s+NOT TESTED \(the listener is not the supervised daemon\)/);
+    assert.ok(!r.out.includes("LOCKED OUT"), r.out);
+    assert.equal(fake.authSeen.length, sent, "a usurper received an authorization header");
+  });
 });
+
+describe(
+  "mcp-daemon status: a listener that answers healthz and tools/list but never a palace call",
+  { skip: SKIP_POSIX },
+  () => {
+    let rig: Rig;
+    let fake: FakeMcp;
+
+    before(async () => {
+      rig = await makeRig();
+      rig.assertIsolated();
+      fake = await startFakeMcp(rig.port, 401, { token: TOKEN, palace: { kind: "hang" } });
+      rig.installLauncher();
+      plantToken(rig.home, TOKEN);
+    });
+    after(async () => {
+      await fake.close();
+      rig.cleanup();
+      cleanupAll();
+    });
+
+    test("the state is not HEALTHY and the exit is 1 when tools/call never answers (spec 0252 R15)", async () => {
+      const r = await runStatus(rig, OWNED);
+      assert.doesNotMatch(r.out, /state:\s+HEALTHY/, r.out);
+      assert.equal(r.status, 1, r.out);
+      assert.ok(!r.out.includes(TOKEN), "the token is printed");
+    });
+
+    test("a stdio assistant beside that stalled daemon is still LOCKED OUT, whatever the call says (spec 0252 R15)", async () => {
+      const file = path.join(rig.home, ".gemini", "settings.json");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(GEMINI_STDIO, null, 2));
+      const r = await runStatus(rig, OWNED);
+      assert.match(r.out, /calls:\s+\*\*\* NO ANSWER within 10 s \*\*\*/, r.out);
+      assert.ok(r.out.includes("LOCKED OUT"), r.out);
+      assert.equal(r.status, 1, r.out);
+    });
+  },
+);

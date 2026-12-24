@@ -786,19 +786,34 @@ export interface FakeDaemon {
   close(): Promise<void>;
 }
 
+// A well-formed bearer (the launcher's shape: 32 or more characters of [A-Za-z0-9_-]) gets the palace answer
+// to `tools/call`: the expected "Drawer not found" of the status probe. The daemon cannot know a rotated token,
+// so any well-formed bearer does; the status probe's refusal is tested in service-call-probe.test.ts.
 const DAEMON_SOURCE = `const http = require("node:http");
+const WELL_FORMED = /^Bearer [A-Za-z0-9_-]{32,}$/;
 const server = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") { res.writeHead(200); res.end("ok"); return; }
-  req.resume();
-  req.on("end", () => { res.writeHead(401, { "content-type": "application/json" }); res.end("{}"); });
+  const chunks = [];
+  req.on("data", (chunk) => chunks.push(chunk));
+  req.on("end", () => {
+    const body = Buffer.concat(chunks).toString("utf8");
+    if (WELL_FORMED.test(req.headers.authorization || "") && body.includes("tools/call")) {
+      const text = JSON.stringify({ error: "Drawer not found: crewrig-status-probe" });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text }] } }));
+      return;
+    }
+    res.writeHead(401, { "content-type": "application/json" });
+    res.end("{}");
+  });
 });
 server.listen(0, "127.0.0.1", () => { process.stdout.write(String(server.address().port) + "\\n"); });
 process.on("SIGTERM", () => process.exit(0));
 `;
 
 /**
- * A daemon in its own process: /healthz answers 200 and every /mcp request without a bearer is refused with 401,
- * as the shared daemon does. A separate process, so the listener is a real other process and the test's event loop
+ * A daemon in its own process: /healthz answers 200, every /mcp request without a well-formed bearer is refused
+ * with 401, and a `tools/call` with one answers the status probe, as the shared daemon does. A separate process, so the listener is a real other process and the test's event loop
  * is never starved while a family child probes it.
  */
 export async function startDaemon(rig: Rig): Promise<FakeDaemon> {

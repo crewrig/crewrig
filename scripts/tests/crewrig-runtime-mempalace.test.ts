@@ -1,7 +1,7 @@
 // crewrig-runtime-mempalace.test.ts — the `mempalace` family from the extracted archive (spec 0319 R2, R4, R5, R7, R9, R11;
 // the scenarios "a colleague checks the shared memory service", "a divergent daemon makes doctor fail", "the token is
 // rotated and never leaves its file"). Run in a temporary HOME with a real daemon process (a separate Node.js process that
-// answers like the shared one: healthz 200, /mcp without a bearer 401).
+// answers like the shared one: healthz 200, /mcp without a bearer 401, the status probe's tools/call to a well-formed bearer).
 //
 // POLICY (owner-approved, ticket #2236). `doctor`, `status` and `repair` with no flag are read-only and run THROUGH THE
 // LAUNCHER from an organization clone. `stop`, `uninstall-daemon`, `switch-http`, `rotate-token` and `repair` with a flag
@@ -50,7 +50,8 @@ const servers = trackServers();
 
 before(() => requireIsolation(rigs));
 
-const SENTINEL = "SENTINEL-TOKEN-1";
+// 32 or more characters of [A-Za-z0-9_-]: the launcher's shape rule, so the status probe reads it as a token.
+const SENTINEL = "SENTINEL-TOKEN-1-0123456789abcdef0123";
 const TASK_TARGET = /\btask\s+[a-z][\w-]*:[\w:-]+|Taskfile/;
 const ROUTE = "node crewrig setup --cli <name>";
 const STDIO = STDIO_ENTRY;
@@ -99,7 +100,10 @@ describe("scenario: a colleague checks the shared memory service (`mempalace sta
     });
     await daemon.close();
 
-    assert.match(run.stdout, /state:\s+HEALTHY/);
+    // The palace call is made only when the machine's own service manager does not name another owner
+    // (spec 0252 R15): HEALTHY follows the call, and the call is the owner's business, not the launcher's.
+    if (/calls:\s+ANSWERED/.test(run.stdout)) assert.match(run.stdout, /state:\s+HEALTHY/);
+    else assert.doesNotMatch(run.stdout, /state:\s+HEALTHY/);
     assert.match(run.stdout, /auth:\s+ENFORCED/);
     assert.match(run.stdout, /gemini\s+http \(shared daemon\)/);
     for (const line of lines(run.out))

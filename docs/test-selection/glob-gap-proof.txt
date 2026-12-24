@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1312 lines over 68 capabilities; B 754 lines over 9 capabilities; R 61 lines over 16 capabilities; W 9 lines over 8 capabilities; H 4 lines over 1 capabilities; S 21 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
+# Added: A 1314 lines over 68 capabilities; B 754 lines over 9 capabilities; R 61 lines over 16 capabilities; W 9 lines over 8 capabilities; H 4 lines over 1 capabilities; S 21 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
 
 ## build
 closure ad4c55fab3d0b7de; paths 5 -> 5; class none
@@ -524,26 +524,26 @@ A scripts/lib/version-root.ts | code edge: entry scripts/tests/doctor-shell.test
 A scripts/lib/usage-store/prune.js | code edge: entry scripts/tests/doctor-shell.test.ts, chain scripts/tests/doctor-shell.test.ts -> scripts/lib/doctor-shell.ts -> scripts/lib/runtime-command.ts -> scripts/lib/usage-store/prune.js
 
 ## mempalace-session-check
-closure f7266b9df7f6aeb2; paths 41 -> 140; class B
+closure ad80f94e93ada66b; paths 41 -> 140; class B
 B scripts/lib/manage/** | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/manage/main.ts -> scripts/lib/manage/confirm.ts
 B package-lock.json | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/extension/entry-ctx.ts -> scripts/lib/require-dependency.ts -> package-lock.json
 B scripts/build-components.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/manage/main.ts -> scripts/lib/manage/confirm.ts -> scripts/build-components.ts
-B scripts/doctor-mempalace.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/doctor-mempalace.ts
-B scripts/prune-transcripts.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/prune-transcripts.ts
-B scripts/repair-mempalace-http.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/repair-mempalace-http.ts
-B scripts/stop-mcp-server.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/stop-mcp-server.ts
+B scripts/doctor-mempalace.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/doctor-mempalace.ts
+B scripts/prune-transcripts.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/prune-transcripts.ts
+B scripts/repair-mempalace-http.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/repair-mempalace-http.ts
+B scripts/stop-mcp-server.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/stop-mcp-server.ts
 B scripts/switch-mempalace-http.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/status-report.ts -> scripts/switch-mempalace-http.ts
-B scripts/uninstall-mcp-daemon.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/backend.ts -> scripts/lib/service/launchd.ts -> scripts/uninstall-mcp-daemon.ts
-B scripts/usage-attribute.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-attribute.ts
-B scripts/usage-backfill.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-backfill.ts
-B scripts/usage-dashboard.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-dashboard.ts
-B scripts/usage-drain.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-drain.ts
-B scripts/usage-inventory.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-inventory.ts
-B scripts/usage-mirror.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-mirror.ts
-B scripts/usage-price.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-price.ts
-B scripts/usage-prune.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-prune.ts
-B scripts/usage-query.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-query.ts
-B scripts/usage-task.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/usage-task.ts
+B scripts/uninstall-mcp-daemon.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/uninstall-mcp-daemon.ts
+B scripts/usage-attribute.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-attribute.ts
+B scripts/usage-backfill.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-backfill.ts
+B scripts/usage-dashboard.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-dashboard.ts
+B scripts/usage-drain.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-drain.ts
+B scripts/usage-inventory.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-inventory.ts
+B scripts/usage-mirror.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-mirror.ts
+B scripts/usage-price.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-price.ts
+B scripts/usage-prune.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-prune.ts
+B scripts/usage-query.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-query.ts
+B scripts/usage-task.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/usage-task.ts
 B scripts/worktree-claim.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/setup/usage-capture-cli.ts -> scripts/lib/setup/usage-capture-keep.ts -> hooks/worktree-git-guard.ts -> scripts/worktree-claim.ts
 B scripts/lib/antigravity-migrate.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/manage/main.ts -> scripts/lib/manage/overlay-loop.ts -> scripts/lib/antigravity-migrate.ts
 B scripts/lib/component-install.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/manage/main.ts -> scripts/lib/manage/overlay-loop.ts -> scripts/lib/component-install.ts
@@ -577,12 +577,12 @@ B scripts/lib/paths.ts | class B, 75% directory cover; code edge: entry scripts/
 B scripts/lib/provenance-carrying.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/manage/main.ts -> scripts/lib/manage/overlay-loop.ts -> scripts/lib/antigravity-migrate.ts -> scripts/lib/provenance-carrying.ts
 B scripts/lib/render-command.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/extension/types.ts -> scripts/lib/render-command.ts
 B scripts/lib/require-dependency.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/extension/entry-ctx.ts -> scripts/lib/require-dependency.ts
-B scripts/lib/runtime-command.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts
+B scripts/lib/runtime-command.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts
 B scripts/lib/tls-env-quote.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration.test.ts, chain scripts/tests/mempalace-registration.test.ts -> scripts/lib/service/program-install.ts -> scripts/lib/service/launcher/bundle.ts -> scripts/lib/tls-env-quote.ts
 B scripts/lib/tls-env.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration.test.ts, chain scripts/tests/mempalace-registration.test.ts -> scripts/lib/service/program-install.ts -> scripts/lib/service/launcher/bundle.ts -> scripts/lib/tls-env.ts
 B scripts/lib/transcript-hook-rewrite.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/setup/usage-capture-cli.ts -> scripts/lib/setup/usage-capture.ts -> scripts/lib/hook-rewrite.ts -> scripts/lib/transcript-hook-rewrite.ts
 B scripts/lib/transcript-recognition.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/setup/usage-capture-cli.ts -> scripts/lib/setup/usage-capture-fragment.ts -> scripts/lib/setup/session-recording-merge.ts -> scripts/lib/transcript-recognition.ts
-B scripts/lib/version-root.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/lib/version-root.ts
+B scripts/lib/version-root.ts | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/lib/version-root.ts
 B scripts/lib/yaml-text.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/extension/types.ts -> scripts/lib/yaml-text.ts
 B scripts/lib/extension/descriptors.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/extension/entry-ctx.ts -> scripts/lib/extension/descriptors.ts
 B scripts/lib/extension/entry-ctx.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/extension/entry-ctx.ts
@@ -621,7 +621,7 @@ B scripts/lib/setup/usage-capture-write.ts | class B, 75% directory cover; code 
 B scripts/lib/setup/usage-capture.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/setup/usage-capture-cli.ts -> scripts/lib/setup/usage-capture.ts
 B scripts/lib/setup/worktree-warning.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/setup/usage-capture-cli.ts -> scripts/lib/setup/usage-capture-keep.ts -> scripts/lib/setup/worktree-warning.ts
 B scripts/lib/usage-store/mcp.js | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/tests/lib/session-check-harness.ts -> scripts/lib/usage-store/mcp.js
-B scripts/lib/usage-store/prune.js | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/service/owner-check.ts -> scripts/lib/runtime-command.ts -> scripts/lib/usage-store/prune.js
+B scripts/lib/usage-store/prune.js | class B, 75% directory cover; code edge: entry scripts/tests/mempalace-registration-agreement.test.ts, chain scripts/tests/mempalace-registration-agreement.test.ts -> scripts/status-mcp-server.ts -> scripts/lib/service/mcp-status.ts -> scripts/lib/runtime-command.ts -> scripts/lib/usage-store/prune.js
 B scripts/lib/worktree-claim/launch-windows.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/worktree-claim/launch-windows.ts
 B scripts/lib/worktree-claim/types.ts | class B, 75% directory cover; code edge: entry scripts/tests/session-check-hooks.test.ts, chain scripts/tests/session-check-hooks.test.ts -> scripts/usage-capture-optin.ts -> scripts/lib/manage/entry.ts -> scripts/lib/worktree-claim/launch-windows.ts -> scripts/lib/worktree-claim/types.ts
 
@@ -1166,8 +1166,10 @@ A scripts/tests/lib/governance-sandbox.ts | code edge: entry scripts/tests/check
 A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/check-task-provisioning.test.ts, chain scripts/tests/check-task-provisioning.test.ts -> scripts/tests/lib/ci-reference-fixtures.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## runtime-foundations
-closure 7319b356133ca7d0; paths 47 -> 48; class A
+closure 8466c3404064b825; paths 47 -> 50; class A
 A hooks/org-hook-runner.cjs | code edge: entry scripts/tests/setup-dependency-step.test.ts, chain scripts/tests/setup-dependency-step.test.ts -> scripts/tests/lib/print-setup-declarations.ts -> scripts/tests/lib/setup-declarations-facts.ts -> scripts/lib/setup/tier-install.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-operator-warning.ts -> scripts/lib/setup/install-record-crewrig.ts -> scripts/lib/setup/install-record-file.ts -> scripts/lib/setup/install-record-shapes.ts -> scripts/lib/setup/org-hook-entries.ts -> scripts/lib/org-hooks/wiring.ts -> hooks/org-hook-runner.cjs
+A hooks/worktree-git-guard.ts | code edge: entry scripts/tests/service-call-report.test.ts, chain scripts/tests/service-call-report.test.ts -> scripts/tests/lib/mcp-daemon-rig.ts -> scripts/tests/lib/worktree-fixtures.ts -> hooks/worktree-git-guard.ts
+A scripts/worktree-claim.ts | code edge: entry scripts/tests/service-call-report.test.ts, chain scripts/tests/service-call-report.test.ts -> scripts/tests/lib/mcp-daemon-rig.ts -> scripts/tests/lib/worktree-fixtures.ts -> scripts/worktree-claim.ts
 
 ## golden-regen-setup
 closure 088bce65b5b4c84e; paths 13 -> 20; class none
@@ -1278,7 +1280,7 @@ A scripts/tests/lib/tesseract-standin.ts | code edge: entry scripts/tests/window
 A scripts/tests/lib/windows-proof-support.ts | code edge: entry scripts/tests/windows-governance-figure-labels.test.ts, chain scripts/tests/windows-governance-figure-labels.test.ts -> scripts/tests/lib/windows-proof-support.ts
 
 ## chroma-mcp
-closure 58c452c174469586; paths 16 -> 45; class A
+closure c9b4eeb1268121a2; paths 16 -> 45; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A hooks/mempalace-transcript.ts | code edge: entry scripts/tests/mcp-daemon-static-guards.test.ts, chain scripts/tests/mcp-daemon-static-guards.test.ts -> hooks/mempalace-transcript.ts
 A scripts/ci-cache-guard.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts
@@ -1440,7 +1442,7 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/skill-evals-att
 W hooks/*.ts | pattern read, scripts/lib/governance/skill-versions.ts; 1 literal(s)
 
 ## build-components-ts
-closure fabb8ba148073238; paths 96 -> 255; class B
+closure 71f76fd4d883f3e6; paths 96 -> 255; class B
 B scripts/lib/crewrig-cli/** | class B, 75% directory cover; code edge: entry scripts/tests/build-components-cli.test.ts, chain scripts/tests/build-components-cli.test.ts -> scripts/lib/crewrig-cli/args.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/build-components-cli.test.ts, chain scripts/tests/build-components-cli.test.ts -> scripts/lib/extension/args.ts
 B scripts/lib/history-import/** | class B, 75% directory cover; code edge: entry scripts/tests/format-reference.test.ts, chain scripts/tests/format-reference.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/history.ts -> scripts/lib/history-import/sources.ts -> scripts/lib/history-import/antigravity-staging.ts
@@ -1634,7 +1636,7 @@ S extensions/core/hello-world/** | class S, suite scan: scripts/tests/extension-
 closure d31fcfc81e400dd8; paths 6 -> 6; class none
 
 ## crewrig-extension-ts
-closure beebcf803932be8e; paths 40 -> 72; class A
+closure 66edf6f84f022d43; paths 40 -> 72; class A
 A scripts/build-antigravity-extension.ts | code edge: entry scripts/tests/install-extension-injected.test.ts, chain scripts/tests/install-extension-injected.test.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | code edge: entry scripts/tests/install-extension-injected.test.ts, chain scripts/tests/install-extension-injected.test.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-extension-e2e.test.ts, chain scripts/tests/crewrig-extension-e2e.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts
@@ -1736,7 +1738,7 @@ B scripts/tests/lib/workflow-union.ts | class B, 75% directory cover; code edge:
 B scripts/tests/lib/yaml-lib.ts | class B, 75% directory cover; code edge: entry scripts/tests/check-comment-size-ci-wiring.test.ts, chain scripts/tests/check-comment-size-ci-wiring.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## crewrig-launcher-ts-b
-closure 006a2a036a2e4971; paths 55 -> 101; class A
+closure 2f7de3ea6b96a6c7; paths 55 -> 101; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-author-dispatch.test.ts, chain scripts/tests/crewrig-author-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -1875,10 +1877,10 @@ closure ac1044d6ba47ff86; paths 6 -> 6; class none
 closure 11f54fcdd0f30377; paths 6 -> 6; class none
 
 ## crewrig-module-type-node-24-0
-closure c9b697cec7cc9c2c; paths 9 -> 9; class none
+closure 4ec55a22f7249fd8; paths 9 -> 9; class none
 
 ## crewrig-launcher-ts
-closure 006a2a036a2e4971; paths 55 -> 101; class A
+closure 2f7de3ea6b96a6c7; paths 55 -> 101; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-author-dispatch.test.ts, chain scripts/tests/crewrig-author-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -2110,7 +2112,7 @@ C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Tas
 closure a9e6b380171072e1; paths 6 -> 6; class none
 
 ## setup-modules-ts
-closure 4d49e0fdf6117c2a; paths 190 -> 387; class B
+closure c3223995704e5811; paths 190 -> 387; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-stdlib-closure.test.ts, chain scripts/tests/setup-stdlib-closure.test.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/crewrig-cli/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/args.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/extension.ts -> scripts/lib/extension/build-main.ts -> scripts/lib/extension/args.ts
@@ -2325,7 +2327,7 @@ closure e6273c7ba3413815; paths 42 -> 42; class none
 closure e6b5c9e284486e7f; paths 25 -> 25; class none
 
 ## windows-crewrig-author
-closure 15a5501dfcbdc1b1; paths 55 -> 61; class A
+closure cf29906a7dc13dba; paths 55 -> 61; class A
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-author-check.test.ts, chain scripts/tests/crewrig-author-check.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts
 A scripts/manage-antigravity-component.ts | code edge: entry scripts/tests/crewrig-author-dispatch.test.ts, chain scripts/tests/crewrig-author-dispatch.test.ts -> scripts/tests/lib/author-rig.ts -> scripts/lib/crewrig-cli/author/check.ts -> scripts/lib/crewrig-cli/compile.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-authored-route.ts -> scripts/lib/manage/descriptors.ts -> scripts/manage-antigravity-component.ts
 A scripts/manage-claude-component.ts | code edge: entry scripts/tests/crewrig-author-dispatch.test.ts, chain scripts/tests/crewrig-author-dispatch.test.ts -> scripts/tests/lib/author-rig.ts -> scripts/lib/crewrig-cli/author/check.ts -> scripts/lib/crewrig-cli/compile.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-authored-route.ts -> scripts/lib/manage/descriptors.ts -> scripts/manage-claude-component.ts
@@ -2334,7 +2336,7 @@ A scripts/manage-workspace-component.ts | code edge: entry scripts/tests/crewrig
 A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-author-evals.test.ts, chain scripts/tests/crewrig-author-evals.test.ts -> scripts/usage-task.ts
 
 ## windows-crewrig-extension
-closure 13f9783ad2f78323; paths 42 -> 73; class A
+closure 1021f767529c04e6; paths 42 -> 73; class A
 A scripts/build-antigravity-extension.ts | code edge: entry scripts/tests/install-plugin-windows-space.test.ts, chain scripts/tests/install-plugin-windows-space.test.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | code edge: entry scripts/tests/install-plugin-windows-space.test.ts, chain scripts/tests/install-plugin-windows-space.test.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-author-skill.test.ts, chain scripts/tests/crewrig-author-skill.test.ts -> scripts/build-components.ts
@@ -2374,7 +2376,7 @@ closure 2329fa4dca0cef86; paths 18 -> 18; class none
 closure 0f2c4fa8c0695471; paths 19 -> 19; class none
 
 ## windows-crewrig-launcher-b
-closure b0f9b28ed40db788; paths 55 -> 103; class A
+closure 77e9ecbf715364a1; paths 55 -> 103; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -2425,7 +2427,7 @@ R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windo
 S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## windows-crewrig-launcher-c
-closure b0f9b28ed40db788; paths 55 -> 103; class A
+closure 77e9ecbf715364a1; paths 55 -> 103; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -2476,7 +2478,7 @@ R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windo
 S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## windows-crewrig-launcher
-closure b0f9b28ed40db788; paths 55 -> 103; class A
+closure 77e9ecbf715364a1; paths 55 -> 103; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -2536,7 +2538,7 @@ closure fd4a765cd591a5ad; paths 18 -> 18; class none
 closure 4d8a2c32f68e55dc; paths 18 -> 18; class none
 
 ## windows-build-components
-closure d48b55b9b2546f6c; paths 29 -> 34; class none
+closure 47432545a6ce1b7c; paths 29 -> 34; class none
 R docs/cli-matrix.md | declared read, audit row windows-build-components (docs/test-selection.md, Per-capability audit)
 R ci/task-pin.json | declared read, audit row windows-build-components (docs/test-selection.md, Per-capability audit)
 S ci/capabilities/** | class S, suite scan: scripts/lib/ci-parity/reference-read.ts scans tracked files by pattern (scripts/lib/ci-parity/reference-read.ts:177)
@@ -2550,13 +2552,13 @@ closure e5979b1b339f32e4; paths 18 -> 18; class none
 closure d96cd7c36a52113b; paths 18 -> 18; class none
 
 ## windows-service-task
-closure 7df72b4fd1f7a07c; paths 18 -> 18; class none
+closure d981a0a085426b4b; paths 18 -> 18; class none
 
 ## windows-chroma-trio
 closure 93db00b14f75d04a; paths 18 -> 18; class none
 
 ## windows-mcp-daemon
-closure d5c64f4a0ba5d0cd; paths 18 -> 18; class none
+closure c9e81f4ff3bfcd43; paths 18 -> 18; class none
 
 ## windows-doctor-repair
 closure 110f95fa55c98048; paths 18 -> 18; class none
@@ -2588,7 +2590,7 @@ A tests/e2e/lib/probe_c_resolve.ts | code edge: entry scripts/tests/windows-e2e-
 A tests/e2e/lib/toml_subset.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/toml_subset.ts
 
 ## windows-setup-units
-closure 6bb4db7ce423bd27; paths 21 -> 24; class none
+closure d2686b7d3a7b37c5; paths 21 -> 24; class none
 R ci/task-pin.json | declared read, audit row windows-setup-units (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row windows-setup-units (docs/test-selection.md, Per-capability audit)
 S ci/capabilities/** | class S, scan declared by scripts/tests/setup-references.test.ts (spec 0325 R15)
