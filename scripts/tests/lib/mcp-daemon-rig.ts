@@ -27,13 +27,13 @@
 //   modeOf(file)                 permission bits, e.g. 0o600.
 //   freePort()                   a free loopback port.
 
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
+import { derivedTokenPath } from "../../lib/service/launcher/launcher-token.ts";
 import { installedPaths, installLauncherProgram } from "../../lib/service/program-install.ts";
 import { PROD_PORTS } from "./production-ports.ts";
 import { cleanEnv, realTmp, REPO, which } from "./worktree-fixtures.ts";
@@ -165,16 +165,13 @@ export function startFakeMcp(
 }
 
 /**
- * The token file of the default palace under `home`, `~/.mempalace/server/<key>/token`, where the key is the
- * SHA-256 of the palace path as the launcher resolves it when the palace does not exist (its parent's real
- * path, then the basename). The palace itself is not created.
+ * The token file of the default palace under `home`, as the launcher names it: `derivedTokenPath` of the palace
+ * `~/.mempalace/palace`, which does not exist, so the key is the hash of its parent's real path (JS `realpathSync`,
+ * which keeps a Windows 8.3 name such as RUNNER~1 as it is, not the long name `realpathSync.native` expands to) and
+ * the basename. The rig calls the launcher's own function, so the two cannot disagree. The palace is not created.
  */
 export function plantToken(home: string, token: string): string {
-  const parent = path.join(home, ".mempalace");
-  fs.mkdirSync(parent, { recursive: true });
-  const resolved = path.join(fs.realpathSync.native(parent), "palace");
-  const key = createHash("sha256").update(resolved).digest("hex").slice(0, 24);
-  const file = path.join(parent, "server", key, "token");
+  const file = derivedTokenPath(path.join(home, ".mempalace", "palace"), home);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${token}\n`, { mode: 0o600 });
   return file;

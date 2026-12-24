@@ -30,7 +30,8 @@ const SOURCE: TokenSource = { file: "/unused/token", variable: null };
 async function callOnce(
   palace: Responder,
   chroma: Reply | "closed" | undefined,
-  limitMs = 500,
+  // Generous: only the hang test expects the limit to run out, and a loaded Windows runner must not time out an answer.
+  limitMs = 5000,
 ): Promise<{ out: CallOutcome; seen: Seen[] }> {
   const p = await serve(palace);
   const c = chroma === undefined || chroma === "closed" ? null : await serve(countOf(chroma));
@@ -153,7 +154,7 @@ describe("call-probe: the request and the answers", () => {
       base: `http://127.0.0.1:${port}`,
       token: TOKEN,
       source: SOURCE,
-      limitMs: 500,
+      limitMs: 5000,
     });
     assert.match(kindOf(out), /^failed: request failed: /);
   });

@@ -1,24 +1,31 @@
-// service-call-report.test.ts — the timed palace call in the status report (spec 0252 requirement 15), in-process
-// with a 0.3 s call limit: HEALTHY only for an answered call, the timeout, a refused token, a failure, a usurper that
-// receives no token, a missing token that creates no directory, and an unreachable listener.
+// service-call-report.test.ts — the timed palace call in the status report (spec 0252 requirement 15), in-process:
+// HEALTHY only for an answered call, the timeout, a refused token, a failure, a usurper that receives no token, a
+// missing token that creates no directory, and an unreachable listener. Only the hang waits out a short limit; the
+// answers get a generous one, so a loaded Windows runner cannot turn a prompt answer into a timeout.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { BACKEND_OPEN_FAILED } from "../lib/service/call-probe.ts";
+import { setInspectRunnerForTests } from "../lib/service/os-inspect.ts";
 import { statusMcp } from "../lib/service/mcp-status.ts";
 import { plantToken } from "./lib/mcp-daemon-rig.ts";
 import { closedPort, countOf, serve } from "./lib/call-probe-stand.ts";
 import { envOf, newHome, REPO, standIn } from "./lib/status-mcp-fixture.ts";
 
 const TOKEN = "crewrig-call-probe-bearer-0123456789abcdef";
+// The owner check's parent chain, read through the inspect seam: PID 4242 has no ancestor 4343 in it. A canned
+// table replaces the real query (ps, or PowerShell on Windows), which is slow on a loaded runner and can fail.
+const CANNED_TABLE = process.platform === "win32" ? '{"processes":[{"pid":1,"ppid":0}]}' : "1 0\n";
+const ANSWER_LIMIT_MS = 5000;
+const HANG_LIMIT_MS = 300;
 
-describe("the timed call in the report, in-process with a 0.3 s limit", () => {
-  const LIMIT = "0.3 s";
+describe("the timed call in the report, in-process", () => {
   async function report(
     home: string,
     extra: Record<string, string>,
+    callLimitMs = ANSWER_LIMIT_MS,
   ): Promise<{ rc: number; out: string }> {
     const lines: string[] = [];
     const rc = await statusMcp({
@@ -27,7 +34,7 @@ describe("the timed call in the report, in-process with a 0.3 s limit", () => {
       repoRoot: REPO,
       platform: process.platform,
       io: { out: (line) => void lines.push(line) },
-      callLimitMs: 300,
+      callLimitMs,
     });
     return { rc, out: lines.join("\n") };
   }
@@ -44,7 +51,7 @@ describe("the timed call in the report, in-process with a 0.3 s limit", () => {
     const s = await standIn(401, undefined, { token: TOKEN, palace: { kind: "hang" } });
     plantToken(home, TOKEN);
     try {
-      const r = await report(home, at(s.port));
+      const r = await report(home, at(s.port), HANG_LIMIT_MS);
       assert.match(r.out, /state:\s+\*\*\* LISTENING, NOT ANSWERING CALLS \*\*\*/);
       assert.match(r.out, /calls:\s+\*\*\* NO ANSWER within 0\.3 s \*\*\*/);
       assert.match(
@@ -67,7 +74,7 @@ describe("the timed call in the report, in-process with a 0.3 s limit", () => {
       assert.match(r.out, /state:\s+HEALTHY/);
       assert.match(
         r.out,
-        new RegExp(`calls:\\s+ANSWERED in \\d+ ms \\(one palace read, limit ${LIMIT}\\)`),
+        new RegExp(`calls:\\s+ANSWERED in \\d+ ms \\(one palace read, limit 5 s\\)`),
       );
     } finally {
       await s.close();
@@ -166,6 +173,7 @@ describe("the timed call in the report, in-process with a 0.3 s limit", () => {
     const home = newHome("rep-usurp");
     const s = await standIn(401, undefined, { token: TOKEN });
     plantToken(home, TOKEN);
+    setInspectRunnerForTests(() => ({ ok: true, stdout: CANNED_TABLE }));
     try {
       const r = await report(home, at(s.port, { MEMPALACE_MCP_EXPECTED_PID: "4343" }));
       assert.match(r.out, /owner:\s+\*\*\* USURPED LISTENER \*\*\*/);
@@ -173,6 +181,7 @@ describe("the timed call in the report, in-process with a 0.3 s limit", () => {
       assert.deepEqual(s.authSeen, [], "a usurper received an authorization header");
       assert.equal(r.rc, 1);
     } finally {
+      setInspectRunnerForTests(undefined);
       await s.close();
     }
   });
