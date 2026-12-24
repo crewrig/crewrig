@@ -27,8 +27,7 @@ folder, with the name, a description placeholder, the type and a body placeholde
 - `node crewrig author format --section source-file-format` for the layout of a source file and its frontmatter.
 - `node crewrig author format --section universal-fields-required` for the fields that every component carries.
 - `node crewrig author format --section build-outputs` for what `build` writes for a skill.
-- `node crewrig author format --section claude-code-overrides-optional` for the Claude Code keys that a skill reads:
-  `user-invocable`, `disable-model-invocation`, `context`, `agent` and `allowed-tools`.
+- `node crewrig author format --section claude-code-overrides-optional` for the overrides that Claude Code reads in a skill.
 - `node crewrig author format --section skill-resource-subfolders-scripts-references-assets` for the folders the skill
   may carry.
 - `node crewrig author format --section validation-rules` for what `build` refuses and skips.

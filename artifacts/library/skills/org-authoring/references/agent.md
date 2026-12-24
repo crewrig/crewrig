@@ -29,7 +29,7 @@ folder, with the name, a description placeholder, the type and a body placeholde
 
 - `node crewrig author format --section source-file-format` for the layout of a source file and its frontmatter.
 - `node crewrig author format --section universal-fields-required` for the fields that every component carries.
-- No emitter reads a `claude:` key of an agent source, so the Claude Code overrides section does not apply to an agent.
+- The Claude Code overrides section of the format does not apply to an agent.
 - `node crewrig author format --section metadatamodel-optional-agent-sources-only` for the model profile.
 - `node crewrig author format --section metadatatools-optional-agent-sources-only` for the tool declaration.
 - `node crewrig author format --section build-outputs` for what `build` writes for an agent.

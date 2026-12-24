@@ -27,7 +27,7 @@ let probe = "";
 before(() => requireIsolation(rigs));
 
 before(async () => {
-  // A fresh compile: the suite never depends on a `dist/` that an earlier run left in the checkout.
+  // The compile refreshes `dist/` but does not remove the output of a deleted source: its folders stay until deleted.
   const script = path.join(REPO, "scripts", "build-components.ts");
   const compile = spawnSync(process.execPath, [NO_TYPELESS_WARNING, script], { cwd: REPO });
   assert.equal(compile.status, 0, `build-components.ts: ${compile.stdout}${compile.stderr}`);

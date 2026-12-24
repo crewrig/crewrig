@@ -6,7 +6,7 @@ version; this file says what to ask, which sections to read and what to check.
 ## Questions to ask
 
 - What the command does when the colleague types it, in one line. The description says this.
-- Which arguments the command takes, if any, and which tools it needs. The tools go under `claude.allowed-tools`.
+- Which arguments the command takes, if any, and which tools it needs.
 
 Every command is built for all four CLIs. The format has no key that limits a command to one of them, so do not offer
 that choice.
@@ -27,8 +27,8 @@ folder of its own: the script writes the file with the name, a description place
 - `node crewrig author format --section source-file-format` for the layout of a source file and its frontmatter.
 - `node crewrig author format --section universal-fields-required` for the fields that every component carries.
 - `node crewrig author format --section build-outputs` for what `build` writes for a command.
-- `node crewrig author format --section claude-code-overrides-optional` for `claude.allowed-tools`, the one Claude key a
-  command reads. The build always writes `user-invocable: true` for a command, whatever `claude.user-invocable` says.
+- `node crewrig author format --section claude-code-overrides-optional` for the overrides of Claude Code. A command takes
+  its tools from that section; its other keys have no effect on a command.
 - `node crewrig author format --section validation-rules` for what `build` refuses and skips.
 
 ## Checks
