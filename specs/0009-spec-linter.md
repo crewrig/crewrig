@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 178
-version: 1.1.0
+version: 1.2.0
 ---
 
 # ✍️ Spec format linter
@@ -59,6 +59,12 @@ The spec linter ensures that every specification file under `/specs/` strictly a
     delta-spec, so that the delta is folded into the base first
     (fold-on-touch). A status-only flip or a superseded transition passes
     while a legacy delta remains.
+15. In requirements 11 to 14, the presence of a file on the base branch and
+    its base copy SHALL be read at the merge-base of the change under test
+    and the base branch, so that commits the base branch gained and the
+    checkout does not contain are not attributed to the change. When no
+    merge-base can be derived, the linter SHALL read them at the base branch
+    tip and SHALL say so, naming that reference.
 
 ## Scenarios
 
@@ -88,6 +94,14 @@ Given a delta-spec file `/specs/0001-valid-spec.delta-01.md` where `## MODIFIED`
 When I run `task spec:lint -- /specs/0001-valid-spec.delta-01.md`
 Then the command SHALL exit with a non-zero status
 And the output SHALL report that headings are out of order
+
+**Scenario:** A checkout older than the base branch tip is judged on its own changes
+
+Given a checkout that merges a branch into the commit one behind the base branch tip
+And the tip raised the `version` of a spec the branch does not touch
+When I run `task spec:lint` against the base branch
+Then the linter SHALL NOT report that spec
+And it SHALL still reject a spec the branch changed without raising its `version`
 
 ## Out of scope
 

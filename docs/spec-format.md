@@ -140,6 +140,10 @@ table and *Recording a status transition* govern. `interaction-mode`,
 `related-issue`, `complexity` and `version` are content like any other field:
 changing one of them is an amendment.
 
+The **base copy** is the file at the merge-base of the change and the base
+branch, not at the tip of the base branch: commits the base branch gained and
+the checkout does not contain are not part of the change (spec 0009 R15).
+
 ### The rules
 
 1. **Edit the base spec.** Requirements, scenarios and out-of-scope items are

@@ -240,7 +240,18 @@ function baseBranchPaths(baseRef, relPaths) {
     return new Set(result.stdout.split('\0').filter(Boolean));
 }
 
-// changedPaths(baseRef) — the repo-relative paths the change under test
+// mergeBaseOf(baseRef) — the commit HEAD and baseRef last had in common, as a SHA, or `null`
+// when none can be derived (unrelated histories, a clone too shallow to share one). One helper
+// for changedPaths and the amendment rules (spec 0009 R15, issue #2573): a checkout of a stale
+// merge ref holds the base as it was when the merge was built, so commits the base gained since
+// are read at this commit, never at the tip.
+function mergeBaseOf(baseRef) {
+    const result = gitCapture(['merge-base', baseRef, 'HEAD']);
+    const sha = result.stdout.trim();
+    return result.status === 0 && sha !== '' ? sha : null;
+}
+
+// changedPaths(mergeBaseSha) — the repo-relative paths the change under test
 // modifies, as a Set, or `null` when that set cannot be derived. This is the
 // discriminator spec 0109 adds on top of presence-on-base: a
 // base-branch violation fails the change that CAN cure it (R2 as replaced) and
@@ -252,11 +263,12 @@ function baseBranchPaths(baseRef, relPaths) {
 // and a second variable would have to be provisioned identically in two CI
 // engines that already drift on exactly this pair of jobs (issue #709).
 //
-// `git merge-base` then `git diff` against it, rather than a two-dot diff
-// against the base tip: against a base that has advanced, the two-dot form
-// reports base-only changes as this change's, which is MIS-attribution rather
-// than degraded attribution. There is no fallback to it for that reason — a
-// `null` here is an honest "unknown", which R11 answers by blocking.
+// The diff is taken against the merge base (mergeBaseOf), rather than a
+// two-dot diff against the base tip: against a base that has advanced, the
+// two-dot form reports base-only changes as this change's, which is
+// MIS-attribution rather than degraded attribution. There is no fallback to it
+// for that reason — a `null` here is an honest "unknown", which R11 answers by
+// blocking.
 //
 // The diff compares the merge base to the WORK TREE (no second revision
 // argument), so committed, staged and unstaged edits all count. That matches
@@ -268,10 +280,8 @@ function baseBranchPaths(baseRef, relPaths) {
 // under test introduces nothing relative to the base — which is the state this
 // runs in on the base branch's own build, where `HEAD` IS the derived base — and
 // R10 answers it by blocking on every offender.
-function changedPaths(baseRef) {
-    const mergeBase = gitCapture(['merge-base', baseRef, 'HEAD']);
-    const mergeBaseSha = mergeBase.stdout.trim();
-    if (mergeBase.status !== 0 || mergeBaseSha === '') {
+function changedPaths(mergeBaseSha) {
+    if (mergeBaseSha === null) {
         return null;
     }
     const diff = gitCapture(['diff', '--name-only', '-z', mergeBaseSha]);
@@ -357,8 +367,8 @@ function resolveBaseContext(files) {
 
     // From here on, every git invocation runs at the repository root (R14/R15).
     // Assigned immediately after the root is known and before the first
-    // path-sensitive read, so resolveBaseRef(), baseBranchPaths() and
-    // changedPaths() are all covered without this line naming any of them —
+    // path-sensitive read, so resolveBaseRef(), baseBranchPaths(), mergeBaseOf()
+    // and changedPaths() are all covered without this line naming any of them —
     // which is the point: the next one is covered too.
     gitCwd = repoRoot;
 
@@ -393,19 +403,46 @@ function resolveBaseContext(files) {
         relPathByFile.set(file, rel);
     }
 
+    // Presence on the base branch for the spec 0109 and 0168 status rules: the tip, as before.
     const basePaths = baseBranchPaths(ref, Array.from(relPathByFile.values()));
     if (basePaths === null) {
         console.error(`\n[ERROR] Base-branch status check (spec 0109): 'git ls-tree ${ref}' failed.`);
         process.exit(2);
     }
 
-    return { enforced: true, ref, basePaths, relPathByFile, changed: changedPaths(ref) };
+    // The base copy the amendment rules (spec 0009 R11-R14) read: the merge-base of HEAD and the
+    // base branch (R15, issue #2573), so commits the base gained after a stale merge ref was built
+    // are not this change's. Without a merge-base they fall back to the tip, and say so.
+    const mergeBase = mergeBaseOf(ref);
+    let amendmentRef = ref;
+    let amendmentPaths = basePaths;
+    if (mergeBase !== null) {
+        amendmentRef = mergeBase;
+        amendmentPaths = baseBranchPaths(mergeBase, Array.from(relPathByFile.values()));
+        if (amendmentPaths === null) {
+            console.error(`\n[ERROR] Amendment checks (spec 0009 R15): 'git ls-tree ${mergeBase}' failed.`);
+            process.exit(2);
+        }
+    } else {
+        console.error(`[NOTICE] Amendment checks (spec 0009 R11-R14): no merge-base between HEAD and ${ref}, so the base copies are read at the tip of ${ref}.`);
+    }
+
+    return {
+        enforced: true,
+        ref,
+        basePaths,
+        amendmentRef,
+        amendmentPaths,
+        relPathByFile,
+        changed: changedPaths(mergeBase),
+    };
 }
 
 // --- Amendment invariants (spec 0009 R11-R14, ADR-0029) ---------------------
-// Four checks on the change under test, each against the base-branch reference
-// the base-status check resolves above. They make "amend a spec in place"
-// (docs/spec-format.md -> Amending a spec) mechanical:
+// Four checks on the change under test, each against the base copy at the
+// merge-base of HEAD and the base branch (spec 0009 R15; see resolveBaseContext).
+// They make "amend a spec in place" (docs/spec-format.md -> Amending a spec)
+// mechanical:
 //   R11 (G1) a delta-spec absent from the base is a new delta-spec: rejected.
 //            Edits, status flips and deletions of legacy deltas pass.
 //   R12 (G2) a base spec whose content changed needs a strictly higher version.
@@ -519,7 +556,7 @@ function amendmentErrors(baseContext, fileResults) {
         if (rel === undefined) {
             continue;
         }
-        const onBase = baseContext.basePaths.has(rel);
+        const onBase = baseContext.amendmentPaths.has(rel);
 
         if (isDelta) {
             // R11 (G1): delta-specs are retired; a delta absent from the base is new.
@@ -532,7 +569,7 @@ function amendmentErrors(baseContext, fileResults) {
             continue;
         }
 
-        const baseText = baseFileText(ref, rel);
+        const baseText = baseFileText(baseContext.amendmentRef, rel);
         if (baseText === null) {
             continue;
         }

@@ -7,6 +7,7 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { mergeBaseOf } from "../governance/base-ref.ts";
 import { runGit } from "../governance/git-run.ts";
 import { ExitSignal, fileLines, note, out, SPACE } from "./exit.ts";
 import { assertRepository, determineOrigin, inCiContext, resolveBase } from "./check-origin.ts";
@@ -97,6 +98,12 @@ export function checkMain(argv: readonly string[], env: NodeJS.ProcessEnv): void
   const remote = baseRef.slice(0, baseRef.includes("/") ? baseRef.indexOf("/") : undefined);
   const excluded = excludedPrefixes(`${repoDir}/.crewrig/core-paths.txt`);
 
+  // Spec 0009 R15 (issue #2573): the specs this change adds or renames are read against its
+  // merge-base with the base ref, so a spec the base renamed after a stale merge ref was built is
+  // not reported as added. Without a merge-base, the tip, and a notice says so.
+  const mergeBase = mergeBaseOf(baseRef, process.cwd(), repoDir);
+  const diffBase = mergeBase ?? baseRef;
+
   const candidates: string[] = [];
   let skippedDelta = 0;
   let skippedOrg = 0;
@@ -104,7 +111,7 @@ export function checkMain(argv: readonly string[], env: NodeJS.ProcessEnv): void
     "diff",
     "--name-status",
     "--diff-filter=AR",
-    baseRef,
+    diffBase,
     "--",
     "specs/*.md",
   ]);
@@ -125,6 +132,11 @@ export function checkMain(argv: readonly string[], env: NodeJS.ProcessEnv): void
     candidates.push(file);
   }
   note(`Base ref: ${baseRef} | remote: ${remote} | origin: ${origin} (blocking: ${blocking})`);
+  if (mergeBase === null) {
+    note(
+      `NOTICE: no merge-base between HEAD and ${baseRef}; the base copies are read at the tip of ${baseRef}.`,
+    );
+  }
   note(
     `Specs added or renamed by this change: ${candidates.length} (delta-specs exempt: ${skippedDelta}; org-owned exempt: ${skippedOrg})`,
   );

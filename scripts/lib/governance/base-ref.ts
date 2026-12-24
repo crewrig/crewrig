@@ -84,6 +84,24 @@ export function ensureBaseResolvable(baseRef: string, cwd: string = process.cwd(
 }
 
 /**
+ * The merge-base of `HEAD` and `baseRef` (spec 0009 R15, issue #2573): the commit the change was
+ * cut from or merged into. A checkout of a stale merge ref holds the base as it was when the merge
+ * was built, so a check that reads the base at this commit does not attribute to the change what
+ * the base branch gained since. `null` when none can be derived (unrelated histories, a clone too
+ * shallow to share one); the caller then reads the base at its tip and says so.
+ */
+export function mergeBaseOf(
+  baseRef: string,
+  cwd: string = process.cwd(),
+  repoDir = ".",
+): string | null {
+  const res = runGit(["-C", repoDir, "merge-base", baseRef, "HEAD"], { cwd });
+  if (res.status !== 0) return null;
+  const sha = res.stdout.toString("utf8").trim();
+  return sha === "" ? null : sha;
+}
+
+/**
  * The two-line stderr diagnostic, as check-skill-versions.sh printed it: its first line held
  * unescaped backticks inside double quotes, so `git fetch` ran as a command substitution and
  * contributed its (empty) stdout: the real text reads "and  failed." with two spaces.
