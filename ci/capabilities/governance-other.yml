@@ -29,17 +29,17 @@ capabilities:
       - ".github/agents/**"
       - ".github/skills/**"
       - ".agents/**"
-      - "package-lock.json"
-      - "scripts/build-ci.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/tests/fixtures/build-components/entry-kit.ts"
-      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/ci-reference-fixtures.ts"
-      - "scripts/tests/lib/ci-task-commands.ts"
-      - "scripts/tests/lib/governance-sandbox.ts"
-      - "scripts/tests/lib/mutation-copy.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
+      - "package-lock.json" # gap
+      - "scripts/build-ci.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/tests/fixtures/build-components/entry-kit.ts" # gap
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts" # gap
+      - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
+      - "scripts/tests/lib/ci-task-commands.ts" # gap
+      - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/mutation-copy.ts" # gap
+      - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -104,8 +104,8 @@ capabilities:
       - "scripts/check-gemini-overlay-enrollment.ts"
       - "scripts/lib/governance/**"
       - "scripts/check-no-machine-paths.ts"
-      - "package-lock.json"
-      - "scripts/ci-cache-guard.ts"
+      - "package-lock.json" # gap
+      - "scripts/ci-cache-guard.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -131,7 +131,7 @@ capabilities:
       - "artifacts/library/skills/harness-curator/**"
       - "scripts/tests/harness-curator-*"
       - "scripts/tests/lib/**"
-      - "scripts/lib/mempalace-python.ts"
+      - "scripts/lib/mempalace-python.ts" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -189,22 +189,22 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-governance.yml"
       - "ci/capabilities/governance-other.yml"
-      - "package-lock.json"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/usage-capture/index.js"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/spec-linter-amendment-fixtures.ts"
-      - "scripts/tests/lib/workflow-union.ts"
+      - "package-lock.json" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/usage-capture/index.js" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/spec-linter-amendment-fixtures.ts" # gap
+      - "scripts/tests/lib/workflow-union.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

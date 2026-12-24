@@ -18,23 +18,23 @@ capabilities:
       - "scripts/tests/build-docs-index-entry.test.ts"
       - "scripts/tests/lib/docs-index-entry-tree.ts"
       - "docs/**"
-      - "scripts/lib/ci-cache-guard/**"
-      - "package-lock.json"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/extension/types.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/extension/types.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

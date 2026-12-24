@@ -80,33 +80,33 @@ capabilities:
       - "scripts/unlink-extensions.ts"
       - "scripts/mempalace-session-check.ts"
       - "scripts/session-check-hooks.ts"
-      - "package-lock.json"
-      - "hooks/org-hook-runner.cjs"
-      - "scripts/build-components.ts"
-      - "scripts/doctor-mempalace.ts"
-      - "scripts/hook-wiring.ts"
-      - "scripts/manage-claude-component.ts"
-      - "scripts/manage-copilot-component.ts"
-      - "scripts/manage-workspace-component.ts"
-      - "scripts/prune-transcripts.ts"
-      - "scripts/repair-mempalace-http.ts"
-      - "scripts/start-chroma-server.ts"
-      - "scripts/status-mcp-server.ts"
-      - "scripts/stop-mcp-server.ts"
-      - "scripts/switch-mempalace-http.ts"
-      - "scripts/tls-exec.ts"
-      - "scripts/uninstall-mcp-daemon.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-capture-optin.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
+      - "package-lock.json" # gap
+      - "hooks/org-hook-runner.cjs" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/doctor-mempalace.ts" # gap
+      - "scripts/hook-wiring.ts" # gap
+      - "scripts/manage-claude-component.ts" # gap
+      - "scripts/manage-copilot-component.ts" # gap
+      - "scripts/manage-workspace-component.ts" # gap
+      - "scripts/prune-transcripts.ts" # gap
+      - "scripts/repair-mempalace-http.ts" # gap
+      - "scripts/start-chroma-server.ts" # gap
+      - "scripts/status-mcp-server.ts" # gap
+      - "scripts/stop-mcp-server.ts" # gap
+      - "scripts/switch-mempalace-http.ts" # gap
+      - "scripts/tls-exec.ts" # gap
+      - "scripts/uninstall-mcp-daemon.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-capture-optin.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
     portability: portable
     changeset-gated: true
     select: {mode: shadow, reads: ["artifacts/core/system-context/**", "artifacts/core/rules/60-memory.md", "artifacts/core/rules/60-tools.md", "artifacts/core/fragments/subagent-conventions.md", "config/gemini/settings.json", "hooks/claude-transcript-hooks.json", "hooks/copilot-transcript-hooks.json", "hooks/antigravity-transcript-hooks.json", "hooks/gemini-transcript-hooks.json", "hooks/antigravity-statusline-shim.ts", "ci/capabilities/integration-mempalace.yml"]}
@@ -232,30 +232,30 @@ capabilities:
       - "scripts/lib/worktree-claim/ledger.ts"
       - "scripts/lib/worktree-claim/repo.ts"
       - "scripts/lib/worktree-claim/types.ts"
-      - "hooks/usage-capture.ts"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/jsonc.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/build-cli-matrix/run.ts"
-      - "scripts/lib/ci-pre-push/run.ts"
-      - "scripts/lib/crewrig-cli/runtime/run.ts"
-      - "scripts/lib/probe-antigravity/run.ts"
-      - "scripts/lib/probe-extension-hooks/run.ts"
-      - "scripts/lib/probe-extension-mcp-token/run.ts"
-      - "scripts/lib/setup/usage-capture.ts"
-      - "scripts/lib/skill-evals/run.ts"
-      - "scripts/lib/skill-quality/run.ts"
-      - "scripts/lib/sync-from-upstream/run.ts"
-      - "scripts/lib/tls-exec/run.ts"
-      - "scripts/lib/worktree-claim/run.ts"
-      - "scripts/tests/lib/bounded-wall-clock.ts"
-      - "scripts/tests/lib/capability.ts"
-      - "scripts/tests/lib/guard-wiring-fixtures.ts"
-      - "scripts/tests/lib/mutation-copy.ts"
+      - "hooks/usage-capture.ts" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/jsonc.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/build-cli-matrix/run.ts" # gap
+      - "scripts/lib/ci-pre-push/run.ts" # gap
+      - "scripts/lib/crewrig-cli/runtime/run.ts" # gap
+      - "scripts/lib/probe-antigravity/run.ts" # gap
+      - "scripts/lib/probe-extension-hooks/run.ts" # gap
+      - "scripts/lib/probe-extension-mcp-token/run.ts" # gap
+      - "scripts/lib/setup/usage-capture.ts" # gap
+      - "scripts/lib/skill-evals/run.ts" # gap
+      - "scripts/lib/skill-quality/run.ts" # gap
+      - "scripts/lib/sync-from-upstream/run.ts" # gap
+      - "scripts/lib/tls-exec/run.ts" # gap
+      - "scripts/lib/worktree-claim/run.ts" # gap
+      - "scripts/tests/lib/bounded-wall-clock.ts" # gap
+      - "scripts/tests/lib/capability.ts" # gap
+      - "scripts/tests/lib/guard-wiring-fixtures.ts" # gap
+      - "scripts/tests/lib/mutation-copy.ts" # gap
     portability: portable
     requires:
       runtime: node@24

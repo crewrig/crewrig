@@ -71,54 +71,54 @@ capabilities:
       - "scripts/usage-capture-optin.ts"
       - "tests/e2e/lib/llm_judge_drivers/**"
       - "tests/e2e/lib/llm_judge.ts"
-      - "artifacts/core/skills/init-expertise/scripts/**"
-      - "artifacts/core/skills/init-team/scripts/**"
-      - "scripts/build-antigravity-extension.ts"
-      - "scripts/build-claude-plugin.ts"
-      - "scripts/build-components.ts"
-      - "scripts/build-copilot-plugin.ts"
-      - "scripts/doctor-mempalace.ts"
-      - "scripts/install-antigravity-extension.ts"
-      - "scripts/install-claude-plugin.ts"
-      - "scripts/install-copilot-plugin.ts"
-      - "scripts/install-extension.ts"
-      - "scripts/manage-antigravity-component.ts"
-      - "scripts/manage-claude-component.ts"
-      - "scripts/manage-copilot-component.ts"
-      - "scripts/manage-workspace-component.ts"
-      - "scripts/mempalace-session-check.ts"
-      - "scripts/prune-transcripts.ts"
-      - "scripts/repair-mempalace-http.ts"
-      - "scripts/setup-gemini-interactive.ts"
-      - "scripts/start-chroma-server.ts"
-      - "scripts/status-mcp-server.ts"
-      - "scripts/stop-mcp-server.ts"
-      - "scripts/switch-mempalace-http.ts"
-      - "scripts/uninstall-mcp-daemon.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts"
-      - "scripts/doctor-shell.ts"
-      - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts"
-      - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts"
-      - "scripts/import-claude-history.ts"
-      - "scripts/setup-playwright-mcp.ts"
-      - "docs/cli-matrix.md"
-      - "docs/usage-storage.md"
-      - "docs/usage-attribution.md"
-      - "docs/usage-organization.md"
-      - "docs/usage-pricing.md"
-      - "docs/agent-shell-environment.md"
-      - "docs/cli-matrix/**"
+      - "artifacts/core/skills/init-expertise/scripts/**" # gap
+      - "artifacts/core/skills/init-team/scripts/**" # gap
+      - "scripts/build-antigravity-extension.ts" # gap
+      - "scripts/build-claude-plugin.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/build-copilot-plugin.ts" # gap
+      - "scripts/doctor-mempalace.ts" # gap
+      - "scripts/install-antigravity-extension.ts" # gap
+      - "scripts/install-claude-plugin.ts" # gap
+      - "scripts/install-copilot-plugin.ts" # gap
+      - "scripts/install-extension.ts" # gap
+      - "scripts/manage-antigravity-component.ts" # gap
+      - "scripts/manage-claude-component.ts" # gap
+      - "scripts/manage-copilot-component.ts" # gap
+      - "scripts/manage-workspace-component.ts" # gap
+      - "scripts/mempalace-session-check.ts" # gap
+      - "scripts/prune-transcripts.ts" # gap
+      - "scripts/repair-mempalace-http.ts" # gap
+      - "scripts/setup-gemini-interactive.ts" # gap
+      - "scripts/start-chroma-server.ts" # gap
+      - "scripts/status-mcp-server.ts" # gap
+      - "scripts/stop-mcp-server.ts" # gap
+      - "scripts/switch-mempalace-http.ts" # gap
+      - "scripts/uninstall-mcp-daemon.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
+      - "scripts/doctor-shell.ts" # gap
+      - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts" # gap
+      - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts" # gap
+      - "scripts/import-claude-history.ts" # gap
+      - "scripts/setup-playwright-mcp.ts" # gap
+      - "docs/cli-matrix.md" # gap
+      - "docs/usage-storage.md" # gap
+      - "docs/usage-attribution.md" # gap
+      - "docs/usage-organization.md" # gap
+      - "docs/usage-pricing.md" # gap
+      - "docs/agent-shell-environment.md" # gap
+      - "docs/cli-matrix/**" # gap
     portability: specific
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/cli-matrix.md", "docs/usage-storage.md", "docs/usage-attribution.md", "docs/usage-organization.md", "docs/usage-pricing.md", "docs/agent-shell-environment.md", "docs/cli-matrix/**", "taskfiles/ci.yml", "taskfiles/ci/windows.yml", "crewrig.entry.json"]}
     requires:
@@ -210,54 +210,54 @@ capabilities:
       - "scripts/usage-capture-optin.ts"
       - "tests/e2e/lib/llm_judge_drivers/**"
       - "tests/e2e/lib/llm_judge.ts"
-      - "artifacts/core/skills/init-expertise/scripts/**"
-      - "artifacts/core/skills/init-team/scripts/**"
-      - "scripts/build-antigravity-extension.ts"
-      - "scripts/build-claude-plugin.ts"
-      - "scripts/build-components.ts"
-      - "scripts/build-copilot-plugin.ts"
-      - "scripts/doctor-mempalace.ts"
-      - "scripts/install-antigravity-extension.ts"
-      - "scripts/install-claude-plugin.ts"
-      - "scripts/install-copilot-plugin.ts"
-      - "scripts/install-extension.ts"
-      - "scripts/manage-antigravity-component.ts"
-      - "scripts/manage-claude-component.ts"
-      - "scripts/manage-copilot-component.ts"
-      - "scripts/manage-workspace-component.ts"
-      - "scripts/mempalace-session-check.ts"
-      - "scripts/prune-transcripts.ts"
-      - "scripts/repair-mempalace-http.ts"
-      - "scripts/setup-gemini-interactive.ts"
-      - "scripts/start-chroma-server.ts"
-      - "scripts/status-mcp-server.ts"
-      - "scripts/stop-mcp-server.ts"
-      - "scripts/switch-mempalace-http.ts"
-      - "scripts/uninstall-mcp-daemon.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts"
-      - "scripts/doctor-shell.ts"
-      - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts"
-      - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts"
-      - "scripts/import-claude-history.ts"
-      - "scripts/setup-playwright-mcp.ts"
-      - "docs/cli-matrix.md"
-      - "docs/usage-storage.md"
-      - "docs/usage-attribution.md"
-      - "docs/usage-organization.md"
-      - "docs/usage-pricing.md"
-      - "docs/agent-shell-environment.md"
-      - "docs/cli-matrix/**"
+      - "artifacts/core/skills/init-expertise/scripts/**" # gap
+      - "artifacts/core/skills/init-team/scripts/**" # gap
+      - "scripts/build-antigravity-extension.ts" # gap
+      - "scripts/build-claude-plugin.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/build-copilot-plugin.ts" # gap
+      - "scripts/doctor-mempalace.ts" # gap
+      - "scripts/install-antigravity-extension.ts" # gap
+      - "scripts/install-claude-plugin.ts" # gap
+      - "scripts/install-copilot-plugin.ts" # gap
+      - "scripts/install-extension.ts" # gap
+      - "scripts/manage-antigravity-component.ts" # gap
+      - "scripts/manage-claude-component.ts" # gap
+      - "scripts/manage-copilot-component.ts" # gap
+      - "scripts/manage-workspace-component.ts" # gap
+      - "scripts/mempalace-session-check.ts" # gap
+      - "scripts/prune-transcripts.ts" # gap
+      - "scripts/repair-mempalace-http.ts" # gap
+      - "scripts/setup-gemini-interactive.ts" # gap
+      - "scripts/start-chroma-server.ts" # gap
+      - "scripts/status-mcp-server.ts" # gap
+      - "scripts/stop-mcp-server.ts" # gap
+      - "scripts/switch-mempalace-http.ts" # gap
+      - "scripts/uninstall-mcp-daemon.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
+      - "scripts/doctor-shell.ts" # gap
+      - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts" # gap
+      - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts" # gap
+      - "scripts/import-claude-history.ts" # gap
+      - "scripts/setup-playwright-mcp.ts" # gap
+      - "docs/cli-matrix.md" # gap
+      - "docs/usage-storage.md" # gap
+      - "docs/usage-attribution.md" # gap
+      - "docs/usage-organization.md" # gap
+      - "docs/usage-pricing.md" # gap
+      - "docs/agent-shell-environment.md" # gap
+      - "docs/cli-matrix/**" # gap
     portability: specific
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/cli-matrix.md", "docs/usage-storage.md", "docs/usage-attribution.md", "docs/usage-organization.md", "docs/usage-pricing.md", "docs/agent-shell-environment.md", "docs/cli-matrix/**", "taskfiles/ci.yml", "taskfiles/ci/windows.yml", "crewrig.entry.json"]}
     requires:
@@ -356,54 +356,54 @@ capabilities:
       - "scripts/usage-capture-optin.ts"
       - "tests/e2e/lib/llm_judge_drivers/**"
       - "tests/e2e/lib/llm_judge.ts"
-      - "artifacts/core/skills/init-expertise/scripts/**"
-      - "artifacts/core/skills/init-team/scripts/**"
-      - "scripts/build-antigravity-extension.ts"
-      - "scripts/build-claude-plugin.ts"
-      - "scripts/build-components.ts"
-      - "scripts/build-copilot-plugin.ts"
-      - "scripts/doctor-mempalace.ts"
-      - "scripts/install-antigravity-extension.ts"
-      - "scripts/install-claude-plugin.ts"
-      - "scripts/install-copilot-plugin.ts"
-      - "scripts/install-extension.ts"
-      - "scripts/manage-antigravity-component.ts"
-      - "scripts/manage-claude-component.ts"
-      - "scripts/manage-copilot-component.ts"
-      - "scripts/manage-workspace-component.ts"
-      - "scripts/mempalace-session-check.ts"
-      - "scripts/prune-transcripts.ts"
-      - "scripts/repair-mempalace-http.ts"
-      - "scripts/setup-gemini-interactive.ts"
-      - "scripts/start-chroma-server.ts"
-      - "scripts/status-mcp-server.ts"
-      - "scripts/stop-mcp-server.ts"
-      - "scripts/switch-mempalace-http.ts"
-      - "scripts/uninstall-mcp-daemon.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts"
-      - "scripts/doctor-shell.ts"
-      - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts"
-      - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts"
-      - "scripts/import-claude-history.ts"
-      - "scripts/setup-playwright-mcp.ts"
-      - "docs/cli-matrix.md"
-      - "docs/usage-storage.md"
-      - "docs/usage-attribution.md"
-      - "docs/usage-organization.md"
-      - "docs/usage-pricing.md"
-      - "docs/agent-shell-environment.md"
-      - "docs/cli-matrix/**"
+      - "artifacts/core/skills/init-expertise/scripts/**" # gap
+      - "artifacts/core/skills/init-team/scripts/**" # gap
+      - "scripts/build-antigravity-extension.ts" # gap
+      - "scripts/build-claude-plugin.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/build-copilot-plugin.ts" # gap
+      - "scripts/doctor-mempalace.ts" # gap
+      - "scripts/install-antigravity-extension.ts" # gap
+      - "scripts/install-claude-plugin.ts" # gap
+      - "scripts/install-copilot-plugin.ts" # gap
+      - "scripts/install-extension.ts" # gap
+      - "scripts/manage-antigravity-component.ts" # gap
+      - "scripts/manage-claude-component.ts" # gap
+      - "scripts/manage-copilot-component.ts" # gap
+      - "scripts/manage-workspace-component.ts" # gap
+      - "scripts/mempalace-session-check.ts" # gap
+      - "scripts/prune-transcripts.ts" # gap
+      - "scripts/repair-mempalace-http.ts" # gap
+      - "scripts/setup-gemini-interactive.ts" # gap
+      - "scripts/start-chroma-server.ts" # gap
+      - "scripts/status-mcp-server.ts" # gap
+      - "scripts/stop-mcp-server.ts" # gap
+      - "scripts/switch-mempalace-http.ts" # gap
+      - "scripts/uninstall-mcp-daemon.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
+      - "scripts/doctor-shell.ts" # gap
+      - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts" # gap
+      - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts" # gap
+      - "scripts/import-claude-history.ts" # gap
+      - "scripts/setup-playwright-mcp.ts" # gap
+      - "docs/cli-matrix.md" # gap
+      - "docs/usage-storage.md" # gap
+      - "docs/usage-attribution.md" # gap
+      - "docs/usage-organization.md" # gap
+      - "docs/usage-pricing.md" # gap
+      - "docs/agent-shell-environment.md" # gap
+      - "docs/cli-matrix/**" # gap
     portability: specific
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/cli-matrix.md", "docs/usage-storage.md", "docs/usage-attribution.md", "docs/usage-organization.md", "docs/usage-pricing.md", "docs/agent-shell-environment.md", "docs/cli-matrix/**", "taskfiles/ci.yml", "taskfiles/ci/windows.yml", "crewrig.entry.json"]}
     requires:

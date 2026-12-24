@@ -23,13 +23,13 @@ capabilities:
           - ".github/workflows/build.yml"
           - ".github/workflows/_ci-*.yml"
           - "taskfiles/ci/governance.yml"
-          - "package-lock.json"
-          - "scripts/build-ci.ts"
-          - "scripts/lib/framework-release/vendor.ts"
-          - "scripts/lib/yq-accessors/index.ts"
-          - "scripts/lib/yq-accessors/load.ts"
-          - "scripts/lib/yq-accessors/render.ts"
-          - "scripts/*.ts"
+          - "package-lock.json" # gap
+          - "scripts/build-ci.ts" # gap
+          - "scripts/lib/framework-release/vendor.ts" # gap
+          - "scripts/lib/yq-accessors/index.ts" # gap
+          - "scripts/lib/yq-accessors/load.ts" # gap
+          - "scripts/lib/yq-accessors/render.ts" # gap
+          - "scripts/*.ts" # gap
       - on: push
         branches: [main, "release/**"]
     portability: portable
@@ -100,14 +100,14 @@ capabilities:
           - "scripts/tests/crewrig-author-format.test.ts"
           - "scripts/tests/crewrig-author-dispatch.test.ts"
           - "scripts/tests/crewrig-usage-price-org.test.ts"
-          - "package-lock.json"
-          - "scripts/tests/crewrig-author-check.test.ts"
-          - "scripts/tests/crewrig-author-evals.test.ts"
-          - "scripts/tests/crewrig-author-promote.test.ts"
-          - "scripts/tests/crewrig-author-skill.test.ts"
-          - "scripts/tests/crewrig-feedback-routing.test.ts"
-          - "scripts/tests/crewrig-launcher-floor.test.ts"
-          - "scripts/tests/lib/yaml-lib.ts"
+          - "package-lock.json" # gap
+          - "scripts/tests/crewrig-author-check.test.ts" # gap
+          - "scripts/tests/crewrig-author-evals.test.ts" # gap
+          - "scripts/tests/crewrig-author-promote.test.ts" # gap
+          - "scripts/tests/crewrig-author-skill.test.ts" # gap
+          - "scripts/tests/crewrig-feedback-routing.test.ts" # gap
+          - "scripts/tests/crewrig-launcher-floor.test.ts" # gap
+          - "scripts/tests/lib/yaml-lib.ts" # gap
       - on: push
         branches: [main, "release/**"]
     portability: portable

@@ -64,9 +64,9 @@ capabilities:
       - "scripts/usage-prune.ts"
       - "scripts/usage-query.ts"
       - "scripts/usage-task.ts"
-      - "hooks/org-hook-runner.cjs"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/worktree-claim.ts"
+      - "hooks/org-hook-runner.cjs" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
     portability: portable
     requires:
       runtime: node@24

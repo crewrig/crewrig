@@ -28,13 +28,13 @@ capabilities:
       - "artifacts/core/rules/**"
       - "artifacts/core/system-context/**"
       - "artifacts/core/fragments/subagent-conventions.md"
-      - "Taskfile.yml"
-      - "ci/task-pin.json"
-      - "ci/yq-pin.json"
-      - ".gitlab-ci.yml"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/taskfile-tree-parse.ts"
-      - "scripts/lib/governance/taskfile-tree-guard.ts"
+      - "Taskfile.yml" # gap
+      - "ci/task-pin.json" # gap
+      - "ci/yq-pin.json" # gap
+      - ".gitlab-ci.yml" # gap
+      - "scripts/lib/taskfile-tree.ts" # gap
+      - "scripts/lib/taskfile-tree-parse.ts" # gap
+      - "scripts/lib/governance/taskfile-tree-guard.ts" # gap
     portability: portable
     select: {mode: shadow, reads: ["hooks/**", "taskfiles/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/subagent-conventions.md"]}
     requires:
@@ -70,11 +70,11 @@ capabilities:
       - "artifacts/library/skills/harness-report/**"
       - "artifacts/library/skills/user-validate/**"
       - "taskfiles/**"
-      - "Taskfile.yml"
-      - ".gitlab-ci.yml"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/taskfile-tree-parse.ts"
-      - "scripts/lib/governance/taskfile-tree-guard.ts"
+      - "Taskfile.yml" # gap
+      - ".gitlab-ci.yml" # gap
+      - "scripts/lib/taskfile-tree.ts" # gap
+      - "scripts/lib/taskfile-tree-parse.ts" # gap
+      - "scripts/lib/governance/taskfile-tree-guard.ts" # gap
     portability: portable
     select: {mode: shadow, reads: ["model-mappings/**", "hooks/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/**", "artifacts/library/agents/harness-curator/**", "artifacts/library/skills/harness-curator/**", "artifacts/library/skills/harness-report/**", "artifacts/library/skills/user-validate/**", "taskfiles/**"]}
     requires:
@@ -108,11 +108,11 @@ capabilities:
       - "artifacts/core/skills/gitlab-ci/scripts/**"
       - "artifacts/core/skills/pr-reviewer/scripts/**"
       - "taskfiles/**"
-      - "Taskfile.yml"
-      - ".gitlab-ci.yml"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/taskfile-tree-parse.ts"
-      - "scripts/lib/governance/taskfile-tree-guard.ts"
+      - "Taskfile.yml" # gap
+      - ".gitlab-ci.yml" # gap
+      - "scripts/lib/taskfile-tree.ts" # gap
+      - "scripts/lib/taskfile-tree-parse.ts" # gap
+      - "scripts/lib/governance/taskfile-tree-guard.ts" # gap
     portability: portable
     select: {mode: shadow, reads: ["hooks/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/fragments/subagent-conventions.md", "artifacts/core/skills/github-actions/scripts/**", "artifacts/core/skills/gitlab-ci/scripts/**", "artifacts/core/skills/pr-reviewer/scripts/**"]}
     requires:

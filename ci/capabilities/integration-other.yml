@@ -39,8 +39,8 @@ capabilities:
       - "ci/capabilities/**"
       - "taskfiles/ci.yml"
       - "taskfiles/ci/integration.yml"
-      - "ci/task-pin.json"
-      - ".gitlab-ci.yml"
+      - "ci/task-pin.json" # gap
+      - ".gitlab-ci.yml" # gap
     portability: portable
     select: {mode: shadow, reads: ["config/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml"]}
     requires:
@@ -65,23 +65,23 @@ capabilities:
       - "scripts/check-figure-labels.ts"
       - "scripts/lib/governance/**"
       - "scripts/lib/sequence-matcher.ts"
-      - "scripts/lib/ci-cache-guard/**"
-      - "package-lock.json"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/worktree-claim/launch-windows.ts"
-      - "scripts/lib/worktree-claim/types.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/tesseract-standin.ts"
-      - "scripts/tests/lib/windows-proof-support.ts"
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/worktree-claim/launch-windows.ts" # gap
+      - "scripts/lib/worktree-claim/types.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/tesseract-standin.ts" # gap
+      - "scripts/tests/lib/windows-proof-support.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -115,35 +115,35 @@ capabilities:
       - "config/launchd/**"
       - "config/systemd/**"
       - "config/windows/**"
-      - "package-lock.json"
-      - "hooks/mempalace-transcript.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/doctor-mempalace.ts"
-      - "scripts/prune-transcripts.ts"
-      - "scripts/repair-mempalace-http.ts"
-      - "scripts/setup-gemini-interactive.ts"
-      - "scripts/start-chroma-server.ts"
-      - "scripts/status-mcp-server.ts"
-      - "scripts/stop-chroma-server.ts"
-      - "scripts/stop-mcp-server.ts"
-      - "scripts/switch-mempalace-http.ts"
-      - "scripts/tls-exec.ts"
-      - "scripts/uninstall-mcp-daemon.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/tests/status-mcp-lifecycle.test.ts"
-      - "scripts/tests/lib/chroma-stand-in.ts"
-      - "scripts/tests/lib/print-setup-declarations.ts"
-      - "scripts/tests/lib/production-ports.ts"
-      - "scripts/tests/lib/worktree-fixtures.ts"
+      - "package-lock.json" # gap
+      - "hooks/mempalace-transcript.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/doctor-mempalace.ts" # gap
+      - "scripts/prune-transcripts.ts" # gap
+      - "scripts/repair-mempalace-http.ts" # gap
+      - "scripts/setup-gemini-interactive.ts" # gap
+      - "scripts/start-chroma-server.ts" # gap
+      - "scripts/status-mcp-server.ts" # gap
+      - "scripts/stop-chroma-server.ts" # gap
+      - "scripts/stop-mcp-server.ts" # gap
+      - "scripts/switch-mempalace-http.ts" # gap
+      - "scripts/tls-exec.ts" # gap
+      - "scripts/uninstall-mcp-daemon.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/tests/status-mcp-lifecycle.test.ts" # gap
+      - "scripts/tests/lib/chroma-stand-in.ts" # gap
+      - "scripts/tests/lib/print-setup-declarations.ts" # gap
+      - "scripts/tests/lib/production-ports.ts" # gap
+      - "scripts/tests/lib/worktree-fixtures.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -208,46 +208,46 @@ capabilities:
       - "scripts/lib/probe-extension-mcp-token/**"
       - "scripts/probe-extension-hooks.ts"
       - "scripts/probe-extension-mcp-token.ts"
-      - "scripts/probe-antigravity-discovery.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/ci-pre-push/run.ts"
-      - "scripts/lib/create-extension/report.ts"
-      - "scripts/lib/crewrig-cli/runtime/run.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/mempalace-transcript/run.ts"
-      - "scripts/lib/probe-antigravity/run.ts"
-      - "scripts/lib/rules-split-ab/exec.ts"
-      - "scripts/lib/rules-split-ab/report.ts"
-      - "scripts/lib/service/exec.ts"
-      - "scripts/lib/skill-quality/run.ts"
-      - "scripts/lib/sync-from-upstream/run.ts"
-      - "scripts/lib/tls-exec/run.ts"
-      - "scripts/lib/usage-capture/record.js"
-      - "scripts/lib/usage-capture/sink.js"
-      - "scripts/lib/usage-capture/adapters/headless-envelope.js"
-      - "scripts/lib/usage-store/journal.js"
-      - "scripts/lib/usage-store/layout.js"
-      - "scripts/lib/usage-store/mcp.js"
-      - "scripts/lib/usage-store/mirror.js"
-      - "scripts/lib/usage-store/prune.js"
-      - "scripts/lib/usage-store/validator/ajv-formats-formats.js"
-      - "scripts/lib/usage-store/validator/formats.js"
-      - "scripts/lib/usage-store/validator/ucs2length.js"
-      - "scripts/lib/usage-store/validator/validate.js"
-      - "scripts/lib/worktree-claim/run.ts"
-      - "Taskfile.yml"
-      - "taskfiles/**"
-      - "scripts/lib/governance/taskfile-tree-guard.ts"
+      - "scripts/probe-antigravity-discovery.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/ci-pre-push/run.ts" # gap
+      - "scripts/lib/create-extension/report.ts" # gap
+      - "scripts/lib/crewrig-cli/runtime/run.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/mempalace-transcript/run.ts" # gap
+      - "scripts/lib/probe-antigravity/run.ts" # gap
+      - "scripts/lib/rules-split-ab/exec.ts" # gap
+      - "scripts/lib/rules-split-ab/report.ts" # gap
+      - "scripts/lib/service/exec.ts" # gap
+      - "scripts/lib/skill-quality/run.ts" # gap
+      - "scripts/lib/sync-from-upstream/run.ts" # gap
+      - "scripts/lib/tls-exec/run.ts" # gap
+      - "scripts/lib/usage-capture/record.js" # gap
+      - "scripts/lib/usage-capture/sink.js" # gap
+      - "scripts/lib/usage-capture/adapters/headless-envelope.js" # gap
+      - "scripts/lib/usage-store/journal.js" # gap
+      - "scripts/lib/usage-store/layout.js" # gap
+      - "scripts/lib/usage-store/mcp.js" # gap
+      - "scripts/lib/usage-store/mirror.js" # gap
+      - "scripts/lib/usage-store/prune.js" # gap
+      - "scripts/lib/usage-store/validator/ajv-formats-formats.js" # gap
+      - "scripts/lib/usage-store/validator/formats.js" # gap
+      - "scripts/lib/usage-store/validator/ucs2length.js" # gap
+      - "scripts/lib/usage-store/validator/validate.js" # gap
+      - "scripts/lib/worktree-claim/run.ts" # gap
+      - "Taskfile.yml" # gap
+      - "taskfiles/**" # gap
+      - "scripts/lib/governance/taskfile-tree-guard.ts" # gap
     portability: portable
     changeset-gated: true
     select: {mode: shadow, reads: ["tests/e2e/**", "Taskfile.yml", "docs/cli-matrix.md"]}
@@ -286,16 +286,16 @@ capabilities:
       - "scripts/tests/lib/windows-invocation.ts"
       - "scripts/tests/fixtures/worktree-claim/**"
       - "scripts/tests/fixtures/worktree-guard/**"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/tests/lib/capability.ts"
-      - "scripts/tests/lib/git-shim.ts"
-      - "scripts/tests/lib/golden-normalize.ts"
-      - "scripts/tests/lib/golden-replay.ts"
-      - "scripts/tests/lib/guard-asserts.ts"
-      - "scripts/tests/lib/guard-tree.ts"
-      - "scripts/tests/lib/mutation-copy.ts"
-      - "scripts/tests/lib/tool-worktrees.ts"
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/tests/lib/capability.ts" # gap
+      - "scripts/tests/lib/git-shim.ts" # gap
+      - "scripts/tests/lib/golden-normalize.ts" # gap
+      - "scripts/tests/lib/golden-replay.ts" # gap
+      - "scripts/tests/lib/guard-asserts.ts" # gap
+      - "scripts/tests/lib/guard-tree.ts" # gap
+      - "scripts/tests/lib/mutation-copy.ts" # gap
+      - "scripts/tests/lib/tool-worktrees.ts" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -316,25 +316,25 @@ capabilities:
       - "scripts/skill-evals-attestation.ts"
       - "taskfiles/ci/integration.yml"
       - "scripts/lib/skill-evals/**"
-      - "scripts/lib/skill-citations/**"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/build-components/args.ts"
-      - "scripts/lib/build-components/config.ts"
-      - "scripts/lib/build-components/conventions-block.ts"
-      - "scripts/lib/build-components/diagnostics.ts"
-      - "scripts/lib/build-components/field-inventory.ts"
-      - "scripts/lib/build-components/provenance.ts"
-      - "scripts/lib/build-components/shared-references.ts"
-      - "scripts/lib/build-components/types.ts"
-      - "scripts/lib/build-components/write.ts"
-      - "scripts/lib/governance/base-ref.ts"
-      - "scripts/lib/governance/git-run.ts"
+      - "scripts/lib/skill-citations/**" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/build-components/args.ts" # gap
+      - "scripts/lib/build-components/config.ts" # gap
+      - "scripts/lib/build-components/conventions-block.ts" # gap
+      - "scripts/lib/build-components/diagnostics.ts" # gap
+      - "scripts/lib/build-components/field-inventory.ts" # gap
+      - "scripts/lib/build-components/provenance.ts" # gap
+      - "scripts/lib/build-components/shared-references.ts" # gap
+      - "scripts/lib/build-components/types.ts" # gap
+      - "scripts/lib/build-components/write.ts" # gap
+      - "scripts/lib/governance/base-ref.ts" # gap
+      - "scripts/lib/governance/git-run.ts" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -360,55 +360,55 @@ capabilities:
       - "scripts/tests/skill-evals-*.test.ts"
       - "scripts/tests/lib/skill-evals-*.ts"
       - "tests/e2e/lib/llm_judge*"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/skill-citations/**"
-      - "tests/e2e/lib/llm_judge_drivers/**"
-      - "package-lock.json"
-      - "artifacts/core/skills/pr-reviewer/scripts/lint-skill.ts"
-      - "scripts/build-ci.ts"
-      - "scripts/build-components.ts"
-      - "scripts/check-skill-versions.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/usage-wrapper.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-pre-push/run.ts"
-      - "scripts/lib/format-reference/generate.ts"
-      - "scripts/lib/format-reference/markers.ts"
-      - "scripts/lib/format-reference/self-contained.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/base-ref.ts"
-      - "scripts/lib/governance/bump-scan.ts"
-      - "scripts/lib/governance/git-run.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/governance/skill-versions.ts"
-      - "scripts/lib/usage-store/declaration.js"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/fixtures/build-components/entry-kit.ts"
-      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/ci-reference-fixtures.ts"
-      - "scripts/tests/lib/governance-sandbox.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
-      - "hooks/*.ts"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "tests/e2e/lib/llm_judge_drivers/**" # gap
+      - "package-lock.json" # gap
+      - "artifacts/core/skills/pr-reviewer/scripts/lint-skill.ts" # gap
+      - "scripts/build-ci.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/check-skill-versions.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/usage-wrapper.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-pre-push/run.ts" # gap
+      - "scripts/lib/format-reference/generate.ts" # gap
+      - "scripts/lib/format-reference/markers.ts" # gap
+      - "scripts/lib/format-reference/self-contained.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/base-ref.ts" # gap
+      - "scripts/lib/governance/bump-scan.ts" # gap
+      - "scripts/lib/governance/git-run.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/governance/skill-versions.ts" # gap
+      - "scripts/lib/usage-store/declaration.js" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/fixtures/build-components/entry-kit.ts" # gap
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts" # gap
+      - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
+      - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/yaml-lib.ts" # gap
+      - "hooks/*.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

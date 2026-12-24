@@ -40,32 +40,32 @@ capabilities:
       - "config/PROFILE.md.template"
       - "config/SOUL.md.template"
       - "scripts/lib/usage-capture/index.js"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/check-comment-size.ts"
-      - "scripts/reserve-spec-id.ts"
-      - "scripts/ticket-pickup.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/forge-assignment.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/ticket-pickup-contract.ts"
-      - "scripts/lib/ticket-pickup.ts"
-      - "scripts/lib/build-ci/check.ts"
-      - "scripts/lib/crewrig-cli/author/check.ts"
-      - "scripts/lib/docs-index/check.ts"
-      - "scripts/lib/spec-ids/exit.ts"
-      - "scripts/lib/spec-ids/reserve-allocated.ts"
-      - "scripts/lib/spec-ids/reserve-args.ts"
-      - "scripts/lib/spec-ids/reserve-carrier.ts"
-      - "scripts/lib/spec-ids/reserve-run.ts"
-      - "docs/skill-authoring-standard.md"
-      - "CLAUDE.md"
-      - "CONTRIBUTING.md"
-      - "DEVELOPMENT.md"
-      - ".github/copilot-instructions.md"
-      - "docker/e2e/README.md"
-      - "tests/copilot-cli-integration.md"
-      - "tests/extension-context-delivery-evidence.md"
-      - "tests/gemini-extension-path-form.md"
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/check-comment-size.ts" # gap
+      - "scripts/reserve-spec-id.ts" # gap
+      - "scripts/ticket-pickup.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/forge-assignment.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/ticket-pickup-contract.ts" # gap
+      - "scripts/lib/ticket-pickup.ts" # gap
+      - "scripts/lib/build-ci/check.ts" # gap
+      - "scripts/lib/crewrig-cli/author/check.ts" # gap
+      - "scripts/lib/docs-index/check.ts" # gap
+      - "scripts/lib/spec-ids/exit.ts" # gap
+      - "scripts/lib/spec-ids/reserve-allocated.ts" # gap
+      - "scripts/lib/spec-ids/reserve-args.ts" # gap
+      - "scripts/lib/spec-ids/reserve-carrier.ts" # gap
+      - "scripts/lib/spec-ids/reserve-run.ts" # gap
+      - "docs/skill-authoring-standard.md" # gap
+      - "CLAUDE.md" # gap
+      - "CONTRIBUTING.md" # gap
+      - "DEVELOPMENT.md" # gap
+      - ".github/copilot-instructions.md" # gap
+      - "docker/e2e/README.md" # gap
+      - "tests/copilot-cli-integration.md" # gap
+      - "tests/extension-context-delivery-evidence.md" # gap
+      - "tests/gemini-extension-path-form.md" # gap
     portability: portable
     select: {mode: shadow, reads: ["artifacts/core/skills/**", "artifacts/core/agents/**", "artifacts/library/skills/**", "config/PROFILE.md.template", "config/SOUL.md.template", "docs/skill-authoring-standard.md", "taskfiles/ci.yml", "taskfiles/ci/modules.yml", "CLAUDE.md", "CONTRIBUTING.md", "DEVELOPMENT.md", ".github/copilot-instructions.md", "docker/e2e/README.md", "tests/copilot-cli-integration.md", "tests/extension-context-delivery-evidence.md", "tests/gemini-extension-path-form.md"]}
     requires:
@@ -94,55 +94,55 @@ capabilities:
       - "scripts/tests/lib/scratch-remote.ts"
       - "scripts/merge-spec-pr.*"
       - "scripts/lib/governance/merge-spec-pr.ts"
-      - "scripts/lib/build-ci/**"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/ci-cache-guard/**"
-      - "scripts/lib/ci-parity/**"
-      - "scripts/lib/en-us-sweep/**"
-      - "scripts/lib/format-reference/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/skill-citations/**"
-      - "scripts/lib/yq-accessors/**"
-      - "package-lock.json"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/build-ci.ts"
-      - "scripts/build-components.ts"
-      - "scripts/check-agent-profiles.ts"
-      - "scripts/check-ci-parity.ts"
-      - "scripts/check-model-mappings.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/ci-changeset-coverage.ts"
-      - "scripts/sweep-en-us.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/first-line.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/ci-changeset-coverage/entry.ts"
-      - "scripts/lib/ci-changeset-coverage/reference.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/tests/lib/build-ci-diff.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/ci-reference-fixtures.ts"
-      - "scripts/tests/lib/governance-sandbox.ts"
-      - "scripts/tests/lib/normal-diff-apply.ts"
-      - "scripts/tests/lib/workflow-union.ts"
-      - "scripts/tests/lib/worktree-fixtures.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
-      - "artifacts/*/agents/*/AGENT.md"
+      - "scripts/lib/build-ci/**" # gap
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "scripts/lib/ci-parity/**" # gap
+      - "scripts/lib/en-us-sweep/**" # gap
+      - "scripts/lib/format-reference/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "scripts/lib/yq-accessors/**" # gap
+      - "package-lock.json" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/build-ci.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/check-agent-profiles.ts" # gap
+      - "scripts/check-ci-parity.ts" # gap
+      - "scripts/check-model-mappings.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/ci-changeset-coverage.ts" # gap
+      - "scripts/sweep-en-us.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/first-line.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/ci-changeset-coverage/entry.ts" # gap
+      - "scripts/lib/ci-changeset-coverage/reference.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/tests/lib/build-ci-diff.ts" # gap
+      - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
+      - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/normal-diff-apply.ts" # gap
+      - "scripts/tests/lib/workflow-union.ts" # gap
+      - "scripts/tests/lib/worktree-fixtures.ts" # gap
+      - "scripts/tests/lib/yaml-lib.ts" # gap
+      - "artifacts/*/agents/*/AGENT.md" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -339,52 +339,52 @@ capabilities:
       - "scripts/usage-capture-optin.ts"
       - "tests/e2e/lib/llm_judge_drivers/**"
       - "tests/e2e/lib/llm_judge.ts"
-      - "artifacts/core/skills/init-expertise/scripts/**"
-      - "artifacts/core/skills/init-team/scripts/**"
-      - "scripts/build-antigravity-extension.ts"
-      - "scripts/build-claude-plugin.ts"
-      - "scripts/build-components.ts"
-      - "scripts/build-copilot-plugin.ts"
-      - "scripts/doctor-mempalace.ts"
-      - "scripts/doctor-shell.ts"
-      - "scripts/install-antigravity-extension.ts"
-      - "scripts/install-claude-plugin.ts"
-      - "scripts/install-copilot-plugin.ts"
-      - "scripts/install-extension.ts"
-      - "scripts/manage-antigravity-component.ts"
-      - "scripts/manage-claude-component.ts"
-      - "scripts/manage-copilot-component.ts"
-      - "scripts/manage-workspace-component.ts"
-      - "scripts/mempalace-session-check.ts"
-      - "scripts/prune-transcripts.ts"
-      - "scripts/repair-mempalace-http.ts"
-      - "scripts/setup-gemini-interactive.ts"
-      - "scripts/start-chroma-server.ts"
-      - "scripts/status-mcp-server.ts"
-      - "scripts/stop-mcp-server.ts"
-      - "scripts/switch-mempalace-http.ts"
-      - "scripts/uninstall-mcp-daemon.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts"
-      - "scripts/import-claude-history.ts"
-      - "scripts/setup-playwright-mcp.ts"
-      - "docs/cli-matrix.md"
-      - "docs/usage-storage.md"
-      - "docs/usage-attribution.md"
-      - "docs/usage-organization.md"
-      - "docs/usage-pricing.md"
-      - "docs/agent-shell-environment.md"
-      - "docs/cli-matrix/**"
+      - "artifacts/core/skills/init-expertise/scripts/**" # gap
+      - "artifacts/core/skills/init-team/scripts/**" # gap
+      - "scripts/build-antigravity-extension.ts" # gap
+      - "scripts/build-claude-plugin.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/build-copilot-plugin.ts" # gap
+      - "scripts/doctor-mempalace.ts" # gap
+      - "scripts/doctor-shell.ts" # gap
+      - "scripts/install-antigravity-extension.ts" # gap
+      - "scripts/install-claude-plugin.ts" # gap
+      - "scripts/install-copilot-plugin.ts" # gap
+      - "scripts/install-extension.ts" # gap
+      - "scripts/manage-antigravity-component.ts" # gap
+      - "scripts/manage-claude-component.ts" # gap
+      - "scripts/manage-copilot-component.ts" # gap
+      - "scripts/manage-workspace-component.ts" # gap
+      - "scripts/mempalace-session-check.ts" # gap
+      - "scripts/prune-transcripts.ts" # gap
+      - "scripts/repair-mempalace-http.ts" # gap
+      - "scripts/setup-gemini-interactive.ts" # gap
+      - "scripts/start-chroma-server.ts" # gap
+      - "scripts/status-mcp-server.ts" # gap
+      - "scripts/stop-mcp-server.ts" # gap
+      - "scripts/switch-mempalace-http.ts" # gap
+      - "scripts/uninstall-mcp-daemon.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
+      - "scripts/import-claude-history.ts" # gap
+      - "scripts/setup-playwright-mcp.ts" # gap
+      - "docs/cli-matrix.md" # gap
+      - "docs/usage-storage.md" # gap
+      - "docs/usage-attribution.md" # gap
+      - "docs/usage-organization.md" # gap
+      - "docs/usage-pricing.md" # gap
+      - "docs/agent-shell-environment.md" # gap
+      - "docs/cli-matrix/**" # gap
     portability: portable
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/claude-profiles/**", "config/**", "model-mappings/**", "hooks/**", "docs/cli-matrix.md", "docs/usage-storage.md", "docs/usage-attribution.md", "docs/usage-organization.md", "docs/usage-pricing.md", "docs/agent-shell-environment.md", "docs/cli-matrix/**", "taskfiles/ci.yml", "taskfiles/ci/modules.yml", "crewrig.entry.json"]}
     requires:

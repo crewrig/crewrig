@@ -65,7 +65,7 @@ capabilities:
       - ".gemini/agents/**"
       - ".github/agents/**"
       - "crewrig.config.toml"
-      - "scripts/ci-cache-guard.ts"
+      - "scripts/ci-cache-guard.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -125,9 +125,9 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-extensions.yml"
       - "ci/capabilities/extensions-build.yml"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/tests/lib/mutation-copy.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/tests/lib/mutation-copy.ts" # gap
+      - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -179,34 +179,34 @@ capabilities:
       - "model-mappings/**"
       - "scripts/check-core-paths.ts"
       - "scripts/lib/governance/**"
-      - "scripts/lib/ci-cache-guard/**"
-      - "package-lock.json"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/build-cli-matrix/run.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/ci-pre-push/run.ts"
-      - "scripts/lib/crewrig-cli/runtime/run.ts"
-      - "scripts/lib/framework-release/git.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/mempalace-transcript/run.ts"
-      - "scripts/lib/probe-antigravity/run.ts"
-      - "scripts/lib/probe-extension-hooks/run.ts"
-      - "scripts/lib/probe-extension-mcp-token/run.ts"
-      - "scripts/lib/skill-evals/run.ts"
-      - "scripts/lib/skill-quality/run.ts"
-      - "scripts/lib/tls-exec/run.ts"
-      - "scripts/lib/worktree-claim/git.ts"
-      - "scripts/lib/worktree-claim/run.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/capability.ts"
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/build-cli-matrix/run.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/ci-pre-push/run.ts" # gap
+      - "scripts/lib/crewrig-cli/runtime/run.ts" # gap
+      - "scripts/lib/framework-release/git.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/mempalace-transcript/run.ts" # gap
+      - "scripts/lib/probe-antigravity/run.ts" # gap
+      - "scripts/lib/probe-extension-hooks/run.ts" # gap
+      - "scripts/lib/probe-extension-mcp-token/run.ts" # gap
+      - "scripts/lib/skill-evals/run.ts" # gap
+      - "scripts/lib/skill-quality/run.ts" # gap
+      - "scripts/lib/tls-exec/run.ts" # gap
+      - "scripts/lib/worktree-claim/git.ts" # gap
+      - "scripts/lib/worktree-claim/run.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/capability.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -257,38 +257,38 @@ capabilities:
       - "scripts/tests/setup-flow-fixtures.ts"
       - "hooks/mempalace-transcript.ts"
       - "hooks/usage-capture.ts"
-      - "package-lock.json"
-      - "hooks/antigravity-statusline-shim.ts"
-      - "hooks/org-hook-runner.cjs"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/build-components.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/doctor-mempalace.ts"
-      - "scripts/manage-antigravity-component.ts"
-      - "scripts/manage-claude-component.ts"
-      - "scripts/manage-copilot-component.ts"
-      - "scripts/manage-workspace-component.ts"
-      - "scripts/mempalace-session-check.ts"
-      - "scripts/prune-transcripts.ts"
-      - "scripts/repair-mempalace-http.ts"
-      - "scripts/session-check-hooks.ts"
-      - "scripts/start-chroma-server.ts"
-      - "scripts/status-mcp-server.ts"
-      - "scripts/stop-mcp-server.ts"
-      - "scripts/switch-mempalace-http.ts"
-      - "scripts/tls-exec.ts"
-      - "scripts/uninstall-mcp-daemon.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/worktree-claim.ts"
+      - "package-lock.json" # gap
+      - "hooks/antigravity-statusline-shim.ts" # gap
+      - "hooks/org-hook-runner.cjs" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/doctor-mempalace.ts" # gap
+      - "scripts/manage-antigravity-component.ts" # gap
+      - "scripts/manage-claude-component.ts" # gap
+      - "scripts/manage-copilot-component.ts" # gap
+      - "scripts/manage-workspace-component.ts" # gap
+      - "scripts/mempalace-session-check.ts" # gap
+      - "scripts/prune-transcripts.ts" # gap
+      - "scripts/repair-mempalace-http.ts" # gap
+      - "scripts/session-check-hooks.ts" # gap
+      - "scripts/start-chroma-server.ts" # gap
+      - "scripts/status-mcp-server.ts" # gap
+      - "scripts/stop-mcp-server.ts" # gap
+      - "scripts/switch-mempalace-http.ts" # gap
+      - "scripts/tls-exec.ts" # gap
+      - "scripts/uninstall-mcp-daemon.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

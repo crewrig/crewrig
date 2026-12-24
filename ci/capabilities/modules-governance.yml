@@ -57,70 +57,70 @@ capabilities:
       - "taskfiles/ci.yml"
       - "taskfiles/ci/gate.yml"
       - "artifacts/core/rules/60-tools.md"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/extension/**"
-      - "scripts/lib/format-reference/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/rules-split-ab/**"
-      - "scripts/lib/skill-citations/**"
-      - "scripts/lib/yq-accessors/**"
-      - "package-lock.json"
-      - "scripts/build-ci.ts"
-      - "scripts/build-components.ts"
-      - "scripts/ci-budget-check.ts"
-      - "scripts/rules-split-ab.ts"
-      - "scripts/setup-claude-interactive.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/hook-command.ts"
-      - "scripts/lib/hook-descriptor.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/org-mcp.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/taskfile-tree-parse.ts"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-pre-push/normalize.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/setup/chroma-install.ts"
-      - "scripts/lib/setup/org-mcp-claude-argv.ts"
-      - "scripts/lib/usage-price/store.js"
-      - "scripts/lib/worktree-claim/gate.ts"
-      - "scripts/tests/rules-split-ab-budget.test.ts"
-      - "scripts/tests/rules-split-ab-criteria.test.ts"
-      - "scripts/tests/rules-split-ab-exec.test.ts"
-      - "scripts/tests/rules-split-ab-orchestrate.test.ts"
-      - "scripts/tests/rules-split-ab-report.test.ts"
-      - "scripts/tests/rules-split-ab-rescore.test.ts"
-      - "scripts/tests/rules-split-ab-runner.test.ts"
-      - "scripts/tests/rules-split-ab-scenarios.test.ts"
-      - "scripts/tests/rules-split-ab-scratch.test.ts"
-      - "scripts/tests/rules-split-ab-stub-mcp.test.ts"
-      - "scripts/tests/rules-split-ab-transcript.test.ts"
-      - "scripts/tests/setup-deps.test.ts"
-      - "scripts/tests/setup-org-mcp-shape.test.ts"
-      - "scripts/tests/setup-steps-rules-edge.test.ts"
-      - "scripts/tests/setup-tier-install.test.ts"
-      - "scripts/tests/windows-governance-repo-scans.test.ts"
-      - "scripts/tests/lib/capability-path-scan.ts"
-      - "scripts/tests/lib/ci-reference-fixtures.ts"
-      - "scripts/tests/lib/ci-task-commands.ts"
-      - "scripts/tests/lib/print-setup-declarations.ts"
-      - "scripts/tests/lib/tesseract-standin.ts"
-      - "scripts/tests/lib/workflow-union.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/extension/**" # gap
+      - "scripts/lib/format-reference/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/rules-split-ab/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "scripts/lib/yq-accessors/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/build-ci.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/ci-budget-check.ts" # gap
+      - "scripts/rules-split-ab.ts" # gap
+      - "scripts/setup-claude-interactive.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/hook-command.ts" # gap
+      - "scripts/lib/hook-descriptor.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/org-mcp.ts" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/taskfile-tree-parse.ts" # gap
+      - "scripts/lib/taskfile-tree.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-pre-push/normalize.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/setup/chroma-install.ts" # gap
+      - "scripts/lib/setup/org-mcp-claude-argv.ts" # gap
+      - "scripts/lib/usage-price/store.js" # gap
+      - "scripts/lib/worktree-claim/gate.ts" # gap
+      - "scripts/tests/rules-split-ab-budget.test.ts" # gap
+      - "scripts/tests/rules-split-ab-criteria.test.ts" # gap
+      - "scripts/tests/rules-split-ab-exec.test.ts" # gap
+      - "scripts/tests/rules-split-ab-orchestrate.test.ts" # gap
+      - "scripts/tests/rules-split-ab-report.test.ts" # gap
+      - "scripts/tests/rules-split-ab-rescore.test.ts" # gap
+      - "scripts/tests/rules-split-ab-runner.test.ts" # gap
+      - "scripts/tests/rules-split-ab-scenarios.test.ts" # gap
+      - "scripts/tests/rules-split-ab-scratch.test.ts" # gap
+      - "scripts/tests/rules-split-ab-stub-mcp.test.ts" # gap
+      - "scripts/tests/rules-split-ab-transcript.test.ts" # gap
+      - "scripts/tests/setup-deps.test.ts" # gap
+      - "scripts/tests/setup-org-mcp-shape.test.ts" # gap
+      - "scripts/tests/setup-steps-rules-edge.test.ts" # gap
+      - "scripts/tests/setup-tier-install.test.ts" # gap
+      - "scripts/tests/windows-governance-repo-scans.test.ts" # gap
+      - "scripts/tests/lib/capability-path-scan.ts" # gap
+      - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
+      - "scripts/tests/lib/ci-task-commands.ts" # gap
+      - "scripts/tests/lib/print-setup-declarations.ts" # gap
+      - "scripts/tests/lib/tesseract-standin.ts" # gap
+      - "scripts/tests/lib/workflow-union.ts" # gap
+      - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     requires:
       runtime: node@24
