@@ -11,8 +11,9 @@
 // and the human text on stderr. The leading `---` block is parsed with `js-yaml`, resolved at
 // run time from the script's directory, then from the working directory; when it cannot be
 // found a whole-file line fallback runs instead, after a one-line note. The module is loaded only
-// when git tracks nothing under a node_modules directory (the pull request could have supplied it);
-// otherwise the fallback runs and the note says why. The base version is read at the merge-base
+// when it resolves from a node_modules/js-yaml directory and git tracks nothing under a node_modules
+// directory (the pull request could have supplied it); otherwise the fallback runs and the note says
+// why. The base version is read at the merge-base
 // of BASE_REF and HEAD, so a base that moved on after the branch point does not fail a bump;
 // without a merge-base the note says that BASE_REF is used.
 // Self-contained on purpose: no import, built-ins through process.getBuiltinModule.
@@ -54,9 +55,13 @@ void (async () => {
 
   /**
    * Where `js-yaml` resolves from: the script's own directory first, then the working directory. It
-   * is only resolved here (no module code runs); `undefined` when it resolves from neither.
+   * is only resolved here (no module code runs); `undefined` when it resolves from neither. The first
+   * base that resolves decides: a `js-yaml` that resolves outside a node_modules/js-yaml directory (a
+   * package's own `exports`, say) is refused, never loaded.
    */
-  function yamlSource(): { base: string; load: (id: string) => unknown } | undefined {
+  function yamlSource():
+    | { base: string; load: (id: string) => unknown; refusal?: string }
+    | undefined {
     const bases: string[] = [];
     try {
       bases.push(path.dirname(fs.realpathSync(process.argv[1] ?? "")));
@@ -65,13 +70,22 @@ void (async () => {
     }
     bases.push(process.cwd());
     for (const base of bases) {
+      let req: ReturnType<typeof nodeModule.createRequire>;
+      let resolved: string;
       try {
-        const req = nodeModule.createRequire(path.join(base, "noop.js"));
-        req.resolve("js-yaml");
-        return { base, load: req };
+        req = nodeModule.createRequire(path.join(base, "noop.js"));
+        resolved = req.resolve("js-yaml");
       } catch {
         // not resolvable from here
+        continue;
       }
+      if (!/[\\/]node_modules[\\/]js-yaml[\\/]/.test(resolved))
+        return {
+          base,
+          load: req,
+          refusal: "js-yaml does not resolve from a node_modules directory",
+        };
+      return { base, load: req };
     }
     return undefined;
   }
@@ -413,7 +427,7 @@ void (async () => {
     say(`lint-skill: no merge-base with ${baseRef}; the version is compared with ${baseRef}.\n`);
   const baseAt = mergeBase === "" ? baseRef : mergeBase;
   const source = yamlSource();
-  const refusal = source === undefined ? undefined : yamlRefusal(source.base);
+  const refusal = source === undefined ? undefined : (source.refusal ?? yamlRefusal(source.base));
   const yaml = source === undefined || refusal !== undefined ? undefined : loadYaml(source);
   if (refusal !== undefined)
     say(

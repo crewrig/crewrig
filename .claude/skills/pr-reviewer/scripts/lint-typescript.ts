@@ -10,11 +10,12 @@
 //   through Node's built-in type stripping). Non-.ts arguments and files under
 //   the built-copy trees are ignored.
 //
-// Tools resolve from the repository's own node_modules, then PATH. The repository's copy is run as
-// the JavaScript entry its package names in `bin`, with process.execPath (never a `.cmd`, never a
-// shell), and it is refused, with the reason, when git tracks anything under a node_modules
-// directory or git cannot list its files. A `.cmd` or `.bat` shim on PATH is not run either. A
-// missing tool degrades gracefully (exit 0 plus a one-line note that names the reason), like the
+// Tools resolve from the repository's own node_modules (the working directory, then each parent up to
+// the git toplevel), then PATH. The repository's copy is run as the JavaScript entry its package names
+// in `bin`, with process.execPath (never a `.cmd`, never a shell). A copy under a node_modules
+// directory of the repository is refused, on PATH or not, with the reason, when git tracks anything
+// under a node_modules directory or git cannot list its files. A `.cmd` or `.bat` shim on PATH is not
+// run either. A missing tool degrades gracefully (exit 0 plus a one-line note that names the reason), like the
 // sibling lint-*.sh scripts; with --require-tools a missing tool is a precondition failure (exit 3).
 // Exit: 0 clean (max-lines warnings never fail), 1 findings, 2 usage error (unknown option or
 // --mode value), 3 an input is not a readable regular file, a tool is missing under
@@ -82,27 +83,76 @@ void (() => {
   /** How a tool was located: runnable, or `skip` with the reason it is not run, or `undefined` when absent. */
   type Resolved = Runnable | { skip: string } | undefined;
 
+  /** The real path of `p`, or `p` itself when it cannot be resolved. */
+  function realOrSelf(p: string): string {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return p;
+    }
+  }
+
+  /** Whether `p` lies under `root` with a node_modules directory between them, in any letter case. */
+  function underNodeModules(root: string, p: string): boolean {
+    const rel = path.relative(root, p);
+    if (rel === "" || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel))
+      return false;
+    return rel.split(path.sep).some((seg) => seg.toLowerCase() === "node_modules");
+  }
+
+  /** Whether the tool at `tool` lies in a node_modules directory of the repository at `root`, by its own path or its real path. */
+  function inRepoNodeModules(root: string, tool: string): boolean {
+    const roots = [path.resolve(root), realOrSelf(path.resolve(root))];
+    const paths = [path.resolve(tool), realOrSelf(path.resolve(tool))];
+    return roots.some((r) => paths.some((p) => underNodeModules(r, p)));
+  }
+
+  /** Why the repository at `base` may not run a copy from its node_modules: git tracks one, or git cannot list its files. */
+  function trackedRefusal(base: string): string | undefined {
+    const tracked = git(base, ["ls-files", "-z", "--", ...TRACKED_NODE_MODULES]);
+    if (tracked === undefined) return "because git could not list the tracked files";
+    const first = tracked.split("\0").find((p) => p !== "");
+    return first === undefined
+      ? undefined
+      : `because node_modules is tracked by git (first: ${first})`;
+  }
+
   /**
-   * The repository's own copy of the package `pkg`, run as the JavaScript entry its `bin` names.
-   * The git checks come first: a copy the pull request could have supplied is never run.
+   * Why a tool found on PATH may not run: it lies in a node_modules directory of the repository the
+   * working directory is in, and that repository's git refuses it. `undefined` when it may run.
    */
-  function localTool(pkg: string): Resolved {
+  function pathRefusal(tool: string): string | undefined {
     const cwd = process.cwd();
     const top = git(cwd, ["rev-parse", "--show-toplevel"]);
-    const refuse = (why: string): Resolved => ({
-      skip: `${pkg} not found on PATH; the repository-local copy was refused ${why}`,
-    });
-    if (top === undefined) {
-      if (!fs.existsSync(path.join(cwd, "node_modules", pkg))) return undefined;
-      return refuse("because git could not list the tracked files");
+    const root = top === undefined ? cwd : top.trim();
+    if (!inRepoNodeModules(root, tool)) return undefined;
+    return top === undefined
+      ? "because git could not list the tracked files"
+      : trackedRefusal(root);
+  }
+
+  /**
+   * The directories whose node_modules may hold a copy: the working directory, then each parent up to
+   * the git toplevel, nearest first. Never above the toplevel; without a toplevel, the working directory.
+   */
+  function searchDirs(cwd: string, top: string | undefined): string[] {
+    const start = realOrSelf(cwd);
+    if (top === undefined) return [start];
+    const stop = realOrSelf(path.resolve(top.trim()));
+    const dirs: string[] = [];
+    let d = start;
+    for (;;) {
+      dirs.push(d);
+      if (d === stop) return dirs;
+      const up = path.dirname(d);
+      if (up === d) return [start];
+      d = up;
     }
-    const base = top.trim();
-    const tracked = git(base, ["ls-files", "-z", "--", ...TRACKED_NODE_MODULES]);
-    if (tracked === undefined) return refuse("because git could not list the tracked files");
-    const first = tracked.split("\0").find((p) => p !== "");
-    if (first !== undefined)
-      return refuse(`because node_modules is tracked by git (first: ${first})`);
-    const pkgDir = path.join(base, "node_modules", pkg);
+  }
+
+  /** The copy of `pkg` in `dir`, run as the JavaScript entry its `bin` names `pkg`; a `why` when it may not run. */
+  function packageTool(dir: string, pkg: string): Runnable | { why: string } | undefined {
+    const pkgDir = path.join(dir, "node_modules", pkg);
     let spec: unknown;
     try {
       spec = (
@@ -127,34 +177,69 @@ void (() => {
       return undefined;
     }
     if (!entry.startsWith(`${realPkg}${path.sep}`))
-      return refuse("because its bin entry lies outside its package");
+      return { why: "because its bin entry lies outside its package" };
     if (!fs.statSync(entry).isFile()) return undefined;
     return { file: process.execPath, lead: [entry] };
   }
 
-  /** The first `name<ext>` file on PATH; `undefined` when none. */
-  function onPath(name: string, ext: string): string | undefined {
-    for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
-      if (dir === "") continue;
-      const full = path.join(dir, `${name}${ext}`);
-      try {
-        if (fs.statSync(full).isFile()) return full;
-      } catch {
-        // try the next directory
-      }
+  /**
+   * The repository's own copy of the package `pkg`, searched from the working directory up to the git
+   * toplevel, run as the JavaScript entry its `bin` names. The git checks come first: a copy the pull
+   * request could have supplied is never run.
+   */
+  function localTool(pkg: string): Resolved {
+    const cwd = process.cwd();
+    const top = git(cwd, ["rev-parse", "--show-toplevel"]);
+    const refuse = (why: string): Resolved => ({
+      skip: `${pkg} not found on PATH; the repository-local copy was refused ${why}`,
+    });
+    if (top === undefined) {
+      if (!fs.existsSync(path.join(cwd, "node_modules", pkg))) return undefined;
+      return refuse("because git could not list the tracked files");
+    }
+    const refusal = trackedRefusal(top.trim());
+    if (refusal !== undefined) return refuse(refusal);
+    for (const dir of searchDirs(cwd, top)) {
+      const found = packageTool(dir, pkg);
+      if (found !== undefined) return "why" in found ? refuse(found.why) : found;
     }
     return undefined;
   }
 
-  /** A tool on PATH: run by name where that works (POSIX), by absolute `.exe` on Windows; a shim is not run. */
-  function pathTool(name: string): Resolved {
-    if (process.platform !== "win32") {
-      const probe = cp.spawnSync(name, ["--version"], { encoding: "utf8" });
-      return probe.error === undefined && probe.status === 0 ? { file: name, lead: [] } : undefined;
+  /** Every `name<ext>` file on PATH, one per PATH directory in PATH order, as absolute paths. */
+  function onPathAll(name: string, ext: string): string[] {
+    const found: string[] = [];
+    for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
+      if (dir === "") continue;
+      const full = path.resolve(path.join(dir, `${name}${ext}`));
+      try {
+        if (fs.statSync(full).isFile()) found.push(full);
+      } catch {
+        // try the next directory
+      }
     }
-    const exe = onPath(name, ".exe");
-    if (exe !== undefined) return { file: exe, lead: [] };
-    if (onPath(name, ".cmd") !== undefined || onPath(name, ".bat") !== undefined)
+    return found;
+  }
+
+  /**
+   * A tool on PATH: the first candidate that may run (POSIX: it answers `--version`; Windows: an
+   * absolute `.exe`). A candidate inside a repository's node_modules obeys the guard; a shim is not run.
+   */
+  function pathTool(name: string): Resolved {
+    const win = process.platform === "win32";
+    let refusal: string | undefined;
+    for (const file of onPathAll(name, win ? ".exe" : "")) {
+      const why = pathRefusal(file);
+      if (why !== undefined) {
+        refusal ??= why;
+        continue;
+      }
+      if (win) return { file, lead: [] };
+      const probe = cp.spawnSync(file, ["--version"], { encoding: "utf8" });
+      if (probe.error === undefined && probe.status === 0) return { file, lead: [] };
+    }
+    if (refusal !== undefined) return { skip: `${name} on PATH was refused ${refusal}` };
+    if (win && (onPathAll(name, ".cmd").length > 0 || onPathAll(name, ".bat").length > 0))
       return {
         skip: `${name} is on PATH only as a .cmd or .bat shim, which is not run without a shell`,
       };
