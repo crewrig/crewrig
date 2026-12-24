@@ -86,7 +86,10 @@ function throwawayRoot(): string {
     },
   );
   assert.equal(build.status, 0, build.stderr);
-  assert.equal(sh(root, "git", ["add", "-A"]).status, 0);
+  // the node_modules LINK stays untracked: a tracked one is a copy the pull request could supply, and
+  // the linters refuse it (lint-typescript.ts); the toolchain is reached through the untracked link
+  assert.equal(sh(root, "git", ["add", "-A", "--", ".", ":(exclude)node_modules"]).status, 0);
+  assert.equal(sh(root, "git", ["ls-files", "--", "node_modules"]).stdout, "");
   return root;
 }
 
