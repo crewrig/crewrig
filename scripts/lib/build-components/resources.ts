@@ -23,6 +23,10 @@
 //   - then, on macOS and Linux, a source executable by the process makes the copy
 //     `chmod +x`: `0o111 & ~umask` is added to its mode, no bit is ever cleared.
 //     Windows has no execute bit: a no-op there. `--check` never compares modes.
+//
+// A copy whose bytes already match is not written (issue 2589, `writeIfDifferent`): the
+// modification time stays put and a parallel reader never sees it truncated. The execute
+// rule above still runs for it, so a lost execute bit is restored.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -30,7 +34,14 @@ import path from "node:path";
 import { joinRoot } from "./args.ts";
 import { rewriteResourceLinks } from "./links.ts";
 import { stripProvenanceComments } from "./provenance.ts";
-import { assertInsideRoot, comparing, isRegularFile, reportDrift, sameBytes } from "./write.ts";
+import {
+  assertInsideRoot,
+  comparing,
+  isRegularFile,
+  reportDrift,
+  sameBytes,
+  writeIfDifferent,
+} from "./write.ts";
 import { escapeControl } from "./diagnostics.ts";
 import type { Ctx } from "./types.ts";
 
@@ -87,14 +98,15 @@ function executableByProcess(file: string): boolean {
 
 /**
  * Write one resource to `dest`: `cp` (non-`.md`, source mode on creation) or `sed >`
- * (`.md`, default mode), then add the execute bits an executable source asks for.
+ * (`.md`, default mode), unless `dest` already holds the bytes (`writeIfDifferent`); then add
+ * the execute bits an executable source asks for, in either case.
  * The parent directory must exist. `root`, the output root `dest` belongs under, confines
  * it (`assertInsideRoot`).
  */
 export function copyResource(ctx: Ctx, src: string, dest: string, root: string): void {
   assertInsideRoot(ctx, root, dest);
-  if (src.endsWith(".md")) fs.writeFileSync(dest, resourceBytes(src));
-  else fs.writeFileSync(dest, resourceBytes(src), { mode: fs.statSync(src).mode & 0o777 });
+  if (src.endsWith(".md")) writeIfDifferent(dest, resourceBytes(src));
+  else writeIfDifferent(dest, resourceBytes(src), { mode: fs.statSync(src).mode & 0o777 });
   if (ctx.platform === "win32" || !executableByProcess(src)) return;
   const current = fs.statSync(dest).mode & 0o7777;
   const wanted = current | (0o111 & ~ctx.umask);

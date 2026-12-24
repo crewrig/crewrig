@@ -4,6 +4,7 @@
 // with no source fails the build in write and check mode.
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { describe, test } from "node:test";
 
 import { createFixtureTree } from "./lib/build-fixture-tree.ts";
@@ -82,5 +83,22 @@ describe("shared references at build time (R11)", () => {
     );
     assert.equal(t.run([]).status, 0);
     for (const dir of OUTPUTS) assert.equal(t.exists(`${dir}/shared-friction-reporting.md`), false);
+  });
+});
+
+describe("issue 2589 an identical shared copy is not rewritten", () => {
+  const PAST = new Date("2001-01-01T00:00:00Z");
+
+  test("a rebuild of an up-to-date tree keeps the modification time of each copy and announces it", () => {
+    const t = tree("Cite `references/shared-friction-reporting.md`.\n");
+    assert.equal(t.run([]).status, 0);
+    const copies = OUTPUTS.map((dir) => t.resolve(`${dir}/shared-friction-reporting.md`));
+    for (const file of copies) fs.utimesSync(file, PAST, PAST);
+    const res = t.run([]);
+    assert.equal(res.status, 0, res.stderr + res.stdout);
+    for (const file of copies) {
+      assert.equal(fs.statSync(file).mtimeMs, PAST.getTime(), file);
+      assert.ok(res.stdout.includes(`Generated: ${file}`), file);
+    }
   });
 });

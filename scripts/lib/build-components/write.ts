@@ -11,6 +11,11 @@
 // `0666 & ~umask`, and a rewritten one keeps its mode, as the shell's `>` did:
 // `tmp-file.ts` (owner-only files) is deliberately not the writer. Resources are
 // not text and do not come through here (see resources.ts).
+//
+// Identical output (issue 2589). A file that already holds the bytes is not written
+// (`writeIfDifferent`): its modification time does not move, and a reader running in
+// parallel never sees it truncated. Its `Generated:` line is still printed. The write
+// that is needed stays a plain truncate-and-write, not an atomic rename.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -47,6 +52,21 @@ export function sameBytes(file: string, expected: Uint8Array): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Write `bytes` to `file` unless the file already holds exactly them (issue 2589). A new file is
+ * created with `options.mode` when given, the default mode otherwise; a file that differs is
+ * rewritten in place and keeps its mode. Returns whether the file was written.
+ */
+export function writeIfDifferent(
+  file: string,
+  bytes: Uint8Array,
+  options: { readonly mode?: number } = {},
+): boolean {
+  if (sameBytes(file, bytes)) return false;
+  fs.writeFileSync(file, bytes, { mode: options.mode });
+  return true;
 }
 
 /** Report one drift the way `--check` does, on standard output, and remember it. */
@@ -90,8 +110,10 @@ export function assertInsideRoot(ctx: Pick<Ctx, "platform">, root: string, targe
 /**
  * `check_or_write <target_file> <content> [<fields>]`. With marker `fields` (already
  * placeholder-resolved), the YAML provenance block is spliced into `content` first;
- * placeholders are resolved after that. Prints `DRIFT:` lines (compare) or `  Generated: <file>` (write).
- * `root`, the output root the target belongs under, confines it (`assertInsideRoot`).
+ * placeholders are resolved after that. Prints `DRIFT:` lines (compare) or
+ * `  Generated: <file>` (write), the latter also for a file `writeIfDifferent` left untouched
+ * because it already holds the bytes. `root`, the output root the target belongs under,
+ * confines it (`assertInsideRoot`).
  */
 export function checkOrWrite(
   ctx: Ctx,
@@ -110,6 +132,6 @@ export function checkOrWrite(
     return;
   }
   fs.mkdirSync(path.dirname(targetFile), { recursive: true });
-  fs.writeFileSync(targetFile, text);
+  writeIfDifferent(targetFile, Buffer.from(text, "utf8"));
   ctx.io.out(`  Generated: ${escapeControl(targetFile)}`);
 }

@@ -5,8 +5,10 @@
 // main.ts calls it for a normal framework compile only: not `--check`, not `--list-output-dirs`,
 // not `--resolve`, and not a two-root organization run, which writes nothing here. The text is
 // generated before anything is written, and the file is published by a rename from a sibling
-// temporary file, so a reader never sees a part-written reference. A framework without
-// artifacts/FORMAT.md writes nothing; the release manifest then fails on the missing entry.
+// temporary file, so a reader never sees a part-written reference. A reference that already
+// holds the generated text is left alone: no temporary file and no rename (issue 2589). A
+// framework without artifacts/FORMAT.md writes nothing; the release manifest then fails on the
+// missing entry.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -18,6 +20,7 @@ import { joinRoot } from "./args.ts";
 import { escapeControl } from "./diagnostics.ts";
 import { BuildFailure } from "./types.ts";
 import type { BaseCtx } from "./types.ts";
+import { sameBytes } from "./write.ts";
 
 export { REFERENCE_PATH };
 
@@ -53,6 +56,7 @@ export function writeFormatReference(
     );
   }
   const target = joinRoot(ctx.platform, ctx.repoDir, REFERENCE_PATH);
+  if (sameBytes(target, Buffer.from(text, "utf8"))) return;
   const dir = path.dirname(target);
   fs.mkdirSync(dir, { recursive: true });
   const temp = path.join(dir, `.organization-format.${process.pid}.tmp`);
