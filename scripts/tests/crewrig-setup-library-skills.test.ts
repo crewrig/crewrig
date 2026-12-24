@@ -26,7 +26,7 @@ import { guardRunEnv, isolatedWorld } from "./lib/mode-b-stubs.ts";
 const rigs = trackRigs();
 const servers = trackServers();
 
-const SKILLS = ["harness-report", "harness-curator", "user-validate"] as const;
+const SKILLS = ["harness-report", "harness-curator", "user-validate", "org-authoring"] as const;
 const AGENT = "harness-curator";
 
 /** The directory of the compiled tree of each CLI in the archive's `dist/library`. */
@@ -67,7 +67,7 @@ function compiledRoot(world: World, cli: CliName): string {
 
 describe("library-skills: each CLI receives the three library skills with the archive's file set", () => {
   for (const cli of CLI_NAMES) {
-    test(`${cli}: exit 0, harness-report, harness-curator and user-validate hold the files of the archive's dist/library tree`, async () => {
+    test(`${cli}: exit 0, harness-report, harness-curator, user-validate and org-authoring hold the files of the archive's dist/library tree`, async () => {
       const world = await isolatedWorld(rigs, servers);
       const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
 

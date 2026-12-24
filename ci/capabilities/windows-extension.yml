@@ -13,6 +13,10 @@ capabilities:
   # windows-build (_ci-windows.yml, spec 0287 R29, R30, R33): it holds no slot of its own. The `paths:` are those of its
   # Linux leg crewrig-extension-ts (ci/capabilities/modules-extension.yml), so a change to any suite it runs starts this job.
   # The install is `install: ci`: the bundle suite and the archive builder use esbuild, a devDependency.
+  # The organization authoring skill suite crewrig-author-skill.test.ts (spec 0320 R5, R7 to R10, R21) runs here too, last:
+  # it compiles the library tier and runs the launcher on the archive, the staging of the end-to-end suite, so it stays
+  # sequential. Its Linux run is in `crewrig-launcher-ts` (taskfiles/ci/modules.yml), not in a Windows launcher shard; its
+  # one link case is skipped off Windows. The `paths:` add the suite itself, which no glob above names.
   - id: windows-crewrig-extension
     group: windows
     name: "Windows extension family suites: install, list, trees, end to end, and the staging and bundle suite, sequential"
@@ -36,6 +40,7 @@ capabilities:
       - "templates/org-repo/**"
       - "templates/org-ci/**"
       - "scripts/tests/crewrig-extension-*.test.ts"
+      - "scripts/tests/crewrig-author-skill.test.ts"
       - "scripts/tests/install-extension-*.test.ts"
       - "scripts/tests/install-plugin-windows-space.test.ts"
       - "scripts/tests/framework-release-extensions-bundle.test.ts"
