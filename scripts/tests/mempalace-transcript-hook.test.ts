@@ -27,7 +27,8 @@ import { cleanupAll, REPO, which } from "./lib/worktree-fixtures.ts";
 
 type Scenario = (shim: string) => Promise<string | null>;
 
-const STOP = '{"hook_event_name":"Stop"}';
+// A prompt gives the entry: a Stop with neither a prompt nor a summary records nothing (spec 0247 R10).
+const STOP = '{"hook_event_name":"Stop","prompt":"stop test prompt"}';
 const POST_TOOL =
   '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}';
 const ENABLED = { MEMPALACE_TRANSCRIPT_ENABLED: "1" };
