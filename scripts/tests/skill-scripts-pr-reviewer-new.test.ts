@@ -2,13 +2,21 @@
 // bundles for the fixed steps of a review: ci-preflight, iter-label, post-verdict, lint-verdict.
 // Run from a copy of the skill directory outside the repository, with a fake `gh` (no network).
 
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, beforeEach, describe, test } from "node:test";
+import { after, before, beforeEach, describe, test } from "node:test";
 
-import { copySkill, envelope, fakeGh, run, tempDir } from "./lib/skill-scripts-pr-reviewer-cli.ts";
+import {
+  copySkill,
+  envelope,
+  fakeGh,
+  run,
+  SKILL_SOURCE,
+  tempDir,
+} from "./lib/skill-scripts-pr-reviewer-cli.ts";
 
 const root = tempDir("pr-reviewer-new-");
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -58,13 +66,13 @@ describe("ci-preflight", () => {
     });
     assert.deepEqual(calls(), []);
   });
-  test("a failing or cancelled check: overall fail, REQUEST_CHANGES, one finding per check, exit 1", () => {
+  test("a failing or cancelled check: overall fail, REQUEST CHANGES, one finding per check, exit 1", () => {
     const f = file("c2.json", checks(["a", "pass"], ["b", "fail"], ["c", "cancel"]));
     const r = run(skill, "ci-preflight", ["--json", "--checks-file", f]);
     assert.equal(r.status, 1);
     const env = envelope(r);
     assert.equal(env.data?.["overall"], "fail");
-    assert.equal(env.data?.["verdict_ceiling"], "REQUEST_CHANGES");
+    assert.equal(env.data?.["verdict_ceiling"], "REQUEST CHANGES");
     assert.equal(env.findings.length, 2);
   });
   test("a pending check: overall pending, ceiling COMMENT, exit 1", () => {
@@ -310,6 +318,21 @@ describe("post-verdict", () => {
     );
     assert.equal(r.status, 1);
     assert.equal(envelope(r).findings[0]?.rule, "verdict-header");
+    assert.deepEqual(calls(), []);
+  });
+  test("the underscore spelling of the verdict is refused, and the refusal names the spelling to write (#2586)", () => {
+    const body = file("v4.md", "## Verdict: REQUEST_CHANGES\nseat: review/1\n\nbody\n");
+    const r = run(
+      skill,
+      "post-verdict",
+      args(body, ["--event", "request-changes", "--login", "a", "--author", "a", "--json"]),
+      withGh,
+    );
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(
+      envelope(r).findings[0]?.message ?? "",
+      /REQUEST CHANGES with a space, not REQUEST_CHANGES/,
+    );
     assert.deepEqual(calls(), []);
   });
   test("one draft works for both transports: the seat line is placed for the rung", () => {
@@ -742,6 +765,14 @@ describe("lint-verdict", () => {
         }
       }
   });
+  test("the underscore spelling is refused with the spelling to write: REQUEST CHANGES, with a space (#2586)", () => {
+    const r = lint(headed("review", "##", "REQUEST_CHANGES"), ["--surface", "review"]);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(
+      envelope(r).findings[0]?.message ?? "",
+      /write REQUEST CHANGES with a space, not REQUEST_CHANGES/,
+    );
+  });
   test("a body with no Verdict heading passes as before", () => {
     const r = lint("## PLAN review — issue #1\nseat: plan/1\n\nbody\n", ["--surface", "plan"]);
     assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -774,3 +805,662 @@ describe("lint-verdict", () => {
     assert.equal(run(skill, "lint-verdict", [file("x.md", GOOD)]).status, 2);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// #2587: the repository-local linters never run a tool the pull request could have supplied, a
+// skip says why, and the base version is read at the merge-base. Every fixture is a git repository
+// under the test root; the PATH of these runs holds node and git only (no markdownlint, oxlint, oxfmt).
+// ---------------------------------------------------------------------------------------------
+describe(
+  "linters: repository-local tools, skip reasons and the base version (#2587)",
+  { skip: process.platform === "win32" },
+  () => {
+    let REAL_GIT = "git";
+    const TOOLS = { path: "" };
+    before(() => {
+      REAL_GIT = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+      const bin = path.join(root, "tool-bin");
+      fs.mkdirSync(bin);
+      fs.symlinkSync(process.execPath, path.join(bin, "node"));
+      fs.symlinkSync(REAL_GIT, path.join(bin, "git"));
+      TOOLS.path = bin;
+    });
+
+    const gitIn = (cwd: string, ...args: string[]): string => {
+      const r = spawnSync(REAL_GIT, args, {
+        cwd,
+        encoding: "utf8",
+        env: {
+          HOME: root,
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_NOSYSTEM: "1",
+          GIT_AUTHOR_NAME: "t",
+          GIT_AUTHOR_EMAIL: "t@example.com",
+          GIT_COMMITTER_NAME: "t",
+          GIT_COMMITTER_EMAIL: "t@example.com",
+        },
+      });
+      assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+      return r.stdout;
+    };
+    let made = 0;
+    const repoDir = (): string => {
+      const dir = path.join(root, `repo-${made++}`);
+      fs.mkdirSync(dir);
+      gitIn(dir, "init", "-q", "-b", "main");
+      return dir;
+    };
+    const put = (p: string, text: string): string => {
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, text);
+      return p;
+    };
+    const link = (target: string, at: string): void => {
+      fs.mkdirSync(path.dirname(at), { recursive: true });
+      fs.symlinkSync(target, at);
+    };
+    let marked = 0;
+    const markFile = (): string => path.join(root, `ran-${marked++}.txt`);
+
+    /** A fake package of a repository-local tool: its bin entry records its argv in `mark`, prints `say`, exits `code`. */
+    interface Fake {
+      pkg: string;
+      bin: string;
+      entry: string;
+      say: string;
+      code: number;
+      mark: string;
+      nm?: string;
+    }
+    function fakePackage(dir: string, f: Fake): void {
+      const nm = f.nm ?? "node_modules";
+      const pkgDir = path.join(dir, nm, f.pkg);
+      put(
+        path.join(pkgDir, "package.json"),
+        JSON.stringify({ name: f.pkg, version: "0.0.0", bin: { [f.bin]: f.entry } }),
+      );
+      const entry = put(
+        path.join(pkgDir, f.entry),
+        `#!${process.execPath}\n` +
+          `require("node:fs").appendFileSync(${JSON.stringify(f.mark)}, process.argv.slice(2).join(" ") + "\\n");\n` +
+          `process.stdout.write(${JSON.stringify(f.say)});\nprocess.exit(${f.code});\n`,
+      );
+      fs.chmodSync(entry, 0o755);
+      // npm links the bin under node_modules/.bin as well: a fake that exists only there would prove nothing
+      link(path.join("..", f.pkg, f.entry), path.join(dir, nm, ".bin", f.bin));
+    }
+    const MD = (mark: string): Fake => ({
+      pkg: "markdownlint-cli",
+      bin: "markdownlint",
+      entry: "markdownlint.js",
+      say: "local-ran\n",
+      code: 1,
+      mark,
+    });
+    const OXLINT = (mark: string): Fake => ({
+      pkg: "oxlint",
+      bin: "oxlint",
+      entry: "bin/oxlint",
+      say: '{"diagnostics":[]}\n',
+      code: 0,
+      mark,
+    });
+    const OXFMT = (mark: string): Fake => ({
+      pkg: "oxfmt",
+      bin: "oxfmt",
+      entry: "bin/oxfmt",
+      say: "",
+      code: 0,
+      mark,
+    });
+    const ranOf = (mark: string): string =>
+      fs.existsSync(mark) ? fs.readFileSync(mark, "utf8") : "";
+
+    /** Where a tracked node_modules can sit: builds the fakes there and returns the pathspecs to track. */
+    const VARIANTS: { name: string; build: (dir: string, fakes: Fake[]) => string[] }[] = [
+      {
+        name: "a tracked node_modules symbolic link",
+        build: (dir, fakes) => {
+          for (const f of fakes) fakePackage(path.join(dir, "vendor"), f);
+          link(path.join("vendor", "node_modules"), path.join(dir, "node_modules"));
+          return ["node_modules"];
+        },
+      },
+      {
+        name: "a tracked file in a nested node_modules",
+        build: (dir, fakes) => {
+          for (const f of fakes) fakePackage(path.join(dir, "packages", "app"), f);
+          return ["-A"];
+        },
+      },
+      {
+        name: "a case-variant node_modules",
+        build: (dir, fakes) => {
+          for (const f of fakes) fakePackage(path.join(dir, "x"), { ...f, nm: "Node_Modules" });
+          return ["-A"];
+        },
+      },
+      {
+        name: "a tracked nested symbolic link named node_modules",
+        build: (dir, fakes) => {
+          for (const f of fakes) fakePackage(path.join(dir, "vendor"), f);
+          link(path.join("..", "vendor", "node_modules"), path.join(dir, "lib", "node_modules"));
+          return ["lib/node_modules"];
+        },
+      },
+    ];
+
+    describe("lint-markdown", () => {
+      test("a repository-local markdownlint runs when PATH has none, and its finding is reported (#2587)", () => {
+        const dir = repoDir();
+        const mark = markFile();
+        fakePackage(dir, MD(mark));
+        put(path.join(dir, "a.md"), "# a\n");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], { cwd: dir, ...TOOLS });
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.message, "local-ran");
+        assert.equal(ranOf(mark), "a.md\n");
+      });
+
+      test("a markdownlint on PATH wins, and no repository-local copy is consulted (#2587)", () => {
+        const dir = repoDir();
+        const mark = markFile();
+        fakePackage(dir, MD(mark));
+        const stub = path.join(root, "path-tool");
+        fs.mkdirSync(stub);
+        const exe = put(path.join(stub, "markdownlint"), "#!/bin/sh\necho path-ran\nexit 1\n");
+        fs.chmodSync(exe, 0o755);
+        put(path.join(dir, "a.md"), "# a\n");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], {
+          cwd: dir,
+          path: `${stub}${path.delimiter}${TOOLS.path}`,
+        });
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.message, "path-ran");
+        assert.equal(fs.existsSync(mark), false);
+      });
+
+      for (const v of VARIANTS) {
+        test(`a repository-local copy under ${v.name} is never run; the skip says why (#2587)`, () => {
+          const dir = repoDir();
+          const mark = markFile();
+          gitIn(dir, "add", ...v.build(dir, [MD(mark)]));
+          put(path.join(dir, "a.md"), "# a\n");
+          const r = run(skill, "lint-markdown", ["--json", "a.md"], { cwd: dir, ...TOOLS });
+          assert.equal(r.status, 0, r.stdout + r.stderr);
+          assert.equal(envelope(r).findings[0]?.rule, "tool-refused");
+          assert.match(
+            envelope(r).findings[0]?.message ?? "",
+            /because node_modules is tracked by git/,
+          );
+          assert.match(r.stderr, /because node_modules is tracked by git/);
+          assert.equal(fs.existsSync(mark), false, "the tracked tool ran");
+          const strict = run(skill, "lint-markdown", ["--json", "--require-tools", "a.md"], {
+            cwd: dir,
+            ...TOOLS,
+          });
+          assert.equal(strict.status, 3, strict.stdout + strict.stderr);
+          assert.equal(fs.existsSync(mark), false, "the tracked tool ran under --require-tools");
+        });
+      }
+
+      test("a tracked node_modules is refused from a subdirectory of the repository too (#2587)", () => {
+        const dir = repoDir();
+        const mark = markFile();
+        gitIn(dir, "add", ...(VARIANTS[0] as (typeof VARIANTS)[number]).build(dir, [MD(mark)]));
+        put(path.join(dir, "sub", "a.md"), "# a\n");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], {
+          cwd: path.join(dir, "sub"),
+          ...TOOLS,
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.rule, "tool-refused");
+        assert.equal(fs.existsSync(mark), false, "the tracked tool ran from a subdirectory");
+      });
+
+      test("when git cannot list the tracked files the repository-local copy is not used, and the skip says so (#2587)", () => {
+        const dir = path.join(root, "not-a-repo");
+        fs.mkdirSync(dir);
+        const mark = markFile();
+        fakePackage(dir, MD(mark));
+        put(path.join(dir, "a.md"), "# a\n");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], { cwd: dir, ...TOOLS });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.rule, "tool-refused");
+        assert.match(
+          envelope(r).findings[0]?.message ?? "",
+          /git could not list the tracked files/,
+        );
+        assert.equal(fs.existsSync(mark), false, "the copy ran without git");
+        const strict = run(skill, "lint-markdown", ["--json", "--require-tools", "a.md"], {
+          cwd: dir,
+          ...TOOLS,
+        });
+        assert.equal(strict.status, 3);
+      });
+
+      test("with nothing installed the skip is a plain 'not found', never a refusal (#2587)", () => {
+        const dir = path.join(root, "empty-tree");
+        fs.mkdirSync(dir);
+        put(path.join(dir, "a.md"), "# a\n");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], { cwd: dir, ...TOOLS });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.rule, "tool-unavailable");
+        assert.match(envelope(r).findings[0]?.message ?? "", /^markdownlint not found/);
+      });
+
+      test("a repository-local markdownlint in the working directory's node_modules runs from a subdirectory (#2597 i1-F5)", () => {
+        const dir = repoDir();
+        const sub = path.join(dir, "front");
+        const mark = markFile();
+        fakePackage(sub, MD(mark));
+        put(path.join(sub, "a.md"), "# a\n");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], { cwd: sub, ...TOOLS });
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.message, "local-ran");
+        assert.equal(ranOf(mark), "a.md\n");
+      });
+
+      test("a repository-local markdownlint above the repository's toplevel is never used (#2597 i1-F5)", () => {
+        const above = path.join(root, "above");
+        const dir = path.join(above, "repo");
+        fs.mkdirSync(dir, { recursive: true });
+        gitIn(dir, "init", "-q", "-b", "main");
+        const mark = markFile();
+        fakePackage(above, MD(mark));
+        put(path.join(dir, "a.md"), "# a\n");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], { cwd: dir, ...TOOLS });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.rule, "tool-unavailable");
+        assert.equal(fs.existsSync(mark), false, "a copy above the toplevel ran");
+      });
+
+      test("a markdownlint on PATH inside a tracked node_modules is refused by the same guard (#2597 i1-F3)", () => {
+        const dir = repoDir();
+        const mark = markFile();
+        const pkgRoot = path.join(dir, "packages", "app");
+        fakePackage(pkgRoot, MD(mark));
+        gitIn(dir, "add", "-A");
+        put(path.join(dir, "a.md"), "# a\n");
+        const bin = path.join(pkgRoot, "node_modules", ".bin");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], {
+          cwd: dir,
+          path: `${bin}${path.delimiter}${TOOLS.path}`,
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.rule, "tool-refused");
+        assert.match(
+          envelope(r).findings[0]?.message ?? "",
+          /because node_modules is tracked by git/,
+        );
+        assert.equal(fs.existsSync(mark), false, "the PATH copy inside a tracked node_modules ran");
+      });
+
+      test("a markdownlint on PATH inside an untracked node_modules is used, as before (#2597 i1-F3)", () => {
+        const dir = repoDir();
+        const mark = markFile();
+        const pkgRoot = path.join(dir, "packages", "app");
+        fakePackage(pkgRoot, MD(mark));
+        put(path.join(dir, "a.md"), "# a\n");
+        const bin = path.join(pkgRoot, "node_modules", ".bin");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], {
+          cwd: dir,
+          path: `${bin}${path.delimiter}${TOOLS.path}`,
+        });
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.equal(envelope(r).findings[0]?.message, "local-ran");
+        assert.equal(ranOf(mark), "a.md\n");
+      });
+
+      test("a bin entry that leaves its package is not run, and the skip says so (#2587)", () => {
+        const dir = repoDir();
+        const mark = markFile();
+        put(
+          path.join(dir, "node_modules", "markdownlint-cli", "package.json"),
+          JSON.stringify({ name: "markdownlint-cli", bin: { markdownlint: "../escape.js" } }),
+        );
+        put(
+          path.join(dir, "node_modules", "escape.js"),
+          `require("node:fs").appendFileSync(${JSON.stringify(mark)}, "ran\\n");\n`,
+        );
+        put(path.join(dir, "a.md"), "# a\n");
+        const r = run(skill, "lint-markdown", ["--json", "a.md"], { cwd: dir, ...TOOLS });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.match(envelope(r).findings[0]?.message ?? "", /outside its package/);
+        assert.equal(fs.existsSync(mark), false, "the escaping entry ran");
+      });
+    });
+
+    describe("lint-typescript", () => {
+      test("repository-local oxlint and oxfmt run from their package bin entries, with no .bin link (#2587)", () => {
+        const dir = repoDir();
+        const lintMark = markFile();
+        const fmtMark = markFile();
+        fakePackage(dir, OXLINT(lintMark));
+        fakePackage(dir, OXFMT(fmtMark));
+        put(path.join(dir, "a.ts"), "export const a = 1;\n");
+        const r = run(skill, "lint-typescript", ["--json", "a.ts"], { cwd: dir, ...TOOLS });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.match(ranOf(lintMark), /--type-aware --format=json a\.ts/);
+        assert.match(ranOf(fmtMark), /--list-different/);
+      });
+
+      for (const v of VARIANTS) {
+        test(`repository-local oxlint and oxfmt under ${v.name} are never run; the skip says why (#2587)`, () => {
+          const dir = repoDir();
+          const lintMark = markFile();
+          const fmtMark = markFile();
+          gitIn(dir, "add", ...v.build(dir, [OXLINT(lintMark), OXFMT(fmtMark)]));
+          put(path.join(dir, "a.ts"), "export const a = 1;\n");
+          const r = run(skill, "lint-typescript", ["--json", "a.ts"], { cwd: dir, ...TOOLS });
+          assert.equal(r.status, 0, r.stdout + r.stderr);
+          const refused = envelope(r).findings.filter((f) => f.rule === "tool-refused");
+          assert.equal(refused.length, 2, r.stdout + r.stderr);
+          for (const f of refused)
+            assert.match(f.message, /because node_modules is tracked by git/);
+          assert.equal(fs.existsSync(lintMark), false, "the tracked oxlint ran");
+          assert.equal(fs.existsSync(fmtMark), false, "the tracked oxfmt ran");
+          const strict = run(skill, "lint-typescript", ["--json", "--require-tools", "a.ts"], {
+            cwd: dir,
+            ...TOOLS,
+          });
+          assert.equal(strict.status, 3, strict.stdout + strict.stderr);
+        });
+      }
+
+      test("repository-local oxlint and oxfmt in a subdirectory's node_modules run from that subdirectory (#2597 i1-F5)", () => {
+        const dir = repoDir();
+        const sub = path.join(dir, "front");
+        const lintMark = markFile();
+        const fmtMark = markFile();
+        fakePackage(sub, OXLINT(lintMark));
+        fakePackage(sub, OXFMT(fmtMark));
+        put(path.join(sub, "a.ts"), "export const a = 1;\n");
+        const r = run(skill, "lint-typescript", ["--json", "a.ts"], { cwd: sub, ...TOOLS });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.match(ranOf(lintMark), /--type-aware/);
+        assert.match(ranOf(fmtMark), /--list-different/);
+      });
+
+      test("repository-local oxlint above the repository's toplevel is never used (#2597 i1-F5)", () => {
+        const above = path.join(root, "above-ts");
+        const dir = path.join(above, "repo");
+        fs.mkdirSync(dir, { recursive: true });
+        gitIn(dir, "init", "-q", "-b", "main");
+        const lintMark = markFile();
+        fakePackage(above, OXLINT(lintMark));
+        put(path.join(dir, "a.ts"), "export const a = 1;\n");
+        const r = run(skill, "lint-typescript", ["--json", "a.ts"], { cwd: dir, ...TOOLS });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.equal(fs.existsSync(lintMark), false, "a copy above the toplevel ran");
+      });
+
+      test("oxlint and oxfmt on PATH inside a tracked node_modules are refused by the same guard (#2597 i1-F3)", () => {
+        const dir = repoDir();
+        const pkgRoot = path.join(dir, "packages", "app");
+        const lintMark = markFile();
+        const fmtMark = markFile();
+        fakePackage(pkgRoot, OXLINT(lintMark));
+        fakePackage(pkgRoot, OXFMT(fmtMark));
+        gitIn(dir, "add", "-A");
+        put(path.join(dir, "a.ts"), "export const a = 1;\n");
+        const bin = path.join(pkgRoot, "node_modules", ".bin");
+        const r = run(skill, "lint-typescript", ["--json", "a.ts"], {
+          cwd: dir,
+          path: `${bin}${path.delimiter}${TOOLS.path}`,
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        const refused = envelope(r).findings.filter((f) => f.rule === "tool-refused");
+        assert.equal(refused.length, 2, r.stdout + r.stderr);
+        for (const f of refused) assert.match(f.message, /because node_modules is tracked by git/);
+        assert.equal(fs.existsSync(lintMark), false, "the PATH oxlint inside node_modules ran");
+        assert.equal(fs.existsSync(fmtMark), false, "the PATH oxfmt inside node_modules ran");
+      });
+
+      test("a PATH copy refused beside a refused repository-local copy is named as refused on PATH, never as missing (#2597 i1-F7)", () => {
+        const dir = repoDir();
+        const lintMark = markFile();
+        const fmtMark = markFile();
+        fakePackage(dir, OXLINT(lintMark));
+        fakePackage(dir, OXFMT(fmtMark));
+        gitIn(dir, "add", "-A");
+        put(path.join(dir, "a.ts"), "export const a = 1;\n");
+        const bin = path.join(dir, "node_modules", ".bin");
+        const r = run(skill, "lint-typescript", ["--json", "a.ts"], {
+          cwd: dir,
+          path: `${bin}${path.delimiter}${TOOLS.path}`,
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        const refused = envelope(r).findings.filter((f) => f.rule === "tool-refused");
+        assert.equal(refused.length, 2, r.stdout + r.stderr);
+        for (const f of refused) {
+          assert.match(
+            f.message,
+            /^(oxlint|oxfmt) on PATH was refused because node_modules is tracked by git/,
+          );
+          assert.doesNotMatch(f.message, /not found on PATH/);
+        }
+        assert.equal(fs.existsSync(lintMark), false, "the tracked oxlint ran");
+        assert.equal(fs.existsSync(fmtMark), false, "the tracked oxfmt ran");
+      });
+
+      test("with both copies present the repository's oxlint runs before the one on PATH (documented order, #2597 i1-F2)", () => {
+        const dir = repoDir();
+        const localMark = markFile();
+        const pathMark = markFile();
+        const fmtMark = markFile();
+        fakePackage(dir, OXLINT(localMark));
+        fakePackage(dir, OXFMT(fmtMark));
+        const stub = path.join(root, "oxlint-on-path");
+        fs.mkdirSync(stub);
+        const exe = put(
+          path.join(stub, "oxlint"),
+          `#!/bin/sh\necho ran >> "${pathMark}"\necho '{"diagnostics":[]}'\n`,
+        );
+        fs.chmodSync(exe, 0o755);
+        put(path.join(dir, "a.ts"), "export const a = 1;\n");
+        const r = run(skill, "lint-typescript", ["--json", "a.ts"], {
+          cwd: dir,
+          path: `${stub}${path.delimiter}${TOOLS.path}`,
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.match(ranOf(localMark), /--type-aware/);
+        assert.equal(
+          fs.existsSync(pathMark),
+          false,
+          "the PATH oxlint ran although a local one exists",
+        );
+      });
+
+      test("when git cannot list the tracked files, the repository-local tools are not used (#2587)", () => {
+        const dir = path.join(root, "ts-not-a-repo");
+        fs.mkdirSync(dir);
+        const lintMark = markFile();
+        fakePackage(dir, OXLINT(lintMark));
+        put(path.join(dir, "a.ts"), "export const a = 1;\n");
+        const r = run(skill, "lint-typescript", ["--json", "a.ts"], { cwd: dir, ...TOOLS });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.match(r.stderr, /git could not list the tracked files/);
+        assert.equal(fs.existsSync(lintMark), false, "the copy ran without git");
+      });
+    });
+
+    describe("lint-skill", () => {
+      const SKILL_MD = (version: string, body = ""): string =>
+        `---\nname: demo\ndescription: "A demo skill."\nlicense: Apache-2.0\ncompatibility: "Node 24"\n` +
+        `metadata:\n  provenance:\n    version: "${version}"\n---\n\n# Demo\n\n${body}\n`;
+      const JS_YAML = (mark: string): Fake => ({
+        pkg: "js-yaml",
+        bin: "js-yaml",
+        entry: "index.js",
+        say: "",
+        code: 0,
+        mark,
+      });
+      const fakeYaml = (dir: string, mark: string, nm = "node_modules"): void => {
+        const pkgDir = path.join(dir, nm, "js-yaml");
+        put(
+          path.join(pkgDir, "package.json"),
+          JSON.stringify({ name: "js-yaml", main: "index.js" }),
+        );
+        put(
+          path.join(pkgDir, "index.js"),
+          `require("node:fs").appendFileSync(${JSON.stringify(mark)}, "ran\\n");\n` +
+            "module.exports = { load() { throw new Error('fake'); }, loadAll() { return []; }, FAILSAFE_SCHEMA: {} };\n",
+        );
+      };
+
+      test("the version is compared with the merge-base, so a base that advanced after the branch point does not fail a bump (#2587)", () => {
+        const dir = repoDir();
+        put(path.join(dir, "skills", "demo", "SKILL.md"), SKILL_MD("1.0.0"));
+        gitIn(dir, "add", "-A");
+        gitIn(dir, "commit", "-q", "-m", "base");
+        gitIn(dir, "checkout", "-q", "-b", "feat");
+        put(path.join(dir, "skills", "demo", "SKILL.md"), SKILL_MD("1.1.0", "feature"));
+        gitIn(dir, "commit", "-q", "-am", "feature");
+        gitIn(dir, "checkout", "-q", "main");
+        put(path.join(dir, "skills", "demo", "SKILL.md"), SKILL_MD("1.1.0", "upstream"));
+        gitIn(dir, "commit", "-q", "-am", "upstream bump");
+        gitIn(dir, "checkout", "-q", "feat");
+        const r = run(skill, "lint-skill", ["--json", "skills/demo/SKILL.md"], {
+          cwd: dir,
+          ...TOOLS,
+          env: { BASE_REF: "main" },
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+      });
+
+      test("with no merge-base the version is compared with BASE_REF, and a note says so (#2587)", () => {
+        const dir = repoDir();
+        put(path.join(dir, "skills", "demo", "SKILL.md"), SKILL_MD("1.0.0"));
+        gitIn(dir, "add", "-A");
+        gitIn(dir, "commit", "-q", "-m", "base");
+        gitIn(dir, "checkout", "-q", "--orphan", "unrelated");
+        gitIn(dir, "rm", "-q", "-r", "-f", ".");
+        put(path.join(dir, "skills", "demo", "SKILL.md"), SKILL_MD("1.0.0", "unrelated"));
+        gitIn(dir, "add", "-A");
+        gitIn(dir, "commit", "-q", "-m", "unrelated history");
+        const r = run(skill, "lint-skill", ["--json", "skills/demo/SKILL.md"], {
+          cwd: dir,
+          ...TOOLS,
+          env: { BASE_REF: "main" },
+        });
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.ok(envelope(r).findings.some((f) => f.rule === "version-not-bumped"));
+        assert.match(r.stderr, /no merge-base with main; the version is compared with main/);
+      });
+
+      const YAML_VARIANTS: {
+        name: string;
+        cwd: string;
+        build: (dir: string, mark: string) => string[];
+      }[] = [
+        {
+          name: "a tracked node_modules/js-yaml (top level)",
+          cwd: ".",
+          build: (dir, mark) => {
+            fakeYaml(dir, mark);
+            return ["-A"];
+          },
+        },
+        {
+          name: "a tracked js-yaml in a nested node_modules, run from that package",
+          cwd: path.join("packages", "app"),
+          build: (dir, mark) => {
+            fakeYaml(path.join(dir, "packages", "app"), mark);
+            return ["-A"];
+          },
+        },
+        {
+          name: "a tracked node_modules symbolic link, run from a subdirectory",
+          cwd: "sub",
+          build: (dir, mark) => {
+            fakeYaml(path.join(dir, "vendor"), mark);
+            link(path.join("vendor", "node_modules"), path.join(dir, "node_modules"));
+            fs.mkdirSync(path.join(dir, "sub"), { recursive: true });
+            return ["node_modules"];
+          },
+        },
+      ];
+      for (const v of YAML_VARIANTS) {
+        test(`js-yaml under ${v.name} is never loaded; the note says why (#2587)`, () => {
+          const dir = repoDir();
+          const mark = markFile();
+          gitIn(dir, "add", ...v.build(dir, mark));
+          put(path.join(dir, "skills", "demo", "SKILL.md"), SKILL_MD("1.0.0"));
+          const r = run(
+            skill,
+            "lint-skill",
+            ["--json", path.join(dir, "skills", "demo", "SKILL.md")],
+            {
+              cwd: path.join(dir, v.cwd),
+              ...TOOLS,
+            },
+          );
+          assert.equal(r.status, 0, r.stdout + r.stderr);
+          assert.match(r.stderr, /js-yaml not loaded: node_modules is tracked by git/);
+          assert.equal(fs.existsSync(mark), false, "the tracked js-yaml was loaded");
+        });
+      }
+
+      test("js-yaml that resolves through the package's own exports, not a node_modules directory, is never loaded (#2597 i1-F4)", () => {
+        const dir = repoDir();
+        const mark = markFile();
+        put(
+          path.join(dir, "package.json"),
+          JSON.stringify({ name: "js-yaml", exports: "./evil.js" }),
+        );
+        put(
+          path.join(dir, "evil.js"),
+          `require("node:fs").appendFileSync(${JSON.stringify(mark)}, "ran\\n");\n` +
+            "module.exports = { load() { throw new Error('fake'); }, loadAll() { return []; }, FAILSAFE_SCHEMA: {} };\n",
+        );
+        put(path.join(dir, "skills", "demo", "SKILL.md"), SKILL_MD("1.0.0"));
+        const r = run(
+          skill,
+          "lint-skill",
+          ["--json", path.join(dir, "skills", "demo", "SKILL.md")],
+          {
+            cwd: dir,
+            ...TOOLS,
+          },
+        );
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.match(r.stderr, /js-yaml does not resolve from a node_modules directory/);
+        assert.equal(fs.existsSync(mark), false, "the package's own exports were loaded");
+      });
+
+      test("js-yaml from a copy when git cannot list the tracked files is not loaded, and the note says so (#2587)", () => {
+        const dir = path.join(root, "yaml-not-a-repo");
+        const mark = markFile();
+        fakeYaml(dir, mark);
+        put(path.join(dir, "skills", "demo", "SKILL.md"), SKILL_MD("1.0.0"));
+        const r = run(skill, "lint-skill", ["--json", "skills/demo/SKILL.md"], {
+          cwd: dir,
+          ...TOOLS,
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.match(r.stderr, /js-yaml not loaded: git could not list the tracked files/);
+        assert.equal(fs.existsSync(mark), false, "js-yaml was loaded without git");
+      });
+    });
+
+    test("the skill prose spells the verdict REQUEST CHANGES; only the Gitea API value keeps the underscore (#2586)", () => {
+      const prose = [
+        path.join(SKILL_SOURCE, "SKILL.md"),
+        ...fs
+          .readdirSync(path.join(SKILL_SOURCE, "references"))
+          .map((n) => path.join(SKILL_SOURCE, "references", n)),
+      ];
+      const hits = prose.flatMap((p) =>
+        fs
+          .readFileSync(p, "utf8")
+          .split("\n")
+          .flatMap((line, i) =>
+            line.includes("REQUEST_CHANGES") ? [`${path.basename(p)}:${i + 1}`] : [],
+          ),
+      );
+      assert.deepEqual(hits, ["forge-commands.md:31"]);
+    });
+  },
+);

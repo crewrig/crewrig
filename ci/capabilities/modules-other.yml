@@ -39,6 +39,7 @@ capabilities:
       - "scripts/tests/lib/worktree-fixtures.ts"
       - "config/PROFILE.md.template"
       - "config/SOUL.md.template"
+      - "scripts/lib/usage-capture/index.js"
       - "hooks/worktree-git-guard.ts"
       - "scripts/check-comment-size.ts"
       - "scripts/reserve-spec-id.ts"

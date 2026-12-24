@@ -42,11 +42,12 @@ export function lintSkill(c: Ctx): void {
   fs.writeFileSync(path.join(box.work, "SKILL.md"), SKILL("1.0.0"));
   fs.writeFileSync(path.join(box.work, "NOLICENSE.md"), SKILL("1.0.0", ""));
   attempt(c, "ws-lint-skill-in-place", () => {
-    const good = exec(c, LINT, ["SKILL.md"]);
+    // the checkout's js-yaml loads only when git can list what it tracks (#2587): git is on the child PATH
+    const good = exec(c, LINT, ["SKILL.md"], { git: true });
     expectStatus(good, 0);
     assert.equal(good.out, "", why(good, "the checkout carries js-yaml: no note"));
     // an unreadable input wins over a finding: nothing is linted, only the unreadable path is named
-    const unreadable = exec(c, LINT, ["NOLICENSE.md", "nope.md"]);
+    const unreadable = exec(c, LINT, ["NOLICENSE.md", "nope.md"], { git: true });
     expectStatus(unreadable, 3);
     assert.equal(
       unreadable.out,
@@ -54,7 +55,7 @@ export function lintSkill(c: Ctx): void {
       why(unreadable, "unreadable input"),
     );
     // the finding pin lives on its own run
-    const bad = exec(c, LINT, ["NOLICENSE.md"]);
+    const bad = exec(c, LINT, ["NOLICENSE.md"], { git: true });
     expectStatus(bad, 1);
     assert.equal(
       bad.out,

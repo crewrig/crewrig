@@ -16,4 +16,4 @@ Then five sections, in this order:
 
 Every technical claim cites a verifiable source (a file path with a line, or a specific assertion from the diff); without one, write "see diff" or leave the claim out. The verdict stays within 12 KB: `scripts/check-comment-size.ts` and `post-verdict.ts` enforce it, and bulk moves to a linked artifact.
 
-The three verdict events: `APPROVE` when nothing blocks (nits welcome, not required); `REQUEST_CHANGES` when at least one finding must be fixed before merge; `COMMENT` for observations without a verdict, such as a change outside the reviewer's domain or a verdict deferred on pending CI.
+The three verdict events: `APPROVE` when nothing blocks (nits welcome, not required); `REQUEST CHANGES` when at least one finding must be fixed before merge; `COMMENT` for observations without a verdict, such as a change outside the reviewer's domain or a verdict deferred on pending CI.

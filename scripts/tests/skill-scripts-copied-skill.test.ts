@@ -22,10 +22,17 @@ let root = "";
 let work = "";
 let copied = "";
 
+// git is on the PATH of these runs: the checkout's js-yaml loads only when git can list what it tracks (#2587)
+const gitOnPath = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+const PATH_DIRS = [
+  path.dirname(process.execPath),
+  ...(gitOnPath === "" ? [] : [path.dirname(gitOnPath)]),
+];
+
 function run(entry: string): { status: number | null; stdout: string; stderr: string } {
   const res = spawnSync(process.execPath, [entry, "SKILL.md"], {
     cwd: work,
-    env: { HOME: root, TMPDIR: root, PATH: path.dirname(process.execPath), LC_ALL: "C" },
+    env: { HOME: root, TMPDIR: root, PATH: PATH_DIRS.join(path.delimiter), LC_ALL: "C" },
     encoding: "utf8",
     timeout: 30_000,
   });

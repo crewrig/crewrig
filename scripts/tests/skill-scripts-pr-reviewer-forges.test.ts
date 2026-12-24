@@ -718,7 +718,7 @@ describe("R6 ci-preflight on GitLab", () => {
       pend: "pending",
       new: "pending",
     });
-    assert.equal(dataOf(r)["verdict_ceiling"], "REQUEST_CHANGES");
+    assert.equal(dataOf(r)["verdict_ceiling"], "REQUEST CHANGES");
   });
   test("the merge request, then the jobs and bridges of its head pipeline, with the path encoded", () => {
     glMr("7");

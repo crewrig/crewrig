@@ -10,7 +10,12 @@
 // file (nothing is linted then). With --json it prints one {ok, data, findings} object on stdout
 // and the human text on stderr. The leading `---` block is parsed with `js-yaml`, resolved at
 // run time from the script's directory, then from the working directory; when it cannot be
-// found a whole-file line fallback runs instead, after a one-line note.
+// found a whole-file line fallback runs instead, after a one-line note. The module is loaded only
+// when it resolves from a node_modules/js-yaml directory and git tracks nothing under a node_modules
+// directory (the pull request could have supplied it); otherwise the fallback runs and the note says
+// why. The base version is read at the merge-base
+// of BASE_REF and HEAD, so a base that moved on after the branch point does not fail a bump;
+// without a merge-base the note says that BASE_REF is used.
 // Self-contained on purpose: no import, built-ins through process.getBuiltinModule.
 
 process.removeAllListeners("warning");
@@ -48,8 +53,15 @@ void (async () => {
     FAILSAFE_SCHEMA: unknown;
   }
 
-  /** `js-yaml` from the script's own directory first, then from the working directory. */
-  function loadYaml(): Yaml | undefined {
+  /**
+   * Where `js-yaml` resolves from: the script's own directory first, then the working directory. It
+   * is only resolved here (no module code runs); `undefined` when it resolves from neither. The first
+   * base that resolves decides: a `js-yaml` that resolves outside a node_modules/js-yaml directory (a
+   * package's own `exports`, say) is refused, never loaded.
+   */
+  function yamlSource():
+    | { base: string; load: (id: string) => unknown; refusal?: string }
+    | undefined {
     const bases: string[] = [];
     try {
       bases.push(path.dirname(fs.realpathSync(process.argv[1] ?? "")));
@@ -58,20 +70,86 @@ void (async () => {
     }
     bases.push(process.cwd());
     for (const base of bases) {
+      let req: ReturnType<typeof nodeModule.createRequire>;
+      let resolved: string;
       try {
-        const mod: unknown = nodeModule.createRequire(path.join(base, "noop.js"))("js-yaml");
-        const m = mod as Partial<Yaml>;
-        if (
-          typeof m.load === "function" &&
-          typeof m.loadAll === "function" &&
-          m.FAILSAFE_SCHEMA !== undefined
-        )
-          return m as Yaml;
+        req = nodeModule.createRequire(path.join(base, "noop.js"));
+        resolved = req.resolve("js-yaml");
       } catch {
         // not resolvable from here
+        continue;
+      }
+      if (!/[\\/]node_modules[\\/]js-yaml[\\/]/.test(resolved))
+        return {
+          base,
+          load: req,
+          refusal: "js-yaml does not resolve from a node_modules directory",
+        };
+      return { base, load: req };
+    }
+    return undefined;
+  }
+
+  /** `js-yaml` loaded from its resolved source; `undefined` when it does not export what the linter needs. */
+  function loadYaml(source: { load: (id: string) => unknown }): Yaml | undefined {
+    try {
+      const m = source.load("js-yaml") as Partial<Yaml>;
+      if (
+        typeof m.load === "function" &&
+        typeof m.loadAll === "function" &&
+        m.FAILSAFE_SCHEMA !== undefined
+      )
+        return m as Yaml;
+    } catch {
+      // the module failed to load: the line fallback runs
+    }
+    return undefined;
+  }
+
+  /** The git binary on PATH, by absolute path: libuv searches the working directory first on Windows. */
+  function gitBinary(): string | undefined {
+    const win = process.platform === "win32";
+    for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
+      if (dir === "") continue;
+      const full = path.join(dir, win ? "git.exe" : "git");
+      try {
+        if (!fs.statSync(full).isFile()) continue;
+        if (!win) fs.accessSync(full, fs.constants.X_OK);
+        return full;
+      } catch {
+        // try the next directory
       }
     }
     return undefined;
+  }
+
+  /** The stdout of `git <args>` in `cwd`, as UTF-8 text; `undefined` when git cannot run or exits non-zero. */
+  function git(cwd: string, args: string[]): string | undefined {
+    const bin = gitBinary();
+    if (bin === undefined) return undefined;
+    const res = cp.spawnSync(bin, args, {
+      cwd,
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return res.error === undefined && res.status === 0 ? res.stdout.toString("utf8") : undefined;
+  }
+
+  /** Every path git tracks under a node_modules directory in any letter case, and a node_modules entry itself. */
+  const TRACKED_NODE_MODULES = [
+    ":(icase)node_modules",
+    ":(icase,glob)**/node_modules",
+    ":(icase,glob)**/node_modules/**",
+  ];
+
+  /** Why the js-yaml found from `base` may not be loaded (git tracks a node_modules, or git cannot tell); `undefined` when it may. */
+  function yamlRefusal(base: string): string | undefined {
+    const top = git(base, ["rev-parse", "--show-toplevel"]);
+    if (top === undefined) return "git could not list the tracked files";
+    const tracked = git(top.trim(), ["ls-files", "-z", "--", ...TRACKED_NODE_MODULES]);
+    if (tracked === undefined) return "git could not list the tracked files";
+    const first = tracked.split("\0").find((p) => p !== "");
+    return first === undefined ? undefined : `node_modules is tracked by git (first: ${first})`;
   }
 
   const DELIM = /^---[ \t\n\v\f\r]*$/;
@@ -144,7 +222,9 @@ void (async () => {
 
   /** `git show <ref>:<path>` as latin1 text; `undefined` on any failure. */
   function baseContent(ref: string, file: string): string | undefined {
-    const res = cp.spawnSync("git", ["show", `${ref}:${file}`], {
+    const bin = gitBinary();
+    if (bin === undefined) return undefined;
+    const res = cp.spawnSync(bin, ["show", `${ref}:${file}`], {
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 256 * 1024 * 1024,
     });
@@ -338,8 +418,22 @@ void (async () => {
   };
   const requested = process.env["BASE_REF"];
   const baseRef = requested === undefined || requested === "" ? "origin/main" : requested;
-  const yaml = loadYaml();
-  if (yaml === undefined)
+  // the base is the merge-base: a base that advanced after the branch point is not this change's base
+  const mergeBase = git(process.cwd(), ["merge-base", baseRef, "HEAD"])?.trim() ?? "";
+  if (
+    mergeBase === "" &&
+    git(process.cwd(), ["rev-parse", "--verify", "--quiet", `${baseRef}^{commit}`]) !== undefined
+  )
+    say(`lint-skill: no merge-base with ${baseRef}; the version is compared with ${baseRef}.\n`);
+  const baseAt = mergeBase === "" ? baseRef : mergeBase;
+  const source = yamlSource();
+  const refusal = source === undefined ? undefined : (source.refusal ?? yamlRefusal(source.base));
+  const yaml = source === undefined || refusal !== undefined ? undefined : loadYaml(source);
+  if (refusal !== undefined)
+    say(
+      `lint-skill: js-yaml not loaded: ${refusal} — using line fallback for the required keys and the version.\n`,
+    );
+  else if (yaml === undefined)
     say(
       "lint-skill: js-yaml not found — using line fallback for the required keys and the version; run it from a CrewRig checkout after setup for the full check.\n",
     );
@@ -367,7 +461,7 @@ void (async () => {
     }
 
     const headVersion = extension ? "" : versionOf(text);
-    const blob = extension ? undefined : baseContent(baseRef, file);
+    const blob = extension ? undefined : baseContent(baseAt, file);
     const baseVersion = blob === undefined ? "" : versionOf(blob);
     if (baseVersion !== "" && headVersion === baseVersion) {
       const message = `${file}: version not bumped vs ${baseRef} (still ${unbin(headVersion)})`;

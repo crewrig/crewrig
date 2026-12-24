@@ -804,6 +804,18 @@
       "kind": "tooling",
       "reason": "lists untracked files only (git ls-files --others) for the developer skill's handoff scope; no tracked file is enumerated"
     },
+    "artifacts/core/skills/pr-reviewer/scripts/lint-markdown.ts": {
+      "kind": "tooling",
+      "reason": "lists the git-tracked paths under node_modules directories (a pathspec, not a tree walk) to refuse a repository-local or PATH copy the pull request could have supplied (#2587, #2597); a skill script, not a suite"
+    },
+    "artifacts/core/skills/pr-reviewer/scripts/lint-skill.ts": {
+      "kind": "tooling",
+      "reason": "lists the git-tracked paths under node_modules directories (a pathspec, not a tree walk) to refuse a js-yaml copy the pull request could have supplied (#2587, #2597); a skill script, not a suite"
+    },
+    "artifacts/core/skills/pr-reviewer/scripts/lint-typescript.ts": {
+      "kind": "tooling",
+      "reason": "lists the git-tracked paths under node_modules directories (a pathspec, not a tree walk) to refuse a repository-local or PATH oxlint or oxfmt the pull request could have supplied (#2587, #2597); a skill script, not a suite"
+    },
     "scripts/lib/crewrig-cli/author/versions.ts": {
       "kind": "tooling",
       "reason": "lists the whole organization tree at the base commit to compare each blob id (the author versions check); a library, not a suite"

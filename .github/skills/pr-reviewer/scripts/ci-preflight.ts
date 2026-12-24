@@ -14,8 +14,8 @@
 // Each check is `pass`, `fail` (a cancelled check counts as failing) or `pending` (a skipped check
 // counts as passing). `data` is {overall, checks: [{name, bucket}], verdict_ceiling}: `overall` is
 // `fail` when any check fails, else `pending` when any is pending, else `pass`; `verdict_ceiling`
-// is the strongest verdict the review may reach: REQUEST_CHANGES when failing, COMMENT when
-// pending, APPROVE when passing.
+// is the strongest verdict the review may reach: REQUEST CHANGES (with a space, the spelling of the
+// verdict heading) when failing, COMMENT when pending, APPROVE when passing.
 // With --wait the query is repeated while the result is pending, at most <attempts> times,
 // <interval> seconds apart (default 30); the result reported is always that of the last, direct
 // query, never of a background signal. With --checks-file the checks come from a JSON array of
@@ -722,7 +722,7 @@ void (() => {
       const pending = checks.filter((c) => c.bucket === "pending");
       const overall = failing.length > 0 ? "fail" : pending.length > 0 ? "pending" : "pass";
       const ceiling =
-        overall === "fail" ? "REQUEST_CHANGES" : overall === "pending" ? "COMMENT" : "APPROVE";
+        overall === "fail" ? "REQUEST CHANGES" : overall === "pending" ? "COMMENT" : "APPROVE";
       const findings: Finding[] = [
         ...notes,
         ...failing.map((c) => ({
