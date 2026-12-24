@@ -8,7 +8,7 @@
 # wired by the PR (gap-decls.ts OWN_TEST_WIRING); C R17 companion
 # of the root Taskfile. Class B (a unit above 50 lossless lines): a directory cover of its gap files at 75%, added like the others. A shard group takes
 # the union of its members' paths, each member carrying the same lines. The record holds no line number and no count of tracked files.
-# Added: A 1311 lines over 68 capabilities; B 754 lines over 9 capabilities; R 61 lines over 16 capabilities; W 9 lines over 8 capabilities; H 4 lines over 1 capabilities; S 21 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
+# Added: A 1312 lines over 68 capabilities; B 754 lines over 9 capabilities; R 61 lines over 16 capabilities; W 9 lines over 8 capabilities; H 4 lines over 1 capabilities; S 21 lines over 13 capabilities; T 10 lines over 2 capabilities; C 19 lines over 8 capabilities.
 
 ## build
 closure ede2a0a7a4fc12b0; paths 5 -> 5; class none
@@ -1005,7 +1005,7 @@ A scripts/lib/mempalace-python.ts | code edge: entry scripts/tests/harness-curat
 closure ce1575fe39480daa; paths 4 -> 4; class none
 
 ## lint-specs-selftest
-closure 0befaa0594969a73; paths 15 -> 30; class A
+closure 4cab3e3bbfe8af17; paths 15 -> 31; class A
 A package-lock.json | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/lib/git-env.ts | code edge: entry scripts/tests/spec-linter-amendment.test.ts, chain scripts/tests/spec-linter-amendment.test.ts -> scripts/tests/lib/spec-linter-fixtures.ts -> scripts/lib/git-env.ts
 A scripts/lib/glob-engine.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-parity/reference-read.ts -> scripts/lib/ci-parity/select-field.ts -> scripts/lib/glob-engine.ts
@@ -1020,6 +1020,7 @@ A scripts/lib/usage-capture/index.js | code edge: entry scripts/tests/spec-linte
 A scripts/lib/yq-accessors/index.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts
 A scripts/lib/yq-accessors/load.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts
 A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/ci-cache-guard.ts, chain scripts/ci-cache-guard.ts -> scripts/lib/ci-cache-guard/entry.ts -> scripts/lib/ci-paths-gate/reference.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/render.ts
+A scripts/tests/lib/spec-linter-amendment-fixtures.ts | code edge: entry scripts/tests/spec-linter-amendment.test.ts, chain scripts/tests/spec-linter-amendment.test.ts -> scripts/tests/lib/spec-linter-amendment-fixtures.ts
 A scripts/tests/lib/workflow-union.ts | code edge: entry scripts/tests/spec-linter-draft-signal-mapping.test.ts, chain scripts/tests/spec-linter-draft-signal-mapping.test.ts -> scripts/tests/lib/workflow-union.ts
 
 ## check-taskfile-commands

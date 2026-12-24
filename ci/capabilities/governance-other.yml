@@ -203,6 +203,7 @@ capabilities:
       - "scripts/lib/yq-accessors/index.ts"
       - "scripts/lib/yq-accessors/load.ts"
       - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/tests/lib/spec-linter-amendment-fixtures.ts"
       - "scripts/tests/lib/workflow-union.ts"
     portability: portable
     changeset-gated: true
