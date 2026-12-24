@@ -218,3 +218,30 @@ describe("R16 modes of generated files", { skip: POSIX }, () => {
     }
   });
 });
+
+describe("issue 2589 checkOrWrite leaves an identical file untouched", () => {
+  const PAST = new Date("2001-01-01T00:00:00Z");
+  const mtime = (file: string): number => fs.statSync(file).mtimeMs;
+
+  test("identical bytes keep the modification time, and the file is still announced", () => {
+    const { ctx, out } = makeCtx();
+    const root = tempDir();
+    const file = path.join(root, "same.md");
+    fs.writeFileSync(file, "x\ny\n");
+    fs.utimesSync(file, PAST, PAST);
+    checkOrWrite(ctx, file, "x\r\ny\n\n", null, root);
+    assert.equal(mtime(file), PAST.getTime(), "an identical file was rewritten");
+    assert.deepEqual(out, [`  Generated: ${file}`]);
+  });
+
+  test("different bytes are still rewritten", () => {
+    const { ctx } = makeCtx();
+    const root = tempDir();
+    const file = path.join(root, "diff.md");
+    fs.writeFileSync(file, "stale\n");
+    fs.utimesSync(file, PAST, PAST);
+    checkOrWrite(ctx, file, "fresh", null, root);
+    assert.equal(bytes(file), "fresh\n");
+    assert.notEqual(mtime(file), PAST.getTime());
+  });
+});

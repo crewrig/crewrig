@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { describe, test } from "node:test";
 
 import { createFixtureTree } from "./lib/build-fixture-tree.ts";
@@ -24,6 +25,15 @@ import {
 
 const POSIX = process.platform === "win32" ? "skipped: POSIX modes and links" : undefined;
 const CONFIG_TEXT = CONFIG;
+
+/** Every regular file below `dir`, at any depth; empty when `dir` does not exist. */
+function filesUnder(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name));
+}
 
 function build(files: Record<string, string>, args: string[] = []) {
   const tree = createFixtureTree();
@@ -164,6 +174,22 @@ describe("skill resources (R15; spec Scenarios 10-12)", () => {
     assert.equal(res.status, 1);
     assert.match(res.stdout, /DRIFT: .*\/scripts\/a\.txt does not exist \(expected from source\)/);
     assert.match(res.stdout, /DRIFT: .*\/assets\/blob\.bin differs from source/);
+  });
+
+  test("a rebuild of an up-to-date tree leaves every built file's modification time alone, and announces each", () => {
+    const tree = withResources();
+    assert.equal(tree.run([]).status, 0);
+    const built = ["dist", ".claude", ".gemini", ".github", ".agents"].flatMap((dir) =>
+      filesUnder(tree.resolve(dir)),
+    );
+    assert.ok(built.length > 0, "no built file to check");
+    const past = new Date("2001-01-01T00:00:00Z");
+    for (const file of built) fs.utimesSync(file, past, past);
+    const res = tree.run([]);
+    assert.equal(res.status, 0, res.stderr + res.stdout);
+    const moved = built.filter((file) => fs.statSync(file).mtimeMs !== past.getTime());
+    assert.deepEqual(moved, [], "up-to-date outputs were rewritten");
+    for (const file of built) assert.ok(res.stdout.includes(`Generated: ${file}`), file);
   });
 });
 

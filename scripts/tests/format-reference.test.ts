@@ -570,6 +570,32 @@ describe("R4 the build publishes the reference", () => {
     assert.equal(tree.read(REFERENCE_FILE), "kept\n");
   });
 
+  test("issue 2589 an up-to-date reference is not rewritten: its modification time does not move", () => {
+    const tree = createFixtureTree();
+    tree.artifact("FORMAT.md", SOURCE);
+    assert.equal(tree.run([]).status, 0);
+    const past = new Date("2001-01-01T00:00:00Z");
+    fs.utimesSync(tree.resolve(REFERENCE_FILE), past, past);
+
+    const result = tree.run([]);
+
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(fs.statSync(tree.resolve(REFERENCE_FILE)).mtimeMs, past.getTime());
+    assert.equal(tree.read(REFERENCE_FILE), REFERENCE);
+  });
+
+  test("a stale reference is rewritten to the generator output", () => {
+    const tree = createFixtureTree();
+    tree.artifact("FORMAT.md", SOURCE);
+    assert.equal(tree.run([]).status, 0);
+    tree.write(REFERENCE_FILE, "stale\n");
+
+    const result = tree.run([]);
+
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(tree.read(REFERENCE_FILE), REFERENCE);
+  });
+
   test("a malformed source fails the compile with the line and writes no reference", () => {
     const tree = createFixtureTree();
     tree.artifact("FORMAT.md", small());

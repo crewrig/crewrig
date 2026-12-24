@@ -9,7 +9,8 @@
 //
 // Failures (status 1, in both write and check mode): a skill source that holds a
 // `shared-`-prefixed reference of its own (the prefix is reserved), and a cited topic with
-// no source file. The copy is raw bytes: no link rewrite and no provenance strip.
+// no source file. The copy is raw bytes: no link rewrite and no provenance strip. A copy that
+// already holds those bytes is not written (issue 2589); it is still announced.
 //
 // Usage: propagateSharedReferences(ctx, skillDir, source.body, outDir, outRoot).
 // Exit codes: not applicable (library). Finding-line format: `DRIFT:` lines, as write.ts.
@@ -22,7 +23,14 @@ import { joinRoot } from "./args.ts";
 import { escapeControl } from "./diagnostics.ts";
 import { BuildFailure } from "./types.ts";
 import type { Ctx } from "./types.ts";
-import { assertInsideRoot, comparing, isRegularFile, reportDrift, sameBytes } from "./write.ts";
+import {
+  assertInsideRoot,
+  comparing,
+  isRegularFile,
+  reportDrift,
+  sameBytes,
+  writeIfDifferent,
+} from "./write.ts";
 
 const SHARED_FILE = /^shared-.+\.md$/;
 
@@ -76,7 +84,7 @@ export function propagateSharedReferences(
       continue;
     }
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, bytes);
+    writeIfDifferent(target, bytes);
     ctx.io.out(`  Generated: ${escapeControl(target)}`);
   }
   const wanted = new Set(topics.map((t) => `shared-${t}.md`));

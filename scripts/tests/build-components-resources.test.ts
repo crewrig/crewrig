@@ -262,3 +262,34 @@ describe("R15 --check on a drift-compared tier", () => {
     assert.ok(run.lines.every((l) => l.startsWith("  Generated: ")));
   });
 });
+
+describe("issue 2589 an identical copy is not rewritten", () => {
+  const PAST = new Date("2001-01-01T00:00:00Z");
+
+  test("a rebuild of an up-to-date copy keeps every modification time and still lists every resource", () => {
+    const out = propagate(0o022).out;
+    for (const rel of ORDER) fs.utimesSync(path.join(out, rel), PAST, PAST);
+    const run = propagate(0o022, { out });
+    for (const rel of ORDER) {
+      assert.equal(fs.statSync(path.join(out, rel)).mtimeMs, PAST.getTime(), rel);
+    }
+    assert.deepEqual(
+      run.lines,
+      ORDER.map((rel) => `  Generated: ${path.join(out, rel)}`),
+    );
+  });
+
+  test(
+    "an identical copy that lost its execute bit gets it back and keeps its modification time",
+    { skip: POSIX },
+    () => {
+      const out = propagate(0o022).out;
+      const script = path.join(out, "scripts/run.sh");
+      fs.chmodSync(script, 0o644);
+      fs.utimesSync(script, PAST, PAST);
+      propagate(0o022, { out });
+      assert.equal(modeOf(script), 0o755, "the execute bits of an executable source are restored");
+      assert.equal(fs.statSync(script).mtimeMs, PAST.getTime(), "an identical copy was rewritten");
+    },
+  );
+});
