@@ -71,7 +71,9 @@ you no longer want yourself.
 Before it replaces a file that you edited, `setup` copies it to
 `~/.crewrig/backups/<cli>/<date>/` and prints both paths. If the copy fails, `setup` stops
 and deletes nothing. To restore a file, copy it back to its first path. To keep it from
-being replaced again, give it a name of your own that matches the pattern. `setup` never
+being replaced again, give it a name of your own that matches the pattern. With Gemini
+CLI, also add that name to the `context.fileName` list of `~/.gemini/settings.json`: Gemini
+CLI loads only the files listed there, and `setup` keeps the names you add. `setup` never
 deletes backups: remove the ones you no longer need.
 
 - The first `refresh` after an upgrade from a version without backups copies every CrewRig

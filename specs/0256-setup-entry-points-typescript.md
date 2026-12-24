@@ -876,8 +876,9 @@ again.
     - (d) An organization policy that a setup placed in the rules directory SHALL count
       as installed by CrewRig. A refresh from a checkout SHALL delete it, so that a
       withdrawn policy stops loading; in a two-root run the install record (spec 0315
-      R25) SHALL drive its removal. An edited policy SHALL be backed up before a refresh
-      deletes it and before a setup overwrites it.
+      R25) SHALL drive its removal. This SHALL hold for a policy that only the install
+      record names, whose digest there counts as the recorded one. An edited policy SHALL
+      be backed up before a refresh deletes it and before a setup overwrites it.
     - (e) The same backup SHALL precede the rewrite of `~/.gemini/config/AGENTS.md`,
       whatever the answer to `rules-action` (spec 0061 R10), and the removal of a legacy
       `~/.gemini/GEMINI.md`. Replacing a file with identical content needs none.

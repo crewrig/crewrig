@@ -7,16 +7,23 @@ import path from "node:path";
 import { beforeEach, describe, test } from "node:test";
 
 import type { OrgRoots } from "../lib/setup/context.ts";
+import { recordFile } from "../lib/setup/install-record-file.ts";
 import { installAuthoredTypes } from "../lib/setup/tier-authored.ts";
 import { put } from "./setup-home-link-fixtures.ts";
 import {
   backedUp,
   backupDirs,
   copyOf,
+  digestOf,
+  forgetDigests,
+  leftInPlace,
   orgRootsFor,
+  policyPlacement,
   readRule,
+  recordPolicy,
   rule,
   setup,
+  writeRawRecord,
 } from "./setup-rules-refresh-fixtures.ts";
 import { box, useRulesSandbox } from "./setup-steps-rules-fixtures.ts";
 
@@ -142,5 +149,137 @@ describe("the tier step overwrites a rule file", () => {
 
     assert.equal(readRule("claude", "acme-dir/inner.md"), "# inner\n");
     assert.deepEqual(backedUp("claude"), []);
+  });
+});
+
+describe("a refresh from a checkout of a policy placed before the digest record (review i1-F2)", () => {
+  test("the probe: placed by the tier step, digests gone, source withdrawn: removed, no backup, not named", async () => {
+    installPolicies();
+    recordPolicy();
+    forgetDigests();
+    fs.rmSync(source());
+
+    const result = await setup("claude", "refresh", only);
+
+    assert.equal(result.status, 0, result.err);
+    assert.equal(fs.existsSync(rule("claude", POLICY)), false);
+    assert.deepEqual(backupDirs("claude"), []);
+    assert.doesNotMatch(leftInPlace(result.out), /acme-policy/);
+  });
+
+  test("edited, with no digest entry: backed up first, then removed", async () => {
+    installPolicies();
+    recordPolicy();
+    forgetDigests();
+    fs.rmSync(source());
+    fs.writeFileSync(rule("claude", POLICY), "my edit\n");
+
+    const result = await setup("claude", "refresh", only);
+
+    assert.equal(result.status, 0, result.err);
+    assert.equal(fs.existsSync(rule("claude", POLICY)), false);
+    assert.equal(fs.readFileSync(copyOf("claude", POLICY), "utf8"), "my edit\n");
+  });
+
+  test("a damaged install record: the policy is not known, so it stays and is named; the record is not written", async () => {
+    installPolicies();
+    forgetDigests();
+    fs.rmSync(source());
+    writeRawRecord("{ not json\n");
+    const before = fs.readFileSync(recordFile(box.home, "claude"), "utf8");
+
+    const result = await setup("claude", "refresh", only);
+
+    assert.equal(result.status, 0, result.err);
+    assert.equal(readRule("claude", POLICY), "# policy\n");
+    assert.match(result.err, /the install record .* is unreadable or not of the expected shape/);
+    assert.match(result.out, /Left in place \(not installed by this step\): .*acme-policy\.md/);
+    assert.equal(fs.readFileSync(recordFile(box.home, "claude"), "utf8"), before);
+    assert.deepEqual(backupDirs("claude"), []);
+  });
+
+  test("a hostile record: only the policy of the rules directory goes; an outside file and a non-policy stay", async () => {
+    installPolicies();
+    put(path.join(box.home, ".claude", "agents", "outside.md"), "# outside\n");
+    put(rule("claude", "70-other.md"), "# other\n");
+    forgetDigests();
+    fs.rmSync(source());
+    writeRawRecord(
+      `${JSON.stringify({
+        version: 1,
+        cli: "claude",
+        placements: [
+          policyPlacement(),
+          {
+            kind: "path",
+            path: ".claude/agents/outside.md",
+            source: "artifacts/org/policies/outside.md",
+            type: "file",
+            sha256: digestOf("# outside\n"),
+          },
+          {
+            kind: "path",
+            path: ".claude/rules/70-other.md",
+            source: "artifacts/org/rules/70-other.md",
+            type: "file",
+            sha256: digestOf("# other\n"),
+          },
+        ],
+      })}\n`,
+    );
+
+    const result = await setup("claude", "refresh", only);
+
+    assert.equal(result.status, 0, result.err);
+    assert.equal(fs.existsSync(rule("claude", POLICY)), false);
+    assert.equal(
+      fs.readFileSync(path.join(box.home, ".claude", "agents", "outside.md"), "utf8"),
+      "# outside\n",
+    );
+    assert.equal(readRule("claude", "70-other.md"), "# other\n");
+    assert.match(result.out, /Left in place \(not installed by this step\): 70-other\.md\n/);
+    assert.deepEqual(backupDirs("claude"), []);
+  });
+
+  test("a record with a path that escapes the CLI root is damaged as a whole: nothing is removed", async () => {
+    installPolicies();
+    put(path.join(box.home, "outside.md"), "# outside\n");
+    forgetDigests();
+    fs.rmSync(source());
+    writeRawRecord(
+      `${JSON.stringify({
+        version: 1,
+        cli: "claude",
+        placements: [
+          policyPlacement(),
+          { ...policyPlacement("outside.md"), path: ".claude/rules/../../outside.md" },
+        ],
+      })}\n`,
+    );
+
+    const result = await setup("claude", "refresh", only);
+
+    assert.equal(result.status, 0, result.err);
+    assert.equal(readRule("claude", POLICY), "# policy\n");
+    assert.equal(fs.readFileSync(path.join(box.home, "outside.md"), "utf8"), "# outside\n");
+    assert.match(result.err, /is unreadable or not of the expected shape/);
+  });
+});
+
+describe("a refresh in a two-root run of a policy placed before the digest record", () => {
+  test("neither removed nor listed: the install record removes it", async () => {
+    installPolicies();
+    recordPolicy();
+    forgetDigests();
+    fs.writeFileSync(rule("claude", POLICY), "my edit\n");
+    put(rule("claude", "99-mine.md"), "mine\n");
+
+    const result = await setup("claude", "refresh", { ...only, org });
+
+    assert.equal(result.status, 0, result.err);
+    assert.equal(readRule("claude", POLICY), "my edit\n");
+    assert.match(result.out, /Left in place \(not installed by this step\): 99-mine\.md\n/);
+    assert.doesNotMatch(leftInPlace(result.out), /acme-policy/);
+    assert.deepEqual(backupDirs("claude"), []);
   });
 });

@@ -2,6 +2,7 @@
 // restricted to their rules steps (not a test file itself). The sandbox is that of setup-steps-rules-fixtures.ts.
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -11,6 +12,7 @@ import { copilotDescriptor } from "../lib/setup/cli-copilot.ts";
 import { geminiDescriptor } from "../lib/setup/cli-gemini.ts";
 import type { Cli, OrgRoots } from "../lib/setup/context.ts";
 import type { SetupDescriptor, StepId } from "../lib/setup/descriptor.ts";
+import { recordFile, writeRecord } from "../lib/setup/install-record-file.ts";
 import { distributionTargets } from "../lib/setup/steps-distribution.ts";
 import { put } from "./setup-home-link-fixtures.ts";
 import { PICKS, VALIDATION, box, runRules, type RulesRun } from "./setup-steps-rules-fixtures.ts";
@@ -128,3 +130,35 @@ export function orgRootsFor(cli: Cli): OrgRoots {
   }
   return { dir, staging };
 }
+
+export const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+/** The record placement of an organization policy of claude, `acme-policy.md` by default, with the digest of `text`. */
+export const policyPlacement = (name = "acme-policy.md", text = "# policy\n") => ({
+  kind: "path" as const,
+  path: `.claude/rules/${name}`,
+  source: `artifacts/org/policies/${name}`,
+  type: "file" as const,
+  sha256: digestOf(text),
+});
+
+/** The install record of claude as the previous version wrote it for the policy: its placement, with the digest of its bytes. */
+export function recordPolicy(): void {
+  writeRecord(box.home, "claude", [policyPlacement()]);
+}
+
+/** The install record of claude as given, whatever its entries: a damaged or a hostile one. */
+export function writeRawRecord(text: string): void {
+  fs.mkdirSync(path.dirname(recordFile(box.home, "claude")), { recursive: true });
+  fs.writeFileSync(recordFile(box.home, "claude"), text);
+}
+
+/** Forget the digest record of claude, as a previous version without it left the home. */
+export const forgetDigests = (): void => fs.rmSync(recordFileOf("claude"), { force: true });
+
+/** The `Left in place` line of a run's output, or nothing: the existing-files listing names a policy before the refresh. */
+export const leftInPlace = (out: string): string =>
+  out
+    .split("\n")
+    .filter((l) => l.includes("Left in place"))
+    .join("\n");
