@@ -236,10 +236,14 @@ describe("R2: each row of the table is pinned against the usage text of the entr
       ),
     );
 
+  /** Spec 0320 R14: `--org-dir` of `usage price` is a launcher-only option; the worker takes it out before the module runs. */
+  const LAUNCHER_ONLY = new Set(["--org-dir"]);
+
   for (const sub of USAGE_SUBCOMMANDS) {
     // test-select: loads scripts/usage-*.ts
     test(`${sub.name}: the options of the table are exactly the options of the usage text of scripts/usage-${sub.name}.ts`, () => {
-      assert.deepEqual([...tableOptions(sub)].sort(), [...usageTextOptions(sub.name)].sort());
+      const table = [...tableOptions(sub)].filter((option) => !LAUNCHER_ONLY.has(option));
+      assert.deepEqual(table.sort(), [...usageTextOptions(sub.name)].sort());
     });
   }
 
@@ -295,6 +299,8 @@ describe("R2: each row of the table is pinned against the usage text of the entr
         const head = [...(shape.module === undefined ? [] : [shape.module]), ...positionals];
         for (const option of shape.options) {
           if (NETWORK.has(option.name)) continue;
+          // The launcher's worker takes a launcher-only option out before the module runs (crewrig-usage-price-org.test.ts).
+          if (LAUNCHER_ONLY.has(option.name)) continue;
           const value = option.takesValue ? [VALUES[option.name] ?? "x"] : [];
           probes.push({
             label: `${sub.name} ${shape.module ?? ""} ${option.name}`.replace(/\s+/g, " "),

@@ -260,7 +260,7 @@ line. A present one that is not valid stops the command with exit code 1 and nam
 | --- | --- |
 | `AGENTS.org.md` | The organization's rules, installed as rule file `66` of each AI CLI. |
 | `mcp-servers.org.json` | MCP servers, under `mcpServers`, added to the MCP configuration of each AI CLI. |
-| `model-prices.org.json` | The organization's model prices; `build` and `setup` check it. |
+| `model-prices.org.json` | The organization's model prices; `build` and `setup` check it, and `node crewrig usage price` prices with it (`--org-dir <path>`, else the working directory). |
 | `model-mappings/<cli>.org.yml` | The models of one AI CLI (`claude`, `gemini`, `copilot` or `antigravity`), merged over CrewRig's. |
 | `artifacts/org/`, `artifacts/community/` | The two tiers of components: `skills/`, `agents/`, `commands/`, `policies/`, `mcp-servers/` and `themes/`. `setup` asks once per tier. |
 | `extensions/org/` | Reserved for organization extensions; this version reads nothing in it. |
@@ -295,8 +295,9 @@ the pin.
 
 `node crewrig <command> [arguments...]` runs the pinned CrewRig version in your working
 directory with your arguments unchanged and returns its exit code. The commands are
-`init`, `build`, `setup`, `update` and the optional `author` commands; any other command exits with code 2, except
-the internal `extension` family described in "Install an extension".
+`init`, `build`, `setup`, `update` and the optional `author` commands, and the `usage price` form of the `usage` family
+that reads this directory; any other command exits with code 2, except the families `usage`, `mempalace`, `history`,
+`machine` and the internal `extension` family described in "Install an extension".
 
 | Command | Options |
 | --- | --- |
@@ -304,6 +305,7 @@ the internal `extension` family described in "Install an extension".
 | `build` | `--org-dir <path>` |
 | `setup` | `--cli <claude\|gemini\|copilot\|antigravity>` (required), `--org-dir <path>`, `--answer <id>=<value>` (repeatable) |
 | `update` | the same as `setup` |
+| `usage price` | `--org-dir <path>`, at most once; the working directory when absent |
 
 `--org-dir` names the organization repository when you run the command from another
 directory. Once started, `build`, `setup` and `update` exit with 0 (success), 1 (failure) or 2 (usage

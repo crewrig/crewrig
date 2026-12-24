@@ -17,18 +17,18 @@ import { parseJson } from "../extension/json-ordered.ts";
 import type { JsonValue } from "../extension/types.ts";
 import { checkFile } from "../model-mappings/check-file.ts";
 import { MCP_RESERVED_NAMES, orgMcpToNative } from "../org-mcp.ts";
-import type { SetupCtx } from "./context.ts";
 import { linkProblems } from "./org-link-walk.ts";
 import { mappingSafetyProblems } from "./org-mapping-safety.ts";
 import { checkOrgMcpServer, orgMcpClaudeArgv, orgMcpManifestWarnings } from "./org-mcp-fold.ts";
 import { escapeBidi } from "./org-mcp-members.ts";
 import {
-  isAbsentOverlayFile,
-  ORGANIZATION_OWNED_ENTRIES,
-  OverlayLinkError,
-  overlayPath,
-  refuseEscapingLink,
-} from "./org-roots.ts";
+  inspect,
+  inspectPrices,
+  type Overlay,
+  type OverlayResult as Result,
+  reasonOf,
+} from "./org-overlay-read.ts";
+import { ORGANIZATION_OWNED_ENTRIES } from "./org-roots.ts";
 import { frameworkNameProblems } from "./tier-components.ts";
 import { absentHomeResults, tierAuthoredProblems, tierAuthoredWarnings } from "./tier-preflight.ts";
 
@@ -38,20 +38,6 @@ export const MAPPING_TARGETS: readonly string[] = ["claude", "gemini", "copilot"
 /** The tier directories of the organization whose links the preflight walks (spec 0315 delta-04 R18). */
 const TIER_DIRS: readonly string[] = ["artifacts/community", "artifacts/org"];
 
-/** One overlay as the preflight read it: its relative name, its path and its text (empty text is the absent case). */
-interface Overlay {
-  readonly rel: string;
-  readonly file: string;
-  readonly text: string;
-}
-
-/** The outcome of one overlay: absent, or the reasons it is malformed (none when valid). */
-interface Result {
-  readonly rel: string;
-  readonly absent: boolean;
-  readonly problems: readonly string[];
-}
-
 export interface PreflightRequest {
   readonly orgDir: string;
   readonly command: "build" | "setup";
@@ -60,36 +46,6 @@ export interface PreflightRequest {
   readonly versionRoot: string;
   /** The js-yaml namespace the command loaded, read by the mapping checks of org-mapping-safety.ts. */
   readonly yaml: unknown;
-}
-
-function reasonOf(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error);
-  return text.split("\n")[0] ?? "";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** The context of a run whose overlays are all in `orgDir`: the table of org-roots then routes every overlay there. */
-function overlayCtx(orgDir: string): Pick<SetupCtx, "repoDir" | "org"> {
-  return { repoDir: orgDir, org: { dir: orgDir, staging: orgDir } };
-}
-
-/** Read one overlay of the organization directory and validate it; its path comes from the table (spec 0315 R16). */
-function inspect(orgDir: string, rel: string, validate: (overlay: Overlay) => string[]): Result {
-  let file: string;
-  try {
-    file = overlayPath(overlayCtx(orgDir), rel);
-  } catch (error) {
-    if (error instanceof OverlayLinkError) return { rel, absent: false, problems: [error.message] };
-    throw error;
-  }
-  if (isAbsentOverlayFile(file)) return { rel, absent: true, problems: [] };
-  if (!fs.statSync(file).isFile())
-    return { rel, absent: false, problems: [`${rel}: is not a regular file`] };
-  const text = fs.readFileSync(file, "utf8");
-  return { rel, absent: false, problems: validate({ rel, file, text }) };
 }
 
 /** AGENTS.org.md: any text is valid, so only the regular file of `inspect` is required (spec 0315 R20). */
@@ -121,21 +77,6 @@ function mcpProblems(overlay: Overlay): string[] {
     }
   }
   return problems;
-}
-
-/** model-prices.org.json: a JSON object whose `entries` and `copilot`, when present, are objects (spec 0315 R23). */
-function pricesProblems(overlay: Overlay): string[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(overlay.text);
-  } catch (error) {
-    return [`${overlay.rel}: not valid JSON: ${reasonOf(error)}`];
-  }
-  if (!isRecord(parsed)) return [`${overlay.rel}: the root is not an object`];
-  const doc = parsed;
-  return ["entries", "copilot"]
-    .filter((key) => Object.hasOwn(doc, key) && !isRecord(doc[key]))
-    .map((key) => `${overlay.rel}: ${key} is not an object`);
 }
 
 /**
@@ -193,7 +134,7 @@ function inspectAll(request: PreflightRequest) {
       warnings.push(...orgMcpManifestWarnings(overlay.text, overlay.rel));
       return mcpProblems(overlay);
     }),
-    inspect(orgDir, "model-prices.org.json", pricesProblems),
+    inspectPrices(orgDir),
     ...unknownMappingNames(orgDir).concat(absentHomeResults(orgDir)),
     ...MAPPING_TARGETS.map((target) =>
       inspect(orgDir, `model-mappings/${target}.org.yml`, (overlay) =>

@@ -30,7 +30,7 @@ const WINDOWS = {
   ids: ["windows-crewrig-launcher", "windows-crewrig-launcher-b", "windows-crewrig-launcher-c"],
 };
 /**
- * The Linux files that no Windows shard runs: the floor case (simulated versions below Node.js 24), the author suites (windows-crewrig-author) and the
+ * The Linux files that no Windows shard runs: the floor case (simulated versions below Node.js 24), the author suites and the usage price organization suite (windows-crewrig-author, spec 0320 R14) and the
  * POSIX-only suite of the feedback route (a `python3` shim on a sh PATH, spec 0323 R5).
  */
 const LINUX_ONLY = [
@@ -40,6 +40,7 @@ const LINUX_ONLY = [
   "crewrig-author-promote.test.ts",
   "crewrig-author-format.test.ts",
   "crewrig-author-dispatch.test.ts",
+  "crewrig-usage-price-org.test.ts",
   "crewrig-feedback-routing.test.ts",
 ];
 

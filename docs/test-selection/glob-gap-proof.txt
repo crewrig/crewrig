@@ -265,7 +265,7 @@ A scripts/lib/yq-accessors/render.ts | code edge: entry scripts/tests/ci-split-p
 W scripts/*.ts | pattern read, scripts/tests/ci-split-proof.test.ts; 1 literal(s)
 
 ## ci-push-unfiltered
-closure a203cf0e6fcaff00; paths 49 -> 56; class A
+closure 147b9ae90b5ca9da; paths 50 -> 57; class A
 A package-lock.json | code edge: entry scripts/tests/ci-concurrency-lanes.test.ts, chain scripts/tests/ci-concurrency-lanes.test.ts -> scripts/lib/yq-accessors/index.ts -> scripts/lib/yq-accessors/load.ts -> package-lock.json
 A scripts/tests/crewrig-author-check.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-author-check.test.ts
 A scripts/tests/crewrig-author-evals.test.ts | code edge: entry scripts/tests/ci-launcher-shards.test.ts, chain scripts/tests/ci-launcher-shards.test.ts -> scripts/tests/crewrig-author-evals.test.ts
@@ -1438,7 +1438,7 @@ A scripts/tests/lib/yaml-lib.ts | code edge: entry scripts/tests/skill-evals-att
 W hooks/*.ts | pattern read, scripts/lib/governance/skill-versions.ts; 1 literal(s)
 
 ## build-components-ts
-closure 65f6ca63c79788f6; paths 96 -> 255; class B
+closure 44bc749f6b11d2eb; paths 96 -> 255; class B
 B scripts/lib/crewrig-cli/** | class B, 75% directory cover; code edge: entry scripts/tests/build-components-cli.test.ts, chain scripts/tests/build-components-cli.test.ts -> scripts/lib/crewrig-cli/args.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/build-components-cli.test.ts, chain scripts/tests/build-components-cli.test.ts -> scripts/lib/extension/args.ts
 B scripts/lib/history-import/** | class B, 75% directory cover; code edge: entry scripts/tests/format-reference.test.ts, chain scripts/tests/format-reference.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/history.ts -> scripts/lib/history-import/sources.ts -> scripts/lib/history-import/antigravity-staging.ts
@@ -1632,7 +1632,7 @@ S extensions/core/hello-world/** | class S, suite scan: scripts/tests/extension-
 closure 4fd9bc85b45c4270; paths 6 -> 6; class none
 
 ## crewrig-extension-ts
-closure d05757135884db80; paths 40 -> 72; class A
+closure 10b7c2e2de5b25a9; paths 40 -> 72; class A
 A scripts/build-antigravity-extension.ts | code edge: entry scripts/tests/install-extension-injected.test.ts, chain scripts/tests/install-extension-injected.test.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | code edge: entry scripts/tests/install-extension-injected.test.ts, chain scripts/tests/install-extension-injected.test.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-extension-e2e.test.ts, chain scripts/tests/crewrig-extension-e2e.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts
@@ -1734,7 +1734,7 @@ B scripts/tests/lib/workflow-union.ts | class B, 75% directory cover; code edge:
 B scripts/tests/lib/yaml-lib.ts | class B, 75% directory cover; code edge: entry scripts/tests/check-comment-size-ci-wiring.test.ts, chain scripts/tests/check-comment-size-ci-wiring.test.ts -> scripts/tests/lib/yaml-lib.ts
 
 ## crewrig-launcher-ts-b
-closure 1b3c64bf68f1ac13; paths 55 -> 101; class A
+closure 8f9cd9671ae518ec; paths 55 -> 101; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-author-dispatch.test.ts, chain scripts/tests/crewrig-author-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -1873,10 +1873,10 @@ closure a353ec37731ee200; paths 6 -> 6; class none
 closure 5b4e7cd769b9e6e6; paths 6 -> 6; class none
 
 ## crewrig-module-type-node-24-0
-closure 70228bb0715bc74a; paths 9 -> 9; class none
+closure 97e78611afb0088f; paths 9 -> 9; class none
 
 ## crewrig-launcher-ts
-closure 1b3c64bf68f1ac13; paths 55 -> 101; class A
+closure 8f9cd9671ae518ec; paths 55 -> 101; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (crewrig-launcher-ts, crewrig-launcher-ts-b): code edge: entry scripts/tests/crewrig-author-dispatch.test.ts, chain scripts/tests/crewrig-author-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -2108,7 +2108,7 @@ C scripts/lib/governance/taskfile-tree-guard.ts | R17 companions of the root Tas
 closure 6ae2b84e67272bdf; paths 6 -> 6; class none
 
 ## setup-modules-ts
-closure 295de63cf9ead631; paths 190 -> 387; class B
+closure 5d19ba514878cc22; paths 190 -> 387; class B
 B scripts/lib/build-components/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-stdlib-closure.test.ts, chain scripts/tests/setup-stdlib-closure.test.ts -> scripts/lib/setup/tier-build.ts -> scripts/lib/build-components/main.ts -> scripts/lib/build-components/emit-agents.ts -> scripts/lib/build-components/agent-tools.ts
 B scripts/lib/crewrig-cli/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/args.ts
 B scripts/lib/extension/** | class B, 75% directory cover; code edge: entry scripts/tests/setup-tier-mcp-operator-override.test.ts, chain scripts/tests/setup-tier-mcp-operator-override.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/crewrig-cli.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/extension.ts -> scripts/lib/extension/build-main.ts -> scripts/lib/extension/args.ts
@@ -2323,7 +2323,7 @@ closure 860d4d9437a31882; paths 42 -> 42; class none
 closure ad54c39ca2d91d08; paths 25 -> 25; class none
 
 ## windows-crewrig-author
-closure 0e0ac5330c4b983e; paths 53 -> 59; class A
+closure cc739e360e8e256b; paths 55 -> 61; class A
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-author-check.test.ts, chain scripts/tests/crewrig-author-check.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts
 A scripts/manage-antigravity-component.ts | code edge: entry scripts/tests/crewrig-author-dispatch.test.ts, chain scripts/tests/crewrig-author-dispatch.test.ts -> scripts/tests/lib/author-rig.ts -> scripts/lib/crewrig-cli/author/check.ts -> scripts/lib/crewrig-cli/compile.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-authored-route.ts -> scripts/lib/manage/descriptors.ts -> scripts/manage-antigravity-component.ts
 A scripts/manage-claude-component.ts | code edge: entry scripts/tests/crewrig-author-dispatch.test.ts, chain scripts/tests/crewrig-author-dispatch.test.ts -> scripts/tests/lib/author-rig.ts -> scripts/lib/crewrig-cli/author/check.ts -> scripts/lib/crewrig-cli/compile.ts -> scripts/lib/setup/tier-authored.ts -> scripts/lib/setup/tier-authored-route.ts -> scripts/lib/manage/descriptors.ts -> scripts/manage-claude-component.ts
@@ -2332,7 +2332,7 @@ A scripts/manage-workspace-component.ts | code edge: entry scripts/tests/crewrig
 A scripts/usage-task.ts | code edge: entry scripts/tests/crewrig-author-evals.test.ts, chain scripts/tests/crewrig-author-evals.test.ts -> scripts/usage-task.ts
 
 ## windows-crewrig-extension
-closure 244bec388fe93c07; paths 41 -> 72; class A
+closure 4acef092266bf99d; paths 41 -> 72; class A
 A scripts/build-antigravity-extension.ts | code edge: entry scripts/tests/install-plugin-windows-space.test.ts, chain scripts/tests/install-plugin-windows-space.test.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
 A scripts/build-claude-plugin.ts | code edge: entry scripts/tests/install-plugin-windows-space.test.ts, chain scripts/tests/install-plugin-windows-space.test.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-claude-plugin.ts
 A scripts/build-components.ts | code edge: entry scripts/tests/crewrig-extension-e2e.test.ts, chain scripts/tests/crewrig-extension-e2e.test.ts -> scripts/tests/lib/launcher-rig.ts -> scripts/build-components.ts
@@ -2372,7 +2372,7 @@ closure 5afc87b2563d40a1; paths 18 -> 18; class none
 closure 0225b9055cef8150; paths 19 -> 19; class none
 
 ## windows-crewrig-launcher-b
-closure 4ee0fb73b95761f5; paths 55 -> 103; class A
+closure 5db55b8f13c75dec; paths 55 -> 103; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -2423,7 +2423,7 @@ R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windo
 S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## windows-crewrig-launcher-c
-closure 4ee0fb73b95761f5; paths 55 -> 103; class A
+closure 5db55b8f13c75dec; paths 55 -> 103; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -2474,7 +2474,7 @@ R docs/agent-shell-environment.md | shard group (windows-crewrig-launcher, windo
 S docs/cli-matrix/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): class S, suite scan: scripts/build-cli-matrix.ts scans tracked files by pattern (scripts/lib/build-cli-matrix/run.ts:14)
 
 ## windows-crewrig-launcher
-closure 4ee0fb73b95761f5; paths 55 -> 103; class A
+closure 5db55b8f13c75dec; paths 55 -> 103; class A
 A artifacts/core/skills/init-expertise/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-expertise/scripts/lint-config-file.ts
 A artifacts/core/skills/init-team/scripts/** | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-template-lookup.test.ts, chain scripts/tests/crewrig-template-lookup.test.ts -> artifacts/core/skills/init-team/scripts/lint-config-file.ts
 A scripts/build-antigravity-extension.ts | shard group (windows-crewrig-launcher, windows-crewrig-launcher-b, windows-crewrig-launcher-c): code edge: entry scripts/tests/crewrig-runtime-dispatch.test.ts, chain scripts/tests/crewrig-runtime-dispatch.test.ts -> scripts/tests/lib/runtime-rig.ts -> scripts/lib/crewrig-cli/runtime/run.ts -> scripts/lib/crewrig-cli/runtime/extension.ts -> scripts/lib/crewrig-cli/extension/index.ts -> scripts/lib/crewrig-cli/extension/install.ts -> scripts/lib/install/antigravity-plugin.ts -> scripts/lib/install/plugin-common.ts -> scripts/lib/extension/plugin-main.ts -> scripts/build-antigravity-extension.ts
@@ -2534,7 +2534,7 @@ closure 6ebd2f10ca0ea527; paths 18 -> 18; class none
 closure c3db3b60236a1ce4; paths 18 -> 18; class none
 
 ## windows-build-components
-closure f935cebdebeb7e56; paths 29 -> 34; class none
+closure 6c7ea106ce92abfc; paths 29 -> 34; class none
 R docs/cli-matrix.md | declared read, audit row windows-build-components (docs/test-selection.md, Per-capability audit)
 R ci/task-pin.json | declared read, audit row windows-build-components (docs/test-selection.md, Per-capability audit)
 S ci/capabilities/** | class S, suite scan: scripts/lib/ci-parity/reference-read.ts scans tracked files by pattern (scripts/lib/ci-parity/reference-read.ts:177)
@@ -2586,7 +2586,7 @@ A tests/e2e/lib/probe_c_resolve.ts | code edge: entry scripts/tests/windows-e2e-
 A tests/e2e/lib/toml_subset.ts | code edge: entry scripts/tests/windows-e2e-harness.test.ts, chain scripts/tests/windows-e2e-harness.test.ts -> scripts/tests/lib/windows-e2e-inproc.ts -> tests/e2e/lib/toml_subset.ts
 
 ## windows-setup-units
-closure 23a2eacd72509439; paths 21 -> 24; class none
+closure 98a1fd168ba445f1; paths 21 -> 24; class none
 R ci/task-pin.json | declared read, audit row windows-setup-units (docs/test-selection.md, Per-capability audit)
 R .gitlab-ci.yml | declared read, audit row windows-setup-units (docs/test-selection.md, Per-capability audit)
 S ci/capabilities/** | class S, scan declared by scripts/tests/setup-references.test.ts (spec 0325 R15)

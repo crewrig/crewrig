@@ -82,6 +82,17 @@ function parseArgs(argv) {
       case '--cross-check':
         opts.crossCheck = argv[++i];
         break;
+      // The three flags below are written by the launcher's worker only (spec 0320 R14; runtime/usage-price-org.ts). The
+      // launcher refuses them from a user, so they are not options of the command.
+      case '--org-table':
+        opts.orgTable = argv[++i];
+        break;
+      case '--org-table-sha256':
+        opts.orgTableSha256 = argv[++i];
+        break;
+      case '--org-table-absent':
+        opts.orgTableAbsent = true;
+        break;
       default:
         throw new Error(`unrecognized argument: ${a}`);
     }
@@ -105,6 +116,15 @@ function selectorFrom(opts) {
   return selector;
 }
 
+// orgOf(opts) — the organization table of a launcher run (spec 0320 R14). The launcher checks `model-prices.org.json` of
+// the organization directory and passes the file with its SHA-256, or `--org-table-absent` when there is none, so no
+// price of the launcher form reads a file of the version root. A checkout run passes neither and keeps its own table.
+function orgOf(opts) {
+  if (opts.orgTableAbsent) return store.emptyOrgTable();
+  if (opts.orgTable !== undefined) return store.readOrgTableFile(opts.orgTable, opts.orgTableSha256);
+  return undefined;
+}
+
 async function run(opts) {
   if (opts.refreshPricelist) {
     return pricelist.refresh({ sha: opts.sha });
@@ -112,10 +132,13 @@ async function run(opts) {
   if (opts.refreshFx) {
     return fx.refresh({ mirror: opts.fxMirror });
   }
+  const org = orgOf(opts);
   if (opts.crossCheck) {
     const pricelistSnapshot = pricelist.pinned();
-    const org = store.loadOrgTable();
-    const resolved = resolveModel.resolve(opts.crossCheck, { pricelist: pricelistSnapshot, org });
+    const resolved = resolveModel.resolve(opts.crossCheck, {
+      pricelist: pricelistSnapshot,
+      org: org || store.loadOrgTable(),
+    });
     await crosscheck.crossCheck(opts.crossCheck, { resolved });
     return null;
   }
@@ -125,6 +148,7 @@ async function run(opts) {
     currency: opts.currency || 'USD',
     asOfToday: !!opts.asOfToday,
     store: !opts.noStore,
+    org,
   };
 
   if (opts.rollup) {

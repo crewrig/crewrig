@@ -160,24 +160,29 @@ function lookupEntry(table, key) {
 
 // followAlias — re-resolves an aliasOf target against the SAME pinned
 // snapshot, depth-capped at 4, cycle-guarded via a visited set.
-function followAlias(key, entry, initialStep, { pricelist, org }) {
+// `source` names the table the entry reached was read from: 'org' (the organization price list) or 'primary' (the pinned
+// snapshot). An alias target found in the organization table is an 'org' entry, as the entry it replaces was.
+function followAlias(key, entry, initialStep, { pricelist, org }, initialSource) {
   let curKey = key;
   let curEntry = entry;
   let step = initialStep;
+  let source = initialSource;
   const visited = new Set([key]);
   let depth = 0;
   while (curEntry && typeof curEntry.aliasOf === 'string' && depth < MAX_DEPTH) {
     const target = curEntry.aliasOf;
     if (visited.has(target)) break; // cycle guard
     visited.add(target);
-    const nextEntry = lookupEntry(org.entries, target) || lookupEntry(pricelist.entries, target);
+    const inOrg = lookupEntry(org.entries, target);
+    const nextEntry = inOrg || lookupEntry(pricelist.entries, target);
     if (!nextEntry) break;
     curKey = target;
     curEntry = nextEntry;
     step = 'alias';
+    source = inOrg ? 'org' : 'primary';
     depth += 1;
   }
-  return { key: curKey, entry: curEntry, step };
+  return { key: curKey, entry: curEntry, step, source };
 }
 
 // familyFallback — a same-family fallback over the PRIMARY SOURCE only
@@ -213,6 +218,7 @@ function finalize(followed) {
     entryKey: followed.key,
     entry: followed.entry,
     step: followed.step,
+    source: followed.source,
     family: followed.step === 'family',
   };
 }
@@ -237,24 +243,24 @@ function resolve(modelId, opts) {
     const inOrg = lookupEntry(org.entries, cand);
     const inPrimary = lookupEntry(pricelist.entries, cand);
     if (inOrg && inPrimary) {
-      return finalize(followAlias(cand, inOrg, 'org-exact', { pricelist, org }));
+      return finalize(followAlias(cand, inOrg, 'org-exact', { pricelist, org }, 'org'));
     }
     if (inPrimary) {
-      return finalize(followAlias(cand, inPrimary, 'exact', { pricelist, org }));
+      return finalize(followAlias(cand, inPrimary, 'exact', { pricelist, org }, 'primary'));
     }
   }
 
   // (e) family fallback.
   const familyHit = familyFallback(plainClosure, pricelist);
   if (familyHit) {
-    return finalize(followAlias(familyHit.key, familyHit.entry, 'family', { pricelist, org }));
+    return finalize(followAlias(familyHit.key, familyHit.entry, 'family', { pricelist, org }, 'primary'));
   }
 
   // (f) org-added — a candidate the org table alone declares.
   for (const cand of fullClosure) {
     const inOrg = lookupEntry(org.entries, cand);
     if (inOrg) {
-      return finalize(followAlias(cand, inOrg, 'org-added', { pricelist, org }));
+      return finalize(followAlias(cand, inOrg, 'org-added', { pricelist, org }, 'org'));
     }
   }
 

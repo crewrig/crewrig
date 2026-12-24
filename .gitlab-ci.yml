@@ -1001,6 +1001,7 @@ ci-push-unfiltered:
         - "scripts/lib/**"
         - "scripts/tests/crewrig-author-format.test.ts"
         - "scripts/tests/crewrig-author-dispatch.test.ts"
+        - "scripts/tests/crewrig-usage-price-org.test.ts"
         - "package-lock.json"
         - "scripts/tests/crewrig-author-check.test.ts"
         - "scripts/tests/crewrig-author-evals.test.ts"
