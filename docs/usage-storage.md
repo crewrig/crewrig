@@ -142,7 +142,7 @@ Whichever caller does acquire the lock drains `pending/` in a loop — repeating
 MemPalace serves one write at a time, and a waiting write goes before a waiting read. A catch-up that sends its records without a pause can therefore keep every other MemPalace call waiting. A write-time catch-up leaves gaps for the other callers:
 
 - After each call, it waits three times as long as that call took.
-- The first call that times out ends the whole catch-up. What is left stays pending.
+- The first call that times out, cannot reach the daemon, or shows that MemPalace cannot serve the tool ends the whole catch-up. What is left stays pending.
 - It ends after 10 minutes in all. The next write starts another one.
 
 An explicit catch-up does not wait between calls, so other MemPalace calls are slower while it runs. Use it when a large backlog must be mirrored quickly.
@@ -153,7 +153,7 @@ The number of pending records can grow on a day of very heavy use. Nothing is lo
 
 When a mirror operation fails with a transport error (daemon unreachable), the `unreachable.stamp` file is written. Subsequent write operations check this stamp's age; if it is younger than the backoff window, no new catch-up is spawned, though pending markers continue to accumulate. Once the backoff expires, the next write spawns a fresh catch-up attempt. This prevents thundering-herd spawning when the daemon is down.
 
-A call that times out (2 seconds) means a busy daemon rather than an absent one. The stamp then records the timeout, and the backoff is 2 minutes instead of 10. MemPalace usually finishes such a write after the client has given up. The marker stays pending, and the next catch-up sends the same record again: MemPalace answers `already_exists` within a few milliseconds, and the record has one drawer. A record is therefore sent at most once per backoff period until an answer arrives.
+A call that times out (2 seconds) means a busy daemon rather than an absent one. The stamp then records the timeout, and the backoff is 2 minutes instead of 10. MemPalace usually finishes such a write after the client has given up. The marker stays pending, and the next catch-up sends the same record again: MemPalace answers `already_exists`, and the record has one drawer. That answer costs a few milliseconds once the call is served, but the call first waits its turn like any write, so on a busy daemon it can time out again. A write-time catch-up therefore sends such a record at most once per backoff period, and an explicit one can send it again at once.
 
 When MemPalace answers but cannot serve the call at all (an error without a `success` field, `isError`, or a malformed reply), the catch-up stops its pass after that one call, without writing the stamp, so a backlog costs at most one call per write. A failure MemPalace reports for one record (`success: false`) is logged, and the pass moves on to the next record.
 

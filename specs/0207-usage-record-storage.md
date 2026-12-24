@@ -78,13 +78,14 @@ text inside a usage record.
     (a) A catch-up run at a write opportunity SHALL leave the shared
     daemon free for other callers most of the time: after each call it
     SHALL wait three times as long as that call took, it SHALL end at the
-    first call that gets no answer in time, and it SHALL end after 10
-    minutes in all. The number of pending records MAY therefore grow on a
+    first call that gets no answer in time, that cannot reach the daemon,
+    or that shows that the daemon cannot serve the request at all, and it
+    SHALL end after 10 minutes in all. The number of pending records MAY therefore grow on a
     day of very heavy use.
     (b) After a call that got no answer in time, the next catch-up at a
-    write opportunity SHALL wait 2 minutes, because the daemon is busy. After
-    any other failure to reach the daemon it SHALL wait the longer,
-    configurable delay.
+    write opportunity SHALL wait 2 minutes, because the daemon is busy, or
+    the configurable delay when that one is shorter. After any other failure
+    to reach the daemon it SHALL wait the configurable delay.
     (c) A catch-up run on an explicit command SHALL NOT wait between calls
     and SHALL attempt every record pending when it starts, while the daemon
     answers. When it ends with records still pending, it SHALL say how many
