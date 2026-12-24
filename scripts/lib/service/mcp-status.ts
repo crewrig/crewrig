@@ -131,10 +131,13 @@ function callLines(call: CallOutcome, limitMs: number): string[] {
       `${head}*** TOKEN REFUSED ***`,
       `${pad}The listener refused the token read from ${call.source.file}.`,
     ];
+    const rotate = commandForm("task mempalace:rotate-token");
     if (call.source.variable !== null) {
       lines.push(`${pad}Check ${call.source.variable} first: it selected that file in this shell.`);
+      lines.push(`${pad}Only then rotate the token: ${rotate}`);
+    } else {
+      lines.push(`${pad}Rotate the token: ${rotate}`);
     }
-    lines.push(`${pad}Only then rotate the token: ${commandForm("task mempalace:rotate-token")}`);
     return lines;
   }
   if (call.kind === "failed") return [`${head}*** FAILED *** ${call.reason}`];

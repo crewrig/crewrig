@@ -112,8 +112,29 @@ describe("the timed call in the report, in-process with a 0.3 s limit", () => {
       assert.match(r.out, /calls:\s+\*\*\* TOKEN REFUSED \*\*\*/);
       assert.ok(r.out.includes(file), "the file read is not named");
       assert.match(r.out, /Check MEMPALACE_MCP_TOKEN_FILE first/);
-      assert.match(r.out, /rotate-token/);
+      assert.match(r.out, /Only then rotate the token: .*rotate-token/);
       assert.ok(r.out.indexOf("Check MEMPALACE_MCP_TOKEN_FILE") < r.out.indexOf("rotate-token"));
+      assert.equal(r.rc, 1);
+      assert.ok(!r.out.includes(TOKEN), "the token is printed");
+    } finally {
+      await s.close();
+    }
+  });
+
+  test("a refused token read from the default file, with no variable, gives the rotation on its own", async () => {
+    const home = newHome("rep-refused-default");
+    const s = await standIn(401, undefined, {
+      token: TOKEN,
+      palace: { kind: "http", status: 403 },
+    });
+    plantToken(home, TOKEN);
+    try {
+      const r = await report(home, at(s.port));
+      assert.match(r.out, /calls:\s+\*\*\* TOKEN REFUSED \*\*\*/);
+      assert.match(r.out, /The listener refused the token read from .+\.\n/);
+      assert.match(r.out, /Rotate the token: .*rotate-token/);
+      assert.doesNotMatch(r.out, /Only then/, "a dangling 'Only then' with no variable to check");
+      assert.doesNotMatch(r.out, /Check MEMPALACE_\w+ first/);
       assert.equal(r.rc, 1);
       assert.ok(!r.out.includes(TOKEN), "the token is printed");
     } finally {
@@ -208,4 +229,42 @@ describe("the timed call in the report, in-process with a 0.3 s limit", () => {
     assert.match(down.out, /state:\s+NOT SERVING/);
     assert.match(down.out, /calls:\s+NOT TESTED \(no listener answers \/healthz\)/);
   });
+
+  // The supervisor answer `none` (no supervised process) needs a manager that reports no PID. A stub launchctl or
+  // systemctl in CREWRIG_TEST_SERVICE_BIN_DIR does that without querying the real manager; exec.ts honours the stub
+  // off Windows only, so the test is skipped there (no stub exists for the task scheduler).
+  test(
+    "no supervised process runs: no token is sent, the call is NOT TESTED with that reason, exit 1",
+    { skip: process.platform === "win32" ? "no bin-dir stub for schtasks" : false },
+    async () => {
+      const home = newHome("rep-nonone");
+      const bin = path.join(home, "stub-bin");
+      fs.mkdirSync(bin);
+      for (const tool of ["launchctl", "systemctl"]) {
+        const file = path.join(bin, tool);
+        fs.writeFileSync(file, "#!/bin/sh\nexit 0\n");
+        fs.chmodSync(file, 0o755);
+      }
+      const s = await standIn(401, undefined, { token: TOKEN });
+      plantToken(home, TOKEN);
+      const prior = process.env["CREWRIG_TEST_SERVICE_BIN_DIR"];
+      process.env["CREWRIG_TEST_SERVICE_BIN_DIR"] = bin;
+      try {
+        const r = await report(home, {
+          MEMPALACE_MCP_HOST: "127.0.0.1",
+          MEMPALACE_MCP_PORT: String(s.port),
+          MEMPALACE_MCP_LISTENER_PID: "4242",
+        });
+        assert.deepEqual(s.authSeen, [], "a token was sent with no supervised process");
+        assert.match(r.out, /owner:\s+UNVERIFIABLE \(listener PID 4242, expected PID unknown\)/);
+        assert.match(r.out, /calls:\s+NOT TESTED \(no supervised process runs\)/);
+        assert.equal(r.rc, 1, r.out);
+        assert.ok(!r.out.includes(TOKEN), "the token is printed");
+      } finally {
+        if (prior === undefined) delete process.env["CREWRIG_TEST_SERVICE_BIN_DIR"];
+        else process.env["CREWRIG_TEST_SERVICE_BIN_DIR"] = prior;
+        await s.close();
+      }
+    },
+  );
 });
