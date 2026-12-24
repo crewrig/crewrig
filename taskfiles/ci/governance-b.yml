@@ -127,8 +127,8 @@ tasks:
     desc: Flag the chained-test exit pattern and bare or broad excepts in scripts/ and hooks/ (pre-push mirror of the CI job)
     cmds:
       - '{{.NODE_SCRIPTS}}/check-scripting-conventions.ts'
-  # Spec 0325 R3, R4: the test-selection governance check and its self-test (the 0281 pattern). #2431: the glob gap
-  # proof and ledger must be current (test-select-replay.ts --gap-globs --check, after the graph check).
+  # Spec 0325 R3, R4: the test-selection governance check and its self-test (the 0281 pattern). #2431, #2599: the generated
+  # paths (their `# gap` marks) and the ledger must match the plan (test-select-replay.ts --gap-globs --check, after the graph check).
   check-test-select:
     desc: Check the test-selection graph has no undeclared opaque site, unresolvable import or empty declared glob (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml

@@ -147,6 +147,8 @@ capabilities:
       - "scripts/tests/test-select-gap-scans.test.ts" # gap
       - "scripts/tests/test-select-gap-scans-run.test.ts" # gap
       - "scripts/tests/test-select-gap-libscans.test.ts" # gap
+      - "scripts/tests/test-select-gap-marks.test.ts" # gap
+      - "scripts/tests/test-select-gap-merge.test.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

@@ -1164,6 +1164,8 @@ ci-parity:
         - "scripts/tests/test-select-gap-scans.test.ts"
         - "scripts/tests/test-select-gap-scans-run.test.ts"
         - "scripts/tests/test-select-gap-libscans.test.ts"
+        - "scripts/tests/test-select-gap-marks.test.ts"
+        - "scripts/tests/test-select-gap-merge.test.ts"
     paths:
       - .ci-cache/
   script:

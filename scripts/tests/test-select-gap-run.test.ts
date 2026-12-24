@@ -1,5 +1,6 @@
-// #2431: `test-select-replay.ts --gap-globs [--write|--check]` over a mkdtemp git repository (gap-run.ts): the
-// written proof and ledger, the fixed point once the YAML holds the recorded globs, and every way `--check` fails.
+// #2431, spec 0325 R21: `test-select-replay.ts --gap-globs` over a mkdtemp git repository (gap-run.ts). The generated paths are
+// the `# gap` marks of the capability files: `--write` adds and removes them, `--replan` makes them equal to the full plan,
+// `--check` fails on the findings of a unit and prints the notice of a unit that differs, `--explain` prints each path.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -7,16 +8,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { globToRegExp } from "../lib/glob-engine.ts";
-import { editPaths } from "../lib/test-select/gap-paths.ts";
 import { spliceLedger } from "../lib/test-select/gap-run.ts";
-import { recordedGlobs } from "../lib/test-select/gap-render.ts";
 import { baseFiles, capEntry, git, makeRepo, plainEnv } from "./lib/test-select-fixtures.ts";
 
 const SCRIPT = path.resolve(import.meta.dirname, "..", "test-select-replay.ts");
 const PROOF = "docs/test-selection/glob-gap-proof.txt";
 const DOC = "docs/test-selection.md";
 const CAPS = "ci/capabilities/standalone.yml";
+const LIN_A_HAND = '      - "scripts/tests/a.test.ts"\n';
 
 /** `lin-a`, `lin-b`, `lin-c` and `windows-a` have gaps (their libs); `bare` has no entry; `nopaths` has no `paths:`. */
 function fixture(): string {
@@ -51,7 +50,14 @@ const write = (repo: string, f: string, text: string): void => {
   git(repo, ["commit", "-q", "-m", "edit"]);
 };
 
-/** The quoted items of the paths list of capability `id` in the capability file text, in order. */
+/** The capability file text with `from` replaced by `to` once, committed as an edit (a hand or a conflict edit). */
+function edit(repo: string, from: string, to: string): void {
+  const text = read(repo, CAPS);
+  assert.equal(text.split(from).length, 2, `one occurrence of ${JSON.stringify(from)}`);
+  write(repo, CAPS, text.replace(from, to));
+}
+
+/** The items of the paths list of capability `id` in the capability file text, in order, without dash, quotes or mark. */
 function itemsOf(yaml: string, id: string): string[] {
   const at = yaml.indexOf(`  - id: ${id}\n`);
   const next = yaml.indexOf("\n  - id: ", at + 1);
@@ -59,104 +65,25 @@ function itemsOf(yaml: string, id: string): string[] {
     .slice(at, next < 0 ? yaml.length : next)
     .split("\n")
     .filter((l) => /^ {6}- "/.test(l))
-    .map((l) => l.trim().slice(3, -1));
+    .map((l) => /^ {6}- "([^"]+)"/.exec(l)?.[1] ?? "");
 }
 
-/** Removes the item `glob` from the capability file, committed as an edit: its paths then lack a recorded glob. */
-function dropItem(repo: string, glob: string): void {
-  write(repo, CAPS, read(repo, CAPS).replace(`      - "${glob}"\n`, ""));
+/** The generated paths of capability `id`: the items of its list that carry the `# gap` mark, in order. */
+function markedOf(yaml: string, id: string): string[] {
+  const at = yaml.indexOf(`  - id: ${id}\n`);
+  const next = yaml.indexOf("\n  - id: ", at + 1);
+  return yaml
+    .slice(at, next < 0 ? yaml.length : next)
+    .split("\n")
+    .filter((l) => /^ {6}- "[^"]+" # gap$/.test(l))
+    .map((l) => /^ {6}- "([^"]+)"/.exec(l)?.[1] ?? "");
 }
 
-test("--write records every added path with its provenance, in the proof and in the ledger", () => {
-  const repo = fixture();
-
-  const r = run(repo, "--write");
-
-  assert.equal(r.status, 0, r.err);
-  const proof = read(repo, PROOF);
-  assert.match(
-    proof,
-    /^## lin-a\n.*class A\nA scripts\/lib\/a\.ts \| code edge: entry scripts\/tests\/a\.test\.ts, chain scripts\/tests\/a\.test\.ts -> scripts\/lib\/a\.ts$/ms,
-  );
-  assert.match(proof, /^A scripts\/lib\/shared\.ts \| code edge: /m);
-  assert.match(
-    proof,
-    /^## bare\nclosure \S+; paths (\d+) -> \1; class none$/m,
-    "no entry: no gap, no added line",
-  );
-  assert.doesNotMatch(proof, /^## nopaths$/m, "no `paths:`: no section");
-  assert.doesNotMatch(proof, /lib\/n\.ts/);
-  for (const glob of [...recordedGlobs(proof).values()].flat())
-    for (const f of ["scripts/lib/unrelated.ts", "docs/readme.md", "package.json"])
-      assert.ok(!globToRegExp(glob).test(f), `${glob} is lossless: it does not match ${f}`);
-  assert.ok(fs.existsSync(path.join(repo, "scripts/lib/unrelated.ts")), "the control file exists");
-  const doc = read(repo, DOC);
-  assert.match(doc, /^## Glob gap ledger$/m);
-  assert.ok(
-    doc.indexOf("## Glob gap ledger") < doc.indexOf("## R11(b) replay evidence"),
-    "the ledger sits before R11(b)",
-  );
-  assert.ok(doc.endsWith("## R11(b) replay evidence\n\nrows\n"), "the R11(b) section is untouched");
-});
-
-test("--write adds each planned glob to its capability's paths after the paths it had, in plan order", () => {
-  const repo = fixture();
-  const original = itemsOf(read(repo, CAPS), "lin-a");
-
-  run(repo, "--write");
-
-  const after = itemsOf(read(repo, CAPS), "lin-a");
-  const recorded = recordedGlobs(read(repo, PROOF)).get("lin-a") ?? [];
-  assert.ok(recorded.length > 0, "lin-a has recorded globs");
-  assert.deepEqual(after, [...original, ...recorded]);
-});
-
-test("generation is a fixed point: a rerun edits no file, records the same proof, and --check passes", () => {
-  const repo = fixture();
-  run(repo, "--write");
-  const before = [read(repo, PROOF), read(repo, DOC), read(repo, CAPS)];
-
-  const again = run(repo, "--write");
-  const check = run(repo, "--check");
-
-  assert.equal(again.status, 0, again.err);
-  assert.deepEqual([read(repo, PROOF), read(repo, DOC), read(repo, CAPS)], before);
-  assert.equal(check.status, 0, check.err);
-});
-
-test("--check fails when the proof is stale and when the ledger is stale", () => {
-  const repo = fixture();
-  run(repo, "--write");
-  write(repo, PROOF, `${read(repo, PROOF)}A stray.ts | invented\n`);
-
-  const staleProof = run(repo, "--check");
-  run(repo, "--write");
-  write(
-    repo,
-    DOC,
-    read(repo, DOC).replace("## Glob gap ledger", "## Glob gap ledger\n\nedited by hand"),
-  );
-  const staleLedger = run(repo, "--check");
-
-  assert.equal(staleProof.status, 1);
-  assert.match(staleProof.err, /glob-gap-proof\.txt is stale/);
-  assert.equal(staleLedger.status, 1);
-  assert.match(staleLedger.err, /glob gap ledger is stale/);
-});
-
-test("--check fails when a recorded glob is missing from the paths of its capability", () => {
-  const repo = fixture();
-  run(repo, "--write");
-  dropItem(repo, "scripts/lib/a.ts");
-
-  const r = run(repo, "--check");
-
-  assert.equal(r.status, 1);
-  assert.match(
-    r.err,
-    /recorded path\(s\) are not in the pull-request paths of their capability, e\.g\. lin-a scripts\/lib\/a\.ts/,
-  );
-});
+/** The hand paths of capability `id`: the items without the mark. */
+function handOf(yaml: string, id: string): string[] {
+  const marked = new Set(markedOf(yaml, id));
+  return itemsOf(yaml, id).filter((g) => !marked.has(g));
+}
 
 test("--check fails on an override that no call window meets (a stale override)", () => {
   const repo = fixture();
@@ -188,59 +115,6 @@ test("spliceLedger replaces an existing ledger, inserts a first one before R11(b
   );
 });
 
-test("editPaths adds after the last item, keeps the list's comments in place, and removes by value with or without quotes", () => {
-  const text = [
-    "  - id: cap",
-    "    trigger:",
-    "      - on: pull-request",
-    "        branches: [main]",
-    "    paths:",
-    '      - "a.ts"',
-    "      # the second group",
-    "      - b.ts",
-    '      - "c.ts"',
-    "    portability: portable",
-    "  - id: other",
-    "    paths:",
-    '      - "z.ts"',
-  ].join("\n");
-
-  const out = editPaths(text, "cap", { add: ["d/**"], remove: ["b.ts", "a.ts"] });
-
-  assert.equal(
-    out,
-    [
-      "  - id: cap",
-      "    trigger:",
-      "      - on: pull-request",
-      "        branches: [main]",
-      "    paths:",
-      "      # the second group",
-      '      - "c.ts"',
-      '      - "d/**"',
-      "    portability: portable",
-      "  - id: other",
-      "    paths:",
-      '      - "z.ts"',
-    ].join("\n"),
-  );
-});
-
-test("--check stays green when an unrelated tracked file appears, also under the directory of a recorded read", () => {
-  const repo = fixture();
-  write(repo, CAPS, read(repo, CAPS).replaceAll("reads: []", 'reads: ["config/a.json"]'));
-  fs.mkdirSync(path.join(repo, "config"));
-  write(repo, "config/a.json", "{}\n");
-  assert.equal(run(repo, "--write").status, 0);
-  assert.match(read(repo, PROOF), /^R config\/a\.json \| /m, "config/a.json is a recorded read");
-
-  write(repo, "config/b.json", "{}\n");
-  write(repo, "docs/unrelated.md", "unrelated\n");
-  const r = run(repo, "--check");
-
-  assert.equal(r.status, 0, r.err);
-});
-
 test("--write and --check refuse a wildcard select.reads glob that lists no file and declares no class S scan", () => {
   const repo = fixture();
   // The glob is joined at run time: a wildcard literal in this file would be a pattern read of the ci-parity job (gap-wild.ts).
@@ -262,83 +136,208 @@ test("--write and --check refuse a wildcard select.reads glob that lists no file
   assert.match(c.err, /lin-a: select\.reads hooks\/\*\.ts is a wildcard/);
 });
 
-test("--check fails when the closure of a capability changes: its fingerprint moves and its proof is stale", () => {
+test("--write marks each added path with # gap in its capability file, writes no proof, and regenerates the ledger", () => {
   const repo = fixture();
-  assert.equal(run(repo, "--write").status, 0);
-  write(repo, "scripts/lib/new.ts", "export const z = 1;\n");
-  write(repo, "scripts/tests/a.test.ts", 'import "../lib/a.ts";\nimport "../lib/new.ts";\n');
 
-  const r = run(repo, "--check");
+  const r = run(repo, "--write");
 
-  assert.equal(r.status, 1, r.err);
-  assert.match(r.err, /glob-gap-proof\.txt is stale/);
+  assert.equal(r.status, 0, r.err);
+  const yaml = read(repo, CAPS);
+  assert.deepEqual(markedOf(yaml, "lin-a").sort(), ["scripts/lib/a.ts", "scripts/lib/shared.ts"]);
+  assert.match(yaml, /^ {6}- "scripts\/lib\/a\.ts" # gap$/m);
+  assert.deepEqual(markedOf(yaml, "bare"), [], "no gap, no mark");
+  assert.deepEqual(markedOf(yaml, "nopaths"), [], "no `paths:`: no mark");
+  assert.ok(!fs.existsSync(path.join(repo, PROOF)), "no proof file is written");
+  assert.ok(
+    !read(repo, CAPS).includes("scripts/lib/unrelated.ts"),
+    "a file no closure reaches is not added",
+  );
+  const doc = read(repo, DOC);
+  assert.match(doc, /^## Glob gap ledger$/m);
+  assert.ok(
+    doc.indexOf("## Glob gap ledger") < doc.indexOf("## R11(b) replay evidence"),
+    "the ledger sits before R11(b)",
+  );
+  assert.ok(doc.endsWith("## R11(b) replay evidence\n\nrows\n"), "the R11(b) section is untouched");
 });
 
-test("--check ignores a comment inserted above a wildcard literal, and goes stale when the literal changes", () => {
+test("--write adds the generated paths after the hand paths, and the hand paths keep their lines and order", () => {
   const repo = fixture();
-  const wild = ["hooks", "*.ts"].join("/");
-  const body = `import "../lib/a.ts";\nconst g = "${wild}";\n`;
-  fs.mkdirSync(path.join(repo, "hooks"));
-  write(repo, "hooks/h.ts", "export {};\n");
-  write(repo, "scripts/tests/a.test.ts", body);
-  assert.equal(run(repo, "--write").status, 0);
-  assert.match(
-    read(repo, PROOF),
-    /^W hooks\/\*\.ts \| pattern read, scripts\/tests\/a\.test\.ts; 1 literal\(s\)$/m,
+  const before = itemsOf(read(repo, CAPS), "lin-a");
+
+  run(repo, "--write");
+
+  const yaml = read(repo, CAPS);
+  assert.deepEqual(handOf(yaml, "lin-a"), before);
+  assert.deepEqual(itemsOf(yaml, "lin-a").slice(0, before.length), before);
+});
+
+test("generation is a fixed point: a rerun edits no file, and --check passes", () => {
+  const repo = fixture();
+  run(repo, "--write");
+  const before = [read(repo, DOC), read(repo, CAPS)];
+
+  const again = run(repo, "--write");
+  const check = run(repo, "--check");
+
+  assert.equal(again.status, 0, again.err);
+  assert.deepEqual([read(repo, DOC), read(repo, CAPS)], before);
+  assert.equal(check.status, 0, check.err);
+});
+
+test("--check fails when the ledger is stale, and --write makes it green again", () => {
+  const repo = fixture();
+  run(repo, "--write");
+  write(
+    repo,
+    DOC,
+    "# Test selection\n\n## Glob gap ledger\n\nan old ledger\n\n## R11(b) replay evidence\n\nrows\n",
   );
 
-  write(repo, "scripts/tests/a.test.ts", `// a comment above the literal\n${body}`);
-  assert.equal(run(repo, "--check").status, 0, "a line shift alone changes no record line");
+  const stale = run(repo, "--check");
+  assert.equal(stale.status, 1);
+  assert.match(stale.err, /docs\/test-selection\.md: the glob gap ledger is stale/);
 
-  write(repo, "scripts/tests/a.test.ts", body.replace(wild, ["hooks", "*.js"].join("/")));
-  const r = run(repo, "--check");
-  assert.equal(r.status, 1, r.err);
-  assert.match(r.err, /glob-gap-proof\.txt is stale/);
+  assert.equal(run(repo, "--write").status, 0);
+  assert.equal(run(repo, "--check").status, 0);
 });
 
-test("--check fails, and names the capability, when a path is added outside the record", () => {
+test("uncovered-path: a planned path missing from the paths fails --check; --write adds it with its mark, then --check is green", () => {
   const repo = fixture();
+  run(repo, "--write");
+  edit(repo, '      - "scripts/lib/a.ts" # gap\n', "");
+
+  const c = run(repo, "--check");
+  assert.equal(c.status, 1);
+  assert.match(
+    c.err,
+    /standalone\.yml: uncovered-path: lin-a: class A scripts\/lib\/a\.ts is missing from the paths \(code edge: entry scripts\/tests\/a\.test\.ts/,
+  );
+
+  assert.equal(run(repo, "--write").status, 0);
+  assert.match(read(repo, CAPS), /^ {6}- "scripts\/lib\/a\.ts" # gap$/m);
+  assert.equal(run(repo, "--check").status, 0);
+});
+
+test("unneeded-path: a marked path that serves no need fails --check; --write removes it and keeps the hand paths", () => {
+  const repo = fixture();
+  run(repo, "--write");
+  edit(repo, LIN_A_HAND, `${LIN_A_HAND}      - "docs/readme.md" # gap\n`);
+
+  const c = run(repo, "--check");
+  assert.equal(c.status, 1);
+  assert.match(c.err, /unneeded-path: lin-a: docs\/readme\.md is marked # gap but serves no need/);
+
   assert.equal(run(repo, "--write").status, 0);
   const yaml = read(repo, CAPS);
-  const at = yaml.indexOf("  - id: lin-a\n");
-  const eol = yaml.indexOf("\n", yaml.indexOf('      - "', at));
-  write(repo, CAPS, `${yaml.slice(0, eol + 1)}      - "scripts/lib/zz.ts"\n${yaml.slice(eol + 1)}`);
-
-  const r = run(repo, "--check");
-
-  assert.equal(r.status, 1, r.err);
-  assert.match(r.err, /lin-a has \d+ pull-request paths, the record says \d+/);
+  assert.ok(!yaml.includes("docs/readme.md"), "the unneeded generated path is removed");
+  assert.ok(yaml.includes(LIN_A_HAND), "the hand path keeps its line, unmarked");
+  assert.equal(run(repo, "--check").status, 0);
 });
 
-test("editPaths edits a pull-request trigger's own paths, not the capability's, and reports what it cannot edit", () => {
-  const text = [
-    "  - id: cap",
-    "    trigger:",
-    "      - on: pull-request",
-    "        branches: [main]",
-    "        paths:",
-    '          - "own.ts"',
-    "      - on: push",
-    "        branches: [main]",
-    "    paths:",
-    '      - "cap.ts"',
-    "    portability: portable",
-  ].join("\n");
+test("a hand path is never marked, unmarked or removed: it is no finding, and --write and --replan leave it as it is", () => {
+  const repo = fixture();
+  run(repo, "--write");
+  edit(repo, LIN_A_HAND, `${LIN_A_HAND}      - "docs/readme.md"\n`);
 
-  assert.equal(
-    editPaths(text, "cap", { add: ["n.ts"], remove: [] }),
-    text.replace('          - "own.ts"\n', '          - "own.ts"\n          - "n.ts"\n'),
-  );
-  assert.equal(editPaths(text, "absent", { add: ["n.ts"], remove: [] }), undefined);
-  const bare =
-    "  - id: bare\n    trigger:\n      - on: pull-request\n        branches: [main]\n    command:\n      - task ci:bare\n";
-  assert.throws(
-    () => editPaths(bare, "bare", { add: ["n.ts"], remove: [] }),
-    /bare: no pull-request paths/,
-  );
+  const c = run(repo, "--check");
+  assert.equal(c.status, 0, c.err);
+  assert.doesNotMatch(c.err, /docs\/readme\.md/);
+
+  assert.equal(run(repo, "--write").status, 0);
+  assert.equal(run(repo, "--write", "--replan", "lin-a").status, 0);
+  const yaml = read(repo, CAPS);
+  assert.ok(yaml.includes('      - "docs/readme.md"\n'), "still a hand path, unmarked");
+  assert.ok(!yaml.includes('"docs/readme.md" # gap'));
+  assert.equal(run(repo, "--check").status, 0);
 });
 
-/** `bulk` imports one file from each of 51 top-level directories: its lossless collapse has 51 lines, so it is class B. */
+test("--check prints one notice on stdout for a unit whose generated paths differ from the full plan, and does not fail", () => {
+  const repo = fixture();
+  run(repo, "--write");
+  edit(repo, LIN_A_HAND, `${LIN_A_HAND}      - "scripts/lib/**" # gap\n`);
+
+  const c = run(repo, "--check");
+
+  assert.equal(c.status, 0, c.err);
+  assert.match(
+    c.out,
+    /test-select-replay --gap-globs: notice: 1 unit\(s\) have generated paths that differ from the full plan \(lin-a\); --write --replan makes them equal/,
+  );
+  assert.doesNotMatch(c.err, /lin-a/, "the notice is not a finding");
+});
+
+test("--write changes no file of a unit that has only the notice; --write --replan makes its generated paths equal to the full plan", () => {
+  const repo = fixture();
+  run(repo, "--write");
+  edit(repo, LIN_A_HAND, `${LIN_A_HAND}      - "scripts/lib/**" # gap\n`);
+  const before = read(repo, CAPS);
+
+  assert.equal(run(repo, "--write").status, 0);
+  assert.equal(read(repo, CAPS), before, "a unit with no finding is left as it is");
+
+  assert.equal(run(repo, "--write", "--replan", "lin-a").status, 0);
+  const yaml = read(repo, CAPS);
+  assert.deepEqual(
+    markedOf(yaml, "lin-a").sort(),
+    ["scripts/lib/a.ts", "scripts/lib/shared.ts"],
+    "the wide glob is narrowed",
+  );
+  assert.ok(yaml.includes(LIN_A_HAND), "the hand path stays");
+  const c = run(repo, "--check");
+  assert.equal(c.status, 0, c.err);
+  assert.doesNotMatch(c.out, /notice/);
+});
+
+test("--explain prints the class, the provenance and the mark of each path, and writes nothing", () => {
+  const repo = fixture();
+  run(repo, "--write");
+  const before = [read(repo, CAPS), read(repo, DOC)];
+
+  const r = run(repo, "--explain", "lin-a");
+
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /^## lin-a: 3 paths, 2 generated \(# gap\), 1 hand; class A$/m);
+  assert.match(r.out, /^hand scripts\/tests\/a\.test\.ts$/m);
+  assert.match(
+    r.out,
+    /^A scripts\/lib\/a\.ts \| code edge: entry scripts\/tests\/a\.test\.ts, chain scripts\/tests\/a\.test\.ts -> scripts\/lib\/a\.ts$/m,
+  );
+  assert.deepEqual([read(repo, CAPS), read(repo, DOC)], before, "explain writes nothing");
+});
+
+test("--explain names no unknown capability: exit 2, with the reason", () => {
+  const repo = fixture();
+
+  const r = run(repo, "--explain", "no-such-capability");
+
+  assert.equal(r.status, 2);
+  assert.match(r.err, /no-such-capability: no capability with pull-request paths/);
+});
+
+test("closure successor: a module that a closure file starts importing fails --check as uncovered-path; --write adds it with its mark", () => {
+  const repo = fixture();
+  run(repo, "--write");
+  write(repo, "scripts/lib/new.ts", "export const n = 1;\n");
+  write(
+    repo,
+    "scripts/lib/a.ts",
+    'import "./shared.ts";\nimport "./new.ts";\nexport const a = 1;\n',
+  );
+
+  const c = run(repo, "--check");
+  assert.equal(c.status, 1);
+  assert.match(c.err, /uncovered-path: lin-a: class A scripts\/lib\/new\.ts is missing/);
+
+  assert.equal(run(repo, "--write").status, 0);
+  assert.deepEqual(markedOf(read(repo, CAPS), "lin-a").sort(), [
+    "scripts/lib/a.ts",
+    "scripts/lib/new.ts",
+    "scripts/lib/shared.ts",
+  ]);
+  assert.equal(run(repo, "--check").status, 0);
+});
+
 function bulkFixture(): string {
   const base = baseFiles();
   const dirs = Array.from({ length: 51 }, (_, i) => `d${i}`);
@@ -354,33 +353,30 @@ function bulkFixture(): string {
   return makeRepo(files);
 }
 
-test("--write puts the class B globs of a unit above 50 lossless lines into its paths; --check stays green when an unrelated file appears under one", () => {
+test("acceptance (ii): a unit above 50 lossless lines gets its class B globs marked; an unreached file under one changes no file on --write", () => {
   const repo = bulkFixture();
-  const original = itemsOf(read(repo, CAPS), "bulk");
+  const hand = itemsOf(read(repo, CAPS), "bulk");
 
   assert.equal(run(repo, "--write").status, 0);
 
-  const proof = read(repo, PROOF);
-  assert.match(proof, /^## bulk\nclosure \S+; paths \d+ -> \d+; class B$/m);
-  assert.match(
-    proof,
-    /^B \S+ \| class B, 75% directory cover; code edge: entry scripts\/tests\/bulk\.test\.ts, chain /m,
-  );
-  const globs = recordedGlobs(proof).get("bulk") ?? [];
-  assert.ok(globs.length > 0, "bulk has recorded class B globs");
-  assert.deepEqual(itemsOf(read(repo, CAPS), "bulk"), [...original, ...globs]);
+  const yaml = read(repo, CAPS);
+  const globs = markedOf(yaml, "bulk");
+  assert.ok(globs.length > 0, "bulk has marked class B globs");
+  assert.deepEqual(handOf(yaml, "bulk"), hand);
+  const withBulk = [read(repo, CAPS), read(repo, DOC)];
 
   write(repo, "d3/z.ts", "export {};\n");
   write(repo, "docs/unrelated.md", "unrelated\n");
-  const r = run(repo, "--check");
-
-  assert.equal(r.status, 0, r.err);
+  assert.equal(run(repo, "--write").status, 0);
+  assert.deepEqual([read(repo, CAPS), read(repo, DOC)], withBulk, "--write changes no file");
+  const c = run(repo, "--check");
+  assert.equal(c.status, 0, c.err);
 });
 
-test("the proof holds no tracked-file count: an unrelated file leaves it byte-identical after --write", () => {
+test("the ledger holds no tracked-file count: an unrelated file leaves the ledger byte-identical after --write", () => {
   const repo = bulkFixture();
   assert.equal(run(repo, "--write").status, 0);
-  const before = read(repo, PROOF);
+  const before = read(repo, DOC);
   assert.doesNotMatch(
     before,
     /\b\d+ gap files?\b|^## Pending/im,
@@ -392,8 +388,8 @@ test("the proof holds no tracked-file count: an unrelated file leaves it byte-id
   assert.equal(run(repo, "--write").status, 0);
 
   assert.equal(
-    read(repo, PROOF),
+    read(repo, DOC),
     before,
-    "the record is a function of the closure and the declarations",
+    "the ledger is a function of the closures and the declarations",
   );
 });

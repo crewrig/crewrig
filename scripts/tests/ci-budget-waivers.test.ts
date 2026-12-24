@@ -13,7 +13,7 @@ import type { ClassBudget } from "../lib/ci-budget/data.ts";
 import { loadGraph } from "../lib/ci-budget/graph.ts";
 import { parseWaivers, staleWaivers } from "../lib/ci-budget/waivers.ts";
 import { readReference } from "../lib/ci-parity/reference-read.ts";
-import { editPaths } from "../lib/test-select/gap-paths.ts";
+import { addMarked } from "../lib/test-select/gap-paths.ts";
 import type { ScanWaiver } from "../lib/test-select/gap-tables.ts";
 import { trackedFiles } from "../lib/ts-scope.ts";
 
@@ -51,7 +51,12 @@ describe("staleWaivers: a waiver is stale once its class has headroom (R15 (d))"
     deps = { refText: ref.text, graph: loadGraph(realFile), isTracked: (r) => TRACKED.has(r) };
     without = await countClass(REFERENCE, deps);
     for (const id of ref.fileOf.keys()) {
-      const text = editPaths(ref.text, id, { add: [GLOB], remove: [] });
+      let text: string | undefined;
+      try {
+        text = addMarked(ref.text, id, GLOB);
+      } catch {
+        continue; // a capability with no pull-request paths takes no generated path
+      }
       if (text === undefined) continue;
       const counts = await countClass(REFERENCE, { ...deps, refText: text });
       if (counts.draft > without.draft || counts.ready > without.ready) {
