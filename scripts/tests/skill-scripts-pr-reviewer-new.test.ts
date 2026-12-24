@@ -1217,6 +1217,33 @@ describe(
         assert.equal(fs.existsSync(fmtMark), false, "the PATH oxfmt inside node_modules ran");
       });
 
+      test("a PATH copy refused beside a refused repository-local copy is named as refused on PATH, never as missing (#2597 i1-F7)", () => {
+        const dir = repoDir();
+        const lintMark = markFile();
+        const fmtMark = markFile();
+        fakePackage(dir, OXLINT(lintMark));
+        fakePackage(dir, OXFMT(fmtMark));
+        gitIn(dir, "add", "-A");
+        put(path.join(dir, "a.ts"), "export const a = 1;\n");
+        const bin = path.join(dir, "node_modules", ".bin");
+        const r = run(skill, "lint-typescript", ["--json", "a.ts"], {
+          cwd: dir,
+          path: `${bin}${path.delimiter}${TOOLS.path}`,
+        });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        const refused = envelope(r).findings.filter((f) => f.rule === "tool-refused");
+        assert.equal(refused.length, 2, r.stdout + r.stderr);
+        for (const f of refused) {
+          assert.match(
+            f.message,
+            /^(oxlint|oxfmt) on PATH was refused because node_modules is tracked by git/,
+          );
+          assert.doesNotMatch(f.message, /not found on PATH/);
+        }
+        assert.equal(fs.existsSync(lintMark), false, "the tracked oxlint ran");
+        assert.equal(fs.existsSync(fmtMark), false, "the tracked oxfmt ran");
+      });
+
       test("with both copies present the repository's oxlint runs before the one on PATH (documented order, #2597 i1-F2)", () => {
         const dir = repoDir();
         const localMark = markFile();

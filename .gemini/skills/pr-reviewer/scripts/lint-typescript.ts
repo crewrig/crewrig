@@ -252,7 +252,8 @@ void (() => {
     if (local !== undefined && "file" in local) return local;
     const fromPath = pathTool(name);
     if (fromPath !== undefined && "file" in fromPath) return fromPath;
-    return local ?? fromPath;
+    // a refused PATH copy is named first: the repository's refusal would say the tool is not on PATH
+    return fromPath ?? local;
   }
 
   function field(obj: object, key: string): unknown {
