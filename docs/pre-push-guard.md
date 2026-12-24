@@ -62,7 +62,7 @@ the wrapper prints a warning, without failing, when a run exceeds it.
 The commands of a capability no longer bundle the checkers' own self-test
 suites (spec 0281): each bundling check `<id>` has a sibling `<id>-selftest`
 capability with its own `paths:`, so the self-tests run only when the checker's
-sources, tests or fixtures change. The fast tier lists 33 entries in
+sources, tests or fixtures change. The fast tier lists 39 entries in
 `ci/pre-push-tier.json`.
 
 Measured on 2026-10-24 on a 10-core Mac (`uname -sr`: Darwin 25.6.0),
