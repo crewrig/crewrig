@@ -25,7 +25,9 @@
 //     missing token, an endpoint that cannot be dialled (including a
 //     malformed MEMPALACE_MCP_PORT), a connection refusal, a timeout, a
 //     non-2xx status or a body that is not JSON. mirror.js stamps
-//     unreachable.stamp and stops; prune.js refuses.
+//     unreachable.stamp and stops; prune.js refuses. A timeout also carries
+//     `timedOut: true`: a busy daemon, which mirror.js backs off for 2 minutes
+//     at write time, where the other transport failures keep the longer delay.
 //   - `tool-error` — this one call failed: a JSON-RPC `error` answer whose
 //     `code` is in `PER_CALL_JSONRPC_ERROR_CODES` (below), a payload with
 //     `success: false` (every handled per-call failure of both mutating
@@ -257,7 +259,7 @@ function call(tool, args) {
 
       req.on('timeout', () => {
         req.destroy();
-        settle({ ok: false, kind: 'transport', message: 'timeout' });
+        settle({ ok: false, kind: 'transport', timedOut: true, message: 'timeout' });
       });
       req.on('error', (err) => {
         settle({ ok: false, kind: 'transport', message: err.message });

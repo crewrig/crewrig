@@ -261,12 +261,23 @@ function readOrRepairSidecar(cli, per, recordId, record) {
 
 // --- Write-time hand-off (7c) -------------------------------------------
 
+// Write-time pacing (spec 0207 R13(a), (b)). Constants, not environment
+// variables (spec 0319 R6); catchUp() takes the first two as options, for the
+// tests alone. TIMEOUT_STAMP is what the unreachable stamp holds after a call
+// that got no answer in time.
+const WRITE_PAUSE_FACTOR = 3;
+const WRITE_DRAIN_LIMIT_MS = 600000;
+const TIMEOUT_BACKOFF_MS = 120000;
+const TIMEOUT_STAMP = 'timeout';
+
 // onWrite(record, entryPath, wingInfo) — journal.js 3(f) calls this
 // immediately after the entry and sidecar are both linked. In order and
 // nothing else: absent token file ⇒ return immediately, no marker, no
 // stamp read, no spawn, no probe, not one byte under <root>/mirror/;
-// present ⇒ one pending marker, then a detached catch-up unless a fresh
-// unreachable stamp or CREWRIG_USAGE_MIRROR=0 forbids it.
+// present ⇒ one pending marker, then a detached catch-up unless an
+// unreachable stamp younger than its window forbids it, or CREWRIG_USAGE_MIRROR=0
+// does. The window is CREWRIG_USAGE_MIRROR_BACKOFF_MS, or 2 minutes when the
+// stamp records a call that timed out, whichever is shorter.
 //
 // The detached spawn (`process.execPath` on this module, mirror.js) passes
 // `--from-write`, which keeps catchUp() on its original NON-BLOCKING single lock attempt (contended ⇒ `{ ran: false }`
@@ -274,11 +285,14 @@ function readOrRepairSidecar(cli, per, recordId, record) {
 // spawn will retry). Whichever child DOES acquire the lock drains pending/
 // in a loop (drainPending(), below) rather than a single pass, so markers
 // created by sibling writes while it runs are not stranded for "the next
-// write" to pick up. An operator or CI invocation of `usage-mirror.ts`
-// WITHOUT `--from-write` is treated as explicit (catchUp({ explicit: true
-// })): on a contended lock it waits with bounded polling instead of giving
-// up (see acquireLockWaiting()), so its post-condition — every marker
-// pending at call time has been attempted — actually holds.
+// write" to pick up. That drain is paced at write time (spec 0207 R13(a)): a
+// pause of three times each call, a stop at the first call that timed out,
+// and a stop at 10 minutes in all; what is left stays pending for the next
+// write or for the explicit command. An operator or CI invocation of
+// `usage-mirror.ts` WITHOUT `--from-write` is treated as explicit
+// (catchUp({ explicit: true })): on a contended lock it waits with bounded
+// polling instead of giving up (see acquireLockWaiting()), and it attempts
+// every pending marker while the daemon answers (spec 0207 R13(c)).
 function onWrite(record, entryPath, wingInfo) {
   if (!fs.existsSync(mcp.tokenPath())) {
     return;
@@ -298,12 +312,17 @@ function onWrite(record, entryPath, wingInfo) {
 
   const backoffMs = envMs('CREWRIG_USAGE_MIRROR_BACKOFF_MS', 600000);
   let stampAge = Infinity;
+  let stampText = '';
   try {
     stampAge = Date.now() - fs.statSync(layout.unreachableStamp()).mtimeMs;
+    stampText = fs.readFileSync(layout.unreachableStamp(), 'utf8').trim();
   } catch (err) {
     // no stamp — not backed off
   }
-  if (stampAge < backoffMs) {
+  // A busy daemon (a call that timed out) is retried after 2 minutes at most;
+  // an empty stamp keeps the configured delay.
+  const windowMs = stampText === TIMEOUT_STAMP ? Math.min(TIMEOUT_BACKOFF_MS, backoffMs) : backoffMs;
+  if (stampAge < windowMs) {
     return;
   }
 
@@ -364,16 +383,39 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// refreshLock(lockFile) — moves the lock's modification time to now. A live
+// catch-up does this after each call and during each pause, so that a peer
+// never takes its lock over as stale (see tryAcquireLock()).
+function refreshLock(lockFile) {
+  try {
+    const now = new Date();
+    fs.utimesSync(lockFile, now, now);
+  } catch (err) {
+    // the lock is already gone — nothing left to keep alive
+  }
+}
+
+// pauseKeepingLock(ms, lockFile, staleMs) — sleeps for ms, refreshing the lock
+// in slices of at most half its staleness limit, so that a pause longer than
+// that limit never lets the lock look stale.
+async function pauseKeepingLock(ms, lockFile, staleMs) {
+  const slice = Math.max(1, Math.min(1000, Math.floor(staleMs / 2)));
+  for (let left = ms; left > 0; left -= slice) {
+    refreshLock(lockFile);
+    await sleep(Math.min(slice, left));
+  }
+}
+
 // acquireLockWaiting(lockFile, staleMs, waitMs) — the explicit entrypoint's
-// bounded-polling counterpart to tryAcquireLock(): retries every 100ms
-// until either the lock is acquired (the live peer released it, or
-// tryAcquireLock's own staleness check reclaimed it once age > staleMs) or
-// waitMs elapses. Defaulting waitMs to staleMs (see catchUp()) means this
-// always succeeds within ~staleMs in practice — a peer that never releases
-// is, by definition, stale by then — so the caller's "every pending marker
-// has been attempted" post-condition holds barring a pathological repeat
-// steal-race (tryAcquireLock's own single retry-after-unlink loses again on
-// every single poll).
+// bounded-polling counterpart to tryAcquireLock(): retries every 100ms until
+// the lock is acquired or waitMs elapses. A live peer refreshes its lock after
+// each call and during each pause, so the staleness check reclaims only the
+// lock of a holder that has died; a peer still draining is waited for. catchUp()
+// defaults waitMs to staleMs (15 minutes), which covers the 10-minute limit of
+// a write-time drain. Giving up returns false, and the explicit run then exits 1
+// (spec 0207 R13(c)). A pathological repeat steal-race (tryAcquireLock()'s own
+// single retry-after-unlink loses again on every single poll) can also end the
+// wait early.
 async function acquireLockWaiting(lockFile, staleMs, waitMs) {
   const pollMs = 100;
   const deadline = Date.now() + waitMs;
@@ -384,10 +426,12 @@ async function acquireLockWaiting(lockFile, staleMs, waitMs) {
   }
 }
 
-function touchUnreachableStamp() {
+// touchUnreachableStamp(timedOut) — an empty stamp for a failure to reach the
+// daemon, and TIMEOUT_STAMP for a call that got no answer in time (onWrite()).
+function touchUnreachableStamp(timedOut) {
   const stampPath = layout.unreachableStamp();
   fs.mkdirSync(path.dirname(stampPath), { recursive: true });
-  fs.writeFileSync(stampPath, '');
+  fs.writeFileSync(stampPath, timedOut ? `${TIMEOUT_STAMP}\n` : '');
 }
 
 function clearUnreachableStamp() {
@@ -496,8 +540,8 @@ async function mirrorOneMarker(cli, per, recordId) {
       return { stop: false, kind: 'tool-error' };
     }
     if (result.kind === 'transport') {
-      touchUnreachableStamp();
-      return { stop: true, kind: 'transport' };
+      touchUnreachableStamp(result.timedOut === true);
+      return { stop: true, kind: 'transport', timedOut: result.timedOut === true };
     }
     // tool-unavailable, or any kind added later (mcp.js header): the daemon
     // answered but cannot serve the tool at all, so every later call would
@@ -523,7 +567,7 @@ async function mirrorOneMarker(cli, per, recordId) {
   return { stop: false, kind: 'success' };
 }
 
-// walkPending() — one pass over the current pending/ backlog. Beyond the
+// walkPending(run) — one pass over the current pending/ backlog. Beyond the
 // existing per-call `stop` signal (a stamped `transport` failure, or a
 // `tool-unavailable` answer), this tracks a running count of CONSECUTIVE
 // `tool-error` outcomes and trips a breaker once it reaches
@@ -531,12 +575,25 @@ async function mirrorOneMarker(cli, per, recordId) {
 // failing backlog would otherwise cost one call per record, every pass,
 // forever. The counter resets on any non-tool-error outcome (success
 // included), so only a genuine RUN of failures trips it.
-async function walkPending() {
+//
+// After each call the lock is refreshed. A write-time run (run.pace set,
+// spec 0207 R13(a)) also pauses for pace.pauseFactor times the duration of
+// that call, and it reports that the whole drain must end: at a timeout, or
+// once the drain's deadline has passed. Returns true in those two cases;
+// otherwise false, and drainPending() decides whether to go on.
+async function walkPending(run) {
+  const { pace } = run;
   const markers = listMarkers(layout.mirrorPendingRoot());
   const threshold = envInt('CREWRIG_USAGE_MIRROR_TOOL_ERROR_BREAKER', 5);
   let consecutiveToolErrors = 0;
   for (const m of markers) {
+    if (pace && Date.now() >= pace.deadline) return true;
+    const started = Date.now();
     const r = await mirrorOneMarker(m.cli, m.per, m.recordId);
+    const callMs = Date.now() - started;
+    refreshLock(run.lockFile);
+    if (r.stop) return pace !== null && r.timedOut === true;
+    if (pace) await pauseKeepingLock(callMs * pace.pauseFactor, run.lockFile, run.staleMs);
     if (r.kind === 'tool-error') {
       consecutiveToolErrors += 1;
       if (consecutiveToolErrors >= threshold) {
@@ -548,26 +605,26 @@ async function walkPending() {
     } else {
       consecutiveToolErrors = 0;
     }
-    if (r.stop) break;
   }
+  return false;
 }
 
-// drainPending() — repeats walkPending() until pending/ is empty or a pass
+// drainPending(run) — repeats walkPending(run) until pending/ is empty, a pass
 // makes no progress (a stopping failure, OR the tool-error breaker tripping,
-// breaks walkPending() early). A breaker-triggered stop is still compatible
-// with the `after >= before ⇒ stop` progress check below: every record that
-// succeeded before the breaker tripped moved from pending/ to mirrored/, so
-// `after < before` unless literally zero records succeeded that pass — in
-// which case stopping is correct anyway, since another pass would only
-// repeat the same run of failures. This is what lets the lock's winner —
-// write-time detached child or explicit run alike — absorb markers created
-// by sibling writes while it was working, instead of leaving them for "the
-// next write" to spawn a fresh catch-up for.
-async function drainPending() {
+// breaks walkPending() early), or walkPending() ends the whole drain (a write-time
+// timeout or limit). A breaker-triggered stop is still compatible with the
+// `after >= before ⇒ stop` progress check below: every record that succeeded
+// before the breaker tripped moved from pending/ to mirrored/, so `after < before`
+// unless literally zero records succeeded that pass — in which case stopping is
+// correct anyway, since another pass would only repeat the same run of failures.
+// This is what lets the lock's winner — write-time detached child or explicit run
+// alike — absorb markers created by sibling writes while it was working, instead
+// of leaving them for "the next write" to spawn a fresh catch-up for.
+async function drainPending(run) {
   for (;;) {
     const before = listMarkers(layout.mirrorPendingRoot()).length;
     if (before === 0) return;
-    await walkPending();
+    if (await walkPending(run)) return;
     const after = listMarkers(layout.mirrorPendingRoot()).length;
     if (after === 0 || after >= before) return;
   }
@@ -577,11 +634,16 @@ async function drainPending() {
 // callers documented at onWrite() above:
 //   - explicit: false (write-time detached spawn, `--from-write`) — a
 //     single non-blocking lock attempt; contended ⇒ `{ ran: false }`
-//     immediately, the peer already in progress owns the drain.
+//     immediately, the peer already in progress owns the drain. The drain is
+//     paced (WRITE_PAUSE_FACTOR, WRITE_DRAIN_LIMIT_MS; opts.pauseFactor and
+//     opts.drainLimitMs override them for the tests only).
 //   - explicit: true (operator/CI run of usage-mirror.ts with no flag, or
 //     `--reconcile`) — waits on a contended lock (acquireLockWaiting())
-//     instead of giving up, so its post-condition holds: every marker
-//     pending at call time gets attempted.
+//     instead of giving up, and is not paced: every marker pending at call
+//     time is attempted while the daemon answers.
+// Either way the lock is refreshed after each call (see refreshLock()), so a
+// drain that runs long is never taken over as stale. The result carries
+// `pending`, the number of markers left, when the drain ran.
 async function catchUp(opts) {
   const explicit = !!(opts && opts.explicit);
   const lockFile = layout.lockPath('mirror');
@@ -594,8 +656,14 @@ async function catchUp(opts) {
     return { ran: false };
   }
   try {
-    await drainPending();
-    return { ran: true };
+    const pace = explicit
+      ? null
+      : {
+          pauseFactor: opts && opts.pauseFactor !== undefined ? opts.pauseFactor : WRITE_PAUSE_FACTOR,
+          deadline: Date.now() + (opts && opts.drainLimitMs !== undefined ? opts.drainLimitMs : WRITE_DRAIN_LIMIT_MS),
+        };
+    await drainPending({ lockFile, staleMs, pace });
+    return { ran: true, pending: listMarkers(layout.mirrorPendingRoot()).length };
   } finally {
     try {
       fs.unlinkSync(lockFile);
@@ -674,14 +742,21 @@ if (require.main === module) {
   run()
     .then((result) => {
       if (result && result.ran === false) {
-        console.log(
-          explicit
-            ? 'usage-store mirror: gave up waiting for the catch-up lock — a peer still holds it.'
-            : 'usage-store mirror: another process already holds the catch-up lock — skipped.'
-        );
-      } else {
-        console.log('usage-store mirror: catch-up complete.');
+        if (explicit) {
+          // Giving up on the lock is a failure of an explicit run (spec 0207 R13(c)).
+          process.exitCode = 1;
+          console.log('usage-store mirror: gave up waiting for the catch-up lock — a peer still holds it.');
+        } else {
+          console.log('usage-store mirror: another process already holds the catch-up lock — skipped.');
+        }
+        return;
       }
+      const left = result && result.pending ? result.pending : 0;
+      console.log(
+        left > 0
+          ? `usage-store mirror: catch-up stopped with ${left} record(s) still pending.`
+          : 'usage-store mirror: catch-up complete.'
+      );
     })
     .catch((err) => {
       console.error(`FATAL: ${err.message}`);
