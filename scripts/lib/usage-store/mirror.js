@@ -286,11 +286,11 @@ const TIMEOUT_STAMP = 'timeout';
 // in a loop (drainPending(), below) rather than a single pass, so markers
 // created by sibling writes while it runs are not stranded for "the next
 // write" to pick up. That drain is paced at write time (spec 0207 R13(a)): a
-// pause of three times each call, a stop at the first call that timed out,
-// and a stop at 10 minutes in all; what is left stays pending for the next
-// write or for the explicit command. An operator or CI invocation of
-// `usage-mirror.ts` WITHOUT `--from-write` is treated as explicit
-// (catchUp({ explicit: true })): on a contended lock it waits with bounded
+// pause of three times each call, a stop at the first call that gets no answer,
+// cannot reach the daemon or is refused by it, and a stop at 10 minutes in all;
+// what is left stays pending for the next write or for the explicit command.
+// An operator or CI invocation of `usage-mirror.ts` WITHOUT `--from-write` is
+// treated as explicit (catchUp({ explicit: true })): on a contended lock it waits with bounded
 // polling instead of giving up (see acquireLockWaiting()), and it attempts
 // every pending marker while the daemon answers (spec 0207 R13(c)).
 function onWrite(record, entryPath, wingInfo) {
@@ -541,7 +541,7 @@ async function mirrorOneMarker(cli, per, recordId) {
     }
     if (result.kind === 'transport') {
       touchUnreachableStamp(result.timedOut === true);
-      return { stop: true, kind: 'transport', timedOut: result.timedOut === true };
+      return { stop: true, kind: 'transport' };
     }
     // tool-unavailable, or any kind added later (mcp.js header): the daemon
     // answered but cannot serve the tool at all, so every later call would
@@ -578,9 +578,11 @@ async function mirrorOneMarker(cli, per, recordId) {
 //
 // After each call the lock is refreshed. A write-time run (run.pace set,
 // spec 0207 R13(a)) also pauses for pace.pauseFactor times the duration of
-// that call, and it reports that the whole drain must end: at a timeout, or
-// once the drain's deadline has passed. Returns true in those two cases;
-// otherwise false, and drainPending() decides whether to go on.
+// that call, the stopping call included, and it reports that the whole drain
+// must end: at any stopping call (a timeout, a daemon that cannot be reached,
+// or one that cannot serve the call), or once the drain's deadline has passed.
+// Returns true in those cases. Otherwise false: an explicit run ends its pass
+// at a stopping call and drainPending() decides by progress, as before.
 async function walkPending(run) {
   const { pace } = run;
   const markers = listMarkers(layout.mirrorPendingRoot());
@@ -592,8 +594,8 @@ async function walkPending(run) {
     const r = await mirrorOneMarker(m.cli, m.per, m.recordId);
     const callMs = Date.now() - started;
     refreshLock(run.lockFile);
-    if (r.stop) return pace !== null && r.timedOut === true;
     if (pace) await pauseKeepingLock(callMs * pace.pauseFactor, run.lockFile, run.staleMs);
+    if (r.stop) return pace !== null;
     if (r.kind === 'tool-error') {
       consecutiveToolErrors += 1;
       if (consecutiveToolErrors >= threshold) {
@@ -610,12 +612,12 @@ async function walkPending(run) {
 }
 
 // drainPending(run) — repeats walkPending(run) until pending/ is empty, a pass
-// makes no progress (a stopping failure, OR the tool-error breaker tripping,
-// breaks walkPending() early), or walkPending() ends the whole drain (a write-time
-// timeout or limit). A breaker-triggered stop is still compatible with the
-// `after >= before ⇒ stop` progress check below: every record that succeeded
-// before the breaker tripped moved from pending/ to mirrored/, so `after < before`
-// unless literally zero records succeeded that pass — in which case stopping is
+// makes no progress (an explicit run's stopping failure, OR the tool-error
+// breaker tripping, breaks walkPending() early), or walkPending() ends the whole
+// drain (a write-time stopping call, or the limit). A breaker-triggered stop is
+// still compatible with the `after >= before ⇒ stop` progress check below: every
+// record that succeeded before the breaker tripped moved from pending/ to mirrored/,
+// so `after < before` unless literally zero records succeeded that pass — in which case stopping is
 // correct anyway, since another pass would only repeat the same run of failures.
 // This is what lets the lock's winner — write-time detached child or explicit run
 // alike — absorb markers created by sibling writes while it was working, instead

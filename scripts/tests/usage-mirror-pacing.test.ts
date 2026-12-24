@@ -30,6 +30,7 @@ import {
   runShim,
   SKIP_REASON,
   setMarkerMtime,
+  sourceToolFailure,
   startFake,
   waitFor,
   writeRecord,
@@ -184,6 +185,33 @@ describe("usage mirror pacing", { skip: SKIP_REASON }, () => {
         "timeout",
         "stamp records the timeout",
       );
+    });
+  });
+
+  // R13(a) regression: a stopping call that is not a timeout ends the whole write-time drain too
+  test("a stop that is not a timeout ends the whole write-time drain: no further call, the rest stays pending", async () => {
+    await withRig("pace-stop", async (rig) => {
+      const rids = seedOrdered(rig, "pace-st", 3);
+      await startFake(rig);
+      // the daemon answers the second record without a success key: tool-unavailable, not a timeout
+      await sourceToolFailure(rig, ADD, "no-success-key", [rids[1]]);
+      assert.equal((await mirror.catchUp({ explicit: false })).ran, true);
+      assert.equal(callCount(rig, ADD), 2, "the first record, then the refused one; no third call");
+      assert.ok(fs.existsSync(mirroredPath(rig, CLI, PERIOD, rids[0])), "first record mirrored");
+      assert.equal(
+        drawersForSource(rig, entryPath(rig, CLI, PERIOD, rids[2])).length,
+        0,
+        "third never sent",
+      );
+      assert.ok(
+        fs.existsSync(pendingPath(rig, CLI, PERIOD, rids[1])),
+        "refused record still pending",
+      );
+      assert.ok(
+        fs.existsSync(pendingPath(rig, CLI, PERIOD, rids[2])),
+        "unsent record still pending",
+      );
+      assert.ok(!fs.existsSync(stampPath(rig)), "the daemon answered, so no stamp");
     });
   });
 
