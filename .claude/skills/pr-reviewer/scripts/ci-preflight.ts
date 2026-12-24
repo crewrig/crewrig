@@ -23,9 +23,10 @@
 // the counts, with the skipped checks grouped by the part of their name before ` / ` right after the
 // skipped count (the five largest groups, then how many more).
 // Superseded runs (GitHub, and any check list whose checks carry a workflow, an event and a run in
-// their link): a cancelled check whose run is older than the newest run of the same workflow and
-// event is set aside, not counted, and named in `superseded`. A failed check of an older run still
-// counts, and so do the cancelled checks of the newest run, which its first failure cancels.
+// their link): a cancelled or skipped check whose run is older than the newest run of the same
+// workflow and event is set aside, not counted, and named in `superseded`. A failed or passed check
+// of an older run still counts, and so do the cancelled and skipped checks of the newest run, which
+// its first failure cancels.
 // Unfinished replacing run (spec 0296 R9): when a check is set aside and no kept check is `fail` or
 // `pending`, a live GitHub query asks `gh run view <id> --json status` once for the newest run of each
 // group that had a check set aside. A run whose status is not `completed`, and a call that fails or
@@ -468,17 +469,18 @@ void (() => {
     return newest;
   }
 
-  // Sets aside the cancelled checks of a superseded run (spec 0296 R9): a cancelled check whose run id
-  // is lower than the highest run id of its (workflow, event) group. A failed check of such a run
-  // still counts, and so do the cancelled checks of the newest run.
+  // Sets aside the cancelled and skipped checks of a superseded run (spec 0296 R9): a cancelled or
+  // skipped check whose run id is lower than the highest run id of its (workflow, event) group. A
+  // failed or passed check of such a run still counts, and so do the cancelled and skipped checks of
+  // the newest run.
   function supersede(all: Check[]): { kept: Check[]; superseded: Check[] } {
     const newest = newestRuns(all);
     const kept: Check[] = [];
     const superseded: Check[] = [];
     for (const c of all) {
       const run = runOf(c);
-      if (c.cancelled === true && run !== undefined && run.id < (newest.get(run.group) ?? 0))
-        superseded.push(c);
+      const aside = c.cancelled === true || c.bucket === "skipped";
+      if (aside && run !== undefined && run.id < (newest.get(run.group) ?? 0)) superseded.push(c);
       else kept.push(c);
     }
     return { kept, superseded };
@@ -686,7 +688,7 @@ void (() => {
     const words = countWords(t, skippedDetail);
     let line = `${overall}: ${words.length > 0 ? words.join(", ") : "no check"}`;
     if (supersededCount > 0)
-      line += `; ${String(supersededCount)} cancelled in a superseded run, not counted`;
+      line += `; ${String(supersededCount)} cancelled or skipped in a superseded run, not counted`;
     if (draft) line += "; draft-only skips may run once the pull request is ready";
     return line;
   }
@@ -1011,7 +1013,7 @@ void (() => {
       for (const n of notes) human(`ci-preflight: ${n.message}`);
       if (superseded.length > 0)
         human(
-          `ci-preflight: set aside, not counted, cancelled checks of a superseded run: ${names(superseded).join(", ")}`,
+          `ci-preflight: set aside, not counted, cancelled or skipped checks of a superseded run: ${names(superseded).join(", ")}`,
         );
       if (skipped.length > 0) human(`ci-preflight: skipped: ${names(skipped).join(", ")}`);
       for (const g of ghosts)

@@ -479,10 +479,99 @@ describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9,
     assert.deepEqual(bucketsByName(r), ["build=pass", "lint=pass"]);
     assert.equal(
       field(r, "ci_line"),
-      "pass: 2 passed; 1 cancelled in a superseded run, not counted",
+      "pass: 2 passed; 1 cancelled or skipped in a superseded run, not counted",
     );
     const human = run(skill, "ci-preflight", ["12", "--repo", "o/r"], withGh);
     assert.ok(human.stdout.split("\n").some((l) => /superseded/.test(l) && l.includes("build")));
+    assert.ok(
+      human.stdout
+        .split("\n")
+        .some((l) => l.includes("cancelled or skipped checks of a superseded run")),
+    );
+  });
+
+  test("a skipped check of an older run is set aside like a cancelled one: not counted, named in data.superseded", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(
+      ghRow("windows", "skipping", 10),
+      ghRow("modules", "skipping", 10),
+      ghRow("windows / windows-build", "pass", 11),
+      ghRow("modules / modules-unit", "pass", 11),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(field(r, "verdict_ceiling"), "APPROVE");
+    assert.deepEqual(names(r, "superseded"), ["windows", "modules"]);
+    assert.equal(field(r, "skipped"), undefined);
+    assert.deepEqual(bucketsByName(r), [
+      "windows / windows-build=pass",
+      "modules / modules-unit=pass",
+    ]);
+    assert.equal(
+      field(r, "ci_line"),
+      "pass: 2 passed; 2 cancelled or skipped in a superseded run, not counted",
+    );
+    const human = run(skill, "ci-preflight", ["12", "--repo", "o/r"], withGh);
+    assert.ok(
+      human.stdout
+        .split("\n")
+        .some(
+          (l) =>
+            l.includes("cancelled or skipped checks of a superseded run") && l.includes("windows"),
+        ),
+    );
+  });
+
+  test("the newest run's skipped check still counts and is reported; only the older run's skip is set aside", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(
+      ghRow("modules", "skipping", 10),
+      ghRow("lint", "pass", 10),
+      ghRow("windows", "skipping", 11),
+      ghRow("lint", "pass", 11),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.deepEqual(names(r, "superseded"), ["modules"]);
+    assert.deepEqual(names(r, "skipped"), ["windows"]);
+    assert.equal(
+      field(r, "ci_line"),
+      "pass: 2 passed, 1 skipped (windows 1); 1 cancelled or skipped in a superseded run, not counted",
+    );
+  });
+
+  test("a failed or passed check of an older run still counts; only its skipped check is set aside", () => {
+    answer("run_view", '{"status":"completed"}');
+    const failing = liveRun(
+      ghRow("build", "fail", 10),
+      ghRow("modules", "skipping", 10),
+      ghRow("lint", "pass", 11),
+    );
+    assert.equal(failing.status, 1, failing.stderr);
+    assert.equal(field(failing, "overall"), "fail");
+    assert.equal(field(failing, "verdict_ceiling"), "REQUEST CHANGES");
+    assert.deepEqual(names(failing, "superseded"), ["modules"]);
+    assert.deepEqual(bucketsByName(failing), ["build=fail", "lint=pass"]);
+    const passing = liveRun(
+      ghRow("build", "pass", 10),
+      ghRow("modules", "skipping", 10),
+      ghRow("lint", "pass", 11),
+    );
+    assert.equal(passing.status, 0, passing.stderr);
+    assert.equal(field(passing, "overall"), "pass");
+    assert.deepEqual(names(passing, "superseded"), ["modules"]);
+    assert.deepEqual(bucketsByName(passing), ["build=pass", "lint=pass"]);
+  });
+
+  test("a skipped check of an older run set aside while its replacing run is unfinished: pending, COMMENT, the run named", () => {
+    answer("run_view", '{"status":"in_progress"}');
+    const r = liveRun(ghRow("windows", "skipping", 10), ghRow("lint", "pass", 11));
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.deepEqual(names(r, "superseded"), ["windows"]);
+    assert.deepEqual(bucketsByName(r), ["lint=pass", "CI (run 11 not finished)=pending"]);
+    assert.deepEqual(runViews(), ["run view 11 --json status --repo o/r"]);
   });
 
   test("(a) cancel-on-failure: the newest run's cancelled checks still count as failing, whatever the older runs are", () => {
