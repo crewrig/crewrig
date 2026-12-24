@@ -235,10 +235,10 @@ writes overlap without a gap, reads do not run at all. `/healthz`, `initialize` 
 
 **See it.** Each palace call leaves one line in `~/.mempalace/mcp-server.log`, where `wait`
 is the time in the queue and `run` the time of the call itself, both in milliseconds. This
-command shows the last calls that waited 1 second or more:
+command shows the last calls that waited or ran for 1 second or more:
 
 ```sh
-grep -aE "CALL .* wait=[0-9]{4,}" ~/.mempalace/mcp-server.log | tail -20
+grep -aE "CALL .* (wait|run)=[0-9]{4,}" ~/.mempalace/mcp-server.log | tail -20
 ```
 
 A call that is still waiting has no line yet: it gets one when it ends. The lines marked
