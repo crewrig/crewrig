@@ -4,8 +4,7 @@
 // stderr, the OK line on stdout; the streams are never merged. The entry loads js-yaml from
 // the checkout's own node_modules.
 //
-// S3's literal 28 is a forcing function: update it when a governed source is legitimately added
-// or removed (#2569 removed doc-writer, 30 before; #2577 removed spec-author, 29 before).
+// S3 counts the governed sources of the checkout by a walk of its own, so a source added or removed needs no edit here.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -189,11 +188,39 @@ describe("S4 — metadata.tools on agents only, and the rule of R17 as amended (
   });
 });
 
+/**
+ * The governed sources of the checkout, found by a walk of artifacts/core and artifacts/library: a skill's SKILL.md, an
+ * agent's AGENT.md and a command file, each at the depth the format gives it. The checker lists its own sources; this
+ * walk is the independent count that its default glob must match.
+ */
+function governedOnDisk(): string[] {
+  const found: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(abs);
+      else found.push(path.relative(REPO, abs).split(path.sep).join("/"));
+    }
+  };
+  for (const tier of ["core", "library"]) walk(path.join(REPO, "artifacts", tier));
+  const governed =
+    /^artifacts\/(?:core|library)\/(?:skills\/[^/]+\/SKILL\.md|agents\/[^/]+\/AGENT\.md|commands\/[^/]+\.md)$/;
+  return found.filter((rel) => governed.test(rel));
+}
+
 describe("S3 — default glob over the real checkout, and prerequisite failure", () => {
-  test("S3 default glob: no arguments reports 28 sources, clean", () => {
+  test("S3 default glob: no arguments checks every governed source of the checkout, and reports clean", () => {
+    const expected = governedOnDisk().length;
+    assert.ok(expected > 0, "the walk found no governed source");
     const r = runEntry(ENTRY, { env: { CREWRIG_REPO_DIR: undefined } });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /^OK: 28 source\(s\) checked/m);
+    const checked = /^OK: (\d+) source\(s\) checked/m.exec(r.stdout)?.[1];
+    assert.equal(
+      checked,
+      String(expected),
+      `the checker checked ${checked}, the walk found ${expected}`,
+    );
   });
 
   test("S3 exit 2: a named argument that does not exist is a prerequisite failure", () => {
