@@ -585,8 +585,11 @@ every session. Remove the entries named after each component, for the CLI in use
 ## The `doc-writer` and `spec-author` agents were retired (#2569, #2577)
 
 Both skills stay. `git pull` or `sync-from-upstream` removes each agent source and its compiled copies.
-If you edited one of those files, the sync stops on the source and names it; it removes a compiled agent copy and says
-that it held a local edit. See [Dirty-core refusal](#dirty-core-refusal).
+After a sync, a committed local edit can be recovered from git history; an uncommitted one cannot.
+
+**Commit or copy your edits before you sync.** A sync runs the version of the script you already have, so the refusal to
+delete an edited file (#2575, [Dirty-core refusal](#dirty-core-refusal)) works only from the sync after the one that
+brings it to you.
 
 A copy in your home stays until you delete it: `agents/<name>.md` under `~/.claude`, `~/.gemini`, `~/.copilot` or
 `~/.gemini/config`, placed by hand, or the directory or link `~/.gemini/agents/<name>/`, left by
@@ -705,7 +708,7 @@ before you run the sync again.
 | Line | Meaning |
 |---|---|
 | `Removed (upstream-deleted): <path>` | Upstream does not have the file, and its content is in upstream's or your own git history. |
-| `Removed (upstream-deleted, held a local edit): <path>` | Same, in a compiled agent directory (`regenerable`), where your copy was edited. Run the build again if you need it. |
+| `Removed (upstream-deleted, held a local edit): <path>` | Same, in a compiled agent directory (`regenerable`), where your copy was edited. A committed edit can be recovered from git history; an uncommitted one cannot. |
 | `Replaced (path taken upstream, held a local edit): <path>` | Same directories: a file or directory of the other type took the place of your edited file. |
 | `Preserved (not in upstream, uncommitted; ...): <path>` | You added this file in a core directory and its content is in no commit, so the sync keeps it. Move it to an overlay path: once it is committed, a later sync removes it. |
 

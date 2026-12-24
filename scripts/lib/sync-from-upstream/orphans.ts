@@ -7,7 +7,7 @@
 
 import { lstatSync, readdirSync, type Stats } from "node:fs";
 import { headBlob, objectTypeAtFetchHead, upstreamVersions, workingBlob } from "./blobs.ts";
-import { git, lines } from "./git.ts";
+import { git, nulFields } from "./git.ts";
 import { excludedChildrenOf, isUnderExcluded } from "./manifest.ts";
 import { isOrgComponentOutput } from "./org-components.ts";
 import { type Ctx, SyncExit } from "./types.ts";
@@ -66,17 +66,18 @@ function unlistable(ctx: Ctx, entry: string): never {
   throw new SyncExit(1);
 }
 
+// Both listings are `-z`: a name with a non-ASCII byte is C-quoted otherwise, and would match no file.
 function upstreamMembers(ctx: Ctx, entry: string): string[] {
-  const result = git(["ls-tree", "-r", "--name-only", "FETCH_HEAD", "--", `${entry}/`]);
-  const members = lines(result.stdout);
+  const result = git(["ls-tree", "-r", "-z", "--name-only", "FETCH_HEAD", "--", `${entry}/`]);
+  const members = nulFields(result.stdout);
   if (result.status !== 0 || members.length === 0) unlistable(ctx, entry);
   return members;
 }
 
 function trackedFiles(ctx: Ctx, entry: string): string[] {
-  const result = git(["ls-files", "--", `${entry}/`], { cwd: ctx.repoDir });
+  const result = git(["ls-files", "-z", "--", `${entry}/`], { cwd: ctx.repoDir });
   if (result.status !== 0) unlistable(ctx, entry);
-  return lines(result.stdout);
+  return nulFields(result.stdout);
 }
 
 /** Every file under `dir` on disk, links not followed, untracked and ignored files included. */

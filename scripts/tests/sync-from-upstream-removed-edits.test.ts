@@ -254,11 +254,41 @@ describe("shallow clone and --preserve-history", () => {
 
     assert.equal(out.status, 0, why(out));
     assert.notEqual(headOf(sr, adopter), head, "no graft commit");
-    assert.equal(
-      git(sr, adopter, "ls-tree", "--name-only", "HEAD", "core/new.sh").trim(),
-      "core/new.sh",
-      why(out),
-    );
-    assert.equal(git(sr, adopter, "show", "HEAD:core/new.sh"), "only copy\n");
+    assert.equal(git(sr, adopter, "show", "HEAD:core/new.sh"), "only copy\n", why(out));
+  });
+});
+
+describe("non-ASCII names are listed verbatim (NFC literals, spec 0064 R2, R7-R10)", () => {
+  const CAFE = "core/caf\u00e9.sh";
+  const NANDU = "core/\u00f1and\u00fa.sh";
+  const ZOE = "core/z\u00f6e.sh";
+  const files = { [CAFE]: "v1\n", [KEEP]: "k1\n" };
+
+  test("an edited non-ASCII removed file is refused, and named readably", () => {
+    const upstream = makeUpstream(sr, [files]);
+    evolve(sr, upstream, { rm: [CAFE] });
+    const adopter = makeAdopter(sr, { upstream, manifest: ["core\tstrict"], files });
+    writeFile(adopter, CAFE, "mine\n");
+
+    const out = runSync(sr, adopter);
+
+    assert.equal(out.status, 1, why(out));
+    assert.deepEqual(errorBlock(out.stderr, REMOVED_HEADER), [CAFE], why(out));
+  });
+
+  test("behind, uncommitted and upstream-only non-ASCII names are removed, kept and restored", () => {
+    const upstream = makeUpstream(sr, [files]);
+    evolve(sr, upstream, { rm: [CAFE], add: { [ZOE]: "z\n" } });
+    const adopter = makeAdopter(sr, { upstream, manifest: ["core\tstrict"], files });
+    diverge(adopter, NANDU, "only copy\n", "staged");
+
+    const out = runSync(sr, adopter);
+
+    assert.equal(out.status, 0, why(out));
+    assert.ok(!exists(adopter, CAFE), why(out));
+    assert.ok(outLines(out).includes(removed(CAFE)), why(out));
+    assert.equal(read(adopter, NANDU), "only copy\n");
+    assert.ok(outLines(out).includes(preserved(NANDU)), why(out));
+    assert.equal(read(adopter, ZOE), "z\n", why(out));
   });
 });
