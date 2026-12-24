@@ -1,10 +1,11 @@
 // git.ts — the one place the sync spawns git (spec 0253 R19, R20). The shell script piped
 // git output through grep, sed and sort; the port reads the output as text and does that in
 // process. Output is decoded as UTF-8 and split on "\n" by the callers, which is what the
-// shell's `while read` loops did with the same bytes. A listing of paths is run with `-z` and
-// split on NUL (`nulFields`): without `-z` git C-quotes control characters, quotes and
-// backslashes, and (with core.quotePath, the default) every non-ASCII byte, so the name no
-// longer matches the file.
+// shell's `while read` loops did with the same bytes. The path listings of reconcile.ts and
+// orphans.ts are run with `-z` and split on NUL (`nulFields`): without `-z` git C-quotes control
+// characters, quotes and backslashes, and (with core.quotePath, the default) every non-ASCII
+// byte, so the name no longer matches the file. preserve-history.ts still reads the quoted
+// `git status --porcelain` output.
 
 import { spawnSync } from "node:child_process";
 

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 
 import { blobEntryDecision, blobSha, pathInOrgHistory, writeMarker } from "./blobs.ts";
-import { git, gitInherit, lines } from "./git.ts";
+import { git, gitInherit, nulFields } from "./git.ts";
 import { type Ctx, SyncExit } from "./types.ts";
 
 /** `git restore --source=FETCH_HEAD --worktree -- <path>`, unredirected; a failure ends the run (`set -e`). */
@@ -38,13 +38,13 @@ function byCodeUnit(a: string, b: string): number {
 
 /** Directory-level adopt-on-edit reconciliation (add / skip / freeze / two-tier per member). */
 export function reconcileDir(ctx: Ctx, dir: string): void {
-  const upstream = lines(
-    git(["ls-tree", "-r", "--name-only", "FETCH_HEAD", "--", `${dir}/`]).stdout,
+  const upstream = nulFields(
+    git(["ls-tree", "-r", "-z", "--name-only", "FETCH_HEAD", "--", `${dir}/`]).stdout,
   );
   const upstreamSet = new Set(upstream);
   const working = existsSync(`${ctx.repoDir}/${dir}`)
-    ? lines(
-        git(["ls-files", "--cached", "--others", "--exclude-standard", "--", `${dir}/`], {
+    ? nulFields(
+        git(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", `${dir}/`], {
           cwd: ctx.repoDir,
         }).stdout,
       )
