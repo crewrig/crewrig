@@ -466,6 +466,7 @@ describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9,
   });
 
   test("a cancelled check of an older run is set aside: not counted, named in data.superseded, the human output says so", () => {
+    answer("run_view", '{"status":"completed"}');
     const r = liveRun(
       ghRow("build", "cancel", 10),
       ghRow("build", "pass", 11),
@@ -531,6 +532,7 @@ describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9,
   });
 
   test("(b) the same while the newer run only skips: overall skipped, never pass", () => {
+    answer("run_view", '{"status":"completed"}');
     const r = liveRun(ghRow("build", "cancel", 11), ghRow("build", "skipping", 12));
     assert.equal(r.status, 1, r.stderr);
     assert.equal(field(r, "overall"), "skipped");
@@ -581,6 +583,7 @@ describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9,
   });
 
   test("run ids compare as numbers: run 9 is older than run 10", () => {
+    answer("run_view", '{"status":"completed"}');
     const r = liveRun(ghRow("build", "cancel", 9), ghRow("build", "pass", 10));
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(names(r, "superseded"), ["build"]);
@@ -595,6 +598,146 @@ describe("ci-preflight: skipped checks, superseded runs and draft (spec 0296 R9,
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(names(r, "superseded"), ["build"]);
     assert.deepEqual(calls(), []);
+  });
+
+  test("ci_line lists the skipped groups right after the skipped count, before the failed and pending counts (i1-F1)", () => {
+    const failing = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file(
+        "l1.json",
+        checks(
+          ["a", "pass"],
+          ["governance / g1", "skipping"],
+          ["governance / g2", "skipping"],
+          ["d", "fail"],
+        ),
+      ),
+    ]);
+    assert.equal(field(failing, "ci_line"), "fail: 1 passed, 2 skipped (governance 2), 1 failed");
+    const pending = run(skill, "ci-preflight", [
+      "--json",
+      "--checks-file",
+      file("l2.json", checks(["a", "pass"], ["governance / g1", "skipping"], ["d", "pending"])),
+    ]);
+    assert.equal(
+      field(pending, "ci_line"),
+      "pending: 1 passed, 1 skipped (governance 1), 1 pending",
+    );
+  });
+
+  // Build 11 was cancelled by build 12, which has created its build check and none of the jobs that
+  // depend on it yet: nothing kept fails or pends, so the list alone would read as a pass (i1-F2).
+  const replaced = (): Record<string, string>[] => [
+    ghRow("build", "cancel", 11),
+    ghRow("build", "pass", 12),
+  ];
+  const runViews = (): string[] => calls().filter((l) => l.startsWith("run view"));
+  const prChecksRuns = (): string[] => calls().filter((l) => l.startsWith("pr checks"));
+
+  test("a superseded run whose replacing run is not completed: pending, COMMENT, exit 1, the run named (i1-F2)", () => {
+    answer("run_view", '{"status":"in_progress"}');
+    const r = liveRun(...replaced());
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.deepEqual(bucketsByName(r), ["build=pass", "CI (run 12 not finished)=pending"]);
+    assert.deepEqual(names(r, "superseded"), ["build"]);
+    assert.ok(
+      envelope(r).findings.some(
+        (f) => f.rule === "check-pending" && f.message.includes("CI (run 12 not finished)"),
+      ),
+    );
+    assert.deepEqual(runViews(), ["run view 12 --json status --repo o/r"]);
+  });
+
+  test("a superseded run whose replacing run completed: the pass stands, exit 0, APPROVE, one status call (i1-F2)", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(...replaced());
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(field(r, "verdict_ceiling"), "APPROVE");
+    assert.deepEqual(runViews(), ["run view 12 --json status --repo o/r"]);
+  });
+
+  test("a failed status call is pending, and the finding names the run (i1-F2)", () => {
+    answer("run_view", "", 1);
+    const r = liveRun(...replaced());
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(field(r, "verdict_ceiling"), "COMMENT");
+    assert.ok(envelope(r).findings.some((f) => f.message.includes("CI (run 12")));
+  });
+
+  test("a status answer that is not JSON, or has no status, is pending too (i1-F2)", () => {
+    for (const out of ["not json", '{"conclusion":"success"}']) {
+      answer("run_view", out);
+      const r = liveRun(...replaced());
+      assert.equal(r.status, 1, out);
+      assert.equal(field(r, "overall"), "pending", out);
+    }
+  });
+
+  test("no status call when a kept check already pends or fails, or when nothing was set aside (i1-F2)", () => {
+    answer("run_view", '{"status":"in_progress"}');
+    const pendingBeside = liveRun(ghRow("build", "cancel", 11), ghRow("build", "pending", 12));
+    assert.equal(field(pendingBeside, "overall"), "pending");
+    const failingBeside = liveRun(
+      ghRow("build", "cancel", 11),
+      ghRow("build", "pass", 12),
+      ghRow("lint", "fail", 12),
+    );
+    assert.equal(field(failingBeside, "overall"), "fail");
+    const nothingSetAside = liveRun(ghRow("build", "pass", 12));
+    assert.equal(field(nothingSetAside, "overall"), "pass");
+    assert.deepEqual(runViews(), []);
+  });
+
+  test("one status call per group that had a check set aside, for the newest run of that group (i1-F2)", () => {
+    answer("run_view", '{"status":"completed"}');
+    const r = liveRun(
+      ghRow("build", "cancel", 11),
+      ghRow("build", "pass", 12),
+      ghRow("docs", "cancel", 20, "Docs", "push"),
+      ghRow("docs", "pass", 21, "Docs", "push"),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(runViews(), [
+      "run view 12 --json status --repo o/r",
+      "run view 21 --json status --repo o/r",
+    ]);
+  });
+
+  test("--wait repeats the pull request query and the status call while the replacing run is unfinished (i1-F2)", () => {
+    fs.writeFileSync(path.join(gh.state, "pr_checks.1.out"), JSON.stringify(replaced()));
+    fs.writeFileSync(path.join(gh.state, "pr_checks.2.out"), JSON.stringify(replaced()));
+    fs.writeFileSync(path.join(gh.state, "run_view.1.out"), '{"status":"in_progress"}');
+    fs.writeFileSync(path.join(gh.state, "run_view.2.out"), '{"status":"completed"}');
+    const r = run(
+      skill,
+      "ci-preflight",
+      ["12", "--repo", "o/r", "--wait", "3", "--interval", "1", "--json"],
+      withGh,
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(field(r, "overall"), "pass");
+    assert.equal(prChecksRuns().length, 2);
+    assert.equal(runViews().length, 2);
+  });
+
+  test("--wait stops at the attempt limit with the replacing run still queued: pending (i1-F2)", () => {
+    answer("pr_checks", JSON.stringify(replaced()));
+    answer("run_view", '{"status":"queued"}');
+    const r = run(
+      skill,
+      "ci-preflight",
+      ["12", "--repo", "o/r", "--wait", "2", "--interval", "1", "--json"],
+      withGh,
+    );
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(field(r, "overall"), "pending");
+    assert.equal(prChecksRuns().length, 2);
+    assert.equal(runViews().length, 2);
   });
 });
 

@@ -20,20 +20,26 @@
 // strongest verdict the review may reach: REQUEST CHANGES (with a space, the spelling of the verdict
 // heading) when failing, COMMENT when pending or skipped, APPROVE when passing; a skipped check beside
 // a passing one changes neither the ceiling nor the exit code. `ci_line` is one line for the verdict:
-// the counts, then the skipped checks grouped by the part of their name before ` / ` (the five
-// largest groups, then how many more).
+// the counts, with the skipped checks grouped by the part of their name before ` / ` right after the
+// skipped count (the five largest groups, then how many more).
 // Superseded runs (GitHub, and any check list whose checks carry a workflow, an event and a run in
 // their link): a cancelled check whose run is older than the newest run of the same workflow and
 // event is set aside, not counted, and named in `superseded`. A failed check of an older run still
 // counts, and so do the cancelled checks of the newest run, which its first failure cancels.
+// Unfinished replacing run (spec 0296 R9): when a check is set aside and no kept check is `fail` or
+// `pending`, a live GitHub query asks `gh run view <id> --json status` once for the newest run of each
+// group that had a check set aside. A run whose status is not `completed`, and a call that fails or
+// answers without a status, each add a pending check named `<workflow> (run <id> not finished)` (or
+// `<workflow> (run <id> status unknown)`), so the verdict is COMMENT, not pass, until that run
+// completes. The query is repeated with the rest of it under --wait. A --checks-file run makes no call.
 // Draft: when a check is skipped and the pull request is a draft, `draft` is true and the human output
 // and `ci_line` say that draft-only skips may run once the pull request is ready. GitLab and Gitea read
 // `draft` from the answer already fetched; GitHub makes one `gh pr view --json isDraft` call, only when
 // something is skipped, and a failed call is no draft. With --checks-file, --draft says so.
-// With --wait the query is repeated while the result is pending, at most <attempts> times,
-// <interval> seconds apart (default 30); the result reported is always that of the last, direct
-// query, never of a background signal. With --checks-file the checks come from a JSON array of
-// {name, bucket[, link][, run][, workflow, event]} (or the output of
+// With --wait the query is repeated while the result is pending or a replacing run is unfinished, at
+// most <attempts> times, <interval> seconds apart (default 30); the result reported is always that of
+// the last, direct query, never of a background signal. With --checks-file the checks come from a JSON
+// array of {name, bucket[, link][, run][, workflow, event]} (or the output of
 // `gh pr checks --json name,bucket,link,workflow,event`) and no forge call is made unless
 // --seat-ticket is given.
 // --seat-ticket <N> (spec 0317 R16) reads the head branch, title and body first and passes when the
@@ -394,10 +400,13 @@ void (() => {
     event?: string;
     cancelled?: boolean;
   }
-  // The checks of one listing, and the draft state when the forge answer carried it.
+  // The checks of one listing, and the draft state when the forge answer carried it. `unfinished` holds
+  // the pending checks of the replacing runs of superseded runs (live GitHub only), kept apart until
+  // the ghost step has read the forge's own checks.
   interface Listing {
     checks: Check[];
     draft?: boolean;
+    unfinished?: Check[];
   }
 
   const USAGE =
@@ -449,15 +458,21 @@ void (() => {
     return { group: JSON.stringify([c.workflow, c.event]), id: Number(id) };
   }
 
-  // Sets aside the cancelled checks of a superseded run (spec 0296 R9): a cancelled check whose run id
-  // is lower than the highest run id of its (workflow, event) group. A failed check of such a run
-  // still counts, and so do the cancelled checks of the newest run.
-  function supersede(all: Check[]): { kept: Check[]; superseded: Check[] } {
+  // The highest run id of each (workflow, event) group.
+  function newestRuns(all: Check[]): Map<string, number> {
     const newest = new Map<string, number>();
     for (const c of all) {
       const run = runOf(c);
       if (run !== undefined && run.id > (newest.get(run.group) ?? 0)) newest.set(run.group, run.id);
     }
+    return newest;
+  }
+
+  // Sets aside the cancelled checks of a superseded run (spec 0296 R9): a cancelled check whose run id
+  // is lower than the highest run id of its (workflow, event) group. A failed check of such a run
+  // still counts, and so do the cancelled checks of the newest run.
+  function supersede(all: Check[]): { kept: Check[]; superseded: Check[] } {
+    const newest = newestRuns(all);
     const kept: Check[] = [];
     const superseded: Check[] = [];
     for (const c of all) {
@@ -625,10 +640,11 @@ void (() => {
     pending: number;
     ghost: number;
   }
-  function countWords(t: Tally): string[] {
+  // `skippedDetail` is appended to the skipped count (the ci_line groups); the human header passes none.
+  function countWords(t: Tally, skippedDetail = ""): string[] {
     const words: string[] = [];
     if (t.passed > 0) words.push(`${t.passed} passed`);
-    if (t.skipped > 0) words.push(`${t.skipped} skipped`);
+    if (t.skipped > 0) words.push(`${t.skipped} skipped${skippedDetail}`);
     if (t.failed > 0) words.push(`${t.failed} failed`);
     if (t.pending > 0) words.push(`${t.pending} pending`);
     if (t.ghost > 0) words.push(`${t.ghost} ghost`);
@@ -652,8 +668,8 @@ void (() => {
     return { groups: top.map(([g, n]) => `${g} ${String(n)}`), more: skipped.length - listed };
   }
 
-  // data.ci_line: one line for the verdict, with the counts, the skipped groups, the superseded checks
-  // set aside and the draft note when they apply.
+  // data.ci_line: one line for the verdict, with the counts, the skipped groups right after the skipped
+  // count, the superseded checks set aside and the draft note when they apply.
   function ciLine(
     overall: string,
     t: Tally,
@@ -661,13 +677,14 @@ void (() => {
     supersededCount: number,
     draft: boolean,
   ): string {
-    const words = countWords(t);
-    let line = `${overall}: ${words.length > 0 ? words.join(", ") : "no check"}`;
+    let skippedDetail = "";
     if (skipped.length > 0) {
       const { groups, more } = groupSkipped(skipped);
       const items = more > 0 ? [...groups, `+${String(more)} more`] : groups;
-      line += ` (${items.join(", ")})`;
+      skippedDetail = ` (${items.join(", ")})`;
     }
+    const words = countWords(t, skippedDetail);
+    let line = `${overall}: ${words.length > 0 ? words.join(", ") : "no check"}`;
     if (supersededCount > 0)
       line += `; ${String(supersededCount)} cancelled in a superseded run, not counted`;
     if (draft) line += "; draft-only skips may run once the pull request is ready";
@@ -757,6 +774,48 @@ void (() => {
     let resolved: Target | undefined;
     const target = (): Target => (resolved ??= resolve({ forge, repo, remote, pr }));
 
+    // The status a `gh run view --json status` answer names, or undefined when the answer is not usable.
+    const statusOf = (text: string): string | undefined => {
+      try {
+        const s = record(JSON.parse(text) as unknown)["status"];
+        return typeof s === "string" ? s : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    // The pending checks of the replacing runs of superseded runs (spec 0296 R9, i1-F2). Asked only
+    // when a check was set aside and no kept check fails or pends: one `gh run view` per group that had
+    // a check set aside, for the newest run of that group. A run not completed, or a call that fails or
+    // whose answer has no status, is pending. A live GitHub query only; a checks file never gets here.
+    const unfinishedRuns = (all: Check[]): Check[] => {
+      const { kept, superseded } = supersede(all);
+      if (
+        superseded.length === 0 ||
+        kept.some((c) => c.bucket === "fail" || c.bucket === "pending")
+      )
+        return [];
+      const newest = newestRuns(all);
+      const groups = new Map<string, { workflow: string; id: number }>();
+      for (const c of superseded) {
+        const run = runOf(c);
+        const id = run === undefined ? undefined : newest.get(run.group);
+        if (run !== undefined && id !== undefined && !groups.has(run.group))
+          groups.set(run.group, { workflow: c.workflow ?? "", id });
+      }
+      const t = target();
+      const repoArgs = t.ghRepo === undefined ? [] : ["--repo", t.ghRepo];
+      const unfinished: Check[] = [];
+      for (const { workflow, id } of groups.values()) {
+        const res = forgeRun(t, ["run", "view", String(id), "--json", "status", ...repoArgs]);
+        const status = res.status === 0 ? statusOf(res.stdout) : undefined;
+        if (status === "completed") continue;
+        const what = status === undefined ? "status unknown" : "not finished";
+        unfinished.push({ name: `${workflow} (run ${String(id)} ${what})`, bucket: "pending" });
+      }
+      return unfinished;
+    };
+
     const query = (): Listing | string => {
       if (checksFile !== undefined) {
         try {
@@ -783,12 +842,15 @@ void (() => {
       ]);
       if (res.status === 127) return `gh could not run: ${res.stderr}`;
       if (/no checks reported/i.test(res.stderr)) return { checks: [] };
+      let parsed: Check[] | undefined;
       try {
-        const parsed = classify(JSON.parse(res.stdout));
-        return parsed === undefined ? "gh returned an unexpected answer" : { checks: parsed };
+        parsed = classify(JSON.parse(res.stdout));
       } catch {
         return `gh pr checks failed: ${res.stderr.trim() || res.stdout.trim()}`;
       }
+      return parsed === undefined
+        ? "gh returned an unexpected answer"
+        : { checks: parsed, unfinished: unfinishedRuns(parsed) };
     };
 
     // GitHub: whether the pull request is a draft, from one gh call. A failed call is no draft.
@@ -840,7 +902,8 @@ void (() => {
         let attempt = 1;
         attempt < wait &&
         typeof listing !== "string" &&
-        listing.checks.some((c) => c.bucket === "pending");
+        (listing.checks.some((c) => c.bucket === "pending") ||
+          (listing.unfinished ?? []).length > 0);
         attempt++
       ) {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, interval * 1000);
@@ -898,6 +961,9 @@ void (() => {
           }
         }
       }
+      // The pending checks of unfinished replacing runs (i1-F2) join after the ghost step, which reads
+      // the forge's own checks only.
+      checks.push(...(found.unfinished ?? []));
       const ghosts = checks.filter((c) => c.bucket === "ghost");
       const failing = checks.filter((c) => c.bucket === "fail");
       const pending = checks.filter((c) => c.bucket === "pending");
