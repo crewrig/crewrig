@@ -139,8 +139,11 @@ it with the commit it was cut from, not with the new tip of the target. When the
 target resolves but has no merge-base with `HEAD`, `BASE_REF` is the target name.
 When the base cannot be resolved locally the wrapper prints a notice and runs
 every capability of the fast tier; it never runs `git fetch` or any other
-network command. CI is unaffected: CI never runs the wrapper, and a pull request
-run passes its own `BASE_REF`.
+network command. CI never runs the wrapper: a pull request run passes the target
+branch in `BASE_REF`. The checks that compare with it (`lint-specs`,
+`check-skill-versions`, `check-spec-id-reserved`) derive its merge-base with
+`HEAD` themselves, so a checkout of a merge ref older than the target tip is
+judged on the change alone.
 
 ### Draft pull requests and spec 0168 R1
 

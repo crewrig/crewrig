@@ -7,12 +7,9 @@
 //       accepted forms: `N.` (ordinal), `RN.`, `**RN.**`
 //   G4  a content change to a spec that still has legacy delta files fails ("fold first"); a
 //       status-only flip and a `superseded` edit pass
-// Assumed message markers (the developer matches them, or edits the constants below):
-const G1 = "new delta-spec";
-const G2 = "version";
-const G3 = "requirement";
-const G4 = "fold";
-// Every failing case also asserts the offending spec path is named and the exit status is 1.
+// Message markers G1-G4 are assumed (the developer matches them, or edits the constants in
+// lib/spec-linter-amendment-fixtures.ts). Every failing case also asserts the offending spec path
+// is named and the exit status is 1.
 // Legacy delta files are exempt from G2/G3 (they carry no requirement numbering contract).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -25,25 +22,25 @@ import {
   type Fixture,
   type LintResult,
 } from "./lib/spec-linter-fixtures.ts";
-import { lifecycleSpecText } from "./lib/spec-linter-lifecycle.ts";
+import {
+  amendedSpec,
+  BRANCH,
+  delta,
+  DELTA,
+  fails,
+  G1,
+  G2,
+  G3,
+  G4,
+  passes,
+  SPEC,
+  type SpecShape,
+  T,
+} from "./lib/spec-linter-amendment-fixtures.ts";
 
-const T = { timeout: 60_000 };
-const BRANCH = "amend/test";
-const SPEC = "specs/0500-amended.md";
-const DELTA = "specs/0500-amended.delta-01.md";
 const NEW_DELTA = "specs/0500-amended.delta-02.md";
 
 type Style = "ordinal" | "label" | "bold";
-
-interface SpecShape {
-  readonly version?: string;
-  readonly status?: string;
-  readonly mode?: string;
-  readonly supersededBy?: string;
-  /** Requirement lines (already formatted), joined by blank lines. */
-  readonly reqs?: string;
-  readonly title?: string;
-}
 
 const req = (style: Style, n: number, text = `Requirement ${n} text.`): string =>
   style === "ordinal"
@@ -68,27 +65,8 @@ const threeReqs = (style: Style): string =>
     [1, 2, 3].map((n) => req(style, n)),
   );
 
-function spec(o: SpecShape = {}, style: Style = "ordinal"): string {
-  const status = o.status ?? "implemented";
-  const extra = [
-    `interaction-mode: ${o.mode ?? "AUTO"}`,
-    o.supersededBy ? `superseded-by: "${o.supersededBy}"` : "",
-  ]
-    .filter((l) => l !== "")
-    .join("\n");
-  return renderSpec({
-    id: "0500",
-    slug: "amended",
-    status,
-    version: o.version ?? "1.0.0",
-    extraFm: extra,
-    title: o.title,
-    headings: `## Intent\n\n## Requirements\n\n${o.reqs ?? threeReqs(style)}\n\n## Scenarios\n\n## Out of scope\n\n## Open questions`,
-  });
-}
-
-const delta = (fname: string, status = "implemented"): string =>
-  lifecycleSpecText(fname.replace("specs/", ""), status, 123);
+const spec = (o: SpecShape = {}, style: Style = "ordinal"): string =>
+  amendedSpec({ reqs: threeReqs(style), ...o });
 
 /** `main` holds the given files; the change under test (written by `change`) sits on a branch. */
 function amend(
@@ -102,19 +80,6 @@ function amend(
   for (const g of gone) git(fx.root, "rm", "-q", g);
   commitAll(fx.root, "change under test");
   return runLinter(fx.root, ["specs"], { env: { BASE_REF: "main", BRANCH_NAME: BRANCH } });
-}
-
-function fails(r: LintResult, marker: string, file = SPEC): void {
-  assert.equal(r.status, 1, r.output);
-  assert.ok(r.output.includes(file), `path ${file} not named\n${r.output}`);
-  assert.ok(r.output.toLowerCase().includes(marker.toLowerCase()), `no "${marker}"\n${r.output}`);
-}
-
-function passes(r: LintResult): void {
-  assert.equal(r.status, 0, r.output);
-  for (const m of [G1, G3, G4]) {
-    assert.ok(!r.output.toLowerCase().includes(m.toLowerCase()), `unexpected "${m}"\n${r.output}`);
-  }
 }
 
 const BASE = { [SPEC]: spec() };

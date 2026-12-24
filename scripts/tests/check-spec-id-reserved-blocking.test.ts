@@ -159,4 +159,45 @@ describe("check-spec-id-reserved-blocking.test.ts", { skip: SKIP }, () => {
     const r = runCheckSameRepo(fx);
     bad(r.status, r.log);
   });
+
+  // Issue #2573 (spec 0009 R15): a checkout of a stale merge ref is merge(branch point, change)
+  // while main has moved on. A spec main renamed after the branch point is not one this change adds.
+  it("Case 10 - a spec that main renamed after a stale merge ref is not this change's", () => {
+    const fx = newFixture(root, "c10");
+    addToBase(fx, "specs/0400-renamed-upstream.md", "0400", "renamed-upstream", "870");
+    const point = gitIn(fx, ["rev-parse", "HEAD"]).trim();
+    reserve(fx, "refs/spec-ids/0401", "0401", "871");
+    addSpec(fx, "specs/0401-own.md", "0401", "own", "871");
+    gitIn(fx, ["checkout", "-q", "main"]);
+    renameSpec(
+      fx,
+      "specs/0400-renamed-upstream.md",
+      "specs/0402-renamed-upstream.md",
+      "0402",
+      "renamed-upstream",
+      "870",
+    );
+    assertRemotesUnderScratch(fx.work, root);
+    gitIn(fx, ["push", "-q", "crewrig", "main"]);
+    gitIn(fx, ["fetch", "-q", "crewrig"]);
+    gitIn(fx, ["fetch", "-q", "origin"]);
+    gitIn(fx, ["checkout", "-q", "--detach", point]);
+    gitIn(fx, ["merge", "-q", "--no-ff", "--no-edit", "feature"]);
+    const r = runCheckSameRepo(fx);
+    ok(r.status, r.log);
+    assert.doesNotMatch(r.log, /0400-renamed-upstream/);
+  });
+
+  // Issue #2573: with no merge-base (unrelated histories) the candidates are read against the base
+  // tip, and a notice names that tip.
+  it("Case 11 - with no merge-base the base tip is read and a notice names it", () => {
+    const fx = newFixture(root, "c11");
+    gitIn(fx, ["checkout", "-q", "--orphan", "island"]);
+    gitIn(fx, ["rm", "-rqf", "."]);
+    addSpec(fx, "specs/0410-island.md", "0410", "island", "880");
+    const r = runCheckSameRepo(fx);
+    bad(r.status, r.log);
+    assert.match(r.log, /0410-island/);
+    assert.match(r.log, /NOTICE[^\n]*origin\/main/);
+  });
 });

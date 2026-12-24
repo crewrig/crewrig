@@ -11,6 +11,7 @@ import path from "node:path";
 import {
   defaultBaseRef,
   ensureBaseResolvable,
+  mergeBaseOf,
   normalizeBaseRef,
   preferredRemote,
   unresolvableBaseLines,
@@ -55,7 +56,17 @@ export function runSkillVersions(argv: readonly string[], env: NodeJS.ProcessEnv
     return 2;
   }
 
-  const modified = modifiedFiles(base, PATHSPECS, cwd);
+  // Spec 0009 R15 (issue #2573): the change is read against its merge-base with the base ref, so a
+  // stale merge ref does not judge a bump the base gained after it was built. Without one, the tip.
+  const mergeBase = mergeBaseOf(base, cwd);
+  const from = mergeBase ?? base;
+  if (mergeBase === null) {
+    ok(
+      `NOTICE: no merge-base between HEAD and ${base}; the base copies are read at the tip of ${base}.`,
+    );
+  }
+
+  const modified = modifiedFiles(from, PATHSPECS, cwd);
   if (modified.length === 0) {
     ok(`OK: no existing component sources modified vs ${base}.`);
     return 0;
@@ -65,7 +76,7 @@ export function runSkillVersions(argv: readonly string[], env: NodeJS.ProcessEnv
   const failures: string[] = [];
   for (const f of modified) {
     if (!isFile(path.resolve(cwd, f))) continue; // deleted file: no bump needed
-    const diff = runGit(["diff", base, "--", f], { cwd }).stdout.toString("utf8");
+    const diff = runGit(["diff", from, "--", f], { cwd }).stdout.toString("utf8");
     if (diff.split("\n").some((l) => BUMP.test(l))) {
       ok(`  OK   ${f}`);
     } else {
