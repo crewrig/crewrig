@@ -416,12 +416,20 @@ function resolveBaseContext(files) {
     const mergeBase = mergeBaseOf(ref);
     let amendmentRef = ref;
     let amendmentPaths = basePaths;
+    let amendmentName = ref;
     if (mergeBase !== null) {
         amendmentRef = mergeBase;
         amendmentPaths = baseBranchPaths(mergeBase, Array.from(relPathByFile.values()));
         if (amendmentPaths === null) {
             console.error(`\n[ERROR] Amendment checks (spec 0009 R15): 'git ls-tree ${mergeBase}' failed.`);
             process.exit(2);
+        }
+        // The R12 and R13 messages name the copy they quote: the ref alone when the merge-base is
+        // its tip, else the ref at its merge-base, short SHA, so no message blames the tip for text
+        // only the merge-base holds (issue #2573).
+        const tip = gitCapture(['rev-parse', '--verify', ref]).stdout.trim();
+        if (mergeBase !== tip) {
+            amendmentName = `${ref} at its merge-base ${mergeBase.slice(0, 12)}`;
         }
     } else {
         console.error(`[NOTICE] Amendment checks (spec 0009 R11-R14): no merge-base between HEAD and ${ref}, so the base copies are read at the tip of ${ref}.`);
@@ -432,6 +440,7 @@ function resolveBaseContext(files) {
         ref,
         basePaths,
         amendmentRef,
+        amendmentName,
         amendmentPaths,
         relPathByFile,
         changed: changedPaths(mergeBase),
@@ -550,7 +559,7 @@ function requirementNumbers(text) {
 // per finding, each naming the spec or delta-spec file it concerns.
 function amendmentErrors(baseContext, fileResults) {
     const errors = [];
-    const ref = baseContext.ref;
+    const baseName = baseContext.amendmentName;
     for (const { file, isDelta } of fileResults) {
         const rel = baseContext.relPathByFile.get(file);
         if (rel === undefined) {
@@ -583,7 +592,7 @@ function amendmentErrors(baseContext, fileResults) {
         const baseVersion = versionOf(splitSpec(baseText).fm);
         const headVersion = versionOf(splitSpec(headText).fm);
         if (baseVersion !== null && headVersion !== null && semver.lte(headVersion, baseVersion)) {
-            errors.push(`${file}: content changed against ${ref} without a strictly higher version (base ${baseVersion}, change ${headVersion}). Amending a spec bumps its version (spec 0009 R12).`);
+            errors.push(`${file}: content changed against ${baseName} without a strictly higher version (base ${baseVersion}, change ${headVersion}). Amending a spec bumps its version (spec 0009 R12).`);
         }
 
         // R13 (G3): requirement numbers never disappear from the base.
@@ -594,7 +603,7 @@ function amendmentErrors(baseContext, fileResults) {
         const headNumbers = requirementNumbers(headText).numbers;
         for (const n of [...baseReq.numbers].sort((a, b) => a - b)) {
             if (!headNumbers.has(n)) {
-                errors.push(`${file}: requirement R${n} exists on ${ref} but is absent from this change. Keep it as a tombstone line in the spec's numbering style: "${n}. **R${n} — removed** (see #NNNN).", "R${n}. — removed (see #NNNN).", or "**R${n}.** — removed (see #NNNN)." (docs/spec-format.md -> Amending a spec), never a gap (spec 0009 R13).`);
+                errors.push(`${file}: requirement R${n} exists on ${baseName} but is absent from this change. Keep it as a tombstone line in the spec's numbering style: "${n}. **R${n} — removed** (see #NNNN).", "R${n}. — removed (see #NNNN).", or "**R${n}.** — removed (see #NNNN)." (docs/spec-format.md -> Amending a spec), never a gap (spec 0009 R13).`);
             }
         }
 
