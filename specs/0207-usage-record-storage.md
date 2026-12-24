@@ -88,7 +88,8 @@ text inside a usage record.
     to reach the daemon it SHALL wait the configurable delay.
     (c) A catch-up run on an explicit command SHALL NOT wait between calls
     and SHALL attempt every record pending when it starts, while the daemon
-    answers. When it ends with records still pending, it SHALL say how many
+    answers and unless a configurable number of records in a row are
+    refused; the refused records then come last in the next catch-up. When it ends with records still pending, it SHALL say how many
     and SHALL NOT report the catch-up as complete. It SHALL report a failure
     when it could not start because another catch-up kept running.
     (d) Two catch-ups SHALL NOT run at the same time, however long one lasts.
