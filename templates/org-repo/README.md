@@ -178,6 +178,10 @@ type: skill
 
 Use `type: agent` in an `AGENT.md`.
 
+`setup` installs the library skill `org-authoring` at user scope. Ask your assistant to write a skill,
+an agent, a command or a hook: the skill reads the format of your pinned version, scaffolds the folder,
+runs the checks and `build`, and promotes a component only when you ask.
+
 The full format, the one `build` checks, is the reference of your pinned version:
 `node crewrig author format` prints it, `--section <slug>` prints one section and `--path`
 its file. It is generated with the pinned version, so it cannot go stale in this
@@ -233,7 +237,8 @@ colleague's AI sessions: before a tool call, which it can refuse, or when a sess
 `node crewrig author format --section hooks` prints the format. `node crewrig build` checks
 the hooks and writes a preview of them under `dist/`. `setup` lists them, asks each
 colleague for consent, and installs them. A file that is not part of a hook makes `build`
-and `setup` stop with exit code 1, except one whose name starts with a dot.
+and `setup` stop with exit code 1, except one whose name starts with a dot. `author check` and
+`author promote` do not cover hooks; `build` is the check for them.
 
 A hook runs with the colleague's own privileges, and nothing in the framework checks what it
 does: review every change to these directories as you review code that you run yourself.

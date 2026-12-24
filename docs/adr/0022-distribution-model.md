@@ -97,6 +97,7 @@ Change log:
 - 2026-12-23 — `usage price --org-dir <path>` named as the one exception to the refusal of `--org-dir` in the `usage` family (issue #2237, spec 0320 R14, R58): the organization's `model-prices.org.json` is read through the overlay resolver and validator of spec 0315 R16, R17 and R23.
 - 2026-12-23 — Command family `author` named, with the organization paths of its checks and promotion (issue #2237, spec 0320 R1, R2, R4, R11, R13, R15, R17): `format`, `check`, `evals` and `promote`; the authoring skill and `usage price` follow in their own pull requests.
 - 2026-12-23 — Organization hooks named under surface 4 (issue #2116, spec 0324 R24): the hook format becomes public, and `artifacts/community/hooks/` stops being reserved.
+- 2026-12-24 — Authoring skill `org-authoring` named as a library skill (issue #2237, spec 0320 R7 to R10 and R21, spec 0324 R22): setup installs it at user scope with the other library skills; it writes organization components and hooks from the format reference of the pinned version, and `author check` and `author promote` do not cover hooks, which `build` checks.
 
 ## Rejected alternatives
 
