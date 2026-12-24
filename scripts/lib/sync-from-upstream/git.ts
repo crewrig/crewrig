@@ -17,6 +17,8 @@ export interface GitOptions {
   readonly cwd?: string;
   /** The whole child environment (spawn semantics); this process's own when absent. */
   readonly env?: Readonly<Record<string, string | undefined>>;
+  /** Standard input of the child: a batch command's lines, or raw bytes for `hash-object --stdin`. */
+  readonly input?: string | Uint8Array;
 }
 
 /** Run git, capturing both streams; never throws. A spawn failure reports status 127. */
@@ -26,6 +28,7 @@ export function git(args: readonly string[], options: GitOptions = {}): GitResul
     env: options.env === undefined ? undefined : { ...options.env },
     encoding: "utf8",
     maxBuffer: 1 << 28,
+    input: options.input,
   });
   if (result.error !== undefined || result.status === null) {
     return { status: 127, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };

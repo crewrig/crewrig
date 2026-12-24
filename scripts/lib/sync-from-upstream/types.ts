@@ -6,13 +6,21 @@
 //   config.ts            parseArgs, readCanonicalRepo, repoDirFrom
 //   manifest.ts          parseManifest, excludedChildrenOf, pathspecFor, isUnderExcluded, pathIsGoverned
 //   blobs.ts             blobSha, upstreamHasBlob, resolvesAtFetchHead, objectTypeAtFetchHead,
-//                        strictBlobIsDirty, pathInOrgHistory, readMarker, writeMarker, blobEntryDecision
+//                        strictBlobIsDirty, pathInOrgHistory, readMarker, writeMarker, blobEntryDecision,
+//                        upstreamVersions, headBlob, workingBlob
 //   org-components.ts    isOrgComponentOutput
 //   reconcile.ts         reconcileMember, reconcileDir
+//   orphans.ts           planOrphans, OrphanPlan (the members, orphans and collisions of every
+//                        strict and regenerable directory entry, listed and classified once)
 //   dirty.ts             collectDirty, refuseIfDirty
 //   apply.ts             applyPolicies
 //   preserve-history.ts  refuseShallowForPreserve, preserveHistory
 //   run.ts               main (the order of operations and the exit codes)
+//
+// PLAN RULE: planOrphans runs once, after the fetch and before the guard. dirty.ts and apply.ts
+// read its OrphanPlan and never list or classify a path again, so a restore cannot change what
+// the sync decided (spec 0064 R9). A failed or empty listing of a directory entry stops the sync
+// there, before any write (spec 0064 R12).
 //
 // EXIT CODES: a module that stops the sync prints its message(s) through `ctx.err` and
 // throws `SyncExit(code)`; `run.ts` turns it into the process exit code. A git command

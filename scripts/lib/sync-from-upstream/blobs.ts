@@ -3,7 +3,15 @@
 // `write_marker`, `path_in_org_history` and the two-tier decision shared by
 // `reconcile_member` and the blob adopt-on-edit arm).
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import { git, lines } from "./git.ts";
@@ -36,6 +44,53 @@ export function upstreamHasBlob(path: string, sha: string): boolean {
     if (stripTrailingNewlines(hist.stdout) === sha) return true;
   }
   return false;
+}
+
+/**
+ * The distinct blob shas `path` has at the commits of FETCH_HEAD history, in one batch lookup; empty
+ * when upstream never shipped it as a file (a shallow clone may hide every version: that counts as
+ * never shipped). A tree of the same name is not a version. The log pathspec is literal, so a name
+ * with `[` or `*` in it matches only itself.
+ */
+export function upstreamVersions(path: string): string[] {
+  const commits = lines(
+    git(["log", "--format=%H", "--full-history", "FETCH_HEAD", "--", `:(literal)${path}`]).stdout,
+  );
+  if (commits.length === 0) return [];
+  const probe = git(["cat-file", "--batch-check=%(objecttype) %(objectname)"], {
+    input: commits.map((commit) => `${commit}:${path}\n`).join(""),
+  });
+  const shas = new Set<string>();
+  for (const row of lines(probe.stdout)) {
+    const [type, sha] = row.split(" ");
+    if (type === "blob" && sha !== undefined) shas.add(sha);
+  }
+  return [...shas];
+}
+
+/** The blob of `path` at the adopter's HEAD; "" when HEAD does not hold it. */
+export function headBlob(path: string): string {
+  const result = git(["rev-parse", `HEAD:${path}`]);
+  return result.status === 0 ? stripTrailingNewlines(result.stdout) : "";
+}
+
+/**
+ * Blob identity of the working-tree path `full` (spec 0064 R7). A symbolic link is hashed by its link
+ * text and never followed, so an unmodified link is not edited and a dangling one still has an identity;
+ * a file is hashed by git, with its clean filters. "" when the path cannot be read.
+ */
+export function workingBlob(full: string): string {
+  try {
+    if (lstatSync(full).isSymbolicLink()) {
+      const link = readlinkSync(full, { encoding: "buffer" });
+      const hashed = git(["hash-object", "--stdin"], { input: link });
+      return hashed.status === 0 ? stripTrailingNewlines(hashed.stdout) : "";
+    }
+  } catch {
+    return "";
+  }
+  const result = git(["hash-object", full]);
+  return result.status === 0 ? stripTrailingNewlines(result.stdout) : "";
 }
 
 /** True iff `path` resolves to an object (blob or tree) at FETCH_HEAD. */

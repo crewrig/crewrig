@@ -59,7 +59,7 @@ tasks:
     desc: Run the core-paths CI capability (pre-push mirror of the CI job)
     preconditions: *needs-js-yaml
     cmds:
-      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/sync-from-upstream-policies.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-reconcile.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-orphans.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-dirty-report.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-preserve.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-signing.test.ts'
+      - '{{.NODE_SCRIPTS}}/ci-cache-guard.ts --stray-scan -- node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/sync-from-upstream-policies.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-reconcile.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-orphans.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-removed-edits.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-collisions.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-dirty-report.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-preserve.test.ts {{.REPO_DIR}}/scripts/tests/sync-from-upstream-signing.test.ts'
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/sync-from-upstream-self-update.test.ts
   setup:
     desc: Run the setup CI capability (pre-push mirror of the CI job)

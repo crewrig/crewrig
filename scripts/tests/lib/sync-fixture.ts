@@ -161,10 +161,10 @@ export function cloneFull(sr: SyncRoot, source: string, name = "clone"): string 
 export function runSync(
   sr: SyncRoot,
   adopter: string,
-  options: { args?: string[]; env?: NodeJS.ProcessEnv } = {},
+  options: { args?: string[]; env?: NodeJS.ProcessEnv; cwd?: string } = {},
 ): Outcome {
   const result = spawnSync(process.execPath, [ENTRY, ...(options.args ?? [])], {
-    cwd: adopter,
+    cwd: options.cwd ?? adopter,
     env: { ...(options.env ?? sr.env), CREWRIG_REPO_DIR: adopter },
     encoding: "utf8",
   });
@@ -185,6 +185,37 @@ export function commitIsSigned(sr: SyncRoot, repo: string, rev: string): boolean
 /** Whole-line `  <path>` entries of a dirty report: lines that start with exactly two spaces. */
 export function dirtyReport(stderr: string): string[] {
   return stderr.split("\n").filter((line) => /^ {2}\S/.test(line));
+}
+
+/** One further commit: `rm` paths are `git rm -r`ed, then the `add` files written and staged. */
+export function evolve(
+  sr: SyncRoot,
+  repo: string,
+  change: { rm?: string[]; add?: Record<string, string> },
+): void {
+  if (change.rm !== undefined) git(sr, repo, "rm", "-q", "-r", "--", ...change.rm);
+  commitFiles(sr, repo, "evolve", change.add ?? {});
+}
+
+/** HEAD, index, status and every working-tree file: equal snapshots mean nothing was written. */
+export function snapshot(sr: SyncRoot, repo: string): object {
+  const tree = Object.entries(treeOf(repo)).filter(([rel]) => !rel.startsWith(".git/"));
+  return {
+    head: headOf(sr, repo),
+    index: git(sr, repo, "ls-files", "-s"),
+    status: git(sr, repo, "status", "--porcelain", "-uall"),
+    tree: Object.fromEntries(tree),
+  };
+}
+
+/** The indented paths listed directly under the `header` line of stderr; [] without that block. */
+export function errorBlock(stderr: string, header: string): string[] {
+  const all = stderr.split("\n");
+  const start = all.indexOf(header);
+  if (start === -1) return [];
+  const rest = all.slice(start + 1);
+  const end = rest.findIndex((line) => !line.startsWith("  "));
+  return rest.slice(0, end === -1 ? rest.length : end).map((line) => line.slice(2));
 }
 
 /** Recursive listing `relpath -> content` of a directory, for tree comparison. */

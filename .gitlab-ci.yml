@@ -185,6 +185,8 @@ core-paths:
         - "scripts/tests/sync-from-upstream-policies.test.ts"
         - "scripts/tests/sync-from-upstream-reconcile.test.ts"
         - "scripts/tests/sync-from-upstream-orphans.test.ts"
+        - "scripts/tests/sync-from-upstream-removed-edits.test.ts"
+        - "scripts/tests/sync-from-upstream-collisions.test.ts"
         - "scripts/tests/sync-from-upstream-dirty-report.test.ts"
         - "scripts/tests/sync-from-upstream-preserve.test.ts"
         - "scripts/tests/sync-from-upstream-signing.test.ts"

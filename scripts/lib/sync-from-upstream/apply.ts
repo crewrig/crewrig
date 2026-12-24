@@ -1,8 +1,10 @@
 // apply.ts — the per-policy apply loop of scripts/sync-from-upstream.sh (spec 0253 R19-R21).
-// `git restore --source=FETCH_HEAD --worktree` neither stages nor commits.
+// `git restore --source=FETCH_HEAD --worktree` neither stages nor commits. The loop acts on the
+// OrphanPlan of orphans.ts: it clears the paths upstream now needs, restores the members, then
+// removes or keeps the orphans of each entry. A strict edit never reaches it (dirty.ts refuses).
 
 import { rmSync } from "node:fs";
-import { git, gitInherit, lines } from "./git.ts";
+import { gitInherit } from "./git.ts";
 import {
   blobEntryDecision,
   blobSha,
@@ -12,7 +14,7 @@ import {
   writeMarker,
 } from "./blobs.ts";
 import { excludedChildrenOf, isUnderExcluded, pathspecFor } from "./manifest.ts";
-import { isOrgComponentOutput } from "./org-components.ts";
+import { heldEdit, type OrphanPlan, type Planned } from "./orphans.ts";
 import { reconcileDir } from "./reconcile.ts";
 import { SyncExit, type Ctx } from "./types.ts";
 
@@ -26,15 +28,51 @@ function warnPhantom(ctx: Ctx, path: string): void {
   ctx.err(`Warning: skipping manifest entry absent from upstream: ${path}`);
 }
 
-/** `strict` / `regenerable`: restore from FETCH_HEAD, then drop upstream-deleted tracked files. */
-function applyRestoring(ctx: Ctx, path: string, policy: string): void {
-  if (!resolvesAtFetchHead(path)) {
-    warnPhantom(ctx, path);
+/** Spec 0064 R11: a path upstream now needs is cleared before any restore writes into it. */
+function clearCollisions(ctx: Ctx, plan: OrphanPlan): void {
+  for (const file of plan.fileCollisions) {
+    if (file.policy === "regenerable" && heldEdit(file.verdict)) {
+      ctx.out(`Replaced (path taken upstream, held a local edit): ${file.path}`);
+    }
+    rmSync(`${ctx.repoDir}/${file.path}`, { force: true });
+  }
+  for (const dir of plan.dirCollisions) {
+    // A strict directory collision is refused by dirty.ts before this runs.
+    if (dir.policy !== "regenerable") continue;
+    for (const held of dir.held) {
+      if (heldEdit(held.verdict)) {
+        ctx.out(`Replaced (path taken upstream, held a local edit): ${held.path}`);
+      }
+    }
+    rmSync(`${ctx.repoDir}/${dir.path}`, { recursive: true, force: true });
+  }
+}
+
+/** Spec 0064 R2, R10: an orphan is removed, or kept and reported while it is uncommitted. */
+function settle(ctx: Ctx, orphan: Planned): void {
+  if (orphan.verdict === "uncommitted") {
+    ctx.out(
+      `Preserved (not in upstream, uncommitted; move it outside the core-layer paths, a later sync removes it once committed): ${orphan.path}`,
+    );
     return;
   }
-  const regenerable = policy === "regenerable";
-  if (objectTypeAtFetchHead(path) !== "tree") {
-    if (regenerable && strictBlobIsDirty(ctx, path)) {
+  rmSync(`${ctx.repoDir}/${orphan.path}`, { force: true });
+  ctx.out(
+    orphan.verdict === "edited"
+      ? `Removed (upstream-deleted, held a local edit): ${orphan.path}`
+      : `Removed (upstream-deleted): ${orphan.path}`,
+  );
+}
+
+/** `strict` / `regenerable`: restore from FETCH_HEAD, then settle the orphans the plan holds for the entry. */
+function applyRestoring(ctx: Ctx, path: string, policy: string, plan: OrphanPlan): void {
+  const upstream = plan.members.get(path);
+  if (upstream === undefined) {
+    if (!resolvesAtFetchHead(path)) {
+      warnPhantom(ctx, path);
+      return;
+    }
+    if (policy === "regenerable" && strictBlobIsDirty(ctx, path)) {
       ctx.out(`Restored (diverged, regenerable): ${path}`);
     }
     restore(pathspecFor(ctx.entries, path));
@@ -42,26 +80,17 @@ function applyRestoring(ctx: Ctx, path: string, policy: string): void {
   }
   const excluded = excludedChildrenOf(ctx.entries, path);
   // Spec 0059 R3-R4: every upstream member individually, so new-in-upstream files appear.
-  for (const member of lines(
-    git(["ls-tree", "-r", "--name-only", "FETCH_HEAD", "--", `${path}/`]).stdout,
-  )) {
+  for (const member of upstream) {
     if (isUnderExcluded(excluded, member)) continue;
     // Spec 0199 R42/R48: reported BEFORE the restore, afterwards the member no longer looks dirty.
-    if (regenerable && strictBlobIsDirty(ctx, member)) {
+    // A collision is replaced, not diverged (spec 0064 R11).
+    if (policy === "regenerable" && !plan.collided.has(member) && strictBlobIsDirty(ctx, member)) {
       ctx.out(`Restored (diverged, regenerable): ${member}`);
     }
     restore([member]);
   }
-  // Spec 0064 orphan cleanup: tracked files absent from FETCH_HEAD.
-  const tracked = git(["ls-files", "--", `${path}/`], { cwd: ctx.repoDir }).stdout;
-  for (const file of lines(tracked)) {
-    if (isUnderExcluded(excluded, file)) continue;
-    // Spec 0204: keep compiled outputs of active organization-tier components.
-    if (isOrgComponentOutput(ctx, file)) continue;
-    if (lines(git(["ls-tree", "FETCH_HEAD", "--", file]).stdout).length === 0) {
-      rmSync(`${ctx.repoDir}/${file}`, { force: true });
-      ctx.out(`Removed (upstream-deleted): ${file}`);
-    }
+  for (const orphan of plan.orphans) {
+    if (orphan.entry === path) settle(ctx, orphan);
   }
 }
 
@@ -97,14 +126,15 @@ function applyAdoptOnEdit(ctx: Ctx, path: string): void {
   ctx.err(`Preserved (adopter customisation): ${path}`);
 }
 
-export function applyPolicies(ctx: Ctx): void {
+export function applyPolicies(ctx: Ctx, plan: OrphanPlan): void {
+  clearCollisions(ctx, plan);
   for (const { path, policy } of ctx.entries) {
     switch (policy) {
       case "excluded":
         break; // Org-owned: never touched.
       case "strict":
       case "regenerable":
-        applyRestoring(ctx, path, policy);
+        applyRestoring(ctx, path, policy, plan);
         break;
       case "adopt-on-edit":
         applyAdoptOnEdit(ctx, path);

@@ -8,6 +8,7 @@ import { parseArgs, readCanonicalRepo, repoDirFrom } from "./config.ts";
 import { refuseIfDirty } from "./dirty.ts";
 import { git, gitInherit } from "./git.ts";
 import { parseManifest } from "./manifest.ts";
+import { planOrphans } from "./orphans.ts";
 import { preserveHistory, refuseShallowForPreserve } from "./preserve-history.ts";
 import { SyncExit } from "./types.ts";
 import type { Ctx, ManifestEntry } from "./types.ts";
@@ -71,8 +72,10 @@ function run(argv: readonly string[], env: NodeJS.ProcessEnv, entryFile: string)
     err: writeErr,
   };
 
-  refuseIfDirty(ctx);
-  applyPolicies(ctx);
+  // Spec 0064 R7-R13: one plan of the directory entries, made before the guard and before any write.
+  const plan = planOrphans(ctx);
+  refuseIfDirty(ctx, plan);
+  applyPolicies(ctx, plan);
   if (parsed.preserveHistory && preserveHistory(ctx) === "noop") return 0;
 
   writeOut("Sync complete. Review the changes with 'git diff' before committing.");

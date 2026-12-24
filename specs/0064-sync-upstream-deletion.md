@@ -93,11 +93,12 @@ of an upstream member with the other type. Excluded paths are never collisions.
   the sync before any write, even when every file in the directory is only
   behind: this is a known limit. A `regenerable` entry SHALL replace the
   directory and report with the same `Replaced` line each file in it that is
-  edited, or uncommitted and never shipped.
+  edited, or uncommitted and never shipped. When another manifest entry lies at
+  or under that directory, the rule of a `strict` entry applies instead.
 
 The abort message SHALL name each path, say that upstream needs its place, and
-state a remedy after which the sync succeeds. A collision SHALL NOT be reported
-by R8 as well.
+state a remedy after which the sync succeeds. A collision SHALL NOT also be
+reported by R8 or in the list of locally modified files.
 
 **R12.** When the listing of the upstream files of a directory entry fails or is
 empty, the sync SHALL stop with an error and a non-zero status before any write.
@@ -207,4 +208,4 @@ Then it exits non-zero with an error, and no file is deleted.
 
 ## Open questions
 
-_None._
+*None.*
