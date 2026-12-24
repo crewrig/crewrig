@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: FULL
 related-issue: 885
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Deferred-findings lane — non-blocking channel with a findings ledger
@@ -13,9 +13,11 @@ version: 1.0.0
 ## Intent
 
 Add a **deferred-findings lane** as a first-class reviewer outcome:
-a non-blocking finding that the reviewer (or the orchestrator, in FULL
-mode, after a user triage decision) routes to a named, persistent
-findings ledger rather than into the retroactive routing loop.
+a non-blocking finding that is outside the ticket, or whose fix would
+widen it (or that the user sends there, in FULL mode), is routed to a
+named, persistent findings ledger rather than into the retroactive
+routing loop. A right finding about the change is fixed in its own pull
+request instead (spec 0005 R10, since #2602).
 
 A ledger line is *not* a dropped finding — it is a finding the team
 has decided to own at a controlled cost. The ledger is drained by a
@@ -64,7 +66,7 @@ The argument is:
 
 The prior delta-01 rule treated every non-blocking finding as
 effectively blocking, creating loop iterations for findings the
-reviewer themselves flagged as non-blocking. The ledger default
+reviewer themselves flagged as non-blocking. The ledger
 preserves the "deferred ≠ dropped" invariant (R1–R3 enforce a drain
 cycle) while removing a systematic source of spurious loop iterations.
 The two #751 review catches that justified delta-01 (wrong ADR
@@ -115,26 +117,19 @@ would not be affected by this routing change.
    `DRAIN` comment on the ledger issue and at least one entry is
    disposed.
 
-8. **Routing rule amendments.** The non-blocking routing table (spec 0005 R10) SHALL be amended for
-   all modes to introduce **ledger-route** as a third disposition
-   alongside *loop-route* and *dismiss*:
-
-   | Mode | Non-blocking finding handling |
-   |---|---|
-   | **FULL** | The orchestrator SHALL present every non-blocking finding to the user. The user SHALL choose per finding: **loop** (the finding SHALL be routed into the retroactive loop via the blocking matrix per spec 0005 R4), **ledger** (the finding SHALL be routed to the findings ledger), or **dismiss** (the finding SHALL be journalled in the logbook and left unactioned). |
-   | **INTERMEDIATE** | The orchestrator SHALL route every non-blocking finding to the **ledger** by default. No user gate SHALL fire. |
-   | **MINIMAL** | Same as INTERMEDIATE — the orchestrator SHALL route to the ledger by default; no user gate SHALL fire. |
-   | **AUTO** | Same as MINIMAL — the orchestrator SHALL route to the ledger by default; no user gate SHALL fire. |
+8. **Routing rule.** The ledger SHALL be one of the dispositions of a
+   non-blocking finding. Spec 0005 R10 SHALL be the only statement of which
+   finding goes there, in every mode.
 
 9. A REVIEW pass SHALL terminate (per spec 0005 R8, as further amended
    by this spec) iff all four conditions hold:
 
    1. The verdict line SHALL be `### Verdict: APPROVE`.
    2. The pass SHALL surface **zero blocking** findings of any class.
-   3. CI SHALL be green on the head commit reviewed.
+   3. CI SHALL be green on the head that spec 0005 R8 defines.
    4. Every non-blocking finding in the pass SHALL have been disposed
-      as **ledger** or **dismiss** (FULL: per user triage; others: auto-
-      ledger). Non-blocking findings that the user routes to the loop
+      as **fix**, **ledger** or **dismiss** per spec 0005 R10.
+      Non-blocking findings that the user routes to the loop
       (FULL mode only) SHALL be treated as blocking for termination
       purposes and SHALL be routed through the blocking matrix per
       spec 0005 R4 using their `class:` tag.
@@ -145,10 +140,11 @@ would not be affected by this routing change.
 
 11. The termination condition's "zero findings of any class" (spec 0005
     R8) SHALL be narrowed to "zero blocking findings plus zero
-    non-blocking findings loop-routed by the user".
+    non-blocking findings loop-routed by the user". A finding disposed as
+    fix SHALL NOT count as loop-routed.
 
 12. The existing "journal in the logbook and leave unactioned"
-    disposition (FULL mode only, prior to this spec) SHALL be
+    disposition SHALL be
     superseded by **dismiss** (same semantics, clearer name). The
     dismiss disposition SHALL be recorded on the logbook issue, not on
     the findings ledger.
@@ -196,12 +192,12 @@ findings and zero non-blocking findings loop-routed
 And the orchestrator terminates the loop and requests merge
 authorization.
 
-### Happy path — INTERMEDIATE auto-ledger
+### Happy path — INTERMEDIATE routes an out-of-ticket finding
 
 Given an implementation PR with one non-blocking `class: arch` finding  
 When the REVIEW pass completes under INTERMEDIATE mode  
-Then the orchestrator auto-routes the finding to the ledger (no user
-gate)  
+Then the orchestrator routes the finding to the ledger under test 3(a) of
+spec 0005 R10 (no user gate)  
 And appends a ledger entry (actor=orchestrator)  
 And journals the ledger-route on the logbook issue  
 And the pass termination check: verdict APPROVE + zero blocking + zero
@@ -253,8 +249,7 @@ and at least one entry is disposed.
   new skill or agent source.
 - The `spec-author`, `pr-reviewer`, `architect`, `developer`, `tester`
   skill sources — no `class:` field changes are needed for the ledger
-  routing; the reviewer's existing blocking/non-blocking flag drives the
-  disposition.
+  routing; the disposition is the orchestrator's (spec 0005 R10).
 
 ## Open questions
 

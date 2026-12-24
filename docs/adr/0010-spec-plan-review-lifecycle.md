@@ -322,6 +322,7 @@ These clauses bound the plan's size and the loop's length; they remove no item f
 > termination needs no *blocking* finding, not zero findings; review passes are
 > capped at 2 (`trivial`/`small`) and 3 (`standard`). The SPECS stage and
 > spec-PR apply only to product-behaviour or shared-contract changes.
+> Items 2 and 3 below are refined by its addendum of 2026-12-24 (issue #2602).
 
 The lifecycle terminates at MERGE when, and only when, the following
 holds simultaneously:

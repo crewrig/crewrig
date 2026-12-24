@@ -381,9 +381,10 @@ Before a seat's pass N+1 (for N ≥ 1), the disposition of every finding in
 that seat's dossier is recorded durably — one line per finding
 identifier — as exactly one of:
 
-- `addressed`, naming the commit or revision that addressed it;
+- `addressed`, naming the commit or revision that addressed it, for a blocking
+  finding or a non-blocking one disposed as *fix*;
 - `superseded`;
-- `withdrawn`, with a stated reason;
+- `withdrawn`, with a stated reason, also the value of a *dismissed* finding;
 - `ledger`, naming the ledger entry — the disposition a non-blocking
   finding routed to the deferred-findings ledger carries, per
   [`docs/retroactive-loop.md`](retroactive-loop.md) → *Journalling*.
@@ -494,21 +495,11 @@ examined that surface, and then states which condition of (4) above
 returned that surface to scope.
 
 A finding on an unchanged surface that carries no such statement is
-non-blocking and is routed to the deferred-findings ledger
-([`docs/retroactive-loop.md`](retroactive-loop.md) → *Deferred-findings
-ledger*); the iteration is not routed to an upstream stage on its account.
-
-**How the orchestrator applies that disposition depends on the mode, and
-no gate moves.** In INTERMEDIATE, MINIMAL and AUTO the orchestrator
-applies the disposition directly, as
-[`docs/retroactive-loop.md`](retroactive-loop.md) → *Non-blocking
-conditional routing* already requires ("route every non-blocking finding
-to the **ledger** by default. No user gate SHALL fire"). In FULL it is the
-disposition the orchestrator **presents** in that same section's
-per-finding triage; the user's `loop` / `ledger` / `dismiss` choice, and
-*Termination* condition 4's treatment of a FULL-mode loop-routed finding,
-are unchanged. Spec 0166 R20 forbids this contract from removing that
-gate.
+non-blocking and takes its disposition from
+[`docs/retroactive-loop.md`](retroactive-loop.md) → *Non-blocking conditional
+routing*, in every mode; the iteration is not routed to an upstream stage on
+its account. No gate moves: FULL keeps the user's per-finding choice, which
+spec 0166 R20 forbids this contract from removing.
 
 ### A replaced artifact
 

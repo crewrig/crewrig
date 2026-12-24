@@ -9,7 +9,7 @@ engine** that closes the REVIEW stage of the lifecycle introduced in
 [`specs/0005-retroactive-routing-engine.md`](../specs/0005-retroactive-routing-engine.md)
 and the contract layered on top by `AGENTS.md` → *Retroactive review
 loop*. Every section below traces back to one of spec 0005's
-requirements R1..R14.
+requirements R1..R16.
 
 ## Finding classes and routing
 
@@ -26,7 +26,7 @@ Rules:
 - A `tech` finding describing a foldable bug is also tracked as a folded item — see *Folded bugs*.
 - The loop SHALL NOT change the logbook issue (Rule A still holds).
 
-**Termination.** The lifecycle terminates at MERGE iff a REVIEW pass verdict is APPROVE AND the pass surfaces no blocking finding AND CI is green on the head commit reviewed (ADR-0024, amending ADR-0010). Non-blocking findings are recorded in the findings ledger (#961) or a follow-up issue and never trigger another pass on their own.
+**Termination.** The loop ends on an APPROVE pass with no blocking finding and green CI (ADR-0024, amending ADR-0010; full conditions in *Termination* below). A non-blocking finding is fixed in the pull request by default and never triggers another pass on its own (*Non-blocking conditional routing* below).
 
 **Pass cap.** REVIEW runs at most **2 passes** at `trivial`/`small` and **3** at `standard`. Beyond the cap the coordinator decides: merge with ledger entries, or escalate. A fix pass is scoped to the change since the last reviewed revision (`docs/reviewer-seat.md` → *Bounded scope from the second pass*). The max-iteration guardrail below remains the outer bound.
 
@@ -38,15 +38,15 @@ Definitions of each class, canonical and borderline examples, and the disambigua
 
 ## Deferred-findings ledger
 
-Non-blocking findings MAY be routed to a persistent findings ledger rather than into the retroactive routing loop (see *Non-blocking conditional routing* below).
+The findings ledger receives the non-blocking findings that *Non-blocking conditional routing* below sends to it: those outside the ticket, or whose fix would widen it.
 
-**Turnover-shaped findings — an inbound cause.** A finding a seated pass raises on a surface unchanged since that seat last examined it, carrying no statement of which condition returned that surface to scope ([`docs/reviewer-seat.md`](reviewer-seat.md) → *A finding on an unchanged surface*), SHALL be treated as non-blocking and routed here; the iteration SHALL NOT be routed to an upstream stage on its account. In INTERMEDIATE, MINIMAL and AUTO the orchestrator applies this disposition directly, as *Non-blocking conditional routing* below already requires. In FULL it is the disposition the orchestrator **presents** in that same section's per-finding triage: the user's `loop` / `ledger` / `dismiss` choice, and *Termination* condition 4's treatment of a FULL-mode loop-routed finding, are unchanged — spec 0166 R20 forbids the seat contract from removing that gate.
+**Turnover-shaped findings.** A finding a seated pass raises on a surface unchanged since that seat last examined it, carrying no statement of which condition returned that surface to scope ([`docs/reviewer-seat.md`](reviewer-seat.md) → *A finding on an unchanged surface*), SHALL be treated as non-blocking and disposed as *Non-blocking conditional routing* below says; the iteration SHALL NOT be routed to an upstream stage on its account. FULL keeps the user's per-finding choice (spec 0166 R20).
 
 **Ledger shape and ownership.** The project maintains exactly one findings ledger: a pinned GitHub issue titled `📋 Findings ledger — deferred non-blocking findings` carrying the `deferred-findings-ledger` label. It serves as the single sink for all ledger-routed findings and SHALL never be closed. Each entry records the source PR number, source ticket number, finding class, a one-line summary, date routed, and the routing actor.
 
 **Not reused for seat ledgers.** This project ledger is not reused as a reviewer-seat ledger. It is one project-wide, never-closed sink for non-blocking deferred findings across tickets, written by append. The seat ledger ([`docs/reviewer-seat.md`](reviewer-seat.md) → *Seat ledger*) is per ticket and per surface, holds blocking findings too, and is edited in place. A seat finding with status `ledger` carries the entry of this ledger in its `<ref>`, so the *Journalling* line and the seat line stay consistent.
 
-**Journalling.** The orchestrator SHALL journal every ledger-route disposition on the active logbook issue (one line per finding: finding ref, disposition `ledger`, actor).
+**Journalling.** The orchestrator SHALL journal every disposition of a non-blocking finding on the active logbook issue (one line per finding: finding ref, disposition, the test that decided it with its evidence, actor).
 
 **Drain protocol.** The project maintainer triggers a drain pass by posting a `DRAIN` comment on the ledger issue. Each open entry is evaluated as:
 
@@ -287,12 +287,16 @@ the same REVIEW pass (spec 0005 R8, as amended by spec 0162):
    `## Verdict: APPROVE` line (level-2 heading); or a verdict recorded
    on the logbook issue (posting-denied rung), whose body likewise
    opens with a `## Verdict: APPROVE` line (level-2 heading).
-2. The pass surfaces **zero blocking** findings of any class.
-3. CI is **green** on the head commit reviewed. The engine SHALL
+2. The pass surfaces **zero blocking** findings of any class. This, and
+   the phrase "the latest review pass has no blocking finding" wherever a
+   merge condition uses it, holds for a head only if that head is the
+   revision the pass examined, or if every commit added since has an
+   accepted reading (*Commits after the reviewed revision* below).
+3. CI is **green** on that head. The engine SHALL
    query `gh pr checks <pr-number>` and confirm every required
    check is `pass`; pending or failing checks block termination
    regardless of the verdict text.
-4. Every non-blocking finding in the pass has been disposed as **ledger** or **dismiss** (FULL: per user triage; others: auto-ledger). Non-blocking findings loop-routed by the user in FULL mode count as blocking for this purpose.
+4. Every non-blocking finding in the pass has been disposed as **fix**, **ledger** or **dismiss** (*Non-blocking conditional routing* below). Non-blocking findings loop-routed by the user in FULL mode count as blocking for this purpose.
 
 All four are necessary. An APPROVE with one blocking finding is one finding away
 from termination. An APPROVE with zero blocking findings and red CI is a
@@ -333,28 +337,77 @@ stops the loop; the user resumes it (or terminates it) explicitly.
 
 ## Non-blocking conditional routing
 
-Reviewer findings carry an implicit *blocking* / *non-blocking*
-classification: blocking findings prevent merge, non-blocking
-findings are observations the reviewer surfaces without gating the
-verdict. The engine routes non-blocking findings conditionally on
-the lifecycle's interaction mode (spec 0005 R10):
+A blocking finding prevents the merge and is routed by its class. A
+non-blocking finding never opens a review pass by itself; its handling
+depends on the interaction mode (spec 0005 R10):
 
-| Mode | Non-blocking finding handling |
-|---|---|
-| **FULL** | The orchestrator SHALL present every non-blocking finding to the user. The user SHALL choose per finding: **loop** (routed into the retroactive loop via the blocking matrix), **ledger** (routed to the findings ledger), or **dismiss** (journalled in the logbook and left unactioned). |
-| **INTERMEDIATE** | The orchestrator SHALL route every non-blocking finding to the **ledger** by default. No user gate SHALL fire. |
-| **MINIMAL** | Same as INTERMEDIATE — the orchestrator SHALL route to the ledger by default; no user gate SHALL fire. |
-| **AUTO** | Same as MINIMAL — the orchestrator SHALL route to the ledger by default; no user gate SHALL fire. |
+- **FULL.** The orchestrator SHALL present every non-blocking finding to the
+  user, who chooses per finding: **loop** (routed as a blocking finding),
+  **ledger**, or **dismiss** (journalled and left unactioned).
+- **INTERMEDIATE, MINIMAL, AUTO.** No user gate fires. The ticket's
+  orchestrator SHALL take the first row that applies; the coordinator of a
+  run MAY overrule it.
 
-On a bug-type issue, a non-blocking finding that meets the fold tests of
-*Folded bugs* is folded rather than sent to the ledger; one that fails them
-follows the table above unchanged.
+| # | Test | Applies when | Disposition |
+|---|---|---|---|
+| 1 | Wrong | The cited location does not show the stated defect on the current head, or the source it cites says otherwise. When the finding cites no source, look once for a repository rule or an observable wrong result that supports it; with neither, it counts as wrong. | **dismiss**, recording what was checked |
+| 2 | Not about the change | The cited line is neither added nor changed by the pull request, nor in its body, **and** the defect already exists at the merge base. | **ledger** |
+| 3 | Would widen the change | Any of: (a) the class is `arch`, or the fix needs a MINOR or MAJOR spec amendment; (b) the fix edits a file that is not in the diff, other than a test of a changed file, a generated output, a version field, or a document that repeats the corrected statement or that the change makes out of date; (c) with this fix, the fixes of the pass's non-blocking findings add more than 100 lines, generated outputs excluded (a provisional limit). | **ledger**, naming (a), (b) or (c) |
+| 4 | Otherwise | No row above applies. | **fix** in the same pull request |
 
-The asymmetry reflects the lifecycle's gating philosophy: only FULL
-keeps the user in the loop during REVIEW and gives the user the last
-word on scope; every other mode delegates scope to the engine and
-routes every signal through the matrix so that termination genuinely
-means "no work left", not "no work the engine bothered to do".
+Each disposition is one line on the logbook issue (*Journalling* above); a
+ledger route also adds an entry to the findings ledger (#961).
+
+On a bug-type issue, a finding that meets the fold tests of
+[`docs/logbook-issues.md`](logbook-issues.md) → *Rule D* skips tests 2 and
+3(b), and its fix is also tracked as in *Folded bugs* below.
+
+### Commits after the reviewed revision
+
+An approval covers the revision the pass examined. It extends to a later head
+only through a recorded reading of every commit added since, and of any edit
+of the pull request body (spec 0005 R16). The fixes of an approving pass
+therefore land as one batch, before the merge or enqueue request.
+
+**Who reads.**
+
+- *The pass approved*, whether or not the cap is reached: the **fix reader**,
+  which is the ticket's orchestrator if it wrote none of those added commits,
+  else a subagent that wrote none of them. A coordinator checks only that the record exists.
+- *The pass has a blocking finding and another pass remains*: that next pass.
+- *The pass has a blocking finding and is the last one allowed*: the next pass
+  if the coordinator grants one, else the fix reader, for the non-blocking
+  fixes only. Condition 2 of *Termination* does not hold, so a merge needs the
+  just-before ask, naming the blocking finding and its fix, even under a
+  standing authorisation. On escalation the findings stay `open`.
+
+**What the fix reader accepts.** CI is green on the new head, and every hunk
+serves one of these causes:
+
+1. a non-blocking finding disposed as **fix**, whose stated defect is gone;
+2. a generated output, a version bump or a spec status transition;
+3. a conflict resolution or a merge of the base branch (only the resolution is
+   read; after a rebase, `git range-diff` isolates it and the added commits);
+4. a repair of a failing check or of a merge-queue ejection; the logbook line
+   names the job whose failure it addresses.
+
+Anything else needs a review pass, and so does a repair under cause 4 that
+adds more lines than test 3(c) allows or needs a MINOR or MAJOR spec
+amendment. Past the cap, the coordinator decides as *Pass cap* says.
+
+**When a commit is refused.** A fix under cause 1 gets one correction. If it
+is refused again, it is reverted, the reader confirms that the reverted files
+match the reviewed revision and that CI is green, and the finding goes to the
+ledger. A refused repair goes back to its writer. The fix reader never closes
+a blocking finding.
+
+**Record.** The reading mints no finding identifier, moves no `iter:N` label
+and counts toward no cap. The fix reader reports, and the orchestrator
+posts one logbook line per finding or cause, ending in `accepted` or `reverted (<ledger entry>)`:
+
+```text
+fix read: <finding id, or cause and job name> | <reviewed sha>..<head> | reader: <role> | accepted
+```
 
 ## Folded bugs
 
@@ -367,26 +420,20 @@ Spec 0286; the rule and fold tests live in `docs/logbook-issues.md` → *Rule D*
   surfaces. Folding never changes the finding class, the logbook issue, or the
   stage a finding routes to.
 - **Iterations.** Fixing a folded bug found before the first REVIEW pass
-  consumes no iteration. One found by a REVIEW pass is fixed inside the
-  iteration its finding already opened and counts under `iter:N`. The cap is
-  neither raised nor reset by folding.
+  consumes no iteration. One raised by a blocking finding is fixed inside the
+  iteration that finding opened and counts under `iter:N`. One raised by a
+  non-blocking finding opens none: the four tests above decide its size and
+  exit. At most 5 items are folded; past that, such a finding follows the same
+  tests without being folded. The cap is neither raised nor reset by folding.
 
 ## Worked example — PR #183 iteration 2
 
-The closest live fixture is the second iteration of PR #183 (the
-plan-format ticket, issue #169), where the cold review surfaced three
-non-blocking findings under `INTERMEDIATE` mode. Under the model as
-amended for #288, INTERMEDIATE fires no REVIEW gate, so the engine
-routes all three findings into the loop using the same precedence
-matrix as blocking findings — none are presented to the user for a
-keep-or-defer decision. Had the same findings surfaced under `FULL`,
-the orchestrator would instead present them for a bounded per-pass
-triage and route only the ones the user accepts (per the table above).
-
-The fixture predates this spec's `iter:N` label convention — the
-label was not applied retroactively — so readers should treat the
-example as a *retrofit* ("had the engine existed, here is how it would
-route today") rather than a literal record of label state.
+The second pass on PR #183 (the plan-format ticket, issue #169) surfaced three
+non-blocking findings under `INTERMEDIATE` mode. Under the current rule no user
+gate fires: the orchestrator applies the four tests to each and fixes the right
+ones in the PR, and the reading extends the approval to the new head. The PR
+predates this rule and the `iter:N` label, so this is how it would be handled
+today, not a record of what was done.
 
 - <https://github.com/crewrig/crewrig/pull/183>
 
