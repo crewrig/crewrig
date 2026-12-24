@@ -1,6 +1,9 @@
-// #2599, spec 0325 R21 acceptance (i) and (v), and the ownership case of its scenarios, over mkdtemp git repositories with a real
-// `git merge`: two branches that each run `--write` merge without a conflict on a generated path; a conflict in a paths list
-// resolved to one side is repaired by `--write` with a mark and no hand path; a companion of the root Taskfile serves a need.
+// #2599, spec 0325 R21 acceptance (i), (ii) and (v), and the ownership case of its scenarios, over mkdtemp git repositories with
+// a real `git merge`: two branches that each add an unrelated module and run `--write` merge without a conflict; two branches
+// that each add a module reached by the same capability, at places that are not neighbours in its marked list, merge without a
+// conflict; two branches that each add an unreached file under a generated directory glob change no capability file; a conflict
+// in a paths list resolved to one side is repaired by `--write` with a mark and no hand path; a companion of the root Taskfile
+// serves a need. Two additions at the same place of one list (neighbours) do conflict, which the ownership case relies on.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -120,6 +123,93 @@ test("acceptance (i): two branches that each add an unrelated module and run --w
   assert.equal(read(repo, CAPS), merged, "check writes nothing");
 });
 
+test("acceptance (i), same capability: two branches that each add a module reached by lin-a, at places not neighbours in its marked list, merge with no conflict, and --check passes on the merge with no further --write", () => {
+  const repo = marked();
+
+  // lin-a marks three paths in the base: a.ts, m.ts (a third one, reached through a.ts) and shared.ts. feat-a adds a2.ts, which
+  // sorts between a.ts and m.ts; feat-c adds z.ts, which sorts after shared.ts. The two new paths are not neighbours.
+  put(repo, "scripts/lib/a.ts", 'import "./m.ts";\nimport "./shared.ts";\nexport const a = 1;\n');
+  put(repo, "scripts/lib/m.ts", "export const m = 1;\n");
+  gitOk(repo, ["add", "-A"]); // the planner reads the tracked tree: stage the new module first
+  assert.equal(run(repo, "--write").status, 0);
+  gitOk(repo, ["add", "-A"]);
+  gitOk(repo, ["commit", "-q", "-m", "a third marked path"]);
+  assert.deepEqual(markedOf(read(repo, CAPS), "lin-a"), [
+    "scripts/lib/a.ts",
+    "scripts/lib/m.ts",
+    "scripts/lib/shared.ts",
+  ]);
+
+  gitOk(repo, ["checkout", "-q", "-b", "feat-a"]);
+  put(repo, "scripts/tests/a.test.ts", 'import "../lib/a.ts";\nimport "../lib/a2.ts";\n');
+  put(repo, "scripts/lib/a2.ts", "export const a2 = 1;\n");
+  gitOk(repo, ["add", "-A"]); // the planner reads the tracked tree: stage the new module first
+  assert.equal(run(repo, "--write").status, 0);
+  gitOk(repo, ["add", "-A"]);
+  gitOk(repo, ["commit", "-q", "-m", "feat-a"]);
+
+  gitOk(repo, ["checkout", "-q", "main"]);
+  gitOk(repo, ["checkout", "-q", "-b", "feat-c"]);
+  put(repo, "scripts/lib/shared.ts", 'import "./z.ts";\nexport const shared = 1;\n');
+  put(repo, "scripts/lib/z.ts", "export const z = 1;\n");
+  gitOk(repo, ["add", "-A"]); // the planner reads the tracked tree: stage the new module first
+  assert.equal(run(repo, "--write").status, 0);
+  gitOk(repo, ["add", "-A"]);
+  gitOk(repo, ["commit", "-q", "-m", "feat-c"]);
+
+  gitOk(repo, ["checkout", "-q", "feat-a"]);
+  assert.equal(git(repo, ["merge", "--no-edit", "-q", "feat-c"]), 0, "the merge has no conflict");
+
+  const merged = read(repo, CAPS);
+  assert.deepEqual(markedOf(merged, "lin-a"), [
+    "scripts/lib/a.ts",
+    "scripts/lib/a2.ts",
+    "scripts/lib/m.ts",
+    "scripts/lib/shared.ts",
+    "scripts/lib/z.ts",
+  ]);
+  const c = run(repo, "--check");
+  assert.equal(c.status, 0, c.err);
+  assert.doesNotMatch(c.out, /notice/, "the merged units equal the full plan");
+  assert.equal(read(repo, CAPS), merged, "check writes nothing");
+});
+
+test("acceptance (ii): two branches that each add an unreached file under a generated directory glob, and run --write, change no capability file, and merge with no conflict and --check green", () => {
+  const repo = marked();
+  // The root Taskfile is read by lin-a, so its companions are marked: the directory glob taskfiles/** is generated.
+  const text = read(repo, CAPS).replace("reads: []", `reads: ["${ROOT}"]`);
+  put(repo, CAPS, text);
+  gitOk(repo, ["add", "-A"]);
+  assert.equal(run(repo, "--write").status, 0);
+  assert.ok(markedOf(read(repo, CAPS), "lin-a").includes("taskfiles/**"));
+  gitOk(repo, ["add", "-A"]);
+  gitOk(repo, ["commit", "-q", "-m", "reads the root"]);
+  const base = read(repo, CAPS);
+
+  gitOk(repo, ["checkout", "-q", "-b", "feat-a"]);
+  put(repo, "taskfiles/ci/extra-a.yml", "version: '3'\n");
+  gitOk(repo, ["add", "-A"]); // the planner reads the tracked tree: stage the new file first
+  assert.equal(run(repo, "--write").status, 0);
+  assert.equal(read(repo, CAPS), base, "--write changes no capability file");
+  gitOk(repo, ["add", "-A"]);
+  gitOk(repo, ["commit", "-q", "-m", "feat-a"]);
+
+  gitOk(repo, ["checkout", "-q", "main"]);
+  gitOk(repo, ["checkout", "-q", "-b", "feat-c"]);
+  put(repo, "taskfiles/ci/extra-c.yml", "version: '3'\n");
+  gitOk(repo, ["add", "-A"]); // the planner reads the tracked tree: stage the new file first
+  assert.equal(run(repo, "--write").status, 0);
+  assert.equal(read(repo, CAPS), base, "--write changes no capability file");
+  gitOk(repo, ["add", "-A"]);
+  gitOk(repo, ["commit", "-q", "-m", "feat-c"]);
+
+  gitOk(repo, ["checkout", "-q", "feat-a"]);
+  assert.equal(git(repo, ["merge", "--no-edit", "-q", "feat-c"]), 0, "the merge has no conflict");
+  assert.equal(read(repo, CAPS), base, "the merge changes no capability file");
+  const c = run(repo, "--check");
+  assert.equal(c.status, 0, c.err);
+});
+
 test("ownership: a conflict in a paths list resolved to one side drops a generated path; --write restores it with its mark, and no hand path changes", () => {
   const repo = marked();
   const base = read(repo, CAPS);
@@ -146,7 +236,7 @@ test("ownership: a conflict in a paths list resolved to one side drops a generat
   assert.notEqual(
     git(repo, ["merge", "--no-edit", "-q", "feat-y"]),
     0,
-    "both branches insert into the same list: a conflict",
+    "both branches insert at the same place of the list (neighbours): a conflict",
   );
   gitOk(repo, ["checkout", "--ours", "--", CAPS]);
   gitOk(repo, ["add", "--", CAPS]);

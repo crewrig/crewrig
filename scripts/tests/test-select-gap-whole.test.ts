@@ -10,6 +10,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
+import { pathListOf } from "../lib/test-select/gap-paths.ts";
+import { closuresOf } from "../lib/test-select/gap-run.ts";
+import { globToRegExp } from "../lib/glob-engine.ts";
 import { checkWholeTreeReads, parseWholeTreeReads } from "../lib/test-select/gap-whole.ts";
 import { baseFiles, capEntry, makeRepo, plainEnv, reference } from "./lib/test-select-fixtures.ts";
 
@@ -190,4 +193,37 @@ test("(v) on the real tree, every row of the narrowed-reads audit cites file:lin
 
   assert.ok(rows.length > 0, "the audit has rows");
   for (const row of rows) assert.match(row, /[\w./-]+\.(ts|js|mjs|sh|py|yml):\d+/, row);
+});
+
+// The one exception to spec 0325 R21 (e): the sources under `extensions/` are not selected by check-test-select. The `extension`
+// class of ci/ci-budget.yml is at its maximum (a maximum is never raised), and its reference file is
+// extensions/core/hello-world/hooks/prompt-logger.ts, so the glob that would select them is not added to the paths.
+const UNSELECTED_EXCEPTION = "extensions/";
+
+// Spec 0325 R21 (e): a change to any closure file of any capability selects check-test-select, so the check that reads the
+// closures runs whenever they move. The paths are read as the pull-request list of the capability.
+test("(real tree) every closure file of every capability is selected by the paths of check-test-select (spec 0325 R21 (e)), except the extension sources under extensions/ (the one exception)", () => {
+  const text = fs.readFileSync(
+    path.join(ROOT, "ci", "capabilities", "governance-former-gate.yml"),
+    "utf8",
+  );
+  const list = pathListOf(text, "check-test-select");
+  assert.ok(
+    list !== undefined && list.items.length > 0,
+    "check-test-select has pull-request paths",
+  );
+  const selectors = list.items.map((it) => globToRegExp(it.glob));
+  const unselected: string[] = [];
+  const excepted: string[] = [];
+  for (const [id, files] of closuresOf(ROOT))
+    for (const f of files) {
+      if (selectors.some((re) => re.test(f))) continue;
+      if (f.startsWith(UNSELECTED_EXCEPTION)) excepted.push(f);
+      else unselected.push(`${id}: ${f}`);
+    }
+  assert.deepEqual(unselected, [], "every closure file outside the exception is selected");
+  assert.ok(
+    excepted.length > 0,
+    `the exception ${UNSELECTED_EXCEPTION} still matches a closure file; without one it is stale and must go`,
+  );
 });
