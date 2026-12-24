@@ -78,6 +78,7 @@ Migrating components left at the superseded placement...
 Generating <HOME>/.gemini/config/AGENTS.md...
   Generated: <HOME>/.gemini/config/AGENTS.md (444 lines)
 
+  Backed up: <HOME>/.gemini/GEMINI.md -> <HOME>/.crewrig/backups/antigravity/<STAMP>/GEMINI.md
   Removed superseded context file: <HOME>/.gemini/GEMINI.md
 
 ====================================

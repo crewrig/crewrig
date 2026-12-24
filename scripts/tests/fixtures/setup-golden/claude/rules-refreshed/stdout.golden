@@ -5,7 +5,8 @@
 Existing rule files found in <HOME>/.claude/rules:
    - 00-soul.md
 
-Existing rules removed. Full selection flow will run.
+  Backed up: <HOME>/.claude/rules/00-soul.md -> <HOME>/.crewrig/backups/claude/<STAMP>/00-soul.md
+Refreshing the CrewRig rules. Full selection flow will run.
 
 Installing shared configuration...
   Copied: ORGANIZATION.md -> rules/20-organization.md

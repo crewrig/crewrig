@@ -11,6 +11,7 @@ import { escapeControl } from "../escape-control.ts";
 import type { Cli, Io } from "./context.ts";
 import { CLAUDE_JSON, placementKey } from "./install-record.ts";
 import type { Placement } from "./install-record.ts";
+import { isPlainRelative } from "./rule-names.ts";
 import {
   isHookCopy,
   isHookEntry,
@@ -34,12 +35,6 @@ const SHA256 = /^[0-9a-f]{64}$/;
 /** `~/.crewrig/install-records/<cli>.json`. */
 export function recordFile(home: string, cli: Cli): string {
   return path.join(home, ".crewrig", "install-records", `${cli}.json`);
-}
-
-/** A relative path with `/` separators, no empty, `.`, `..` or drive segment, no backslash and no control character. */
-export function isPlainRelative(rel: unknown): rel is string {
-  if (typeof rel !== "string" || rel === "" || /[\\:\u0000-\u001f]/.test(rel)) return false;
-  return rel.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
 }
 
 /** Whether `rel` lies at least `depth` segments deep under the CLI's own home directory. */

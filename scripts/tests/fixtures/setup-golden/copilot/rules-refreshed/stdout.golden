@@ -9,7 +9,8 @@
 Existing instruction files found in <HOME>/.copilot/instructions:
    - 99-custom.instructions.md
 
-Existing instructions removed. Full selection flow will run.
+  Left in place (not installed by this step): 99-custom.instructions.md
+Refreshing the CrewRig instructions. Full selection flow will run.
 
 Installing shared layered context to <HOME>/.copilot/instructions ...
   Copied: SOUL.md -> instructions/00-soul.instructions.md
@@ -107,6 +108,7 @@ Active user-level instruction files:
 <HOME>/.copilot/instructions/60-memory.instructions.md
 <HOME>/.copilot/instructions/60-tools.instructions.md
 <HOME>/.copilot/instructions/65-org-tools.instructions.md
+<HOME>/.copilot/instructions/99-custom.instructions.md
 
 MCP servers (from mcp-config.json):
   - mempalace

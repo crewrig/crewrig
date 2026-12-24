@@ -9,9 +9,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+import { CLIS } from "../lib/setup/context.ts";
 import type { OrgRoots } from "../lib/setup/context.ts";
 import { distributionTargets } from "../lib/setup/steps-distribution.ts";
-import { linkUnder, put } from "./setup-home-link-fixtures.ts";
+import { linkUnder, put, treeOf } from "./setup-home-link-fixtures.ts";
 import { box, rulesDescriptor, runRules, useRulesSandbox } from "./setup-steps-rules-fixtures.ts";
 
 useRulesSandbox();
@@ -119,5 +120,48 @@ describe("the Antigravity generated context file, a link on the way to it", POSI
     const result = await runRules(rulesDescriptor("antigravity", ["system-context-file"]), []);
     assert.equal(result.status, 0, result.err);
     assert.equal(fs.existsSync(path.join(box.home, ".gemini", "config", "AGENTS.md")), true);
+  });
+});
+
+describe("no backup and no change through a linked home (spec 0256 R46)", POSIX, () => {
+  const backups = (): boolean => fs.existsSync(path.join(box.home, ".crewrig", "backups"));
+
+  for (const cli of CLIS) {
+    it(`${cli}: a refresh of a linked rules directory`, async () => {
+      const d = rulesDescriptor(cli, ["rules-existing"]);
+      const { target } = linkHome(d.homes.rulesDir);
+      const first = d.rules.shared[0]?.dest as string;
+      put(path.join(target, first), "edited\n");
+      const before = treeOf(target);
+
+      const result = await runRules(d, ["rules-action=refresh"]);
+
+      assert.equal(result.status, 0, result.err);
+      assert.deepEqual(treeOf(target), before);
+      assert.equal(backups(), false);
+    });
+  }
+
+  it("a hand-written AGENTS.md behind a linked customization directory", async () => {
+    const { target } = linkHome(".gemini/config");
+    put(path.join(target, "AGENTS.md"), "hand written\n");
+    put(path.join(box.home, ".gemini", "antigravity-cli", "01_soul.md"), "# soul\n");
+    const before = treeOf(target);
+
+    const result = await runRules(rulesDescriptor("antigravity", ["system-context-file"]), []);
+
+    assert.equal(result.status, 0, result.err);
+    assert.deepEqual(treeOf(target), before);
+    assert.equal(backups(), false);
+  });
+
+  it("a marked GEMINI.md behind a linked CLI home", async () => {
+    const { target } = linkHome(".gemini");
+    put(path.join(target, "GEMINI.md"), `${SECTION} soul.md -->\nold\n`);
+
+    const result = await runRules(rulesDescriptor("gemini", ["legacy-context-cleanup"]), []);
+
+    assert.equal(result.status, 0, result.err);
+    assert.equal(backups(), false);
   });
 });

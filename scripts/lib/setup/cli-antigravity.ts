@@ -69,7 +69,7 @@ export const antigravityDescriptor: SetupDescriptor = {
         "Existing context files detected — keep them (skip selection) or refresh from scratch?",
       keptMessage:
         "Keeping existing context files. Team / expertise / level / profile selection will be skipped.",
-      removedMessage: "Existing context files removed. Full selection flow will run.",
+      removedMessage: "Refreshing the CrewRig context files. Full selection flow will run.",
     },
     sharedHeader: "Installing shared configuration...",
     // The shell's order: organization, 60, 65, store, 66 (when present), soul.

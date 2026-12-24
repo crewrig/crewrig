@@ -5,7 +5,8 @@
 Existing context files found in <HOME>/.gemini/antigravity-cli:
    - 99_CUSTOM.md
 
-Existing context files removed. Full selection flow will run.
+  Left in place (not installed by this step): 99_CUSTOM.md
+Refreshing the CrewRig context files. Full selection flow will run.
 
 Installing shared configuration...
   Copied: ORGANIZATION.md -> 20_ORGANIZATION.md
@@ -81,7 +82,7 @@ Migrating components left at the superseded placement...
   MemPalace session check registered in ~/.gemini/config/hooks.json
 
 Generating <HOME>/.gemini/config/AGENTS.md...
-  Generated: <HOME>/.gemini/config/AGENTS.md (444 lines)
+  Generated: <HOME>/.gemini/config/AGENTS.md (448 lines)
 
 ====================================
   Setup complete
@@ -99,9 +100,10 @@ Active context files:
   <HOME>/.gemini/antigravity-cli/60_MEMORY.md
   <HOME>/.gemini/antigravity-cli/60_TOOLS.md
   <HOME>/.gemini/antigravity-cli/65_TOOLS.md
+  <HOME>/.gemini/antigravity-cli/99_CUSTOM.md
 
 System context file (Antigravity runtime):
-  <HOME>/.gemini/config/AGENTS.md (444 lines)
+  <HOME>/.gemini/config/AGENTS.md (448 lines)
 
 MCP servers (from mcp_config.json):
   - mempalace

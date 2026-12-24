@@ -85,6 +85,7 @@ Enabling usage capture will:
 
 Usage capture not enabled (re-run scripts/setup-gemini-interactive.ts to enable it).
   MemPalace session check registered in ~/.gemini/settings.json
+  Backed up: <HOME>/.gemini/GEMINI.md -> <HOME>/.crewrig/backups/gemini/<STAMP>/GEMINI.md
   Removed superseded context file: <HOME>/.gemini/GEMINI.md
 
 ====================================

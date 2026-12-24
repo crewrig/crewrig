@@ -79,13 +79,24 @@ for (const cli of CLIS) {
       assert.equal(first.err, "");
     });
 
-    test("rules-refreshed: the existing files are deleted, the full flow runs", async () => {
+    test("rules-refreshed: the CrewRig files are replaced, a file of the user's own stays and is named, the full flow runs", async () => {
       seedRule(cli, SEEDS[cli]);
       const { a, b } = await twoRuns(cli, ["rules-action=refresh", ...VALIDATION], PICKS);
       assert.equal(a.status, 0);
       assertInGolden(cli, "rules-refreshed", normalized(a.out), normalized(b.out));
       assertTree(cli, "rules-refreshed");
-      assert.ok(!fs.existsSync(path.join(box.home, rulesData(cli).homes.rulesDir, "99_CUSTOM.md")));
+      const seeded = path.join(box.home, rulesData(cli).homes.rulesDir, SEEDS[cli]);
+      if (SEEDS[cli].startsWith("99")) {
+        // A name CrewRig does not install stays, and the output names it (spec 0256 R46 a, b).
+        assert.equal(fs.readFileSync(seeded, "utf8"), "seeded\n");
+        assert.ok(a.out.includes(`Left in place (not installed by this step): ${SEEDS[cli]}`));
+      } else {
+        // An edited CrewRig file is copied to a backup before the refresh replaces it (spec 0256 R46 c, f).
+        const dir = path.join(box.home, ".crewrig", "backups", cli);
+        const copies = fs.readdirSync(dir).map((d) => path.join(dir, d, SEEDS[cli]));
+        assert.ok(copies.some((file) => fs.readFileSync(file, "utf8") === "seeded\n"));
+        assert.notEqual(fs.readFileSync(seeded, "utf8"), "seeded\n");
+      }
     });
 
     test("empty-catalogue: no question, the notices on stderr, stale markers removed", async () => {

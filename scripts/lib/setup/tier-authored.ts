@@ -17,12 +17,18 @@ import { mergeJsonEntry } from "../manage/mcp-json.ts";
 import { defaultSpawn, registerClaudeMcp, type ClaudeMcpCtx } from "../manage/mcp-claude.ts";
 import { isIgnoredHomeEntry } from "../org-hooks/manifest-files.ts";
 import { MCP_RESERVED_NAMES } from "../org-mcp.ts";
+import { antigravityDescriptor } from "./cli-antigravity.ts";
+import { claudeDescriptor } from "./cli-claude.ts";
+import { copilotDescriptor } from "./cli-copilot.ts";
+import { geminiDescriptor } from "./cli-gemini.ts";
 import type { Cli } from "./context.ts";
 import { SetupExit } from "./exit.ts";
 import { authoredSource, noteAuthoredPath, noteClaudeServer, noteEntry } from "./install-record.ts";
 import { checkOrgMcpServer } from "./org-mcp-claude-argv.ts";
 import { reservedOrgWarning } from "./org-mcp-fold.ts";
 import { skipLinkedConfig, skipLinkedDir } from "./home-link-guard.ts";
+import { protectBeforeWrite } from "./home-backup.ts";
+import { noteWritten } from "./rule-digests.ts";
 import { escapeBidi } from "./org-mcp-members.ts";
 import { overlayPath, tierRoot } from "./org-roots.ts";
 import { stagingRoot } from "./tier-build.ts";
@@ -84,6 +90,14 @@ function entriesOf(dir: string): string[] {
 function tilde(rel: string): string {
   return `~/${rel.replaceAll("\\", "/")}`;
 }
+
+/** The rules directory of each CLI's setup, relative to HOME: an organization policy placed there is an installed rule. */
+const SETUP_RULES_DIR: Readonly<Record<Cli, string>> = {
+  claude: claudeDescriptor.homes.rulesDir,
+  gemini: geminiDescriptor.homes.rulesDir,
+  copilot: copilotDescriptor.homes.rulesDir,
+  antigravity: antigravityDescriptor.homes.rulesDir,
+};
 
 /** The word of one component of a type, in the `Installed <word>:` line. */
 const SINGULAR: Readonly<Record<string, string>> = {
@@ -205,10 +219,19 @@ function installType(options: AuthoredOptions, type: string, route: AuthoredRout
         platform: ctx.platform,
         ...ctx.linkOptions,
       };
+      // A policy placed in the rules directory is an installed rule (spec 0256 R46 d): an edited one is backed up first.
+      const rule = type === "policies" && dest === path.join(ctx.home, SETUP_RULES_DIR[cli]);
+      const backup = { home: ctx.home, cli, io: ctx.io };
       for (const name of entries) {
+        const from = path.join(sourceDir, name);
+        const to = path.join(dest, name);
+        // Only a regular file is an installed rule: a directory (or a dangling link) is placed as before, neither backed up nor recorded.
+        const file = rule && fs.statSync(from, { throwIfNoEntry: false })?.isFile() === true;
+        if (file) protectBeforeWrite(backup, to, fs.readFileSync(from));
         // The copy runs first: an optional call would skip it, argument included, when the run collects no outcome.
-        const outcome = placeCopy(path.join(sourceDir, name), path.join(dest, name), options);
+        const outcome = placeCopy(from, to, options);
         ctx.outcomes?.push(outcome);
+        if (file) noteWritten(backup, to, { policy: true });
         noteAuthoredPath(ctx, tier, type, dest, name, route.staged);
         const shown = escapeControl(name);
         ctx.io.out(

@@ -53,7 +53,7 @@ export const claudeDescriptor: SetupDescriptor = {
       actionHeader: "Existing rules detected — keep them (skip selection) or refresh from scratch?",
       keptMessage:
         "Keeping existing rules. Team / expertise / level / profile selection will be skipped.",
-      removedMessage: "Existing rules removed. Full selection flow will run.",
+      removedMessage: "Refreshing the CrewRig rules. Full selection flow will run.",
     },
     sharedHeader: "Installing shared configuration...",
     shared: [

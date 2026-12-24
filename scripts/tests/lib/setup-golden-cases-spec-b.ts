@@ -74,7 +74,7 @@ const copilotCases: readonly GoldenCase[] = [
   {
     id: "rules-refreshed",
     cli: "copilot",
-    note: "refresh deletes the existing *.instructions.md files then runs the full selection flow (R7 row existing context file refreshed).",
+    note: "refresh deletes the CrewRig *.instructions.md files (an edited one is backed up first), names the others it leaves in place, then runs the full selection flow (R7 row existing context file refreshed, spec 0256 R46).",
     seed: seedRules,
     stubs: { fzf: { Existing: "refresh" } },
   },

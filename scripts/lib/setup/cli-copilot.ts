@@ -70,7 +70,7 @@ export const copilotDescriptor: SetupDescriptor = {
         "Existing instructions detected — keep them (skip selection) or refresh from scratch?",
       keptMessage:
         "Keeping existing instructions. Team / expertise / level selection will be skipped.",
-      removedMessage: "Existing instructions removed. Full selection flow will run.",
+      removedMessage: "Refreshing the CrewRig instructions. Full selection flow will run.",
     },
     sharedHeader: "Installing shared layered context to {dir} ...",
     // The shell's order: soul, organization, profile, 60, 65, store, 66 (when present).

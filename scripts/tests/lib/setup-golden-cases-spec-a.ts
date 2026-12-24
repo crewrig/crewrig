@@ -112,7 +112,7 @@ const rulesKept = both((f) => ({
 
 const rulesRefreshed = both((f) => ({
   id: "rules-refreshed",
-  note: "An existing context file and the answer refresh: the existing files are deleted and the full selection flow runs (R7 existing context file refreshed, R22).",
+  note: "An existing context file and the answer refresh: the CrewRig files are backed up when edited and deleted, a file that is not a CrewRig name stays and is named, and the full selection flow runs (R7 existing context file refreshed, R22, spec 0256 R46).",
   stubs: { fzf: { Existing: "refresh" } },
   seed: (sb) => seedRule(sb, f),
 }));

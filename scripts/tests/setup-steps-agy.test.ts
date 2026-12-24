@@ -7,11 +7,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
+import { antigravityDescriptor } from "../lib/setup/cli-antigravity.ts";
 import { agySteps } from "../lib/setup/steps-agy.ts";
+import { rulesSteps } from "../lib/setup/steps-rules.ts";
 import { canon, descriptor, run, sandbox, useSandbox } from "./setup-flow-fixtures.ts";
 import { exists, golden, printed, put, read, slice } from "./setup-steps-agy-fixtures.ts";
 
 useSandbox();
+
+const allSteps = { ...rulesSteps, ...agySteps };
 
 const MARK = "<!-- crewrig-section: 00_SOUL.md -->";
 const SKILL = (body: string): string =>
@@ -122,7 +126,12 @@ describe("legacy-context-cleanup", () => {
     const want = golden("gemini", "legacy-gemini-md-marker", "stdout.golden")
       .split("\n")
       .find((l) => l.startsWith("  Removed superseded context file"));
-    assert.equal(canon(result.out), `${want}\n`);
+    // The legacy file is copied to a backup before its removal (spec 0256 R46 e, f): that line comes first.
+    assert.match(
+      canon(result.out),
+      /^  Backed up: .*\/\.crewrig\/backups\/gemini\/\d{8}-\d{6}(\.\d{2})?\/GEMINI\.md\n/,
+    );
+    assert.equal(canon(result.out).endsWith(`${want}\n`), true);
     assert.equal(exists(".gemini/GEMINI.md"), false);
   });
 
@@ -137,8 +146,120 @@ describe("legacy-context-cleanup", () => {
     assert.equal((await run(descriptor(["legacy-context-cleanup"], "gemini"), agySteps)).out, "");
     put(".gemini/GEMINI.md", `${MARK}\nx\n`);
     const agy = await run(descriptor(["legacy-context-cleanup"], "antigravity"), agySteps);
-    assert.match(agy.out, /^ {2}Removed superseded context file: .*GEMINI\.md\n\n$/);
+    assert.match(
+      agy.out,
+      /^ {2}Backed up: .*GEMINI\.md -> .*\n {2}Removed superseded context file: .*GEMINI\.md\n\n$/,
+    );
   });
+});
+
+describe("text the setup did not generate (spec 0061 R10)", () => {
+  const target = ".gemini/config/AGENTS.md";
+  const context = ".gemini/antigravity-cli/99_CUSTOM.md";
+  const backups = (cli = "antigravity"): string[] => {
+    const root = path.join(sandbox.tmp, ".crewrig", "backups", cli);
+    if (!fs.existsSync(root)) return [];
+    return fs
+      .readdirSync(root)
+      .flatMap((d) => fs.readdirSync(path.join(root, d)).map((n) => path.join(root, d, n)));
+  };
+  /** The real Antigravity descriptor, restricted to the existing-files question and the generation. */
+  const agy = (action: "keep" | "refresh"): ReturnType<typeof run> =>
+    run({ ...antigravityDescriptor, steps: ["rules-existing", "system-context-file"] }, allSteps, {
+      argv: ["--answer", `rules-action=${action}`],
+    });
+
+  for (const action of ["keep", "refresh"] as const) {
+    test(`a hand-written AGENTS.md is backed up and named under ${action}, then generated`, async () => {
+      put(context, "ctx\n");
+      put(target, "hand written\n");
+
+      const result = await agy(action);
+
+      assert.equal(result.status, 0, result.err);
+      const [copy, ...more] = backups();
+      assert.ok(copy && more.length === 0, result.out);
+      assert.equal(fs.readFileSync(copy, "utf8"), "hand written\n");
+      assert.ok(
+        result.out.includes(`  Backed up: ${path.join(sandbox.tmp, target)} -> ${copy}\n`),
+        result.out,
+      );
+      assert.match(read(target), /crewrig-section: 99_CUSTOM\.md/);
+    });
+  }
+
+  test("a generated file nobody changed gives no backup, also after a context file changed", async () => {
+    put(context, "ctx\n");
+    assert.equal((await agy("keep")).status, 0);
+    assert.equal((await agy("keep")).status, 0);
+    put(context, "changed\n");
+
+    assert.equal((await agy("keep")).status, 0);
+
+    assert.match(read(target), /changed/);
+    assert.deepEqual(backups(), []);
+  });
+
+  test("a file identical to the new content gives no backup, even unrecorded", async () => {
+    put(context, "ctx\n");
+    await agy("keep");
+    fs.rmSync(path.join(sandbox.tmp, ".crewrig"), { recursive: true });
+
+    assert.equal((await agy("keep")).status, 0);
+
+    assert.deepEqual(backups(), []);
+  });
+
+  test(
+    "an AGENTS.md that is a link is copied as a link and its target is left alone",
+    { skip: process.platform === "win32" },
+    async () => {
+      put(context, "ctx\n");
+      put("notes.md", "my notes\n");
+      fs.mkdirSync(path.join(sandbox.tmp, ".gemini/config"), { recursive: true });
+      fs.symlinkSync(path.join(sandbox.tmp, "notes.md"), path.join(sandbox.tmp, target));
+
+      assert.equal((await agy("keep")).status, 0);
+
+      assert.equal(fs.readlinkSync(backups()[0] as string), path.join(sandbox.tmp, "notes.md"));
+      assert.equal(read("notes.md"), "my notes\n");
+    },
+  );
+
+  test("a failed backup leaves AGENTS.md as it was and exits 1", async () => {
+    put(context, "ctx\n");
+    put(target, "hand written\n");
+    put(".crewrig/backups", "a file, not a directory\n");
+
+    const result = await agy("keep");
+
+    assert.equal(result.status, 1);
+    assert.equal(read(target), "hand written\n");
+  });
+
+  for (const cli of ["gemini", "antigravity"] as const) {
+    const cleanup = (): ReturnType<typeof run> =>
+      run(descriptor(["legacy-context-cleanup"], cli), agySteps);
+    const legacy = `${MARK}\n\nlegacy, then edited\n`;
+
+    test(`${cli}: a marked GEMINI.md is backed up before its removal`, async () => {
+      put(".gemini/GEMINI.md", legacy);
+
+      assert.equal((await cleanup()).status, 0);
+
+      assert.equal(exists(".gemini/GEMINI.md"), false);
+      assert.equal(fs.readFileSync(backups(cli)[0] as string, "utf8"), legacy);
+    });
+
+    test(`${cli}: a failed backup keeps the marked GEMINI.md and exits 1`, async () => {
+      put(".gemini/GEMINI.md", legacy);
+      put(".crewrig/backups", "a file, not a directory\n");
+
+      assert.equal((await cleanup()).status, 1);
+
+      assert.equal(read(".gemini/GEMINI.md"), legacy);
+    });
+  }
 });
 
 describe("mcp-prepare", () => {

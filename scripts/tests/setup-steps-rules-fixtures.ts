@@ -47,7 +47,7 @@ const STYLES: Readonly<Record<Cli, Style>> = {
       "Existing rule files found in",
       "Existing rules detected — keep them (skip selection) or refresh from scratch?",
       `Keeping existing rules. ${SEL}`,
-      "Existing rules removed. Full selection flow will run.",
+      "Refreshing the CrewRig rules. Full selection flow will run.",
     ],
   },
   gemini: {
@@ -62,7 +62,7 @@ const STYLES: Readonly<Record<Cli, Style>> = {
       "Existing context files found in",
       "Existing context files detected — keep them (skip selection) or refresh from scratch?",
       `Keeping existing context files. ${SEL}`,
-      "Existing context files removed. Full selection flow will run.",
+      "Refreshing the CrewRig context files. Full selection flow will run.",
     ],
   },
   copilot: {
@@ -87,7 +87,7 @@ const STYLES: Readonly<Record<Cli, Style>> = {
       "Existing instruction files found in",
       "Existing instructions detected — keep them (skip selection) or refresh from scratch?",
       "Keeping existing instructions. Team / expertise / level selection will be skipped.",
-      "Existing instructions removed. Full selection flow will run.",
+      "Refreshing the CrewRig instructions. Full selection flow will run.",
     ],
   },
   antigravity: {
@@ -102,7 +102,7 @@ const STYLES: Readonly<Record<Cli, Style>> = {
       "Existing context files found in",
       "Existing context files detected — keep them (skip selection) or refresh from scratch?",
       `Keeping existing context files. ${SEL}`,
-      "Existing context files removed. Full selection flow will run.",
+      "Refreshing the CrewRig context files. Full selection flow will run.",
     ],
   },
 };
@@ -263,14 +263,15 @@ export const PICKS = [
   "catalogue.level=CONFIRMED",
 ];
 
-/** The stdout with the prompter's `[answer] ...` echo lines removed and the sandbox paths normalized. */
+/** The stdout with the prompter's `[answer] ...` echo lines removed and the sandbox paths normalized (the backup stamp too). */
 export function normalized(text: string): string {
   return text
     .split("\n")
     .filter((line) => !line.startsWith("[answer] "))
     .join("\n")
     .replaceAll(box.home, "<HOME>")
-    .replaceAll(box.repo, "<REPO>");
+    .replaceAll(box.repo, "<REPO>")
+    .replace(/(\/\.crewrig\/backups\/[a-z]+\/)\d{8}-\d{6}(?:\.\d{2})?/g, "$1<STAMP>");
 }
 
 export function golden(cli: Cli, cell: string): string {

@@ -54,29 +54,43 @@ Rule files are the instruction files that your AI CLI loads in every session. Wh
 - `keep` leaves every rule file as it was. Changes to `config/ORGANIZATION.md`,
   `config/TOOLS.md`, `AGENTS.org.md`, your personal files or the CrewRig core rules are
   not installed. Skills and agents are still installed.
-- `refresh` installs them, but first deletes the existing rule files of that AI CLI,
-  including files you wrote yourself, with no backup. It then asks for your team,
-  expertise and level again.
+- `refresh` installs them, in place of the rule files that CrewRig installed before. It
+  then asks for your team, expertise and level again.
 
-`refresh` removes every file or link that matches the pattern below, at the top level of
-the directory only; subdirectories are left alone. Back up your own files first.
+`refresh` leaves your own rule files where they are, and they keep loading. `setup` names
+those that match the pattern below, at the top level of the directory. Delete the ones
+you no longer want yourself.
 
-| AI CLI | Directory | Files deleted |
+| AI CLI | Directory | Files checked |
 | --- | --- | --- |
 | Claude Code | `~/.claude/rules/` | `*.md` |
 | Gemini CLI | `~/.gemini/` | `[0-9][0-9]_*.md` (names starting with two digits and `_`) |
 | Copilot CLI | `~/.copilot/instructions/` | `*.instructions.md` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/` | `[0-9][0-9]_*.md` |
 
-One exception for Antigravity CLI: every `setup` and `update`, including the first and
-whatever you answer, rewrites `~/.gemini/config/AGENTS.md` from the numbered files in
-`~/.gemini/antigravity-cli/`, with no backup. Save any text you wrote there elsewhere
-first.
+Before it replaces a file that you edited, `setup` copies it to
+`~/.crewrig/backups/<cli>/<date>/` and prints both paths. If the copy fails, `setup` stops
+and deletes nothing. To restore a file, copy it back to its first path. To keep it from
+being replaced again, give it a name of your own that matches the pattern. `setup` never
+deletes backups: remove the ones you no longer need.
+
+- The first `refresh` after an upgrade from a version without backups copies every CrewRig
+  rule file once, because `setup` cannot tell yet which ones you edited.
+- An installed file that you did not edit is replaced without a copy, except your personal
+  `SOUL.md` and `PROFILE.md` when they differ from those of the clone. So commit your
+  changes to `config/`: if you delete a clone that holds uncommitted ones, the next
+  `refresh` removes their last copy.
+
+With Antigravity CLI, every `setup` and `update`, whatever you answer, rewrites
+`~/.gemini/config/AGENTS.md` from the numbered files in `~/.gemini/antigravity-cli/`. Text
+you wrote there is backed up first, but no longer loads. Put it in a numbered file of your
+own in `~/.gemini/antigravity-cli/`, such as `70_MINE.md`, and run `setup` again.
 
 Without a terminal, answer with `--answer rules-action=refresh` or
 `--answer rules-action=keep`. `refresh` also needs an `--answer` for each later question:
-the files are deleted before those are asked, so a run that stops on a missing answer
-has already deleted them. The error names the missing answer.
+the CrewRig rule files are deleted before those are asked, so a run that stops on a
+missing answer has already deleted them. The error names the missing answer; run `setup`
+again with it to install them.
 
 ### Make the assistant yours
 
@@ -98,8 +112,8 @@ current directory) and `/init-soul` inside Claude Code. The same forms work for
 If a command says the pinned version is not cached, run `node crewrig setup --cli <name>`
 first.
 
-Both files take effect only once `setup` has installed them. Back up your own rule files,
-run `node crewrig setup --cli <name>` again and answer `refresh`: see
+Both files take effect only once `setup` has installed them. Run
+`node crewrig setup --cli <name>` again and answer `refresh`: see
 [Keep or refresh the rule files](#keep-or-refresh-the-rule-files).
 
 ### Stay up to date

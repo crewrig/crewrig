@@ -38,10 +38,15 @@ export interface TreeEntry {
 
 export type Snapshot = ReadonlyMap<string, TreeEntry>;
 
-/** Names never walked: version-control data and installed dependencies. */
-const IGNORED = new Set([".git", "node_modules"]);
+/**
+ * Names never walked: version-control data, installed dependencies, and the digest record of the rule files (its hashes
+ * change with every rule edit; setup-rule-digests unit tests cover it).
+ */
+const IGNORED = new Set([".git", "node_modules", "rule-digests"]);
 
 const BAK = /\.bak\.\d{8}-\d{6}(?:\.\d+)?/g;
+/** The directory of one run's backups, `~/.crewrig/backups/<cli>/<YYYYMMDD-HHMMSS>[.NN]` (spec 0256 R46 f). */
+const BACKUP_DIR = /(\/\.crewrig\/backups\/[a-z]+\/)\d{8}-\d{6}(?:\.\d{2})?/g;
 const ISO = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?/g;
 
 /** `~/.mempalace/server/<sha256 of the palace path>/token`: the directory name derives from the sandbox path. */
@@ -100,7 +105,8 @@ export function nodePaths(): string[] {
 
 /**
  * Placeholders for what differs between runs: the Node executable path (`<NODE>`), the sandbox root, repository and home (longest
- * first: the home sits inside the root), `.bak.<YYYYMMDD-HHMMSS>[.NN]` backup suffixes, ISO
+ * first: the home sits inside the root), `.bak.<YYYYMMDD-HHMMSS>[.NN]` backup suffixes, the stamp of a backup directory under
+ * `~/.crewrig/backups/<cli>/`, ISO
  * timestamps, `mktemp` names (`tmp.XXXXXX`, `crewrig-*-XXXXXX`) and process ids.
  */
 export function normalize(text: string, roots: Roots): string {
@@ -117,6 +123,7 @@ export function normalize(text: string, roots: Roots): string {
   return out
     .replace(SERVER, "server/<SERVER>")
     .replace(BAK, ".bak.<STAMP>")
+    .replace(BACKUP_DIR, "$1<STAMP>")
     .replace(ISO, "<ISO>")
     .replace(/\btmp\.[A-Za-z0-9]{6,}/g, "tmp.<RAND>")
     .replace(/\bcrewrig-[a-z]+-[A-Za-z0-9]{6}\b/g, "crewrig-<TMP>")
