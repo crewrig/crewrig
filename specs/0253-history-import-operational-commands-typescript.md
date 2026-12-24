@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1331
-version: 2.3.1
+version: 2.4.0
 ---
 
 # History import and operational commands in TypeScript
@@ -260,7 +260,9 @@ prune,query,task}.sh`.
 
 19. **Contract unchanged.** `sync-from-upstream` SHALL preserve every flag
     (including `--preserve-history`), message, exit status and file written of the
-    shell version, with no deviation: the oracle is
+    shell version, with one deviation: the treatment of local files that upstream
+    removed, or whose place upstream takes with a file or directory of the other
+    type, follows spec 0064 R7 to R13 (#2575). The oracle of the port is
     `scripts/tests/test-sync-from-upstream.sh` (3,273 lines), which SHALL pass
     **unchanged** against the TypeScript version through the shim, with
     `CREWRIG_REPO_DIR` honoured as today and `REPO_DIR` otherwise derived from the
