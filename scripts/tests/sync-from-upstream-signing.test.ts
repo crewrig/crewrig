@@ -18,6 +18,7 @@ import {
   headOf,
   makeAdopter,
   makeUpstream,
+  NO_BACKGROUND_MAINTENANCE_INI,
   read,
   runSync,
   sshSigningCapable,
@@ -179,6 +180,8 @@ describe("G8 signing (spec 0122, 0148)", { skip: WIN }, () => {
     git(sr, adopter, "config", "--unset", "commit.gpgsign");
     const isolated = sr.fresh("isolated-home");
     fs.mkdirSync(isolated, { recursive: true });
+    // Only the maintenance switches: no gpgsign key, so this case still tests the key's absence.
+    fs.writeFileSync(path.join(isolated, ".gitconfig"), NO_BACKGROUND_MAINTENANCE_INI);
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const k of ["CI", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"]) delete env[k];
     Object.assign(env, {
@@ -187,6 +190,12 @@ describe("G8 signing (spec 0122, 0148)", { skip: WIN }, () => {
       USERPROFILE: isolated,
       XDG_CONFIG_HOME: isolated,
     });
+    const probe = spawnSync("git", ["config", "--get", "maintenance.auto"], {
+      cwd: adopter,
+      env,
+      encoding: "utf8",
+    });
+    assert.equal(probe.stdout.trim(), "false", `isolated HOME (exit ${probe.status})`);
     const tip = headOf(sr, adopter);
     const out = runSync(sr, adopter, { ...PRESERVE, env });
     assert.equal(out.status, 0, why(out));
