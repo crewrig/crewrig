@@ -3275,6 +3275,8 @@ runtime-foundations:
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
         - "hooks/org-hook-runner.cjs"
+        - "hooks/worktree-git-guard.ts"
+        - "scripts/worktree-claim.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 golden-regen-setup:
