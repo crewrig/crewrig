@@ -209,6 +209,30 @@
     {
       "query": "Write the pull request description for my change.",
       "should_trigger": false
+    },
+    {
+      "query": "Set up CI for this project: run the linter and the tests on every change.",
+      "should_trigger": true
+    },
+    {
+      "query": "The pipeline on main has been red since this morning and nobody touched the code. Find out why.",
+      "should_trigger": true
+    },
+    {
+      "query": "gh run view 8123 --log-failed shows the e2e step timing out, but the same commit passed on a rerun. Is this failed run just flaky?",
+      "should_trigger": true
+    },
+    {
+      "query": "Our deploy job has been queued for 40 minutes and never starts. What is blocking it?",
+      "should_trigger": true
+    },
+    {
+      "query": "Our GitLab pipeline is red: the unit-test job of .gitlab-ci.yml fails on npm ci. Find out why.",
+      "should_trigger": false
+    },
+    {
+      "query": "This unit test is flaky on my laptop: npm test fails about one time in five because of a race between two timers. Fix the test.",
+      "should_trigger": false
     }
   ]
 }

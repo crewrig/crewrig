@@ -137,7 +137,7 @@ export function validateEvidence(
   if (shares.length > 0) return { ok: true, rule: "window", share: Math.max(...shares) };
   const ref = /^(.+):(\d+)$/.exec(evidence.trim());
   if (ref !== null) {
-    const rel = (ref[1] ?? "").replace(/^\.?\/?(outputs\/)?/, "");
+    const rel = (ref[1] ?? "").replace(/^(\.\/|\/)?(outputs\/)?/, "");
     const line = Number(ref[2]);
     const file = material.files.find((f) => f.rel === rel);
     if (file !== undefined && line >= 1 && line <= norm(file.content).split("\n").length)

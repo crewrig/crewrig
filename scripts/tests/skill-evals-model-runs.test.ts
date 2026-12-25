@@ -30,7 +30,7 @@ test("the runner requests the alias on the executor and the judge, records the i
     for (const a of [...exec, ...judge]) assert.equal(optionOf(a, "--model"), "sonnet");
     assert.equal(d.r.exitCode, 0, d.r.text + d.r.stderr);
     const rec = readJson(resultsFile(d));
-    assert.equal(rec.runner_version, "3.1.0");
+    assert.equal(rec.runner_version, "3.1.1");
     assert.equal(rec.executor_model, "claude-sonnet-5-5");
     assert.equal(rec.judge_model, "claude-sonnet-5-5");
     assert.equal(readJson(outFile(d, `demo/eval-1/metrics.json`)).model, "claude-sonnet-5-5");

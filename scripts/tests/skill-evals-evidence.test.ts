@@ -61,6 +61,39 @@ test("unsupported evidence: absent, not found, a path:line past the end or namin
   assert.equal(validateEvidence("on: push", { transcript: "x\non: push\n", files: [] }).ok, true);
 });
 
+test("a path:line reference is accepted by rule path_line under a ./, / or outputs/ prefix, and keeps the dot of a dot directory", () => {
+  const produced = {
+    transcript: "",
+    files: [
+      { rel: "a.yml", content: "one\ntwo\n" },
+      { rel: ".github/x.yml", content: "name: x\non: push\n" },
+    ],
+  };
+  for (const e of [
+    "./a.yml:1",
+    "/a.yml:1",
+    "outputs/a.yml:1",
+    "./outputs/a.yml:1",
+    ".github/x.yml:1",
+  ])
+    assert.deepEqual(validateEvidence(e, produced), { ok: true, rule: "path_line" }, e);
+});
+
+test("a path:line reference is refused for a file that was not produced (github/ is not .github/), for a line past the end, and inside a sentence", () => {
+  const produced = {
+    transcript: "",
+    files: [{ rel: ".github/x.yml", content: "name: x\non: push\n" }],
+  };
+  const ok = (e: string) => validateEvidence(e, produced).ok;
+  assert.equal(ok("github/x.yml:1"), false, "only .github/x.yml was produced");
+  assert.equal(ok(".github/x.yml:99"), false, "line 99 does not exist");
+  assert.equal(
+    ok("the trigger is in .github/x.yml:1 as shown"),
+    false,
+    "a real reference wrapped in a sentence",
+  );
+});
+
 const grade = (answer: { verdict: string; evidence: string | undefined }) =>
   gradeRun({
     evalCase: {
