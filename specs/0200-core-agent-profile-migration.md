@@ -411,7 +411,7 @@ integration guards.
     frontmatter fence and the body on the Gemini CLI target. Every compiled
     skill output and compiled command output SHALL likewise be
     byte-identical to its content at `723ad8f`.
-20. **Removed** (the `harness-curator` agent is retired, see #2375).
+20. **R20 — removed** (see #2375).
 21. A build over the migrated tree SHALL emit, on its diagnostic stream, one
     guard-withheld note per migrated agent for the Claude Code target and
     one `unsupported-on-cli` drop record per migrated agent for the GitHub
@@ -421,7 +421,7 @@ integration guards.
     `metadata.provenance.version` by a MINOR increment in the same diff, per
     `AGENTS.md` → *Version Bump Convention*, an added profile being an
     additive metadata change.
-23. **Removed** (the `harness-curator` agent is retired, see #2375).
+23. **R23 — removed** (see #2375).
 24. `bash scripts/check-skill-versions.sh` SHALL pass on the change set, and
     `scripts/check-extension-version-bump.sh` SHALL be unaffected, no
     extension component source being touched.
