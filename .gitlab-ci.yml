@@ -1154,7 +1154,6 @@ ci-parity:
         - "scripts/*.ts"
         - "hooks/*.ts"
         - ".github/**"
-        - "scripts/lib/yq-accessors/**"
         - "scripts/tests/test-select-gap-classes.test.ts"
         - "scripts/tests/test-select-gap-globs.test.ts"
         - "scripts/tests/test-select-gap-reads.test.ts"
