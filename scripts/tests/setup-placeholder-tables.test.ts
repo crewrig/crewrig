@@ -87,17 +87,18 @@ describe("upstream guards: the shipped files and the tables agree", () => {
   const guard = upstream ? describe : describe.skip;
 
   guard("requirement 47 (f)", () => {
-    test("(a) every config/teams/*.md is in the digest list under its name", () => {
+    test("(a) every config/teams/*.md has its digest in the table, mapped to its file name", () => {
       const files = fs
         .readdirSync(path.join(REAL, "config", "teams"))
         .filter((name) => name.endsWith(".md"));
       assert.ok(files.length > 0, "config/teams holds no sample");
       for (const file of files) {
         const name = file.slice(0, -".md".length);
+        const shipped = digest(real(path.posix.join("config", "teams", file)));
         assert.equal(
-          SAMPLE_TEAMS[name],
-          digest(real(path.posix.join("config", "teams", file))),
-          `config/teams/${file} is not in SAMPLE_TEAMS under ${name}`,
+          Object.hasOwn(SAMPLE_TEAMS, shipped) ? SAMPLE_TEAMS[shipped] : undefined,
+          name,
+          `config/teams/${file} (digest ${shipped}) is not in SAMPLE_TEAMS as ${name}`,
         );
       }
     });

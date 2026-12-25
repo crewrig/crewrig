@@ -6,7 +6,8 @@
 //
 // The installed file is what is read, so a checkout, `--link`, an organization run and a home kept as it is give one
 // result. The tables below are data: the framework test (requirement 47 (f)) fails when a shipped placeholder line or a
-// sample team is not in them. The sample list is append-only, so a sample copied from an older version stays detected.
+// sample team is not in them. The sample table is keyed by digest and append-only, so a sample copied from an older
+// version stays detected.
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -40,13 +41,16 @@ export const PLACEHOLDER_LINES: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-/** The SHA-256 of each sample team that CrewRig ships (CRLF read as LF), by the team's name. Append-only. */
+/**
+ * The sample teams that CrewRig ships or has shipped: the SHA-256 of each one's content (CRLF read as LF), mapped to the
+ * team's name. Append-only: when a sample changes, its older digest stays here, so two versions of one team coexist.
+ */
 export const SAMPLE_TEAMS: Readonly<Record<string, string>> = {
-  ATLAS: "cee4a7014e2f53909a9ca1e4c53f48ede1e7652e27c74dcb30526471db361339",
-  FORGE: "47e9de9b16830a047030810a36b68f513d60de126cacfb926d54ca4c39a26773",
-  HORIZON: "fef5ad0cb5dee86ccbea4acfc6c430736579fd44ad9f6a2751cc907e038d5d61",
-  NOVA: "5dbd0502ec5fb8f62df7b56d392367421b3e077fc18acd384b927e1844e5ff77",
-  SENTINEL: "66c43d577f16c5f73d295893bf97439f9dae41b78b903dc21f525f2d5265bd68",
+  cee4a7014e2f53909a9ca1e4c53f48ede1e7652e27c74dcb30526471db361339: "ATLAS",
+  "47e9de9b16830a047030810a36b68f513d60de126cacfb926d54ca4c39a26773": "FORGE",
+  fef5ad0cb5dee86ccbea4acfc6c430736579fd44ad9f6a2751cc907e038d5d61: "HORIZON",
+  "5dbd0502ec5fb8f62df7b56d392367421b3e077fc18acd384b927e1844e5ff77": "NOVA",
+  "66c43d577f16c5f73d295893bf97439f9dae41b78b903dc21f525f2d5265bd68": "SENTINEL",
 };
 
 /** What the warning reads: the HOME and CLI of the run, the repository, the organization roots and standard error. */
@@ -68,7 +72,7 @@ export function placeholderLine(source: string, text: string): string | undefine
 /** The name of the sample team whose whole content (CRLF read as LF) `text` is, or undefined. */
 export function sampleTeamOf(text: string): string | undefined {
   const digest = createHash("sha256").update(lfText(text), "utf8").digest("hex");
-  return Object.keys(SAMPLE_TEAMS).find((name) => SAMPLE_TEAMS[name] === digest);
+  return Object.hasOwn(SAMPLE_TEAMS, digest) ? SAMPLE_TEAMS[digest] : undefined;
 }
 
 /** The text of an installed file, or undefined when it is absent, not a regular file or unreadable. */
