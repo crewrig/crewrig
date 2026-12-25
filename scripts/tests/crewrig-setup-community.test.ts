@@ -42,7 +42,6 @@ const COMMUNITY = {
 /** The role and lifecycle skills and agents that spec 0288 R34 keeps out of every tier an archive serves. */
 const EXCLUDED = [
   "architect",
-  "ci-debugger",
   "developer",
   "doc-writer",
   "github-actions",

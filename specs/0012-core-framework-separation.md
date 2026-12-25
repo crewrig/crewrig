@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 224
-version: 5.0.0
+version: 6.0.0
 ---
 
 # Core Framework Separation
@@ -67,7 +67,7 @@ land cleanly on the core layer without touching their overlay.
    `architect`, `developer`, `tester`, `astro`, `frontend`, `doc-writer`,
    `security`, `web-tester`, `github-actions`, `copywriting`; and the
    operational role agent directories `accessibility-auditor`,
-   `accessibility-tester`, `astro-developer`, `ci-debugger`,
+   `accessibility-tester`, `astro-developer`,
    `copywriter`, `designer`, `developer`, `frontend-developer`,
    `regression-sentinel`, `scenario-author`, `security`, `seo-specialist`,
    `tester`, `visual-regression-tester`, `web-conformity-checker`. These

@@ -116,6 +116,21 @@ describe("skill-script callers: every text names the `.ts` entry run through Nod
     );
     assert.deepEqual(retiredSpellings("lint-skill.ts and lint-typescript.ts stay"), []);
   });
+
+  // No agent cites one of the eleven scripts as `<skill-dir>/scripts/<name>.ts` any more
+  // (ci-debugger was the last one, #2375), so a synthetic caller keeps the agent form covered.
+  test("the agent citation form: a <skill-dir> citation passes, its retired spelling fails", () => {
+    const agent = {
+      file: "synthetic/agents/example/AGENT.md",
+      required: ["node <github-actions-skill-dir>/scripts/simulate-job.ts"],
+    };
+    const text = "Run `node <github-actions-skill-dir>/scripts/simulate-job.ts <file> <job-id>`.";
+    assert.deepEqual(checkCaller(agent, text), []);
+    assert.deepEqual(checkCaller(agent, text.replace("simulate-job.ts", "simulate-job.sh")), [
+      "synthetic/agents/example/AGENT.md: retired spelling simulate-job.sh",
+      "synthetic/agents/example/AGENT.md: missing node <github-actions-skill-dir>/scripts/simulate-job.ts",
+    ]);
+  });
 });
 
 for (const { script, cases } of SCRIPTS) {

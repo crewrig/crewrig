@@ -17,7 +17,6 @@ import { yamlLib } from "./lib/yaml-lib.ts";
 import { readReferenceText } from "./lib/ci-reference-fixtures.ts";
 
 export const BASELINE = `architect xhigh
-ci-debugger high
 developer high
 pr-logbook medium
 pr-reviewer high
@@ -179,20 +178,21 @@ describe("T3 — R15: effort: only on Claude Code, equal to the source's reasoni
   });
 });
 
-describe("T7 — R1,R2,R4: the 7-row baseline, checked over the sources", () => {
-  // Spec 0313: the eleven web and SEO agents left CrewRig; the baseline holds the seven core rows
+describe("T7 — R1,R2,R4: the 6-row baseline, checked over the sources", () => {
+  // Spec 0313: the eleven web and SEO agents left CrewRig; the baseline holds the six core rows
   // left after #2569 retired the doc-writer agent, #2577 the spec-author agent (their skills stay),
-  // #2375 the ci-parity agent (its method stays in docs/runbooks/ci-drift-check.md) and #2375 the
-  // ci-configurator agent (its method stays in the github-actions and gitlab-ci skills).
+  // #2375 the ci-parity agent (its method stays in docs/runbooks/ci-drift-check.md), #2375 the
+  // ci-configurator agent (its method stays in the github-actions and gitlab-ci skills) and #2375
+  // the ci-debugger agent (its method stays in the github-actions skill references).
   const core = (name: string): string => `artifacts/core/agents/${name}/AGENT.md`;
 
-  test("T7(a) baseline::name set equals the core listing (7)", () => {
+  test("T7(a) baseline::name set equals the core listing (6)", () => {
     const actual = fs
       .readdirSync(path.join(REPO, "artifacts/core/agents"), { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
       .sort();
-    assert.equal(actual.length, 7);
+    assert.equal(actual.length, 6);
     assert.deepEqual(BASELINE.map(([n]) => n).sort(), actual);
   });
 
@@ -202,7 +202,7 @@ describe("T7 — R1,R2,R4: the 7-row baseline, checked over the sources", () => 
   const RUNGS = ["low", "medium", "high", "xhigh"];
 
   test("T7(b) baseline::every core source declares an intelligence and a reasoning rung on the ladder", () => {
-    assert.equal(BASELINE.length, 7);
+    assert.equal(BASELINE.length, 6);
     const bad = BASELINE.map(([n]) => n).filter((n) => {
       const m = (frontOf(core(n)).metadata as { model?: Record<string, unknown> }).model;
       return !RUNGS.includes(String(m?.intelligence)) || !RUNGS.includes(String(m?.reasoning));
@@ -210,7 +210,7 @@ describe("T7 — R1,R2,R4: the 7-row baseline, checked over the sources", () => 
     assert.deepEqual(bad, []);
   });
 
-  test("T7(c) baseline::metadata.model shape and count (7 sources)", () => {
+  test("T7(c) baseline::metadata.model shape and count (6 sources)", () => {
     const files = ["core", "library"].flatMap((tier) => {
       const dir = path.join(REPO, `artifacts/${tier}/agents`);
       // The library tier holds no agent since #2375 retired harness-curator; its directory is gone.
@@ -220,7 +220,7 @@ describe("T7 — R1,R2,R4: the 7-row baseline, checked over the sources", () => 
         .filter((e) => e.isDirectory())
         .map((e) => `artifacts/${tier}/agents/${e.name}/AGENT.md`);
     });
-    assert.equal(files.length, 7);
+    assert.equal(files.length, 6);
     const bad: string[] = [];
     for (const f of files) {
       const meta = (frontOf(f).metadata ?? {}) as Record<string, unknown>;
@@ -234,10 +234,10 @@ describe("T7 — R1,R2,R4: the 7-row baseline, checked over the sources", () => 
 });
 
 describe("T9 — #1937: the frozen oracle-agents fixture has not drifted from the 723ad8f baseline", () => {
-  // The shell-oracle conformance cases read these seven core sources, not the live ones (the live
+  // The shell-oracle conformance cases read these six core sources, not the live ones (the live
   // profiles declare `reasoning`, which the frozen shell never knew). Closed list, baseline rungs.
-  // doc-writer left this list with #2569, spec-author with #2577, ci-parity and ci-configurator
-  // with #2375 (their frozen sources are deleted).
+  // doc-writer left this list with #2569, spec-author with #2577, ci-parity, ci-configurator and
+  // ci-debugger with #2375 (their frozen sources are deleted).
   const dir = path.join(REPO, "scripts", "tests", "fixtures", "build-components", "oracle-agents");
   const names = fs
     .readdirSync(dir, { withFileTypes: true })
@@ -247,7 +247,7 @@ describe("T9 — #1937: the frozen oracle-agents fixture has not drifted from th
   const frozen = BASELINE.filter(([n]) => fs.existsSync(path.join(dir, n, "AGENT.md")));
 
   test("the fixture holds exactly the baseline rows that were core agents", () => {
-    assert.equal(names.length, 7);
+    assert.equal(names.length, 6);
     assert.deepEqual(
       frozen.map(([n]) => n),
       names,

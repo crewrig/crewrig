@@ -593,7 +593,6 @@ describe("delta-05 R29: the checker of spec 0199 is shipped and runs from the ar
 /** The role and lifecycle skills and agents that spec 0288 R34 keeps out of every tier an archive serves. */
 const R34_EXCLUDED: readonly string[] = [
   "architect",
-  "ci-debugger",
   "developer",
   "doc-writer",
   "github-actions",

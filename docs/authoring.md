@@ -119,7 +119,6 @@ Every core agent declares both axes. Each cell below comes from `node scripts/bu
 | `pr-reviewer` | high / high | `sonnet` + effort `high` | `gemini-helium` | `gemini-helium-high` |
 | `developer` | medium / xhigh | `haiku` + effort `xhigh` | `gemini-3.5-flash-lite` | `gemini-helium-xhigh` |
 | `tester` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
-| `ci-debugger` | high / medium | `sonnet` + effort `medium` | `gemini-helium` | `gemini-helium-medium` |
 | `pr-logbook` | medium / high | `haiku` + effort `high` | `gemini-3.5-flash-lite` | `gemini-helium-high` |
 
 Antigravity CLI declares no offering at the `medium` intelligence rung, so `developer` and `pr-logbook` resolve up to the Helium offerings (spec 0197 R17): on that target they run on a Helium model, not on a small one. Its `xhigh` reasoning rung is declared by the Helium and Neon offerings, so `developer`'s `xhigh` is no longer lowered to `high`; only `max` is still lowered, to `xhigh` (spec 0197 R21).
@@ -128,7 +127,7 @@ Why these values (evidence for requirement 4 of [spec 0200](../specs/0200-core-a
 
 - `architect`, `security` (xhigh / medium): judgment-heavy design and threat analysis that justifies the top intelligence rung; the work is bounded by a brief, so medium effort is enough and a higher effort only adds cost.
 - `pr-reviewer` (high / high): launched most often (21 times in the run) and the one agent whose misses are costly, so it keeps a high effort on a mid-tier model rather than a top model.
-- `tester`, `ci-debugger` (high / medium): bounded implementation, authoring and diagnosis inside existing contracts; a mid-tier model at medium effort.
+- `tester` (high / medium): bounded test authoring inside existing contracts; a mid-tier model at medium effort.
 - `developer` (medium / xhigh): the owner's decision on #2092 (2026-11-21): small models are now strong enough for implementation, so the work runs on a small model with the highest practical effort. Not yet measured individually; the next epic run measures it.
 - `pr-logbook` (medium / high): templated composition against a format; a small model suffices and a high effort keeps the format rules followed.
 

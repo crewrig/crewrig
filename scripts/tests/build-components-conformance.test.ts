@@ -6,7 +6,7 @@
 //
 // Per (agent, target) pair the offering id, native value, directed frontmatter lines, prose,
 // diagnostics, `mapping_in_force` handle and standard error are compared between the stored
-// `resolve_agent` outcome and `resolveAgent`. The corpus is the 7 core agents on the four targets,
+// `resolve_agent` outcome and `resolveAgent`. The corpus is the 6 core agents on the four targets,
 // every fixture of scripts/tests/fixtures/agent-profiles/, and every builder of lib/mapping-fixtures.ts
 // (the inline cases of test-model-resolution.sh plus an axis matrix); organisation-channel cases are
 // the sibling suite's. A guard fails when a fixture-defining section of the Bash suite has no
@@ -73,7 +73,7 @@ const groupOf = (b: Builder) => () =>
 const agentsDir = path.join(REPO, "artifacts", "core", "agents");
 const agents = fs.existsSync(agentsDir) ? fs.readdirSync(agentsDir).sort() : [];
 // Issue #1937: the live core profiles now declare `reasoning`, which the frozen shell never knew, so
-// the core agents (seven since #2569 retired doc-writer, #2577 spec-author, #2375 ci-parity and #2375 ci-configurator) are read from a frozen copy
+// the core agents (six since #2569 retired doc-writer, #2577 spec-author, #2375 ci-parity, #2375 ci-configurator and #2375 ci-debugger) are read from a frozen copy
 // (`oracle-agents/`) of their sources as on main before that change, the way `oracle-mappings/`
 // freezes the mappings.
 // The goldens stay keyed and valued as recorded; the live state is checked by
@@ -131,15 +131,15 @@ describe("resolution: the shell library and its twin agree", () => {
   test("the corpus is the whole surface and is not vacuous", (t) => {
     const all = [...results.values()].flat();
     const real = all.filter((r) => r.c.label.startsWith("core agent"));
-    assert.equal(agents.length, 7, "7 core agent sources");
-    assert.equal(real.length, 28, "7 agents x 4 targets");
+    assert.equal(agents.length, 6, "6 core agent sources");
+    assert.equal(real.length, 24, "6 agents x 4 targets");
     assert.ok(fixtures.length >= 1, "scripts/tests/fixtures/agent-profiles/ holds a fixture");
     const served = real.filter((r) => r.shell.offeringId !== "");
     const recorded = real.filter((r) => r.shell.diagLines.length > 0 || r.shell.fmLines.length > 0);
-    assert.ok(served.length >= 21, `only ${served.length} of 28 real pairs select an offering`);
+    assert.ok(served.length >= 18, `only ${served.length} of 24 real pairs select an offering`);
     assert.ok(
-      recorded.length >= 21,
-      `only ${recorded.length} of 28 real pairs record a drop, note or line`,
+      recorded.length >= 18,
+      `only ${recorded.length} of 24 real pairs record a drop, note or line`,
     );
     for (const target of TARGETS) {
       const mine = real.filter((r) => r.c.target === target);
@@ -149,7 +149,7 @@ describe("resolution: the shell library and its twin agree", () => {
       );
     }
     assert.ok(all.some((r) => r.shell.prose !== "") && all.some((r) => r.shell.fmLines.length > 0));
-    assert.ok(all.length >= 188, `only ${all.length} pairs compared`);
+    assert.ok(all.length >= 184, `only ${all.length} pairs compared`);
     const listed = all.filter(
       (r) => problems([r]).length === 0 && diffOutcomes(r.shell, r.twin).length > 0,
     );

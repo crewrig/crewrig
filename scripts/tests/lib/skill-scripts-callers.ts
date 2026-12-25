@@ -54,6 +54,15 @@ export const CALLERS: readonly Caller[] = [
     required: ["node <skill-dir>/scripts/resolve-engine.ts --root", "validate-pipeline.ts"],
   },
   {
+    // the diagnosis method: the reference cites the two scripts a failed run is checked with, as
+    // `node <skill-dir>/scripts/<name>.ts` (the form the retired ci-debugger agent used, #2375)
+    file: `${SKILLS}/github-actions/references/ci-failure-taxonomy.md`,
+    required: [
+      "node <skill-dir>/scripts/lint-workflow.ts",
+      "node <skill-dir>/scripts/simulate-job.ts",
+    ],
+  },
+  {
     file: `${SKILLS}/gitlab-ci/SKILL.md`,
     required: run("check-pinned-images", "check-secrets-exposure"),
   },
@@ -77,10 +86,6 @@ export const CALLERS: readonly Caller[] = [
       "JSON.parse",
       "js-yaml",
     ],
-  },
-  {
-    file: "artifacts/core/agents/ci-debugger/AGENT.md",
-    required: ["lint-workflow.ts", "node <github-actions-skill-dir>/scripts/simulate-job.ts"],
   },
   // The repository-structure listing moved from README.md to DEVELOPMENT.md (issue #1823).
   { file: "DEVELOPMENT.md", required: ["lint-markdown.ts", "lint-skill.ts"] },
