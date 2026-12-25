@@ -50,6 +50,10 @@ export const CALLERS: readonly Caller[] = [
     required: ["scripts/check-secrets-exposure.ts"],
   },
   {
+    file: `${SKILLS}/github-actions/references/generation-rules.md`,
+    required: ["node <skill-dir>/scripts/resolve-engine.ts --root", "validate-pipeline.ts"],
+  },
+  {
     file: `${SKILLS}/gitlab-ci/SKILL.md`,
     required: run("check-pinned-images", "check-secrets-exposure"),
   },
