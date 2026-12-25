@@ -60,8 +60,17 @@ function outsideComments(lines: readonly string[]): string[] {
   });
 }
 
-/** A `[...]` that is not a Markdown link: a link is a `[text]` directly followed by its `(target)`. */
-const BRACKETS = /\[[^\]]*\](?!\()/;
+/**
+ * The `[...]` placeholders of a text: a pair of brackets with no other bracket between, and not a Markdown link (no `(`
+ * follows). A pair with a blank line between is prose, not a placeholder, so it is left out.
+ */
+function bracketSpans(text: string): string[] {
+  const spans: string[] = [];
+  for (const [span] of text.matchAll(/\[[^[\]]*\](?!\()/g)) {
+    if (!/\n\s*\n/.test(span)) spans.push(span);
+  }
+  return spans;
+}
 
 /** The four shipped files of guard (b), with the source whose table holds their lines. `mustHold` files are non-vacuous. */
 const SHIPPED: readonly {
@@ -94,6 +103,13 @@ describe("the detection tables", () => {
       ),
       undefined,
     );
+  });
+
+  test("a placeholder wrapped over two lines is one span; brackets a paragraph apart are prose", () => {
+    assert.deepEqual(bracketSpans("- [Replace with your\n  governance norms.]\n"), [
+      "[Replace with your\n  governance norms.]",
+    ]);
+    assert.deepEqual(bracketSpans("Read [the first part.\n\nThe second part ends here]."), []);
   });
 
   test("the golden helper's regex removes the warning of every table line and of every sample", () => {
@@ -149,11 +165,18 @@ describe("upstream guards: the shipped files and the tables agree", () => {
       }
     });
 
-    test("(b) every line of the four shipped files with a [...] that is not a Markdown link is in the table of its source", () => {
+    test("(b) every [...] of the four shipped files that is not a Markdown link is in the table of its source, on one line", () => {
       for (const { file, source, mustHold } of SHIPPED) {
         const lines = lfText(real(file)).split("\n");
         const visible = outsideComments(lines);
-        const found = lines.filter((_, index) => BRACKETS.test(visible[index] ?? ""));
+        // Judged on the whole text, so that a placeholder wrapped over lines is seen.
+        for (const span of bracketSpans(visible.join("\n"))) {
+          assert.ok(
+            !span.includes("\n"),
+            `${file}: ${JSON.stringify(span)} is wrapped over lines: a placeholder must stay on one line, since detection compares whole lines`,
+          );
+        }
+        const found = lines.filter((_, index) => bracketSpans(visible[index] ?? "").length > 0);
         if (mustHold) {
           assert.ok(
             found.length > 0,
