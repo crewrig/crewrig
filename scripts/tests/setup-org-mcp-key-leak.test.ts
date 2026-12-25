@@ -14,7 +14,7 @@ import { after, afterEach, beforeEach, describe, it } from "node:test";
 import { ANTIGRAVITY, CLAUDE, COPILOT, GEMINI } from "../lib/manage/descriptors.ts";
 import { readScreenedOrgMcpManifest } from "../lib/setup/org-mcp-fold.ts";
 import { tierAuthoredProblems } from "../lib/setup/tier-preflight.ts";
-import { disposeForks, newFork } from "./lib/mcp-neutral-rig.ts";
+import { disposeForks, newFork, scratchRoots, withoutScratch } from "./lib/mcp-neutral-rig.ts";
 
 after(disposeForks);
 
@@ -114,21 +114,31 @@ function hasRawBidi(text: string): boolean {
   return false;
 }
 
-/** The assertions of every channel: the server and the member named, no secret, bidirectional controls escaped. */
-function assertSafe(row: Row, lines: readonly string[], where: string): void {
+/**
+ * The assertions of every channel: the server and the member named, no secret, bidirectional controls escaped. The
+ * absence checks read the text without the scratch path `roots` (`scratchRoots` is the fork's own).
+ */
+function assertSafe(
+  row: Row,
+  lines: readonly string[],
+  where: string,
+  roots: readonly string[] = scratchRoots,
+): void {
   const text = lines.join("\n");
+  const elsewhere = withoutScratch(text, roots);
   assert.ok(text.includes("mcpServers.bad"), `${where}: names the server: ${text}`);
   assert.ok(text.includes(row.member), `${where}: names ${row.member}: ${text}`);
-  if (row.secret !== undefined) assert.ok(!text.includes(row.secret), `${where}: leaks: ${text}`);
+  if (row.secret !== undefined)
+    assert.ok(!elsewhere.includes(row.secret), `${where}: leaks: ${text}`);
   if (row.prefixed || row.bidi)
     assert.ok(/#1\b/.test(text) && text.includes("characters"), `${where}: names the key: ${text}`);
-  assert.ok(!hasRawBidi(text), `${where}: raw bidi: ${JSON.stringify(text)}`);
+  assert.ok(!hasRawBidi(elsewhere), `${where}: raw bidi: ${JSON.stringify(text)}`);
   if (row.bidi !== undefined) {
     const { cut, after, key } = row.bidi;
     assert.ok(text.includes(`'${cut}`), `${where}: names the cut prefix ${cut}: ${text}`);
-    assert.ok(!text.includes(key), `${where}: prints the whole key: ${text}`);
-    assert.ok(!text.includes(`${cut}${after}`), `${where}: prints past the cut: ${text}`);
-    assert.ok(!text.includes(`'${after}`), `${where}: prints the part after the cut: ${text}`);
+    assert.ok(!elsewhere.includes(key), `${where}: prints the whole key: ${text}`);
+    assert.ok(!elsewhere.includes(`${cut}${after}`), `${where}: prints past the cut: ${text}`);
+    assert.ok(!elsewhere.includes(`'${after}`), `${where}: prints the part after the cut: ${text}`);
   }
 }
 
@@ -167,7 +177,7 @@ describe("L1: a server name holding U+202E is written escaped by the preflight a
     assert.equal(f.run(CLAUDE, "mcp-servers", name).status, 1);
     const text = [...f.out, ...f.err].join("\n");
     assert.ok(text.includes("b\\u202ead"), text);
-    assert.ok(!hasRawBidi(text), text);
+    assert.ok(!hasRawBidi(withoutScratch(text)), text);
     assert.deepEqual(f.adds(), []);
   });
 });
@@ -204,5 +214,30 @@ describe("L1: the checkout fold refuses a key without echoing it", () => {
     assert.equal(err.length, 1, err.join("\n"));
     assert.ok((err[0] ?? "").includes("b\\u202ead"), err[0]);
     assert.ok(!hasRawBidi(out.concat(err).join("\n")));
+  });
+});
+
+describe("the absence checks skip the fork's scratch path, and nothing else", () => {
+  // A scratch root whose mkdtemp suffix holds `AB`: the deterministic stand-in for the random one of a CI run.
+  const ROOT = "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\mcp-neutral-PABpJi";
+  const ENV_BIDI: Row = {
+    label: "an env key holding U+202E",
+    body: "",
+    member: "env",
+    bidi: { cut: "A", after: "B", key: "A\u202eB" },
+  };
+  const line = (root: string): string =>
+    `Error: ${root}\\f47\\repo/artifacts/community/mcp-servers/bad.json: mcpServers.bad.env key #1 ('A\u2026', 3 characters)`;
+
+  it("a scratch path holding AB passes the absence checks, printed with \\, with / or doubled by JSON", () => {
+    for (const printed of [ROOT, ROOT.replaceAll("\\", "/"), ROOT.replaceAll("\\", "\\\\")])
+      assertSafe(ENV_BIDI, [line(printed)], "proof", [ROOT]);
+  });
+
+  it("a real AB outside the scratch path still fails the absence checks", () => {
+    assert.throws(
+      () => assertSafe(ENV_BIDI, [`${line(ROOT)} (AB)`], "proof", [ROOT]),
+      /prints past the cut/,
+    );
   });
 });
