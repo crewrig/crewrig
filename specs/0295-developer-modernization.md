@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1893
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Modernize the developer skill and agent to the authoring standard v2
@@ -18,7 +18,7 @@ The `developer` skill and agent are brought to the skill authoring standard v2 (
 
 1. **R1 (one implementation pull request).** The work SHALL land as one implementation pull request that changes `artifacts/core/skills/developer/` and `artifacts/core/agents/developer/`, regenerates the built components, and commits the `evals/results.json` of a non-mock run. It SHALL NOT edit `pr-logbook`, the eval runner or its settings.
 2. **R2 (CrewRig build steps leave the skill).** The skill body SHALL NOT mention the CrewRig build, its mirrors or the `check-components` job, and SHALL NOT contain a `crewrig-repo-only` block. The rule is already stated for every agent of the repository by the *Built components* rule of `AGENTS.md` and by `docs/agent-team-protocol/built-components.md`; no new document is created. The skill keeps one generic sentence telling the model to follow the project's own build and generated-file rules from its working-rules file, and why: a generated file that disagrees with its source fails the project's pipeline.
-3. **R3 (pre-handoff script).** The skill SHALL bundle `scripts/pre-handoff.ts`, which reviews the working-tree diff against a base ref before the model reports done. It SHALL report as findings: (a) each changed file that is not covered by a `--scope <path-or-glob>` option (repeatable; with no `--scope` the check is skipped and the data lists the changed files); (b) each file whose diff adds a non-ASCII character, as a warning, and each file whose diff removes one that is absent from the added lines of the same file, as an error, which is how a silent `→` to `->` regression is caught; (c) each file whose mode went from `100755` to a non-executable mode. It SHALL NOT report whether a rebuild is needed (R2).
+3. **R3 (pre-handoff script).** The skill SHALL bundle `scripts/pre-handoff.ts`, which reviews the working-tree diff against a base ref before the model reports done. It SHALL report as findings: (a) each changed file that is not covered by a `--scope <path-or-glob>` option (repeatable; with no `--scope` the check is skipped and the data lists the changed files); (b) each file whose diff adds a non-ASCII character, as a warning, and each file whose diff removes one that is absent from the added lines of the same file, as an error, which is how a silent `→` to `->` regression is caught; (c) each file whose mode went from `100755` to a non-executable mode. It SHALL NOT report whether a rebuild is needed (R2). With the opt-in `--only-scope` option, for a worktree shared with other agents, changed files outside every `--scope` entry SHALL be left out of every finding, (a) to (c), and their count SHALL be printed; `--only-scope` without `--scope` is a usage error (exit `2`); without `--only-scope` the behaviour above is unchanged.
 4. **R4 (script contract).** `pre-handoff.ts` SHALL follow the script contract of the standard: a single TypeScript file with no import, `--help`, `--json` with `{ok, data, findings}`, exit codes `0`/`1`/`2`/`3` (`3` outside a git repository), and no network call, staging, commit or push. It writes nothing, so it needs no `--dry-run`.
 5. **R5 (branch start stays in prose).** No `git-start-branch.ts` is created. The branch-start rule stays in the skill as the two commands with the reason (a branch cut from a stale local ref misses merged work), because the script would be a fetch and a branch creation, and the standard's script contract allows no network call outside a forge write. The standard follow-up (R14) records the choice.
 6. **R6 (description).** The skill description SHALL be at most 1,024 characters, third person, state what the skill does, carry a `Use when` clause and the trigger terms, and carry a `Not for` clause naming the architect, security and tester skills' territory. The agent description SHALL state when to delegate to the agent.
@@ -50,6 +50,12 @@ The `developer` skill and agent are brought to the skill authoring standard v2 (
 - **Given** a diff that also modifies `README.md` while the scope is `src/`,
 - **When** `pre-handoff.ts --scope src/` runs,
 - **Then** a finding names `README.md` as out of scope and the script exits 1.
+
+### Happy path — shared worktree, sibling files left out
+
+- **Given** a worktree where a file inside the scope is clean and a sibling's file outside it loses a non-ASCII character,
+- **When** `pre-handoff.ts --only-scope --scope <own file>` runs,
+- **Then** it exits 0, lists no finding for the sibling's file and prints that one changed file was left out.
 
 ### Failure path — executable bit lost
 

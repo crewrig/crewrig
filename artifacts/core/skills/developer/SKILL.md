@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "1.4.1"
+    version: "1.5.0"
 claude:
   allowed-tools:
     - Read
@@ -101,7 +101,7 @@ bare `scripts/pre-handoff.ts` fails with `MODULE_NOT_FOUND`. Run it last, from
 the repository, before the report, with the full path:
 
 ```sh
-node <skill-dir>/scripts/pre-handoff.ts --scope <path-or-glob> [--scope ...] [--base <ref> | --since <ref>] [--json]
+node <skill-dir>/scripts/pre-handoff.ts --scope <path-or-glob> [--scope ...] [--base <ref> | --since <ref>] [--only-scope] [--json]
 ```
 
 `--scope` lists the paths the task covers. `--base` defaults to `HEAD`,
@@ -113,11 +113,23 @@ review-fix pass), pass `--since <sha>` with the commit your work starts from
 scope errors, while the fix, committed or not, is checked. `--base` and
 `--since` are mutually exclusive.
 
+`--only-scope` (with `--scope`; it takes no value) is for a worktree shared
+with other agents, where a sibling's edits sit in the same tree. It examines
+only the changed files that match a `--scope` entry. The others are left out of
+every finding, and the run prints how many it left out. Declare your own
+files in `--scope`, both the old and the new path of a rename, since git
+reports a rename as a delete and an add. A solo run keeps the default and
+leaves the flag out, so the option never hides an edit of your own. The
+left-out count must be read: those files were not checked, so it should count
+only the siblings' work. A `scope-empty` warning means no changed file matches
+the `--scope` entries while some were left out, so the entries name the wrong
+paths; fix them before reporting.
+
 | Exit | Meaning | What to do |
 |---|---|---|
 | `0` | No error finding. Warnings may be listed. | Check each `non-ascii-added` warning is intended, then report. |
 | `1` | An error finding. | `scope`: revert the file or confirm it was intended. `non-ascii-lost`: a character such as an arrow was replaced by ASCII; restore it unless the removal is intended, and say so in the report. `mode-lost`: restore the executable bit. Run again. |
-| `2` | Usage error. | Fix the command line. |
+| `2` | Usage error. | Fix the command line. `--only-scope` needs `--scope` and takes no value. |
 | `3` | Not in a git repository, or unknown base ref. | Run it from the repository root with a ref that exists. |
 
 The script catches what a skim of the diff misses: a `→` silently
