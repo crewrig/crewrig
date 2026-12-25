@@ -50,6 +50,10 @@ export const CALLERS: readonly Caller[] = [
     required: ["scripts/check-secrets-exposure.ts"],
   },
   {
+    file: `${SKILLS}/github-actions/references/generation-rules.md`,
+    required: ["node <skill-dir>/scripts/resolve-engine.ts --root", "validate-pipeline.ts"],
+  },
+  {
     file: `${SKILLS}/gitlab-ci/SKILL.md`,
     required: run("check-pinned-images", "check-secrets-exposure"),
   },
@@ -72,18 +76,6 @@ export const CALLERS: readonly Caller[] = [
       "node scripts/lint-markdown.ts",
       "JSON.parse",
       "js-yaml",
-    ],
-  },
-  {
-    file: "artifacts/core/agents/ci-configurator/AGENT.md",
-    // an agent installs alone: it cites a skill's script as <skill-dir>/scripts/<name>.ts (issue #1863)
-    required: [
-      "node <github-actions-skill-dir>/scripts/validate-pipeline.ts",
-      "node <github-actions-skill-dir>/scripts/resolve-engine.ts",
-      "node <gitlab-ci-skill-dir>/scripts/check-pinned-images.ts",
-      "node <gitlab-ci-skill-dir>/scripts/check-secrets-exposure.ts",
-      "node <gitlab-ci-skill-dir>/scripts/check-rules.ts",
-      "node <gitlab-ci-skill-dir>/scripts/lint-gitlab-ci.ts",
     ],
   },
   {

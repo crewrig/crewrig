@@ -31,7 +31,11 @@ the directory is wrong. If you cannot run the script, apply its rule by hand: ex
 
 Make the engine, and how it was resolved, the first line of your answer, so that the user
 can correct a wrong inference before reading the pipeline. For GitLab, continue with the
-**gitlab-ci** skill; only *Delivery* below still applies.
+**gitlab-ci** skill; only *Delivery* below still applies. When the repository holds a CI capability reference (`ci/capabilities/`), its `.gitlab-ci.yml` is generated from that reference, so change the reference and regenerate instead of writing the file by hand.
+
+<!-- crewrig-repo-only:start -->
+CrewRig repository only: `node scripts/build-ci.ts` regenerates `.gitlab-ci.yml`, and `node scripts/build-ci.ts --check` verifies it.
+<!-- crewrig-repo-only:end -->
 
 ## Interview
 

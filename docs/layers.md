@@ -444,7 +444,6 @@ points for adopting organizations.
 
 | Path |
 |---|
-| `artifacts/core/agents/ci-configurator/` |
 | `artifacts/core/agents/ci-debugger/` |
 | `artifacts/core/agents/developer/` |
 | `artifacts/core/agents/security/` |
