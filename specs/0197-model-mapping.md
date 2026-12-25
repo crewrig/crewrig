@@ -118,7 +118,7 @@ numeric `thinkingBudget: 0`, not through an enum value. **Consequence:** none
 normative. Spec 0195's `none` rung stands, because a target that expresses the
 state numerically still expresses it; only the rationale's illustration is
 wrong, and a rationale is not a requirement. Named here rather than repaired,
-since a merged spec's body is immutable.
+since a merged spec's body was immutable at authoring time.
 
 A fourth item is a reconciliation rather than a contradiction. The build script,
 `docs/cli-matrix.md` row 4b and the Gemini frontmatter test all assert that

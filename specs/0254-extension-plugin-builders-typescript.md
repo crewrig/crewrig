@@ -305,12 +305,12 @@ how to restore it.
 14. **Gemini render.** For a Gemini render `build-extension` SHALL replace
     `build/extensions/<name>/` with a complete installable tree: a verbatim copy of
     the extension source (dotfiles included, symbolic links reproduced as links,
-    the executable bit of a file kept where the system has one), except that a
-    directory or a symbolic link named `node_modules`, at any depth, is not
-    copied (spec 0257 requirement 33; a regular file of that name is), from which every
+    the executable bit of a file kept where the system has one), from which every
     member of the generated-output class of
     `scripts/lib/extension-generated-class.json` and any `.releaserc.json` have
-    been removed; then `gemini-extension.json` (`name`, `version`, `description`,
+    been removed, and which holds no directory or symbolic link named
+    `node_modules`, at any depth (spec 0257 requirement 33; a regular file of
+    that name is copied); then `gemini-extension.json` (`name`, `version`, `description`,
     then `contextFileName` when the manifest declares a context source,
     `mcpServers` when the translation is non-empty and `themes` from
     `.gemini.themes` when non-empty); then the rendered context file; then

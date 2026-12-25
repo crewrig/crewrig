@@ -883,7 +883,7 @@ Then  the command exits 0 as it does without the variable, writes one warning li
 ```text
 Given the entry point
 When  the user runs `node crewrig deploy`, then `node crewrig`
-Then  each run exits 2 and its message names `init`, `build`, `setup`, `update`, `catalog`, `mempalace`, `history`, `usage`, `machine` and `author` (R55).
+Then  each run exits 2 and its message names `init`, `build`, `setup`, `update`, `catalog`, `mempalace`, `history`, `usage`, `machine`, `author` and the internal `extension` (R55, spec 0321).
 ```
 
 ## Out of scope

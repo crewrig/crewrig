@@ -48,7 +48,7 @@ or made incomplete by the change this spec specifies. Following the discipline
 that a contradicted document is named rather than silently corrected, each is
 recorded; the first two are repaired by requirements of this spec because they
 are ordinary repository documents, and the third is not, because it sits in a
-merged spec whose body is immutable.
+merged spec whose body was immutable at authoring time.
 
 **Contradiction 1 — `docs/layers.md` says the source of truth for the built
 outputs is `artifacts/` alone.** Its *Built outputs* section states that the
@@ -73,8 +73,8 @@ the checker that verifies compiled outputs against their sources. No such file
 is in the tree; the drift check is `bash scripts/build-components.sh --target
 all --check`, run by the `component-drift` capability. The replaced requirement
 4 is discharged here against the script that exists, and the phantom name is
-named rather than repaired: a merged spec's body is immutable, and correcting
-it is a delta of spec 0143 that this ticket does not open.
+named rather than repaired: a merged spec's body was immutable at authoring
+time, and this ticket did not open the change of spec 0143 that corrects it.
 
 **Decision 1 — the rendered guidance prose is appended to the compiled
 `description`, and the compiled body is left untouched.** Spec 0197's own
@@ -698,8 +698,8 @@ no closure is owed on the logbook issue.
   compiled outputs against their sources, does not exist in the tree. The check
   that exists is `bash scripts/build-components.sh --target all --check`, run by
   the `component-drift` capability, and requirements 26 and 46 are stated
-  against it. Named rather than repaired: a merged spec's body is immutable and
-  the correction is a delta of spec 0143 this ticket does not open.
+  against it. Named rather than repaired: a merged spec's body was immutable at
+  authoring time, and this ticket did not open the change of spec 0143.
 - [GROUNDING:] **audit.** `artifacts/FORMAT.md` → *Build Outputs* → *Agent*
   illustrates the Gemini agent output as carrying a `metadata.provenance`
   frontmatter block. The build emits no such block for that target: it bypasses
