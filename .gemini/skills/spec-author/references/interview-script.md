@@ -25,7 +25,8 @@ unambiguously derivable from the ticket:
    the spec is satisfied?" (drives the happy-path scenario).
 
 The skill autonomously drafts requirements, scenarios, and complexity
-tier. Open questions are surfaced for the user to resolve before exit.
+tier. Open questions are surfaced for the user to resolve before exit; that
+resolution does not count among the three.
 
 ## INTERMEDIATE — default; at most six questions
 

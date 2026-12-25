@@ -25,6 +25,7 @@ Both tools query a package registry over the network. Nothing is installed or fi
 of the project is written (the tools keep their own cache and logs).
 pnpm-lock.yaml, yarn.lock, go.mod, Cargo.lock, poetry.lock, pom.xml, Gemfile.lock and composer.lock
 give an unsupported-ecosystem warning, and no manifest gives nothing-to-audit: both mean NOT audited.
+Without --root, run from the skill directory itself: usage error, exit 2, NOT audited (pass --root).
 A verdict is clean, vulnerable or not-audited with a cause: tool-missing, timeout, offline,
 unrecognized-output (also a pip dependency the tool skipped, unless the run finds an advisory: exit 1,
 the skipped one a warning), no-lockfile, unpinned or unsupported.
@@ -91,6 +92,18 @@ Exit codes: 0 audited, nothing at or above --fail-on; 1 a vulnerable dependency;
   const NOT = "the dependencies were NOT audited";
   if (process.platform === "win32")
     return stop(3, "precondition", `POSIX only; ${NOT}`, { cause: "unsupported-platform" });
+  // The skill folder is the parent of the scripts/ folder this file runs from; real paths, so a symlinked install matches.
+  const inSkillDir = (): boolean => {
+    const skill = fs.realpathSync(path.resolve(process.argv[1] ?? "", "..", ".."));
+    const here = fs.realpathSync(process.cwd());
+    return here === skill || here.startsWith(`${skill}${path.sep}`);
+  };
+  if (opt["--root"] === undefined && inSkillDir())
+    return stop(
+      2,
+      "usage",
+      `--root defaults to the current directory, which is the skill directory: pass --root <project directory> to audit your project; ${NOT}`,
+    );
   const root = path.resolve(opt["--root"] ?? ".");
   const stat = (n: string): import("node:fs").Stats | undefined =>
     fs.statSync(path.join(root, n), { throwIfNoEntry: false });

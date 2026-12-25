@@ -38,9 +38,10 @@ that the rest of the lifecycle can consume without rework.
    mode, framework default `INTERMEDIATE`.
 4. The skill MUST conduct a mode-keyed interview that asks only what the
    ticket leaves open: no question in `AUTO`, at most three in `MINIMAL`,
-   at most six in `INTERMEDIATE` (the open-questions review counts once,
-   however many items it covers), and `INTERMEDIATE` plus per-section
-   sign-off in `FULL`.
+   at most six in `INTERMEDIATE`, and `INTERMEDIATE` plus per-section
+   sign-off in `FULL`. The open-questions review that R10 requires counts
+   once among the six of `INTERMEDIATE`, however many items it covers, and
+   does not count among the three of `MINIMAL`.
 5. The skill SHALL emit or amend exactly one Markdown file per invocation:
    `/specs/<NNNN>-<slug>.md` for an original spec, or, when a parent spec
    for the ticket already exists, that parent spec amended in place (amend
@@ -281,8 +282,8 @@ that the rest of the lifecycle can consume without rework.
 Given the user opens a non-trivial ticket and types `/spec --issue=421`
 and `/specs/` already contains `0001-spec-format-self.md`
 When  the skill runs in the default `INTERMEDIATE` mode and the user
-      answers all six interview questions with no unresolved open
-      questions left
+      answers the interview questions the ticket leaves open, with no
+      unresolved open question left
 Then  the skill writes `/specs/0002-<slug>.md` with `status: draft`,
       `interaction-mode: INTERMEDIATE`, `related-issue: 421`,
       `version: 1.0.0`, all five mandatory body sections present in

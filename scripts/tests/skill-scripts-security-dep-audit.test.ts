@@ -304,6 +304,59 @@ describe("roots and ecosystems", () => {
   });
 });
 
+describe("run from the skill directory", () => {
+  const usage = (r: Run): void => {
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(r.stdout, "");
+    assert.match(
+      r.stderr,
+      /^\[error\] usage: .*pass --root <project directory>.*the dependencies were NOT audited/,
+    );
+  };
+
+  test("no --root from the skill directory: usage error, exit 2, nothing audited, no tool call", () => {
+    usage(run(skill, "dep-audit", [], { cwd: skill, env: tools.replay({ npm: "vulnerable" }) }));
+    assert.deepEqual(tools.calls(), []);
+  });
+
+  test("no --root from inside the skill directory (its scripts/ folder): the same usage error", () => {
+    usage(run(skill, "dep-audit", [], { cwd: path.join(skill, "scripts") }));
+  });
+
+  test("no --root through a symlinked install of the skill directory: the same usage error", () => {
+    const link = path.join(root, "installed-security");
+    fs.symlinkSync(skill, link);
+    usage(run(link, "dep-audit", [], { cwd: link }));
+    usage(run(skill, "dep-audit", [], { cwd: link }));
+  });
+
+  test("--help from the skill directory still exits 0", () => {
+    const r = run(skill, "dep-audit", ["--help"], { cwd: skill });
+    assert.equal(r.status, 0, r.stderr);
+  });
+
+  test("an explicit --root from the skill directory audits that project as before", () => {
+    const r = run(skill, "dep-audit", ["--root", project(NPM_LOCK), "--json"], {
+      cwd: skill,
+      env: tools.replay({ npm: "clean" }),
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(audited(envelope(r)).map((a) => a.verdict), ["clean"]);
+  });
+
+  test("no --root from a project folder, or from a sibling named like the skill, audits the current directory as before", () => {
+    const sibling = path.join(root, `${path.basename(skill)}-old`);
+    fs.mkdirSync(sibling);
+    for (const [name, text] of Object.entries(NPM_LOCK))
+      fs.writeFileSync(path.join(sibling, name), text);
+    for (const cwd of [project(NPM_LOCK), sibling]) {
+      const r = run(skill, "dep-audit", ["--json"], { cwd, env: tools.replay({ npm: "clean" }) });
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(audited(envelope(r)).map((a) => a.verdict), ["clean"]);
+    }
+  });
+});
+
 describe("check order and the CLI", () => {
   test("arguments first (2), then the root (3), then the tools", () => {
     const missing = path.join(root, "no-such-dir");

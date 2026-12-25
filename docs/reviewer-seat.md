@@ -598,5 +598,5 @@ justifies it.
 - Retroactive review loop — [`docs/retroactive-loop.md`](retroactive-loop.md).
 - Plan review protocol — [`docs/plan-review-protocol.md`](plan-review-protocol.md) and plan format — [`docs/plan-format.md`](plan-format.md).
 - Agent Team Protocol — [`docs/agent-team-protocol.md`](agent-team-protocol.md).
-- Reviewer sources — [`artifacts/core/agents/pr-reviewer/AGENT.md`](../artifacts/core/agents/pr-reviewer/AGENT.md), [`artifacts/core/skills/pr-reviewer/SKILL.md`](../artifacts/core/skills/pr-reviewer/SKILL.md), [`artifacts/core/skills/architect/SKILL.md`](../artifacts/core/skills/architect/SKILL.md), [`artifacts/core/skills/spec-author/SKILL.md`](../artifacts/core/skills/spec-author/SKILL.md).
+- Reviewer sources — [`artifacts/core/agents/pr-reviewer/AGENT.md`](../artifacts/core/agents/pr-reviewer/AGENT.md), [`artifacts/core/skills/pr-reviewer/SKILL.md`](../artifacts/core/skills/pr-reviewer/SKILL.md), [`artifacts/core/skills/architect/SKILL.md`](../artifacts/core/skills/architect/SKILL.md).
 - Session Bootstrap — [`AGENTS.md`](../AGENTS.md) → *Session Bootstrap*.
