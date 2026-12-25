@@ -470,7 +470,7 @@ Then  the issue is treated as not open, so it does not skip the cluster
 
 ## Open questions
 
-- Resolved: `apply.py` requests the column `body` (`tea issues list --fields
-  index,title,state,url,body`). It is not verified against a live Gitea
-  instance; if tea returns no body, the Gitea path degrades to R6's
+- Accepted, not verified: `apply.py` requests the column `body` (`tea issues list --fields
+  index,title,state,url,body`). No live Gitea instance
+  confirmed it; if tea returns no body, the Gitea path degrades to R6's
   fail-open (no citation, filing as today).

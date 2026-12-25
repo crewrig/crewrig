@@ -95,8 +95,8 @@ unrecorded or lagging spec status.
     therefore be a stale one created while the MR was draft. The procedure
     (R14) SHALL consequently require a fresh merge-request pipeline
     after marking an MR ready and before merging it, and SHALL NOT rely on the
-    stale head pipeline. (The engine behaviour is documented and not verified on a
-    live instance.)
+    stale head pipeline. (GitLab does not document that marking ready creates a
+    pipeline, and this was not verified on a live instance.)
 13. **R13. Merge safety, stated per forge.** A Draft PR/MR cannot be merged on
     either forge, so the only way to merge is to mark it ready. The guarantee of
     requirement 1 then holds as follows, and this requirement claims no more:
@@ -123,8 +123,7 @@ unrecorded or lagging spec status.
     R12) to be green, and never accept a re-run of a run created while the PR/MR
     was draft; (e) only then merge. The documentation SHALL
     name the Gitea equivalent if one exists, and otherwise state that the
-    Draft-PR path is unavailable there and requirement 1 applies unchanged
-    (open question 2).
+    Draft-PR path is unavailable there and requirement 1 applies unchanged.
 15. **R15. Merge wrapper.** `scripts/merge-spec-pr.ts` SHOULD also refuse, with a
     message naming the readiness step, a PR that is still a Draft PR
     (`gh pr view --json isDraft`). This is not a safety measure, since GitHub

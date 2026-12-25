@@ -306,7 +306,7 @@ Then  the ordering of this specification refuses it, because the pin must name
 ## Contradictions with merged specs
 
 The audit below covers the pages requirement 14 names, read against specs 0195,
-0197, 0198, 0199, 0200, 0201, 0143 and 0121, at `09765d3`. Each entry is classified **page-side** — repaired by
+0197, 0198, 0199, 0200, 0201, 0143 and 0121, with the deltas they had then, at `09765d3`. Each entry is classified **page-side** — repaired by
 this change set — or **spec-side** — named, routed to its owning specification,
 and not repaired here.
 

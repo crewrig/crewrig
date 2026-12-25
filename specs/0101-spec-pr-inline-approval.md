@@ -351,7 +351,7 @@ Then  the coordinator escalates to the owner and delegates the merge to no
   standing authorisation. Spec `0006` R3 defines the user gate as the
   request "JUST BEFORE every merge"; it needs **no reconciliation**: it
   names the gate, *when* it fires is owned by `docs/interaction-modes.md`
-  (as already with R9), and `0006` is immutable.
+  (as already with R9).
 - Any change to the Spec-PR workflow *one-file rule*, *ordering rule*,
   or *independence rule* in `docs/spec-pr-workflow.md` beyond
   referencing the one-file rule as the precondition that makes the

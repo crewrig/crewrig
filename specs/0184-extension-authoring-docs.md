@@ -237,7 +237,7 @@ Then  the failing gate names the offending page or link, and the change is not
 - **Any change to a normative statement** in
   `extension-skeleton/EXTENSION-FORMAT.md`, in any merged spec's requirements,
   or in any renderer, build script, install script, or check. A correction to
-  normative content is an amendment of the spec that owns it, never
+  normative content is made by amending the spec that owns it, never
   through this documentation pass.
 - **A new automated coherence check** over the extension documentation set — a
   script that would compare the guides against the manifest contract, or the

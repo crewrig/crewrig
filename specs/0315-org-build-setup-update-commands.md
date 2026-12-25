@@ -506,7 +506,7 @@ Then  the one `WARNING:` line of R34 contains the six characters `\u202e` (backs
 ```text
 Given a Windows run where `claude` resolves to an npm `claude.cmd`, and `mcp-servers.org.json` declares {"mcpServers":{"jira":{"transport":"http","url":"https://jira.example/mcp","headers":{"Authorization":"Bearer x"}}}}
 When  the R21 channel spawns `claude mcp add` through `createSpawner`
-Then  the plan is `%ComSpec% /d /s /c` with the argument `"Authorization: Bearer x"` quoted, the process is spawned, and the run registers `jira`, where it refused the argument before that change.
+Then  the plan is `%ComSpec% /d /s /c` with the argument `"Authorization: Bearer x"` quoted, the process is spawned, and the run registers `jira`, where `createSpawner` refused such an argument before it quoted it.
 ```
 
 **Scenario:** a backslash name is not offered
@@ -883,7 +883,7 @@ Then  the command exits 0 as it does without the variable, writes one warning li
 ```text
 Given the entry point
 When  the user runs `node crewrig deploy`, then `node crewrig`
-Then  each run exits 2 and its message names `init`, `build`, `setup`, `update`, `catalog`, `mempalace`, `history`, `usage` and `machine` (every command the entry serves).
+Then  each run exits 2 and its message names `init`, `build`, `setup`, `update`, `catalog`, `mempalace`, `history`, `usage`, `machine` and `author` (R55).
 ```
 
 ## Out of scope

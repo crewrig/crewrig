@@ -647,5 +647,5 @@ negation).
   tests of requirement 13, to be fixed in the PLAN.
 - The complete list of static reads of requirement 15, with the before and after of each, and
   the number of Bash-suite pull requests of requirement 25 (7), to be fixed in the PLAN.
-- Resolved: the epic closed without an amendment of parent requirement 23, so the reading of
+- Resolved: the epic closed without an amendment of parent requirement 23 that names this class of tools, so the reading of
   spec 0258 D2 stands for cross-platform, user-installed tools (decision D1).

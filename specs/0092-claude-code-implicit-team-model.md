@@ -132,7 +132,7 @@ is in scope (requirement 10)
 - Editing the frozen normative content of `specs/0025-harden-agent-team-protocol.md`
   or `specs/0034-review-agent-direct-invocation-tolerance.md`; their content was
   immutable once merged under the convention of the time (before ADR-0029). Any
-  reconciliation is carried by this spec's narrative, or by an amendment.
+  reconciliation is carried by this spec's narrative, or by an amendment of this spec.
 - Any runtime or harness change to add, restore, or auto-detect a `TeamCreate`
   capability; this spec is documentation-and-agent-source only.
 - Regenerating built outputs beyond those required by the

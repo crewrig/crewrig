@@ -2312,5 +2312,5 @@ None. The questions raised at authoring time are closed on the logbook issue #13
 
 - The sourced-library reading follows spec 0263 requirement 6, already confirmed with the coordinator there.
 - `test-monorepo-release-notes.sh` migrates in this row (see the decision record); spec 0257 requirement 21 froze it only until J2.
-- Spec 0145 names `test-check-markdown-links.sh` in its requirement 6. The normative text of a merged spec is immutable and the behaviour of the suite is carried by its replacement, so the reference is accepted drift: the pull request that deletes the suite records it in its body, and no delta-spec of 0145 is opened.
+- Spec 0145 names `test-check-markdown-links.sh` in its requirement 6. The normative text of a merged spec was immutable at authoring time and the behaviour of the suite is carried by its replacement, so the reference is accepted drift: the pull request that deletes the suite records it in its body, and no delta-spec of 0145 is opened.
 - The per-suite `VERIFY AT PLAN TIME` items are not open questions of this spec: requirement 24 makes the PLAN carry each one as a checklist item that gates the pull request it belongs to.
