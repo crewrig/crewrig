@@ -1,5 +1,5 @@
 // setup-retired-agents.test.ts — a retired `library` agent is not installed, and an installed copy that CrewRig wrote is
-// backed up and removed (spec 0256 requirement 48, issue #2375). Every case but the last group drives the real `tiers`
+// backed up and removed (spec 0256 requirement 48, issue #2375). Every case but the last two groups drives the real `tiers`
 // step with each CLI's own homes, so it fails without the call in steps-tiers.ts or the filter of the tier installs.
 // The copies are what the real build emits for a source of the retired name. The home is a temporary directory.
 
@@ -12,6 +12,7 @@ import { newPlacementLog } from "../lib/setup/install-record.ts";
 import { retireInstalledAgents, type RetireCtx } from "../lib/setup/retired-agents.ts";
 import {
   at,
+  backupDirs,
   compiled,
   DESCRIPTORS,
   has,
@@ -122,16 +123,11 @@ for (const real of DESCRIPTORS) {
       assert.equal(Object.keys(backups()).length, 1);
     });
 
+    const head = "---\nname: x\n---\n";
     const foreign: [string, string][] = [
       ["a file without provenance", `---\nname: ${NAME}\n---\nmine\n`],
-      [
-        "a marker without canonical",
-        `---\nname: x\n---\n<!-- crewrig-provenance: package="x" -->\n`,
-      ],
-      [
-        "a marker further down the body",
-        `---\nname: x\n---\ntext\n<!-- crewrig-provenance: canonical="u" -->\n`,
-      ],
+      ["a marker without canonical", `${head}<!-- crewrig-provenance: package="x" -->\n`],
+      ["a marker below the body", `${head}text\n<!-- crewrig-provenance: canonical="u" -->\n`],
     ];
     for (const [what, text] of foreign) {
       test(`${what} is left with one warning`, async () => {
@@ -208,15 +204,15 @@ for (const real of DESCRIPTORS) {
       assertRemovedLine(r, `${agents}/${NAME}`);
     });
 
-    test("both layouts at once are backed up in one directory and removed", async () => {
+    test("both layouts at once are backed up, each in a directory of its own, and removed", async () => {
       put(at(flat), compiled(cli));
       put(at(older), `${compiled(cli)}older\n`);
 
       const r = await setup();
 
       assert.deepEqual(fs.readdirSync(at(agents)), [], r.err);
-      const want = { [`${NAME}.md`]: compiled(cli), "AGENT.md": `${compiled(cli)}older\n` };
-      assert.deepEqual(backups(), want);
+      const want = [{ [`${NAME}.md`]: compiled(cli) }, { "AGENT.md": `${compiled(cli)}older\n` }];
+      assert.deepEqual(backupDirs(cli), want);
     });
 
     test("when the second copy cannot be backed up, the first is not removed", async (t) => {
@@ -288,4 +284,16 @@ describe("retired library agent, two-root run", () => {
     assert.equal(has(rel), true);
     assert.deepEqual(lines, []);
   });
+});
+
+test("two retired names in the older layout: both copies are backed up, each in a directory of its own, and removed", () => {
+  const names = [NAME, "second-retired"];
+  const copy = (name: string): string => `${compiled("claude")}${name}\n`;
+  for (const name of names) put(at(`.claude/agents/${name}/AGENT.md`), copy(name));
+  const { io, out } = sink();
+  const ctx = { home: sandbox.tmp, cli: "claude" as const, io, repoDir: at("framework") };
+  retireInstalledAgents(ctx, at(".claude/agents"), names);
+  const want = names.map((name) => ({ "AGENT.md": copy(name) }));
+  assert.deepEqual(backupDirs("claude"), want);
+  assert.equal(out.filter((line) => /removed: /.test(line)).length, 2);
 });

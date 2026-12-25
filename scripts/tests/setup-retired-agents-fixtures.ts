@@ -77,6 +77,18 @@ export const said = (r: Run): string[] =>
   (r.out + r.err)
     .split("\n")
     .filter((l) => /Retired agent|retired agent|WARNING|Backed up/.test(l));
+/** The files of each backup directory of `cli`'s runs, in the order of their stamps (the first call's directory first). */
+export const backupDirs = (cli: string): Record<string, string>[] => {
+  const root = `.crewrig/backups/${cli}`;
+  return fs
+    .readdirSync(at(root))
+    .sort()
+    .map((stamp) =>
+      Object.fromEntries(
+        fs.readdirSync(at(`${root}/${stamp}`)).map((f) => [f, read(`${root}/${stamp}/${f}`)]),
+      ),
+    );
+};
 
 /** The paths, the run and the assertions of one CLI. */
 export function rigFor(real: SetupDescriptor) {
@@ -96,11 +108,9 @@ export function rigFor(real: SetupDescriptor) {
   };
   /** The files of the one backup directory of the run. */
   const backups = (): Record<string, string> => {
-    const root = `.crewrig/backups/${cli}`;
-    const stamps = fs.readdirSync(at(root));
-    assert.equal(stamps.length, 1, `one backup directory: ${stamps.join()}`);
-    const files = fs.readdirSync(at(`${root}/${stamps[0]}`));
-    return Object.fromEntries(files.map((f) => [f, read(`${root}/${stamps[0]}/${f}`)]));
+    const dirs = backupDirs(cli);
+    assert.equal(dirs.length, 1, `one backup directory: ${dirs.length}`);
+    return dirs[0] ?? {};
   };
   const assertRemovedLine = (r: Run, shown: string): void => {
     const lines = r.out.split("\n").filter((l) => l.includes(`removed: ~/${shown}. `));

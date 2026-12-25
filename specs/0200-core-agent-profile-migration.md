@@ -184,8 +184,9 @@ mapping, every compiled output on every target SHALL be byte-identical to
 the output the build produced for that source before this spec was
 implemented". Its antecedent is conditional. After this migration the 22
 migrated sources no longer satisfy it, so R26 no longer binds them — it is
-not contradicted, it stops applying. R26 keeps a live witness in the tree
-regardless, because `harness-curator` stays profile-less (Decision 4).
+not contradicted, it stops applying. R26 kept a live witness in the tree
+because `harness-curator` stayed profile-less (Decision 4), until that agent
+was retired (#2375); the witness is now the fixture of requirement 5.
 
 **Decision 1 — the translation is the anchor table's, and it is the whole
 translation.** Each migrated source declares `intelligence` at the rung spec
@@ -292,8 +293,8 @@ already decides; the compiled skill and command outputs stay byte-identical
 to `723ad8f`; the 22 GitHub Copilot CLI agent outputs stay identical to `723ad8f`
 except for the `metadata.provenance.version` line that requirement 22
 obliges, and differ in no other byte; and `harness-curator`'s four outputs
-stay byte-identical to
-`723ad8f` on every target. The historical baseline survives everywhere it
+stayed byte-identical to `723ad8f` on every target until that agent was
+retired (#2375). The historical baseline survives everywhere it
 still has meaning.
 
 **Complexity tier — `standard`, not `small`.** The tier drives DEV team

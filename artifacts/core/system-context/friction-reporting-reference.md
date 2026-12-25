@@ -1,6 +1,6 @@
 <!--
 provenance:
-  version: "1.1.0"
+  version: "1.1.1"
   canonical: "${CANONICAL_REPO}"
   feedback: "${CANONICAL_REPO}"
 -->
@@ -115,7 +115,6 @@ suggestion: Replace `yq m -i` with `yq eval-all '. as $i ireduce ...'`.
 
 ## Read side
 
-Reading `harness-friction` is the Curator agent's job, not the working
-agents'. If you find yourself searching this wing during normal work,
-you are off-task. The wing is write-mostly for everyone except the
-Curator.
+Reading `harness-friction` is the job of the `harness-curator` skill, not of
+the working agents. If you find yourself searching this wing during normal work,
+you are off-task. The wing is write-mostly for everyone except that skill.

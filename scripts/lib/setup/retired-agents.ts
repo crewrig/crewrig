@@ -1,8 +1,9 @@
 // retired-agents.ts — the `library` agents this framework retired (spec 0256 R48, issue #2375) and what setup does with a
 // copy that an earlier release installed. Setup does not install a retired agent: `withoutRetiredAgents` drops its file
 // from the `library` tier in the agents loops of tier-install.ts and antigravity-tier.ts. Once per run, after the tiers
-// step, `retireInstalledAgents` looks for an installed copy: a copy CrewRig wrote is backed up (all copies in one
-// backUpFiles call) before anything is removed. The skill of the same name is never touched.
+// step, `retireInstalledAgents` looks for an installed copy: a copy CrewRig wrote is backed up before anything is
+// removed (the plain copies in one backUpFiles call, each older directory in a call of its own). The skill of the same
+// name is never touched.
 //
 // A copy is CrewRig's when it carries provenance: `metadata.provenance.canonical` in the frontmatter (Claude Code, Copilot
 // CLI, Antigravity CLI), or the `crewrig-provenance` HTML comment on the line after the frontmatter that the Gemini build
@@ -137,15 +138,19 @@ interface Removal extends Candidate {
 }
 
 /**
- * Retire the installed copies of the retired `library` agents in `agentsDir` (the CLI's agents home). When no retired agent
- * stands there, nothing is printed and no link is named. Every copy is backed up in one backUpFiles call before the first
- * removal, so a failed backup exits 1 (failClosed) with nothing removed. Two directories of the older layout would both
- * back up an `AGENT.md` into one backup directory, and the second copy would fail; one retired name is shipped, so that
- * cannot happen today.
+ * Retire the installed copies of the retired `library` agents `names` in `agentsDir` (the CLI's agents home). When no
+ * retired agent stands there, nothing is printed and no link is named. Every copy is backed up before the first removal,
+ * so a failed backup exits 1 (failClosed) with nothing removed. The plain `<name>.md` copies share one backUpFiles call;
+ * each older `<name>/AGENT.md` has a call of its own, because all of them carry the name `AGENT.md` and two in one
+ * backup directory would collide (COPYFILE_EXCL).
  */
-export function retireInstalledAgents(ctx: RetireCtx, agentsDir: string): void {
+export function retireInstalledAgents(
+  ctx: RetireCtx,
+  agentsDir: string,
+  names: readonly string[] = RETIRED_LIBRARY_AGENTS,
+): void {
   const candidates: Candidate[] = [];
-  for (const name of RETIRED_LIBRARY_AGENTS) {
+  for (const name of names) {
     if (heldByOverlay(ctx, name)) continue;
     candidates.push({ name, abs: path.join(agentsDir, `${name}.md`), dirLayout: false });
     // The older layout `<name>/AGENT.md`: Copilot CLI never installed it.
@@ -174,10 +179,14 @@ export function retireInstalledAgents(ctx: RetireCtx, agentsDir: string): void {
   }
   if (removals.length === 0) return;
 
-  backUpFiles(
-    ctx,
-    removals.map((removal) => removal.backup),
-  );
+  const plain = removals.filter((removal) => !removal.dirLayout);
+  const dirs = removals.filter((removal) => removal.dirLayout);
+  if (plain.length > 0)
+    backUpFiles(
+      ctx,
+      plain.map((removal) => removal.backup),
+    );
+  for (const removal of dirs) backUpFiles(ctx, [removal.backup]);
   for (const removal of removals) {
     failClosed(ctx.io, `cannot remove ${escapeControl(removal.shown)}`, () =>
       fs.rmSync(removal.abs, { recursive: removal.dirLayout }),
