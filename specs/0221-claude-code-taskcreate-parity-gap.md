@@ -22,8 +22,9 @@ for `TaskCreate`, and separately for the keywords `task` and `create
 tracking`, returns no matching tool, while `TaskStop` — `TaskCreate`'s
 lifecycle counterpart — is present and loadable. Neither
 `specs/0092-claude-code-implicit-team-model.md` nor
-`specs/0040-pre-edit-guard.md` is edited by this spec; both carry frozen,
-immutable normative or historical content out of this spec's scope.
+`specs/0040-pre-edit-guard.md` is edited by this spec; both carried
+normative or historical content that was immutable under the convention of the
+time (before ADR-0029), out of this spec's scope.
 
 ## Intent
 
