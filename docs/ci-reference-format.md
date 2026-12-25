@@ -582,7 +582,7 @@ on the `picomatch` cross-check alone.
   even as an empty placeholder.** The gap in the requirements (the overlay
   cannot neutralise a core entry) is routed to the deferred-findings ledger
   ([#961](https://github.com/crewrig/crewrig/issues/961), see
-  `docs/retroactive-loop.md`) for a later spec delta.
+  `docs/retroactive-loop.md`) for a later spec amendment.
 
 ### The exhaustive run
 

@@ -118,9 +118,7 @@ Rejected alternative: host both jobs in `_ci-gate.yml` and update the rulesets t
 
 This amendment records the implementation of
 [`specs/0309-split-ci-capabilities-filter-coverage.md`](../../specs/0309-split-ci-capabilities-filter-coverage.md)
-as amended by its
-[delta-01](../../specs/0309-split-ci-capabilities-filter-coverage.md) and
-[delta-02](../../specs/0309-split-ci-capabilities-filter-coverage.md)
+as amended
 (issue #2012). The earlier paragraphs of this ADR keep their text; where they
 name `ci/ci-capabilities.yml` or measure the CI surfaces by a line total, this
 amendment is the current reading.
@@ -222,8 +220,8 @@ naming `ci/capabilities/`.
   are hand-authored, and `_ci-governance.yml` is the largest workflow file.
 - **A static filter-coverage check over what each test reads.** Rejected after
   measurement by spec 0309: it flagged 862 of 873 tests, needed about
-  1,000 declarations, a shrink-only baseline and drain pull requests. Delta-02
-  replaces it with an unfiltered run of every capability on a push to a
+  1,000 declarations, a shrink-only baseline and drain pull requests. Spec 0309
+  R6 replaces it with an unfiltered run of every capability on a push to a
   protected branch, now implemented (second amendment below).
 
 ### Superseded items

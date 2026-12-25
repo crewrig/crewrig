@@ -117,7 +117,7 @@ are written as authored.
 
 ### Migrating a native remote declaration
 
-Before spec 0315 R33, a tier declaration could carry a CLI's native remote
+Before the neutral form of spec 0315 R33, a tier declaration could carry a CLI's native remote
 shape, which then worked only for the CLI it named. Such a declaration is now
 refused with its neutral replacement named. Rewrite it in the neutral form:
 
@@ -133,9 +133,9 @@ The stdio shape `{"command", "args", "env"}` is common to the four CLIs and
 needs no change. A member the neutral vocabulary does not define, such as
 `trust`, `includeTools` or `excludeTools`, is dropped with the warning above.
 
-### Migrating a declaration refused since spec 0315 R39
+### Migrating a declaration refused by spec 0315 R39 to R41
 
-A declaration that was accepted before R39 is refused when it breaks the
+A declaration that was accepted before those rules is refused when it breaks the
 rules of the Schema above: a header or `env` value with a control character,
 TAB and LF included (so a multi-line value such as a PEM private key is refused,
 although Gemini CLI, Copilot CLI and Antigravity wrote it before), a `cwd`,

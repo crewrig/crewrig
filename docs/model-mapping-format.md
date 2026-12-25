@@ -269,7 +269,7 @@ agent.
 ```yaml
 zero-offerings:
   ground: <string>       # R41 — why no offering is declared
-  condition: <string>    # R42 — what a later delta must establish
+  condition: <string>    # R42 — what a later amendment must establish
   grounds: [<entry>, …]
 
 observed-not-declared:

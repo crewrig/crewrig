@@ -2257,7 +2257,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `node.cmd`, a `node.bat` or a `node.exe` planted in the working directory, the guarded form ran the real
   `C:\Program Files\nodejs\node.exe` on every draw (11, 7 and 9 draws) and the planted one on none, while the
   bare-`node` controls ran the planted one on every draw (12, 9 and 2 draws). **Guarded-form caveats** (spec 0243
-  spec 0243 R31), as the source states them: (1) Windows 11 Pro 10.0.26200 **ARM64** in a virtual machine, whereas
+  R31), as the source states them: (1) Windows 11 Pro 10.0.26200 **ARM64** in a virtual machine, whereas
   `windows-latest` is x64; Antigravity CLI **1.2.14**, the release of the first measurement of this row; Node.js 24.21.0;
   (2) `statusLine.command` was observed on the idle start-up screen only, as on #1389, and no turn was observed; (3) one
   plant was present per run, in the surface's working directory only, and nothing was planted earlier on `PATH`; (4) the
@@ -2298,7 +2298,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `node.cmd`, a `node.bat` or a `node.exe` planted there, the bare `node` ran the planted one on each `Stop` firing. **Guarded-form
   result:** the guarded form `set NoDefaultCurrentDirectoryInExePath=1&& node <abs> <args>` ran the real
   `C:\Program Files\nodejs\node.exe` on each firing (3 of 3), and `node` saw the value `1`. **Caveats** (spec 0243
-  spec 0243 R33: those of R31, with R33's exceptions stated), as the source states them: (1) Windows 11 Pro 10.0.26200 **ARM64**
+  R33: those of R31, with R33's exceptions stated), as the source states them: (1) Windows 11 Pro 10.0.26200 **ARM64**
   in a virtual machine, whereas `windows-latest` is x64; Antigravity CLI **1.2.14**; Node.js 24.21.0; (2) the surface
   was fired once per run by `Stop`, from a non-interactive `agy --print` in the console session, the method of row 37,
   which replaces R31's idle start-up screen caveat; (3) one plant was present per run, in the surface's working
@@ -2692,7 +2692,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   bring-your-own-key deployment reach disjoint sets), not something the core layer can name without reproducing the
   silent routing failure of `github/copilot-cli#4437`. Empirical reproduction: probe run `20260902T153919Z-0aa9` of
   issue #1103, verdict `BUG-PRESENT`, plus the unknown BYOK lineup recorded in the live-verification research report
-  (issue #1111 comment 5523492666). Spec 0197 R42 states the condition a later delta must meet to lift this.
+  (issue #1111 comment 5523492666). Spec 0197 R42 states the condition a later amendment must meet to lift this.
 - [GAP-confirmation] Bring-your-own-key guard (row 33) — spec 0291 lifted the `copilot-shared-read` guard on a probe
   of a standard GitHub-hosted account (Copilot CLI 1.0.109, issue #1851). It does not cover a bring-your-own-key provider,
   where `github/copilot-cli#4437` was reported (Copilot 1.0.79, Ollama), nor an account on which Claude models are served.
