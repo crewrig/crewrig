@@ -666,6 +666,74 @@ describe("pre-handoff: --only-scope", () => {
   });
 });
 
+describe("pre-handoff: scope-unmatched (--only-scope)", () => {
+  test("an absolute path, '.', a typo and a subdirectory-relative entry each warn; exit stays 0", () => {
+    const dir = shared();
+    put(dir, "src/a.txt", "one\ntwo\n");
+    const cases: [string, string][] = [
+      [dir, path.join(dir, "src/a.txt")],
+      [dir, "."],
+      [dir, "scr/"],
+      [path.join(dir, "src"), "a.txt"],
+    ];
+    for (const [cwd, entry] of cases) {
+      const r = run(cwd, ["--only-scope", "--scope", entry, "--json"]);
+      assert.equal(r.status, 0, `${entry}: ${r.stdout}${r.stderr}`);
+      const unmatched = envelope(r).findings.filter((f) => f.rule === "scope-unmatched");
+      assert.equal(unmatched.length, 1, entry);
+      assert.equal(unmatched[0]?.severity, "warning", entry);
+      assert.ok(unmatched[0]?.message.includes(entry), entry);
+    }
+    const absolute = run(dir, ["--only-scope", "--scope", path.join(dir, "src/a.txt"), "--json"]);
+    assert.deepEqual(rules(absolute), ["scope-empty", "scope-unmatched"]);
+    const text = run(dir, ["--only-scope", "--scope", "."]);
+    assert.match(text.stdout, /^warning scope-unmatched: --scope \. matches no tracked/m);
+  });
+
+  test("an unmodified existing file and a glob matching a tracked file raise no scope-unmatched", () => {
+    const dir = shared();
+    for (const entry of ["src/a.txt", "src/*.txt", "src/"]) {
+      const r = run(dir, ["--only-scope", "--scope", entry, "--json"]);
+      assert.equal(r.status, 0, `${entry}: ${r.stdout}${r.stderr}`);
+      assert.deepEqual(rules(r), [], entry);
+    }
+    put(dir, "other/doc.md", "key -> value\n"); // a sibling's change only
+    const sibling = run(dir, ["--only-scope", "--scope", "src/a.txt", "--json"]);
+    assert.deepEqual(rules(sibling), ["scope-empty"]);
+  });
+
+  test("a declared file that is new, untracked or removed from the index is matched by its change", () => {
+    const dir = shared();
+    put(dir, "src/new.txt", "fresh\n"); // untracked: only the changed list holds it
+    git(dir, "rm", "-q", "other/notes.md"); // removed from the index: not in git ls-files
+    const r = run(dir, [
+      "--only-scope",
+      "--scope",
+      "src/new.txt",
+      "--scope",
+      "other/notes.md",
+      "--json",
+    ]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(envelope(r).data?.changed, [
+      { path: "other/notes.md", status: "D" },
+      { path: "src/new.txt", status: "A" },
+    ]);
+    assert.deepEqual(rules(r), []);
+  });
+
+  test("without --only-scope an unmatched entry raises no scope-unmatched", () => {
+    const dir = shared();
+    put(dir, "src/a.txt", "one\ntwo\n");
+    const r = run(dir, ["--scope", path.join(dir, "src/a.txt"), "--scope", ".", "--json"]);
+    assert.doesNotMatch(r.stdout + r.stderr, /scope-unmatched/);
+  });
+
+  test("--help documents scope-unmatched", () => {
+    assert.match(run(repo(), ["--help"]).stdout, /scope-unmatched/);
+  });
+});
+
 describe("pre-handoff: the default output is byte-identical", () => {
   /** Three changed files: README.md (out of scope), src/a.txt (a warning), src/doc.md (an error). */
   const fixture = (): string => {

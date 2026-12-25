@@ -46,6 +46,8 @@ Findings (error unless stated):
   mode-lost        a file went from executable (100755) to a non-executable mode
   scope-empty      (warning, --only-scope) no changed file matches a --scope entry, but some were
                    left out: check that the --scope paths name your own files
+  scope-unmatched  (warning, --only-scope) a --scope entry matches no tracked or changed file: an
+                   absolute path, "." or a path relative to a subdirectory never matches
 
 data: {base, scope, changed: [{path, status}]}; with --only-scope also excluded: <n>, the number of
 changed files left out (changed lists the examined files only).
@@ -162,6 +164,13 @@ Exit codes: 0 no error finding, 1 at least one error finding, 2 usage error, 3 p
   const untracked = git("ls-files", "--others", "--exclude-standard", "-z");
   for (const file of untracked.out.split("\0").filter((f) => f !== ""))
     changed.set(file, { path: file, status: "A", oldMode: "000000", newMode: "100644" });
+  // The tracked paths, root-relative: read only with --only-scope, for the scope-unmatched check.
+  let tracked: string[] = [];
+  if (onlyScope) {
+    const listed = git("ls-files", "-z");
+    if (listed.status !== 0) return precondition(`git ls-files failed: ${listed.err.trim()}`);
+    tracked = listed.out.split("\0").filter((f) => f !== "");
+  }
 
   const toRegExp = (glob: string): RegExp => {
     let out = "";
@@ -176,12 +185,12 @@ Exit codes: 0 no error finding, 1 at least one error finding, 2 usage error, 3 p
     }
     return new RegExp(`^${out}$`);
   };
-  const inScope = (file: string): boolean =>
-    scope.some((entry) => {
-      const e = entry.replace(/^\.\//, "").replace(/\/+$/, "");
-      if (/[*?]/.test(e)) return toRegExp(e).test(file);
-      return file === e || file.startsWith(`${e}/`);
-    });
+  const matchesEntry = (entry: string, file: string): boolean => {
+    const e = entry.replace(/^\.\//, "").replace(/\/+$/, "");
+    if (/[*?]/.test(e)) return toRegExp(e).test(file);
+    return file === e || file.startsWith(`${e}/`);
+  };
+  const inScope = (file: string): boolean => scope.some((entry) => matchesEntry(entry, file));
 
   // Non-ASCII characters per file, counted over added and removed lines.
   const NON_ASCII = /[^\x00-\x7f]/gu;
@@ -274,6 +283,18 @@ Exit codes: 0 no error finding, 1 at least one error finding, 2 usage error, 3 p
       severity: "warning",
       message: `no changed file matches the declared scope (${scope.join(", ")}) and ${excluded} changed file(s) outside it were left out; check that the --scope entries name your own files`,
     });
+  // --only-scope: an entry that matches no tracked or changed path can never cover the agent's own
+  // file, which would then go unchecked. Matched as the scope check matches (matchesEntry).
+  if (onlyScope) {
+    const known = [...tracked, ...changed.keys()];
+    for (const entry of scope)
+      if (!known.some((file) => matchesEntry(entry, file)))
+        findings.push({
+          rule: "scope-unmatched",
+          severity: "warning",
+          message: `--scope ${entry} matches no tracked or changed file; entries are paths relative to the repository root (not absolute, not "." and not relative to a subdirectory), so check that it names your own file`,
+        });
+  }
 
   const errors = findings.filter((x) => x.severity !== "warning");
   const data = {

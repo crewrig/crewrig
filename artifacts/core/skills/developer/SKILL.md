@@ -123,7 +123,8 @@ leaves the flag out, so the option never hides an edit of your own. The
 left-out count must be read: those files were not checked, so it should count
 only the siblings' work. A `scope-empty` warning means no changed file matches
 the `--scope` entries while some were left out, so the entries name the wrong
-paths; fix them before reporting.
+paths; fix them before reporting. A `scope-unmatched` warning names an entry
+that matches no tracked or changed file (entries are repository-root paths).
 
 | Exit | Meaning | What to do |
 |---|---|---|
