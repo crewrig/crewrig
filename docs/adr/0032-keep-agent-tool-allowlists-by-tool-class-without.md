@@ -140,7 +140,7 @@ Each point needs a live run, which this ticket excludes.
 
 ## Amendment text
 
-To paste with the change that implements it, as [`docs/spec-format.md`](../spec-format.md) requires for a MINOR or MAJOR amendment. The requirement texts were read at commit `9bd0dd974`, so check them again before pasting.
+To paste with the change that implements it, as [`docs/spec-format.md`](../spec-format.md) requires for a MINOR or MAJOR amendment. Every text below was written from the specs at commit `9bd0dd974`. A changed requirement is given in full and replaces the one in force, whatever its wording has become since. Before pasting, compare it with the current one, so that a later correction is not lost.
 
 ### With the `security` change: agent source
 
@@ -162,15 +162,15 @@ The same change rebuilds the outputs and updates row 4c of the CLI matrix, which
 
 ### With the `security` change: spec 0291 (MAJOR)
 
-MAJOR because it reverses R19 and changes the classes that R18 fixes.
+MAJOR because it changes the classes that R18 fixes, and reverses R19 if that requirement still forbids an allowlist on `pr-reviewer`.
 
-**R17**, add at the end:
+**New requirement**, with the next free number (R47 at that commit):
 
 ```markdown
-An entry that restricts a class to some commands, such as `execute(git log *)` or `Bash(git log *)`, is outside the vocabulary and SHALL be refused as R10 states, because no supported CLI documents that its agent tool list enforces such a pattern for a subagent (ADR-0032).
+47. **R47 (no command pattern).** An entry that restricts a class to some commands, such as `execute(git log *)` or `Bash(git log *)`, is outside the vocabulary and SHALL be refused as R10 states, because no supported CLI documents that its agent tool list enforces such a pattern for a subagent (ADR-0032).
 ```
 
-**R18, R19, R20 and R31**, replace with:
+**R18, R19, R20 and R31**, full new wording:
 
 ```markdown
 18. **R18 (agents).** Every core agent source SHALL declare exactly the classes of the per-agent table below.
@@ -179,7 +179,7 @@ An entry that restricts a class to some commands, such as `execute(git log *)` o
 31. **R31 — removed** (see #1957). R18 states which agent declares which classes.
 ```
 
-**Per-agent declaration**, replace the introduction and the table with:
+**Per-agent declaration**, full new content of the section:
 
 ```markdown
 | Agent | Classes | Write access and evidence |
@@ -205,9 +205,13 @@ And   no compiled file of that agent is written
 ```
 ````
 
-**Out of scope**, delete the clause "and the choice of which agents declare the new classes (R31)" and the item "Declaring or editing `metadata.tools` on any agent source, and any version bump of a shipped component (R46)".
+**Out of scope**: no item says that the choice of the agents, or an edit of `metadata.tools` in an agent source, is outside the spec. The item on an allowlist that omits `skill` reads:
 
-**Open questions**, delete the entries on `pr-reviewer`, `architect` and `seo-specialist`, and replace the entry "Scope of the allowlist" with:
+```markdown
+- An allowlist that omits `skill` for an agent with `edit` or `execute` (R17), and a denylist.
+```
+
+**Open questions**: no entry on `pr-reviewer`, `architect` or `seo-specialist` is left. The entry on the scope of the allowlist reads:
 
 ```markdown
 - Scope of the allowlist: any agent may declare one (R17), and every core agent does (R18).
@@ -217,19 +221,19 @@ And   no compiled file of that agent is written
 
 MAJOR because it reverses R18.
 
-**R17**, replace "says that it returns findings and edits no file unless explicitly asked" with "says that it returns findings and changes no project file", and add at the end:
+**R17**, full new wording:
 
 ```markdown
-The body SHALL say that a file the agent needs for its report is created with the shell in the temporary directory, never in the project, and that a report whose findings cite both that directory and the project is split in two, because `security-finding.ts` takes a single `--root`.
+17. **R17 (agent).** `artifacts/core/agents/security/AGENT.md` SHALL be rewritten so that: its `description` states when to delegate, with the trigger terms of R16, says that it returns findings and changes no project file, and names what to send elsewhere (applying fixes to `developer`, pipeline authoring to the `github-actions` or `gitlab-ci` skill), within 1,024 characters on the source and on every compiled output; the body states the role, the boundary (findings, not patches; the agent that finds the issue is not the one that closes it), the instruction to load the `security` skill with the `Skill` tool at the start of the session and follow it, the calls to the three scripts as `<security-skill-dir>/scripts/<name>.ts` with a skill-relative citation (so that `node scripts/check-agent-script-citations.ts` passes), the rule that when the skill or a script cannot be found it says so in its reply, continues with the manual protocol and never claims a check was run, and the hand-off; it carries no copy of the skill's lifecycle, severity scale, output format or activation list, no path under `artifacts/`, no spec or issue citation, and ends with one line pointing at the `harness-report` skill and not citing `config/TOOLS.md`. The paragraph that explained the withheld memory tools SHALL be removed with the allowlist. The body SHALL say that a file the agent needs for its report is created with the shell in the temporary directory, never in the project, and that a report whose findings cite both that directory and the project is split in two, because `security-finding.ts` takes a single `--root`.
 ```
 
-**R18**, replace with:
+**R18**, full new wording:
 
 ```markdown
 18. **R18 (tools allowlist).** The agent SHALL declare `metadata.tools: [read, search, execute, web, skill]`. It runs the three scripts (`execute`), loads its skill (`skill`) and reads changelogs and advisories (`web`). It SHALL NOT declare `edit`. The shell can still write a file, so the read-only intent is a statement in the description and the body, not an enforcement (ADR-0032).
 ```
 
-**Open questions**, replace the entry "Decided (AUTO): the agent keeps no allowlist (R18)" with:
+**Open questions**: the entry on the allowlist of the agent ("Decided (AUTO): the agent keeps no allowlist (R18)" at that commit) reads:
 
 ```markdown
 - Decided in ADR-0032: the agent declares an allowlist without `edit` (R18). The two reasons for having none no longer hold: spec 0291 R17 admits `execute`, and the class `skill` names the `Skill` tool. Taking the shell away as well stays rejected, because the agent could no longer check its own report, scan for secrets or audit a dependency.
@@ -237,19 +241,19 @@ The body SHALL say that a file the agent needs for its report is created with th
 
 ### Held until an agent needs an MCP tool: spec 0291 (MINOR)
 
-**R8**, add at the end:
+**R8, R10 and R16**, full new wording:
 
 ```markdown
-The list MAY also hold MCP entries (R47).
+8. **R8 (declaration).** An agent source MAY declare `metadata.tools`, a non-empty YAML list of strings drawn from the closed vocabulary `read`, `search`, `edit`, `execute`, `web`, `agent`, `skill`, `message`, without duplicates. The key is opt-in: it exists on agent sources only, and the declaration is CLI-agnostic, like `metadata.model` (spec 0195). A top-level `tools:` key SHALL NOT be used: `artifacts/FORMAT.md` keeps the root frontmatter to the agentskills.io fields, `metadata:` being the reserved place for the rest. The list MAY also hold MCP entries (R48).
+10. **R10 (build-time refusal).** The component build SHALL fail, naming the source file, the key, the offending value and the eight admitted classes, when `metadata.tools` is not a list, is empty, holds a string that is neither a class nor a valid MCP entry or holds a duplicate. The check SHALL run for every agent whichever CLI targets are selected, including a build of `--target antigravity` alone, and SHALL be a `BuildFailure` of the kind `emit-agent-antigravity.ts` already raises.
+16. **R16 (outside the vocabulary).** `artifacts/FORMAT.md` and `docs/authoring.md` SHALL state that a tool allowlist withholds every tool it does not name, and that on Claude Code this includes MCP tools unless listed, `SendMessage`, `Skill`, `ToolSearch` and `TodoWrite` (<https://code.claude.com/docs/en/sub-agents>, read 2026-11-11. Stated there: `tools` is an allowlist; the restricting example "can't edit files, write files, or use any MCP tools"; MCP tools are available to an allowlisted subagent only when listed (for example `mcp__<server>__*`); a background subagent "keeps every MCP tool but only these built-in tools", a list that includes `SendMessage`, `Skill`, `ToolSearch` and `TodoWrite`. INFERENCE, not stated there: that a `tools` allowlist also withholds `SendMessage`, `ToolSearch` and `TodoWrite`; the page only says an allowlist excludes what it does not name), of which `SendMessage` and `Skill` are expressed by the classes `message` and `skill`, and an MCP tool by an MCP entry; `ToolSearch` and `TodoWrite` remain outside the vocabulary. An agent whose body requires one of these two SHALL NOT declare `metadata.tools` until the vocabulary covers it, and an agent whose body requires `Skill` or `SendMessage` SHALL name `skill` or `message` in its allowlist. On the shared `.claude/agents/` surface the same documentation SHALL state that Copilot treats `Bash`, `Read`, `Edit`, `Write`, `Grep`, `Glob`, `WebFetch`, `WebSearch` and `Task` as aliases, that `Agent` is not an alias and is ignored, and therefore that a declared `agent` class reaches Claude Code but not a Copilot reader of that directory, which fails toward fewer tools.
 ```
 
-**R10**, replace "holds a string outside the vocabulary" with "holds a string that is neither a class nor a valid MCP entry (R47)". **R16**, in the list of tools that remain outside the vocabulary, remove the MCP tools.
-
-**New requirements**, numbered from the next free number, R47 today:
+**New requirements**, with the next free numbers (R48 to R51 if the `security` change has shipped):
 
 ```markdown
-47. **R47 (MCP entry).** An entry of `metadata.tools` MAY name one tool of an MCP server, `mcp:<server>/<tool>`, or all of its tools, `mcp:<server>/*`. `<server>` SHALL match `[a-z0-9]+(-[a-z0-9]+)*` and `<tool>` SHALL match `[A-Za-z0-9_-]+` with at least one letter or digit. An underscore in `<server>` SHALL be refused, because Gemini CLI ends the server name at the first one. An entry for every server (`mcp:*`), a duplicate, and a tool entry next to the `/*` entry of the same server SHALL be refused as R10 states.
-48. **R48 (MCP mapping).** Each emitter SHALL write the MCP entries after the names of the classes, sorted by their source text:
+48. **R48 (MCP entry).** An entry of `metadata.tools` MAY name one tool of an MCP server, `mcp:<server>/<tool>`, or all of its tools, `mcp:<server>/*`. `<server>` SHALL match `[a-z0-9]+(-[a-z0-9]+)*` and `<tool>` SHALL match `[A-Za-z0-9_-]+` with at least one letter or digit. An underscore in `<server>` SHALL be refused, because Gemini CLI ends the server name at the first one. An entry for every server (`mcp:*`), a duplicate, and a tool entry next to the `/*` entry of the same server SHALL be refused as R10 states.
+49. **R49 (MCP mapping).** Each emitter SHALL write the MCP entries after the names of the classes, sorted by their source text:
 
     | Entry | Claude Code | Copilot CLI | Gemini CLI | Antigravity CLI |
     |---|---|---|---|---|
@@ -257,8 +261,8 @@ The list MAY also hold MCP entries (R47).
     | `mcp:<server>/*` | `mcp__<server>__*` | `<server>/*` | `mcp_<server>_*` | none |
 
     On Antigravity CLI `call_mcp_tool` is present whatever the list says, so an allowlist can neither grant nor withhold an MCP tool. The emitter SHALL omit the entry and SHALL emit one `tools-drop` line with the reason `unsupported-on-cli`; R39 applies when nothing is left.
-49. **R49 (tiers).** `scripts/check-component-metadata-keys.ts` SHALL refuse an MCP entry on an `AGENT.md` under `artifacts/core/` or `artifacts/library/`, because the servers belong to the adopter. It SHALL NOT check that a server is declared, since a user can add one outside the repository.
-50. **R50 (tests).** The suites named by R26 SHALL cover both forms on each emitter, the order, each refusal of R47, the drop on Antigravity CLI and the refusal of R49.
+50. **R50 (tiers).** `scripts/check-component-metadata-keys.ts` SHALL refuse an MCP entry on an `AGENT.md` under `artifacts/core/` or `artifacts/library/`, because the servers belong to the adopter. It SHALL NOT check that a server is declared, since a user can add one outside the repository.
+51. **R51 (tests).** The suites named by R26 SHALL cover both forms on each emitter, the order, each refusal of R48, the drop on Antigravity CLI and the refusal of R50.
 ```
 
 Sources of the names: [Claude Code](https://code.claude.com/docs/en/sub-agents), [Copilot](https://docs.github.com/en/copilot/reference/custom-agents-configuration), [Gemini CLI](https://geminicli.com/docs/core/subagents/) with its `tool-names.ts`, and [Antigravity CLI](https://antigravity.google/docs/hooks) with the probe recorded in spec 0291 R37.
