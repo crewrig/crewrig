@@ -31,12 +31,12 @@
 > with a seven-file `references/` corpus and two offline check scripts), the
 > `ci-configurator` agent generalised to be engine-aware (it hand-authors a
 > GitHub Actions workflow but **derives** a GitLab pipeline by composing
-> `scripts/build-ci.ts`), and the new `ci-parity` agent
-> (`artifacts/core/agents/ci-parity/`, which operates `scripts/check-ci-parity.ts`
-> and reconciles drift) — rides the **existing generic component-build
+> `scripts/build-ci.ts`), and a `ci-parity` agent (retired since, #2375: the
+> method that operates `scripts/check-ci-parity.ts` and reconciles drift is
+> `docs/runbooks/ci-drift-check.md`) — rides the **existing generic component-build
 > mechanisms** with full three-CLI parity: the skill ships through the generic
 > skill-build (row 3, including `propagate_skill_resources` for its
-> `references/` and `scripts/`), and both agents ship through the generic
+> `references/` and `scripts/`), and the agent ships through the generic
 > agent-build (row 4). **No new CLI mechanism row is created** — these are
 > ordinary `artifacts/core/**` components that `scripts/build-components.ts`
 > compiles symmetrically to `.claude/`, `.gemini/`, and `.github/`. The agentic
@@ -44,7 +44,7 @@
 > spec-0049 harness (`check-ci-parity.ts`); it introduces no CLI-specific
 > integration point. This paragraph discharges the `artifacts/**`
 > CLI-matrix-update obligation for spec 0050. Since issue #2568 the methods of
-> the CI agents are also reachable without them: in the references of the
+> the CI agents are also reachable without an agent: in the references of the
 > `github-actions` skill and in `docs/runbooks/ci-drift-check.md`.
 >
 > **CI execution speed (spec 0147).** The former monolithic `check-components`

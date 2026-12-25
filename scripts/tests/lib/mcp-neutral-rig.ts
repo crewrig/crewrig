@@ -20,6 +20,26 @@ export function disposeForks(): void {
   fs.rmSync(work, { recursive: true, force: true });
 }
 
+/** The printed forms of the scratch root: as made, its real path, and as `os.tmpdir()` joins it (macOS `/var`). */
+export const scratchRoots: readonly string[] = [
+  ...new Set([work, fs.realpathSync.native(work), path.join(os.tmpdir(), path.basename(work))]),
+];
+
+/**
+ * `text` with every printed form of `roots` replaced, whatever separator each form uses (`\`, `/`, both, or doubled by
+ * JSON). An absence check reads this result: the random suffix of a mkdtemp path can hold any two letters.
+ */
+export function withoutScratch(text: string, roots: readonly string[] = scratchRoots): string {
+  const patterns = roots.map((root) =>
+    root
+      .split(/[\\/]+/)
+      .filter((part) => part !== "")
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("[\\\\/]+"),
+  );
+  return text.replace(new RegExp(patterns.join("|"), "gi"), "<scratch>");
+}
+
 /** The stand-in `claude` of a PATH directory: an empty executable (and `claude.exe` where Windows looks for one). */
 export function standInClaude(bin: string): void {
   fs.mkdirSync(bin, { recursive: true });

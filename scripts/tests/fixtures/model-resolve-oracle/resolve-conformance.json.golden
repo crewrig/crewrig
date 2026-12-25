@@ -2425,17 +2425,6 @@
     "derivedBefore": 0,
     "derivedAfter": 0
    },
-   "core agent ci-parity/antigravity": {
-    "offeringId": "gemini-3.1-pro-high",
-    "nativeValue": "gemini-3.1-pro-high",
-    "fmLines": [],
-    "prose": "Run this agent on the gemini-3.1-pro-high model.",
-    "diagLines": [],
-    "handle": "<REPO_DIR>/model-mappings/antigravity.yml",
-    "stderr": [],
-    "derivedBefore": 0,
-    "derivedAfter": 0
-   },
    "core agent developer/antigravity": {
     "offeringId": "gemini-3.1-pro-high",
     "nativeValue": "gemini-3.1-pro-high",
@@ -2529,19 +2518,6 @@
     "prose": "Run this agent on the sonnet model.",
     "diagLines": [
      "model-note\tci-debugger\tclaude\tguard-withheld\tterms=defect-not-established-fixed,copilot-reader-consumes-claude-surface surface=guidance"
-    ],
-    "handle": "<REPO_DIR>/model-mappings/claude.yml",
-    "stderr": [],
-    "derivedBefore": 0,
-    "derivedAfter": 0
-   },
-   "core agent ci-parity/claude": {
-    "offeringId": "sonnet",
-    "nativeValue": "sonnet",
-    "fmLines": [],
-    "prose": "Run this agent on the sonnet model.",
-    "diagLines": [
-     "model-note\tci-parity\tclaude\tguard-withheld\tterms=defect-not-established-fixed,copilot-reader-consumes-claude-surface surface=guidance"
     ],
     "handle": "<REPO_DIR>/model-mappings/claude.yml",
     "stderr": [],
@@ -2657,19 +2633,6 @@
     "derivedBefore": 0,
     "derivedAfter": 0
    },
-   "core agent ci-parity/copilot": {
-    "offeringId": "",
-    "nativeValue": "",
-    "fmLines": [],
-    "prose": "",
-    "diagLines": [
-     "model-drop\tci-parity\tcopilot\tmetadata.model.intelligence\thigh\tunsupported-on-cli"
-    ],
-    "handle": "<REPO_DIR>/model-mappings/copilot.yml",
-    "stderr": [],
-    "derivedBefore": 0,
-    "derivedAfter": 0
-   },
    "core agent developer/copilot": {
     "offeringId": "",
     "nativeValue": "",
@@ -2767,19 +2730,6 @@
     "derivedAfter": 0
    },
    "core agent ci-debugger/gemini": {
-    "offeringId": "gemini-3.1-pro-preview",
-    "nativeValue": "gemini-3.1-pro-preview",
-    "fmLines": [
-     "model: gemini-3.1-pro-preview"
-    ],
-    "prose": "",
-    "diagLines": [],
-    "handle": "<REPO_DIR>/model-mappings/gemini.yml",
-    "stderr": [],
-    "derivedBefore": 0,
-    "derivedAfter": 0
-   },
-   "core agent ci-parity/gemini": {
     "offeringId": "gemini-3.1-pro-preview",
     "nativeValue": "gemini-3.1-pro-preview",
     "fmLines": [

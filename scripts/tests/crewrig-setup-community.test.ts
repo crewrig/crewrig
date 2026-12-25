@@ -44,7 +44,6 @@ const EXCLUDED = [
   "architect",
   "ci-configurator",
   "ci-debugger",
-  "ci-parity",
   "developer",
   "doc-writer",
   "github-actions",

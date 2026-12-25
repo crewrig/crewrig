@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 374
-version: 1.1.0
+version: 2.0.0
 ---
 
 # CI agentic surface
@@ -19,9 +19,9 @@ or review a GitLab pipeline, the configuration agent only knows GitHub Actions,
 and operating or reconciling the drift check is a manual chore. After this
 change, the framework offers GitLab CI/CD authoring and review assistance as
 deep as the GitHub Actions assistance it already has, the configuration agent
-can produce a pipeline for either supported engine, and a dedicated agent
-operates the drift check and helps a contributor reconcile any divergence it
-reports — so that a contributor working on either engine has the same depth of
+can produce a pipeline for either supported engine, and a documented method,
+which any session can follow, operates the drift check and helps a contributor
+reconcile any divergence it reports — so that a contributor working on either engine has the same depth of
 guidance and a clear, repeatable path from a reported divergence to a
 reconciled, parity-clean state.
 
@@ -65,40 +65,40 @@ reconciled, parity-clean state.
    proper to the engine it is producing for — preserving the GitHub Actions
    defaults it already enforces and applying the equivalent GitLab CI/CD
    defaults documented by the GitLab CI/CD skill.
-9. The framework SHALL provide a CI parity agent that operates the project's CI
-   divergence-check harness (spec 0049) and reports its verdict to the
-   contributor.
-10. The parity agent SHALL interpret the harness's fail-closed output, naming
+9. The framework SHALL state, in `docs/runbooks/ci-drift-check.md`, the method by
+   which a session operates the project's CI divergence-check harness (spec
+   0049) and reports its verdict to the contributor. In requirements 10 to 14,
+   the **drift session** is whoever applies that method, person or agent.
+10. The drift session SHALL interpret the harness's fail-closed output, naming
     for each reported divergence the offending capability and the affected
     engine, and SHALL classify each divergence by kind — a stale derived
     pipeline, reference drift, a hand-authored pipeline drift, an evidence-less
     engine-specific exception, or an untraceable pipeline job.
-11. For each detected divergence the parity agent SHALL determine the
+11. For each detected divergence the drift session SHALL determine the
     reconciliation appropriate to its kind — regenerating the derived pipeline,
     amending the reference capability or its evidence-backed exception, or
     correcting a hand-authored pipeline job — expressed within the
     evidence-backed-exception discipline the reference contract mandates.
-12. The parity agent MAY autonomously apply only the deterministic, no-judgment
+12. The drift session MAY autonomously apply only the deterministic, no-judgment
     reconciliation — regenerating the derived pipeline from the current
     reference and re-running the divergence-check harness to confirm the
     divergence is resolved; for every judgment-bearing reconciliation —
     amending a reference capability, amending an evidence-backed exception, or
-    correcting a hand-authored pipeline job — the parity agent SHALL diagnose
+    correcting a hand-authored pipeline job — the drift session SHALL diagnose
     and propose only and SHALL NOT mutate the reference, a pipeline, or an
     exception autonomously.
-13. The parity agent SHALL remain distinct in scope from the configuration
-    agent: the configuration agent authors and produces a pipeline; the parity
-    agent audits an existing pipeline set and reconciles drift, and SHALL NOT
+13. The drift method SHALL remain distinct in scope from the configuration
+    agent: the configuration agent authors and produces a pipeline; the drift
+    method audits an existing pipeline set and reconciles drift, and SHALL NOT
     duplicate the configuration agent's greenfield authoring interview.
-14. The GitLab CI/CD skill, the generalised configuration agent, and the parity
-    agent SHALL keep engine-neutral every claim the parent reference keeps
+14. The GitLab CI/CD skill, the generalised configuration agent, and the drift
+    method SHALL keep engine-neutral every claim the parent reference keeps
     engine-neutral, naming a specific engine only where the behaviour is
     genuinely engine-specific.
-15. The method of requirements 9 to 12 SHALL be stated in
-    `docs/runbooks/ci-drift-check.md`, so that a session reaches it without the
-    parity agent. `docs/ci-reference-format.md`, `docs/pre-push-guard.md` and
-    the failure taxonomy of the GitHub Actions skill SHALL point to it.
-    Requirements 10 to 12 SHALL bind whoever applies that method.
+15. `docs/ci-reference-format.md`, `docs/pre-push-guard.md` and the failure
+    taxonomy of the GitHub Actions skill SHALL point to
+    `docs/runbooks/ci-drift-check.md`. No agent is dedicated to the method: the
+    CI parity agent that requirement 9 used to ask for is retired (#2375).
 
 ## Scenarios
 
@@ -124,34 +124,34 @@ Then it provides authoring and review guidance — structure, triggers, runners,
      workflow
 ```
 
-**Scenario:** Parity agent reports a clean run
+**Scenario:** The drift session reports a clean run
 
 ```text
 Given the reference, the GitHub Actions pipeline, and the GitLab pipeline all
       agree on the portable capability set
-When the parity agent operates the divergence-check harness
+When the drift session operates the divergence-check harness
 Then it reports a parity-clean verdict and proposes no reconciliation
 ```
 
-**Scenario:** Parity agent auto-applies the mechanical reconciliation of a stale derived pipeline
+**Scenario:** The drift session applies the mechanical reconciliation of a stale derived pipeline
 
 ```text
 Given the divergence-check harness fails closed because the committed derived
       GitLab pipeline is stale relative to the current reference
-When the parity agent operates the harness and identifies the divergence as the
+When the drift session operates the harness and identifies the divergence as the
      deterministic, no-judgment stale-derived-pipeline case
 Then it regenerates the derived pipeline from the current reference, re-runs the
      harness, and confirms the divergence is resolved without mutating the
      reference or any hand-authored job
 ```
 
-**Scenario:** Parity agent diagnoses and proposes on a judgment-bearing divergence
+**Scenario:** The drift session diagnoses and proposes on a judgment-bearing divergence
 
 ```text
 Given the divergence-check harness fails closed naming a divergence whose
       reconciliation requires judgment — a hand-authored pipeline job drift,
       reference drift, or an evidence-less engine-specific exception
-When the parity agent operates the harness
+When the drift session operates the harness
 Then it classifies the divergence by kind, names the offending capability and
      engine, and proposes a reconciliation without mutating the reference, any
      pipeline, or any exception autonomously
@@ -177,7 +177,7 @@ Then it refuses to generate and asks for the target to be resolved rather than
   logic — owned by the generator sub-spec (spec 0048). This spec's agents
   operate and compose those mechanisms; they do not re-implement them.
 - Changing the behaviour of the divergence-check harness — owned by the drift
-  harness sub-spec (spec 0049). The parity agent operates the harness as
+  harness sub-spec (spec 0049). The drift session operates the harness as
   shipped; it does not alter what the harness checks.
 - Generating the GitHub Actions pipeline from the reference. The GitHub Actions
   pipeline stays hand-authored and step-level-verified, exactly as spec 0049
@@ -207,7 +207,7 @@ Then it refuses to generate and asks for the target to be resolved rather than
   infers the engine target when the repository indicates exactly one engine,
   accepts an explicit override, and refuses to generate only on an ambiguous or
   absent target rather than guessing between two present engines (Requirements 5
-  and 6). The parity agent autonomously applies only the deterministic
+  and 6). The drift session autonomously applies only the deterministic
   regenerate-and-re-verify reconciliation, and for every judgment-bearing case —
   amending a reference capability, amending an evidence-backed exception, or
   correcting a hand-authored pipeline job — diagnoses and proposes only, never

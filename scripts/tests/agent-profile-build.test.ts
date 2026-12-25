@@ -1,5 +1,5 @@
 // agent-profile-build.test.ts — the build-driven cases of the spec 0200 migration to capability
-// profiles: T4 (diagnostic stream over the 9 core sources), T5 (a profile-less inline agent, the
+// profiles: T4 (diagnostic stream over the 8 core sources), T5 (a profile-less inline agent, the
 // witness that harness-curator was before it was retired, #2375) and R40 (an unregenerated profile
 // edit reds `--check`).
 // Replaces scripts/tests/test-agent-profile-migration.sh (part), spec 0265 P1.
@@ -56,7 +56,7 @@ function filesUnder(dir: string): string[] {
   });
 }
 
-describe("T4 — R21: diagnostic stream of a plain build, 9-source throwaway root", () => {
+describe("T4 — R21: diagnostic stream of a plain build, 8-source throwaway root", () => {
   const tree = createFixtureTree();
   const sources = copyFromWorktree(tree, ["artifacts/core/agents", ...CONFIG]).filter((f) =>
     f.endsWith("/AGENT.md"),
@@ -95,8 +95,8 @@ describe("T4 — R21: diagnostic stream of a plain build, 9-source throwaway roo
     const antigravity = classes.includes("skill") ? 1 : 0;
     return n + antigravity + copilot + gemini;
   }, 0);
-  test("T4 — a plain build over the 9-source root emits 9 model-drop, the reasoning drops and rung notes the sources imply, the guard notes the committed state implies, and one tools-drop per declaring source", () => {
-    assert.equal(sources.length, 9, "the root is seeded with all 9 core AGENT.md");
+  test("T4 — a plain build over the 8-source root emits 8 model-drop, the reasoning drops and rung notes the sources imply, the guard notes the committed state implies, and one tools-drop per declaring source", () => {
+    assert.equal(sources.length, 8, "the root is seeded with all 8 core AGENT.md");
     assert.equal(built.status, 0, built.stderr);
     const lines = stderrLines(built.stderr);
     const notes = lines.filter((l) => NOTE.test(l));
@@ -112,7 +112,7 @@ describe("T4 — R21: diagnostic stream of a plain build, 9-source throwaway roo
         !REASONING_DROP.test(l) &&
         !RUNG_NOTE.test(l),
     );
-    const wantNotes = claudeGuardState() === "withheld" ? 9 : 0;
+    const wantNotes = claudeGuardState() === "withheld" ? 8 : 0;
     assert.deepEqual(
       {
         total: lines.length,
@@ -124,9 +124,9 @@ describe("T4 — R21: diagnostic stream of a plain build, 9-source throwaway roo
         other,
       },
       {
-        total: 9 + wantNotes + wantToolsDrops + 2 * reasoned.length + wantRungNotes,
+        total: 8 + wantNotes + wantToolsDrops + 2 * reasoned.length + wantRungNotes,
         notes: wantNotes,
-        drops: 9,
+        drops: 8,
         tools: wantToolsDrops,
         reasoningDrops: 2 * reasoned.length,
         rungNotes: wantRungNotes,
@@ -135,11 +135,11 @@ describe("T4 — R21: diagnostic stream of a plain build, 9-source throwaway roo
     );
   });
 
-  test("T4 — the Antigravity tools-drop count is the 8 agents declaring skill (delta 03 R42, measured 2026-11-15; 10 before #2569 retired doc-writer, 9 before #2577 retired spec-author)", () => {
+  test("T4 — the Antigravity tools-drop count is the 7 agents declaring skill (delta 03 R42, measured 2026-11-15; 10 before #2569 retired doc-writer, 9 before #2577 retired spec-author, 8 before #2375 retired ci-parity)", () => {
     const agy = stderrLines(built.stderr).filter(
       (l) => TOOLS_DROP.test(l) && /\tantigravity\t/.test(l),
     );
-    assert.equal(agy.length, 8);
+    assert.equal(agy.length, 7);
     assert.ok(agy.every((l) => l.endsWith("\tskill\tno-equivalent-on-cli")));
   });
 
@@ -191,11 +191,11 @@ describe("R5 — spec 0291: an organisation re-withholds the guard", () => {
       }
     ).model?.reasoning;
 
-  test("R5 — every Claude file has no model: key, keeps the sentence, carries its source's effort, and 9 guard-withheld notes are emitted", () => {
+  test("R5 — every Claude file has no model: key, keeps the sentence, carries its source's effort, and 8 guard-withheld notes are emitted", () => {
     assert.equal(built.status, 0, built.stderr);
     assert.equal(
       stderrLines(built.stderr).filter((l) => NOTE.test(l)).length,
-      9,
+      8,
       "one guard-withheld note per agent",
     );
     for (const f of sources) {
@@ -212,9 +212,9 @@ describe("R5 — spec 0291: an organisation re-withholds the guard", () => {
     }
   });
 
-  test("R5 — each of the 7 unedited committed core Claude files is the committed file with model: removed and the sentence restored", () => {
+  test("R5 — each of the 6 unedited committed core Claude files is the committed file with model: removed and the sentence restored", () => {
     const unedited = coreNames.filter((n) => !EDITED.has(n));
-    assert.equal(unedited.length, 7);
+    assert.equal(unedited.length, 6);
     for (const name of unedited) {
       const committed = fs.readFileSync(path.join(REPO, `.claude/agents/${name}.md`), "utf8");
       const model = /^model: (\S+)$/m.exec(committed)?.[1];
