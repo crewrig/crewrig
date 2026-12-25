@@ -285,13 +285,11 @@ file is grounded, and is additive rather than checked.
 
 ## Domains (spec 0195, pinned literally)
 
-The checker pins these domains literally rather than deriving them by
-parsing `specs/0195-agent-capability-profile.md`: specs are append-only, so a
-delta that adds a rung ships as a **new file**, and a derived guard would keep
-passing while stale — a green that certifies nothing. **Obligation:** a
-future amendment of spec 0195 that changes one of these domains SHALL be
-accompanied by an update to this block and to the identical block in
-`scripts/check-model-mappings.ts`.
+The checker pins these domains literally and does not parse
+`specs/0195-agent-capability-profile.md`, so an amendment of that spec changes
+no check by itself. **Obligation:** a future amendment of spec 0195 that changes
+one of these domains SHALL be accompanied by an update to this block and to the
+identical block in `scripts/lib/model-mappings/vocab.ts`.
 
 | Axis | Domain | Spec 0195 |
 |---|---|---|
