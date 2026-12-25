@@ -1,6 +1,7 @@
 // setup-placeholder-tables.test.ts — the detection tables of the warning about shipped content (spec 0256 requirement 47,
 // deviation 44(v)) and the guards of requirement 47 (f). The guards read the shipped files, so they run upstream
-// (feedback_repo) only: a fork owns its edits, and its own organization file is not a shipped one.
+// (feedback_repo) only: a fork owns its edits, and its own organization file is not a shipped one. The check that the
+// golden helper's regex removes the warning of every table line reads no shipped file and runs everywhere.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -20,11 +21,14 @@ import {
   ORG_PLACEHOLDER,
   REAL,
   digest,
+  placeholderWarning,
   real,
   realTest,
+  sampleWarning,
   toCrlf,
   upstream,
 } from "./setup-placeholder-fixtures.ts";
+import { withoutPlaceholderWarnings } from "./lib/placeholder-warning-lines.ts";
 
 /** The lines of `lines` with the text inside `<!-- ... -->` removed, comments that span lines included. */
 function outsideComments(lines: readonly string[]): string[] {
@@ -56,6 +60,21 @@ function outsideComments(lines: readonly string[]): string[] {
   });
 }
 
+/** A `[...]` that is not a Markdown link: a link is a `[text]` directly followed by its `(target)`. */
+const BRACKETS = /\[[^\]]*\](?!\()/;
+
+/** The four shipped files of guard (b), with the source whose table holds their lines. `mustHold` files are non-vacuous. */
+const SHIPPED: readonly {
+  readonly file: string;
+  readonly source: string;
+  readonly mustHold: boolean;
+}[] = [
+  { file: "config/ORGANIZATION.md", source: ORGANIZATION_SRC, mustHold: true },
+  { file: "config/ORGANIZATION.md.template", source: ORGANIZATION_SRC, mustHold: true },
+  { file: "config/TOOLS.md", source: TOOLS_SRC, mustHold: false },
+  { file: "config/TOOLS.md.template", source: TOOLS_SRC, mustHold: true },
+];
+
 describe("the detection tables", () => {
   test("a whole line is compared, and a placeholder inside a sentence is not", () => {
     assert.equal(placeholderLine(ORGANIZATION_SRC, `a\r\n${ORG_PLACEHOLDER}\r\n`), ORG_PLACEHOLDER);
@@ -64,6 +83,33 @@ describe("the detection tables", () => {
       undefined,
     );
     assert.equal(placeholderLine(TOOLS_SRC, `${ORG_PLACEHOLDER}\n`), undefined);
+  });
+
+  test("a bracket bullet of the table is a whole line; a checkbox and a Markdown link are not", () => {
+    assert.equal(placeholderLine(ORGANIZATION_SRC, "# Rules\n- [Rule 2]\n"), "- [Rule 2]");
+    assert.equal(
+      placeholderLine(
+        ORGANIZATION_SRC,
+        "- [ ] Read the runbook\n- [x] Rotate the keys\n- [Acme](docs/acme.md)\n",
+      ),
+      undefined,
+    );
+  });
+
+  test("the golden helper's regex removes the warning of every table line and of every sample", () => {
+    for (const [source, dest] of [
+      [ORGANIZATION_SRC, "20-organization.md"],
+      [TOOLS_SRC, "65-org-tools.md"],
+    ] as const) {
+      for (const line of PLACEHOLDER_LINES[source] ?? []) {
+        const warning = placeholderWarning(dest, line, "/repo/config/ORGANIZATION.md");
+        assert.equal(withoutPlaceholderWarnings(warning), "", `the regex misses "${line}"`);
+      }
+    }
+    for (const name of Object.values(SAMPLE_TEAMS)) {
+      const warning = sampleWarning("claude", "50-team.md", name, "/repo/config/teams");
+      assert.equal(withoutPlaceholderWarnings(warning), "", `the regex misses sample ${name}`);
+    }
   });
 
   test("the adopter's own team is not a sample, with or without CRLF", () => {
@@ -103,25 +149,21 @@ describe("upstream guards: the shipped files and the tables agree", () => {
       }
     });
 
-    test("(b) every [Replace with line of a template, outside a prose comment, is in the table", () => {
-      const pairs: readonly (readonly [string, string])[] = [
-        [ORGANIZATION_SRC, "config/ORGANIZATION.md.template"],
-        [TOOLS_SRC, "config/TOOLS.md.template"],
-      ];
-      for (const [source, template] of pairs) {
-        const lines = lfText(real(template)).split("\n");
+    test("(b) every line of the four shipped files with a [...] that is not a Markdown link is in the table of its source", () => {
+      for (const { file, source, mustHold } of SHIPPED) {
+        const lines = lfText(real(file)).split("\n");
         const visible = outsideComments(lines);
-        const found = lines.filter(
-          (_, index) => visible[index]?.includes("[Replace with") === true,
-        );
-        assert.ok(
-          found.length > 0,
-          `${template} holds no [Replace with line: the guard is vacuous`,
-        );
+        const found = lines.filter((_, index) => BRACKETS.test(visible[index] ?? ""));
+        if (mustHold) {
+          assert.ok(
+            found.length > 0,
+            `${file} holds no [...] line outside a comment: the guard is vacuous`,
+          );
+        }
         for (const line of found) {
           assert.ok(
             PLACEHOLDER_LINES[source]?.includes(line) === true,
-            `${template}: "${line}" is not in the table of ${source}`,
+            `${file}: "${line}" is not in the table of ${source}`,
           );
         }
       }

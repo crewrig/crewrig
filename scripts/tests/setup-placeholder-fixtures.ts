@@ -44,6 +44,36 @@ export const FILLED_ORG =
   "# Organization Context\n\nYou assist members of **Acme**.\n\n## Company Overview\n\n" +
   "**Acme** builds and maintains digital products.\n";
 export const SENTENCE_ORG = `${FILLED_ORG}\nNever write [Organization Name] in a public post; use the brand line.\n`;
+/** A filled organization file whose name and [Replace with] lines are done, and which keeps one template bullet. */
+export const BULLET_ORG = [
+  "# Organization Context",
+  "",
+  "You assist members of **Acme**.",
+  "",
+  "## Company Overview",
+  "",
+  "**Acme** builds and maintains digital products with a focus on reliability.",
+  "",
+  "## Governance Norms",
+  "",
+  "- [Rule 1]",
+  "- Every change goes through review.",
+  "",
+].join("\n");
+/** A filled organization file of the adopter: its own checkboxes, bullets and Markdown links, and no placeholder. */
+export const OWN_LISTS_ORG = [
+  "# Organization Context",
+  "",
+  "You assist members of **Acme**.",
+  "",
+  "## Runbook",
+  "",
+  "- [ ] Read the runbook",
+  "- [x] Rotate the keys",
+  "- See [the handbook](https://example.com/handbook) for the glossary.",
+  "- [Acme values](values.md) come first.",
+  "",
+].join("\n");
 export const FILLED_TOOLS = "# Tools\n\nPrefer the Acme wiki over ad-hoc notes.\n";
 export const OWN_TEAM = "# Team MYTEAM\n\nBranch prefixes: feat/ and fix/.\nIssue keys: MYT-.\n";
 

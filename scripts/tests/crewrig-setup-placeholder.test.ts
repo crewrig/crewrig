@@ -27,7 +27,7 @@ describe("requirement 47 of spec 0256 through the launcher of spec 0315 R6", () 
       // The directory may be spelled through a link on macOS, so only its tail is pinned.
       assert.match(
         result.stderr,
-        /^ {2}WARNING: 20-organization\.md still holds the CrewRig placeholder "# You are \[Organization Name\]\."; every session loads it as your organization's rules\.\n {11}Fill in \S.*config[\\/]ORGANIZATION\.md, then run this setup again and answer refresh\.$/m,
+        /^ {2}WARNING: 20-organization\.md still holds the CrewRig placeholder "# \[REQUIRED\] Replace with your organization's actual name\."; every session loads it as your organization's rules\.\n {11}Fill in \S.*config[\\/]ORGANIZATION\.md, then run this setup again and answer refresh\.$/m,
       );
       assert.match(
         result.stderr,

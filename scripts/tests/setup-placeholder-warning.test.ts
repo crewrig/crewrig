@@ -81,7 +81,7 @@ for (const cli of CLIS) {
         const result = await install(cli, "MYTEAM");
         assert.equal(result.status, 0, result.err);
         assert.equal(readRule(cli, destOf(cli, ORG_SRC)), template);
-        const line = "# You are [Organization Name].";
+        const line = "# [REQUIRED] Replace with your organization's actual name.";
         const warning = placeholderWarning(destOf(cli, ORG_SRC), line, orgFillPath());
         assert.ok(result.err.includes(warning), result.err);
         assert.equal(warningCount(result.err), 1, result.err);

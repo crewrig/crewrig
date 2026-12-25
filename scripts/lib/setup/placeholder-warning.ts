@@ -24,20 +24,46 @@ export const ORGANIZATION_SRC = "config/ORGANIZATION.md";
 /** The source file of the tools rules (its template `config/TOOLS.md.template` is copied by `init`). */
 export const TOOLS_SRC = "config/TOOLS.md";
 
-/** The whole lines that CrewRig ships as placeholders, keyed by source file (the file and its template together). */
+/**
+ * The whole lines that CrewRig ships or has shipped as placeholders, keyed by source file (the file and its template
+ * together): each line outside HTML comments that holds a `[...]` placeholder in a commit of `git log -- <file>`. The
+ * `[TASK:...]` tags that earlier versions of config/TOOLS.md carried are framework content, not placeholders, and are
+ * left out. Append-only, as SAMPLE_TEAMS is: a line that is reworded or removed keeps its entry, so a copy of an older
+ * version stays detected. The lines under each `Former spellings` comment are the former spellings of commit add51fa8.
+ */
 export const PLACEHOLDER_LINES: Readonly<Record<string, readonly string[]>> = {
   [ORGANIZATION_SRC]: [
     "You assist members of **[Organization Name]**.",
     "**[Organization Name]** builds and maintains digital products with a focus on",
+    "# [REQUIRED] Replace with your organization's actual name.",
     "# You are [Organization Name].",
     "[Replace with a concise description of your organization.]",
+    "- [Value or principle 1]",
+    "- [Value or principle 2]",
+    "- [Value or principle 3]",
+    "- [Objective 1]",
+    "- [Objective 2]",
+    "- [Asset 1]",
+    "- [Asset 2]",
     "[Replace with your organization's governance norms.]",
+    "- [Rule 1]",
+    "- [Rule 2]",
+    "- [Rule 3]",
     "[Replace with your organization's regulatory context, or state that none applies.]",
+    // Former spellings (add51fa8, reworded by 8abe70ed).
+    "# [REQUIRED] Replace with your organisation's actual name.",
+    "[Replace with a concise description of your organisation.]",
+    "[Replace with your organisation's governance norms.]",
+    "[Replace with your organisation's regulatory context, or state that none applies.]",
   ],
   [TOOLS_SRC]: [
     "[Replace with your organization's tooling preferences.]",
     "[Replace with your organization's MCP server declarations, or state that none apply.]",
     "[Replace with your organization's workflow preferences.]",
+    // Former spellings (add51fa8, reworded by 8abe70ed).
+    "[Replace with your organisation's tooling preferences.]",
+    "[Replace with your organisation's MCP server declarations, or state that none apply.]",
+    "[Replace with your organisation's workflow preferences.]",
   ],
 };
 

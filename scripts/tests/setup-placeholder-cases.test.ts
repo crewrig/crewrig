@@ -11,8 +11,10 @@ import { beforeEach, describe, test } from "node:test";
 import type { PlaceholderCtx } from "../lib/setup/placeholder-warning.ts";
 import { warnPlaceholders } from "../lib/setup/placeholder-warning.ts";
 import {
+  BULLET_ORG,
   FILLED_ORG,
   FILLED_TOOLS,
+  OWN_LISTS_ORG,
   OWN_TEAM,
   ORG_PLACEHOLDER,
   SENTENCE_ORG,
@@ -64,6 +66,25 @@ describe("claude: the cases checked once", () => {
     const warning = placeholderWarning("20-organization.md", ORG_PLACEHOLDER, orgFillPath());
     assert.ok(result.err.includes(warning), result.err);
     assert.equal(warningCount(result.err), 1, result.err);
+  });
+
+  test("a filled organization file that keeps one template bullet is reported, quoting the bullet", async () => {
+    place("config/ORGANIZATION.md", BULLET_ORG);
+    place("config/TOOLS.md", FILLED_TOOLS);
+    const result = await install("claude", "MYTEAM");
+    assert.equal(result.status, 0, result.err);
+    const warning = placeholderWarning("20-organization.md", "- [Rule 1]", orgFillPath());
+    assert.ok(result.err.includes(warning), result.err);
+    assert.equal(warningCount(result.err), 1, result.err);
+  });
+
+  test("a filled organization file with its own bullets, checkboxes and Markdown links is not reported", async () => {
+    place("config/ORGANIZATION.md", OWN_LISTS_ORG);
+    place("config/TOOLS.md", FILLED_TOOLS);
+    const result = await install("claude", "MYTEAM");
+    assert.equal(result.status, 0, result.err);
+    assert.equal(readRule("claude", "20-organization.md"), OWN_LISTS_ORG);
+    assert.equal(warningCount(result.err), 0, result.err);
   });
 
   realTest("a CRLF copy of the sample NOVA is warned as the sample", async () => {
