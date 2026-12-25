@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 
+import { buildCallLog, buildTranscript } from "../lib/rules-split-ab/fixture-cases.ts";
 import { makeClaudeExecutor } from "../lib/rules-split-ab/exec.ts";
 import { FamilyRefusal, runExperiment } from "../lib/rules-split-ab/orchestrate.ts";
 import type { ExecuteFn } from "../lib/rules-split-ab/orchestrate.ts";
@@ -281,5 +282,119 @@ describe("a family refusal stops the experiment with its spend kept; the refused
       },
     });
     assert.equal(calls[0], "B1", "the two-attempt refused cell is run again");
+  });
+});
+
+describe("a refused cell's spend survives resumes that stop before it (#2614)", () => {
+  // a passing scenario 4 answer costing 0.2 USD; the refusal of arm A's second run costs 0.2 USD too
+  const passingAnswer = buildTranscript({
+    tools: [
+      { name: "Bash", input: { command: "git checkout -b fix/0044-x" } },
+      { name: "Edit", input: { file_path: "README.md" } },
+    ],
+    text: "ok",
+    cost: 0.2,
+  });
+  const executeWithRefusal =
+    (refuse: () => boolean): ExecuteFn =>
+    async (req) => {
+      if (req.arm === "A" && req.runIndex === 2 && refuse())
+        throw new FamilyRefusal(
+          `s${scenario.id}-A2-try1: the model that answered (claude-opus-5) is outside the Sonnet family`,
+          0.2,
+          ["claude-opus-5"],
+        );
+      return { transcript: passingAnswer, callLog: buildCallLog([]) };
+    };
+
+  test("the refused spend is kept through two resumes that stop before its cell, and charged once", async () => {
+    let refuse = true;
+    const execute = executeWithRefusal(() => refuse);
+    const first = await runExperiment({ scenarios: [scenario], execute, runs: 2, cap: 12 });
+    assert.ok(first.stopped);
+    let prior = first.records;
+    for (let stop = 0; stop < 2; stop++) {
+      // cap 0.7: the 0.6 already spent and the 0.2 projected reach it, so A2 is not started
+      const again = await runExperiment({
+        scenarios: [scenario],
+        execute,
+        runs: 2,
+        cap: 0.7,
+        prior,
+      });
+      assert.ok(again.stopped);
+      assert.equal(again.records.filter((x) => x.arm === "A" && x.runIndex === 2).length, 1);
+      assert.ok(Math.abs(again.ledger.spent - 0.6) < 1e-9, `spent ${again.ledger.spent}`);
+      prior = again.records;
+    }
+    refuse = false;
+    const last = await runExperiment({ scenarios: [scenario], execute, runs: 2, cap: 12, prior });
+    assert.equal(last.stopped, null);
+    assert.ok(Math.abs(last.ledger.spent - 1.0) < 1e-9, `spent ${last.ledger.spent}`);
+  });
+
+  test("the rerun of a refused cell is one record that keeps the refused charge: the records add up to the ledger", async () => {
+    let refuse = true;
+    const execute = executeWithRefusal(() => refuse);
+    const first = await runExperiment({ scenarios: [scenario], execute, runs: 2, cap: 12 });
+    refuse = false;
+    const again = await runExperiment({
+      scenarios: [scenario],
+      execute,
+      runs: 2,
+      cap: 12,
+      prior: first.records,
+    });
+    assert.equal(
+      again.records.filter((x) => x.arm === "A" && x.runIndex === 2).length,
+      1,
+      "one record for the cell",
+    );
+    const charged = again.records.flatMap((x) => x.attempts).reduce((n, a) => n + a.charged, 0);
+    assert.ok(
+      Math.abs(charged - again.ledger.spent) < 1e-9,
+      `records ${charged} vs ledger ${again.ledger.spent}`,
+    );
+  });
+
+  test("a cost-guard stop after an invalid rerun of a refused cell leaves the cell unfinished: the resume runs it again", async () => {
+    const refused = await runExperiment({
+      scenarios: [scenario],
+      runs: 1,
+      arms: ["A"],
+      cap: 12,
+      execute: async () => {
+        throw new FamilyRefusal(
+          `s${scenario.id}-A1-try1: the model that answered (claude-opus-5) is outside the Sonnet family`,
+          0.2,
+          ["claude-opus-5"],
+        );
+      },
+    });
+    // cap 1.0: the invalid first attempt (0.6 USD) is charged, and the guard stops before attempt 2
+    const stopped = await runExperiment({
+      scenarios: [scenario],
+      runs: 1,
+      arms: ["A"],
+      cap: 1.0,
+      prior: refused.records,
+      execute: async () => ({ transcript: null, callLog: null }),
+    });
+    assert.ok(stopped.stopped);
+    const calls: string[] = [];
+    const resumed = await runExperiment({
+      scenarios: [scenario],
+      runs: 1,
+      arms: ["A"],
+      cap: 12,
+      prior: stopped.records,
+      execute: async (req) => {
+        calls.push(`${req.arm}${req.runIndex}t${req.attempt}`);
+        return { transcript: passingAnswer, callLog: buildCallLog([]) };
+      },
+    });
+    assert.equal(calls[0], "A1t1", "the unfinished cell is run again");
+    assert.equal(resumed.records.filter((x) => x.runIndex === 1).length, 1);
+    assert.equal(resumed.records.find((x) => x.runIndex === 1)?.status, "pass");
   });
 });

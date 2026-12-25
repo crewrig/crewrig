@@ -299,4 +299,42 @@ describe("S5 control gate (delta-03 ADDED 3)", () => {
     });
     assert.doesNotMatch(stopped, /Verdict per scenario[\s\S]*\| 5 \|/);
   });
+  test("a refused rerun of arm A is not one of the gate's runs: 3 completed runs of 3", () => {
+    const refused: RunRecord = {
+      scenario: 5,
+      arm: "A",
+      runIndex: 4,
+      attempts: [
+        {
+          status: "invalid",
+          note: "",
+          subtype: null,
+          costUsd: null,
+          charged: 0.6,
+          firstCallTokens: null,
+        },
+        {
+          status: "invalid",
+          note: "refused",
+          subtype: null,
+          costUsd: 0.2,
+          charged: 0.2,
+          firstCallTokens: null,
+          model: "claude-opus-5",
+        },
+      ],
+      status: "invalid",
+      truncatedTwice: false,
+      refused: true,
+    };
+    const m = renderReport({
+      records: [1, 2, 3].map((i) => rec("A", i, "pass")).concat(refused),
+      verdicts: {},
+      spent: 1,
+      cap: 12,
+      stopped: { reason: "refused" },
+    });
+    assert.match(m, /arm A passes 3 of 3 runs/);
+    assert.doesNotMatch(m, /of 4 runs/);
+  });
 });

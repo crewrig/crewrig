@@ -3,6 +3,7 @@
 
 import { CONTROL_GATE_SCENARIO, controlGate } from "./compare.ts";
 import type { RunRecord, ScenarioVerdict } from "./compare.ts";
+import { isComplete } from "./orchestrate.ts";
 import { distinctModels } from "../skill-evals/model.ts";
 
 export interface ReportInput {
@@ -80,11 +81,9 @@ export function renderReport(r: ReportInput): string {
     out.push(
       `| ${id} | ${v.verdict === "control-failed" ? "control-failed (S5 verdict withheld: arm A did not pass 4 of 5)" : v.verdict} |`,
     );
+  // the gate counts the completed runs only, the same records as the experiment loop (#2614)
   const armA = r.records.filter(
-    (x) =>
-      x.scenario === CONTROL_GATE_SCENARIO &&
-      x.arm === "A" &&
-      (x.status !== "invalid" || x.attempts.length >= 2),
+    (x) => x.scenario === CONTROL_GATE_SCENARIO && x.arm === "A" && isComplete(x),
   );
   if (armA.length > 0) {
     const g = controlGate(armA.map((x) => x.status));

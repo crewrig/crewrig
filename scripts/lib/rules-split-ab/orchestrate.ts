@@ -72,8 +72,12 @@ export interface ExperimentResult {
   verdicts: Record<number, ScenarioVerdict>;
 }
 
-const isComplete = (r: RunRecord): boolean =>
-  r.refused !== true && (r.status !== "invalid" || r.attempts.length >= 2);
+/**
+ * A record that counts: not refused, not left unfinished by a cost-guard stop, and not an invalid run with a
+ * single attempt. Shared with the report, so the S5 gate and the verdict count the same runs (#2614).
+ */
+export const isComplete = (r: RunRecord): boolean =>
+  r.refused !== true && r.unfinished !== true && (r.status !== "invalid" || r.attempts.length >= 2);
 
 export async function runExperiment(o: ExperimentOptions): Promise<ExperimentResult> {
   const runs = o.runs ?? 2;
@@ -87,16 +91,32 @@ export async function runExperiment(o: ExperimentOptions): Promise<ExperimentRes
 
   for (const p of o.prior ?? []) {
     if (!p.seeded) for (const a of p.attempts) ledger = charge(ledger, a.charged, perRunCap);
-    if (isComplete(p)) records.push(p);
+    // an unfinished record is kept too: its spend stays in the next ledger until its cell is run again (#2614)
+    records.push(p);
   }
   const find = (s: number, arm: string, idx: number) =>
-    records.find((r) => r.scenario === s && r.arm === arm && r.runIndex === idx);
+    records.find((r) => r.scenario === s && r.arm === arm && r.runIndex === idx && isComplete(r));
+  /** The unfinished record of a cell that an earlier invocation left; its spend is already charged. */
+  const unfinished = (s: number, arm: string, idx: number) =>
+    records.find((r) => r.scenario === s && r.arm === arm && r.runIndex === idx && !isComplete(r));
+  /** Stores the record of a cell in place of its unfinished one, so a rerun never duplicates it (#2614). */
+  function save(rec: RunRecord): void {
+    const i = records.findIndex(
+      (r) => r.scenario === rec.scenario && r.arm === rec.arm && r.runIndex === rec.runIndex,
+    );
+    if (i >= 0) records.splice(i, 1);
+    records.push(rec);
+    o.onRecord?.(rec);
+  }
 
   async function executeRun(
     scenario: Scenario,
     arm: "A" | "B",
     runIndex: number,
   ): Promise<boolean> {
+    // the attempts an unfinished record of this cell carried over, already charged; a seeded one carries none
+    const open = unfinished(scenario.id, arm, runIndex);
+    const carried = open && !open.seeded ? open.attempts : [];
     const attempts: AttemptRecord[] = [];
     const truncs: boolean[] = [];
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -105,16 +125,15 @@ export async function runExperiment(o: ExperimentOptions): Promise<ExperimentRes
         stopped = { reason: guard.reason ?? "cost guard" };
         if (attempts.length > 0) {
           // charged but unfinished: keep the spend visible; a resume reruns this cell
-          const rec: RunRecord = {
+          save({
             scenario: scenario.id,
             arm,
             runIndex,
-            attempts,
+            attempts: [...carried, ...attempts],
             status: "invalid",
             truncatedTwice: false,
-          };
-          records.push(rec);
-          o.onRecord?.(rec);
+            unfinished: true,
+          });
         }
         return false;
       }
@@ -140,18 +159,17 @@ export async function runExperiment(o: ExperimentOptions): Promise<ExperimentRes
           charged,
           firstCallTokens: null,
           model: e.models.length > 0 ? joinModels(e.models) : null,
+          refused: true,
         });
-        const refusedRec: RunRecord = {
+        save({
           scenario: scenario.id,
           arm,
           runIndex,
-          attempts,
+          attempts: [...carried, ...attempts],
           status: "invalid",
           truncatedTwice: false,
           refused: true,
-        };
-        records.push(refusedRec);
-        o.onRecord?.(refusedRec);
+        });
         stopped = { reason: e.message };
         return false;
       }
@@ -171,16 +189,14 @@ export async function runExperiment(o: ExperimentOptions): Promise<ExperimentRes
       if (score.status !== "invalid") break;
     }
     const last = attempts[attempts.length - 1] as AttemptRecord;
-    const rec: RunRecord = {
+    save({
       scenario: scenario.id,
       arm,
       runIndex,
-      attempts,
+      attempts: [...carried, ...attempts],
       status: last.status,
       truncatedTwice: attempts.length === 2 && truncs.every(Boolean),
-    };
-    records.push(rec);
-    o.onRecord?.(rec);
+    });
     return true;
   }
 
