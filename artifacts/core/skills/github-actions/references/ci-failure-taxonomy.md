@@ -71,11 +71,13 @@ invent its content.
 
 ## After the diagnosis
 
-Edit no file before the four steps are written. Then:
+Gather the evidence before the first edit. A message that only reports a failure is not a
+request to fix it. Then:
 
-- **Apply the fix** when the user asked for one, or when the failure comes from the change
-  you are working on.
-- **Stop at the diagnosis** otherwise, because the user asked what is wrong, not for a change.
+- **Apply the fix** only when the user asked for one, or when the failure comes from the
+  change you are working on. Give the four steps in your report; they need not be a message
+  before the edit.
+- **Stop at the diagnosis** otherwise: give the four steps, propose the fix and edit no file.
 - **Ask for the user's agreement first**, in both cases, when a fix weakens a check, hides
   the failure or grants more permission than the failing step needs. Say what it costs and
   give the real fix. A request that names such a fix is not yet that agreement.
