@@ -139,8 +139,8 @@ def _build_cmd(cluster: dict) -> list[str]:
 
 
 def _dedup_list_cmd(forge: str, repo_ref: str, cluster_key: str) -> list[str]:
-    """Build the per-forge list/search argv for the dedup lookup (spec R5, as
-    replaced by spec 0105).
+    """Build the per-forge list/search argv for the dedup lookup (spec 0105 R5, as
+    amended).
 
     Each forge lists `harness-feedback` issues in every state (open and
     closed) matching the cluster-key phrase, reading the title, URL, body,
